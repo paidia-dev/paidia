@@ -95,6 +95,20 @@ test("a precompute fence shows outputs computed when the site was built", {
   expect(found, found.join("\n")).toEqual([]);
 });
 
+test("neighbouring fences with the word tab are one group (D196)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const found = violations(page);
+  await page.goto(`${SITE}/fence/`);
+  const group = page.locator('paidia-tabs[label="Version"][sync="version"]');
+  await expect(group.locator("> paidia-playground")).toHaveCount(2);
+  await group.scrollIntoViewIfNeeded();
+  await group.getByRole("tab", { name: "New" }).click();
+  await page.locator("#new .pg-run").click();
+  await expect(page.locator("#new .pg-output")).toContainText('echo "new"');
+  expect(found, found.join("\n")).toEqual([]);
+});
+
 test.describe("an exercise written in Markdown (D172)", () => {
   const help = /Look at|solved/;
 

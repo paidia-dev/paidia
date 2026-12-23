@@ -40,6 +40,7 @@ closes skips to the next white space. Nothing throws.
 | `/regex/flags` | Every match. **Never read from Markdown** (below). Flags `gimsuy`; a pattern over 200 characters, or one that does not compile, is dropped. |
 | `diff` | A diff fence (` ```python playground diff `). A line led by `+` is inserted, `-` deleted, a space kept; the sign is not part of the code. The element runs the text without deleted lines (the **after** text); the editor, and the static code before it, draw inserted lines as `ins` marks and deleted lines as struck-through rows that are not part of the document; `editor="plain"` draws neither. A line with any other first character is kept whole. |
 | `bands` | Colour each source range an output part links to, with the same number in the gutter and in the output (eight colours, then again). |
+| `tab` | The playground joins its neighbours with the same word in one group ("Tabs", below). Read only where the site's build says so. |
 | `notes` | The code carries notes ("Notes", below). Read only where the site's build allows it. |
 
 A mark in the editor is the same mark as in the static view, and moves with the text: a range
@@ -232,6 +233,43 @@ has no error. One that declares `checking` and says it has ranges left to check
 ([protocol.md](protocol.md), §5.2.1) is waited for until it has none, at most `--timeout`; the build
 fails if it is still checking then, unless the notes allow any error.
 
+## Tabs
+
+The same example in several languages or versions, one shown at a time (`<paidia-tabs>`, D196):
+
+````md
+```python playground tab
+print("hi")
+```
+
+```ruby playground tab
+puts "hi"
+```
+````
+
+The site's build turns the word on, with an option of each plugin and of the Astro integration, or with
+`paidia pages --tabs Language`, which gives the text as both `label` and `sync`:
+
+```ts
+.use(remarkPlaygrounds, { dir, base, tabs: { label: "Language", sync: "language" } })
+```
+
+| `tabs` | Says |
+|---|---|
+| absent, `false` | the word means nothing: each playground stands on its own |
+| `true` | neighbours with the word are one group |
+| `{ label, sync }` | the same, and every group has these attributes: `label`, what the reader chooses, for screen readers; `sync`, the name under which a choice holds on every page |
+
+- Neighbours have nothing between them but white space and the fences a playground takes (`setup`,
+  `hint` and the like). A playground without the word, or a line of text, ends the group. One alone is a
+  playground like any other.
+- A tab's name is the fence's `label` (`label="3.13"`), else its language's.
+- The word is the build's: it reaches no element, and a fence can set nothing else of the group. A
+  stranger's fences may use it too, on a site that turns it on.
+
+With no plugin, or for one group on a page, write the tags around the fences, each on a line of its own with
+an empty line after it, where your Markdown lets HTML through.
+
 ## `allow` and `defaults`
 
 The remark, rehype and markdown-it plugins take two more options (docs/plan.md D124); the Astro
@@ -282,7 +320,9 @@ marked: a marked line is `<mark class="pg-line-mark">` (`<ins class="pg-line-ins
 `<mark class="pg-word-mark">` (`pg-word-ins`, `pg-word-del`). `static.css` draws the `+` or `-` of an inserted
 or deleted line, which is no part of the text. A diff fence keeps its signed text in the `<pre>`, and the element derives the after text. The text of the `<pre>` is exactly the code, so the element reads
 it unchanged. A block for a language the playgrounds do not have is left as it is, but for a `hint` or
-`solution`, which is removed. With outputs
+`solution`, which is removed. A group (`tab`) is one `<paidia-tabs>` around its playgrounds, in the place of
+the last; one of them without a `label` has its language's name as `data-pg-name`, for its tab and for a page
+without scripts. With outputs
 computed in advance, `<template data-outputs>` and a `<div slot="output-<id>">` per output follow (`renderStatic`
 in `@paidia/core/static`). For a package that shows a group first, one `<div slot="output-<group>">` with a titled section
 for each of its outputs stands in place of theirs: `precompute` reads the package's manifest, and `renderStatic` takes it from

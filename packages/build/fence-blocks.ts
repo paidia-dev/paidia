@@ -25,8 +25,21 @@ export function convertFences(
   let out = "";
   let at = 0;
   let made = 0;
-  for (const [i, block] of codeBlocksOf(html).entries()) {
-    const { language, meta, text, unknown, from, to } = block;
+  const blocks = codeBlocksOf(html).map((block) => ({
+    ...block,
+    lang: block.language,
+    value: block.text,
+  }));
+  /** The blocks after the one at `i` with nothing but white space between them, for a group (D196). */
+  function* blocksAfter(i: number) {
+    for (let n = i + 1; n < blocks.length; n++) {
+      const [before, block] = [blocks[n - 1], blocks[n]];
+      if (!before || !block || html.slice(before.to, block.from).trim() !== "") return;
+      yield block;
+    }
+  }
+  for (const [i, block] of blocks.entries()) {
+    const { language, meta, unknown, from, to } = block;
     const name = `code block #${i + 1} (${language})`;
     const extra = blockExtra(
       (attribute) => block.attribute(`data-pg-${attribute}`),
@@ -34,7 +47,7 @@ export function convertFences(
     );
     let converted: string | undefined;
     try {
-      converted = document.convert({ lang: language, meta, value: text }, extra);
+      converted = document.convert(block, extra, () => blocksAfter(i));
     } catch (error) {
       hears.fail(`${name}: ${error instanceof Error ? error.message : String(error)}`);
       continue;

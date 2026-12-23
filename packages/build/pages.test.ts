@@ -126,23 +126,30 @@ describe("the pages of a built site (D195)", () => {
         plain,
       ].join(""),
       "hugo.html": `<head><script type="module" src="/x/element/define.js"></script></head>${plain}<div><pre data-pg-title="T"><code class="language-echo" data-meta="playground id=&#34;h&#34;"><span class="k">echo</span> &#43;</code></pre></div>`,
+      // Neighbours with the word `tab`, and one that a line of text parts from them.
+      "tabs.html": `${mdbook("playground tab label=A", "a")}\n${mdbook("playground tab", "b")}<p>or</p>${mdbook("playground tab", "c")}`,
     });
     const lines: string[] = [];
     const io = { out: (t: string) => lines.push(t), err: (t: string) => lines.push(t) };
-    const exit = await run(["pages", site, playgrounds, "--base", "/x/", "--allow", "toolbar"], io);
+    const options = ["--base", "/x/", "--allow", "toolbar", "--tabs", "Version"];
+    const exit = await run(["pages", site, playgrounds, ...options], io);
     const at = `${join(site, "book.html")}: `;
     expect(lines).toEqual([
       `${at}no echo playground comes after these fences, which are left out: tests`,
       `${at}the playgrounds have no language "nope", whose hint or solution is left out`,
       "1 playground is left out: the playgrounds have no package for nope",
-      "2 pages written: 2 code blocks made a playground, notes answered in 0 playgrounds, outputs in 0 playgrounds, 2 playgrounds run",
+      "3 pages written: 5 code blocks made a playground, notes answered in 0 playgrounds, outputs in 0 playgrounds, 5 playgrounds run",
     ]);
     expect(exit).toBe(0);
     const code =
       '<pre class="pg-static"><code><span class="pg-t-keyword">echo</span> +\n</code></pre>';
+    const tab = (more: string, text: string) =>
+      `<paidia-playground language="echo" base="/x/"${more}><pre class="pg-static"><code>${text}\n</code></pre></paidia-playground>`;
+    const tabs = `<paidia-tabs label="Version" sync="Version">\n${tab(' label="A"', "a")}\n${tab(' data-pg-name="Echo"', "b")}\n</paidia-tabs>`;
     expect(await filesOf(site)).toEqual({
       "book.html": `<script type="module" src="/x/element/define.js"></script>\n<paidia-playground language="echo" base="/x/" id="area" title="A &amp; B" markers="{2}" toolbar="run"><pre class="pg-static"><code>one\n<mark class="pg-line-mark">two\n</mark></code></pre><template data-setup>one</template><template data-hint>Say &lt;b&gt;.</template><template data-solution>solved</template></paidia-playground><pre><code class="language-nope playground">x</code></pre>${plain}`,
       "hugo.html": `<head><script type="module" src="/x/element/define.js"></script></head>${plain}<div><paidia-playground language="echo" base="/x/" id="h" title="T">${code}</paidia-playground></div>`,
+      "tabs.html": `\n<script type="module" src="/x/element/define.js"></script>\n${tabs}<p>or</p>${tab("", "c")}`,
     });
   }, 30_000);
 

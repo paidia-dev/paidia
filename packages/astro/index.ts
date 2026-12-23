@@ -10,7 +10,8 @@
  *   The plugin joins the Markdown processor's own list: the unified
  *   processor's `remarkPlugins`, Sätteri's `mdastPlugins` (./satteri.ts); only
  *   where the processor has neither does it fall back to `markdown.remarkPlugins`.
- *   `script: false` reaches the plugin: no fence writes the element's script tag.
+ *   `script: false` reaches the plugin: no fence writes the element's script tag. So does `tabs`:
+ *   neighbouring fences with the word `tab` become one `<paidia-tabs>` (D196).
  * - Build: copies the playgrounds directory (`packages.playgrounds`) into
  *   the output at `base`, writable, renders its `headers.json` for the site's
  *   own base (`url`) and appends the rules to the output's `_headers` (created
@@ -64,6 +65,7 @@ import {
   type SandboxBuild,
   verifySite,
 } from "@paidia/core/build";
+import type { FenceTabs } from "@paidia/core/fences";
 import type { Host, RenderOptions } from "@paidia/core/headers";
 import { remarkPlaygrounds } from "@paidia/core/remark";
 import { serveDirectory, toNodeHandler } from "@paidia/core/serve";
@@ -114,6 +116,11 @@ export interface Options {
    * for a site whose own bundle loads the elements (packages/markdown/fences.ts, docs/fences.md).
    */
   script?: boolean;
+  /**
+   * Join neighbouring playground fences with the word `tab` into one group (`<paidia-tabs>`, D196):
+   * `true`, or the `label` and the `sync` of the site's groups (docs/fences.md "Tabs"). Default false.
+   */
+  tabs?: boolean | FenceTabs;
   /**
    * The inline scripts of the site's pages that Astro's CSP does not hash, such as the hydration
    * script of `@astrojs/solid-js`: each the script's text (what is between its tags), or its
@@ -181,6 +188,7 @@ export default function paidia(options: Options) {
           precomputeAll: options.precompute === "all",
           ...(options.script === false ? { script: false } : {}),
           ...(options.notes === true ? { allow: ["notes" as const] } : {}),
+          ...(options.tabs === undefined ? {} : { tabs: options.tabs }),
         };
         const processor = config.markdown?.processor;
         const mdast = processor?.options?.mdastPlugins;

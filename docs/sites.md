@@ -492,6 +492,7 @@ sends none of it anywhere and sets no cookie; a frame, where the code runs, reac
 | What | Where | When |
 |---|---|---|
 | the reader's settings, Vim keys and wrapped lines: `{"keymap":"vim","wrap":true}` | `localStorage`, the key `paidia:settings` | once they press one of the two controls, which a site has to name in `toolbar`; never with `configure({ rememberSettings: false })`, which makes a choice hold for its page alone |
+| the tabs they chose in groups that share a name, the last 16 | `localStorage`, the key `paidia:tabs:<sync>` | once they press a tab of a `<paidia-tabs sync>`; never with `configure({ rememberSettings: false })` |
 | their edited code, input and options, for each playground | where its `storage` says: `localStorage`, `sessionStorage` or the IndexedDB database `paidia`, under the page's address and `#<id>`, or `storage-key` | with `storage`, once they edit; Reset removes it |
 
 A page opened with `?pg-storage=off` in its address keeps and reads nothing.
@@ -601,7 +602,8 @@ its marks and its code coloured, and the part fences before it (`setup`, `tests`
 outputs and runs every playground ([building.md](building.md#a-built-sites-pages)). Say where the site
 serves the playgrounds with `--base`, if not at `/paidia/`, and which of the options that need the
 site's word a fence may use with `--allow`, such as `--allow notes,toolbar`
-([fences.md](fences.md#allow-and-defaults)). A page gets the element's script tag, unless it has it; link
+([fences.md](fences.md#allow-and-defaults)). `--tabs Language` joins neighbouring fences with the word
+`tab` into one group ([fences.md](fences.md#tabs)). A page gets the element's script tag, unless it has it; link
 `element/static.css` in the generator's `<head>` yourself.
 
 Tried with two generators (`checks.generators` builds a page with each):

@@ -25,6 +25,9 @@
  * `untested` are for the build, which runs every playground (D195): they are written as
  * `<template data-expected>` and `data-build`, and `paidia pages` takes them out of the page.
  *
+ * Where the site's build says so (`tabs`, D196), neighbouring playgrounds whose fences have the word
+ * `tab` become one `<paidia-tabs>`. The word is the build's and reaches no element.
+ *
  * Text of a fence may be a stranger's: only `FENCE_ATTRIBUTES` (cleaned)
  * and the flags `readonly`, `autorun`, `wrap`, `diff`, `bands`, `inputs` (an attribute, empty) and
  * `precompute` reach the element, and a
@@ -45,6 +48,7 @@ import {
   type AllowableFenceAttribute,
   cleanFenceAttribute,
   FENCE_ATTRIBUTES,
+  type Fence,
   type FenceRole,
   fenceAttributes,
   fenceInfo,
@@ -81,6 +85,20 @@ export interface MarkdownOptions {
    * and `allow`). Never `id`, `base`, `remote`, `scope`, `storage` or `share`.
    */
   defaults?: FenceDefaults;
+  /**
+   * Join neighbouring playgrounds whose fences have the word `tab` into one group with a tab for each
+   * (`<paidia-tabs>`, docs/plan.md D196): `true`, or what every group of the site is given. Default:
+   * the word means nothing.
+   */
+  tabs?: boolean | FenceTabs;
+}
+
+/** What each group of a site's fences is given: the attributes of `<paidia-tabs>`. */
+export interface FenceTabs {
+  /** What the reader chooses with the tabs, for screen readers: `Language`. */
+  label?: string;
+  /** A choice in one group holds in every group of this name, on every page of the site. */
+  sync?: string;
 }
 
 /** The options `defaults` may set for every fence: the site's choices, checked when the plugin is made. */
@@ -155,8 +173,27 @@ function checkedDefaults(given: unknown): {
 /** What a fence may say of its run in the build (D195); the first of two counts. */
 const BUILD_WORDS = ["untested", "fails"] as const;
 
+/** `tabs`, checked: the attributes of each group, or undefined for none. */
+function checkedTabs(given: unknown): Readonly<Record<string, string>> | undefined {
+  if (given === undefined || given === false) return undefined;
+  if (given === true) return {};
+  if (typeof given !== "object" || given === null || Array.isArray(given))
+    throw new TypeError(`tabs: true or an object, got ${JSON.stringify(given)}`);
+  const out: Record<string, string> = {};
+  for (const [name, value] of Object.entries(given)) {
+    if (value === undefined) continue;
+    if (name !== "label" && name !== "sync")
+      throw new TypeError(`tabs: ${JSON.stringify(name)} is not an option (label, sync)`);
+    if (typeof value !== "string" || value === "")
+      throw new TypeError(`tabs.${name}: a text, got ${JSON.stringify(value)}`);
+    out[name] = value;
+  }
+  return out;
+}
+
 interface Entry {
   id: string;
+  name?: string;
   aliases: string[];
   path: string;
 }
@@ -165,6 +202,8 @@ export type Languages = Map<
   string,
   {
     id: string;
+    /** What a reader calls it: the index's `name`. */
+    name: string;
     highlighter: Highlighter;
     grammar: string;
     /** The manifest's `editor.comments.line`: what a fence's notes are written in (D96). */
@@ -202,7 +241,14 @@ export function load(dir: string): Languages {
   );
   const languages: Languages = new Map();
   for (const { entry, grammar, comment, tabs } of entries) {
-    const language = { id: entry.id, highlighter, grammar: grammar.scopeName, comment, tabs };
+    const language = {
+      id: entry.id,
+      name: entry.name ?? entry.id,
+      highlighter,
+      grammar: grammar.scopeName,
+      comment,
+      tabs,
+    };
     for (const name of [entry.id, ...entry.aliases]) languages.set(name, language);
   }
   return languages;
@@ -270,6 +316,8 @@ export class Document {
   readonly #pending = new Map<string, Waiting>();
   /** The languages the playgrounds do not have that a hint or a solution names. */
   readonly #unknown = new Set<string>();
+  /** The playgrounds of the group being joined. */
+  #tabs: string[] = [];
 
   constructor(fences: Fences, script: boolean) {
     this.#fences = fences;
@@ -278,9 +326,15 @@ export class Document {
 
   /**
    * The HTML a block becomes: `""` for a part (it is removed), the element for a
-   * playground, `undefined` for a block to leave as it is.
+   * playground, `undefined` for a block to leave as it is. The playgrounds of a group become the
+   * group in the place of its last one, and `""` before. `after` gives the blocks that follow this
+   * one with nothing between them: asked only for a group.
    */
-  convert(block: Block, extra: BlockExtra = {}): string | undefined {
+  convert(
+    block: Block,
+    extra: BlockExtra = {},
+    after: () => Iterable<Block> = () => [],
+  ): string | undefined {
     const { languages, base, options } = this.#fences;
     const { lang, meta } = blockInfo(block);
     const fence = parseFence(meta);
@@ -317,6 +371,11 @@ export class Document {
       throw new Error(
         `paidia: a ${lang} fence has notes, and its package names no line comment (editor.comments.line) to read them in`,
       );
+    const { tabs } = this.#fences;
+    const inGroup =
+      tabs !== undefined && isTab(fence) && (this.#tabs.length > 0 || this.#tabFollows(after()));
+    // The tab's name where the fence gives none, and what the page says without scripts and on paper.
+    if (inGroup && !Object.hasOwn(merged, "label")) more["data-pg-name"] = language.name;
     const html = renderStatic(
       {
         language: language.id,
@@ -340,11 +399,36 @@ export class Document {
         ...(notes && language.comment ? { notes: { comment: language.comment } } : {}),
       },
     );
+    let out = html;
+    if (inGroup) {
+      this.#tabs.push(html);
+      if (this.#tabFollows(after())) return "";
+      const attributes = Object.entries(tabs)
+        .map(([name, value]) => ` ${name}="${escapeAttr(value)}"`)
+        .join("");
+      out = `<paidia-tabs${attributes}>\n${this.#tabs.join("\n")}\n</paidia-tabs>`;
+      this.#tabs = [];
+    }
     const script = this.#script
       ? `<script type="module" src="${escapeAttr(`${base}element/${this.#fences.script}`)}"></script>\n`
       : "";
     this.#script = false;
-    return script + html;
+    return script + out;
+  }
+
+  /** Whether the next of these blocks that stays on the page is a tab of the same group. */
+  #tabFollows(blocks: Iterable<Block>): boolean {
+    for (const block of blocks) {
+      const { lang, meta } = blockInfo(block);
+      const fence = parseFence(meta);
+      const known = this.#fences.languages.has(lang);
+      if (known && fence.playground) return isTab(fence);
+      const removed = known
+        ? fence.role !== undefined
+        : fence.role === "hint" || fence.role === "solution";
+      if (!removed) return false;
+    }
+    return false;
   }
 
   /**
@@ -385,6 +469,9 @@ export class Document {
   }
 }
 
+/** The word of a fence that joins it to its neighbours. */
+const isTab = (fence: Fence): boolean => fence.flags.includes("tab");
+
 const escapeAttr = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 
@@ -399,10 +486,13 @@ export class Fences {
   readonly allowed: readonly AllowableFenceAttribute[];
   /** The site's options for every fence (`defaults`). */
   readonly defaults: ReturnType<typeof checkedDefaults>;
+  /** The attributes of each group of fences; undefined where the build joins none (`tabs`). */
+  readonly tabs: ReturnType<typeof checkedTabs>;
 
   constructor(options: MarkdownOptions) {
     this.allowed = checkedAllow(options.allow);
     this.defaults = checkedDefaults(options.defaults);
+    this.tabs = checkedTabs(options.tabs);
     this.options = options;
     this.languages = load(options.dir);
     this.base = normaliseBase(options.base);
@@ -455,6 +545,7 @@ export function fencesFor(options: MarkdownOptions): Fences {
     options.script !== false,
     options.allow ?? [],
     options.defaults ?? {},
+    options.tabs ?? false,
   ]);
   let fences = cache.get(key);
   if (!fences) {

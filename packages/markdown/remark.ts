@@ -22,7 +22,15 @@ interface Node {
   children?: Node[];
 }
 
-export type { FenceDefaults, MarkdownOptions } from "./fences.ts";
+export type { FenceDefaults, FenceTabs, MarkdownOptions } from "./fences.ts";
+
+/** The code blocks that follow the node at `i` with nothing between them. */
+function* codeAfter(siblings: readonly Node[], i: number): Generator<Node> {
+  for (const node of siblings.slice(i + 1)) {
+    if (node.type !== "code") return;
+    yield node;
+  }
+}
 
 export function remarkPlaygrounds(options: MarkdownOptions) {
   const fences = new Fences(options);
@@ -30,7 +38,11 @@ export function remarkPlaygrounds(options: MarkdownOptions) {
     const document = fences.document();
     const visit = (node: Node) => {
       node.children?.forEach((child, i) => {
-        const html = child.type === "code" ? document.convert(child) : undefined;
+        const siblings = node.children ?? [];
+        const html =
+          child.type === "code"
+            ? document.convert(child, {}, () => codeAfter(siblings, i))
+            : undefined;
         if (html !== undefined && node.children) node.children[i] = { type: "html", value: html };
         else visit(child);
       });

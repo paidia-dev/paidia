@@ -21,3 +21,11 @@ echo solved
 echo one
 echo two
 ```
+
+```echo playground tab label="Old"
+echo "old"
+```
+
+```echo playground tab id=new label="New"
+echo "new"
+```

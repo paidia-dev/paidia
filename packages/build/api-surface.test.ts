@@ -146,6 +146,7 @@ describe("the baseline of the packages' surface (D150)", () => {
     );
     expect([...names].sort()).toEqual([
       "FenceDefaults",
+      "FenceTabs",
       "MarkdownOptions",
       "default",
       "remarkPlaygrounds",

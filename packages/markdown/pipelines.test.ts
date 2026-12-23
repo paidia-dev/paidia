@@ -10,6 +10,7 @@ import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { satteriPlaygrounds } from "../astro/satteri.ts";
 import { Fences } from "./fences.ts";
 import { playgroundsPlugin } from "./markdown-it.ts";
+import type { MarkdownOptions } from "./fences.ts";
 import { rehypePlaygrounds } from "./rehype.ts";
 import { remarkPlaygrounds } from "./remark.ts";
 
@@ -98,29 +99,37 @@ const elements = (html: string) =>
     ),
   ].map((m) => m[0].trim());
 
-async function viaRemark(options: { dir: string; base: string; script?: boolean }) {
+type Given = Pick<MarkdownOptions, "dir" | "base" | "script" | "tabs">;
+
+async function viaRemark(options: Given, markdown = FIXTURE) {
   const out = await unified()
     .use(remarkParse)
     .use(remarkPlaygrounds, options)
     .use(remarkRehype, { allowDangerousHtml: true })
     .use(rehypeStringify, { allowDangerousHtml: true })
-    .process(FIXTURE);
+    .process(markdown);
   return String(out);
 }
-async function viaRehype(options: { dir: string; base: string; script?: boolean }) {
+async function viaRehype(options: Given, markdown = FIXTURE) {
   const out = await unified()
     .use(remarkParse)
     .use(remarkRehype, { allowDangerousHtml: true })
     .use(rehypePlaygrounds, options)
     .use(rehypeStringify, { allowDangerousHtml: true })
-    .process(FIXTURE);
+    .process(markdown);
   return String(out);
 }
-function viaMarkdownIt(options: { dir: string; base: string; script?: boolean }) {
+function viaMarkdownIt(options: Given, markdown = FIXTURE) {
   const md = new MarkdownIt({ html: true });
   md.use(playgroundsPlugin as never, options);
-  return md.render(FIXTURE);
+  return md.render(markdown);
 }
+const three = async (options: Given, markdown?: string) =>
+  [
+    await viaRemark(options, markdown),
+    await viaRehype(options, markdown),
+    viaMarkdownIt(options, markdown),
+  ] as const;
 
 describe("the three pipelines", () => {
   test("a package with no outputs has no tabs, so its static view keeps no place for them (D190)", async () => {
@@ -156,15 +165,20 @@ describe("the three pipelines", () => {
     md.render("```echo tests\nx\n```", { path: "/site/b.md" });
     expect(said()).toEqual([expect.stringMatching(/^paidia: \/site\/b\.md: .*: tests$/)]);
     const visitor = satteriPlaygrounds(options)();
-    const fileURL = new URL("file:///site/c.md");
-    visitor.code({ lang: "cobol", meta: "hint", value: "x" }, { fileURL, replaceNode() {} });
-    visitor.after(undefined, { fileURL, replaceNode() {} });
+    const context = {
+      fileURL: new URL("file:///site/c.md"),
+      parent: () => undefined,
+      indexOf: () => undefined,
+      replaceNode() {},
+    };
+    visitor.code({ lang: "cobol", meta: "hint", value: "x" }, context);
+    visitor.after(undefined, context);
     expect(said()).toEqual([expect.stringMatching(/^paidia: \/site\/c\.md: .*"cobol"/)]);
   });
 
   test("write the same HTML for one Markdown file", async () => {
     const options = { dir: await playgroundsDir(), base: "/paidia/" };
-    const [a, b, c] = [await viaRemark(options), await viaRehype(options), viaMarkdownIt(options)];
+    const [a, b, c] = await three(options);
     const first = elements(a);
     expect(first).toHaveLength(2);
     expect(elements(b)).toEqual(first);
@@ -239,31 +253,69 @@ describe("a diff fence", () => {
   test("is one element with its signed text, the same in the three pipelines", async () => {
     const dir = await playgroundsDir();
     const markdown = "```echo playground diff\n echo kept\n-echo old\n+echo new\n```\n";
-    const remark = String(
-      await unified()
-        .use(remarkParse)
-        .use(remarkPlaygrounds, { dir, base: "/paidia/" })
-        .use(remarkRehype, { allowDangerousHtml: true })
-        .use(rehypeStringify, { allowDangerousHtml: true })
-        .process(markdown),
-    );
-    const rehype = String(
-      await unified()
-        .use(remarkParse)
-        .use(remarkRehype, { allowDangerousHtml: true })
-        .use(rehypePlaygrounds, { dir, base: "/paidia/" })
-        .use(rehypeStringify, { allowDangerousHtml: true })
-        .process(markdown),
-    );
-    const md = new MarkdownIt({ html: true });
-    md.use(playgroundsPlugin as never, { dir, base: "/paidia/" });
+    const [remark, rehype, markdownIt] = await three({ dir, base: "/paidia/" }, markdown);
     const [el] = elements(remark);
     expect(el).toContain('<paidia-playground language="echo" base="/paidia/" diff>');
     // The `<pre>` keeps the signs; each line is drawn as what it is, the element derives the after text.
     expect(el).toMatch(/<code> <span[^>]*>echo<\/span> kept\n<del class="pg-line-del">-/);
     expect(el).toContain('<ins class="pg-line-ins">+<span class="pg-t-keyword">echo</span> new');
     expect(elements(rehype)).toEqual([el]);
-    expect(elements(md.render(markdown))).toEqual([el]);
+    expect(elements(markdownIt)).toEqual([el]);
+  });
+});
+
+describe("tabs (D196)", () => {
+  const fence = (meta: string, code: string, language = "echo") =>
+    ["```" + `${language} ${meta}`, code, "```", ""].join("\n");
+  /** Two groups with a paragraph between them, the first with a part of its second tab inside. */
+  const markdown = [
+    fence("playground tab", "echo one"),
+    fence("setup", "echo s"),
+    fence('playground tab label="Second"', "echo two", "ech"),
+    "Between.\n",
+    fence("playground tab", "echo three"),
+    fence("playground tab", "echo four"),
+    fence("playground", "echo five"),
+    fence("playground tab", "echo alone"),
+  ].join("\n");
+  const shape = (html: string) =>
+    html.match(/<\/?paidia-tabs[^>]*>|echo<\/span> \w+(?=\n?<\/code>)|<script|Between/g) ?? [];
+
+  test("neighbours with the word become one group, the same in the three pipelines, where the build says so", async () => {
+    const dir = await playgroundsDir();
+    const tabs = { label: "A & B", sync: "language" };
+    const html = await three({ dir, base: "/paidia/", tabs }, markdown);
+    const open = '<paidia-tabs label="A &amp; B" sync="language">';
+    const code = (name: string) => `echo</span> ${name}`;
+    for (const page of html) {
+      expect(shape(page)).toEqual([
+        ...["<script", open, code("one"), code("two"), "</paidia-tabs>", "Between"],
+        ...[open, code("three"), code("four"), "</paidia-tabs>", code("five"), code("alone")],
+      ]);
+      expect(elements(page)).toEqual(elements(html[0]));
+    }
+    const [first, second, , , , alone] = elements(html[0]);
+    // A tab with no label carries its language's name; the word itself reaches no element.
+    expect(first).toContain(
+      '<paidia-playground language="echo" base="/paidia/" data-pg-name="echo">',
+    );
+    expect(second).toContain('label="Second">');
+    expect(second).toContain("<template data-setup>echo s</template>");
+    expect(alone).toContain('<paidia-playground language="echo" base="/paidia/">');
+  });
+
+  test("without the option the word is nothing, and a wrong option is refused", async () => {
+    const dir = await playgroundsDir();
+    for (const page of await three({ dir, base: "/paidia/" }, markdown)) {
+      expect(page).not.toMatch(/paidia-tabs|data-pg-name| tab[ >=]/);
+      expect(elements(page)).toHaveLength(6);
+    }
+    for (const [tabs, problem] of [
+      ["language", "true or an object"],
+      [{ sync: "" }, "tabs.sync"],
+      [{ unstyled: "x" }, "not an option"],
+    ] as const)
+      expect(() => remarkPlaygrounds({ dir, base: "/paidia/", tabs } as never)).toThrow(problem);
   });
 });
 

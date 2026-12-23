@@ -26,17 +26,27 @@ interface MarkdownIt {
   utils: { unescapeAll(text: string): string };
 }
 
-export type { FenceDefaults, MarkdownOptions } from "./fences.ts";
+export type { FenceDefaults, FenceTabs, MarkdownOptions } from "./fences.ts";
 
 export function playgroundsPlugin(md: MarkdownIt, options: MarkdownOptions): void {
   const fences = new Fences(options);
+  const blockOf = (token: Token) => ({
+    lang: md.utils.unescapeAll(token.info).trim(),
+    // The text of a fence ends with a line feed that its code did not have.
+    value: token.content.endsWith("\n") ? token.content.slice(0, -1) : token.content,
+  });
+  /** The fences that follow the token at `index` with nothing between them. */
+  function* fencesAfter(tokens: readonly Token[], index: number) {
+    for (const token of tokens.slice(index + 1)) {
+      if (token.type !== "fence") return;
+      yield blockOf(token);
+    }
+  }
   md.core.ruler.push("paidia", ({ tokens, env }) => {
     const document = fences.document();
-    for (const token of tokens) {
+    for (const [index, token] of tokens.entries()) {
       if (token.type !== "fence") continue;
-      // The text of a fence ends with a line feed that its code did not have.
-      const value = token.content.endsWith("\n") ? token.content.slice(0, -1) : token.content;
-      const html = document.convert({ lang: md.utils.unescapeAll(token.info).trim(), value });
+      const html = document.convert(blockOf(token), {}, () => fencesAfter(tokens, index));
       if (html === undefined) continue;
       token.type = "html_block";
       token.content = html === "" ? "" : `${html}\n`;

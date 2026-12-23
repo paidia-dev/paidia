@@ -29,7 +29,7 @@ interface Node {
   children?: Node[];
 }
 
-export type { FenceDefaults, MarkdownOptions } from "./fences.ts";
+export type { FenceDefaults, FenceTabs, MarkdownOptions } from "./fences.ts";
 
 const textOf = (node: Node): string =>
   node.type === "text" ? (node.value ?? "") : (node.children ?? []).map(textOf).join("");
@@ -53,6 +53,37 @@ const property = (name: string) =>
 const text = (value: unknown): string | undefined =>
   typeof value === "string" ? value : undefined;
 
+/** The code of a `<pre><code>` with a language, and what it carries as `data-pg-*` (`blockExtra`). */
+function blockOf(pre: Node, allowed: readonly string[]) {
+  if (pre.type !== "element" || pre.tagName !== "pre") return undefined;
+  const code = pre.children?.find((c) => c.type === "element" && c.tagName === "code");
+  const lang = code && (languageOf(code) ?? languageOf(pre));
+  if (!code || !lang) return undefined;
+  const given = (name: string) =>
+    text(code.properties?.[property(name)]) ?? text(pre.properties?.[property(name)]);
+  let value = textOf(code);
+  // HTML ends a block's text with a line feed that the fence's code did not have.
+  if (value.endsWith("\n")) value = value.slice(0, -1);
+  return {
+    block: {
+      lang,
+      meta: text(code.data?.meta) ?? text(code.properties?.["dataMeta"]) ?? "",
+      value,
+    },
+    extra: blockExtra(given, allowed),
+  };
+}
+
+/** The code blocks that follow the node at `i` with nothing but white space between them. */
+function* blocksAfter(siblings: readonly Node[], i: number, allowed: readonly string[]) {
+  for (const node of siblings.slice(i + 1)) {
+    if (node.type === "text" && node.value?.trim() === "") continue;
+    const found = blockOf(node, allowed);
+    if (!found) return;
+    yield found.block;
+  }
+}
+
 export function rehypePlaygrounds(options: MarkdownOptions) {
   const fences = new Fences(options);
   return (tree: Node, file?: { path?: string }): void => {
@@ -60,19 +91,12 @@ export function rehypePlaygrounds(options: MarkdownOptions) {
     const visit = (node: Node) => {
       node.children?.forEach((child, i) => {
         if (child.type === "element" && child.tagName === "paidia-playground") return;
-        const code =
-          child.type === "element" && child.tagName === "pre"
-            ? child.children?.find((c) => c.type === "element" && c.tagName === "code")
-            : undefined;
-        const lang = code && (languageOf(code) ?? languageOf(child));
-        if (code && lang && node.children) {
-          const meta = text(code.data?.meta) ?? text(code.properties?.["dataMeta"]) ?? "";
-          const read = (name: string) =>
-            text(code.properties?.[property(name)]) ?? text(child.properties?.[property(name)]);
-          let value = textOf(code);
-          // HTML ends a block's text with a line feed that the fence's code did not have.
-          if (value.endsWith("\n")) value = value.slice(0, -1);
-          const html = document.convert({ lang, meta, value }, blockExtra(read, fences.allowed));
+        const found = blockOf(child, fences.allowed);
+        if (found && node.children) {
+          const siblings = node.children;
+          const html = document.convert(found.block, found.extra, () =>
+            blocksAfter(siblings, i, fences.allowed),
+          );
           if (html !== undefined) {
             node.children[i] = { type: "raw", value: html };
             return;

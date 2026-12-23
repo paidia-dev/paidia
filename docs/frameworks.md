@@ -290,7 +290,10 @@ React):
    pixels among the outputs is written once to `paidia-images/` at the site's root, named by its
    hash, and the copy links to it relative to the page: a policy with an `img-src` needs `'self'` in
    it for the copy, beside the `blob:` of the playground's own images.
-3. With `notes: true` in the integration's options, a fence's flag `notes` is read and its
+3. With `tabs: true` in the integration's options, or `tabs: { label: "Language", sync: "language" }`,
+   neighbouring fences with the word `tab` (` ```my-language playground tab `) are one group under a row of
+   tabs ([fences.md](fences.md#tabs), D196).
+4. With `notes: true` in the integration's options, a fence's flag `notes` is read and its
    notes (a hover, completions, hidden lines, files beside the code) are answered by the package's
    workers when the site builds ([fences.md](fences.md#notes), D96).
 

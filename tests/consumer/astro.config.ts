@@ -12,7 +12,15 @@ const hydration = /<script>([\s\S]*?)<\/script>/.exec(generateHydrationScript())
 if (hydration === undefined) throw new Error("@solidjs/web wrote no hydration script");
 
 export default defineConfig({
-  integrations: [solid(), paidia({ dir, base: "/paidia/", inlineScripts: [hydration] })],
+  integrations: [
+    solid(),
+    paidia({
+      dir,
+      base: "/paidia/",
+      inlineScripts: [hydration],
+      tabs: { label: "Version", sync: "version" },
+    }),
+  ],
   // A strict policy, as a meta element with hashes for Astro's own inline
   // scripts, plus what a page with playgrounds needs (packages/headers'
   // pageAdditions): the frames, the packages' files, and blob: images.

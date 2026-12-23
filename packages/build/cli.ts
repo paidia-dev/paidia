@@ -785,6 +785,12 @@ const PAGES = command({
       description:
         'The options that the fences `fences` reads may give besides the default ones, such as `notes` or `toolbar` (docs/fences.md, "`allow` and `defaults`").',
     },
+    tabs: {
+      type: "string",
+      value: "<label>",
+      description:
+        'Join neighbouring playgrounds whose fences have the word `tab` into one group with a tab for each. <label> says what the reader chooses, such as `Language`, and a choice holds in every group of the site that has the tab (docs/fences.md, "Tabs").',
+    },
     ...REMOTE_OPTIONS,
     remote: {
       ...REMOTE_OPTIONS.remote,
@@ -843,6 +849,7 @@ const PAGES = command({
           ...(values.allow === undefined
             ? {}
             : { allow: values.allow.split(",") as AllowableFenceAttribute[] }),
+          ...(values.tabs === undefined ? {} : { tabs: { label: values.tabs, sync: values.tabs } }),
         },
         ...(timeoutMs === undefined ? {} : { timeoutMs }),
         ...(diagnosticsMs === undefined ? {} : { diagnosticsMs }),

@@ -18,7 +18,18 @@ interface Code {
 }
 interface Context {
   fileURL?: URL | undefined;
+  parent(node: Code): { children: readonly { type: string }[] } | undefined;
+  indexOf(node: Code): number | undefined;
   replaceNode(node: Code, replacement: { type: "html"; value: string }): void;
+}
+
+/** The code blocks that follow `node` with nothing between them. */
+function* codeAfter(node: Code, ctx: Context): Generator<Code> {
+  const siblings = ctx.parent(node)?.children ?? [];
+  for (const next of siblings.slice((ctx.indexOf(node) ?? siblings.length) + 1)) {
+    if (next.type !== "code") return;
+    yield next as unknown as Code;
+  }
 }
 
 export function satteriPlaygrounds(options: MarkdownOptions) {
@@ -28,7 +39,7 @@ export function satteriPlaygrounds(options: MarkdownOptions) {
     return {
       name: "paidia",
       code(node: Code, ctx: Context) {
-        const html = document.convert(node);
+        const html = document.convert(node, {}, () => codeAfter(node, ctx));
         if (html !== undefined) ctx.replaceNode(node, { type: "html", value: html });
       },
       after(_root: unknown, { fileURL }: Context) {
