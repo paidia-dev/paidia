@@ -54,6 +54,15 @@ describe("the variants a site lets run (D160)", () => {
   });
 });
 
+describe("the reader's settings and the time of a run (D191)", () => {
+  it("are two switches of the page, never of a playground", () => {
+    expectTypeOf<ConfigureOptions["rememberSettings"]>().toEqualTypeOf<boolean | undefined>();
+    expectTypeOf<ConfigureOptions["showRunTime"]>().toEqualTypeOf<boolean | undefined>();
+    expectTypeOf<PlaygroundOptions>().not.toHaveProperty("rememberSettings");
+    expectTypeOf<PlaygroundOptions>().not.toHaveProperty("showRunTime");
+  });
+});
+
 describe("wrapped lines (D170)", () => {
   it("are an option, live, and a key of the snapshot; an editor may have no choice", () => {
     expectTypeOf<PlaygroundOptions["wrap"]>().toEqualTypeOf<boolean | undefined>();

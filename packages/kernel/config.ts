@@ -181,6 +181,13 @@ export interface ConfigureOptions {
    */
   defaults?: Defaults;
   /**
+   * `false`: what the reader chose with the `keymap` and `wrap` controls is neither written to
+   * `localStorage` nor read from it (D191). It then holds for the playgrounds of this page alone.
+   */
+  rememberSettings?: boolean;
+  /** `true`: below an output that Run produced stands how long its run took (D191). */
+  showRunTime?: boolean;
+  /**
    * Which of a language's variants run (D160), by the package's id or an alias: `"auto"` (all of
    * them, the default), `"single"` (those that need no threads), `"threads"` (those that do), or
    * indices in its manifest, in its order. It only leaves variants out: one whose requirement does
@@ -321,6 +328,8 @@ interface State {
   readonly frameDocument: FrameDocument | undefined;
   readonly integrity: string | undefined;
   readonly defaults: Readonly<Defaults>;
+  readonly rememberSettings: boolean;
+  readonly showRunTime: boolean;
   /** The variants each language may run, by the name the site gave; it inherits nothing. */
   readonly variants: Readonly<Record<string, VariantOption>>;
   /** The catalogues in the order given. The translation module registers the ones it has not seen. */
@@ -338,6 +347,8 @@ let now: State = Object.freeze({
   frameDocument: undefined,
   integrity: undefined,
   defaults: Object.freeze(own({})),
+  rememberSettings: true,
+  showRunTime: false,
   variants: Object.freeze(own({})),
   messages: Object.freeze([]),
   features: Object.freeze([]),
@@ -682,6 +693,8 @@ export const SECTIONS: Readonly<Record<keyof ConfigureOptions, Section<unknown>>
       defaults: Object.freeze(own({ ...next.defaults, ...Object.fromEntries(set) })),
     };
   }),
+  rememberSettings: section(plain(boolean()), (rememberSettings) => ({ rememberSettings })),
+  showRunTime: section(plain(boolean()), (showRunTime) => ({ showRunTime })),
   variants: section(plain(variantsSchema), (given, next) => ({
     variants: Object.freeze(own({ ...next.variants, ...given })),
   })),
@@ -933,6 +946,10 @@ export interface Settings {
   readonly messages: readonly Readonly<Catalogue>[];
   /** What an element does when the page does not say (D118). */
   readonly defaults: Readonly<Defaults>;
+  /** The reader's settings are kept in `localStorage` (D191). */
+  readonly rememberSettings: boolean;
+  /** How long a run took stands below its output (D191). */
+  readonly showRunTime: boolean;
 }
 
 /** What the page set, as a frozen snapshot: a later `configure` changes the next one, not this. */
@@ -943,6 +960,8 @@ export function settings(): Settings {
     remotes: Object.freeze([...now.remotes.keys()]),
     messages: now.messages,
     defaults: now.defaults,
+    rememberSettings: now.rememberSettings,
+    showRunTime: now.showRunTime,
   });
 }
 
