@@ -1,10 +1,11 @@
 /**
  * A package's worker in a Node.js worker thread, in the world the sandbox
  * frame gives it in a browser (../frame/world.ts): `self`, `postMessage`,
- * message events, its own files and nothing else (no `process` either). No network: `fetch`
- * answers only the package's files, and `XMLHttpRequest`, `WebSocket` and
+ * message events, a `location`, its own files and nothing else (no `process` either). No network:
+ * `fetch` answers only the package's files, and `XMLHttpRequest`, `WebSocket` and
  * `EventSource` are taken away. A request the world refused is reported to
- * the kit, which fails the package on it.
+ * the kit, which fails the package on it. An error or a rejection that nothing catches is an event
+ * the worker may take, as in a browser; one it leaves is reported, and ends the worker.
  *
  * workerData: { dir, files: string[], parts: { [file]: its parts' paths },
  * encodings: { [file]: how it is stored }, entry, module }.
@@ -31,11 +32,19 @@ if (!port) throw new Error("node-worker.ts runs as a worker thread");
 const scope = globalThis as unknown as WorldScope & Record<string, unknown>;
 scope["self"] = globalThis;
 for (const name of ["XMLHttpRequest", "WebSocket", "EventSource"]) delete scope[name];
+// What a worker of the frame lacks in Chromium, where it is no secure context (D161).
+for (const name of ["subtle", "randomUUID"]) Reflect.deleteProperty(Crypto.prototype, name);
+// As in a browser: a loader looks for its directory there, and finds none.
+Object.defineProperty(globalThis, "location", {
+  value: new URL("blob:null/worker"),
+  configurable: true,
+});
 // A browser worker has no `process`: a loader that finds one takes Node's
 // file system, not the world's `fetch`, and so is not tested as it runs there.
 // Code that must work differently under Node (it cannot import a blob: URL)
 // gets Node's modules from `self.playground.node` instead.
-const getBuiltinModule = process.getBuiltinModule.bind(process);
+const node = process;
+const getBuiltinModule = node.getBuiltinModule.bind(node);
 Object.defineProperty(globalThis, "process", { value: undefined, configurable: true });
 
 const target = new EventTarget();
@@ -46,6 +55,32 @@ scope.removeEventListener = target.removeEventListener.bind(
 scope["dispatchEvent"] = target.dispatchEvent.bind(target);
 scope["postMessage"] = (message: unknown) => port.postMessage({ type: "message", message });
 scope["close"] = () => port.postMessage({ type: "closed" });
+
+const reason = (error: unknown) =>
+  error instanceof Error ? (error.stack ?? error.message) : String(error);
+/** Tells the worker of an error nothing caught; one it does not take ends it. */
+const uncaught = (type: string, error: unknown, more: object) => {
+  const event = Object.assign(new Event(type, { cancelable: true }), more);
+  if (target.dispatchEvent(event)) port.postMessage({ type: "failed", message: reason(error) });
+};
+node.on("uncaughtException", (error) =>
+  uncaught("error", error, { error, message: String(error) }),
+);
+node.on("unhandledRejection", (error, promise) =>
+  uncaught("unhandledrejection", error, { reason: error, promise }),
+);
+
+// Node.js 24 may abort as a whole when a worker ends while it compiles from a stream.
+const whole = async (source: Response | PromiseLike<Response>) => {
+  const response = await source;
+  const type = response.headers.get("content-type");
+  if (type !== "application/wasm") throw new TypeError(`a WebAssembly response of type ${type}`);
+  return response.arrayBuffer();
+};
+WebAssembly.compileStreaming = async (source, options) =>
+  WebAssembly.compile(await whole(source), options);
+WebAssembly.instantiateStreaming = async (source, imports, options) =>
+  WebAssembly.instantiate(await whole(source), imports, options);
 
 const blobs = new Map<string, Blob>();
 for (const path of files) {
@@ -82,8 +117,5 @@ try {
   await started();
   port.postMessage({ type: "ready" });
 } catch (error) {
-  port.postMessage({
-    type: "unavailable",
-    message: error instanceof Error ? (error.stack ?? error.message) : String(error),
-  });
+  port.postMessage({ type: "unavailable", message: reason(error) });
 }

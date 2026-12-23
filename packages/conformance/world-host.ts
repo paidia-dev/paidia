@@ -125,7 +125,12 @@ export async function runWorld(dir: string, workerId: string, io: WorldIo): Prom
   });
   for (const message of pending.splice(0)) up.channel.send(message);
 
-  const status = await Promise.race([stdinEnded, up.exited.then(() => 0)]);
+  const failed = up.exited.then((why) => {
+    if (why === undefined) return 0;
+    say(why);
+    return 1;
+  });
+  const status = await Promise.race([stdinEnded, failed]);
   for (const what of up.refused) say(`refused: ${what}`);
   await up.terminate();
   io.stdin.pause();

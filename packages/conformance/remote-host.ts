@@ -77,8 +77,8 @@ export function startRemoteWorker(
   const queued: number[] = [];
   let closedWith: { code: number; reason: string } | undefined;
   let endedNow: () => void = () => {};
-  const exited = new Promise<void>((resolve) => {
-    endedNow = resolve;
+  const exited = new Promise<undefined>((resolve) => {
+    endedNow = () => resolve(undefined);
   });
   const waiting: string[] = [];
   const ready = new Promise<void>((resolve, reject) => {

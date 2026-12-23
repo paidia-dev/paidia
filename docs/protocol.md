@@ -209,6 +209,8 @@ The frame's origin is opaque, and its policy allows no request.
   `credentials: "omit"` and no referrer; `XMLHttpRequest`, `WebSocket` and `EventSource` reach
   the listed origins too. Code from a link never gets the list. A package works without it.
 - **No storage.** IndexedDB, caches and cookies are unavailable.
+- **No secure context.** In Chromium the worker has no `crypto.subtle` and no `crypto.randomUUID`. The
+  conformance kit's world has neither.
 - **Your files.** Before your entry runs, the frame's bootstrap installs:
   - `fetch(path)` for any path in your variant's `files`, relative to the package's root
     (`fetch("stdlib/prims.cmi")`). WebAssembly is served as `application/wasm`, so
@@ -249,8 +251,8 @@ The frame's origin is opaque, and its policy allows no request.
   failures restart the worker (§4.4). An error in a callback, or a rejection, that nothing catches
   is no failure if your listener for its event (`error`, `unhandledrejection`) calls
   `event.preventDefault()`: a runtime for JavaScript prints the program's error there and goes on.
-  Only a browser has these events. Under the conformance kit, and on a remote that runs your worker
-  in Node.js (§3.2), such an error or rejection always ends the worker.
+  The conformance kit, and a remote that runs your worker in Node.js (§3.2), send the same events, to
+  listeners alone, not to `self.onerror`.
 
 You need no library for this. In TypeScript, `serve({ … })` gives you the loop
 (the npm package `@paidia/worker`, `packages/worker` here). It handles each method by the

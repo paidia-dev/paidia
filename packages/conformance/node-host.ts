@@ -12,8 +12,8 @@ export interface NodeWorker {
   channel: Channel;
   /** Resolves once the entry has run; rejects if it threw (the variant is unavailable). */
   ready: Promise<void>;
-  /** Resolves when the worker ended: it called `close()`, or its thread exited. */
-  exited: Promise<void>;
+  /** Resolves when the worker ended: it called `close()`, or its thread exited. With why, if it failed. */
+  exited: Promise<string | undefined>;
   /** What the worker tried to reach outside its files. */
   refused: string[];
   /** Strings that were not posted as strings (dropped, as the frame drops them). */
@@ -54,8 +54,8 @@ export function startNodeWorker(dir: string, variant: Variant): NodeWorker {
   };
   const refused: string[] = [];
   const state = { dropped: 0 };
-  let ended: () => void = () => {};
-  const exited = new Promise<void>((resolve) => {
+  let ended: (why?: string) => void = () => {};
+  const exited = new Promise<string | undefined>((resolve) => {
     ended = resolve;
   });
   const ready = new Promise<void>((resolve, reject) => {
@@ -76,6 +76,12 @@ export function startNodeWorker(dir: string, variant: Variant): NodeWorker {
           break;
         case "unavailable":
           reject(new Error(String(data.message)));
+          break;
+        case "failed":
+          // As a host does: a worker that failed is ended.
+          ended(String(data.message));
+          reject(new Error(String(data.message)));
+          void worker.terminate();
           break;
       }
     });
@@ -135,8 +141,8 @@ export function nodeLauncher(dir: string, manifest: Manifest): NodeLauncher {
         channel: worker.channel,
         ready: worker.ready,
         onFailed: (handler) =>
-          void worker.exited.then(() => {
-            if (!stopped) handler("the worker ended");
+          void worker.exited.then((why = "the worker ended") => {
+            if (!stopped) handler(why);
           }),
         refused: worker.refused,
         stop: () => {

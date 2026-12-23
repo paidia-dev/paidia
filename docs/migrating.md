@@ -1,11 +1,12 @@
 # Migrating
 
-## `print` and `emit` after the end of a run (D186)
+## A worker after the end of a run, and under Node.js (D186)
 
 | Before | Now | `sed` |
 |---|---|---|
 | `ctx.emit()` and `ctx.print()` of `serve()` threw once the host had cancelled the run | they give `false` once the run is over, and never throw. A worker that relied on the error to end its program reads the value: `if (!ctx.print("stdout", text)) throw new Error("the run is over")`, or `EPIPE` from the system call that writes. Between two parts of the work, `ctx.signal.throwIfAborted()` | none |
 | `ctx.step()` threw once the host had cancelled the run | it does nothing then | none: `ctx.signal.throwIfAborted()` before it |
+| under `paidia check` and on a remote a worker had `crypto.subtle` and `crypto.randomUUID`, and no `location` | it has neither, as in Chromium's sandboxed frame, and a `location` (`blob:null/worker`): bring a hash function with the package, and set no `location` of your own | none |
 
 ## The language server comes with the editor (D178)
 
