@@ -9,6 +9,11 @@ describe("probes", () => {
     expect(missingProbes(PROBES.filter((p) => p !== "jspi"))).toEqual([]);
   });
 
+  it("asks for the string builtins, which an engine without them takes for any import (D190)", () => {
+    const older = { validate: (b: BufferSource) => WebAssembly.validate(b) };
+    expect(missingProbes(["js-string", "simd"], { WebAssembly: older })).toEqual(["js-string"]);
+  });
+
   it("finds everything missing without WebAssembly", () => {
     expect(missingProbes(["gc", "simd"], {})).toEqual(["gc", "simd"]);
   });

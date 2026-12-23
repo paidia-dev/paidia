@@ -531,7 +531,7 @@ export async function checkPackage(dir: string, options: KitOptions = {}): Promi
     for (const example of manifest.examples) {
       const text = await readFile(join(dir, example.path), "utf8");
       examples.push(text);
-      highlighter.tokenize((grammar as Grammar).name, text);
+      highlighter.tokenize(manifest.grammar.scopeName, text);
     }
     note("grammar in the JavaScript regex engine", true);
     // A compiled form is the same grammar to a page: the same tokens on the examples and the

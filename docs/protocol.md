@@ -129,7 +129,7 @@ added without a new version.
 - **`variants`** are tried in order. A site may leave some out (docs/sites.md, "Which variant
   runs"), and what follows holds for the rest. The host takes the first whose `requires` all hold and
   whose `probes` (WebAssembly features: `gc`, `exceptions`, `exnref`, `tail-calls`, `jspi`,
-  `simd`, `memory64`, `multi-memory`) all validate in the reader's browser. A requirement is
+  `simd`, `memory64`, `multi-memory`, `js-string` for JavaScript's string builtins) all validate in the reader's browser. A requirement is
   judged once, when the engine first starts, by feature and never by the browser's name; a
   variant whose requirement does not hold is never tried. When no variant's probes pass, the last
   whose requirements hold is tried. If that variant then fails to start, the host takes the next

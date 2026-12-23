@@ -54,6 +54,7 @@ export const PROBES = [
   "simd",
   "memory64",
   "multi-memory",
+  "js-string",
 ] as const;
 export type Probe = (typeof PROBES)[number];
 

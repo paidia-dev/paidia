@@ -39,7 +39,7 @@ by hand: no test asks again, so a later build may differ.
 
 | Feature | Chromium | Firefox | WebKit | If missing |
 |---|---|---|---|---|
-| WebAssembly probes: `gc`, `exceptions`, `exnref`, `tail-calls`, `simd`, `memory64`, `multi-memory` | pass | pass | pass | the variant that names it is skipped |
+| WebAssembly probes: `gc`, `exceptions`, `exnref`, `tail-calls`, `simd`, `memory64`, `multi-memory`, `js-string` | pass | pass | pass | the variant that names it is skipped |
 | JSPI (`WebAssembly.Suspending`), the `jspi` probe | present | present | present | the variant that names it is skipped |
 | `SharedArrayBuffer` without cross-origin isolation | absent | absent | absent | a variant that needs threads is skipped, unless its frame is isolated ([sandbox.md](sandbox.md#threads)) |
 | `:state()` in selectors (the static view, parts' states) | yes | yes | yes | the static view does not hand over to the element's own styling |

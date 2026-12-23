@@ -29,9 +29,20 @@ export const PROBE_MODULES: Record<Exclude<Probe, "jspi">, string> = {
   memory64: "AGFzbQEAAAAFAwEEAQ==",
   /** `(memory 1) (memory 1)`. */
   "multi-memory": "AGFzbQEAAAAFBQIAAQAB",
+  /**
+   * `(import "wasm:js-string" "length" (func))`: a wrong type for the builtin. Valid as an import like
+   * any other, and invalid where the engine knows the builtins it is asked with (`BUILTINS`).
+   */
+  "js-string": "AGFzbQEAAAABBAFgAAACGQEOd2FzbTpqcy1zdHJpbmcGbGVuZ3RoAAA=",
 };
 
-type Wasm = Pick<typeof WebAssembly, "validate"> & { Suspending?: unknown };
+/** JavaScript's string functions as WebAssembly imports; an engine without them ignores the option. */
+const BUILTINS = { builtins: ["js-string"] };
+
+interface Wasm {
+  validate(bytes: BufferSource, options?: typeof BUILTINS): boolean;
+  Suspending?: unknown;
+}
 
 /** The probes this WebAssembly (`scope`'s) fails, in the order asked; all of them without WebAssembly. */
 export function missingProbes(
@@ -43,7 +54,8 @@ export function missingProbes(
   return probes.filter((probe) => {
     if (probe === "jspi") return typeof wasm.Suspending !== "function";
     try {
-      return !wasm.validate(bytes(PROBE_MODULES[probe]));
+      const module = bytes(PROBE_MODULES[probe]);
+      return probe === "js-string" ? wasm.validate(module, BUILTINS) : !wasm.validate(module);
     } catch {
       return true;
     }
