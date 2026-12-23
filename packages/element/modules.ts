@@ -190,6 +190,15 @@ export const MODULES = {
     entry: "view/items/rare.ts",
     reach: "page",
   },
+  "view-formula": {
+    holds:
+      "the view of a formula item (D194): the reader of its MathML, a closed list of elements and attributes, and the elements made from it",
+    by: ["a formula item"],
+    loads: "item",
+    needs: ["item-host"],
+    entry: "view/items/view-formula.ts",
+    reach: "page",
+  },
   "view-long-table": {
     holds:
       "what a table of more than 100 rows has beside them (D194): its pages and their buttons, the heads that sort",

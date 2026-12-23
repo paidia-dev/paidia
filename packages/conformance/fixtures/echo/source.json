@@ -48,7 +48,8 @@
         "text/plain",
         "text/x-ansi",
         "image/png",
-        "application/vnd.playground.file+json"
+        "application/vnd.playground.file+json",
+        "application/mathml+xml"
       ],
       "takes": [
         "stdin",

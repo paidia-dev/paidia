@@ -315,7 +315,7 @@ describe.concurrent("the conformance kit", () => {
     );
   });
 
-  it("fails a file whose name a host would clean (D194)", async () => {
+  it("fails a file whose name a host would clean, and a formula it would refuse (D194)", async () => {
     const file = { name: "out/world.txt", base64: "" };
     const dir = await echo((s) =>
       s.replace(
@@ -325,6 +325,16 @@ describe.concurrent("the conformance kit", () => {
     );
     expect(report(await checkPackage(dir, options))).toMatch(
       /FAIL server:js: run on world: .*file\+json has the name "out\/world\.txt": a host saves it as "world\.txt"/,
+    );
+    const formula = { mathml: "<math><mi>x</mi><maction/></math>", alt: "x" };
+    const refused = await echo((s) =>
+      s.replace(
+        'kind: "text/plain", data: greeting',
+        `kind: "application/mathml+xml", data: ${JSON.stringify(formula)}`,
+      ),
+    );
+    expect(report(await checkPackage(refused, options))).toMatch(
+      /FAIL server:js: run on world: .*mathml\+xml is drawn as its words, not as a formula: <maction> is not taken/,
     );
   });
 

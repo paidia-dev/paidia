@@ -514,6 +514,11 @@
   .pg-static-output .pg-item-image[width] {
     height: auto;
   }
+  .pg-static-output .pg-item-formula {
+    overflow: auto hidden;
+    padding-block: var(--pg-space-1, var(--pgd-space-1));
+    white-space: normal;
+  }
   /* As tall as the row the pane draws, with its buttons. */
   .pg-static-output .pg-table-bar {
     box-sizing: border-box;

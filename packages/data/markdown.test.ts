@@ -47,6 +47,7 @@ describe("items as Markdown (D65)", () => {
         { kind: "image/png", data: { base64: "iVBORw0KGgo=", alt: "f *rises*\nto 3" } },
         { kind: "image/webp", data: { base64: "UklGRgAAAABXRUJQ", alt: "" } },
         { kind: `${KIND}file+json`, data: { name: "out/a_b.csv", base64: "" } },
+        { kind: "application/mathml+xml", data: { mathml: "<math/>", alt: "x_1 squared" } },
       ]),
     ).toBe(
       [
@@ -61,6 +62,7 @@ describe("items as Markdown (D65)", () => {
         "*(an image: f \\*rises\\* to 3)*",
         "*(an image)*",
         "*(a file: a\\_b.csv)*",
+        "x\\_1 squared",
       ].join("\n\n"),
     );
   });

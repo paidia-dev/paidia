@@ -9,7 +9,8 @@
  * own kinds, draw nothing; a graph and goals draw as the text `itemsToText` gives (a goal's
  * tags as nothing). An image of pixels (D168) is an `<img>` of the file the caller wrote for it
  * (`imageUrl`), and its `alt` as text without one: the address is the caller's, never the item's.
- * A file (D194) is its name: the page that draws the item saves it.
+ * A file (D194) is its name: the page that draws the item saves it. A formula is MathML written from
+ * the tree that `formula.ts` reads, or its words.
  * Item data is never put in markup: every string is escaped, and the classes
  * and attribute values the data would reach are cut to `[A-Za-z0-9_-]`.
  * The result is for an element's light DOM, and for a `<div>` of a page.
@@ -26,8 +27,10 @@ import {
 } from "../protocol/outputs.ts";
 import type { LineMark, WordMark } from "./fence.ts";
 import { fileName } from "./file-name.ts";
+import { type FormulaNode, planFormulas } from "./formula.ts";
 import { type ImageKind, type ImagePlan, planImages } from "./images.ts";
 import { PAGE_ROWS } from "./long-table.ts";
+import { oneLine } from "./one-line.ts";
 
 /** `&`, `<` and `>` as entities: for text between tags. */
 export const escapeText = (text: string): string =>
@@ -222,8 +225,21 @@ function treeHtml(node: Tree, depth: number): string {
     .join("")}</ul></details></li>`;
 }
 
+/** A formula from its tree (D194): its names and attributes are the lists' own, the rest is escaped. */
+const formulaHtml = ({ name, attributes, children }: FormulaNode, words = ""): string =>
+  `<${name}${attributes.map(([key, value]) => ` ${key}="${escapeAttribute(value)}"`).join("")}${
+    words && ` aria-label="${escapeAttribute(words)}"`
+  }>${children
+    .map((child) => (typeof child === "string" ? escapeText(child) : formulaHtml(child)))
+    .join("")}</${name}>`;
+
 /** One checked item as HTML ("" for a kind not drawn). */
-function itemHtml(item: Item, options: ItemsHtmlOptions, plan: ImagePlan | undefined): string {
+function itemHtml(
+  item: Item,
+  options: ItemsHtmlOptions,
+  plan: ImagePlan | undefined,
+  formula: FormulaNode | string | undefined,
+): string {
   const words = { ...ENGLISH, ...options.words };
   switch (item.kind) {
     case "text/plain":
@@ -307,6 +323,12 @@ function itemHtml(item: Item, options: ItemsHtmlOptions, plan: ImagePlan | undef
       const box = width === undefined || height === undefined ? plan.size : { width, height };
       return `<img class="pg-item pg-item-image" src="${escapeAttribute(src)}" alt="${escapeAttribute(alt)}" width="${box.width}" height="${box.height}">`;
     }
+    case "application/mathml+xml": {
+      const { alt } = item.data as KindData<"application/mathml+xml">;
+      return `<div class="pg-item pg-item-formula">${
+        typeof formula === "object" ? formulaHtml(formula, oneLine(alt)) : escapeText(alt)
+      }</div>`;
+    }
     case "application/vnd.playground.file+json": {
       const { name } = item.data as KindData<"application/vnd.playground.file+json">;
       return `<p class="pg-item pg-item-file"><bdi>${escapeText(fileName(name))}</bdi></p>`;
@@ -336,5 +358,8 @@ export function itemsToHtml(items: readonly unknown[], options: ItemsHtmlOptions
   }
   const shown = applyItems([], checked);
   const images = planImages(shown);
-  return shown.map((item) => itemHtml(item, options, images.get(item))).join("");
+  const formulas = planFormulas(shown);
+  return shown
+    .map((item) => itemHtml(item, options, images.get(item), formulas.get(item)))
+    .join("");
 }

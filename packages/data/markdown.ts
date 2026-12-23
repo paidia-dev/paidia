@@ -15,6 +15,7 @@
  *   verdicts          a list: ✓ or ✗, name, message
  *   PNG, JPEG, WebP   a line with its text alternative (never the image: it has no address)
  *   file              a line with its name (never its content)
+ *   formula           its words
  *   SVG, HTML, others a line naming the kind (no markup is copied)
  */
 import type { Diagnostic, Item, KindData, Tree } from "../protocol/outputs.ts";
@@ -105,6 +106,8 @@ function one(item: Item): string {
       const { alt } = item.data as KindData<ImageKind>;
       return alt.trim() === "" ? "*(an image)*" : `*(an image: ${inline(alt)})*`;
     }
+    case "application/mathml+xml":
+      return inline((item.data as KindData<"application/mathml+xml">).alt);
     case "application/vnd.playground.file+json": {
       const { name } = item.data as KindData<"application/vnd.playground.file+json">;
       return `*(a file: ${inline(fileName(name))})*`;

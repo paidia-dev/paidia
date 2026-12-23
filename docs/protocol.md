@@ -1077,6 +1077,7 @@ block of its own.
 | `application/vnd.playground.goals+json` | `{ goals: { name?, hypotheses: { names: string[], type: { text, tags? } }[], conclusion: { text, tags? } }[] }` | the goals of a proof: hypotheses over a conclusion, each text with its tags (below), and the goal's name as text above them where the checker gives one (a case of an induction). At most 200 goals, 1000 hypotheses each, 64 names each, a goal's name of 1 to 256 characters (`MAX_GOALS`, `MAX_HYPOTHESES`, `MAX_HYPOTHESIS_NAMES`, `MAX_HYPOTHESIS_NAME_LENGTH` and `MAX_GOAL_NAME_LENGTH` in `@paidia/protocol`). |
 | `image/svg+xml` | `string` | an image; its scripts never run. A `<title>` that is a child of the root is its text alternative, at most 300 characters of the first 65,536 of the file. `var(--pg-<name>)` (with an optional fallback) and `currentColor` take the page's values, so `fill="var(--pg-fg)"` follows the site's theme. Tokens: `fg`, `bg`, `muted`, `border`, `code-bg`, `accent`, `error`, `warning`, `ok`, `info`, `token-*`, `ansi-0`–`ansi-15`. |
 | `image/png`, `image/jpeg`, `image/webp` | `{ base64, alt, width?, height? }` | an image of pixels (below) |
+| `application/mathml+xml` | `{ mathml, alt }` | a formula (below) |
 | `application/vnd.playground.file+json` | `{ name, base64 }` | a file the reader can save (below) |
 | `text/html` | `string` | only through a renderer you declare (§5.4) |
 | `application/vnd.<package>.<name>+json` (at most 128 characters, `MAX_VENDOR_KIND_LENGTH`) | anything | only through a renderer you declare (§5.4) |
@@ -1112,6 +1113,29 @@ type beside it. A host cleans the name: it takes the last part of a path, drops 
 and invisible characters, replaces what a file system refuses, and cuts at 80 characters. The
 conformance kit reports a name that a host would change.
 
+**Formulas (D194).** `mathml` is one `<math>` in MathML Core, well-formed XML of at most 65,536
+characters (`MAX_FORMULA_LENGTH`), its elements at most 48 deep; a page draws at most 131,072
+characters of formulas in one output, and the words of any other. `alt`, required, is the formula in
+words or as its source (`x^2 + 1`): it names the formula to a screen reader and is its form in a
+copy as text. The host draws the formula on a line of its own, whatever `display` says;
+`displaystyle="true"` draws its sums and fractions large. It takes these elements:
+
+`math`, `mrow`, `mi`, `mn`, `mo`, `ms`, `mtext`, `mspace`, `mfrac`, `msqrt`, `mroot`, `mstyle`,
+`merror`, `mpadded`, `mphantom`, `msub`, `msup`, `msubsup`, `munder`, `mover`, `munderover`,
+`mmultiscripts`, `mprescripts`, `mtable`, `mtr`, `mtd`; of `semantics` the first child, and no
+`annotation`.
+
+With an XML prefix or without; of references, XML's own, by number, and the names of the invisible
+operators (`&ApplyFunction;`, `&InvisibleTimes;`, `&InvisibleComma;`, `&nbsp;`). **Any other
+element, `maction` and `mglyph` too, and what is not well-formed refuses the whole formula:** the
+host shows `alt` in its place, and the conformance kit reports it. The attributes it takes are those
+of MathML Core that lay out: `dir`, `displaystyle` and `scriptlevel` on any element, and
+`mathvariant`, the operators' (`form`, `lspace`, `rspace`, `minsize`, `maxsize`, `stretchy`,
+`symmetric`, `largeop`, `movablelimits`), `width`, `height`, `depth`, `voffset`, `linethickness`,
+`accent`, `accentunder`, `columnspan` and `rowspan` where they belong. A length is a number below
+1000 with its unit. The host leaves out any other: a link, a style, a class, a colour, a size of
+text.
+
 **Tags (D95).** `tags` on a `text/plain` or code item, and on each text of a goal, mark spans
 of that text the reader can point at, whose detail `playground/inspect` gives (§5.2.1):
 `{ id, from, to }`, UTF-16 offsets into the text, `to` past `from`, `id` at most 256 characters.
@@ -1129,6 +1153,7 @@ search. The items' ops are applied first. Then:
 | `text/x-ansi` | its text without escapes, as given |
 | code | its text as a block of its own: a line break ends it |
 | table | tab-separated rows, the columns first |
+| formula | its `alt`, as a line |
 | tree | one label a line, indented two spaces a level |
 | graph | `a -> b label` for each edge (the first line of the nodes' labels, or ids; the edge's label on one line), then the label of each node that no edge touches or whose label has several lines |
 | verdicts | `ok name` and `FAIL name: message` |
@@ -1306,6 +1331,7 @@ none. Each later addition adds its row.
 | a jail's process count | `remote.json` `workers[].limits.pids?` (§8.2) | declared | gives the jail its default count | states none: the jail gets the remote's default |
 | a page for a diagnostic's code | `codeDescription?: { href }` of a diagnostic, in `publishDiagnostics` and the diagnostics kind (§5.3) | LSP's capability `publishDiagnostics.codeDescriptionSupport`; in the kind, declared | shows the diagnostic without it | sends none |
 | images of pixels | the kinds `image/png`, `image/jpeg` and `image/webp` (§5.3) | the kinds by `kinds` (§4.1) | lists none of them, so is sent none; refuses the manifest of a package that names one in an output's `kinds`, as any kind it does not know | sends none |
+| formulas | the kind `application/mathml+xml` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | files for the reader | the kind `application/vnd.playground.file+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | places of a table's rows | `ranges?` of the table kind (§5.3) | declared | shows the table without links | sends none |
 | a library's text | LSP's `workspace/textDocumentContent`, host to worker, for a definition's URI (§4.1.1) | LSP's server capability `workspace.textDocumentContent.schemes` | asks for none: a definition in a library does nothing | names no scheme, is not asked |

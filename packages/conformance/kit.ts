@@ -45,6 +45,7 @@ import { dirname, join, relative } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { decodeBlob } from "../data/encoding.ts";
 import { fileName } from "../data/file-name.ts";
+import { parseFormula } from "../data/formula.ts";
 import { translate } from "../core/highlight-translate.ts";
 import { type Grammar, Highlighter } from "../core/highlight.ts";
 import { sampleText, verifyCompiled } from "../build/grammar-compile.ts";
@@ -316,7 +317,8 @@ function scopesOf(node: unknown, found = new Set<string>()): Set<string> {
 
 /**
  * What a host makes of an item that its author does not expect (docs/protocol.md §5.3), in words: an
- * address beside an image's file, which it ignores; a file's name, which it cleans.
+ * address beside an image's file, which it ignores; a file's name, which it cleans; a formula it
+ * refuses.
  */
 function itemMistake(item: Item): string | undefined {
   if (["image/png", "image/jpeg", "image/webp"].includes(item.kind)) {
@@ -328,6 +330,10 @@ function itemMistake(item: Item): string | undefined {
     const saved = fileName(name);
     if (saved !== name)
       return `has the name ${JSON.stringify(name)}: a host saves it as ${JSON.stringify(saved)}`;
+  }
+  if (item.kind === "application/mathml+xml") {
+    const formula = parseFormula((item.data as KindData<typeof item.kind>).mathml);
+    if (typeof formula === "string") return `is drawn as its words, not as a formula: ${formula}`;
   }
   return undefined;
 }

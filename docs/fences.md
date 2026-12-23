@@ -332,14 +332,15 @@ are what the fences of these names give.
 Pure: no DOM, no files and no Node API, so it needs neither a browser nor Node. The tests run it
 under Node only; Deno, Bun and edge runtimes are untested. `itemsToHtml(items)` draws text, ANSI,
 code, tables, diagnostics, verdicts and trees as escaped text in fixed tags, with no `style`
-attribute, and a file as its name (the playground that takes the copy over has the button). Of a
-table of more than 100 rows it draws the first 100, below a line that says how many there are
-(`words.tableRows`); `text/html`, SVG and a package's own kinds draw nothing (a renderer frame draws
-them), and a graph draws as text. An image of pixels (PNG, JPEG, WebP) draws its `alt` as text, or
-an `<img>` if the option `imageUrl(image)` gives a URL: write the image (its `kind`, and `base64`,
-the file) as a file of the site, and return where. `paidia pages` does so, in `paidia-images/`
-at the site's root. An image too large for a playground to draw is its `alt`, with
-`words.imageTooLarge` under it if you give that sentence.
+attribute, a formula as MathML of a closed list (its `alt` where it is refused), and a file as its
+name (the playground that takes the copy over has the button). Of a table of more than 100 rows it
+draws the first 100, below a line that says how many there are (`words.tableRows`); `text/html`, SVG
+and a package's own kinds draw nothing (a renderer frame draws them), and a graph draws as text. An
+image of pixels (PNG, JPEG, WebP) draws its `alt` as text, or an `<img>` if the option
+`imageUrl(image)` gives a URL: write the image (its `kind`, and `base64`, the file) as a file of the
+site, and return where. `paidia pages` does so, in `paidia-images/` at the site's root. An
+image too large for a playground to draw is its `alt`, with `words.imageTooLarge` under it if you
+give that sentence.
 
 ## The names of `@paidia/core/data`
 

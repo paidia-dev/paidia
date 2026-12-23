@@ -1,0 +1,12 @@
+/*
+ * A formula item (docs/plan.md D194): adopted with its view's chunk, after `playground.css` and in its
+ * cascade layer. A wide one scrolls in its own box, and nothing of it is drawn outside. The static copy
+ * has the same box (`static.css`).
+ */
+@layer paidia {
+  .pg-item-formula {
+    overflow: auto hidden;
+    padding-block: var(--pg-space-1, var(--pgd-space-1));
+    white-space: normal;
+  }
+}

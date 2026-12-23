@@ -112,6 +112,21 @@ describe("itemsToHtml", () => {
     expect(itemsToHtml([table(100)])).toMatch(/^<table /);
   });
 
+  test("a formula is written from its tree, and one that is refused is its words (D194)", () => {
+    const formula = (mathml: string) =>
+      itemsToHtml([{ kind: "application/mathml+xml", data: { mathml, alt: 'x < "2"' } }]);
+    expect(
+      formula(
+        '<math class="a"><mi>x</mi><mo form="infix">&lt;</mo><mtext>&quot;2&quot;</mtext></math>',
+      ),
+    ).toBe(
+      '<div class="pg-item pg-item-formula"><math aria-label="x &lt; &quot;2&quot;"><mi>x</mi><mo form="infix">&lt;</mo><mtext>"2"</mtext></math></div>',
+    );
+    expect(formula("<math><mtext><img/></mtext></math>")).toBe(
+      '<div class="pg-item pg-item-formula">x &lt; "2"</div>',
+    );
+  });
+
   test("a verdict, a problem and the error stream are told in the words of the page's language", () => {
     const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } };
     const html = itemsToHtml(

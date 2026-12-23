@@ -216,6 +216,7 @@ const itemParts = (): Member[] => [
   m("item-ansi", "", "Text with terminal colours."),
   m("item-code", "", "A highlighted code item."),
   m("item-tree", "", "A tree."),
+  m("item-formula", "", "A formula (MathML)."),
   m("item-table", "", "A table."),
   m(
     "table-pages",

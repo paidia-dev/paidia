@@ -28,8 +28,10 @@ With nothing set, a program runs like this, in Chromium, Firefox and WebKit:
 - **Until it is stopped.** Stop ends a run at once, and its worker a second later if the worker did not
   end the run itself. In Chromium a worker that computes goes on for 2 s after that, and for 2 s more for
   each worker that a worker of it made.
-- **With every message checked.** Both sides validate what the other sends, and output is
-  text, never markup. Renderers and `text/html` output run in a sandboxed frame of their own.
+- **With every message checked.** Both sides validate what the other sends, and output is text,
+  never markup. A formula's MathML is read into a closed list of elements that hold text and lay it
+  out, with no link, style or handler (D194). Renderers and `text/html` output run in a sandboxed
+  frame of their own.
 - **With no browser feature.** Frame documents are served with a `Permissions-Policy` that
   denies each feature every tested browser knows (camera, microphone, geolocation, `sync-xhr`,
   payment and the rest; `DENY_ALL_FEATURES`). A host that sends no headers (docs/hosts.md) loses this header and

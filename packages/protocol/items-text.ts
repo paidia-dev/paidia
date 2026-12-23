@@ -25,6 +25,8 @@ function printed(item: Item): string {
         .join("");
     case "application/vnd.playground.code+json":
       return line((item.data as KindData<"application/vnd.playground.code+json">).text);
+    case "application/mathml+xml":
+      return line((item.data as KindData<"application/mathml+xml">).alt);
     case "application/vnd.playground.table+json": {
       const { columns, rows } = item.data as KindData<"application/vnd.playground.table+json">;
       const cell = (c: unknown) => (c === null ? "" : String(c));

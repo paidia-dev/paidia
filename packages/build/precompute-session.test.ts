@@ -266,7 +266,11 @@ describe("the cells of a session, computed at build time", () => {
       parts: [
         { id: "text", title: "Text", kinds: ["text/plain", "text/x-ansi"] },
         { id: "pictures", title: "Pictures", kinds: ["image/png"] },
-        { id: "files", title: "Files", kinds: ["application/vnd.playground.file+json"] },
+        {
+          id: "rest",
+          title: "Rest",
+          kinds: ["application/vnd.playground.file+json", "application/mathml+xml"],
+        },
       ],
     });
     const site = await siteOf({

@@ -42,8 +42,9 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   `checkItem`); the frame checks every message from the page. Strict shapes between page and
   frame. `frame/messages.ts` imports the validators of `protocol/schema.ts` alone: a frame's
   document holds no schema of a manifest (`frame.test.ts`).
-- **Strings are text.** Output never becomes markup on the page. `text/html` and custom kinds
-  render only in a renderer frame of their own.
+- **Strings are text.** Output never becomes markup on the page. A formula's MathML is read by
+  `packages/data/formula.ts` alone, into a closed list whose elements the view makes one by one
+  (D194). `text/html` and custom kinds render only in a renderer frame of their own.
 - **Trusted Types (D122).** The framework makes two policies and never a default one: `paidia`
   (`kernel/html.ts`: the policy is private to that module, so only its `toNodes` and
   `setFrameDocument` can call it) and

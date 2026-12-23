@@ -148,6 +148,7 @@ describe("itemsToText (docs/protocol.md §5.3)", () => {
         { kind: "image/svg+xml", data: "<svg/>" },
         { kind: "image/png", data: { base64: "iVBORw0KGgo=", alt: "a rising line" } },
         { kind: `${KIND}file+json`, data: { name: "a.csv", base64: "" } },
+        { kind: "application/mathml+xml", data: { mathml: "<math/>", alt: "x squared" } },
       ]),
     ).toBe(
       [
@@ -170,6 +171,7 @@ describe("itemsToText (docs/protocol.md §5.3)", () => {
         "FAIL two: got 3",
         "2:3 warning: unused",
         "2:3 error: bad",
+        "x squared",
         "",
       ].join("\n"),
     );

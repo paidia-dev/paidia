@@ -915,7 +915,7 @@ await writeFile(
       },
       { base: "/" },
     ),
-    // The last, for its height: a table of more than a page and a file (D194).
+    // The last, for its height: a table of more than a page, a file and a formula (D194).
     renderStatic(
       {
         language: "echo",
@@ -929,6 +929,13 @@ await writeFile(
             {
               kind: "application/vnd.playground.file+json",
               data: { name: "ahead.csv", base64: "" },
+            },
+            {
+              kind: "application/mathml+xml",
+              data: {
+                mathml: "<math><mfrac><mi>a</mi><mi>b</mi></mfrac></math>",
+                alt: "a over b",
+              },
             },
           ]),
         ],

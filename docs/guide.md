@@ -77,18 +77,17 @@ Each message, both ways, is one JSON-RPC 2.0 message as a string, through `postM
 | `playground/produce { output, textDocument, trigger, range?, context? }` | `{ status, items }`; stream earlier items with `playground/items`, and first of all an empty list of them, which says that the run begins (protocol §4.4) |
 | `$/cancelRequest` | stop if you can within a second; after that, Stop restarts you, with what your memory held gone. A threaded build whose runtime polls an interrupt flag gets one (both in protocol §4.4) |
 
-**Optional additions** change nothing for a package that ignores them (protocol §7.1 has the
-table). Declare what the language offers: `takes: ["stdin", "argv"]` on an output that reads
-input (`produce` then carries `stdin` and `argv`), `options` for a choice the reader makes
-(`produce.options`), `follow: "cursor"` for an output that tracks the cursor, `session: true`
-for an output that keeps its environment between runs (below), `project` for the files a reader
-downloads, `l10n` for translated titles. The `initialize` params may name the host's `features`
-(`input` among them, below) and carry the page's `locale`; list your own in `features` of your
-capability once you implement one. `serve()` does the bookkeeping: `ctx.stdin`, `ctx.argv`,
-`ctx.options` (defaults filled in), `ctx.files` and `ctx.after` (for a worker that names `files`),
-`ctx.host.features`, `ctx.host.kinds` (send a goals, image or file kind only when it is listed) and
-`ctx.host.locale`. The kit checks
-each addition you declare.
+**Optional additions** change nothing for a package that ignores them (protocol §7.1 has the table).
+Declare what the language offers: `takes: ["stdin", "argv"]` on an output that reads input
+(`produce` then carries `stdin` and `argv`), `options` for a choice the reader makes
+(`produce.options`), `follow: "cursor"` for an output that tracks the cursor, `session: true` for an
+output that keeps its environment between runs (below), `project` for the files a reader downloads,
+`l10n` for translated titles. The `initialize` params may name the host's `features` (`input` among
+them, below) and carry the page's `locale`; list your own in `features` of your capability once you
+implement one. `serve()` does the bookkeeping: `ctx.stdin`, `ctx.argv`, `ctx.options` (defaults
+filled in), `ctx.files` and `ctx.after` (for a worker that names `files`), `ctx.host.features`,
+`ctx.host.kinds` (send a goals, image, formula or file kind only when it is listed) and
+`ctx.host.locale`. The kit checks each addition you declare.
 
 **Files beside the code** (D179, protocol §4.2). A page may put files beside the reader's code (a header, a
 module, data). If your language can use one, name both features: `files`, so that a run has them, and
@@ -151,10 +150,10 @@ the page then asks for the input before Run (for an output that `takes` `stdin`)
 read as one text, protocol §5.3), `text/plain` (a text of its own), `code` (highlighted by a
 grammar), `tree`, `graph`, `table`, `diagnostics`, `verdicts` (each of these six is
 `application/vnd.playground.<name>+json`), `image/svg+xml`, and `image/png`, `image/jpeg` and
-`image/webp`, and a file for the reader (below). The host draws them in the page's style. Prefer
-them to a renderer of your own. Say which part of the code a thing is about, and the reader finds
-one from the other: `range` on a tree's or a graph's node, `mappings` on code, `ranges` beside a
-table's `rows` (protocol §5.3).
+`image/webp`, `application/mathml+xml`, and a file for the reader (below). The host draws them in
+the page's style. Prefer them to a renderer of your own. Say which part of the code a thing is
+about, and the reader finds one from the other: `range` on a tree's or a graph's node, `mappings` on
+code, `ranges` beside a table's `rows` (protocol §5.3).
 
 **Images** (D168, protocol §5.3). Send a drawing as SVG: it can take the page's colours and stays
 sharp at any size. Send pixels (a photograph, a plot of very many points, what an image library
@@ -174,6 +173,12 @@ would not load.
 - An older host does not list these kinds: check `ctx.host.kinds`, and send `text/plain` where the
   kind is missing. An output that names an image kind in its `kinds` names `text/plain` too, and its
   package needs a host that knows the kind: an older one refuses the manifest.
+
+**Formulas** (D194, protocol §5.3). A symbolic result reads best as a formula: send MathML as
+`application/mathml+xml` with `{ mathml, alt }`. Many libraries write it (SymPy's
+`mathml(e, printer="presentation")`, say). `alt` is what a reader who does not see the formula gets,
+and a copy as text: the expression as the language prints it. The host takes MathML Core's elements
+and shows `alt` for a formula that holds another; the kit says which.
 
 **Files for the reader** (D194, protocol §5.3). A program that makes something to keep, such as a
 data set, a generated source or a certificate, hands it over as a file: a name, its size and a

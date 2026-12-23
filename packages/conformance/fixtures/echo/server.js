@@ -49,7 +49,7 @@ var sessions = new Map();
 var lingering;
 // Images (docs/protocol.md §5.3): a line "image words" also shows a picture of 40 by 20 pixels,
 // named by the words, to a host that lists the kind, and prints the words to one that does not. A
-// line "file name" hands the reader a file of that name in the same way.
+// line "file name" hands the reader a file of that name in the same way, "formula words" shows a formula.
 var hostKinds = [];
 function either(kind, data, words) {
   return hostKinds.indexOf(kind) >= 0 ? { kind: kind, data: data } : { kind: "text/plain", data: "[" + words + "]\n" };
@@ -61,9 +61,12 @@ function image(words) {
 function file(name) {
   return either("application/vnd.playground.file+json", { name: name, base64: btoa("made by echo\n") }, name);
 }
-var SHOWN = { image: image, file: file };
+function formula(words) {
+  return either("application/mathml+xml", { mathml: "<math><msup><mi>x</mi><mn>2</mn></msup></math>", alt: words }, words);
+}
+var SHOWN = { image: image, file: file, formula: formula };
 var OUTPUTS = [
-  { id: "run", title: "Output", triggers: ["run"], takes: ["stdin", "argv"], options: [{ id: "mode", title: "Mode", values: [{ id: "as-is", title: "As is" }, { id: "upper", title: "Upper case" }] }], kinds: ["text/plain", "text/x-ansi", "image/png", "application/vnd.playground.file+json"] },
+  { id: "run", title: "Output", triggers: ["run"], takes: ["stdin", "argv"], options: [{ id: "mode", title: "Mode", values: [{ id: "as-is", title: "As is" }, { id: "upper", title: "Upper case" }] }], kinds: ["text/plain", "text/x-ansi", "image/png", "application/vnd.playground.file+json", "application/mathml+xml"] },
   { id: "lines", title: "Lines", triggers: ["change"], kinds: ["application/vnd.playground.table+json", "application/vnd.playground.diagnostics+json"] },
   { id: "graph", title: "Graph", triggers: ["demand"], needs: "position", follow: "cursor", kinds: ["application/vnd.playground.graph+json"] },
   { id: "rich", title: "Rich", triggers: ["demand"], kinds: ["text/html", "application/vnd.echo.shout+json"] },
@@ -163,7 +166,7 @@ addEventListener("message", function (event) {
       });
       if (m.params.stdin !== undefined) text += m.params.stdin;
       if (m.params.argv !== undefined) text += m.params.argv.join(" ");
-      var shown = text.split("\n").map(function (l) { return /^(image|file) (.*)/.exec(l); }).filter(Boolean).map(function (m) { return SHOWN[m[1]](m[2]); });
+      var shown = text.split("\n").map(function (l) { return /^(image|file|formula) (.*)/.exec(l); }).filter(Boolean).map(function (m) { return SHOWN[m[1]](m[2]); });
       return started.then(function (greeting) {
         send({ jsonrpc: "2.0", method: "playground/items", params: { request: m.id, items: [{ kind: "text/plain", data: greeting }] } });
         send({ jsonrpc: "2.0", id: m.id, result: { status: "ok", items: [{ kind: "text/x-ansi", data: { stream: "stdout", text: text } }].concat(shown) } });

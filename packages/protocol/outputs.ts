@@ -135,6 +135,9 @@ export const MAX_IMAGE_DATA_LENGTH: number = 12 * 1024 * 1024;
 /** The longest `base64` of a file item (D194), in characters: as an image's, 9 MiB of file. */
 export const MAX_FILE_DATA_LENGTH: number = MAX_IMAGE_DATA_LENGTH;
 
+/** The longest `mathml` of a formula item (D194), in characters. */
+export const MAX_FORMULA_LENGTH: number = 64 * 1024;
+
 /** The largest `width` and `height` of an image item: its box in CSS pixels, not the file's own size. */
 export const MAX_IMAGE_BOX_SIDE: number = 65_535;
 
@@ -235,6 +238,15 @@ export const KINDS = Object.freeze({
   "application/vnd.playground.file+json": object({
     name: string({ minLength: 1, maxLength: 255 }),
     base64: base64File(MAX_FILE_DATA_LENGTH),
+  }),
+  /**
+   * A formula (D194): `math` in MathML Core, of which a page takes the elements and attributes that lay
+   * it out (docs/protocol.md §5.3), and the words that stand for it.
+   */
+  "application/mathml+xml": object({
+    mathml: string({ minLength: 1, maxLength: MAX_FORMULA_LENGTH }),
+    /** The formula in words or as its source, for a reader who does not see it, and for a copy as text. */
+    alt: string({ minLength: 1 }),
   }),
   "image/svg+xml": string(),
   // The signatures in base64: PNG's eight bytes; JPEG's FF D8 FF; WebP's "RIFF", any size, "WEBP".

@@ -39,6 +39,7 @@ describe("module report", () => {
       ["image/svg+xml", ["view-svg"]],
       ["image/webp", ["view-image"]],
       ["application/vnd.playground.file+json", ["view-file"]],
+      ["application/mathml+xml", ["view-formula"]],
       ["text/html", ["view-frame"]],
       ["application/vnd.acme.x+json", ["view-frame"]],
     ] as const)

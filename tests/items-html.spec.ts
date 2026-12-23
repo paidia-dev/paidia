@@ -5,7 +5,7 @@
  */
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { itemsToHtml } from "../packages/data/items-html.ts";
+import { escapeText, itemsToHtml } from "../packages/data/items-html.ts";
 import { MAX_IMAGE_DATA_LENGTH } from "../packages/protocol/index.ts";
 import { renderStatic } from "../packages/static/index.ts";
 import { FULL, openPage, servePage } from "./sites.ts";
@@ -44,6 +44,11 @@ const items = HOSTILE.flatMap((text) => [
     kind: "application/vnd.playground.tree+json",
     data: { label: text, kind: text, children: [{ label: text }] },
   },
+  // As markup, which refuses the formula, and as the text it is.
+  ...[text, escapeText(text)].map((inner) => ({
+    kind: "application/mathml+xml",
+    data: { mathml: `<math><mtext>${inner}</mtext></math>`, alt: text },
+  })),
   { kind: "application/vnd.playground.file+json", data: { name: text, base64: "" } },
   { kind: "text/html", data: text },
   { kind: "image/svg+xml", data: text },
@@ -102,6 +107,8 @@ test("hostile item data stays inert in the page", { tag: "@cross-browser" }, asy
     "summary",
     "p",
     "bdi",
+    "math",
+    "mtext",
   ]);
   expect(found.elements.filter((tag) => !allowed.has(tag))).toEqual([]);
 });
@@ -351,6 +358,79 @@ test("a long table is in pages and sorts by its heads, by pointer and by key; a 
   await expect(status).toBeVisible();
   await expect(next).toBeHidden();
   await expect(head("word").getByText("word")).toBeVisible();
+});
+
+test("a formula is laid out by the browser and named by its words, which stand in for one that holds more (D194)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await servePage(
+    page,
+    `${FULL}/formulas.html`,
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Formulas</title><script type="module" src="/element/define.js"></script></head><body><main><paidia-output></paidia-output></main></body></html>',
+  );
+  await openPage(page, `${FULL}/formulas.html`);
+  const el = page.locator("paidia-output");
+  const show = (formulas: [mathml: string, alt: string][]) =>
+    el.evaluate((e, list) => {
+      (e as HTMLElement & { items: object[] }).items = list.map(([mathml, alt]) => ({
+        kind: "application/mathml+xml",
+        data: { mathml, alt },
+      }));
+    }, formulas);
+
+  const long = `<math><mrow>${"<mi>x</mi><mo>+</mo>".repeat(300)}<mi>y</mi></mrow></math>`;
+  await show([
+    [
+      '<math xmlns="http://www.w3.org/1998/Math/MathML" onclick="window.pwned = 1"><mfrac href="javascript:window.pwned = 2"><mi>a</mi><mi>b</mi></mfrac></math>',
+      "a over b",
+    ],
+    [long, "a long sum"],
+  ]);
+  // MathML's elements, not HTML's unknown ones: the numerator is above the denominator.
+  await expect(page.getByRole("math", { name: "a over b" })).toBeVisible();
+  const [a, b] = await Promise.all(
+    ["a", "b"].map((name) => el.getByText(name, { exact: true }).boundingBox()),
+  );
+  expect((a?.y ?? 0) + (a?.height ?? 0)).toBeLessThanOrEqual((b?.y ?? 0) + 1);
+  expect(
+    await el
+      .locator("math")
+      .first()
+      .evaluate((e) => [e, ...e.querySelectorAll("*")].map((x) => x.getAttributeNames())),
+  ).toEqual([["aria-label"], [], [], []]);
+  // A wide one scrolls in its box, by key too, and the page does not.
+  const boxes = el.locator(".pg-item-formula");
+  await expect(boxes.nth(1)).toHaveAttribute("tabindex", "0");
+  await expect(boxes.first()).not.toHaveAttribute("tabindex");
+  await boxes.nth(1).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => boxes.nth(1).evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    ),
+  ).toBe(true);
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
+
+  // What would be markup, a link or an action in another reader's hands is the words.
+  const refused = [
+    '<math><mtext><img src="x" onerror="window.pwned = 3"/></mtext></math>',
+    '<math><mtext></mtext><mglyph><style><!--</style><img title="--&gt;&lt;img src=x onerror=window.pwned=4&gt;"/></mglyph></math>',
+    '<math><a href="javascript:window.pwned = 5"><mi>x</mi></a></math>',
+    '<math><maction actiontype="statusline#https://example.com"><mi>x</mi></maction></math>',
+    "<math><mi>x</math><script>window.pwned = 6</script>",
+  ];
+  await show(refused.map((mathml, i) => [mathml, `words ${i}`]));
+  await expect(boxes).toHaveText(refused.map((_, i) => `words ${i}`));
+  expect(await boxes.evaluateAll((all) => all.map((e) => e.childElementCount))).toEqual(
+    refused.map(() => 0),
+  );
+  expect(
+    await page.evaluate(() => (window as unknown as { pwned?: number }).pwned),
+  ).toBeUndefined();
 });
 
 test("what replaces an image keeps its place: no late event of the old file, no move to the old box", {
