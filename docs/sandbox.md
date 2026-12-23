@@ -571,8 +571,9 @@ and the site's `run()` of it waits for the reader. No switch uses `allow-same-or
   with no shared memory and coarse timers (`frameSite`, above, is the plan for a site that asks). On a
   page isolated whole, a threaded variant's frame has both shared memory and a precise clock
   ("Threads").
-- **What a link carries.** A site package's Markdown can put in a link what its server saw, in a
-  query and fragment of up to 64 characters.
+- **What a link carries.** A site package's Markdown can put in a link what its server saw: in the
+  host and the path, which have no limit, and in a query and fragment of up to 64 characters. It
+  leaves the page only when the reader presses the link, which shows its host.
 - **Words around a control.** A content author can place a control among misleading words; a
   press of it still runs only a contained program.
 - **Your policy.** The page's own policy is yours: never add `'unsafe-eval'` or
