@@ -86,7 +86,7 @@ function snap(
   over: Omit<Partial<ControlSnapshot>, "state"> & {
     state?: Partial<State>;
     /** The package's outputs, a shorthand for `language.outputs`. */
-    declared?: { id: string; triggers: string[]; tests?: true }[];
+    declared?: { id: string; triggers: string[]; needs?: string; tests?: true }[];
   } = {},
 ): ControlSnapshot {
   const { state, declared = [{ id: "run", triggers: ["run"] }], ...rest } = over;
@@ -230,6 +230,14 @@ describe("the built-in definitions", () => {
     const { pg, calls } = fakePlayground();
     await controlNamed("run")?.press?.(pg, PRESS, demand);
     expect(calls).toEqual([["run", undefined, { by: PRESS }]]);
+  });
+
+  test("an output that needs a place in the code is no answer to Run: Activate, and its own Refresh (D157)", () => {
+    const declared = [{ id: "expand", triggers: ["demand"], needs: "position" }];
+    expect(stateOf("run", snap({ declared }))).toMatchObject({ label: "Activate" });
+    const state = { server: "ready", engine: "ready" } as const;
+    expect(stateOf("run", snap({ declared, state })).hidden).toBe(true);
+    expect(stateOf("run", snap({ declared, state, output: "expand" })).label).toBe("Refresh");
   });
 
   test("until the package's outputs are known Run says Run and runs (D106)", async () => {

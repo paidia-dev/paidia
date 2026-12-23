@@ -285,12 +285,12 @@ describe("the steps feature", () => {
   }, 30000);
 
   it("runs a package whose outputs are all on demand on the reader's Run, on foreign text too (D157)", async () => {
-    // The steps package with its goals on demand alone, as a prover's often are.
+    // The steps package with its goals on demand alone, for the whole document.
     const dir = await mkdtemp(join(tmpdir(), "demand-only-"));
     await cp(prover, dir, { recursive: true });
-    const from = '"triggers": ["run", "demand"]';
+    const from = /"triggers": \["run", "demand"\],\s*"needs": "position",\s*"follow": "cursor"/;
     const text = await readFile(join(dir, "source.json"), "utf8");
-    expect(text).toContain(from);
+    expect(text).toMatch(from);
     await writeFile(join(dir, "source.json"), text.replace(from, '"triggers": ["demand"]'));
     const scope = `steps-${++scopes}`;
     const language = languageFrom(dir);

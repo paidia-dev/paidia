@@ -286,7 +286,7 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
     const spoken = this.#messages.attrs();
     set(pane.root, "lang", spoken.lang);
     set(pane.root, "dir", spoken.dir);
-    set(pane.root, "aria-label", this.#subject?.title() || undefined);
+    set(pane.root, "aria-label", this.#subject?.title?.() || undefined);
     const place = this.#place?.of;
     if (place) place.asking = false;
     pane.update();

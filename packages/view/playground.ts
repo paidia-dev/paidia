@@ -45,6 +45,7 @@ import { fixedBlock } from "./fixed.ts";
 import { createIndicator } from "./indicator.ts";
 import { createViewMessages } from "./messages.ts";
 import { createPane, holdsFrame, type Pane } from "./pane.ts";
+import type { PaneToolbar } from "./pane-toolbar.ts";
 import { type AskPlace, createRegions, type RegionPlace, regionContext } from "./regions.ts";
 import {
   type CodeSlice,
@@ -116,6 +117,9 @@ const TESTS_TOOLBAR = ["run", "check", "stop", "reset"] as const;
  */
 const ARRANGED = { load: () => import("./arranged.ts") };
 let arranged: Awaited<ReturnType<typeof ARRANGED.load>> | undefined;
+
+/** The toolbar of a pane whose output Run does not produce: a chunk of its own (D157). */
+const PANE_TOOLBAR = { load: () => import("./pane-toolbar.ts").then((m) => m.createPaneToolbar) };
 
 /** What fills the window (D173): its code comes at the first press. */
 const FULL_WINDOW = { load: () => import("./full-window.ts").then((m) => m.fillWindow) };
@@ -285,7 +289,13 @@ export function mountPlayground(
   const regions = createRegions(PLACES, regionContext(pg, t, draw), () => layout());
 
   /** A pane, and what it watches. */
-  type OpenPane = { readonly id: string; readonly view: Pane; readonly off: Disposer };
+  type OpenPane = {
+    readonly id: string;
+    readonly view: Pane;
+    readonly off: Disposer;
+    /** Its toolbar (D157): the outputs it is for, its place, and the toolbar once its chunk is in. */
+    bar?: { readonly names: string; place: HTMLElement; loading: boolean; drawn?: PaneToolbar };
+  };
   /** The panes in place, in the order they came: the selected output's, and hidden ones (`leavePane`). */
   const panes: OpenPane[] = [];
   /** The selected output's pane. */
@@ -713,6 +723,7 @@ export function mountPlayground(
       const off = watch(pg, paneSlice(shownIn()), () => {
         if (made) view.update();
         made = true;
+        if (its) drawPaneToolbar(its);
         // A newer run took the picture that a hidden pane was kept for.
         if (its && its !== pane && !holdsFrame(view.root)) {
           dropPane(its);
@@ -724,10 +735,65 @@ export function mountPlayground(
       panes.push(its);
     }
     set(pane.view.root, "role", panelRole(shown.tabs.length));
+    drawPaneToolbar(pane);
     layout();
+  }
+  /**
+   * An output that needs a place in the code is no answer to the playground's Run (D157): its pane has
+   * a Run of its own, which says Refresh, for those of its outputs alone. One that follows the cursor
+   * comes by itself, but on foreign code, where only a press lets it.
+   */
+  function drawPaneToolbar(its: OpenPane): void {
+    const here = shownIn(shown.tabs.find((one) => one.id === its.id));
+    const outputs =
+      options.chrome === "none"
+        ? []
+        : pg.outputs
+            .filter(
+              (o) =>
+                here.includes(o.id) &&
+                o.needs !== undefined &&
+                !o.triggers.includes("run") &&
+                (o.follow === undefined || pg.foreign),
+            )
+            .map((o) => o.id);
+    const names = outputs.join(" ");
+    if (its.bar && its.bar.names !== names) dropPaneToolbar(its);
+    if (!names) return;
+    // The place is kept while the chunk loads (D106).
+    its.bar ??= {
+      names,
+      place: h("div", { class: "pg-pane-toolbar", part: "pane-toolbar" }),
+      loading: false,
+    };
+    const bar = its.bar;
+    if (!bar.place.parentNode) its.view.root.prepend(bar.place);
+    bar.drawn?.update();
+    if (bar.drawn || bar.loading) return;
+    bar.loading = true;
+    // A chunk that did not come is asked for again at the next draw.
+    void PANE_TOOLBAR.load().then(
+      (create) => {
+        bar.loading = false;
+        if (its.bar !== bar || !panes.includes(its)) return;
+        // The tab says the title.
+        bar.drawn = create(pg, { names, outputs, part: "pane-toolbar" }, t);
+        bar.place.replaceWith(bar.drawn.node);
+        bar.place = bar.drawn.node;
+      },
+      () => {
+        bar.loading = false;
+      },
+    );
+  }
+  function dropPaneToolbar(its: OpenPane): void {
+    its.bar?.drawn?.destroy();
+    its.bar?.place.remove();
+    delete its.bar;
   }
   function dropPane(its: OpenPane): void {
     panes.splice(panes.indexOf(its), 1);
+    dropPaneToolbar(its);
     its.off();
     its.view.destroy();
   }

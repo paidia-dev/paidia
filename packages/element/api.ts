@@ -165,7 +165,7 @@ const COMMAND_DOC: Readonly<Record<string, string>> = {
   reset: "Resets, always: a Reset is undone by `--undo-reset`.",
   "reset-session":
     "Resets the playground's session (`session`, D98): the next run starts a fresh environment.",
-  run: "Runs, as the Run button: the `run` outputs, else the `demand` ones; a package with neither activates. The one command that names the reader's act: another admits no foreign document unless the button pressed carries `data-pg-act`.",
+  run: "Runs, as the Run button: the `run` outputs, else the `demand` ones that need no place in the code; a package with neither activates. The one command that names the reader's act: another admits no foreign document unless the button pressed carries `data-pg-act`.",
   share:
     'Makes the link that carries the code (`share`, D191) and copies it, or opens the system\'s share sheet where a finger is the pointer; nothing without `share`. The playground\'s live region says "Link copied" or "Link too long" once.',
   solution:
@@ -595,6 +595,11 @@ export const API: ElementApi[] = [
         "The outer container: restyle or re-lay it out here (`display: grid` puts the editor and the output side by side).",
       ),
       m("toolbar", "", "The toolbar."),
+      m(
+        "pane-toolbar",
+        "",
+        "The row with a Refresh of its own, above an output that needs a place in the code (docs/plan.md D157).",
+      ),
       m("language", "", "The language's name in the toolbar."),
       m(
         "indicator",

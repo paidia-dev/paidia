@@ -1,5 +1,12 @@
 # Migrating
 
+## Run and the outputs that need a place in the code (D157)
+
+| Before | Now | `sed` |
+|---|---|---|
+| Run produces an output with `"triggers": ["demand"]` and `needs`, where the package has no `run` output | Run says Activate, and the output has its own Refresh in the tabs; `"triggers": ["run", "demand"]` makes it Run's | none |
+| `run()` on such a package produces it | `run("<id>")` | none |
+
 ## The name of the only output is a caption (D118)
 
 | Before | Now | `sed` |

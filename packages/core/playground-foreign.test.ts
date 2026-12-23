@@ -992,6 +992,21 @@ describe("a stranger's text that the reader's undo brings back (D115)", () => {
     }
   });
 
+  it("leaves an output that comes by itself as it was until the reader's press, where they only activated (D157)", async () => {
+    const expand = { id: "expand", title: "Expanded", triggers: ["demand"], needs: "position" };
+    const language = { ...manifest, outputs: [expand] } as unknown as Manifest;
+    const { pg } = await made(true, { language });
+    pg.showing("expand");
+    await pg.activate({ by: reader });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(pg.state.engine).toBe("ready");
+    expect(pg.output("expand")).toMatchObject({ status: "idle", items: [] });
+    expect(pg.output("expand").error).toBeUndefined();
+    const run = await pg.run("expand", { by: reader });
+    expect(run.outputs["expand"]).toMatchObject({ status: "ok" });
+    pg.dispose();
+  });
+
   it("leaves a document that was never foreign the reader's", async () => {
     const { pg, editor } = await made(false);
     editor.change("mine()", "typed");

@@ -357,3 +357,49 @@ test("in the examples' menu moving changes nothing, choosing puts the example in
   await item("three").click();
   await expect(code).toHaveText("echo three");
 });
+
+test("an output that needs a place in the code has a button at its pane, and is no answer to Run", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await servePage(
+    page,
+    `${FULL}/places.html`,
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>places</title><script type="module" src="/element/define.js"></script></head><body><main><paidia-playground id="p" language="places" base="/"><pre><code>a\nb</code></pre></paidia-playground></main></body></html>',
+  );
+  // The button's chunk does not come at first: a later draw asks for it again.
+  let asked = 0;
+  await page.route("**/element/pane-toolbar-*", (route) =>
+    ++asked === 1 ? route.abort() : route.continue(),
+  );
+  await openPage(page, `${FULL}/places.html`);
+  const p = page.locator("#p");
+  const refresh = p.locator(".pg-output").getByRole("button", { name: "Refresh" });
+  const activate = p.locator(".pg-toolbar").getByRole("button", { name: /^Activate/ });
+  await expect(refresh).toBeVisible();
+  expect(asked).toBeGreaterThan(1);
+  // It has nothing to run: the button starts the language's tools, and goes once they run.
+  await activate.click();
+  await expect(p.locator(".pg-toolbar .pg-run")).toHaveCount(0);
+  const node = (name: string) => p.locator(".pg-graph-node", { hasText: name });
+  await expect(node("b")).toBeVisible();
+
+  await p.locator(".cm-content").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("c");
+  await expect(p.locator('[part="outdated"]')).not.toHaveText("");
+  await refresh.click();
+  await expect(node("bc")).toBeVisible();
+
+  // A stranger's text: Activate admits it for a check alone, so the output waits for its own press.
+  await openPage(page, `${FULL}/places.html`);
+  type Loads = { ready: Promise<{ loadText(text: string, options: object): void }> };
+  await p.evaluate(async (el) =>
+    (await (el as unknown as Loads).ready).loadText("x\ny", { provenance: "foreign" }),
+  );
+  await activate.click();
+  await expect(p.locator(".pg-toolbar .pg-run")).toHaveCount(0);
+  await expect(p).toHaveJSProperty("playground.state.server", "ready");
+  await expect(p.locator(".pg-output")).toHaveText("Refresh");
+  await refresh.click();
+  await expect(node("y")).toBeVisible();
+});

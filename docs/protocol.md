@@ -768,7 +768,7 @@ sent, or a foreign change held back until the reader's press, is not one).
 | `id` | `[a-z][a-z0-9-]*`, at most 64 characters. Not `all`, `none` or `shown`, which a page's `tabs` and `live` say in place of an id: this holds for parts and groups too. By convention, `run` is the program's output and `check` is exercises' verdicts (`tests`, below). |
 | `title` | the tab's label |
 | `triggers` | when the host asks for it; at least one. `run` (the Run button, which produces every output with this trigger but those with `tests`, in order), `change` (after a pause in typing), `demand` (when the reader asks, such as a selection's tree). The table below says what each does. |
-| `needs?` | for `demand`: `selection` or `position`, which is then sent as `range`. A manifest with `needs` and no `demand` trigger is refused. |
+| `needs?` | for `demand`: `selection` or `position`, which is then sent as `range`: the reader's cursor or selection. Without `run` among its triggers it is no answer to the Run button, and its pane has a button of its own. A manifest with `needs` and no `demand` trigger is refused. |
 | `timeoutMs?` | the host's limit (§4.4), from 100 to 600,000 ms |
 | `kinds` | the item kinds it may produce |
 | `replaces?` | ids this output had before. A host that holds snapshots stored under one of them maps them to this output; ids the manifest lists as `retired` are dropped. Neither may be a declared id. |
@@ -836,7 +836,7 @@ it.
 |---|---|
 | `run` | on Run (the button, Ctrl/⌘+Enter, a command, `run()`): all such outputs, in the manifest's order. Never produced before: "Press Run". With `tests`, on Check in the same way, and not on Run. Where `live` names it by its id (not `all`), also after the reader's edits, once they ran it here (below). |
 | `change` | while live: 500 ms after the reader's edit (not the host's write), and once when it becomes live or the engine becomes ready while it is empty or stale. |
-| `demand` | once when it becomes live or the engine becomes ready while it is empty or stale; on its own Run, which says Refresh; on `run(id)`; on Run when no output of the package has `run`. After an edit it turns stale and waits: it may be costly. |
+| `demand` | once when it becomes live or the engine becomes ready while it is empty or stale; on its own Run, which says Refresh; on `run(id)`; on Run when no output of the package has `run`, but for one with `needs`. After an edit it turns stale and waits: it may be costly. |
 | `run` with `change` or `demand` | both rows. |
 
 Items from older code stay shown, marked stale, until replaced.

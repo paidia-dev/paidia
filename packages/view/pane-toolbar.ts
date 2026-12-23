@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * The toolbar of an output on its own (`<paidia-output controls>`, docs/plan.md D40, D106, D126):
- * its title, the indicator, and Run (Refresh, where it is computed on demand) and Stop for this output. While it runs the indicator
+ * The toolbar of an output on its own (`<paidia-output controls>`, docs/plan.md D40, D106, D126), and
+ * of one in a playground's tabs that its Run does not produce (D157): its title, the indicator, and
+ * Run (Refresh, where it is computed on demand) and Stop for this output. While it runs the indicator
  * names the step in its tooltip, and after 5 s the time passed. A pane of an output's parts or of
  * several outputs has the same one toolbar for all it shows (D174).
  */
@@ -26,7 +27,10 @@ export interface PaneSubject {
   readonly names: string;
   /** The outputs those names stand for. */
   readonly outputs: readonly string[];
-  title(): string;
+  /** Its title; none where a tab says it. */
+  title?(): string;
+  /** The toolbar's part, where it is not the element's only one. */
+  readonly part?: string;
 }
 
 export function createPaneToolbar(
@@ -35,9 +39,14 @@ export function createPaneToolbar(
   translator: () => Translator,
 ): PaneToolbar {
   const { names, outputs } = subject;
-  const title = h("span", { class: "pg-pane-title", part: "title" });
+  const title = subject.title && h("span", { class: "pg-pane-title", part: "title" });
   const indicator = createIndicator();
-  const node = h("div", { class: "pg-pane-toolbar", part: "toolbar" }, title, indicator.node);
+  const node = h(
+    "div",
+    { class: "pg-pane-toolbar", part: subject.part ?? "toolbar" },
+    title,
+    indicator.node,
+  );
   const drawn = new Map<string, DrawnControl>(
     NAMES.map((name) => [
       name,
@@ -52,7 +61,7 @@ export function createPaneToolbar(
   );
   let clock: ReturnType<typeof setInterval> | undefined;
   function update(): void {
-    setText(title, subject.title());
+    if (title) setText(title, subject.title?.() ?? "");
     for (const control of drawn.values()) control.update();
     passFocus(drawn);
     shown.set(NAMES.filter((name) => !(drawn.get(name) as DrawnControl).hidden));

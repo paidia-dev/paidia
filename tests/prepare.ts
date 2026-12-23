@@ -110,6 +110,18 @@ for (const [id, dir] of Object.entries(packages)) {
   await assemble(target, { ...source, id: "notebook", name: "Notebook", outputs });
   dirs.push(target);
 }
+// A language that only checks, with an output for a place in the code (D157): the echo package's graph
+// alone, which does not follow the cursor.
+{
+  const target = join(parts, "packages", "places");
+  await cp(packages["echo"] as string, target, { recursive: true });
+  const source = JSON.parse(await readFile(join(target, "source.json"), "utf8")) as ManifestSource;
+  const outputs = source.outputs
+    .filter((o) => o.id === "graph")
+    .map(({ follow: _, ...output }) => output);
+  await assemble(target, { ...source, id: "places", name: "Places", outputs });
+  dirs.push(target);
+}
 // The steps package as one that runs on a remote only (D162): no browser variant, its features
 // named by the remote. A site with no remote shows a proof of it from the states of its build.
 {

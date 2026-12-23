@@ -344,8 +344,11 @@ export const MODULES = {
     reach: "page",
   },
   "pane-toolbar": {
-    holds: "the toolbar of `<paidia-output controls>`: title, indicator, Run, Stop",
-    by: ["`controls` on `<paidia-output>`"],
+    holds: "the toolbar of an output: title, indicator, Run, Stop",
+    by: [
+      "`controls` on `<paidia-output>`",
+      "the tab of an output that needs a place in the code (D157)",
+    ],
     loads: "use",
     needs: ["pane"],
     entry: "view/pane-toolbar.ts",

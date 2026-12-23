@@ -758,8 +758,9 @@ async function produce(
   const state: OutState = me.outputs.outs.get(id) ?? { items: [], status: "idle", seeded: false };
   /** The reader's typing brought it, not their press (D193): `followTyping`. */
   const typed = by === "auto" && kind === "run";
-  // What a refusal leaves of an autorun or of a run that follows the typing: the output as it was (D123).
-  const before = isAutorun(by) || typed ? { ...state, items: [...state.items] } : undefined;
+  // What a refusal leaves of a run that nobody pressed for (an autorun, D123; an output that follows
+  // the code or the typing, or comes once the engine is there): the output as it was.
+  const before = isAutorun(by) || by === "auto" ? { ...state, items: [...state.items] } : undefined;
   me.outputs.outs.set(id, state);
   if (info.by === "reader" && fresh) state.pressed = true;
   delete state.sentAt;
@@ -980,8 +981,8 @@ async function produce(
       return { ...snapshotOf(me, id), status: "cancelled" };
     }
     // An autorun the kernel refused (its text, a part or the remote changed since the switch
-    // weighed it), or a run that follows the typing, draws nothing: the output is as it was, and the
-    // ordinary Run stays (D123).
+    // weighed it), or a run that came by itself (a stranger's text that the reader admitted for a
+    // check alone, D157), draws nothing: the output is as it was, and the ordinary Run stays (D123).
     if (
       before &&
       error instanceof PlaygroundError &&

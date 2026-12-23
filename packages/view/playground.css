@@ -638,6 +638,9 @@
     block-size: var(--pg-indicator-size, var(--pgd-indicator-size));
     color: var(--pg-indicator-color, var(--pgd-indicator-color));
   }
+  .pg-pane-toolbar > .pg-indicator:first-child {
+    margin-inline-start: auto;
+  }
   .pg-indicator[data-state="failed"] {
     color: var(--pg-indicator-error, var(--pgd-indicator-error));
   }

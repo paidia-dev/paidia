@@ -39,9 +39,9 @@ const triggered = (s: ControlSnapshot, trigger: "run" | "change" | "demand") =>
   );
 
 /**
- * The outputs that make the button say Run and not Refresh (D56): the playground's `run` ones, or the
- * `demand` ones where none runs (D157); of a control that stands for some outputs, the `run` ones
- * of them.
+ * The outputs that make the button say Run and not Refresh (D56): the playground's `run` ones, or
+ * the `demand` ones that need no place in the code where none runs (D157); of a control that stands
+ * for some outputs, the `run` ones of them.
  */
 const runOutputs = (s: ControlSnapshot) =>
   s.output === undefined ? playgroundRuns(s.language?.outputs ?? []) : triggered(s, "run");
@@ -60,7 +60,7 @@ const runPress = (pg: Model, event: Event | undefined, s: ControlSnapshot) =>
   pg.run(s.shown?.length ? named(s) : s.output, { by: event ?? "site" });
 
 /**
- * Whether the playground's own Run runs: it has outputs to run (`run`, else `demand`, D157), or the
+ * Whether the playground's own Run runs: it has outputs to run (`runOutputs`, D157), or the
  * package's outputs are not known yet (a press then waits for them and runs; Run does not turn into
  * Activate and back, D106). A check-only package's button activates once its outputs say it has
  * nothing to run.
