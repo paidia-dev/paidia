@@ -5,7 +5,8 @@
  * Chromium isolates that frame by its header. Firefox and WebKit run the second variant, which has
  * no word: the worker is started again, a second after Stop (D180) or at the limit. On a page its
  * site isolates whole every browser has the word. The package `deaf` is the same with the second
- * variant alone and a longer time limit.
+ * variant alone and a longer time limit. In the package `checks` that worker is the language server too,
+ * and does not come out of the check of one text (D208).
  *
  * The runs that waited for a worker which Stop ends are sent to the next one (D180). What the
  * sandbox lets them do there is a row of its tables (`packages/sandbox/<switch>/expected.json`), run here.
@@ -51,11 +52,23 @@ test.beforeAll(async () => {
     extensions: [".deaf"],
     workers: [{ ...worker, variants: worker.variants.slice(1) }],
   });
+  const checks = join(dir, "checks");
+  await cp(join(root, "tests", "packages", "interrupt"), checks, { recursive: true });
+  await writeFile(
+    join(checks, "worker.js"),
+    program.replace("var checks = false", "var checks = true"),
+  );
+  await assemble(checks, {
+    ...source,
+    id: "checks",
+    extensions: [".checks"],
+    workers: [{ ...worker, serves: ["outputs", "lsp"], variants: worker.variants.slice(1) }],
+  });
   const frames = join(dir, "frames");
   await buildFrames(frames);
   const element = join(process.env["E2E_DIR"] ?? join(root, ".cache", "e2e"), "element");
   const out = join(dir, "site");
-  await assembleSite({ out, frames, element, packages: [target, deaf] });
+  await assembleSite({ out, frames, element, packages: [target, deaf, checks] });
   listed = createServer((_request, response) => {
     posts++;
     response.writeHead(200, { "Access-Control-Allow-Origin": "*" }).end();
@@ -67,6 +80,7 @@ test.beforeAll(async () => {
   for (const [to, page, language, script] of [
     [out, "page", "interrupt", "define"],
     [out, "deaf", "deaf", "define"],
+    [out, "checks", "checks", "define"],
     [reaching, "deaf", "deaf", "sandbox"],
   ] as const) {
     await writeFile(join(to, "far.css"), ".far { height: 400vh; }\n");
@@ -276,6 +290,54 @@ test("Stop on a loop that hears nothing gives the engine back to the other playg
   expect(await idle.jsonValue()).toEqual([]);
   expect(await run(page, "fine")).toBe("ok");
   await expect(a.getByText("run 2", { exact: true })).toBeVisible();
+});
+
+test("a text whose check has no end stops no other playground, and is checked again once it changes (D208)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await page.addInitScript(() => {
+    const its = window as unknown as { told: string[] };
+    its.told = [];
+    const post = MessagePort.prototype.postMessage as (
+      this: MessagePort,
+      ...said: unknown[]
+    ) => void;
+    MessagePort.prototype.postMessage = function (this: MessagePort, ...said: unknown[]) {
+      post.apply(this, said);
+      const { type, message } = (said[0] ?? {}) as { type?: string; message?: string };
+      if (type === "send" && message?.includes("endless")) its.told.push(message);
+    };
+  });
+  await page.clock.install();
+  await openPage(page, `${site.url}/checks.html`);
+  const [a, b] = [page.locator("#a"), page.locator("#b")];
+  const code = a.locator(".cm-content");
+  await expect(code).toBeVisible();
+  expect(await run(page, "fine", { id: "b" })).toBe("ok");
+  const says = a.locator(".pg-status-failed");
+  await expect(says).toHaveCount(0);
+  await code.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("endless TODO");
+  const told = () =>
+    page.evaluate(() => (window as unknown as { told: string[] }).told.at(-1) ?? "");
+  await expect.poll(told).toContain("endless TODO");
+  const other = run(page, "fine", { id: "b" });
+  await expect(b.locator(".pg-stop")).toBeVisible();
+  // Its own limit is 3 s; the worker is given 30 for the text before it.
+  await page.clock.runFor(31_000);
+  expect(await other).toBe("ok");
+  await expect(b.getByText("run 1", { exact: true })).toBeVisible();
+  await expect(says).toHaveText(/^Checking the code took too long/);
+  await expect(b.locator(".pg-status-failed")).toHaveCount(0);
+  expect(await run(page, "fine", { id: "b" })).toBe("ok");
+  await expect(b.getByText("run 2", { exact: true })).toBeVisible();
+
+  await code.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("a TODO");
+  await expect(a.locator(".cm-lintRange-error")).toHaveText("TODO");
+  await expect(says).toHaveCount(0);
 });
 
 test("a loop that posts what holds no item ends with its worker, and the page goes on (D180)", {

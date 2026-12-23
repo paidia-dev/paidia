@@ -1,7 +1,7 @@
 import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { assemble, type ManifestSource } from "../build/assemble.ts";
 import { writeEngine } from "../build/engines.ts";
 import { startEngines } from "./engines.ts";
@@ -18,7 +18,7 @@ import {
   startPackage,
 } from "./index.ts";
 
-/** A copy of the package sources in `from`, assembled as a build does, after `change` (and `edit` of its `server.js`). */
+/** A copy of the package sources in `from`, assembled as a build does, after `change` (and `edit` of its first worker). */
 async function built(
   from: string,
   change: (source: ManifestSource) => ManifestSource = (source) => source,
@@ -27,7 +27,7 @@ async function built(
   const dir = await mkdtemp(join(tmpdir(), "language-"));
   await cp(from, dir, { recursive: true });
   const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
-  const server = join(dir, "server.js");
+  const server = join(dir, source.workers[0]?.variants[0]?.entry ?? "");
   if (edit) await writeFile(server, edit(await readFile(server, "utf8")));
   await assemble(dir, change(source));
   return dir;
@@ -311,12 +311,20 @@ $&`,
   });
 });
 
-it("ends a stopped loop with its worker on the remote, and sends again the run behind it (D180)", async () => {
+it("ends a stopped loop, or a check without an end, with its worker on the remote, and sends again the run behind it (D180, D208)", async () => {
   const tests = join(import.meta.dirname, "..", "..", "tests", "packages");
-  const dir = await built(join(tests, "interrupt"), (source) => ({
-    ...source,
-    workers: source.workers.map((worker) => ({ ...worker, variants: worker.variants?.slice(1) })),
-  }));
+  const dir = await built(
+    join(tests, "interrupt"),
+    (source) => ({
+      ...source,
+      workers: source.workers.map(({ variants, ...worker }) => ({
+        ...worker,
+        serves: ["outputs", "lsp"],
+        variants: variants.slice(1),
+      })),
+    }),
+    (worker) => worker.replace("var checks = false", "var checks = true"),
+  );
   const engines = await mkdtemp(join(tmpdir(), "language-engines-"));
   const cli = join(import.meta.dirname, "..", "build", "cli.ts");
   await writeEngine(dir, engines, { hosted: [process.execPath, cli] });
@@ -338,7 +346,16 @@ it("ends a stopped loop with its worker on the remote, and sends again the run b
     stop.abort(new PlaygroundError("cancelled", "stopped"));
     expect(printedText((await other).items)).toBe("run 1");
     expect(pkg.restarts).toBe(1);
+
+    pkg.open("endless");
+    const behind = run("fine", { timeoutMs: 1000 });
+    // The 30 s that a check may take are over at the run's own limit.
+    const now = performance.now.bind(performance);
+    vi.spyOn(performance, "now").mockImplementation(() => now() + 30_000);
+    expect(printedText((await behind).items)).toBe("run 1");
+    expect(pkg.restarts).toBe(2);
   } finally {
+    vi.restoreAllMocks();
     await pkg.close();
     await started.close();
   }

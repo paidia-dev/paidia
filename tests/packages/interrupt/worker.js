@@ -2,6 +2,8 @@
 // (docs/protocol.md §4.4) in its loop; its second has none. A run that ends says how many this
 // worker had, so a worker that was started again is seen. Written without this repo's libraries.
 var word = self.playground.interrupt;
+/** Whether it is the language server too, which computes the program in order to check it. */
+var checks = false;
 var documents = {};
 var runs = 0;
 /** The runs that wait for a line, by the id of the request for it. */
@@ -43,11 +45,24 @@ function loop(ms) {
   return false;
 }
 
+/** Its problem is the word TODO; a text that begins with `endless` it does not come out of. */
+function check(document) {
+  if (!checks) return;
+  var text = documents[document.uri];
+  if (text.trim().split(" ")[0] === "endless") loop(Infinity);
+  var at = text.indexOf("TODO");
+  var range = { start: { line: 0, character: at }, end: { line: 0, character: at + 4 } };
+  var found = at < 0 ? [] : [{ range: range, severity: 1, message: "unfinished" }];
+  var params = { uri: document.uri, version: document.version, diagnostics: found };
+  send({ method: "textDocument/publishDiagnostics", params: params });
+}
+
 addEventListener("message", function (event) {
   var m = JSON.parse(event.data);
   var uri = m.params && m.params.textDocument && m.params.textDocument.uri;
   if (m.method === "textDocument/didOpen") documents[uri] = m.params.textDocument.text;
   if (m.method === "textDocument/didChange") documents[uri] = m.params.contentChanges[0].text;
+  if (/did(Open|Change)$/.test(m.method)) check(m.params.textDocument);
   if (m.method === "$/cancelRequest")
     for (var asked in waiting)
       if (waiting[asked] === m.params.id) {
