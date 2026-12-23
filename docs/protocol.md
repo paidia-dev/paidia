@@ -1024,7 +1024,7 @@ block of its own.
 | `text/x-ansi` | `{ stream: "stdout" \| "stderr", text }` | text with SGR colours, without other escape sequences; one of more than 4096 characters is text |
 | `application/vnd.playground.code+json` | `{ language, text, mappings? }` | code highlighted by that package's grammar (`language` is a package id or alias, or `text`). `mappings: { from, to }[]` pairs a range of `text` (`from`) with the document's range it came from (`to`); hovering one highlights the other. |
 | `application/vnd.playground.tree+json` | `{ label, kind?, range?, children? }` | a collapsible tree; a node's `range` highlights the document |
-| `application/vnd.playground.graph+json` | `{ nodes: { id, label, kind?, range? }[], edges: { from, to, label? }[], layout? }` | a graph that the host lays out (`layered`, `tree` or `force`); a node's `range` highlights the document. Self-loops are drawn. |
+| `application/vnd.playground.graph+json` | `{ nodes: { id, label, kind?, range? }[], edges: { from, to, label? }[], layout? }` | a graph that the host lays out (`layered`, `tree` or `force`); a node's `range` highlights the document. Self-loops are drawn. A line feed in a `label` starts a new line (D188): several lines start at the left and keep their spaces. Begin the first with the node's name, by which an edge names it in words. |
 | `application/vnd.playground.table+json` | `{ columns: string[], rows: (string \| number \| boolean \| null)[][] }` | a table |
 | `application/vnd.playground.diagnostics+json` | LSP `Diagnostic[]` | a list linked to the editor, whose code underlines them; a `code` follows the message (below). Live diagnostics while typing still use `textDocument/publishDiagnostics`. |
 | `application/vnd.playground.verdicts+json` | `{ name, ok, message? }[]` | check results |
@@ -1075,7 +1075,7 @@ search. The items' ops are applied first. Then:
 | code | its text as a block of its own: a line break ends it |
 | table | tab-separated rows, the columns first |
 | tree | one label a line, indented two spaces a level |
-| graph | `a -> b label` for each edge (the nodes' labels, or ids), then the nodes no edge touches |
+| graph | `a -> b label` for each edge (the first line of the nodes' labels, or ids; the edge's label on one line), then the label of each node that no edge touches or whose label has several lines |
 | verdicts | `ok name` and `FAIL name: message` |
 | diagnostics | `line:col severity: message`, from 1, severity `error`, `warning`, `info` or `hint` |
 | goals | for each goal, its name on a line if it has one, a line `names : type` for each hypothesis, `====`, the conclusion; a blank line between goals. Tags print as nothing. |

@@ -56,12 +56,17 @@ test("a graph's list says each node and what its edges go to, each word of the p
   });
   const read = ({ name, text, children }: Said): string =>
     name ? `<${name}>${children.map(read).join("")}</${name}>` : text;
+  // By the first line of its label where an edge goes to it (D188).
   const nodes = ["a", "b"].map((id) => ({ id, label: `n${id}` }));
+  const several = nodes.map((n) => ({ ...n, label: `${n.label}\nmore` }));
   const edges = [
     { from: "a", to: "b", label: "goes" },
     { from: "a", to: "a" },
   ];
   expect(read(graphList({ nodes, edges } as never) as unknown as Said)).toBe(
     "<ul><li><bdi>na</bdi><ul><li>→ <bdi>nb</bdi> <bdi>goes</bdi></li><li>→ <bdi>na</bdi></li></ul></li><li><bdi>nb</bdi></li></ul>",
+  );
+  expect(read(graphList({ nodes: several, edges: [edges[0]] } as never) as unknown as Said)).toBe(
+    "<ul><li><bdi>na\nmore</bdi><ul><li>→ <bdi>nb</bdi> <bdi>goes</bdi></li></ul></li><li><bdi>nb\nmore</bdi></li></ul>",
   );
 });

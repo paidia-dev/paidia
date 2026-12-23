@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { graphDataSvg, graphSvg, layoutGraph } from "./graph.ts";
+import { edgeLines, graphDataSvg, graphSvg, layoutGraph, nodeLines } from "./graph.ts";
 
 describe("graph layout", () => {
   it("places every node, routes every edge, and layers by direction", async () => {
@@ -81,6 +81,41 @@ describe("graph layout", () => {
     // One layout per data object.
     expect(graphDataSvg(data)).toBe(graphDataSvg(data));
     expect(await graphDataSvg(data)).toBe(svg);
+  });
+
+  it("gives a label of several lines a line each, inside its node, one below another (D188)", async () => {
+    const layout = await layoutGraph({
+      nodes: [
+        { id: "a", label: "entry:\n  x = 1\r\n  jump" },
+        { id: "b", label: "exit" },
+      ],
+      edges: [
+        { from: "a", to: "b", label: "if x\nis 1" },
+        { from: "a", to: "a", label: "loop\nagain" },
+      ],
+    });
+    const [a, b] = layout.nodes.map((n) => ({ ...n, ...nodeLines(n) }));
+    expect(a?.lines.map((l) => l.text)).toEqual(["entry:", "  x = 1", "  jump"]);
+    expect([a?.anchor, b?.anchor]).toEqual(["start", "middle"]);
+    expect(a?.height).toBeGreaterThan(2 * (b?.height ?? Infinity));
+    // As wide as its longest line.
+    const seven = await layoutGraph({ nodes: [{ id: "a", label: "  x = 1" }], edges: [] });
+    expect(a?.width).toBe(seven.nodes[0]?.width);
+    const inside = (y: number, top: number, bottom: number) => y - 7 >= top && y + 7 <= bottom;
+    for (const [i, { y }] of (a?.lines ?? []).entries()) {
+      expect(
+        inside(y, (a?.y ?? 0) - (a?.height ?? 0) / 2, (a?.y ?? 0) + (a?.height ?? 0) / 2),
+      ).toBe(true);
+      if (i > 0) expect(y - (a?.lines[i - 1]?.y ?? 0)).toBeGreaterThan(14);
+    }
+    for (const e of layout.edges) {
+      const lines = edgeLines(e);
+      expect(lines).toHaveLength(2);
+      for (const { y } of lines) expect(inside(y, 0, layout.height)).toBe(true);
+    }
+    const svg = graphSvg(layout);
+    expect(svg).toContain(">  x = 1</text>");
+    expect(svg).toContain('xml:space="preserve"');
   });
 
   it("lays out node ids that are names on Object.prototype, and drops characters XML forbids", async () => {

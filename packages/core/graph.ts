@@ -3,7 +3,8 @@
  * ships a layout engine. dagre (MIT) does layered and tree layouts and is
  * loaded on the first graph; `force` falls back to layered until a
  * language needs more. Sizes are estimated from the labels (a monospace
- * font), so this runs without a DOM.
+ * font), so this runs without a DOM. A line feed in a label starts a new line (D188): one line is
+ * centred in its node, several start at its left, as code does.
  *
  * Two things dagre does not do for us: its size leaves out edges routed
  * around the side (a rank-skipping edge can bend left of x = 0), so the
@@ -45,7 +46,43 @@ export interface Layout {
 const CHAR = 7.8;
 const PAD = 12;
 const HEIGHT = 28;
+/** From one line of a label to the next. */
+const LINE = 17;
 const MARGIN = 8;
+
+/** One line of a label where it is drawn: `y` is its middle in a node, its baseline at an edge. */
+export interface LabelLine {
+  text: string;
+  x: number;
+  y: number;
+}
+
+const linesOf = (label: string): string[] => label.split(/\r?\n/);
+const sizeOf = (label: string) => {
+  const lines = linesOf(label);
+  return {
+    width: lines.reduce((most, line) => Math.max(most, line.length), 0) * CHAR,
+    rest: (lines.length - 1) * LINE,
+  };
+};
+
+/** The lines of a node's label, from `x`: the node's middle for one line, the start of the text for several. */
+export function nodeLines(n: LaidOutNode): { anchor: "middle" | "start"; lines: LabelLine[] } {
+  const lines = linesOf(n.label);
+  const anchor = lines.length > 1 ? "start" : "middle";
+  const x = anchor === "start" ? n.x - n.width / 2 + PAD : n.x;
+  const top = n.y - ((lines.length - 1) * LINE) / 2;
+  return { anchor, lines: lines.map((text, i) => ({ text, x, y: top + i * LINE })) };
+}
+
+/** The lines of an edge's label, around the middle point of its path; none without a label. */
+export function edgeLines(e: LaidOutEdge): LabelLine[] {
+  const at = labelPoint(e.points);
+  if (!e.label || !at) return [];
+  const lines = linesOf(e.label);
+  const top = at.y - ((lines.length - 1) * LINE) / 2;
+  return lines.map((text, i) => ({ text, x: at.x, y: top + i * LINE }));
+}
 
 /** dagre, a chunk of its own, fetched with the first graph. */
 const DAGRE = { load: () => import("@dagrejs/dagre").then((m) => m.default) };
@@ -66,16 +103,18 @@ export async function layoutGraph(data: GraphData): Promise<Layout> {
   const keys = new Map<string, string>();
   data.nodes.forEach((n, i) => {
     if (!keys.has(n.id)) keys.set(n.id, `n${i}`);
-    g.setNode(`n${i}`, { label: n.label, width: n.label.length * CHAR + 2 * PAD, height: HEIGHT });
+    const { width, rest } = sizeOf(n.label);
+    g.setNode(`n${i}`, { label: n.label, width: width + 2 * PAD, height: HEIGHT + rest });
   });
   data.edges.forEach((e, i) => {
     const from = keys.get(e.from);
     const to = keys.get(e.to);
     if (from === undefined || to === undefined) return;
+    const size = e.label ? sizeOf(e.label) : undefined;
     g.setEdge(
       from,
       to,
-      e.label ? { label: e.label, width: e.label.length * CHAR, height: 14 } : {},
+      size ? { label: e.label, width: size.width, height: 14 + size.rest } : {},
       String(i),
     );
   });
@@ -127,7 +166,7 @@ function selfLoop(n: LaidOutNode): { x: number; y: number }[] {
 }
 
 /** The edge label's anchor: the middle point of its path (text starts there). */
-export function labelPoint(points: readonly { x: number; y: number }[]) {
+function labelPoint(points: readonly { x: number; y: number }[]) {
   return points[Math.floor(points.length / 2)];
 }
 
@@ -147,8 +186,7 @@ function intoBox(nodes: LaidOutNode[], edges: LaidOutEdge[]): Layout {
     add(n.x - n.width / 2, n.y - n.height / 2, n.x + n.width / 2, n.y + n.height / 2);
   for (const e of edges) {
     for (const p of e.points) add(p.x, p.y, p.x, p.y);
-    const at = labelPoint(e.points);
-    if (e.label && at) add(at.x, at.y - 10, at.x + e.label.length * CHAR, at.y + 4);
+    for (const { text, x, y } of edgeLines(e)) add(x, y - 10, x + text.length * CHAR, y + 4);
   }
   if (minX > maxX) return { width: 2 * MARGIN, height: 2 * MARGIN, nodes, edges };
   const dx = MARGIN - minX;
@@ -193,20 +231,24 @@ export function graphSvg(layout: Layout): string {
   const w = num(layout.width);
   const h = num(layout.height);
   const edges = layout.edges.map((e) => {
-    const middle = labelPoint(e.points);
-    const label =
-      e.label && middle
-        ? `<text x="${num(middle.x)}" y="${num(middle.y)}" fill="currentColor" stroke="none">${escapeXml(e.label)}</text>`
-        : "";
+    const label = edgeLines(e)
+      .map(
+        ({ text, x, y }) =>
+          `<text x="${num(x)}" y="${num(y)}" fill="currentColor" stroke="none">${escapeXml(text)}</text>`,
+      )
+      .join("");
     return `<g><path d="${edgePath(e.points)}" fill="none" stroke="currentColor" stroke-opacity="0.6" marker-end="url(#a)"/>${label}</g>`;
   });
-  const nodes = layout.nodes.map(
-    (n) =>
-      `<g><rect x="${num(n.x - n.width / 2)}" y="${num(n.y - n.height / 2)}" width="${num(n.width)}" height="${num(n.height)}" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.4"/>` +
-      `<text x="${num(n.x)}" y="${num(n.y)}" text-anchor="middle" dominant-baseline="central" fill="currentColor">${escapeXml(n.label)}</text></g>`,
-  );
+  const nodes = layout.nodes.map((n) => {
+    const { anchor, lines } = nodeLines(n);
+    const label = lines.map(
+      ({ text, x, y }) =>
+        `<text x="${num(x)}" y="${num(y)}" text-anchor="${anchor}" dominant-baseline="central" fill="currentColor">${escapeXml(text)}</text>`,
+    );
+    return `<g><rect x="${num(n.x - n.width / 2)}" y="${num(n.y - n.height / 2)}" width="${num(n.width)}" height="${num(n.height)}" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.4"/>${label.join("")}</g>`;
+  });
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="ui-monospace, monospace" font-size="13">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="ui-monospace, monospace" font-size="13" xml:space="preserve">` +
     `<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">` +
     `<path d="M0,0 L10,5 L0,10 z" fill="currentColor" fill-opacity="0.6"/></marker></defs>` +
     `${edges.join("")}${nodes.join("")}</svg>`

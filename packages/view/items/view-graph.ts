@@ -9,7 +9,14 @@
  * group, and the list describes them (D185).
  */
 import { classToken } from "../../data/items-html.ts";
-import { edgePath, graphSvg, labelPoint, type Layout, layoutGraph } from "../../core/graph.ts";
+import {
+  edgeLines,
+  edgePath,
+  graphSvg,
+  type Layout,
+  layoutGraph,
+  nodeLines,
+} from "../../core/graph.ts";
 import type { KindData } from "../../protocol/index.ts";
 import { addDefaultSheet } from "../../core/styles.ts";
 import { h, s, set, setText } from "../dom.ts";
@@ -25,6 +32,7 @@ export function kindClass(kind: string | undefined): string | undefined {
 
 /** One node of the laid-out graph as SVG; its `kind` is at most one class token. */
 export function graphNode(n: Layout["nodes"][number]): SVGGElement {
+  const { anchor, lines } = nodeLines(n);
   return s(
     "g",
     { class: ["pg-graph-node", kindClass(n.kind)].filter(Boolean).join(" ") },
@@ -35,19 +43,21 @@ export function graphNode(n: Layout["nodes"][number]): SVGGElement {
       height: n.height,
       rx: 4,
     }),
-    s("text", { x: n.x, y: n.y, "text-anchor": "middle", "dominant-baseline": "central" }, n.label),
+    ...lines.map(({ text, x, y }) =>
+      s("text", { x, y, "text-anchor": anchor, "dominant-baseline": "central" }, text),
+    ),
   );
 }
 
 /**
- * The graph as a list: each node, and under it an arrow to each node its edges go to. What
- * `described` gives for a node, its button's description, is read there and hidden in the list.
+ * The graph as a list: each node, and under it an arrow to each node its edges go to, by the first
+ * line of its label. What `described` gives for a node, its button's description, is read there and hidden in the list.
  */
 export function graphList(
   { nodes, edges }: Pick<Layout, "nodes" | "edges">,
   described: (index: number) => string | undefined = () => undefined,
 ): HTMLElement {
-  const label = new Map(nodes.map((n) => [n.id, n.label]));
+  const label = new Map(nodes.map((n) => [n.id, n.label.split(/\r?\n/)[0]]));
   // Each word is the package's: isolated, none turns the letters of another.
   const said = (text: string) => h("bdi", {}, text);
   return h(
@@ -108,15 +118,14 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   function draw(laid: Layout): void {
     layout = laid;
     links.clear();
-    const edges = laid.edges.map((e) => {
-      const at = e.label ? labelPoint(e.points) : undefined;
-      return s(
+    const edges = laid.edges.map((e) =>
+      s(
         "g",
         { class: "pg-graph-edge" },
         s("path", { d: edgePath(e.points), "marker-end": `url(#${arrow})` }),
-        e.label && at ? s("text", { x: at.x, y: at.y }, e.label) : null,
-      );
-    });
+        ...edgeLines(e).map(({ text, x, y }) => s("text", { x, y }, text)),
+      ),
+    );
     const described = (index: number) =>
       ctx.linker && laid.nodes[index]?.range ? `${arrow}-${index}` : undefined;
     const nodes = laid.nodes.map((n, index) => {

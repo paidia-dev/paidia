@@ -24,6 +24,8 @@
   }
   .pg-graph-node text,
   .pg-graph-edge text {
+    /* Code in a label keeps its indentation. */
+    white-space: pre;
     fill: var(--pg-fg, var(--pgd-fg));
   }
   .pg-graph-edge path {

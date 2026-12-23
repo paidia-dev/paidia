@@ -10,7 +10,7 @@
  *   code              a fenced block in its language
  *   table             a GFM table
  *   tree              a nested list
- *   graph             a list of its edges (and of nodes with none)
+ *   graph             a list of its edges (and of nodes with none, or with a label of several lines)
  *   diagnostics       a list: place, severity, message
  *   verdicts          a list: ✓ or ✗, name, message
  *   PNG, JPEG, WebP   a line with its text alternative (never the image: it has no address)
@@ -74,14 +74,16 @@ function one(item: Item): string {
       return tree(item.data as Tree).join("\n");
     case "application/vnd.playground.graph+json": {
       const { nodes, edges } = item.data as KindData<"application/vnd.playground.graph+json">;
-      const label = new Map(nodes.map((n) => [n.id, n.label]));
+      const label = new Map(nodes.map((n) => [n.id, n.label.split(/\r?\n/)[0]]));
       const named = (id: string) => inline(label.get(id) ?? id);
       const linked = new Set(edges.flatMap((e) => [e.from, e.to]));
       return [
         ...edges.map(
           (e) => `- ${named(e.from)} → ${named(e.to)}${e.label ? ` (${inline(e.label)})` : ""}`,
         ),
-        ...nodes.filter((n) => !linked.has(n.id)).map((n) => `- ${inline(n.label)}`),
+        ...nodes
+          .filter((n) => !linked.has(n.id) || n.label.includes("\n"))
+          .map((n) => `- ${inline(n.label)}`),
       ].join("\n");
     }
     case "application/vnd.playground.diagnostics+json":

@@ -18,9 +18,12 @@ describe("items as Markdown (D65)", () => {
             nodes: [
               { id: "x", label: "X" },
               { id: "y", label: "Y" },
-              { id: "z", label: "Z" },
+              { id: "z", label: "Z\nz" },
             ],
-            edges: [{ from: "x", to: "y", label: "f" }],
+            edges: [
+              { from: "x", to: "y", label: "f" },
+              { from: "y", to: "z" },
+            ],
           },
         },
         {
@@ -50,7 +53,7 @@ describe("items as Markdown (D65)", () => {
         "```ocaml\nlet x = `a`\n```",
         "| a | b\\|c |\n| --- | --- |\n| 1 |  |",
         "- root\n  - leaf",
-        "- X → Y (f)\n- Z",
+        "- X → Y (f)\n- Y → Z\n- Z z",
         "- 2:5 error: Unbound x",
         "- ✓ adds\n- ✗ subtracts: got 3",
         "*(an image)*",
