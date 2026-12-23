@@ -14,7 +14,8 @@
  * hidden text in templates, and the notes with no answer.
  *
  * The language server sees what a run sees: the cells the element's `depends-on` names, then its
- * setup, prelude, code and the text after it, composed as the manifest says (`composeChain`), as
+ * setup, prelude, code and the text after it (and, for a package with an output that keeps a
+ * session, the earlier playgrounds of the same `session`, as the editor reads them, D201), composed as the manifest says (`composeChain`), as
  * `precompute.ts` composes them (`page.ts` reads both); each file beside the code is a document of its own in the same
  * directory (`playground:///annotate/<n>/<path>`, the code `main<ext>` there). It is asked `textDocument/hover` for a
  * `^?` note and `textDocument/completion` for a `^|` note (the five labels that start with the word
@@ -30,10 +31,16 @@ import { hoverText, type PackageClient } from "../conformance/index.ts";
 import { composeChain, contextFor } from "../data/chain.ts";
 import { escapeAttribute } from "../data/items-html.ts";
 import { type Note, readNotes } from "../data/notes.ts";
-import { type Diagnostic, PlaygroundError, type Range, workerFeatures } from "../protocol/index.ts";
+import {
+  type Diagnostic,
+  keepsSession,
+  PlaygroundError,
+  type Range,
+  workerFeatures,
+} from "../protocol/index.ts";
 import { templateJson } from "../static/index.ts";
 import { type Hears, hearing, inOrder, PageError, type Packages } from "./packages.ts";
-import { chainsOf, type ElementParts, playgroundsOf, type Used } from "./page.ts";
+import { asUsed, chainsOf, type ElementParts, playgroundsOf, type Used } from "./page.ts";
 
 /** How many completions a note shows. */
 const COMPLETIONS = 5;
@@ -147,10 +154,11 @@ export class Annotator {
     parts: ElementParts,
     notes: readonly Note[],
     uses: readonly Used[],
+    reads: readonly Used[] = [],
   ): Promise<Note[]> {
     const entry = await this.#packages.entry(language);
     return this.#packages.turn(entry.id, async () =>
-      this.#ask(await this.#packages.start(entry), parts, uses, notes),
+      this.#ask(await this.#packages.start(entry), parts, uses, notes, reads),
     );
   }
 
@@ -160,6 +168,7 @@ export class Annotator {
     parts: ElementParts,
     uses: readonly Used[],
     notes: readonly Note[],
+    reads: readonly Used[],
   ): Promise<Note[]> {
     const { timeoutMs } = this.#limits;
     const { manifest } = pkg;
@@ -173,7 +182,14 @@ export class Annotator {
       if (used.language !== manifest.id && !manifest.aliases.includes(used.language))
         throw new PageError(`a ${used.language} cell cannot be used by a ${manifest.id} cell`);
     const dir = `playground:///annotate/${++this.#opened}/`;
-    const doc = composeChain([...uses.map((u) => u.parts), parts], manifest);
+    // The earlier cells of the session, before those it builds on, as the editor's document has them.
+    const read = manifest.outputs.some(keepsSession)
+      ? reads.filter((r) => r.language === manifest.id || manifest.aliases.includes(r.language))
+      : [];
+    const doc = composeChain(
+      [...read.map((u) => ({ ...u.parts, reading: true })), ...uses.map((u) => u.parts), parts],
+      manifest,
+    );
     const uri = `${dir}main${manifest.extensions[0] ?? ""}`;
     const siblings = (parts.files ?? []).map((f) => ({ uri: `${dir}${f.name}`, text: f.text }));
     for (const file of siblings) pkg.open(file.text, { uri: file.uri });
@@ -284,7 +300,24 @@ export async function annotatePage(
     const answered = await hearing(playground.name, own, async () => {
       const chain = chainOf(playground);
       if ("failure" in chain) throw new PageError(chain.failure);
-      return answer(language as string, parts, notes, chain.uses);
+      // The earlier playgrounds of its session in its language, once each (D201).
+      const session = attributes.get("session");
+      const built = new Set(chain.cells);
+      const reads: Used[] = [];
+      for (const earlier of playgrounds.slice(0, playgrounds.indexOf(playground))) {
+        if (
+          session === undefined ||
+          session === "" ||
+          earlier.tree !== playground.tree ||
+          earlier.attributes.get("session") !== session ||
+          earlier.language === undefined ||
+          earlier.unread !== undefined ||
+          built.has(earlier)
+        )
+          continue;
+        reads.push(asUsed(earlier.language, earlier.parts));
+      }
+      return answer(language as string, parts, notes, chain.uses, reads);
     });
     return answered && { found, answered };
   });

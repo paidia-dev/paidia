@@ -10,7 +10,15 @@ import { echoEngines } from "./fixtures.ts";
 import { buildPages, type PagesOptions } from "./pages.ts";
 
 /** A playgrounds directory with the echo fixture as its one package, and a site of one page. */
-type Block = string | { code: string; language?: string; attributes?: Record<string, string> };
+type Block =
+  | string
+  | {
+      code: string;
+      language?: string;
+      attributes?: Record<string, string>;
+      /** The site's own attributes of the element (a `session` is no content's). */
+      site?: Record<string, string>;
+    };
 
 async function site(
   blocks: Block[],
@@ -39,10 +47,11 @@ async function site(
         code,
         language = "echo",
         attributes = {},
+        site = {},
       } = typeof block === "string" ? { code: block } : block;
       return renderStatic(
         { language, code, attributes: { id: `p${i + 1}`, ...attributes } },
-        { notes: { comment: "//" } },
+        { notes: { comment: "//" }, attributes: site },
       );
     })
     .join("\n");
@@ -198,6 +207,33 @@ function whole(uri) {`,
     );
     await annotateSite(files.out, { playgrounds: files.dir, ...quiet });
     expect(await readFile(files.page, "utf8")).toContain('data-text="2 documents"');
+  });
+
+  it("gives the server the earlier cells of the same session, once each (D201)", async () => {
+    const length = async (blocks: Block[]) => {
+      const at = await site(blocks);
+      await annotateSite(at.out, { playgrounds: at.dir, ...quiet });
+      return Number(
+        /data-text="echo: (\d+) characters"/.exec(await readFile(at.page, "utf8"))?.[1],
+      );
+    };
+    const earlier = (session: string): Block => ({ code: "abc", site: { session } });
+    const own = (site: Record<string, string>, attributes = {}): Block => ({
+      code: "xyzw\n// ^?",
+      attributes,
+      site,
+    });
+    const alone = await length([own({ session: "nb" })]);
+    // The earlier cell of the session, and a line break, before the code.
+    expect(await length([earlier("nb"), own({ session: "nb" })])).toBe(alone + 4);
+    // Another session, or none: nothing. A later cell is not read.
+    expect(await length([earlier("other"), own({ session: "nb" })])).toBe(alone);
+    expect(await length([earlier("nb"), own({})])).toBe(alone);
+    expect(await length([own({ session: "nb" }), earlier("nb")])).toBe(alone);
+    // One it builds on as well is in the document once.
+    expect(await length([earlier("nb"), own({ session: "nb" }, { "depends-on": "p1" })])).toBe(
+      alone + 4,
+    );
   });
 
   it("paidia pages takes --engines, --timeout and --diagnostics-ms", async () => {

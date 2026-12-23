@@ -877,11 +877,22 @@ async function produce(
     // out what ran in the session; only an output that keeps one gets it, as the context
     // `document`.
     const session = keeps ? sessionName(me) : undefined;
-    const sent = session === undefined ? undefined : runDocument(me);
+    // Any output's run leaves out the parts for reading (D201); the text that is left goes as the
+    // document, and the positions that follow are counted in it.
+    const sent = runDocument(me, session !== undefined);
     const { context, admitted } = runContext(me, sent);
     const firstLine = (sent ?? doc).firstLine;
     state.firstLine = firstLine;
-    const range = decl.needs ? needsRange(me, options.range, selection, decl) : undefined;
+    const whole = decl.needs ? needsRange(me, options.range, selection, decl) : undefined;
+    // The range is counted in the text the run sends: the lines left out come off.
+    const left = doc.firstLine - firstLine;
+    const range =
+      whole && left > 0
+        ? {
+            start: { ...whole.start, line: whole.start.line - left },
+            end: { ...whole.end, line: whole.end.line - left },
+          }
+        : whole;
     // The kernel admits the produce (D105), the run's own text with it, and makes a worker's
     // timeout the error `timeout`.
     // The kernel lets the site repeat what the reader admitted of a stranger's text: not this run.

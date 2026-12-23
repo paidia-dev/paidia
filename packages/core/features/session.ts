@@ -18,6 +18,12 @@
  * The `cells` feature asks `ran()` which of them the run's text leaves out
  * (`DocumentPart.inSession`).
  *
+ * The cells of the environment that come earlier on the page are also in the language server's
+ * document, as parts for reading (D201, `DocumentPart.reading`): a name an earlier cell defines is
+ * known to the editor, whether or not that cell ran. No run sends them. Only a playground whose
+ * package has an output that keeps a session reads or is read, and only within the environment,
+ * which is the engine and the name with `:foreign`: foreign code is read by foreign code alone.
+ *
  * A feature on `FeatureHost`: of the core's port it asks only which engine this is and when the
  * playground moves to another. The table loads it for a playground with `session`, so a page without
  * one downloads none of it, nor the chip (`view/session-chip.ts`).
@@ -27,7 +33,7 @@ import type { By } from "../../kernel/index.ts";
 import { keepsSession, METHOD, PlaygroundError } from "../../protocol/index.ts";
 import { type Cell, CELL, cellsOf, chainOf } from "../cells.ts";
 import { type CorePort, coreFeature } from "../model/core-port.ts";
-import type { FeatureHost } from "../model/feature.ts";
+import type { DocumentPart, FeatureHost } from "../model/feature.ts";
 import type { Model } from "../model/model.ts";
 import type { SessionKeys, SessionLost, SessionState } from "../model/types.ts";
 
@@ -69,6 +75,10 @@ interface Member {
   stale(): void;
   /** A run of it now still names this environment: its session and provenance are as they were. */
   current(): boolean;
+  /** The element it is for, which orders the cells by their place on the page. */
+  readonly element: Node | undefined;
+  /** What it contributes to the language server's document is to be asked again. */
+  rereads(): void;
 }
 
 /** The environment the playgrounds of one session share. */
@@ -86,6 +96,10 @@ interface Environment {
 
 /** The environments of the page, by engine and wire name: a worker keeps only its own. */
 const environments = new Map<string, Environment>();
+
+/** The element of a playground as a node, where it has one. */
+const nodeOf = (element: object | undefined): Node | undefined =>
+  typeof Node !== "undefined" && element instanceof Node ? element : undefined;
 
 /** The outputs of a model that join its session: those that declare it and are not only `change`. */
 function sessionOutputs(model: Model): string[] {
@@ -144,6 +158,8 @@ export const session = coreFeature<SessionApi>({
       touch: () => slice.set({}),
       stale: () => host.outputs.invalidate(sessionOutputs(model)),
       current: () => key !== undefined && key === keyOf(host.run.session()),
+      element: nodeOf(host.options().element),
+      rereads: () => reads.invalidate(),
     };
 
     const slice = host.slice<SessionKeys>({ session: undefined }, () => {
@@ -163,6 +179,54 @@ export const session = coreFeature<SessionApi>({
       };
     });
 
+    /** Whether this playground's package has an output that keeps a session (D201). */
+    const keeping = (m: Model): boolean => sessionOutputs(m).length > 0;
+
+    /**
+     * The earlier cells of the environment as parts for reading (D201), in the order of the page,
+     * each once: those this one builds on are in the document already.
+     */
+    const reads = host.document.contribute(() => {
+      // Never `me.current()`: that asks the document's provenance, which asks this.
+      if (!env || judging || !keeping(model)) return undefined;
+      const all = [...env.members.values()];
+      const placed = all.every((m) => m.element !== undefined);
+      const ordered = placed
+        ? all.toSorted((a, b) =>
+            (a.element as Node).compareDocumentPosition(b.element as Node) &
+            Node.DOCUMENT_POSITION_FOLLOWING
+              ? -1
+              : a === b
+                ? 0
+                : 1,
+          )
+        : all;
+      const builds = new Set(chainOf(cell, registry).cells);
+      const before: DocumentPart[] = [];
+      for (const m of ordered.slice(0, ordered.indexOf(me))) {
+        const c = m.model[CELL];
+        if (builds.has(c) || !keeping(m.model)) continue;
+        before.push({
+          name: c.id ?? c.label ?? "cell",
+          setup: c.setup,
+          prelude: c.prelude,
+          code: c.code,
+          reading: true,
+        });
+      }
+      return before.length > 0 ? { before } : undefined;
+    });
+
+    /** The members' texts change what the others read: this one's, as it was last told. */
+    let told = "";
+    const textOf = (): string => JSON.stringify([cell.setup, cell.prelude, cell.code]);
+    const retold = (): void => {
+      const now = textOf();
+      if (now === told) return;
+      told = now;
+      if (env) for (const m of env.members.values()) if (m !== me) m.rereads();
+    };
+
     /** Leaves the environment this playground is in: the last one out releases it in the worker. */
     const leave = (): void => {
       if (!env) return;
@@ -172,12 +236,12 @@ export const session = coreFeature<SessionApi>({
       pending.clear();
       const [left, itsKey, itsWire] = [env, key as string, wire as string];
       env = key = wire = undefined;
-      if (left.members.size > 0) {
-        touchAll(left);
-        return;
-      }
-      environments.delete(itsKey);
-      if (left.sent) host.engine.tell(METHOD.release, { refs: [], sessions: [itsWire] });
+      if (left.members.size === 0) {
+        environments.delete(itsKey);
+        if (left.sent) host.engine.tell(METHOD.release, { refs: [], sessions: [itsWire] });
+      } else touchAll(left);
+      reads.invalidate();
+      for (const m of left.members.values()) m.rereads();
     };
 
     /**
@@ -196,6 +260,7 @@ export const session = coreFeature<SessionApi>({
       env = environments.get(next) ?? { runs: 0, sent: false, members: new Map(), ran: [] };
       environments.set(next, env);
       env.members.set(cell, me);
+      for (const m of env.members.values()) m.rereads();
       touchAll(env);
     };
 
@@ -235,6 +300,7 @@ export const session = coreFeature<SessionApi>({
 
     // The end of the workers ends the environment, whatever caused it.
     const offState = model.subscribe(() => {
+      retold();
       const { engine } = model.snapshot.state;
       if (
         (engine === "restarting" || engine === "failed") &&

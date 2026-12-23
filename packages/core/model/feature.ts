@@ -101,6 +101,12 @@ export interface DocumentPart {
    * server's document still holds it.
    */
   readonly inSession?: boolean | undefined;
+  /**
+   * The part is only for reading (D201): a cell of the same session that comes earlier on the page.
+   * The editor and the language server's document hold it, so a name it defines is known. No run
+   * sends it, it is not in the document's hash, and its provenance decides nothing.
+   */
+  readonly reading?: boolean | undefined;
 }
 
 /**

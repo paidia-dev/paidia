@@ -567,6 +567,39 @@ await writeFile(
   ].join("\n"),
 );
 
+// The editor knows what earlier cells of a session define (D201): `know w` is an error where the
+// document has no `def w`. The echo package's `session` output keeps a session.
+await writeFile(
+  join(out, "session-reads.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds session reads test</title>',
+    '<script type="module" src="/element/define.js"></script></head>',
+    "<body><main>",
+    '<paidia-playground id="a" language="echo" base="/" session="nb" tabs="run">',
+    "  def w",
+    "</paidia-playground>",
+    '<paidia-playground id="f" language="echo" base="/" session="nb" share tabs="run">',
+    "  def y",
+    "</paidia-playground>",
+    '<paidia-playground id="b" language="echo" base="/" session="nb" tabs="run">',
+    "  know w",
+    "  know y",
+    "  know z",
+    "</paidia-playground>",
+    '<paidia-playground id="c" language="echo" base="/" tabs="run">',
+    "  know w",
+    "</paidia-playground>",
+    '<paidia-playground id="d" language="echo" base="/" session="nb" tabs="run">',
+    "  def z",
+    "</paidia-playground>",
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+
 // Sessions kept between runs (D98): two playgrounds of one session, one without a session, one
 // with a share name, whose link's code is foreign, and a chain of two more with share names (D157);
 // a press that names the reader's act runs it.

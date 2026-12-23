@@ -405,8 +405,9 @@ export function checkItem(value: unknown): Item | string {
 
 /**
  * What a context file is to a run: `prelude`, `setup` and `tests` are hidden files the page's
- * author adds; `document` is the text the run evaluates in place of the open document (an output
- * that keeps a session, without the parts that ran in it already); a `file` is a file beside the
+ * author adds; `document` is the text the run evaluates in place of the open document (without the
+ * parts that ran in its session already for an output that keeps one, and without the earlier
+ * cells of the session that the open document holds for reading, D201); a `file` is a file beside the
  * reader's code (`name` its path) and an `after` the hidden text after the code, already in the
  * document: both only for a worker that names the feature `files`.
  */

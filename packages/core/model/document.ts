@@ -5,7 +5,7 @@
  * request is made (`makeWhy`, D115): the kernel's connection decides on it.
  */
 
-import { type ChainPart, composeChain, usedDocuments } from "../../data/chain.ts";
+import { type ChainPart, composeChain, readDocuments, usedDocuments } from "../../data/chain.ts";
 import { documentHash, type Prefix } from "../../data/prefix.ts";
 import { type By, isReaderPress, type Why, type WhyDocument } from "../../kernel/index.ts";
 import { own } from "../../protocol/freeze.ts";
@@ -137,7 +137,7 @@ export function trust(me: Parts): Provenance {
 
 /** Every part features contribute, before the code, after it and beside it: what decides with the code. */
 const partsOf = (parts: Contributions): readonly Contributed[] => [
-  ...parts.before,
+  ...parts.before.filter((part) => part.reading !== true),
   ...parts.after,
   ...parts.files,
 ];
@@ -441,7 +441,12 @@ function afterText(parts: readonly AfterPart[]): string | undefined {
 /** The parts in order, the reader's own last with the text after it, as the composition reads them. */
 function composable(me: Parts, parts: Contributions = contributed(me)): ChainPart[] {
   return [
-    ...parts.before.map((p) => ({ setup: p.setup, prelude: p.prelude, code: p.code })),
+    ...parts.before.map((p) => ({
+      setup: p.setup,
+      prelude: p.prelude,
+      code: p.code,
+      ...(p.reading === true ? { reading: true } : {}),
+    })),
     {
       setup: me.document.setup,
       prelude: me.document.prelude,
@@ -453,13 +458,19 @@ function composable(me: Parts, parts: Contributions = contributed(me)): ChainPar
 
 /**
  * The text a run evaluates (D145): the composed document without the parts that ran in this run's
- * environment already (`inSession`), its `firstLine` counted in that text. None when no part did:
- * the run evaluates the composed document.
+ * environment already (`inSession`, for an output that `keeps` a session) and the parts for
+ * reading (D201), its `firstLine` counted in that text. None when no part is left out: the run
+ * evaluates the composed document.
  */
-export function runDocument(me: Parts): { text: string; firstLine: number } | undefined {
+export function runDocument(
+  me: Parts,
+  keeps: boolean,
+): { text: string; firstLine: number } | undefined {
   const parts = contributed(me);
-  if (!parts.before.some((part) => part.inSession === true)) return undefined;
-  const left = { ...parts, before: parts.before.filter((part) => part.inSession !== true) };
+  // A part for reading is in no run; one that ran in the session is left out of its runs only.
+  const out = (part: DocumentPart) => part.reading === true || (keeps && part.inSession === true);
+  if (!parts.before.some(out)) return undefined;
+  const left = { ...parts, before: parts.before.filter((part) => !out(part)) };
   const { text, firstLine } = composeChain(composable(me, left), me.session.conn?.package.manifest);
   return { text, firstLine };
 }
@@ -555,21 +566,33 @@ export function documentContext(me: Parts, text: string): DocumentContext | unde
 
 export function composedDocument(me: Parts): ComposedDocument {
   const parts = contributed(me);
-  const composed = composeChain(composable(me, parts), me.session.conn?.package.manifest);
+  const manifest = me.session.conn?.package.manifest;
+  const composed = composeChain(composable(me, parts), manifest);
+  // What a part for reading says is no change of what runs: it is not in the hash (D201).
+  const run = parts.before.some((part) => part.reading === true)
+    ? composeChain(
+        composable(me, { ...parts, before: parts.before.filter((part) => part.reading !== true) }),
+        manifest,
+      )
+    : composed;
   return {
     ...composed,
-    hash: documentHash(composed.text),
+    hash: documentHash(run.text),
     provenance: trustOf(me, parts),
   };
 }
 
 /** What an editor holds before the code: the used cells' documents, the setup and the prelude (D49, D92). */
 export function editorPrefix(me: Parts): Prefix | undefined {
-  const uses = usedDocuments(composable(me), me.session.conn?.package.manifest);
-  if (!me.document.setup && !me.document.prelude && uses.length === 0) return undefined;
-  const terminator = me.session.conn?.package.manifest.document?.terminator;
+  const manifest = me.session.conn?.package.manifest;
+  const uses = usedDocuments(composable(me), manifest);
+  const reads = readDocuments(composable(me), manifest);
+  if (!me.document.setup && !me.document.prelude && uses.length === 0 && reads.length === 0)
+    return undefined;
+  const terminator = manifest?.document?.terminator;
   return {
     ...(uses.length > 0 ? { uses } : {}),
+    ...(reads.length > 0 ? { reads } : {}),
     ...(me.document.setup ? { setup: me.document.setup.replace(/\n$/, "") } : {}),
     ...(me.document.prelude ? { prelude: me.document.prelude.replace(/\n$/, "") } : {}),
     ...(terminator ? { terminator } : {}),

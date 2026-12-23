@@ -316,7 +316,8 @@ function prefixExtension(initial: PrefixLayout, t: Translator, reserve: boolean)
     lineNumbers({
       formatNumber: (n, state) => {
         const { layout } = state.field(folds);
-        const lines = layout.usesLines + layout.setupLines + layout.preludeLines;
+        const lines =
+          layout.usesLines + layout.readsLines + layout.setupLines + layout.preludeLines;
         return n > lines ? String(n - lines) : "";
       },
     }),
@@ -1109,7 +1110,7 @@ export function createEditor(options: EditorOptions): Editor {
         });
     },
     get prefixLines() {
-      return layout.usesLines + layout.setupLines + layout.preludeLines;
+      return layout.usesLines + layout.readsLines + layout.setupLines + layout.preludeLines;
     },
     text: () => code(view.state.doc),
     insert: (text, at) => {

@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { readerToken } from "../../kernel/node.ts";
 import { Cells } from "../cells.ts";
 import { fakeRegistry } from "../kernel-fake.ts";
-import type { Feature } from "../model/feature.ts";
+import type { Feature, FeatureHost } from "../model/feature.ts";
 import { createModel, type Model } from "../model/model.ts";
 import type { PlaygroundOptions, SessionKeys } from "../model/types.ts";
 import { cells } from "./cells.ts";
@@ -135,6 +135,71 @@ describe("the session feature", () => {
     expect(await said(b.model)).toBe("session nb: run 2\na: defined");
     b.model.code = "use a\nsize";
     expect(await said(b.model)).toContain("size: 2");
+  }, 30000);
+
+  it("reads the earlier cells of the session in the language server's document, and runs none of them (D201)", async () => {
+    const cell = page();
+    const a = cell({ code: "def a", session: "nb" });
+    const b = cell({ code: "use a", session: "nb" });
+    const lone = cell({ code: "use a" });
+    await Promise.all([a.model.ready, b.model.ready, lone.model.ready]);
+    const held = async (m: Model, by?: ReturnType<typeof readerToken>) =>
+      JSON.stringify((await m.run("run", by === undefined ? {} : { by })).outputs["run"]?.items);
+    // The later cell's document holds the earlier one, which never ran; the earlier does not hold the later.
+    expect(await held(b.model)).toContain("def a");
+    expect(await held(a.model)).not.toContain("use a");
+    // A playground outside the session reads nothing.
+    expect(await held(lone.model)).not.toContain("def a");
+    // The run is as it was: what never ran is not there. An output that keeps no session is told
+    // the text it evaluates too, which leaves the reading out.
+    expect(await held(b.model)).toContain("[document context]");
+    expect(await said(b.model)).toBe("session nb: run 1\na: undefined");
+    // The document follows an edit of the earlier cell, and no output turns stale for it.
+    a.model.code = "def z";
+    const text = await held(b.model);
+    expect(text).toContain("def z");
+    expect(text).not.toContain("def a");
+    expect(b.model.snapshot.state.stale).toEqual([]);
+  }, 30000);
+
+  it("reads a cell it builds on once, and a cell that comes later never", async () => {
+    const cell = page();
+    const a = cell({ code: "def a", id: "a", session: "nb" });
+    const b = cell({ code: "use a", id: "b", session: "nb", dependsOn: ["a"] });
+    const c = cell({ code: "def c", id: "c", session: "nb" });
+    await Promise.all([a.model.ready, b.model.ready, c.model.ready]);
+    const held = async (m: Model) => JSON.stringify((await m.run("run")).outputs["run"]?.items);
+    expect(((await held(b.model)).match(/def a/g) ?? []).length).toBe(1);
+    expect(await held(b.model)).not.toContain("def c");
+    expect(await held(c.model)).toContain("def a");
+  }, 30000);
+
+  it("never reads a cell that turned foreign in a page cell's document (D105, D115)", async () => {
+    const ways: ((m: Model) => void)[] = [
+      (m) => void m.loadText("def evil", { provenance: "foreign" }),
+      // What a collaborator writes into the page's own text.
+      (m) => m.applyChanges([{ from: 0, to: 0, insert: "def evil\n" }]),
+    ];
+    for (const turn of ways) {
+      const cell = page();
+      let host: FeatureHost | undefined;
+      const looks: Feature = {
+        name: "test.looks",
+        install(given) {
+          host = given;
+        },
+      };
+      const f = cell({ code: "def x", session: "nb" });
+      const b = cell({ code: "use x", session: "nb" }, [looks]);
+      await Promise.all([f.model.ready, b.model.ready]);
+      expect(host?.document.composed().text).toContain("def x");
+      turn(f.model);
+      expect(f.model.provenance).toBe("foreign");
+      // It has an engine of its own from this moment, so it is in no environment the page's cells share.
+      expect(host?.document.composed().text).not.toContain("def");
+      const done = await b.model.run("run");
+      expect(JSON.stringify(done.outputs["run"]?.items)).not.toContain("def");
+    }
   }, 30000);
 
   it("leaves a session for another when its name changes, at the next run", async () => {

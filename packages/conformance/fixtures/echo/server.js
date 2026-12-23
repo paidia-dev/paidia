@@ -29,6 +29,9 @@ function diagnostics(uri) {
   lines.forEach(function (line, i) {
     if (line.charAt(0) === "!") error(i, "a bang");
     if (line.indexOf("include ") === 0 && !included(uri, line)) error(i, "no file " + line.slice(8));
+    // `know w` is an error where the document does not `def w` (a name that is not defined).
+    var know = /^know (\S+)/.exec(line);
+    if (know && lines.indexOf("def " + know[1]) < 0) error(i, "unknown " + know[1]);
   });
   // What is wrong in a file is said where the code names it, else at the code's start, by its name.
   var context = contexts[uri] || { files: [] };
