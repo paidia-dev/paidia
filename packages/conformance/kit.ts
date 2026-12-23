@@ -13,10 +13,10 @@
  *      probes the package names;
  *   5. every output on every example, once for each trigger it declares, with
  *      the example's hidden parts composed as a host composes them
- *      (`composeDocument`, `firstLine`, tests in `context`); every item valid
- *      for its kind; the text (text, ANSI and code items) of the outputs Run
- *      produces, in order, equal to the `expected` file; each output's printed
- *      text (`itemsToText`) equal to its `expectedOutputs` file; each with the
+ *      (`composeDocument`, with its files, `firstLine` and tests); every item valid
+ *      for its kind; what they print (`itemsToText`) equal to the example's
+ *      `expected`: one file for all that Run gives, in order, or a file per
+ *      output; each with the
  *      status the example declares (default ok);
  *      Given `invalid`, each `change` output also answers a document it cannot be
  *      produced from with status `error` and its reason (docs/protocol.md §5.2);
@@ -52,7 +52,6 @@ import { type Grammar, Highlighter } from "../core/highlight.ts";
 import { sampleText, verifyCompiled } from "../build/grammar-compile.ts";
 import { Client, Router, RpcError, Timeout } from "../kernel/node.ts";
 import {
-  applyItems,
   checkItem,
   checkRemoteSpec,
   CloseCodes,
@@ -159,7 +158,7 @@ export interface KitOptions {
   wordCompletion?: { text: string; line: number; character: number; label: string };
   /**
    * A directory to write the expected files into, in place of comparing
-   * them: each `expected` and `expectedOutputs` file of the manifest, named
+   * them: each `expected` file of the manifest, named
    * relative to its example's directory (`paidia check <package>
    * --update <examples-dir>`).
    */
@@ -360,8 +359,6 @@ function itemMistake(item: Item): string | undefined {
   return undefined;
 }
 
-const TEXT_KINDS = new Set(["text/plain", "text/x-ansi", "application/vnd.playground.code+json"]);
-
 /**
  * What an example brings its run (D177), for an output that takes it, as the host sends a reader's,
  * with the default of each option.
@@ -376,21 +373,11 @@ const inputsOf = (
   ...(output.options ? { options: optionValues(output) } : {}),
 });
 
-/**
- * The text an output's items print, in order, replaced and cleared as the host
- * does: plain and ANSI text, and code, which is a block of its own (it ends
- * its line).
- */
-export function printedText(items: Item[]): string {
-  return applyItems([], items)
-    .filter((i) => TEXT_KINDS.has(i.kind))
-    .map((i) => {
-      if (i.kind === "text/plain") return String(i.data);
-      const { text } = i.data as { text: string };
-      return i.kind === "text/x-ansi" || text.endsWith("\n") ? text : `${text}\n`;
-    })
-    .join("");
-}
+type Example = Manifest["examples"][number];
+
+/** The files of an example's `expected`, each with what prints it: an output, or all that Run gives. */
+const expectedFiles = ({ expected }: Example): [string | undefined, string][] =>
+  typeof expected === "string" ? [[undefined, expected]] : Object.entries(expected ?? {});
 
 export async function checkPackage(dir: string, options: KitOptions = {}): Promise<Finding[]> {
   const problem = kitOptionsProblem(options);
@@ -422,8 +409,11 @@ export async function checkPackage(dir: string, options: KitOptions = {}): Promi
   for (const e of manifest.examples) {
     paths.add(e.path);
     // In update mode the expected files are about to be written: they may not exist yet.
-    const expected =
-      options.update === undefined ? [e.expected, ...Object.values(e.expectedOutputs ?? {})] : [];
+    const files = expectedFiles(e);
+    const expected = options.update === undefined ? files.map(([, path]) => path) : [];
+    for (const [id] of files)
+      if (id !== undefined && !manifest.outputs.some((o) => o.id === id))
+        note(`example ${e.name}`, false, `its \`expected\` names ${id}, which is no output`);
     for (const extra of [e.setup, e.prelude, e.tests, e.stdin, ...expected])
       if (extra) paths.add(extra);
     for (const file of e.files ?? []) paths.add(file.source);
@@ -1193,12 +1183,27 @@ async function checkVariant(
       await mkdir(dirname(target), { recursive: true });
       await writeFile(target, text);
     };
+    /** Compares what `example` printed with its file, or writes the file: whether it is as it should be. */
+    const compare = async (example: Example, path: string, got: string) => {
+      if (options.update !== undefined) {
+        await save(example, path, got);
+        return { ok: true, message: `wrote ${written(example, path)}` };
+      }
+      const expected = (await read(path)) ?? "";
+      return got === expected
+        ? { ok: true }
+        : {
+            ok: false,
+            message: `printed ${JSON.stringify(got)}, expected ${JSON.stringify(expected)}`,
+          };
+    };
     const hears = listener(started);
     for (const example of manifest.examples) {
       const { doc, given, beside } = await exampleSent(dir, manifest, example);
       const stdin = await read(example.stdin);
       const text = doc.text;
       const uri = open(`example-${example.name.replace(/[^A-Za-z0-9-]/g, "-")}`, text, beside);
+      const files = new Map(expectedFiles(example));
       // What Run shows: the text of every output that runs on Run, in order (D56).
       let printed = "";
       const statuses: string[] = [];
@@ -1224,32 +1229,16 @@ async function checkVariant(
             });
             // What Run shows: not what Check does (D193), whose verdicts have a check of their own.
             if (trigger === "run" && !output.tests) {
-              printed += printedText(items);
+              printed += itemsToText(items);
               statuses.push(`${output.id}: ${result.status}`);
               if (result.status !== (example.status ?? "ok")) ran = false;
             }
             note(check, true);
             // The output's printed text, from its first trigger's answer.
-            const expectedPath = example.expectedOutputs?.[output.id];
-            if (expectedPath !== undefined && trigger === output.triggers[0]) {
-              const got = itemsToText(items);
-              if (options.update !== undefined) {
-                await save(example, expectedPath, got);
-                note(
-                  at(`${output.id} text on ${example.name}`),
-                  true,
-                  `wrote ${written(example, expectedPath)}`,
-                );
-              } else {
-                const expected = (await read(expectedPath)) ?? "";
-                note(
-                  at(`${output.id} text on ${example.name}`),
-                  got === expected,
-                  got === expected
-                    ? undefined
-                    : `printed ${JSON.stringify(got)}, expected ${JSON.stringify(expected)}`,
-                );
-              }
+            const path = files.get(output.id);
+            if (path !== undefined && trigger === output.triggers[0]) {
+              const { ok, message } = await compare(example, path, itemsToText(items));
+              note(at(`${output.id} text on ${example.name}`), ok, message);
             }
           } catch (error) {
             note(check, false, String(error));
@@ -1258,21 +1247,15 @@ async function checkVariant(
         }
       }
       record?.runs.set(example.name, { printed, statuses });
-      if (example.expected && options.update !== undefined) {
-        await save(example, example.expected, printed);
-        note(at(`Run on ${example.name}`), true, `wrote ${written(example, example.expected)}`);
-      } else if (example.expected || statuses.length > 0) {
-        // Without an expected text, the statuses alone.
-        const expected = example.expected ? ((await read(example.expected)) ?? "") : printed;
-        note(
-          at(`Run on ${example.name}`),
-          printed === expected && ran,
-          printed === expected
-            ? ran
-              ? undefined
-              : `statuses ${statuses.join(", ")}, expected ${example.status ?? "ok"}`
-            : `printed ${JSON.stringify(printed)}, expected ${JSON.stringify(expected)}`,
-        );
+      const path = files.get(undefined);
+      if (path !== undefined || statuses.length > 0) {
+        // Without a file for all of it, the statuses alone.
+        const { ok, message } =
+          path === undefined ? { ok: true } : await compare(example, path, printed);
+        const wrong = ran
+          ? undefined
+          : `statuses ${statuses.join(", ")}, expected ${example.status ?? "ok"}`;
+        note(at(`Run on ${example.name}`), ok && ran, ok ? (wrong ?? message) : message);
       }
     }
 
@@ -1567,7 +1550,7 @@ async function checkVariant(
 /**
  * Check 8 (D113): the workers that serve `outputs` started alone. A host runs Run with no
  * language server, so what a package's outputs need from its other workers shows here: the
- * first example's outputs answer, and what Run prints equals the expected file. A package
+ * first example's outputs answer, and what Run prints equals its `expected` file, if it has one for all of it. A package
  * whose every worker serves `outputs` has nothing to add.
  */
 async function checkOutputsAlone(
@@ -1656,14 +1639,14 @@ async function checkOutputsAlone(
             const item = checkItem(raw);
             if (typeof item !== "string") items.push(item);
           }
-          printed += printedText(items);
+          printed += itemsToText(items);
           if (result.status !== (example.status ?? "ok")) ran = false;
         } catch (error) {
           ran = false;
           note(at(`${output.id} on ${example.name}`), false, String(error));
         }
       }
-      const expected = (await read(example.expected)) ?? undefined;
+      const expected = await read(new Map(expectedFiles(example)).get(undefined));
       const same = expected === undefined || printed === expected;
       note(
         at(`Run on ${example.name}`),

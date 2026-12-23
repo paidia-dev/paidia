@@ -1,5 +1,16 @@
 # Migrating
 
+## One expected text for an example (D67)
+
+`paidia check <package-dir> --update <examples-dir>` writes the files in the new form.
+
+| Before | Now | `sed` |
+|---|---|---|
+| `"expectedOutputs": { "tree": "x.tree" }` in an example | `"expected": { "tree": "x.tree" }` | `s/\bexpectedOutputs\b/expected/g`, where the example has no `expected` |
+| `expected` and `expectedOutputs` in one example | `expected` with a file for each output, `run` too | none |
+| the file of `expected` held escape sequences, and no table, tree or other kind | it holds what `itemsToText` prints: no escape sequences, every kind | none: `--update` |
+| `printedText(items)` of `@paidia/core/conformance` | `itemsToText(items)`, from the same module: escape sequences are gone, and other kinds print too | `s/\bprintedText\b/itemsToText/g` |
+
 ## Runs go in turn (D184)
 
 These hold for a worker on `serve()`.

@@ -64,7 +64,7 @@ describe("manifest", () => {
     m.workers[0].variants[0].policy = "plain";
     m.workers[0].variants[0].files[1].lazy = true;
     Object.assign(m.examples[0], {
-      expectedOutputs: { run: "examples/id.out", tree: "examples/id.tree" },
+      expected: { run: "examples/id.out", tree: "examples/id.tree" },
       setup: "examples/id.setup",
       prelude: "examples/id.prelude",
       tests: "examples/id.tests",
@@ -333,8 +333,8 @@ describe("manifest", () => {
     ["a language id with capitals", (m: Loose) => (m.languageId = "OCaml"), "languageId"],
     [
       "expected outputs out of the package",
-      (m: Loose) => (m.examples[0].expectedOutputs = { run: "../x" }),
-      "expectedOutputs",
+      (m: Loose) => (m.examples[0].expected = { run: "../x" }),
+      "expected",
     ],
     [
       "an example's input out of the package",

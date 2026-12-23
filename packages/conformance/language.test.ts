@@ -10,7 +10,7 @@ import { type HostFeature, type Manifest, PlaygroundError } from "../protocol/in
 import {
   checkPackage,
   hoverText,
-  printedText,
+  itemsToText,
   type RemoteOptions,
   type RunOptions,
   RpcError,
@@ -95,7 +95,7 @@ describe.concurrent("a language's own checks, through @paidia/core/conformance",
       const uri = pkg.open("world");
       const run = await pkg.produce({ output: "run", textDocument: { uri }, trigger: "run" });
       expect(run.status).toBe("ok");
-      expect(printedText(run.items)).toBe("hello, world");
+      expect(itemsToText(run.items)).toBe("hello, world");
 
       // The same URI opened again takes the new text, and its diagnostics are the new ones,
       // kept until the next open; a document with none waits until its limit.
@@ -145,7 +145,7 @@ describe.concurrent("a language's own checks, through @paidia/core/conformance",
         ms: 300,
       });
       const again = await pkg.produce({ output: "run", textDocument: { uri }, trigger: "run" });
-      expect(printedText(again.items)).toBe("hello, again");
+      expect(itemsToText(again.items)).toBe("hello, again");
       expect(pkg.restarts).toBeGreaterThan(restarts);
 
       // Closing stops what waits.
@@ -179,7 +179,7 @@ describe.concurrent("a language's own checks, through @paidia/core/conformance",
       expect(pkg.variant).toBe(variant);
       const uri = pkg.open("typed");
       const run = await pkg.produce({ output: "run", textDocument: { uri }, trigger: "run" });
-      expect(printedText(run.items)).toContain("typed");
+      expect(itemsToText(run.items)).toContain("typed");
       await pkg.close();
     }
     await expect(startPackage(dir, { variant: 2 })).rejects.toThrow(
@@ -242,7 +242,7 @@ describe.concurrent("a language's own checks, through @paidia/core/conformance",
             { output: "run", textDocument: { uri: on.open("x") }, trigger: "run" },
             { onItems: (items) => printed.push(items.length) },
           )
-          .then((r) => printedText(r.items));
+          .then((r) => itemsToText(r.items));
       // A line from the list, then the end of input; without the option, no such method.
       expect(await run(pkg)).toBe("hello, alpha");
       expect(await run(pkg)).toBe("hello, the end");
@@ -290,7 +290,7 @@ $&`,
         expect(pkg.initialized).toHaveProperty("serverInfo.name", "echo");
         const uri = pkg.open("world");
         const run = await pkg.produce({ output: "run", textDocument: { uri }, trigger: "run" });
-        expect(printedText(run.items)).toBe("hello, world");
+        expect(itemsToText(run.items)).toBe("hello, world");
       } finally {
         await pkg.close();
       }
@@ -344,7 +344,7 @@ it("ends a stopped loop, or a check without an end, with its worker on the remot
     await looping;
     const other = run("fine");
     stop.abort(new PlaygroundError("cancelled", "stopped"));
-    expect(printedText((await other).items)).toBe("run 1");
+    expect(itemsToText((await other).items)).toBe("run 1");
     expect(pkg.restarts).toBe(1);
 
     pkg.open("endless");
@@ -352,7 +352,7 @@ it("ends a stopped loop, or a check without an end, with its worker on the remot
     // The 30 s that a check may take are over at the run's own limit.
     const now = performance.now.bind(performance);
     vi.spyOn(performance, "now").mockImplementation(() => now() + 30_000);
-    expect(printedText((await behind).items)).toBe("run 1");
+    expect(itemsToText((await behind).items)).toBe("run 1");
     expect(pkg.restarts).toBe(2);
   } finally {
     vi.restoreAllMocks();

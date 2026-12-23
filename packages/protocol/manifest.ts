@@ -27,6 +27,7 @@ import {
   type Schema,
   string,
   tuple,
+  union,
 } from "./schema.ts";
 import { featureList, isLocaleTag, RUN_INPUT_LIMITS } from "./features.ts";
 import { member } from "./freeze.ts";
@@ -445,13 +446,11 @@ const written = refine(
       object({
         name: string({ minLength: 1, maxLength: 100 }),
         path: packagePath,
-        /** What the `run` output prints for it, as text: the conformance kit compares. */
-        expected: optional(packagePath),
         /**
-         * Expected text per output, for any trigger, in the printed form of
-         * `itemsToText` (docs/protocol.md §5.3). `expected` keeps its meaning.
+         * What it prints, as `itemsToText` prints it (docs/protocol.md §5.3): one file for all that
+         * Run gives, or a file for each output named, whatever its triggers. The kit compares.
          */
-        expectedOutputs: optional(record(packagePath)),
+        expected: optional(union([packagePath, record(packagePath)])),
         /**
          * The status `run` answers with: `ok` unless the example shows an error (default `ok`).
          * The kit compares it whether or not the example names an expected text.

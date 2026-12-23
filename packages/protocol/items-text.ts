@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * The text form of an output's items (docs/protocol.md §5.3, "How items print"): what the
- * conformance kit compares against `expectedOutputs`, and Copy of an output puts on the
+ * conformance kit compares with an example's `expected`, and Copy of an output puts on the
  * clipboard. A module of its own: a page that never prints items as text does not load it.
  */
 import { parseAnsi } from "./ansi.ts";
@@ -99,7 +99,7 @@ function printed(item: Item): string {
 
 /**
  * The text form of an output's items, with their ops applied: the form the
- * conformance kit compares against `expectedOutputs`, and a server may keep
+ * conformance kit compares with an example's `expected`, and a server may keep
  * for search or logs. Text and ANSI (escapes removed) print as given; every
  * other kind prints whole lines (docs/protocol.md §5.3).
  */

@@ -113,7 +113,7 @@ out what names a word it does not know, with only what depends on it (§7).
 | `outputs` | what the package can produce (§5): tabs the UI shows before activation |
 | `groups?` | `{ id, title, shows }[]`, at most 8: outputs that a page shows together under one name, one below the other (§5.1). A group's `id` is no output's, and no id in `replaces` or `retired`. |
 | `retired?` | ids of outputs that are gone: a host that holds stored snapshots drops those of these outputs (§5.1, `replaces`) |
-| `examples` | `{ name, path, expected?, expectedOutputs?, status?, setup?, prelude?, tests?, files?, stdin?, argv? }`. The conformance kit runs each and compares the text (text, ANSI and code items) of every output that runs on Run, in order, with `expected`; each output's printed text (`itemsToText`, §5.3), whatever its triggers, with its file in `expectedOutputs` (`{ <output id>: path }`); and each Run output's status with `status` (default `ok`; `error` for an example that shows an error), whether or not the example has an expected text. `setup`, `prelude` and `tests` are the example's hidden parts, as a page gives its own: the kit composes the document as a host does (§4.2) and sends `firstLine` and the tests. `files` is a list of `{ path, source }`: a file of the package that is beside the example's code under `path`, sent as a page's file is (§4.2, §5.2). `stdin` (a file) and `argv` (a list of strings) are the input and the arguments it runs with, sent to each output that `takes` them (§5.2); a page shows the code alone. |
+| `examples` | `{ name, path, expected?, status?, setup?, prelude?, tests?, files?, stdin?, argv? }`. The conformance kit runs each and compares what it prints (`itemsToText`, §5.3) with `expected`: a file for all that Run gives, in the order of `outputs` and without the verdicts of `tests`, or `{ <output id>: path }`, a file for each output, whatever its triggers. It compares each Run output's status with `status` (default `ok`; `error` for an example that shows an error), whether or not the example has an expected text. `setup`, `prelude` and `tests` are the example's hidden parts, as a page gives its own: the kit composes the document as a host does (§4.2) and sends `firstLine` and the tests. `files` is a list of `{ path, source }`: a file of the package that is beside the example's code under `path`, sent as a page's file is (§4.2, §5.2). `stdin` (a file) and `argv` (a list of strings) are the input and the arguments it runs with, sent to each output that `takes` them (§5.2); a page shows the code alone. |
 | `renderers?` | `{ kind, module, hash? }` for each kind of your own (§5.4); `hash` as for the grammar |
 | `project?` | `{ main?, files? }`: what a reader downloads as the project. `main` names the file the reader's code is saved as (default: `main` and the first extension). Each of `files` is `{ path, source, hash? }`: a file of the package, saved under `path` (a `Cargo.toml` beside the code). At most 256, no path twice, none equal to `main`. `assemble` writes each `hash` (sha256, hex). Never `setup` or `tests`: the page's author hid them. |
 | `l10n?` | `{ <language tag>: { path, hash? } }`: translated strings, one JSON file of the package for each language (at most 64). The file is `{ name?, description?, outputs?: { <output id>: { title?, options?: { <option id>: { title?, values?: { <value id>: string } } }, parts?: { <part id>: string } } }, groups?: { <group id>: string }, examples?: { <example name>: string } }`, schema `schemas/l10n.v1.json`. A host reads the file for its page's language before it shows the package, and no other: the closest tag first (`de-AT`, then `de`), each string looked up by itself. A missing or empty string stays the manifest's. Ids are never translated: a host stores and compares them. What a program or compiler prints is never translated. A site may lay its own strings over the file's (§1, `l10n` of `index.json`). |
@@ -1302,7 +1302,7 @@ Tags nest or stand apart, never cross; an `id` is used once in its item; an item
 whose tags break a rule is refused whole, as one that does not fit its kind is.
 
 **How items print.** `itemsToText(items)` (`packages/protocol`, no DOM) is the one text form:
-what the conformance kit compares with `expectedOutputs`, and what a server may keep for
+what the conformance kit compares with an example's `expected`, and what a server may keep for
 search. The items' ops are applied first. Then:
 
 | Kind | Printed as |
@@ -1453,7 +1453,7 @@ colours, if your server offers them.
   new wire. A language package pins `^1` of them for the names it imports, and its manifest says
   `manifest: 1` for the wire.
 - **Added within version 1 (D67), each optional:** the `plain` policy (§3); `outputs[].replaces` and
-  `retired` (§5.1); `languageId`; `document.terminator` (§4.2); `examples[].expectedOutputs`
+  `retired` (§5.1); `languageId`; `document.terminator` (§4.2); `examples[].expected` for each output
   and the examples' `setup`, `prelude`, `tests`, `stdin` and `argv` (D177); `files[].lazy`. A
   host ignores what it does not know, and an older host runs a package with them except for what
   they add: it keeps no mapping of stored snapshots, sends no terminator and loads a lazy file at

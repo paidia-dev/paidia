@@ -492,7 +492,7 @@ It checks:
   kit's client (checks named `session …`);
 - every output on every example, once for each trigger it declares, with the example's hidden
   parts composed as a host does; the text of the outputs Run produces against the example's
-  `expected` text, and each output's printed text against its `expectedOutputs` file;
+  `expected` text, for all that Run gives or for each output;
 - what an output with `tests` answers: every example's tests pass, an empty program does not, and without tests
   there is no verdict;
 - each addition an output declares, on the first example: `takes` with a line of input and an
@@ -538,9 +538,8 @@ and its statuses (`server:js#1: as server:js`).
 | `waits` | `text` | the program prints, waits (a timer, an `await`) and prints again, and two of it at the same time each give what one gives alone. For a language that can wait and has no example that does |
 | `endless` | `text` | the program prints and has no end. The kit stops it once it printed; the first example must then run in the same worker. A worker that computes on is no failure: the kit says that a host restarts it |
 
-An example in the manifest takes `expected` (the text of what Run prints), `expectedOutputs`
-(`{ <output id>: path }`, the output's text in the form `itemsToText` prints, protocol §5.3; for
-an output of any trigger), `status`, the hidden parts `setup`, `prelude` and `tests`, the files
+An example in the manifest takes `expected` (a file with all that Run prints, or `{ <output id>: path }`,
+a file for each output, of any trigger; each as `itemsToText` prints it, protocol §5.3), `status`, the hidden parts `setup`, `prelude` and `tests`, the files
 beside its code (`files`, a list of `{ path, source }`: its name there, the package's file; a page
 that lists the example has its code alone, so code that needs the file fails there, in the editor and
 on Run, unless the page gives the file too), and the
@@ -549,8 +548,8 @@ document (`composeDocument`), tells the workers its files and where its code sta
 its tests, the input an output takes and the default of each option, so an example is checked as a page would run it. It compares
 the status with `status` (`ok` if absent) for every example, also one with no expected text.
 
-`paidia check <package-dir> --update <examples-dir>` writes the files it would compare
-(`expected`, `expectedOutputs`) into `<examples-dir>`, named relative to their example's
+`paidia check <package-dir> --update <examples-dir>` writes the `expected` files it would compare
+into `<examples-dir>`, named relative to their example's
 directory, instead of comparing them. Review the diff, then commit. In a flake, run it from an app
 (`nix run .#<id>-expected`), never as a check.
 
@@ -563,13 +562,13 @@ follows semver:
 
 ```ts
 import assert from "node:assert/strict";
-import { hoverText, printedText, startPackage } from "@paidia/core/conformance";
+import { hoverText, itemsToText, startPackage } from "@paidia/core/conformance";
 
 const pkg = await startPackage(process.argv[2]); // the built package's directory
 try {
   const uri = pkg.open('print("hi")');
   const run = await pkg.produce({ output: "run", textDocument: { uri }, trigger: "run" });
-  assert.equal(printedText(run.items), "hi\n");
+  assert.equal(itemsToText(run.items), "hi\n");
   const hover = (await pkg.request("textDocument/hover", {
     textDocument: { uri },
     position: { line: 0, character: 1 },
@@ -590,7 +589,7 @@ try {
 | `pkg.request(method, params, { timeoutMs? })`, `pkg.notify`, `pkg.onNotification` | any other message, by its JSON-RPC method; answers are not checked |
 | `pkg.manifest`, `pkg.variant`, `pkg.initialized`, `pkg.close()` | the checked manifest, the variant that runs, the answer to `initialize`; `close()` stops the workers |
 | `pkg.restarts` | a number that grows each time the workers stopped by themselves (a run past its limit, a crash): what runs left in a session is gone then |
-| `printedText(items)`, `hoverText(contents)` | the text a run prints, as the host shows it; a hover's plain text |
+| `itemsToText(items)`, `hoverText(contents)` | what a run prints, as an example's `expected` has it; a hover's plain text |
 | `RpcError` | a worker's error answer (`code`, `message`, `data`), made as `@paidia/worker`'s is, `new RpcError(code, message, data?)`; a run or request past its limit rejects with the page's `PlaygroundError` (`@paidia/protocol`), `code` `timeout`, with `output`, `step` and `ms`; a run that prints too much, `code` `output-too-long` |
 | `checkPackage(dir, options)` | the conformance kit itself, as `paidia check` runs it: a list of findings |
 

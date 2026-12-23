@@ -11,7 +11,6 @@ import {
   hoverText,
   type KitOptions,
   type kitOptions,
-  printedText,
   type RemoteOptions,
   report,
 } from "./kit.ts";
@@ -488,7 +487,7 @@ describe.concurrent("the conformance kit", () => {
     expect(report(await checkPackage(right, options))).not.toContain("FAIL");
   });
 
-  it("compares the status also where only expectedOutputs, or nothing, says what is printed", async () => {
+  it("compares the status also where `expected` names an output, or there is none, that says what is printed", async () => {
     const failing = (expects: object) =>
       echo((s, source) => {
         const { name, path } = source.examples[0] as { name: string; path: string };
@@ -498,11 +497,11 @@ describe.concurrent("the conformance kit", () => {
         await writeFile(join(dir, "examples", "world.lines"), "line\nworld\n\n");
         return report(await checkPackage(dir, options));
       });
-    const expectedOutputs = { lines: "examples/world.lines" };
+    const expected = { lines: "examples/world.lines" };
     const wrong = /FAIL server:js: Run on world: statuses run: ok, expected error/;
-    expect(await failing({ expectedOutputs, status: "error" })).toMatch(wrong);
+    expect(await failing({ expected, status: "error" })).toMatch(wrong);
     expect(await failing({ status: "error" })).toMatch(wrong);
-    expect(await failing({ expectedOutputs })).not.toContain("FAIL");
+    expect(await failing({ expected })).not.toContain("FAIL");
   });
 
   it("runs an example with the input and the arguments it brings, for the outputs that take them", async () => {
@@ -659,22 +658,6 @@ function hear(id, got) {
     });
   });
 
-  it("prints code as a block of its own", () => {
-    expect(
-      printedText([
-        { kind: "text/x-ansi", data: { stream: "stdout", text: "out\n" } },
-        {
-          kind: "application/vnd.playground.code+json",
-          data: { language: "text", text: "val x : int = 1" },
-        },
-        {
-          kind: "application/vnd.playground.code+json",
-          data: { language: "text", text: "val y : int = 2\n" },
-        },
-      ]),
-    ).toBe("out\nval x : int = 1\nval y : int = 2\n");
-  });
-
   it("fails a grammar the JavaScript regex engine cannot take", async () => {
     const dir = await echo();
     await writeFile(
@@ -686,19 +669,6 @@ function hear(id, got) {
       }),
     );
     expect(report(await checkPackage(dir, options))).toMatch(/FAIL grammar: /);
-  });
-
-  it("prints text as the host shows it", () => {
-    expect(
-      printedText([
-        { kind: "text/plain", data: "a", id: "p" },
-        { kind: "text/x-ansi", data: { stream: "stdout", text: "b" } },
-        { kind: "text/plain", data: "A", id: "p", op: "replace" },
-        { kind: "application/vnd.playground.table+json", data: { columns: [], rows: [] } },
-        { kind: "text/plain", data: "c", id: "q" },
-        { kind: "text/plain", data: null, id: "q", op: "clear" },
-      ]),
-    ).toBe("Ab");
   });
 });
 
@@ -843,10 +813,10 @@ describe.concurrent("the kit's checks of D67", () => {
     expect(none).toMatch(/check on an example's tests: not proved: no example has tests/);
   });
 
-  it("compares each output's printed text with its expectedOutputs file", async () => {
+  it("compares each output's printed text with the file that `expected` names for it", async () => {
     const dir = await echo((s, source) => {
       Object.assign(source.examples[0] as object, {
-        expectedOutputs: { lines: "examples/world.lines" },
+        expected: { run: "examples/world.out", lines: "examples/world.lines" },
       });
       return s;
     });
@@ -856,12 +826,18 @@ describe.concurrent("the kit's checks of D67", () => {
     expect(report(await checkPackage(dir, options))).toMatch(
       /FAIL server:js: lines text on world: printed "line\\nworld\\n\\n"/,
     );
+    const manifest = JSON.parse(await readFile(join(dir, "manifest.json"), "utf8"));
+    manifest.examples[0].expected = { none: "examples/world.out" };
+    await writeFile(join(dir, "manifest.json"), JSON.stringify(manifest));
+    expect(report(await checkPackage(dir, options))).toMatch(
+      /FAIL example world: its `expected` names none, which is no output/,
+    );
   });
 
   it("writes the expected files in update mode, relative to the examples' directory", async () => {
     const dir = await echo((s, source) => {
       Object.assign(source.examples[0] as object, {
-        expectedOutputs: { lines: "examples/world.lines" },
+        expected: { run: "examples/world.out", lines: "examples/world.lines" },
       });
       return s;
     });

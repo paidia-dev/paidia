@@ -8,7 +8,7 @@
  *   const pkg = await startPackage("result");
  *   const uri = pkg.open("print(1)");
  *   const run = await pkg.produce({ output: "run", textDocument: { uri }, trigger: "run" });
- *   assert.equal(printedText(run.items), "1\n");
+ *   assert.equal(itemsToText(run.items), "1\n");
  *   await pkg.close();
  *
  * Exported as `@paidia/core/conformance` (./index.ts), under the semver guarantee. The engine,
