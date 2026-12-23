@@ -152,6 +152,7 @@
   "keysSearch": "{mod}+F در کد جستجو می‌کند.",
   "keysRun": "{mod}+Enter کد را اجرا می‌کند.",
   "lineNote": "خط {line}: {text}.",
+  "noteN": "یادداشت {n}",
   "modControl": "Ctrl",
   "modCommand": "Command",
   "nothingYet": "هنوز چیزی نیست: سرور زبان در حال اجرا نیست.",

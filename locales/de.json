@@ -152,6 +152,7 @@
   "keysSearch": "{mod}+F durchsucht den Code.",
   "keysRun": "{mod}+Enter führt den Code aus.",
   "lineNote": "Zeile {line}: {text}.",
+  "noteN": "Anmerkung {n}",
   "modControl": "Strg",
   "modCommand": "Befehlstaste",
   "nothingYet": "Noch nichts: Der Sprachserver läuft nicht.",

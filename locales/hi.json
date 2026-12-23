@@ -152,6 +152,7 @@
   "keysSearch": "{mod}+F कोड में खोजता है।",
   "keysRun": "{mod}+Enter कोड चलाता है।",
   "lineNote": "पंक्ति {line}: {text}।",
+  "noteN": "टिप्पणी {n}",
   "modControl": "कंट्रोल",
   "modCommand": "कमांड",
   "nothingYet": "अभी कुछ नहीं: भाषा सर्वर नहीं चल रहा है।",

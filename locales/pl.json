@@ -156,6 +156,7 @@
   "keysSearch": "{mod}+F wyszukuje w kodzie.",
   "keysRun": "{mod}+Enter uruchamia kod.",
   "lineNote": "Wiersz {line}: {text}.",
+  "noteN": "Uwaga {n}",
   "modControl": "Ctrl",
   "modCommand": "Command",
   "nothingYet": "Na razie nic: serwer języka nie działa.",

@@ -150,6 +150,7 @@
   "keysSearch": "{mod}+F でコードを検索します。",
   "keysRun": "{mod}+Enter でコードを実行します。",
   "lineNote": "{line} 行目: {text}。",
+  "noteN": "注 {n}",
   "modControl": "Ctrl",
   "modCommand": "Command",
   "nothingYet": "まだ何もありません。言語サーバーが動作していません。",

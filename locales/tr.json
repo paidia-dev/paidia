@@ -152,6 +152,7 @@
   "keysSearch": "{mod}+F kodda arama yapar.",
   "keysRun": "{mod}+Enter kodu çalıştırır.",
   "lineNote": "Satır {line}: {text}.",
+  "noteN": "Not {n}",
   "modControl": "Ctrl",
   "modCommand": "Komut",
   "nothingYet": "Henüz bir şey yok: dil sunucusu çalışmıyor.",

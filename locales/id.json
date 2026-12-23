@@ -150,6 +150,7 @@
   "keysSearch": "{mod}+F mencari di dalam kode.",
   "keysRun": "{mod}+Enter menjalankan kode.",
   "lineNote": "Baris {line}: {text}.",
+  "noteN": "Catatan {n}",
   "modControl": "Ctrl",
   "modCommand": "Command",
   "nothingYet": "Belum ada: server bahasa tidak berjalan.",

@@ -156,6 +156,7 @@
   "keysSearch": "{mod}+F открывает поиск по коду.",
   "keysRun": "{mod}+Enter запускает код.",
   "lineNote": "Строка {line}: {text}.",
+  "noteN": "Примечание {n}",
   "modControl": "Ctrl",
   "modCommand": "Command",
   "nothingYet": "Пока ничего: языковой сервер не запущен.",

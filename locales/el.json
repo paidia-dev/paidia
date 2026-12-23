@@ -152,6 +152,7 @@
   "keysSearch": "Το {mod}+F κάνει αναζήτηση στον κώδικα.",
   "keysRun": "Το {mod}+Enter εκτελεί τον κώδικα.",
   "lineNote": "Γραμμή {line}: {text}.",
+  "noteN": "Σημείωση {n}",
   "modControl": "Ctrl",
   "modCommand": "Command",
   "nothingYet": "Τίποτα ακόμη: ο διακομιστής γλώσσας δεν εκτελείται.",

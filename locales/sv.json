@@ -152,6 +152,7 @@
   "keysSearch": "{mod}+F söker i koden.",
   "keysRun": "{mod}+Enter kör koden.",
   "lineNote": "Rad {line}: {text}.",
+  "noteN": "Anmärkning {n}",
   "modControl": "Ctrl",
   "modCommand": "Kommando",
   "nothingYet": "Inget än: språkservern körs inte.",

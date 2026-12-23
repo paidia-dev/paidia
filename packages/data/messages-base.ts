@@ -178,6 +178,7 @@ export const english: Readonly<Messages> = Object.freeze({
   keysSearch: "{mod}+F searches the code.",
   keysRun: "{mod}+Enter runs the code.",
   lineNote: "Line {line}: {text}.",
+  noteN: "Note {n}",
   modControl: "Control",
   modCommand: "Command",
   nothingYet: "Nothing yet: the language server is not running.",

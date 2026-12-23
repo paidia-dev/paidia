@@ -152,6 +152,7 @@
   "keysSearch": "{mod}+F zoekt in de code.",
   "keysRun": "{mod}+Enter voert de code uit.",
   "lineNote": "Regel {line}: {text}.",
+  "noteN": "Notitie {n}",
   "modControl": "Ctrl",
   "modCommand": "Command",
   "nothingYet": "Nog niets: de taalserver draait niet.",

@@ -334,6 +334,8 @@ export interface Messages {
   keysRun: string;
   /** Read with the code field: a note the page wrote on a line of the code (D96). {line} is the line's number, {text} the note, ending without a full stop. */
   lineNote: string;
+  /** Name of the numbered button at the end of a line of code that its author wrote a note on, and of the note it opens; {n} is the number on the button. @max 30 */
+  noteN: string;
   /** The Control key's name. @max 14 */
   modControl: string;
   /** The Command key's name (Apple keyboards). @max 14 */

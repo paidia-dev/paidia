@@ -152,6 +152,7 @@
   "keysSearch": "{mod}+F кодоос хайна.",
   "keysRun": "{mod}+Enter кодыг ажиллуулна.",
   "lineNote": "Мөр {line}: {text}.",
+  "noteN": "Тайлбар {n}",
   "modControl": "Ctrl",
   "modCommand": "Command",
   "nothingYet": "Одоохондоо юу ч алга: хэлний сервер ажиллаагүй байна.",

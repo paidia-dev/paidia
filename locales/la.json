@@ -152,6 +152,7 @@
   "keysSearch": "{mod}+F in codice quaerit.",
   "keysRun": "{mod}+Enter codicem exsequitur.",
   "lineNote": "Linea {line}: {text}.",
+  "noteN": "Nota {n}",
   "modControl": "Ctrl",
   "modCommand": "Command",
   "nothingYet": "Nihil adhuc: servitor linguae non currit.",

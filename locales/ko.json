@@ -150,6 +150,7 @@
   "keysSearch": "{mod}+F는 코드에서 검색합니다.",
   "keysRun": "{mod}+Enter는 코드를 실행합니다.",
   "lineNote": "줄 {line}: {text}.",
+  "noteN": "메모 {n}",
   "modControl": "Ctrl",
   "modCommand": "Command",
   "nothingYet": "아직 없습니다. 언어 서버가 실행되고 있지 않습니다.",

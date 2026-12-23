@@ -150,6 +150,7 @@
   "keysSearch": "{mod}+F 在程式碼中搜尋。",
   "keysRun": "{mod}+Enter 執行程式碼。",
   "lineNote": "第 {line} 行：{text}。",
+  "noteN": "附註 {n}",
   "modControl": "Ctrl",
   "modCommand": "Command",
   "nothingYet": "尚無結果：語言伺服器未在執行。",

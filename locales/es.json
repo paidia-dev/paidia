@@ -154,6 +154,7 @@
   "keysSearch": "{mod}+F busca en el código.",
   "keysRun": "{mod}+Enter ejecuta el código.",
   "lineNote": "Línea {line}: {text}.",
+  "noteN": "Nota {n}",
   "modControl": "Ctrl",
   "modCommand": "Comando",
   "nothingYet": "Nada todavía: el servidor de lenguaje no está en marcha.",

@@ -150,6 +150,7 @@
   "keysSearch": "{mod}+F 在代码中搜索。",
   "keysRun": "{mod}+Enter 运行代码。",
   "lineNote": "第 {line} 行：{text}。",
+  "noteN": "附注 {n}",
   "modControl": "Ctrl",
   "modCommand": "Command",
   "nothingYet": "暂无结果：语言服务器未在运行。",

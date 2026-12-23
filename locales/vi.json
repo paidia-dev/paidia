@@ -150,6 +150,7 @@
   "keysSearch": "{mod}+F tìm kiếm trong mã.",
   "keysRun": "{mod}+Enter chạy mã.",
   "lineNote": "Dòng {line}: {text}.",
+  "noteN": "Ghi chú {n}",
   "modControl": "Ctrl",
   "modCommand": "Command",
   "nothingYet": "Chưa có gì: máy chủ ngôn ngữ chưa chạy.",

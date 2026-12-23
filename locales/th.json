@@ -150,6 +150,7 @@
   "keysSearch": "{mod}+F ค้นหาในโค้ด",
   "keysRun": "{mod}+Enter เรียกใช้โค้ด",
   "lineNote": "บรรทัด {line}: {text}",
+  "noteN": "หมายเหตุ {n}",
   "modControl": "Ctrl",
   "modCommand": "Command",
   "nothingYet": "ยังไม่มีข้อมูล: เซิร์ฟเวอร์ภาษาไม่ได้ทำงานอยู่",

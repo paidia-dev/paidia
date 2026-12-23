@@ -152,6 +152,7 @@
   "keysSearch": "{mod}+F leitar í kóðanum.",
   "keysRun": "{mod}+Enter keyrir kóðann.",
   "lineNote": "Lína {line}: {text}.",
+  "noteN": "Athugasemd {n}",
   "modControl": "Ctrl",
   "modCommand": "Command",
   "nothingYet": "Ekkert enn: málþjónninn er ekki í gangi.",

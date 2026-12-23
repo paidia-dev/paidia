@@ -160,6 +160,7 @@
   "keysSearch": "{mod}+F يبحث في الشيفرة.",
   "keysRun": "{mod}+Enter يشغّل الشيفرة.",
   "lineNote": "السطر {line}: {text}.",
+  "noteN": "ملاحظة {n}",
   "modControl": "Ctrl",
   "modCommand": "الأمر",
   "nothingYet": "لا شيء بعد: خادم اللغة لا يعمل.",
