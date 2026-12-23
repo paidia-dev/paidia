@@ -51,7 +51,7 @@ import {
   START_STEP_MS,
   syncHeadless,
 } from "./session.ts";
-import { fire, touched } from "./state.ts";
+import { fire, refresh, touched } from "./state.ts";
 import type { Live, PlaygroundOptions, Run, RunOptions } from "./types.ts";
 
 /** A model's outputs: each one's snapshot, the runs under way, what follows the code. */
@@ -64,6 +64,9 @@ export class OutputsState {
   live: Live;
   /** The wait between a change of the code and the live outputs it brings up to date. */
   changeTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The outputs that run on Run and wait for the reader's pause (`followTyping`), and the wait. */
+  readonly due = new Set<string>();
+  typingTimer: ReturnType<typeof setTimeout> | undefined;
   running = new Set<string>();
   /** What each run in progress has still to come to. */
   readonly coming = new Set<ReadonlySet<string>>();
@@ -100,6 +103,11 @@ interface OutState {
   startedAt?: number;
   /** How long the last run that a worker answered took (D191). */
   ms?: number;
+  /** A press of the reader's ran it here: where the site asks for it, it follows their typing (D193). */
+  pressed?: boolean;
+  /** When its run was sent to the worker (`performance.now()`), and how long the last one took, in ms. */
+  sentAt?: number | undefined;
+  took?: number;
 }
 
 const DEBOUNCE_MS = 500;
@@ -109,9 +117,13 @@ const stopped = () => new PlaygroundError("cancelled", "the run was stopped");
 
 /** Stops the runs under way, of one output or of all, and those asked for that have not begun. */
 export function stopRuns(me: Parts, output?: string, left = false): void {
-  const { cancels } = me.outputs;
+  const { cancels, due } = me.outputs;
   cancels.set(output, (cancels.get(output) ?? 0) + 1);
+  const waiting = due.size;
+  if (output === undefined) due.clear();
+  else due.delete(output);
   endRuns(me, output, left);
+  if (due.size < waiting && !me.disposed) refresh(me);
 }
 
 /**
@@ -262,6 +274,69 @@ export function followEdit(me: Parts): void {
   if (me.options.start === "edit" && me.session.conn?.state.kind === "idle")
     void me.model.activate().catch(() => {});
   scheduleLive(me);
+  followTyping(me);
+}
+
+/**
+ * Whether an output that runs on Run is to run again by itself (D193): `live` names it, a press of the
+ * reader's ran it here before, and its result is of other text. Only the page's text and the reader's
+ * own run so, never a stranger's (D115), and not in a session, whose memory each run would change.
+ */
+function followsTyping(me: Parts, o: OutputDecl): boolean {
+  const { live, outs } = me.outputs;
+  const out = outs.get(o.id);
+  return (
+    typeof live === "object" &&
+    live.includes(o.id) &&
+    ownTrigger(o) === "run" &&
+    !o.triggers.includes("change") &&
+    out?.pressed === true &&
+    (staleness(me, out) || out.status === "cancelled") &&
+    !(keepsSession(o) && me.options.session !== undefined) &&
+    !me.model.foreign &&
+    !wasStopped(me, o.id)
+  );
+}
+
+/** The outputs that are to run again by themselves; none while no engine is ready, which this never starts. */
+function typedOutputs(me: Parts): OutputDecl[] {
+  const conn = me.session.conn;
+  if (me.disposed || conn?.state.kind !== "ready") return [];
+  return conn.package.manifest.outputs.filter((o) => followsTyping(me, o));
+}
+
+/**
+ * The outputs that run on Run and follow the reader's typing (D193). A run of the text that is gone ends
+ * now; the next one waits for a pause, longer by the time the last one took, so that a slow language
+ * does not run at each rest of the fingers.
+ */
+function followTyping(me: Parts): void {
+  const { outs, due, running, controllers } = me.outputs;
+  clearTimeout(me.outputs.typingTimer);
+  due.clear();
+  let took = 0;
+  for (const { id } of typedOutputs(me)) {
+    if (running.has(id)) controllers.get(id)?.abort(SUPERSEDED);
+    const out = outs.get(id);
+    const now = out?.sentAt === undefined ? 0 : performance.now() - out.sentAt;
+    took = Math.max(took, out?.took ?? 0, now);
+    due.add(id);
+  }
+  if (due.size === 0) return;
+  me.outputs.typingTimer = setTimeout(() => {
+    const now = typedOutputs(me).map((o) => o.id);
+    for (const id of [...due]) {
+      if (!now.includes(id)) {
+        due.delete(id);
+        continue;
+      }
+      const { ceiling, clear } = ceilingOf(me);
+      void produce(me, id, "auto", "run", { ceiling })
+        .catch(() => {})
+        .finally(clear);
+    }
+    refresh(me);
+  }, DEBOUNCE_MS + took);
 }
 
 /**
@@ -368,6 +443,7 @@ export function invalidate(me: Parts, ids: Iterable<string>): void {
 export function clearOutputs(me: Parts): void {
   for (const id of me.outputs.outs.keys()) me.outputs.moved.add(id);
   me.outputs.outs.clear();
+  me.outputs.due.clear();
   me.outputs.autoTried.clear();
 }
 
@@ -500,6 +576,24 @@ export function run(me: Parts, outputs?: string | readonly string[], given: RunO
   return runHandle(me.model, run.id, result, () => cancel.abort(stopped()));
 }
 
+/** What ends a whole run that takes longer than the site allows (`runTimeout`), and what takes that away. */
+function ceilingOf(me: Parts): { ceiling: AbortController; clear: () => void } {
+  const ceiling = new AbortController();
+  const ms = me.options.runTimeout;
+  if (ms === undefined) return { ceiling, clear: () => {} };
+  const timer = setTimeout(
+    () =>
+      ceiling.abort(
+        new PlaygroundError("timeout", `the run took longer than ${ms} ms`, {
+          step: "the whole run",
+          ms,
+        }),
+      ),
+    ms,
+  );
+  return { ceiling, clear: () => clearTimeout(timer) };
+}
+
 async function runMany(
   me: Parts,
   run: RunInfo,
@@ -547,21 +641,7 @@ async function runMany(
   }
   const first = manifest.outputs.find((o) => o.id === ids[0]);
   run.trigger = first ? ownTrigger(first) : "run";
-  const ceiling = new AbortController();
-  const timer =
-    me.options.runTimeout === undefined
-      ? undefined
-      : setTimeout(
-          () =>
-            ceiling.abort(
-              new PlaygroundError(
-                "timeout",
-                `the run took longer than ${me.options.runTimeout} ms`,
-                { step: "the whole run", ms: me.options.runTimeout as number },
-              ),
-            ),
-          me.options.runTimeout,
-        );
+  const { ceiling, clear } = ceilingOf(me);
   const coming = new Set(ids);
   me.outputs.coming.add(coming);
   try {
@@ -574,7 +654,7 @@ async function runMany(
       result.outputs[id] = await produce(me, id, by, undefined, { options, run, ceiling });
     }
   } finally {
-    clearTimeout(timer);
+    clear();
     me.outputs.coming.delete(coming);
   }
   return result;
@@ -643,6 +723,8 @@ async function produce(
   });
   const l = me.session.conn as Connection;
   const decl = l.package.manifest.outputs.find((o) => o.id === id) as OutputDecl;
+  // It waits no longer, whatever comes of it (D193).
+  if (me.outputs.due.delete(id)) refresh(me);
   // An output that follows the code never starts a remote by itself (D93): it waits for the reader's Run.
   if (by === "auto" && holds(me, l, "auto", "auto")) return snapshotOf(me, id);
   const kind = trigger ?? ownTrigger(decl);
@@ -672,9 +754,13 @@ async function produce(
   // a fresh environment (D145).
   const keeps = fresh && keepsSession(decl) && kind !== "change";
   const state: OutState = me.outputs.outs.get(id) ?? { items: [], status: "idle", seeded: false };
-  // What an autorun's refusal leaves: the output as it was (D123).
-  const before = isAutorun(by) ? { ...state, items: [...state.items] } : undefined;
+  /** The reader's typing brought it, not their press (D193): `followTyping`. */
+  const typed = by === "auto" && kind === "run";
+  // What a refusal leaves of an autorun or of a run that follows the typing: the output as it was (D123).
+  const before = isAutorun(by) || typed ? { ...state, items: [...state.items] } : undefined;
   me.outputs.outs.set(id, state);
+  if (info.by === "reader" && fresh) state.pressed = true;
+  delete state.sentAt;
   state.run = info;
   state.status = "running";
   delete state.error;
@@ -685,8 +771,8 @@ async function produce(
   state.code = me.model.code;
   state.firstLine = doc.firstLine;
   state.documentHash = doc.hash;
-  // A `change` run keeps what is shown until it has items: its first take its place.
-  const over = fresh && kind === "change";
+  // A run that follows the code keeps what is shown until it has items: its first take its place.
+  const over = fresh && (kind === "change" || typed);
   if (fresh && !over) show(me, id, [], true);
   me.outputs.running.add(id);
   // An output that follows the code, and an autorun, are nobody's act: the Reset can still be undone.
@@ -721,6 +807,15 @@ async function produce(
     state.status = status;
     delete state.step;
     if (error !== undefined) state.error = errorOf(error);
+    const bySelf = status === "ok" || status === "error";
+    // One that was given up would have taken longer.
+    if (state.sentAt !== undefined && (bySelf || signal.reason === SUPERSEDED)) {
+      const took = performance.now() - state.sentAt;
+      state.took = bySelf ? took : Math.max(took, state.took ?? 0);
+    }
+    delete state.sentAt;
+    // The code changed while the engine started, say: the next run waits for the reader's pause.
+    if (bySelf && followsTyping(me, decl)) followTyping(me);
     outputMoved(me, id);
     emit(me, id, true);
     return snapshotOf(me, id);
@@ -789,6 +884,10 @@ async function produce(
     const range = decl.needs ? needsRange(me, options.range, selection, decl) : undefined;
     // The kernel admits the produce (D105), the run's own text with it, and makes a worker's
     // timeout the error `timeout`.
+    // The kernel lets the site repeat what the reader admitted of a stranger's text: not this run.
+    if (typed && me.model.foreign)
+      throw new PlaygroundError("foreign-code", "code from elsewhere runs on the reader's press");
+    state.sentAt = performance.now();
     const asking = {
       why: makeWhy(me, by, admitted),
       signal,
@@ -846,7 +945,8 @@ async function produce(
       return { ...snapshotOf(me, id), status: "cancelled" };
     }
     // An autorun the kernel refused (its text, a part or the remote changed since the switch
-    // weighed it) draws nothing: the output is as it was, and the ordinary Run stays (D123).
+    // weighed it), or a run that follows the typing, draws nothing: the output is as it was, and the
+    // ordinary Run stays (D123).
     if (
       before &&
       error instanceof PlaygroundError &&

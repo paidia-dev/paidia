@@ -420,7 +420,12 @@ describe("a stranger's text that the reader's undo brings back (D115)", () => {
       make,
       language = manifest,
       ...options
-    }: { make?: typeof stateEditor; editorExtensions?: unknown[]; language?: Manifest } = {},
+    }: {
+      make?: typeof stateEditor;
+      editorExtensions?: unknown[];
+      language?: Manifest;
+      live?: string[];
+    } = {},
     theirs = "evil()",
   ) => {
     vi.stubGlobal("location", { href: "https://site.test/", hash: "" });
@@ -952,6 +957,33 @@ describe("a stranger's text that the reader's undo brings back (D115)", () => {
     ]);
     await expect(pg.run()).rejects.toEqual(refused);
     pg.dispose();
+  });
+
+  it("never runs by itself where `live` names the output, also once the reader ran and typed into it (D193)", async () => {
+    for (const from of [
+      "the page",
+      "a link",
+      "a collaborator",
+      "a shared editor",
+      "the site, as foreign",
+    ]) {
+      const { pg, editor } = await made(from === "a link", { live: ["run"] });
+      const code = () => pg.output("run").code;
+      await pg.run(undefined, { by: reader });
+      vi.useFakeTimers();
+      editor.change(`${pg.code} `, "typed");
+      if (from === "a collaborator") pg.applyChanges([{ from: 0, to: 0, insert: "theirs();" }]);
+      if (from === "a shared editor") editor.change(`${pg.code}theirs();`, "remote");
+      if (from === "the site, as foreign") await pg.loadText("theirs()", { provenance: "foreign" });
+      const last = code();
+      await vi.advanceTimersByTimeAsync(5000);
+      editor.change(`${pg.code}\n`, "typed");
+      await vi.advanceTimersByTimeAsync(5000);
+      vi.useRealTimers();
+      expect(code(), from).toBe(from === "the page" ? pg.code : last);
+      expect(pg.state.stale, from).toEqual(from === "the page" ? [] : ["run"]);
+      pg.dispose();
+    }
   });
 
   it("leaves a document that was never foreign the reader's", async () => {

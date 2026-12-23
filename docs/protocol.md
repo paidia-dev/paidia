@@ -767,7 +767,7 @@ it.
 
 | Triggers | The host produces the output |
 |---|---|
-| `run` | on Run (the button, Ctrl/⌘+Enter, a command, `run()`): all such outputs, in the manifest's order. Never produced before: "Press Run". With `tests`, on Check in the same way, and not on Run. |
+| `run` | on Run (the button, Ctrl/⌘+Enter, a command, `run()`): all such outputs, in the manifest's order. Never produced before: "Press Run". With `tests`, on Check in the same way, and not on Run. Where `live` names it by its id (not `all`), also after the reader's edits, once they ran it here (below). |
 | `change` | while live: 500 ms after the reader's edit (not the host's write), and once when it becomes live or the engine becomes ready while it is empty or stale. |
 | `demand` | once when it becomes live or the engine becomes ready while it is empty or stale; on its own Run, which says Refresh; on `run(id)`; on Run when no output of the package has `run`. After an edit it turns stale and waits: it may be costly. |
 | `run` with `change` or `demand` | both rows. |
@@ -776,7 +776,11 @@ Items from older code stay shown, marked stale, until replaced.
 
 An output may declare `run` and `change` both. Do it only when producing is bounded (nothing
 that can loop or run long), has no side effect a reader would mind, and answers well within the
-`change` limit (§4.4). Running the reader's own program on each pause in typing does not qualify.
+`change` limit (§4.4). Running the reader's own program on each pause in typing does not qualify: that is
+the site's choice, by `live`, and needs nothing of the package. The host then produces the output (`trigger:
+"run"`) when the reader pauses, after their first Run of it on that playground, and cancels a run whose
+text is gone (`$/cancelRequest`). It waits 500 ms and the time the last run took. It never does so for foreign
+code or in a session.
 
 ### 5.2 Methods
 

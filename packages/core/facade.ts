@@ -137,7 +137,7 @@ export interface PlaygroundCore extends EventTarget {
    * only then. The Edit control's press; a site may call it too.
    */
   edit(options?: { editor?: EditorRung }): void;
-  /** Which `change` and `demand` outputs stay current; setting it produces what became live. */
+  /** Which outputs follow the code (`Live`); setting it produces what became live. */
   live: Live;
   /** The catalogue this playground's package comes from: its renderers, frames and messages. */
   readonly catalog: CatalogView;

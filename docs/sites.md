@@ -274,6 +274,7 @@ Each is an attribute or a child of the element; [playgrounds.md](playgrounds.md)
 - **Exercises.** `<template data-tests>` holds hidden tests with a verdict for each, which Check runs; a page
   can style and count what is passed (D193);
   `<template data-hint>` and `<template data-solution>` are help the reader opens (D172).
+- **Run as the reader types.** `live="run"` runs the program again when they pause, after their first press (D193).
 - **Input.** `inputs` shows fields for standard input, arguments and options; a program that
   reads while it runs asks for each line, unless the input field gave it text.
 - **Marks.** `markers`, `diff` and `bands` mark lines, words and ranges; `<paidia-output

@@ -251,7 +251,7 @@ integration passes neither (its `notes: true` gives `allow: ["notes"]`). Both ar
 | `keymap` | Choose the editor's keys: `default` or `vim`. |
 | `disable` | Turn editor features and server requests off (`semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`). |
 | `start` | Decide when the playground gets ready: `edit` makes the reader's browser download and start the engine on the first edit, `focus` when the editor is focused, `run` (the default) only on Run. |
-| `live` | Name the outputs that run again after every change the reader types. |
+| `live` | Name the outputs that run again after every change the reader types; the program itself only after their own press of Run. |
 | `session` | Join the site's session of that name (`session=nb`; letters, digits, `.`, `_` and `-`, up to 64): the playground runs in the environment the site's own playgrounds of that name share, and sees what they defined (D98). |
 | `notes` | Write notes in the code (the flag `notes`, "Notes" above): hide lines of the code a run evaluates, add hidden text after it and files beside it, and have the build answer hovers and completions (D96). |
 

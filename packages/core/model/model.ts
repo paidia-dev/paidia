@@ -692,6 +692,7 @@ export class Model extends EventTarget {
     // The site may give it to another playground: the one that takes this one's place, say.
     if (this.provenance === "foreign") foreignTexts.add(this.code);
     clearTimeout(this.#m.outputs.changeTimer);
+    clearTimeout(this.#m.outputs.typingTimer);
     clearTimeout(this.#m.document.prefixTimer);
     this.#m.document.beforeReset = undefined;
     this.#m.document.offCell?.call(this);

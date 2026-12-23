@@ -57,7 +57,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | 3.3.3 Error Suggestion (AA) | met | The fixes that the language's server offers are listed at the cursor. | T32 | Whether it offers any is the package's. |
 | 3.3.4 Error Prevention (Legal, Financial, Data) (AA) | met | Reset can be undone: the same button brings the reader's text back. | T16 | |
 | 4.1.2 Name, Role, Value (A) | met | Controls, fields, tabs, terms and the parts of an output that link to the code have a name, a role and a state. | T5, T6, T28, T33, T43 | |
-| 4.1.3 Status Messages (AA) | partly | The start, end and failure of a run, how many tests passed, "Copied", a hint and a reset are said, and the focus stays. The words of a long run stand in its pane and are not announced. What is said of a growing output depends on the browser ([below](#known-limits)). | T2, T9, T14, T16, T18, T20, T53 | |
+| 4.1.3 Status Messages (AA) | partly | The start, end and failure of a run, how many tests passed, "Copied", a hint and a reset are said, and the focus stays. A run that follows the typing is not said. The words of a long run stand in its pane and are not announced. What is said of a growing output depends on the browser ([below](#known-limits)). | T2, T9, T14, T16, T18, T20, T53, T54 | |
 
 **Not on the list**, as a playground has none of it or it is the page's own: 1.2.1 to 1.2.5, 1.3.5,
 1.4.2, 2.4.1, 2.4.2, 2.4.5, 2.5.1, 2.5.4, 2.5.7, 3.1.1, 3.2.3, 3.2.6, 3.3.7 and 3.3.8.
@@ -145,3 +145,4 @@ A change to one of these changes the rows that name it. "Three" is Chromium, Fir
 | T51 | `tests/static.spec.ts` | scrolls a wide table and breaks a long word, and cuts neither (D188) | three |
 | T52 | `tests/session.spec.ts` | a completion brings its import, and a definition is gone to in the code and in a library (D187) | three |
 | T53 | `tests/exercise.spec.ts` | Check runs the page's tests and nothing else, says how many passed, and an edit takes it back (D193) | three |
+| T54 | `tests/exercise.spec.ts` | an output that live names runs again at the reader's pause after their press, never a link's program (D193) | three |

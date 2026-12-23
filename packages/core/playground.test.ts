@@ -1059,6 +1059,172 @@ describe("the model: stale, live and the table of what runs when", () => {
   });
 });
 
+describe("the model: a run output that follows the reader's typing (D193)", () => {
+  /** A playground the reader types into, its engine on, and what each run was asked for by. */
+  async function typing(options: Partial<PlaygroundOptions> = {}, m?: Manifest) {
+    vi.useFakeTimers();
+    const r = rig({ live: ["run"], ...options }, m);
+    await vi.advanceTimersByTimeAsync(0);
+    const by: string[] = [];
+    r.pg.addEventListener("playground-items", (e) => {
+      if (e.detail.final) by.push(`${e.detail.run.by} ${e.detail.status}`);
+    });
+    return { ...r, by, ...(await typist(r.pg)) };
+  }
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+  it("runs again at the pause after the reader's first press, and never before it", async () => {
+    const { pg, by, type } = await typing();
+    // The site's own run is no press.
+    await pg.run("run");
+    type("1");
+    expect(pg.state.due).toBeUndefined();
+    await wait(5000);
+    expect(by.splice(0)).toEqual(["host ok"]);
+    await pg.run("run", { by: reader });
+    type("2");
+    expect(pg.state.due).toEqual(["run"]);
+    await wait(499);
+    type("3");
+    await wait(499);
+    expect(by).toEqual(["reader ok"]);
+    await wait(1);
+    expect(by.splice(0)).toEqual(["reader ok", "auto ok"]);
+    expect(pg.output("run").code).toBe("let x = 1123");
+    expect(pg.state).toMatchObject({ stale: [], running: [] });
+    expect(pg.state.due).toBeUndefined();
+    // The site's text waits for a press, Reset for the first one again; other outputs never follow.
+    pg.code = "let y = 1";
+    await wait(5000);
+    pg.reset();
+    type("4");
+    await wait(5000);
+    expect(by).toEqual([]);
+  });
+
+  it.each([
+    ["live=all", { live: "all" as const }],
+    ["live=shown", { live: "shown" as const }],
+    ["a session, whose memory a run changes", { session: "s" }],
+  ])("stays with the press under %s", async (_what, options) => {
+    const m = manifest({
+      outputs: [{ id: "run", title: "Output", triggers: ["run"], session: true, kinds: [] }],
+    } as never);
+    const { pg, by, type } = await typing(options, m);
+    pg.shown("run");
+    await pg.run("run", { by: reader });
+    type("1");
+    await wait(5000);
+    expect(by).toEqual(["reader ok"]);
+  });
+
+  it("ends the run of the text that is gone, waits longer after a long one, and shows the last items meanwhile", async () => {
+    const { pg, engine, by, type } = await typing();
+    await pg.run("run", { by: reader });
+    const ended: unknown[] = [];
+    engine.handler = (_p, emit, signal) =>
+      new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          emit([{ kind: "text/plain", data: "slow" }]);
+          resolve({ status: "ok", items: [] });
+        }, 3000);
+        signal?.addEventListener("abort", () => {
+          clearTimeout(timer);
+          ended.push(signal.reason);
+          reject(new DOMException("", "AbortError"));
+        });
+      });
+    type("1");
+    await wait(500);
+    expect(pg.state.running).toEqual(["run"]);
+    expect(pg.output("run").items).toEqual([{ kind: "text/plain", data: "run:run" }]);
+    await wait(1000);
+    type("2");
+    await wait(0);
+    expect(pg.state).toMatchObject({ running: [], due: ["run"] });
+    // Given up after a second, so the next waits a second more than the usual pause.
+    await wait(1499);
+    expect(pg.state.running).toEqual([]);
+    await wait(1);
+    expect(pg.state.running).toEqual(["run"]);
+    await wait(3000);
+    expect(pg.output("run").items).toEqual([{ kind: "text/plain", data: "slow" }]);
+    expect(by).toEqual(["reader ok", "auto cancelled", "auto ok"]);
+    // The worker keeps its limit, as for every output that follows the code: no Stop, no restart (D180).
+    expect(ended.map((reason) => (reason as Error).name)).toEqual(["AbortError"]);
+    type("3");
+    await wait(3499);
+    expect(pg.state.running).toEqual([]);
+  });
+
+  it("runs once more after a press whose engine was still starting when the reader typed", async () => {
+    const { pg, engine, by, type } = await typing();
+    let start = () => {};
+    const activate = engine.activate.bind(engine);
+    engine.activate = async (roles) => {
+      await new Promise<void>((done) => (start = done));
+      await activate(roles);
+    };
+    let let_go = () => {};
+    engine.handler = () =>
+      new Promise((done) => (let_go = () => done({ status: "ok", items: [] })));
+    const run = pg.run("run", { by: reader });
+    await wait(0);
+    type("1");
+    start();
+    await wait(1000);
+    type("2");
+    expect(pg.state.due).toEqual(["run"]);
+    await wait(0);
+    let_go();
+    await run;
+    await wait(5000);
+    let_go();
+    await wait(0);
+    expect(by.at(-1)).toBe("auto ok");
+    expect(pg.output("run").code).toBe("let x = 112");
+  });
+
+  it("is over with Stop, until the next edit", async () => {
+    const { pg, by, type } = await typing();
+    await pg.run("run", { by: reader });
+    type("1");
+    pg.cancel();
+    expect(pg.state.due).toBeUndefined();
+    await wait(5000);
+    expect(by.splice(0)).toEqual(["reader ok"]);
+    type("2");
+    await wait(500);
+    expect(by).toEqual(["auto ok"]);
+  });
+
+  it("ends at the site's ceiling, and that text does not run again by itself", async () => {
+    const { pg, engine, by, type } = await typing({ runTimeout: 200 });
+    await pg.run("run", { by: reader });
+    engine.handler = (_p, _emit, signal) =>
+      new Promise((_resolve, reject) =>
+        signal?.addEventListener("abort", () => reject(new DOMException("", "AbortError"))),
+      );
+    type("1");
+    await wait(5000);
+    expect(by).toEqual(["reader ok", "auto timeout"]);
+  });
+
+  it("sends nothing to a remote the reader has not agreed to (D93)", async () => {
+    const r = await typing();
+    await r.pg.run("run", { by: reader });
+    // The engine moved to the site's remote, which this reader was not asked about.
+    r.engine.remote = { name: "run", host: "run.example.org" };
+    r.engine.remoteWorkers = ["w"];
+    r.engine.set({ kind: "idle" });
+    r.engine.set({ kind: "ready", variant: 0 });
+    r.type("1");
+    await wait(5000);
+    expect(r.by).toEqual(["reader ok"]);
+    expect(r.engine.produced).toHaveLength(1);
+  });
+});
+
 describe("the model: what an exercise's tests came to (D193)", () => {
   const VERDICTS = "application/vnd.playground.verdicts+json";
   const kinds = [VERDICTS];

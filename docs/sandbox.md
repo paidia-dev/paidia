@@ -402,6 +402,11 @@ downloads no autorun code, and the default page's frames, headers and escape tab
 with the switch at `"marked"`: it adds a rule about when the site's own code starts, not a
 capability.
 
+**`live="run"` is no autorun** (D193). It runs the reader's program again when they pause in typing, and only
+after their own press of Run on that playground: it starts no engine. It never runs foreign code, not even a link's program that
+the reader ran and then changed, and on your remote it sends only what the reader's agreement covers. The switch
+`autorun` does not concern it.
+
 ## An engine started ahead
 
 `preload="engine"` starts a language behind the page, before the reader presses anything, so that

@@ -315,6 +315,25 @@ own interface cancels `playground-ask` and answers with
 on the site's remote asks nobody until the reader agreed to send code there: its program reads the
 end of input (D123).
 
+## Run again as the reader types
+
+```html
+<paidia-playground language="python" live="run">print(2 + 2)</paidia-playground>
+```
+
+`live` with an output's name runs it again when the reader pauses in typing (D193), for a page that teaches by
+small changes. It starts with their first press of Run on this playground, and after Reset with the next one.
+
+- An edit during a run stops that run. Stop ends it until the next edit.
+- The pause is half a second and the time of the last run, so a slow language runs when the reader rests.
+- The last result stays until the new one has something to show. A screen reader is told of the runs the reader
+  pressed, not of these.
+- The code of a share link, or anyone else's, runs on a press alone, and so does a cell of a `session`. On your
+  remote, these runs send code only where the reader agreed to it.
+- `live="all"` and `live="shown"` are for the outputs that follow the code by themselves; they do not run a program.
+
+Do not use it for a program that should not run twice, such as one that asks for input.
+
 ## Outputs apart, marks and comparisons
 
 Outputs can live anywhere on the page, each styled on its own: `tabs="none"` (or a list of

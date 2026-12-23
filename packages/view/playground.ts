@@ -363,12 +363,14 @@ export function mountPlayground(
     if (first && !fills()) select(first.id);
   }
   /**
-   * The outputs the last press ran: Run's, or those that answer the page's tests (D193).
+   * The outputs the last press ran: Run's, or those that answer the page's tests (D193). One that ran
+   * again because the reader typed is not among them, so nothing is said into the typing.
    */
   function pressed() {
     const runs = pg.outputs
       .filter((o) => o.triggers.includes("run"))
-      .map((o) => ({ ...pg.progressOf(o.id), tests: o.tests === true, output: pg.output(o.id) }));
+      .map((o) => ({ ...pg.progressOf(o.id), tests: o.tests === true, output: pg.output(o.id) }))
+      .filter((o) => o.by !== "auto");
     const last = Math.max(...runs.map((o) => o.since ?? 0));
     const tests = last > 0 && !runs.some((o) => !o.tests && o.since === last);
     return { tests, outputs: runs.filter((o) => o.tests === tests).map((o) => o.output) };

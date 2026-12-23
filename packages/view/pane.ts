@@ -287,6 +287,9 @@ export function createPane(options: PaneOptions): Pane {
     const none = bare(snapshot);
     const idle = snapshot.status === "idle";
     const triggers = decl?.triggers ?? [];
+    // What only the reader's typing ran again is not read out: a press says what came of it (D193).
+    const typed = triggers.join() === "run" && pg.progressOf(output).by === "auto";
+    set(root, "aria-live", typed ? "off" : "polite");
     // Seen running, or run while no pane showed it.
     if (running || (none ? !idle : pg.isLive(output))) ran.add(output);
     regions.draw();
@@ -300,7 +303,9 @@ export function createPane(options: PaneOptions): Pane {
       setText(srRunning, t("srRunning"));
       if (!srRunning.parentNode) root.insertBefore(srRunning, status.parentNode ? status : slot);
     } else srRunning.remove();
-    const message = failureText(snapshot, t);
+    // It runs again by itself once the reader pauses: a run of the text before is no news (D193).
+    const due = pg.state.due?.includes(output) === true;
+    const message = due ? undefined : failureText(snapshot, t);
     if (message) {
       set(status, "class", `pg-status pg-status-${snapshot.status}`);
       setText(status, message);
@@ -334,7 +339,7 @@ export function createPane(options: PaneOptions): Pane {
       clock = undefined;
     }
     // An output that follows the code is produced again by itself while the engine is there.
-    const follows = triggers.includes("change") && pg.state.engine === "ready";
+    const follows = due || (triggers.includes("change") && pg.state.engine === "ready");
     old = stale && its.length > 0 && !follows;
     // A bare pane that the last run left empty has no place for the line: a run would move what follows.
     const place = running && !(empty && options.chrome === "none");

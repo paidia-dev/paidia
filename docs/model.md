@@ -122,6 +122,9 @@ What an exercise's tests came to (D193) is `snapshot.checks`, `{ ok, passed, tot
 output that answers tests has run on the code as it is, and again after an edit. `snapshot.states` has `passed`
 while `ok`. `run()` leaves those outputs out; `run("check")`, by its id, is Check.
 
+With an output of Run in `live` (`live: ["run"]`), `state.due` lists what runs again at the reader's next pause, and a
+run's `by` is `auto`. `await pg.run()` of your own does not begin it: only a call with the reader's press (`by`) does.
+
 `reset()` puts the page's text back, and `undoReset()` what it replaced, while
 `snapshot.canUndoReset`: the text with its `provenance`, the reader's input and the stored entry
 (D171). Setting the code (`pg.code = …`) ends that, for a page that several readers share. `reset()`,

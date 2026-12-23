@@ -86,6 +86,9 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   a string, a flag or an object that only looks like one (D115). A test that needs a press uses
   `@paidia/core/testing` (`/testing/node` under Node) or the browser's own input, never a
   synthetic event.
+- **A run that follows the typing (`live` naming a Run output, D193)** starts under the reason `auto`, only after a press of
+  Run on this playground (`OutState.pressed`), starts no engine and never sends a foreign text: the model refuses it
+  itself just before the send (`core/model/outputs.ts`), since the kernel lets the site repeat an admitted one.
 - **Focus and a pointer start no engine (D178).** They bring the language server to an engine that
   runs already, under the reason `auto`, which the kernel refuses for a foreign text no press
   admitted. A new way to turn to the editor calls `turn()` and passes no `By`.

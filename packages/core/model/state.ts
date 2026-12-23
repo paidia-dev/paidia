@@ -121,6 +121,7 @@ function computeState(me: Parts): PlaygroundState {
     ...(variant ? { variant } : {}),
     running: [...me.outputs.running],
     stale: staleOuts(me),
+    ...(me.outputs.due.size > 0 ? { due: [...me.outputs.due] } : {}),
     ...(error ? { error } : {}),
     ...(remote ? { remote } : {}),
   };

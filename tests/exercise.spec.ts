@@ -4,8 +4,9 @@
  * nothing is in `narrow.spec.ts`); a hint is said once and focus stays on its button; the solution is drawn as the lines it changes, replaces the code in one undo step and is taken back
  * by the same button; Reset hides them. The feature's rules are in `core/model/model.test.ts`.
  *
- * And what the page's tests do in one (D193): Check runs `<template data-tests>` alone and says what
- * came out, and an edit takes it back.
+ * And what the page's tests and `live` do in one (D193): Check runs `<template data-tests>` alone and
+ * says what came out, an edit takes it back; an output that `live` names runs again at the reader's
+ * pause, after their own press, and never on a link's program.
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
@@ -378,4 +379,39 @@ test("Check runs the page's tests and nothing else, says how many passed, and an
   expect(await told(p)).toEqual(["check:false", "check:true", "run:undefined"]);
   await code.press("x");
   await expect.poll(passed).toBe(false);
+});
+
+test("an output that live names runs again at the reader's pause after their press, never a link's program (D193)", {
+  tag: "@cross-browser",
+}, async ({ page: p }) => {
+  const { el, code, said } = await open(p, 'live="run"', "");
+  const output = el.getByRole("tabpanel");
+  const run = el.getByRole("button", { name: /^Run/ });
+  await code.press("ControlOrMeta+End");
+  await p.keyboard.type(" three");
+  // Nothing runs before the reader's press.
+  await p.waitForTimeout(1200);
+  await expect(output).toHaveText("Press Run.");
+  await run.click();
+  await expect(output).toContainText("echo two three");
+  await expect(said).toHaveText("Finished.");
+  await code.press("ControlOrMeta+End");
+  await p.keyboard.type(" four");
+  await expect(output).toContainText("echo two three four");
+  // Nothing is said into the typing.
+  await expect(said).toHaveText("");
+  await expect(output).toHaveAttribute("aria-live", "off");
+  await expect(code).toBeFocused();
+
+  // Another page, not the same one with another hash.
+  await p.goto("about:blank");
+  const link = `#${shareLink("p", "echo from a link")}`;
+  const theirs = await open(p, 'share live="run"', "", link);
+  await theirs.el.getByRole("button", { name: /^Run/ }).click();
+  await expect(theirs.el.getByRole("tabpanel")).toContainText("echo from a link");
+  await theirs.code.press("ControlOrMeta+End");
+  await p.keyboard.type(" and more");
+  await p.waitForTimeout(1500);
+  await expect(theirs.el.getByRole("tabpanel")).not.toContainText("and more");
+  expect(await act(p, "el.playground.state.stale.join()")).toBe("run");
 });

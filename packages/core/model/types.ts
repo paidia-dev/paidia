@@ -53,7 +53,11 @@ export { PlaygroundError };
 /** How much editor a playground has (D114). */
 export type EditorRung = "none" | "plain" | "basic" | "full";
 
-/** `live`: which `change` and `demand` outputs stay current (protocol §5.1). */
+/**
+ * `live`: which `change` and `demand` outputs stay current (protocol §5.1). A list may also name
+ * outputs that run on Run: after the reader's first press of it here, each runs again when they
+ * pause in typing (D193).
+ */
 export type Live = "shown" | "all" | "none" | readonly string[];
 
 /** Where edits are kept: a name, or a `Storage` of the host's own. */
@@ -185,6 +189,11 @@ export interface PlaygroundState {
   /** Output ids. */
   running: readonly string[];
   stale: readonly string[];
+  /**
+   * The outputs that run on Run and will run by themselves once the reader pauses in typing (`live`,
+   * D193); absent while none waits.
+   */
+  due?: readonly string[];
   /** Why something is `failed`, or the engine restarted last. */
   error?: PlaygroundError;
   /** The site's remote, when this playground has one (D93). */
