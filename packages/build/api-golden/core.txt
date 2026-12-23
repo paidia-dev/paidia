@@ -102,6 +102,7 @@ internal DirectoryOptions.messages	messages?: string | false;
 internal DirectoryOptions.out	out: string;
 internal DirectoryOptions.packages	packages: string[];
 internal DirectoryOptions.precompress	precompress?: boolean;
+internal DirectoryOptions.titles	titles?: string;
 internal DirectoryOptions.version	version?: string;
 internal EMBED_EVENTS	const EMBED_EVENTS: {}
 internal EMBED_EVENTS.input	input: Schema<{}>;
@@ -212,6 +213,7 @@ internal Linker.hovered	hovered(): { line: number; character: number; } | undefi
 internal Linker.lineOffset	lineOffset?(): number;
 internal Linker.linked	linked?(): readonly Range[];
 internal Linker.marked	marked?(): readonly Range[];
+internal Linker.numbered	numbered?(): number;
 internal Linker.show	show(ranges: readonly Range[], scroll?: boolean): void;
 internal MarkdownIt	interface MarkdownIt { }
 internal MarkdownIt.core	core: {};
@@ -440,6 +442,7 @@ name . ConfigureOptions.remotes	remotes?: Record<string, RemoteConfig>;
 name . ConfigureOptions.sandbox	sandbox?: SandboxOptions;
 name . ConfigureOptions.showRunTime	showRunTime?: boolean;
 name . ConfigureOptions.sources	sources?: (string | Source)[];
+name . ConfigureOptions.titles	titles?: Record<string, Record<string, L10nFile>>;
 name . ConfigureOptions.variants	variants?: Record<string, VariantOption>;
 name . Consent	type Consent = "ask" | "notice" | "site";
 name . Contribution	interface Contribution { }
@@ -518,6 +521,10 @@ name . EditorFactory	type EditorFactory = (options: EditorOptions) => EditorAdap
 name . EditorFeature	type EditorFeature = "code-actions" | "completion" | "definition" | "folding" | "format" | "highlight" | "hover" | "inlay-hints" | "references" | "rename" | "semantic-tokens" | "signature-help";
 name . EditorOptions	interface EditorOptions { }
 name . EditorOptions.doc	doc: string;
+name . EditorOptions.fixed	fixed?: {};
+name . EditorOptions.fixed.after	after?: string;
+name . EditorOptions.fixed.prelude	prelude?: boolean;
+name . EditorOptions.fixed.terminator	terminator?: string;
 name . EditorOptions.highlighter	highlighter: Highlighter;
 name . EditorOptions.host	host: HTMLElement;
 name . EditorOptions.indent	indent?: string;
@@ -617,6 +624,12 @@ name . FilePart.name	readonly name: string;
 name . FilePart.provenance	readonly provenance?: Provenance | undefined;
 name . FilePart.since	readonly since?: number | undefined;
 name . FilePart.text	readonly text: string;
+name . FixedPart	interface FixedPart { }
+name . FixedPart.text	readonly text: string;
+name . FixedPart.tokens	readonly tokens: readonly Token[];
+name . FixedParts	interface FixedParts { }
+name . FixedParts.after	readonly after?: FixedPart;
+name . FixedParts.prelude	readonly prelude?: FixedPart;
 name . FoldingRange	interface FoldingRange { }
 name . FoldingRange.endCharacter	endCharacter?: number;
 name . FoldingRange.endLine	endLine: number;
@@ -677,9 +690,21 @@ name . Inspected.definition	readonly definition?: CodeRange;
 name . Inspected.html	readonly html: string;
 name . Inspected.text	readonly text: string;
 name . Keymap	type Keymap = "default" | "vim";
+name . L10nFile	type L10nFile = Infer<typeof l10nFile>;
+name . L10nFile.description	description?: string;
+name . L10nFile.examples	examples?: Record<string, string>;
+name . L10nFile.groups	groups?: Record<string, string>;
+name . L10nFile.name	name?: string;
+name . L10nFile.outputs	outputs?: Record<string, {}>;
+name . L10nFile.outputs.options	options?: Record<string, {}>;
+name . L10nFile.outputs.options.title	title?: string;
+name . L10nFile.outputs.options.values	values?: Record<string, string>;
+name . L10nFile.outputs.parts	parts?: Record<string, string>;
+name . L10nFile.outputs.title	title?: string;
 name . LanguageInfo	interface LanguageInfo { }
 name . LanguageInfo.aliases	aliases: readonly string[];
 name . LanguageInfo.download	download: number;
+name . LanguageInfo.examples	examples: readonly string[];
 name . LanguageInfo.foreign	foreign: boolean;
 name . LanguageInfo.groups	groups: readonly OutputGroup[];
 name . LanguageInfo.id	id: string;
@@ -1584,7 +1609,7 @@ name . Model.[CELL]	get [CELL](): Cell;
 name . Model.act	act(output: string, item: string, action: string, args?: unknown, options?: { by?: By; }): Promise<RunResult>;
 name . Model.activate	activate(options?: { by?: By; }): Promise<void>;
 name . Model.applyChanges	applyChanges(changes: readonly TextChange[], options?: { as?: "host" | "reader"; }): void;
-name . Model.attach	attach(host: HTMLElement, options?: { defer?: boolean; editor?: EditorFactory; lines?: StaticLines; }): Promise<void>;
+name . Model.attach	attach(host: HTMLElement, options?: { defer?: boolean; editor?: EditorFactory; lines?: StaticLines; page?: Node; }): Promise<void>;
 name . Model.cancel	cancel(output?: string): void;
 name . Model.catalog	get catalog(): CatalogView;
 name . Model.code	get code(): string; ; set code(value: string);
@@ -1653,6 +1678,7 @@ name . ModelSnapshot.disable	readonly disable: readonly EditorFeature[];
 name . ModelSnapshot.editorRung	readonly editorRung: EditorRung;
 name . ModelSnapshot.examples	readonly examples: number;
 name . ModelSnapshot.ext	readonly ext?: { readonly [K in keyof FeatureSlices]?: Readonly<FeatureSlices[K]>; };
+name . ModelSnapshot.fixed	readonly fixed: FixedParts;
 name . ModelSnapshot.history	readonly history: { readonly undo: boolean; readonly redo: boolean; } | undefined;
 name . ModelSnapshot.keymap	readonly keymap: Keymap | undefined;
 name . ModelSnapshot.language	readonly language: LanguageInfo | undefined;
@@ -1699,7 +1725,7 @@ name . PlaygroundCore.act	act(output: string, item: string, action: string, args
 name . PlaygroundCore.activate	activate(options?: { by?: By; }): Promise<void>;
 name . PlaygroundCore.addEventListener	addEventListener<K extends keyof PlaygroundEventMap>(type: K, listener: (event: PlaygroundEventMap[K]) => void, options?: boolean | AddEventListenerOptions): void; ; addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
 name . PlaygroundCore.applyChanges	applyChanges(changes: readonly TextChange[], options?: { as?: "host" | "reader"; }): void;
-name . PlaygroundCore.attach	attach(host: HTMLElement, options?: { defer?: boolean; editor?: EditorFactory; lines?: StaticLines; }): Promise<void>;
+name . PlaygroundCore.attach	attach(host: HTMLElement, options?: { defer?: boolean; editor?: EditorFactory; lines?: StaticLines; page?: Node; }): Promise<void>;
 name . PlaygroundCore.cancel	cancel(output?: string): void;
 name . PlaygroundCore.catalog	readonly catalog: CatalogView;
 name . PlaygroundCore.code	code: string;
@@ -1827,6 +1853,7 @@ name . PlaygroundOptions.scope	scope?: string;
 name . PlaygroundOptions.session	session?: string;
 name . PlaygroundOptions.setup	setup?: string;
 name . PlaygroundOptions.share	share?: boolean;
+name . PlaygroundOptions.shown	shown?: readonly ShownPart[];
 name . PlaygroundOptions.solution	solution?: string;
 name . PlaygroundOptions.start	start?: "run" | "edit" | "focus";
 name . PlaygroundOptions.stdin	stdin?: string;
@@ -1852,7 +1879,7 @@ name . PlaygroundState.stale	stale: readonly string[];
 name . PlaygroundState.variant	variant?: {};
 name . PlaygroundState.variant.fallback	fallback?: Fallback;
 name . PlaygroundState.variant.runtime	runtime: "wasm" | "js";
-name . PlaygroundUpdate	type PlaygroundUpdate = { [K in "start" | "label" | "share" | "storage" | "storageKey" | "runTimeout" | "readOnly" | "editor" | "disable" | "keymap" | "wrap" | "live" | "preload" | "markers" | "bands" | "removed" | "argv" | "inputs" | "stdin" | "notes" | "after" | "files" | "hints" | "solution" | "followDelay" | "session"]?: PlaygroundOptions[K] | undefined; };
+name . PlaygroundUpdate	type PlaygroundUpdate = { [K in "start" | "label" | "locale" | "share" | "storage" | "storageKey" | "runTimeout" | "readOnly" | "editor" | "disable" | "shown" | "keymap" | "wrap" | "live" | "preload" | "markers" | "bands" | "removed" | "argv" | "inputs" | "stdin" | "notes" | "after" | "files" | "hints" | "solution" | "followDelay" | "session"]?: PlaygroundOptions[K] | undefined; };
 name . Position	interface Position { }
 name . Position.character	character: number;
 name . Position.line	line: number;
@@ -1946,6 +1973,7 @@ name . SessionState.run	readonly run?: number;
 name . SessionState.runs	readonly runs: number;
 name . ShareApi	interface ShareApi { }
 name . ShareApi.shareLink	shareLink(): Promise<string>;
+name . ShownPart	type ShownPart = "after" | "prelude";
 name . SignatureHelp	interface SignatureHelp { }
 name . SignatureHelp.activeParameter	activeParameter: number;
 name . SignatureHelp.activeSignature	activeSignature: number;
@@ -2384,7 +2412,7 @@ name ./data Fence.readonly	readonly: boolean;
 name ./data Fence.role	role?: FenceRole;
 name ./data Fence.wrap	wrap: boolean;
 name ./data FenceAttribute	type FenceAttribute = "id" | "title" | "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs";
-name ./data FenceRole	type FenceRole = "expected" | "hint" | "prelude" | "setup" | "solution" | "stdin" | "tests";
+name ./data FenceRole	type FenceRole = "after" | "expected" | "hint" | "prelude" | "setup" | "solution" | "stdin" | "tests";
 name ./data HiddenPart	type HiddenPart = "setup" | "prelude";
 name ./data ItemImage	interface ItemImage { }
 name ./data ItemImage.base64	base64: string;
@@ -2458,6 +2486,8 @@ name ./data Messages.failed	failed: string;
 name ./data Messages.fileFromOutside	fileFromOutside: string;
 name ./data Messages.filesLabel	filesLabel: string;
 name ./data Messages.finishedIn	finishedIn: string;
+name ./data Messages.fixedAfter	fixedAfter: string;
+name ./data Messages.fixedBefore	fixedBefore: string;
 name ./data Messages.format	format: string;
 name ./data Messages.goToDefinition	goToDefinition: string;
 name ./data Messages.goalN	goalN: string;
@@ -2656,7 +2686,7 @@ name ./data OutputSnapshot.output	output: string;
 name ./data OutputSnapshot.snapshot	snapshot: 1;
 name ./data OutputSnapshot.status	status: OutputStatus;
 name ./data OutputStatus	type OutputStatus = "cancelled" | "error" | "failed" | "idle" | "ok" | "running" | "timeout";
-name ./data PlaygroundAttribute	type PlaygroundAttribute = "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs" | "readonly" | "autorun" | "wrap" | "diff" | "bands" | "precompute" | "markers" | "toolbar" | "keymap" | "live" | "start" | "disable" | "session" | "notes" | "name" | "language" | "base" | "scope" | "remote" | "variant" | "preload" | "chrome" | "share" | "storage" | "storage-key" | "run-timeout" | "follow-delay" | "unstyled" | "load";
+name ./data PlaygroundAttribute	type PlaygroundAttribute = "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs" | "readonly" | "autorun" | "wrap" | "diff" | "bands" | "shown" | "precompute" | "markers" | "toolbar" | "keymap" | "live" | "start" | "disable" | "session" | "notes" | "name" | "language" | "base" | "scope" | "remote" | "variant" | "preload" | "chrome" | "share" | "storage" | "storage-key" | "run-timeout" | "follow-delay" | "unstyled" | "load";
 name ./data PluralKey	type PluralKey = PluralBase<keyof Messages>;
 name ./data RangeInput	type RangeInput = ({ from: number; to: number; } | { start: Position; end: Position; }) & { part?: HiddenPart; };
 name ./data RemovedLine	interface RemovedLine { }
@@ -2741,6 +2771,7 @@ name ./element ConfigureOptions.remotes	remotes?: Record<string, RemoteConfig>;
 name ./element ConfigureOptions.sandbox	sandbox?: SandboxOptions;
 name ./element ConfigureOptions.showRunTime	showRunTime?: boolean;
 name ./element ConfigureOptions.sources	sources?: (string | Source)[];
+name ./element ConfigureOptions.titles	titles?: Record<string, Record<string, L10nFile>>;
 name ./element ConfigureOptions.variants	variants?: Record<string, VariantOption>;
 name ./element Consent	type Consent = "ask" | "notice" | "site";
 name ./element ControlViewContext	interface ControlViewContext { }
@@ -2798,6 +2829,17 @@ name ./element ItemsDetail	interface ItemsDetail extends OutputSnapshot { }
 name ./element ItemsDetail.checks	checks?: Checks;
 name ./element ItemsDetail.final	final: boolean;
 name ./element ItemsDetail.run	run: RunInfo;
+name ./element L10nFile	type L10nFile = Infer<typeof l10nFile>;
+name ./element L10nFile.description	description?: string;
+name ./element L10nFile.examples	examples?: Record<string, string>;
+name ./element L10nFile.groups	groups?: Record<string, string>;
+name ./element L10nFile.name	name?: string;
+name ./element L10nFile.outputs	outputs?: Record<string, {}>;
+name ./element L10nFile.outputs.options	options?: Record<string, {}>;
+name ./element L10nFile.outputs.options.title	title?: string;
+name ./element L10nFile.outputs.options.values	values?: Record<string, string>;
+name ./element L10nFile.outputs.parts	parts?: Record<string, string>;
+name ./element L10nFile.outputs.title	title?: string;
 name ./element Live	type Live = "shown" | "all" | "none" | readonly string[];
 name ./element Marker	type Marker = { lines: [ number, number ]; type?: "ins" | "del"; label?: string; } | { text: string | RegExp; type?: "ins" | "del"; };
 name ./element MessageOverrides	type MessageOverrides = Partial<Omit<Catalogue, "$lang" | "@name" | "@dir">>;
@@ -2908,6 +2950,7 @@ name ./element PaidiaPlaygroundAttributes."run-timeout"	"run-timeout"?: number;
 name ./element PaidiaPlaygroundAttributes."scope"	"scope"?: string;
 name ./element PaidiaPlaygroundAttributes."session"	"session"?: string;
 name ./element PaidiaPlaygroundAttributes."share"	"share"?: boolean;
+name ./element PaidiaPlaygroundAttributes."shown"	"shown"?: string;
 name ./element PaidiaPlaygroundAttributes."start"	"start"?: string;
 name ./element PaidiaPlaygroundAttributes."storage"	"storage"?: string;
 name ./element PaidiaPlaygroundAttributes."storage-key"	"storage-key"?: string;
@@ -2962,6 +3005,7 @@ name ./element PaidiaPlaygroundElement.scope	scope: string;
 name ./element PaidiaPlaygroundElement.session	session: string;
 name ./element PaidiaPlaygroundElement.setup	setup: string | undefined;
 name ./element PaidiaPlaygroundElement.share	share: boolean;
+name ./element PaidiaPlaygroundElement.shown	shown: string;
 name ./element PaidiaPlaygroundElement.solution	solution: string | undefined;
 name ./element PaidiaPlaygroundElement.start	start: string;
 name ./element PaidiaPlaygroundElement.stdin	stdin: string | undefined;
@@ -2988,7 +3032,7 @@ name ./element PaidiaPlaygroundEventMap."playground-link"	"playground-link": Cus
 name ./element PaidiaPlaygroundEventMap."playground-link".origin	origin: "hover" | "mark";
 name ./element PaidiaPlaygroundEventMap."playground-link".ranges	ranges: CodeRange[] | null;
 name ./element PaidiaPlaygroundEventMap."playground-state"	"playground-state": CustomEvent<PlaygroundState>;
-name ./element PaidiaPlaygroundProperties	type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "stdin" | "hints" | "solution" | "afterCode" | "files" | "noteList" | "examples" | "live" | "storage" | "messages" | "editorExtensions" | "language" | "base" | "scope" | "remote" | "preload" | "chrome" | "tabs" | "toolbar" | "keymap" | "wrap" | "start" | "label" | "dependsOn" | "disable" | "session" | "notes" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeout" | "followDelay" | "unstyled" | "autorun" | "markers" | "bands" | "diff" | "load">> & { variant?: string | readonly number[] | null | undefined; };
+name ./element PaidiaPlaygroundProperties	type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "stdin" | "hints" | "solution" | "afterCode" | "files" | "noteList" | "examples" | "live" | "storage" | "messages" | "editorExtensions" | "language" | "base" | "scope" | "remote" | "preload" | "chrome" | "tabs" | "toolbar" | "keymap" | "wrap" | "start" | "label" | "dependsOn" | "disable" | "shown" | "session" | "notes" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeout" | "followDelay" | "unstyled" | "autorun" | "markers" | "bands" | "diff" | "load">> & { variant?: string | readonly number[] | null | undefined; };
 name ./element PaidiaTabs	const PaidiaTabs: ElementClass<PaidiaTabsElement>
 name ./element PaidiaTabsAttributes	interface PaidiaTabsAttributes { }
 name ./element PaidiaTabsAttributes."label"	"label"?: string;
@@ -3095,6 +3139,7 @@ name ./element/define ConfigureOptions.remotes	remotes?: Record<string, RemoteCo
 name ./element/define ConfigureOptions.sandbox	sandbox?: SandboxOptions;
 name ./element/define ConfigureOptions.showRunTime	showRunTime?: boolean;
 name ./element/define ConfigureOptions.sources	sources?: (string | Source)[];
+name ./element/define ConfigureOptions.titles	titles?: Record<string, Record<string, L10nFile>>;
 name ./element/define ConfigureOptions.variants	variants?: Record<string, VariantOption>;
 name ./element/define Consent	type Consent = "ask" | "notice" | "site";
 name ./element/define Defaults	interface Defaults { }
@@ -3109,6 +3154,17 @@ name ./element/define FeatureDeclarations.options	readonly options: Readonly<Rec
 name ./element/define FrameDocument	type FrameDocument = (kind: FrameKind) => Promise<string>;
 name ./element/define FrameKind	type FrameKind = Policy | "render";
 name ./element/define FramesOption	type FramesOption = "auto" | "inline" | (string & {});
+name ./element/define L10nFile	type L10nFile = Infer<typeof l10nFile>;
+name ./element/define L10nFile.description	description?: string;
+name ./element/define L10nFile.examples	examples?: Record<string, string>;
+name ./element/define L10nFile.groups	groups?: Record<string, string>;
+name ./element/define L10nFile.name	name?: string;
+name ./element/define L10nFile.outputs	outputs?: Record<string, {}>;
+name ./element/define L10nFile.outputs.options	options?: Record<string, {}>;
+name ./element/define L10nFile.outputs.options.title	title?: string;
+name ./element/define L10nFile.outputs.options.values	values?: Record<string, string>;
+name ./element/define L10nFile.outputs.parts	parts?: Record<string, string>;
+name ./element/define L10nFile.outputs.title	title?: string;
 name ./element/define PaidiaControlElement	interface PaidiaControlElement extends HTMLElement { }
 name ./element/define PaidiaControlElement.addEventListener	addEventListener<K extends keyof PaidiaControlEventMap>(type: K, listener: (this: PaidiaControlElement, event: PaidiaControlEventMap[K]) => unknown, options?: boolean | AddEventListenerOptions): void; ; addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
 name ./element/define PaidiaControlElement.htmlFor	htmlFor: string;
@@ -3191,6 +3247,7 @@ name ./element/define PaidiaPlaygroundElement.scope	scope: string;
 name ./element/define PaidiaPlaygroundElement.session	session: string;
 name ./element/define PaidiaPlaygroundElement.setup	setup: string | undefined;
 name ./element/define PaidiaPlaygroundElement.share	share: boolean;
+name ./element/define PaidiaPlaygroundElement.shown	shown: string;
 name ./element/define PaidiaPlaygroundElement.solution	solution: string | undefined;
 name ./element/define PaidiaPlaygroundElement.start	start: string;
 name ./element/define PaidiaPlaygroundElement.stdin	stdin: string | undefined;
@@ -3412,6 +3469,8 @@ name ./i18n Messages.failed	failed: string;
 name ./i18n Messages.fileFromOutside	fileFromOutside: string;
 name ./i18n Messages.filesLabel	filesLabel: string;
 name ./i18n Messages.finishedIn	finishedIn: string;
+name ./i18n Messages.fixedAfter	fixedAfter: string;
+name ./i18n Messages.fixedBefore	fixedBefore: string;
 name ./i18n Messages.format	format: string;
 name ./i18n Messages.goToDefinition	goToDefinition: string;
 name ./i18n Messages.goalN	goalN: string;
@@ -3835,6 +3894,19 @@ name ./shared SharedText.unobserve	unobserve(listener: (event: SharedTextEvent) 
 name ./shared SharedTextEvent	interface SharedTextEvent { }
 name ./shared SharedTextEvent.delta	readonly delta: readonly { readonly insert?: unknown; readonly delete?: number | undefined; readonly retain?: number | undefined; }[];
 name ./shared bindShared	function bindShared(playground: PlaygroundCore, parts: SharedParts): Disposer;
+name ./static Declarations	type Declarations = Partial<Pick<Manifest, "name" | "description" | "groups" | "examples">> & Pick<Manifest, "outputs">;
+name ./static L10nFile	type L10nFile = Infer<typeof l10nFile>;
+name ./static L10nFile.description	description?: string;
+name ./static L10nFile.examples	examples?: Record<string, string>;
+name ./static L10nFile.groups	groups?: Record<string, string>;
+name ./static L10nFile.name	name?: string;
+name ./static L10nFile.outputs	outputs?: Record<string, {}>;
+name ./static L10nFile.outputs.options	options?: Record<string, {}>;
+name ./static L10nFile.outputs.options.title	title?: string;
+name ./static L10nFile.outputs.options.values	values?: Record<string, string>;
+name ./static L10nFile.outputs.parts	parts?: Record<string, string>;
+name ./static L10nFile.outputs.title	title?: string;
+name ./static ShownPart	type ShownPart = "after" | "prelude";
 name ./static StaticAttributes	type StaticAttributes = {};
 name ./static StaticAttributes."depends-on"	readonly "depends-on"?: string;
 name ./static StaticAttributes.argv	readonly argv?: string;
@@ -3858,6 +3930,7 @@ name ./static StaticInput.language	language: string;
 name ./static StaticInput.markers	markers?: string | readonly Marker[];
 name ./static StaticInput.outputs	outputs?: readonly unknown[];
 name ./static StaticInput.parts	parts?: Partial<Record<Exclude<FenceRole, "hint" | "solution">, string>>;
+name ./static StaticInput.shown	shown?: readonly ShownPart[];
 name ./static StaticInput.solution	solution?: string;
 name ./static StaticOptions	interface StaticOptions extends ItemsHtmlOptions { }
 name ./static StaticOptions.attributes	attributes?: Readonly<Record<string, string | boolean>>;
@@ -3867,9 +3940,12 @@ name ./static StaticOptions.highlight	highlight?: (language: string, code: strin
 name ./static StaticOptions.notes	notes?: {};
 name ./static StaticOptions.notes.comment	readonly comment: string;
 name ./static StaticOptions.regex	regex?: boolean;
+name ./static StaticOptions.terminator	terminator?: string;
+name ./static Titles	type Titles = Readonly<Record<string, L10nFile>>;
 name ./static itemsToHtml	function itemsToHtml(items: readonly unknown[], options?: ItemsHtmlOptions): string;
 name ./static renderStatic	function renderStatic(input: StaticInput, options?: StaticOptions): string;
 name ./static templateJson	const templateJson: (value: unknown) => string
+name ./static titledIn	const titledIn: <T extends Declarations>(declared: T, lang: string, layers: readonly Titles[]) => T
 name ./static.css *	no types
 name ./testing BrowserPage	interface BrowserPage { }
 name ./testing BrowserPage.evaluate	evaluate<R, A>(fn: (arg: A) => R | Promise<R>, arg: A): Promise<R>;

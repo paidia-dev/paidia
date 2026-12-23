@@ -938,6 +938,8 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `markDeleted` | `deleted` | Said before a line of code that the page marked as deleted (screen readers). |
 | `markMarked` | `marked` | Said before a line of code that the page marked, with its label after it when it has one (screen readers). |
 | `uses` | `Uses:` | Said before the links to the cells that this one builds on (D92), with its colon. |
+| `fixedBefore` | `Fixed code before yours` | Names the code that the page fixes before the reader's own (D197), which they cannot change (screen readers). |
+| `fixedAfter` | `Fixed code after yours` | Names the code that the page fixes after the reader's own (D197), which they cannot change (screen readers). |
 | `keysIndent` | `Tab indents; Escape, then Tab, leaves the editor.` | Instruction read with the code field: the keys that leave it. |
 | `keysIndentVim` | `Tab indents; Escape twice, then Tab, leaves the editor.` | The same while the editor has Vim's keys: the first Escape leaves Vim's insert mode, the second makes Tab leave. |
 | `keysType` | `{mod}+I reads the problem or the type at the cursor.` | Instruction: {mod} is the name of the modifier key. |

@@ -276,6 +276,21 @@
           ]
         },
         {
+          "name": "shown",
+          "description": {
+            "kind": "markdown",
+            "value": "The hidden parts that stand unfolded and read-only beside the code (docs/plan.md D197), separated by spaces: `prelude` and `after`. A page's content says the same with the flag `data-shown` on `<template data-prelude>` or `<template data-after>` (a Markdown part fence's word `shown`). The fixed lines are the program's, not the reader's: typing, paste, undo, Reset, Format, Rename and a shared text leave them, and the reader's code, its storage, share link and `code` do not hold them. `after` needs no `notes`: the text is on the page. On `basic` and `full` the text before and after the code are lines of the editor, numbered through, and the language server's document holds them, so errors, hover and definition reach them; on `plain` and `none` each is a block of its own beside the field, and errors in a part are listed with the line the reader sees."
+          },
+          "values": [
+            {
+              "name": "prelude"
+            },
+            {
+              "name": "after"
+            }
+          ]
+        },
+        {
           "name": "session",
           "description": {
             "kind": "markdown",

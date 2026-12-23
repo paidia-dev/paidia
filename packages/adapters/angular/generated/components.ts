@@ -63,6 +63,7 @@ const numeric = (value: unknown): number | undefined =>
     "[attr.inputs]": "inputs()",
     "[attr.depends-on]": "dependsOn()",
     "[attr.disable]": "disable()",
+    "[attr.shown]": "shown()",
     "[attr.session]": "session()",
     "[attr.notes]": "notes() ? '' : null",
     "[attr.share]": "share() ? '' : null",
@@ -156,6 +157,9 @@ export class Playground implements FormValueControl<string> {
   /** Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`. */
   readonly disable = input<string>();
 
+  /** The hidden parts that stand unfolded and read-only beside the code (docs/plan.md D197), separated by spaces: `prelude` and `after`. A page's content says the same with the flag `data-shown` on `<template data-prelude>` or `<template data-after>` (a Markdown part fence's word `shown`). The fixed lines are the program's, not the reader's: typing, paste, undo, Reset, Format, Rename and a shared text leave them, and the reader's code, its storage, share link and `code` do not hold them. `after` needs no `notes`: the text is on the page. On `basic` and `full` the text before and after the code are lines of the editor, numbered through, and the language server's document holds them, so errors, hover and definition reach them; on `plain` and `none` each is a block of its own beside the field, and errors in a part are listed with the line the reader sees. */
+  readonly shown = input<string>();
+
   /** The name of a session (docs/plan.md D98): playgrounds that share an engine (see `scope`) and have the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`: a run sees what earlier runs defined. A chip at the end of the toolbar says "Session nb · 3 runs", this playground's own run and whether its code changed since, with Reset session. A timeout, a crash or a Stop that had to restart the engine ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. The editor also knows what the earlier playgrounds of the session on the page define, run or not (D201). Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: ["session"]`), `upgrade()` never. Letters, digits, `.`, `_` and `-`, up to 64, starting with a letter or digit. Another name set as the property, or given to `createPlayground()`, is a `TypeError`; in markup the element drops it with one console warning and runs without a session. For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic and survives a restart. */
   readonly session = input<string>();
 
@@ -219,7 +223,7 @@ export class Playground implements FormValueControl<string> {
   /** An exercise's solution, as `<template data-solution>` gives it (D172): the `solution` control opens it as the lines it changes in the reader's code. In the page's source for anyone who looks. Only a text of the page's own: another reader's program is shown with `loadText(text, { provenance: 'foreign' })`. Set, it wins over the template. */
   readonly solution = input<string | undefined>();
 
-  /** Hidden text after the code, which a run and the language server read and the editor does not show, as `<template data-after>` gives it while `notes` is on (D96). Set, it wins over the template, with or without `notes`. Not `after`: that is the DOM's own `after()`. */
+  /** Text after the code, which a run and the language server read, as `<template data-after>` gives it while `notes` is on (D96) or `shown` has `after` (D197): the editor shows it only then. Set, it wins over the template, with or without `notes`. Not `after`: that is the DOM's own `after()`. */
   readonly afterCode = input<string | undefined>();
 
   /** The files beside the code, `{ name, text }` with a relative path, as the `<template data-file="<path>">`s give them while `notes` is on (D96): a run sends them to a worker that names `files`, and the language server has them with the code where it names `documentContext` (D179): F12 on a name from a file opens the file above the code. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy. */

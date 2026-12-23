@@ -31,4 +31,5 @@ states.js
 static-outputs.js
 svg-title.js
 svg.js
+titles.js
 variant.js

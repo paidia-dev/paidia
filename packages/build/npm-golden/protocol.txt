@@ -19,6 +19,7 @@ items.js
 json-schemas.js
 jsonrpc.js
 kinds.js
+l10n.js
 manifest.js
 methods.js
 outputs.js

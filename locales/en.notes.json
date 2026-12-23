@@ -857,6 +857,18 @@
     "placeholders": [],
     "flags": "max-length:14"
   },
+  "fixedBefore": {
+    "note": "Names the code that the page fixes before the reader's own (D197), which they cannot change (screen readers).",
+    "max": 40,
+    "placeholders": [],
+    "flags": "max-length:40"
+  },
+  "fixedAfter": {
+    "note": "Names the code that the page fixes after the reader's own (D197), which they cannot change (screen readers).",
+    "max": 40,
+    "placeholders": [],
+    "flags": "max-length:40"
+  },
   "keysIndent": {
     "note": "Instruction read with the code field: the keys that leave it.",
     "max": 100,

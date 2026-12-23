@@ -137,6 +137,7 @@ cdn/element/steps-HASH.js
 cdn/element/storage-HASH.js
 cdn/element/stored-HASH.js
 cdn/element/tabs-HASH.js
+cdn/element/titles-read-HASH.js
 cdn/element/undo-redo-HASH.js
 cdn/element/undo-reset-HASH.js
 cdn/element/upgrade-HASH.js
@@ -297,6 +298,7 @@ cdn/mapped/steps-HASH.js
 cdn/mapped/storage-HASH.js
 cdn/mapped/stored-HASH.js
 cdn/mapped/tabs-HASH.js
+cdn/mapped/titles-read-HASH.js
 cdn/mapped/undo-redo-HASH.js
 cdn/mapped/undo-reset-HASH.js
 cdn/mapped/upgrade-HASH.js
@@ -329,6 +331,7 @@ dist/build/grammar-compile.js
 dist/build/header-readings.js
 dist/build/index.js
 dist/build/inline-scripts.js
+dist/build/listed-tags.js
 dist/build/module-report.js
 dist/build/native-exec.js
 dist/build/native-lsp.js
@@ -343,6 +346,7 @@ dist/build/runs.js
 dist/build/sandbox-record.js
 dist/build/site.js
 dist/build/states.js
+dist/build/titles.js
 dist/build/verify.js
 dist/build/worker-commands.js
 dist/conformance/checks/files.js
@@ -367,6 +371,7 @@ dist/core/changes.js
 dist/core/code-link.js
 dist/core/code-range.js
 dist/core/code-ranges.js
+dist/core/code-rows.js
 dist/core/contrast.js
 dist/core/controls/builtin.js
 dist/core/controls/check.js
@@ -401,6 +406,7 @@ dist/core/editor/capable.js
 dist/core/editor/completion.js
 dist/core/editor/definition.js
 dist/core/editor/extend.js
+dist/core/editor/fixed.js
 dist/core/editor/folding.js
 dist/core/editor/highlights.js
 dist/core/editor/history.js
@@ -480,9 +486,11 @@ dist/core/model/model.js
 dist/core/model/outputs.js
 dist/core/model/session.js
 dist/core/model/since.js
+dist/core/model/speech.js
 dist/core/model/state.js
 dist/core/model/tokens.js
 dist/core/model/types.js
+dist/core/page-language.js
 dist/core/preferences.js
 dist/core/queries/capabilities.js
 dist/core/queries/edits.js
@@ -529,6 +537,7 @@ dist/data/states.js
 dist/data/static-outputs.js
 dist/data/svg-title.js
 dist/data/svg.js
+dist/data/titles.js
 dist/data/variant.js
 dist/element/asks.js
 dist/element/bind.js
@@ -612,6 +621,8 @@ dist/kernel/rpc.js
 dist/kernel/sandbox.js
 dist/kernel/sink.js
 dist/kernel/switches.js
+dist/kernel/titles-read.js
+dist/kernel/titles.js
 dist/markdown/fences.js
 dist/markdown/markdown-it.js
 dist/markdown/rehype.js
@@ -657,6 +668,7 @@ dist/view/define-item-view.js
 dist/view/dom.js
 dist/view/files-region.css.js
 dist/view/files-region.js
+dist/view/fixed.js
 dist/view/full-window.css.js
 dist/view/full-window.js
 dist/view/group.css.js

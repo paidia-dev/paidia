@@ -25,6 +25,7 @@ attribute ATTRIBUTES run-timeout	{"type":"duration-ms"}
 attribute ATTRIBUTES scope	{"type":"string"}
 attribute ATTRIBUTES session	{"type":"string","content":{"fence":"allow"}}
 attribute ATTRIBUTES share	{"type":"boolean"}
+attribute ATTRIBUTES shown	{"type":"words","values":["prelude","after"]}
 attribute ATTRIBUTES start	{"type":"string","values":["run","edit","focus"],"content":{"fence":"allow"}}
 attribute ATTRIBUTES storage	{"type":"string","values":["none","local","session","indexeddb"]}
 attribute ATTRIBUTES storage-key	{"type":"string"}
@@ -93,6 +94,8 @@ catalogue failed	key
 catalogue fileFromOutside	key
 catalogue filesLabel	key
 catalogue finishedIn	key
+catalogue fixedAfter	key
+catalogue fixedBefore	key
 catalogue format	key
 catalogue goToDefinition	key
 catalogue goalN	key
@@ -637,6 +640,7 @@ element paidia-playground attribute run-timeout	number
 element paidia-playground attribute scope	string
 element paidia-playground attribute session	string
 element paidia-playground attribute share	boolean
+element paidia-playground attribute shown	string
 element paidia-playground attribute start	string
 element paidia-playground attribute storage	string
 element paidia-playground attribute storage-key	string
@@ -803,6 +807,7 @@ element paidia-playground member scope	field string
 element paidia-playground member session	field string
 element paidia-playground member setup	field string | undefined
 element paidia-playground member share	field boolean
+element paidia-playground member shown	field string
 element paidia-playground member solution	field string | undefined
 element paidia-playground member start	field string
 element paidia-playground member stdin	field string | undefined

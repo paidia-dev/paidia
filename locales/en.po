@@ -720,6 +720,16 @@ msgstr "marked"
 msgid "uses"
 msgstr "Uses:"
 
+#. Names the code that the page fixes before the reader's own (D197), which they cannot change (screen readers).
+#, max-length:40
+msgid "fixedBefore"
+msgstr "Fixed code before yours"
+
+#. Names the code that the page fixes after the reader's own (D197), which they cannot change (screen readers).
+#, max-length:40
+msgid "fixedAfter"
+msgstr "Fixed code after yours"
+
 #. Instruction read with the code field: the keys that leave it.
 #, max-length:100
 msgid "keysIndent"
