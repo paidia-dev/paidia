@@ -645,10 +645,18 @@ await writeFile(
             output: "run",
             language,
             status: "ok",
-            items: ["filled ahead\nin two lines", "and an item more"].map((data) => ({
-              kind: "text/plain",
-              data,
-            })),
+            // A word and a table wider than the page, whose boxes are the pane's too (D188).
+            items: [
+              { kind: "text/plain", data: `filled ahead\n${"wide".repeat(200)}` },
+              {
+                kind: "application/vnd.playground.table+json",
+                data: {
+                  columns: ["step", ...Array.from({ length: 60 }, (_, i) => `r${i}`)],
+                  rows: [["one", ...Array.from({ length: 60 }, (_, i) => i)]],
+                },
+              },
+              { kind: "text/plain", data: "and an item more" },
+            ],
           },
         ],
         session: async () => [],

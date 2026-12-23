@@ -512,8 +512,32 @@
     font-size: var(--pg-font-size-code, var(--pgd-font-size-code));
     line-height: var(--pg-line-height, var(--pgd-line-height));
     white-space: pre-wrap;
+    /* A long word goes on in the next line, a wide table scrolls: the frame would cut both. */
+    overflow-wrap: break-word;
+    overflow-x: auto;
     @media print {
       overflow-wrap: anywhere;
+      overflow-x: visible;
+    }
+  }
+  /* The table as the pane has it (`playground.css`): the pane that takes the copy's place is as tall. */
+  .pg-static-output .pg-item-table {
+    display: block;
+    max-width: 100%;
+    border-collapse: collapse;
+    tr {
+      border-bottom: var(--pg-border-width, var(--pgd-border-width)) solid
+        var(--pg-border, var(--pgd-border));
+    }
+    :is(th, td) {
+      border: 0;
+      padding: var(--pg-space-1, var(--pgd-space-1)) var(--pg-space-4, var(--pgd-space-4))
+        var(--pg-space-1, var(--pgd-space-1)) 0;
+      text-align: start;
+    }
+    th {
+      color: var(--pg-muted, var(--pgd-muted));
+      font-weight: 500;
     }
   }
   /* Words for a screen reader alone, as in the pane (docs/plan.md D185). */

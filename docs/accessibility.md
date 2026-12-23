@@ -17,7 +17,7 @@ is marked *measured* was measured by hand on that day: no test holds it.
 ## The criteria
 
 *Met*: the tests named hold it. *Partly*: the row says what fails. *Not tested*: the code is made
-that way, and no test would tell if it stopped. T1 to T50 are [the tests](#the-tests).
+that way, and no test would tell if it stopped. T1 to T51 are [the tests](#the-tests).
 
 | Criterion | State | How | Tests | The site |
 |---|---|---|---|---|
@@ -76,8 +76,9 @@ that way, and no test would tell if it stopped. T1 to T50 are [the tests](#the-t
   page in another language a screen reader may read it with the wrong voice.
 - **The copy of an output that the build writes** (`paidia precompute`, `renderStatic`) is what a page shows
   until its scripts have run. It says the same words (T48), in English unless the site gives others
-  (`words`, [fences.md](fences.md#static-html-without-a-plugin)), and a table wider than the
-  playground is cut (*measured*). The rows above are of a playground that has loaded.
+  (`words`, [fences.md](fences.md#static-html-without-a-plugin)). A table wider than the playground
+  scrolls in it (T51), by the keyboard in Chromium and Firefox and not in WebKit. The rows above are of a
+  playground that has loaded.
 - **Content that is not yours**, such as a package or a reader's program: WCAG has a
   [statement of partial conformance](https://www.w3.org/WAI/WCAG22/Understanding/conformance) for it.
 
@@ -141,3 +142,4 @@ A change to one of these changes the rows that name it. "Three" is Chromium, Fir
 | T48 | `packages/data/items-html.test.ts` | a verdict, a problem and the error stream are told in the words of the page's language | unit |
 | T49 | `tests/session.spec.ts` | the editor shows diagnostics, hover, completion, signature help, tokens and hints | Chromium |
 | T50 | `tests/narrow.spec.ts` | the code stays in its place at every width in …, with Stop, after a Reset and with an exercise (D106, D172) | three |
+| T51 | `tests/static.spec.ts` | scrolls a wide table and breaks a long word, and cuts neither (D188) | three |

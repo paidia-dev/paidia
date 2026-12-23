@@ -429,6 +429,28 @@ test("a hostile fence and a hostile <pre> give the element only the names the pr
   });
 });
 
+test.describe("with scripts off, an output a build wrote", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("scrolls a wide table and breaks a long word, and cuts neither (D188)", {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    await page.goto(`${FULL}/static-outputs.html`);
+    const copy = page.locator("#filled > .pg-static-output");
+    const inside = (selector: string) =>
+      copy
+        .locator(selector)
+        .first()
+        .evaluate((e) => {
+          const { right } = (e.parentElement as Element).getBoundingClientRect();
+          return [e.getBoundingClientRect().right <= right, e.scrollWidth > e.clientWidth];
+        });
+    expect(await inside(".pg-item-text")).toEqual([true, false]);
+    expect(await inside(".pg-item-table")).toEqual([true, true]);
+    await expect(copy.locator(".pg-item-table")).toHaveCSS("overflow-x", "auto");
+  });
+});
+
 test("an output a build wrote stays visible when the element mounts, and nothing moves (D86)", {
   tag: "@cross-browser",
 }, async ({ page, browserName }) => {
