@@ -140,3 +140,38 @@ describe("dispatch", () => {
     expect(text.endsWith("\n")).toBe(true);
   });
 });
+
+describe("a program with a row of its own", () => {
+  const own = [
+    command({
+      name: "",
+      summary: "Runs it.",
+      args: ["<dir>…"],
+      details: "",
+      options: { deep: { type: "boolean", description: "Deeply." } },
+      async run({ positionals }, io) {
+        io.out(positionals.join("+"));
+        return 0;
+      },
+    }),
+    ...TABLE,
+  ];
+  const call = async (...argv: string[]) => {
+    const out: string[] = [];
+    const io = { out: (t: string) => out.push(t), err: (t: string) => out.push(t) };
+    return { code: await dispatch(own, argv, io, { name: "box" }), text: out.join("\n") };
+  };
+
+  it("runs it for whatever begins with no command's name, and for nothing", async () => {
+    expect(await call("a", "b", "--deep")).toEqual({ code: 0, text: "a+b" });
+    expect(await call()).toEqual({ code: 0, text: "" });
+    expect(await call("group", "one")).toEqual({ code: 1, text: "it broke" });
+  });
+
+  it("prints its options first in the help, then the commands, and has it in the reference", async () => {
+    const { text } = await call("--help");
+    expect(text).toMatch(/^usage: box <dir>…/);
+    expect(text.indexOf("--deep")).toBeLessThan(text.indexOf("  build "));
+    expect(referenceOf(own, "# Box", { name: "box" })).toContain("| [`box`](#box) | Runs it. |");
+  });
+});
