@@ -22,7 +22,8 @@
  *
  * Whether a run waits is measured while it is alone: the kit asks the worker something else all the
  * while (`listener`), and a worker that computes does not answer. A package none of whose runs waits
- * passes, and the kit says that this proves nothing.
+ * passes, and the kit says that this proves nothing. One whose runs wait and yet never overlap passes
+ * too, and the kit says what that costs a page (`inTurn`).
  */
 import { isDeepStrictEqual } from "node:util";
 import { type Channel, Client, Router } from "../../kernel/node.ts";
@@ -88,7 +89,13 @@ const LINES = [
 const ADVICE =
   "Runs that are under way at the same time share a state here, such as a console, an instance or a " +
   "variable that says who prints. Keep that state for each run, or begin a run when the one before " +
-  'has ended (docs/guide.md, "Runs at the same time").';
+  "has ended, as `serve()` does for an output that `sideBySide` does not name (docs/guide.md, " +
+  '"Runs at the same time").';
+
+const IN_TURN =
+  "the runs go in turn, so a program that waits holds up every other playground of the page. If each " +
+  "run has a state of its own, name the output in `sideBySide` of `serve()` (docs/guide.md, " +
+  '"Runs at the same time")';
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -249,8 +256,25 @@ interface Run {
   stopped: boolean;
   /** How often the worker heard something else before this run ended. */
   heard: number;
+  /** When its worker first said something of it, and when it ended, in the count of all their words. */
+  began?: number;
+  ended?: number;
   /** What it gave, once it ended. */
   shown?: Shown;
+}
+
+/**
+ * Whether of `runs`, which all wait, each began only when the one before had ended. Runs of which the
+ * worker said nothing before they ended prove nothing.
+ */
+function inTurn(runs: readonly Run[]): boolean {
+  const known = runs
+    .filter((r) => r.began !== undefined && r.ended !== undefined)
+    .toSorted((a, b) => (a.began as number) - (b.began as number));
+  return (
+    known.length > 1 &&
+    known.every((r, i) => i === 0 || (r.began as number) > (known[i - 1]?.ended as number))
+  );
 }
 
 interface Session {
@@ -316,7 +340,10 @@ async function startSession(
   client.onNotification(METHODS.items, (params) => {
     words++;
     const said = streamedItems(params);
-    if (said) running.get(said.request)?.items.push(...valid(said.items));
+    const run = said && running.get(said.request);
+    if (!run) return;
+    run.began ??= words;
+    run.items.push(...valid(said.items));
   });
   client.onNotification(METHODS.progress, () => {
     words++;
@@ -374,7 +401,7 @@ async function startSession(
     const run: Run = { sent, id, items: [], asked: false, typed: 0, stopped: false, heard: 0 };
     running.set(id, run);
     const end = (how: string, more: readonly unknown[] = []) => {
-      words++;
+      run.ended = ++words;
       running.delete(id);
       run.items.push(...valid(more));
       run.shown ??= shownOf(how, run.items);
@@ -681,10 +708,13 @@ export async function checkTogether(check: TogetherCheck): Promise<void> {
 
     const differs = new Set<string>();
     const waits = proved || asks.length > 0;
+    const waiters = asks.length > 0 ? asks : all.filter((s) => !s.stop && s.text === program?.text);
+    let queued = waits;
     for (const served of waits ? (["first", "last"] as const) : (["first"] as const)) {
       const made = await session.round(served === "first" ? all : all.toReversed(), served);
       const faults = await judge(made, differs);
       if (faults.length > 0) return note(false, `${faults.join(". Also ")}. ${ADVICE}`);
+      queued &&= inTurn(made.filter((r) => waiters.includes(r.sent)));
     }
 
     const lacks = [
@@ -704,6 +734,7 @@ export async function checkTogether(check: TogetherCheck): Promise<void> {
       ...(differs.size > 0
         ? [`not judged, for they differ from run to run: ${[...differs].join(", ")}`]
         : []),
+      ...(queued ? [IN_TURN] : []),
       ...(lacks.length > 0 ? [`skipped, the package has none: ${lacks.join(", ")}`] : []),
     ];
     note(true, said.join("; ") || undefined);

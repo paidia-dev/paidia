@@ -6,6 +6,7 @@
 import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { build } from "esbuild";
 import { describe, expect, it } from "vitest";
 import { assemble, type ManifestSource } from "../../build/assemble.ts";
 import { checkPackage, type KitOptions } from "../kit.ts";
@@ -82,19 +83,59 @@ async function together(mixed: Mixed, example: string, options: KitOptions = {})
       if (/^(wait|ask)/.test(text)) return program(m.id, text);`,
         ),
   );
+  return check(dir, source, options);
+}
+
+async function check(dir: string, source: ManifestSource, options: KitOptions) {
   await assemble(dir, source);
   const findings = await checkPackage(dir, { patienceMs: 5000, ...options });
   const [finding] = findings.filter((f) => f.check.endsWith(": runs together"));
   return finding;
 }
 
+/** The same of a worker on `serve()` with one place for who prints, and `more` as its options. */
+async function served(more: string) {
+  const dir = await mkdtemp(join(tmpdir(), "kit-together-"));
+  await cp(join(import.meta.dirname, "..", "fixtures", "echo"), dir, { recursive: true });
+  const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
+  source.examples = [{ name: "first", path: "examples/world.echo" }];
+  const outputs = source.outputs.map((o) => o.id);
+  await build({
+    stdin: {
+      contents: `import { serve } from "./index.ts";
+let print;
+const run = async (ctx) => {
+  print = ctx.print;
+  print("stdout", "begin " + ctx.document.text);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  print("stdout", "end " + ctx.document.text);
+  return "ok";
+};
+serve({ name: "shares", produce: { ...Object.fromEntries(${JSON.stringify(outputs)}.map((id) => [id, () => "ok"])), run }, ${more} });`,
+      resolveDir: join(import.meta.dirname, "..", "..", "worker"),
+    },
+    bundle: true,
+    outfile: join(dir, "server.js"),
+    allowOverwrite: true,
+  });
+  return check(dir, source, { waits: { text: "wait" } });
+}
+
 describe.concurrent("the kit's check of runs at the same time", () => {
-  it("passes runs that keep their state apart or wait for their turn", async () => {
-    for (const mixed of ["nothing", "queued"] as const)
-      expect(await together(mixed, "ask", { waits: { text: "wait" } })).toEqual({
-        check: "server:js: runs together",
-        ok: true,
-      });
+  it("passes runs that keep their state apart, and those that wait for their turn, with what that costs", async () => {
+    const options = { waits: { text: "wait" } };
+    const apart = await together("nothing", "ask", options);
+    expect(apart).toEqual({ check: "server:js: runs together", ok: true });
+    const queued = await together("queued", "ask", options);
+    expect(queued).toMatchObject({ ok: true });
+    expect(queued?.message).toMatch(/^the runs go in turn.*`sideBySide`/);
+  });
+
+  it("passes a worker on `serve()` that shares a state, until its author says that it does not (D184)", async () => {
+    expect(await served("")).toMatchObject({ ok: true });
+    const said = await served('sideBySide: ["run"]');
+    expect(said).toMatchObject({ ok: false });
+    expect(said?.message).toContain("`sideBySide` does not name");
   });
 
   it("says that it proved nothing where no run waits, and how the author can", async () => {

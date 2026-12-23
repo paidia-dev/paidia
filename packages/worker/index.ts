@@ -323,11 +323,18 @@ export interface Server {
   /** One function for each output that the manifest declares, by its id. */
   produce?: Record<string, (ctx: ProduceContext) => Produced | Promise<Produced>>;
   /**
-   * The outputs, by id, whose runs and actions share one of something in the worker (D184): a patched
-   * `console`, an interpreter. Each begins when the one before has ended, and its time counts from
-   * then. An id with no function in `produce` is a `TypeError` of `serve()`.
+   * The outputs, by id, whose runs each have a state of their own, so that several may be under way at
+   * the same time (D184). The runs and actions of all others go in turn: each begins when the one
+   * before has ended, and its time counts from then. So two that share an interpreter, a patched
+   * `console` or a variable never mix. A program that waits for its reader then holds up the other
+   * playgrounds of the page: give each run its own state, and name the output here.
+   *
+   * Without the list, Run and the actions go in turn, and what an edit or the page asks for (the
+   * triggers `change` and `demand`) begins at once, as it must not wait for a long program. Where
+   * those outputs share something with Run, give the list without them; an empty one puts every
+   * output in turn. An id with no function in `produce` is a `TypeError` of `serve()`.
    */
-  inTurn?: readonly string[];
+  sideBySide?: readonly string[];
   action?(ctx: ActionContext): Produced | Promise<Produced>;
   /**
    * `playground/step` (feature `steps`, D95): where the checked text ends after the step, as a
@@ -571,8 +578,9 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
   const features = [...new Set([...(server.features ?? []), ...implied])];
   const listed = validate(featureList(MAX_FEATURES), features);
   if (!listed.ok) throw new TypeError(`serve: features: ${formatIssues(listed.issues)}`);
-  const none = server.inTurn?.find((id) => !Object.hasOwn(server.produce ?? {}, id));
-  if (none !== undefined) throw new TypeError(`serve: inTurn: no function for the output ${none}`);
+  const none = server.sideBySide?.find((id) => !Object.hasOwn(server.produce ?? {}, id));
+  if (none !== undefined)
+    throw new TypeError(`serve: sideBySide: no function for the output ${none}`);
   const { interrupt } =
     (globalThis as { playground?: { interrupt?: Int32Array } }).playground ?? {};
   const documents = new Map<string, Document>();
@@ -695,27 +703,40 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     flush();
     return more ? ended : tooLong();
   };
-  /** Settles once no run of an output of `inTurn` is under way or waits. */
-  let last: Promise<unknown> = Promise.resolve();
+  /** Settles once no run that goes in turn is under way or waits; undefined while there is none. */
+  let last: Promise<unknown> | undefined;
   /**
-   * Computes a run of `output`: at once, or in its turn (D184), and then the run is not begun until
-   * then, so an interrupt is for the one that computes. One stopped while it waits never begins.
+   * Computes a run of `output` that `trigger` asked for, or an action: at once, or in its turn (D184),
+   * and then the run is not begun until then, so an interrupt is for the one that computes. One
+   * stopped while it waits never begins.
    */
-  const compute = <T>(output: string, run: Run, work: () => T | Promise<T>) => {
+  const compute = <T>(
+    output: string,
+    trigger: Trigger | "action",
+    run: Run,
+    work: () => T | Promise<T>,
+  ) => {
     const { id, signal } = run;
     const starts = async (): Promise<T> => {
       // Before it computes: the host then knows which runs have begun (D180).
       say(run, []);
       return work();
     };
-    if (!server.inTurn?.includes(output)) return starts();
-    begun.delete(id);
+    if (server.sideBySide?.includes(output) ?? (trigger === "change" || trigger === "demand"))
+      return starts();
     const before = last;
-    const mine = new Promise<unknown>((resolve, reject) => {
-      signal.addEventListener("abort", () => reject(new Cancelled()), { once: true });
-      void before.then(resolve);
-    }).then(() => begin(id, starts));
-    last = Promise.allSettled([before, mine]);
+    let mine: Promise<T>;
+    if (before) {
+      begun.delete(id);
+      mine = new Promise<unknown>((resolve, reject) => {
+        signal.addEventListener("abort", () => reject(new Cancelled()), { once: true });
+        void before.then(resolve);
+      }).then(() => begin(id, starts));
+    } else mine = starts();
+    const all = Promise.allSettled([before, mine]).then(() => {
+      if (last === all) last = undefined;
+    });
+    last = all;
     return mine;
   };
   let initialized = false;
@@ -920,7 +941,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
       return produced;
     };
     try {
-      return settle(await compute(p.output, ctx, work));
+      return settle(await compute(p.output, p.trigger, ctx, work));
     } finally {
       canvases.delete(ctx.id);
     }
@@ -940,7 +961,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
         step,
         signal,
       };
-      return settle(await compute(p.output, ctx, () => action(given)));
+      return settle(await compute(p.output, "action", ctx, () => action(given)));
     });
   if (step)
     on(METHOD.step, true, async (p, { signal }) => {

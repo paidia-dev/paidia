@@ -74,7 +74,7 @@ describe("serve", () => {
     expect(begun).toEqual([2, 5].map((request) => ({ request, items: [] })));
   });
 
-  it("begins a run of an output of `inTurn` when the one before has ended, and another output's at once (D184)", async () => {
+  it("begins a run when the one before has ended, but a live output's and one of `sideBySide` at once (D184)", async () => {
     const interrupt = new Int32Array(2);
     vi.stubGlobal("playground", { interrupt });
     const out: Record<string, unknown>[] = [];
@@ -95,15 +95,15 @@ describe("serve", () => {
         receive = h;
       },
     };
-    expect(() => serve({ name: "toy", produce, inTurn: ["rum"] }, endpoint)).toThrow(TypeError);
-    serve({ name: "toy", produce, inTurn: ["run"] }, endpoint);
+    expect(() => serve({ name: "toy", produce, sideBySide: ["rum"] }, endpoint)).toThrow(TypeError);
+    serve({ name: "toy", produce }, endpoint);
     const send = (message: object) => receive(JSON.stringify({ jsonrpc: "2.0", ...message }));
     const tick = () => new Promise((r) => setTimeout(r, 0));
-    const run = (id: number, output: string) =>
+    const run = (id: number, output: string, trigger = "run") =>
       send({
         id,
         method: "playground/produce",
-        params: { output, textDocument: { uri }, trigger: "run" },
+        params: { output, textDocument: { uri }, trigger },
       });
     const begun = () =>
       out
@@ -118,7 +118,7 @@ describe("serve", () => {
     await tick();
     run(3, "run");
     run(4, "run");
-    run(5, "live");
+    run(5, "live", "change");
     await tick();
     // The word of an interrupt names the one that computes, as the others are not begun (D165).
     expect({ begun: begun(), word: interrupt[1] }).toEqual({ begun: [2, 5], word: 2 });
@@ -140,6 +140,17 @@ describe("serve", () => {
     ends[1]?.();
     await tick();
     expect(ran).toEqual(["old", "old"]);
+
+    // The list decides for every output: the named one's runs go side by side, a live one's in turn.
+    serve({ name: "toy", produce, sideBySide: ["run"] }, endpoint);
+    send({ id: 1, method: "initialize", params: {} });
+    send({
+      method: "textDocument/didOpen",
+      params: { textDocument: { uri, languageId: "toy", version: 1, text: "" } },
+    });
+    for (const id of [6, 7]) run(id, "run");
+    await tick();
+    expect(begun().slice(3)).toEqual([6, 7]);
     vi.unstubAllGlobals();
   });
 
@@ -609,6 +620,7 @@ describe("a document's context (D179)", () => {
           seen.push(document);
           return [];
         },
+        sideBySide: ["run"],
         produce: {
           run: ({ document, after }) => {
             seen.push(document);
@@ -883,6 +895,7 @@ describe("the interrupt word (D165)", () => {
           await gate(text);
           return [];
         },
+        sideBySide: ["run"],
         produce: {
           run: async ({ document: { text }, input }) => {
             say(text);

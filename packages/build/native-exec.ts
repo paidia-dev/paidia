@@ -324,7 +324,8 @@ export async function execServer(
 
   return {
     name: "exec",
-    inTurn: outputs.map((o) => o.id),
+    // The steps of every output write the one file of the working directory.
+    sideBySide: [],
     produce: Object.fromEntries(
       outputs.map((o) => [o.id, (ctx: ProduceContext) => produce(o, ctx)]),
     ),

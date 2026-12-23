@@ -1,5 +1,15 @@
 # Migrating
 
+## Runs go in turn (D184)
+
+These hold for a worker on `serve()`.
+
+| Before | Now | `sed` |
+|---|---|---|
+| `inTurn: ["run"]`, where the live outputs share nothing with Run | nothing: it is the default | none: delete it |
+| `inTurn` with live outputs too, or with every output | `sideBySide` with the outputs that `inTurn` did not name; `[]` if there are none | none |
+| no `inTurn`: runs were under way at the same time | `sideBySide: ["run"]`, if each run has a state of its own | none |
+
 ## Words of a later version (D209)
 
 | Before | Now | `sed` |

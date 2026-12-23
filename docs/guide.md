@@ -130,13 +130,20 @@ So keep nothing about "the run" in one place for the whole worker: who prints, a
 interpreter's standard output, the reader's line. Either
 
 - **give each run its own state**: an instance of the runtime, a `print` that belongs to the run; or
-- **begin a run when the one before has ended**, where the runtime has one of something. In TypeScript:
-  `serve({ …, inTurn: ["run"] })` names the outputs that use it (D184). Without `serve()`, keep a queue,
-  begin no run that was stopped while it waited, and say that a run begins (protocol §4.4) at its turn
-  only: its time counts from then.
+- **begin a run when the one before has ended**, where the runtime has one of something. `serve()` does
+  this by itself (D184). Without it, keep a queue, begin no run that was stopped while it waited, and
+  say that a run begins (protocol §4.4) at its turn only: its time counts from then.
 
 Prefer the first: in a queue, one program that waits for its reader holds up every other playground.
-The kit sends runs at the same time and compares each with itself alone.
+Then say so, with the outputs whose runs each have their own state: `serve({ …, sideBySide: ["run"] })`.
+
+| `sideBySide` | At once | In turn |
+|---|---|---|
+| absent | outputs that an edit or the page asks for (`change`, `demand`) | Run and the items' actions |
+| a list | the outputs in it | all others, live ones too: give `[]` where every output uses the one runtime |
+
+The kit sends runs at the same time and compares each with itself alone. It also says when the runs of a
+program that waits go in turn.
 
 **Input during a run** (D97, protocol §5.2). A program that reads its standard input while it
 runs can ask the reader for each line. Where the host named the feature `input` at

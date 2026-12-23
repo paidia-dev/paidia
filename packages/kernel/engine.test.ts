@@ -1783,6 +1783,7 @@ describe("workers by role (D113)", () => {
       });
       const { log, launch } = launcher(() => ({
         name: "toy",
+        sideBySide: ["run"],
         produce: {
           run: async ({ document, print }) => {
             if (document.text === "waits") await ended;
@@ -2389,6 +2390,7 @@ describe("a run that is stopped, and those behind it (D180)", () => {
     // Every program waits for ever and says nothing, not even that it was cancelled.
     const { log, launch } = launcher(() => ({
       name: "toy",
+      sideBySide: ["run"],
       produce: { run: () => new Promise<never>(() => {}) },
     }));
     const engine = new Engine({ manifest: manifest(), base, launch, fetch: fetchFiles });
