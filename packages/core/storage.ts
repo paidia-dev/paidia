@@ -66,7 +66,7 @@ export interface Program {
   provenance?: "reader" | "foreign";
 }
 
-export interface Entry {
+export interface StorageEntry {
   key: string;
   /** ISO 8601. */
   updated: string;
@@ -79,10 +79,10 @@ export interface Storage {
   list(query?: {
     prefix?: string;
     cursor?: string;
-  }): Promise<{ entries: Entry[]; cursor?: string }>;
+  }): Promise<{ entries: StorageEntry[]; cursor?: string }>;
   load(key: string): Promise<(Program & { version?: string }) | undefined>;
   /** Saves under `key`, or under a new key the backend chooses when `key` is undefined. */
-  save(key: string | undefined, program: Program, expected?: string): Promise<Entry>;
+  save(key: string | undefined, program: Program, expected?: string): Promise<StorageEntry>;
   delete(key: string): Promise<void>;
   /** A link another reader can open, if the backend shares. */
   share?(key: string): Promise<URL>;
@@ -257,7 +257,7 @@ export function webStorage(options: WebStorageOptions = {}): Storage {
   const versionOf = (program: Saved | undefined) => program?.updated;
   return {
     list: async (query) => {
-      const entries: Entry[] = [];
+      const entries: StorageEntry[] = [];
       for (let i = 0; i < store.length; i++) {
         const full = store.key(i);
         if (full === null || !full.startsWith(prefix)) continue;
@@ -315,10 +315,10 @@ export function webStorage(options: WebStorageOptions = {}): Storage {
 /**
  * A backend over HTTP, any that implements:
  *
- *   GET    {base}programs?prefix=&cursor=   → { entries: Entry[], cursor? }
+ *   GET    {base}programs?prefix=&cursor=   → { entries: StorageEntry[], cursor? }
  *   GET    {base}programs/{key}             → Program, with an ETag
- *   POST   {base}programs                   → Entry   (a new key)
- *   PUT    {base}programs/{key}             → Entry   (If-Match: the version; 412 on a conflict)
+ *   POST   {base}programs                   → StorageEntry   (a new key)
+ *   PUT    {base}programs/{key}             → StorageEntry   (If-Match: the version; 412 on a conflict)
  *   DELETE {base}programs/{key}             → 204
  *   POST   {base}programs/{key}/share       → { url }
  *
@@ -353,7 +353,7 @@ export function httpStorage(
       const url = new URL(root);
       if (query?.prefix) url.searchParams.set("prefix", query.prefix);
       if (query?.cursor) url.searchParams.set("cursor", query.cursor);
-      return (await (await call(url)).json()) as { entries: Entry[]; cursor?: string };
+      return (await (await call(url)).json()) as { entries: StorageEntry[]; cursor?: string };
     },
     load: async (key) => {
       const response = await call(keyUrl(key));
@@ -367,7 +367,7 @@ export function httpStorage(
         headers: { ...json, ...(expected !== undefined ? { "If-Match": expected } : {}) },
         body: JSON.stringify(program),
       });
-      return (await response.json()) as Entry;
+      return (await response.json()) as StorageEntry;
     },
     delete: async (key) => {
       await call(keyUrl(key), { method: "DELETE" });
