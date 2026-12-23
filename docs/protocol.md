@@ -1121,7 +1121,7 @@ everyone else's and follows the page's theme with no work from you.
 
 ## 6. The grammar
 
-A TextMate grammar (JSON) with your `scopeName`. It colours everything:
+A TextMate grammar (JSON) with your `scopeName`; `name` is optional. It colours everything:
 - the editor before activation;
 - static code blocks at build time (Shiki);
 - client-side colouring of code blocks, in apps without a build step;

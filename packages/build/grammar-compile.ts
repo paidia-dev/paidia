@@ -22,7 +22,7 @@ import {
   getLastGrammarState,
   type ShikiPrimitive,
 } from "@shikijs/primitive";
-import { createGrammarEngine, readCompiled } from "../core/grammar-engine.ts";
+import { createGrammarEngine, named, readCompiled } from "../core/grammar-engine.ts";
 import { type CompiledGrammar, compiledGrammarSchema } from "../protocol/compiled-grammar.ts";
 import { formatIssues, validate } from "../protocol/schema.ts";
 
@@ -133,8 +133,9 @@ const primitive = (grammar: object, engine: ReturnType<typeof createGrammarEngin
 
 /** The compiled form of a grammar file's text, checked against `samples` (the texts to colour). */
 export function compileGrammar(grammarText: string, samples: readonly string[]): CompileResult {
-  const grammar = JSON.parse(grammarText) as { name?: string };
-  if (typeof grammar.name !== "string") return { ok: false, reason: "the grammar has no name" };
+  const grammar = named(JSON.parse(grammarText) as { name?: string; scopeName: string });
+  if (typeof grammar.name !== "string")
+    return { ok: false, reason: "the grammar has no scopeName" };
   const patterns: CompiledGrammar["patterns"] = {};
   const templates: CompiledGrammar["templates"] = [];
   const translate = (variant: string, pattern: string): RegExp | string => {
@@ -211,7 +212,7 @@ export function verifyCompiled(
   formText: string,
   samples: readonly string[],
 ): string | undefined {
-  const grammar = JSON.parse(grammarText) as { name: string };
+  const grammar = named(JSON.parse(grammarText) as { name?: string; scopeName: string });
   let compiled: (pattern: string) => RegExp | undefined;
   let definition: { name: string };
   try {

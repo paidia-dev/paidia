@@ -22,6 +22,12 @@ describe("highlighting", () => {
     expect(h.language("cobol")).toBeUndefined();
   });
 
+  it("colours by a grammar without a name, which TextMate leaves optional (D190)", () => {
+    const { name: _, ...unnamed } = ocaml[0] as unknown as Grammar;
+    const own = new Highlighter([unnamed as Grammar], { translate, tokenizeTimeLimit: 0 });
+    expect(own.toHtml("source.ocaml", "let x = 1")).toBe(h.toHtml("ocaml", "let x = 1"));
+  });
+
   it("gives classes, never colours", () => {
     const tokens = h.tokenize("ocaml", 'let x = "hi" (* note *)');
     const at = (text: string) =>

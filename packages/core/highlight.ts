@@ -20,7 +20,7 @@ import {
 } from "@shikijs/primitive";
 import type { Grammar, GrammarSource } from "../kernel/index.ts";
 import { escapeHtml } from "./escape.ts";
-import { createGrammarEngine, readCompiled, type Translate } from "./grammar-engine.ts";
+import { createGrammarEngine, named, readCompiled, type Translate } from "./grammar-engine.ts";
 
 export type { Grammar, Translate };
 
@@ -109,6 +109,7 @@ export class Highlighter {
       throw new Error("a highlighter needs `compiled` patterns or a `translate` function (D121)");
     this.#timeLimit =
       options.tokenizeTimeLimit ?? (typeof document === "undefined" ? 0 : undefined);
+    const known = grammars.map(named);
     this.#shiki = createShikiPrimitive({
       engine: createGrammarEngine({
         compiled: options.compiled,
@@ -117,9 +118,9 @@ export class Highlighter {
         onPattern: options.onPattern,
       }),
       themes: [createCssVariablesTheme({ name: THEME, variablePrefix: PREFIX, fontStyle: true })],
-      langs: grammars.map((g) => ({ ...g })) as never,
+      langs: known as never,
     });
-    for (const g of grammars) {
+    for (const g of known) {
       this.#names.set(g.name, g.name);
       this.#names.set(g.scopeName, g.name);
     }

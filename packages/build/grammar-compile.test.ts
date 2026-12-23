@@ -36,6 +36,12 @@ describe("a compiled grammar's end patterns that refer to the begin (D121)", () 
       "it was made for another grammar file",
     );
   });
+
+  it("names a grammar that has no name by its scope (D190)", () => {
+    const { name: _, ...unnamed } = JSON.parse(grammar);
+    const result = compileGrammar(JSON.stringify(unnamed), samples);
+    expect(result).toMatchObject({ ok: true, form: { definition: { name: "source.toy" } } });
+  });
 });
 
 describe("sampleText", () => {

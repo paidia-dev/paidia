@@ -16,6 +16,14 @@ import { formatIssues, map } from "../protocol/schema.ts";
 /** A grammar pattern as a JavaScript regular expression; throws for one it cannot translate. */
 export type Translate = (pattern: string) => RegExp;
 
+/**
+ * A grammar under the name Shiki finds it by. TextMate's `name` is optional: without one it is the
+ * scope name, which every grammar has.
+ */
+export const named = <G extends { name?: string; scopeName: string }>(
+  grammar: G,
+): G & { name: string } => ({ ...grammar, name: grammar.name || grammar.scopeName });
+
 export interface GrammarEngineOptions {
   compiled?: ((pattern: string) => RegExp | undefined) | undefined;
   translate?: Translate | undefined;
