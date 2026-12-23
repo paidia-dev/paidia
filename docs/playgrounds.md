@@ -79,8 +79,12 @@ runs, and refuse in a read-only editor; either way the toolbar keeps its line. A
 that waits for the reader. `disable="rename folding"`
 turns requests off. F12, or a click with Ctrl (⌘ on a Mac) held, goes to the definition of a name; while
 the key is held, a name that has one is underlined under the pointer. If the definition is in a library
-whose text the language gives, its file opens below the code, read-only, and Escape closes it. A name taken from the completion list brings the import it needs, where the server
-says so, and one undo takes both back (D187). When the variant that runs here lacks features the package's first one declares, the
+whose text the language gives, its file opens below the code, read-only, and Escape closes it.
+A name taken from the completion list brings the import it needs, where the server says so, and one undo
+takes both back (D187). It also puts the cursor where one goes on, such as between the brackets of a call:
+Tab goes to the next place and Shift-Tab back, a name that comes twice is typed once, and behind the last
+place, or after Escape, Tab is the editor's again (D207).
+When the variant that runs here lacks features the package's first one declares, the
 output says so. [browsers.md](browsers.md) lists what degrades where.
 
 **Other attributes.** Add `keymap="vim"` for Vim's key bindings, `readonly`, `label` (the

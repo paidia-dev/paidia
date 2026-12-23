@@ -156,8 +156,12 @@ and `const lsp = await pg.feature("lsp")`, then `lsp.hover(at)`, `lsp.complete(a
 and `await lsp.diagnosticsSettled()` (the server's diagnostics for the document as it is now).
 Positions are in the reader's code; an edit that reaches hidden code is refused. An item of
 `lsp.complete(at)` has `changes`, such as the import its name needs, if the server gives them with the
-list: `pg.applyChanges()` makes them with the name (D187). A query asks only
-what the server offers (`snapshot.capabilities`, all false until it is ready) and
+list: `pg.applyChanges()` makes them with the name (D187).
+Its `insertText` is plain text, ready to put in. Where the reader goes on in it, such as between the
+brackets of a call, is in `places`: for each the `ranges` in `insertText` (the cursor goes to the
+first, the others hold the same text) and the `choices`, if the server gives some. They are in the
+order one goes through them, the cursor ends at the last, and an item with nowhere to go on has none
+(D207). A query asks only what the server offers (`snapshot.capabilities`, all false until it is ready) and
 answers nothing before the engine runs. After a run, the first query starts a server that waits for the
 reader to turn to the editor (D178), and waits for it; so a page that lists the server's problems after each run calls
 `await lsp.diagnosticsSettled()` then. The editor is a client of the same session

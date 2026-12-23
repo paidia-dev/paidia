@@ -18,6 +18,13 @@ test("a typed `(` asks for the signature, also with the bracket that closes it",
   expect(typedTrigger(typed, ["(", ","])).toBe(",");
   const pasted = state.update({ changes: { from: 1, insert: "(1" }, selection: { anchor: 3 } });
   expect(typedTrigger(pasted, ["(", ","])).toBeUndefined();
+  // A completion's bracket is one too, before the place it selects (D207).
+  const completed = state.update({
+    changes: { from: 0, to: 1, insert: "fun(x)" },
+    selection: { anchor: 4, head: 5 },
+    userEvent: "input.complete",
+  });
+  expect(typedTrigger(completed, ["(", ","])).toBe("(");
 });
 
 test("the signature the reader went to stays while the server names it, then the server's is shown (D187)", () => {

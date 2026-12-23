@@ -6,7 +6,7 @@
  * with the name, in one step, or right after it if the server gives them only when asked
  * (`completionItem/resolve`); the item chosen in the list is asked for ahead. They touch the reader's
  * code alone: if one reaches hidden code, text that changed since or the name itself, none is made,
- * and the name goes in without them.
+ * and the name goes in without them. Where the reader goes on in the name's text is `places.ts` (D207).
  */
 import {
   type Completion,
@@ -23,8 +23,10 @@ import { checkChanges, type TextChange } from "../changes.ts";
 import { justTyped } from "../editor.ts";
 import { render } from "../queries/markup.ts";
 import type { CompletionItem } from "../queries/shape.ts";
+import type { Place } from "../queries/snippet.ts";
 import { codeEndOf } from "./fixed.ts";
 import { linkOf, positionOf, type SessionLink, sessionSetup } from "./link.ts";
+import { begun, choicesHere, offerChoices } from "./places.ts";
 
 /** CodeMirror's completion type for LSP's `CompletionItemKind`. */
 const TYPES: Record<number, string> = {
@@ -66,20 +68,29 @@ function possible(state: EditorState, changes: readonly TextChange[]): TextChang
   return all.some((c) => c.from < start || c.to > end) ? undefined : all;
 }
 
-/** Puts the name in, with what its item changes `besides` if that is possible; the cursor goes after the name. */
+/**
+ * Puts the name in, with what its item changes `besides` if that is possible. The cursor goes after the
+ * name, or to the first of its `places`.
+ */
 export function accepted(
   state: EditorState,
   name: TextChange,
   besides: readonly TextChange[],
+  places: readonly Place[] = [],
 ): TransactionSpec {
   const all = possible(state, [...besides, name]) ?? [name];
   const length = (c: TextChange) => state.toText(c.insert).length;
   const moved = all
     .slice(0, all.indexOf(name))
     .reduce((sum, c) => sum + length(c) - (c.to - c.from), 0);
+  const start = name.from + moved;
+  const changes = state.changes(all);
   return {
-    changes: all,
-    selection: { anchor: name.from + moved + length(name) },
+    changes,
+    // Where hidden code is in the way nothing goes in, so there are no places either.
+    ...(places.length > 0 && possible(state, [name])
+      ? begun(state, changes, start, places)
+      : { selection: { anchor: start + length(name) } }),
     scrollIntoView: true,
     userEvent: "input.complete",
   };
@@ -93,7 +104,7 @@ function toCompletion(
   version: number,
 ): Completion {
   const { session } = link;
-  const { detail, range, insertText: insert } = item;
+  const { detail, range, insertText: insert, stops: places } = item;
   const { sortText, filterText = item.label } = item;
   /** The item with what the server gives only when asked for it, once it is here. */
   let got = session.resolvesCompletion ? undefined : item;
@@ -115,9 +126,10 @@ function toCompletion(
     const name = { from: first, to: Math.max(first, last), insert };
     const waits = !got && !item.additionalTextEdits;
     view.dispatch({
-      ...accepted(view.state, name, besides()),
+      ...accepted(view.state, name, besides(), places),
       annotations: pickedCompletion.of(completion),
     });
+    offerChoices(view);
     if (waits)
       void whole().then(() => {
         if (linkOf(view) !== link || view.state.readOnly) return;
@@ -135,7 +147,7 @@ function toCompletion(
     ...(detail ? { detail } : {}),
     ...(item.kind !== undefined && TYPES[item.kind] ? { type: TYPES[item.kind] as string } : {}),
     // As a text CodeMirror drops an item it has twice.
-    apply: got && ofWord && !item.additionalTextEdits ? insert : apply,
+    apply: got && ofWord && !item.additionalTextEdits && !places ? insert : apply,
     ...(item.documentation || !got
       ? {
           info: async () => {
@@ -155,6 +167,15 @@ function toCompletion(
 /** The completion source for an editor that is a client of a session (the link must be installed). */
 export function sessionCompletion(): CompletionSource {
   return async (context: CompletionContext): Promise<CompletionResult | null> => {
+    const here = context.explicit ? choicesHere(context.state) : undefined;
+    // While the reader has not typed there: then it is the server's to complete.
+    if (here?.choices.includes(context.state.sliceDoc(here.from, here.to)))
+      return {
+        from: here.from,
+        to: here.to,
+        options: here.choices.map((label) => ({ label })),
+        filter: false,
+      };
     const view = context.view;
     const link = view && linkOf(view);
     if (!view || !link?.session.capabilities.completion) return null;

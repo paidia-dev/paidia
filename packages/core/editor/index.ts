@@ -14,6 +14,7 @@ import { panelField } from "./panel.ts";
 import { completionExtension } from "./completion.ts";
 import { hoverExtension, hoverTextAtCursor } from "./hover.ts";
 import { linkPlugin, sessionSetup } from "./link.ts";
+import { placesExtension } from "./places.ts";
 import { signatureExtension } from "./signature.ts";
 import { hintsExtension, tokensExtension } from "./tokens.ts";
 
@@ -38,6 +39,8 @@ export function sessionExtensions(
     actionsExtension(disable),
     panelField,
     disable.has("signature-help") ? [] : signatureExtension,
+    // After the signature, which takes Escape first.
+    disable.has("completion") ? [] : placesExtension,
     disable.has("semantic-tokens") ? [] : tokensExtension,
     disable.has("inlay-hints") ? [] : hintsExtension,
   ];

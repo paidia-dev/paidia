@@ -1,9 +1,9 @@
 /**
  * The session's signature help in the editor (docs/plan.md D85): a tooltip
- * over the call being typed, opened by the server's trigger characters and by
- * Control or Command+Shift+Space, kept current while the cursor moves, closed
- * by Escape. Of several signatures it shows one and says which of how many; Control or
- * Command+Shift+Down and Up go to the others, and the one gone to stays while its call is typed (D187).
+ * over the call being typed, opened by the server's trigger characters (a completion's too, D207) and
+ * by Control or Command+Shift+Space, kept current while the cursor moves, closed by Escape. Of several
+ * signatures it shows one and says which of how many; Control or Command+Shift+Down and Up go to the
+ * others, and the one gone to stays while its call is typed (D187).
  */
 import { Prec, StateEffect, StateField, type Transaction } from "@codemirror/state";
 import {
@@ -125,6 +125,9 @@ const goBy = (by: 1 | -1) => (view: EditorView) => {
   return true;
 };
 
+/** The question each editor waits for: the answer to one before it is not shown. */
+const asked = new WeakMap<EditorView, object>();
+
 /** Asks for the signature at the cursor and shows it (or closes the tooltip). */
 async function ask(
   view: EditorView,
@@ -133,12 +136,16 @@ async function ask(
   const link = linkOf(view);
   if (!link?.session.capabilities.signatureHelp) return false;
   const pos = view.state.selection.main.head;
+  const question = {};
+  asked.set(view, question);
   link.sync();
   const answer = await link.session
     .signatureHelp(positionOf(view.state.doc, pos), options)
     .catch(() => null);
+  if (asked.get(view) !== question) return false;
   const current = view.state.selection.main.head;
   if (!answer) {
+    asked.delete(view);
     if (view.state.field(shownField)) view.dispatch({ effects: show.of(null) });
     return false;
   }
@@ -151,19 +158,25 @@ async function ask(
     chosen,
     documentation: null,
   });
+  if (asked.get(view) !== question) return false;
+  asked.delete(view);
   view.dispatch({
     effects: show.of({ ...shown, pos: Math.min(current, view.state.doc.length) }),
   });
   return true;
 }
 
-/** The one of the `triggers` that `tr` typed: what it inserted up to the cursor, as the bracket that closes a typed one stands after it. */
+/**
+ * The one of the `triggers` that `tr` typed: what it inserted up to the cursor, as the bracket that
+ * closes a typed one stands after it. Of a completion it is the end of that, before a selected place.
+ */
 export function typedTrigger(tr: Transaction, triggers: readonly string[]): string | undefined {
-  const head = tr.newSelection.main.head;
+  const before = tr.newSelection.main.from;
+  const completed = tr.isUserEvent("input.complete");
   let typed: string | undefined;
   tr.changes.iterChanges((_fromA, _toA, from, _to, inserted) => {
-    const text = inserted.toString().slice(0, Math.max(0, head - from));
-    if (triggers.includes(text)) typed = text;
+    const text = inserted.sliceString(0, Math.max(0, before - from));
+    typed = triggers.find((t) => t !== "" && (completed ? text.endsWith(t) : text === t)) ?? typed;
   });
   return typed;
 }
@@ -176,11 +189,14 @@ const plugin = ViewPlugin.fromClass(
     }
     update(u: ViewUpdate) {
       const link = linkOf(u.view);
-      if (!link || !u.docChanged || !u.transactions.some((t) => t.isUserEvent("input"))) return;
-      const triggers = link.session.triggerCharacters("signatureHelp");
       const open = u.state.field(shownField) !== null;
+      const input = u.docChanged && u.transactions.some((t) => t.isUserEvent("input"));
+      // One that is asked for and not here yet counts as open: its answer would be to another place.
+      const wanted = open || asked.has(u.view);
+      if (!link || !(input || (wanted && u.selectionSet))) return;
+      const triggers = link.session.triggerCharacters("signatureHelp");
       const typed = u.transactions.map((tr) => typedTrigger(tr, triggers)).find(Boolean);
-      if (typed !== undefined || open)
+      if (typed !== undefined || wanted)
         // After the update: a view cannot be dispatched to inside one.
         queueMicrotask(
           () =>
@@ -214,6 +230,7 @@ export const signatureExtension = [
         key: "Escape",
         run: (view) => {
           if (!view.state.field(shownField)) return false;
+          asked.delete(view);
           view.dispatch({ effects: show.of(null) });
           return true;
         },

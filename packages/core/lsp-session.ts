@@ -90,7 +90,7 @@ function clientCapabilities(): Obj {
       completion: {
         dynamicRegistration: false,
         completionItem: {
-          snippetSupport: false,
+          snippetSupport: true,
           insertTextModeSupport: { valueSet: [1, 2] },
           documentationFormat: markdown,
           // Not `detail`: the list shows it, so it comes with the list.
