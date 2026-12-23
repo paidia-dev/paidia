@@ -52,7 +52,7 @@ export interface Messages {
   redo: string;
   /** Button that makes read-only code editable, for a site that offers it. @max 14 */
   edit: string;
-  /** Name of the menu of example programs, and its first entry. @max 18 */
+  /** Name of the menu of example programs, on the button that opens it. @max 18 */
   examples: string;
   /** Checkbox: use Vim's key bindings in the editor. @max 18 */
   vimKeys: string;

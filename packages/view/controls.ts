@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Draws a built-in control from its definition (`@paidia/core/controls`, docs/plan.md D116, D118): a
- * button with its pieces named (D106), the examples menu, the Vim keys checkbox. The toolbar
- * and `<paidia-control>` both draw through here, so a control looks and acts the same in both.
+ * button with its pieces named (D106), the examples menu (`examples-menu.ts`), the Vim keys
+ * checkbox. The toolbar and `<paidia-control>` both draw through here, so a control looks and acts
+ * the same in both.
  *
  * A button's pieces: an icon slot, a label and, for Run, the download's size. A site restyles
  * each piece with `::part(<part>-label)`, hides it, or fills it from the element's light DOM
@@ -28,6 +29,7 @@ import type { PlaygroundModel } from "../core/facade.ts";
 import type { MessageKey, Translator } from "../core/i18n.ts";
 import { prepareEngine } from "../kernel/index.ts";
 import { buttonNames, h, set, setText, turning } from "./dom.ts";
+import { drawExamples } from "./examples-menu.ts";
 import { shortcutOf } from "./keys.ts";
 import { holdPress } from "./press.ts";
 
@@ -305,46 +307,6 @@ function drawKeymap(bound: BoundControl, env: ControlEnv): DrawnControl {
       setText(text, s.label);
       input.checked = s.pressed === true;
       set(input, "disabled", env.disabled?.() ?? false);
-    },
-    destroy() {},
-  };
-}
-
-function drawExamples(bound: BoundControl, env: ControlEnv): DrawnControl {
-  let listed = "";
-  let hidden = true;
-  const first = h("option", { value: "" });
-  const select = h(
-    "select",
-    {
-      class: "pg-button pg-examples",
-      part: "examples",
-      onchange: () => {
-        const chosen = env.examples?.list().find((e) => e.id === select.value);
-        if (chosen) env.examples?.choose(chosen);
-        select.value = "";
-      },
-    },
-    first,
-  );
-  return {
-    node: select,
-    get hidden() {
-      return hidden;
-    },
-    update() {
-      const s = bound.state(env.translator());
-      hidden = s.hidden === true;
-      if (hidden) return;
-      set(select, "aria-label", s.label);
-      set(select, "disabled", env.disabled?.() ?? false);
-      setText(first, s.label);
-      const list = env.examples?.list() ?? [];
-      const signature = JSON.stringify(list.map((e) => [e.id, e.label]));
-      if (signature !== listed) {
-        listed = signature;
-        select.replaceChildren(first, ...list.map((e) => h("option", { value: e.id }, e.label)));
-      }
     },
     destroy() {},
   };

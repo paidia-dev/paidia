@@ -318,8 +318,10 @@ const overflowing = (root: Element): string[] => {
   const frame = box.getBoundingClientRect();
   for (const container of [toolbar, status]) {
     if (!container) continue;
-    for (const el of [container, ...container.querySelectorAll(":not(option, slot)")]) {
+    for (const el of [container, ...container.querySelectorAll(":not(slot)")]) {
       if (!(el.textContent ?? "").trim()) continue;
+      // A closed menu is not drawn.
+      if (!el.checkVisibility()) continue;
       // It has no box: what is in it is measured by itself.
       if (getComputedStyle(el).display === "contents") continue;
       const rect = el.getBoundingClientRect();

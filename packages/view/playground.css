@@ -571,8 +571,56 @@
       --_side: var(--pg-space-2, var(--pgd-space-2));
     }
   }
-  .pg-examples {
-    padding-inline: var(--pg-space-2, var(--pgd-space-2));
+  /*
+   * The examples (D223): a button and the menu it opens. The menu is at its button, below it or else
+   * above, where the browser anchors one element to another; elsewhere it is in the middle of the
+   * window, where a browser puts a popover.
+   */
+  .pg-menu-control {
+    display: contents;
+  }
+  .pg-examples::after {
+    content: "▾" / "";
+  }
+  .pg-menu {
+    --_ink: var(--pg-tooltip-fg, var(--pgd-tooltip-fg));
+    box-sizing: border-box;
+    @supports (position-area: end) {
+      position-area: block-end span-inline-end;
+      position-try-fallbacks:
+        flip-block,
+        flip-inline,
+        flip-block flip-inline;
+      inset: auto;
+      margin: 0;
+    }
+    inline-size: max-content;
+    max-inline-size: min(24rem, 100vw - 16px);
+    /* There is as much on one side of the button, wherever it is. */
+    max-block-size: min(24rem, 44vh);
+    padding: var(--pg-space-1, var(--pgd-space-1));
+    overflow: auto;
+    overscroll-behavior: contain;
+    color: var(--_ink);
+    background: var(--pg-tooltip-bg, var(--pgd-tooltip-bg));
+    border: var(--pg-tooltip-border, var(--pgd-tooltip-border));
+    border-radius: var(--pg-tooltip-radius, var(--pgd-tooltip-radius));
+  }
+  .pg-example {
+    display: flex;
+    justify-content: start;
+    inline-size: 100%;
+    padding-block: 2px;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .pg-example:focus-visible {
+    outline-offset: -2px;
+  }
+  /* The one the keys are at, unless the pointer is at another. */
+  .pg-menu:not(:has(:hover)) > .pg-example:focus {
+    background: var(--pg-hover, var(--pgd-hover));
   }
   .pg-toolbar-note {
     color: var(--pg-muted, var(--pgd-muted));

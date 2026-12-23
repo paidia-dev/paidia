@@ -1,5 +1,15 @@
 # Migrating
 
+## The examples are a menu (D223)
+
+For a test, a sheet or a script that reached into the playground. The page's `examples` property and the
+control's name are as before.
+
+| Before | Now | `sed` |
+|---|---|---|
+| the examples are a `select`: `selectOption(…)` in a Playwright test | a button that opens a menu: press `.pg-examples`, then the `menuitem` of the example's name | none |
+| `::part(examples)`, the select | the button; `::part(examples-menu)` the menu, `::part(example)` one example | none |
+
 ## Buttons (D222)
 
 These hold for a sheet added with `addStyleSheet`, a `::part()` rule, and a test that finds a button by its class or

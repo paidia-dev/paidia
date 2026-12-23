@@ -301,3 +301,59 @@ test.describe("with a coarse pointer", () => {
       ).toEqual([`one ${least}`, `line ${least}`]);
     });
 });
+
+test("in the examples' menu moving changes nothing, choosing puts the example in the code", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await servePage(
+    page,
+    `${FULL}/examples.html`,
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>examples</title><script type="module" src="/element/define.js"></script></head><body><main><paidia-playground id="p" language="echo" base="/" toolbar="run examples"><pre><code>mine</code></pre></paidia-playground></main></body></html>',
+  );
+  await openPage(page, `${FULL}/examples.html`);
+  await page.locator("#p").evaluate((el) => {
+    const code = (id: string) => ({ id, label: id, code: `echo ${id}` });
+    Object.assign(el, { examples: ["one", "two", "three", "four"].map(code) });
+  });
+  const code = page.locator("#p .cm-content");
+  const button = page.locator("#p .pg-examples");
+  const menu = page.locator("#p").getByRole("menu", { name: "Examples" });
+  const item = (name: string) => menu.getByRole("menuitem", { name, exact: true });
+  await expect(code).toHaveText("mine");
+
+  await button.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await expect(item("one")).toBeFocused();
+  for (const _ of "...") await page.keyboard.press("ArrowDown");
+  await expect(item("four")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(item("one")).toBeFocused();
+  await page.keyboard.type("t");
+  await expect(item("two")).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(item("four")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(button).toBeFocused();
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  await expect(code).toHaveText("mine");
+
+  // Enter opens it at the first one; a second press chooses.
+  await page.keyboard.press("Enter");
+  await expect(item("one")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeHidden();
+  await expect(code).toHaveText("echo two");
+  await expect(button).toBeFocused();
+
+  // The pointer: a press on the button opens and closes it, one on an example chooses it.
+  await button.click();
+  await expect(menu).toBeVisible();
+  await button.click();
+  await expect(menu).toBeHidden();
+  await button.click();
+  await item("three").click();
+  await expect(code).toHaveText("echo three");
+});
