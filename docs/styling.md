@@ -260,27 +260,22 @@ paidia-playground::part(root) {
 }
 ```
 
-A page's `::part()` rule beats the defaults and anything added inside the shadow roots. The
-parts of each element are listed in [elements.md](elements.md) and in the Custom Elements
-Manifest (`cssParts`, with `cssProperties` for the tokens). In short:
+A page's `::part()` rule beats the defaults and anything added inside the shadow roots.
 
-| Part | Is |
-|---|---|
-| `root` | the outer container (of `<paidia-tabs>`, the one of its row of tabs); re-lay it out here |
-| `toolbar`, `language`, `run`, `stop`, `reset`, `edit`, `copy`, `share`, `download`, `expand`, `undo-reset`, `undo`, `redo`, `examples`, `keymap`, `wrap`, `step-back`, `step`, `step-to`, `check`, `hint`, `solution`, `note` | the toolbar and what is in it (`check` where the page has tests; `edit`, `copy`, `share`, `download`, `expand`, `undo`, `redo`, `keymap`, `wrap` and the step controls only where a page names them in `toolbar`; `hint` and `solution` in the row below the code, or where a page names them); the same parts are the buttons a `<paidia-control>` draws |
-| `run-label`, `run-size`, `stop-label`, `reset-label`, `edit-label`, `copy-label`, `share-label`, `download-label`, `expand-label`, `wrap-label`, `check-label`, `hint-label`, `hint-size`, `solution-label` | the pieces of a button: its words (Run's are Refresh or Activate where there is nothing to run), Run's download size, and how many hints are left |
-| `indicator`, `indicator-track`, `indicator-arc`, `indicator-cross` | the status indicator beside Run and its drawn pieces |
-| `input`, `stdin`, `argv`, `option` | the fields below the code, for a playground with `inputs` and an output that takes input or has options (D91): the group, the standard input's text area, the arguments' field, and one option's group of choices |
-| `hints`, `hints-bar`, `hint-list`, `solution-diff`, `use-solution` | an exercise's help below the code (D172): the group, the row of its two buttons, the list of open hints, the solution as the lines it changes, and the button that puts it in the editor and takes it back |
-| `status` | one line below the code, only for why the package, the engine or the language server failed, or that checking the code took too long |
-| `uses`, `uses-link` | the toolbar's "Uses" label that links to the cells this one builds on (`depends-on`), and one link |
-| `files`, `file`, `file-text` | the files beside the code, above it, on `editor="plain"` and `"none"` with `notes` (D164): the row, one file's button, and the text of the file shown |
-| `editor` | the box that holds the editor |
-| `editor-view`, `editor-scroller`, `editor-content`, `editor-gutters`, `editor-line-numbers`, `editor-tooltip`, `prelude-toggle` | CodeMirror's insides, exported from the editor's own shadow root (`exportparts`); the `plain` rung's `<textarea>` carries `editor-view`, `editor-scroller` and `editor-content` itself |
-| `tabs`, `tab`, `output`, `placeholder`, `outdated`, `running`, `run-time` | the outputs (`tabs` and `tab` are also the row of `<paidia-tabs>` and one of its tabs); the line above an output: it says that the output may be out of date (`outdated`), or what a run does that takes over 3 seconds (`running`); and, with `configure({ showRunTime: true })`, the line below it that says how long the run took (`run-time`). The place of each line is there before its words, so that they move nothing; `display: none` on `outdated` and `running` takes the upper line and its place away, on `run-time` the lower |
-| `remote`, `remote-text`, `remote-send`, `remote-cancel` | the question whether the code may go to the site's remote, and its words and two buttons (D93) |
-| `item`, `item-text`, `item-ansi`, `item-code`, `item-tree`, `item-table`, `table-pages`, `item-formula`, `item-diagnostics`, `item-verdicts`, `item-graph`, `item-svg`, `item-image`, `item-file`, `item-goals`, `item-custom`, `actions`, `action`, `graph-save` | items |
-| `goal`, `tag`, `tag-detail` | a proof's goals and the tags of a text (D95): one goal, a span the reader can point at, and what the language says about it |
+[elements.md](elements.md) lists every part, element by element, under "Parts", and so does the
+Custom Elements Manifest (`cssParts`, with `cssProperties` for the tokens). The rules behind the names:
+
+- **A control's part is its name in `toolbar`:** `run`, `copy`, `acme.submit` (`::part(acme\.submit)`). It
+  is the same whether the toolbar draws it, the row of an exercise, or a `<paidia-control>`.
+- **A button's pieces are its part and an ending:** `run-label` for the words, `run-size` for what
+  follows them.
+- **One name means one thing in every element:** `item-table` is a table in a playground and in a
+  `<paidia-output>`, `tab` a tab of the outputs and of a `<paidia-tabs>`.
+- **The editor's insides** begin with `editor-` (`editor-view`, `editor-content`), on `full`, `basic` and
+  `plain` alike.
+- **A line that comes and goes has its place from the start,** so its words move nothing: `outdated` and
+  `running` above an output, `run-time` below it. `display: none` on the first two takes the upper
+  line and its place away, on the third the lower.
 
 The notes (`notes`, D96) are no part: they are drawn inside the editor and the static code (but
 the row of files on `plain` and `none`, above). Their
