@@ -152,17 +152,17 @@ function whole(uri) {`,
     );
   });
 
-  it("keeps a file beside the code, and refuses it with a package that does not name files", async () => {
+  it("keeps a file beside the code, and refuses it with a package that does not name documentContext", async () => {
     // The code uses the file, which the server is told with it (D179): no error stops the build.
     const block = "// @filename: lib.echo\nx\n// @filename: main.echo\ninclude lib.echo\n// ^?";
     const { dir, out, page } = await site([block]);
     await annotateSite(out, { playgrounds: dir, ...quiet });
     expect(await readFile(page, "utf8")).toContain('<template data-file="lib.echo">x\n</template>');
     const bare = await site([block], (text) =>
-      text.replace('features: ["files", "documentContext"]', "features: []"),
+      text.replace('features: ["documentContext"]', "features: []"),
     );
     await expect(annotateSite(bare.out, { playgrounds: bare.dir, ...quiet })).rejects.toThrow(
-      /playground "p1": @filename needs a package whose workers name the feature "files"/,
+      /playground "p1": @filename needs a package whose workers name the feature "documentContext"/,
     );
   });
 
@@ -196,17 +196,17 @@ function whole(uri) {`,
       /data-text="echo: (\d+) characters"/.exec(await readFile(cells.page, "utf8"))?.[1],
     );
     expect(length).toBeGreaterThanOrEqual("abc\nxyzw".length);
-    // A server that counts its open documents: the code and the file beside it.
+    // A server that names the files beside the code: no document of their own is open.
     const files = await site(
       ["// @filename: lib.echo\nlib\n// @filename: main.echo\nxyzw\n// ^?"],
       (text) =>
         text.replace(
           'result: { contents: "echo: " + documents[m.params.textDocument.uri].length + " characters" }',
-          'result: { contents: Object.keys(documents).length + " documents" }',
+          'result: { contents: Object.keys(documents).length + " document, " + contexts[m.params.textDocument.uri].files[0].name }',
         ),
     );
     await annotateSite(files.out, { playgrounds: files.dir, ...quiet });
-    expect(await readFile(files.page, "utf8")).toContain('data-text="2 documents"');
+    expect(await readFile(files.page, "utf8")).toContain('data-text="1 document, lib.echo"');
   });
 
   it("gives the server the earlier cells of the same session, once each (D201)", async () => {

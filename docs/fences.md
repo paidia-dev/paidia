@@ -235,7 +235,7 @@ after the note's line in the static view: `<small class="pg-note">`, empty, its 
 reaches the page as markup. The build fails, naming the page, the playground and the line of the
 code, for an error the notes do not expect (only severity 1; `@errors` is exact, `@noErrors`
 allows any), an `@errors` code not reported, a note with no answer, and files beside the code with
-a package whose workers do not name the feature `files`. A page whose notes all have answers is
+a package whose workers do not name the feature `documentContext`. A page whose notes all have answers is
 left as it is. `--timeout <ms>` and `--diagnostics-ms <ms>` (`timeoutMs`, `diagnosticsMs` of
 `buildPages`) give a slow server longer ([cli.md](cli.md#paidia-pages)). A package that publishes no diagnostics within `--diagnostics-ms`
 has no error. One that declares `checking` and says it has ranges left to check

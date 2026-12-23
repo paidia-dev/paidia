@@ -181,9 +181,8 @@ reader's code; a selection with the keys copies what is selected. In Markdown, a
 
 Files that the code uses, such as a header, a module or data, go in children `<template
 data-file="lib/util.h">` of a playground with the attribute `notes`, or in the property `files`
-(`{ name, text }[]`). The reader sees each folded above the code. A run has them if the package's
-workers name `files`, and the editor's checks if they name `documentContext`: then code that uses a file
-is not marked for it, and going to the definition of a name from a file opens the file (D179).
+(`{ name, text }[]`). The reader sees each folded above the code. A run and the editor's checks have them if the
+package's workers name `documentContext`: then code that uses a file is not marked for it, and going to the definition of a name from a file opens the file (D179).
 
 ## Notes on lines
 

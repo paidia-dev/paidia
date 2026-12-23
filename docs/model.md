@@ -105,8 +105,8 @@ a user among the features above, a site's feature, or a built-in power it gives 
 its comment (D117).
 
 A site's feature may add text after the reader's code, which a run and the language server read
-and the editor does not show, and files beside it, sent with a run to a worker that names `files`
-and with the document to one that names `documentContext`
+and the editor does not show, and files beside it, told with the document to a worker that names
+`documentContext`
 (`host.document.contribute(() => ({ after, files }))`); a part that does not say who wrote it is
 foreign, and a foreign one needs the reader's press as foreign code does. An editor part's `lines`
 marks, numbers, hides and describes lines on the `plain` and `none` rungs (`CodeLines`); a page with its own

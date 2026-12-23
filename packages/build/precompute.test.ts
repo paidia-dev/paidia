@@ -254,24 +254,16 @@ describe("outputs computed at build time", () => {
     expect(html).toContain("s\\n;;\\nc");
   }, 30_000);
 
-  it("send the files beside the code and the text after it to a worker that names files, and fail the build for one that does not (D96)", async () => {
+  it("send the files beside the code and the text after it to a worker that names documentContext, and fail the build for one that does not (D96)", async () => {
     const block =
       '<paidia-playground id="f" language="echo" notes precompute>x<template data-file="lib.echo">lib\n</template><template data-after>tail</template></paidia-playground>';
-    // It prints what it was told with the document too, as on a page (D179).
-    const dir = await playgrounds(";;", (s) =>
-      s.replace(
-        "if (m.params.stdin !== undefined) text",
-        'var c = contexts[m.params.textDocument.uri]; text += "[told " + [c.firstLine, c.codeStart, c.afterLength, c.files[0].name] + "]"; $&',
-      ),
-    );
+    const dir = await playgrounds(";;");
     const site = await mkdtemp(join(tmpdir(), "site-"));
     await writeFile(join(site, "index.html"), block);
     await precomputeSite(site, { playgrounds: dir, timeoutMs: 20_000 });
-    // The echo package prints its document (the text after the code in it) and each context it was sent.
+    // The echo package prints its document (the text after the code in it), and what it was told with it.
     const html = await readFile(join(site, "index.html"), "utf8");
-    expect(html).toContain(
-      "x\\n;;\\ntail\\n\\n[file lib.echo: 4]\\n[after after: 4][told 0,0,9,lib.echo]",
-    );
+    expect(html).toContain("x\\n;;\\ntail\\n\\n[file lib.echo: 4]\\n[after: 9]");
 
     // A path that climbs out, and a package whose workers name no feature: the build fails, the page stays.
     for (const [page, edit, why] of [
@@ -282,8 +274,8 @@ describe("outputs computed at build time", () => {
       ],
       [
         block,
-        (s: string) => s.replace('features: ["files", "documentContext"]', "features: []"),
-        /it has files beside the code, and the workers of echo do not name the feature "files"/,
+        (s: string) => s.replace('features: ["documentContext"]', "features: []"),
+        /it has files beside the code, and the workers of echo do not name the feature "documentContext"/,
       ],
     ] as const) {
       const bare = await playgrounds(undefined, edit);

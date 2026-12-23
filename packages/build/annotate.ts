@@ -16,16 +16,16 @@
  * The language server sees what a run sees: the cells the element's `depends-on` names, then its
  * setup, prelude, code and the text after it (and, for a package with an output that keeps a
  * session, the earlier playgrounds of the same `session`, as the editor reads them, D201), composed as the manifest says (`composeChain`), as
- * `precompute.ts` composes them (`page.ts` reads both); each file beside the code is a document of its own in the same
- * directory (`playground:///annotate/<n>/<path>`, the code `main<ext>` there). It is asked `textDocument/hover` for a
+ * `precompute.ts` composes them (`page.ts` reads both), and is told each file beside the code with that
+ * document, as on a page (D179). It is asked `textDocument/hover` for a
  * `^?` note and `textDocument/completion` for a `^|` note (the five labels that start with the word
  * before the caret, by `sortText`), and its diagnostics are awaited (`diagnosticsMs`; while the
  * server says it has ranges left to check, `playground/checking`, up to `timeoutMs`). The build
  * fails, naming the page, the playground and the line of the code, for an error the notes do not
  * expect (only severity 1 counts; `@errors` lists the codes exactly, `@noErrors` allows any), for
  * `@errors` codes the package did not report, for a note with no answer, and for files beside the
- * code with a package whose workers do not name the feature `files`. An element whose notes all have
- * answers stays as it is.
+ * code with a package whose workers do not name the feature `documentContext`. An element whose notes
+ * all have answers stays as it is.
  */
 import { hoverText, type PackageClient } from "../conformance/index.ts";
 import { composeChain, contextFor } from "../data/chain.ts";
@@ -176,15 +176,14 @@ export class Annotator {
     const { timeoutMs } = this.#limits;
     const { manifest } = pkg;
     const features = workerFeatures(pkg.initialized);
-    if (parts.files && !features.includes("files"))
+    if (parts.files && !features.includes("documentContext"))
       throw new PageError(
-        `@filename needs a package whose workers name the feature "files"; the workers of ${manifest.id} name ${features.join(", ") || "none"}`,
+        `@filename needs a package whose workers name the feature "documentContext"; the workers of ${manifest.id} name ${features.join(", ") || "none"}`,
       );
     // A cell builds only on cells of its own package (D92): an alias is the package.
     for (const used of uses)
       if (used.language !== manifest.id && !manifest.aliases.includes(used.language))
         throw new PageError(`a ${used.language} cell cannot be used by a ${manifest.id} cell`);
-    const dir = `playground:///annotate/${++this.#opened}/`;
     // The earlier cells of the session, before those it builds on, as the editor's document has them.
     const read = manifest.outputs.some(keepsSession)
       ? reads.filter((r) => r.language === manifest.id || manifest.aliases.includes(r.language))
@@ -193,9 +192,7 @@ export class Annotator {
       [...read.map((u) => ({ ...u.parts, reading: true })), ...uses.map((u) => u.parts), parts],
       manifest,
     );
-    const uri = `${dir}main${manifest.extensions[0] ?? ""}`;
-    const siblings = (parts.files ?? []).map((f) => ({ uri: `${dir}${f.name}`, text: f.text }));
-    for (const file of siblings) pkg.open(file.text, { uri: file.uri });
+    const uri = `playground:///annotate/${++this.#opened}/main${manifest.extensions[0] ?? ""}`;
     pkg.open(doc.text, { uri, context: contextFor(doc, parts.files) });
     const line = (n: number) => `line ${n + 1} of the code`;
     try {
@@ -270,8 +267,7 @@ export class Annotator {
       }
       return answered;
     } finally {
-      for (const file of [{ uri }, ...siblings])
-        pkg.notify("textDocument/didClose", { textDocument: { uri: file.uri } });
+      pkg.notify("textDocument/didClose", { textDocument: { uri } });
     }
   }
 }

@@ -85,7 +85,7 @@ output that keeps its environment between runs (below), `project` for the files 
 `l10n` for translated titles (below). The `initialize` params may name the host's `features` (`input` among
 them, below) and carry the page's `locale`; list your own in `features` of your capability once you
 implement one. `serve()` does the bookkeeping: `ctx.stdin`, `ctx.argv`, `ctx.options` (defaults
-filled in), `ctx.files` and `ctx.after` (for a worker that names `files`), `ctx.host.features`,
+filled in), `ctx.files` and `ctx.after` (for a worker that names `documentContext`), `ctx.host.features`,
 `ctx.host.kinds` (send a goals, image, formula or file kind only when it is listed) and
 `ctx.host.locale`. The kit checks each addition you declare.
 
@@ -98,11 +98,11 @@ site may say other titles than yours. `assemble` writes the hash, and the kit fa
 manifest does not declare.
 
 **Files beside the code** (D179, protocol §4.2). A page may put files beside the reader's code (a header, a
-module, data). If your language can use one, name both features: `files`, so that a run has them, and
-`documentContext`, so that the editor's check has them and does not mark the code that uses one. With
-`serve({ features: ["files", "documentContext"], … })` the document each function gets has `files` (`{ name,
-text }`), `firstLine`, `codeStart` and `codeEnd`. By hand, keep the last `playground/documentContext` of
-each document and read it when its text comes. Say what is wrong in a file at the place that names it, or
+module, data). If your language can use one, name the feature `documentContext` in each worker that reads
+them: the one that runs the code, and the language server, which then does not mark the code that uses one. With
+`serve({ features: ["documentContext"], … })` the document each function gets has `files` (`{ name,
+text }`), `firstLine`, `codeStart` and `codeEnd`, and a run has `ctx.files` too. By hand, keep the last
+`playground/documentContext` of each document and read it when its text comes and when it runs. Say what is wrong in a file at the place that names it, or
 at `firstLine`, with the file's name first; answer a definition in a file with the file's URI. Give the kit
 the option `documentContext`, and an example `files`.
 
@@ -541,7 +541,7 @@ that lists the example has its code alone, so code that needs the file fails the
 on Run, unless the page gives the file too), and the
 input it runs with: `stdin` (a file's path) and `argv` (a list of strings). The kit composes the
 document (`composeDocument`), sends `firstLine`, passes the tests in `context`, gives the files to a
-worker that names `files` or `documentContext`, and the input to the outputs that take it, so an example is checked as a page would run it. It compares
+worker that names `documentContext`, and the input to the outputs that take it, so an example is checked as a page would run it. It compares
 the status with `status` (`ok` if absent) for every example, also one with no expected text.
 
 `paidia check <package-dir> --update <examples-dir>` writes the files it would compare
@@ -899,7 +899,7 @@ engines directory) or `--remote <url>` (with `--secret-file`).
       each step, and a timeout names it. One that reads `firstLine` counts its own line numbers
       from the reader's code.
 - [ ] Positions are UTF-16 code units, as LSP and the editor count.
-- [ ] A language whose code can use a file beside it names `files` and `documentContext`, and gives the
+- [ ] A language whose code can use a file beside it names `documentContext`, and gives the
       kit the option `documentContext`.
 - [ ] The grammar passes the kit; examples cover an error (`"status": "error"`).
 - [ ] No file in the built package is over 16 MiB: `assemble` stores a larger one as parts

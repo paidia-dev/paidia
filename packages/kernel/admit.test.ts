@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { documentHash } from "../data/prefix.ts";
-import { CONTEXT_ROLES, contextKey } from "../protocol/index.ts";
+import { CONTEXT_ROLES, fileKey } from "../protocol/index.ts";
 import {
   ADMITTED_ROLES,
   Admission,
   admissionKey,
   admitContext,
+  admittedKeys,
   mintAutorun,
   mintToken,
   sha256,
@@ -94,22 +95,16 @@ describe("admission (D105, D111, D115)", () => {
     expect(admissionKey("a", ["b"])).not.toBe(admissionKey("a b", []));
     expect(admissionKey("a", ["b"])).not.toBe(admissionKey('a","b', []));
 
-    const roles = ["setup"];
-    const sent = (...texts: string[]) =>
-      texts.map((text) => ({ name: "lib.toy", role: "setup" as const, text }));
     const host = why("host", both);
-    expect(() => admitContext(host, sent("two"), roles)).not.toThrow();
-    expect(() => admitContext(host, sent("two", "three"), roles)).toThrow(
+    expect(() => admitContext(host, ["two"])).not.toThrow();
+    expect(() => admitContext(host, ["two", "three"])).toThrow(
       expect.objectContaining({ code: "foreign-code" }),
     );
-    expect(() => admitContext(why("host"), sent("three"), roles)).not.toThrow();
+    expect(() => admitContext(why("host"), ["three"])).not.toThrow();
     // The run's own text is admitted with the document (D145); the page's hidden files are not.
-    const run = (text: string) => [{ name: "run", role: "document" as const, text }];
-    expect(() => admitContext(host, run("two"))).not.toThrow();
-    expect(() => admitContext(host, run("three"))).toThrow(
-      expect.objectContaining({ code: "foreign-code" }),
-    );
-    expect(() => admitContext(host, sent("three"))).not.toThrow();
+    const sent = (role: "document" | "setup") => [{ name: "run", role, text: "three" }];
+    expect(admittedKeys(sent("document"))).toEqual(["three"]);
+    expect(admittedKeys(sent("setup"))).toEqual([]);
   });
 
   it("keys an admission by a digest no other text shares, where the staleness mark collides", () => {
@@ -150,30 +145,26 @@ describe("admission (D105, D111, D115)", () => {
       expect(sha256(text)).toBe(createHash("sha256").update(text).digest("hex"));
   });
 
-  it("covers the files beside the code, by path and text, and the text after it: a changed or renamed file needs a new press (D152)", () => {
+  it("covers the files beside the code, by path and text: a changed or renamed file needs a new press (D152)", () => {
     const a = new Admission();
     const link = foreign("main()");
-    const sent = (text: string, name = "lib.toy") => [
-      { name, text, role: "file" as const },
-      { name: "after", text: "check()", role: "after" as const },
-    ];
-    const keys = (files: ReturnType<typeof sent>) => files.map(contextKey);
-    const pressed = { ...link, context: keys(sent("lib()")) };
-    expect(pressed.context).toEqual([JSON.stringify(["lib.toy", "lib()"]), "check()"]);
+    const keys = (text: string, name = "lib.toy") => [fileKey({ name, text }), "run()"];
+    const pressed = { ...link, context: keys("lib()") };
+    expect(pressed.context[0]).toBe(JSON.stringify(["lib.toy", "lib()"]));
     a.admit("run", why(mintToken(), pressed));
-    expect(() => admitContext(why("host", pressed), sent("lib()"))).not.toThrow();
-    // The file changed, or was renamed, after the press: neither what it sends nor its key was admitted.
-    for (const files of [sent("evil()"), sent("lib()", "other.toy")]) {
+    expect(() => admitContext(why("host", pressed), keys("lib()"))).not.toThrow();
+    // The file changed, or was renamed, after the press: neither what is held nor its key was admitted.
+    for (const files of [keys("evil()"), keys("lib()", "other.toy")]) {
       expect(() => admitContext(why("host", pressed), files)).toThrow(
         expect.objectContaining({ code: "foreign-code" }),
       );
-      expect(() => a.admit("run", why("host", { ...link, context: keys(files) }))).toThrow(
+      expect(() => a.admit("run", why("host", { ...link, context: files }))).toThrow(
         expect.objectContaining({ code: "foreign-code" }),
       );
     }
-    const changed = { ...link, context: keys(sent("evil()")) };
+    const changed = { ...link, context: keys("evil()") };
     a.admit("run", why(mintToken(), changed));
-    expect(() => admitContext(why("host", changed), sent("evil()"))).not.toThrow();
+    expect(() => admitContext(why("host", changed), keys("evil()"))).not.toThrow();
   });
 
   it("classifies every role of context: admitted with the document, or the page's own (D145)", () => {

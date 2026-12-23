@@ -412,9 +412,8 @@ none. The host names a feature only while it serves the method that needs it: `i
 page answers `playground/input` (§5.2), `checking` while it takes `playground/checking`
 (§5.2.1), `canvas` while it gives a canvas on `playground/canvas` (§5.2.2). A worker names `steps`, `inspect` and `viewRange` for the methods of §5.2.1 it serves.
 A worker that names `interrupt` reads its interrupt word (§4.4); what gives it one is the same
-name in its variant's `features`. A worker that names `files` is sent the files beside the reader's
-code and the hidden text after it as a run's context (§5.2); one that names `documentContext`, the
-files with the document's text (§4.2). A worker names what it takes itself: the host reads the
+name in its variant's `features`. A worker that names `documentContext` is told the files beside
+the reader's code, and where that code is, with the document's text (§4.2). A worker names what it takes itself: the host reads the
 features of the methods for `outputs` from the worker that serves them, and `documentContext` from
 each worker. `snapshots` (a worker's) is reserved for an addition no method of version
 1 carries yet. A feature is named only once the side implements it. The capabilities of both
@@ -514,12 +513,12 @@ the manifest declares one, so the reader's last phrase and the suffix are never 
 trailing line break of the suffix is not significant. In a chain (`composeChain`) each cell's
 suffix follows its own code; the host's cells feature does not pass an earlier cell's suffix yet
 (D152), so a cell built on carries none there. The language server and a run read it in the document; the editor
-does not show it, and positions past the reader's code are not the reader's. A worker that
-names `files` is also sent the suffix as a context file of the role `after` (§5.2).
+does not show it, and positions past the reader's code are not the reader's.
 
 **The files beside the code** (D179). A playground may have files beside the reader's code, which the
 code uses by name. A worker that names the feature `documentContext` (§4.1) is told them, and where
-the reader's code is, with the notification `playground/documentContext`:
+the reader's code is, with the notification `playground/documentContext`. They hold for the checks of the
+document and for its runs: a run (§5.2) carries no file.
 
 ```ts
 params: {
@@ -539,8 +538,13 @@ params: {
   the document again, as for any change.
 - **Offsets** are in UTF-16 code units. The reader's code ends at the text's length minus
   `afterLength`, which stays true while they type.
-- **A file's `name`** is a relative path, as a run's file (§5.2): resolve it inside your own directory. A
-  file whose name is not one is left out.
+- **A file's `name`** is a relative path: resolve it inside your own directory, never outside it. A
+  name that is absolute or holds `..`, a backslash or NUL is none: the host leaves that file out here, and
+  refuses a run of the document.
+- **For a run**, keep the last one of each `uri`: the run's files are its `files`, earlier first, and the
+  document is the last file. A run of the session's end (the context role `document`, §5.2) has the same
+  files. The hidden text after the code is in the text of both, its last `afterLength` units; a run
+  that evaluates it apart cuts it there.
 - **A problem in a file** is yours to report in the document: at the place where the code names the file,
   else at the start of the reader's code, with a message that starts with the file's name. The host
   shows no diagnostic of another URI.
@@ -548,10 +552,11 @@ params: {
   each segment percent-encoded: `playground:///<id>/lib/x.h` beside `playground:///<id>/main.c`.
   The editor opens that file above the code.
 - **Whose text.** The host tells a document's files and its text together or tells neither: a foreign
-  document's wait for the reader's press, as its text does.
+  document's wait for the reader's press, as its text does. That press covers each file by its path and
+  text: a run of the document while a worker holds a file that was changed or renamed since is refused.
 
 `serve()` (`@paidia/worker`) gives your functions a document with `files`, `firstLine`, `codeStart` and
-`codeEnd`.
+`codeEnd`, and a run the files as `ctx.files` and the text after the code as `ctx.after` too.
 
 `composeDocument(parts, rules)` takes `DocumentParts` (`setup`, `prelude`, `code`) and
 `DocumentRules` (the manifest's `document.terminator`) and gives a `ComposedDocument`: the `text`,
@@ -883,17 +888,9 @@ result: { status: "ok" | "error"; items?: Item[] }
   - `tests` run after the document, for a `check` output;
   - a `document` is the text a run evaluates in place of the document: what the session has
     not run yet, and without the earlier cells of the page's session that the document holds for
-    reading only (see **Sessions** below);
-  - a `file` is a file beside the reader's code (`name` is its path; the earlier files come
-    first, and the document is the last file), and an `after` is the hidden text that follows
-    the code (already in the document, §4.2). Both are sent only to a worker that names the
-    feature `files` (§4.1): without it a run sees the one document. A file's `name` is a
-    relative path: the host refuses a run with a name that is absolute or holds `..`, a backslash
-    or NUL, and a worker resolves a name inside its own directory, never outside it. A foreign
-    document's admission covers them as it covers the document, a file by its path and text: a
-    file changed or renamed after the reader's press is not run before another press. `serve()`
-    (`@paidia/worker`) gives a run the files as `ctx.files` and the text after the code as
-    `ctx.after`, apart from its `context`.
+    reading only (see **Sessions** below).
+
+  The files beside the reader's code are not here: they are told with the document (§4.2).
 
   The host this repository builds puts a page's setup and prelude at the start of the
   document instead (§4.2, D49), so the language server sees them too: a package needs nothing
@@ -1479,8 +1476,7 @@ none. Each later addition adds its row.
 | lines in view | the notification `playground/viewRange`, host to worker (§5.2.1) | worker feature `viewRange` | tells nothing | is told nothing |
 | tags and goals | `tags` on `text/plain` and code items, the goals kind (§5.3); the request `playground/inspect` (§5.2.1); `inspect` in `variants[].features` or `remote.features` | the kind by `kinds` (§4.1); `inspect` by worker feature `inspect` | lists no goals kind, so is sent none; shows a tagged text without its tags | sends no goals and no tags |
 | goal names | `name?` on a goal of the goals kind (§5.3) | the goals kind by `kinds` (§4.1) | shows the goal without its name | names none |
-| files and a hidden suffix | `produce.context[]` entries with `role: "file"` (`name` is the path) and `role: "after"` (§5.2); the suffix is in the document too (§4.2) | the worker's feature `files` (§4.1) | sends no file: a run sees the one document | is sent neither entry |
-| files with the document | the notification `playground/documentContext`, host to worker (§4.2) | the worker feature `documentContext`, named by each worker that takes it | tells nothing: the language server sees the one document | is told nothing |
+| files beside the code | the notification `playground/documentContext`, host to worker (§4.2), for checks and runs | the worker feature `documentContext`, named by each worker that takes it | tells nothing: the worker sees the one document | is told nothing |
 | an example's files | manifest `examples[].files?` (§2) | declared | shows and runs the example's code alone | has none |
 | interrupt word | `self.playground.interrupt` (§4.4); `interrupt` in `variants[].features` (§3), beside `requires: ["threads"]` | declared, and only in an isolated frame; the worker feature `interrupt` says it too | gives no word: a computation that yields to nothing ends with a restart | declares none, gets none, is restarted as before |
 | parts and groups | `outputs[].parts?`, manifest `groups?`; their titles in the `l10n` files (§2, §5.1) | declared | ignores them: each output in its tab | declares none: each output is shown whole |

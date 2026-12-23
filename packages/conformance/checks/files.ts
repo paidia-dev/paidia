@@ -1,13 +1,13 @@
 /**
  * The files beside the code in the conformance kit: an example as a host sends it, and two checks.
  *
- * - The worker feature `files` (docs/plan.md D96, docs/protocol.md §5.2): a worker that names it is
- *   sent, with a run, a file beside the reader's code (the role `file`, its name a relative path) and
- *   the hidden text after the code (the role `after`), as a host sends them. The worker answers as it
- *   does without them: a result whose items its output declares. One output, once.
- * - The feature `documentContext` (D179, §4.2): the server of a package that names it reports no
- *   error for code that uses a file beside it, after hidden lines, and one while the file is not
- *   there. The package gives the code.
+ * Both are of the feature `documentContext` (docs/plan.md D179, docs/protocol.md §4.2), by which a
+ * worker is told, with the document, the files beside the reader's code and where that code is:
+ *
+ * - a run of a document told with a file and with hidden text after the code answers as it does
+ *   without them: a result whose items its output declares. One output, once;
+ * - the server reports no error for code that uses a file beside it, after hidden lines, and one
+ *   while the file is not there. The package gives the code.
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -29,7 +29,6 @@ export async function exampleSent(
   dir: string,
   manifest: Manifest,
   example: Manifest["examples"][number],
-  named: readonly string[],
   /** Code in place of the example's own. */
   given?: string,
 ) {
@@ -49,12 +48,11 @@ export async function exampleSent(
     ...(tests === undefined
       ? []
       : [{ name: `tests${manifest.extensions[0] ?? ""}`, text: tests, role: "tests" as const }]),
-    ...(named.includes("files") ? files.map((f) => ({ ...f, role: "file" as const })) : []),
   ];
   return {
     /** The document it composes: hidden parts first. */
     doc,
-    /** What goes with each run: its tests, and its files to a worker that names `files`. */
+    /** What goes with each run: its tests. */
     hidden: {
       ...(doc.firstLine ? { firstLine: doc.firstLine } : {}),
       ...(context.length > 0 ? { context } : {}),
@@ -68,27 +66,37 @@ export interface FilesCheck {
   readonly manifest: Manifest;
   /** The features the worker named at `initialize`. */
   readonly named: readonly string[];
+  /** The kit's sample document, and what goes with it. */
+  readonly doc: { readonly text: string };
+  readonly beside: DocumentContext;
   /**
-   * Produces `output` on the kit's sample document as a host would ask, `context` added to what it
-   * sends, and notes `check` as passed or failed.
+   * Produces `output` as a host would ask, on `text` told with `beside`, and notes `check` as passed
+   * or failed.
    */
   readonly answer: (
     check: string,
     output: OutputDecl,
     trigger: Trigger,
-    context: readonly ContextFile[],
+    text: string,
+    beside: DocumentContext,
   ) => Promise<void>;
 }
 
-/** Checks `files` if the worker names it: the output that runs on Run (or the first), once. */
-export async function checkFiles({ manifest, named, answer }: FilesCheck): Promise<void> {
-  if (!named.includes("files")) return;
+/** Checks a run with files if a worker takes them: the output that runs on Run (or the first), once. */
+export async function checkFiles(check: FilesCheck): Promise<void> {
+  const { manifest, named, doc, beside, answer } = check;
+  if (!named.includes("documentContext")) return;
   const output = manifest.outputs.find((o) => o.triggers.includes("run")) ?? manifest.outputs[0];
   if (!output) return;
-  await answer(`${output.id} with files`, output, output.triggers[0] as Trigger, [
-    { name: `conformance/lib${manifest.extensions[0] ?? ""}`, text: "\n", role: "file" },
-    { name: "after", text: "\n", role: "after" },
-  ]);
+  const file = { name: `conformance/lib${manifest.extensions[0] ?? ""}`, text: "\n" };
+  // The hidden text after the code is an empty line: a program in any language.
+  await answer(
+    `${output.id} with files`,
+    output,
+    output.triggers[0] as Trigger,
+    `${doc.text}\n\n`,
+    { ...beside, afterLength: 2, files: [...beside.files, file] },
+  );
 }
 
 /** Code that uses `files`, after its hidden parts: what a package gives the check below. */

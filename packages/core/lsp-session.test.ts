@@ -119,7 +119,7 @@ describe("the session's initialize (D84)", () => {
     expect(
       (connection.server["experimental"] as { playground: { features?: unknown } }).playground
         .features,
-    ).toEqual(["files", "documentContext"]);
+    ).toEqual(["documentContext"]);
   });
 });
 

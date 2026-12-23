@@ -391,7 +391,7 @@ export const API: ElementApi[] = [
       m(
         "files",
         "readonly SiblingFile[] | undefined",
-        'The files beside the code, `{ name, text }` with a relative path, as the `<template data-file="<path>">`s give them while `notes` is on (D96): a run sends them to a worker that names `files`, and the language server has them with the code where it names `documentContext` (D179): F12 on a name from a file opens the file above the code. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy.',
+        'The files beside the code, `{ name, text }` with a relative path, as the `<template data-file="<path>">`s give them while `notes` is on (D96): a run and the language server have them with the code, where the worker names `documentContext` (D179): F12 on a name from a file opens the file above the code. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy.',
       ),
       m(
         "noteList",

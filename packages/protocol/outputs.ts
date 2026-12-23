@@ -521,11 +521,10 @@ export function checkItem(value: unknown): Item | string {
  * What a context file is to a run: `prelude`, `setup` and `tests` are hidden files the page's
  * author adds; `document` is the text the run evaluates in place of the open document (without the
  * parts that ran in its session already for an output that keeps one, and without the earlier
- * cells of the session that the open document holds for reading, D201); a `file` is a file beside the
- * reader's code (`name` its path) and an `after` the hidden text after the code, already in the
- * document: both only for a worker that names the feature `files`.
+ * cells of the session that the open document holds for reading, D201). The files beside the reader's
+ * code are no context of a run: they are told with the document (`documentContextParams`).
  */
-export const CONTEXT_ROLES = ["prelude", "setup", "tests", "document", "file", "after"] as const;
+export const CONTEXT_ROLES = ["prelude", "setup", "tests", "document"] as const;
 
 /** A text that goes with a run beside the document. */
 export const contextFile = object({
@@ -536,7 +535,7 @@ export const contextFile = object({
 export type ContextFile = Infer<typeof contextFile>;
 
 /**
- * A file's path as a run sends it and the notes notation takes it (D96, D152): relative, at most
+ * A file's path as a worker is told it and the notes notation takes it (D96, D179): relative, at most
  * 256 characters, with no leading `/`, NUL, backslash, drive letter or `..` segment, so that a
  * worker that resolves it in its own directory stays there.
  */
@@ -553,11 +552,11 @@ export function isFilePath(name: string): boolean {
 }
 
 /**
- * What an admission covers of a context file (D152): its text; for a `file`, its path and text, so
- * that a file renamed after the reader's press needs another.
+ * What an admission covers of a file beside the code (D152): its path and text, so that a file
+ * renamed after the reader's press needs another.
  */
-export const contextKey = (file: ContextFile): string =>
-  file.role === "file" ? JSON.stringify([file.name, file.text]) : file.text;
+export const fileKey = ({ name, text }: { name: string; text: string }): string =>
+  JSON.stringify([name, text]);
 
 /** A file's path, as a schema. */
 export const filePath = refine(string({ minLength: 1, maxLength: 256 }), (name) =>
@@ -580,7 +579,7 @@ export const documentContextParams = object({
   codeStart: offset,
   /** The length of the hidden text after the reader's code, in UTF-16 units. */
   afterLength: offset,
-  /** As a run's `context` of the role `file`. */
+  /** Each a path and a text; a run of the document has them too. */
   files: array(object({ name: filePath, text: string() })),
 });
 export type DocumentContextParams = Infer<typeof documentContextParams>;

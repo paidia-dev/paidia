@@ -647,13 +647,7 @@ describe("sessions (D98)", () => {
     const tests = { name: "tests", text: "check", role: "tests" };
     produce(2, "kept", {
       session: "nb",
-      context: [
-        tests,
-        { name: "run", text: "use a", role: "document" },
-        // Files and the suffix (D152) are no context file either: they are `files` and `after`.
-        { name: "lib.ml", text: "let x = 1", role: "file" },
-        { name: "after", text: "check ()", role: "after" },
-      ],
+      context: [tests, { name: "run", text: "use a", role: "document" }],
     });
     produce(3, "kept", {});
     produce(4, "fresh", { session: "nb" });
@@ -668,18 +662,13 @@ describe("sessions (D98)", () => {
       session: "nb",
       document: { uri, text: "use a" },
       context: [tests],
-      files: [{ name: "lib.ml", text: "let x = 1" }],
-      after: "check ()",
     });
     // The type says it too: a context file is never the role `document`.
     type Hidden = { name: string; text: string; role: "prelude" | "setup" | "tests" };
     expectTypeOf<ProduceContext["context"][number]>().toExtend<Hidden>();
     // @ts-expect-error: the role `document` is the run's document, not a context file.
     const own: ProduceContext["context"][number] = { name: "run", text: "", role: "document" };
-    // @ts-expect-error: nor is a file beside the code (D152).
-    const file: ProduceContext["context"][number] = { name: "lib", text: "", role: "file" };
     void own;
-    void file;
     expect(seen[1]).not.toHaveProperty("session");
     expect(seen[1]).toMatchObject({ document: { text: "def a\nuse a" }, context: [], files: [] });
     expect(seen[1]).not.toHaveProperty("after");
@@ -699,6 +688,7 @@ describe("a document's context (D179)", () => {
   function begin() {
     const out: Record<string, unknown>[] = [];
     const seen: (Document | undefined)[] = [];
+    const runs: Pick<ProduceContext, "files" | "after">[] = [];
     let asked = 0;
     let receive: (text: string) => void = () => {};
     serve(
@@ -710,8 +700,9 @@ describe("a document's context (D179)", () => {
           return [];
         },
         produce: {
-          run: ({ document }) => {
+          run: ({ document, files, after }) => {
             seen.push(document);
+            runs.push({ files, ...(after === undefined ? {} : { after }) });
             return "ok";
           },
         },
@@ -734,7 +725,7 @@ describe("a document's context (D179)", () => {
     const ask = (method: string, params: object) =>
       receive(JSON.stringify({ jsonrpc: "2.0", id: ++asked, method, params }));
     ask("initialize", {});
-    return { out, seen, tell, ask };
+    return { out, seen, runs, tell, ask };
   }
   const open = (text: string) => ({ textDocument: { uri, languageId: "toy", version: 1, text } });
   const context = (files: object[], over: object = {}) => ({
@@ -747,7 +738,7 @@ describe("a document's context (D179)", () => {
   });
 
   it("goes with the text after it: kept while the reader types, whole each time, gone with the document", async () => {
-    const { out, seen, tell, ask } = begin();
+    const { out, seen, runs, tell, ask } = begin();
     const lib = { name: "lib/x.h", text: "int x;" };
     // Told before the document is open; the file's text is no document.
     tell("playground/documentContext", context([lib]));
@@ -765,6 +756,7 @@ describe("a document's context (D179)", () => {
       trigger: "run",
       context: [{ name: "run", text: "codes\n;;", role: "document" }],
     });
+    ask("playground/produce", { output: "run", textDocument: { uri }, trigger: "run" });
     // A name that leaves the directory refuses the whole: what was told before stays.
     tell("playground/documentContext", context([{ name: "../x.h", text: "" }]));
     change("pre\ncodes!\n;;", 3);
@@ -772,6 +764,7 @@ describe("a document's context (D179)", () => {
     change("pre\ncode", 4);
     tell("textDocument/didClose", { textDocument: { uri } });
     tell("textDocument/didOpen", open("code"));
+    ask("playground/produce", { output: "run", textDocument: { uri }, trigger: "run" });
     ask("textDocument/definition", { textDocument: { uri }, position: { line: 0, character: 0 } });
     ask("textDocument/definition", {});
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -788,9 +781,17 @@ describe("a document's context (D179)", () => {
       { files: [lib], ...at, codeEnd: 8 },
       { files: [lib], ...at, codeEnd: 9 },
       { files: [lib], firstLine: 0, codeStart: 0, codeEnd: 5, text: "codes\n;;" },
+      { files: [lib], ...at, codeEnd: 9 },
       { files: [lib], ...at, codeEnd: 10 },
       { files: [], ...at, codeEnd: 8 },
       { files: [], firstLine: 0, codeStart: 0, codeEnd: 4 },
+      { files: [], text: "code", codeEnd: 4 },
+    ]);
+    // A run has the files and the hidden text after the code from it, in a session too.
+    expect(runs).toEqual([
+      { files: [lib], after: ";;" },
+      { files: [lib], after: ";;" },
+      { files: [] },
     ]);
   });
 });

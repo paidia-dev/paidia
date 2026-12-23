@@ -125,9 +125,8 @@ export interface AfterPart {
 }
 
 /**
- * A file beside the reader's code (D152): a run of a worker that names the feature `files` gets it
- * as a context file of the role `file`, its name the path, and one that names `documentContext` is
- * told it with the document (D179). The document's text holds no file. `provenance`
+ * A file beside the reader's code (D152): a worker that names the feature `documentContext` is told it
+ * with the document, for its checks and its runs (D179). The document's text holds no file. `provenance`
  * says who wrote it; absent means `foreign`, so a file counts for the engine's place and the
  * admission as a part of the document does (D109, D115).
  */
@@ -146,7 +145,7 @@ export interface DocumentContribution {
   readonly before?: readonly DocumentPart[] | undefined;
   /** Hidden text after the reader's code, in order: the suffix a run and the language server read. */
   readonly after?: readonly AfterPart[] | undefined;
-  /** Files beside the reader's code, earlier first: context of a run, never in the document. */
+  /** Files beside the reader's code, earlier first: told with the document, never in its text. */
   readonly files?: readonly FilePart[] | undefined;
   /** A run refuses with it (a cycle, a dependency in another language). */
   readonly error?: PlaygroundError | undefined;

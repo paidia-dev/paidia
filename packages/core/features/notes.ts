@@ -6,8 +6,8 @@
  *
  * - **The document.** The text after the code and the files are the feature's contribution
  *   (`host.document.contribute`), the page's own: a run and the language server read the whole
- *   program, and the editor's lines stay the reader's. A worker that names `files` gets them as
- *   context; a file whose name is no relative path is left out.
+ *   program, and the editor's lines stay the reader's. A worker that names `documentContext` is told
+ *   the files with it; a file whose name is no relative path is left out.
  * - **An author's notes** (`kind: "note"`, D206) are numbered once, over the code and the parts fixed
  *   beside it, so a number stays its note's. What draws them on every rung is a chunk of its own
  *   (`notes.button.ts`). Those on a fixed part stand whatever the code is: the part is the page's.

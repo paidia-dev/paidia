@@ -69,9 +69,9 @@ export interface Document {
   version: number;
   text: string;
   /**
-   * The files beside the reader's code (D179), as a run's `ctx.files`. The host tells them, and the
-   * three members below, only to a worker that names the feature `documentContext`: without it
-   * there are none, and all of the text is the reader's.
+   * The files beside the reader's code (D179), each its path, relative, and its text. The host tells
+   * them, and the three members below, only to a worker that names the feature `documentContext`:
+   * without it there are none, and all of the text is the reader's.
    */
   files: { name: string; text: string }[];
   /** The line, from 0, where the reader's code starts, after a hidden setup and prelude. */
@@ -129,16 +129,12 @@ export interface HostInfo {
   locale?: string;
 }
 
-/** The context roles that are not `ProduceContext.context`: the run's `document`, `files` and `after`. */
-const SERVED_APART: ReadonlySet<string> = new Set(["document", "file", "after"]);
-
 /**
  * A hidden file that goes with a run: the page author's `prelude`, `setup` or `tests`. The host's
- * text of the role `document` is not one: it is the run's `document` (D98). Nor are the roles
- * `file` and `after` (D152): they are the run's `files` and `after`.
+ * text of the role `document` is not one: it is the run's `document` (D98).
  */
 export interface ContextFile extends WireContextFile {
-  role: Exclude<WireContextFile["role"], "document" | "file" | "after">;
+  role: Exclude<WireContextFile["role"], "document">;
 }
 
 export interface ProduceContext {
@@ -146,14 +142,13 @@ export interface ProduceContext {
   trigger: Trigger;
   range?: Range;
   context: ContextFile[];
-  /**
-   * The files beside the code (D152), earlier first: each its path, relative, and its text. Only
-   * for a worker that names the feature `files` at `initialize`; empty when the host sent none.
-   */
+  /** The files beside the code, earlier first: `document.files`, so it needs `documentContext` too. */
   files: { name: string; text: string }[];
   /**
-   * The hidden text after the code (D152), which the run evaluates after the document: only for a
-   * worker that names the feature `files`; absent when the host sent none.
+   * The hidden text after the code (D152), for a run that evaluates it apart: the end of
+   * `document.text`, from `document.codeEnd`, without the line breaks around it. The manifest's
+   * `terminator` is its first line, if there is one. Absent without such a text, and for a worker that
+   * does not name `documentContext`.
    */
   after?: string;
   /** The page's parameters for this run, if it gave any (D52). */
@@ -334,8 +329,8 @@ export interface Server {
   /** The outputs, exactly as in the manifest. */
   outputs?: OutputDecl[];
   /**
-   * Features to name (D84): the additions this worker understands (docs/protocol.md §4.1), a
-   * language server's `documentContext` (D179) for one. `steps`,
+   * Features to name (D84): the additions this worker understands (docs/protocol.md §4.1),
+   * `documentContext` (D179) for one, the files beside the code. `steps`,
    * `inspect` and `viewRange` are named for the server that has `step`, `inspect` or `viewRange`.
    * Left out of the capability when empty, so a worker that names none is as version 1 was. A list
    * the host would not read (a name not of a feature's form, a letter then up to 31 letters and
@@ -927,17 +922,16 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     // A run in a session sends what it evaluates (D98): that text is its document.
     const open = doc(p);
     const own = p.context?.find((c) => c.role === "document");
-    const after = p.context?.find((c) => c.role === "after");
+    const document = own ? sessionDocument(open, own.text, p.firstLine) : open;
+    const after = document.text.slice(document.codeEnd).replace(/^\n|\n$/g, "");
     const canvas = canvasFor(ctx);
     const given: ProduceContext = {
-      document: own ? sessionDocument(open, own.text, p.firstLine) : open,
+      document,
       trigger: p.trigger,
       ...(p.range ? { range: p.range } : {}),
-      context: (p.context ?? []).filter((c): c is ContextFile => !SERVED_APART.has(c.role)),
-      files: (p.context ?? [])
-        .filter((c) => c.role === "file")
-        .map(({ name, text }) => ({ name, text })),
-      ...(after === undefined ? {} : { after: after.text }),
+      context: (p.context ?? []).filter((c): c is ContextFile => c.role !== "document"),
+      files: document.files,
+      ...(after === "" ? {} : { after }),
       ...(p.args === undefined ? {} : { args: p.args }),
       firstLine: p.firstLine ?? 0,
       ...(p.stdin === undefined ? {} : { stdin: p.stdin }),

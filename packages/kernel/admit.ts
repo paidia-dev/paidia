@@ -12,7 +12,7 @@
  *   server starts, text is synced) or `run` (produce, an item's action); `run` includes `check`;
  * - the digest is SHA-256 of the document's text and the context texts that go with it
  *   (`admissionKey`), computed synchronously, so no other text has the same key; a run sends no
- *   other context of the roles in `ADMITTED_ROLES` (`admitContext`);
+ *   other context of the roles in `ADMITTED_ROLES`, or whose workers hold another file (`admitContext`);
  * - a press admits only if it is the reader's (`reader.ts`), younger than the text (`since`
  *   before its time stamp), on a control that names the act (`data-pg-act`) or the chord
  *   Mod+Enter: a click or focus in the editor admits nothing;
@@ -30,7 +30,7 @@
  * it there, D109 row 4). It is not a press and admits nothing foreign.
  */
 import { own } from "../protocol/freeze.ts";
-import { type ContextFile, contextKey, PlaygroundError } from "../protocol/index.ts";
+import { type ContextFile, PlaygroundError } from "../protocol/index.ts";
 import { sandboxSettings } from "./config.ts";
 import { eventOf, inspect, type Act, type Press } from "./reader.ts";
 
@@ -71,17 +71,23 @@ export interface WhyDocument {
   since: number;
   /** The composed document (setup, prelude, the cells it builds on, the code), as it will be sent. */
   text: string;
-  /** The keys of the context a run sends beside it, of the roles in `ADMITTED_ROLES`, in order (`contextKey`). */
+  /**
+   * The keys of what a run evaluates beside it, in order: the text of each context file it sends of the
+   * roles in `ADMITTED_ROLES`, then each file beside the code (`fileKey`).
+   */
   context?: readonly string[];
 }
 
 /**
- * The roles of context that a foreign document's admission covers: text a run evaluates in place of
- * the document, or beside it, that came with the document. `document` is the text a run evaluates
- * in its session (D145); `file` a file beside the code and `after` the hidden text after it (D152).
- * The other roles (`prelude`, `setup`, `tests`) are the page's own.
+ * The roles of context that a foreign document's admission covers, as it covers the files beside the
+ * code: `document`, the text a run evaluates in its session in place of the document (D145). The
+ * other roles (`prelude`, `setup`, `tests`) are the page's own.
  */
-export const ADMITTED_ROLES: readonly string[] = Object.freeze(["document", "file", "after"]);
+export const ADMITTED_ROLES: readonly string[] = Object.freeze(["document"]);
+
+/** The keys of the context a run sends that its document's admission covers. */
+export const admittedKeys = (context: readonly ContextFile[]): string[] =>
+  context.filter((file) => ADMITTED_ROLES.includes(file.role)).map((file) => file.text);
 
 /**
  * What an admission, and the reader's agreement to send a foreign text to a remote, is kept
@@ -246,18 +252,13 @@ const refusal = (cls: Class) => {
 };
 
 /**
- * Refuses a run of a foreign document that sends context its admission does not cover: the key of
- * each entry of `roles` (`contextKey`) is one `why.document.context` names.
+ * Refuses a run of a foreign document that evaluates, beside it, what its admission does not cover:
+ * each of `keys` (`admittedKeys`, `fileKey`) is one `why.document.context` names.
  */
-export function admitContext(
-  why: Why,
-  context: readonly ContextFile[],
-  roles: readonly string[] = ADMITTED_ROLES,
-): void {
+export function admitContext(why: Why, keys: readonly string[]): void {
   if (why.document.provenance !== "foreign") return;
   const covered = contextOf(why.document);
-  if (context.some((file) => roles.includes(file.role) && !covered.includes(contextKey(file))))
-    throw refusal("run");
+  if (keys.some((key) => !covered.includes(key))) throw refusal("run");
 }
 
 /** The line an event was first used in: one press, one admission. */

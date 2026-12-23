@@ -1,5 +1,17 @@
 # Migrating
 
+## One feature for the files beside the code (D179)
+
+These hold for a package whose runs read files beside the reader's code. `paidia check` fails one that still names `files`.
+
+| Before | Now | `sed` |
+|---|---|---|
+| a worker on `serve()` named `files` for its runs | it names `documentContext`, once, whether its runs or its checks read them; `ctx.files` is as before, and so is `ctx.after`, but that the manifest's `terminator`, if it has one, is its first line | `s/features: \["files"\]/features: ["documentContext"]/` |
+| a worker without `serve()` found a run's files in `context`, with the role `file` | it keeps the last `playground/documentContext` of each document, which comes before the text, and a run on that document has its `files` | none |
+| the hidden text after the code was in `context` too, with the role `after` | it is the end of the text, the last `afterLength` units of it, as it was before; `serve()` still gives it as `ctx.after` | none |
+| a test of a worker sent `context: [{ name, text, role: "file" }]` with `playground/produce` | it sends `playground/documentContext` with `files: [{ name, text }]` before the document | none |
+| `paidia pages` refused files beside the code for a package that did not name `files` | for one that does not name `documentContext` | none |
+
 ## Titles in the page's language (D205)
 
 These hold on a page in a language that a package ships translations for (`l10n`), or that `configure({ titles })` names.

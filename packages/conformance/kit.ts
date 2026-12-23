@@ -369,6 +369,12 @@ function itemMistake(item: Item): string | undefined {
 
 const TEXT_KINDS = new Set(["text/plain", "text/x-ansi", "application/vnd.playground.code+json"]);
 
+/** The names of features that are gone, each with what a worker does in its place (D179). */
+const GONE_FEATURES: Readonly<Record<string, string>> = {
+  files:
+    "names files, which is gone: name documentContext, and take the files beside the code from what is told with the document (docs/protocol.md §4.2), not from a run's context",
+};
+
 /** What an example brings its run (D177), for an output that takes it, as the host sends a reader's. */
 const inputsOf = (
   output: OutputDecl,
@@ -848,17 +854,25 @@ async function checkVariant(
         "the playground capability's outputs differ from the manifest's",
       );
     else note(at("initialize"), true);
-    // The worker's features, if it names any (D84): a list of distinct names.
+    // The worker's features, if it names any (D84): a list of distinct names. A host ignores one it
+    // does not know, so a name that is gone would lose what it asked for without a word.
     if (playground?.features !== undefined) {
-      const named = validate(serverCapability, playground);
+      const list = validate(serverCapability, playground);
+      const gone = named.filter((name) => Object.hasOwn(GONE_FEATURES, name));
       note(
         at("features"),
-        named.ok,
-        named.ok
-          ? `names ${(playground.features as string[]).join(", ") || "none"}`
-          : formatIssues(named.issues),
+        list.ok && gone.length === 0,
+        list.ok
+          ? gone.map((name) => GONE_FEATURES[name]).join("; ") ||
+              `names ${named.join(", ") || "none"}`
+          : formatIssues(list.issues),
       );
     }
+    if (
+      manifest.examples.some((example) => example.files?.length) &&
+      !named.includes("documentContext")
+    )
+      note(at("features"), false, "an example has files, and no worker names documentContext");
     client.notify("initialized", {});
 
     let version = 0;
@@ -1210,7 +1224,7 @@ async function checkVariant(
     };
     const hears = listener(started);
     for (const example of manifest.examples) {
-      const { doc, hidden, beside } = await exampleSent(dir, manifest, example, named);
+      const { doc, hidden, beside } = await exampleSent(dir, manifest, example);
       const stdin = await read(example.stdin);
       const text = doc.text;
       const uri = open(`example-${example.name.replace(/[^A-Za-z0-9-]/g, "-")}`, text, beside);
@@ -1299,7 +1313,7 @@ async function checkVariant(
       manifest,
       note: (check, ok, message) => note(at(check), ok, message),
       answer: async (example, output, { code, tests }) => {
-        const sent = await exampleSent(dir, manifest, example, named ?? [], code);
+        const sent = await exampleSent(dir, manifest, example, code);
         const context = (sent.hidden.context ?? []).filter((c) => tests || c.role !== "tests");
         const uri = open(`tests-${++asked}`, sent.doc.text, sent.beside);
         const { result, items } = await produce(output, uri, "run", sent.doc.text, {
@@ -1335,7 +1349,7 @@ async function checkVariant(
     // 5c. What outputs declare beyond version 1 (D84): each is produced as a host would ask.
     const sample = manifest.examples[0];
     if (sample) {
-      const { doc, hidden: base, beside } = await exampleSent(dir, manifest, sample, named);
+      const { doc, hidden: base, beside } = await exampleSent(dir, manifest, sample);
       const uri = open("additions", doc.text, beside);
       const answer = async (
         check: string,
@@ -1344,11 +1358,11 @@ async function checkVariant(
         extra: {
           inputs?: Record<string, unknown>;
           caret?: "start" | "end";
-          context?: readonly ContextFile[];
         } = {},
+        on = { uri, text: doc.text },
       ) => {
         try {
-          await produce(output, uri, trigger, doc.text, { ...base, ...extra } as never);
+          await produce(output, on.uri, trigger, on.text, { ...base, ...extra } as never);
           note(at(check), true);
         } catch (error) {
           note(at(check), false, String(error));
@@ -1357,8 +1371,10 @@ async function checkVariant(
       await checkFiles({
         manifest,
         named,
-        answer: (check, output, trigger, context) =>
-          answer(check, output, trigger, { context: [...(base.context ?? []), ...context] }),
+        doc,
+        beside,
+        answer: (check, output, trigger, text, told) =>
+          answer(check, output, trigger, {}, { uri: open("files", text, told), text }),
       });
       for (const output of manifest.outputs) {
         const trigger = output.triggers[0] as Trigger;
@@ -1608,7 +1624,7 @@ async function checkOutputsAlone(
       streamed.set(params.request, list);
     });
     try {
-      const init = await client.request(
+      await client.request(
         "initialize",
         {
           processId: null,
@@ -1623,12 +1639,7 @@ async function checkOutputsAlone(
       client.notify("initialized", {});
       const read = (path: string | undefined) =>
         path === undefined ? Promise.resolve(undefined) : readFile(join(dir, path), "utf8");
-      const { doc, hidden, beside } = await exampleSent(
-        dir,
-        manifest,
-        example,
-        workerFeatures(init),
-      );
+      const { doc, hidden, beside } = await exampleSent(dir, manifest, example);
       const stdin = await read(example.stdin);
       const uri = `playground:///conformance/outputs-alone${manifest.extensions[0] ?? ""}`;
       client.notify(METHODS.documentContext, { ...beside, textDocument: { uri, version: 1 } });

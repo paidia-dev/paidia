@@ -136,7 +136,7 @@ describe("the notes feature (D96)", () => {
     const text = JSON.stringify(done.outputs["run"]?.items);
     expect(text).toContain("abc\\ntail");
     expect(text).toContain("[file lib.echo: 4]");
-    expect(text).toContain("[after after: 4]");
+    expect(text).toContain("[after: 6]");
     expect((model.snapshot as NotesKeys).files).toEqual([{ name: "lib.echo", text: "lib\n" }]);
     expect(text).not.toContain("up.echo");
     expect(text).not.toContain("abs.echo");

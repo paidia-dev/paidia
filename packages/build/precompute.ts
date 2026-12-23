@@ -14,11 +14,10 @@
  * documents come before its own, as in the editor (`composeChain`, D92).
  *
  * With `notes`, its `<template data-after>` is hidden text after the code, in the document as the
- * editor composes it, and each `<template data-file="<path>">` a file beside the code (D96, D152). A
- * worker that names the feature `files` is sent each file and the text after the code as context
- * of the roles `file` and `after`, as the element sends them. An element with a file whose
- * package's workers do not name `files`, or whose path is not relative, fails the build, naming
- * the page and the playground.
+ * editor composes it, and each `<template data-file="<path>">` a file beside the code (D96, D152). The
+ * workers are told both with the document, as on a page (D179). An element with a file whose
+ * package's workers do not name `documentContext`, or whose path is not relative, fails the build,
+ * naming the page and the playground.
  *
  * Its `<template data-tests>` goes with every run as context of the role `tests`, as the page sends
  * it: no part of the document or of its hash, and nothing a playground that builds on it gets.
@@ -546,33 +545,23 @@ export class Precomputer implements PageRunner {
         throw new PageError(
           `a file beside the code is named ${JSON.stringify(file.name)}, no relative path`,
         );
-    const takes = workerFeatures(pkg.initialized).includes("files");
-    if (parts.files && !takes)
+    if (parts.files && !workerFeatures(pkg.initialized).includes("documentContext"))
       throw new PageError(
-        `it has files beside the code, and the workers of ${manifest.id} do not name the feature "files"`,
+        `it has files beside the code, and the workers of ${manifest.id} do not name the feature "documentContext"`,
       );
-    // As the element sends them (D152): each file, then the text after the code.
-    const files: ContextFile[] = takes
-      ? [
-          ...(parts.files ?? []).map((f) => ({ ...f, role: "file" as const })),
-          ...(parts.after
-            ? [{ name: "after", text: parts.after.replace(/\n$/, ""), role: "after" as const }]
-            : []),
-        ]
-      : [];
     // The tests first, as the element sends them, whatever the output is.
     const tests: ContextFile[] = parts.tests
       ? [{ name: "tests", text: parts.tests, role: "tests" }]
       : [];
-    const sent = (firstLine: number, beside: ContextFile[]): Sent => {
-      const context = [...tests, ...beside];
+    const sent = (firstLine: number, own: ContextFile[] = []): Sent => {
+      const context = [...tests, ...own];
       return {
         ...(firstLine > 0 ? { firstLine } : {}),
         ...(context.length > 0 ? { context } : {}),
       };
     };
     const document = composeChain([...uses, parts], manifest);
-    const plain = sent(document.firstLine, files);
+    const plain = sent(document.firstLine);
     if (want.states && !inSession) {
       if (!steps(manifest)) return { outputs: [], ended: [], states: { unsupported: true } };
       const states = await statesOf(
@@ -590,7 +579,7 @@ export class Precomputer implements PageRunner {
     const { session, left, ran, only, fails } = inSession;
     const rest = ran ? composeChain([...left, parts], manifest) : undefined;
     const kept = rest
-      ? sent(rest.firstLine, [{ name: "run", text: rest.text, role: "document" }, ...files])
+      ? sent(rest.firstLine, [{ name: "run", text: rest.text, role: "document" }])
       : plain;
     return outputsOf(pkg, document, this.#timeoutMs, parts, plain, want, {
       sent: { ...kept, session },

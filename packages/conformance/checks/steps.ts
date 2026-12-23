@@ -151,7 +151,7 @@ export async function checkSteps(
       );
       if (!example) return;
 
-      const first = await exampleSent(dir, manifest, example, [...named]);
+      const first = await exampleSent(dir, manifest, example);
       const { doc } = first;
       const uri = `playground:///conformance/steps${manifest.extensions[0] ?? ""}`;
       let version = 0;
@@ -267,7 +267,7 @@ export async function checkSteps(
         };
         for (const [index, ex] of manifest.examples.entries()) {
           if (found || asks >= INSPECT_ASKS) break;
-          const sent = index === 0 ? first : await exampleSent(dir, manifest, ex, [...named]);
+          const sent = index === 0 ? first : await exampleSent(dir, manifest, ex);
           const shown = sent.doc;
           if (index > 0) show(sent);
           const lines = shown.text.split("\n");

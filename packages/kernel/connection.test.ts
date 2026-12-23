@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  contextKey,
+  fileKey,
   type Manifest,
   type Message,
   METHOD,
@@ -577,7 +577,7 @@ describe("an autorun on the site's remote (D109 row 4, D123)", () => {
     await conn.call(METHOD.produce, produce, { why: auto });
     expect(engine.produced).toHaveLength(2);
 
-    // Nor a file beside that text that the reason does not name, with the text or with its run.
+    // Nor a file beside that text, or a run's own text, that the reason does not name.
     const beside = {
       firstLine: 0,
       codeStart: 0,
@@ -587,9 +587,9 @@ describe("an autorun on the site's remote (D109 row 4, D123)", () => {
     expect(() => conn.sync(changed("a()"), same.why, beside)).toThrow(
       expect.objectContaining(refused),
     );
-    const files = [{ name: "x", text: "F", role: "file" as const }];
-    const withFile = conn.call(METHOD.produce, { ...produce, context: files }, { why: auto });
-    await expect(withFile).rejects.toMatchObject(refused);
+    const own = [{ name: "run", text: "F", role: "document" as const }];
+    const withOwn = conn.call(METHOD.produce, { ...produce, context: own }, { why: auto });
+    await expect(withOwn).rejects.toMatchObject(refused);
     expect([engine.sent.join().includes('"F"'), engine.produced.length]).toEqual([false, 2]);
 
     // An edit goes nowhere until the reader agrees: no sync, start, call or initialize.
@@ -731,7 +731,7 @@ describe("the methods a connection takes (D133)", () => {
     });
     const named = (...files: ReturnType<typeof file>[]) => ({
       ...foreign,
-      context: files.map((f) => contextKey({ ...f, role: "file" })),
+      context: files.map(fileKey),
     });
     const opened = {
       method: "textDocument/didOpen" as const,

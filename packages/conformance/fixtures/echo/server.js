@@ -10,8 +10,9 @@ var started = fetch("data/greeting.txt").then(function (r) {
 function send(message) {
   postMessage(JSON.stringify(message));
 }
-// The files beside a document and where its code starts (docs/protocol.md §4.2, the feature
-// "documentContext"), told before its text. A line "include name" needs the file of that name.
+// The files beside a document and where its code starts and ends (docs/protocol.md §4.2, the feature
+// "documentContext"), told before its text. A line "include name" needs the file of that name, and a
+// run prints the name and length of each file and the length of the hidden text after the code.
 var contexts = {};
 function included(uri, line) {
   return ((contexts[uri] || {}).files || []).filter(function (f) { return line === "include " + f.name; })[0];
@@ -113,7 +114,7 @@ addEventListener("message", function receive(event) {
       jsonrpc: "2.0",
       id: m.id,
       result: {
-        capabilities: { textDocumentSync: 1, hoverProvider: true, completionProvider: {}, signatureHelpProvider: {}, definitionProvider: true,semanticTokensProvider: { legend: { tokenTypes: ["type"], tokenModifiers: [] }, full: true }, inlayHintProvider: true, experimental: { playground: { version: 1, outputs: OUTPUTS, features: ["files", "documentContext"] } } },
+        capabilities: { textDocumentSync: 1, hoverProvider: true, completionProvider: {}, signatureHelpProvider: {}, definitionProvider: true,semanticTokensProvider: { legend: { tokenTypes: ["type"], tokenModifiers: [] }, full: true }, inlayHintProvider: true, experimental: { playground: { version: 1, outputs: OUTPUTS, features: ["documentContext"] } } },
         serverInfo: { name: "echo" },
       },
     });
@@ -171,9 +172,10 @@ addEventListener("message", function receive(event) {
       // The context role document is for an output that keeps a session (D98): say if one came.
       (m.params.context || []).forEach(function (c) {
         if (c.role === "document") text += " [document context]";
-        // A file beside the code and the hidden text after it (docs/protocol.md §5.2, the feature "files").
-        if (c.role === "file" || c.role === "after") text += "\n[" + c.role + " " + c.name + ": " + c.text.length + "]";
       });
+      var beside = contexts[m.params.textDocument.uri] || { files: [] };
+      beside.files.forEach(function (f) { text += "\n[file " + f.name + ": " + f.text.length + "]"; });
+      if (beside.afterLength) text += "\n[after: " + beside.afterLength + "]";
       if (m.params.stdin !== undefined) text += m.params.stdin;
       if (m.params.argv !== undefined) text += m.params.argv.join(" ");
       var shown = text.split("\n").map(function (l) { return /^(image|file|formula) (.*)/.exec(l); }).filter(Boolean).map(function (m) { return SHOWN[m[1]](m[2]); });

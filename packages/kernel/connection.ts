@@ -28,8 +28,8 @@
 import type { PreloadStage } from "../data/preload.ts";
 import {
   type ContextFile,
-  contextKey,
   type DocumentContext,
+  fileKey,
   formatIssues,
   type Id,
   type Infer,
@@ -48,10 +48,10 @@ import {
 } from "../protocol/index.ts";
 import { own } from "../protocol/freeze.ts";
 import {
-  ADMITTED_ROLES,
   Admission,
   admissionKey,
   admitContext,
+  admittedKeys,
   type By,
   contextOf,
   isAutorun,
@@ -267,7 +267,7 @@ export interface Connection extends Calls, Handshake {
    * Sends this connection's document to the workers; nothing once the connection is closed.
    * `context` is what goes with the text (D179), told first to the workers that name the feature
    * `documentContext`, if it is another than they have. It is admitted with the text: a foreign
-   * document's `why` names each file (`contextKey`), and a refusal sends neither.
+   * document's `why` names each file (`fileKey`), and a refusal sends neither.
    */
   sync(message: DocumentSync, why: Why, context?: DocumentContext): void;
   /** A value kept for the engine until it stops; `close` ends it then. */
@@ -458,9 +458,9 @@ const autorunTexts = new WeakMap<object, string>();
 /** Room in a message for what is not its parameters: the method's name and the id. */
 const ENVELOPE = 256;
 
-/** The files of a document's context, as a run sends them: what admission reads. */
-const filesOf = (context: DocumentContext | undefined): ContextFile[] =>
-  (context?.files ?? []).map(({ name, text }) => ({ name, text, role: "file" }));
+/** The keys of a document's files: what admission reads. */
+const filesOf = (context: DocumentContext | undefined): string[] =>
+  (context?.files ?? []).map(fileKey);
 
 /** Foreign code runs in an engine of its own, at the default sandbox, on every page (D109 row 7, D115). */
 const ownEngine = (trust: Provenance | undefined) => trust === "foreign";
@@ -560,9 +560,8 @@ function connect(
    * `d` as it is weighed toward the remote with what is sent beside its text: a file it does not
    * name counts too, so the text is not taken for the one that was agreed to without it.
    */
-  const withSent = (d: WhyDocument, sent: readonly ContextFile[]): WhyDocument => {
+  const withSent = (d: WhyDocument, keys: readonly string[]): WhyDocument => {
     const named = contextOf(d);
-    const keys = sent.filter((file) => ADMITTED_ROLES.includes(file.role)).map(contextKey);
     return { ...d, context: [...named, ...keys.filter((key) => !named.includes(key))] };
   };
 
@@ -753,9 +752,9 @@ function connect(
       throw new TypeError(`${row.name}: no program has a canvas on this connection`);
   };
 
-  /** What a request sends beside the document. */
-  const sentBeside = (sent: unknown): readonly ContextFile[] =>
-    own(Object(sent) as { context?: ContextFile[] }).context ?? [];
+  /** The keys of what a request sends beside the document that an admission covers. */
+  const sentBeside = (sent: unknown): readonly string[] =>
+    admittedKeys(own(Object(sent) as { context?: ContextFile[] }).context ?? []);
 
   /**
    * Admits a check or a run: the composed text and, of a foreign document, the text the workers

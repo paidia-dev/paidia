@@ -193,10 +193,10 @@ describe("the router", () => {
     router.post(request(1, "initialize", {}));
     await tick();
     say(lsp, success(1, named("documentContext", "steps")));
-    say(out, success(1, named("files")));
+    say(out, success(1, named("interrupt")));
     await tick();
     // One list for the page: the outputs worker's, with what every worker that names it is told.
-    expect(heard).toEqual([success(1, named("files", "documentContext"))]);
+    expect(heard).toEqual([success(1, named("interrupt", "documentContext"))]);
     const [lateHost, late] = pair();
     const toLate = seen(late);
     const worker = { id: "late", serves: ["lsp"] as const, channel: lateHost };

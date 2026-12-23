@@ -11,8 +11,8 @@ import { type By, isReaderPress, type Why, type WhyDocument } from "../../kernel
 import { own } from "../../protocol/freeze.ts";
 import {
   type ContextFile,
-  contextKey,
   type DocumentContext,
+  fileKey,
   isFilePath,
   PlaygroundError,
 } from "../../protocol/index.ts";
@@ -475,71 +475,42 @@ export function runDocument(
   return { text, firstLine };
 }
 
-/** The worker feature that takes the files beside the code and the text after it as context (D152). */
-const FILES = "files";
-
 /**
- * What a run sends as context beside the document of the roles a foreign document's admission
- * covers (D145, D152), in order: the text it evaluates in its session (`sent`, the role
- * `document`), then, for a worker that names the feature `files`, each file and the text after the
- * code. `admitted` is their texts, which the run's `Why` names: the reader's press admits them with
- * the document, and a run that sends other text is refused.
+ * What a run evaluates beside the document that a foreign document's admission covers (D145, D152).
+ * `context` is what it sends: the text it evaluates in its session (`sent`, the role `document`).
+ * `admitted` names that text and each file its worker was told with the document (D179), for the
+ * run's `Why`: the reader's press admits them with the document, and a run that sends another text,
+ * or whose workers hold another file, is refused. So is one with a file whose name is no relative
+ * path (`isFilePath`): such a file is told to no worker, and the program would miss it unsaid.
  */
-/**
- * A file's name as a run sends it: a relative path (`isFilePath`, D96, D152). One that is absolute,
- * climbs out with `..`, holds a backslash or NUL, or is longer than 256 characters is refused, so a
- * worker that resolves it in its own directory stays there.
- */
-function fileName(name: string): string {
-  if (!isFilePath(name))
-    throw new PlaygroundError(
-      "protocol",
-      `a file beside the code has a name that is no relative path: ${JSON.stringify(name)}`,
-    );
-  return name;
-}
-
 export function runContext(
   me: Parts,
   sent: { text: string } | undefined,
 ): { context: ContextFile[]; admitted: string[] | undefined } {
-  const takes = names(me, FILES);
-  const text = sent ? [{ name: "run", text: sent.text, role: "document" as const }] : [];
-  const files = beside(me);
-  if (takes) for (const { name, role } of files) if (role === "file") fileName(name);
-  // A run evaluates the files its worker was told with the document too (D179).
-  const admitted = takesFiles(me) ? [...text, ...files] : text;
+  const files = takesFiles(me) ? beside(me) : [];
+  const bad = files.find(({ name }) => !isFilePath(name));
+  if (bad)
+    throw new PlaygroundError(
+      "protocol",
+      `a file beside the code has a name that is no relative path: ${JSON.stringify(bad.name)}`,
+    );
+  const admitted = [...(sent ? [sent.text] : []), ...files.map(fileKey)];
   return {
-    context: takes ? admitted : text,
-    admitted: admitted.length > 0 ? admitted.map(contextKey) : undefined,
+    context: sent ? [{ name: "run", text: sent.text, role: "document" }] : [],
+    admitted: admitted.length > 0 ? admitted : undefined,
   };
 }
 
-/** What goes beside the document, as a run sends it: the files, and the hidden text after the code. */
-function beside(me: Parts): ContextFile[] {
-  const parts = contributed(me);
-  const after = afterText(parts.after);
-  return [
-    ...parts.files.map((file) => ({
-      name: String(file.name),
-      text: String(file.text),
-      role: "file" as const,
-    })),
-    ...(after === undefined ? [] : [{ name: "after", text: after, role: "after" as const }]),
-  ];
-}
+/** The files beside the code, each with its path and its text. */
+const beside = (me: Parts): DocumentContext["files"] =>
+  contributed(me).files.map(({ name, text }) => ({ name: String(name), text: String(text) }));
 
-/** The same as an admission names it (`Why`): what a press admits for a check, and a sync says it sends. */
-export const besideKeys = (me: Parts): string[] => beside(me).map(contextKey);
+/** The same as an admission names them (`Why`): what a press admits for a check, and a sync says it sends. */
+export const besideKeys = (me: Parts): string[] => beside(me).map(fileKey);
 
-/** The worker feature that asks for the files with the document's text (D179). */
-const CONTEXT = "documentContext";
-
-const names = (me: Parts, feature: string): boolean =>
-  me.session.conn?.negotiated.worker.includes(feature) === true;
-
-/** Whether the worker is sent the files beside the code, with a run or with the document's text. */
-export const takesFiles = (me: Parts): boolean => names(me, FILES) || names(me, CONTEXT);
+/** Whether a worker asks for the files with the document's text, for its checks and its runs (D179). */
+export const takesFiles = (me: Parts): boolean =>
+  me.session.conn?.negotiated.worker.includes("documentContext") === true;
 
 /**
  * What goes with `text`, the document as it is about to be told (D179); none where no worker asks.
@@ -548,7 +519,7 @@ export const takesFiles = (me: Parts): boolean => names(me, FILES) || names(me, 
  * out: a run refuses it.
  */
 export function documentContext(me: Parts, text: string): DocumentContext | undefined {
-  if (!names(me, CONTEXT)) return undefined;
+  if (!takesFiles(me)) return undefined;
   const doc = composedDocument(me);
   const rest = doc.text.slice(doc.codeStart);
   const codeStart = text.endsWith(rest)
@@ -558,9 +529,7 @@ export function documentContext(me: Parts, text: string): DocumentContext | unde
     firstLine: text.slice(0, codeStart).split("\n").length - 1,
     codeStart,
     afterLength: doc.text.length - doc.codeEnd,
-    files: beside(me)
-      .filter(({ name, role }) => role === "file" && isFilePath(name))
-      .map(({ name, text }) => ({ name, text })),
+    files: beside(me).filter(({ name }) => isFilePath(name)),
   };
 }
 

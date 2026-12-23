@@ -147,7 +147,7 @@ describe.concurrent("the conformance kit", () => {
     // The kit's client names its host features, an empty list included; the session names none.
     const dir = await echo((s) =>
       s.replace(
-        'outputs: OUTPUTS, features: ["files", "documentContext"]',
+        'outputs: OUTPUTS, features: ["documentContext"]',
         'outputs: OUTPUTS, features: m.params.capabilities.experimental.playground.features ? [] : ["steps"]',
       ),
     );
@@ -185,25 +185,28 @@ describe.concurrent("the conformance kit", () => {
     // No code to check it with is said; code for a package that names no such feature fails.
     const { documentContext: _, ...bare } = options;
     expect(await of(await echo(), bare)).toMatchObject({ ok: true, message: /^skipped/ });
-    const unnamed = await echo((s) => s.replace(', "documentContext"]', "]"));
+    const unnamed = await echo((s) => s.replace('["documentContext"]', "[]"));
     expect(await of(unnamed)).toMatchObject({ ok: false });
   });
 
-  it("gives an example its files, with its document and with its runs (D179)", async () => {
-    const dir = await echo((s, source) => {
-      const [example] = source.examples;
-      Object.assign(example as object, {
-        files: [{ path: "a.echo", source: "data/greeting.txt" }],
+  it("gives an example its files, with its document (D179), and fails a package that takes none", async () => {
+    const made = (features: string) =>
+      echo((s, source) => {
+        Object.assign(source.examples[0] as object, {
+          files: [{ path: "a.echo", source: "data/greeting.txt" }],
+        });
+        return s.replace('["documentContext"]', features);
       });
-      // The document's file, then the run's.
-      return s.replace(
-        "if (m.params.stdin !== undefined) text",
-        "text += contexts[m.params.textDocument.uri].files[0].name; if (m.params.stdin !== undefined) text",
-      );
-    });
-    const printed = "hello, world\n\n[file a.echo: 7]a.echo";
-    await writeFile(join(dir, "examples", "world.out"), printed);
+    const dir = await made('["documentContext"]');
+    await writeFile(join(dir, "examples", "world.out"), "hello, world\n\n[file a.echo: 7]");
     expect(report(await checkPackage(dir, options))).toContain("ok   server:js: Run on world");
+    expect(report(await checkPackage(await made("[]"), options))).toMatch(
+      /FAIL server:js: features: an example has files, and no worker names documentContext/,
+    );
+    // The feature that a run's files were (D152) is gone, and the kit says what to write.
+    expect(report(await checkPackage(await made('["files"]'), options))).toMatch(
+      /FAIL server:js: features: names files, which is gone: name documentContext/,
+    );
   });
 
   it("gives a worker its lazy file when it fetches it, and nothing of it before (D189)", async () => {
@@ -967,11 +970,11 @@ describe.concurrent("the kit's checks of D67", () => {
       );
     });
 
-    it("fails a worker that names files and refuses a run with them (D96)", async () => {
+    it("fails a worker that names documentContext and refuses a run with files (D96)", async () => {
       const dir = await echo((s) =>
         s.replace(
           "if (m.params.stdin !== undefined) text",
-          'if ((m.params.context || []).some(function (c) { return c.role === "file"; })) return send({ jsonrpc: "2.0", id: m.id, error: { code: -32602, message: "no files" } }); if (m.params.stdin !== undefined) text',
+          'if (contexts[m.params.textDocument.uri].files.length && contexts[m.params.textDocument.uri].afterLength) return send({ jsonrpc: "2.0", id: m.id, error: { code: -32602, message: "no files" } }); if (m.params.stdin !== undefined) text',
         ),
       );
       expect(report(await checkPackage(dir, options))).toMatch(
@@ -996,7 +999,7 @@ describe.concurrent("the kit's checks of D67", () => {
 
     it("fails a features list that is not one, and counts none as fine", async () => {
       const dir = await echo((s) =>
-        s.replace('features: ["files", "documentContext"]', 'features: ["a", "a"]'),
+        s.replace('features: ["documentContext"]', 'features: ["a", "a"]'),
       );
       expect(report(await checkPackage(dir, options))).toMatch(/FAIL server:js: features/);
     });

@@ -743,30 +743,24 @@ function suffixed(by: { provenance?: "page" | "foreign" }, file: { text: string 
 }
 
 describe("hidden text after the code and files beside it (D152)", () => {
-  it("are what a run reads: the text after the code, and both as context for a worker that names `files`", async () => {
-    const { model, produced } = spokenModel({}, answers, {}, ["files"]);
+  it("are what a run reads: the text after the code in the document, the files told with it, and neither sent again", async () => {
+    const { model, heard, produced } = spokenModel({}, answers, {}, ["documentContext"]);
     // The model holds one line break, whoever wrote the part (D38).
     model.use(suffixed({ provenance: "page" }, { text: "lib()\r\nb()" }));
     await model.run("run");
-    expect(produced()[0]?.params.context).toEqual([
-      { name: "lib.toy", text: "lib()\nb()", role: "file" },
-      { name: "after", text: "check()", role: "after" },
-    ]);
+    const told = heard.find((m) => m.method === "playground/documentContext")?.params;
+    expect(told?.files).toEqual([{ name: "lib.toy", text: "lib()\nb()" }]);
+    expect(produced()[0]?.params.context).toBeUndefined();
     let host!: FeatureHost;
     model.use(third("acme.read", (given) => (host = given)));
     const doc = host.document.composed();
     expect(doc.text).toBe("a\ncheck()\n");
     expect(doc.text.slice(doc.codeStart, doc.codeEnd)).toBe("a");
-    // A worker that does not name it is sent neither: a run sees the one document.
-    const plain = spokenModel({}, answers, {});
-    plain.model.use(suffixed({ provenance: "page" }, { text: "lib()" }));
-    await plain.model.run("run");
-    expect(plain.produced()[0]?.params.context).toBeUndefined();
   });
 
   it("make the document foreign when one does not say who wrote it, and a changed file needs a new press", async () => {
     const file = { text: "lib()" };
-    const { model, produced } = spokenModel({}, answers, {}, ["files"]);
+    const { model, heard, produced } = spokenModel({}, answers, {}, ["documentContext"]);
     const notes = model.use(suffixed({}, file));
     let host!: FeatureHost;
     model.use(third("acme.read", (given) => (host = given)));
@@ -781,11 +775,9 @@ describe("hidden text after the code and files beside it (D152)", () => {
     expect(after.outputs["run"]?.error?.code).toBe("foreign-code");
     expect(produced()).toHaveLength(2);
     await model.run("run", { by: readerToken() });
-    expect(produced()[2]?.params.context?.[0]).toEqual({
-      name: "lib.toy",
-      text: "evil()",
-      role: "file",
-    });
+    expect(produced()).toHaveLength(3);
+    const told = heard.filter((m) => m.method === "playground/documentContext");
+    expect(told.map((m) => m.params.files[0].text)).toEqual(["lib()", "evil()"]);
   });
 
   it("a page document with a foreign `after` part, or a foreign file, refuses a host's run until the reader's press", async () => {
@@ -793,7 +785,7 @@ describe("hidden text after the code and files beside it (D152)", () => {
       { after: [{ name: "n", code: "evil()", provenance: "foreign" as const }] },
       { files: [{ name: "f.toy", text: "evil()", provenance: "foreign" as const }] },
     ]) {
-      const { model, produced } = spokenModel({}, answers, {}, ["files"]);
+      const { model, produced } = spokenModel({}, answers, {}, ["documentContext"]);
       await model.run("run", { by: "host" });
       expect(produced()).toHaveLength(1);
       model.use(third("acme.f", (host) => host.document.contribute(() => part)));
@@ -839,7 +831,7 @@ describe("hidden text after the code and files beside it (D152)", () => {
 
   it("refuse a run whose file has a name that is no relative path", async () => {
     for (const name of ["/etc/passwd", "../up", "a/../../up", "a\\b", "nul\0", "C:x", ""]) {
-      const { model, produced } = spokenModel({}, answers, {}, ["files"]);
+      const { model, produced } = spokenModel({}, answers, {}, ["documentContext"]);
       model.use(
         third("acme.f", (host) =>
           host.document.contribute(() => ({ files: [{ name, text: "x", provenance: "page" }] })),
@@ -849,7 +841,7 @@ describe("hidden text after the code and files beside it (D152)", () => {
       expect(JSON.stringify(result), name).toContain("protocol");
       expect(produced(), name).toHaveLength(0);
     }
-    const { model, produced } = spokenModel({}, answers, {}, ["files"]);
+    const { model, produced } = spokenModel({}, answers, {}, ["documentContext"]);
     model.use(
       third("acme.f", (host) =>
         host.document.contribute(() => ({
@@ -910,14 +902,6 @@ describe("the files beside the code, told with the document (D179)", () => {
     const file = { text: "lib()" };
     const { model, heard } = spokenModel({ setup: "s()\n" }, answers, {}, ["documentContext"]);
     const notes = model.use(suffixed({ provenance: "page" }, file));
-    // A run refuses this name; the language server is told the others (a worker that takes no files is sent none).
-    model.use(
-      third("acme.bad", (host) =>
-        host.document.contribute(() => ({
-          files: [{ name: "../x", text: "", provenance: "page" }],
-        })),
-      ),
-    );
     const news = looks(heard);
     await model.run("run");
     expect(news()).toEqual([
@@ -949,7 +933,7 @@ describe("the files beside the code, told with the document (D179)", () => {
     });
     expect(news()).toEqual([]);
     // A worker that does not ask hears the text alone, and nothing of a changed file.
-    const plain = spokenModel({}, answers, {}, ["files"]);
+    const plain = spokenModel({}, answers, {}, ["interrupt"]);
     const others = plain.model.use(suffixed({ provenance: "page" }, file));
     await plain.model.run("run");
     file.text = "lib(3)";
