@@ -29,7 +29,9 @@
  *     notes do not expect fails the build. Off by default: notes hide code a run evaluates.
  *   - `precompute` (D41): each `<paidia-playground precompute>` (a fence with `precompute` in its
  *     meta, every fence with `precompute: "all"`, or an element written so) gets its outputs;
- *     `precompute: false` skips the step.
+ *     `precompute: false` skips the step;
+ *   - every playground is run, as a reader's Run would, and one that fails, or does not show what
+ *     its fence says, fails the build; `runs: false` skips the step.
  * - Sandbox (D105): `sandbox: { network, renderers, autorun, markup }` says what the site
  *   expects of the directory, which was built for the same values (`mkPlaygrounds { sandbox }`,
  *   or the flags of `paidia site`); a difference fails the setup, and so does any other key.
@@ -102,6 +104,11 @@ export interface Options {
    * D96).
    */
   notes?: boolean;
+  /**
+   * Run every playground of the built pages, and fail the build where one ends with an error or
+   * does not show what its fence says (default true; docs/fences.md "Words for the build", D195).
+   */
+  runs?: boolean;
   /**
    * Write the element's script tag before a page's first playground fence (default true). `false`
    * for a site whose own bundle loads the elements (packages/markdown/fences.ts, docs/fences.md).
@@ -199,6 +206,7 @@ export default function paidia(options: Options) {
         const only: PagesStep[] = [
           ...(options.notes === true ? ["notes" as const] : []),
           ...(options.precompute === false ? [] : ["outputs" as const]),
+          ...(options.runs === false ? [] : ["runs" as const]),
         ];
         if (only.length > 0) {
           const done = await buildPages(site, {
@@ -206,9 +214,9 @@ export default function paidia(options: Options) {
             only,
             ...(logger ? { warn: (m: string) => logger.warn(m) } : {}),
           });
-          if (done.pages > 0)
+          if (done.pages + done.runs > 0)
             logger?.info(
-              `playgrounds with notes answered: ${done.notes}, with outputs: ${done.outputs}`,
+              `playgrounds with notes answered: ${done.notes}, with outputs: ${done.outputs}, run: ${done.runs}`,
             );
         }
         const host = options.host ?? "cloudflare";

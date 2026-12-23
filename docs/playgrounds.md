@@ -209,8 +209,11 @@ runs. The playgrounds of a session are computed together (D176):
   the later ones of the session without results, since they would rest on it. A playground the build
   cannot read is a failure too: one that names no language, say, or writes a character by name other
   than `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;` and `&nbsp;`. An error the program
-  itself shows is written as that playground's result. Leave a playground that is meant to fail out
-  of the session (`depends-on` without `session` still gives it what it needs).
+  itself shows is written as that playground's result. A playground that is meant to fail says so
+  with `data-build="fails"` (a fence's word `fails`), and the session goes on after it.
+- **The build runs the others too,** to find a broken one ([building.md](building.md#a-built-sites-pages)):
+  with the step `runs` all playgrounds of the session run, not only up to the last marked one, and a
+  failure fails the build.
 - **The language** needs an output that Run runs and that declares `session`
   ([guide.md](guide.md)). Without one the build says so, and each playground runs alone.
 
@@ -264,7 +267,9 @@ In Solid, the same are `<Playground setup="…" prelude="…" context={[{ name: 
 role: "tests" }]}>`. A site's own cells and exercises are checked against a built package in its
 build with `lib.checkExercises` or `paidia exercises <package> <dir> [--mode gaps]`
 ([guide.md](guide.md#checking-a-sites-cells-and-exercises)). It runs the solution, so write the same
-text in the page: a solution that passes there passes for the reader.
+text in the page: a solution that passes there passes for the reader. `paidia pages` runs the exercises
+that are in the pages themselves: the code the reader starts from must run, or its fence says `fails`, and
+the solution must pass every hidden test ([building.md](building.md#a-built-sites-pages)).
 
 ## Input
 

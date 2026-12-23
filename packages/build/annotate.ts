@@ -260,7 +260,7 @@ export class Annotator {
 /**
  * The page with each `<paidia-playground notes>` answered, through `answer(language, parts, notes,
  * uses)`: an `Annotator`'s, or a test's. `uses` are the cells its `depends-on` names, in
- * dependency order (D92), as `precomputePage` gives them. An element whose notes all have answers
+ * dependency order (D92), as `runPage` gives them. An element whose notes all have answers
  * stays as it is, and so does one that cannot be read, whose dependencies cannot be ordered, or for
  * which `answer` rejects: `hears` is told why.
  */

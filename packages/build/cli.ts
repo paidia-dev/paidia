@@ -761,15 +761,15 @@ const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? on
 const PAGES = command({
   name: "pages",
   summary:
-    "Finishes the playgrounds of a built site's pages: answers their notes and computes their outputs.",
+    "Finishes the playgrounds of a built site's pages: answers their notes, computes their outputs, and runs each one, so that a broken one fails the build.",
   args: ["<site-dir> <playgrounds-dir>"],
   details:
-    "Run it once, on the pages a site generator has just written. Its steps, in this order, over every `.html` file:\n\n- `notes`: the notes in the code of each `<paidia-playground notes>` are answered by its package (docs/fences.md, \"Notes\"). An error the notes do not expect, a note with no answer, and files beside the code with a package whose workers do not name `files` fail the command.\n- `outputs`: each `<paidia-playground precompute>` gets its outputs. An output that fails or takes too long is said on standard error and left out. The playgrounds of one `session` on a page run in one environment, in the page's order; at the first that fails the later ones are left out (docs/playgrounds.md, D176). A playground that has outputs keeps them.\n\nEach package's workers start once for all of it. The command fails after it read every page, with a line for each problem that names the page and the playground, and then it has changed no file. A playground whose package is missing, or whose workers do not start here, is left as it is; standard error says how many, and why.",
+    'Run it once, on the pages a site generator has just written. Its steps, in this order, over every `.html` file:\n\n- `notes`: the notes in the code of each `<paidia-playground notes>` are answered by its package (docs/fences.md, "Notes"). An error the notes do not expect, a note with no answer, and files beside the code with a package whose workers do not name `files` fail the command.\n- `outputs`: each `<paidia-playground precompute>` gets its outputs. An output that fails or takes too long is said on standard error and left out. The playgrounds of one `session` on a page run in one environment, in the page\'s order; at the first that fails the later ones are left out (docs/playgrounds.md, D176). A playground that has outputs keeps them.\n- `runs`: every playground is run, as a press of Run would, and one that ends with an error fails the command, with its line. `fails`, `untested` and an `expected` fence say otherwise (docs/fences.md, "Words for the build").\n\nEach package\'s workers start once for all of it. The command fails after it read every page, with a line for each problem that names the page and the playground, and then it has changed no file. A playground whose package is missing, or whose workers do not start here, is left as it is; standard error says how many, and why.',
   options: {
     only: {
       type: "string",
       value: "<step>,…",
-      description: "Do only these steps, of `notes` and `outputs`.",
+      description: "Do only these steps, of `notes`, `outputs` and `runs`.",
     },
     ...REMOTE_OPTIONS,
     remote: {
@@ -827,9 +827,13 @@ const PAGES = command({
         ...(diagnosticsMs === undefined ? {} : { diagnosticsMs }),
         ...(remote ? { remote } : {}),
       });
-      io.out(
-        `${count(done.pages, "page")} written: notes answered in ${count(done.notes, "playground")}, outputs in ${count(done.outputs, "playground")}`,
-      );
+      const did: Record<(typeof PAGES_STEPS)[number], string> = {
+        notes: `notes answered in ${count(done.notes, "playground")}`,
+        outputs: `outputs in ${count(done.outputs, "playground")}`,
+        runs: `${count(done.runs, "playground")} run${done.untested > 0 ? `, ${done.untested} not (\`untested\`)` : ""}`,
+      };
+      const steps = PAGES_STEPS.filter((step) => only?.includes(step) ?? true);
+      io.out(`${count(done.pages, "page")} written: ${steps.map((step) => did[step]).join(", ")}`);
       return 0;
     });
   },

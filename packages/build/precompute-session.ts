@@ -4,11 +4,13 @@
  * package's worker, in document order, as a reader who presses Run on each in turn runs them:
  *
  * - the ones before a marked one run too, marked or not, but only their outputs that keep the
- *   session: nothing else of a run is there for the next. The ones after the last marked one do not;
+ *   session: nothing else of a run is there for the next. The ones after the last marked one do not. With
+ *   the step `runs` (D195) all are asked for, but the `untested` ones, which run only if another
+ *   builds on them;
  * - a cell of the session that one builds on (`depends-on`, D92) has run there, first if it comes
  *   later in the page, so the run's own text leaves it out (the context role `document`, D145);
- * - at the first that fails the session ends, and `hears` is told which and why. What would come
- *   after it is left out: a result that rests on a run that failed is no result;
+ * - at the first that fails, and is not meant to, the session ends, and `hears` is told which and
+ *   why. What would come after it is left out: a result that rests on a run that failed is no result;
  * - Run on the page runs only what `depends-on` names first, so `hears` is also told of each marked
  *   cell that others ran before which it does not name, and what to add.
  *
@@ -20,13 +22,10 @@
  */
 import type { PackageClient } from "../conformance/index.ts";
 import { SESSION_NAME } from "../data/attributes.ts";
-import type { OutputSnapshot } from "../data/snapshot.ts";
-import { itemsToText } from "../protocol/items-text.ts";
-import { type Item, keepsSession, METHODS } from "../protocol/index.ts";
+import { keepsSession, METHODS } from "../protocol/index.ts";
 import {
   type Entry,
   type Hears,
-  hearing,
   inOrder,
   NoWorkers,
   PageError,
@@ -34,6 +33,7 @@ import {
 } from "./packages.ts";
 import { asUsed, type Chain, type ElementParts, type PagePlayground, type Used } from "./page.ts";
 import type { PageRunner, Ran } from "./precompute.ts";
+import type { Want } from "./runs.ts";
 
 /** A playground of a page that names a session, for `Precomputer.session`. */
 export interface SessionCell {
@@ -51,12 +51,19 @@ export interface SessionCell {
   uses: readonly (number | Used)[];
   /** Why it cannot run (it cannot be read, what it builds on cannot be ordered): it fails when its turn comes. */
   failure?: string;
-  /** Its outputs are wanted. The others run for the cells after them. */
-  wanted: boolean;
+  /** What it runs for; undefined: for the cells after it. */
+  want: Want | undefined;
+  /** It is meant to fail (`data-build`): the session goes on after its error. */
+  fails: boolean;
+  /** It is not run, unless a cell builds on it. */
+  untested: boolean;
 }
 
-/** What each cell of a session shows, by its index in the list; none for one that is left out. */
-export type SessionOutputs = (readonly OutputSnapshot[] | undefined)[];
+/**
+ * The run of each cell of a session, by its index in the list: none for one that is left out, and
+ * `alone` for one whose package keeps no session.
+ */
+export type SessionRuns = (Ran | "alone" | undefined)[];
 
 /** How a playground's outputs that keep a session run in it. */
 export interface InSession {
@@ -68,6 +75,8 @@ export interface InSession {
   ran: boolean;
   /** Only the outputs that keep the session: nobody wants this playground's own. */
   only: boolean;
+  /** It is meant to fail. */
+  fails: boolean;
 }
 
 /** What the session's cells run through. */
@@ -78,24 +87,21 @@ export interface SessionHost {
     pkg: PackageClient,
     parts: ElementParts,
     uses: readonly ElementParts[],
+    want: Want,
     inSession: InSession,
   ): Promise<Ran>;
-  /** The run of a playground that shares nothing. */
-  alone: PageRunner["run"];
 }
 
-/** One run of a session: a cell of the list, and whether its outputs are written. */
+/** One run of a session: a cell of the list, and what for. */
 interface Run {
   cell: number;
-  write: boolean;
+  want: Want | undefined;
 }
 
 /** What a session's runs gave: by cell, and the cell that ended it (`wrong`: it cannot run as written). */
 interface Result {
-  outputs: ReadonlyMap<number, readonly OutputSnapshot[]>;
-  /** What did not end though the session goes on: an output that keeps none. */
-  cut: readonly { cell: number; why: string }[];
-  failed?: { cell: number; why: string; wrong: boolean };
+  ran: ReadonlyMap<number, Ran>;
+  failed?: { cell: number; why: string; wrong: boolean; trace?: string | undefined };
 }
 
 /** An item of a list by an index of the same list. */
@@ -103,31 +109,25 @@ const at = <T>(list: readonly T[], index: number): T => list[index] as T;
 
 const named = (cells: readonly { name: string }[]): string => cells.map((c) => c.name).join(", ");
 
-/** Why a run ended with an error: the last line of what it shows, where most languages say it. */
-export function errorOf(output: string, items: Item[]): string {
-  const line = itemsToText(items).trimEnd().split("\n").at(-1)?.trim() ?? "";
-  const said = line.length > 200 ? `${line.slice(0, 200)}…` : line;
-  return `${output} ended with an error${said ? `: ${said}` : ""}`;
-}
-
 /**
  * The runs of the cells `members` of a session, in order, up to the last one wanted: each in its
- * turn, after the members it builds on that have not run yet.
+ * turn, after the members it builds on that have not run yet. An `untested` one runs only so.
  */
 function runsOf(cells: readonly SessionCell[], members: readonly number[]): Run[] {
-  const last = members.findLast((i) => at(cells, i).wanted) ?? -1;
+  const last = members.findLast((i) => at(cells, i).want) ?? -1;
   const ran = new Set<number>();
   const runs: Run[] = [];
   for (const i of members) {
     if (i > last) break;
     const cell = at(cells, i);
+    if (cell.untested) continue;
     for (const used of cell.uses)
       if (typeof used === "number" && !ran.has(used) && members.includes(used)) {
         ran.add(used);
-        runs.push({ cell: used, write: false });
+        runs.push({ cell: used, want: undefined });
       }
     ran.add(i);
-    runs.push({ cell: i, write: cell.wanted });
+    runs.push({ cell: i, want: cell.want });
   }
   return runs;
 }
@@ -142,7 +142,7 @@ function runsOf(cells: readonly SessionCell[], members: readonly number[]): Run[
 function unnamed(
   cells: readonly SessionCell[],
   runs: readonly Run[],
-  outputs: Result["outputs"],
+  ran: Result["ran"],
 ): string | undefined {
   const names = cells.map(({ uses }) => uses.filter((used) => typeof used === "number"));
   const reach = (i: number, reached = new Set<number>()): Set<number> => {
@@ -154,8 +154,8 @@ function unnamed(
   };
   const before = new Set<number>();
   const found: string[] = [];
-  for (const { cell: i, write } of runs) {
-    if (write && outputs.has(i)) {
+  for (const { cell: i, want } of runs) {
+    if (want?.write && ran.has(i)) {
       const reached = reach(i);
       const added: number[] = [];
       for (const j of [...before].reverse())
@@ -190,45 +190,33 @@ export class Sessions {
     name: string,
     cells: readonly SessionCell[],
     hears: Partial<Hears>,
-  ): Promise<SessionOutputs> {
+  ): Promise<SessionRuns> {
     const { packages } = this.#host;
-    const shown: SessionOutputs = cells.map(() => undefined);
+    const all: SessionRuns = cells.map(() => undefined);
     // By package: an alias is its package, as the page counts the playgrounds of a session.
     const entries = await Promise.all(
       cells.map(({ language }) => (language === undefined ? undefined : packages.find(language))),
     );
     const groups = new Map<string, Entry>();
-    for (const [i, { name: cell, language, failure, wanted }] of cells.entries()) {
+    for (const [i, { language, want }] of cells.entries()) {
       const entry = entries[i];
       if (entry) groups.set(entry.id, entry);
-      else if (wanted && language !== undefined)
-        await hearing(cell, hears, () => packages.entry(language));
-      else if (wanted && !entries.some(Boolean)) hears.warn?.(`${cell}: ${failure}`);
+      // Its language has no package, or it names none and no other cell does: it says so alone.
+      else if (want && (language !== undefined || !entries.some(Boolean))) all[i] = "alone";
     }
     await inOrder([...groups.values()], hears, async (entry, own): Promise<void> => {
       // A cell that names no language may be of any package: it ends every session it is in.
       const members = cells.flatMap((c, i) =>
         c.language === undefined || entries[i]?.id === entry.id ? [i] : [],
       );
-      const wanted = members.filter((i) => at(cells, i).wanted);
+      const wanted = members.filter((i) => at(cells, i).want);
       if (wanted.length === 0) return;
       const { outputs: declared } = await packages.manifest(entry);
       if (!declared.some((o) => o.triggers.includes("run") && keepsSession(o))) {
         own.warn(
           `session "${name}": no output of ${entry.id} that Run runs keeps a session, so each playground runs alone, here and on the page: ${named(wanted.map((i) => at(cells, i)))}`,
         );
-        await inOrder(wanted, own, async (i, its): Promise<void> => {
-          const cell = at(cells, i);
-          const { language, parts, failure } = cell;
-          if (failure !== undefined || language === undefined)
-            return its.warn(`${cell.name}: ${failure}`);
-          const ran = await hearing(cell.name, its, () =>
-            this.#host.alone(language, parts, usedBy(cells, cell)),
-          );
-          for (const { why } of [{ why: ran?.failed }, ...(ran?.ended ?? [])])
-            if (why !== undefined) its.warn(`${cell.name}: ${why}`);
-          shown[i] = ran?.outputs;
-        });
+        for (const i of wanted) all[i] = "alone";
         return;
       }
       const runs = runsOf(cells, members);
@@ -240,10 +228,9 @@ export class Sessions {
         for (const i of wanted) own.leave(at(cells, i).name, error.message);
         return;
       }
-      const { outputs, cut, failed } = result;
-      for (const { cell, why } of cut) own.warn(`${at(cells, cell).name}: ${why}`);
-      for (const [i, snapshots] of outputs) shown[i] = snapshots;
-      const add = unnamed(cells, runs, outputs);
+      const { ran, failed } = result;
+      for (const [i, one] of ran) all[i] = one;
+      const add = unnamed(cells, runs, ran);
       if (add !== undefined)
         own.warn(
           `session "${name}": Run on the page runs only the cells that depends-on names, so a reader can get other results than the ones written here. Add all of these to depends-on: ${add}`,
@@ -251,12 +238,15 @@ export class Sessions {
       if (!failed) return;
       const cell = at(cells, failed.cell).name;
       if (failed.wrong) return own.fail(`${cell}: ${failed.why}`);
-      const left = wanted.filter((i) => !outputs.has(i)).map((i) => at(cells, i));
-      own.warn(
-        `${cell} failed in the session "${name}": ${failed.why}${left.length > 0 ? ` (left without outputs: ${named(left)})` : ""}`,
+      const left = wanted.filter((i) => !ran.has(i)).map((i) => at(cells, i));
+      const checked = wanted.some((i) => at(cells, i).want?.check);
+      const without = checked ? "not run" : "left without outputs";
+      const trace = checked ? (failed.trace ?? "") : "";
+      own[checked ? "fail" : "warn"](
+        `${cell} failed in the session "${name}": ${failed.why}${left.length > 0 ? ` (${without}: ${named(left)})` : ""}${trace}`,
       );
     });
-    return shown;
+    return all;
   }
 
   /** The session's runs, or what the same runs gave before. */
@@ -264,8 +254,8 @@ export class Sessions {
     const key = JSON.stringify([
       entry.id,
       runs.map((run) => {
-        const { parts, uses, failure } = at(cells, run.cell);
-        return [run, parts, uses, failure];
+        const { parts, uses, failure, fails } = at(cells, run.cell);
+        return [run, parts, uses, failure, fails];
       }),
     ]);
     let done = this.#done.get(key);
@@ -290,16 +280,14 @@ export class Sessions {
     const session = `build:${++this.#opened}`;
     // A restart between two runs ends the environment, and no run's error tells of it.
     const { restarts } = pkg;
-    const outputs = new Map<number, readonly OutputSnapshot[]>();
-    const cut: { cell: number; why: string }[] = [];
+    const all = new Map<number, Ran>();
     let spent = false;
     try {
-      for (const { cell: i, write } of runs) {
+      for (const { cell: i, want } of runs) {
         const cell = at(cells, i);
-        const failed = (why: string, wrong = false): Result => ({
-          outputs,
-          cut,
-          failed: { cell: i, why, wrong },
+        const failed = (why: string, wrong = false, trace?: string): Result => ({
+          ran: all,
+          failed: { cell: i, why, wrong, trace },
         });
         if (cell.failure !== undefined) return failed(cell.failure);
         const uses = usedBy(cells, cell);
@@ -315,19 +303,19 @@ export class Sessions {
             pkg,
             cell.parts,
             uses.map((u) => u.parts),
+            want ?? {},
             {
               session,
               left: cell.uses.flatMap((u) => (typeof u === "number" ? [] : [u.parts])),
               ran: cell.uses.some((u) => typeof u === "number"),
-              only: !write,
+              only: !want,
+              fails: cell.fails,
             },
           );
         } catch (error) {
           if (!(error instanceof PageError)) throw error;
           return failed(error.message, true);
         }
-        for (const { why } of ran.ended)
-          if (why !== undefined && why !== ran.failed) cut.push({ cell: i, why });
         if (ran.spent) {
           // The environment is gone with the workers.
           spent = true;
@@ -336,14 +324,14 @@ export class Sessions {
         }
         // The environment ended in this run or before it: what the run shows is not the session's.
         const ended = pkg.restarts !== restarts;
-        if (write && !ended) outputs.set(i, ran.outputs);
+        if (want && !ended) all.set(i, ran.failed === undefined ? ran : { ...ran, told: true });
         const why = [
           ...(ran.failed === undefined ? [] : [ran.failed]),
           ...(ended ? ["the package's workers stopped and started again"] : []),
         ];
-        if (why.length > 0) return failed(why.join("; "));
+        if (why.length > 0) return failed(why.join("; "), false, ran.trace);
       }
-      return { outputs, cut };
+      return { ran: all };
     } finally {
       // The worker forgets the session.
       if (!spent) pkg.notify(METHODS.release, { refs: [], sessions: [session] });
@@ -359,10 +347,6 @@ const usedBy = (cells: readonly SessionCell[], cell: SessionCell): Used[] =>
     return asUsed(language, parts);
   });
 
-/** Whether a playground's outputs are to be written: it is marked and has none yet. */
-export const isWanted = ({ attributes, template }: PagePlayground): boolean =>
-  attributes.has("precompute") && template("outputs") === undefined;
-
 /** The name of the session a playground runs in, if its attribute is one: the element drops another. */
 export function sessionOf({ attributes }: PagePlayground): string | undefined {
   const name = attributes.get("session");
@@ -370,25 +354,27 @@ export function sessionOf({ attributes }: PagePlayground): string | undefined {
 }
 
 /**
- * The outputs of the page's playgrounds that run in a session: each session with one whose outputs
- * are wanted runs once, through `runner.session`. One that is left out has none.
+ * The runs of the page's playgrounds that name a session: each session with one that is wanted runs
+ * once, through `runner.session`. One with no run was told of; `alone` is one that shares nothing.
  */
 export async function pageSessions(
   page: readonly PagePlayground[],
+  wants: ReadonlyMap<PagePlayground, Want>,
   chainOf: (playground: PagePlayground) => Chain,
   runner: Pick<PageRunner, "session">,
   hears: Partial<Hears>,
-): Promise<Map<PagePlayground, readonly OutputSnapshot[]>> {
-  const shown = new Map<PagePlayground, readonly OutputSnapshot[]>();
+): Promise<Map<PagePlayground, Ran | "alone" | undefined>> {
+  const all = new Map<PagePlayground, Ran | "alone" | undefined>();
   const sessions = new Map<string, { name: string; cells: PagePlayground[] }>();
   for (const playground of page) {
     const name = sessionOf(playground);
     if (name === undefined) {
       const given = playground.attributes.get("session");
-      if (given && isWanted(playground))
+      if (given && wants.has(playground))
         hears.warn?.(
           `${playground.name}: ${JSON.stringify(given)} is no name of a session (letters, digits, ".", "_" and "-", at most 64, a letter or digit first): it runs without one`,
         );
+      all.set(playground, "alone");
       continue;
     }
     const key = [playground.tree, playground.attributes.get("scope") ?? "", name].join("\0");
@@ -397,16 +383,18 @@ export async function pageSessions(
     session.cells.push(playground);
   }
   await inOrder([...sessions.values()], hears, async ({ name, cells }, own) => {
-    if (!cells.some(isWanted)) return;
+    if (!cells.some((cell) => wants.has(cell))) return;
     const given = cells.map((cell): SessionCell => {
-      const { id, language, parts } = cell;
+      const { id, language, parts, build } = cell;
       const chain = chainOf(cell);
       return {
         name: cell.name,
         ...(id === undefined ? {} : { id }),
         language,
         parts,
-        wanted: isWanted(cell),
+        want: wants.get(cell),
+        fails: build.fails,
+        untested: build.untested,
         ...("failure" in chain
           ? { uses: [], failure: chain.failure }
           : {
@@ -417,11 +405,8 @@ export async function pageSessions(
             }),
       };
     });
-    const outputs = await runner.session(name, given, own);
-    for (const [i, cell] of cells.entries()) {
-      const snapshots = outputs[i];
-      if (snapshots && snapshots.length > 0) shown.set(cell, snapshots);
-    }
+    const runs = await runner.session(name, given, own);
+    for (const [i, cell] of cells.entries()) all.set(cell, runs[i]);
   });
-  return shown;
+  return all;
 }

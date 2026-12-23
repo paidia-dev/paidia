@@ -9,7 +9,7 @@ import { assemble, type ManifestSource } from "./assemble.ts";
 import { run } from "./cli.ts";
 import { echoDirectory, echoEngines, echoPackage } from "./fixtures.ts";
 import { buildPages, type PagesOptions } from "./pages.ts";
-import { precomputePage } from "./precompute.ts";
+import { runPage } from "./precompute.ts";
 
 /** A playgrounds directory with the echo fixture as its one package. */
 async function playgrounds(
@@ -53,7 +53,7 @@ const shows = (data: string): OutputSnapshot => ({
 describe("outputs computed at build time", () => {
   it("fill only marked elements, with their dedented code", async () => {
     const seen: string[] = [];
-    const page = await precomputePage(
+    const page = await runPage(
       [
         '<paidia-playground language="echo" precompute>\n  echo "a"\n    b\n</paidia-playground>',
         '<paidia-playground language="echo">echo "skip"</paidia-playground>',
@@ -88,7 +88,7 @@ describe("outputs computed at build time", () => {
       '<paidia-playground id="x" language="echo" depends-on="y" precompute>X</paidia-playground>',
       '<paidia-playground id="y" language="echo" depends-on="x">Y</paidia-playground>',
     ].join("\n");
-    const out = await precomputePage(
+    const out = await runPage(
       page,
       {
         run: async (_language, parts, uses) => {
@@ -126,7 +126,7 @@ describe("outputs computed at build time", () => {
         timeoutMs: 10_000,
         warn: (m) => warnings.push(m),
       });
-      expect(done).toEqual({ pages: 1, notes: 0, outputs: 1 });
+      expect(done).toMatchObject({ pages: 1, notes: 0, outputs: 1 });
       expect(warnings).toEqual([
         "1 playground is left out: the playgrounds have no package for missing",
       ]);
@@ -203,7 +203,7 @@ describe("outputs computed at build time", () => {
     const done = await precompute(dir, "--engines", engines);
     expect(done).toMatchObject({
       exit: 0,
-      said: "1 page written: notes answered in 0 playgrounds, outputs in 1 playground",
+      said: "1 page written: outputs in 1 playground",
     });
     expect(done.html).toContain("data-outputs");
     // A run never answered: the default would wait for 60 s.

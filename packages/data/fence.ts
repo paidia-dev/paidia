@@ -35,9 +35,18 @@ export type Marker =
 /**
  * The roles of a fence that is not a playground itself: its text goes to the next one of its
  * language. The first four are parts of the program or its input (D49, D152); `hint` and `solution`
- * are the page's words to the reader, never part of the program (D172).
+ * are the page's words to the reader, never part of the program (D172); `expected` is what the
+ * program shows, which the site's build holds it to and takes out of the page (D195).
  */
-export const FENCE_ROLES = ["prelude", "setup", "tests", "stdin", "hint", "solution"] as const;
+export const FENCE_ROLES = [
+  "prelude",
+  "setup",
+  "tests",
+  "stdin",
+  "hint",
+  "solution",
+  "expected",
+] as const;
 export type FenceRole = (typeof FENCE_ROLES)[number];
 
 /** A fence's meta, read. */
@@ -64,7 +73,7 @@ export interface Fence {
   /** Every `name=value` that is not a marker (`id`, `title`, `lang`, …): names as written, last one wins. */
   attributes: Record<string, string>;
   markers: Marker[];
-  /** Other bare words, in order, once each. */
+  /** Other bare words, in order, once each: `fails` and `untested` are the build's (D195). */
   flags: string[];
 }
 

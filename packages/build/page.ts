@@ -8,6 +8,8 @@
  * - **Language**: the attribute `language`, else the class `language-x` of that `<pre>`.
  * - **Beside the code**: `data-setup`, `data-prelude`, `data-tests` and `data-stdin` templates,
  *   `argv`, and with the attribute `notes` the `data-after` and `data-file` ones (D96).
+ * - **For the build alone** (D195): the attribute `data-build` and `<template data-expected>`, which
+ *   `paidia pages` takes out of the page.
  *
  * What is no element of the page is not read: a comment, the text of a `<script>`, `<style>`,
  * `<noscript>` and the like. A `<template>` holds a page of its own, whose ids and sessions are its
@@ -73,6 +75,30 @@ export interface PagePlayground {
   /** Where its content starts and ends in the HTML. */
   from: number;
   to: number;
+  /** What the page's author says of its run in the build. */
+  build: BuildWords;
+}
+
+/** A place in the HTML. */
+export interface Span {
+  from: number;
+  to: number;
+}
+
+/** What a playground says to the build alone: a fence's words, or the attributes of a page written by hand. */
+export interface BuildWords {
+  /** `data-build="untested"`: it is not run. */
+  untested: boolean;
+  /** `data-build="fails"`: its code is meant to fail. */
+  fails: boolean;
+  /** Another value of `data-build`, which is a mistake. */
+  unknown?: string;
+  /** `<template data-expected>`: the text its run shows. */
+  expected?: string;
+  /** `<template data-solution>`, which the reader may ask for (D172): it runs too. */
+  solution?: string;
+  /** Where the words are in the HTML, in order. */
+  places: Span[];
 }
 
 /** Text with its character references read, and the first one of a name not in `ENTITIES`. */
@@ -81,12 +107,17 @@ interface Text {
   unknown?: string;
 }
 
-interface ElementNode {
+interface ElementNode extends Span {
   tag: string;
-  attributes: ReadonlyMap<string, Text>;
+  attributes: ReadonlyMap<string, Attribute>;
   children: (ElementNode | Text)[];
-  from: number;
-  to: number;
+  /** The whole element, with its tags; `from` and `to` are its content's. */
+  outer: Span;
+}
+
+/** An attribute's value, and where it is written, with the space before it. */
+interface Attribute extends Text {
+  place: Span;
 }
 
 const ENTITIES: Record<string, string> = {
@@ -147,6 +178,7 @@ function parse(html: string): ElementNode {
     children: [],
     from: 0,
     to: html.length,
+    outer: { from: 0, to: html.length },
   };
   const open = [root];
   const top = () => open[open.length - 1] as ElementNode;
@@ -171,7 +203,11 @@ function parse(html: string): ElementNode {
       // The innermost open element of the name; what a `<template>` holds closes nothing outside it.
       let i = open.length - 1;
       while (i > 0 && open[i]?.tag !== tag && open[i]?.tag !== "template") i--;
-      if (i > 0 && open[i]?.tag === tag) for (const node of open.splice(i)) node.to = next;
+      if (i > 0 && open[i]?.tag === tag)
+        for (const [n, node] of open.splice(i).entries()) {
+          node.to = next;
+          node.outer.to = n === 0 ? at : next;
+        }
       continue;
     }
     const start = take(START);
@@ -181,18 +217,21 @@ function parse(html: string): ElementNode {
       continue;
     }
     const tag = (start[1] as string).toLowerCase();
-    const attributes = new Map<string, Text>();
+    const attributes = new Map<string, Attribute>();
     for (let a = take(ATTRIBUTE); a; a = take(ATTRIBUTE)) {
       const name = (a[1] as string).toLowerCase();
-      if (!attributes.has(name)) attributes.set(name, decode(a[2] ?? a[3] ?? a[4] ?? ""));
+      const place = { from: a.index, to: at };
+      if (!attributes.has(name))
+        attributes.set(name, { ...decode(a[2] ?? a[3] ?? a[4] ?? ""), place });
     }
     // A tag the page ends in the middle of is no tag.
     if (!take(CLOSE)) break;
     const closed = html[at - 2] === "/" && open.some((n) => n.tag === "svg" || n.tag === "math");
     if (SKIPS_BREAK.has(tag)) take(/\r?\n/y);
-    const node: ElementNode = { tag, attributes, children: [], from: at, to: html.length };
+    const outer = { from: next, to: html.length };
+    const node: ElementNode = { tag, attributes, children: [], from: at, to: html.length, outer };
     top().children.push(node);
-    if (closed || VOID.has(tag)) node.to = at;
+    if (closed || VOID.has(tag)) node.to = outer.to = at;
     else if (RAW.has(tag)) {
       const close = new RegExp(`</${tag}(?=[\\s/>])`, "gi");
       close.lastIndex = at;
@@ -201,6 +240,7 @@ function parse(html: string): ElementNode {
       node.children.push(REFERENCES.has(tag) ? decode(held) : { text: lines(held) });
       at = node.to;
       take(END);
+      outer.to = at;
     } else open.push(node);
   }
   return root;
@@ -283,6 +323,10 @@ function playground(host: ElementNode, number: number, tree: number): PagePlaygr
   const tests = dedented("tests");
   const stdin = dedented("stdin");
   const argv = attributes.get("argv");
+  const word = host.attributes.get("data-build");
+  const held = childOf(host, "template", "data-expected");
+  const expected = held && heldBy(held, unknown);
+  const solution = dedented("solution");
   const unread = !language
     ? "it names no language"
     : unknown.length > 0
@@ -310,6 +354,14 @@ function playground(host: ElementNode, number: number, tree: number): PagePlaygr
     template,
     from: host.from,
     to: host.to,
+    build: {
+      untested: word?.text === "untested",
+      fails: word?.text === "fails",
+      ...(word && !["untested", "fails"].includes(word.text) ? { unknown: word.text } : {}),
+      ...(expected === undefined ? {} : { expected }),
+      ...(solution ? { solution } : {}),
+      places: [...(word ? [word.place] : []), ...(held ? [held.outer] : [])],
+    },
   };
 }
 

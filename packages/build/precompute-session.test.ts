@@ -175,7 +175,7 @@ describe("the cells of a session, computed at build time", () => {
       // and `d` through `c`.
       expect(heard.toSorted()).toEqual(
         [
-          `4 pages written: notes answered in 0 playgrounds, outputs in ${filled} playgrounds`,
+          `4 pages written: outputs in ${filled} playgrounds`,
           ...["index.html", "same.html"].map((page) =>
             add(page, 'playground "b": a; playground "c": b; playground "e": c'),
           ),
@@ -251,8 +251,6 @@ describe("the cells of a session, computed at build time", () => {
       [
         `${file("error")}playground "b" failed in the session "nb": session ended with an error: no such word${last('playground "c", playground #4')}`,
         `${file("crash")}playground "c" failed in the session "nb": the package's workers stopped and started again${last('playground "c", playground #4')}`,
-        // The output that keeps no session: it ran when the worker went.
-        `${file("crash")}playground "c": run: a worker failed: the worker ended`,
         `${file("flood")}playground "b" failed in the session "nb": session: playground/produce: more than ${METHOD.produce.limits.runItems} items, ${METHOD.produce.limits.runLines} lines or ${METHOD.produce.limits.runLength} characters in one run, so the output stops here; the package's workers stopped and started again${last('playground "b", playground "c", playground #4')}`,
         `${file("missing")}playground "b" failed in the session "nb": b depends on "nowhere", which is not a cell here${last('playground "b", playground "c", playground #4')}`,
         `${file("unread")}playground "b" failed in the session "nb": it names no language${last('playground "b", playground "c", playground #4')}`,
@@ -298,6 +296,29 @@ describe("the cells of a session, computed at build time", () => {
     expect(copies("d")[0]).toEqual(["run.pictures", "paidia-images"]);
   }, 60_000);
 
+  it("all run where the step `runs` asks: past one that is meant to fail, up to one that is not", async () => {
+    const playgrounds = await echoDirectory({ packages: [await keeping("echo")] });
+    const cells = (failing: string) => [
+      cell('id="a" session="nb"', "def w"),
+      cell('id="b" session="nb" data-build="untested"', "def v"),
+      cell('id="c" session="nb" data-build="fails"', "fail"),
+      cell('id="d" session="nb" precompute', "use w\nuse v"),
+      cell('id="e" session="nb"', failing),
+      cell('id="f" session="nb"', "use w"),
+    ];
+    const only = ["outputs", "runs"] as const;
+    const heard: string[] = [];
+    const options = { playgrounds, only, warn: (m: string) => heard.push(m) };
+    const good = await siteOf({ "index.html": cells("use w") });
+    expect(await buildPages(good, options)).toMatchObject({ outputs: 1, runs: 5, untested: 1 });
+    expect(said(await shown(good, "index.html"))["d"]).toBe("run 3\nw: defined\nv: undefined");
+    expect(heard).toEqual([expect.stringMatching(/depends-on: playground "d": a, c$/)]);
+    const bad = await siteOf({ "index.html": cells("fail") });
+    await expect(buildPages(bad, options)).rejects.toThrow(
+      'playground "e" failed in the session "nb": session ended with an error: no such word (not run: playground "f")\n    a trace\n    no such word\n',
+    );
+  }, 60_000);
+
   it("run alone, and it is said, where the package keeps no session or the name is none", async () => {
     const cells = [
       cell('id="a" session="nb" precompute', "def w"),
@@ -313,7 +334,7 @@ describe("the cells of a session, computed at build time", () => {
       playgrounds: await echoDirectory(),
       warn: (m) => heard.push(m),
     });
-    expect(done).toEqual({ pages: 1, notes: 0, outputs: 2 });
+    expect(done).toMatchObject({ pages: 1, notes: 0, outputs: 2 });
     const page = `${join(site, "index.html")}: `;
     expect(heard).toEqual([
       `${page}playground "b": "no name" is no name of a session (letters, digits, ".", "_" and "-", at most 64, a letter or digit first): it runs without one`,

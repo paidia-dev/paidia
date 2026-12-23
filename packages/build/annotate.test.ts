@@ -58,7 +58,7 @@ const annotateSite = (out: string, options: PagesOptions) =>
 describe("notes answered at build time (D96)", () => {
   it("writes hover and completion answers into the notes and under the lines, once", async () => {
     const { dir, out, page } = await site(["alpha\n// ^?\nbeta e\n//    ^|\n// ^^^"]);
-    expect(await annotateSite(out, { playgrounds: dir, ...quiet })).toEqual({
+    expect(await annotateSite(out, { playgrounds: dir, ...quiet })).toMatchObject({
       pages: 1,
       notes: 1,
       outputs: 0,
@@ -74,7 +74,7 @@ describe("notes answered at build time (D96)", () => {
       /<small class="pg-note pg-note-hover"[^>]*data-text="echo: 12 characters">/,
     );
     expect(html).toMatch(/\n<small class="pg-note pg-note-completion"/);
-    expect(await annotateSite(out, { playgrounds: dir, ...quiet })).toEqual({
+    expect(await annotateSite(out, { playgrounds: dir, ...quiet })).toMatchObject({
       pages: 0,
       notes: 0,
       outputs: 0,
@@ -92,7 +92,7 @@ describe("notes answered at build time (D96)", () => {
 
   it("lets @noErrors through, and fails a note with no answer or an @errors not reported", async () => {
     const ok = await site(["// @noErrors\n!bang\n// ^?"]);
-    await expect(annotateSite(ok.out, { playgrounds: ok.dir, ...quiet })).resolves.toEqual({
+    await expect(annotateSite(ok.out, { playgrounds: ok.dir, ...quiet })).resolves.toMatchObject({
       pages: 1,
       notes: 1,
       outputs: 0,
@@ -175,7 +175,7 @@ function whole(uri) {`,
         diagnosticsMs: 500,
         warn: (m) => warned.push(m),
       }),
-    ).resolves.toEqual({ pages: 0, notes: 0, outputs: 0 });
+    ).resolves.toMatchObject({ pages: 0, notes: 0, outputs: 0 });
     expect(warned.join("\n")).toMatch(/no package for nope/);
   });
 
@@ -215,7 +215,7 @@ function whole(uri) {`,
     expect((await annotate(away)).said).toMatch(/notes answered in 0 playgrounds/);
     expect(await annotate(away, "--engines", engines)).toEqual({
       exit: 0,
-      said: "1 page written: notes answered in 1 playground, outputs in 0 playgrounds",
+      said: "1 page written: notes answered in 1 playground",
     });
     expect(await readFile(away.page, "utf8")).toContain('data-text="echo: 5 characters"');
     // A hover never answered: the default would wait for 60 s.

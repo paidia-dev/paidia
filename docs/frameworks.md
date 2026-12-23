@@ -281,7 +281,13 @@ React):
    notes (a hover, completions, hidden lines, files beside the code) are answered by the package's
    workers when the site builds ([fences.md](fences.md#notes), D96).
 
-Any other site runs `paidia pages <site> <playgrounds>` after its generator, which does what 2 and 3
+4. Every playground of the built pages is run once when the site builds, as a reader's Run would, and one
+   that ends with an error fails the build, with its page and its line. A fence that is meant to fail
+   says `fails`, one that is not to be run `untested`, and a fence `expected` holds the text a run must
+   show ([fences.md](fences.md#words-for-the-build)). `<Playground>` has no prop for these: write a fence,
+   or the element in HTML. `runs: false` in the integration's options turns the step off.
+
+Any other site runs `paidia pages <site> <playgrounds>` after its generator, which does what 2, 3 and 4
 say ([building.md](building.md#a-built-sites-pages), D195).
 
 `tests/consumer` is such a site, built by `checks.consumer` and run in three browsers. A site

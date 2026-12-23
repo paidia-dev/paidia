@@ -1,7 +1,8 @@
 import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { fencesFor } from "../markdown/fences.ts";
 import { renderStatic } from "../static/index.ts";
 import { run } from "./cli.ts";
 import { echoDirectory, echoEngines, echoPackage } from "./fixtures.ts";
@@ -36,6 +37,38 @@ const block = (
   language = "echo",
 ) => renderStatic({ language, code, attributes }, { notes: { comment: "//" } });
 
+/** A page of these fences, each its info string and its text, as a Markdown plugin writes it. */
+function pageOf(dir: string, fences: readonly (readonly [info: string, value: string])[]): string {
+  const document = fencesFor({ dir, base: "/", allow: ["session"] }).document();
+  return fences.map(([lang, value]) => document.convert({ lang, value })).join("\n");
+}
+
+/**
+ * The echo package whose run fails at a line `!`, with its place, and at the word `trace`, with a
+ * trace alone; its output `check` judges the hidden tests: code with the word they hold passes.
+ */
+const judging = () =>
+  echoPackage(
+    (source) => {
+      const { outputs } = source as unknown as { outputs: unknown[] };
+      const kinds = ["application/vnd.playground.verdicts+json"];
+      outputs.push({ id: "check", title: "Check", triggers: ["demand"], kinds });
+    },
+    (text) =>
+      text.replace(
+        'if (m.params.output === "run") {',
+        `var answer = function (status, kind, data) { send({ jsonrpc: "2.0", id: m.id, result: { status: status, items: [{ kind: kind, data: data }] } }); };
+    if (m.params.output === "check") {
+      var word = m.params.context.filter(function (c) { return c.role === "tests"; })[0].text;
+      return answer("ok", "application/vnd.playground.verdicts+json", [{ name: "has " + word, ok: text.indexOf(word) >= 0 }]);
+    }
+    $&
+      var bad = text.split("\\n").findIndex(function (l) { return l === "!"; });
+      if (bad >= 0) return answer("error", "application/vnd.playground.diagnostics+json", [{ range: { start: { line: bad, character: 0 }, end: { line: bad, character: 1 } }, message: "no such word" }]);
+      if (text.indexOf("trace") >= 0) return answer("error", "text/plain", "a trace\\nof two lines\\n");`,
+      ),
+  );
+
 describe("the pages of a built site (D195)", () => {
   it("get their notes answered and their outputs computed by one start of each package", async () => {
     // The worker names itself by a number it draws when it starts, in a hover and in what it prints.
@@ -52,7 +85,7 @@ describe("the pages of a built site (D195)", () => {
       "plain.html": "<p>none</p>",
     });
     const playgrounds = await echoDirectory({ packages: [named] });
-    expect(await buildPages(site, { playgrounds, diagnosticsMs: 100 })).toEqual({
+    expect(await buildPages(site, { playgrounds, diagnosticsMs: 100 })).toMatchObject({
       pages: 2,
       notes: 2,
       outputs: 3,
@@ -82,9 +115,92 @@ describe("the pages of a built site (D195)", () => {
     expect(await filesOf(site)).toEqual(pages);
   }, 30_000);
 
+  it("run every playground as a reader would, and the build's words do not reach the page", async () => {
+    const playgrounds = await echoDirectory({ packages: [await judging()] });
+    const html = pageOf(playgrounds, [
+      ["echo playground", "a"],
+      ["echo playground fails", "a\n!"],
+      ["echo playground untested precompute", "trace"],
+      ["echo stdin", "typed"],
+      ["echo expected", "hello, b  \nctyped\n\n"],
+      ["echo playground precompute", "b\nc"],
+      // The exercise starts with an error; its solution gives the text and passes the tests.
+      ["echo tests", "right"],
+      ["echo solution", "right"],
+      ["echo expected", "hello, right"],
+      ["echo playground id=exercise fails", "!"],
+      // Built on the exercise as the reader solved it.
+      ["echo expected", "hello, right\nx"],
+      ["echo playground depends-on=exercise", "x"],
+    ]);
+    expect(html.match(/ data-build="|<template data-expected>/g)).toHaveLength(6);
+    const site = await siteOf({
+      "index.html": html,
+      "script.html": "<paidia-playground></paidia-playground>",
+    });
+    const lines: string[] = [];
+    const io = { out: (t: string) => lines.push(t), err: (t: string) => lines.push(t) };
+    const exit = await run(["pages", site, playgrounds, "--only", "outputs,runs"], io);
+    expect(lines).toEqual([
+      "1 playground is left out: the page holds no code for it",
+      "1 page written: outputs in 1 playground, 5 playgrounds run, 1 not (`untested`)",
+    ]);
+    expect(exit).toBe(0);
+    const { "index.html": page = "" } = await filesOf(site);
+    expect(page).not.toMatch(/data-build|data-expected|fails|untested/);
+    expect(page.replace(/<template data-outputs>.*?(?=<\/paidia-playground>)/s, "")).toBe(
+      html.replaceAll(/ data-build="\w+"|<template data-expected>.*?<\/template>/gs, ""),
+    );
+  }, 30_000);
+
+  it("fail for each playground whose run is not what its page says, with its line", async () => {
+    const playgrounds = await echoDirectory({ packages: [await judging()] });
+    const html = pageOf(playgrounds, [
+      ["echo setup", "one\ntwo"],
+      ["echo playground id=error", "a\nb\n!"],
+      ["echo playground", "a\ntrace"],
+      ["echo playground fails", "a"],
+      ["echo expected", "hello, a\nb"],
+      ["echo playground", "a"],
+      ["echo tests", "right"],
+      ["echo solution", "wrong"],
+      ["echo playground", "start"],
+      ["echo playground depends-on=nowhere", "a"],
+    ]);
+    const site = await siteOf({
+      "index.html": `${html}<paidia-playground language="echo" data-build="skip">a</paidia-playground>`,
+    });
+    const at = `${join(site, "index.html")}: `;
+    await expect(buildPages(site, { playgrounds, only: ["runs"] })).rejects.toThrow(
+      [
+        "the pages are not built:",
+        `${at}playground #7: data-build is \`fails\` or \`untested\`, not "skip"`,
+        `${at}playground "error": line 3 of the code: run ended with an error: no such word`,
+        `${at}playground #2: run ended with an error: of two lines`,
+        "    a trace",
+        "    of two lines",
+        `${at}playground #3: it is marked \`fails\`, and its run ended without an error`,
+        `${at}playground #4: line 2 of what run shows is missing, expected "b"`,
+        `${at}playground #5: its solution: check: fails 1 of 1 checks: "has right"`,
+        `${at}playground #6: this playground depends on "nowhere", which is not a cell here`,
+        "A fence that is meant to fail says `fails`; one that is not to be run here, `untested`.",
+      ].join("\n"),
+    );
+    expect((await filesOf(site))["index.html"]).toContain("data-build");
+  }, 30_000);
+
   it("run a package the remote holds through it, and the others in this process", async () => {
+    // A Node.js without what the first variant of `other` asks for.
+    vi.spyOn(WebAssembly, "validate").mockReturnValue(false);
+    onTestFinished(() => void vi.restoreAllMocks());
     const other = await echoPackage(
-      (source) => Object.assign(source, { id: "other" }),
+      (source) => {
+        Object.assign(source, { id: "other" });
+        for (const { variants } of source.workers) {
+          const [variant] = variants;
+          if (variant) variants.unshift({ ...variant, probes: ["exnref"] });
+        }
+      },
       (text) => `${text}\n// other`,
     );
     const echo = await echoPackage();
@@ -103,7 +219,8 @@ describe("the pages of a built site (D195)", () => {
     const engines = await echoEngines(echo);
     expect(await run(["pages", site, playgrounds, "--engines", engines], io)).toBe(0);
     expect(lines).toEqual([
-      "1 page written: notes answered in 0 playgrounds, outputs in 2 playgrounds",
+      "other: its variant 2 of 2 ran here, not the first, which does not start under Node.js",
+      "1 page written: notes answered in 0 playgrounds, outputs in 2 playgrounds, 2 playgrounds run",
     ]);
   }, 30_000);
 

@@ -4,14 +4,20 @@
  * `.html` file under the site, in this order:
  *
  * - `notes`: the notes in the code are answered (`annotate.ts`, D96);
- * - `outputs`: the playgrounds marked `precompute` get their outputs (`precompute.ts`, D41).
+ * - `outputs`: the playgrounds marked `precompute` get their outputs (`precompute.ts`, D41);
+ * - `runs`: every playground is run, as a press of Run on the page would, and is held to what the
+ *   page says of it (`runs.ts`). The words for that (`BuildWords`) are then taken out of the page.
+ *
+ * The last two are one pass over a page, so a playground runs once for both.
  *
  * All of it is one run of the packages' workers, whatever the steps: each package the pages use starts
  * once and does its work in turn, and up to `jobs` packages work side by side (`packages.ts`).
  *
  * What is wrong with a page fails the build, once every page was read: each problem is a line that
  * names the page and the playground, and then no file of the site is changed. A playground whose
- * package is not there, or whose workers do not start here, is left as it is; the build says how many, and why.
+ * package is not there, or whose workers do not start here, is left as it is; the build says how
+ * many, and why. It also says of a package that ran by another variant than its first, which most
+ * readers get.
  *
  * An image of pixels among the outputs (D168) is in the page's copy as a file of the site, named by the hash
  * of its bytes in `paidia-images/` at the site's root, and written once however many pages show it.
@@ -23,10 +29,10 @@ import type { RemoteOptions } from "../conformance/index.ts";
 import type { ItemsHtmlOptions } from "../data/items-html.ts";
 import { Annotator, annotatePage } from "./annotate.ts";
 import { type Hears, Packages } from "./packages.ts";
-import { Precomputer, precomputePage } from "./precompute.ts";
+import { Precomputer, runPage } from "./precompute.ts";
 
 /** What `buildPages` does, in its order. */
-export const PAGES_STEPS = ["notes", "outputs"] as const;
+export const PAGES_STEPS = ["notes", "outputs", "runs"] as const;
 export type PagesStep = (typeof PAGES_STEPS)[number];
 
 export interface PagesOptions {
@@ -64,6 +70,10 @@ export interface PagesReport {
   notes: number;
   /** The playgrounds that got outputs. */
   outputs: number;
+  /** The playgrounds that ran and were held to what their page says. */
+  runs: number;
+  /** The playgrounds that ask not to be run (`untested`). */
+  untested: number;
 }
 
 /** Where the images of a site's copies are, from its root (D168). */
@@ -95,7 +105,7 @@ export async function buildPages(site: string, options: PagesOptions): Promise<P
         `only: ${JSON.stringify(step)} is no step of the pages (${PAGES_STEPS.join(", ")})`,
       );
   const warn = options.warn ?? ((message: string) => console.warn(message));
-  const report: PagesReport = { pages: 0, notes: 0, outputs: 0 };
+  const report: PagesReport = { pages: 0, notes: 0, outputs: 0, runs: 0, untested: 0 };
   /** The pages with a playground: the others are not looked at again. */
   const found: Page[] = [];
   for (const file of await filesOf(site)) {
@@ -123,6 +133,8 @@ export async function buildPages(site: string, options: PagesOptions): Promise<P
       fail: (message) => page.problems.push(message),
       leave: (name, why) =>
         left.set(why, (left.get(why) ?? new Set()).add(`${page.file}\0${name}`)),
+      ran: () => report.runs++,
+      untested: () => report.untested++,
     };
     let { html } = page;
     if (notes)
@@ -135,7 +147,9 @@ export async function buildPages(site: string, options: PagesOptions): Promise<P
         },
         hears,
       );
-    if (only.includes("outputs")) {
+    const write = only.includes("outputs");
+    const check = only.includes("runs");
+    if (write || check) {
       // Relative URLs, as the site's own base is not known here.
       const directory = relative(dirname(page.file), join(site, IMAGES)).split(sep).join("/");
       const imageUrl: ItemsHtmlOptions["imageUrl"] = ({ kind, base64 }) => {
@@ -146,7 +160,7 @@ export async function buildPages(site: string, options: PagesOptions): Promise<P
         return `${directory}/${name}`;
       };
       const before = countOutputs(html);
-      html = await precomputePage(html, precomputer, hears, { imageUrl });
+      html = await runPage(html, precomputer, hears, { write, check, imageUrl });
       report.outputs += countOutputs(html) - before;
     }
     return html;
@@ -163,8 +177,14 @@ export async function buildPages(site: string, options: PagesOptions): Promise<P
     warn(
       `${names.size} ${names.size === 1 ? "playground is" : "playgrounds are"} left out: ${why}`,
     );
+  for (const [id, said] of packages.fallbacks) warn(`${id}: ${said}`);
   const problems = found.flatMap(({ file, problems }) => problems.map((m) => `${file}: ${m}`));
-  if (problems.length > 0) throw new Error(`the pages are not built:\n${problems.join("\n")}`);
+  if (problems.length > 0) {
+    const words = only.includes("runs")
+      ? "\nA fence that is meant to fail says `fails`; one that is not to be run here, `untested`."
+      : "";
+    throw new Error(`the pages are not built:\n${problems.join("\n")}${words}`);
+  }
   if (images.size > 0) await mkdir(join(site, IMAGES), { recursive: true });
   for (const [name, bytes] of images) await writeFile(join(site, IMAGES, name), bytes);
   for (const [i, { file, html }] of found.entries()) {

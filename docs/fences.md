@@ -30,6 +30,8 @@ closes skips to the next white space. Nothing throws.
 | `readonly`, `precompute`, `autorun`, `wrap` | Flags. `precompute`: outputs are computed when the site builds. `autorun`: the playground runs its own text when it comes near the viewport (docs/sandbox.md, "Autorun"). `wrap`: long lines break instead of scrolling (D170). |
 | `prelude`, `setup`, `tests`, `stdin` | Without `playground`: the block's code goes to the next playground of its language, as a child template, and the block is removed. The element reads each: a `stdin` template is the input field's first text with `inputs`, and otherwise the standard input each run sends (D152). |
 | `hint`, `solution` | The same for an exercise's help ("Hints and a solution", below): each `hint` is one of its hints. |
+| `expected` | The same for the text its run must show, which the build checks ("Words for the build", below). |
+| `fails`, `untested` | With `playground`: the code is meant to fail, or is not to be run by the build ("Words for the build", below). |
 | `name=value` | An attribute. The value is bare (`id=area`) or quoted (`title="A & B"`; `\"` and `\\` escape). |
 | `{3}`, `{5-7}`, `{1,3-5}` | Marked lines, counted from 1 in the reader's code. A reversed range is turned round; a range that names line 0 is dropped. |
 | `ins={3}`, `del={2}`, `mark={4}` | The same, typed. `mark` is the default. |
@@ -110,11 +112,48 @@ their code ([playgrounds.md](playgrounds.md#exercises)).
   keeps the text, as some builders of feeds do, shows them.
 - **Help that no playground takes is left out of the page:** after the last playground of its language,
   or in a language the playgrounds do not have. The build warns of it on the console, with the file's
-  path where the generator tells it. The same holds for any other part fence (`setup`, `tests`, `stdin`)
+  path where the generator tells it. The same holds for any other part fence (`setup`, `tests`, `stdin`, `expected`)
   after the last playground of its language.
 - **Only a plugin reads these fences**, and the rehype plugin only where the HTML kept their words
   (`data-meta`). Anywhere else ([below](#the-plugins)) a `solution` fence is a code block that everybody
   sees: write the playground in HTML there, with `<template data-hint>` and `<template data-solution>`.
+
+## Words for the build
+
+The build runs every playground of a site, as a reader's press of Run would, and fails where one ends
+with an error: the step `runs` of `paidia pages` ([building.md](building.md#a-built-sites-pages)), which
+the Astro integration does by itself (D195). A fence says where that is not what you mean:
+
+````md
+```python playground fails
+1 / 0
+```
+
+```python playground untested
+name = input("Your name? ")
+```
+
+```python expected
+12.57
+```
+
+```python playground
+print(round(3.14159 * 4, 2))
+```
+````
+
+- **`fails`:** the run must end with an error; one that ends well fails the build. A run that never ends
+  is wrong here too. In an exercise the word is about the code the reader starts from.
+- **`untested`:** the build does not run it, so it computes no outputs for it either, also with
+  `precompute`. For a program that waits for a line of input, never ends, or needs what only a
+  browser has.
+- **`expected`** goes before the playground and holds the text that its run shows, as Copy of the output
+  gives it: of the first output in its `tabs` that Run produces, else of the package's first one. White
+  space at the end of a line and empty lines at the end do not count. Before an exercise with a solution
+  it is the solution's text.
+- **They only make the build stricter, and reach no reader.** In the page they are `data-build="fails"`,
+  `data-build="untested"` and `<template data-expected>`, which you can write in HTML too. The step
+  `runs` takes them out; without it they stay in the page's source, where nothing reads them.
 
 ## Notes
 
@@ -285,7 +324,7 @@ notes as a fence's flag `notes` does ("Notes", above); a directive it cannot fol
 comment, or a `diff` input is a `TypeError`. The option is the site's: nothing of `input` turns
 notes on.
 
-`parts` (`prelude`, `setup`, `tests`, `stdin`), `hints` (a list) and `solution` in the first argument
+`parts` (`prelude`, `setup`, `tests`, `stdin`, `expected`), `hints` (a list) and `solution` in the first argument
 are what the fences of these names give.
 
 Pure: no DOM, no files and no Node API, so it needs neither a browser nor Node. The tests run it
@@ -306,7 +345,7 @@ Markdown pipeline of a site's own:
 | Name | What |
 |---|---|
 | `fenceInfo(info)` | splits an info string into the language and the meta |
-| `parseFence(meta, { regex })` | reads the meta into a `Fence` (its words, `attributes`, `markers`, `flags`, and `role`, a `FenceRole`: `prelude`, `setup`, `tests`, `stdin`, `hint` or `solution`); `printFence(fence)` writes it back |
+| `parseFence(meta, { regex })` | reads the meta into a `Fence` (its words, `attributes`, `markers`, `flags`, and `role`, a `FenceRole`: `prelude`, `setup`, `tests`, `stdin`, `hint`, `solution` or `expected`); `printFence(fence)` writes it back |
 | `fenceAttributes(fence, allow)` | the one gate: the attributes a fence may give an element, cleaned, the names of `FENCE_ATTRIBUTES` and the `allow`ed ones of `ALLOWABLE_FENCE_ATTRIBUTES` (`FenceAttribute`, `AllowableFenceAttribute`). A pipeline must pass every fence through it |
 | `Marker`, `printMarkers(markers)` | a marker as data (a line range, or a word or regular expression; `MarkType`: `mark`, `ins` or `del`), and the text of the `markers` attribute |
 | `resolveMarkers(text, markers)` | the markers as places in a text: `ResolvedMarkers`, whose `lines` are `LineMark`s and whose `words` are `WordMark`s (columns in UTF-16 code units, at most 2000 words, no regular expression on a text over 1 MiB) |

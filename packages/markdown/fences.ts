@@ -21,7 +21,9 @@
  * and given to the next playground of its language, as a child template
  * (D49). So are an exercise's `hint`s and its `solution` (D172); these two are
  * removed also where no playground takes them, so that a solution is never on
- * the page before the reader asks for it.
+ * the page before the reader asks for it. A fence `expected` and the words `fails` and
+ * `untested` are for the build, which runs every playground (D195): they are written as
+ * `<template data-expected>` and `data-build`, and `paidia pages` takes them out of the page.
  *
  * Text of a fence may be a stranger's: only `FENCE_ATTRIBUTES` (cleaned)
  * and the flags `readonly`, `autorun`, `wrap`, `diff`, `bands`, `inputs` (an attribute, empty) and
@@ -149,6 +151,9 @@ function checkedDefaults(given: unknown): {
   }
   return out;
 }
+
+/** What a fence may say of its run in the build (D195); the first of two counts. */
+const BUILD_WORDS = ["untested", "fails"] as const;
 
 interface Entry {
   id: string;
@@ -279,6 +284,7 @@ export class Document {
     this.#pending.delete(language.id);
     // The code's notes only where the build allows them: they hide code a run evaluates (D96).
     const notes = fence.notes && allowed.includes("notes");
+    const build = BUILD_WORDS.find((word) => fence.flags.includes(word));
     if (notes && !language.comment)
       throw new Error(
         `paidia: a ${lang} fence has notes, and its package names no line comment (editor.comments.line) to read them in`,
@@ -295,14 +301,14 @@ export class Document {
           wrap: fence.wrap || extra.wrap === true,
           diff: fence.diff,
           bands: fence.bands,
-          precompute: fence.precompute || options.precomputeAll === true,
+          precompute: fence.precompute || (options.precomputeAll === true && build !== "untested"),
         },
         ...waiting,
       },
       {
         base,
         highlight: (_, text) => language.highlighter.tokenize(language.grammar, text),
-        attributes: more,
+        attributes: { ...more, ...(build ? { "data-build": build } : {}) },
         ...(notes && language.comment ? { notes: { comment: language.comment } } : {}),
       },
     );

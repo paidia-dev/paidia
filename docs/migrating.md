@@ -581,9 +581,10 @@ el.addEventListener("playground-items", ({ detail }) => {
 | Before | Now | `sed` |
 |---|---|---|
 | `paidia annotate <site> <playgrounds>`, then `paidia precompute <site> <playgrounds>` | `paidia pages <site> <playgrounds>` does both, in that order, and starts each language once; `--only notes` or `--only outputs` does one | none |
-| `annotateSite(site, options)` and `precomputeSite(site, options)` of `@paidia/core/build` | `buildPages(site, options)`, with `only: ["notes"]` or `only: ["outputs"]` for one; it gives `{ pages, notes, outputs }` | none |
+| `annotateSite(site, options)` and `precomputeSite(site, options)` of `@paidia/core/build` | `buildPages(site, options)`, with `only: ["notes"]` or `only: ["outputs"]` for one; it gives a `PagesReport` | none |
 | `@paidia/core/precompute` (`precomputePage`, `Precomputer`) | gone: `buildPages` of `@paidia/core/build` computes a site's pages | none |
 | the Astro integration's `annotate: true` | `notes: true` | none |
 | `--engines` and `--remote` ran every package through the remote, so a site with both kinds of language was computed twice | the packages the remote holds run through it, the others in this process, in one run | none |
 | a page with an error stopped `annotate` there, with the pages before it written | every page is read, every problem said, and then no file is changed | none |
 | `precompute` said "no package for x" for each language it met | the build says once how many playgrounds a missing package leaves out | none |
+| no build ran a playground without `precompute`; the Astro integration built a site with a broken one | `paidia pages` and the Astro integration run every playground, and one that ends with an error fails the build | none: write `fails` in the fence of one that is meant to fail and `untested` in one that is not to be run (`data-build="fails"`, `data-build="untested"` in HTML), or turn the step off (`--only notes,outputs`; `runs: false` in Astro) |

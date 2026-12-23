@@ -22,6 +22,7 @@ import {
   PlaygroundError,
   type Role,
   validate,
+  variantCount,
 } from "../protocol/index.ts";
 import { materialize } from "./blobs.ts";
 
@@ -44,8 +45,12 @@ export interface Hears {
   warn(message: string): void;
   /** What is wrong with the page: the build fails once every page is done. */
   fail(message: string): void;
-  /** The playground `name` is left as it is, since no workers run it here: `why`. */
+  /** The playground `name` is left as it is: `why` it does not run here. */
   leave(name: string, why: string): void;
+  /** The playground `name` ran, and was held to what its page says. */
+  ran(name: string): void;
+  /** The playground `name` is not run, as its page asks (`untested`). */
+  untested(name: string): void;
 }
 
 /** What `work` gives for the playground `name`; undefined once `hears` was told why it gives nothing. */
@@ -71,6 +76,8 @@ export function held(hears: Partial<Hears>): Hears & { say(): void } {
     warn: (message) => said.push(() => hears.warn?.(message)),
     fail: (message) => said.push(() => hears.fail?.(message)),
     leave: (name, why) => said.push(() => hears.leave?.(name, why)),
+    ran: (name) => said.push(() => hears.ran?.(name)),
+    untested: (name) => said.push(() => hears.untested?.(name)),
     say: () => {
       for (const one of said.splice(0)) one();
     },
@@ -139,6 +146,8 @@ export class Packages {
   #index: Promise<Entry[]> | undefined;
   readonly #manifests = new Map<string, Promise<Manifest>>();
   readonly #clients = new Map<string, Promise<PackageClient>>();
+  /** What is said of each package that did not start by its first variant, by its id. */
+  readonly fallbacks = new Map<string, string>();
   /** Packages unpacked from `blobs/` for the workers, removed by `close`. */
   readonly #unpacked: string[] = [];
   /** The last job of each package, by its id. */
@@ -223,9 +232,20 @@ export class Packages {
   start(entry: Entry): Promise<PackageClient> {
     let client = this.#clients.get(entry.id);
     if (!client) {
-      client = this.#launch(entry).catch((error: unknown) => {
-        throw new NoWorkers(whyNot(entry, error, this.#remote !== undefined));
-      });
+      client = this.#launch(entry).then(
+        (started) => {
+          const { variant, manifest } = started;
+          if (variant > 0)
+            this.fallbacks.set(
+              entry.id,
+              `its variant ${variant + 1} of ${variantCount(manifest)} ran here, not the first, which does not start under Node.js`,
+            );
+          return started;
+        },
+        (error: unknown) => {
+          throw new NoWorkers(whyNot(entry, error, this.#remote !== undefined));
+        },
+      );
       this.#clients.set(entry.id, client);
     }
     return client;

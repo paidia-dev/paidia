@@ -1,7 +1,8 @@
 /**
- * Outputs computed at build time (docs/plan.md D41): the step `outputs` of `paidia pages`
- * (`pages.ts`, D195). For each `<paidia-playground precompute>` of a page it runs the code once with
- * the package's own workers, and writes the outputs into the element as
+ * A page's playgrounds run at build time (docs/plan.md D41, D195): the steps `outputs` and `runs` of
+ * `paidia pages` (`pages.ts`), in one pass. The second runs every playground and holds it to what
+ * the page says of it (`runs.ts`). The first writes: for each `<paidia-playground precompute>` of a
+ * page it runs the code once with the package's own workers, and writes the outputs into the element as
  * `<template data-outputs>`, a list of snapshots, and a static copy of each in a slotted
  * `<div class="pg-static-output">`, as `renderStatic` writes them (D86; of a group the element shows
  * first, one copy with its sections, D174), so the box does not grow when the element mounts. The
@@ -28,7 +29,7 @@
  * The playgrounds of a page that name one `session` (D98) run in one environment, in document
  * order (`precompute-session.ts`, D176).
  *
- * Outputs that run on Run or on change are produced; demand outputs, which
+ * Outputs that run on Run or on change are written; demand outputs, which
  * need the reader's selection, are not. An output that fails, or one of whose
  * steps takes longer than the limit, is left out (and its workers started
  * again for the next).
@@ -42,7 +43,6 @@ import { type DeclaredOutputs, outputCopies } from "../data/static-outputs.ts";
 import {
   applyItems,
   type ContextFile,
-  type Item,
   isFilePath,
   keepsSession,
   PlaygroundError,
@@ -51,27 +51,31 @@ import {
 } from "../protocol/index.ts";
 import { templateJson } from "../static/index.ts";
 import { held, type Hears, hearing, inOrder, PageError, Packages } from "./packages.ts";
-import { chainsOf, type ElementParts, playgroundsOf, type Used } from "./page.ts";
+import {
+  type Chain,
+  chainsOf,
+  type ElementParts,
+  type PagePlayground,
+  playgroundsOf,
+  type Span,
+  type Used,
+} from "./page.ts";
 import {
   type InSession,
-  errorOf,
-  isWanted,
   pageSessions,
   type SessionCell,
-  type SessionOutputs,
+  type SessionRuns,
   Sessions,
-  sessionOf,
 } from "./precompute-session.ts";
-
-/** How one output of a run ended. */
-export interface Ended {
-  output: string;
-  /** Undefined for one that did not end: refused, past the limit, its worker gone. `why` says it. */
-  status?: Produced["status"];
-  why?: string;
-  /** What it shows: nothing where it did not end. */
-  items: Item[];
-}
+import {
+  type Ended,
+  errorOf,
+  producedFor,
+  traceOf,
+  type Want,
+  wrongWith,
+  wrongWithSolution,
+} from "./runs.ts";
 
 /** What running a playground gave. */
 export interface Ran {
@@ -79,22 +83,22 @@ export interface Ran {
   outputs: readonly OutputSnapshot[];
   /** Every output that ran, in the package's order. */
   ended: readonly Ended[];
-  /** Why it did not run; in a session, why an output that keeps it failed. */
+  /** Why it did not run; in a session, why the session ended with it. */
   failed?: string;
+  /** The end of what the output that failed shows, where nothing says its line. */
+  trace?: string;
+  /** `failed` was said, with what it means for the session. */
+  told?: true;
   /** A limit passed: the workers are not to be used again. */
   spent?: true;
 }
 
-/** What `precomputePage` runs playgrounds with: a `Precomputer`, or a test's stand-in. */
+/** What `runPage` runs playgrounds with: a `Precomputer`, or a test's stand-in. */
 export interface PageRunner {
   /** Runs a playground that names no session: its parts, after what it builds on. */
-  run(language: string, parts: ElementParts, uses: readonly Used[]): Promise<Ran>;
-  /** The outputs of the playgrounds that name the session `name`, run together. */
-  session(
-    name: string,
-    cells: readonly SessionCell[],
-    hears: Partial<Hears>,
-  ): Promise<SessionOutputs>;
+  run(language: string, parts: ElementParts, uses: readonly Used[], want: Want): Promise<Ran>;
+  /** Runs the playgrounds that name the session `name` together. */
+  session(name: string, cells: readonly SessionCell[], hears: Partial<Hears>): Promise<SessionRuns>;
   /**
    * What the package of a language declares of its outputs; without it, a group the element shows
    * first has a copy of each output instead of its own (D174).
@@ -102,63 +106,157 @@ export interface PageRunner {
   declared?(language: string): Promise<DeclaredOutputs | undefined>;
 }
 
+/** What `runPage` does, and how it writes. */
+export interface PageRunOptions extends ItemsHtmlOptions {
+  /** Write the outputs of the playgrounds marked `precompute` (default true). */
+  write?: boolean;
+  /** Run every playground, and say of each that does not go as its page says. */
+  check?: boolean;
+}
+
 /**
- * The page with each `<paidia-playground precompute>` given its outputs, by
- * `runner.run(language, parts, uses)`: the element's setup, prelude and code,
- * which the language's manifest composes into a document, after the documents
- * of the elements of the page that its `depends-on` names (`uses`, in
- * dependency order, each once; D92). Elements that have outputs already, or
- * for which it gives none, stay as they are. So does one that cannot be read, or whose
- * dependencies cannot be ordered (a cycle, an id no element has), and `hears` is told why. The
- * options are for the copies (`itemsToHtml`): without `imageUrl`, an image of pixels is its `alt`
- * there.
+ * Runs the playgrounds of a page by `runner`, each once, and gives the page.
+ *
+ * With `write`, each `<paidia-playground precompute>` gets its outputs: the element's setup, prelude
+ * and code, which the language's manifest composes into a document, after the documents of the
+ * elements of the page that its `depends-on` names (in dependency order, each once; D92). Elements
+ * that have outputs already, or for which the run gives none, stay as they are. So does one that
+ * cannot be read, or whose dependencies cannot be ordered (a cycle, an id no element has), and
+ * `hears` is told why. The options are for the copies (`itemsToHtml`): without `imageUrl`, an image
+ * of pixels is its `alt` there.
+ *
+ * With `check`, every playground runs but the `untested` ones, and `hears` is told of each whose run
+ * is not what the page says (`runs.ts`, D195): what cannot run is wrong then too. The words for the
+ * build are taken out of the page.
  *
  * The elements that name one `session` run together, by `runner.session`.
  */
-export async function precomputePage(
+export async function runPage(
   html: string,
   runner: PageRunner,
   hears: Partial<Hears> = {},
-  options: ItemsHtmlOptions = {},
+  { write = true, check = false, ...options }: PageRunOptions = {},
 ): Promise<string> {
   const page = playgroundsOf(html);
   const chainOf = chainsOf(page);
+  const wants = new Map<PagePlayground, Want>();
+  for (const playground of page) {
+    const { attributes, build, language, name, parts, unread, template } = playground;
+    if (build.untested) {
+      if (check) hears.untested?.(name);
+      continue;
+    }
+    const writes = write && attributes.has("precompute") && template("outputs") === undefined;
+    if (check && build.unknown !== undefined)
+      hears.fail?.(
+        `${name}: data-build is \`fails\` or \`untested\`, not ${JSON.stringify(build.unknown)}`,
+      );
+    // A page may leave the code, and the language, to its script.
+    const readable = unread === undefined || language === undefined;
+    const empty = readable && parts.code.trim() === "" && !build.solution;
+    if (check && empty) hears.leave?.(name, "the page holds no code for it");
+    const checks = check && !empty;
+    if (writes || checks) wants.set(playground, { write: writes, check: checks });
+  }
   // Asked for all at once: each package runs in the page's order, and packages side by side.
   // What is said of the sessions comes first.
-  const inSessions = pageSessions(page, chainOf, runner, hears);
+  const inSessions = pageSessions(page, wants, chainOf, runner, hears);
   const later = held(hears);
   const alone = inOrder(page, later, async (playground, own) => {
-    if (!isWanted(playground) || sessionOf(playground) !== undefined) return undefined;
+    const want = wants.get(playground);
+    if (!want) return undefined;
+    const together = (await inSessions).get(playground);
+    // Its session ended before it, which was said.
+    if (together === undefined) return undefined;
+    if (together !== "alone") {
+      await judge(playground, together, own);
+      return together.outputs;
+    }
     const { name, language, parts, unread } = playground;
     const chain = chainOf(playground);
     if ("failure" in chain || language === undefined) {
-      own.warn(`${name}: ${"failure" in chain ? chain.failure : unread}`);
+      const why = `${name}: ${"failure" in chain ? chain.failure : unread}`;
+      if (want.check) own.fail(why);
+      else own.warn(why);
       return undefined;
     }
-    const ran = await hearing(name, own, () => runner.run(language, parts, chain.uses));
-    for (const { why } of [{ why: ran?.failed }, ...(ran?.ended ?? [])])
-      if (why !== undefined) own.warn(`${name}: ${why}`);
+    // Held to its page, what it builds on is solved, as a reader solved it who comes this far.
+    const { uses } = chain;
+    const solved = want.check ? solvedOf(chain) : uses;
+    const both = JSON.stringify(solved) === JSON.stringify(uses);
+    const once = (given: readonly Used[], what: Want) =>
+      hearing(name, own, () => runner.run(language, parts, given, what));
+    const [ran, checked] = await Promise.all([
+      both || want.write ? once(uses, both ? want : { write: true }) : undefined,
+      both ? undefined : once(solved, { check: true }),
+    ]);
+    await judge(playground, checked ?? ran, own);
     return ran?.outputs;
   });
-  const [sessions, results] = await Promise.all([inSessions, alone]);
+
+  /** Says what of a run did not end, and with `check` what is wrong with it. */
+  async function judge(playground: PagePlayground, ran: Ran | undefined, own: Hears) {
+    const { name, language, parts, build, attributes } = playground;
+    const say = (why: string | undefined) => {
+      if (why === undefined) return;
+      if (check) own.fail(`${name}: ${why}`);
+      else own.warn(`${name}: ${why}`);
+    };
+    if (!ran) return;
+    if (ran.failed !== undefined) return ran.told ? undefined : say(ran.failed);
+    for (const { run, why } of ran.ended)
+      if (why !== undefined && !(check && run)) own.warn(`${name}: ${why}`);
+    if (!wants.get(playground)?.check) return;
+    if (!ran.ended.some((e) => e.run))
+      return own.leave(name, `Run of ${language} produces nothing without a place in the code`);
+    own.ran(name);
+    const { fails, expected, solution } = build;
+    const tabs = attributes.get("tabs");
+    if (parts.code.trim() !== "")
+      say(wrongWith(ran.ended, { fails, tabs, expected: solution ? undefined : expected }));
+    const chain = chainOf(playground);
+    if (!solution || "failure" in chain) return;
+    const solves = await hearing(name, own, () =>
+      runner.run(language as string, { ...parts, code: solution }, solvedOf(chain), {
+        check: true,
+        tests: parts.tests !== undefined,
+      }),
+    );
+    if (solves) say(solves.failed ?? wrongWithSolution(solves.ended, { expected, tabs }));
+  }
+
+  const [results] = await Promise.all([alone, inSessions]);
   later.say();
-  let out = "";
-  let at = 0;
+  const edits: (Span & { text: string })[] = [];
   for (const [i, playground] of page.entries()) {
-    const outputs = sessions.get(playground) ?? results[i];
-    if (!outputs || outputs.length === 0) continue;
-    const { to, slots, language, attributes } = playground;
-    out += `${html.slice(at, to)}<template data-outputs>${templateJson(outputs)}</template>`;
-    out += outputCopies(outputs, {
+    const { to, slots, language, attributes, build } = playground;
+    if (check) for (const place of build.places) edits.push({ ...place, text: "" });
+    const outputs = results[i];
+    if (!wants.get(playground)?.write || !outputs || outputs.length === 0) continue;
+    const copies = outputCopies(outputs, {
       ...options,
       declared: language === undefined ? undefined : await runner.declared?.(language),
       tabs: attributes.get("tabs"),
       has: (name) => slots.has(`output-${name}`),
     });
+    const template = `<template data-outputs>${templateJson(outputs)}</template>`;
+    edits.push({ from: to, to, text: template + copies });
+  }
+  let out = "";
+  let at = 0;
+  for (const { from, to, text } of edits) {
+    out += html.slice(at, from) + text;
     at = to;
   }
   return out + html.slice(at);
 }
+
+/** What a playground builds on, each exercise with its solution for the code it starts from. */
+const solvedOf = ({ cells, uses }: Exclude<Chain, { failure: string }>): Used[] =>
+  uses.map((used, i) => {
+    const solution = cells[i]?.build.solution;
+    return solution === undefined ? used : { ...used, parts: { ...used.parts, code: solution } };
+  });
 
 let documents = 0;
 
@@ -169,9 +267,9 @@ type Sent = Pick<ProduceParams, "firstLine" | "context" | "session">;
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
- * Every Run and change output of `document` in `pkg`, told with `files`, up to one that passes the
- * limit (the workers are then spent). The input goes to the outputs that take it. An output that
- * keeps a session runs with `kept` where the playground is in one, alone with `only`.
+ * The outputs of `document` that `want` takes, produced in `pkg`, told with `files`, up to one that
+ * passes the limit (the workers are then spent). The input goes to the outputs that take it. An
+ * output that keeps a session runs with `kept` where the playground is in one, alone with `only`.
  */
 async function outputsOf(
   pkg: PackageClient,
@@ -179,7 +277,8 @@ async function outputsOf(
   timeoutMs: number,
   { stdin, argv, files }: Pick<ElementParts, "argv" | "stdin" | "files">,
   sent: Sent,
-  kept?: { sent: Sent; only: boolean },
+  want: Want,
+  kept?: { sent: Sent; only: boolean; fails: boolean },
 ): Promise<Ran> {
   const { manifest } = pkg;
   const uri = pkg.open(document.text, {
@@ -190,14 +289,9 @@ async function outputsOf(
   const outputs: OutputSnapshot[] = [];
   const ended: Ended[] = [];
   let failed: string | undefined;
+  let trace: string | undefined;
   let spent = false;
-  for (const output of manifest.outputs) {
-    const trigger = output.triggers.includes("run")
-      ? "run"
-      : output.triggers.includes("change")
-        ? "change"
-        : undefined;
-    if (!trigger) continue;
+  for (const { output, trigger, run, judges } of producedFor(manifest, want)) {
     const inSession = kept !== undefined && trigger === "run" && keepsSession(output);
     if (kept?.only && !inSession) continue;
     const takes = output.takes ?? [];
@@ -206,6 +300,10 @@ async function outputsOf(
       ...(stdin !== undefined && takes.includes("stdin") ? { stdin } : {}),
       ...(argv !== undefined && takes.includes("argv") ? { argv } : {}),
     };
+    // Also when it is 0: without it, the page counts the lines of what a playground builds on,
+    // which a run in a session was not sent.
+    const { firstLine = 0 } = given;
+    const as = { output: output.id, run, judges, firstLine };
     let done: Produced;
     try {
       done = await pkg.produce(
@@ -214,7 +312,7 @@ async function outputsOf(
       );
     } catch (error) {
       const why = `${output.id}: ${messageOf(error)}`;
-      ended.push({ output: output.id, why, items: [] });
+      ended.push({ ...as, why, items: [] });
       spent = error instanceof PlaygroundError && error.code === "timeout";
       if (inSession || (kept && spent)) failed ??= why;
       if (spent) break;
@@ -222,18 +320,20 @@ async function outputsOf(
     }
     const { status } = done;
     const items = applyItems([], done.items);
-    ended.push({ output: output.id, status, items });
-    if (inSession && status === "error") failed ??= errorOf(output.id, items);
-    if (items.length > 0)
+    const one = { ...as, status, items };
+    ended.push(one);
+    if (inSession && status === "error" && !kept.fails && failed === undefined) {
+      failed = errorOf(one);
+      trace = traceOf(one);
+    }
+    if (items.length > 0 && want.write && trigger !== "demand")
       outputs.push({
         snapshot: 1,
         output: output.id,
         language: manifest.id,
         items,
         status,
-        // Also when it is 0: without it, the page counts the lines of what a playground builds on,
-        // which a run in a session was not sent.
-        firstLine: given.firstLine ?? 0,
+        firstLine,
         documentHash: documentIs,
       });
   }
@@ -242,6 +342,7 @@ async function outputsOf(
     outputs,
     ended,
     ...(failed === undefined ? {} : { failed }),
+    ...(trace === undefined ? {} : { trace }),
     ...(spent ? { spent } : {}),
   };
 }
@@ -260,8 +361,7 @@ export class Precomputer implements PageRunner {
     this.#packages = from instanceof Packages ? from : new Packages({ ...from, timeoutMs });
     this.#sessions = new Sessions({
       packages: this.#packages,
-      run: (pkg, parts, uses, inSession) => this.#run(pkg, parts, uses, inSession),
-      alone: (language, parts, uses) => this.run(language, parts, uses),
+      run: (pkg, parts, uses, want, inSession) => this.#run(pkg, parts, uses, want, inSession),
     });
   }
 
@@ -271,7 +371,7 @@ export class Precomputer implements PageRunner {
     parts: ElementParts,
     uses: readonly Used[] = [],
   ): Promise<readonly OutputSnapshot[]> {
-    return (await this.run(language, parts, uses)).outputs;
+    return (await this.run(language, parts, uses, { write: true })).outputs;
   }
 
   /**
@@ -279,27 +379,32 @@ export class Precomputer implements PageRunner {
    * site has them. Rejects with `NoWorkers` where no workers run them here, and with a `PageError`
    * for a playground that cannot run as it is written.
    */
-  run(language: string, parts: ElementParts, uses: readonly Used[]): Promise<Ran> {
-    const key = `${language}\0${JSON.stringify([parts, uses])}`;
+  run(
+    language: string,
+    parts: ElementParts,
+    uses: readonly Used[],
+    { write = false, check = false, tests = false }: Want,
+  ): Promise<Ran> {
+    const key = `${language}\0${JSON.stringify([parts, uses, write, check, tests])}`;
     let done = this.#done.get(key);
     if (!done) {
-      done = this.#alone(language, parts, uses);
+      done = this.#alone(language, parts, uses, { write, check, tests });
       this.#done.set(key, done);
     }
     return done;
   }
 
   /**
-   * The outputs of the playgrounds of one page that name the session `name`, in document order: run
-   * in one environment, as a reader who presses Run on each in turn runs them (D176). One whose
-   * outputs are not wanted, or that comes after one that failed, has none; `hears` is told of a
-   * failure, and of a package that keeps no session.
+   * Runs the playgrounds of one page that name the session `name`, in document order, in one
+   * environment, as a reader who presses Run on each in turn runs them (D176). One that nobody
+   * wants, or that comes after one that failed, has no run; `hears` is told of a failure, and of a
+   * package that keeps no session, whose playgrounds are to run alone.
    */
   session(
     name: string,
     cells: readonly SessionCell[],
     hears: Partial<Hears> = {},
-  ): Promise<SessionOutputs> {
+  ): Promise<SessionRuns> {
     return this.#sessions.compute(name, cells, hears);
   }
 
@@ -309,7 +414,12 @@ export class Precomputer implements PageRunner {
     return entry && (await this.#packages.manifest(entry));
   }
 
-  async #alone(language: string, parts: ElementParts, uses: readonly Used[]): Promise<Ran> {
+  async #alone(
+    language: string,
+    parts: ElementParts,
+    uses: readonly Used[],
+    want: Want,
+  ): Promise<Ran> {
     const packages = this.#packages;
     const entry = await packages.entry(language);
     // A cell builds only on cells of its own package (D92).
@@ -328,6 +438,7 @@ export class Precomputer implements PageRunner {
         await packages.start(entry),
         parts,
         uses.map((u) => u.parts),
+        want,
       );
       if (ran.spent) packages.drop(entry.id);
       return ran;
@@ -339,6 +450,7 @@ export class Precomputer implements PageRunner {
     pkg: PackageClient,
     parts: ElementParts,
     uses: readonly ElementParts[],
+    want: Want,
     inSession?: InSession,
   ): Promise<Ran> {
     const { manifest } = pkg;
@@ -374,16 +486,17 @@ export class Precomputer implements PageRunner {
     };
     const document = composeChain([...uses, parts], manifest);
     const plain = sent(document.firstLine, files);
-    if (!inSession) return outputsOf(pkg, document, this.#timeoutMs, parts, plain);
+    if (!inSession) return outputsOf(pkg, document, this.#timeoutMs, parts, plain, want);
     // What ran in the session is not sent again (D145): the run's text is the rest.
-    const { session, left, ran, only } = inSession;
+    const { session, left, ran, only, fails } = inSession;
     const rest = ran ? composeChain([...left, parts], manifest) : undefined;
     const kept = rest
       ? sent(rest.firstLine, [{ name: "run", text: rest.text, role: "document" }, ...files])
       : plain;
-    return outputsOf(pkg, document, this.#timeoutMs, parts, plain, {
+    return outputsOf(pkg, document, this.#timeoutMs, parts, plain, want, {
       sent: { ...kept, session },
       only,
+      fails,
     });
   }
 

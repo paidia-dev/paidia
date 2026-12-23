@@ -41,7 +41,7 @@ import { annotatePage } from "../packages/build/annotate.ts";
 import { assemble, type ManifestSource } from "../packages/build/assemble.ts";
 import { buildPages } from "../packages/build/pages.ts";
 import { assembleSite } from "../packages/build/site.ts";
-import { precomputePage } from "../packages/build/precompute.ts";
+import { runPage } from "../packages/build/precompute.ts";
 import { renderStatic, type StaticAttributes } from "../packages/static/index.ts";
 import { pseudoLatin, pseudoRtl } from "../packages/core/testing-locales.ts";
 import { buildElement } from "../packages/element/build.ts";
@@ -634,7 +634,7 @@ await writeFile(
     ),
     '<p id="after-built">after the playground</p>',
     // The build step's own copy (`paidia pages`, D41): the same box.
-    await precomputePage(
+    await runPage(
       renderStatic(
         { language: "echo", code: 'echo "pre"', attributes: { id: "filled", precompute: true } },
         { base: "/" },
@@ -668,7 +668,7 @@ await writeFile(
     ),
     '<p id="after-filled">after the precomputed one</p>',
     // Of a package that shows a group first: the group's copy, its sections (D174).
-    await precomputePage(
+    await runPage(
       renderStatic(
         { language: "parts", code: "out hi", attributes: { id: "grouped", precompute: true } },
         { base: "/" },

@@ -730,7 +730,8 @@ missing:
 
 A page can give the reader the solution too, in `<template data-solution>`
 ([playgrounds.md](playgrounds.md#exercises)). Write that template from `solution.<ext>`: the text the
-reader opens is then the one this check ran.
+reader opens is then the one this check ran. Code that is in the pages and in no file of its own is
+checked there, by `paidia pages` ([building.md](building.md#a-built-sites-pages)).
 
 ```nix
 checks.gaps = inputs.paidia.lib.checkExercises pkgs {
