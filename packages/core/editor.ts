@@ -97,6 +97,7 @@ import { type ExtensionSlot, extender } from "./editor/extend.ts";
 import { codeEndOf, fixedCells, fixedLines, tailExtension } from "./editor/fixed.ts";
 import { historyMark } from "./editor/history.ts";
 import { ownEdits } from "./editor/own-edits.ts";
+import { upright } from "./editor/selection.ts";
 import {
   problemsAtCursor,
   problemsExtension,
@@ -911,6 +912,7 @@ export function createEditor(options: EditorOptions): Editor {
   const view = new EditorView({
     parent,
     root,
+    dispatchTransactions: (made, view) => view.update(upright(made)),
     state: EditorState.create({
       doc: layout.text + options.doc + tailText,
       extensions: [

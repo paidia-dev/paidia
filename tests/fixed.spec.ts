@@ -154,13 +154,17 @@ test.describe("on CodeMirror", () => {
       ...WHOLE.slice(4),
     ]);
     // The site's own edit and a shared text's are the code's: offsets count from it.
+    // One letter of what it replaces is selected: the reader types on in front of the new text.
+    await line(2).click();
+    for (const key of ["Home", "ArrowRight", "Shift+ArrowRight"]) await page.keyboard.press(key);
     await el.evaluate((e) => {
       const { playground: model } = e as unknown as {
         playground: { applyChanges(changes: { from: number; to: number; insert: string }[]): void };
       };
       model.applyChanges([{ from: 0, to: 3, insert: "site" }]);
     });
-    await expect(line(2)).toHaveText('site "yours"');
+    await page.keyboard.type("!");
+    await expect(line(2)).toHaveText('!site "yours"');
     expect((await lines(el)).filter((l) => l.startsWith("fixed"))).toEqual(
       FIXED.map((l) => `fixed: ${l}`),
     );
