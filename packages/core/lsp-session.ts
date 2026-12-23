@@ -493,7 +493,12 @@ export class LspSession {
    */
   update(text: string, hidden = 0): void {
     if (this.#closed) return;
+    const before = this.#hidden;
     this.#hidden = Math.min(Math.max(0, hidden), text.length);
+    // What the reader sees of the text moved (`shown` on or off): the diagnostics already in are
+    // sorted again.
+    if (text === this.#text && before !== this.#hidden && this.#raw)
+      this.#received(this.#raw.items, this.#raw.version);
     if (text === this.#text) return;
     this.#text = text;
     if (this.#timer === undefined) this.#timer = setTimeout(() => this.flush(), FLUSH_MS);
@@ -550,8 +555,12 @@ export class LspSession {
     }
   }
 
+  /** The last diagnostics as the server gave them, before the hidden text took its share. */
+  #raw: { items: shape.DiagnosticAnswer[]; version: number | undefined } | undefined;
+
   #received(items: shape.DiagnosticAnswer[], version: number | undefined): void {
     if (this.#closed || (version !== undefined && version > this.#version)) return;
+    this.#raw = { items, version };
     // One in the hidden text after the code is not the reader's; one that reaches it ends with the code.
     const end = this.#shownEnd();
     const shown = this.#shown(items, (d) => d.range.start).map((d) =>

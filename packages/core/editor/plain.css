@@ -67,8 +67,9 @@ textarea,
   background: var(--pg-editor-bg, var(--pgd-editor-bg));
   border: var(--pg-editor-border, var(--pgd-editor-border));
   border-radius: var(--pg-editor-radius, var(--pgd-editor-radius));
-  padding: var(--pg-editor-padding-block, var(--pgd-editor-padding-block))
-    var(--pg-pad, var(--pgd-pad));
+  padding: var(--_fix-top, var(--pg-editor-padding-block, var(--pgd-editor-padding-block)))
+    var(--pg-pad, var(--pgd-pad))
+    var(--_fix-bottom, var(--pg-editor-padding-block, var(--pgd-editor-padding-block)));
   font: inherit;
   font-family: var(--pg-font-mono, var(--pgd-font-mono));
   font-size: var(--pg-font-size-code, var(--pgd-font-size-code));

@@ -332,6 +332,18 @@ describe("the session's queries, with a server written for the test", () => {
     });
     await settle();
     expect(session.diagnostics.items).toEqual([{ range: at(0, 8, 9), message: "spans" }]);
+    // The text is shown now (D197), the same text: what was left out is the reader's, with no new
+    // publish.
+    session.update(code + suffix, 0);
+    expect(session.diagnostics.items).toEqual([
+      { range: at(2, 0, 6), message: "hidden" },
+      {
+        range: { start: { line: 0, character: 8 }, end: { line: 2, character: 3 } },
+        message: "spans",
+      },
+    ]);
+    session.update(code + suffix, suffix.length);
+    expect(session.diagnostics.items).toEqual([{ range: at(0, 8, 9), message: "spans" }]);
   });
 
   it("reduces and validates what the server says", async () => {

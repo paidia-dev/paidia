@@ -19,6 +19,7 @@ import { dispatch, featureStates } from "./hosts.ts";
 import { snapshotOf, staleOuts } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { hasLanguageServer, remoteNow, remoteUnknown } from "./session.ts";
+import { fixedParts } from "./tokens.ts";
 import type {
   Phase,
   PlaygroundCoreSnapshot,
@@ -222,6 +223,7 @@ function coreSlices(me: Parts): CoreSlices {
       keymap: me.options.keymap,
       wrap: me.options.wrap === true,
       disable: me.options.disable ?? [],
+      fixed: fixedParts(me),
       language: me.model.language,
     })),
   };

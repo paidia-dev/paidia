@@ -20,6 +20,7 @@ import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
 import { noStorage, type Program, type Storage, webStorage } from "../storage.ts";
 import { createModel, type Model } from "./model.ts";
 import { snapshotOf } from "./outputs.ts";
+import { HIGHLIGHTER } from "./tokens.ts";
 import { textSince } from "./since.ts";
 import type { CodeChange, ResetUndo } from "./feature.ts";
 import type { CellsKeys, InputKeys, LspKeys, PlaygroundOptions } from "./types.ts";
@@ -1110,6 +1111,20 @@ describe("an exercise's hints and solution (D172)", () => {
 });
 
 describe("the tokens", () => {
+  it("a page with no fixed part does not ask for the highlighter, and one with a part does", async () => {
+    const load = vi.spyOn(HIGHLIGHTER, "load");
+    onTestFinished(() => load.mockRestore());
+    const none = rig({ code: "let x" });
+    await none.model.ready;
+    expect(none.model.snapshot.fixed).toEqual({});
+    await new Promise((done) => setTimeout(done));
+    expect(load).not.toHaveBeenCalled();
+    const some = rig({ code: "let x", shown: ["after"], after: "let y" });
+    await some.model.ready;
+    expect(some.model.snapshot.fixed.after?.text).toBe("let y");
+    await vi.waitFor(() => expect(load).toHaveBeenCalled());
+  });
+
   it("are made once a change, when they are read, and announced once when they can be", async () => {
     const { model } = rig({ code: "let x" });
     const settled = () => new Promise((done) => setTimeout(done));

@@ -6,12 +6,13 @@
  * changed since, and so places the server's answers (diagnostics, tokens and
  * hints are for a past version) in the document as it is now.
  */
-import { ChangeSet, Facet, MapMode, type Text } from "@codemirror/state";
+import { ChangeSet, type EditorState, Facet, MapMode, type Text } from "@codemirror/state";
 import { type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import type { Position } from "../../protocol/index.ts";
 import type { TextChange } from "../changes.ts";
 import type { LspSession } from "../lsp-session.ts";
 import type { TextEdit } from "../queries/shape.ts";
+import { tailLength } from "./fixed.ts";
 import { giveProblems, type Problem, problemOf, SERVER } from "./problems.ts";
 
 /** How many past versions are kept to place answers. */
@@ -27,6 +28,13 @@ export interface SessionSetup {
 export const sessionSetup = Facet.define<SessionSetup, SessionSetup | undefined>({
   combine: (values) => values[0],
 });
+
+/**
+ * The text the server holds for the editor's document: the document itself, and with the fixed text
+ * after the code (D197) the line break that ends it, as the model composes it.
+ */
+export const sessionText = (state: EditorState): string =>
+  state.doc.toString() + (state.facet(tailLength) > 0 ? "\n" : "");
 
 /** The offset of a position, clamped to the document. */
 export function offsetOf(doc: Text, p: Position): number {
@@ -58,8 +66,8 @@ export class SessionLink {
     this.view = view;
     this.session = setup.session;
     const doc = view.state.doc;
-    this.session.update(doc.toString());
-    if (this.session.sentText === doc.toString())
+    this.session.update(sessionText(view.state));
+    if (this.session.sentText === sessionText(view.state))
       this.#entries.set(this.session.version, { doc, changes: ChangeSet.empty(doc.length) });
     this.#off.push(
       this.session.onSent((version) => {
@@ -77,7 +85,7 @@ export class SessionLink {
   update(u: ViewUpdate): void {
     if (!u.docChanged) return;
     for (const entry of this.#entries.values()) entry.changes = entry.changes.compose(u.changes);
-    this.session.update(u.state.doc.toString());
+    this.session.update(sessionText(u.state));
   }
 
   destroy(): void {
@@ -123,7 +131,7 @@ export class SessionLink {
 
   /** Sends what is pending; the version a query asked now is answered for. */
   sync(): number {
-    this.session.update(this.view.state.doc.toString());
+    this.session.update(sessionText(this.view.state));
     this.session.flush();
     return this.session.version;
   }

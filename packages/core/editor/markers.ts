@@ -36,6 +36,7 @@ import {
 } from "@codemirror/view";
 import { type Marker, type MarkType, resolveMarkers } from "../../data/fence.ts";
 import { addDefaultSheet, sheetOf } from "../styles.ts";
+import { tailLength } from "./fixed.ts";
 import css from "./markers.css?raw";
 import type { EditorDecorations } from "../editor.ts";
 
@@ -216,10 +217,11 @@ export function createMarks(host: MarksHost) {
 
   function marksExtension(setup: MarksSetup): Extension {
     /** The code's line `n` (from 1) as a line of the document, clamped. */
-    const lineOf = (doc: Text, n: number) => doc.line(Math.max(1, Math.min(doc.lines, n)));
+    const lineOf = (doc: Text, n: number, tail: number) =>
+      doc.line(Math.max(1, Math.min(doc.lineAt(doc.length - tail).number, n)));
     const baseOf = (doc: Text) => doc.lineAt(Math.min(setup.start(), doc.length)).number - 1;
 
-    const decorations = (doc: Text, parts: Parts): DecorationSet => {
+    const decorations = (doc: Text, parts: Parts, tail: number): DecorationSet => {
       const spoken = setup.words();
       const says = { mark: spoken.marked, ins: spoken.inserted, del: spoken.deleted };
       const ranges: Range<Decoration>[] = [];
@@ -241,7 +243,7 @@ export function createMarks(host: MarksHost) {
       }
       const base = baseOf(doc);
       const found = resolveMarkers(
-        doc.sliceString(Math.min(setup.start(), doc.length)),
+        doc.sliceString(Math.min(setup.start(), doc.length), doc.length - tail),
         parts.words,
       );
       for (const w of found.words) {
@@ -263,13 +265,18 @@ export function createMarks(host: MarksHost) {
             widget: new Gone(gap.lines, spoken.deleted),
             block: true,
             side: gap.end ? 1 : -1,
-          }).range(gap.end ? doc.length : Math.min(gap.at, doc.length)),
+          }).range(gap.end ? doc.length - tail : Math.min(gap.at, doc.length - tail)),
         );
       return Decoration.set(ranges, true);
     };
 
     /** What the page asked for, as places in the document as it is now; what it left out stays. */
-    const resolve = (doc: Text, spec: EditorDecorations, before: Parts | undefined): Marks => {
+    const resolve = (
+      doc: Text,
+      tail: number,
+      spec: EditorDecorations,
+      before: Parts | undefined,
+    ): Marks => {
       const base = baseOf(doc);
       const parts: Parts = {
         lines: before?.lines ?? [],
@@ -278,18 +285,18 @@ export function createMarks(host: MarksHost) {
         gaps: before?.gaps ?? [],
       };
       const place = (line: number, character: number) => {
-        const at = lineOf(doc, base + line + 1);
+        const at = lineOf(doc, base + line + 1, tail);
         return Math.min(at.from + character, at.to);
       };
       if (spec.markers) {
         const found = resolveMarkers(
-          doc.sliceString(Math.min(setup.start(), doc.length)),
+          doc.sliceString(Math.min(setup.start(), doc.length), doc.length - tail),
           spec.markers,
         );
         parts.lines = found.lines.map(
           (l): LineSpan => ({
-            from: lineOf(doc, base + l.from).from,
-            to: lineOf(doc, base + l.to).to,
+            from: lineOf(doc, base + l.from, tail).from,
+            to: lineOf(doc, base + l.to, tail).to,
             type: l.type,
             ...(l.label === undefined ? {} : { label: l.label }),
           }),
@@ -305,17 +312,17 @@ export function createMarks(host: MarksHost) {
           }),
         );
       if (spec.removed) {
-        const total = doc.lines - base;
+        const total = doc.lineAt(doc.length - tail).number - base;
         parts.gaps = [];
         for (const r of spec.removed) {
           const end = r.before > total;
-          const at = end ? doc.length : lineOf(doc, base + r.before).from;
+          const at = end ? doc.length - tail : lineOf(doc, base + r.before, tail).from;
           const last = parts.gaps[parts.gaps.length - 1];
           if (last && last.end === end && last.at === at) last.lines = [...last.lines, r.text];
           else parts.gaps.push({ at, end, lines: [r.text] });
         }
       }
-      return { ...parts, deco: decorations(doc, parts) };
+      return { ...parts, deco: decorations(doc, parts, tail) };
     };
 
     const field = StateField.define<Marks | undefined>({
@@ -323,7 +330,9 @@ export function createMarks(host: MarksHost) {
       update(value, tr) {
         for (const effect of tr.effects)
           if (effect.is(setMarks))
-            return effect.value ? resolve(tr.newDoc, effect.value, value) : undefined;
+            return effect.value
+              ? resolve(tr.newDoc, tr.state.facet(tailLength), effect.value, value)
+              : undefined;
         if (!value || !tr.docChanged) return value;
         const { changes } = tr;
         const parts: Parts = {
@@ -340,7 +349,7 @@ export function createMarks(host: MarksHost) {
           ),
           gaps: value.gaps.map((g) => ({ ...g, at: changes.mapPos(g.at, -1) })),
         };
-        return { ...parts, deco: decorations(tr.newDoc, parts) };
+        return { ...parts, deco: decorations(tr.newDoc, parts, tr.state.facet(tailLength)) };
       },
       provide: (f) => EditorView.decorations.from(f, (marks) => marks?.deco ?? Decoration.none),
     });

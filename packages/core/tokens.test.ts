@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { colour, editorGrounds, hex, ratio, selectionGrounds } from "./contrast.ts";
 import { ALL } from "./tokens-all.ts";
-import { HUES, MARK_SHARE, percent, SELECTION_SHARE, TINT_SHARE } from "./tokens.ts";
+import { FIXED_SHARE, HUES, MARK_SHARE, percent, SELECTION_SHARE, TINT_SHARE } from "./tokens.ts";
 import {
   readBy,
   sameCss,
@@ -53,6 +53,16 @@ describe("tokens", () => {
       const css = read(file);
       expect(sameCss(withHostDefaults(css), css), file).toBe(true);
     }
+  });
+
+  test("the fixed code's ground is the share the contrast test counts, in each sheet that draws it", () => {
+    const share = `currentColor ${percent(FIXED_SHARE)}%, transparent`;
+    for (const file of [
+      "packages/core/editor.css",
+      "packages/view/playground.css",
+      "packages/element/static.css",
+    ])
+      expect(read(file), file).toContain(share);
   });
 
   test("a sheet's defaults are the tokens its rules read and what their defaults read", () => {

@@ -5,6 +5,7 @@
  */
 
 import type { By, EditorExtensionsSource, VariantOption } from "../../kernel/index.ts";
+import type { ShownPart } from "../../data/attributes.ts";
 import type { RemovedLine } from "../../data/diff-fence.ts";
 import type { Marker } from "../../data/fence.ts";
 import type { Note, SiblingFile } from "../../data/notes.ts";
@@ -31,6 +32,7 @@ import {
 import type { Cells, Use } from "../cells.ts";
 import type { TextChange } from "../changes.ts";
 import type { EditorFeature, Keymap } from "../editor.ts";
+import type { Token } from "../highlight.ts";
 import type { Disposer, FeatureSlices } from "./feature.ts";
 import type { PlaygroundCore } from "../facade.ts";
 import type { Capabilities } from "../queries/capabilities.ts";
@@ -329,6 +331,11 @@ export interface ModelSnapshot {
   readonly wrap: boolean;
   /** The words `disable` names: the editor features and server requests turned off. */
   readonly disable: readonly EditorFeature[];
+  /**
+   * The parts that stand fixed beside the code (D197), with their text and colouring: the prelude
+   * and the text after the code, each only if the page shows it and has one.
+   */
+  readonly fixed: FixedParts;
   /** How many examples the package offers. */
   readonly examples: number;
   /**
@@ -603,6 +610,12 @@ export interface PlaygroundOptions {
   /** The tests of an exercise, which the package's output for tests answers (D193). */
   tests?: string;
   /**
+   * The hidden parts that stand unfolded and read-only beside the code (D197): the prelude, and the
+   * text after the code (`after`). They are the program's and not the reader's: no edit, Reset,
+   * storage, share link or `code` reaches them. Live: the editor is made again.
+   */
+  shown?: readonly ShownPart[];
+  /**
    * This playground's name on the page (D191): in its share link (`share`), in the key its edits
    * are kept under (`storage`), and as a cell (D92), by which the other cells of its `cells` find it.
    * Names are plain words (`[A-Za-z][\w-]*`); the last playground to take a name holds it.
@@ -802,6 +815,21 @@ export interface StaticLines {
 export type { VariantOption } from "../../kernel/index.ts";
 export type { PlaygroundEventListener, PlaygroundEventMap, PlaygroundEvents } from "./events.ts";
 
+/**
+ * One fixed part, drawn beside the code (D197): its text without the last line break and its
+ * colouring.
+ */
+export interface FixedPart {
+  readonly text: string;
+  readonly tokens: readonly Token[];
+}
+
+/** The fixed parts of the snapshot, by name. */
+export interface FixedParts {
+  readonly prelude?: FixedPart;
+  readonly after?: FixedPart;
+}
+
 /** What `update()` may change on a live playground; `undefined` takes the option away. */
 export type PlaygroundUpdate = {
   [K in
@@ -814,6 +842,7 @@ export type PlaygroundUpdate = {
     | "readOnly"
     | "editor"
     | "disable"
+    | "shown"
     | "keymap"
     | "wrap"
     | "live"

@@ -12,7 +12,8 @@ import type { EditorFeature } from "../../data/attributes.ts";
 import { codeChanges } from "../queries/edits.ts";
 import type { TextEdit } from "../queries/shape.ts";
 import { definitionPointer, goToDefinition } from "./definition.ts";
-import { linkOf, positionOf, sessionSetup } from "./link.ts";
+import { codeEndOf } from "./fixed.ts";
+import { linkOf, positionOf, sessionSetup, sessionText } from "./link.ts";
 import type { Command } from "./panel.ts";
 
 /** Applies `edits` (against the document the server heard) as the reader's change; whether it did. */
@@ -23,7 +24,12 @@ export function applyEdits(
 ): boolean {
   const setup = view.state.facet(sessionSetup);
   if (!setup || view.state.readOnly) return false;
-  const changes = codeChanges(view.state.doc.toString(), setup.codeStart, edits);
+  const changes = codeChanges(
+    sessionText(view.state),
+    setup.codeStart,
+    edits,
+    codeEndOf(view.state),
+  );
   if (!changes) return false;
   if (changes.length === 0) return true;
   view.dispatch({
@@ -50,7 +56,7 @@ async function format(view: EditorView): Promise<void> {
   const answer = await link.session.format(range).catch(() => null);
   // Typing since the request makes its edits stale.
   if (!answer || !link.session.isCurrent(answer.version)) return;
-  if (link.session.text !== view.state.doc.toString()) return;
+  if (link.session.text !== sessionText(view.state)) return;
   applyEdits(view, answer.edits);
 }
 

@@ -46,6 +46,14 @@ export const TINT_SHARE = 0.08;
 /** How much of the text's colour is in the tint of a marked line or word: the most that keeps 4.5:1 (D185). */
 export const MARK_SHARE = 0.06;
 
+/**
+ * How much of the text's colour is in the ground of the code a page fixes beside the reader's
+ * (D197): less than the current line's, so that every colour that reads on that reads on this.
+ * `editor.css`, `playground.css` and `static.css` write it as `currentColor 3%` over the editor's
+ * ground; a test holds them to it.
+ */
+export const FIXED_SHARE = 0.03;
+
 /** How much of the accent is in the ground of selected text. */
 export const SELECTION_SHARE = 0.28;
 

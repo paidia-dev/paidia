@@ -564,6 +564,17 @@ export function detach(me: Parts): void {
   refresh(me);
 }
 
+/** What an editor draws as fixed code: the prelude it holds, and the text after the code. */
+function fixedFor(me: Parts): { prelude: boolean; after?: string; terminator?: string } {
+  const shown = me.options.shown ?? [];
+  const after = shown.includes("after") ? me.options.after?.replace(/\n$/, "") : undefined;
+  const terminator = me.session.conn?.package.manifest.document?.terminator;
+  return {
+    prelude: shown.includes("prelude"),
+    ...(after ? { after, ...(terminator ? { terminator } : {}) } : {}),
+  };
+}
+
 export async function needEditor(me: Parts): Promise<EditorAdapter> {
   if (me.attach.editor) return me.attach.editor;
   const host = me.attach.host;
@@ -631,6 +642,8 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
     ...(prefix ? { prefix } : {}),
     // A cell that builds on others gets a toggle line later: keep its place (D106).
     reserve: me.document.declared.length > 0,
+    // The parts the page fixes beside the code (D197).
+    ...(options.shown?.length ? { fixed: fixedFor(me) } : {}),
     highlighter,
     language: l.grammar,
     readOnly: readOnly(me),

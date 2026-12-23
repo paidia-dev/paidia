@@ -27,6 +27,7 @@ import {
 import type { CodeRange } from "../../data/snapshot.ts";
 import type { StepsApi } from "../features/steps.ts";
 import type { EditorContext, FeatureHost } from "../model/feature.ts";
+import { codeEndOf } from "./fixed.ts";
 import { stepperSheet, stepsOf } from "./stepper-lines.ts";
 
 /** A span of the editor's document, as offsets. */
@@ -144,7 +145,7 @@ export function stepperPart(
       const first = view.visibleRanges[0];
       const last = view.visibleRanges.at(-1);
       if (!first || !last) return;
-      const length = view.state.doc.length - start();
+      const length = codeEndOf(view.state) - start();
       const from = Math.min(Math.max(0, first.from - start()), length);
       const to = Math.min(Math.max(from, last.to - start()), length);
       if (`${from}:${to}` === told) return;

@@ -242,6 +242,19 @@
   outline: 2px solid var(--pg-focus, var(--pgd-focus));
   outline-offset: -2px;
 }
+/*
+ * Code the page fixes beside the reader's (docs/plan.md D197): the prelude's lines and the block
+ * after the code, as `playground.css` draws them before the editor is there: a rule at the edge and
+ * a ground a little deeper.
+ */
+.cm-editor .cm-line.pg-fixed-line,
+.cm-editor .cm-gutterElement.pg-fixed-line {
+  /* Over the editor's own ground, which is under every line. */
+  background: color-mix(in oklab, currentColor 3%, transparent);
+}
+.cm-editor .cm-gutterElement.pg-fixed-line {
+  box-shadow: inset 2px 0 0 var(--pg-border, var(--pgd-border));
+}
 .cm-editor .cm-activeLine,
 .cm-editor .cm-activeLineGutter {
   background: var(--pg-active-line, var(--pgd-active-line));

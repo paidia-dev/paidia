@@ -8,6 +8,7 @@ import type { Connection } from "../../kernel/index.ts";
 import type { Highlighter, Token } from "../highlight.ts";
 import type { Parts } from "./parts.ts";
 import { touched } from "./state.ts";
+import type { FixedParts } from "./types.ts";
 
 /** A model's tokens, made when they are read, and the highlighter that makes them. */
 export class TokensState {
@@ -20,6 +21,8 @@ export class TokensState {
   highlighting: Promise<Highlighter> | undefined;
   /** The package `highlighting` is for: a package's grammar source is one function for its entry. */
   highlightingFor: unknown;
+  /** What `fixedParts()` gave last, and the texts and highlighter it was made of. */
+  fixed: { readonly key: unknown[]; readonly value: FixedParts } | undefined;
 }
 
 /**
@@ -29,15 +32,8 @@ export class TokensState {
  */
 export function tokens(me: Parts): readonly Token[] {
   const own = me.tokens;
-  const l = me.session.conn?.package;
-  const highlighter = l && own.highlightingFor === l.grammarSource ? own.highlighter : undefined;
+  const { l, highlighter } = highlighterOf(me);
   if (!l || !highlighter) {
-    // The listeners hear once when it is there: they are told at most once a microtask.
-    if (l)
-      void loadHighlight(me, l).then(
-        () => touched(me, true),
-        () => {},
-      );
     if (own.of) own.list = [];
     own.of = undefined;
     return own.list;
@@ -50,6 +46,26 @@ export function tokens(me: Parts): readonly Token[] {
       .filter((t) => t.classes !== "" && t.to > t.from);
   }
   return own.list;
+}
+
+/**
+ * The package and its highlighter, which is `undefined` until it is loaded. The first ask starts
+ * the load; the listeners hear once when it is there (told at most once a microtask). The one place
+ * that asks, for the code and for the fixed parts.
+ */
+function highlighterOf(me: Parts): {
+  l: Connection["package"] | undefined;
+  highlighter: Highlighter | undefined;
+} {
+  const own = me.tokens;
+  const l = me.session.conn?.package;
+  const highlighter = l && own.highlightingFor === l.grammarSource ? own.highlighter : undefined;
+  if (l && !highlighter)
+    void loadHighlight(me, l).then(
+      () => touched(me, true),
+      () => {},
+    );
+  return { l, highlighter };
 }
 
 /** The highlighter's chunk (`highlighter`): loaded with an editor above `plain`, or for tokens. */
@@ -73,4 +89,47 @@ export function loadHighlight(me: Parts, l: Connection["package"]): Promise<High
     });
   }
   return me.tokens.highlighting;
+}
+
+const NO_FIXED: FixedParts = Object.freeze({});
+
+/**
+ * The parts that stand fixed beside the code (D197), with their colouring: the prelude with the
+ * manifest's terminator on a line of its own, as the package sees it, and the text after the code,
+ * each without the last line break. The same object while the texts and the highlighter are the
+ * same; uncoloured until the highlighter is there.
+ */
+export function fixedParts(me: Parts): FixedParts {
+  const shown = me.options.shown ?? [];
+  const trim = (text: string | undefined) => text?.replace(/\n$/, "");
+  const prelude = shown.includes("prelude") ? trim(me.document.prelude) : undefined;
+  const after = shown.includes("after") ? trim(me.options.after) : undefined;
+  // Nothing shown, nothing asked of the highlighter: a page with no fixed part never loads it here.
+  if (!prelude && !after) return NO_FIXED;
+  const { l, highlighter } = highlighterOf(me);
+  const terminator = l?.manifest.document?.terminator;
+  const texts = [prelude && terminator ? `${prelude}\n${terminator}` : prelude, after];
+  const key = [highlighter, ...texts];
+  const kept = me.tokens.fixed;
+  if (kept && key.length === kept.key.length && key.every((k, i) => k === kept.key[i]))
+    return kept.value;
+  const part = (text: string | undefined) =>
+    text
+      ? {
+          text,
+          tokens:
+            highlighter && l
+              ? highlighter
+                  .tokenize(l.grammar, text)
+                  .filter((t) => t.classes !== "" && t.to > t.from)
+              : [],
+        }
+      : undefined;
+  const [first, second] = texts.map(part);
+  const value: FixedParts = {
+    ...(first ? { prelude: first } : {}),
+    ...(second ? { after: second } : {}),
+  };
+  me.tokens.fixed = { key, value };
+  return value;
 }

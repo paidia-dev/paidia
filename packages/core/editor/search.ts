@@ -17,13 +17,20 @@ import {
 } from "@codemirror/search";
 import { EditorState, type Extension, StateEffect, Transaction } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
+import { codeEndOf } from "./fixed.ts";
 
-/** Each query finds the reader's code alone: the text before it is hidden or folded, and not theirs. */
+/**
+ * Each query finds the reader's code alone: the text around it is hidden, folded or fixed, and not
+ * theirs.
+ */
 const inCode = (start: () => number): Extension =>
   EditorState.transactionFilter.of((tr) => {
     const asked = tr.effects.findLast((effect) => effect.is(setSearchQuery))?.value;
     if (!(asked instanceof SearchQuery) || asked.test) return tr;
-    const query = new SearchQuery({ ...asked, test: (_match, _state, from) => from >= start() });
+    const query = new SearchQuery({
+      ...asked,
+      test: (_match, state, from, to) => from >= start() && to <= codeEndOf(state),
+    });
     return [tr, { effects: setSearchQuery.of(query) }];
   });
 
@@ -79,11 +86,21 @@ const PARTS: Extension = [
 const ready = new WeakSet<EditorView>();
 
 /** Opens the search and moves the focus into its field. `start` is where the reader's code starts now. */
-export function openSearch(view: EditorView, start: () => number): void {
+export function openSearch(
+  view: EditorView,
+  start: () => number,
+  numbered: () => number = start,
+): void {
   if (!ready.has(view)) {
     ready.add(view);
     view.dispatch({
-      effects: StateEffect.appendConfig.of([search(), inCode(start), ownLines(start), KEYS, PARTS]),
+      effects: StateEffect.appendConfig.of([
+        search(),
+        inCode(start),
+        ownLines(numbered),
+        KEYS,
+        PARTS,
+      ]),
     });
   }
   openSearchPanel(view);

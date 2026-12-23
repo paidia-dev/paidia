@@ -234,13 +234,15 @@ export class Model extends EventTarget {
     const changes = own(given);
     checkSession(changes.session);
     const options = this.#m.options as unknown as Record<string, unknown>;
-    const editorOnes = ["label", "disable"];
+    const editorOnes = ["label", "disable", "shown"];
     let rebuild = false;
     for (const [key, value] of Object.entries(changes)) {
       if (value === undefined) delete options[key];
       else options[key] = value;
       if (editorOnes.includes(key)) rebuild = true;
     }
+    // The text after the code is drawn in the editor only while it is shown (D197).
+    if ("after" in changes && this.#m.options.shown?.includes("after")) rebuild = true;
     if ("live" in changes) this.live = changes.live ?? "shown";
     if ("keymap" in changes) void this.#m.attach.editor?.setKeymap(changes.keymap ?? "default");
     if ("readOnly" in changes || "editor" in changes)

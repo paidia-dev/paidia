@@ -232,7 +232,10 @@ export const lsp = /* @__PURE__ */ coreFeature({
     function give(current: LspSession, text = host.document.composed().text): void {
       const doc = host.document.composed();
       const suffix = doc.text.slice(doc.codeEnd);
-      current.update(text, suffix && text.endsWith(suffix) ? suffix.length : 0);
+      // A text after the code that the page shows is the reader's to see: its errors are theirs
+      // (D197).
+      const hidden = host.options().shown?.includes("after") ? "" : suffix;
+      current.update(text, hidden && text.endsWith(hidden) ? hidden.length : 0);
     }
 
     /** A server's `workspace/applyEdit` for this document: the reader's edit, if it lies in the code. */
@@ -240,7 +243,7 @@ export const lsp = /* @__PURE__ */ coreFeature({
       const current = session;
       const doc = host.document.composed();
       if (!current || current.text !== doc.text) return false;
-      const changes = codeChanges(doc.text, doc.codeStart, edits);
+      const changes = codeChanges(doc.text, doc.codeStart, edits, doc.codeEnd);
       if (!changes) return false;
       model.applyChanges(changes, { as: "reader" });
       return true;

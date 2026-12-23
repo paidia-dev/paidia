@@ -9,13 +9,14 @@ import type { TextEdit } from "./shape.ts";
 
 /**
  * `edits` against `document` as changes in the reader's code, which starts at
- * `codeStart` in the document; null if one touches the text before it, or the
- * edits overlap.
+ * `codeStart` in the document and ends at `codeEnd` (the document's end unless a fixed text
+ * follows it, D197); null if one touches the text before or after it, or the edits overlap.
  */
 export function codeChanges(
   document: string,
   codeStart: number,
   edits: readonly TextEdit[],
+  codeEnd: number = document.length,
 ): TextChange[] | null {
   const changes = edits
     .map((e) => ({
@@ -26,10 +27,10 @@ export function codeChanges(
     .map((c) => (c.from <= c.to ? c : { ...c, from: c.to, to: c.from }));
   // Stable: inserts at one place keep the server's order.
   changes.sort((a, b) => a.from - b.from || a.to - b.to);
-  if (changes.some((c) => c.from < codeStart)) return null;
+  if (changes.some((c) => c.from < codeStart || c.to > codeEnd)) return null;
   const inCode = changes.map((c) => ({ ...c, from: c.from - codeStart, to: c.to - codeStart }));
   try {
-    checkChanges(inCode, document.length - codeStart);
+    checkChanges(inCode, codeEnd - codeStart);
   } catch {
     return null;
   }

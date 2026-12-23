@@ -23,6 +23,7 @@ import { checkChanges, type TextChange } from "../changes.ts";
 import { justTyped } from "../editor.ts";
 import { render } from "../queries/markup.ts";
 import type { CompletionItem } from "../queries/shape.ts";
+import { codeEndOf } from "./fixed.ts";
 import { linkOf, positionOf, type SessionLink, sessionSetup } from "./link.ts";
 
 /** CodeMirror's completion type for LSP's `CompletionItemKind`. */
@@ -61,7 +62,8 @@ function possible(state: EditorState, changes: readonly TextChange[]): TextChang
   } catch {
     return undefined;
   }
-  return all.some((c) => c.from < start) ? undefined : all;
+  const end = codeEndOf(state);
+  return all.some((c) => c.from < start || c.to > end) ? undefined : all;
 }
 
 /** Puts the name in, with what its item changes `besides` if that is possible; the cursor goes after the name. */
