@@ -85,6 +85,7 @@ It goes over every `.html` file under `<site>`, and does in this order:
 
 | Step | What |
 |---|---|
+| `fences` | Makes the playgrounds of a generator that has no Markdown plugin, from the words of its fences: mdBook keeps them, Hugo with a render hook ([sites.md](sites.md#with-a-fences-words)). The part fences go into their playground, so no reader sees a `solution` before they ask. |
 | `notes` | Answers the notes in the code of each `<paidia-playground notes>`: hovers, completions, and the errors the code may have ([fences.md](fences.md#notes)). |
 | `outputs` | Runs each `<paidia-playground precompute>` and writes what it showed into the page, where readers see it before anything downloads. The playgrounds of one `session` run in one environment ([playgrounds.md](playgrounds.md#a-notebook-with-its-results-in-the-page)). Images of pixels go to the site's `paidia-images/`; a page's policy with an `img-src` needs `'self'` in it for them. |
 | `runs` | Runs every playground, as a reader's press of Run would: with its hidden parts, its input, and what it builds on. One that ends with an error, never ends, or does not show what its page says it does is a problem, with the line of its code. An exercise's solution runs too, and must pass its hidden tests. |
@@ -112,8 +113,9 @@ It goes over every `.html` file under `<site>`, and does in this order:
 
 [cli.md](cli.md#paidia-pages) has every option. The Astro integration does the same when the site
 builds ([frameworks.md](frameworks.md#astro-and-the-markdown-plugins)); a build script calls
-`buildPages(site, { playgrounds })` of `@paidia/core/build`, which takes the steps as `only` and
-gives a `PagesReport`. With Nix, where a site is a derivation:
+`buildPages(site, { playgrounds })` of `@paidia/core/build`, which takes the steps as `only`,
+and in `fences` a Markdown plugin's options for the first, and gives a `PagesReport`. With Nix, where a
+site is a derivation:
 
 ```nix
 packages.site = inputs.paidia.lib.mkPages pkgs {

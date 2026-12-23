@@ -569,6 +569,61 @@ const stop = new AbortController();
 await upgrade("pre > code[class*='language-']", { observe: true, signal: stop.signal });
 ```
 
+### With a fence's words
+
+`upgrade()` sees the code and its language, and nothing else of the fence: a `solution` stays a block that
+every reader sees. `paidia pages <site> <playgrounds>`, run after the generator, reads the fence's words too
+where the generator keeps them, and writes what a Markdown plugin would
+([fences.md](fences.md#what-a-plugin-writes)): each fence that says `playground` is one, with its `id`,
+its marks and its code coloured, and the part fences before it (`setup`, `tests`, `stdin`, `hint`,
+`solution`, `expected`) are in it. The other blocks stay the generator's. It then answers notes, computes
+outputs and runs every playground ([building.md](building.md#a-built-sites-pages)). Say where the site
+serves the playgrounds with `--base`, if not at `/paidia/`, and which of the options that need the
+site's word a fence may use with `--allow`, such as `--allow notes,toolbar`
+([fences.md](fences.md#allow-and-defaults)). A page gets the element's script tag, unless it has it; link
+`element/static.css` in the generator's `<head>` yourself.
+
+Tried with two generators (`checks.generators` builds a page with each):
+
+**mdBook** (0.5.4) keeps the words of every fence. Write them as in [fences.md](fences.md), with these
+differences:
+
+- mdBook reads a comma as a space, in quotes too: write `{1} {3-5}` for `{1,3-5}`, and a title without one.
+- `print.html` holds the playgrounds of all chapters: give each `id` once in the book, or turn that
+  page off (`[output.html.print]`, `enable = false`).
+- The search finds the text of every fence, a solution's too. Take a chapter out of it with
+  `"chapter.md" = { enable = false }` under `[output.html.search.chapter]`.
+- Around Rust code with no `fn main` mdBook writes one, and the playground shows it: write your own.
+- The `<head>` is `theme/head.hbs`.
+
+**Hugo** (0.172.3) drops the words, but gives attributes in braces to a render hook. Save this as
+`layouts/_default/_markup/render-codeblock.html`; a fence without a class stays as Hugo draws it:
+
+```go-html-template
+{{- if .Attributes.class -}}
+  {{- $words := slice -}}
+  {{- range $name, $value := .Attributes -}}
+    {{- $word := cond (eq $name "class") $value (printf "%s=%q" $name (string $value)) -}}
+    {{- $words = $words | append $word -}}
+  {{- end -}}
+  <pre><code class="language-{{ .Type }}" data-meta="{{ delimit $words " " }}">{{ .Inner }}</code></pre>
+{{- else -}}
+  {{ (transform.HighlightCodeBlock .).Wrapped }}
+{{- end -}}
+```
+
+A bare word of a fence is then a class, and the rest is as it was. Marks such as `{2}` cannot be written:
+
+````md
+```python {.solution}
+print(6 * 7)
+```
+
+```python {.playground .precompute id=area title="Area"}
+print(0)
+```
+````
+
 ## Server frameworks and headers
 
 The sandbox frames need headers of their own, on their paths. A site on a host with a file

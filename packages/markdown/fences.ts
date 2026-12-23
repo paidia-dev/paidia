@@ -225,6 +225,35 @@ export function blockInfo(block: Block): { lang: string; meta: string } {
   return fenceInfo(block.lang ?? "");
 }
 
+/** What a block has beside its meta, below the meta's own words. */
+export interface BlockExtra {
+  attributes?: Record<string, string>;
+  markers?: string;
+  wrap?: boolean;
+}
+
+/**
+ * What the `data-pg-*` attributes of a block's HTML give (docs/fences.md): `read` gives one by its
+ * name without the prefix, `allowed` are the names of the site's `allow`.
+ */
+export function blockExtra(
+  read: (name: string) => string | undefined,
+  allowed: readonly string[],
+): BlockExtra {
+  const attributes: Record<string, string> = {};
+  for (const name of [...FENCE_ATTRIBUTES, ...allowed]) {
+    const value = read(name);
+    if (value !== undefined) attributes[name] = value;
+  }
+  const markers = read("markers");
+  const wrap = read("wrap");
+  return {
+    attributes,
+    ...(markers === undefined ? {} : { markers }),
+    wrap: wrap !== undefined && wrap !== "false",
+  };
+}
+
 /** The part fences before a playground: each hint, of any other role the last. */
 interface Waiting {
   readonly parts: NonNullable<StaticInput["parts"]>;
@@ -235,24 +264,23 @@ interface Waiting {
 /** One document's state: the script goes out once, and part fences wait for their playground. */
 export class Document {
   readonly #fences: Fences;
-  #first = true;
+  /** Whether the next playground writes the element's script before it. */
+  #script: boolean;
   /** What waits for the next playground, by language. */
   readonly #pending = new Map<string, Waiting>();
   /** The languages the playgrounds do not have that a hint or a solution names. */
   readonly #unknown = new Set<string>();
 
-  constructor(fences: Fences) {
+  constructor(fences: Fences, script: boolean) {
     this.#fences = fences;
+    this.#script = script;
   }
 
   /**
    * The HTML a block becomes: `""` for a part (it is removed), the element for a
    * playground, `undefined` for a block to leave as it is.
    */
-  convert(
-    block: Block,
-    extra: { attributes?: Record<string, string>; markers?: string; wrap?: boolean } = {},
-  ): string | undefined {
+  convert(block: Block, extra: BlockExtra = {}): string | undefined {
     const { languages, base, options } = this.#fences;
     const { lang, meta } = blockInfo(block);
     const fence = parseFence(meta);
@@ -312,11 +340,10 @@ export class Document {
         ...(notes && language.comment ? { notes: { comment: language.comment } } : {}),
       },
     );
-    const script =
-      this.#first && options.script !== false
-        ? `<script type="module" src="${escapeAttr(`${base}element/${this.#fences.script}`)}"></script>\n`
-        : "";
-    this.#first = false;
+    const script = this.#script
+      ? `<script type="module" src="${escapeAttr(`${base}element/${this.#fences.script}`)}"></script>\n`
+      : "";
+    this.#script = false;
     return script + html;
   }
 
@@ -326,19 +353,26 @@ export class Document {
    * processor (a VFile's messages, Sätteri's diagnostics). `file` is the document's path, if known.
    */
   end(file?: string): void {
-    const where = file === undefined ? "" : `${file}: `;
+    for (const message of this.left())
+      console.warn(`paidia: ${file === undefined ? "" : `${file}: `}${message}`);
+  }
+
+  /** What is to be said after the last block of the part fences that no playground takes. */
+  left(): string[] {
+    const left: string[] = [];
     for (const [id, { parts, hints, solution }] of this.#pending) {
       const roles = Object.keys(parts);
       if (hints.length > 0) roles.push("hint");
       if (solution !== undefined) roles.push("solution");
-      console.warn(
-        `paidia: ${where}no ${id} playground comes after these fences, which are left out: ${roles.join(", ")}`,
+      left.push(
+        `no ${id} playground comes after these fences, which are left out: ${roles.join(", ")}`,
       );
     }
     for (const lang of this.#unknown)
-      console.warn(
-        `paidia: ${where}the playgrounds have no language ${JSON.stringify(lang)}, whose hint or solution is left out`,
+      left.push(
+        `the playgrounds have no language ${JSON.stringify(lang)}, whose hint or solution is left out`,
       );
+    return left;
   }
 
   /** Keeps a part fence's text for the next playground of the language `id`. */
@@ -377,8 +411,9 @@ export class Fences {
       : "define.js";
   }
 
-  document(): Document {
-    return new Document(this);
+  /** One page's fences. `script: false` for a page that has the element's script tag already. */
+  document({ script = this.options.script !== false }: { script?: boolean } = {}): Document {
+    return new Document(this, script);
   }
 
   /**

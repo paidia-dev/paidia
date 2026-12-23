@@ -129,6 +129,7 @@
         ../../packages/build/annotate.ts
         ../../packages/build/assemble.ts
         ../../packages/build/blobs.ts
+        ../../packages/build/fence-blocks.ts
         ../../packages/build/grammar-compile.ts
         # The page's import map, for the CDN pages' specs (D151).
         ../../packages/build/inline-scripts.ts

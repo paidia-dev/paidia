@@ -18,8 +18,7 @@
  * The element is a `raw` node: the serializer must let raw HTML through.
  * Typed structurally, so this package needs no `hast` or `unified`.
  */
-import { FENCE_ATTRIBUTES } from "../data/fence.ts";
-import { Fences, type MarkdownOptions } from "./fences.ts";
+import { blockExtra, Fences, type MarkdownOptions } from "./fences.ts";
 
 interface Node {
   type: string;
@@ -68,27 +67,12 @@ export function rehypePlaygrounds(options: MarkdownOptions) {
         const lang = code && (languageOf(code) ?? languageOf(child));
         if (code && lang && node.children) {
           const meta = text(code.data?.meta) ?? text(code.properties?.["dataMeta"]) ?? "";
-          const attributes: Record<string, string> = {};
-          for (const name of [...FENCE_ATTRIBUTES, ...fences.allowed]) {
-            const value =
-              text(code.properties?.[property(name)]) ?? text(child.properties?.[property(name)]);
-            if (value !== undefined) attributes[name] = value;
-          }
-          const markers =
-            text(code.properties?.["dataPgMarkers"]) ?? text(child.properties?.["dataPgMarkers"]);
-          const wrap =
-            text(code.properties?.["dataPgWrap"]) ?? text(child.properties?.["dataPgWrap"]);
+          const read = (name: string) =>
+            text(code.properties?.[property(name)]) ?? text(child.properties?.[property(name)]);
           let value = textOf(code);
           // HTML ends a block's text with a line feed that the fence's code did not have.
           if (value.endsWith("\n")) value = value.slice(0, -1);
-          const html = document.convert(
-            { lang, meta, value },
-            {
-              attributes,
-              ...(markers === undefined ? {} : { markers }),
-              wrap: wrap !== undefined && wrap !== "false",
-            },
-          );
+          const html = document.convert({ lang, meta, value }, blockExtra(read, fences.allowed));
           if (html !== undefined) {
             node.children[i] = { type: "raw", value: html };
             return;

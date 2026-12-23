@@ -380,6 +380,54 @@ export function playgroundsOf(html: string): PagePlayground[] {
   return found;
 }
 
+/** A code block of a page, `<pre><code class="language-x">`, outside any playground. */
+export interface CodeBlock extends Span {
+  language: string;
+  /** What the generator kept of the fence's words: `data-meta`, or the `<code>`'s class after the language. */
+  meta: string;
+  text: string;
+  /** An attribute of the `<code>`, else of its `<pre>`. */
+  attribute(name: string): string | undefined;
+  /** The first character reference in it that is not read. */
+  unknown?: string;
+}
+
+/** The code blocks of a page that name a language, in order; `from` and `to` are the whole `<pre>`. */
+export function codeBlocksOf(html: string): CodeBlock[] {
+  const found: CodeBlock[] = [];
+  const visit = (node: ElementNode) => {
+    for (const child of node.children) {
+      if (!isElement(child) || child.tag === "paidia-playground") continue;
+      const code = child.tag === "pre" ? childOf(child, "code") : undefined;
+      if (!code) {
+        visit(child);
+        continue;
+      }
+      const attribute = (name: string) =>
+        (code.attributes.get(name) ?? child.attributes.get(name))?.text;
+      // mdBook writes all of the info string into the class, quoted values and marks too.
+      const [, named, words = ""] =
+        /(?:^|\s)(?:language|lang)-(\S+)([\s\S]*)$/.exec(
+          code.attributes.get("class")?.text ?? "",
+        ) ?? [];
+      const language = named ?? languageClass(child);
+      if (language === undefined) continue;
+      const unknown: string[] = [];
+      const text = textOf(code, unknown).replace(/\n$/, "");
+      found.push({
+        ...child.outer,
+        language,
+        meta: attribute("data-meta") ?? words.trim(),
+        text,
+        attribute,
+        ...(unknown[0] === undefined ? {} : { unknown: unknown[0] }),
+      });
+    }
+  };
+  visit(parse(html));
+  return found;
+}
+
 /** What a playground builds on, dependencies first (`uses` is what a run needs of `cells`), or why it cannot run. */
 export type Chain = { cells: PagePlayground[]; uses: Used[] } | { failure: string };
 

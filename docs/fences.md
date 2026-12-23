@@ -114,9 +114,10 @@ their code ([playgrounds.md](playgrounds.md#exercises)).
   or in a language the playgrounds do not have. The build warns of it on the console, with the file's
   path where the generator tells it. The same holds for any other part fence (`setup`, `tests`, `stdin`, `expected`)
   after the last playground of its language.
-- **Only a plugin reads these fences**, and the rehype plugin only where the HTML kept their words
-  (`data-meta`). Anywhere else ([below](#the-plugins)) a `solution` fence is a code block that everybody
-  sees: write the playground in HTML there, with `<template data-hint>` and `<template data-solution>`.
+- **A plugin reads these fences, or `paidia pages` in the built site**, where the HTML kept their words
+  ([sites.md](sites.md#with-a-fences-words)). Anywhere else ([below](#the-plugins)) a `solution` fence is a
+  code block that everybody sees: write the playground in HTML there, with `<template data-hint>` and
+  `<template data-solution>`.
 
 ## Words for the build
 
@@ -296,7 +297,8 @@ its option `declared` (D174).
 | markdown-it: VitePress, Eleventy | `@paidia/core/markdown-it`: `md.use(playgroundsPlugin, { dir, base })` |
 | Astro | the integration (`@paidia/astro`); Sätteri and unified both |
 | a Vite site | `@paidia/core/vite`: serves the built directory and copies it into the output |
-| MkDocs, Sphinx, Hugo, Jekyll, Quarto, mdBook | no plugin: they emit `<pre><code class="language-x">`; load the script with `data-upgrade` (`docs/elements.md`) |
+| mdBook; Hugo with a render hook | no plugin: `paidia pages <site> <playgrounds>` after the generator writes the same from the fence's words in the HTML: the class of the `<code>` after `language-x`, or `data-meta` ([sites.md](sites.md#with-a-fences-words)) |
+| MkDocs, Sphinx, Jekyll, Quarto | no plugin: they emit `<pre><code class="language-x">`; load the script with `data-upgrade` (`docs/elements.md`) |
 
 `dir` is the built playgrounds directory and `base` where the site serves it. The three plugins
 write the same HTML for the same Markdown (a test holds them equal).

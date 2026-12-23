@@ -81,6 +81,8 @@ export const ELSEWHERE: Readonly<Record<string, string>> = {
   "_astro/": "Astro's own output",
   "paidia-images/": "the precomputed images of pixels in a built site (packages/build/pages.ts)",
   "node_modules/solid-js/CHEATSHEET.md": "a file of a dependency",
+  "print.html": "mdBook's page of all chapters (docs/sites.md)",
+  "layouts/_default/_markup/render-codeblock.html": "Hugo's render hook in a site (docs/sites.md)",
   "private/": "notes that are not committed",
   "playground/v2/": "the methods of a second version of the protocol, not a path",
 };

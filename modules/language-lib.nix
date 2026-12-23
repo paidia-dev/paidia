@@ -170,6 +170,7 @@ let
   # fences checks no language again.
   pagesFiles = [
     ../packages/headers
+    ../packages/markdown/fences.ts
     ../packages/static
   ];
   pagesTools = lib.fileset.toSource {

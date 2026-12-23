@@ -115,6 +115,46 @@ describe("the pages of a built site (D195)", () => {
     expect(await filesOf(site)).toEqual(pages);
   }, 30_000);
 
+  it("get the playgrounds that a generator without a plugin left as code blocks", async () => {
+    const playgrounds = await echoDirectory({ packages: [await judging()] });
+    // As mdBook writes a class, with the whole info string, and Hugo what a render hook gives.
+    const mdbook = (words: string, code: string) =>
+      `<pre><code class="language-echo ${words}">${code}\n</code></pre>`;
+    const plain =
+      '<div class="highlight"><pre style="x"><code class="language-echo hljs" data-lang="echo"><span>echo</span> &#34;plain&#34;</code></pre></div>';
+    const site = await siteOf({
+      "book.html": [
+        mdbook("setup", "one"),
+        mdbook("hint", "Say &lt;b&gt;."),
+        mdbook("solution", "solved"),
+        mdbook("expected", "hello, one\nsolved"),
+        mdbook("playground id=area title=&quot;A &amp; B&quot; {2} toolbar=run", "one\ntwo"),
+        '<pre><code class="language-nope solution">hidden</code></pre>',
+        '<pre><code class="language-nope playground">x</code></pre>',
+        mdbook("tests", "left"),
+        plain,
+      ].join(""),
+      "hugo.html": `<head><script type="module" src="/x/element/define.js"></script></head>${plain}<div><pre data-pg-title="T"><code class="language-echo" data-meta="playground id=&#34;h&#34;"><span class="k">echo</span> &#43;</code></pre></div>`,
+    });
+    const lines: string[] = [];
+    const io = { out: (t: string) => lines.push(t), err: (t: string) => lines.push(t) };
+    const exit = await run(["pages", site, playgrounds, "--base", "/x/", "--allow", "toolbar"], io);
+    const at = `${join(site, "book.html")}: `;
+    expect(lines).toEqual([
+      `${at}no echo playground comes after these fences, which are left out: tests`,
+      `${at}the playgrounds have no language "nope", whose hint or solution is left out`,
+      "1 playground is left out: the playgrounds have no package for nope",
+      "2 pages written: 2 code blocks made a playground, notes answered in 0 playgrounds, outputs in 0 playgrounds, 2 playgrounds run",
+    ]);
+    expect(exit).toBe(0);
+    const code =
+      '<pre class="pg-static"><code><span class="pg-t-keyword">echo</span> +\n</code></pre>';
+    expect(await filesOf(site)).toEqual({
+      "book.html": `<script type="module" src="/x/element/define.js"></script>\n<paidia-playground language="echo" base="/x/" id="area" title="A &amp; B" markers="{2}" toolbar="run"><pre class="pg-static"><code>one\n<mark class="pg-line-mark">two\n</mark></code></pre><template data-setup>one</template><template data-hint>Say &lt;b&gt;.</template><template data-solution>solved</template></paidia-playground><pre><code class="language-nope playground">x</code></pre>${plain}`,
+      "hugo.html": `<head><script type="module" src="/x/element/define.js"></script></head>${plain}<div><paidia-playground language="echo" base="/x/" id="h" title="T">${code}</paidia-playground></div>`,
+    });
+  }, 30_000);
+
   it("run every playground as a reader would, and the build's words do not reach the page", async () => {
     const playgrounds = await echoDirectory({ packages: [await judging()] });
     const html = pageOf(playgrounds, [
@@ -220,7 +260,7 @@ describe("the pages of a built site (D195)", () => {
     expect(await run(["pages", site, playgrounds, "--engines", engines], io)).toBe(0);
     expect(lines).toEqual([
       "other: its variant 2 of 2 ran here, not the first, which does not start under Node.js",
-      "1 page written: notes answered in 0 playgrounds, outputs in 2 playgrounds, 2 playgrounds run",
+      "1 page written: 0 code blocks made a playground, notes answered in 0 playgrounds, outputs in 2 playgrounds, 2 playgrounds run",
     ]);
   }, 30_000);
 

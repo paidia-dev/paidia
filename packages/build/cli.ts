@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import type { KitOptions, RemoteOptions } from "../conformance/kit.ts";
 import type { Manifest, Policy, RemoteWorker } from "../protocol/index.ts";
 import type { Host, RenderOptions } from "../headers/index.ts";
+import type { AllowableFenceAttribute } from "../data/fence.ts";
 import type { ImportMap } from "./inline-scripts.ts";
 import type { ModuleReport } from "./module-report.ts";
 import { type AnyTools, FRAME_TOOLS, flagsOf, TOOLS } from "../sandbox/node.ts";
@@ -761,15 +762,27 @@ const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? on
 const PAGES = command({
   name: "pages",
   summary:
-    "Finishes the playgrounds of a built site's pages: answers their notes, computes their outputs, and runs each one, so that a broken one fails the build.",
+    "Finishes the playgrounds of a built site's pages: makes them of the fences a generator left, answers their notes, computes their outputs, and runs each one, so that a broken one fails the build.",
   args: ["<site-dir> <playgrounds-dir>"],
   details:
-    'Run it once, on the pages a site generator has just written. Its steps, in this order, over every `.html` file:\n\n- `notes`: the notes in the code of each `<paidia-playground notes>` are answered by its package (docs/fences.md, "Notes"). An error the notes do not expect, a note with no answer, and files beside the code with a package whose workers do not name `files` fail the command.\n- `outputs`: each `<paidia-playground precompute>` gets its outputs. An output that fails or takes too long is said on standard error and left out. The playgrounds of one `session` on a page run in one environment, in the page\'s order; at the first that fails the later ones are left out (docs/playgrounds.md, D176). A playground that has outputs keeps them.\n- `runs`: every playground is run, as a press of Run would, and one that ends with an error fails the command, with its line. `fails`, `untested` and an `expected` fence say otherwise (docs/fences.md, "Words for the build").\n\nEach package\'s workers start once for all of it. The command fails after it read every page, with a line for each problem that names the page and the playground, and then it has changed no file. A playground whose package is missing, or whose workers do not start here, is left as it is; standard error says how many, and why.',
+    'Run it once, on the pages a site generator has just written. Its steps, in this order, over every `.html` file:\n\n- `fences`: a code block whose fence said `playground` becomes one, and the part fences before it (`setup`, `tests`, `hint`, `solution` and the others) go into it, if the generator kept the fence\'s words: mdBook does, Hugo with a render hook (docs/sites.md, "Docs generators"). A site whose generator has a Markdown plugin has no such blocks.\n- `notes`: the notes in the code of each `<paidia-playground notes>` are answered by its package (docs/fences.md, "Notes"). An error the notes do not expect, a note with no answer, and files beside the code with a package whose workers do not name `files` fail the command.\n- `outputs`: each `<paidia-playground precompute>` gets its outputs. An output that fails or takes too long is said on standard error and left out. The playgrounds of one `session` on a page run in one environment, in the page\'s order; at the first that fails the later ones are left out (docs/playgrounds.md, D176). A playground that has outputs keeps them.\n- `runs`: every playground is run, as a press of Run would, and one that ends with an error fails the command, with its line. `fails`, `untested` and an `expected` fence say otherwise (docs/fences.md, "Words for the build").\n\nEach package\'s workers start once for all of it. The command fails after it read every page, with a line for each problem that names the page and the playground, and then it has changed no file. A playground whose package is missing, or whose workers do not start here, is left as it is; standard error says how many, and why.',
   options: {
     only: {
       type: "string",
       value: "<step>,…",
-      description: "Do only these steps, of `notes`, `outputs` and `runs`.",
+      description: "Do only these steps, of `fences`, `notes`, `outputs` and `runs`.",
+    },
+    base: {
+      type: "string",
+      value: "<url>",
+      description:
+        "Where the site serves the playgrounds directory, for the playgrounds that `fences` makes (default `/paidia/`).",
+    },
+    allow: {
+      type: "string",
+      value: "<name>,…",
+      description:
+        'The options that the fences `fences` reads may give besides the default ones, such as `notes` or `toolbar` (docs/fences.md, "`allow` and `defaults`").',
     },
     ...REMOTE_OPTIONS,
     remote: {
@@ -823,11 +836,19 @@ const PAGES = command({
         warn: io.err,
         ...(only === undefined ? {} : { only }),
         ...(jobs === undefined ? {} : { jobs }),
+        fences: {
+          ...(values.base === undefined ? {} : { base: values.base }),
+          // Checked where it is read: a name that is none is a `TypeError`.
+          ...(values.allow === undefined
+            ? {}
+            : { allow: values.allow.split(",") as AllowableFenceAttribute[] }),
+        },
         ...(timeoutMs === undefined ? {} : { timeoutMs }),
         ...(diagnosticsMs === undefined ? {} : { diagnosticsMs }),
         ...(remote ? { remote } : {}),
       });
       const did: Record<(typeof PAGES_STEPS)[number], string> = {
+        fences: `${count(done.fences, "code block")} made a playground`,
         notes: `notes answered in ${count(done.notes, "playground")}`,
         outputs: `outputs in ${count(done.outputs, "playground")}`,
         runs: `${count(done.runs, "playground")} run${done.untested > 0 ? `, ${done.untested} not (\`untested\`)` : ""}`,

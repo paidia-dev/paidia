@@ -3,6 +3,8 @@
  * and the Astro integration. A generator has written the pages; each step below goes over every
  * `.html` file under the site, in this order:
  *
+ * - `fences`: the code blocks of a generator with no plugin that were fences for a playground become
+ *   what a Markdown plugin writes for them (`fence-blocks.ts`);
  * - `notes`: the notes in the code are answered (`annotate.ts`, D96);
  * - `outputs`: the playgrounds marked `precompute` get their outputs (`precompute.ts`, D41);
  * - `runs`: every playground is run, as a press of Run on the page would, and is held to what the
@@ -27,12 +29,14 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import type { RemoteOptions } from "../conformance/index.ts";
 import type { ItemsHtmlOptions } from "../data/items-html.ts";
+import { Fences, type MarkdownOptions } from "../markdown/fences.ts";
 import { Annotator, annotatePage } from "./annotate.ts";
+import { convertFences } from "./fence-blocks.ts";
 import { type Hears, Packages } from "./packages.ts";
 import { Precomputer, runPage } from "./precompute.ts";
 
 /** What `buildPages` does, in its order. */
-export const PAGES_STEPS = ["notes", "outputs", "runs"] as const;
+export const PAGES_STEPS = ["fences", "notes", "outputs", "runs"] as const;
 export type PagesStep = (typeof PAGES_STEPS)[number];
 
 export interface PagesOptions {
@@ -40,6 +44,13 @@ export interface PagesOptions {
   playgrounds: string;
   /** The steps to do (default: all). */
   only?: readonly PagesStep[];
+  /**
+   * How the step `fences` writes playgrounds: a Markdown plugin's options (docs/fences.md), of which
+   * `base`, where the site serves the playgrounds directory, is `/paidia/` by default. A page that has
+   * the element's script tag gets no other, and `script: false` is for one whose own bundle loads the
+   * elements.
+   */
+  fences?: Partial<Omit<MarkdownOptions, "dir">>;
   /**
    * How long a package's workers may take to start, and for each answer or each step of a run, in ms
    * (default 60 000).
@@ -66,6 +77,8 @@ export interface PagesOptions {
 export interface PagesReport {
   /** The pages written. */
   pages: number;
+  /** The code blocks that became playgrounds. */
+  fences: number;
   /** The playgrounds whose notes were answered. */
   notes: number;
   /** The playgrounds that got outputs. */
@@ -76,6 +89,9 @@ export interface PagesReport {
   untested: number;
 }
 
+/** A page with a block that kept some of its fence's words, by the look of its text. */
+const WORDS = /\sdata-meta\s*=|\bclass\s*=\s*["'](?:[^"']*\s)?lang(?:uage)?-[^\s"']+\s/i;
+
 /** Where the images of a site's copies are, from its root (D168). */
 const IMAGES = "paidia-images";
 
@@ -83,6 +99,8 @@ const IMAGES = "paidia-images";
 interface Page {
   file: string;
   html: string;
+  /** Its text after the step `fences`. */
+  fenced: string;
   warnings: string[];
   problems: string[];
 }
@@ -105,17 +123,40 @@ export async function buildPages(site: string, options: PagesOptions): Promise<P
         `only: ${JSON.stringify(step)} is no step of the pages (${PAGES_STEPS.join(", ")})`,
       );
   const warn = options.warn ?? ((message: string) => console.warn(message));
-  const report: PagesReport = { pages: 0, notes: 0, outputs: 0, runs: 0, untested: 0 };
-  /** The pages with a playground: the others are not looked at again. */
-  const found: Page[] = [];
-  for (const file of await filesOf(site)) {
-    const html = await readFile(file, "utf8");
-    if (/<paidia-playground\b/i.test(html)) found.push({ file, html, warnings: [], problems: [] });
-  }
+  const report: PagesReport = { pages: 0, fences: 0, notes: 0, outputs: 0, runs: 0, untested: 0 };
   /** Why playgrounds were left as they are, and which. */
   const left = new Map<string, Set<string>>();
+  const hearsOf = (page: Page): Hears => ({
+    warn: (message) => page.warnings.push(message),
+    fail: (message) => page.problems.push(message),
+    leave: (name, why) => left.set(why, (left.get(why) ?? new Set()).add(`${page.file}\0${name}`)),
+    ran: () => report.runs++,
+    untested: () => report.untested++,
+  });
+  /** The pages with a playground, or something to say of one: the others are not looked at again. */
+  const found: Page[] = [];
+  let fences: Fences | undefined;
+  for (const file of await filesOf(site)) {
+    const html = await readFile(file, "utf8");
+    const page: Page = { file, html, fenced: html, warnings: [], problems: [] };
+    // Only a block that kept some words can be one.
+    if (only.includes("fences") && /<pre\b/i.test(html) && WORDS.test(html)) {
+      fences ??= new Fences({ base: "/paidia/", ...options.fences, dir: options.playgrounds });
+      const converted = convertFences(html, fences, hearsOf(page));
+      page.fenced = converted.html;
+      report.fences += converted.made;
+    }
+    const { fenced, warnings, problems } = page;
+    if (
+      /<paidia-playground\b/i.test(fenced) ||
+      fenced !== html ||
+      warnings.length + problems.length > 0
+    )
+      found.push(page);
+  }
   const notes =
-    only.includes("notes") && found.some(({ html }) => /<template[^>]*\sdata-notes/i.test(html));
+    only.includes("notes") &&
+    found.some(({ fenced }) => /<template[^>]*\sdata-notes/i.test(fenced));
   const packages = new Packages({
     playgrounds: options.playgrounds,
     timeoutMs,
@@ -128,15 +169,8 @@ export async function buildPages(site: string, options: PagesOptions): Promise<P
   const precomputer = new Precomputer(packages, timeoutMs);
   const images = new Map<string, Uint8Array>();
   const built = async (page: Page): Promise<string> => {
-    const hears: Hears = {
-      warn: (message) => page.warnings.push(message),
-      fail: (message) => page.problems.push(message),
-      leave: (name, why) =>
-        left.set(why, (left.get(why) ?? new Set()).add(`${page.file}\0${name}`)),
-      ran: () => report.runs++,
-      untested: () => report.untested++,
-    };
-    let { html } = page;
+    const hears = hearsOf(page);
+    let html = page.fenced;
     if (notes)
       html = await annotatePage(
         html,
