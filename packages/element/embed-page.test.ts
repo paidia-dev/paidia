@@ -54,7 +54,9 @@ describe("the framed embed's page, toward its parent (D101)", () => {
   });
 
   it("answers only its parent, at the first origin, and tells events there alone", async () => {
-    const { warnings, posted, parent, receive, tell } = rig();
+    const { warnings, posted, parent, receive, tell, answered } = rig();
+    // What waits for the parent's first answer (the height) is told after it.
+    void answered.then(() => tell("resize", { height: 90 }));
     // Before any call the page has no origin to tell.
     tell("input", { value: "early" });
     // Another window's message, and a message that is not a call, are not answered.
@@ -89,6 +91,7 @@ describe("the framed embed's page, toward its parent (D101)", () => {
       [{ type: "event", id: 2, name: "input", detail: { value: "late" } }, "https://a.example"],
       [{ type: "result", id: 2, value: "code" }, "https://a.example"],
       [{ type: "error", id: 4, code: "busy", message: "no" }, "https://a.example"],
+      [{ type: "event", id: 3, name: "resize", detail: { height: 90 } }, "https://a.example"],
     ]);
     expect(warnings).toEqual([
       expect.any(String),

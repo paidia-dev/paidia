@@ -62,6 +62,7 @@ const CASES: Record<EmbedType, { good: object[]; wrong: object[] }> = {
     good: [
       { type: "event", id: 4, name: "input", detail: { value: "x" } },
       { type: "event", id: 5, name: "output", detail: { output: "run", status: "ok" } },
+      { type: "event", id: 6, name: "resize", detail: { height: 120 } },
     ],
     wrong: [
       { type: "event", id: 4, name: "input", detail: { value: 1 } },
@@ -69,6 +70,9 @@ const CASES: Record<EmbedType, { good: object[]; wrong: object[] }> = {
       { type: "event", id: 4, name: "change", detail: { value: "x" } },
       { type: "event", id: 4, name: "output", detail: { value: "x", by: "reader" } },
       { type: "event", id: 4, name: "output", detail: { output: "Run!", status: "ok" } },
+      { type: "event", id: 4, name: "resize", detail: { height: 0 } },
+      { type: "event", id: 4, name: "resize", detail: { height: "100vh" } },
+      { type: "event", id: 4, name: "resize", detail: { height: 9, width: 9 } },
       { type: "event", id: 4, name: "click", detail: {} },
       { type: "event", id: 4, name: "input" },
     ],

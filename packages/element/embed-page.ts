@@ -17,6 +17,8 @@
  *   that it says nothing but `ready`, which holds only the table's version. A call from an opaque
  *   origin (`"null"`: a sandboxed frame, a `data:` page) is dropped with one warning: `postMessage`
  *   cannot name such an origin, and the events carry the reader's edits, so never `"*"`.
+ * - It tells its height, as every event, only to the origin it pinned, and first when the parent has
+ *   its first answer: the client drops an event that comes before.
  * - The toolbar is the address's, else Run and Stop. A stranger wrote it, so it places the controls of
  *   `PLACED` alone.
  * - The colours follow the reader's scheme: the document says `color-scheme` (`embedPageDocument()`).
@@ -59,7 +61,8 @@ export type ParentEvent = Pick<MessageEvent, "source" | "origin" | "data">;
 
 /**
  * The channel to the parent window: `receive` takes each message event of the page's window,
- * `tell` sends an event once a call pinned the parent's origin. Calls are answered after `before`.
+ * `tell` sends an event once a call pinned the parent's origin. Calls are answered after `before`;
+ * `answered` resolves once the first one is.
  */
 export function channel(
   parent: Pick<Window, "postMessage">,
@@ -68,10 +71,15 @@ export function channel(
 ): {
   receive(event: ParentEvent): void;
   tell<N extends EmbedEventName>(name: N, detail: EmbedEventDetail<N>): void;
+  answered: Promise<void>;
 } {
   const warn = dropper("embed page");
   let origin: string | undefined;
   let next = 1;
+  let first = () => {};
+  const answered = new Promise<void>((resolve) => {
+    first = resolve;
+  });
   const send = (message: EmbedMessage<"result" | "error" | "event">) => {
     if (origin !== undefined) parent.postMessage(message, origin);
   };
@@ -111,11 +119,13 @@ export function channel(
                   : "error",
               message: String((error as { message?: unknown })?.message ?? error).slice(0, 4000),
             }),
-        );
+        )
+        .then(() => first());
     },
     tell(name, detail) {
       send({ type: "event", id: next++, name, detail } as EmbedMessage<"event">);
     },
+    answered,
   };
 }
 
@@ -187,7 +197,8 @@ function start(): void {
   // The page is the playground: no margin around it. A constructed sheet, as the elements' own:
   // the page's policy allows no inline style.
   const sheet = new CSSStyleSheet();
-  sheet.replaceSync("body{margin:0}");
+  // `flow-root`: a margin inside counts for the height that the page tells.
+  sheet.replaceSync("body{margin:0;display:flow-root}");
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   const element = document.createElement("paidia-playground") as PaidiaPlaygroundElement;
   element.setAttribute("language", language);
@@ -215,7 +226,7 @@ function start(): void {
     getCode: async () => element.value,
   };
 
-  const { receive, tell } = channel(parent, calls, loaded);
+  const { receive, tell, answered } = channel(parent, calls, loaded);
   addEventListener("message", receive);
   // The reader's edits, as the element's `input`; the parent's own `setCode` is not told back.
   element.addEventListener("playground-change", ({ detail }) => {
@@ -224,6 +235,15 @@ function start(): void {
   element.addEventListener("playground-items", ({ detail }) => {
     if (detail.final) tell("output", { output: detail.output, status: detail.status });
   });
+  // The body is as high as what it holds, whatever the frame's height is.
+  let told = 0;
+  const height = new ResizeObserver(() => {
+    const now = Math.ceil(document.body.getBoundingClientRect().height);
+    if (now === told || now === 0) return;
+    told = now;
+    tell("resize", { height: now });
+  });
+  void answered.then(() => height.observe(document.body));
   parent.postMessage(
     { type: "ready", id: 0, version: EMBED_VERSION } satisfies EmbedMessage<"ready">,
     "*",

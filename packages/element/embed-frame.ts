@@ -70,7 +70,18 @@ export interface EmbedFrameOptions {
   toolbar?: string;
   /** The frame's accessible name (default: the language). */
   title?: string;
+  /**
+   * Whether the frame takes the height of what it shows, now and as that changes (default true).
+   * It is the `height` of the frame's own style, so `min-height` and `max-height` of the page's
+   * CSS hold beside it. `false`: the frame's height is the page's CSS alone.
+   */
+  autoHeight?: boolean;
+  /** The most the frame grows to, in CSS pixels (default 2000); past it the frame scrolls. */
+  maxHeight?: number;
 }
+
+/** `maxHeight` by default: some eighty lines, and no program that prints for ever fills the page. */
+const MAX_HEIGHT = 2000;
 
 export interface EmbedCallOptions {
   /** Milliseconds before the call fails with `timeout` (default 10 000). */
@@ -110,7 +121,7 @@ interface Call {
  * `embedFrame()`'s.
  */
 export interface EmbedFrame extends EventTarget {
-  /** The frame: put it where the playground goes, size it with the page's CSS. */
+  /** The frame: put it where the playground goes; its width is the page's CSS. */
   readonly frame: HTMLIFrameElement;
   /**
    * Resolves when the page listens and the channel is pinned both ways; fails with the handshake's
@@ -170,12 +181,15 @@ class Handle extends EventTarget implements EmbedFrame {
   #settle!: { resolve(): void; reject(error: EmbedError): void };
   /** Ends the handshake with `timeout` when the page says no `ready` in 10 s. */
   readonly #mute: ReturnType<typeof setTimeout>;
+  /** The most the frame grows to; `undefined`: its height is not followed. */
+  readonly #maxHeight: number | undefined;
 
   /** `origin` is the page's, from its URL that `embedFrame()` checked. */
-  constructor(frame: HTMLIFrameElement, origin: string) {
+  constructor(frame: HTMLIFrameElement, origin: string, maxHeight: number | undefined) {
     super();
     this.frame = frame;
     this.#origin = origin;
+    this.#maxHeight = maxHeight;
     this.ready = new Promise((resolve, reject) => {
       this.#settle = { resolve, reject };
     });
@@ -327,8 +341,13 @@ class Handle extends EventTarget implements EmbedFrame {
       );
     },
     event: (message) => {
-      if (this.#state !== "open") this.#warn("an event before ready");
-      else this.dispatchEvent(new CustomEvent(message.name, { detail: message.detail }));
+      if (this.#state !== "open") {
+        this.#warn("an event before ready");
+        return;
+      }
+      if (message.name === "resize" && this.#maxHeight !== undefined)
+        setHeight(this.frame, Math.min(message.detail.height, this.#maxHeight));
+      this.dispatchEvent(new CustomEvent(message.name, { detail: message.detail }));
     },
     result: (message) => {
       const call = this.#sent.get(message.id);
@@ -343,6 +362,16 @@ class Handle extends EventTarget implements EmbedFrame {
       else this.#end(call).reject(new EmbedError(message.code, message.message));
     },
   };
+}
+
+/** Gives `frame` a height that holds `inside` pixels, its border and padding beside them. */
+function setHeight(frame: HTMLIFrameElement, inside: number): void {
+  const css = getComputedStyle(frame);
+  const around =
+    css.boxSizing === "border-box"
+      ? [css.borderTopWidth, css.borderBottomWidth, css.paddingTop, css.paddingBottom]
+      : [];
+  frame.style.height = `${around.reduce((sum, width) => sum + (Number.parseFloat(width) || 0), inside)}px`;
 }
 
 function checkCode(code: unknown, what: string): void {
@@ -370,6 +399,11 @@ export function embedFrame(target: Element | string, options: EmbedFrameOptions)
   if (page.protocol !== "https:" && page.protocol !== "http:")
     throw new TypeError(`embedFrame: options.page is ${page.href}, not an http: or https: URL`);
   if (options.code !== undefined) checkCode(options.code, "embedFrame: options.code");
+  const { autoHeight = true, maxHeight = MAX_HEIGHT } = options;
+  if (!(maxHeight > 0))
+    throw new TypeError(
+      `embedFrame: options.maxHeight is ${maxHeight}, not a number of pixels above zero`,
+    );
   const own = document.documentElement.lang;
   const lang = options.lang ?? (own && isLang(own) ? own : undefined);
   const { language, code, editor, toolbar } = options;
@@ -385,7 +419,7 @@ export function embedFrame(target: Element | string, options: EmbedFrameOptions)
   // Copy's press: Chromium lets a frame of another origin write to the clipboard only with this.
   if (toolbar?.split(/\s+/).includes("copy")) frame.allow = "clipboard-write";
   frame.src = page.href;
-  const handle = new Handle(frame, page.origin);
+  const handle = new Handle(frame, page.origin, autoHeight ? maxHeight : undefined);
   parent.append(frame);
   return handle;
 }

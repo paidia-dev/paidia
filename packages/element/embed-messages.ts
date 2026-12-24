@@ -11,7 +11,7 @@
  * - The parent calls: `run`, `setCode`, `getCode`, each with an id of its own; the page answers
  *   `result` (the call's `value`, checked by the client against the call's `result`) or `error`
  *   with the same id.
- * - The page tells `event`s (`EMBED_EVENTS`: `input`, `output`), each with an id of its own.
+ * - The page tells `event`s (`EMBED_EVENTS`: `input`, `output`, `resize`), each with an id of its own.
  *
  * The URL's fragment is the page's first word (`fragmentOf`, `readFragment`): the language, the
  * code, the reader's language, the editor and the toolbar. A message's shape is exact; a fragment
@@ -87,6 +87,11 @@ export const EMBED_EVENTS = freeze({
   input: object({ value: code }, strict),
   /** An output's run ended: its status. */
   output: object({ output: outputId, status: oneOf(OUTPUT_STATUSES) }, strict),
+  /**
+   * What the page shows became another height, in CSS pixels: never 0, which would hide the frame,
+   * and a hidden frame's page is not laid out again.
+   */
+  resize: object({ height: number({ integer: true, minimum: 1, maximum: 1 << 24 }) }, strict),
 });
 
 export type EmbedEventName = keyof typeof EMBED_EVENTS;

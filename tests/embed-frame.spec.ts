@@ -13,6 +13,7 @@
  *   first, and each wrong shape: nothing happens, on either side;
  * - the page takes no remote, base or other key it does not know from its fragment, and says in the
  *   frame which known one is wrong;
+ * - the frame takes the height of what it shows, up to a bound, unless the framing page says no;
  * - its header names A in `frame-ancestors`: C cannot frame it;
  * - a framing page with an opaque origin (a `data:` frame) gets one warning, and no error;
  * - the escape package's attempts, from a frame of the embed page, come to the default's table.
@@ -147,11 +148,14 @@ interface Options {
   language?: string;
   code?: string;
   toolbar?: string;
+  autoHeight?: boolean;
+  maxHeight?: number;
 }
 
 /**
  * Origin A's page with one framed embed of `options` as `window.pg`, ready; each message the
- * frame's window posts is kept in `window.said`, and each event in `window.events`.
+ * frame's window posts is kept in `window.said`, each height it tells in
+ * `window.heights`, and each other event in `window.events`.
  */
 async function framed(page: Page, options: Options = {}): Promise<Frame> {
   await openPage(page, `${A}/`);
@@ -163,11 +167,15 @@ async function framed(page: Page, options: Options = {}): Promise<Frame> {
       };
       w["said"] = [];
       w["events"] = [];
+      w["heights"] = [];
       const pg = w.embedFrame("#here", { page, ...options });
       w["pg"] = pg;
       addEventListener("message", (e) => {
         if (e.source === pg.frame.contentWindow) (w["said"] as unknown[]).push(e.data);
       });
+      pg.addEventListener("resize", (e) =>
+        (w["heights"] as unknown[]).push((e as CustomEvent).detail),
+      );
       for (const name of ["input", "output"])
         pg.addEventListener(name, (e) =>
           (w["events"] as unknown[]).push({ name, ...(e as CustomEvent).detail }),
@@ -299,6 +307,51 @@ test("Copy, in a toolbar that names it, copies from the frame @cross-browser", a
   expect(frame.childFrames().length).toBeGreaterThan(0);
 });
 
+test("the frame is as high as what it shows, up to a bound, unless the page says no @cross-browser", async ({
+  page,
+}) => {
+  /** The frame's height inside its border, and what its page scrolls. */
+  const heights = async (frame: Frame) => ({
+    frame: await page.locator("#here iframe").evaluate((f) => f.clientHeight),
+    over: await frame.evaluate(() => {
+      const root = document.documentElement;
+      return root.scrollHeight - root.clientHeight;
+    }),
+  });
+  const lines = Array.from({ length: 40 }, (_, i) => `line ${i}`).join("\n");
+  const frame = await framed(page, { code: "one line" });
+  await ready(page);
+  await expect.poll(async () => (await heights(frame)).over).toBe(0);
+  const low = (await heights(frame)).frame;
+  // Of a box with a border, too: the height is that of the inside.
+  await page.locator("#here iframe").evaluate((f) => {
+    Object.assign((f as HTMLElement).style, { boxSizing: "border-box", border: "7px solid" });
+  });
+  await call(page, "setCode", lines);
+  await expect.poll(async () => (await heights(frame)).frame).toBeGreaterThan(low + 500);
+  await frame.locator("paidia-playground .pg-run").click();
+  await expect(frame.locator("paidia-playground .pg-output")).toContainText("line 39");
+  await expect.poll(async () => (await heights(frame)).over).toBe(0);
+  // And lower again.
+  await call(page, "setCode", "one line");
+  await frame.locator("paidia-playground .pg-run").click();
+  await expect.poll(async () => (await heights(frame)).frame).toBeLessThan(low + 100);
+  // The site's bound: the frame's page scrolls.
+  const bounded = await framed(page, { code: lines, maxHeight: 200 });
+  await ready(page);
+  await expect.poll(async () => (await heights(bounded)).frame).toBe(200);
+  expect((await heights(bounded)).over).toBeGreaterThan(300);
+  // Turned off, the height is told and not taken.
+  const fixed = await framed(page, { code: lines, autoHeight: false });
+  await ready(page);
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as unknown as { heights: { height: number }[] }).heights.at(-1)),
+    )
+    .toEqual({ height: expect.any(Number) });
+  expect((await heights(fixed)).frame).toBe(150);
+});
+
 test("a message from another window is ignored on both sides @cross-browser", async ({ page }) => {
   const messages = logged(page);
   await framed(page);
@@ -416,13 +469,15 @@ test("a message of a wrong shape gets no answer and changes nothing @cross-brows
     [wrong, B] as const,
   );
   await expect
-    .poll(() => page.evaluate(() => (window as unknown as { said: { id: number }[] }).said.at(-1)))
-    .toEqual({ type: "result", id: 777, value: 'echo "hi"' });
-  // Nothing but the handshake's answer and the last one.
+    .poll(() => page.evaluate(() => (window as unknown as { said: { id: number }[] }).said))
+    .toContainEqual({ type: "result", id: 777, value: 'echo "hi"' });
+  // No answer but the handshake's and the last one.
   const said = await page.evaluate(
     () => (window as unknown as { said: { type: string; id: number }[] }).said,
   );
-  expect(said.filter((m) => m.type !== "ready").map((m) => m.id)).toEqual([1, 777]);
+  expect(said.filter((m) => !["ready", "event"].includes(m.type)).map((m) => m.id)).toEqual([
+    1, 777,
+  ]);
   expect(messages.filter((m) => m.startsWith("embed page: dropped")).sort()).toEqual(
     [
       "embed page: dropped a message of no known type",

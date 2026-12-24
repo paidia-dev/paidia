@@ -10,7 +10,7 @@ The decision is D101.
 |---|---|---|
 | Runs on the page | the elements, from a CDN, every file pinned by hash | `embed-frame.js` (7 KB compressed), no element |
 | The page's policy | the CDN's origin in `script-src`, the import map | `frame-src` for the playgrounds' host |
-| The playground | part of the page: its sheets, its theme, its form | a document of its own in an iframe, in the default look, sized by the page |
+| The playground | part of the page: its sheets, its theme, its form | a document of its own in an iframe, in the default look; the client gives the iframe its height, the page its width |
 | Its code | the page's own, or foreign when the page says so | always foreign: it runs when the reader presses Run |
 | Needs | nothing but the CDN | a playgrounds directory built with `--embed-page`, served with its headers |
 
@@ -66,7 +66,7 @@ const pg = embedFrame("#here", {
   language: "python",
   code: 'print("hi")',
 });
-pg.frame.classList.add("playground"); // the iframe: size it with the page's CSS
+pg.frame.classList.add("playground"); // the iframe: its width is the page's CSS
 pg.addEventListener("input", (e) => save(e.detail.value)); // the reader edited
 pg.addEventListener("output", (e) => console.log(e.detail.output, e.detail.status));
 await pg.ready;
@@ -81,6 +81,11 @@ await pg.run(); // EmbedError "foreign-code" until the reader pressed Run on tha
   spaces), and `title` (the frame's accessible name, default the language).
   A wrong argument is a `TypeError`. It returns the handle, an `EmbedFrame`: a type, which only
   `embedFrame()` makes, so the URL's checks and the origin pinned are always its own.
+- The frame takes the height of what it shows, and follows it as the reader writes and runs, up to
+  `maxHeight` (CSS pixels, default 2000); past that it scrolls. The page's own `min-height` and
+  `max-height` for the iframe hold too: a `min-height` of `12rem`, say, leaves room below a short
+  program for the list of completions, which a frame cannot draw outside itself. `autoHeight: false`
+  leaves the height to the page's CSS.
 - The code in `options` travels in the URL, and a long one can pass what a browser or server takes
   in a URL. Give a long program with `setCode` once the frame is ready.
 - `ready` resolves once the page listens, speaks this client's version, and both sides know each
@@ -94,7 +99,8 @@ await pg.run(); // EmbedError "foreign-code" until the reader pressed Run on tha
   A call fails with `EmbedError`: `code` is `timeout`, `closed` (after `destroy()`), the handshake's
   error when the handshake fails, or the page's refusal (`foreign-code`, …).
 - Events: `input` (`{ value }`, the reader's edits, as the element's `input`; `setCode` is not
-  told back) and `output` (`{ output, status }`, a run ended).
+  told back), `output` (`{ output, status }`, a run ended) and `resize` (`{ height }`, what the frame
+  shows became that high, in CSS pixels; told with `autoHeight: false` too).
 - `destroy()` removes the frame and fails the calls not yet answered.
 - The framing page needs an origin of its own. One with an opaque origin (a `data:` page, a
   sandboxed frame without `allow-same-origin`) cannot use the client: the page answers only an
@@ -130,7 +136,9 @@ where it loads `embed-frame.js` from.
 It can:
 
 - choose the language, the code, the editor and the toolbar, read the code, replace it;
-- hear the reader's edits and the end of each run;
+- hear the reader's edits, the end of each run and the height of what the frame shows. A program it
+  wrote can tell it more through that height, by how many lines it prints: what the reader typed as
+  the program's input, say;
 - call `run()`, which runs only code the reader has already run: new code from `setCode` or the
   fragment waits for the reader's press;
 - size and place the frame, and remove it.
