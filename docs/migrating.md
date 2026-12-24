@@ -956,3 +956,4 @@ These hold for a handle of `embedFrame()`.
 | `paidia site --sandbox <json>` | `--settings <file.json>`, whose `sandbox` is that object, or a flag for each switch | none |
 | `paidia.languages.<name>.packages`, for a Haskell engine | `libraries`: names, packages, or a function of the package set | none |
 | `paidia.languages.<name>.modules` | `sources` | none |
+| `error instanceof NotationError`, of `@paidia/core/data` or `@paidia/data` | `error.name === "NotationError"`; `line` stays | none |
