@@ -166,10 +166,9 @@ describe("presets", () => {
     expect(css).not.toContain("--pgt-token-function:");
   });
 
-  test("all.css scopes each preset to its attribute and class", () => {
+  test("all.css scopes each preset to its attribute", () => {
     const all = files()["all.css"] as string;
-    for (const p of PRESETS)
-      expect(all).toContain(`[data-pg-theme="${p.name}"], .pg-theme-${p.name}`);
+    for (const p of PRESETS) expect(all).toContain(`  [data-pg-theme="${p.name}"] {`);
     expect(all).not.toMatch(/--pg-[a-z]+\s*:/);
   });
 });

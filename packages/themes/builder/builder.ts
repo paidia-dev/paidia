@@ -142,7 +142,7 @@ function sync() {
 
 function update() {
   const values = presetValues(preset);
-  const text = themeCss(undefined, values);
+  const text = themeCss(values);
   sheet.replaceSync(text);
   css.value = text;
   preview.dataset["scheme"] = scheme;

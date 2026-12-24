@@ -207,14 +207,15 @@ the element:
 <link rel="stylesheet" href="/paidia/element/themes/all.css">
 <html data-pg-theme="nord">
   …
-  <div class="pg-theme-gruvbox"><paidia-playground …></paidia-playground></div>
+  <div data-pg-theme="gruvbox"><paidia-playground …></paidia-playground></div>
 ```
 
-`[data-pg-theme="<name>"]` and the class `.pg-theme-<name>` set the preset for their subtree, so a
-subtree can differ from the page. The class also works in `nord.css` and the other single files.
+The nearest `data-pg-theme` around an element says its preset, so a part of the page can differ from the
+rest, also on a page that links one preset's file for all of it.
 
-How it works: a preset sets `--pgt-<name>` (the theme's value of a token) in the cascade layer
-`paidia.themes`, never `--pg-<name>`. The built-in default of each token, `--pgd-<name>`,
+How it works: a preset sets `--pgt-<name>` (the theme's value of a token) on the root of the page, or on
+the element with `data-pg-theme`, in the cascade layer `paidia.themes`, never `--pg-<name>`. Every
+element inherits it. The built-in default of each token, `--pgd-<name>`,
 is the theme's value when there is one. So a preset reaches the elements through their shadow
 roots (custom properties inherit) and the static view before they mount (`static.css`), your own `--pg-*` on any ancestor still wins, and a token you
 leave alone keeps its derivation: your `--pg-blue` recolours the accent unless you set `--pg-accent`. A preset file loaded into the shadow roots (`addStyleSheet()`) works too.

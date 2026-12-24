@@ -34,6 +34,13 @@
 | `ExampleItem.label`, always there | `undefined` where the page named none: the menu calls it "Example 2" in the reader's language | none |
 | `<template data-after>` or `data-file` without `notes` was left out in silence | left out still, and said once in the console | none |
 
+## A theme preset for a part of a page (D83)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `class="pg-theme-nord"` | `data-pg-theme="nord"`, with `themes/all.css` on the page | none |
+| a preset's file set its values on the playgrounds and the outputs alone | on the page's root: `<paidia-control>` and `<paidia-tabs>` have them too, and a `data-pg-theme` further in wins | none |
+
 ## Run and the outputs that need a place in the code (D157)
 
 | Before | Now | `sed` |

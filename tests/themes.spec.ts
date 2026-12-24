@@ -1,8 +1,8 @@
 /**
  * Theme presets (docs/plan.md D83): a preset reaches the playground through the shadow
- * root, `data-pg-theme` switches it on a page that loads `themes/all.css`, `.pg-theme-<name>`
- * scopes it to a subtree, the chosen line of a list reads in each, a page's own `--pg-*` still wins, and
- * the builder page runs under the strict policy and writes the CSS.
+ * root, `data-pg-theme` switches it on a page that loads `themes/all.css`, or on a part of one, the
+ * chosen line of a list reads in each, a page's own `--pg-*` still wins, and the builder page runs
+ * under the strict policy and writes the CSS.
  */
 import { expect, type Page, test } from "@playwright/test";
 import { hex } from "../packages/core/contrast.ts";
@@ -101,7 +101,7 @@ test.describe("presets on a playground", () => {
     expect(low).toEqual([]);
   });
 
-  test(".pg-theme-<name> scopes a preset to a subtree", async ({ page }) => {
+  test("`data-pg-theme` on a part of the page sets that part's preset", async ({ page }) => {
     await expect(frame(page, "inner")).toHaveCSS("background-color", ground("gruvbox"));
     await expect(frame(page, "themed")).toHaveCSS("background-color", ground("nord"));
   });
@@ -120,7 +120,9 @@ test.describe("presets on a playground", () => {
     await expect(page.locator("#themed .pg-run")).toHaveCSS("background-color", "rgb(9, 8, 7)");
   });
 
-  test("one preset's file, linked on its own, themes the page's playgrounds", async ({ page }) => {
+  test("one preset's file themes each element of the page, and a part with another preset keeps it", async ({
+    page,
+  }) => {
     await page.evaluate(() => {
       delete document.documentElement.dataset["pgTheme"];
       const link = document.createElement("link");
@@ -129,6 +131,10 @@ test.describe("presets on a playground", () => {
       document.head.append(link);
     });
     await expect(frame(page, "themed")).toHaveCSS("background-color", ground("catppuccin"));
+    const blue = (name: string) => rgb(resolveAll(preset(name), "light")["blue"] as string);
+    for (const run of ["#themed .pg-run", "#control .pg-run"])
+      await expect(page.locator(run)).toHaveCSS("background-color", blue("catppuccin"));
+    await expect(page.locator("#inner .pg-run")).toHaveCSS("background-color", blue("gruvbox"));
   });
 });
 

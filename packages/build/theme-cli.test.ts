@@ -21,7 +21,7 @@ describe("paidia theme", () => {
     expect(list.out.join("\n")).toContain("tokyo-night");
     const scoped = capture();
     expect(await run(["theme", "--name", "mine"], scoped.io)).toBe(0);
-    expect(scoped.out.join("\n")).toContain('[data-pg-theme="mine"], .pg-theme-mine');
+    expect(scoped.out.join("\n")).toContain('[data-pg-theme="mine"] {');
   });
 
   it("refuses a value that is not a colour, length, number or font", async () => {

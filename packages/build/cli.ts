@@ -1255,7 +1255,7 @@ const THEME = command({
   summary: "Prints the CSS of a theme: a preset with tokens of your own.",
   args: ["[<preset>]"],
   details:
-    'A preset (default `native`; --list names them) with tokens set from --set or --values. It sets\n`--pgt-*` in the layer `paidia.themes`, for the whole page, or with --name behind\n`[data-pg-theme="<name>"]` and `.pg-theme-<name>`. A value that is not a colour, a length, a\nnumber or a font-family list is refused (https://github.com/paidia-dev/paidia/blob/main/docs/styling.md).',
+    'A preset (default `native`; --list names them) with tokens set from --set or --values. It sets\n`--pgt-*` in the layer `paidia.themes`, for the whole page, or with --name behind\n`[data-pg-theme="<name>"]`. A value that is not a colour, a length, a number or a font-family\nlist is refused (https://github.com/paidia-dev/paidia/blob/main/docs/styling.md).',
   options: {
     list: { type: "boolean", description: "Name the presets." },
     set: {
@@ -1305,7 +1305,7 @@ const THEME = command({
     if (values.name !== undefined && !/^[a-z][a-z0-9-]*$/.test(values.name))
       throw new UsageError("--name is lower-case letters, digits and hyphens");
     const theme = customValues(preset, set);
-    const css = values.name ? scopedCss(values.name, theme) : themeCss(undefined, theme);
+    const css = values.name ? scopedCss(values.name, theme) : themeCss(theme);
     if (values.out) {
       const { writeFile } = await import("node:fs/promises");
       await writeFile(values.out, css);

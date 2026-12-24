@@ -516,7 +516,7 @@ await writeFile(
 );
 
 // Theme presets (D83): the builder page, and a page that switches
-// presets with `data-pg-theme` and links one preset to a second playground by `<link>`.
+// presets with `data-pg-theme`, for all of it and for a part.
 await buildThemeBuilder(join(out, "theme-builder"));
 await writeFile(
   join(out, "themes.css"),
@@ -536,7 +536,8 @@ await writeFile(
     '  echo "themed"',
     "  Shout",
     "</paidia-playground>",
-    '<div id="scoped" class="pg-theme-gruvbox">',
+    '<paidia-control id="control" for="themed" name="run"></paidia-control>',
+    '<div id="scoped" data-pg-theme="gruvbox">',
     '<paidia-playground id="inner" language="echo" base="/">',
     '  echo "inner"',
     "</paidia-playground>",
@@ -1170,7 +1171,7 @@ await writeFile(
 // it, over the build's code on two rungs.
 await writeFile(
   join(out, "static-theme.css"),
-  themeCss(undefined, customValues("nord", { "font-mono": "Courier, monospace" })),
+  themeCss(customValues("nord", { "font-mono": "Courier, monospace" })),
 );
 await writeFile(
   join(out, "static-theme.html"),
