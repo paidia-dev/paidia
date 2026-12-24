@@ -52,6 +52,7 @@ import { type Grammar, Highlighter } from "../core/highlight.ts";
 import { sampleText, verifyCompiled } from "../build/grammar-compile.ts";
 import { Client, Router, RpcError, Timeout } from "../kernel/node.ts";
 import {
+  CHECKER_FAILED,
   checkItem,
   checkRemoteSpec,
   CloseCodes,
@@ -94,6 +95,7 @@ import {
 } from "../protocol/index.ts";
 import { hasProbe, report } from "./findings.ts";
 import type { Finding } from "../protocol/finding.ts";
+import { member } from "../protocol/freeze.ts";
 import { type NodeWorker, startNodeWorker } from "./node-host.ts";
 import { CheckedDiagnostics, declaresChecking } from "./language.ts";
 import { checkSession } from "./session.ts";
@@ -407,14 +409,10 @@ export async function checkPackage(dir: string, options: KitOptions = {}): Promi
   for (const r of manifest.renderers ?? []) paths.add(r.module);
   for (const e of manifest.examples) {
     paths.add(e.path);
-    // In update mode the expected files are about to be written: they may not exist yet.
-    const files = expectedFiles(e);
-    const expected = options.update === undefined ? files.map(([, path]) => path) : [];
-    for (const [id] of files)
+    for (const [id] of expectedFiles(e))
       if (id !== undefined && !manifest.outputs.some((o) => o.id === id))
         note(`example ${e.name}`, false, `its \`expected\` names ${id}, which is no output`);
-    for (const extra of [e.setup, e.prelude, e.tests, e.stdin, ...expected])
-      if (extra) paths.add(extra);
+    for (const extra of [e.setup, e.prelude, e.tests, e.stdin]) if (extra) paths.add(extra);
     for (const file of e.files ?? []) paths.add(file.source);
     for (const kind of TAKES)
       if (e[kind] !== undefined && !manifest.outputs.some((o) => o.takes?.includes(kind)))
@@ -473,10 +471,37 @@ export async function checkPackage(dir: string, options: KitOptions = {}): Promi
           note(`file ${file.path}`, false, "missing");
         }
       }
+  const isThere = (path: string) =>
+    stat(join(dir, path)).then(
+      () => true,
+      () => false,
+    );
   for (const path of paths) {
-    if (!(await stat(join(dir, path)).catch(() => undefined))) {
+    if (!(await isThere(path))) {
       filesOk = false;
       note(`file ${path}`, false, "missing");
+    }
+  }
+  // What an example prints is written by the kit itself, so a file of it that is not there yet is one
+  // finding, and its example is checked without it.
+  if (options.update === undefined) {
+    const unwritten = new Set<string>();
+    for (const [, path] of manifest.examples.flatMap(expectedFiles))
+      if (!(await isThere(path))) unwritten.add(path);
+    if (unwritten.size > 0) {
+      const command = `paidia check ${dir} --update <examples-dir>`;
+      note(
+        "expected files",
+        false,
+        `missing: ${[...unwritten].join(", ")}; \`${command}\` writes what the examples print`,
+      );
+      const there = ({ expected, ...example }: Example): Example => {
+        if (typeof expected === "string")
+          return unwritten.has(expected) ? example : { ...example, expected };
+        const files = Object.entries(expected ?? {}).filter(([, path]) => !unwritten.has(path));
+        return files.length > 0 ? { ...example, expected: Object.fromEntries(files) } : example;
+      };
+      manifest = { ...manifest, examples: manifest.examples.map(there) };
     }
   }
   // The grammar, renderer modules, project sources and translations the page fetches itself, by their hashes (D51, D84).
@@ -866,7 +891,11 @@ async function checkVariant(
     const checked = new CheckedDiagnostics<unknown[]>(declared);
     client.onNotification(METHOD.diagnostics.name, (p) => {
       const params = validate(METHOD.diagnostics.params, p);
-      if (params.ok) checked.published(params.value.uri, params.value.diagnostics ?? []);
+      if (!params.ok) return;
+      const diagnostics = params.value.diagnostics ?? [];
+      const failed = diagnostics.find((d) => member(d, "code") === CHECKER_FAILED);
+      if (failed) malformed.push(`the check of a document: ${member(failed, "message")}`);
+      checked.published(params.value.uri, diagnostics);
     });
     client.onNotification(METHOD.checking.name, (p) => {
       const params = validate(checkingParams, p);
@@ -1432,7 +1461,8 @@ async function checkVariant(
           note(at(check), true, "no answer after a cancel: the host restarts this worker");
         } else if (
           ended === undefined ||
-          (ended instanceof RpcError && ended.code === ErrorCodes.RequestCancelled)
+          (ended instanceof RpcError &&
+            (ended.code === ErrorCodes.RequestCancelled || ended.code === ErrorCodes.OutputTooLong))
         ) {
           const after = await settled(runs(`after ${check}`, example, patience).result);
           computes = after instanceof Timeout;
@@ -1458,6 +1488,9 @@ async function checkVariant(
           run.cancel();
           // As long as a host waits after Stop (docs/protocol.md §4.4).
           await stopped("endless", await Promise.race([over, wait(1000, new Timeout(""))]));
+        } else if (ended instanceof RpcError && ended.code === ErrorCodes.OutputTooLong) {
+          // So fast that it met the bound on a run's output before the stop.
+          await stopped("endless", ended);
         } else {
           computes = ended instanceof Timeout;
           const why = computes ? "printed nothing" : "ended by itself";

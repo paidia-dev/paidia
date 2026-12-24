@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, expectTypeOf, it } from "vitest";
@@ -286,6 +286,16 @@ describe.concurrent("the conformance kit", () => {
           send({ jsonrpc: "2.0", method: "playground/items", params: { request: m.id, items: [{ kind: "text/plain", data: "x" }] } });
         }, 5));`,
           )
+          .replace(
+            'if (m.params.output === "run") {',
+            `if (m.params.output === "run") {
+      if (text === "fast") {
+        // As a program that prints without a pause: it reads no cancel, and meets the bound.
+        for (var i = 0; i < 100; i++)
+          send({ jsonrpc: "2.0", method: "playground/items", params: { request: m.id, items: [{ kind: "text/plain", data: "x" }] } });
+        return send({ jsonrpc: "2.0", id: m.id, error: { code: -32010, message: "too much" } });
+      }`,
+          )
           .concat(`\nvar timer, broken = false, mode = ${JSON.stringify(mode)};`),
       );
       const findings = await checkPackage(dir, { patienceMs: 2000, endless: { text } });
@@ -297,14 +307,37 @@ describe.concurrent("the conformance kit", () => {
         stops("heeds", "endless"),
         stops("deaf", "endless"),
         stops("broken", "endless"),
+        stops("heeds", "fast"),
         stops("heeds", "world"),
       ]),
     ).toEqual([
       [true, undefined],
       [true, expect.stringContaining("the host restarts this worker")],
       [false, expect.stringMatching(/^the run after the stopped one: .*2000 ms/)],
+      [true, undefined],
       [false, "the program ended by itself"],
     ]);
+  });
+
+  it("fails a package whose checker breaks, though it says so in a diagnostic (D215)", async () => {
+    const dir = await echo((s) => s.replace("severity: 1", 'severity: 1, code: "checker-failed"'));
+    expect(report(await checkPackage(dir, options))).toMatch(
+      /FAIL server:js: messages: .*the check of a document: /,
+    );
+  });
+
+  it("names the command that writes an expected file which is not there, and checks the rest", async () => {
+    const dir = await echo();
+    await rm(join(dir, "examples", "world.out"));
+    const findings = await checkPackage(dir, options);
+    expect(findings.filter((f) => !f.ok)).toEqual([
+      {
+        check: "expected files",
+        ok: false,
+        message: `missing: examples/world.out; \`paidia check ${dir} --update <examples-dir>\` writes what the examples print`,
+      },
+    ]);
+    expect(findings.map((f) => f.check)).toContain("server:js: Run on world");
   });
 
   it("fails an undeclared kind, and an output of the manifest that no worker makes", async () => {
