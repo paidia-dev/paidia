@@ -1742,11 +1742,17 @@ describe("workers by role (D113)", () => {
     const printed = (count: number): Item[] => [
       { kind: "text/x-ansi", data: { stream: "stdout", text: "\n".repeat(count) } },
     ];
+    const code: Item = {
+      kind: "application/vnd.playground.code+json",
+      data: { language: "toy", text: "x\ny" },
+    };
+    const plain: Item = { kind: "application/vnd.toy.map+json", data: {}, text: "a\nb\n" };
     const cases: [string, Item[][], Item[]][] = [
       ["items, streamed", [lines(runItems - 1), lines(1), lines(1)], []],
       ["items, the answer's too", [lines(runItems)], lines(1)],
       ["lines, streamed", [printed(runLines - 1), [item("\nx")], printed(1)], []],
       ["lines, the answer's too", [printed(1), [item("\n".repeat(runLines - 1))]], printed(1)],
+      ["lines of code and of an item's own text", [printed(runLines - 2), [code], [plain]], []],
       ["characters, streamed", [[item(half)], [item(half)], [item("x".repeat(3000))]], []],
       ["characters, the answer's too", [[item(half)], [item(half)]], [item("x".repeat(3000))]],
     ];
