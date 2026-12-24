@@ -27,7 +27,7 @@ test("a lazy control's and a region's chunks arrive late: the code's box stays w
     release = resolve;
   });
   const holding = new Set<string>();
-  const chunk = /\/element\/(copy|input-fields)-[\w-]{8}\.js$/;
+  const chunk = /\/chunks\/(copy|input-fields)-[\w-]{8}\.js$/;
   await page.route(chunk, async (route) => {
     holding.add(chunk.exec(route.request().url())?.[1] ?? "");
     await held;

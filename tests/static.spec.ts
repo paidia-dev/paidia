@@ -567,7 +567,7 @@ async function phases<R>(
     release = resolve;
   });
   let asked = false;
-  await page.route(/\/element\/(editor|plain)-[\w-]{8}\.js$/, async (route) => {
+  await page.route(/\/chunks\/(editor|plain)-[\w-]{8}\.js$/, async (route) => {
     asked = true;
     await held;
     await route.continue();
@@ -742,7 +742,7 @@ async function openHeld(page: Page, body: string, css = ""): Promise<() => void>
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route(/\/element\/editor-[\w-]{8}\.js$/, async (route) => {
+  await page.route(/\/chunks\/editor-[\w-]{8}\.js$/, async (route) => {
     await held;
     await route.continue();
   });

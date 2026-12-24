@@ -65,7 +65,7 @@ test("marks, a diff fence, bands and compare", { tag: "@cross-browser" }, async 
     };
     requestAnimationFrame(tick);
   });
-  const editors = await hold(page, /\/element\/editor-[\w-]{8}\.js$/);
+  const editors = await hold(page, /\/chunks\/editor-[\w-]{8}\.js$/);
   await openPage(page, `${RENDERERS_FULL}/marks.html`);
   const mk = page.locator("#mk");
   const df = page.locator("#df");

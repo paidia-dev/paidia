@@ -14,7 +14,8 @@
  *                                over them (D205, `titles.ts`), only with `titles`
  *   frame/<policy>/<hash>.html   from packages/frame/build.ts
  *   frame/threads/<policy>/…     copies for variants that need threads (D160), if a package has one
- *   element/…                    from packages/element/build.ts
+ *   element/…                    the elements' files with a name that stays (packages/element/build.ts)
+ *   chunks/<name>-<hash>.js      the scripts those load, immutable
  *   element/themes/<name>.css    the theme presets, and all of them in all.css (packages/themes)
  *   embed/index.html, page.js    the framed embed's page (D101), only with `embedPage`
  *   headers.json                 the rules as data (packages/headers)
@@ -106,6 +107,10 @@ export interface DirectoryOptions {
   /** Where the site will serve it: also renders `headers/` for that base. Without it, none. */
   base?: string;
   frames: string;
+  /**
+   * The directory that holds the elements' `element/` and `chunks/`: `cdn/` of the framework's npm package.
+   * Without it, the directory has no elements.
+   */
   element?: string;
   packages: string[];
   /** Write `<file>.br` and `<file>.gz` beside each file a host would compress. */
@@ -630,8 +635,13 @@ async function writeParts(options: DirectoryOptions, sandbox: SwitchValues): Pro
       "embedPage: the framed embed's page needs the elements (element) and runs at the default sandbox (no sandbox setting)",
     );
   if (options.element) {
-    // The files, also where `element` or one of them is a link: a deploy copies files.
-    await copy(options.element, join(out, "element"));
+    if (!(await stat(join(options.element, "element", "define.js")).catch(() => undefined)))
+      throw new Error(
+        `${options.element}: no element/define.js in it: element is the directory that holds element/ and chunks/, as the npm package's cdn/ does`,
+      );
+    // The files, also where one of them is a link: a deploy copies files.
+    for (const part of ["element", "chunks"])
+      await copy(join(options.element, part), join(out, part));
     await copy(await themes(), join(out, "element", "themes"));
     if (switches.record)
       await writeFile(join(out, "element", "sandbox.js"), scriptFor(recordOf(sandbox)));

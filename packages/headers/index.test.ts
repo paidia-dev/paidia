@@ -206,6 +206,7 @@ describe("headers", () => {
       "/chat/paidia/packages/*",
       "/chat/paidia/index.json",
       "/chat/paidia/element/*",
+      "/chat/paidia/chunks/*",
     ]);
     // `_headers` hosts compress by themselves: the same file as without.
     expect(toHeadersFile(nested)).toBe(toHeadersFile(rulesFor(data, { base: "/chat/paidia/" })));
@@ -295,7 +296,7 @@ describe("headers", () => {
         detach: [],
         set: { "Content-Security-Policy": `${csp},frame-ancestors *` },
       }),
-      /rules\[6\]: .* has frame-ancestors/,
+      /rules\[7\]: .* has frame-ancestors/,
     ],
     [
       "a frame rule elsewhere",
@@ -305,7 +306,7 @@ describe("headers", () => {
     [
       "a rule under frame/ that is not a frame's",
       plus({ pattern: "frame/eval/6e96*", detach: [], set: { "X-A": "1" } }),
-      /rules\[6\]: a frame document's rule is at/,
+      /rules\[7\]: a frame document's rule is at/,
     ],
     [
       "a frame rule at a document",
@@ -320,7 +321,7 @@ describe("headers", () => {
         detach: [],
         set: { "Content-Security-Policy": csp },
       }),
-      /rules\[6\]: the embed page's rule is "embed\/\*"/,
+      /rules\[7\]: the embed page's rule is "embed\/\*"/,
     ],
     [
       "a frame and embed rule",
@@ -335,17 +336,17 @@ describe("headers", () => {
         detach: [],
         set: { "Content-Security-Policy": csp },
       }),
-      /rules\[6\]: "embed\/page\.js" is not "embed\/\*"/,
+      /rules\[7\]: "embed\/page\.js" is not "embed\/\*"/,
     ],
     [
       "two rules on one exact path",
       plus({ pattern: "index.json", detach: [], set: {} }),
-      /rules\[\d\] \("index\.json"\) and rules\[6\]/,
+      /rules\[\d\] \("index\.json"\) and rules\[7\]/,
     ],
     [
       "two rules on one path",
       plus({ pattern: "blobs/a", detach: [], set: { "X-A": "1" } }),
-      /rules\[2\] \("blobs\/\*"\) and rules\[6\] \("blobs\/a"\) match the same paths/,
+      /rules\[2\] \("blobs\/\*"\) and rules\[7\] \("blobs\/a"\) match the same paths/,
     ],
     [
       "a page source weaker than the build's",

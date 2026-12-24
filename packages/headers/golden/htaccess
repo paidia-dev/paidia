@@ -79,3 +79,12 @@
     Header unset Cache-Control
     Header always set Cache-Control "public, max-age=0, must-revalidate"
 </If>
+
+<If "%{REQUEST_URI} -strmatch '/paidia/chunks/*'">
+    Header unset X-Content-Type-Options
+    Header always set X-Content-Type-Options "nosniff"
+    Header unset Cross-Origin-Resource-Policy
+    Header always set Cross-Origin-Resource-Policy "same-origin"
+    Header unset Cache-Control
+    Header always set Cache-Control "public, max-age=31536000, immutable"
+</If>

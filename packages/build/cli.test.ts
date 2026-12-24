@@ -14,7 +14,7 @@ import { assemble, type ManifestSource } from "./assemble.ts";
 import { parseCommand, usageOf } from "./cli-table.ts";
 import { COMMANDS, run } from "./cli.ts";
 import { writeEngine } from "./engines.ts";
-import { echoDirectory, echoPackage, fakeFrames } from "./fixtures.ts";
+import { echoDirectory, echoPackage, fakeElement, fakeFrames } from "./fixtures.ts";
 import { importMap } from "./inline-scripts.ts";
 import { PAGES_STEPS } from "./pages.ts";
 
@@ -430,8 +430,7 @@ describe("the paidia command", () => {
 
   it("builds a directory with the presets, and says the hash that pins it", async () => {
     const out = join(await mkdtemp(join(tmpdir(), "cli-out-")), "paidia");
-    const from = await mkdtemp(join(tmpdir(), "cli-element-"));
-    await writeFile(join(from, "define.js"), "export const x = 1;");
+    const from = await fakeElement();
     const site = async (...args: string[]) => {
       const c = capture();
       const parts = ["--frames", await fakeFrames(), "--element", from, await echoPackage()];
@@ -449,9 +448,8 @@ describe("the paidia command", () => {
   });
 
   it("verifies a playgrounds directory alone, with one line for its translations", async () => {
-    const element = await mkdtemp(join(tmpdir(), "cli-element-"));
-    await writeFile(join(element, "define.js"), "export const x = 1;");
-    const embedPage = join(element, "define.js");
+    const element = await fakeElement();
+    const embedPage = join(element, "element", "define.js");
     const dir = await echoDirectory({ base: "/p/", element, embedPage, precompress: true });
     const verify = async (...args: string[]) => {
       const c = capture();
@@ -484,6 +482,7 @@ describe("the paidia command", () => {
       `${at}${manifest.grammar.path}`,
       `${at}${manifest.examples[0]?.path}`,
       index.messages.de.path,
+      "chunks/define-Ab_-01xY.js",
       "element/define.js",
       "element/themes/nord.css",
       "embed/page.js",

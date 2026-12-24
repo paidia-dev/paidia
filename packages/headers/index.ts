@@ -250,6 +250,8 @@ export function headersData(options: DataOptions): HeadersData {
     { pattern: "packages/*", detach, set: { ...common, "Cache-Control": IMMUTABLE } },
     { pattern: "index.json", detach, set: { ...common, "Cache-Control": REVALIDATE } },
     { pattern: "element/*", detach, set: { ...common, "Cache-Control": REVALIDATE } },
+    // The elements' files with a hash in their name (packages/element/build.ts, D218).
+    { pattern: "chunks/*", detach, set: { ...common, "Cache-Control": IMMUTABLE } },
     // The framed embed's page and its script (D101): a directory, so one rule covers `embed/`,
     // `embed/index.html` and `embed/page.js` whatever a host's HTML handling does to the path.
     ...(options.embed === undefined

@@ -7,7 +7,7 @@
 import { createHash } from "node:crypto";
 import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { documentFor, NESTED_FRAME, policies, renderPolicy } from "../frame/build.ts";
 import type { Rule } from "../headers/index.ts";
 import { assemble, type ManifestSource } from "./assemble.ts";
@@ -68,6 +68,16 @@ export async function echoEngines(dir: string): Promise<string> {
   const cli = join(import.meta.dirname, "cli.ts");
   await writeEngine(dir, engines, { hosted: [process.execPath, cli] });
   return engines;
+}
+
+/** The elements as `packages/element/build.ts` writes them, two scripts of text; what holds both directories. */
+export async function fakeElement(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "elements-"));
+  for (const file of ["element/define.js", "chunks/define-Ab_-01xY.js"]) {
+    await mkdir(join(dir, dirname(file)));
+    await writeFile(join(dir, file), "export function configure() {}\n".repeat(20));
+  }
+  return dir;
 }
 
 /** A playgrounds directory of the echo package; the directory's path. */

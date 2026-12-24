@@ -15,10 +15,10 @@ import { FILES, filesIn } from "./built-files.ts";
 const FILE = "fixed-names.txt";
 
 /**
- * A path whose content decides its name: a blob, a frame document, a file of a package's directory,
- * a chunk of the elements (`<name>-<hash>.js`, packages/element/build.ts).
+ * A path whose content decides its name: a blob, a chunk of the elements, a frame document, a file of a
+ * package's directory. Each is under a rule that says `immutable` (`headersData`).
  */
-const HASHED = /^(?:(?:blobs|frame|packages)\/|element\/.*-[\w-]{8}\.js(?:\.(?:br|gz))?$)/;
+const HASHED = /^(?:blobs|chunks|frame|packages)\//;
 
 /** Whether the file at this path of a built directory keeps its name when its content changes. */
 export const hasFixedName = (path: string): boolean => !HASHED.test(path);

@@ -4,8 +4,13 @@
  * first pointer, focus or key in it, `eager` at once; a method, a view of a playground and a
  * cell built on another load it at once. The page is the spec's own, on the full-headers
  * server's origin, so the element and the echo fixture come from the built directory.
+ *
+ * And what a second visit asks the server for: the files whose name stays (D218).
  */
+import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { hasFixedName } from "../packages/build/fixed-names.ts";
+import { startTestServer } from "../packages/testing/serve.ts";
 import { FULL, serveFile, servePage, openPage } from "./sites.ts";
 
 const code = (text: string) => `<pre><code>${text}</code></pre>`;
@@ -140,4 +145,34 @@ test("an empty view in a rounded clip inside a flex item still loads when near",
     ].join("\n"),
   );
   await expect(page.locator("#view .pg-run")).toBeVisible();
+});
+
+test("a second visit asks the server only for files with a name that stays", async ({
+  context,
+}) => {
+  // In Chromium alone: `openPage` listens to requests, for which Playwright's Firefox passes its cache by, and
+  // its WebKit keeps no file that a script fetched. A server of its own: its log holds this page's requests alone.
+  const dir = process.env["E2E_DIR"] ?? join(import.meta.dirname, "..", ".cache", "e2e");
+  const server = await startTestServer({ dir });
+  const visit = async () => {
+    const page = await context.newPage();
+    await openPage(page, `${server.url}/element.html`);
+    await page.locator("#first .pg-run").click();
+    await expect(page.locator("#first .pg-output")).toContainText("one");
+    await page.close();
+    return server.requests().map((line) => line.replace(/^\w+ \//, ""));
+  };
+  try {
+    const first = await visit();
+    for (const directory of ["blobs/", "chunks/", "frame/"])
+      expect(
+        first.some((path) => path.startsWith(directory)),
+        directory,
+      ).toBe(true);
+    const second = await visit();
+    expect(second).toContain("element/define.js");
+    expect(second.filter((path) => !hasFixedName(path))).toEqual([]);
+  } finally {
+    await server.close();
+  }
 });

@@ -304,7 +304,7 @@ describe("moduleEffects", () => {
 
 describe("the check's helpers", () => {
   it("names chunks without their hash", () => {
-    expect(normalize("cdn/element/editor-Cj3AR-B9.js")).toBe("cdn/element/editor-HASH.js");
+    expect(normalize("cdn/chunks/editor-Cj3AR-B9.js")).toBe("cdn/chunks/editor-HASH.js");
     expect(normalize("cdn/element/define.js")).toBe("cdn/element/define.js");
     expect(normalize("dist/core/a-longname.js")).toBe("dist/core/a-longname.js");
   });
@@ -442,7 +442,7 @@ describe("the notices of bundled code (D150)", () => {
     version: "1.0.7",
     identifier: "MIT",
     text: "MIT License",
-    files: ["a.js"],
+    files: ["element/a.js"],
   };
 
   it("finds the packages a script imports by name, through its own files", () => {
@@ -462,22 +462,22 @@ describe("the notices of bundled code (D150)", () => {
       "cdn/licenses.json lacks marked, which the scripts import",
     ]);
     expect(
-      noticeProblems(dir, [{ ...notice, text: " ", files: ["gone.js"] }], "", ["crelt"]),
+      noticeProblems(dir, [{ ...notice, text: " ", files: ["chunks/gone.js"] }], "", ["crelt"]),
     ).toEqual([
       "cdn/licenses.json: crelt has no licence text",
       "cdn/licenses.md has no section for crelt 1.0.7",
-      "cdn/licenses.json: crelt is in cdn/element/gone.js, not in the package",
+      "cdn/licenses.json: crelt is in cdn/chunks/gone.js, not in the package",
     ]);
   });
 
   it("annotates each script with its own licence and the bundled ones", () => {
     expect(
       bundledLicences([
-        { identifier: "MIT", files: ["a.js", "b.js"] },
-        { identifier: "MIT", files: ["b.js"] },
+        { identifier: "MIT", files: ["chunks/a.js", "element/b.js"] },
+        { identifier: "MIT", files: ["element/b.js"] },
       ]),
     ).toEqual([
-      { path: ["cdn/element/a.js", "cdn/element/b.js"], license: "(MIT OR Apache-2.0) AND MIT" },
+      { path: ["cdn/chunks/a.js", "cdn/element/b.js"], license: "(MIT OR Apache-2.0) AND MIT" },
     ]);
     expect(() => bundledLicences([{ identifier: "ISC", files: ["a.js"] }])).toThrow(/ISC/);
   });

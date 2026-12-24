@@ -1,6 +1,6 @@
 /**
  * What a page downloads of the elements (docs/plan.md D108, D131): the brotli size (quality 11)
- * of each module of `modules.ts` in a built `element/` directory, which is what it adds to the
+ * of each module of `modules.ts` in the built `element/` and `chunks/`, which is what it adds to the
  * modules it needs, and the script of each tested configuration, by phase. A size is reported
  * and fails nothing.
  *
@@ -17,15 +17,23 @@
  *                                                   the bundler's account of the build
  *                                                   (`build.ts <dir> <graph>`)
  *
- * `<dir>` is the `cdn/element` that `build.ts` and then `embed-build.ts` write, with the theme
- * presets in `themes/` beside `cdn/`: `embed.js` lists them. A page that loads the files from the
- * CDN fetches `cdn/mapped/`'s copies, measured from there when `packages/build/npm-mapped.ts`
- * wrote them beside `<dir>`. `checks.element-size` has the commands.
+ * `<dir>` is the `cdn/` that `build.ts` and then `embed-build.ts` write, with the theme
+ * presets in `themes/` beside it: `embed.js` lists them. A page that loads the files from the
+ * CDN fetches `mapped/`'s copies, measured from there when `packages/build/npm-mapped.ts`
+ * wrote them into `<dir>`. `checks.element-size` has the commands.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { brotliCompressSync, constants } from "node:zlib";
-import { type ChunkTable, chunkName, closure, type Graph, isEntry, needsOf } from "./chunks.ts";
+import {
+  CHUNKS,
+  type ChunkTable,
+  chunkName,
+  closure,
+  type Graph,
+  isEntry,
+  needsOf,
+} from "./chunks.ts";
 import { CONFIGURATIONS, MODULES, type ModuleSpec } from "./modules.ts";
 
 export const brotli = (bytes: Uint8Array | string): number =>
@@ -39,14 +47,14 @@ export const brotli = (bytes: Uint8Array | string): number =>
  */
 export function fileOf({ entry, file }: ModuleSpec, built: readonly string[]): string | undefined {
   if (file !== undefined) return built.find((f) => f === file);
-  const prefix = `${chunkName(entry)}-`;
+  const prefix = `${CHUNKS}${chunkName(entry)}-`;
   return built.find(
     (f) => f.startsWith(prefix) && /^[A-Za-z0-9_-]{8}\.js$/.test(f.slice(prefix.length)),
   );
 }
 
 /** A path under which a tested page fetches a file of the directory. */
-const IN_DIRECTORY = /^\/(element|paidia\/cdn)\//;
+const IN_DIRECTORY = /^\/(element|chunks|paidia\/cdn)\//;
 
 /**
  * A requested path with its hashes as `*`, as the golden lists of the tested configurations name
@@ -76,9 +84,9 @@ export interface ModuleSize {
 
 export interface Report {
   /**
-   * Brotli bytes of every file in the directory, and when there of the scripts of `cdn/` a row names
-   * (`../embed.js`, `../embed-frame.js`, `../embed-page.js`) and each script of
-   * `../mapped/` (as `../mapped/<file>`, which only a page's sizes count).
+   * Brotli bytes of every file by its path from `element/`: those there and in `../chunks/`, and
+   * where there are any the scripts of `cdn/` a row names (`../embed.js`, `../embed-frame.js`,
+   * `../embed-page.js`) and those of `../mapped/`, which only a page's sizes count.
    */
   files: Record<string, number>;
   modules: Record<string, ModuleSize>;
@@ -91,25 +99,27 @@ const ALL = MODULES as Record<string, ModuleSpec>;
 /** The package whose pages the report measures: its outputs are text, so no item view loads. */
 const PACKAGE = "echo";
 
+/** The sizes of the elements in `dir`, which holds `element/` and `chunks/`: the package's `cdn/`, or a built directory. */
 export function measure(
   dir: string,
   modules: Record<string, ModuleSpec> = ALL,
   sizeOf: (bytes: Buffer) => number = brotli,
 ): Report {
-  const built = readdirSync(dir).filter((n) => /\.(js|css)$/.test(n));
-  // The scripts of `cdn/` beside the directory that a row names (`embed.js`, the framed embed's).
+  const element = join(dir, "element");
+  const within = (path: string) =>
+    existsSync(join(element, path))
+      ? readdirSync(join(element, path))
+          .filter((n) => /\.(js|css)$/.test(n))
+          .map((n) => path + n)
+      : [];
+  const built = [...within(""), ...within(CHUNKS)];
+  // The scripts of `cdn/` itself that a row names (`embed.js`, the framed embed's).
   for (const { file } of Object.values(modules))
-    if (file?.startsWith("../") && existsSync(join(dir, file))) built.push(file);
-  const mapped = join(dir, "..", "mapped");
-  const copies = existsSync(mapped)
-    ? readdirSync(mapped)
-        .filter((n) => n.endsWith(".js"))
-        .map((n) => `../mapped/${n}`)
-    : [];
+    if (file?.startsWith("../") && existsSync(join(element, file))) built.push(file);
   const files = Object.fromEntries(
-    [...built, ...copies].map((n) => [n, sizeOf(readFileSync(join(dir, n)))]),
+    [...built, ...within("../mapped/")].map((n) => [n, sizeOf(readFileSync(join(element, n)))]),
   );
-  const { chunks } = JSON.parse(readFileSync(join(dir, "chunks.json"), "utf8")) as ChunkTable;
+  const { chunks } = JSON.parse(readFileSync(join(element, "chunks.json"), "utf8")) as ChunkTable;
   const report: Report = { files, modules: {}, unclaimed: [] };
   const claimed = new Set<string>();
   for (const [name, spec] of Object.entries(modules)) {
@@ -262,11 +272,11 @@ export interface PageSizes {
   missing: string[];
 }
 
-/** Where the tested pages find a file of the directory: on the site, or on the CDN. */
+/** Where the tested pages find a file: on the site, or on the CDN, which alone has the scripts of `cdn/`. */
 const servedAt = (file: string): string[] =>
-  file.startsWith("../")
-    ? [`/paidia/cdn/${file.slice("../".length)}`]
-    : [`/element/${file}`, `/paidia/cdn/element/${file}`];
+  ["/element", "/paidia/cdn/element"]
+    .slice(file.startsWith("../") && !file.startsWith(CHUNKS) ? 1 : 0)
+    .map((element) => posix.join(element, file));
 
 /**
  * Each page's script by phase, from the paths it fetched and the sizes `measure` found. Undefined
@@ -321,7 +331,7 @@ export function sizesMarkdown(
     "# Sizes",
     "",
     "What a page downloads of the elements, in brotli bytes (quality 11), as last recorded by",
-    "`node packages/element/sizes.ts <element-dir> --write` (do not edit it by hand). Without",
+    "`node packages/element/sizes.ts <dir> --write` (do not edit it by hand). Without",
     "`--write` the command prints the same numbers for a build, each with its change against this",
     "file. No check fails for a size: [`docs/plan.md`](plan.md) D131.",
     "",

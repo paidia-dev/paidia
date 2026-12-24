@@ -34,7 +34,7 @@ The npm package `@paidia/core` holds the elements twice, and a page uses one of 
 |---|---|---|
 | serves its own playgrounds directory | the directory's `element/` | a script tag for `/paidia/element/define.js` (below) |
 | builds its scripts with a bundler (Vite, webpack, esbuild, a framework's own build) | `dist/` of the npm package | `import "@paidia/core/element/define"`, or a wrapper (`@paidia/react`, …, [frameworks.md](frameworks.md)); the exports of the model, the elements and the tools point there, and the wrappers import them |
-| loads files as they are, from its own origin | `cdn/` of the npm package | a script tag for `cdn/element/define.js` of the package |
+| loads files as they are, from its own origin | `cdn/` of the npm package: serve `cdn/element/` and `cdn/chunks/` side by side | a script tag for `cdn/element/define.js` of the package |
 | loads files as they are, from another origin (a CDN) | `cdn/mapped/` of the npm package, at `https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/mapped/`, with the page's import map | `embed.js` ([below](#from-a-cdn-with-no-build)), or `defineFrom()` of `@paidia/core/loader` |
 
 ```html

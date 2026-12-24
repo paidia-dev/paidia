@@ -1,14 +1,16 @@
 /**
- * Builds the elements: `node packages/element/build.ts <out> [<graph>]` writes into `<out>`
+ * Builds the elements: `node packages/element/build.ts <out> [<graph>]` writes two directories into
+ * `<out>`, one for the names that stay and one for the names that hold a hash, so that a host's rule for
+ * each says how long a browser keeps its files (docs/plan.md D218):
  *
- * - each file that a page or an export names: the rows of `modules.ts` with a `file`, scripts and
- *   sheets (`playground.css` colours `highlight()`'s HTML, D65; `static.css` is the static view's,
- *   D80);
- * - the modules those load with `import()`, and what several of them share, as chunks beside them:
- *   the bundler runs twice, first for `groups.ts` to see what each row loads. Each file that is
- *   entered names every file it loads (`named.ts`);
- * - `chunks.json`, every script's SHA-384 and static imports (D88): `pinned.ts`. The last step reads
- *   the directory back and checks it.
+ * - `element/`: each file that a page or an export names, the rows of `modules.ts` with a `file`:
+ *   scripts and sheets (`playground.css` colours `highlight()`'s HTML, D65; `static.css` is the static
+ *   view's, D80);
+ * - `chunks/`: the modules those load with `import()`, and what several of them share. The bundler runs
+ *   twice, first for `groups.ts` to see what each row loads. Each file that is entered names every file
+ *   it loads (`named.ts`);
+ * - `element/chunks.json`, every script's SHA-384 and static imports (D88): `pinned.ts`. The last step
+ *   reads both directories back and checks them.
  *
  * `--notices <dir>` also writes the licences of the packages the files bundle (`notices.ts`).
  * `packages/build/npm-mapped.ts` writes the same scripts for a page that loads them from another
@@ -21,7 +23,15 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, isAbsolute, join, relative } from "node:path";
 import { build, type Plugin, type Rolldown } from "vite";
 import { hasSideEffects } from "./side-effects.ts";
-import { type BuiltFile, chunkName, type Graph, sharedName, sharedNames } from "./chunks.ts";
+import {
+  type BuiltFile,
+  chunkName,
+  fileAt,
+  type Graph,
+  sharedName,
+  sharedNames,
+  specifierFor,
+} from "./chunks.ts";
 import { constantsOf } from "./constants.ts";
 import { groupsOf } from "./groups.ts";
 import { MODULES, type ModuleSpec } from "./modules.ts";
@@ -36,7 +46,7 @@ const PACKAGES = join(import.meta.dirname, "..");
 
 /**
  * Where the bundler writes the licences of the packages it bundled, in the output directory; the
- * build moves it out (`buildElement`), since the chunk table pins every file of the directory.
+ * build takes it away (`buildElement`).
  */
 const BUNDLED = "licenses.json";
 
@@ -45,7 +55,7 @@ const ROWS: readonly ModuleSpec[] = Object.values(MODULES);
 /** The modules the rows name: the chunk that holds one is named after it. */
 const ENTRIES = new Set(ROWS.map(({ entry }) => entry));
 
-/** The files of the directory with a name of their own, and the source of each. */
+/** The files of `element/`, and the source of each. */
 const FILES = ROWS.flatMap(({ entry, file }) =>
   file !== undefined && file === basename(file) ? [{ file, source: join(PACKAGES, entry) }] : [],
 );
@@ -66,6 +76,9 @@ type Chunk = Pick<
   "fileName" | "facadeModuleId" | "moduleIds" | "imports" | "dynamicImports" | "modules"
 >;
 
+/** A file of the output directory as the tables name it (`fileAt`). */
+const nameOf = (output: string): string => fileAt(`../${output}`);
+
 /** What the bundler put in each of `chunks`. */
 function graphOf(
   { getModuleInfo }: Pick<Rolldown.PluginContext, "getModuleInfo">,
@@ -78,12 +91,12 @@ function graphOf(
   );
   return Object.fromEntries(
     chunks.map(({ fileName, facadeModuleId, moduleIds, imports, dynamicImports, modules }) => [
-      fileName,
+      nameOf(fileName),
       {
         modules: moduleIds.map(pathOf),
         entries: moduleIds.filter((id) => id === facadeModuleId || lazy.has(id)).map(entryOf),
-        imports,
-        lazy: dynamicImports,
+        imports: imports.map(nameOf),
+        lazy: dynamicImports.map(nameOf),
         sizes: Object.fromEntries(
           moduleIds.map((id) => [pathOf(id), modules[id]?.renderedLength ?? 0]),
         ),
@@ -96,9 +109,11 @@ function graphOf(
 const named: Plugin = {
   name: "paidia-named",
   renderChunk(code, { fileName }, _options, { chunks }) {
-    const deeper = unnamed(fileName, graphOf(this, Object.values(chunks)), MODULES);
+    const file = nameOf(fileName);
+    const deeper = unnamed(file, graphOf(this, Object.values(chunks)), MODULES);
     if (deeper.length === 0) return null;
-    return { code: [code, ...deeper.map((name) => `import "./${name}";`)].join("\n"), map: null };
+    const lines = deeper.map((name) => `import "${specifierFor(name, file)}";`);
+    return { code: [code, ...lines].join("\n"), map: null };
   },
 };
 
@@ -110,15 +125,12 @@ const account = (graph: Record<string, BuiltFile>): Plugin => ({
     const twice = sharedNames(chunks.map(({ fileName }) => fileName));
     if (twice.length > 0)
       this.error(`two chunks have one name before their hashes: ${twice.join(", ")}`);
-    const shipped = chunks.map((chunk) => ({
-      fileName: chunk.fileName,
-      facadeModuleId: chunk.facadeModuleId,
-      moduleIds: chunk.moduleIds,
-      imports: importsOf(chunk.code),
-      dynamicImports: chunk.dynamicImports,
-      modules: chunk.modules,
-    }));
-    Object.assign(graph, graphOf(this, shipped));
+    Object.assign(graph, graphOf(this, chunks));
+    // As the files ship, with what `named` added.
+    for (const { fileName, code } of chunks) {
+      const file = nameOf(fileName);
+      (graph[file] as BuiltFile).imports = importsOf(code, file);
+    }
   },
 });
 
@@ -180,7 +192,7 @@ async function bundle(output?: Output): Promise<Graph> {
                 },
               }
             : {}),
-          entryFileNames: "[name].js",
+          entryFileNames: "element/[name].js",
           // A chunk is named after the module that enters it (`chunkName`), or the row whose entry
           // it holds; any other after its last module (`sharedName`).
           chunkFileNames: ({ facadeModuleId, moduleIds }) => {
@@ -190,11 +202,11 @@ async function bundle(output?: Output): Promise<Graph> {
                 ? entryOf(facadeModuleId)
                 : held.findLast((id) => ENTRIES.has(id));
             const name = entry === undefined ? sharedName(held.at(-1) ?? "") : chunkName(entry);
-            return `${name}-[hash].js`;
+            return `chunks/${name}-[hash].js`;
           },
           // Library mode keeps whitespace in ES output, for a bundler's pure annotations.
-          // These files go to browsers as they are (from a site, a CDN, the npm package's
-          // `cdn/element/` and `cdn/mapped/`), so they lose it too (D110).
+          // These files go to browsers as they are (from a site, a CDN, the npm package's `cdn/`),
+          // so they lose it too (D110).
           ...(minify ? { minify: true } : {}),
         },
       },
@@ -204,9 +216,9 @@ async function bundle(output?: Output): Promise<Graph> {
 }
 
 /**
- * Builds the elements into `out`; returns what the bundler put in each file. `notices`, a
- * directory, receives `licenses.md` and `licenses.json` (`notices.ts`): the packages the files
- * bundle, with their licences.
+ * Builds the elements into `out/element/` and `out/chunks/`; returns what the bundler put in each
+ * file. `notices`, a directory, receives `licenses.md` and `licenses.json` (`notices.ts`): the
+ * packages the files bundle, with their licences.
  */
 export async function buildElement(out: string, notices?: string): Promise<Graph> {
   const graph = await bundle({ dir: out, groups: groupsOf(await bundle(), MODULES) });
@@ -221,8 +233,8 @@ export async function buildElement(out: string, notices?: string): Promise<Graph
   }
   // The sheets are written in a readable source and shipped minified (D130).
   for (const { file, source } of FILES.filter(({ file }) => file.endsWith(".css")))
-    await writeFile(join(out, file), await minifyCss(await readFile(source, "utf8")));
-  checkPinned(out);
+    await writeFile(join(out, "element", file), await minifyCss(await readFile(source, "utf8")));
+  checkPinned(join(out, "element"));
   return graph;
 }
 

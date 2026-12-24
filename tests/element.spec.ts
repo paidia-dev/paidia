@@ -1113,7 +1113,7 @@ test("<paidia-control> draws or wraps a control, names its states, and an empty 
   await test.step("a press on the site's own button before the control's chunk loads runs once (D61)", async () => {
     const early = await page.context().newPage();
     // The control's chunk arrives late; the playground's own is not held.
-    await early.route("**/element/control-*.js", async (route) => {
+    await early.route("**/chunks/control-*.js", async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 1500));
       await route.continue();
     });
@@ -1178,7 +1178,7 @@ test("<paidia-control> draws or wraps a control, names its states, and an empty 
         performance
           .getEntriesByType("resource")
           .map((entry) => entry.name)
-          .find((name) => /\/element\/control-[^/]*\.js$/.test(name)),
+          .find((name) => /\/chunks\/control-[^/]*\.js$/.test(name)),
       );
       await late.evaluate(
         (url) => import(url).then(() => new Promise((resolve) => setTimeout(resolve, 0))),

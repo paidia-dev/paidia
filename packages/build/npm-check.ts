@@ -364,8 +364,8 @@ export function noticeProblems(
     if (!markdown.includes(`## ${name} ${version} (${identifier})`))
       problems.push(`cdn/licenses.md has no section for ${name} ${version}`);
     for (const file of files)
-      if (!existsSync(join(dir, "cdn", "element", file)))
-        problems.push(`cdn/licenses.json: ${name} is in cdn/element/${file}, not in the package`);
+      if (!existsSync(join(dir, "cdn", file)))
+        problems.push(`cdn/licenses.json: ${name} is in cdn/${file}, not in the package`);
   }
   const listed = new Set(notices.map((n) => n.name));
   for (const name of imported)

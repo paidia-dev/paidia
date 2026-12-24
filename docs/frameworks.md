@@ -182,8 +182,8 @@ installs. `packages.cdn` is the core's `cdn/` alone, to self-host.
   of Paidia: `configure()` from `@paidia/core` is the elements' own, and the wrappers import the
   elements from it. The playgrounds directory is `/paidia/` unless `configure({ base })` says
   another.
-- `cdn/`, for a page that loads the files as they are, by their address: `cdn/element/` from its own
-  copy, `cdn/mapped/` from a CDN (`https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/mapped/`)
+- `cdn/`, for a page that loads the files as they are, by their address: `cdn/element/` with
+  `cdn/chunks/` beside it from its own copy, `cdn/mapped/` from a CDN (`https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/mapped/`)
   with the page's import map ([sites.md](sites.md#from-a-cdn-with-no-build)). No export names them.
 
 The exports of `@paidia/core`: `.` (the framework-free model); `./themes/<name>.css` (theme

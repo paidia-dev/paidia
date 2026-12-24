@@ -121,7 +121,7 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
     await expect(off.locator(".pg-output")).not.toContainText(/SECRET|STORED/);
     await expect(off.locator(".pg-input, [part=stdin], [part=argv]")).toHaveCount(0);
     expect(
-      requested.filter((url) => /\/element\/input(-fields|-live|-line)?-[\w-]+\.js/.test(url)),
+      requested.filter((url) => /\/chunks\/input(-fields|-live|-line)?-[\w-]+\.js/.test(url)),
     ).toEqual([]);
   });
 
@@ -692,7 +692,7 @@ test.describe("a package with two outputs", () => {
     await assemble(two, source);
     const frames = join(dir, "frames");
     await buildFrames(frames);
-    const element = join(process.env["E2E_DIR"] ?? join(root, ".cache", "e2e"), "element");
+    const element = process.env["E2E_DIR"] ?? join(root, ".cache", "e2e");
     const out = join(dir, "site");
     await assembleSite({ out, frames, element, packages: [two] });
     await writeFile(

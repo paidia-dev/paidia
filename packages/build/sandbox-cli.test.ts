@@ -5,14 +5,14 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 import { run } from "./cli.ts";
-import { echoPackage, fakeFrames } from "./fixtures.ts";
+import { echoPackage, fakeElement, fakeFrames } from "./fixtures.ts";
 
 /** `paidia site` on the echo package with the flags: its exit code, what it said, and the record. */
 async function site(...flags: string[]) {
   const out = await mkdtemp(join(tmpdir(), "sandbox-cli-"));
   const err: string[] = [];
   const notes = vi.spyOn(console, "warn").mockImplementation((note: string) => err.push(note));
-  const element = await mkdtemp(join(tmpdir(), "element-"));
+  const element = await fakeElement();
   const from = ["--frames", await fakeFrames(), "--element", element];
   const code = await run(["site", out, ...from, ...flags, await echoPackage()], {
     out: () => {},
@@ -66,7 +66,7 @@ describe("paidia site --settings, as mkPlaygrounds runs it (D217)", () => {
   async function build(...args: string[]) {
     const out = join(await mkdtemp(join(tmpdir(), "site-")), "out");
     const script = join(import.meta.dirname, "cli.ts");
-    const element = await mkdtemp(join(tmpdir(), "element-"));
+    const element = await fakeElement();
     const { code, stderr } = await node(process.execPath, [
       script,
       "site",

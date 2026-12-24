@@ -136,7 +136,7 @@ test("the numbers are there before the editor, and a note open then stays open w
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route(/\/element\/editor-[\w-]{8}\.js$/, async (route) => {
+  await page.route(/\/chunks\/editor-[\w-]{8}\.js$/, async (route) => {
     await held;
     await route.continue();
   });

@@ -69,3 +69,10 @@ header @paidia7 {
 	>Cross-Origin-Resource-Policy "same-origin"
 	>Cache-Control "public, max-age=0, must-revalidate"
 }
+
+@paidia8 path /paidia/chunks/*
+header @paidia8 {
+	>X-Content-Type-Options "nosniff"
+	>Cross-Origin-Resource-Policy "same-origin"
+	>Cache-Control "public, max-age=31536000, immutable"
+}

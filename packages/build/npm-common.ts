@@ -510,7 +510,7 @@ export function bundledLicences(
   const byExpression = new Map<string, string[]>();
   for (const [file, ids] of [...byFile].sort(([a], [b]) => a.localeCompare(b))) {
     const expression = `(${licenses.core.expression}) AND ${[...ids].sort().join(" AND ")}`;
-    byExpression.set(expression, [...(byExpression.get(expression) ?? []), `cdn/element/${file}`]);
+    byExpression.set(expression, [...(byExpression.get(expression) ?? []), `cdn/${file}`]);
   }
   return [...byExpression].map(([license, path]) => ({ path, license }));
 }

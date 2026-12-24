@@ -6,7 +6,6 @@
  * hints show after their lines. The keys of the code's problems and of the
  * search (D169).
  */
-import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { requestsOf } from "./rows.ts";
@@ -140,9 +139,7 @@ test("F8 goes through the problems, Ctrl/⌘+I reads one, Ctrl/⌘+Shift+M lists
   const scripts: string[] = [];
   page.on("request", (request) => scripts.push(new URL(request.url()).pathname));
   const fetched = (row: "editor-problems" | "editor-search") =>
-    requestsOf(join(process.env["E2E_DIR"] ?? ".cache/e2e", "element"), row).some((file) =>
-      scripts.includes(file),
-    );
+    requestsOf(process.env["E2E_DIR"] ?? ".cache/e2e", row).some((file) => scripts.includes(file));
   await openPage(page, `${FULL}/access.html`);
   const keys = page.locator("#keys");
   const content = keys.locator(".cm-content");
@@ -362,8 +359,7 @@ test("F8 while the language server starts says so, not that there is no problem 
 test("while the search's code does not load, Ctrl/⌘+F is the browser's from the second press on", async ({
   page,
 }) => {
-  const dir = join(process.env["E2E_DIR"] ?? ".cache/e2e", "element");
-  for (const file of requestsOf(dir, "editor-search"))
+  for (const file of requestsOf(process.env["E2E_DIR"] ?? ".cache/e2e", "editor-search"))
     await page.route(`**${file}`, (route) => route.abort());
   await openPage(page, `${FULL}/access.html`);
   const keys = page.locator("#keys");

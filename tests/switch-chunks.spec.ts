@@ -1,6 +1,6 @@
 /**
  * When a page downloads a security switch (docs/plan.md D119, D134). Each switch's page side is a
- * chunk of its own, `element/sandbox-<switch>-<hash>.js`. A page requests it for the values that
+ * chunk of its own, `chunks/sandbox-<switch>-<hash>.js`. A page requests it for the values that
  * need it (`loads` of the switch's `validate.ts`) and at the moment the switch names (`at`):
  * before an engine, or at the first use. Each switch is run at its default and lowered, on the
  * directory built for that value (tests/prepare.ts).
@@ -26,7 +26,7 @@ test.afterAll(async () => {
 function switchesOf(page: Page): string[] {
   const asked: string[] = [];
   page.on("request", (request) => {
-    const id = /\/element\/sandbox-([a-z]+)-[^/]+\.js$/.exec(request.url())?.[1];
+    const id = /\/chunks\/sandbox-([a-z]+)-[^/]+\.js$/.exec(request.url())?.[1];
     if (id) asked.push(id);
   });
   return asked;
@@ -92,7 +92,7 @@ for (const { id, url, at, output } of [
     page.on("request", (request) => {
       if (/\/frame\//.test(request.url())) frames.push(request.url());
     });
-    await page.route(`**/element/sandbox-${id}-*`, (route) => route.abort());
+    await page.route(`**/chunks/sandbox-${id}-*`, (route) => route.abort());
     await page.reload();
     await page.locator(`${at} .pg-run`).click();
     const indicator = page.locator(`${at} .pg-indicator`);
@@ -113,7 +113,7 @@ test("markup at text loads at the first Markdown answer, and without it there is
   expect(await hover(row)).not.toMatch(/^error/);
   expect(asked).toEqual(["markup"]);
 
-  await page.route("**/element/sandbox-markup-*", (route) => route.abort());
+  await page.route("**/chunks/sandbox-markup-*", (route) => route.abort());
   await page.reload();
   await run(row, "from roles");
   expect(await hover(row)).toMatch(/^error: .*"markup" did not load/);

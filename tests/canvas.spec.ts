@@ -47,7 +47,7 @@ test.beforeAll(async () => {
   await assemble(target, JSON.parse(await readFile(join(from, "source.json"), "utf8")));
   const frames = join(dir, "frames");
   await buildFrames(frames);
-  const element = join(process.env["E2E_DIR"] ?? join(root, ".cache", "e2e"), "element");
+  const element = process.env["E2E_DIR"] ?? join(root, ".cache", "e2e");
   const site = async (name: string, script: string, sandbox: { canvas?: "on" }) => {
     const out = join(dir, name);
     await assembleSite({ out, frames, element, packages: [target], ...sandbox });

@@ -79,7 +79,7 @@ export function expected(built: string): Record<string, string> {
 }
 
 /** A switch's page side among the elements' chunks (`packages/element/build.ts` names it). */
-const SWITCH_CHUNK = /^sandbox-[a-z][a-z-]*-[A-Za-z0-9_-]{8}\.js$/;
+const SWITCH_CHUNK = /\/sandbox-[a-z][a-z-]*-[A-Za-z0-9_-]{8}\.js$/;
 
 /** Switch chunks that another chunk imports statically: a default page would load them. */
 export function switchGraphProblems(built: string): string[] {
@@ -95,12 +95,12 @@ export function switchGraphProblems(built: string): string[] {
   const names = Object.keys(table.chunks);
   if (!names.some((name) => SWITCH_CHUNK.test(name)))
     found.push(
-      "element/chunks.json: lists no switch chunk (sandbox-<switch>-<hash>.js): the check is blind",
+      "element/chunks.json: lists no switch chunk (chunks/sandbox-<switch>-<hash>.js): the check is blind",
     );
   for (const [name, entry] of Object.entries(table.chunks))
     for (const imported of entry.imports)
       if (SWITCH_CHUNK.test(imported))
-        found.push(`element/${name}: statically imports the switch chunk ${imported}`);
+        found.push(`element/chunks.json: ${name} statically imports the switch chunk ${imported}`);
   return found;
 }
 

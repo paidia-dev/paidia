@@ -327,6 +327,12 @@ const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
         'command: "npx paidia test-server dist --port 4310 --mode full",',
       ],
     ],
+  "s#cdn/element\\b#cdn#": [
+    [
+      "--element node_modules/@paidia/core/cdn/element out",
+      "--element node_modules/@paidia/core/cdn out",
+    ],
+  ],
   "sed -i -E '/paidia\\/cdn\\//!s#(^|[^-./@[:alnum:]_])paidia/#\\1@paidia/core/#g'": [
     scoped("paidia/element/define", "@paidia/core/element/define"),
     [

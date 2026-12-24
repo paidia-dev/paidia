@@ -18,7 +18,7 @@ import {
   toHeadersFile,
 } from "../headers/index.ts";
 import { serveDirectory, toNodeHandler } from "../serve/index.ts";
-import { echoPackage, fakeFrames, HOST_READING } from "./fixtures.ts";
+import { echoPackage, fakeElement, fakeFrames, HOST_READING } from "./fixtures.ts";
 import { readAt, readingsOf } from "./header-readings.ts";
 import { askSite } from "./online.ts";
 import { writeFiles } from "./built-files.ts";
@@ -63,8 +63,7 @@ async function site(
 
 /** The framed embed's page (D101) needs the elements; their content is not read here. */
 async function embedOptions(): Promise<{ element: string; embedPage: string }> {
-  const element = await mkdtemp(join(tmpdir(), "element-"));
-  await writeFile(join(element, "define.js"), "x\n");
+  const element = await fakeElement();
   const embedPage = join(element, "embed-page.js");
   await writeFile(embedPage, "page\n");
   return { element, embedPage };

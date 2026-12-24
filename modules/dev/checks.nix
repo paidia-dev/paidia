@@ -165,11 +165,11 @@ in
           ];
           script = ''
             node packages/frame/build.ts frames
-            node packages/element/build.ts dist/cdn/element graph.json
-            node packages/build/npm-mapped.ts dist/cdn/element dist/cdn/mapped
+            node packages/element/build.ts dist/cdn graph.json
+            node packages/build/npm-mapped.ts dist/cdn
             cp -r packages/themes/css dist/themes
             node packages/element/embed-build.ts dist frames
-            node packages/element/sizes.ts dist/cdn/element --check graph.json
+            node packages/element/sizes.ts dist/cdn --check graph.json
           '';
         };
 

@@ -68,7 +68,11 @@ export const ELSEWHERE: Readonly<Record<string, string>> = {
   "settings.local.json": "a person's own settings of Claude Code, not committed",
   "blobs/": "a built directory's worker files (packages/build/site.ts)",
   "cdn/": "the CDN's files in the npm packages (packages/build/npm.ts, npm-language.ts)",
+  "element/":
+    "the elements' files with a name that stays, in a built directory (packages/element/build.ts)",
+  "chunks/": "their files with a hash in the name, beside it (packages/element/build.ts, D218)",
   "cdn/element/": "the elements among them, for a page's own origin (packages/element/build.ts)",
+  "cdn/chunks/": "their files with a hash in the name (packages/element/build.ts, D218)",
   "cdn/mapped/":
     "the same for a page that loads them from a CDN (packages/build/npm-mapped.ts, D151)",
   "cdn/element/define.js": "the elements' entry among them",

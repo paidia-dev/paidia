@@ -1,7 +1,7 @@
 # The custom element (packages/element, docs/plan.md D10):
 #
-#   packages.element   the elements' directory: define.js, the other entries
-#                      and their chunks (packages/element/build.ts)
+#   packages.element   the elements: `element/' (define.js, the other entries) and
+#                      `chunks/' (packages/element/build.ts)
 {
   perSystem =
     { config, lib, ... }:

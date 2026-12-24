@@ -45,7 +45,7 @@ the policy your site has. What each part is for:
 
 | Part | For |
 |---|---|
-| `script-src 'self'` | the elements' scripts in `element/`. Never `'unsafe-eval'` or `'wasm-unsafe-eval'`: engines run in the frames, under the frames' own policy |
+| `script-src 'self'` | the elements' scripts in `element/` and `chunks/`. Never `'unsafe-eval'` or `'wasm-unsafe-eval'`: engines run in the frames, under the frames' own policy |
 | `style-src 'self'` | the sheets a page links (`element/static.css`, a theme). The elements need no `'unsafe-inline'` |
 | `connect-src 'self'` | `index.json` and the languages' files, which the page fetches. A page that uses a remote adds its address ([below](#a-remote-behind-the-proxy)) |
 | `frame-src 'self'` | the sandbox frames. It is also a second guard behind each frame's own policy, since it limits where a frame can go: name no `*` and no scheme alone (`https:`) |

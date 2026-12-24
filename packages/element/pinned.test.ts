@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "vite";
 import { afterAll, describe, expect, test } from "vitest";
@@ -30,7 +30,7 @@ const FILES: Record<string, string> = {
   "loader.ts": "export const load = (url: string) => import(/* @vite-ignore */ url);",
 };
 
-/** Builds `FILES` and `files`, minified as the elements are; returns the directory written. */
+/** Builds `FILES` and `files`, minified as the elements are; returns what holds `element/` and `chunks/`. */
 async function built(files: Record<string, string> = {}): Promise<string> {
   const dir = mkdtempSync(join(root, "build-"));
   for (const [name, text] of Object.entries({ ...FILES, ...files })) {
@@ -47,7 +47,11 @@ async function built(files: Record<string, string> = {}): Promise<string> {
       outDir: join(dir, "out"),
       lib: { entry, formats: ["es"] },
       rollupOptions: {
-        output: { entryFileNames: "[name].js", chunkFileNames: "[name]-[hash].js", minify: true },
+        output: {
+          entryFileNames: "element/[name].js",
+          chunkFileNames: "chunks/[name]-[hash].js",
+          minify: true,
+        },
       },
     },
   });
@@ -56,6 +60,8 @@ async function built(files: Record<string, string> = {}): Promise<string> {
 
 const tableOf = (dir: string) =>
   JSON.parse(readFileSync(join(dir, "chunks.json"), "utf8")) as ChunkTable;
+
+const elementOf = async (files?: Record<string, string>) => join(await built(files), "element");
 
 /**
  * The mapped directory of a build, with the prefix its own file URL: Node resolves it as a page's
@@ -88,12 +94,12 @@ const guarded = `import * as define from "./define.js";
   console.log(JSON.stringify({ paidiaModuleUrl: define.paidiaModuleUrl ?? null, before, asked, after }));`;
 
 describe("the plugin", () => {
-  test("pins every script with its static imports; the files import each other as ./<file>", async () => {
-    const dir = await built();
+  test("pins every script with its static imports; the files import each other by their paths", async () => {
+    const dir = await elementOf();
     const { chunks } = tableOf(dir);
-    const [define, lazy, loader, shared, ...others] = Object.keys(chunks);
+    const [lazy, shared, define, loader, ...others] = Object.keys(chunks);
     expect([define, loader, others]).toEqual(["define.js", "loader.js", []]);
-    expect(lazy).toMatch(/^lazy-/);
+    expect(lazy).toMatch(/^\.\.\/chunks\/lazy-/);
     expect(chunks["define.js"]?.imports).toEqual([shared]);
     expect(chunks[lazy as string]?.imports).toEqual([shared]);
     for (const [name, { hash }] of Object.entries(chunks))
@@ -109,18 +115,20 @@ describe("the plugin", () => {
   });
 
   test("the mapped directory: the same files, imported through the prefix, each lazy one behind the guard", async () => {
-    const dir = await built();
-    const to = mappedOf(dir);
+    const cdn = await built();
+    const to = mappedOf(cdn);
+    const files = tableOf(join(cdn, "element")).chunks;
+    const flat = (names: string[]) => names.map((name) => basename(name));
     const prefix = pathToFileURL(`${to}/`).href;
     const table = tableOf(to);
     expect(table.prefix).toBe(prefix);
-    expect(Object.keys(table.chunks)).toEqual(Object.keys(tableOf(dir).chunks));
-    const lazy = Object.keys(table.chunks)[1] as string;
-    for (const [name, { hash, imports }] of Object.entries(table.chunks)) {
+    expect(Object.keys(table.chunks)).toEqual(flat(Object.keys(files)));
+    const lazy = Object.keys(table.chunks)[0] as string;
+    const imports = Object.values(files).map((file) => flat(file.imports));
+    expect(Object.values(table.chunks).map((file) => file.imports)).toEqual(imports);
+    for (const [name, { hash }] of Object.entries(table.chunks))
       expect(sri(readFileSync(join(to, name)))).toBe(hash);
-      expect(imports).toEqual(tableOf(dir).chunks[name]?.imports);
-    }
-    expect(readFileSync(join(to, "define.js"), "utf8")).not.toContain('"./');
+    expect(readFileSync(join(to, "define.js"), "utf8")).not.toMatch(/"\.\.?\//);
     // What the guard is for: it is asked first, with the URL the map gives, and what it refuses
     // is not imported.
     expect(run(to, guarded)).toEqual({
@@ -141,7 +149,7 @@ describe("the plugin", () => {
   const network = (name: string) => `"./packages/sandbox/network/${name}.ts"`;
 
   test("passes a switch whose page side loads by its own import()", async () => {
-    const dir = await built({
+    const dir = await elementOf({
       ...sides,
       "define.ts": `import { validate } from ${network("validate")};
         import { frame } from "./packages/sandbox/frame/policy.ts";
@@ -182,8 +190,8 @@ describe("the check of the files on disk", () => {
    * build's own directory, or its mapped one.
    */
   async function edited(edit: (code: string) => string, map = true): Promise<string> {
-    const element = await built();
-    const dir = map ? mappedOf(element) : element;
+    const cdn = await built();
+    const dir = map ? mappedOf(cdn) : join(cdn, "element");
     const code = edit(readFileSync(join(dir, "define.js"), "utf8"));
     const table = tableOf(dir);
     (table.chunks["define.js"] as { hash: string }).hash = sri(code);
@@ -257,35 +265,61 @@ describe("the check of the files on disk", () => {
     const first = define.imports[0] as string;
     (table.chunks[first] as { imports: string[] }).imports.push("define.js");
     writeFileSync(join(dir, "chunks.json"), JSON.stringify(table));
-    expect(() => checkPinned(dir)).toThrow(`an import cycle: define.js -> ${first} -> define.js`);
+    expect(() => checkPinned(dir)).toThrow(`an import cycle: ${first} -> define.js -> ${first}`);
   });
 
   test("refuses bytes that are not those of their hash", async () => {
-    const dir = await built();
+    const dir = await elementOf();
     writeFileSync(join(dir, "loader.js"), "export const load = 1;\n");
     expect(() => checkPinned(dir)).toThrow("loader.js differs from its hash");
   });
 
   test("refuses every file that is in no table, and takes a sheet", async () => {
-    const dir = await built();
+    const dir = await elementOf();
     writeFileSync(join(dir, "static.css"), "a {}\n");
     expect(() => checkPinned(dir)).not.toThrow();
     mkdirSync(join(dir, "workers"));
-    const strays = ["STRAY.JS", "stray.js", "stray.mjs", "toString", "workers/stray.js"];
+    const strays = [
+      "STRAY.JS",
+      "stray.js",
+      "stray.mjs",
+      "toString",
+      "workers/stray.js",
+      "../chunks/stray-AAAAAAAA.js",
+    ];
     for (const name of strays) writeFileSync(join(dir, name), "export {};\n");
     for (const name of strays)
       expect(() => checkPinned(dir)).toThrow(`${name} is not in the chunk table`);
   });
 });
 
+// A host has a browser keep `chunks/` for a year, and ask for `element/` again (docs/plan.md D218).
+test("a file with a hash in its name is in chunks/ alone, and no other is there", async () => {
+  const dir = await elementOf();
+  const table = tableOf(dir);
+  const names = Object.keys(table.chunks);
+  const lazy = names.find((name) => name.includes("/lazy-")) as string;
+  const moved = { "lazy-AAAAAAAA.js": lazy, "../chunks/loader.js": "loader.js" };
+  for (const [to, from] of Object.entries(moved)) {
+    writeFileSync(join(dir, to), readFileSync(join(dir, from)));
+    table.chunks[to] = table.chunks[from] as ChunkTable["chunks"][string];
+  }
+  writeFileSync(join(dir, "chunks.json"), JSON.stringify(table));
+  expect(() => checkPinned(dir)).toThrow(
+    /lazy-AAAAAAAA\.js belongs in chunks\/[\s\S]*\.\.\/chunks\/loader\.js has no hash in its name/,
+  );
+});
+
 test("the elements' build preloads nothing: a preload would answer the checked load unchecked", async () => {
-  const dir = join(root, "element");
+  const dir = join(root, "cdn");
   await buildElement(dir);
-  const scripts = readdirSync(dir).filter((name) => name.endsWith(".js"));
-  expect(scripts).toContain("define.js");
+  const scripts = readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((name) =>
+    name.endsWith(".js"),
+  );
+  expect(scripts).toContain("element/define.js");
   // The loader alone names it: it refuses a page's preload without the table's hash.
   const preloads = scripts.filter((name) =>
     /modulepreload|__vitePreload/.test(readFileSync(join(dir, name), "utf8")),
   );
-  expect(preloads).toEqual(["loader.js"]);
+  expect(preloads).toEqual(["element/loader.js"]);
 });

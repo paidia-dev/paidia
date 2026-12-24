@@ -99,8 +99,8 @@ test("what the static view hides or notes stays so until the editor has it (D182
 }, async ({ page }) => {
   // Every block in sight, so that each asks for its editor.
   await page.setViewportSize({ width: 1000, height: 2400 });
-  const notes = await hold(page, /\/element\/notes-[\w-]{8}\.js$/);
-  const editors = await hold(page, /\/element\/(editor|plain)-[\w-]{8}\.js$/);
+  const notes = await hold(page, /\/chunks\/notes-[\w-]{8}\.js$/);
+  const editors = await hold(page, /\/chunks\/(editor|plain)-[\w-]{8}\.js$/);
   await openPage(page, `${FULL}/notes.html`);
   await watchLines(page);
   const ids = ["noted-basic", "noted-plain", "noted-none", "noted-full"];

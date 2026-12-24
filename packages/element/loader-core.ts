@@ -10,7 +10,7 @@ import type { addStyleSheet, configure, setDefaultStyles } from "./define.ts";
 export interface ChunkEntry {
   /** `sha384-<base64>` of the file. */
   hash: string;
-  /** Files it imports statically, by name, in the directory. */
+  /** Files it imports statically, as the table names them. */
   imports: string[];
 }
 
@@ -29,6 +29,7 @@ export interface ChunkTable {
    * modules import each other relative to their own address, and the loader refuses it.
    */
   prefix?: string;
+  /** The modules by their path from the table's directory. */
   chunks: Record<string, ChunkEntry>;
   /** The frame documents by kind (`wasm`, `eval`, `plain`, `render`), for an inline frame. */
   frames?: Record<string, Asset>;

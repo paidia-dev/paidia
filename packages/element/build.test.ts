@@ -11,8 +11,9 @@ import { writeMapped } from "./pinned.ts";
 import { measure, problems } from "./sizes.ts";
 
 const root = mkdtempSync(join(tmpdir(), "element-"));
-const dir = join(root, "element");
-const mapped = join(root, "mapped");
+const dir = join(root, "cdn");
+const element = join(dir, "element");
+const mapped = join(dir, "mapped");
 /** The core package's, as `packages/build/npm-mapped.ts` writes it. */
 const PREFIX = "@paidia/core/cdn/mapped/";
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -103,7 +104,7 @@ test("the protocol's schemas and lists are frozen as the page's file makes them"
     run,
     `const open = (v) => typeof v === "object" && v !== null &&
        (!Object.isFrozen(v) || Object.values(v).some(open));
-     const checks = Object.values(await import("${join(dir, holding("protocol/outputs.ts"))}"));
+     const checks = Object.values(await import("${join(element, holding("protocol/outputs.ts"))}"));
      console.log(JSON.stringify({ checks: checks.length > 10, open: checks.filter(open).length }));`,
   );
   const output = execFileSync(process.execPath, [run], { encoding: "utf8" });
@@ -120,22 +121,22 @@ test("each row has one file, and it holds the row's entry", () => {
   expect(problems(report, graph, table)).toEqual([]);
 });
 
-// A page's own origin loads `element/`; another origin, through the loader, `mapped/` (D151).
-test("the two directories hold the same chunks; only the mapped one has the guard and its prefix", () => {
+// A page's own origin loads `element/` and `chunks/`; another origin, through the loader, `mapped/` (D151).
+test("the two copies hold the same chunks; only the mapped one has the guard and its prefix", () => {
   const tableOf = (at: string) =>
     JSON.parse(readFileSync(join(at, "chunks.json"), "utf8")) as ChunkTable;
-  const element = tableOf(dir);
+  const own = tableOf(element);
   const map = tableOf(mapped);
-  expect(Object.keys(map.chunks)).toEqual(Object.keys(element.chunks));
-  expect([element.prefix, map.prefix]).toEqual([undefined, PREFIX]);
+  expect(Object.keys(map.chunks)).toEqual(Object.keys(own.chunks).map((name) => basename(name)));
+  expect([own.prefix, map.prefix]).toEqual([undefined, PREFIX]);
   // The loader names the guard and `define.js`'s address: it installs the one and checks the other.
   const holding = (at: string, text: string) =>
     readdirSync(at).filter(
       (f) =>
         f.endsWith(".js") && f !== "loader.js" && readFileSync(join(at, f), "utf8").includes(text),
     );
-  expect(holding(dir, "paidia.guard")).toEqual([]);
-  expect(holding(dir, "paidiaModuleUrl")).toEqual([]);
+  for (const at of [element, join(dir, "chunks")])
+    for (const text of ["paidia.guard", "paidiaModuleUrl"]) expect(holding(at, text)).toEqual([]);
   expect(holding(mapped, "paidiaModuleUrl")).toEqual(["define.js"]);
   expect(holding(mapped, '"./')).toEqual([]);
 });

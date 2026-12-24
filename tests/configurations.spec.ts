@@ -18,7 +18,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
-import { extname, join, normalize } from "node:path";
+import { extname, join, normalize, posix } from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import {
   CONFIGURATIONS,
@@ -46,17 +46,17 @@ const languages = (): Record<string, { code: string; prints: string }> =>
 
 /** The element's script files that modules bring, as the test server logs them. */
 function scriptOf(...names: ModuleName[]): Set<string> {
-  const report = measure(join(dir ?? "", "site", "element"));
+  const report = measure(join(dir ?? "", "site"));
   return new Set(
     names
       .flatMap((name) => report.modules[name]?.files ?? [])
-      .map((f) => normalisePath(`/element/${f}`)),
+      .map((f) => normalisePath(posix.join("/element", f))),
   );
 }
 
 /** Which of the fetched `paths` are the own file of one of `rows`; it throws for a row not built. */
 function ofRows(paths: readonly string[] | undefined, ...rows: ModuleName[]): string[] {
-  const own = requestsOf(join(dir ?? "", "site", "element"), ...rows).map(normalisePath);
+  const own = requestsOf(join(dir ?? "", "site"), ...rows).map(normalisePath);
   return (paths ?? []).filter((p) => own.includes(p));
 }
 
@@ -67,7 +67,7 @@ const VIEWS = (Object.keys(MODULES) as ModuleName[]).filter((row) => MODULES[row
 
 /** What a phase fetched of the element's script beyond `allowed`. */
 const beyond = (phase: readonly string[] | undefined, allowed: Set<string>) =>
-  (phase ?? []).filter((p) => p.startsWith("/element/") && p.endsWith(".js") && !allowed.has(p));
+  (phase ?? []).filter((p) => /^\/(element|chunks)\/.*\.js$/.test(p) && !allowed.has(p));
 
 /**
  * A log of requests: `METHOD /path`, the method dropped for GET; no favicon; each path once
@@ -301,7 +301,7 @@ test.beforeAll(async () => {
   siteSource = {
     requests: site.requests,
     dir: join(dir, "site"),
-    script: /^\/(element|headless)\//,
+    script: /^\/(element|chunks|headless)\//,
   };
 });
 

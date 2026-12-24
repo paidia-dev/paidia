@@ -66,7 +66,7 @@ test.beforeAll(async () => {
   });
   const frames = join(dir, "frames");
   await buildFrames(frames);
-  const element = join(process.env["E2E_DIR"] ?? join(root, ".cache", "e2e"), "element");
+  const element = process.env["E2E_DIR"] ?? join(root, ".cache", "e2e");
   const out = join(dir, "site");
   await assembleSite({ out, frames, element, packages: [target, deaf, checks] });
   listed = createServer((_request, response) => {

@@ -1,4 +1,4 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -49,9 +49,10 @@ describe("module report", () => {
 
   it("sizes them from a built directory, in a form a test reads", async () => {
     const dir = await mkdtemp(join(tmpdir(), "report-"));
-    await writeFile(join(dir, "define.js"), "export const a = 1;".repeat(200));
-    await writeFile(join(dir, "rare-abcdefgh.js"), "export const b = 2;".repeat(100));
-    await writeFile(join(dir, "chunks.json"), JSON.stringify({ chunks: {} }));
+    for (const part of ["element", "chunks"]) await mkdir(join(dir, part));
+    await writeFile(join(dir, "element", "define.js"), "export const a = 1;".repeat(200));
+    await writeFile(join(dir, "chunks", "rare-abcdefgh.js"), "export const b = 2;".repeat(100));
+    await writeFile(join(dir, "element", "chunks.json"), JSON.stringify({ chunks: {} }));
     const report = moduleReport(dir, manifest);
     const table = report.modules.find((m) => m.name === "view-rare");
     expect(table).toMatchObject({ phase: "item" });

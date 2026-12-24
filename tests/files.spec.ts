@@ -30,7 +30,7 @@ async function holdChunk(p: Page) {
     release = resolve;
   });
   let asked = false;
-  await p.route(/\/element\/files-region-[\w-]{8}\.js$/, async (route) => {
+  await p.route(/\/chunks\/files-region-[\w-]{8}\.js$/, async (route) => {
     asked = true;
     await held;
     await route.continue();

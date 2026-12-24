@@ -48,7 +48,7 @@ for (const way of ["pointer", "focus"] as const)
     await expect.poll(() => paths.filter(isEngine)).toHaveLength(1);
     await page.waitForTimeout(500);
     // The chunk and the elements' files it imports: no package file and no frame document.
-    expect(paths.slice(before).filter((path) => !path.startsWith("/element/"))).toEqual([]);
+    expect(paths.slice(before).filter((path) => !path.startsWith("/chunks/"))).toEqual([]);
     expect(page.frames()).toHaveLength(1);
     expect(sockets).toEqual([]);
     await run.click();

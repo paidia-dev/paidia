@@ -140,7 +140,7 @@ let
             sandbox
             ;
           frames = if embedPage then cdn else config.packages.frame;
-          element = if embedPage then "${cdn}/element" else config.packages.element;
+          element = if embedPage then cdn else config.packages.element;
         };
       in
       pkgs.runCommand "playgrounds"

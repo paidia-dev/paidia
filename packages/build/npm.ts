@@ -140,8 +140,9 @@ for (const [tag, catalogue] of Object.entries(catalogues)) {
 }
 await copyFile(join(root, "LICENSE-MIT"), join(dir, "LICENSE-MIT"));
 await copyFile(join(root, "LICENSE-APACHE"), join(dir, "LICENSE-APACHE"));
-// The scripts of `cdn/element/` (and their copies in `cdn/mapped/`) hold third-party code, each under its own licence (D150): the
-// build wrote which package is in which file (`element/notices.ts`).
+// The scripts of `cdn/element/` and `cdn/chunks/` (and their copies in `cdn/mapped/`) hold third-party
+// code, each under its own licence (D150): the build wrote which package is in which file
+// (`element/notices.ts`).
 const bundled = JSON.parse(await readFile(join(dir, "cdn", "licenses.json"), "utf8")) as Notice[];
 await writeLicences(dir, "core", bundledLicences(bundled));
 
@@ -192,9 +193,9 @@ editor and a site's own extensions); npm installs them.
 
 The package holds the framework twice. \`dist/\` is for a bundler: one file for each source, not
 minified; every export but \`/embed\` points into it. \`cdn/\` is for a page that loads the files
-as they are, by their URL: \`cdn/element/\` (the built elements, for a page on the site that serves
-them), \`cdn/mapped/\` (the same files for the loader, which a page on another origin reaches
-through its import map), each with \`chunks.json\`, the hash of each file, \`cdn/embed.js\`,
+as they are, by their URL: \`cdn/element/\` and \`cdn/chunks/\` (the built elements, for a page on
+the site that serves both), \`cdn/mapped/\` (the same files for the loader, which a page on another
+origin reaches through its import map), each with \`chunks.json\`, the hash of each file, \`cdn/embed.js\`,
 \`cdn/frames/\` (the frame documents), and the framed embed's client and page script,
 \`cdn/embed-frame.js\` and \`cdn/embed-page.js\`.
 A page uses one of the two.

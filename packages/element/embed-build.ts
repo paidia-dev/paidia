@@ -1,6 +1,6 @@
 /**
  * Builds the one-script embed (docs/plan.md D88) and the framed embed's scripts into the
- * framework's npm package directory, after the elements (`build.ts` into `cdn/element/`, then
+ * framework's npm package directory, after the elements (`build.ts` into `cdn/`, then
  * `packages/build/npm-mapped.ts` into `cdn/mapped/`), the frame documents (`packages/frame/build.ts`) and, if there, the
  * package's `themes/` and `locales/`:
  *

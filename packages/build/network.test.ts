@@ -12,7 +12,7 @@ import {
 import { networkOf } from "../sandbox/network/policy.ts";
 import { validateIndex } from "../protocol/index.ts";
 import { run } from "./cli.ts";
-import { echoPackage, fakeFrames } from "./fixtures.ts";
+import { echoPackage, fakeElement, fakeFrames } from "./fixtures.ts";
 import { assembleSite, sandboxScript } from "./site.ts";
 import { verifySite } from "./verify.ts";
 
@@ -21,8 +21,7 @@ const NETWORK = ["https://api.example.org", "wss://live.example.org"];
 /** A directory with an element (a `define.js`), built for a sandbox. */
 async function directory(options: Partial<Parameters<typeof assembleSite>[0]> = {}) {
   const out = await mkdtemp(join(tmpdir(), "network-"));
-  const element = await mkdtemp(join(tmpdir(), "element-"));
-  await writeFile(join(element, "define.js"), "export function configure() {}\n");
+  const element = await fakeElement();
   await assembleSite({
     out,
     frames: await fakeFrames(),
@@ -39,8 +38,7 @@ const read = async (dir: string, path: string) => readFile(join(dir, path), "utf
 describe("a directory built with a network list (D105)", () => {
   it("is byte for byte the default's when no list is given", async () => {
     const frames = await fakeFrames();
-    const element = await mkdtemp(join(tmpdir(), "element-"));
-    await writeFile(join(element, "define.js"), "x\n");
+    const element = await fakeElement();
     const build = async (options: object) => {
       const out = await mkdtemp(join(tmpdir(), "default-"));
       await assembleSite({ out, frames, element, packages: [await echoPackage()], ...options });

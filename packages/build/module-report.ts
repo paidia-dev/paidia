@@ -2,7 +2,7 @@
 /**
  * The module report (docs/plan.md D124): which modules of the elements (`modules.ts`) a
  * playground of a package downloads, by phase, with each one's brotli size from the built
- * `element/` directory. `paidia site` and `paidia check` print it (`--modules`, `--json`).
+ * `element/` and `chunks/`. `paidia site` and `paidia check` print it (`--modules`, `--json`).
  *
  * What the package declares decides the item views (one per kind its outputs list), the pane of its
  * groups (D174) and the language-server modules (a worker that serves `lsp`). The editor rung, the
@@ -83,12 +83,12 @@ export function moduleNames(manifest?: Deciding): string[] {
   return [...all].sort((a, b) => order(a) - order(b));
 }
 
-/** The report for one package (or, with no manifest, the default page) over a built `element/` directory. */
+/** The report for one package (or, with no manifest, the default page) over the elements in `dir` (`measure`). */
 export function moduleReport(
-  elementDir: string,
+  dir: string,
   manifest?: Deciding & Pick<Manifest, "id">,
 ): ModuleReport {
-  const sizes = measure(elementDir).modules;
+  const sizes = measure(dir).modules;
   const modules = moduleNames(manifest).flatMap((name) => {
     const spec = MODULES[name as keyof typeof MODULES];
     const size = sizes[name];

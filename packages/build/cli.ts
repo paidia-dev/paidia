@@ -296,7 +296,8 @@ const CHECK = command({
     element: {
       type: "string",
       value: "<dir>",
-      description: "With --modules: the elements' directory (default: this npm package's).",
+      description:
+        "With --modules: the directory that holds the elements' `element/` and `chunks/` (default: this npm package's `cdn/`).",
     },
   },
   async run({ positionals, values }, io) {
@@ -338,16 +339,10 @@ const CHECK = command({
       else if (values.modules) io.err(report(findings));
       else io.out(JSON.stringify(findings, null, 2));
       if (values.modules) {
-        const { join } = await import("node:path");
         const { moduleReport } = await import("./module-report.ts");
         io.out(
           await printModules(
-            [
-              moduleReport(
-                values.element ?? join(frameworkCdn(), "element"),
-                await manifestOf(dir),
-              ),
-            ],
+            [moduleReport(values.element ?? frameworkCdn(), await manifestOf(dir))],
             json,
           ),
         );
@@ -1101,7 +1096,8 @@ const SITE_OPTIONS = {
   element: {
     type: "string",
     value: "<dir>",
-    description: "The elements' directory (default: this npm package's).",
+    description:
+      "The directory that holds the elements' `element/` and `chunks/` (default: this npm package's `cdn/`).",
   },
 } as const satisfies Options;
 
@@ -1153,7 +1149,7 @@ const SITE = command({
     const { join } = await import("node:path");
     const cdn = frameworkCdn();
     const frames = values.frames ?? cdn;
-    const element = values.element ?? join(cdn, "element");
+    const element = values.element ?? cdn;
     const embedPage = join(frames, "embed-page.js");
     if (values["embed-page"] && (await read(embedPage).catch(() => undefined)) === undefined)
       throw new UsageError(

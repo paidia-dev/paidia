@@ -5,7 +5,7 @@
  * own checks run, imports it.
  */
 import { createHash } from "node:crypto";
-import { basename } from "node:path";
+import { basename, posix } from "node:path";
 import type { Asset, ChunkEntry, ChunkTable } from "./loader.ts";
 import type { ModuleSpec } from "./modules.ts";
 
@@ -13,6 +13,25 @@ export type { Asset, ChunkEntry, ChunkTable };
 
 /** The symbol under which the loader leaves its guard (a global, so every copy of a chunk finds it). */
 export const GUARD = "paidia.guard";
+
+/**
+ * Where the chunks are, for the tables: they name a file by its path from `element/`, as a row's
+ * `file` does (`define.js`, `../chunks/editor-<hash>.js`, `../embed.js`).
+ */
+export const CHUNKS = "../chunks/";
+
+/** The file that `path` leads to from the script `file`, or from `element/`, as the tables name it. */
+export const fileAt = (path: string, file = "."): string =>
+  posix.relative("/element", posix.resolve("/element", posix.dirname(file), path));
+
+/** The specifier by which the script `from` imports `file`. */
+export function specifierFor(file: string, from: string): string {
+  const path = posix.relative(
+    posix.resolve("/element", posix.dirname(from)),
+    posix.resolve("/element", file),
+  );
+  return path.startsWith("../") ? path : `./${path}`;
+}
 
 /**
  * The name of the chunk that holds the module `entry` (a path below `packages/`, or an npm
@@ -37,7 +56,7 @@ export const sharedName = (module: string): string =>
 
 /** The names that two of `files` have before their hashes: a name is one chunk's. */
 export function sharedNames(files: readonly string[]): string[] {
-  const names = files.flatMap((file) => /^(.+)-[\w-]{8}\.js$/.exec(file)?.[1] ?? []);
+  const names = files.flatMap((file) => /([^/]+)-[\w-]{8}\.js$/.exec(file)?.[1] ?? []);
   return [...new Set(names.filter((name, i) => names.indexOf(name) !== i))];
 }
 
@@ -55,7 +74,7 @@ export interface BuiltFile {
   sizes?: Record<string, number>;
 }
 
-/** The bundler's account of a build, by file. For the tools: it is in no built directory. */
+/** The bundler's account of a build, by file (`CHUNKS` says how one is named). For the tools: it is in no built directory. */
 export type Graph = Readonly<Record<string, BuiltFile>>;
 
 /** Whether `module` of a graph is a row's `entry`: the path itself, or a file of the npm package. */

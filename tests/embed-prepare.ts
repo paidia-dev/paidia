@@ -3,8 +3,8 @@
  * D101), into `.cache/embed` (or the given directory), the way a CDN that mirrors npm would
  * hold it:
  *
- *   cdn-root/paidia/cdn/   embed.js, embed-frame.js, embed-page.js, element/ and mapped/
- *                          (each with chunks.json), frames/
+ *   cdn-root/paidia/cdn/   embed.js, embed-frame.js, embed-page.js, element/, chunks/ and mapped/,
+ *                          frames/
  *   cdn-root/paidia/themes/   the theme presets
  *   cdn-root/echo/cdn/, cdn-root/escape/cdn/   two languages as npm packages (`npm-language.ts`)
  *   site/   a playgrounds directory of the two, with the framed embed's page (`embed/`), as
@@ -33,8 +33,8 @@ await buildFrames(frames);
 
 const framework = join(out, "cdn-root", "paidia");
 await mkdir(join(framework, "cdn"), { recursive: true });
-await buildElement(join(framework, "cdn", "element"));
-writeCoreMapped(join(framework, "cdn", "element"), join(framework, "cdn", "mapped"));
+await buildElement(join(framework, "cdn"));
+writeCoreMapped(join(framework, "cdn"));
 await cp(join(root, "packages", "themes", "css"), join(framework, "themes"), { recursive: true });
 await buildEmbed(framework, frames);
 
@@ -52,7 +52,7 @@ for (const [id, dir] of Object.entries(languages)) {
 await assembleSite({
   out: join(out, "site"),
   frames: join(framework, "cdn"),
-  element: join(framework, "cdn", "element"),
+  element: join(framework, "cdn"),
   packages: Object.keys(languages).map((id) => join(out, "cdn-root", id)),
   embedPage: join(framework, "cdn", "embed-page.js"),
 });

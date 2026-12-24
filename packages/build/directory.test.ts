@@ -16,9 +16,9 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { MODULES } from "../element/modules.ts";
-import { patternMatches, SERVER_FILES, validateHeadersData } from "../headers/index.ts";
+import { headersAt, patternMatches, SERVER_FILES, validateHeadersData } from "../headers/index.ts";
 import { blobName, type DirectoryIndex, type Manifest, validateIndex } from "../protocol/index.ts";
-import { echoDirectory, echoPackage, fakeFrames } from "./fixtures.ts";
+import { echoDirectory, echoPackage, fakeElement, fakeFrames } from "./fixtures.ts";
 import { materialize } from "./blobs.ts";
 import { hasFixedName } from "./fixed-names.ts";
 import { assembleSite } from "./site.ts";
@@ -63,7 +63,7 @@ describe("a playgrounds directory", () => {
   it("writes headers.json always, and header files only for a base", async () => {
     const plain = await echoDirectory();
     const data = validateHeadersData(JSON.parse(await read(join(plain, "headers.json"))));
-    expect(data.rules).toHaveLength(8);
+    expect(data.rules).toHaveLength(9);
     await expect(stat(join(plain, "headers"))).rejects.toThrow();
     const based = await echoDirectory({ base: "chat/paidia" });
     const index = JSON.parse(await read(join(based, "index.json"))) as DirectoryIndex;
@@ -72,11 +72,8 @@ describe("a playgrounds directory", () => {
   });
 
   it("gives every directory a header rule, and names by its content all that index.json names", async () => {
-    const element = await mkdtemp(join(tmpdir(), "element-"));
-    const chunk = "define-Ab_-01xY.js";
-    for (const name of ["define.js", chunk, "playground.css"])
-      await writeFile(join(element, name), "a".repeat(400));
-    const embedPage = join(element, "playground.css");
+    const element = await fakeElement();
+    const embedPage = join(element, "element", "define.js");
     const dir = await echoDirectory({ element, embedPage, base: "/p/", precompress: true });
     const data = validateHeadersData(JSON.parse(await readFile(join(dir, "headers.json"), "utf8")));
     const names = (await readdir(dir, { recursive: true, withFileTypes: true }))
@@ -116,7 +113,14 @@ describe("a playgrounds directory", () => {
         "/embed/page.js",
       ]),
     );
-    expect(fixed.some((name) => name.includes(chunk))).toBe(false);
+    // How long a browser keeps a file follows from its name (docs/plan.md D218): one whose name holds
+    // the hash of its content for a year, any other not at all.
+    for (const name of names.filter((name) => !own.test(name)))
+      expect(headersAt(name, data.rules)["Cache-Control"]?.includes("immutable"), name).toBe(
+        !hasFixedName(name),
+      );
+    expect(names).toContain("chunks/define-Ab_-01xY.js.br");
+    expect(names.filter((name) => /^element\/.*-[\w-]{8}\.js/.test(name))).toEqual([]);
   });
 
   it("names a package's directory by every file in it, an example's text too", async () => {
@@ -220,10 +224,8 @@ describe("a playgrounds directory", () => {
   });
 
   it("copies the elements' files where it is given a link to their directory", async () => {
-    const element = await mkdtemp(join(tmpdir(), "element-"));
-    await writeFile(join(element, "define.js"), "");
     const link = join(await mkdtemp(join(tmpdir(), "link-")), "element");
-    await symlink(element, link);
+    await symlink(await fakeElement(), link);
     const dir = await echoDirectory({ element: link });
     expect((await lstat(join(dir, "element"))).isDirectory()).toBe(true);
     expect(await read(join(dir, "fixed-names.txt"))).toContain("/element/define.js\n");

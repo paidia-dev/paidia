@@ -50,7 +50,7 @@ test.beforeAll(async () => {
   });
   const frames = join(dir, "frames");
   await buildFrames(frames);
-  const element = join(process.env["E2E_DIR"] ?? join(root, ".cache", "e2e"), "element");
+  const element = process.env["E2E_DIR"] ?? join(root, ".cache", "e2e");
   const out = join(dir, "site");
   await assembleSite({ out, frames, element, packages });
   // With an icon of its own: Firefox asks for /favicon.ico by itself, some time after a page that
@@ -217,7 +217,7 @@ for (const where of ["isolated by its own header", "on a page isolated whole"] a
     // Elsewhere the same package runs at the default, whose table does not change.
     const table = escapeTable(isolated ? "threads" : "frame");
     checkAttempts(rows, table);
-    const asked = /^GET \/(index\.json$|(frame|blobs|packages|element)\/)/;
+    const asked = /^GET \/(index\.json$|(frame|blobs|packages|element|chunks)\/)/;
     expect(server.requests().filter((r) => !asked.test(r))).toEqual([]);
     if (isolated) {
       expect(await documentRows(page)).toEqual(table.document);

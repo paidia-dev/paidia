@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -69,29 +69,32 @@ describe("the table of modules (docs/plan.md D108)", () => {
 
 describe("sizes of a built directory", () => {
   const dir = mkdtempSync(join(tmpdir(), "sizes-"));
+  const element = join(dir, "element");
+  mkdirSync(element);
+  mkdirSync(join(dir, "chunks"));
   // Each file with the files it imports and the modules the bundler put in it.
   const built: Record<string, { imports: string[]; modules: string[]; entries?: string[] }> = {
-    "define.js": { imports: ["shells-AAAAAAAA.js"], modules: ["element/define.ts"] },
-    "shells-AAAAAAAA.js": { imports: [], modules: ["element/shells.ts"] },
-    "view-BBBBBBBB.js": {
-      imports: ["shells-AAAAAAAA.js", "common-CCCCCCCC.js"],
+    "define.js": { imports: ["../chunks/shells-AAAAAAAA.js"], modules: ["element/define.ts"] },
+    "../chunks/shells-AAAAAAAA.js": { imports: [], modules: ["element/shells.ts"] },
+    "../chunks/view-BBBBBBBB.js": {
+      imports: ["../chunks/shells-AAAAAAAA.js", "../chunks/common-CCCCCCCC.js"],
       modules: ["view/parts.ts", "view/view.ts"],
       entries: ["view/view.ts"],
     },
-    "common-CCCCCCCC.js": { imports: [], modules: ["view/dom.ts"] },
-    "core.common-AAAAAAAA.js": { imports: [], modules: ["core/common.ts"] },
-    "stray-DDDDDDDD.js": {
+    "../chunks/common-CCCCCCCC.js": { imports: [], modules: ["view/dom.ts"] },
+    "../chunks/core.common-AAAAAAAA.js": { imports: [], modules: ["core/common.ts"] },
+    "../chunks/stray-DDDDDDDD.js": {
       imports: [],
       modules: ["core/stray.ts"],
       entries: ["core/stray.ts"],
     },
     // Another module's file with the name of a row.
-    "moved-EEEEEEEE.js": { imports: [], modules: ["core/moved.ts"] },
+    "../chunks/moved-EEEEEEEE.js": { imports: [], modules: ["core/moved.ts"] },
   };
   for (const file of Object.keys(built))
-    writeFileSync(join(dir, file), `export const a = "${file}";\n`);
-  writeFileSync(join(dir, "view.css"), "a { color: red }\n");
-  writeFileSync(join(dir, "chunks.json"), JSON.stringify({ chunks: built }));
+    writeFileSync(join(element, file), `export const a = "${file}";\n`);
+  writeFileSync(join(element, "view.css"), "a { color: red }\n");
+  writeFileSync(join(element, "chunks.json"), JSON.stringify({ chunks: built }));
   const graph = Object.fromEntries(
     Object.entries(built).map(([file, b]) => [file, { entries: [], ...b }]),
   );
@@ -114,17 +117,20 @@ describe("sizes of a built directory", () => {
   const report = measure(dir, table);
 
   test("a module is its files and their imports, less what its needs load", () => {
-    expect(report.modules["define"]?.files).toEqual(["define.js", "shells-AAAAAAAA.js"]);
-    expect(report.modules["view"]?.files).toEqual(["common-CCCCCCCC.js", "view-BBBBBBBB.js"]);
+    expect(report.modules["define"]?.files).toEqual(["../chunks/shells-AAAAAAAA.js", "define.js"]);
+    expect(report.modules["view"]?.files).toEqual([
+      "../chunks/common-CCCCCCCC.js",
+      "../chunks/view-BBBBBBBB.js",
+    ]);
   });
 
   test("a lazy module with no row, a row with no file and a file no row reaches are problems, and nothing else is", () => {
     expect(problems(report, graph, table)).toEqual([
-      "core/stray.ts (in stray-DDDDDDDD.js): no row of modules.ts names it",
+      "core/stray.ts (in ../chunks/stray-DDDDDDDD.js): no row of modules.ts names it",
       "gone: no built file for core/gone.ts",
       "moved: no built file for view/moved.ts",
-      "core.common-AAAAAAAA.js: no row of modules.ts reaches it",
-      "stray-DDDDDDDD.js: no row of modules.ts reaches it",
+      "../chunks/core.common-AAAAAAAA.js: no row of modules.ts reaches it",
+      "../chunks/stray-DDDDDDDD.js: no row of modules.ts reaches it",
     ]);
   });
 
@@ -135,12 +141,16 @@ describe("sizes of a built directory", () => {
       imports,
       lazy,
     });
-    const shells = ["shells-AAAAAAAA.js"];
+    const shells = ["../chunks/shells-AAAAAAAA.js"];
     const lazy = {
       "define.js": file(["element/define.ts"], shells),
-      "shells-AAAAAAAA.js": file(["element/shells.ts"], [], ["one-BBBBBBBB.js", "two-CCCCCCCC.js"]),
-      "one-BBBBBBBB.js": file(["element/one.ts"], shells),
-      "two-CCCCCCCC.js": file(["element/two.ts"], shells),
+      "../chunks/shells-AAAAAAAA.js": file(
+        ["element/shells.ts"],
+        [],
+        ["../chunks/one-BBBBBBBB.js", "../chunks/two-CCCCCCCC.js"],
+      ),
+      "../chunks/one-BBBBBBBB.js": file(["element/one.ts"], shells),
+      "../chunks/two-CCCCCCCC.js": file(["element/two.ts"], shells),
     };
     // `define` loads both; `one` and `two` come side by side, so `two` needing `one` is believed.
     const rows = {
@@ -148,15 +158,15 @@ describe("sizes of a built directory", () => {
       one: row("element/one.ts", ["define"]),
       two: row("element/two.ts", ["define", "one"]),
     };
-    const start = ["/element/define.js", "/element/shells-*.js"];
-    const side = { parse: [...start, "/element/one-*.js", "/element/two-*.js"] };
+    const start = ["/element/define.js", "/chunks/shells-*.js"];
+    const side = { parse: [...start, "/chunks/one-*.js", "/chunks/two-*.js"] };
     const unborne =
       "two needs one: neither file imports the other, and no tested page fetches one in an earlier phase";
     expect(unborneNeeds(lazy, { side }, rows)).toEqual([unborne]);
     // A page with `one` first bears it out; one with `two` alone refutes it.
-    const first = { parse: start, active: ["/element/one-*.js"], use: ["/element/two-*.js"] };
+    const first = { parse: start, active: ["/chunks/one-*.js"], use: ["/chunks/two-*.js"] };
     expect(unborneNeeds(lazy, { side, first }, rows)).toEqual([]);
-    const alone = { parse: [...start, "/element/two-*.js"] };
+    const alone = { parse: [...start, "/chunks/two-*.js"] };
     expect(unborneNeeds(lazy, { side, alone }, rows)).toEqual([
       "two needs one: alone fetches two and has not fetched one",
       unborne,
@@ -166,15 +176,10 @@ describe("sizes of a built directory", () => {
   test("the report gives each page's script by phase and each module, with the change since the record", () => {
     const sizes = configurationSizes(report.files, {
       page: {
-        parse: ["/element/define.js", "/element/shells-*.js", "/page.html"],
-        active: [
-          "/blobs/*.js",
-          "/element/common-*.js",
-          "/element/shells-*.js",
-          "/element/view-*.js",
-        ],
+        parse: ["/element/define.js", "/chunks/shells-*.js", "/page.html"],
+        active: ["/blobs/*.js", "/chunks/common-*.js", "/chunks/shells-*.js", "/chunks/view-*.js"],
       },
-      stale: { parse: ["/element/define.js", "/element/gone-*.js", "/element/shells-*.js"] },
+      stale: { parse: ["/element/define.js", "/chunks/gone-*.js", "/chunks/shells-*.js"] },
       bundled: { parse: ["/bundled/page.js"] },
     });
     const define = report.modules["define"]?.size ?? 0;
@@ -188,14 +193,14 @@ describe("sizes of a built directory", () => {
 configuration page, echo, parse: ${define} B (unchanged)
 configuration page, echo, active: ${view} B (unchanged)
 configuration page, echo: ${define + view} B (unchanged)
-configuration stale, echo: no built file for /element/gone-*.js, not counted
+configuration stale, echo: no built file for /chunks/gone-*.js, not counted
 configuration stale, echo, parse: ${define} B (unchanged)
 configuration stale, echo: ${define} B (unchanged)
 configuration bundled: its script is not in this directory; the \`configurations\` test prints its bytes
-module define: ${define} B (-${define} B, -50.0 %)  define.js shells-AAAAAAAA.js
+module define: ${define} B (-${define} B, -50.0 %)  ../chunks/shells-AAAAAAAA.js define.js
 module sheet: ${sheet} B (unchanged)  view.css
-module view: ${view} B (+${view - 50} B, +${(2 * (view - 50)).toFixed(1)} %)  common-CCCCCCCC.js view-BBBBBBBB.js
+module view: ${view} B (+${view - 50} B, +${(2 * (view - 50)).toFixed(1)} %)  ../chunks/common-CCCCCCCC.js ../chunks/view-BBBBBBBB.js
 module gone: 0 B (new)
-module moved: ${moved} B (unchanged)  moved-EEEEEEEE.js`);
+module moved: ${moved} B (unchanged)  ../chunks/moved-EEEEEEEE.js`);
   });
 });

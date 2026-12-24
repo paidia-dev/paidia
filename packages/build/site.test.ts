@@ -9,7 +9,7 @@ import { type Manifest, validateIndex } from "../protocol/index.ts";
 import { assemble } from "./assemble.ts";
 import { run } from "./cli.ts";
 import { writeEngine } from "./engines.ts";
-import { echoDirectory, echoPackage, fakeFrames } from "./fixtures.ts";
+import { echoDirectory, echoPackage, fakeElement, fakeFrames } from "./fixtures.ts";
 import {
   assembleSite,
   checkNames,
@@ -63,9 +63,7 @@ describe("what is built from files nobody may write, as the Nix store's", () => 
   };
 
   it("is a site that a later build replaces, and no directory of somebody else's", async () => {
-    const element = await mkdtemp(join(tmpdir(), "element-"));
-    await mkdir(join(element, "chunks"));
-    await writeFile(join(element, "chunks", "define.js"), "x\n");
+    const element = await fakeElement();
     const parts = [await fakeFrames(), element, await echoPackage()] as const;
     const [frames, , echo] = parts;
     const out = await mkdtemp(join(tmpdir(), "site-"));
@@ -591,8 +589,7 @@ describe("the framed embed's page (D101)", () => {
     options: Partial<Parameters<typeof assembleSite>[0]> = {},
   ) => {
     const out = await mkdtemp(join(tmpdir(), "embed-site-"));
-    const element = await mkdtemp(join(tmpdir(), "embed-element-"));
-    await writeFile(join(element, "define.js"), "x\n");
+    const element = await fakeElement();
     const script = join(await mkdtemp(join(tmpdir(), "embed-cdn-")), "embed-page.js");
     await writeFile(script, "page\n");
     await assembleSite({

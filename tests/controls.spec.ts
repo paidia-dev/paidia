@@ -463,7 +463,7 @@ test("an output that needs a place in the code has a button at its pane, and is 
   );
   // The button's chunk does not come at first: a later draw asks for it again.
   let asked = 0;
-  await page.route("**/element/pane-toolbar-*", (route) =>
+  await page.route("**/chunks/pane-toolbar-*", (route) =>
     ++asked === 1 ? route.abort() : route.continue(),
   );
   await openPage(page, `${FULL}/places.html`);

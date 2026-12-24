@@ -29,7 +29,7 @@ test.beforeAll(async () => {
   await assemble(hostile, JSON.parse(await readFile(join(hostile, "source.json"), "utf8")));
   const frames = join(dir, "frames");
   await buildFrames(frames);
-  const element = join(process.env["E2E_DIR"] ?? join(root, ".cache", "e2e"), "element");
+  const element = process.env["E2E_DIR"] ?? join(root, ".cache", "e2e");
   const out = join(dir, "site");
   await assembleSite({ out, frames, element, packages: [hostile] });
   await writeFile(

@@ -6,7 +6,6 @@
  * then, a lower one keeps the text), and `readonly` changes the editor in place. A control's key
  * presses it on every rung, and a site's control's key is never the reader's act (D138).
  */
-import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import type { ModuleName } from "../packages/element/modules.ts";
@@ -20,7 +19,7 @@ async function open(page: Page, attributes: string, body = BODY): Promise<string
   const scripts: string[] = [];
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
-    if (path.startsWith("/element/") && path.endsWith(".js")) scripts.push(path);
+    if (/^\/(element|chunks)\/.*\.js$/.test(path)) scripts.push(path);
   });
   await servePage(
     page,
@@ -49,7 +48,7 @@ const accessible = async (page: Page) => {
 
 /** Whether the page fetched a file of one of the `rows`; it throws for a row not built. */
 const fetched = (scripts: string[], ...rows: ModuleName[]) =>
-  requestsOf(join(process.env["E2E_DIR"] ?? ".cache/e2e", "element"), ...rows).some((file) =>
+  requestsOf(process.env["E2E_DIR"] ?? ".cache/e2e", ...rows).some((file) =>
     scripts.includes(file),
   );
 const text = (page: Page) =>
@@ -62,7 +61,7 @@ test("code wider than the box is the keyboard's before the editor is there, and 
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route(/\/element\/editor-[\w-]{8}\.js$/, async (route) => {
+  await page.route(/\/chunks\/editor-[\w-]{8}\.js$/, async (route) => {
     await held;
     await route.continue();
   });
@@ -185,7 +184,7 @@ test("a change back to full while the plain field's chunk loads gives CodeMirror
   await p.evaluate((el) => (el as unknown as { activate(): Promise<void> }).activate());
   await expect(p.locator(".cm-lintRange-error")).toHaveCount(1);
   // The plain field's chunk is held until the rung is full again.
-  const plain = requestsOf(join(process.env["E2E_DIR"] ?? ".cache/e2e", "element"), "editor-plain");
+  const plain = requestsOf(process.env["E2E_DIR"] ?? ".cache/e2e", "editor-plain");
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;

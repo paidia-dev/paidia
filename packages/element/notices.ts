@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * The notices of the third-party code the built elements bundle (docs/plan.md D150): each npm
- * package that a file of `element/` holds, with its licence text and the files that hold it. The
+ * package that a script of `element/` or `chunks/` holds, with its licence text and the files that hold it. The
  * bundler lists the packages (`build.license` of Vite); the build's graph says which file holds
  * which. `licenses.md` is the file a reader opens; `licenses.json` is the same as data, for the
- * package's `REUSE.toml` and the checks. Both go beside `element/` (`cdn/`), never in it: the
- * chunk table pins every file of `element/`.
+ * package's `REUSE.toml` and the checks. Both go beside the two (into `cdn/`), never in them: the
+ * chunk table pins every file there.
  */
+import { posix } from "node:path";
 import type { Graph } from "./chunks.ts";
 
 /** What the bundler says of a package it bundled. */
@@ -20,7 +21,7 @@ export interface Licence {
 }
 
 export interface Notice extends Licence {
-  /** The files of `element/` that hold code of it. */
+  /** The files that hold code of it: `element/<file>`, `chunks/<file>`. */
   files: string[];
 }
 
@@ -34,7 +35,8 @@ export function notices(licences: readonly Licence[], graph: Graph): Notice[] {
   for (const [file, { modules }] of Object.entries(graph))
     for (const module of modules) {
       const name = packageOfModule(module);
-      if (name !== undefined) holding.set(name, (holding.get(name) ?? new Set()).add(file));
+      if (name !== undefined)
+        holding.set(name, (holding.get(name) ?? new Set()).add(posix.join("element", file)));
     }
   return licences
     .flatMap((licence) => {
@@ -49,12 +51,12 @@ export function renderNotices(list: readonly Notice[]): string {
   return [
     "# Third-party notices",
     "",
-    "The scripts of `element/` bundle the packages below, each under the licence given.",
+    "The scripts of `element/` and `chunks/` bundle the packages below, each under the licence given.",
     ...list.flatMap(({ name, version, identifier, text, files }) => [
       "",
       `## ${name} ${version} (${identifier})`,
       "",
-      `Bundled in: ${files.map((f) => `\`element/${f}\``).join(", ")}`,
+      `Bundled in: ${files.map((f) => `\`${f}\``).join(", ")}`,
       "",
       text.trim(),
     ]),

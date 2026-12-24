@@ -1,7 +1,7 @@
 /**
  * The kernel's parts that a page loads at their first use (docs/plan.md D134): the HTML sink
- * (`element/html-<hash>.js`), for a server's Markdown or an inline frame, and the diagnosis of a
- * frame that never spoke (`element/diagnose-<hash>.js`). A page that needs neither requests
+ * (`chunks/html-<hash>.js`), for a server's Markdown or an inline frame, and the diagnosis of a
+ * frame that never spoke (`chunks/diagnose-<hash>.js`). A page that needs neither requests
  * neither, and one whose request fails goes on without it: the words of a server are text, and a
  * frame that fails still says so with a frame's code.
  */
@@ -13,7 +13,7 @@ import { FULL, NONE, openPage } from "./sites.ts";
 function partsOf(page: Page): string[] {
   const asked: string[] = [];
   page.on("request", (request) => {
-    const part = /\/element\/(html|diagnose)-[^/]+\.js$/.exec(request.url())?.[1];
+    const part = /\/chunks\/(html|diagnose)-[^/]+\.js$/.exec(request.url())?.[1];
     if (part) asked.push(part);
   });
   return asked;
@@ -45,7 +45,7 @@ test("a server's Markdown loads the sink, and without it the words are text", {
   expect((await hover("bold and emphasis")).elements).toEqual(["p", "strong", "em"]);
   expect(asked).toEqual(["html"]);
 
-  await page.route("**/element/html-*", (route) => route.abort());
+  await page.route("**/chunks/html-*", (route) => route.abort());
   await page.reload();
   for (const name of ["bold and emphasis", "an image with a handler"]) {
     const words = ROWS[name] as string;
@@ -94,7 +94,7 @@ test("an inline frame loads the sink, and without it has no document and starts 
   await expect(p.locator(".pg-output")).toContainText('hello, echo "hi"');
   expect(asked).toEqual(["html"]);
 
-  await page.route("**/element/html-*", (route) => route.abort());
+  await page.route("**/chunks/html-*", (route) => route.abort());
   await page.reload();
   await p.locator(".pg-run").click();
   const indicator = p.locator(".pg-indicator");
@@ -131,7 +131,7 @@ test("a frame that fails is diagnosed by a part loaded then, and without it the 
   expect(asked).toEqual(["diagnose"]);
 
   asked.length = 0;
-  await page.route("**/element/diagnose-*", (route) => route.abort());
+  await page.route("**/chunks/diagnose-*", (route) => route.abort());
   expect(await failure()).toMatch(
     /^frame-silent: the sandbox frame .*\/frame\/wasm\/.* why is not known: the script that looks/,
   );

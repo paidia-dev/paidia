@@ -53,7 +53,7 @@ let CDN = "";
 let html = "";
 
 /** The name of a chunk of the elements, less its hash. */
-const chunkOf = (path: string) => /\/(?:element|mapped)\/(.+)-[\w-]{8}\.js$/.exec(path)?.[1];
+const chunkOf = (path: string) => /\/(?:chunks|mapped)\/(.+)-[\w-]{8}\.js$/.exec(path)?.[1];
 
 const read = (path: string) => readFileSync(join(dir ?? "", "cdn-root", path));
 const sri = (path: string, algorithm: string) =>

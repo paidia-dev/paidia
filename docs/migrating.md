@@ -152,6 +152,16 @@ A catalogue is a language's texts (`Catalogue`), and nothing else.
 | `playground.cancel(output)` | `playground.stop(output)`, which the element has too: it ends the runs and keeps the engine, as the Stop button does. `run.cancel()` of one run is as before | `s/pg\.cancel(/pg.stop(/g` |
 | `stop()` of the element and of the model also let the engine go, unless another playground held it | `release()` does, once every playground that shares the engine has been released. After `stop()` the next Run starts at once | none: `release()` where you called `stop()` to free memory, or to end an engine that runs under a `sandbox` setting you have since made stricter ([sandbox.md](sandbox.md#the-sandbox-setting)) |
 
+## The elements' two directories (D218)
+
+The scripts with a hash in their name moved from `element/` to `chunks/` beside it. The addresses a page uses
+(`element/define.js`, `element/static.css`) are as they were. Copy the header file anew with the directory: it has a
+rule for `chunks/`.
+
+| Before | Now | `sed` |
+|---|---|---|
+| `--element <package>/cdn/element` of `paidia site` and `paidia check --modules`, `element` of `assembleSite()` | the directory that holds both, `<package>/cdn` | `s#cdn/element\b#cdn#`, on those options alone |
+
 ## One expected text for an example (D67)
 
 `paidia check <package-dir> --update <examples-dir>` writes the files in the new form.

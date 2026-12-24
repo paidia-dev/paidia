@@ -168,5 +168,25 @@
     "path": "/paidia/element/*",
     "name": "Cache-Control",
     "value": "public, max-age=0, must-revalidate"
+  },
+  {
+    "path": "/paidia/chunks/*",
+    "name": "Cross-Origin-Resource-Policy",
+    "value": null
+  },
+  {
+    "path": "/paidia/chunks/*",
+    "name": "X-Content-Type-Options",
+    "value": "nosniff"
+  },
+  {
+    "path": "/paidia/chunks/*",
+    "name": "Cross-Origin-Resource-Policy",
+    "value": "same-origin"
+  },
+  {
+    "path": "/paidia/chunks/*",
+    "name": "Cache-Control",
+    "value": "public, max-age=31536000, immutable"
   }
 ]

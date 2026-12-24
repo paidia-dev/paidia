@@ -12,7 +12,7 @@ const manifest = JSON.parse(
 
 /** For `cdn/`, and any built directory, whose files a page loads as they are; or for `dist/`. */
 export const constantsOf = (tree: "cdn" | "dist"): Record<string, string> => ({
-  // The default base is the directory above a file of `cdn/element/`, else `/paidia/`.
+  // The default base is the directory above a file of `cdn/element/` or `cdn/chunks/`, else `/paidia/`.
   __PAIDIA_BUILT__: String(tree === "cdn"),
   // What a second copy on a page says of the first (`kernel/reader.ts`).
   __PAIDIA_VERSION__: JSON.stringify(manifest.paidia.version),
