@@ -94,10 +94,13 @@ let
           ../package.json
         ])
         (
-          lib.fileset.unions [
-            (lib.fileset.fileFilter (f: lib.hasSuffix ".test.ts" f.name) ../packages)
-            ../packages/headers/golden
-          ]
+          lib.fileset.unions (
+            [
+              (lib.fileset.fileFilter (f: lib.hasSuffix ".test.ts" f.name) ../packages)
+              ../packages/headers/golden
+            ]
+            ++ import ./_lib/repository-tools.nix
+          )
         );
   };
 

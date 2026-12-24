@@ -111,9 +111,12 @@ let
   # The files of the frame that the kernel's browser entry imports, which the session
   # (core/lsp-session.ts) loads.
   ++ importClosure [ ../packages/kernel/index.ts ];
-  withoutTests = lib.fileset.fileFilter (
-    f: lib.hasSuffix ".test.ts" f.name || f.name == "fixtures"
-  ) ../packages;
+  withoutTests = lib.fileset.unions (
+    [
+      (lib.fileset.fileFilter (f: lib.hasSuffix ".test.ts" f.name || f.name == "fixtures") ../packages)
+    ]
+    ++ import ./_lib/repository-tools.nix
+  );
   tools = lib.fileset.toSource {
     root = ../.;
     fileset = lib.fileset.difference (lib.fileset.unions toolsFiles) withoutTests;

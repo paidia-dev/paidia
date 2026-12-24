@@ -10,8 +10,7 @@
         name = "element";
         sources = lib.fileset.unions [
           config.fileSets.npm
-          # Not the remote's server (D71): no page holds it.
-          (lib.fileset.difference config.fileSets.packages ../packages/remote)
+          config.fileSets.site
         ];
         script = "node packages/element/build.ts dist";
         installPhase = "cp -r dist $out";

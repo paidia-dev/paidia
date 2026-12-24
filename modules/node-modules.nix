@@ -120,6 +120,10 @@
           npm
           packages
         ];
+        repositoryTools = lib.fileset.unions (import ./_lib/repository-tools.nix);
+        # What the elements and the npm packages that a site installs are built from: not the
+        # remote either (D71), which none of them holds.
+        site = lib.fileset.difference packages (lib.fileset.union ../packages/remote repositoryTools);
       };
     in
     {

@@ -78,15 +78,9 @@
       sources = lib.fileset.unions (
         [
           config.fileSets.npm
-          # Not the remote (packages.npm-remote): `@paidia/core' holds none of it, so a change
-          # there rebuilds no site that installs the core. Not the API baseline, which the
-          # packages do not hold.
-          (lib.fileset.difference config.fileSets.packages (
-            lib.fileset.unions [
-              ../packages/remote
-              ../packages/build/api-golden
-            ]
-          ))
+          # A change to the remote (packages.npm-remote), or to a tool of the repository, rebuilds no
+          # site that installs the core.
+          config.fileSets.site
           ../locales
           ../tsconfig.npm.json
           ../tsconfig.angular.json

@@ -47,9 +47,10 @@
 #
 # Each check's sources are what it reads. A change to docs/ reruns no browser test; one to
 # packages/remote only e2e-remote. A change to a file of packages/build that no preparation
-# imports (cli.ts, verify.ts, npm-check.ts, …) reruns e2e-remote, which runs the `paidia`
+# imports (cli.ts, verify.ts, …) reruns e2e-remote, which runs the `paidia`
 # command, and e2e-sites and configurations-*, whose sites install packages.npm-core, which holds
-# all of packages/build. `chromiumShards` is chosen from measured times, so that no run is much
+# what the command is made of. One to a tool of the repository (`fileSets.repositoryTools`,
+# npm-check.ts, …) reruns none of them. `chromiumShards` is chosen from measured times, so that no run is much
 # longer than the others.
 #
 # The dev shell's `e2e' runs every spec of playwright.config.ts against .cache/e2e (a file,
@@ -305,10 +306,10 @@
             E2E_FRAMEWORKS = config.packages.frameworks-site;
           };
         };
-        # The remote's engine runs the `paidia` command: the whole of packages/build.
+        # The remote's engine runs the `paidia` command: packages/build but for the repository's tools.
         e2e-remote = e2eRun {
           name = "e2e-remote";
-          files = remoteSpecs ++ [ fileSets.packages ];
+          files = remoteSpecs ++ [ (fileset.difference fileSets.packages fileSets.repositoryTools) ];
         };
 
         embed = playwright {
