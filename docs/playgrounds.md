@@ -1,8 +1,8 @@
 # What a playground can do
 
 For a site's author who has a playground on a page ([sites.md](sites.md)): what its attributes and
-children do, feature by feature. Each feature that a page does not use loads none of its code
-(D107). Every attribute is listed in [elements.md](elements.md); the same features from a script
+children do, feature by feature. Each feature that a page does not use loads none of its code. Every attribute is
+listed in [elements.md](elements.md); the same features from a script
 are in [model.md](model.md).
 
 ## The static view
@@ -23,7 +23,7 @@ mounts, and a template shows nothing (the element dedents plain text, which CSS 
 comment in the element is no code.
 
 On paper a playground, static or not, shows its whole code and the outputs drawn, in light colours,
-without the toolbar and line numbers (D170).
+without the toolbar and line numbers.
 
 ```html
 <link rel="stylesheet" href="/paidia/element/static.css">
@@ -38,7 +38,7 @@ block whose markup names a language of the index (`language-x`, `lang-x`, `highl
 Pandoc's `sourceCode x`, on the `<code>`, the `<pre>` or its wrappers: the output of Hugo, MkDocs,
 Sphinx, Jekyll, Zola, mdBook and Pandoc; [sites.md](sites.md#docs-generators)). With `observe: true` (the script tag does) it also
 wraps blocks a later swap brings. A block gives the element only its text, its class and the
-`data-pg-*` attributes of the attribute table's `content` column (`packages/data/attributes.ts`):
+`data-pg-*` attributes that content may set (`ATTRIBUTES` of `@paidia/core/data`, column `content`):
 `id`, `depends-on`, `markers` (line and plain-text marks), `argv`, `inputs`, `title`, `label`,
 `tabs`, `editor`, `readonly`, `autorun` and `wrap`; never a `src`, `remote`, `base`, `scope`, `storage`,
 `share` or `load` (text that Markdown authors write must not choose what the page fetches or runs).
@@ -61,32 +61,32 @@ word `wrap` in the fence ([fences.md](fences.md)); for `upgrade()`, `data-pg-wra
 
 **When the language server starts.** Run starts what runs the program, and its label names that
 download. The server follows once the reader turned to the editor, before Run or after it: they
-clicked into the code, tabbed to it or pressed Edit, or rest the pointer on it after their own Run
-(D178). Before the first Run the label then names both downloads; after it the indicator shows the
+clicked into the code, tabbed to it or pressed Edit, or rest the pointer on it after their own Run. Before the first
+Run the label then names both downloads; after it the indicator shows the
 server's. Where one worker does both, both are there after Run. To have the server without that, call
 `activate()` ([model.md](model.md#queries-without-a-view)).
 
-**What the server's requests look like** (D94): the cursor's name has its
+**What the server's requests look like**: the cursor's name has its
 other places in a ring (`--pg-highlight-read`, and a thicker one, `--pg-highlight-write`, where the
 name is written), Ctrl-Shift-[ and ] fold and unfold by
 the server's ranges, F2 asks for a new name, Shift-F12 lists the references, Ctrl-. the code actions and
 Shift-Alt-F formats (the selection, when the server formats a range). A call being typed shows its
 signature, and Ctrl/⌘-Shift-Space shows it again; of several it says which one it shows, and
-Ctrl/⌘-Shift-Down and Up go to the others (D187). The toolbar names `format`,
+Ctrl/⌘-Shift-Down and Up go to the others. The toolbar names `format`,
 `rename` and `code-actions` draw the same as buttons (`toolbar="run format rename"`): they are not
 there when the package has no server or the server cannot do it, cannot be pressed until the language
 runs, and refuse in a read-only editor; either way the toolbar keeps its line. A press starts a server
 that waits for the reader. `disable="rename folding"`
 turns requests off. Code the reader cannot edit, such as a prelude, stays as it is: a format changes
-the rest, and a rename that would change it too does nothing and says so (D213). So does a format if
+the rest, and a rename that would change it too does nothing and says so. So does a format if
 the formatter would change more than spaces and line breaks there: write a prelude as the language's
 formatter leaves it. F12, or a click with Ctrl (⌘ on a Mac) held, goes to the definition of a name; while
 the key is held, a name that has one is underlined under the pointer. If the definition is in a library
 whose text the language gives, its file opens below the code, read-only, and Escape closes it.
 A name taken from the completion list brings the import it needs, where the server says so, and one undo
-takes both back (D187). It also puts the cursor where one goes on, such as between the brackets of a call:
+takes both back. It also puts the cursor where one goes on, such as between the brackets of a call:
 Tab goes to the next place and Shift-Tab back, a name that comes twice is typed once, and behind the last
-place, or after Escape, Tab is the editor's again (D207).
+place, or after Escape, Tab is the editor's again.
 When the variant that runs here lacks features the package's first one declares, the
 output says so. [browsers.md](browsers.md) lists what degrades where.
 
@@ -108,7 +108,7 @@ back the reader's code, their input and the stored entry, and runs nothing. It i
 reader edits, a run starts or the page sets the code. For half a second after a press the button takes
 no other, so a double click is one press. A button of your own with `command="--reset"` always resets;
 `command="--undo-reset"` and `<paidia-control name="undo-reset">` are the way back for a page that
-draws its own (D171).
+draws its own.
 
 **Undo and Redo.** `toolbar="run stop reset undo redo"` adds buttons for the editor's own steps, for
 readers on a touch screen or without the keys (Ctrl/⌘+Z; Ctrl+Y, on a Mac ⌘+Shift+Z). They work with
@@ -150,13 +150,13 @@ There is no such button with `chrome="none"`, or in a browser that has no popove
 
 An output that the page draws elsewhere (`<paidia-output for>`) stays in the page, behind the window:
 with `tabs="none"` the reader sees no result there, so leave `expand` out. A page that limits the
-code's height lifts the limit for the window ([styling.md](styling.md); D173).
+code's height lifts the limit for the window ([styling.md](styling.md)).
 
 ## Hidden code
 
 Hidden code before the reader's, such as imports or a running example's definitions, goes
 in a child `<template data-prelude>` (folded, shown on request) or `<template data-setup>`
-(never shown); the editor knows what it defines (D49). In Markdown, a fence
+(never shown); the editor knows what it defines. In Markdown, a fence
 marked `prelude` or `setup` before a playground fence does the same. `paidia compose` prints the
 document a host sends for a playground's hidden parts.
 
@@ -167,7 +167,7 @@ and `<template data-after>` shows those parts unfolded and read-only in one bloc
 code: the prelude before it, the text after the code below it. The reader's text stays the document:
 storage, the share link, `code`, Reset, hints and the solution never hold a fixed part. Copy copies the
 reader's code; a selection with the keys copies what is selected. In Markdown, a fence marked
-`prelude shown` or `after shown` before a playground does the same (D197).
+`prelude shown` or `after shown` before a playground does the same.
 
 - On `basic` and `full` the prelude is lines of the editor, numbered through to the code, which typing,
   paste, completion, Format and Rename cannot change. The text after the code is the last lines of
@@ -186,12 +186,12 @@ Files that the code uses, such as a header, a module or data, go in children `<t
 data-file="lib/util.h">` of a playground with the attribute `notes`, or in the property `files`
 (`{ name, text }[]`). The reader sees each folded above the code. A run and the editor's checks have them,
 if the language can use files: then code that uses one is not marked for it, and going to the definition of
-a name from a file opens the file (D179).
+a name from a file opens the file.
 
 ## Notes on lines
 
 What you have to say about one line of the code can stand at that line: a small number at its end, which
-opens the text (D206). In Markdown a comment line `// @note: …` under the line writes one
+opens the text. In Markdown a comment line `// @note: …` under the line writes one
 ([fences.md](fences.md#notes-in-your-own-words)). From a script, a note is a row of `notes`
 (`createPlayground()`, `update()`) or of the element's property `noteList`:
 
@@ -227,17 +227,17 @@ the editor shows theirs folded and read-only with the prelude, the toolbar links
 language or an id with no playground fails a run with `dependency-cycle`, `dependency-language`
 or `dependency-missing`. In the model, `createPlayground({ id, dependsOn })` and `createModel` take ids or models;
 `precompute` follows the same chain, and a Markdown fence takes `depends-on=defs`
-([fences.md](fences.md), D92).
+([fences.md](fences.md)).
 
 `session="nb"` runs the playgrounds that carry the same name and share an engine (one language, `base`,
 `scope`, `remote` and choice of variants) in one live environment of the worker, for the outputs that
-declare `session`: a run sees what earlier runs defined, and a chip at the end of the toolbar says so, with Reset session (D98;
-[elements.md](elements.md) has the rules). For a program that must give the same result whatever
+declare `session`: a run sees what earlier runs defined, and a chip at the end of the toolbar says so, with Reset
+session ([elements.md](elements.md) has the rules). For a program that must give the same result whatever
 the reader ran before, prefer `depends-on` alone.
 
 In the editor, a playground of a session also knows what the earlier playgrounds of the session on
 the page define, whether or not they ran: its language server reads them before its own text, so
-a name they define has no mark of being unknown, and hover and completion know it (D201). An edit
+a name they define has no mark of being unknown, and hover and completion know it. An edit
 of an earlier one reaches it; nothing starts for that, and a run sends none of it. A playground
 that `depends-on` names is read once, as its dependency. This holds for a language that has an
 output that declares `session`, and within one environment: a playground whose code came from a
@@ -248,7 +248,7 @@ the same document.
 
 `precompute` marks a playground whose results are computed when the site builds
 ([building.md](building.md#a-built-sites-pages)): the page shows them before anything downloads or
-runs. The playgrounds of a session are computed together (D176):
+runs. The playgrounds of a session are computed together:
 
 ```html
 <paidia-playground language="my-language" id="data" session="nb">
@@ -303,7 +303,7 @@ Run: Run runs the reader's program, Check runs the tests after it and shows a ve
 </paidia-playground>
 ```
 
-**Passed** (D193). Once Check has run, the page knows what came out:
+**Passed**. Once Check has run, the page knows what came out:
 
 ```css
 paidia-playground:state(passed)::part(check) { color: green }
@@ -328,7 +328,7 @@ el.addEventListener("playground-items", ({ detail }) => {
 - Check is there if the package says which of its outputs answer tests (`tests`,
   [protocol.md](protocol.md#51-declarations)). With one that does not, Run produces them all, and nothing is passed.
 
-**Hints and a solution** (D172). Each `<template data-hint>` is one hint, in the order you write them,
+**Hints and a solution**. Each `<template data-hint>` is one hint, in the order you write them,
 and one `<template data-solution>` is the solution's code. Their common indentation is taken off. In
 Markdown, fences marked `hint` and `solution` before the playground's do the same
 ([fences.md](fences.md#hints-and-a-solution)).
@@ -368,17 +368,18 @@ shows fields below the code for its standard input, its arguments and its option
 with every run. Without `inputs` a playground has none and keeps its height. `argv="--fast"` on
 the element is the arguments sent to an output that takes them, and the first text of the
 arguments' field; a child `<template data-stdin>` (a `stdin` part fence, a script's `stdin`
-option, the element's `stdin` property and each wrapper's prop) is likewise the standard input sent, and the first text of its field (D152). The reader's
-input is kept and shared with the code, the arguments never are (D91).
+option, the element's `stdin` property and each wrapper's prop) is likewise the standard input sent, and the first
+text of its field. The reader's
+input is kept and shared with the code, the arguments never are.
 
 A program that reads its input while it runs asks for each line, where its package declares the
 feature `input`: a line below the output shows its prompt, Enter sends the line, Ctrl+D or "End
 of input" ends the input. The line stays until the run is over: what the reader sends before the
 program asks again waits for it, as in a terminal. What the reader types there goes to the program only. A page with its
 own interface cancels `playground-ask` and answers with
-`playground.feature("input-live").answer({ text })` (D97). A playground marked `autorun` that runs
+`playground.feature("input-live").answer({ text })`. A playground marked `autorun` that runs
 on the site's remote asks nobody until the reader agreed to send code there: its program reads the
-end of input (D123).
+end of input.
 
 ## Run again as the reader types
 
@@ -386,7 +387,7 @@ end of input (D123).
 <paidia-playground language="python" live="run">print(2 + 2)</paidia-playground>
 ```
 
-`live` with an output's name runs it again when the reader pauses in typing (D193), for a page that teaches by
+`live` with an output's name runs it again when the reader pauses in typing, for a page that teaches by
 small changes. It starts with their first press of Run on this playground, and after Reset with the next one.
 
 - An edit during a run stops that run. Stop ends it until the next edit.
@@ -402,7 +403,7 @@ Do not use it for a program that should not run twice, such as one that asks for
 ## A program that moves
 
 Some languages let a program draw picture after picture on a canvas, and read the keys and the pointer: an
-animation, a sort shown step by step, a small game (D203). It works for your own programs, once you turn it on
+animation, a sort shown step by step, a small game. It works for your own programs, once you turn it on
 ([sandbox.md](sandbox.md#canvas)); without it the reader sees the first picture.
 
 - **It runs until Stop,** another Run or Reset. A program that hangs is ended after the output's time limit, and
@@ -419,7 +420,7 @@ animation, a sort shown step by step, a small game (D203). It works for your own
 
 Some languages make a page of the reader's program (`text/html`). It is drawn in a sandboxed frame of
 its own: its scripts never run, it loads nothing, and its links and forms do nothing, but for a link to a part of
-the page (D202).
+the page.
 
 - **Your page around the reader's part.** Hidden code does it: the document's beginning in `<template
   data-setup>` (never shown) or `data-prelude` (folded), its end in `<template data-after>`, which
@@ -451,7 +452,7 @@ The row above the page is the part `page-controls`, the slider in it `page-width
 
 ## Proof states
 
-A language that checks its code a sentence at a time (a proof assistant: the reader's Step buttons, D95) can
+A language that checks its code a sentence at a time (a proof assistant: the reader's Step buttons) can
 have the result of each sentence written into the page by the build. The reader presses Step and sees the goals
 after each sentence, and no engine starts: for a language that only runs on a server, a site with none shows
 the proof anyway.
@@ -494,8 +495,8 @@ Proof. intro n. induction n; simpl; auto. Qed.
 
 Outputs can live anywhere on the page, each styled on its own: `tabs="none"` (or a list of
 names) on `<paidia-playground>` limits its tabs, and `<paidia-output for="p1"
-output="run" controls>` shows one output where it is placed (D40). `output` and `tabs` take the
-names a package declares (D174):
+output="run" controls>` shows one output where it is placed. `output` and `tabs` take the
+names a package declares:
 
 | Name | Shows |
 |---|---|
@@ -519,7 +520,7 @@ names a package declares (D174):
   run's own time, from its turn to the answer of its worker: the engine's download and start, the runs
   that went before and the time the program waited for a line from the reader are not in it. A pane of
   several outputs says the sum. It is what one run took on the reader's machine, printing included, and
-  no benchmark. `pg.output("run").ms` has it on every site (D191).
+  no benchmark. `pg.output("run").ms` has it on every site.
 - Not every package declares parts or groups. `pg.language` lists the names of one that does: each
   output's `parts`, and `groups`. `snapshot` of a pane is the whole output's; `partItems()` of
   `@paidia/core/items` gives a part's items.
@@ -531,12 +532,12 @@ text; `bands` colours the source ranges an output links to, the same number in t
 the output. `<paidia-output compare="pinned">` shows what changed against the pinned result
 (`feature("diff")`'s `pin()`, or the control `pin`), `compare="<output id>"` against another output; a
 part compares with a part, and several outputs are not compared. `layout="split"`
-sets the sides apart. Pages that use none of these load none of this code (D90).
+sets the sides apart. Pages that use none of these load none of this code.
 
 ## The steps of a run
 
 A package whose program has run can show what it did as steps: a loop's variables, a term reduced a rule at a
-time, a program's registers (D198). The output is a slider with Back and Next, the step's number and title, and
+time, a program's registers. The output is a slider with Back and Next, the step's number and title, and
 what the step shows under them; the part of the code the step is about is marked while it is shown, and the mark
 goes once the code is edited. Nothing moves by itself, and the height of the steps only grows, so that what is
 below stays. Its keys are the slider's own: the arrows, Home and End.
@@ -550,7 +551,7 @@ output, and `editor="plain"` and `"none"` show no mark in the code. To style it:
 
 ## Several playgrounds in tabs
 
-`<paidia-tabs>` shows one of the playgrounds inside it at a time (D196): the same example in several
+`<paidia-tabs>` shows one of the playgrounds inside it at a time: the same example in several
 languages, or in several versions.
 
 ```html

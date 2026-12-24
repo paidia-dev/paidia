@@ -1,7 +1,7 @@
 # The sandbox
 
 What a reader's program can and cannot do on your page, what the site's own code must know about
-programs that come from elsewhere, and the `sandbox` setting (docs/plan.md D105). Read it before
+programs that come from elsewhere, and the `sandbox` setting. Read it before
 you lower anything.
 
 ## The default
@@ -18,7 +18,7 @@ With nothing set, a program runs like this, in Chromium, Firefox and WebKit:
   hands it a compiled module.
 - **With no network.** The frame and its workers have a policy of `default-src 'none'`, sent
   as a header and written in the document. The world a program sees answers `fetch` only
-  with the package's own files. A remote engine (docs/remote.md) is the one way code leaves
+  with the package's own files. A remote engine ([remote.md](remote.md)) is the one way code leaves
   the machine, and only on a control that names the host.
 - **Only when the reader acts, or the page says so.** Nothing runs on load, from a link or from
   storage: the reader presses Run. The exceptions are the site's to make: a playground its own
@@ -30,11 +30,11 @@ With nothing set, a program runs like this, in Chromium, Firefox and WebKit:
   each worker that a worker of it made.
 - **With every message checked.** Both sides validate what the other sends, and output is text,
   never markup. A formula's MathML is read into a closed list of elements that hold text and lay it
-  out, with no link, style or handler (D194). Renderers and `text/html` output run in a sandboxed
+  out, with no link, style or handler. Renderers and `text/html` output run in a sandboxed
   frame of their own.
 - **With no browser feature.** Frame documents are served with a `Permissions-Policy` that
   denies each feature every tested browser knows (camera, microphone, geolocation, `sync-xhr`,
-  payment and the rest; `DENY_ALL_FEATURES`). A host that sends no headers (docs/hosts.md) loses this header and
+  payment and the rest; `DENY_ALL_FEATURES`). A host that sends no headers ([hosts.md](hosts.md)) loses this header and
   keeps the rest.
 - **With no shared memory.** No frame, served or inline, shares memory or has the precise clock that
   comes with it, but the ones made for threads ("Threads"). On a page that your site isolates whole the
@@ -51,9 +51,8 @@ With nothing set, a program runs like this, in Chromium, Firefox and WebKit:
   catches a host that serves the wrong file; a hostile document could report anything, which is
   why the page opens only the elements' own documents.
 
-None of this needs configuration, and none of it changes by itself: the default is fixed by tests
-(`packages/sandbox/frame/expected.json`, and `checks.sandbox-default`, which holds the
-default build's frame documents and header files to stored copies).
+None of this needs configuration, and none of it changes by itself: the default is fixed by tests:
+of what a hostile program can reach, and of the frame documents and header files, held to stored copies.
 
 ## Programs from elsewhere
 
@@ -78,7 +77,7 @@ other text, an undo or redo that goes back to before it makes the document forei
 what the reader typed since stays theirs. The `plain` editor, and one of your own without
 `markHistory()`, cannot tell the two apart: there every undo or redo makes it foreign. `undoReset()`,
 the Undo reset button, gives back the text Reset replaced as whose it was then: foreign text is foreign
-again. An exercise's "Use the solution" (D172) changes the code and leaves its provenance as it is, but
+again. An exercise's "Use the solution" changes the code and leaves its provenance as it is, but
 for a text that came from elsewhere, which is foreign as a solution too; its Undo gives the replaced
 text back as whose it was.
 The reader's own typing after their first press on that document carries what they admitted. A
@@ -105,7 +104,7 @@ makes the code foreign too. An editor with the optional `history` (is there a st
 back or forth, and the steps) gets the Undo and Redo buttons a page names; a step they take is told as
 any other.
 
-**What counts as the reader's edit** (D192). An edit that a CodeMirror extension of yours makes is the
+**What counts as the reader's edit**. An edit that a CodeMirror extension of yours makes is the
 reader's in two cases. Any other is text from elsewhere, as `applyChanges()` brings it: the code is
 foreign, and `playground-change` says `by: "foreign"`.
 
@@ -203,8 +202,8 @@ script only. A fence, a `data-pg-*` attribute, an element attribute, `upgrade()`
 `data-*`, `index.json`, a package's manifest, a message, the URL and stored data cannot set or
 change it: a page that shows other people's Markdown or merges third parties' indexes could
 otherwise lower its own sandbox. The call is validated (a bad value or an unknown key is a `TypeError` naming it)
-and frozen at the first admitted start, before the engine's code loads (D141), or before that when an
-engine is started ahead, or files are downloaded ahead of a variant that needs threads (D175): a later
+and frozen at the first admitted start, before the engine's code loads, or before that when an
+engine is started ahead, or files are downloaded ahead of a variant that needs threads: a later
 call may only make a setting stricter (a shorter `network` list, fewer `renderers`, `autorun: "off"`, `markup: "text"`, `threads: "off"`, `canvas: "off"`, which the build
 must have been given too, else the next engine is a `sandbox-mismatch`; `consent` toward `"ask"`,
 which no build records), and any other change throws `sandbox-frozen`. A shorter `network` and
@@ -233,7 +232,7 @@ The setting holds these keys:
 | `canvas` | `"off"` (default), `"on"` | `"off"`: no program has a canvas, and a package shows a still picture. `"on"`: your own programs may draw on one while they run, and read the reader's keys and pointer while it has the focus. See "Canvas". |
 
 No setting is read from the page's URL: `?pg-lsp=session` once chose a language-server client, and
-there is one client now (D114).
+there is one client now.
 
 ## Threads
 
@@ -244,8 +243,7 @@ gives only to a cross-origin isolated document. So that build runs in a frame do
 page itself gets no header and does not change.
 
 - **Containment is the default's.** The frame is `sandbox="allow-scripts"` with an opaque origin,
-  the same policy and no network. The escape tests run in it
-  (`packages/sandbox/threads/expected.json`). Shared memory cannot leave it: posted to the page, it
+  the same policy and no network. The escape tests run in it. Shared memory cannot leave it: posted to the page, it
   is refused.
 - **What it adds.** Workers that share memory can build a precise clock, which timing attacks on
   the same process use. Chromium gives each frame isolated by its header a process of its own. On a
@@ -306,7 +304,7 @@ your list, and the world's `fetch` passes a listed origin to the browser's with
   network, even on a page with a list. It cannot reach your listed hosts.
 - **No run starts twice.** Without a list, a run that waited while a stopped one restarted its worker is
   sent again. With one, its reader is told to run it again: the program may have reached a host.
-- **A host with no headers** (docs/hosts.md) gets the same list from the frame document's own
+- **A host with no headers** ([hosts.md](hosts.md)) gets the same list from the frame document's own
   policy, and the escape tests run for it.
 - **A CDN page** that serves no frames of its own adds the list to its `connect-src`:
   `paidia headers --cdn <prefix> --network <origin>`. `paidia frames <dir> --network <origin>`
@@ -348,7 +346,7 @@ item's text alternative.
 
 The menu a browser offers on a link ("open in a new tab") is the reader's own choice. The built-in renderer also takes out `<script>`, `<link>`, `<meta>`, `<base>` and the document in an
 `<iframe srcdoc>`. A drawn page brings to the page around it its title as text, a Pause button, a slider
-for its width and, when the reader presses a link to a part of it, a scroll to that part (D202).
+for its width and, when the reader presses a link to a part of it, a scroll to that part.
 
 ## Autorun
 
@@ -413,7 +411,7 @@ downloads no autorun code, and the default page's frames, headers and escape tab
 with the switch at `"marked"`: it adds a rule about when the site's own code starts, not a
 capability.
 
-**`live="run"` is no autorun** (D193). It runs the reader's program again when they pause in typing, and only
+**`live="run"` is no autorun**. It runs the reader's program again when they pause in typing, and only
 after their own press of Run on that playground: it starts no engine. It never runs foreign code, not even a link's program that
 the reader ran and then changed, and on your remote it sends only what the reader's agreement covers. The switch
 `autorun` does not concern it.
@@ -421,7 +419,7 @@ the reader ran and then changed, and on your remote it sends only what the reade
 ## An engine started ahead
 
 `preload="engine"` starts a language behind the page, before the reader presses anything, so that
-Run answers at once ([sites.md](sites.md#ready-before-the-reader-gets-there), D175). It is off by
+Run answers at once ([sites.md](sites.md#ready-before-the-reader-gets-there)). It is off by
 default. `preload="files"` only downloads and starts nothing.
 
 - **You alone turn it on:** the attribute in your own markup, `configure({ defaults: { preload } })`
@@ -448,12 +446,12 @@ default. `preload="files"` only downloads and starts nothing.
 ## Markup
 
 A language server answers a hover with Markdown. By default the page renders it and makes nodes
-from the result in one function, `toNodes` (`packages/kernel/html.ts`): only the elements and
+from the result in one function: only the elements and
 attributes of a short list stay, a link is `http(s)` or `#`, opens in a new context with no
 referrer, shows its host and opens no other, and a link with a long query or fragment, a user name
 or a password is text. A foreign package's words are always text, and so are a server's when the part
 that renders them does not load. The code of a diagnostic that names a page (`codeDescription`) is a
-link under the same rule (D169).
+link under the same rule.
 
 ```ts
 configure({ sandbox: { markup: "text" } });
@@ -499,8 +497,8 @@ page has no way to read them.
 - **Its memory.** A program can make its canvas larger than the page agreed to. A worker can make one
   of any size without this setting too: what a program uses of the reader's memory ends with its worker.
 
-The frames, the headers and the policies are the default's; `packages/sandbox/canvas/expected.json`
-lists what a program tries through a canvas, and `tests/canvas.spec.ts` runs it in three browsers. Build the
+The frames, the headers and the policies are the default's; what a program tries
+through a canvas is tested in three browsers. Build the
 directory with `paidia site --canvas on` (or `mkPlaygrounds { sandbox = { canvas = "on"; }; }`); a page
 and a build that disagree fail with `sandbox-mismatch`. A canvas that shows goes on when the setting is
 made `"off"`; the next run has none.
@@ -522,7 +520,7 @@ no default policy:
 (`require-trusted-types-for 'script'; trusted-types paidia paidia-loader`), alone or with
 `--cdn …`. A page that does not enforce them is unaffected, and the default header files do not
 carry them. Scripts of your own that use a sink list their policies beside these two.
-`tests/trusted-types.spec.ts` and `tests/embed.spec.ts` run the elements, the editor, Vim's keymap,
+The framework's tests run the elements, the editor, Vim's keymap,
 a graph, a server's Markdown and the loader under them in Chromium, Firefox and WebKit.
 
 An inline frame (`frames: "inline"`, or `"auto"` on another origin) inherits the page's policy,
@@ -534,7 +532,7 @@ no `innerHTML`): Solid has no policy of its own, so a site calls `setTrustedType
 `@solidjs/web` before the first render and lists the policy's name; Vue lists `vue`, Svelte
 `svelte-trusted-html`, Angular `angular` and `angular#unsafe-bypass`; React and Preact need a policy
 only for `dangerouslySetInnerHTML` (checked 2026-12-07 against Solid 2.0.4, Vue 3.5.47,
-Svelte 5.60.2, Angular 22.3.2, React 19.3.1, Preact 11.3.0; docs/plan.md D122).
+Svelte 5.60.2, Angular 22.3.2, React 19.3.1, Preact 11.3.0).
 
 Browser support, checked 2026-12-06: Chromium 83 and later, Firefox 148 (released 2026-02-24) and
 later, Safari 26 (2025-09-15) and later. A browser without them runs the page as one that does
@@ -542,7 +540,7 @@ not enforce them: the policies are not made.
 
 ## Running on a remote
 
-A site that runs engines on a server of its own (docs/remote.md) names it in the same call, and
+A site that runs engines on a server of its own ([remote.md](remote.md)) names it in the same call, and
 frozen with the sandbox:
 
 ```ts
@@ -576,9 +574,9 @@ have the package, a playground whose workers all have a browser variant runs the
 one that does not shows the remote's reason. While the remote connects or has no room, the
 toolbar's indicator says so ("Waiting for room on *host*: place 2…"); a refusal, maintenance
 included, puts it in its problem state with the same words, and writes them once below the code
-(docs/styling.md, "The toolbar").
+([styling.md](styling.md), "The toolbar").
 
-**One role on the remote (D125).** `roles` on a remote places the workers of those roles there and
+**One role on the remote.** `roles` on a remote places the workers of those roles there and
 leaves the others in the browser: `run: { url, roles: ["lsp"] }` puts a package's language server
 on the remote while Run's worker stays in the page, and `roles: ["outputs"]` the reverse (the
 roles go to the remote first, so `prefer` defaults to `"remote"`). A worker that serves a role you
@@ -593,13 +591,11 @@ to the browser's variants.
 
 ## Planned, not built yet
 
-The design is in docs/plan.md D105, amended by D109.
-
 **Frames on another site** (`sandbox.frameSite: "separate"`, with `configure({ frames })` on
 another registrable domain): designed, built when a site asks. That frame host is trusted like
 the page's own origin.
 
-**The framed embed** (`embed/`, D101, [framed-embed.md](framed-embed.md)): a page of the built
+**The framed embed** (`embed/`, [framed-embed.md](framed-embed.md)): a page of the built
 directory that another site frames. Its code is foreign: it runs at the default, with no remote,
 and only once the reader pressed Run on it, the parent's `run()` included. In a directory that
 holds it, every frame document allows the page's ancestors too (`*` unless `--embed-ancestors`
@@ -611,9 +607,9 @@ needs the origin's storage. `configure({ sandbox: { level } })` is an unknown ke
 
 ## How a switch is built
 
-Each switch is a directory of `packages/sandbox/` (D119, D134): its rules (in `define.js`, so
+Each switch is one part of the framework: its rules (in `define.js`, so
 `configure()` throws at the call), its page side, what the build writes and `paidia verify`
-checks, and its table `expected.json`, run in three browsers (the escape tables of `network` and
+checks, and a table of what a hostile program must not reach, run in three browsers (the escape tables of `network` and
 `renderers` with full headers and none). The page side is a chunk loaded through the loader's
 guard, only for a value that needs it: `network` and `renderers` before an engine, which does
 not start if the chunk fails to load; `markup` at the first Markdown answer; `autorun`, whose default `"marked"` needs it, at the
@@ -631,7 +627,7 @@ and the site's `run()` of it waits for the reader. No switch uses `allow-same-or
 - **Which lazy files a program needs.** A program can choose which of its package's lazy files the page
   fetches, and when, and the server that holds them sees it: each file once for an engine (again
   only after it failed), at its own address, with no content of the reader's in the request. A foreign package has
-  none (D189).
+  none.
 - **A site package's grammar runs on the page's thread.** Tokenizing a line stops after 500 ms. A
   foreign package has no grammar.
 - **Processor and memory.** The watchdog and the limits end a run; until then a program uses the
@@ -645,7 +641,7 @@ and the site's `run()` of it waits for the reader. No switch uses `allow-same-or
   leaves the page only when the reader presses the link, which shows its host.
 - **Words around a control.** A content author can place a control among misleading words; a
   press of it still runs only a contained program.
-- **A file the reader saves.** A program can put a file with a Download button in its output (D194).
+- **A file the reader saves.** A program can put a file with a Download button in its output.
   Only the reader's press saves it, under a cleaned name and as bytes that no browser opens as a
   page of your site, and a sentence below it says when the program came from outside the site. What
   the file does once the reader opens it is out of the sandbox's reach.

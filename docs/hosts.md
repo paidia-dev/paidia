@@ -72,7 +72,7 @@ paidia verify dist --base /paidia/ --host cloudflare
 The frames' rules stand after `/*` because they take the site's policy away and set their own. A
 second strict policy on a frame document stops the frame.
 
-Every rule that matches a path counts, and each host combines them in its own way (D190):
+Every rule that matches a path counts, and each host combines them in its own way:
 
 | Host | Order of the rules | A header two rules set | `! Name` | Two blocks with one pattern |
 |---|---|---|---|---|
@@ -241,17 +241,17 @@ frames):
 
 What holds with no headers:
 
-- The frames keep their own meta policy (`documentFor` in `packages/frame/build.ts`) and the
+- The frames keep their own meta policy and the
   iframe's `sandbox` attribute keeps them on an opaque origin with no network. A `blob:` worker under the meta policy reaches no network in Chromium, Firefox and
-  WebKit (docs/plan.md D6 and O3; `tests/sandbox.spec.ts` runs with no headers).
+  WebKit (tested with no headers).
 
 What is lost:
 
 - `frame-ancestors` and `sandbox` sent as headers. Another site could embed a frame page and
   run code in it under your origin, without the `sandbox` attribute. That code has no network
-  (the meta policy) and can reach only what the origin's storage holds (`browserStorage()` in
-  `packages/core/storage.ts` uses IndexedDB). The frame takes messages only from its parent
-  window (`event.source`, `packages/frame/frame.ts`), so only the page that embeds it can talk
+  (the meta policy) and can reach only what the origin's storage holds (`browserStorage()`
+  uses IndexedDB). The frame takes messages only from its parent
+  window (`event.source`), so only the page that embeds it can talk
   to it: the code that runs is the embedder's own.
 - The page's policy is a meta tag: no `frame-ancestors`, so your pages can be framed by
   others, and no `report-to`. The framed embed's page (`--embed-page`) can be framed by any site
@@ -445,7 +445,7 @@ site's builds ([remote.md](remote.md#running-it-well)). (A page on a CDN gives i
 `none` the same goes in the `<meta>` policy. Only the page connects: the frame's
 and the workers' policies never list it.
 
-A site that runs engines on a remote (`docs/remote.md`) proxies one path to it. The rules
+A site that runs engines on a remote ([remote.md](remote.md)) proxies one path to it. The rules
 for every host: upgrade the WebSocket, **drop `Cookie`**, set `X-Forwarded-For` to the client's
 address as the proxy saw it (never what the client sent), do not buffer, and time out reads only
 after more than the remote's 25 s ping. List the proxy in the remote's `--trusted-proxy`.

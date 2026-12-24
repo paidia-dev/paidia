@@ -66,7 +66,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 ## Known limits
 
 - **A growing output** is a live region, and what a browser tells a screen reader of a new line
-  differs (measured on Linux's accessibility bus, D177). Chromium tells the whole text again at each
+  differs (measured on Linux's accessibility bus). Chromium tells the whole text again at each
   line, Firefox the new line alone, WebKit nothing. The end of the run is said apart in all three.
 - **An outdated output**, one of a run before the reader's last edit, say, has a line above it that says it
   may be out of date (T47). A screen reader reads the line there and is not told when it comes. The same

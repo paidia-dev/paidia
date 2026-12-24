@@ -1,16 +1,16 @@
 # Running a remote
 
-For an operator who serves a site's engines (docs/plan.md D71): the machine that runs a
-language package's workers when the reader's browser cannot. The wire is `docs/protocol.md`
+For an operator who serves a site's engines: the machine that runs a
+language package's workers when the reader's browser cannot. The wire is [protocol.md](protocol.md)
 §8; this is the machine's side. The language packages come from anywhere: a flake of their
 own, a directory built by `paidia engines`. Nothing here names a language.
 
 The page's side (the site names the remote in `configure({ remotes })`, a playground picks it with
 `remote="name"`, the reader agrees before their code is sent, a playground marked `autorun` sends
-the page's own text without asking) is in `docs/sandbox.md`, "Running on a remote"; below, what a
+the page's own text without asking) is in [sandbox.md](sandbox.md), "Running on a remote"; below, what a
 page may ask for. A page with marked playgrounds starts a session for each reader who scrolls to
 one: size the limits for it. The page needs the remote's address in its `connect-src`
-(`docs/hosts.md`, "A remote behind the proxy") and a `ticket` function that returns a fresh
+([hosts.md](hosts.md), "A remote behind the proxy") and a `ticket` function that returns a fresh
 ticket from the site's own server for each worker ([Tickets](#tickets)).
 
 ## What you are taking on
@@ -29,7 +29,7 @@ So:
 - Keep the kernel current. Most jail escapes in the world were kernel bugs, fixed in a point
   release.
 - Do not start it on a host that runs other people's workloads without a VM between.
-- gVisor, which puts a second kernel between a jail and yours, is planned (D71, S5) and not built.
+- gVisor, which puts a second kernel between a jail and yours, is planned and not built.
 
 ## Try it on your machine
 
@@ -153,7 +153,7 @@ another `settings.listen`. The options beside `settings` are the unit's:
 
 The module runs the service as a `DynamicUser` with no capabilities, a read-only system, a
 private `/tmp`, `IPAddressDeny=any`, and `Delegate=` with `DelegateSubgroup=supervisor`. It leaves
-out the hardening that bubblewrap cannot live with (`modules/_remote/service.nix` lists it); do not
+out the hardening that bubblewrap cannot live with ([service.nix](https://github.com/paidia-dev/paidia/blob/main/modules/_remote/service.nix) lists it); do not
 add it, and expect `checks.remote-vm` to fail when you do. `paidia-remote` is on the machine's path.
 
 ## Without NixOS
@@ -178,14 +178,14 @@ paidia-remote --config remote.json
 ```
 
 It needs `bwrap` (bubblewrap 0.13 or later), the seccomp filter (`packages.remote-seccomp`,
-built from `packages/remote/jail/seccomp-gen.c` with libseccomp), and the Landlock launcher
-(`packages.remote-landlock`, or `cc -O2 -static packages/remote/jail/landlock-exec.c -o
-landlock-exec`); `packages.remote` brings the three, and without one it does not start. Run it as an
+built from [seccomp-gen.c](https://github.com/paidia-dev/paidia/blob/main/packages/remote/jail/seccomp-gen.c) with
+libseccomp), and the Landlock launcher (`packages.remote-landlock`, or `cc -O2 -static landlock-exec.c -o landlock-exec`
+with [landlock-exec.c](https://github.com/paidia-dev/paidia/blob/main/packages/remote/jail/landlock-exec.c)); `packages.remote` brings the three, and without one it does not start. Run it as an
 unprivileged user whose cgroup it may divide: under systemd, a unit with `Delegate=memory pids cpu`,
 `DelegateSubgroup=supervisor`, `KillMode=mixed` (else a stop signals the jails too, and their readers
 are not told), `TimeoutStopSec=` above `stopSeconds`, `MemoryMax=` and `TasksMax=` (what they leave
 beside the remote is what the jails may be promised; without `MemoryMax=` that is the whole machine's
-memory), and no hardening that blocks namespaces (the list in `modules/_remote/service.nix`). With
+memory), and no hardening that blocks namespaces (the list in [service.nix](https://github.com/paidia-dev/paidia/blob/main/modules/_remote/service.nix)). With
 `Type=notify` and `NotifyAccess=all` the unit is up once the remote listens; it sends the word with
 `systemd-notify`. The
 directories in `engines` may be anywhere; the closures that their engines list must be in the
@@ -392,14 +392,14 @@ engine run at once if no other does; a service with no room for one jail does no
 process, with no word for the page.
 
 **One role on the remote.** A page may place only some roles of a package here (`roles: ["lsp"]`,
-`docs/sandbox.md`): the remote sees one hello per worker, as always. A worker for the language
+[sandbox.md](sandbox.md)): the remote sees one hello per worker, as always. A worker for the language
 server connects when the reader agrees to send their code there for checking, which can be before
 they run anything.
 
 ## Native engines
 
 An engine need not be a package's browser code run under Node. A package whose worker declares
-`remote` (docs/guide.md §7) brings a command of its own: a compiler or interpreter and the reader's program
+`remote` ([guide.md](guide.md) §7) brings a command of its own: a compiler or interpreter and the reader's program
 (`paidia worker exec`), a language server (`paidia worker lsp`), or any program that speaks the
 protocol on stdio. `lib.mkLanguage`'s `remote` writes the entry, `lib.mkRemoteEngines` and `paidia
 engines --native <entries.json>` put it in the engines directory, and the jail binds the entry's
@@ -430,7 +430,7 @@ one, and `X-Forwarded-For`. A proxy must:
   (a remote believes it only from `trustedProxies`);
 - not buffer, and keep a read timeout above the remote's 25 s ping.
 
-The rules for nginx and Caddy are in `docs/hosts.md`. The module's `nginx.virtualHost` writes
+The rules for nginx and Caddy are in [hosts.md](hosts.md). The module's `nginx.virtualHost` writes
 the nginx ones.
 
 ## What a jail is

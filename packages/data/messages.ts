@@ -322,11 +322,11 @@ export interface Messages {
   markDeleted: string;
   /** Said before a line of code that the page marked, with its label after it when it has one (screen readers). @max 14 */
   markMarked: string;
-  /** Said before the links to the cells that this one builds on (D92), with its colon. @max 14 */
+  /** Said before the links to the cells that this one builds on, with its colon. @max 14 */
   uses: string;
-  /** Names the code that the page fixes before the reader's own (D197), which they cannot change (screen readers). @max 40 */
+  /** Names the code that the page fixes before the reader's own, which they cannot change (screen readers). @max 40 */
   fixedBefore: string;
-  /** Names the code that the page fixes after the reader's own (D197), which they cannot change (screen readers). @max 40 */
+  /** Names the code that the page fixes after the reader's own, which they cannot change (screen readers). @max 40 */
   fixedAfter: string;
   /** Instruction read with the code field: the keys that leave it. */
   keysIndent: string;
@@ -340,7 +340,7 @@ export interface Messages {
   keysSearch: string;
   /** Instruction: {mod} is the name of the modifier key. */
   keysRun: string;
-  /** Read with the code field: a note the page wrote on a line of the code (D96). {line} is the line's number, {text} the note, ending without a full stop. */
+  /** Read with the code field: a note the page wrote on a line of the code. {line} is the line's number, {text} the note, ending without a full stop. */
   lineNote: string;
   /** Name of the numbered button at the end of a line of code that its author wrote a note on, and of the note it opens; {n} is the number on the button. @max 30 */
   noteN: string;

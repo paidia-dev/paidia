@@ -8,7 +8,7 @@ interface, and a site's own item views, controls and features. The element itsel
 ## The model
 
 The model alone is enough for a chat, a REPL or a Markdown preview, and any framework can bind
-it (D79):
+it:
 
 ```ts
 import { configure, createPlayground } from "@paidia/core";
@@ -32,7 +32,7 @@ button does (`pg.stop("run")` one output's). If its worker has not ended it a se
 restarted. The engine stays for the next run. `pg.release()` gives it up: the engine stops, and frees its
 memory, once every playground that shares it has given it up.
 
-`state.stuck` is true once the language did not come to an end of checking this playground's text (D208): it
+`state.stuck` is true once the language did not come to an end of checking this playground's text: it
 goes on without it, and checks it again once the text changes, or with a run that is not an output's own.
 
 A batch holds all the items of its output so far. An iteration that lags or begins late gets only
@@ -75,7 +75,7 @@ start; a restart keeps it. When no variant runs here and the site's remote takes
 workers, the engine fails before anything is fetched: `state.error.code` is `no-variant`, its
 `message` says why of each variant, `state.error.requires` names what is missing, and the element
 says so to the reader in their language. The element draws the variant's `lacks` above the output,
-beside the `degradations` feature's `degraded` (the first variant's features the one that runs lacks; D94, D160).
+beside the `degradations` feature's `degraded` (the first variant's features the one that runs lacks).
 
 ## Features
 
@@ -119,7 +119,7 @@ from the model, never from a type of this package.
 The feature interface (`Feature`, `FeatureHost`) is as stable as the rest of the API from 1.0.0
 (semver): a minor release adds members and removes or changes none. Each `FeatureHost` member has
 a user among the features above, a site's feature, or a built-in power it gives a site, named in
-its comment (D117).
+its comment.
 
 A site's feature may add text after the reader's code, which a run and the language server read
 and the editor does not show, and files beside it, told with the document
@@ -129,18 +129,18 @@ foreign, and a foreign one needs the reader's press as foreign code does. An edi
 marks, numbers, hides and describes lines on the `plain` and `none` rungs (`CodeLines`); a page with its own
 static code hands its lines to `attach(host, { lines })`. A feature's snapshot keys are typed by
 declaring them on `FeatureSlices`, as its API on `FeatureApis`. The built-in item views read a
-feature's frozen API with `ctx.feature(name)` (D152), and name their item to it by `ctx.output`
-and the item's `id` (D95). A site's item view (`defineItemView`, below) gets the same but the
+feature's frozen API with `ctx.feature(name)`, and name their item to it by `ctx.output`
+and the item's `id`. A site's item view (`defineItemView`, below) gets the same but the
 package index (`packages`) and `foreign`, a `SiteItemCtx`: `language` (the package that produced the item),
 `translator`, `linker`, `output`, the item's actions (`act`) and `feature(name)`, so a view of its
 own tags kind calls `ctx.feature("steps")?.inspect(ctx.output, item.id, tag)`.
 
-An exercise's hints and solution (D172) are in `snapshot.hints`: the hints that are open (`shown`), how
+An exercise's hints and solution are in `snapshot.hints`: the hints that are open (`shown`), how
 many are left (`left`), and `solution`: its `text`, whether it is open (`shown`) and whether it is the
 code now (`used`). `feature("hints")` opens them: `next()` and `showSolution(shown)`. `useSolution()`
 makes the solution the code, and `undoSolution()` gives back what it replaced while `used`.
 
-What an exercise's tests came to (D193) is `snapshot.checks`, `{ ok, passed, total }`: `undefined` until every
+What an exercise's tests came to is `snapshot.checks`, `{ ok, passed, total }`: `undefined` until every
 output that answers tests has run on the code as it is, and again after an edit. `snapshot.states` has `passed`
 while `ok`. `run()` leaves those outputs out; `run("check")`, by its id, is Check.
 
@@ -148,8 +148,8 @@ With an output of Run in `live` (`live: ["run"]`), `state.due` lists what runs a
 run's `by` is `auto`. `await pg.run()` of your own does not begin it: only a call with the reader's press (`by`) does.
 
 `reset()` puts the page's text back, and `undoReset()` what it replaced, while
-`snapshot.canUndoReset`: the text with its `provenance`, the reader's input and the stored entry
-(D171). Setting the code (`pg.code = …`) ends that, for a page that several readers share. `reset()`,
+`snapshot.canUndoReset`: the text with its `provenance`, the reader's input and the stored entry. Setting the code
+(`pg.code = …`) ends that, for a page that several readers share. `reset()`,
 `undoReset()`, `useSolution()` and `undoSolution()` take `{ by }`, the event that caused the call, as
 `run()` does: with the reader's press the change is told as theirs. A feature that forgets something
 on a reset (`host.onReset`) returns a function that puts it back, and nothing where there was nothing
@@ -173,25 +173,25 @@ and `const lsp = await pg.feature("lsp")`, then `lsp.hover(at)`, `lsp.complete(a
 and `await lsp.diagnosticsSettled()` (the server's diagnostics for the document as it is now).
 Positions are in the reader's code. `lsp.format()` changes that code alone, and leaves out the spaces and line breaks
 the server would change in the hidden code around it; `lsp.format()`, `lsp.rename()` and a code action that would change
-more there do nothing (D213). An item of
+more there do nothing. An item of
 `lsp.complete(at)` has `changes`, such as the import its name needs, if the server gives them with the
-list: `pg.applyChanges()` makes them with the name (D187).
+list: `pg.applyChanges()` makes them with the name.
 Its `insertText` is plain text, ready to put in. Where the reader goes on in it, such as between the
 brackets of a call, is in `places`: for each the `ranges` in `insertText` (the cursor goes to the
 first, the others hold the same text) and the `choices`, if the server gives some. They are in the
-order one goes through them, the cursor ends at the last, and an item with nowhere to go on has none
-(D207). A query asks only what the server offers (`snapshot.capabilities`, all false until it is ready) and
+order one goes through them, the cursor ends at the last, and an item with nowhere to go on has none. A query asks
+only what the server offers (`snapshot.capabilities`, all false until it is ready) and
 answers nothing before the engine runs. After a run, the first query starts a server that waits for the
-reader to turn to the editor (D178), and waits for it; so a page that lists the server's problems after each run calls
-`await lsp.diagnosticsSettled()` then. The editor is a client of the same session
-(D85, D114); with `editor: "plain"`, `"basic"` or `"none"` there is no session and the queries answer nothing.
+reader to turn to the editor, and waits for it; so a page that lists the server's problems after each run calls
+`await lsp.diagnosticsSettled()` then. The editor is a client of the same session; with `editor: "plain"`, `"basic"`
+or `"none"` there is no session and the queries answer nothing.
 
 An element that is never shown still answers from its language server
 (`snapshot.diagnostics` of the model `await el.ready` gives, `hover(position)` and
 `inlayHints()` of its `lsp` feature, the `playground-diagnostics` event); the model's
 `insertText(text)` puts text into the editor, a step of its own to undo, and `el.focus({ at: "end" })` focuses it, waiting for
 the editor (`state.editorReady`); `--pg-tooltip-bg`, `-fg`, `-border`,
-`-font` and `-radius` style its tooltips (D66).
+`-font` and `-radius` style its tooltips.
 
 ## A page with its own interface
 
@@ -207,27 +207,27 @@ output.snapshot = await store.load();
 output.items = [{ kind: "text/plain", data: "42" }]; // or bare items
 ```
 
-A result the page gives counts as foreign (D115), and its buttons work only while it is what the
+A result the page gives counts as foreign, and its buttons work only while it is what the
 playground named by `for` shows now. `itemsToMarkdown(items)` gives a readable copy.
 Its buttons read the toolbar's logic from `@paidia/core/controls` ([sites.md](sites.md#buttons-controls-and-commands)).
 
 `highlight(language, code)` from `@paidia/core/highlight` colours static code as the editor does
 (link `element/playground.css` and put it in a `.pg-code` element), and `--pg-line-height`,
 `--pg-editor-padding-block`, `--pg-editor-padding-inline`, `--pg-editor-bg`,
-`--pg-editor-border` and `--pg-editor-gutters` make the editor sit where a static block was
-(D65). `highlightRanges(language, code)` gives the same as ranges, for a page's
+`--pg-editor-border` and `--pg-editor-gutters` make the editor sit where a static block was.
+`highlightRanges(language, code)` gives the same as ranges, for a page's
 own editor.
 
 `bindShared()` binds the code and the outputs to a document of Yjs that several people edit
 ([shared.md](shared.md)). A host with a shared document of another kind listens for `playground-change`,
 `playground-items` and `playground-state`, and calls `applyChanges()`, `seed()` and `run()`
-(which, as the Run button, produces every output that runs on Run, D56) or sets `code`
-(D38). The code holds each line break as one `\n`: a text set with `\r\n` or `\r` reads back with
+(which, as the Run button, produces every output that runs on Run) or sets `code`. The code holds each line break as
+one `\n`: a text set with `\r\n` or `\r` reads back with
 `\n`, and the offsets of `playground-change` and `applyChanges()` count in that text, so the shared
 document holds `\n` too. A page can start the language server on a reader's action
-without running anything (`activate()`, D54), pass a run its own parameters
+without running anything (`activate()`), pass a run its own parameters
 (`run(output, { args })`), keep ranges marked in the editor and every output (the `marks` feature's `mark(ranges)`), and
-follow what is linked through `playground-link` (D52).
+follow what is linked through `playground-link`.
 
 ## An editor of your own
 
@@ -292,7 +292,7 @@ is: [sandbox.md](sandbox.md#programs-from-elsewhere) says what `typed`, `history
 ## A site's own item views, controls and features
 
 A site adds its own item views, controls and features from its own script, and draws them in
-its framework ([elements.md](elements.md#extending), D124):
+its framework ([elements.md](elements.md#extending)):
 
 ```ts
 import { defineItemView } from "@paidia/core/element";
@@ -312,7 +312,7 @@ feature or CodeMirror extensions; a feature's `load()` is the site's own import,
 is the site's, as for any script of the page. A feature loads where its conditions say:
 `when: { option, manifest, placement }`, each a function of the same frozen facts a built-in
 feature reads (the options as plain data, the playground's attributes, the manifest, where it
-sits), and `createPlayground({ features: ["acme.mark"] })` loads the ones a script names (D153).
+sits), and `createPlayground({ features: ["acme.mark"] })` loads the ones a script names.
 A control of the site's own is `defineControl()` of
 `@paidia/core/controls`. The Markdown plugins' `allow` and `defaults` say which
 fence options content may use ([fences.md](fences.md)). `paidia site --modules` and `paidia check --modules`

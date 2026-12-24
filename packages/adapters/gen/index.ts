@@ -28,7 +28,11 @@ import { wrapperComponents } from "./wrapper.ts";
 /** Path from the repository's root, and the file's text. */
 export function generatedFiles(): [string, string][] {
   return [
-    ["docs/cli.md", cliReference()],
+    // The help names a document by its full address; beside the others a link is enough.
+    [
+      "docs/cli.md",
+      cliReference().replace(/https:\S+\/blob\/main\/docs\/([a-z-]+\.md)/g, "[$1]($1)"),
+    ],
     ["docs/elements.md", markdown()],
     ["docs/modules.md", modulesMarkdown()],
     ["docs/plan.md", decisionsIndex()],

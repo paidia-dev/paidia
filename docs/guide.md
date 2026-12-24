@@ -869,16 +869,17 @@ the column and the severity optional (`main.src:3: message` is an error).
 ## Browser tests of your package
 
 `@paidia/core/testing` runs a built directory in a real browser, from any
-project: it reads nothing but the directory it serves. The directory is what `packages.playgrounds`
-builds (or `paidia site`) plus a page with the element.
+project: it reads nothing but the directory it serves. The directory is a small site: a page with the
+element, and beside it what `packages.playgrounds` builds (or `paidia site`).
 
 ```ts
 // playwright.config.ts: serve the built directory, with strict headers (`--mode none` or `site`: others)
-webServer: { command: "npx paidia test-server dist --port 4310", url: "http://127.0.0.1:4310/index.json" },
+webServer: { command: "npx paidia test-server dist --port 4310", url: "http://127.0.0.1:4310/paidia/index.json" },
 ```
 
-`dist` is a playgrounds directory with your page in it, or a whole site that holds one, at `/paidia/` say:
-the server finds it by its `index.json` and `headers.json`, and does not start if there is none.
+`dist` holds your page and, in a folder `paidia`, the playgrounds directory. The server finds that one by its
+`index.json` and `headers.json`, and does not start if there is none. Keep your own files out of it: the
+next `paidia site` refuses a directory with a file that it did not write.
 
 ```ts
 import { openPage, playground } from "@paidia/core/testing";

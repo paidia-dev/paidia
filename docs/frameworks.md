@@ -8,8 +8,8 @@ how to install them, also from the Nix store. A page with no build needs none of
 ## The wrappers
 
 Each wrapper is the elements as components with typed props and events,
-printed from the elements' API (`packages/element/api.ts`, D87, D89). Each framework has a
-package of its own, beside `@paidia/core` (D148).
+printed from the elements' API ([elements.md](elements.md)). Each framework has a
+package of its own, beside `@paidia/core`.
 
 | Framework | Install | Use |
 |---|---|---|
@@ -73,10 +73,10 @@ each file, as a `<template data-file="lib.py">` child of a playground with the a
 `files` prop is set by the script, so its row comes with it. Vue takes a `<template>` child apart
 while hydrating, so there files come only as the prop.
 
-The others are the same wrapper in their own spelling (D89, D127), and each package exports the
+The others are the same wrapper in their own spelling, and each package exports the
 same names for the same things: the components, `defineElements`, the elements' types,
 `itemView`, `controlView`, `SiteItemViewHandle` (what `itemView` returns, the core's type) and
-`Selectable` (what a model hook takes: any model). Where a name differs, D154 says why. Each spells a prop as its
+`Selectable` (what a model hook takes: any model). Each spells a prop as its
 framework spells the attribute: React and Preact the DOM property (`readOnly`, `htmlFor`,
 `className`, `runTimeoutMs`), Solid, Vue and Svelte the attribute's name,
 camelCased (`readonly`, `storageKey`, `for`, `class`, `runTimeout`), and Angular's inputs the same.
@@ -147,7 +147,7 @@ is compiled in Angular's partial format, so your build links it.
 
 ## The npm packages
 
-The framework is twelve npm packages (D82, D148). A site installs `@paidia/core` and, with a
+The framework is twelve npm packages. A site installs `@paidia/core` and, with a
 framework, that framework's package. A framework package has its framework and `@paidia/core` as
 peers, so a page holds one copy of the core; `@paidia/core` has no framework among its peers.
 
@@ -174,7 +174,7 @@ package (`npm-react`, …, `npm-astro`, `npm-protocol`, `npm-worker`, `npm-data`
 `packages.npm-tarballs` holds all twelve as `npm pack` tarballs, the files `lib.npmOverrides`
 installs. `packages.cdn` is the core's `cdn/` alone, to self-host.
 
-`@paidia/core` holds the framework twice, and a page uses one of the two (D135):
+`@paidia/core` holds the framework twice, and a page uses one of the two:
 
 - `dist/`, for a bundler: one file for each source, not minified. The exports of the model, the
   elements and the tools point into it, and a deep path into it is no promise. It imports
@@ -195,7 +195,7 @@ a CDN's `cdn/mapped/`, each file checked by hash, through the page's import map)
 `./highlight`; `./items` (also the `schema` builders for `defineItemView`); `./controls`; `./shared`
 (`bindShared()`: the code and the outputs in a document that several people edit, [shared.md](shared.md)); `./data`
 (pure data, no DOM: the fence notation, output snapshots, items as Markdown and HTML, the message
-catalogue and its checks; D132); `./i18n` (`registerLocale`, `registerMessages`,
+catalogue and its checks); `./i18n` (`registerLocale`, `registerMessages`,
 `createTranslator`) and `./locales/<language>` (a message catalogue to register); `./headers`;
 `./serve` (`serveDirectory`, a built directory with its headers); `./build` (`packageLanguage`, `assembleSite`,
 `verifySite`, and for a site's own integration `copyInto`, `joinUrlPath`, `checkSandboxRecord`,
@@ -222,7 +222,7 @@ names each as `file:.paidia-<name>`: `file:.paidia-core`, `file:.paidia-react`,
 `file:.paidia-protocol`, `file:.paidia-worker` ([guide.md](guide.md#a-sites-own-npm-build)).
 They are not on the npm registry: a lock that names `@paidia/core` alone has npm fetch the two
 from there, which fails. `lib.npmWorkerOverrides pkgs` installs `@paidia/protocol` and `/worker`
-alone, for the builds that make a language's workers (D82).
+alone, for the builds that make a language's workers.
 
 A site built with nixpkgs' `importNpmLock` by hand installs them from the store so (here with
 React):
@@ -287,17 +287,18 @@ React):
 2. Add `precompute` to a fence (` ```my-language playground precompute `), or `precompute: "all"` to
    the integration's options, and its outputs are computed when the site builds: readers see
    them before any engine downloads, in a static copy of each output (as `@paidia/core/static` writes
-   it), so the playground does not grow when it mounts (D41). The playgrounds of one `session` run in one environment, in the page's order
-   ([playgrounds.md](playgrounds.md#a-notebook-with-its-results-in-the-page), D176). An image of
+   it), so the playground does not grow when it mounts. The playgrounds of one `session` run in one environment, in
+   the page's order
+   ([playgrounds.md](playgrounds.md#a-notebook-with-its-results-in-the-page)). An image of
    pixels among the outputs is written once to `paidia-images/` at the site's root, named by its
    hash, and the copy links to it relative to the page: a policy with an `img-src` needs `'self'` in
    it for the copy, beside the `blob:` of the playground's own images.
 3. With `tabGroups: true` in the integration's options, or `tabGroups: { label: "Language", sync: "language" }`,
    neighbouring fences with the word `tab` (` ```my-language playground tab `) are one group under a row of
-   tabs ([fences.md](fences.md#tabs), D196).
+   tabs ([fences.md](fences.md#tabs)).
 4. With `notes: true` in the integration's options, a fence's flag `notes` is read and its
    notes (a hover, completions, hidden lines, files beside the code) are answered by the package's
-   workers when the site builds ([fences.md](fences.md#notes), D96).
+   workers when the site builds ([fences.md](fences.md#notes)).
 
 4. Every playground of the built pages is run once when the site builds, as a reader's Run would, and one
    that ends with an error fails the build, with its page and its line. A fence that is meant to fail
@@ -306,10 +307,9 @@ React):
    or the element in HTML. `runs: false` in the integration's options turns the step off.
 
 Any other site runs `paidia pages <site> <playgrounds>` after its generator, which does what 2, 3 and 4
-say ([building.md](building.md#a-built-sites-pages), D195).
+say ([building.md](building.md#a-built-sites-pages)).
 
-`tests/consumer` is such a site, built by `checks.consumer` and run in three browsers. A site
-that uses Astro's `security.csp` and has an inline script Astro does not hash, such as the
+A site that uses Astro's `security.csp` and has an inline script Astro does not hash, such as the
 hydration script of `@astrojs/solid-js`, names its text (or its `sha256-` hash) in the
 integration's `inlineScripts`, and its hash joins the policy. The integration also writes the
 headers for the site's URL base and checks the built site (`verify`, an error by default). `host: "none"` is for a host that sends no

@@ -20,8 +20,7 @@ small script, [the client](#the-client), which makes the frame and talks to it. 
 the elements either way.
 
 The framed embed is for a page that cannot run the elements itself (a platform that allows no script,
-a strict policy that lists no CDN), or a site that wants the playgrounds on a host of their own. The
-decision is D101.
+a strict policy that lists no CDN), or a site that wants the playgrounds on a host of their own.
 
 | | `embed.js` ([sites.md](sites.md#from-a-cdn-with-no-build)) | the framed embed |
 |---|---|---|
@@ -181,6 +180,5 @@ It cannot:
   no network, [sandbox.md](sandbox.md));
 - talk to the page from another window: the page reads a message only from its parent window,
   and after the first only from that origin. The client reads only its own frame's messages, and
-  only from the origin of the page's URL. Each message is checked against one table
-  (`packages/element/embed-messages.ts`) before it is used; a message of another type or shape is
+  only from the origin of the page's URL. Each message is checked against one table before it is used; a message of another type or shape is
   dropped, with one console warning per reason.

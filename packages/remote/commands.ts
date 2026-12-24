@@ -167,7 +167,7 @@ const MAIN = command({
   summary: "Runs a site's engines on this machine, each reader's in a jail of its own.",
   args: ["<engines-dir>…", "--config <file>"],
   details: [
-    "The settings are in a file (`--config`, JSON), in options, or in both: an option wins over the\nfile, and an option given several times replaces the file's list. The limits are in the file\nalone. docs/remote.md describes each.",
+    "The settings are in a file (`--config`, JSON), in options, or in both: an option wins over the\nfile, and an option given several times replaces the file's list. The limits are in the file\nalone. https://github.com/paidia-dev/paidia/blob/main/docs/remote.md describes each.",
     "Who may start an engine is said, never assumed: a ticket secret, or `--tickets off`. Without\neither it does not start.",
     "The log goes to stderr, one JSON object a line.",
     "SIGTERM, SIGINT or SIGHUP stops it once the sessions have finished, or after `--stop-seconds`;\na second one ends them at once.",

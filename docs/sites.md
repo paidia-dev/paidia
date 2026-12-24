@@ -28,7 +28,7 @@ The rest of a site author's pages:
 
 A page needs the elements' script and a **playgrounds directory**: the language packages, the
 sandbox frames and the elements, served with its headers ([building.md](building.md) builds it).
-The npm package `@paidia/core` holds the elements twice, and a page uses one of the two (D135):
+The npm package `@paidia/core` holds the elements twice, and a page uses one of the two:
 
 | The site | Uses | How |
 |---|---|---|
@@ -152,7 +152,7 @@ disabled `<fieldset>` makes it read-only, and a `<label>` focuses the editor. It
 page's markup, survives a framework moving it in the same task, and follows a change of the
 page's own text.
 
-**`<paidia-output>`** shows an output of a playground where it is placed, styled on its own (D40).
+**`<paidia-output>`** shows an output of a playground where it is placed, styled on its own.
 `output` says which, by the ids the package declares, and `tabs="none"` leaves the playground its
 code and toolbar. Every package has outputs; parts of one, and groups, only if the package declares
 them. `pg.language` (`pg` is the element's `playground`) lists the names:
@@ -230,23 +230,23 @@ element's `title`; `Expand` fills the window with the playground and puts it bac
 `command="--copy"`, `--share`, `--download` or `--expand`: every control is a command,
 `command="--<name>"`, and a site's control is one if its definition says `command: true`. One whose
 press starts the workers says `starts: true`, as Run does: the pointer or the focus on it fetches the
-engine's code first (D141). Download is not there for a package from outside the site's sources.
+engine's code first. Download is not there for a package from outside the site's sources.
 
 `<paidia-control for="p" name="download" output="run">` saves what that output holds (or a part or a
 group, by its name): a file the program made, a figure, a table as CSV; several of them as one ZIP.
 Place it beside an output whose figures or tables readers want to keep. In the CSV, as in a copy, a
 text cell that a spreadsheet would run as a formula (it begins with `=`, `+`, `-` or `@`) has an
-apostrophe before it (D194).
+apostrophe before it.
 
 A site that draws its own buttons in script reads the toolbar's logic from `@paidia/core/controls`: Run's
 label, its download size, when it is disabled or busy, and what a press does, each one
-definition the toolbar uses too (D116). A press passes the reader's event on, and
+definition the toolbar uses too. A press passes the reader's event on, and
 `isReaderPress(event)` says whether it is the reader's press by the kernel's rule (trusted, seen
 as it was dispatched, younger than 5 s; never a script's `click()` or a forged object): Copy, Share,
-Download and Expand ask it, and so can a control of the site's own that acts on the page (D153). A press
+Download and Expand ask it, and so can a control of the site's own that acts on the page. A press
 may say a key back (`{ said: "copied" }`), one its definition lists in `says`: `state` reads it
 for about 2 s, and `acknowledgement(pg)` and `onAcknowledgement(pg, listener)` let a live region
-say it (D143):
+say it:
 
 ```ts
 import { control, defineControl, isReaderPress, loadControl } from "@paidia/core/controls";
@@ -287,19 +287,19 @@ Each is an attribute or a child of the element; [playgrounds.md](playgrounds.md)
   language server's diagnostics, hover, completion and the rest); `keymap="vim"`, `readonly`.
 - **Hidden code.** `<template data-prelude>` (folded, shown on request) and
   `<template data-setup>` (never shown) go before the reader's code. `shown="prelude after"` shows the
-  prelude and the text after the code, unfolded and read-only, in one block with it (D197).
+  prelude and the text after the code, unfolded and read-only, in one block with it.
 - **Notes on lines.** A number at the end of a line opens what you have to say about it, in Markdown
-  ([playgrounds.md](playgrounds.md#notes-on-lines), D206).
+  ([playgrounds.md](playgrounds.md#notes-on-lines)).
 - **Cells.** `depends-on="defs helpers"` builds on earlier playgrounds; `session` runs
-  playgrounds in one live environment of the worker (D98).
+  playgrounds in one live environment of the worker.
 - **Exercises.** `<template data-tests>` holds hidden tests with a verdict for each, which Check runs; a page
-  can style and count what is passed (D193);
-  `<template data-hint>` and `<template data-solution>` are help the reader opens (D172).
-- **Run as the reader types.** `live="run"` runs the program again when they pause, after their first press (D193).
+  can style and count what is passed;
+  `<template data-hint>` and `<template data-solution>` are help the reader opens.
+- **Run as the reader types.** `live="run"` runs the program again when they pause, after their first press.
 - **Input.** `inputs` shows fields for standard input, arguments and options; a program that
   reads while it runs asks for each line, unless the input field gave it text.
 - **Web pages.** A language whose output is a page shows it in a frame, in the site's colour scheme, and
-  hidden code puts your page around the reader's part (D202).
+  hidden code puts your page around the reader's part.
 - **Marks.** `markers`, `diff` and `bands` mark lines, words and ranges; `<paidia-output
   compare>` shows what changed.
 - **In tabs.** `<paidia-tabs>` shows one of several playgrounds; with `sync` the reader's choice
@@ -386,7 +386,7 @@ page's `color-scheme`. It fits any width down to 320 px and is sized for touch.
 ## Wrappers and Astro
 
 Each wrapper is the elements as components with typed props and events, printed from the
-elements' API (D87, D89, D127):
+elements' API:
 
 | Framework | Install | Use |
 |---|---|---|
@@ -403,12 +403,12 @@ elements' API (D87, D89, D127):
 [frameworks.md](frameworks.md) has each wrapper, the Astro integration and the npm packages. A
 site on Astro with `security.csp` and an inline script Astro does not hash, such as the hydration
 script of `@astrojs/solid-js`, names its text (or its `sha256-` hash) in the integration's
-`inlineScripts`, and its hash joins the policy (D139).
+`inlineScripts`, and its hash joins the policy.
 
 ## Which variant runs
 
 A language may hold several builds, its variants: one with threads before one without, say. The
-page runs the first whose requirements hold (D160). A site may leave variants out:
+page runs the first whose requirements hold. A site may leave variants out:
 
 ```ts
 configure({ variants: { ocaml: "single" } });
@@ -440,7 +440,7 @@ configure({ variants: { ocaml: "single" } });
 
 ## Security settings
 
-**The default** (D109; [sandbox.md](sandbox.md#the-default)): code runs in a Web Worker inside an
+**The default** ([sandbox.md](sandbox.md#the-default)): code runs in a Web Worker inside an
 `<iframe sandbox="allow-scripts">`, never `allow-same-origin`: an opaque origin, no network, no
 storage. It runs only when the reader presses Run, and code from a link is never run by the
 site's script before that. A playground the page marks `autorun` runs its own text when it comes
@@ -462,7 +462,7 @@ language server, which sees every document and runs every playground's code in t
 workers. A run is still a fresh program, so definitions do not carry from one run or playground
 to another; what code leaves in the workers themselves (a changed prototype, a global) does.
 Give playgrounds whose authors do not trust each other different `scope` attributes (any
-string), and each scope gets an engine of its own (D63). An engine ends 30 s after
+string), and each scope gets an engine of its own. An engine ends 30 s after
 its last playground leaves the page, or once `release()` was called on each of them.
 
 **Trusted Types.** A page may enforce them (`require-trusted-types-for 'script'`). The
@@ -474,7 +474,7 @@ cannot run under them: serve the frame documents ([sandbox.md](sandbox.md#truste
 [below](#enforcing-trusted-types)).
 
 **Engines on a remote.** A package's workers can run on a remote the site operates instead of in
-the reader's browser (D71). A site names its remotes in `configure({ remotes })` and a
+the reader's browser. A site names its remotes in `configure({ remotes })` and a
 playground chooses one with `remote="name"` (never a URL); the reader agrees before their code is
 sent, and a playground the page marks `autorun` sends its own text without asking
 ([sandbox.md](sandbox.md#running-on-a-remote), [remote.md](remote.md)).
@@ -591,7 +591,7 @@ document. The page's `frame-src` (or `child-src` or `default-src`) is a second g
 frame on it: keep it.
 
 Frame documents are also sent with a `Permissions-Policy` that denies each browser feature it
-names (`DENY_ALL_FEATURES` in `packages/headers/index.ts`; docs/sandbox.md, docs/plan.md D105);
+names ([sandbox.md](sandbox.md));
 a host with no headers does without it. The frame reports its own policy in `listening`, and a frame whose policy is not the page's expectation is refused
 (`sandbox-mismatch`). What the sandbox holds, and the setting, is in [sandbox.md](sandbox.md).
 
@@ -605,12 +605,11 @@ documents alone.
 A page's content may be written by others (Markdown from users, a CMS). So an element takes
 its code, its language and a few harmless attributes from the content, and nothing that changes
 what may run: `remote`, `base`, `storage`, `share`, `load`, the sandbox and the rest come
-from the site's own script (`configure()`) or its own templates, never from Markdown (AGENTS.md,
-rule 5). `upgrade()` enforces it with an allowlist of `data-pg-*` attributes
+from the site's own script (`configure()`) or its own templates, never from Markdown. `upgrade()` enforces it with an allowlist of `data-pg-*` attributes
 (`id`, `depends-on`, `markers`, `argv`, `inputs`, `title`, `label`, `tabs`, `editor`, `readonly`,
-`autorun`, `wrap`): the attribute table's `content` column (`packages/data/attributes.ts`, D139). A
-`session`, which joins the environment of the site's own cells (D98), and `notes`, which hides
-code a run evaluates (D96), come from a fence only where the site's build allows it (`allow`),
+`autorun`, `wrap`): those whose `content` in `ATTRIBUTES` of `@paidia/core/data` names `upgrade`. A
+`session`, which joins the environment of the site's own cells, and `notes`, which hides
+code a run evaluates, come from a fence only where the site's build allows it (`allow`),
 never from `upgrade()`.
 
 ## What stays in the reader's browser

@@ -189,10 +189,8 @@ describe("the integrity of the files a page pins by hand (D88)", () => {
     for (const file of PINNED) expect(text).toContain(`| \`${file}\` | \`${integrity[file]}\` |`);
   });
 
-  it("is where docs/sites.md sends a site, and the loader names it", () => {
+  it("is of the files that docs/sites.md names", () => {
     const sites = readFileSync(join(import.meta.dirname, "../../docs/sites.md"), "utf8");
-    expect(sites).toContain("release-notes.ts <version> --section --integrity");
-    const loader = readFileSync(join(import.meta.dirname, "../element/loader.ts"), "utf8");
-    expect(loader).not.toContain("as the build prints it");
+    for (const file of PINNED) expect(sites).toContain(`\`${file}\``);
   });
 });

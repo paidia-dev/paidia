@@ -188,7 +188,7 @@ export const TOKENS: Token[] = [
   {
     name: "checked",
     light: `color-mix(in oklab, ${use("green", "light-dark(#23723b, #8bc997)")} ${percent(CHECKED_SHARE)}%, transparent)`,
-    doc: "The code before the step position, checked by a language that checks in steps (D95).",
+    doc: "The code before the step position, checked by a language that checks in steps.",
   },
   {
     name: "highlight-read",

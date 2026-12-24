@@ -88,7 +88,7 @@ modules of the elements a playground loads and their sizes.
 ## A built site's pages
 
 `paidia pages` finishes the playgrounds in the pages that a site generator has just written, with the
-languages' own workers under Node.js (D195). Run it once, after the generator and before you publish:
+languages' own workers under Node.js. Run it once, after the generator and before you publish:
 
 ```sh
 paidia pages <site> <playgrounds>                  # every step
@@ -165,7 +165,7 @@ export default { plugins: [paidia({ dir: "./public-playgrounds" })] };
 
 ## Subpaths outside the semver guarantee
 
-Every export of the npm packages follows semver, except these (D150). Any release may change
+Every export of the npm packages follows semver, except these. Any release may change
 them, a patch too; the API baseline records each as a subpath, with none of its names. Each is a
 tool for a package's own tests, or a name the framework's own packages import. A package of the
 framework that imports one depends on that sibling's exact version (`@paidia/core` and
@@ -182,7 +182,7 @@ packages pin theirs, and `npm-check.ts` fails any other range.
 Within the guarantee, a minor release may add a member to a union or a record (an item kind, a
 trigger, a status, a feature) and change the kernel's policy (`METHOD`'s `limits` and
 `admits`): code that reads one keeps a default branch, and reads a limit at run time. The wire's
-own limits are fixed for its version 1, raised or lowered ([protocol.md](protocol.md#7-versioning), D159).
+own limits are fixed for its version 1, raised or lowered ([protocol.md](protocol.md#7-versioning)).
 
 A language package's own checks use `@paidia/core/conformance`, which the guarantee covers
 ([guide.md](guide.md#a-languages-own-checks)); a test that drives the kernel's engine itself uses

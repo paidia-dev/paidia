@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { cliReference } from "./cli.ts";
 import { anchors, brokenLinks, ELSEWHERE, unknownPaths } from "./doc-paths.ts";
 
 const tracked = ["AGENTS.md", "packages/kernel/admit.ts", "packages/kernel/peer.ts"];
@@ -76,6 +77,32 @@ describe("the links a document makes (docs/plan.md D144)", () => {
       "a_b-c",
       "a_b-c-1",
     ]);
+  });
+});
+
+// What a site's author reads names only what they have (docs/plan.md D217). `elements.md` is printed
+// from packages/element/api.ts and not held to it yet; the rows of accessibility.md that name a
+// test are its proofs; a full address opens anywhere.
+const INSIDE = /\bD\d+\b|\b(?:packages|tests)\/|(?<![\w/.])docs\/[a-z-]+\.md/;
+const inside = (text: string) =>
+  text
+    .replace(/<!--.*?-->|https:\/\/\S+|^\| T\d+ \|.*$/gm, "")
+    .split("\n")
+    .filter((line) => INSIDE.test(line));
+
+describe("texts for people who have no checkout", () => {
+  const read = (path: string) => readFileSync(join(import.meta.dirname, "../..", path), "utf8");
+  const [table] = read("docs/sites.md").split("\n## ", 1);
+  const pages = [...(table as string).matchAll(/^\| \[([a-z-]+\.md)\]/gm)].map(
+    (m) => m[1] as string,
+  );
+
+  test.each(["sites.md", ...pages.filter((page) => page !== "elements.md")])("docs/%s", (page) => {
+    expect(inside(read(`docs/${page}`))).toEqual([]);
+  });
+
+  test("the help of every command", () => {
+    expect(inside(cliReference())).toEqual([]);
   });
 });
 

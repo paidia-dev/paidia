@@ -19,7 +19,7 @@ export const WORKER_WORLD = command({
   summary: "Runs a package's browser worker under Node, on stdin and stdout.",
   args: ["<package-dir> <worker>"],
   details:
-    "The worker's browser variant under Node, JSON-RPC with LSP framing on stdin and stdout: what a\nremote starts for a hosted worker (D71).",
+    "The worker's browser variant under Node, JSON-RPC with LSP framing on stdin and stdout: what a\nremote starts for a hosted worker.",
   options: {},
   async run({ positionals }) {
     const [dir, worker] = target(positionals, "worker world");
@@ -37,7 +37,7 @@ export const WORKER_EXEC = command({
   summary: "Runs the reader's code as native programs, on a remote.",
   args: ["<package-dir> <worker>"],
   details:
-    "A worker that runs the document natively, on a remote (D99): each step is a command run in the\njail's working directory with the document saved as the file `--file` names; its output becomes\nitems. An output whose id is a step's name runs the steps up to that one, any other output runs\nthem all. The worker ends when its standard input does.",
+    "A worker that runs the document natively, on a remote: each step is a command run in the\njail's working directory with the document saved as the file `--file` names; its output becomes\nitems. An output whose id is a step's name runs the steps up to that one, any other output runs\nthem all. The worker ends when its standard input does.",
   options: {
     file: {
       type: "string",
@@ -76,7 +76,7 @@ export const WORKER_LSP = command({
   summary: "Runs a native language server behind the wire, on a remote.",
   args: ["<package-dir> <worker> -- <server command…>"],
   details:
-    "A native language server behind the wire (D99): the host's documents become files in the working\ndirectory and their URIs are rewritten both ways. A request that names a place outside that\ndirectory gets an error, and the server goes on.",
+    "A native language server behind the wire: the host's documents become files in the working\ndirectory and their URIs are rewritten both ways. A request that names a place outside that\ndirectory gets an error, and the server goes on.",
   options: {
     root: {
       type: "string",

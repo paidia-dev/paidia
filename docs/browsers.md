@@ -6,11 +6,10 @@ loses, and what was measured. Every measurement is dated; a claim is as old as i
 
 ## How the host chooses
 
-- **Variants.** A worker lists its variants in order (`docs/protocol.md`); each names the
+- **Variants.** A worker lists its variants in order ([protocol.md](protocol.md)); each names the
   WebAssembly features it needs (`probes`) and what else it needs of the page (`requires`:
   `threads`). The host takes the first variant whose requirements hold and whose probes this
-  browser passes, or the last whose requirements hold when no probes pass (`chooseVariant`,
-  `packages/kernel/engine/placement.ts`; D160). It judges once, at the engine's first start, by
+  browser passes, or the last whose requirements hold when no probes pass. It judges once, at the engine's first start, by
   feature, never by the browser's name. `threads` holds in Chromium, whose
   `Document-Isolation-Policy` isolates the variant's own frame, and in every browser on a page its site
   isolates whole ([hosts.md](hosts.md#threads)); for foreign code and in an inline frame (a CDN page) it never does.
@@ -34,7 +33,7 @@ loses, and what was measured. Every measurement is dated; a claim is as old as i
 ## Measured 2026-12-06
 
 Playwright's builds: Chromium 156.0.8078.4, Firefox 157.0, WebKit 27.2 (Safari's engine), each
-asked on a blank page by `packages/kernel/probes.ts` and the features the host uses. Measured once,
+asked on a blank page for the features the host uses. Measured once,
 by hand: no test asks again, so a later build may differ.
 
 | Feature | Chromium | Firefox | WebKit | If missing |
@@ -46,7 +45,7 @@ by hand: no test asks again, so a later build may differ.
 | `command` events and `commandForElement` (`commandfor`, `command="--run"`) | yes | yes | yes | a site's own button needs a click handler that calls the model |
 | `ElementInternals` states and form association | yes | yes | yes | no `:state()` styling, `<paidia-playground>` is not form-associated |
 | `color-mix()`, `light-dark()` (the default look) | yes | yes | yes | the look falls back to the browser's own colours |
-| Import maps and `import.meta.resolve`, for files from a CDN (`embed.js`, `defineFrom()`; D151). Measured 2026-12-17, same builds, by `tests/embed.spec.ts` ("a CDN that redirects a chunk's script request …", "a page without the import map …") | yes | yes | yes | nothing from the CDN runs, and the loader says why; a page serves the files from its own origin |
+| Import maps and `import.meta.resolve`, for files from a CDN (`embed.js`, `defineFrom()`). Measured 2026-12-17, same builds, by the tests ("a CDN that redirects a chunk's script request …", "a page without the import map …") | yes | yes | yes | nothing from the CDN runs, and the loader says why; a page serves the files from its own origin |
 
 So in these builds no package degrades. Older releases and other builds can; the rows below say
 what the repository knows of them.
@@ -57,7 +56,7 @@ The same builds, on a page of the test server; the second row by hand.
 
 | Feature | Chromium | Firefox | WebKit | If missing |
 |---|---|---|---|---|
-| `hidden="until-found"` and its event `beforematch`: a link to an `id` in a tab that is not shown shows it (`<paidia-tabs>`, D196; `tests/tabs.spec.ts`, "a link to a playground that is not shown …") | yes | yes | yes | the element follows the link itself; the browser's search does not see what the tab holds |
+| `hidden="until-found"` and its event `beforematch`: a link to an `id` in a tab that is not shown shows it (`<paidia-tabs>`) | yes | yes | yes | the element follows the link itself; the browser's search does not see what the tab holds |
 | A link to the text of a page (`#:~:text=`) shows the tab that holds it, when the page opens | yes | no | yes | the page opens on the first tab |
 
 The browser's own search takes the same steps as the link by the HTML Standard; no test can open its box.
@@ -66,10 +65,10 @@ The browser's own search takes the same steps as the link by the HTML Standard; 
 
 | What | Browsers | Effect | Source |
 |---|---|---|---|
-| A module worker started from the frame's `blob:` URL | Chromium does not start it; Firefox and WebKit do | a package's worker is a classic script (`module?` in a variant is for a host that starts one) | `docs/protocol.md` §3 |
-| What a screen reader is told of a new line in an output (measured 2026-12-22) | Chromium tells the whole output again, Firefox the new line, WebKit nothing | long output is hard to follow while it grows | [accessibility.md](accessibility.md#known-limits), D177 |
-| `currentColor` in a `::selection` rule (measured 2026-12-22) | Firefox and WebKit take the selected text's colour, Chromium black, the page's first | the default of `--pg-selection-fg` is `CanvasText`; one of your own must not be a share of `currentColor` | D185, `tests/access.spec.ts` |
-| A box that scrolls and holds nothing to press (measured 2026-12-22) | Chromium and Firefox make it a tab stop, WebKit does not | a table or a graph wider than its output is given `tabindex="0"` while it is | D185 |
+| A module worker started from the frame's `blob:` URL | Chromium does not start it; Firefox and WebKit do | a package's worker is a classic script (`module?` in a variant is for a host that starts one) | [protocol.md](protocol.md) §3 |
+| What a screen reader is told of a new line in an output (measured 2026-12-22) | Chromium tells the whole output again, Firefox the new line, WebKit nothing | long output is hard to follow while it grows | [accessibility.md](accessibility.md#known-limits) |
+| `currentColor` in a `::selection` rule (measured 2026-12-22) | Firefox and WebKit take the selected text's colour, Chromium black, the page's first | the default of `--pg-selection-fg` is `CanvasText`; one of your own must not be a share of `currentColor` |  |
+| A box that scrolls and holds nothing to press (measured 2026-12-22) | Chromium and Firefox make it a tab stop, WebKit does not | a table or a graph wider than its output is given `tabindex="0"` while it is | |
 
 ## Adding a row
 

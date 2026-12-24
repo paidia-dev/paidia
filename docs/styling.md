@@ -104,7 +104,7 @@ information all change; set `--pg-accent` and only the accent does.
 | `--pg-info` | `--pg-blue` |  | Information. |
 | `--pg-linked` | `color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 6%, transparent)` |  | Code linked to a hovered item. |
 | `--pg-pointed` | `color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 8%, transparent)` |  | Code the page's script points at (`mark()`). |
-| `--pg-checked` | `color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 7%, transparent)` |  | The code before the step position, checked by a language that checks in steps (D95). |
+| `--pg-checked` | `color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 7%, transparent)` |  | The code before the step position, checked by a language that checks in steps. |
 | `--pg-highlight-read` | `--pg-accent` |  | The thin ring around other places that read the name at the cursor (the server's document highlights). |
 | `--pg-highlight-write` | `--pg-accent` |  | The thick ring around the places that write the name at the cursor (the server's document highlights). |
 | `--pg-space-1` | `4px` |  | Spacing scale: 4px. |
@@ -175,7 +175,7 @@ information all change; set `--pg-accent` and only the accent does.
 | `--pg-ansi-15` | `#424242` | `#eeeeee` | ANSI colour 15. |
 <!-- tokens:end -->
 
-The table is generated from `packages/core/tokens.ts` and `tokens-marks.ts`. Syntax colours also
+Syntax colours also
 apply to code a page highlighted with `highlight()`: give the wrapper the class `pg-code`.
 
 ## Theme presets
@@ -240,8 +240,7 @@ contrast of the text colours; and writes the CSS. It needs no server and sets no
 attribute. Only Nix builds it (`nix build github:paidia-dev/paidia#theme-builder`); without Nix, `paidia theme` writes the
 same CSS.
 
-The presets are generated from `packages/core/tokens.ts` and `packages/themes/presets.ts`:
-`node packages/themes/generate.ts --write`. Each preset's colours are moved toward its text
+Each preset's colours are moved toward its text
 colour until they reach the target contrast, except `solarized` and `nord`, which are tuned by
 hand: the canonical colour, or the same colour with only its lightness changed to reach 4.5:1.
 
@@ -290,10 +289,10 @@ Custom Elements Manifest (`cssParts`, with `cssProperties` for the tokens). The 
   `running` above an output, `run-time` below it. `display: none` on the first two takes the upper
   line and its place away, on the third the lower.
 
-The notes (`notes`, D96) are no part: they are drawn inside the editor and the static code (but
+The notes (`notes`) are no part: they are drawn inside the editor and the static code (but
 the row of files on `plain` and `none`, above). Their
 tokens restyle them: `--pg-info` the box's left border, `--pg-muted` its text and a file beside
-the code, `--pg-mark` the ground of the noted words. The number of an author's note (D206) is in
+the code, `--pg-mark` the ground of the noted words. The number of an author's note is in
 `--pg-accent` on `--pg-surface`, the other way round while it is open, and its text has the look of the
 editor's tooltips (`--pg-tooltip-*`).
 
@@ -302,7 +301,7 @@ A part can be styled from a state: `paidia-playground:state(running)::part(run) 
 (`paidia-control:state(unavailable) { display: none }`); an empty one keeps the box of the button it
 will draw until its code has loaded, and a button of your own inside it is styled by your page.
 
-**While it fills the window** (`expand` in `toolbar`, D173) the playground is `:state(expanded)`. Its
+**While it fills the window** (`expand` in `toolbar`) the playground is `:state(expanded)`. Its
 `root` is laid out for the window: the code beside the output from 60rem of width, else above it. Its
 box is the window's whatever a rule says of its size, margin or position; any other `::part()` rule
 holds in both places. So a height you give the code in the page would hold in the window too: say
@@ -353,7 +352,7 @@ them.
   `-error`, `-duration`.
 - **States** on the host, for rules of your own: `:state(busy)` while the indicator shows activity,
   `:state(problem)` while it shows a failure (and the existing `loading`, `activating`, `running`,
-  `failed`). `:state(passed)` while an exercise's tests have passed on the code as it is (D193). Color alone does
+  `failed`). `:state(passed)` while an exercise's tests have passed on the code as it is. Color alone does
   not say it to every reader: the verdicts and what a screen reader hears do.
 
 **Buttons have pieces and slots.** Each button (`run`, `stop`, `reset`) has a `<name>-label`
@@ -368,8 +367,7 @@ work in the elements, and a wrapper passes them on (a prop, a snippet or a named
 
 ### Fit the toolbar to a site
 
-Icon-only Run and Reset in the site's colours, with its own indicator
-(`tests/pages/recipe.css`, held working by `tests/indicator.spec.ts`):
+Icon-only Run and Reset in the site's colours, with its own indicator:
 
 ```html
 <paidia-playground language="rust">
@@ -421,7 +419,7 @@ paidia-playground:state(busy)::part(run) {
 ```
 
 Where Run names your site's remote ("Run on *host*"), a press of it agrees only if it shows the host.
-Icon only, or with your own words in its slot, it asks first (docs/sandbox.md, "Running on a remote").
+Icon only, or with your own words in its slot, it asks first ([sandbox.md](sandbox.md), "Running on a remote").
 
 Other fits: your own words in Run (`<span slot="run-label">Go</span>`), no indicator
 (`::part(indicator) { display: none }`; it keeps its box, so nothing shifts), or no size beside Run
@@ -457,7 +455,7 @@ A module is chosen over a static method on the element class: the functions are 
 element, they reach every playground, the editor's roots included, and the same names work in
 every wrapper. The registry is global (`Symbol.for("paidia.styles")`), so a bundle of the npm
 package and the built `define.js` on one page share it, whichever copy's `addStyleSheet()` is
-called (`tests/styles.spec.ts`).
+called.
 
 `addStyleSheet(sheet: CSSStyleSheet | string): () => void` adds the sheet to every playground's
 shadow roots, present and future, the editor's nested root included, and returns a function that
@@ -542,7 +540,7 @@ wrapper) and call `setDefaultStyles(false)`.
 
 ## Responsive
 
-A playground works at every width (docs/plan.md D34). The default toolbar keeps one row in every
+A playground works at every width. The default toolbar keeps one row in every
 language, so the code stays where it is when Stop comes: where the words have too little room, the
 language's name is cut, and goes from the screen with no room for four letters of it; then Run and
 Check drop their size, and last the buttons' labels are cut (a button's name and tooltip keep the
@@ -570,17 +568,17 @@ paidia-playground {
 }
 ```
 
-(`tests/styles.spec.ts` holds this working in Chromium.) The default sets `container-type` only on
+The default sets `container-type` only on
 the toolbar, never on the element or `root`: containment would make a playground in an auto-sized
 flex or grid item collapse.
 
 ## Printing
 
 On paper the default look prints the whole code and the outputs drawn, wrapped, with no toolbar, tabs,
-buttons, input fields, line numbers or empty output (docs/plan.md D170). It uses the light colours: a
+buttons, input fields, line numbers or empty output. It uses the light colours: a
 preset's, or black on white where the look takes the page's text colour. Your own `--pg-fg` and
 `--pg-bg` stay; set light ones in `@media print` if yours are dark. A group in tabs prints each of its
-playgrounds, one below the other under its name (D196). To leave the outputs out, say:
+playgrounds, one below the other under its name. To leave the outputs out, say:
 
 ```css
 @media print {
@@ -593,14 +591,13 @@ playgrounds, one below the other under its name (D196). To leave the outputs out
 ## Strings and languages
 
 Every word the view says (buttons, status lines, tooltips, what a screen reader hears, the
-editor's own phrases) comes from a catalogue of strings (docs/plan.md D81, D103). English is built
+editor's own phrases) comes from a catalogue of strings. English is built
 in. What a program or a compiler prints is not translated. The titles of a language's outputs and options
 are the package's: see [Titles of tabs, options and examples](#titles-of-tabs-options-and-examples).
 
 ### Your own labels
 
-Say only what you change. The rest stays as it is: the shipped translation, or English
-(docs/plan.md D204).
+Say only what you change. The rest stays as it is: the shipped translation, or English.
 
 **One word on the whole page,** in each language you name:
 
@@ -636,7 +633,7 @@ The keys are in [the table below](#the-keys). A few texts name a button, such as
 
 The words on the tabs, the panes, the input fields and in the examples menu are not in the catalogue. The
 language's package names them, in its manifest and in a translation for each language it has one for. A page shows
-the ones in its language (docs/plan.md D205).
+the ones in its language.
 
 **To say another title,** give it in the shape of such a translation, by package and language:
 
@@ -686,7 +683,7 @@ Angola, Mozambique and the other non-Brazilian regions to `pt-PT`, `zh-HK` and `
 their own.
 
 `@paidia/core` ships a catalogue for `en` and for 27 translations, each translated and checked by
-two different agents (docs/plan.md D103): `af`, `ar`, `de`, `el`, `es`, `fa`, `fr`, `hi`, `id`,
+two different agents: `af`, `ar`, `de`, `el`, `es`, `fa`, `fr`, `hi`, `id`,
 `is`, `it`, `ja`, `ko`, `la`, `mn`, `nl`, `pl`, `pt-BR`, `pt-PT`, `ru`, `sv`, `th`, `tr`, `uk`,
 `vi`, `zh-Hans` and `zh-Hant`, as `locales/<tag>.js` (the module `@paidia/core/locales/<tag>`) and
 `locales/<tag>.json`. How a page gets one depends on how it loads the elements:
@@ -720,7 +717,7 @@ All copies of the library on a page share these texts.
 
 ### Words of your own controls
 
-A control, a feature or an item view of your own (docs/elements.md,
+A control, a feature or an item view of your own ([elements.md](elements.md),
 "Extending") says its words through the same translator, in the page's language:
 
 ```js
@@ -786,7 +783,7 @@ text may be, the `{names}` it must keep and the same as Weblate flags; `locales/
 as monolingual gettext (`#.` notes, `#,` flags, plural families as `msgid_plural`), for a tool that
 prefers it. Weblate and similar tools read these (JSON as `i18next v4`, or PO); send a translation
 as a pull request. A locale ships once someone other than its translator, a person or an agent, has
-checked it (docs/plan.md D103). A translation is contributed under MIT OR Apache-2.0, the licence of
+checked it. A translation is contributed under MIT OR Apache-2.0, the licence of
 `locales/`. Check one with `checkCatalogue()` and `catalogueWarnings()` from `@paidia/core/data`: the
 first names an unknown key, placeholders that differ from English's, markup, a text over its limit,
 and a plural family without every category its language uses (those `Intl.PluralRules` gives its
@@ -797,12 +794,10 @@ The types are `Catalogue` (the file's shape: a `Translation` of each `MessageKey
 that implements it whole breaks then: use `MessageOverrides`, a partial of it, as the elements do)
 and `english`, the English texts; `pluralCategories`, the six category names a plural key may end
 in (`zero` to `other`); `checkCatalogue` names those a language needs.
-`node packages/core/locales-gen.ts --write` regenerates the three English files after a key
-changes.
 
 **Pseudo-locales.** `en-XA` (accented letters, about 40 % longer, in brackets) and `ar-XB`
-(English in Arabic letters, right to left, all six Arabic plural categories) are generated by
-`packages/core/testing-locales.ts` and never kept as files. A browser test shows a playground in
+(English in Arabic letters, right to left, all six Arabic plural categories) are made for the
+framework's own tests and ship nowhere. A browser test shows a playground in
 each and fails when a toolbar text is cut off or sticks out, at a wide and a narrow width; it shows
 every shipped catalogue the same at the narrow width, with the stepping and language-server
 buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each row in three browsers.
@@ -956,16 +951,16 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `markInserted` | `inserted` | Said before a line of code that the page marked as inserted (screen readers). |
 | `markDeleted` | `deleted` | Said before a line of code that the page marked as deleted (screen readers). |
 | `markMarked` | `marked` | Said before a line of code that the page marked, with its label after it when it has one (screen readers). |
-| `uses` | `Uses:` | Said before the links to the cells that this one builds on (D92), with its colon. |
-| `fixedBefore` | `Fixed code before yours` | Names the code that the page fixes before the reader's own (D197), which they cannot change (screen readers). |
-| `fixedAfter` | `Fixed code after yours` | Names the code that the page fixes after the reader's own (D197), which they cannot change (screen readers). |
+| `uses` | `Uses:` | Said before the links to the cells that this one builds on, with its colon. |
+| `fixedBefore` | `Fixed code before yours` | Names the code that the page fixes before the reader's own, which they cannot change (screen readers). |
+| `fixedAfter` | `Fixed code after yours` | Names the code that the page fixes after the reader's own, which they cannot change (screen readers). |
 | `keysIndent` | `Tab indents; Escape, then Tab, leaves the editor.` | Instruction read with the code field: the keys that leave it. |
 | `keysIndentVim` | `Tab indents; Escape twice, then Tab, leaves the editor.` | The same while the editor has Vim's keys: the first Escape leaves Vim's insert mode, the second makes Tab leave. |
 | `keysType` | `{mod}+I reads the problem or the type at the cursor.` | Instruction: {mod} is the name of the modifier key. |
 | `keysProblems` | `F8 goes to the next problem, {mod}+Shift+M lists them.` | Instruction: the keys that go to the next problem of the code and list the problems. {mod} is the name of the modifier key; F8 and the letters stay. |
 | `keysSearch` | `{mod}+F searches the code.` | Instruction: the key that opens the search in the code. {mod} is the name of the modifier key. |
 | `keysRun` | `{mod}+Enter runs the code.` | Instruction: {mod} is the name of the modifier key. |
-| `lineNote` | `Line {line}: {text}.` | Read with the code field: a note the page wrote on a line of the code (D96). {line} is the line's number, {text} the note, ending without a full stop. |
+| `lineNote` | `Line {line}: {text}.` | Read with the code field: a note the page wrote on a line of the code. {line} is the line's number, {text} the note, ending without a full stop. |
 | `noteN` | `Note {n}` | Name of the numbered button at the end of a line of code that its author wrote a note on, and of the note it opens; {n} is the number on the button. |
 | `modControl` | `Control` | The Control key's name. |
 | `modCommand` | `Command` | The Command key's name (Apple keyboards). |
@@ -1015,9 +1010,6 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `durationSeconds` | `{s} s` | A time under a minute: {s} seconds. Used when the browser has no `Intl.DurationFormat`. |
 | `durationMinutes` | `{m} min {s} s` | A time from a minute: {m} minutes, {s} seconds. |
 <!-- strings:end -->
-
-The table is generated from `packages/data/messages.ts`
-(`node packages/core/strings-gen.ts --write`).
 
 ## Examples
 

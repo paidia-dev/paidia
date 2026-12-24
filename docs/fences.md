@@ -2,8 +2,7 @@
 
 How a fenced code block says it is a playground, and what a Markdown plugin writes for it. One
 notation serves every pipeline, so a plugin in any language can follow it. The reference
-implementation is `parseFence`, `printFence` and `resolveMarkers` in `@paidia/core/data`
-(`packages/data/fence.ts`). `ATTRIBUTES` of the same entry is the table of
+implementation is `parseFence`, `printFence` and `resolveMarkers` in `@paidia/core/data`. `ATTRIBUTES` of the same entry is the table of
 `<paidia-playground>`'s attributes by name, each with the columns a notation relies on: `type`
 (how its value is read), `values` (the words it takes) and `content` (which notation may set it:
 `fence`, `upgrade`, `static`; a `ContentNotations`): `Attributes` maps each `PlaygroundAttribute`
@@ -27,10 +26,10 @@ closes skips to the next white space. Nothing throws.
 | Word | Meaning |
 |---|---|
 | `playground` | The block becomes a playground. |
-| `readonly`, `precompute`, `autorun`, `wrap` | Flags. `precompute`: outputs are computed when the site builds. `autorun`: the playground runs its own text when it comes near the viewport (docs/sandbox.md, "Autorun"). `wrap`: long lines break instead of scrolling (D170). |
-| `shown` | A flag on a `prelude` or `after` part fence: the part stands unfolded and read-only beside the reader's code, in the page (D197). |
+| `readonly`, `precompute`, `autorun`, `wrap` | Flags. `precompute`: outputs are computed when the site builds. `autorun`: the playground runs its own text when it comes near the viewport ([sandbox.md](sandbox.md), "Autorun"). `wrap`: long lines break instead of scrolling. |
+| `shown` | A flag on a `prelude` or `after` part fence: the part stands unfolded and read-only beside the reader's code, in the page. |
 | `after` | A part fence read only with `shown`: the text a run reads after the reader's code. Without `shown` it is left out with a warning. |
-| `prelude`, `setup`, `tests`, `stdin` | Without `playground`: the block's code goes to the next playground of its language, as a child template, and the block is removed. The element reads each: a `stdin` template is the input field's first text with `inputs`, and otherwise the standard input each run sends (D152). |
+| `prelude`, `setup`, `tests`, `stdin` | Without `playground`: the block's code goes to the next playground of its language, as a child template, and the block is removed. The element reads each: a `stdin` template is the input field's first text with `inputs`, and otherwise the standard input each run sends. |
 | `hint`, `solution` | The same for an exercise's help ("Hints and a solution", below): each `hint` is one of its hints. |
 | `expected` | The same for the text its run must show, which the build checks ("Words for the build", below). |
 | `fails`, `untested`, `states` | With `playground`: the code is meant to fail, is not to be run by the build, or has the states of its proof written into the page ("Words for the build", below). |
@@ -62,9 +61,9 @@ A fence may be written by a stranger, so the plugins pass on very little:
 - `id`, `depends-on`, `argv`, `inputs`, `title`, `label`, `tabs`, `editor`, cleaned (`id` is a plain name;
   `depends-on` and `tabs` are lists of names; `editor` is `none`, `plain`, `basic` or `full`; `inputs`
   is the bare word `inputs` (every field the output declares) or a list of `stdin`, `argv` and
-  `options`, and shows the input fields (D91); text loses control characters). `depends-on`
+  `options`, and shows the input fields; text loses control characters). `depends-on`
   makes a cell build on earlier ones: ` ```python playground id=defs ` and
-  ` ```python playground depends-on=defs ` run the second after the first's document (D92);
+  ` ```python playground depends-on=defs ` run the second after the first's document;
   its `label` is what the "Uses:" link shows;
 - the flags `readonly`, `precompute`, `autorun`, `wrap`, `diff` and `bands`, and `markers` (the plain
   marks, printed back);
@@ -78,7 +77,7 @@ plugin passes that option. `upgrade()` and `data-upgrade` drop them too.
 
 ## Hints and a solution
 
-An exercise's help (D172) stands before its playground, each part a fence in the playground's
+An exercise's help stands before its playground, each part a fence in the playground's
 language:
 
 ````md
@@ -126,7 +125,7 @@ their code ([playgrounds.md](playgrounds.md#exercises)).
 
 The build runs every playground of a site, as a reader's press of Run would, and fails where one ends
 with an error: the step `runs` of `paidia pages` ([building.md](building.md#a-built-sites-pages)), which
-the Astro integration does by itself (D195). A fence says where that is not what you mean:
+the Astro integration does by itself. A fence says where that is not what you mean:
 
 ````md
 ```python playground fails
@@ -168,7 +167,7 @@ print(round(3.14159 * 4, 2))
 
 Code can carry notes: directives written in the language's own line comment (the manifest's
 `editor.comments.line`), here `//`. A directive line is not part of the code. Some are answered by the
-language when the site builds (D96); `@note:` is what you have to say about a line (D206, "Notes in
+language when the site builds; `@note:` is what you have to say about a line ("Notes in
 your own words" below).
 
 ```ts
@@ -194,8 +193,8 @@ const area = pi * 2 ** 2;
 `parseNotation(text, comment)` of `@paidia/core/data` reads it into a `Notation`: the code without
 directive lines (hidden spans kept in it, as offsets), the setup, the text after, the
 `SiblingFile`s, the `NoteRequest`s (each a hover, completions, a highlight or your own note at a line
-and column of the code, or of the text after it) and the expected errors. A directive it cannot follow throws a `NotationError` whose `line` is the line of
-the source: a note with no line above it, past its end or on a hidden line, a span never closed, a path that is not
+and column of the code, or of the text after it) and the expected errors. A directive it cannot follow throws an error whose `name` is `"NotationError"` and whose `line` is the
+line of the source: a note with no line above it, past its end or on a hidden line, a span never closed, a path that is not
 relative, a file named twice, text before the first `@filename`. One text holds at most 16 files,
 256 notes, 64 hidden spans and 64 expected codes. A page carries the notes as a list of `Note`s:
 each a `NoteKind` (hover, completion, highlight, hidden, expect, note), a place in the code and its
@@ -220,10 +219,10 @@ takes a line break beside it) is made whole and shows the span from then on, whe
 a format, a rename or the site made it. In CodeMirror the cursor steps over a hidden span, the
 gutter counts only the lines shown, and the files are folded above the code; on `plain` and
 `none` a row above the code holds a button per file, which shows that file's text, read only, and
-its place is kept from the first paint (D164). The notes follow the
+its place is kept from the first paint. The notes follow the
 reader's edits, and are drawn only for the page's own code: a stored or shared program draws
 none. A hover note is asked of the language server again once it runs and 500 ms after the reader
-stops typing. While the document is foreign (D109), no span is hidden.
+stops typing. While the document is foreign, no span is hidden.
 
 The answers come from the language's own workers, under Node, after the site is built: the step
 `notes` of `paidia pages <site> <playgrounds>` ([building.md](building.md#a-built-sites-pages)), or
@@ -275,7 +274,7 @@ print(area);
 
 ## Tabs
 
-The same example in several languages or versions, one shown at a time (`<paidia-tabs>`, D196):
+The same example in several languages or versions, one shown at a time (`<paidia-tabs>`):
 
 ````md
 ```python playground tab
@@ -312,7 +311,7 @@ an empty line after it, where your Markdown lets HTML through.
 
 ## `allow` and `defaults`
 
-The remark, rehype and markdown-it plugins take two more options (docs/plan.md D124); the Astro
+The remark, rehype and markdown-it plugins take two more options; the Astro
 integration passes neither (its `notes: true` gives `allow: ["notes"]`). Both are the site's build; no fence can set them.
 
 ```ts
@@ -330,8 +329,8 @@ integration passes neither (its `notes: true` gives `allow: ["notes"]`). Both ar
 | `disable` | Turn editor features and server requests off (`semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`). |
 | `start` | Decide when the playground gets ready: `edit` makes the reader's browser download and start the engine on the first edit, `focus` when the editor is focused, `run` (the default) only on Run. |
 | `live` | Name the outputs that run again after every change the reader types; the program itself only after their own press of Run. |
-| `session` | Join the site's session of that name (`session=nb`; letters, digits, `.`, `_` and `-`, up to 64): the playground runs in the environment the site's own playgrounds of that name share, and sees what they defined (D98). |
-| `notes` | Write notes in the code (the flag `notes`, "Notes" above): hide lines of the code a run evaluates, add hidden text after it and files beside it, have the build answer hovers and completions (D96), and put notes in Markdown on lines (D206). |
+| `session` | Join the site's session of that name (`session=nb`; letters, digits, `.`, `_` and `-`, up to 64): the playground runs in the environment the site's own playgrounds of that name share, and sees what they defined. |
+| `notes` | Write notes in the code (the flag `notes`, "Notes" above): hide lines of the code a run evaluates, add hidden text after it and files beside it, have the build answer hovers and completions, and put notes in Markdown on lines. |
 
 - `allow` adds to the default list above; it holds only the seven names of the table. `start` and
   `live` change when a reader's browser downloads an engine and runs code, `session` puts the
@@ -366,7 +365,7 @@ without scripts. With outputs
 computed in advance, `<template data-outputs>` and a `<div slot="output-<id>">` per output follow (`renderStatic`
 in `@paidia/core/static`). For a package that shows a group first, one `<div slot="output-<group>">` with a titled section
 for each of its outputs stands in place of theirs: `precompute` reads the package's manifest, and `renderStatic` takes it from
-its option `declared` (D174).
+its option `declared`.
 
 ## The plugins
 
@@ -378,7 +377,7 @@ its option `declared` (D174).
 | Astro | the integration (`@paidia/astro`); Sätteri and unified both |
 | a Vite site | `@paidia/core/vite`: serves the built directory and copies it into the output |
 | mdBook; Hugo with a render hook | no plugin: `paidia pages <site> <playgrounds>` after the generator writes the same from the fence's words in the HTML: the class of the `<code>` after `language-x`, or `data-meta` ([sites.md](sites.md#with-a-fences-words)) |
-| MkDocs, Sphinx, Jekyll, Quarto | no plugin: they emit `<pre><code class="language-x">`; load the script with `data-upgrade` (`docs/elements.md`) |
+| MkDocs, Sphinx, Jekyll, Quarto | no plugin: they emit `<pre><code class="language-x">`; load the script with `data-upgrade` ([elements.md](elements.md)) |
 
 `dir` is the built playgrounds directory and `base` where the site serves it. The three plugins
 write the same HTML for the same Markdown (a test holds them equal).
@@ -420,7 +419,7 @@ image of pixels (PNG, JPEG, WebP) draws its `alt` as text, or an `<img>` if the 
 `imageUrl(image)` gives a URL: write the image (its `kind`, and `base64`, the file) as a file of the
 site, and return where. `paidia pages` does so, in `paidia-images/` at the site's root. An
 image too large for a playground to draw is its `alt`, with `words.imageTooLarge` under it if you
-give that sentence. The steps of a run (D198) are what the pane draws first: a row that opens the list of the first 100 steps
+give that sentence. The steps of a run are what the pane draws first: a row that opens the list of the first 100 steps
 (a `<details>`, which reads with no script and adds no height while it is closed), the first step with its place
 and title, and `words.traceMore` where the run has more. `words.traceShown` says how many steps the list holds of
 how many there are, as `words.tableRows` does for a table; an image or a formula in a step is its words.
