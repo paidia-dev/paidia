@@ -243,6 +243,8 @@ export async function serveWith(options: RemoteOptions, over: Partial<Constants>
   const refusals = new Refusals();
   const wss = new WebSocketServer({
     noServer: true,
+    // A peer that does not finish the closing handshake is cut off, whoever began it.
+    ...{ closeTimeout: CLOSE_MS },
     maxPayload: constants.upBytes,
     perMessageDeflate: false,
     // The newest version both sides know.
@@ -344,6 +346,9 @@ export async function serveWith(options: RemoteOptions, over: Partial<Constants>
     },
   };
 }
+
+/** How long a peer may take to answer a close, or to end the connection once it asked for one. */
+const CLOSE_MS = 3000;
 
 /** `limits` checked, as the settings file's are; a fault names the key. */
 function readLimitSettings(limits: LimitSettings | undefined): LimitSettings {

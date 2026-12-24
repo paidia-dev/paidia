@@ -2,11 +2,11 @@
 /** `paidia-remote`, as a terminal runs it: its options, a remote's whole life in its log, and the commands that control it. */
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, writeFile } from "node:fs/promises";
 import { type AddressInfo, createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import WebSocket from "ws";
 import {
   type RemoteWorker,
@@ -30,9 +30,16 @@ async function call(...argv: string[]) {
 
 const temporary = (name: string) => mkdtemp(join(tmpdir(), `${name}-`));
 
+/** A program that keeps a connection to a port while it lives: the system closes that when it ends, and no sooner. */
+const holds = (port: number) =>
+  `require("node:net").connect(${port}, "127.0.0.1").on("error", () => {}); setTimeout(() => process.exit(), 30000)`;
+
+const NATIVE = join(import.meta.dirname, "../build/native-cli.ts");
+
 /**
  * A directory with one engine, `toy`: `idle` runs until it is ended, `crash` ends at once, and
- * `held`, given a port, keeps a connection to it while it lives, half a minute at most.
+ * `exec` (`paidia worker exec`) runs a program which, given a port, keeps a connection to it while
+ * it lives, half a minute at most.
  */
 async function toy(port = 0): Promise<{ engines: string; build: string }> {
   const script = (code: string): RemoteWorker => ({
@@ -42,9 +49,13 @@ async function toy(port = 0): Promise<{ engines: string; build: string }> {
   const workers = {
     idle: script('process.stderr.write("a reader said this"); setInterval(() => {}, 1000)'),
     crash: script('process.stderr.write("no such library"); process.exitCode = 1'),
-    held: script(
-      `require("node:net").connect(${port}, "127.0.0.1").on("error", () => {}); setTimeout(() => process.exit(), 30000)`,
-    ),
+    exec: {
+      command: [
+        ...[process.execPath, NATIVE, "worker", "exec", "{engine}", "exec", "--file", "main.txt"],
+        ...["--step", `run=${JSON.stringify([process.execPath, "-e", holds(port)])}`],
+      ],
+      closure: [],
+    },
   };
   const manifest = JSON.stringify({
     manifest: 1,
@@ -60,7 +71,7 @@ async function toy(port = 0): Promise<{ engines: string; build: string }> {
     workers: await Promise.all(
       Object.entries(workers).map(async ([id, entry]) => ({
         id,
-        serves: id === "idle" ? ["outputs"] : [],
+        serves: id === "exec" ? ["outputs"] : [],
         variants: [],
         remote: { build: await workerBuild(entry) },
       })),
@@ -343,10 +354,7 @@ describe("beside a site", () => {
 });
 
 describe("the program", () => {
-  /**
-   * Starts `cli.ts` with a session whose engine holds a connection to this test while it lives:
-   * the system closes that when the engine's process ends, and no sooner.
-   */
+  /** Starts `cli.ts` with a session whose reader's program runs, and holds a connection to this test. */
   async function program(...options: string[]) {
     const lifeline = createServer().listen(0, "127.0.0.1");
     await once(lifeline, "listening");
@@ -360,9 +368,13 @@ describe("the program", () => {
     const { engines, build } = await toy((lifeline.address() as AddressInfo).port);
     const fixed = ["--jail", "unsafe-process", "--listen", "127.0.0.1:0"];
     const args = [engines, ...fixed, "--origin", "https://example.org", ...options];
+    // The engines' folders are made in its own directory for them.
+    const folders = await temporary("folders");
     const child = spawn(process.execPath, [join(import.meta.dirname, "cli.ts"), ...args], {
       stdio: ["pipe", "pipe", "pipe"],
+      env: { ...process.env, TMPDIR: folders },
     });
+    onTestFinished(() => void child.kill("SIGKILL"));
     const exit = once(child, "exit") as Promise<[number | null, string | null]>;
     let said = "";
     child.stdout.on("data", (chunk) => (said += chunk));
@@ -371,13 +383,20 @@ describe("the program", () => {
     const connect = async () =>
       session(url as string, {
         build,
-        worker: "held",
+        worker: "exec",
         ticket: await signRemoteTicket(Buffer.from(hex as string, "hex"), {
           ttlSeconds: 60,
           audience: url as string,
         }),
       });
-    expect((await connect()).readyState).toBe(WebSocket.OPEN);
+    const page = await connect();
+    const textDocument = { uri: "playground:///t/main.txt", languageId: "toy" };
+    for (const [method, params, id] of [
+      ["initialize", {}, 1],
+      ["textDocument/didOpen", { textDocument: { ...textDocument, version: 1, text: "" } }],
+      ["playground/produce", { output: "run", trigger: "run", textDocument }, 2],
+    ])
+      page.send(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
     await engine;
     /** Resolves once the remote lets its sessions finish: it then says so to whoever asks. */
     const stopping = () =>
@@ -388,17 +407,44 @@ describe("the program", () => {
           { timeout: 5000 },
         )
         .toMatchObject({ maintenance: true });
-    return { child, exit, engineGone, connect, stopping, close: () => lifeline.close() };
+    /** Resolves once the reader's program is gone, and the folder that its engine had. */
+    const nothingLeft = async () => {
+      await engineGone;
+      await expect.poll(() => readdir(folders), { timeout: 5000 }).toEqual([]);
+      lifeline.close();
+    };
+    return { child, exit, page, connect, stopping, nothingLeft };
   }
 
-  it("asked twice to stop, ends its sessions at once: no engine outlives it", async () => {
+  it("asked to stop, ends the sessions that do not finish: nothing outlives it", async () => {
+    const remote = await program("--stop-seconds", "1");
+    // A page that left without a word more does not hold up the end.
+    (remote.page as unknown as { _socket: Socket })._socket.pause();
+    remote.page.close();
+    remote.child.kill("SIGINT");
+    const asked = Date.now();
+    expect(await remote.exit).toEqual([0, null]);
+    expect(Date.now() - asked).toBeLessThan(10_000);
+    await remote.nothingLeft();
+  }, 20_000);
+
+  it("asked twice, ends them at once", async () => {
     const remote = await program("--stop-seconds", "60");
     remote.child.kill("SIGINT");
     await remote.stopping();
     remote.child.kill("SIGINT");
     expect(await remote.exit).toEqual([0, null]);
-    await remote.engineGone;
-    remote.close();
+    await remote.nothingLeft();
+  }, 20_000);
+
+  it("ends what a session started when its page leaves, and goes on", async () => {
+    const remote = await program();
+    remote.page.close();
+    await remote.nothingLeft();
+    expect((await remote.connect()).readyState).toBe(WebSocket.OPEN);
+    remote.child.kill("SIGINT");
+    remote.child.kill("SIGINT");
+    await remote.exit;
   }, 20_000);
 
   it("ends its sessions and their engines also when nobody reads its log any more", async () => {
@@ -411,7 +457,6 @@ describe("the program", () => {
     // A connection it turns away now is a line of the log, which fails to be written.
     await remote.connect();
     expect(await remote.exit).toEqual([0, null]);
-    await remote.engineGone;
-    remote.close();
+    await remote.nothingLeft();
   }, 20_000);
 });

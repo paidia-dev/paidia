@@ -70,8 +70,9 @@ that program does. Its welcome states no `memoryMiB` or `cpuSeconds`, as nothing
 With the jail (below), leave the option out.
 
 Ctrl-C stops it once the sessions have finished, or after `stopSeconds`; a second Ctrl-C ends
-them at once. Its engines end with it, unless it is killed with a signal it cannot answer
-(`kill -9`): then one that is busy runs on, with your rights.
+them at once. What its engines started ends with their session, and with the remote. Only a jail
+holds the rest: a program that leaves its session on purpose (`setsid`) runs on, and so does a busy
+engine whose remote was killed with a signal it cannot answer (`kill -9`), each with your rights.
 
 ## Requirements
 
@@ -381,7 +382,9 @@ Nothing changes for the operator but what the closure holds, and what to expect 
   an entry's `limits` ask for what it needs (the operator's caps still win), `startMs` gives a cold
   start its own patience.
 - **Native code is why the jail matters.** Never run an engine without it: `--jail
-  unsafe-process` stays loopback-only, behind a ticket secret and a `Host` check, for tests.
+  unsafe-process` stays loopback-only, behind a ticket secret and a `Host` check, for tests. There a
+  worker is asked to end (SIGTERM) and killed with its process group a second later: one that starts
+  programs in groups of their own ends them itself, as `paidia worker exec` does.
 
 ## The proxy
 

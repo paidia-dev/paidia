@@ -165,8 +165,6 @@ export function sessionClass(remote: SessionContext): SessionClass {
         this.#closeCode = code;
         this.#closeReason = word === "" ? "" : closeReason(word, retrySeconds);
         this.ws.close(code, this.#closeReason);
-        // A peer that never answers the close handshake is cut off.
-        setTimeout(() => this.ws.terminate(), 3000).unref();
       }
       void this.#end();
     }

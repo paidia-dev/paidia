@@ -174,7 +174,7 @@ const MAIN = command({
     "stop-on-stdin-close": {
       type: "boolean",
       description:
-        "Stop when the standard input closes, as at SIGTERM: for a program that starts the remote and must not leave it or its engines running, however it ends itself.",
+        "Stop when the standard input closes, as at SIGTERM: for a program that starts the remote and must not leave it or its engines running, however it ends itself. What an engine leaves outside its own session (`setsid`), only a jail ends.",
     },
     ...SETTING_OPTIONS,
   } as {

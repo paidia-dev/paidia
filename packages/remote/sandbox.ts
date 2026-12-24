@@ -7,7 +7,9 @@
  * (docs/plan.md D71).
  */
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { once } from "node:events";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Readable, Writable } from "node:stream";
@@ -55,7 +57,10 @@ export interface Jail {
   usage(): Promise<{ cpuMs: number; memoryBytes: number }>;
   /** Whether a task of the jail runs or waits for a CPU now; a sandbox that cannot say leaves it out. */
   runnable?(): Promise<boolean>;
-  /** Ends the process and everything it started; resolves when it is gone. */
+  /**
+   * Ends the process and everything it started, and resolves when that is gone. A sandbox that
+   * holds nothing says what it cannot end.
+   */
   kill(): Promise<void>;
 }
 
@@ -75,30 +80,70 @@ export interface Sandbox {
   spawn(spec: JailSpec, limits: JailLimits): Promise<Jail>;
 }
 
-/** The process groups of the plain processes that run. */
-const groups = new Set<number>();
-let ending = false;
+/** How long a plain process has to end what it started, once asked, before it is killed. */
+const END_MS = 1000;
+const POLL_MS = 10;
 
-/**
- * Counts a plain process's group among those that end with this process: at its `exit`, which
- * comes however it ends by itself, an error nobody caught included. Nothing else ends them, since
- * each is a group of its own. Returns what takes the group off the list.
- */
-function endWithThisProcess(group: number): () => void {
-  if (!ending) {
-    ending = true;
-    process.on("exit", () => {
-      for (const each of groups) endGroup(each);
-    });
-  }
-  groups.add(group);
-  return () => groups.delete(group);
+/** A plain process that runs: its directory, and its process group, which bears its number. */
+interface Plain {
+  work: string;
+  /** Undefined before it runs, and once it has ended: the system may give the number to another. */
+  group: number | undefined;
 }
 
-/** Ends a process and everything it started. */
-function endGroup(group: number): void {
+/** The plain processes that run. */
+const plain = new Set<Plain>();
+let hooked = false;
+
+/**
+ * Counts a plain process among those that end with this process: at its `exit`, which comes
+ * however it ends by itself, an error nobody caught included. Nothing else ends them, since each
+ * is a group of its own.
+ */
+function endWithThisProcess(one: Plain): void {
+  if (!hooked) {
+    hooked = true;
+    process.on("exit", endPlain);
+  }
+  plain.add(one);
+}
+
+/** Ends every plain process, and returns when that is done: an `exit` waits for nothing. */
+function endPlain(): void {
+  const all = [...plain];
+  for (const { group } of all) signalGroup(group, "SIGTERM");
+  const pause = new Int32Array(new SharedArrayBuffer(4));
+  const until = Date.now() + END_MS;
+  while (all.some(({ group }) => runs(group)) && Date.now() < until)
+    Atomics.wait(pause, 0, 0, POLL_MS);
+  for (const { group, work } of all) {
+    signalGroup(group, "SIGKILL");
+    try {
+      rmSync(work, { recursive: true, force: true, maxRetries: 3 });
+    } catch {
+      // What a process that left its session still writes there stays.
+    }
+  }
+}
+
+/** Whether a process of this one still runs; one that has ended keeps its number until it is waited for. */
+function runs(pid: number | undefined): boolean {
+  if (pid === undefined) return false;
+  // Where nothing says so, it has its time.
+  if (process.platform !== "linux") return true;
   try {
-    process.kill(-group, "SIGKILL");
+    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+    return !/^[ZX]/.test(stat.slice(stat.lastIndexOf(")") + 2));
+  } catch {
+    return false;
+  }
+}
+
+/** Sends a signal to a process and to what it started in its own group. */
+function signalGroup(group: number | undefined, signal: NodeJS.Signals): void {
+  if (group === undefined) return;
+  try {
+    process.kill(-group, signal);
   } catch {
     // already gone
   }
@@ -110,7 +155,12 @@ function endGroup(group: number): void {
  * the worker runs, as the user that runs the supervisor, with the network:
  * never for a public listener. The supervisor refuses it beyond loopback,
  * without a ticket secret, and for a `Host` that is not a loopback name.
- * None outlives the supervisor, unless that is killed with a signal it cannot answer.
+ *
+ * It is asked to end first (SIGTERM), so that a worker which starts programs in groups of their
+ * own (`paidia worker exec`) ends those, and killed with its group a second later. So nothing
+ * outlives its session or the supervisor, but for what leaves the worker's session on purpose
+ * (`setsid`) and what the worker does not end itself: only a jail holds that. Nor does it end
+ * where the supervisor is killed with a signal it cannot answer.
  */
 export function unsafeProcess(): Sandbox {
   return {
@@ -119,9 +169,14 @@ export function unsafeProcess(): Sandbox {
     async spawn(spec) {
       const [file, ...args] = spec.command;
       if (file === undefined) throw new Error("the worker has no command");
-      const work = await mkdtemp(join(tmpdir(), "paidia-jail-"));
+      const one: Plain = { work: mkdtempSync(join(tmpdir(), "paidia-jail-")), group: undefined };
+      endWithThisProcess(one);
+      const { work } = one;
+      const cleared = async () => {
+        await rm(work, { recursive: true, force: true, maxRetries: 3 }).catch(() => {});
+        plain.delete(one);
+      };
       let child: ChildProcess;
-      let group: number;
       try {
         child = spawn(file, args, {
           cwd: work,
@@ -129,28 +184,27 @@ export function unsafeProcess(): Sandbox {
           detached: true,
           stdio: ["pipe", "pipe", "pipe"],
         });
-        group = await new Promise<number>((resolve, reject) => {
-          child.once("spawn", () => {
-            // Never 0: as a group that is this process's own.
-            if (child.pid) resolve(child.pid);
-            else reject(new Error("the worker has no process number"));
-          });
-          child.once("error", reject);
-        });
+        // Never 0: as a group that is this process's own.
+        one.group = child.pid || undefined;
+        await once(child, "spawn");
       } catch (error) {
-        await rm(work, { recursive: true, force: true });
+        await cleared();
         throw error;
       }
-      const forget = endWithThisProcess(group);
-      const exited = new Promise<JailExit>((resolve) => {
-        child.once("close", (code, signal) => {
-          forget();
-          resolve({ code, signal });
+      const ended = new Promise<void>((resolve) => {
+        child.once("exit", () => {
+          // What is left of the group goes with it, now: the number may soon be another's.
+          signalGroup(one.group, "SIGKILL");
+          one.group = undefined;
+          resolve();
         });
+      });
+      const exited = new Promise<JailExit>((resolve) => {
+        child.once("close", (code, signal) => resolve({ code, signal }));
       });
       // A broken pipe is the process ending; `exited` says so.
       child.stdin?.on("error", () => {});
-      const gone = exited.then(() => rm(work, { recursive: true, force: true }));
+      const gone = ended.then(cleared);
       return {
         stdin: child.stdin as Writable,
         stdout: child.stdout as Readable,
@@ -158,8 +212,13 @@ export function unsafeProcess(): Sandbox {
         exited,
         usage: async () => ({ cpuMs: 0, memoryBytes: 0 }),
         kill: async () => {
-          endGroup(group);
+          signalGroup(one.group, "SIGTERM");
+          const late = setTimeout(() => signalGroup(one.group, "SIGKILL"), END_MS);
           await gone;
+          clearTimeout(late);
+          // Nobody reads on, and a process that left the group may hold the pipes open.
+          child.stdout?.destroy();
+          child.stderr?.destroy();
         },
       };
     },

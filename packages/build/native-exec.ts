@@ -176,6 +176,8 @@ function run(
     onOutput(stream: "stdout" | "stderr", text: string): boolean;
   },
 ): Promise<Finished> {
+  // An abort that came before says nothing more: the program would run on.
+  if (options.signal.aborted) return Promise.resolve({ code: null, signal: "SIGKILL" });
   return new Promise((resolveRun, reject) => {
     const [file, ...args] = argv as [string, ...string[]];
     const child = spawn(file, args, {
@@ -333,9 +335,10 @@ export async function execServer(
 }
 
 /**
- * Runs the worker on `endpoint` (the process's stdio unless given) until `input` ends: the host
- * closes it when it is done, and every step still running ends with it. The exit status: 0, or 2
- * when the package has no such worker.
+ * Runs the worker on `endpoint` (the process's stdio unless given) until `input` ends, or SIGTERM
+ * comes: the host closes it when it is done, or asks. Every step still running ends with it: each
+ * is a process group of its own, which nothing else would end outside a jail. The exit status: 0,
+ * or 2 when the package has no such worker.
  */
 export async function runExec(
   dir: string,
@@ -352,9 +355,11 @@ export async function runExec(
     return 2;
   }
   return new Promise<number>((done) => {
-    input.once("end", () => {
+    const end = () => {
       ended.abort();
       done(0);
-    });
+    };
+    input.once("end", end);
+    process.once("SIGTERM", end);
   });
 }
