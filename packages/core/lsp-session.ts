@@ -375,7 +375,10 @@ export class LspSession {
   #opened = false;
   /** Whether the server's Markdown is text: a foreign package, or a foreign document (D115). The model sets it. */
   foreignMarkup: () => boolean = () => false;
-  /** One step of indentation, two spaces by default: a tab of a completion's further lines. The model sets it. */
+  /**
+   * One step of indentation, two spaces by default: a tab of a completion's further lines, and what a
+   * formatter is told. The model sets it.
+   */
   indentUnit: string | undefined;
   /**
    * How many characters at the end of the text as last given the editor does not show: the hidden
@@ -859,7 +862,12 @@ export class LspSession {
     this.flush();
     const version = this.#version;
     const caps = this.capabilities;
-    const options = { tabSize: 2, insertSpaces: true };
+    const unit = this.indentUnit ?? "  ";
+    // A tab is as wide as CodeMirror and the static code draw it.
+    const options =
+      unit === "\t"
+        ? { tabSize: 4, insertSpaces: false }
+        : { tabSize: unit.length, insertSpaces: true };
     const raw = range
       ? await this.#ask(METHOD.rangeFormatting, { range, options }, caps.rangeFormat)
       : await this.#ask(METHOD.formatting, { options }, caps.format);

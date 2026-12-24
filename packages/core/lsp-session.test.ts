@@ -365,10 +365,10 @@ describe("the session's queries, with a server written for the test", () => {
   });
 
   it("asks for a range's formatting when given one, and renames with a workspace edit for this document", async () => {
-    const seen: string[] = [];
+    const seen: unknown[] = [];
     const session = await open({
-      "textDocument/rangeFormatting": () => {
-        seen.push("range");
+      "textDocument/rangeFormatting": ({ options }) => {
+        seen.push(options);
         return [];
       },
       "textDocument/rename": () => ({
@@ -377,8 +377,16 @@ describe("the session's queries, with a server written for the test", () => {
         ],
       }),
     });
-    await session.format({ start: { line: 0, character: 0 }, end: { line: 0, character: 3 } });
-    expect(seen).toEqual(["range"]);
+    // One step as the manifest writes it (`editor.indentUnit`).
+    for (const unit of [undefined, "\t", "    "]) {
+      session.indentUnit = unit;
+      await session.format({ start: { line: 0, character: 0 }, end: { line: 0, character: 3 } });
+    }
+    expect(seen).toEqual([
+      { tabSize: 2, insertSpaces: true },
+      { tabSize: 4, insertSpaces: false },
+      { tabSize: 4, insertSpaces: true },
+    ]);
     const renamed = await session.rename({ line: 0, character: 4 }, "y");
     expect(renamed && session.editsFor(renamed.edit)).toEqual([
       { range: range(4, 5), newText: "y" },
