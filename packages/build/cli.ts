@@ -781,6 +781,18 @@ const PAGES = command({
       description:
         'Join neighbouring playgrounds whose fences have the word `tab` into one group with a tab for each. <label> says what the reader chooses, such as `Language`, and a choice holds in every group of the site that has the tab (https://github.com/paidia-dev/paidia/blob/main/docs/fences.md, "Tabs").',
     },
+    mistakes: {
+      type: "string",
+      choices: ["warn", "error", "off"],
+      description:
+        'What to do where a fence that `fences` reads says something that nothing takes: say it (default), fail the command, or nothing (https://github.com/paidia-dev/paidia/blob/main/docs/fences.md, "Mistakes").',
+    },
+    "other-words": {
+      type: "string",
+      multiple: true,
+      value: "<word>",
+      description: "A word that another tool of the site reads from a fence, which is no mistake.",
+    },
     ...REMOTE_OPTIONS,
     remote: {
       ...REMOTE_OPTIONS.remote,
@@ -817,6 +829,7 @@ const PAGES = command({
       throw new UsageError("pages needs a site and a playgrounds directory");
     const timeoutMs = milliseconds("timeout-ms", values["timeout-ms"]);
     const groups = values["tab-groups"];
+    const otherWords = values["other-words"];
     const diagnosticsMs = milliseconds("diagnostics-ms", values["diagnostics-ms"]);
     const { buildPages, PAGES_STEPS } = await import("./pages.ts");
     const { only, allow } = values;
@@ -834,6 +847,8 @@ const PAGES = command({
           ...(values.base === undefined ? {} : { base: values.base }),
           ...(allow === undefined ? {} : { allow }),
           ...(groups === undefined ? {} : { tabGroups: { label: groups, sync: groups } }),
+          ...(values.mistakes === undefined ? {} : { mistakes: values.mistakes }),
+          ...(otherWords === undefined ? {} : { otherWords }),
         },
         ...(timeoutMs === undefined ? {} : { timeoutMs }),
         ...(diagnosticsMs === undefined ? {} : { diagnosticsMs }),

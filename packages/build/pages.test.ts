@@ -137,10 +137,11 @@ describe("the pages of a built site (D195)", () => {
     const options = ["--base", "/x/", "--allow", "toolbar", "--tab-groups", "Version"];
     const exit = await run(["pages", site, playgrounds, ...options], io);
     const at = `${join(site, "book.html")}: `;
+    const nope = `${at}the playgrounds have no language "nope", so this fence`;
     expect(lines).toEqual([
+      `${nope} is left out: \`\`\`nope solution`,
+      `${nope} stays a code block: \`\`\`nope playground`,
       `${at}no echo playground comes after these fences, which are left out: tests`,
-      `${at}the playgrounds have no language "nope", whose hint or solution is left out`,
-      "1 playground is left out: the playgrounds have no package for nope",
       "3 pages written: 5 code blocks made a playground, notes answered in 0 playgrounds, outputs in 0 playgrounds, 5 playgrounds run",
     ]);
     expect(exit).toBe(0);
@@ -154,6 +155,16 @@ describe("the pages of a built site (D195)", () => {
       "hugo.html": `<head><script type="module" src="/x/element/define.js"></script></head>${plain}<div><paidia-playground language="echo" base="/x/" id="h" title="T">${code}</paidia-playground></div>`,
       "tabs.html": `\n<script type="module" src="/x/element/define.js"></script>\n${tabs}<p>or</p>${tab("", "c")}`,
     });
+    // The block of the unknown language is there still: the site says what a mistake comes to.
+    for (const [mistakes, code] of [
+      ["error", 1],
+      ["off", 0],
+    ] as const) {
+      lines.length = 0;
+      const fences = ["--only", "fences", "--mistakes", mistakes];
+      expect(await run(["pages", site, playgrounds, ...fences], io)).toBe(code);
+      expect(lines.join("\n").includes('no language "nope"'), mistakes).toBe(code === 1);
+    }
   }, 30_000);
 
   it("run every playground as a reader would, and the build's words do not reach the page", async () => {

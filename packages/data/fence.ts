@@ -121,11 +121,14 @@ function unquote(raw: string): string {
 interface Group {
   end: number;
   markers: Marker[];
+  /** Whether a part of it is no range: a line 0. */
+  refused?: boolean;
 }
 
 /** The line ranges of a `{…}` group opened at `from`: `3`, `5-7`, `"label":6-10`, separated by commas. */
 function readGroup(text: string, from: number, type: "ins" | "del" | undefined): Group | undefined {
   const markers: Marker[] = [];
+  let refused = false;
   let i = from + 1;
   const space = () => {
     while (i < text.length && /\s/.test(text[i] as string)) i++;
@@ -155,13 +158,13 @@ function readGroup(text: string, from: number, type: "ins" | "del" | undefined):
         ...(type ? { type } : {}),
         ...(label === undefined || label === "" ? {} : { label: label.slice(0, 100) }),
       });
-    }
+    } else refused = true;
     space();
     if (text[i] === ",") {
       i++;
       continue;
     }
-    if (text[i] === "}") return { end: i + 1, markers };
+    if (text[i] === "}") return { end: i + 1, markers, refused };
     return undefined;
   }
 }
@@ -194,12 +197,9 @@ function readMarker(
   from: number,
   type: "ins" | "del" | undefined,
   regex: boolean,
-): { end: number; markers: Marker[] } | undefined {
+): Group | undefined {
   const c = text[from];
-  if (c === "{") {
-    const group = readGroup(text, from, type);
-    return group && { end: group.end, markers: group.markers };
-  }
+  if (c === "{") return readGroup(text, from, type);
   if (c === '"' || c === "'") {
     const end = endOfQuoted(text, from);
     if (end < 0) return undefined;
@@ -231,6 +231,15 @@ function endOfWord(text: string, from: number): number {
  * `/regex/` markers (the page author's own; never from Markdown).
  */
 export function parseFence(meta: string, options: { regex?: boolean } = {}): Fence {
+  return readFence(meta, options);
+}
+
+/** `parseFence`, telling `skipped` each piece of the meta that it does not take, as written. */
+export function readFence(
+  meta: string,
+  options: { regex?: boolean },
+  skipped: (piece: string) => void = () => {},
+): Fence {
   const text = meta.slice(0, FENCE_LIMITS.meta);
   const regex = options.regex === true;
   const fence: Fence = {
@@ -259,6 +268,7 @@ export function parseFence(meta: string, options: { regex?: boolean } = {}): Fen
     const valueAt = i + (typed ? typed[0].length : 0);
     const marker = readMarker(text, valueAt, type, regex);
     if (marker) {
+      if (marker.markers.length === 0 || marker.refused) skipped(text.slice(i, marker.end));
       for (const m of marker.markers)
         if (fence.markers.length < FENCE_LIMITS.markers) fence.markers.push(m);
       i = marker.end;
@@ -275,7 +285,9 @@ export function parseFence(meta: string, options: { regex?: boolean } = {}): Fen
       if (quote === '"' || quote === "'") {
         end = endOfQuoted(text, at);
         if (end < 0) {
-          i = endOfWord(text, i);
+          const next = endOfWord(text, i);
+          skipped(text.slice(i, next));
+          i = next;
           continue;
         }
         value = unquote(text.slice(at, end));
@@ -283,6 +295,7 @@ export function parseFence(meta: string, options: { regex?: boolean } = {}): Fen
         end = endOfWord(text, at);
         value = text.slice(at, end);
       }
+      if (Object.hasOwn(fence.attributes, name)) skipped(`${name}=${fence.attributes[name]}`);
       if (
         Object.keys(fence.attributes).length < FENCE_LIMITS.attributes ||
         Object.hasOwn(fence.attributes, name)
@@ -294,7 +307,10 @@ export function parseFence(meta: string, options: { regex?: boolean } = {}): Fen
     const end = endOfWord(text, i);
     const word = text.slice(i, end);
     i = end;
-    if (typed || !WORD.test(word)) continue;
+    if (typed || !WORD.test(word)) {
+      skipped(word);
+      continue;
+    }
     if (word === "playground") fence.playground = true;
     else if (word === "readonly") fence.readonly = true;
     else if (word === "autorun") fence.autorun = true;
@@ -305,6 +321,7 @@ export function parseFence(meta: string, options: { regex?: boolean } = {}): Fen
     else if (word === "notes") fence.notes = true;
     else if (word === "inputs") fence.attributes["inputs"] ??= "";
     else if ((FENCE_ROLES as readonly string[]).includes(word)) {
+      if (fence.role !== undefined && fence.role !== word) skipped(word);
       fence.role ??= word as FenceRole;
     } else if (!fence.flags.includes(word) && fence.flags.length < FENCE_LIMITS.flags)
       fence.flags.push(word);

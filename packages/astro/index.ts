@@ -50,6 +50,10 @@
  *   before a handler of `astro:server:setup` sees it, so that one reads the address as it was asked. A
  *   preview runs no hook and leaves out the site's Vite plugins, but keeps its Vite options: the directory
  *   is an entry of `preview.proxy` that answers by itself (Vite 6.1 and later).
+ * - Astro keeps what it rendered of a content collection, and renders all of it again once its
+ *   configuration, written as JSON, is another. So the plugin stands there with its options and the hash
+ *   of the directory's index: a site that sets `mistakes: "error"`, or whose playgrounds have
+ *   one more language, gets no page from before.
  * - Astro's own `base` (a site served at /sub/) prefixes the URLs only: the
  *   pages load /sub/paidia/…, the copy goes to <output>/paidia/. The
  *   directory has no base of its own, so its rules name the full URL.
@@ -60,6 +64,7 @@
  * hooks' parameters are loose enough that Astro's own contexts fit them
  * (`astro check` over tests/consumer, in `checks.consumer`).
  */
+import { createHash } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -133,6 +138,13 @@ export interface Options {
    * `true`, or the `label` and the `sync` of the site's groups (docs/fences.md "Tabs"). Default false.
    */
   tabGroups?: boolean | FenceTabs;
+  /**
+   * Where a fence says something that nothing takes: say it with its file (`"warn"`, the default), fail
+   * the build (`"error"`), or nothing (`"off"`; docs/fences.md "Mistakes").
+   */
+  mistakes?: "warn" | "error" | "off";
+  /** The words and names that other tools of the site read from a fence, such as `showLineNumbers`. */
+  otherWords?: readonly string[];
   /**
    * The inline scripts of the site's pages that Astro's CSP does not hash, such as the hydration
    * script of `@astrojs/solid-js`: each the script's text (what is between its tags), or its
@@ -252,18 +264,24 @@ export default function paidia(options: Options) {
           ...(options.script === false ? { script: false } : {}),
           ...(options.notes === true ? { allow: ["notes" as const] } : {}),
           ...(options.tabGroups === undefined ? {} : { tabGroups: options.tabGroups }),
+          ...(options.mistakes === undefined ? {} : { mistakes: options.mistakes }),
+          ...(options.otherWords === undefined ? {} : { otherWords: options.otherWords }),
         };
+        const index = createHash("sha256").update(readFileSync(join(options.dir, "index.json")));
+        const rendered = { ...plugin, index: index.digest("hex") };
         const processor = config.markdown?.processor;
         const mdast = processor?.options?.mdastPlugins;
         const remark = processor?.options?.remarkPlugins;
         // Each processor's options are its own, for integrations to extend.
         if (processor?.name === "satteri" && Array.isArray(mdast))
-          (mdast as unknown[]).push(satteriPlaygrounds(plugin));
+          (mdast as unknown[]).push(
+            Object.assign(satteriPlaygrounds(plugin), { toJSON: () => rendered }),
+          );
         else if (processor?.name === "unified" && Array.isArray(remark))
-          (remark as unknown[]).push([remarkPlaygrounds, plugin]);
+          (remark as unknown[]).push([remarkPlaygrounds, rendered]);
         else
           updateConfig({
-            markdown: { remarkPlugins: [[remarkPlaygrounds, plugin]] },
+            markdown: { remarkPlugins: [[remarkPlaygrounds, rendered]] },
           } as never);
         // Without headers the copy in the output is served as the host will: by the preview itself.
         if (command === "preview" && host !== "none")

@@ -19,7 +19,7 @@ const SCRIPT = /<script\b[^>]*\/element\/(?:define|sandbox)\.js\b/i;
 export function convertFences(
   html: string,
   fences: Fences,
-  hears: Pick<Hears, "fail" | "leave" | "warn">,
+  hears: Pick<Hears, "fail" | "warn">,
 ): { html: string; made: number } {
   const document = fences.document(SCRIPT.test(html) ? { script: false } : {});
   let out = "";
@@ -39,7 +39,7 @@ export function convertFences(
     }
   }
   for (const [i, block] of blocks.entries()) {
-    const { language, meta, from, to } = block;
+    const { language, from, to } = block;
     const name = `code block #${i + 1} (${language})`;
     const extra = blockExtra(
       (attribute) => block.attribute(`data-pg-${attribute}`),
@@ -52,15 +52,13 @@ export function convertFences(
       hears.fail(`${name}: ${error instanceof Error ? error.message : String(error)}`);
       continue;
     }
-    const { playground } = parseFence(meta);
-    if (converted === undefined) {
-      if (playground) hears.leave(name, `the playgrounds have no package for ${language}`);
-      continue;
-    }
-    if (playground) made++;
+    if (converted === undefined) continue;
+    if (parseFence(block.meta).playground) made++;
     out += html.slice(at, from) + converted;
     at = to;
   }
-  for (const message of document.left()) hears.warn(message);
+  for (const message of document.mistakes())
+    if (fences.mistakes === "error") hears.fail(message);
+    else if (fences.mistakes === "warn") hears.warn(message);
   return { html: out + html.slice(at), made };
 }

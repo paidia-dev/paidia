@@ -35,6 +35,11 @@
  * `notes` (the code's notes, read in the language's line comment, D96) only where the site's build
  * names them.
  *
+ * What a fence says and nothing takes is a mistake (D214): a word, a name or a value of a playground or of
+ * a part fence that the transform does not know, a part that no playground takes. `end` says each with
+ * the document's file, and `mistakes: "error"` fails the build. The parser itself skips them, and a
+ * block with neither word is the page's own: nothing guesses at what it meant.
+ *
  * `@paidia/core/fences` exports `Fences`, `fencesFor`, `mdxNodes` (./mdx.ts) and what they take, for
  * `@paidia/astro`, outside the semver guarantee (D150); the plugins' own entries (`remark.ts`, `rehype.ts`,
  * `markdown-it.ts`, `vite.ts`) are the API.
@@ -44,6 +49,7 @@ import { join } from "node:path";
 import { defaultJavaScriptRegexConstructor } from "@shikijs/engine-javascript";
 import { type Grammar, Highlighter } from "../core/highlight.ts";
 import type { ShownPart } from "../data/attributes.ts";
+import { splitDiff } from "../data/diff-fence.ts";
 import {
   ALLOWABLE_FENCE_ATTRIBUTES,
   type AllowableFenceAttribute,
@@ -53,7 +59,11 @@ import {
   type FenceRole,
   fenceAttributes,
   fenceInfo,
+  type Marker,
   parseFence,
+  printMarker,
+  readFence,
+  resolveMarkers,
 } from "../data/fence.ts";
 import { renderStatic, type StaticInput } from "../static/index.ts";
 
@@ -94,6 +104,18 @@ export interface MarkdownOptions {
    * the word means nothing.
    */
   tabGroups?: boolean | FenceTabs;
+  /**
+   * What the build does where a fence says something that nothing takes (docs/fences.md "Mistakes"):
+   * a word or a name it does not know, a value it refuses, a language the playgrounds do not have, a part
+   * with no playground after it. `"warn"`
+   * (default) says each with its file on the console, `"error"` fails the document, `"off"` says nothing.
+   */
+  mistakes?: "warn" | "error" | "off";
+  /**
+   * The words, the names (of `name=value`) and any other pieces that other tools of the site read from a
+   * fence, such as `showLineNumbers` or `/x/`: no mistake.
+   */
+  otherWords?: readonly string[];
 }
 
 /** What each group of a site's fences is given: the attributes of `<paidia-tabs>`. */
@@ -172,6 +194,24 @@ function checkedDefaults(given: unknown): {
   }
   return out;
 }
+
+/** `mistakes`, checked. */
+function checkedMistakes(given: unknown): "warn" | "error" | "off" {
+  if (given === undefined) return "warn";
+  if (given === "warn" || given === "error" || given === "off") return given;
+  throw new TypeError(`mistakes: "warn", "error" or "off", got ${JSON.stringify(given)}`);
+}
+
+/** `otherWords`, checked. */
+function checkedWords(given: unknown): ReadonlySet<string> {
+  if (given === undefined) return new Set();
+  if (!Array.isArray(given) || !given.every((word) => typeof word === "string"))
+    throw new TypeError(`otherWords: an array of words, got ${JSON.stringify(given)}`);
+  return new Set(given);
+}
+
+/** The words that a `Fence` holds as flags of its own; `readonly` and the like, which only a playground takes. */
+const FLAGS = ["readonly", "autorun", "wrap", "diff", "bands", "precompute", "notes"] as const;
 
 /** What a fence may say of its run in the build (D195, D199); each word reaches the page once. */
 const BUILD_WORDS = ["untested", "fails", "states"] as const;
@@ -329,10 +369,11 @@ export class Document {
   #script: boolean;
   /** What waits for the next playground, by language. */
   readonly #pending = new Map<string, Waiting>();
-  /** The languages the playgrounds do not have that a hint or a solution names. */
-  readonly #unknown = new Set<string>();
   /** The playgrounds of the group being joined. */
   #tabs: string[] = [];
+  /** What the fences say that nothing takes. */
+  readonly #mistakes: string[] = [];
+  readonly #ids = new Set<string>();
 
   constructor(fences: Fences, script: boolean) {
     this.#fences = fences;
@@ -350,29 +391,46 @@ export class Document {
     extra: BlockExtra = {},
     after: () => Iterable<Block> = () => [],
   ): string | undefined {
-    const { languages, base, options } = this.#fences;
+    const { languages, base, options, otherWords } = this.#fences;
     const { lang, meta } = blockInfo(block);
-    const fence = parseFence(meta);
+    const skipped: string[] = [];
+    const fence = readFence(meta, {}, (piece) => skipped.push(piece));
     const role = fence.playground ? undefined : fence.role;
     const language = languages.get(lang);
-    // A solution is never a block of the page, whatever its language (D172).
     if (!language) {
-      if (role !== "hint" && role !== "solution") return undefined;
-      this.#unknown.add(lang);
-      return "";
+      const word = fence.playground ? "playground" : role;
+      if (word === undefined) return undefined;
+      // A solution is never a block of the page, whatever its language (D172).
+      const gone = word === "hint" || word === "solution";
+      if (!otherWords.has(word))
+        this.#mistakes.push(
+          `the playgrounds have no language ${JSON.stringify(lang)}, so this fence ${gone ? "is left out" : "stays a code block"}: ${shown(block)}`,
+        );
+      return gone ? "" : undefined;
     }
     // Attributes and markers a generator kept as `data-pg-*`: below the meta's own, and as untrusted.
     fence.attributes = { ...extra.attributes, ...fence.attributes };
     if (extra.markers) fence.markers.push(...parseFence(extra.markers).markers);
+    if (role || fence.playground)
+      for (const mistake of [
+        ...skipped
+          .filter((piece) => ![piece, piece.split("=", 1)[0]].some((p) => otherWords.has(p ?? "")))
+          .map(
+            (piece) =>
+              `${JSON.stringify(piece)} sets nothing: no fence may give it, or another takes its place`,
+          ),
+        ...this.#mistakesOf(fence, block.value ?? ""),
+      ])
+        this.#mistakes.push(`${mistake}: ${shown(block)}`);
     if (role) {
-      const shown = fence.flags.includes("shown");
+      const beside = fence.flags.includes("shown");
       // The text after the code is the page's, hidden code that a run reads: only where it is shown
       // (D197).
-      if (role === "after" && !shown)
-        console.warn(
-          `paidia: a ${lang} fence "after" is left out: it needs the word "shown", so that the text a run reads is the text the page shows`,
+      if (role === "after" && !beside)
+        this.#mistakes.push(
+          `a ${lang} fence "after" is left out: it needs the word "shown", so that the text a run reads is the text the page shows`,
         );
-      else this.#wait(language.id, role, block.value ?? "", shown);
+      else this.#wait(language.id, role, block.value ?? "", beside);
       return "";
     }
     if (!fence.playground) return undefined;
@@ -457,32 +515,91 @@ export class Document {
     return false;
   }
 
-  /**
-   * To be called after the last block: warns of the part fences that no playground takes, which are
-   * nowhere on the page. On the console, since no generator prints what a plugin tells the
-   * processor (a VFile's messages, Sätteri's diagnostics). `file` is the document's path, if known.
-   */
-  end(file?: string): void {
-    for (const message of this.left())
-      console.warn(`paidia: ${file === undefined ? "" : `${file}: `}${message}`);
+  /** What the words of a playground's fence, or of a part's, ask for in vain; `code` is its text. */
+  #mistakesOf(fence: Fence, code: string): string[] {
+    const { allowed, otherWords, tabGroups } = this.#fences;
+    const out: string[] = [];
+    const say = (word: string, why: string) => {
+      if (!otherWords.has(word)) out.push(`${JSON.stringify(word)} ${why}`);
+    };
+    const known = (name: string, list: readonly string[]) => list.includes(name);
+    const noPart = "says nothing on a part fence: write it on the playground";
+    const unallowed = "is not among the options the site allows a fence (`allow`)";
+    if (fence.playground && fence.role)
+      say(fence.role, "says nothing beside `playground`: a fence is a playground or a part of one");
+    // A mark is the fence's own, whatever `otherWords` names: it is said as the build prints it.
+    const mark = (marker: Marker, why: string) =>
+      out.push(`the mark ${printMarker(marker)} ${why}`);
+    if (fence.playground) {
+      if (fence.notes && !known("notes", allowed)) say("notes", unallowed);
+      // A `diff` fence's marks count in the text after the change, which the page shows (D90).
+      const marked = fence.diff ? splitDiff(code).code : code;
+      for (const marker of fence.markers) {
+        const { lines, words } = resolveMarkers(marked, [marker]);
+        if (lines.length + words.length === 0) mark(marker, "marks nothing in the code");
+      }
+    } else {
+      for (const flag of FLAGS) if (fence[flag]) say(flag, noPart);
+      for (const marker of fence.markers) mark(marker, noPart);
+    }
+    for (const flag of fence.flags) {
+      if (flag === "shown") {
+        if (fence.role !== "prelude" && fence.role !== "after")
+          say(flag, "is a word of the part fences `prelude` and `after`");
+      } else if (flag === "tab" && fence.playground) {
+        if (!tabGroups) say(flag, "joins no group: the site's options have no `tabGroups`");
+      } else if (flag === "tab" || known(flag, BUILD_WORDS)) {
+        if (!fence.playground) say(flag, noPart);
+      } else say(flag, "is no word of a fence");
+    }
+    for (const [name, value] of Object.entries(fence.attributes)) {
+      if (!known(name, FENCE_ATTRIBUTES) && !known(name, ALLOWABLE_FENCE_ATTRIBUTES))
+        say(name, "is no option of a fence");
+      else if (!fence.playground) say(name, noPart);
+      else if (!known(name, FENCE_ATTRIBUTES) && !known(name, allowed)) say(name, unallowed);
+      else {
+        // A list of `inputs` keeps the kinds it knows: each is asked alone.
+        const values = name === "inputs" ? value.split(/[\s,]+/) : [value];
+        const refused = values.find((one) => cleanFenceAttribute(name, one) === undefined);
+        if (refused !== undefined) say(name, `does not take ${JSON.stringify(refused)}`);
+      }
+    }
+    const id = cleanFenceAttribute("id", fence.attributes["id"] ?? "");
+    if (fence.playground && id !== undefined) {
+      if (this.#ids.has(id)) say("id", `is ${JSON.stringify(id)} for an earlier playground too`);
+      this.#ids.add(id);
+    }
+    return out;
   }
 
-  /** What is to be said after the last block of the part fences that no playground takes. */
-  left(): string[] {
-    const left: string[] = [];
+  /**
+   * To be called after the last block: says the document's mistakes, as the option `mistakes` asks. On
+   * the console, since no generator prints what a plugin tells the processor (a VFile's messages,
+   * Sätteri's diagnostics). `file` is the document's path, if known.
+   */
+  end(file?: string): void {
+    const at = file === undefined ? "" : `${printable(file)}: `;
+    const said = this.mistakes().map((message) => `${at}${message}`);
+    if (this.#fences.mistakes === "warn") for (const one of said) console.warn(`paidia: ${one}`);
+    if (this.#fences.mistakes === "error" && said.length > 0)
+      throw new Error(`paidia: ${said.join("\n")}`);
+  }
+
+  /**
+   * The document's mistakes, to be asked for after the last block: what its fences say in vain, and the
+   * part fences that no playground takes, which are nowhere on the page. Each is a line for a terminal.
+   */
+  mistakes(): string[] {
+    const mistakes = [...this.#mistakes];
     for (const [id, { parts, hints, solution }] of this.#pending) {
       const roles = Object.keys(parts);
       if (hints.length > 0) roles.push("hint");
       if (solution !== undefined) roles.push("solution");
-      left.push(
+      mistakes.push(
         `no ${id} playground comes after these fences, which are left out: ${roles.join(", ")}`,
       );
     }
-    for (const lang of this.#unknown)
-      left.push(
-        `the playgrounds have no language ${JSON.stringify(lang)}, whose hint or solution is left out`,
-      );
-    return left;
+    return mistakes.map(printable);
   }
 
   /** Keeps a part fence's text for the next playground of the language `id`. */
@@ -495,6 +612,20 @@ export class Document {
     else waiting.parts[role] = text;
     this.#pending.set(id, waiting);
   }
+}
+
+// biome-ignore lint/suspicious/noControlCharactersInRegex: a terminal prints the messages.
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
+
+/** A message as a terminal may print it: a control character that a fence or a path holds is written out. */
+const printable = (message: string): string =>
+  message.replace(CONTROL, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+
+/** A block's first line as its author wrote it, for a message: what to search the document for. */
+function shown(block: Block): string {
+  const { lang, meta } = blockInfo(block);
+  const line = `${lang} ${meta}`.replace(CONTROL, " ").trim();
+  return `\`\`\`${line.length > 100 ? `${line.slice(0, 100)}…` : line}`;
 }
 
 /** The word of a fence that joins it to its neighbours. */
@@ -517,7 +648,12 @@ export class Fences {
   /** The attributes of each group of fences; undefined where the build joins none (`tabGroups`). */
   readonly tabGroups: ReturnType<typeof checkedTabs>;
 
+  readonly mistakes: ReturnType<typeof checkedMistakes>;
+  readonly otherWords: ReadonlySet<string>;
+
   constructor(options: MarkdownOptions) {
+    this.mistakes = checkedMistakes(options.mistakes);
+    this.otherWords = checkedWords(options.otherWords);
     this.allowed = checkedAllow(options.allow);
     this.defaults = checkedDefaults(options.defaults);
     this.tabGroups = checkedTabs(options.tabGroups);
@@ -575,6 +711,8 @@ export function fencesFor(options: MarkdownOptions): Fences {
     options.allow ?? [],
     options.defaults ?? {},
     options.tabGroups ?? false,
+    options.mistakes ?? "warn",
+    options.otherWords ?? [],
   ]);
   let fences = cache.get(key);
   if (!fences) {

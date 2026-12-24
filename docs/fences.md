@@ -21,7 +21,8 @@ print(math.pi * r ** 2)
 
 The language is the text up to the first white space; the rest is the **meta**, a list of words
 separated by white space. A word that is not understood is skipped; a quote or a brace that never
-closes skips to the next white space. Nothing throws.
+closes skips to the next white space. The parser never throws and says nothing; a plugin says what was
+skipped ([Mistakes](#mistakes)).
 
 | Word | Meaning |
 |---|---|
@@ -75,6 +76,41 @@ A fence may be written by a stranger, so the plugins pass on very little:
 `/regex/` markers are the page author's: `parseFence(meta, { regex: true })` keeps them, and no
 plugin passes that option. `upgrade()` and `data-upgrade` drop them too.
 
+## Mistakes
+
+A plugin says each thing that a playground's fence, or a part's, asks for in vain, once, with the
+document's file and the fence as you wrote it:
+
+```text
+paidia: src/pages/loops.md: "reodonly" is no word of a fence: ```python playground reodonly
+```
+
+It says:
+
+- a word or a name it does not know, a name given twice, a quote that never closes, a regular expression;
+- a value that is refused (`id=1a`), and a second playground with the same `id`;
+- an option that the site's `allow` does not name, and `tab` where the site has no `tabGroups`;
+- a mark that marks nothing in the code (of a `diff` fence: in the code after the change), and a mark or a
+  flag on a part;
+- a language the playgrounds do not have, on a playground or on any part. The fence stays a code block, but for
+  a `hint` or a `solution`, which is left out;
+- a part that no playground takes.
+
+A fence with neither `playground` nor the word of a part (`setup`, `tests` and the like) is your page's own,
+whatever it says, and so is one whose `playground` is misspelt.
+
+Two options of every plugin, of the Astro integration and of `paidia pages` (`--mistakes`,
+`--other-words`) change that:
+
+- `mistakes: "error"` fails the build, with all the mistakes of the document; `"off"` says nothing. The
+  default is `"warn"`.
+- `otherWords: ["showLineNumbers", "frame"]` names what another tool of your site reads from its fences: a
+  word, the name of a `name=value`, or any other piece as it is written (`"/x/"`). A mark is never another
+  tool's: one that marks nothing is said whatever the list holds.
+
+Astro keeps what it rendered of a content collection, so a later build warns only of the entries that changed.
+After a change of the integration's options, or of the languages, it renders all of them again.
+
 ## Hints and a solution
 
 An exercise's help stands before its playground, each part a fence in the playground's
@@ -113,8 +149,7 @@ their code ([playgrounds.md](playgrounds.md#exercises)).
 - **They are no secret.** Both are in the page's source, and a tool that takes the tags off a page and
   keeps the text, as some builders of feeds do, shows them.
 - **Help that no playground takes is left out of the page:** after the last playground of its language,
-  or in a language the playgrounds do not have. The build warns of it on the console, with the file's
-  path where the generator tells it. The same holds for any other part fence (`setup`, `tests`, `stdin`, `expected`)
+  or in a language the playgrounds do not have. The build warns of it ([Mistakes](#mistakes)). The same holds for any other part fence (`setup`, `tests`, `stdin`, `expected`)
   after the last playground of its language.
 - **A plugin reads these fences, or `paidia pages` in the built site**, where the HTML kept their words
   ([sites.md](sites.md#with-a-fences-words)). Anywhere else ([below](#the-plugins)) a `solution` fence is a

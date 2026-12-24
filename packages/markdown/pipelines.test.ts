@@ -12,7 +12,7 @@ import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { escapeAttribute, escapeText } from "../data/items-html.ts";
 import { satteriPlaygrounds } from "../astro/satteri.ts";
 import { type ElementNode, isElement, parsePiece } from "../build/html.ts";
-import { Fences } from "./fences.ts";
+import { Fences, fencesFor } from "./fences.ts";
 import { playgroundsPlugin } from "./markdown-it.ts";
 import type { MarkdownOptions } from "./fences.ts";
 import { rehypePlaygrounds } from "./rehype.ts";
@@ -141,7 +141,7 @@ describe("the text after the code, from a fence (D197)", () => {
     const dir = await playgroundsDir();
     const fences = new Fences({ dir, base: "/paidia/" });
     const document = fences.document();
-    return [
+    const html = [
       document.convert({
         lang: "echo",
         meta: `after${shown ? " shown" : ""}`,
@@ -149,6 +149,8 @@ describe("the text after the code, from a fence (D197)", () => {
       }),
       document.convert({ lang: "echo", meta: "playground", value: "echo mine" }),
     ] as const;
+    document.end();
+    return html;
   };
 
   test("a fence `after` with no `shown` is left out with a warning, and no template holds its text", async () => {
@@ -190,15 +192,18 @@ describe("the three pipelines", () => {
     onTestFinished(() => warn.mockRestore());
     const options = { dir: await playgroundsDir(), base: "/paidia/" };
     const said = () => warn.mock.calls.splice(0).map(([message]) => message);
-    const lost = (where: string) => [
-      `paidia: ${where}no echo playground comes after these fences, which are left out: solution`,
-      `paidia: ${where}the playgrounds have no language "cobol", whose hint or solution is left out`,
-    ];
     for (const via of [viaRemark, viaRehype, viaMarkdownIt]) {
       await via(options);
-      expect(said()).toEqual(lost(""));
+      expect(said()).toEqual([
+        expect.stringMatching(/^paidia: "\/\\\\d\+\/" sets nothing: .*: ```/),
+        expect.stringMatching(/^paidia: "src" is no option of a fence: ```/),
+        expect.stringMatching(/^paidia: "scope" is no option of a fence: ```/),
+        'paidia: the playgrounds have no language "cobol", so this fence stays a code block: ```cobol playground',
+        'paidia: the playgrounds have no language "cobol", so this fence is left out: ```cobol solution',
+        "paidia: no echo playground comes after these fences, which are left out: solution",
+      ]);
     }
-    const tree = { type: "root", children: [{ type: "code", lang: "echo", meta: "setup hint" }] };
+    const tree = { type: "root", children: [{ type: "code", lang: "echo", meta: "setup" }] };
     remarkPlaygrounds(options)(tree, { path: "/site/a.md" });
     expect(said()).toEqual([expect.stringMatching(/^paidia: \/site\/a\.md: no echo playground/)]);
     const md = new MarkdownIt();
@@ -215,6 +220,88 @@ describe("the three pipelines", () => {
     visitor.code({ lang: "cobol", meta: "hint", value: "x" }, context);
     visitor.after(undefined, context);
     expect(said()).toEqual([expect.stringMatching(/^paidia: \/site\/c\.md: .*"cobol"/)]);
+  });
+
+  test("each mistake in a fence is said once with its file, fails the build where the site asks, or is not said", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    onTestFinished(() => warn.mockRestore());
+    const options = { dir: await playgroundsDir(), base: "/paidia/" };
+    /** What is said of these fences, as they follow each other in one document. */
+    const said = (metas: string[], more: Partial<MarkdownOptions> = {}, lang = "echo") => {
+      const document = fencesFor({ ...options, ...more }).document();
+      for (const meta of metas) document.convert({ lang, meta, value: "x\ny" });
+      document.end("a.md");
+      return warn.mock.calls
+        .splice(0)
+        .map(([message]) => String(message))
+        .filter((message) => message.startsWith("paidia:"));
+    };
+    // Nothing guesses at a fence that is no playground's, and what a fence may say is no mistake.
+    expect(said(["playgruond id=1", "ins={2} title=x"])).toEqual([]);
+    const right = 'playground id=one title="T" editor=plain inputs="stdin argv" {1} "x" fails wrap';
+    expect(said(["prelude shown", "hint", right, "playground inputs"])).toEqual([]);
+    for (const [meta, why] of [
+      ["playground reodonly", '"reodonly" is no word of a fence'],
+      ["setup shwon", '"shwon" is no word of a fence'],
+      ["playground showLineNumbers=true", '"showLineNumbers" is no option of a fence'],
+      ["playground remote=x", '"remote" is no option of a fence'],
+      ["playground id=1a", '"id" does not take "1a"'],
+      ["playground editor=big", '"editor" does not take "big"'],
+      ['playground inputs="stdin args"', '"inputs" does not take "args"'],
+      ["playground start=run", '"start" is not among the options the site allows'],
+      ["playground notes", '"notes" is not among the options the site allows'],
+      ["playground shown", '"shown" is a word of the part fences `prelude` and `after`'],
+      ["playground tab", '"tab" joins no group: the site\'s options have no `tabGroups`'],
+      ["setup hint", '"hint" sets nothing'],
+      ["setup readonly", '"readonly" says nothing on a part fence'],
+      ["tests {1}", "the mark {1} says nothing on a part fence"],
+      ["playground tests", '"tests" says nothing beside `playground`'],
+      ["playground /a+/", '"/a+/" sets nothing'],
+      ["playground {0,1}", '"{0,1}" sets nothing'],
+      ["playground id=a id=b", '"id=a" sets nothing'],
+      ['playground "open', '"\\"open" sets nothing'],
+      ["playground {1-2} {3}", "the mark {3} marks nothing in the code"],
+      ["playground 'z'", 'the mark "z" marks nothing in the code'],
+    ] as const) {
+      const [first, ...rest] = said([
+        meta,
+        ...(meta.startsWith("playground") ? [] : ["playground"]),
+      ]);
+      expect(first, meta).toMatch(/^paidia: a\.md: /);
+      expect(first).toContain(why);
+      expect(first).toContain(`: \`\`\`echo ${meta}`);
+      expect(rest, meta).toEqual([]);
+    }
+    // A diff fence's marks count in the text after the change, and a mark is no word of another tool.
+    const diff = fencesFor({ ...options, otherWords: ['"old"'] }).document();
+    const meta = 'playground diff "old" "new" {2}';
+    diff.convert({ lang: "echo", meta, value: " kept\n-old\n+new" });
+    expect(diff.mistakes()).toEqual([
+      `the mark "old" marks nothing in the code: \`\`\`echo ${meta}`,
+    ]);
+    // No control character of a fence reaches the terminal.
+    expect(said(["playground re\u009bd"], {}, "ech\u009bo")).toEqual([
+      'paidia: a.md: the playgrounds have no language "ech\\u009bo", so this fence stays a code block: ```ech o playground re d',
+    ]);
+    expect(said(["playground id=a", "playground id=a"])).toEqual([
+      expect.stringContaining('"id" is "a" for an earlier playground too'),
+    ]);
+    // One wrong letter in a language: a part stays on the page as well, and is said as well.
+    for (const word of ["playground", "tests", "after shown"])
+      expect(said([word], {}, "ehco")).toEqual([
+        `paidia: a.md: the playgrounds have no language "ehco", so this fence stays a code block: \`\`\`ehco ${word}`,
+      ]);
+    expect(said(["setup"], { otherWords: ["setup"] }, "sh")).toEqual([]);
+    const others = ["playground showLineNumbers frame=none frame=b /x/"];
+    expect(said(others)).toHaveLength(4);
+    expect(said(others, { otherWords: ["showLineNumbers", "frame", "/x/"] })).toEqual([]);
+    expect(said(others, { mistakes: "off" })).toEqual([]);
+    expect(said(["playground"], { mistakes: "error" })).toEqual([]);
+    expect(() => said(others, { mistakes: "error" })).toThrow(/a\.md: "showLine.*\n.*"frame"/);
+    expect(() => said(["playground"], { mistakes: "error" }, "cobol")).toThrow(
+      /no language "cobol"/,
+    );
+    expect(() => said([], { mistakes: "loud" as never })).toThrow(TypeError);
   });
 
   test("write the same HTML for one Markdown file", async () => {
