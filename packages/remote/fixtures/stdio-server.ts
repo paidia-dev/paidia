@@ -7,7 +7,7 @@ serve(
   {
     name: "stdio-fixture",
     hover: (document) => `${document.text.length} characters`,
-    requests: { "test/pid": () => process.pid },
+    requests: { "test/pid": () => process.pid, "test/text": () => "x".repeat(4_000_000) },
   },
   stdioEndpoint(),
 );

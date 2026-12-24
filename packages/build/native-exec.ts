@@ -18,9 +18,8 @@
  * `--diagnostics` is shown when it ends, its `file:line:column: severity: message`
  * lines (the shape compilers share; the column and the severity may be left out,
  * an error then) as diagnostics on the document and the other lines as text. The last step gets the output's `argv` and
- * the reader's `stdin` where the output takes them. A run that gives what its output does not declare
- * (the manifest's `takes`, `options`, `session`) is refused before a step starts: the page's kernel
- * sends none, and a client that speaks to the remote by itself may.
+ * the reader's `stdin` where the output takes them: the remote holds a run to what
+ * the manifest declares before it comes here (docs/protocol.md §8.1).
  *
  * Commands are data: nothing here names a language. Imports only the protocol
  * layer and the worker library (D77); the remote, which is AGPL, is not
@@ -30,22 +29,14 @@ import { spawn } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import {
-  checkRunInputs,
   type Diagnostic,
-  ErrorCodes,
   formatIssues,
   type Item,
   type OutputDecl,
   manifestSchema,
   validate,
 } from "../protocol/index.ts";
-import {
-  type Endpoint,
-  type ProduceContext,
-  RpcError,
-  serve,
-  stdioEndpoint,
-} from "../worker/index.ts";
+import { type Endpoint, type ProduceContext, serve, stdioEndpoint } from "../worker/index.ts";
 import { UsageError } from "./cli-table.ts";
 
 export interface ExecStep {
@@ -232,8 +223,6 @@ export async function execServer(
   const limit = config.maxOutputBytes ?? DEFAULT_MAX_OUTPUT;
 
   async function produce(output: OutputDecl, ctx: ProduceContext) {
-    const refused = checkRunInputs(output, ctx);
-    if (refused) throw new RpcError(ErrorCodes.InvalidParams, refused);
     const stop = config.steps.findIndex((s) => s.name === output.id);
     const steps = stop < 0 ? config.steps : config.steps.slice(0, stop + 1);
     const path = resolve(work, config.file);

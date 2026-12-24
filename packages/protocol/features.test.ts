@@ -198,6 +198,10 @@ describe("a run's inputs", () => {
     expect(checkRunInputs(decl, { options: { mode: "medium" } })).toMatch(/no value medium/);
     expect(checkRunInputs({ ...decl, options: undefined }, { options: {} })).toBeUndefined();
     expect(checkRunInputs(decl, { options: "fast" })).toMatch(/not an object/);
+    // A value that JSON carries and no text shows.
+    expect(checkRunInputs(decl, { options: { mode: { toString: 1 } } })).toMatch(
+      /option mode of \w+ is not a string/,
+    );
   });
 
   it("have each option's value, its default, or its first", () => {

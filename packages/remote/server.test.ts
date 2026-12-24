@@ -283,6 +283,12 @@ describe("a worker through the remote", () => {
     );
     const answer = JSON.parse(await client.frame(1));
     expect(answer).toMatchObject({ id: 1, result: { serverInfo: { name: "stdio-fixture" } } });
+    // A run that the manifest does not allow is answered by the remote (./inputs.ts).
+    const ghost = { output: "ghost", textDocument: { uri: "file:///a", version: 1 } };
+    client.send(
+      JSON.stringify({ jsonrpc: "2.0", id: 2, method: "playground/produce", params: ghost }),
+    );
+    expect(JSON.parse(await client.frame(2))).toMatchObject({ id: 2, error: { code: -32602 } });
     client.ws.close(1000);
     expect(await client.closed).toMatchObject({ code: 1000 });
   });
@@ -367,8 +373,9 @@ describe("a worker through the remote", () => {
 });
 
 describe("refusals", () => {
-  it("a bad hello: not JSON, wrong shape, binary, or none in time", async () => {
-    for (const text of ["nope", JSON.stringify({ paidia: 1 }), JSON.stringify([])]) {
+  it("a bad hello: not JSON, wrong shape, too long to be one, binary, or none in time", async () => {
+    const long = `${" ".repeat(16 * 1024)}${await helloFor()}`;
+    for (const text of ["nope", JSON.stringify({ paidia: 1 }), JSON.stringify([]), long]) {
       const client = new Client(server.url);
       await client.opened();
       client.send(text);
@@ -743,8 +750,74 @@ describe("limits", () => {
       }),
     );
     await client.frame(0);
-    for (let i = 0; i < 20; i++) client.send("{}");
+    for (let i = 0; i < 20; i++) client.send('{"jsonrpc":"2.0","method":"x"}');
     expect(await client.closed).toMatchObject({ code: 4429 });
+    await small.close();
+  });
+
+  it("keeps no answer of its own for a page that does not read (4429 rate)", async () => {
+    let ended: SessionEvent | undefined;
+    const small = await startEngineServer({
+      engines: [engines],
+      log: (event) => {
+        if (event.event === "session") ended = event;
+      },
+    });
+    const client = new Client(small.url);
+    await client.opened();
+    client.send(await helloFor({ ticket: await small.ticket() }));
+    const ask = (id: number, method: string) =>
+      client.send(JSON.stringify({ jsonrpc: "2.0", id, method, params: {} }));
+    await client.frame(0);
+    ask(0, "initialize");
+    await client.frame(1);
+    // The page reads no more, and what its worker writes waits for it: more than a connection holds.
+    client.ws.pause();
+    for (const id of [1, 2, 3]) ask(id, "test/text");
+    const refused = JSON.stringify({
+      jsonrpc: "2.0",
+      id: 4,
+      method: "playground/produce",
+      params: { output: "ghost" },
+    });
+    for (let i = 0; i < 100 && !ended; i++) {
+      client.send(refused);
+      await sleep(20);
+    }
+    expect(ended).toMatchObject({ code: 4429, reason: "rate; retry=5" });
+    client.ws.terminate();
+    await small.close();
+  });
+
+  it("reads no more of a reader whose messages took its share of the thread, in any of its sessions (4429 rate)", async () => {
+    // A share that the first message uses up, and that does not come back.
+    const small = await startEngineServer({
+      engines: [engines],
+      constants: { readMsPerSecond: 0, readBurstMs: 1e-6 },
+    });
+    const open = async (subject: string) => {
+      const client = new Client(small.url);
+      await client.opened();
+      client.send(
+        JSON.stringify({
+          paidia: 1,
+          package: "native",
+          build: nativeBuild,
+          worker: "stdio",
+          ticket: await small.ticket({ subject }),
+        }),
+      );
+      await client.frame(0);
+      return client;
+    };
+    const ask = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
+    const [one, two, other] = [await open("a"), await open("a"), await open("b")];
+    one.send(ask);
+    expect(JSON.parse(await one.frame(1))).toMatchObject({ id: 1 });
+    two.send(ask);
+    expect(await two.closed).toMatchObject({ code: 4429, reason: "rate; retry=5" });
+    other.send(ask);
+    expect(JSON.parse(await other.frame(1))).toMatchObject({ id: 1 });
     await small.close();
   });
 
@@ -919,6 +992,46 @@ describe("setup", () => {
       .poll(() => failing)
       .toMatchObject({ code: 4500, error: "cannot set the limits of a jail's cgroup (EIO)" });
     await remote.close();
+  });
+
+  it("ends the one session over whose message its own program fails, and the log says why", async () => {
+    const lines: SessionEvent[] = [];
+    const base = unsafeProcess();
+    let broken = true;
+    const remote = await startEngineServer({
+      engines: [engines],
+      sandbox: {
+        ...base,
+        // The first jail takes no message.
+        spawn: async (spec, limits) => {
+          const jail = await base.spawn(spec, limits);
+          if (broken)
+            jail.stdin.write = () => {
+              throw new Error("no pipe");
+            };
+          broken = false;
+          return jail;
+        },
+      },
+      log: (event) => {
+        if (event.event === "session") lines.push(event);
+      },
+    });
+    const open = async () => {
+      const client = new Client(remote.url);
+      await client.opened();
+      client.send(await helloFor({ ticket: await remote.ticket() }));
+      await client.frame(0);
+      return client;
+    };
+    const [failing, other] = [await open(), await open()];
+    const ask = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
+    failing.send(ask);
+    expect(await failing.closed).toEqual({ code: 1011, reason: "" });
+    other.send(ask);
+    expect(JSON.parse(await other.frame(1))).toMatchObject({ id: 1 });
+    await remote.close();
+    expect(lines[0]).toMatchObject({ code: 1011, error: "no pipe" });
   });
 
   it("tells the page that its hello could not be taken, and the log why", async () => {

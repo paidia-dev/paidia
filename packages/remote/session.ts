@@ -2,8 +2,9 @@
 /**
  * One session of the remote (./server.ts): a WebSocket from its handshake to its close. It reads
  * the hello, asks admission for a place, starts the jail, relays frames both ways and enforces
- * the limits that are the supervisor's. It parses the hello and no other message: what it relays
- * is LSP-framed text it does not read.
+ * the limits that are the supervisor's. Of what the page sends it reads each message, to hold a run
+ * to the manifest (./inputs.ts), on its reader's share of the thread (./admission.ts); what the
+ * worker sends is text it does not read.
  */
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage } from "node:http";
@@ -13,7 +14,6 @@ import {
   type CloseWord,
   CloseCodes,
   closeReason,
-  encodeFrame,
   FrameDecoder,
   type Hello,
   helloSchema,
@@ -27,6 +27,7 @@ import {
 import { type Admission, type Entry, QueueTimeout } from "./admission.ts";
 import { clientAddress, clientKey, isLoopbackAddress } from "./address.ts";
 import type { Engine } from "./engines.ts";
+import { readFrame } from "./inputs.ts";
 import { type Constants, jailLimits, mostPids, type RemoteLimits } from "./limits.ts";
 import { type Log, type RefusedEvent, type Refusals, seconds } from "./log.ts";
 import type { Jail, JailExit, JailLimits, Limit, Sandbox } from "./sandbox.ts";
@@ -38,6 +39,8 @@ const STDERR_CAP = 4096;
 const ERROR_CAP = 1024;
 /** Exit status of a hosted worker that has no variant this Node.js can run (`worker world`). */
 const EXIT_NO_RUNTIME = 3;
+/** The close code of a server that failed over a message (RFC 6455 §7.4.1). */
+const FAILED = 1011;
 
 /** What the remote does with a session it holds. */
 export interface SessionHandle {
@@ -103,7 +106,8 @@ export class Session implements SessionHandle {
   #framesUp = 0;
   #bytesUp = 0;
   #bytesDown = 0;
-  #window: { start: number; count: number } = { start: 0, count: 0 };
+  /** The frames the page sent in this second. */
+  #window = { start: 0, count: 0 };
   /** The end of what the worker wrote there: a program that fails says why last. */
   #stderr = Buffer.alloc(0);
   #stderrBytes = 0;
@@ -194,6 +198,18 @@ export class Session implements SessionHandle {
     return true;
   }
 
+  /**
+   * The remote's own program failed over a message of this session: the session ends, never the
+   * process, and the log says why. The page is told the code alone: 4500 `start` before its
+   * welcome, 1011 after it.
+   */
+  #failed(error: unknown): undefined {
+    this.#error = (error instanceof Error ? error.message : String(error)).slice(0, ERROR_CAP);
+    if (this.#state === "open") return this.#close(FAILED, "");
+    if (this.#entry) return this.#close(CloseCodes.processEnded, "start");
+    this.#refuse(CloseCodes.processEnded, "start", undefined, { error: this.#error });
+  }
+
   #onMessage(data: RawData, isBinary: boolean): undefined {
     if (this.#isClosed()) return;
     if (isBinary) return this.#wrong(CloseCodes.unsupported);
@@ -201,25 +217,41 @@ export class Session implements SessionHandle {
       ? Buffer.concat(data).toString("utf8")
       : Buffer.from(data as Buffer).toString("utf8");
     if (this.#state === "hello")
-      return void this.#onHello(text).catch((error: unknown) => {
-        // A failure of the hello's own work ends this session, never the process, and the log says why.
-        this.#error = (error instanceof Error ? error.message : String(error)).slice(0, ERROR_CAP);
-        if (this.#entry) this.#close(CloseCodes.processEnded, "start");
-        else this.#refuse(CloseCodes.processEnded, "start", undefined, { error: this.#error });
-      });
-    if (this.#state !== "open" || !this.#jail) return this.#wrong(CloseCodes.badHello);
-    // Frames a second.
+      return void this.#onHello(text).catch((error: unknown) => this.#failed(error));
+    try {
+      this.#relay(text);
+    } catch (error) {
+      this.#failed(error);
+    }
+  }
+
+  /** A message of the page after its hello: read, and handed to its worker or answered here. */
+  #relay(text: string): undefined {
+    if (this.#state !== "open" || !this.#jail || !this.#entry)
+      return this.#wrong(CloseCodes.badHello);
     const now = Date.now();
     if (now - this.#window.start >= 1000) this.#window = { start: now, count: 0 };
-    if (++this.#window.count > this.#remote.constants.framesPerSecond)
+    // Too many, or its reader's share of the thread is used up: this one is not read.
+    if (++this.#window.count > this.#remote.constants.framesPerSecond || !this.#entry.mayRead(now))
       return this.#close(CloseCodes.clientLimit, "rate", 5);
+    const began = performance.now();
+    const read = readFrame((this.#engine as Engine).manifest, text);
+    this.#entry.tookMs(performance.now() - began);
+    if (!read) return this.#wrong(CloseCodes.badHello);
     this.#touch();
-    const frame = encodeFrame(text);
+    if ("answer" in read) {
+      if (read.answer === undefined) return;
+      // The remote's own answer is not kept for a page that does not read, as its worker's output is not.
+      if (this.ws.bufferedAmount > this.#remote.constants.backlogBytes)
+        return this.#close(CloseCodes.clientLimit, "rate", 5);
+      this.#send(read.answer);
+      return;
+    }
     this.#framesUp++;
-    this.#bytesUp += frame.byteLength;
+    this.#bytesUp += read.pass.byteLength;
     if (this.#jail.stdin.writableLength > 4 * MiB)
       return this.#close(CloseCodes.clientLimit, "rate", 5);
-    this.#jail.stdin.write(frame);
+    this.#jail.stdin.write(read.pass);
   }
 
   /** A frame that the protocol does not have here. */
@@ -233,6 +265,9 @@ export class Session implements SessionHandle {
     this.#state = "starting";
     this.#releasePreauth?.();
     this.#releasePreauth = undefined;
+    // A hello is a few names and a ticket: a long one is not parsed.
+    if (Buffer.byteLength(text) > constants.helloBytes)
+      return this.#refuse(CloseCodes.badHello, "bad-hello");
     let parsed: unknown;
     try {
       parsed = JSON.parse(text);

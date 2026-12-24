@@ -680,7 +680,8 @@ export const keepsSession = (decl: OutputDecl | undefined): boolean =>
 /**
  * What the output declares against what a run sends (D84, D145): `stdin` and `argv`
  * only to an output that takes them, `options` only its own ids and values, `session`
- * only to an output that keeps one. The host checks before it sends.
+ * only to an output that keeps one. The host checks before it sends, and a remote what any client
+ * sent: whatever the values are, this returns and does not throw.
  */
 export function checkRunInputs(
   decl: OutputDecl,
@@ -698,8 +699,9 @@ export function checkRunInputs(
   for (const [id, value] of Object.entries(params.options)) {
     const option = decl.options?.find((o) => o.id === id);
     if (!option) return `output ${decl.id} has no option ${id}`;
+    if (typeof value !== "string") return `option ${id} of ${decl.id} is not a string`;
     if (!option.values.some((v) => v.id === value))
-      return `option ${id} of ${decl.id} has no value ${String(value)}`;
+      return `option ${id} of ${decl.id} has no value ${value}`;
   }
   return undefined;
 }

@@ -11,6 +11,9 @@
  * - Jails are limited in all, and by the memory and the tasks each applies for (`Need`):
  *   a hello that would take the running jails over one of the three waits in a bounded queue,
  *   first in, first out, until `queueSeconds` pass.
+ * - Reading what a client sends is limited too: the supervisor parses each message on the one
+ *   thread that serves every session, so a client has a share of that thread (`readMsPerSecond`)
+ *   over all its sessions, and what it sends beyond is not read.
  */
 import type { Constants } from "./limits.ts";
 import type { JailLimits } from "./sandbox.ts";
@@ -38,6 +41,12 @@ export type Refusal =
   | { refused: "client-limit" | "rate"; retrySeconds: number }
   | { refused: "queue-full"; retrySeconds: number };
 
+/** The constants that admission counts by. */
+export type AdmissionConstants = Pick<
+  Constants,
+  "greetings" | "greetingsPerAddress" | "readMsPerSecond" | "readBurstMs"
+>;
+
 /** A hello's place in the line; `ready` resolves when a jail may start. */
 export interface Entry {
   /** The place in the line, 1 for the next one in; 0 once admitted. */
@@ -47,11 +56,27 @@ export interface Entry {
   onPlace(handler: (place: number) => void): void;
   /** Ends the entry, whatever its state: frees its slot or leaves the queue. */
   release(): void;
+  /**
+   * Whether a message of its client may be read now: not once reading that client's messages, in
+   * all its sessions, took more of the thread than its share.
+   */
+  mayRead(now?: number): boolean;
+  /** Counts the milliseconds that reading one took. */
+  tookMs(ms: number, now?: number): void;
 }
 
 export class QueueTimeout extends Error {}
 
 const MINUTE = 60_000;
+
+/** What is kept of one client. */
+interface Client {
+  /** Its queued and running hellos, and when those of the last minute came. */
+  active: number;
+  hellos: number[];
+  /** What is left of its share of the thread, in milliseconds, and when that was counted. */
+  read: { left: number; at: number };
+}
 
 interface Waiter {
   /** What this hello's jail is promised. */
@@ -65,18 +90,15 @@ export class Admission {
   readonly limits: AdmissionLimits;
   #running = 0;
   #promised: Need = { memoryMiB: 0, pids: 0 };
-  readonly #greetings: Pick<Constants, "greetings" | "greetingsPerAddress">;
+  readonly #constants: AdmissionConstants;
   readonly #queue: Waiter[] = [];
-  readonly #clients = new Map<string, { active: number; hellos: number[] }>();
+  readonly #clients = new Map<string, Client>();
   readonly #preauth = new Map<string, number>();
   #preauthTotal = 0;
 
-  constructor(
-    limits: AdmissionLimits,
-    greetings: Pick<Constants, "greetings" | "greetingsPerAddress">,
-  ) {
+  constructor(limits: AdmissionLimits, constants: AdmissionConstants) {
     this.limits = limits;
-    this.#greetings = greetings;
+    this.#constants = constants;
   }
 
   /** Whether a jail may start beside the running ones. */
@@ -105,8 +127,8 @@ export class Admission {
   preauth(address: string): (() => void) | undefined {
     const mine = this.#preauth.get(address) ?? 0;
     if (
-      mine >= this.#greetings.greetingsPerAddress ||
-      this.#preauthTotal >= this.#greetings.greetings
+      mine >= this.#constants.greetingsPerAddress ||
+      this.#preauthTotal >= this.#constants.greetings
     )
       return undefined;
     this.#preauth.set(address, mine + 1);
@@ -136,7 +158,11 @@ export class Admission {
     if (this.#clients.size > 1024)
       for (const [key, s] of this.#clients)
         if (s.active === 0 && s.hellos.every((t) => now - t >= MINUTE)) this.#clients.delete(key);
-    const state = this.#clients.get(client) ?? { active: 0, hellos: [] };
+    const state: Client = this.#clients.get(client) ?? {
+      active: 0,
+      hellos: [],
+      read: { left: this.#constants.readBurstMs, at: now },
+    };
     state.hellos = state.hellos.filter((t) => now - t < MINUTE);
     this.#clients.set(client, state);
     const oldest = state.hellos[0];
@@ -207,7 +233,23 @@ export class Admission {
         handler = h;
       },
       release,
+      mayRead: (at = Date.now()) => this.#share(state, at) > 0,
+      tookMs: (ms, at = Date.now()) => {
+        state.read.left = this.#share(state, at) - ms;
+      },
     };
+  }
+
+  /**
+   * What is left of a client's share now: `readMsPerSecond` come back each second, up to
+   * `readBurstMs`. A message is read whole, so the share can be overdrawn by one.
+   */
+  #share({ read }: Client, now: number): number {
+    const { readMsPerSecond, readBurstMs } = this.#constants;
+    const back = (Math.max(0, now - read.at) * readMsPerSecond) / 1000;
+    read.left = Math.min(readBurstMs, read.left + back);
+    read.at = now;
+    return read.left;
   }
 
   #drain(): void {

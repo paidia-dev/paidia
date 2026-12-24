@@ -72,7 +72,10 @@ export interface SessionEvent {
   code: number;
   /** A word of the fixed list; the page's own, cut to 64 characters, if it closed first. */
   reason: string;
-  /** Why the jail could not be started, where that ended it; the page is told `start` alone. */
+  /**
+   * What the remote's own program said, where its failure ended the session: the jail could not be
+   * started (the page is told `start` alone), or reading a message failed (1011).
+   */
   error?: string;
   /** How much the engine wrote to stderr. */
   stderrBytes: number;

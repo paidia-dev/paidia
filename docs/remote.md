@@ -284,9 +284,9 @@ In TypeScript, `signRemoteTicket` of `@paidia/protocol` does the same.
 - **`exp`** is in Unix seconds, at most 300 ahead. A ticket is for starting: one minute is plenty,
   and a session outlives it.
 - **`sub`** is any word that is the same for one reader and different for another: a hash of their
-  account, say. Always give one. The limits count by it (`sessionsPerClient`, `startsPerMinute`);
-  without it they count by address, and a school or an office behind one address shares 8 sessions
-  and 30 starts a minute.
+  account, say. Always give one. The limits count by it (`sessionsPerClient`, `startsPerMinute`, the
+  time for reading messages); without it they count by address, and a school or an office behind one
+  address shares 8 sessions, 30 starts a minute and one reader's share of reading.
 
 To check an implementation in another language: the secret
 `000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f` and the claims
@@ -357,10 +357,23 @@ Two end nothing, and the write or the open fails inside the jail: the disk, and 
 engine that needs more processes than `caps.pids` is refused before a jail starts (4507
 `processes`), since fewer would fail inside it, and the start warns of each such engine.
 
-**What is fixed.** A page sends messages of at most 1 MiB, 100 a second, and gets ones of at most
+**What is fixed.** A page sends messages of at most 1 MiB and 100 a second, and gets ones of at most
 4 MiB. Output over 1 MiB a second for 5 seconds, or over 32 MiB in one, ends the session
-(`output`). `/tmp` in a jail is 16 MiB. A hello comes within 5 seconds of the connection, and an
-address has 8 connections with none, all addresses together 256.
+(`output`). `/tmp` in a jail is 16 MiB. A hello is at most 16 KiB and comes within 5 seconds of the
+connection, and an address has 8 connections with none, all addresses together 256.
+
+**One reader's share.** The remote reads each message of a page, to hold a run to the manifest, on
+the one thread that serves every session. So reading what one reader sends, in all of that reader's
+sessions, may take 50 ms of each second, of which 100 ms can be saved up: a twentieth of the thread
+at most, whatever is sent. A megabyte of program text takes about 3 ms to read and one of short
+keys 40 to 70, the slowest that was found, so no page of Paidia's comes near the share. A session
+that sends once it is used up ends with 4429 `rate`.
+
+**A page that does not read.** Once 256 KiB wait for the page, its worker is made to wait with what
+it writes. A run that the remote refuses itself (it brings what its output does not declare) is
+answered in 200 characters at most, whatever was sent, and not at all while that much waits: the
+session ends with 4429 `rate`. So a client that sends and does not read fills no memory of the
+remote.
 
 **What a page may ask for.** A page (`configure({ remotes: { run: { limits } } })`, keys
 `memoryMiB`, `cpuSeconds`, `wallSeconds`, `idleSeconds`) may lower a jail's limit, never raise one,
@@ -478,7 +491,7 @@ One JSON object a line, on stderr (the journal, under systemd). Each has `event`
 |---|---|---|
 | `start` | the remote listens | its version, addresses, jail, `tickets`, engines, and how many jails run at once (`fit`: of each engine) |
 | `refused` | a connection got no place | the close `code` and `reason` the page was told; for a wrong origin the `origin`; for a ticket what was wrong with it (`missing`, `malformed`, `signature`, `expired`, `audience`); `error` where the remote's own program failed over the hello (`start`). At most 20 lines a minute for each reason: `unlogged` counts the others |
-| `session` | a session ended, also one that never got its jail | the engine, how long it waited and ran, what it used, and how it ended; `error` if its jail could not be started: why, for the page is told `start` alone |
+| `session` | a session ended, also one that never got its jail | the engine, how long it waited and ran, what it used, and how it ended; `error` if the remote's own program ended it: why its jail could not be started (the page is told `start` alone), or why a message could not be read (code 1011) |
 | `warning` | something to look into | `message`: an engine whose every session is refused, or that asks for a limit this remote does not know; what a directory of engines holds beside them; a kernel without Landlock |
 | `stop` | the remote ended | `wallSeconds`, how long it ran |
 

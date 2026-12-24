@@ -902,7 +902,8 @@ result: { status: "ok" | "error"; items?: Item[] }
   The host sends `stdin` only to an output that takes `stdin`, `argv` only to one that takes
   `argv` (already split into arguments: the worker never parses a shell line), and in `options`
   every declared id with one of its values, the default where the reader chose none. It checks all this
-  before it sends: a worker need not know what the manifest declares. Sizes are in UTF-8 bytes. `stdin`
+  before it sends, and a remote before it hands a run to a worker (§8.1): a worker need not know what
+  the manifest declares. Sizes are in UTF-8 bytes. `stdin`
   is data: the program reads it as its standard input, and it is never a command.
 
 - **`args`**, when present, are the page's parameters for this run, passed through as the page
@@ -1554,7 +1555,7 @@ handshake. `paidia` in the hello, `queued` and the welcome is the version the ha
 (§8.4 says what `.2` adds). The socket's life is the worker's: opening starts a process,
 closing ends it. Text frames only, no compression.
 
-1. **`Hello`**, the client's first frame, within 5 s of the open (strict; any other key is
+1. **`Hello`**, the client's first frame, within 5 s of the open and of at most 16 KiB (strict; any other key is
    refused):
    `{ paidia, package, build, worker, ticket?, resume?, limits? }`. `package` is the package's id;
    `build` the sha256 (hex) of the `manifest.json` the client holds; `worker` a worker's id;
@@ -1568,10 +1569,14 @@ closing ends it. Text frames only, no compression.
    what the other announced); `source` says where the remote's source is (an AGPL service owes
    it to its users).
 4. After the welcome, **every text frame either way is one JSON-RPC message** (§4, §5), as to a
-   frame's worker. The remote parses none of them.
+   frame's worker. The remote holds a run to the manifest as a host does (§5.2: `stdin`, `argv`,
+   `options`, `session`), since the sender may be any client: the worker does not get one that brings
+   what its output does not declare, and the client gets InvalidParams (-32602), with a text of at
+   most 200 characters. A client that does not read gets no such answer: once 256 KiB wait for it,
+   the session ends with 4429 `rate`. A client's frame that is no JSON-RPC message is a protocol error.
 
 A binary frame ends the connection (1003), and so does a frame over the limit (1009). A frame
-between the hello and the welcome is a protocol error (4400 `protocol`).
+between the hello and the welcome is a protocol error, and each ends it with 4400 `protocol`.
 
 | Close code | Means | Reason words |
 |---|---|---|
@@ -1579,6 +1584,7 @@ between the hello and the welcome is a protocol error (4400 `protocol`).
 | 1001, 4001 | the page went away, or is hidden | |
 | 4002 | the page ended the worker: the remote sent a binary frame, spoke out of turn or chose a protocol the page did not offer, or a message of the page's was over the welcome's `upBytes` | |
 | 1003, 1009 | a binary frame; a frame over the size | |
+| 1011 | the remote's own program failed over a message of the client; its log says why | |
 | 4400 | a bad or late hello, a message out of turn | `bad-hello`, `late-hello`, `protocol` |
 | 4401 | the ticket is missing, expired or wrong | `ticket` |
 | 4403 | the page's `Origin` is not allowed | `origin` |

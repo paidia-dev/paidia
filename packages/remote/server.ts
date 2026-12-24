@@ -5,7 +5,7 @@
  * admits it (the queue and the caps, ./admission.ts), starts one process in a
  * sandbox (./sandbox.ts), sends the welcome, and then relays text frames to
  * the process's stdin and its stdout back, as JSON-RPC with LSP framing. It
- * parses no JSON-RPC, runs no package code and keeps no message of the page; what it logs is
+ * holds a run to the package's manifest (./inputs.ts), runs no package code and keeps no message of the page; what it logs is
  * ./log.ts.
  *
  * Origin, ticket, limits and close codes are the protocol layer's

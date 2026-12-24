@@ -199,14 +199,26 @@ export const CONSTANTS = {
   downBytes: 4 * MiB,
   /** Frames a second from the page. */
   framesPerSecond: 100,
-  /** The hello's deadline after the handshake. */
+  /**
+   * How long reading one reader's messages may take in each second, over all of that reader's
+   * sessions, and how much of it may be saved up. Each message is parsed on the one thread that
+   * serves every session: a megabyte of text in about 3 ms, one of short keys, the slowest that was
+   * found, in 40 to 70. So one reader takes a twentieth of the thread at most, whatever it sends.
+   */
+  readMsPerSecond: 50,
+  readBurstMs: 100,
+  /** The hello's deadline after the handshake, and its largest size: it is parsed for anybody. */
   helloMs: 5000,
+  helloBytes: 16 * 1024,
   /** Two pings missed end a session: a pong has two of these to come back. */
   pingMs: 25_000,
   /** The connections with no hello yet, of one address and in all. */
   greetingsPerAddress: 8,
   greetings: 256,
-  /** Output buffered for a slow page before the process is made to wait. */
+  /**
+   * What waits for a slow page before its process is made to wait with more, and before a run that
+   * the remote would answer itself ends the session (4429 `rate`).
+   */
   backlogBytes: 256 * 1024,
   /** Output a second that ends a session (4507 `output`) once it has lasted `outputSeconds`. */
   outputPerSecondBytes: 1 * MiB,
