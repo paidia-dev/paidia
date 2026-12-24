@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CLOSE_WORDS } from "../protocol/remote.ts";
 import type { RemoteSettings } from "./config.ts";
-import { RemoteRefusal, remoteLauncher, type SocketConstructor } from "./launch-remote.ts";
+import {
+  QUEUE_MS,
+  REMOTE_START_MS,
+  RemoteRefusal,
+  remoteLauncher,
+  type SocketConstructor,
+  TICKET_MS,
+} from "./launch-remote.ts";
 
 /** A WebSocket the test drives: what the page sent, and what the remote says. */
 class FakeSocket {
@@ -77,6 +85,7 @@ const welcome = (version = 2, limits: object = {}) => ({
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   FakeSocket.all = [];
   FakeSocket.choose = "paidia-remote.2";
   vi.useRealTimers();
@@ -104,8 +113,10 @@ describe("a worker on the remote", () => {
     const settings = remote({ ticket, limits: { memoryMiB: 64, wallSeconds: 10 } });
     const launcher = remoteLauncher(settings, { package: { id: "toy", build }, socket: Socket });
     launcher.start("server", "", false, {});
-    (FakeSocket.all[0] as FakeSocket).open();
+    // The socket waits for the ticket, not the remote.
+    expect(FakeSocket.all).toEqual([]);
     await tick();
+    (FakeSocket.all[0] as FakeSocket).open();
     expect(JSON.parse((FakeSocket.all[0] as FakeSocket).sent[0] as string)).toMatchObject({
       paidia: 2,
       ticket: "v1.claims.mac",
@@ -114,8 +125,8 @@ describe("a worker on the remote", () => {
     // A remote that knows only .1: version 1, a hello without limits.
     FakeSocket.choose = "paidia-remote.1";
     launcher.start("server", "", false, {});
-    (FakeSocket.all[1] as FakeSocket).open();
     await tick();
+    (FakeSocket.all[1] as FakeSocket).open();
     const hello = JSON.parse((FakeSocket.all[1] as FakeSocket).sent[0] as string);
     expect(hello).toMatchObject({ paidia: 1, ticket: "v1.claims.mac" });
     expect(hello).not.toHaveProperty("limits");
@@ -216,10 +227,56 @@ describe("a worker on the remote", () => {
     const odd = await closeWith(4503, "rm -rf; see /etc/passwd");
     expect(odd.word).toBeUndefined();
     expect(odd.message).not.toContain("passwd");
+    // Each word has a sentence of its own: no reader or log meets the bare number.
+    for (const [code, words] of Object.entries(CLOSE_WORDS))
+      for (const word of words) {
+        const { message } = await closeWith(Number(code), word);
+        expect([word, message]).toEqual([word, expect.not.stringMatching(/closed the connection/)]);
+      }
+  });
+
+  it("says at once that a remote was not reached, and what the page's policy lacks for it", async () => {
+    const launcher = remoteLauncher(remote(), { package: { id: "toy", build }, socket: Socket });
+    const start = () => launcher.start("server", "", false, {}).ready.catch((e: unknown) => e);
+    const failed = {
+      code: "remote-failed",
+      message: "could not connect to the remote run.example.org",
+    };
     // A connection that never opened is a failure, not a refusal.
-    const never = launcher.start("server", "", false, {});
+    const never = start();
     (FakeSocket.all.at(-1) as FakeSocket).end(1006, "");
-    expect(await never.ready.catch((e: unknown) => e)).toMatchObject({ code: "remote-failed" });
+    expect(await never).toMatchObject(failed);
+
+    // The browser names the policy while the connection fails.
+    const page = new EventTarget();
+    vi.stubGlobal("addEventListener", page.addEventListener.bind(page));
+    vi.stubGlobal("removeEventListener", page.removeEventListener.bind(page));
+    const refuse = () => {
+      const event = new Event("securitypolicyviolation");
+      const said = { effectiveDirective: "connect-src", disposition: "enforce", blockedURI: "wss" };
+      page.dispatchEvent(Object.assign(event, said));
+    };
+    const missing = {
+      ...failed,
+      message: `${failed.message}: this page's Content-Security-Policy refuses it: add wss://run.example.org to its connect-src`,
+    };
+    // Chromium: an `error` on a closed socket, and no `close` after it.
+    const chromium = start();
+    const socket = FakeSocket.all.at(-1) as FakeSocket;
+    socket.readyState = 3;
+    socket.onerror?.({});
+    refuse();
+    expect(await chromium).toMatchObject(missing);
+    // Firefox and WebKit: the constructor throws.
+    const Throws = class {
+      constructor() {
+        refuse();
+        throw new DOMException("The operation is insecure.", "SecurityError");
+      }
+    } as unknown as SocketConstructor;
+    const refused = remoteLauncher(remote(), { package: { id: "toy", build }, socket: Throws });
+    const { ready } = refused.start("server", "", false, {});
+    await expect(ready).rejects.toMatchObject(missing);
   });
 
   it("reports a remote that ends a worker that runs, with the limit that did it", async () => {
@@ -285,13 +342,57 @@ describe("a worker on the remote", () => {
       { package: { id: "toy", build }, socket: Socket },
     );
     const launched = launcher.start("server", "", false, {});
-    const caught = launched.ready.catch((e: unknown) => e);
-    (FakeSocket.all[0] as FakeSocket).open();
-    expect(await caught).toMatchObject({
+    await expect(launched.ready).rejects.toMatchObject({
       code: "remote-refused",
-      message: expect.stringContaining("HTTP 500"),
+      message: "the site's ticket endpoint failed: HTTP 500",
     });
-    expect((FakeSocket.all[0] as FakeSocket).sent).toEqual([]);
+    expect(FakeSocket.all).toEqual([]);
+  });
+
+  it("waits for the ticket, the queue and the start, each with its own limit", async () => {
+    vi.useFakeTimers();
+    let answer = (_: string) => {};
+    const ticket = () => new Promise<string>((resolve) => (answer = resolve));
+    const launcher = remoteLauncher(remote({ ticket }), {
+      package: { id: "toy", build },
+      socket: Socket,
+    });
+    const start = () => {
+      const launched = launcher.start("server", "", false, {});
+      return { launched, failed: launched.ready.catch((e: Error) => e.message) };
+    };
+    // A ticket that takes longer than a remote waits for its hello is no late hello.
+    const { launched } = start();
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(FakeSocket.all).toEqual([]);
+    answer("v1.claims.mac");
+    await vi.advanceTimersByTimeAsync(0);
+    const socket = FakeSocket.all[0] as FakeSocket;
+    socket.open();
+    expect(JSON.parse(socket.sent[0] as string)).toMatchObject({ ticket: "v1.claims.mac" });
+    // The queue is the remote's to end: longer than a start may take, and the start is then in time.
+    socket.say({ paidia: 2, queued: 1 });
+    await vi.advanceTimersByTimeAsync(REMOTE_START_MS + 15_000);
+    socket.say(welcome());
+    await launched.ready;
+
+    // One that is told of a place and then nothing more.
+    const forgotten = start();
+    answer("v1.claims.mac");
+    await vi.advanceTimersByTimeAsync(0);
+    (FakeSocket.all[1] as FakeSocket).open();
+    (FakeSocket.all[1] as FakeSocket).say({ paidia: 2, queued: 1 });
+    await vi.advanceTimersByTimeAsync(QUEUE_MS);
+    expect(await forgotten.failed).toMatch(/left the page in its queue/);
+
+    // No ticket, or something else: the site's endpoint is named, not the remote.
+    const none = start();
+    await vi.advanceTimersByTimeAsync(TICKET_MS);
+    expect(await none.failed).toBe("the site's ticket endpoint did not answer within 30 s");
+    const page = start();
+    answer("<!doctype html>".repeat(200));
+    expect(await page.failed).toBe("the site's ticket endpoint gave something that is no ticket");
+    expect(FakeSocket.all).toHaveLength(2);
   });
 
   it("ends a worker whose message is over what the remote takes (4002), before sending it", async () => {

@@ -277,9 +277,10 @@ export const remoteDecl = object({
   /**
    * How long, in ms, a host waits for the remote's `welcome`, in place of its
    * default (30 s): an engine slow to start cold (a prover's libraries). The
-   * time runs from when the host opens the socket: the ticket and a wait in the
-   * remote's queue count. A variant in the browser has the host's own limit,
-   * which this does not change.
+   * time runs from when the host opens the socket, which it does with the ticket
+   * in hand. It does not count a wait in the remote's queue, which the remote
+   * ends itself. A variant in the browser has the host's own limit, which this
+   * does not change.
    */
   startMs: optional(number({ integer: true, minimum: 1000 })),
   /**

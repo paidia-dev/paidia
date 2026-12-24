@@ -155,8 +155,8 @@ key an editor completes and checks it as it is written.
 - **`remote?`** `{ build, startMs?, features? }` says the worker can also run on a remote with a program of
   its own (§3.2). With it, `variants` may be empty. `build` is the sha256 (hex) of the worker's
   entry in `remote.json` (§8.2). `startMs` (at least 1000) is how long a host waits for the
-  remote's `welcome` (§8.1) from the socket's open, the queue included, in place of its default
-  (30 s): an engine that is slow to start. It does not change how long a variant in the browser
+  remote's `welcome` (§8.1) from when it opens the socket, in place of its default (30 s): an engine
+  that is slow to start. A wait in the remote's queue does not count. It does not change how long a variant in the browser
   may take to start (§3.1). `features` (at most 16) are the features of §4.1 the worker uses there,
   as a variant's are: a worker with no variant declares them here, and the host and the
   conformance kit read a worker's features from its variants and its `remote` together. A worker
@@ -1581,10 +1581,12 @@ closing ends it. Text frames only, no compression.
    refused):
    `{ paidia, package, build, worker, ticket?, resume?, limits? }`. `package` is the package's id;
    `build` the sha256 (hex) of the `manifest.json` the client holds; `worker` a worker's id;
-   `ticket` the site's ticket (§8.3); `resume` is reserved; `limits` is version 2's (§8.4). A hello whose
+   `ticket` the site's ticket (§8.3), which the client has before it opens the socket; `resume` is reserved; `limits` is version 2's (§8.4). A hello whose
    `paidia` is not the handshake's version, or with `limits` on version 1, is 4400 `bad-hello`.
 2. **`queued`**, zero or more times while the remote has no room: `{ paidia, queued: n }`, where
-   `n` is the worker's place in the line, 1 for the next one in; sent again as it changes.
+   `n` is the worker's place in the line, 1 for the next one in; sent again as it changes. The remote
+   ends a wait that is too long (4503 `queue-timeout`). A client's own limit on the start does not
+   count it; Paidia's gives up on a remote that says nothing for 10 minutes after a `queued`.
 3. **`welcome`**, once: `{ paidia, session, resumed, received, limits: { upBytes, downBytes,
    wallSeconds, idleSeconds, resumeSeconds, memoryMiB?, cpuSeconds? }, features, source? }`.
    `upBytes` and `downBytes` are the largest frame each way; `features` lists what the remote adds within version 1 (a side sends only

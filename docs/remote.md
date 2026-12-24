@@ -54,7 +54,11 @@ configure({
   remotes: {
     run: {
       url: location.protocol === "https:" ? `wss://${base}` : `ws://${base}`,
-      ticket: () => fetch("/remote/ticket").then((response) => response.text()),
+      ticket: async () => {
+        const answer = await fetch("/remote/ticket");
+        if (!answer.ok) throw new Error(`/remote/ticket: HTTP ${answer.status}`);
+        return answer.text();
+      },
     },
   },
 });

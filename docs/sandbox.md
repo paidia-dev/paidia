@@ -553,12 +553,16 @@ A site that runs engines on a server of its own ([remote.md](remote.md)) names i
 frozen with the sandbox:
 
 ```ts
-configure({
-  remotes: {
-    run: { url: "wss://run.example.org/remote/", ticket: () => fetch("/ticket").then((r) => r.text()) },
-  },
-});
+async function ticket() {
+  const answer = await fetch("/ticket");
+  if (!answer.ok) throw new Error(`/ticket: HTTP ${answer.status}`);
+  return answer.text();
+}
+configure({ remotes: { run: { url: "wss://run.example.org/remote/", ticket } } });
 ```
+
+`ticket` gives one for each connection, before the connection opens. Where it throws, or takes longer than
+30 s, the console names your endpoint and what it threw, not the remote.
 
 A playground chooses with `remote="run"`, or `remote="off"`; with none, the site's remote named
 `default` (the single form `configure({ remote: { url } })` makes it). The attribute is a name:

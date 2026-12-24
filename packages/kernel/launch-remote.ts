@@ -11,6 +11,10 @@
  * (`sandbox.consent`) was recorded. A remote's words are checked as a frame's
  * worker's are (the router parses every message); a binary frame, a frame the
  * wire does not allow and a version nobody offered end the worker.
+ *
+ * Three waits, each with a limit of its own (D226): the site's ticket, before there is a socket,
+ * since a remote drops a page that says nothing for 5 s; the worker's start, from the socket on;
+ * and the remote's queue, whose length is the remote's to limit.
  */
 import { PlaygroundError } from "../protocol/error.ts";
 import {
@@ -23,10 +27,23 @@ import {
 } from "../protocol/remote.ts";
 import { type Channel, Listeners } from "./channel.ts";
 import type { RemoteSettings } from "./config.ts";
+import { type PolicyWatch, watchPolicy } from "./policy.ts";
 import type { Launched, Launcher } from "./sandbox.ts";
 
 /** How long a worker may take to get its welcome when the manifest says nothing: a cold start. */
 export const REMOTE_START_MS = 30_000;
+
+/** How long the site's own ticket endpoint may take. */
+export const TICKET_MS = 30_000;
+
+/**
+ * How long a remote that has the page in its queue may say nothing. It ends the wait itself, long
+ * before (`queueSeconds`): this is for one that never answers again.
+ */
+export const QUEUE_MS = 600_000;
+
+/** The longest ticket the wire takes (`helloSchema`). */
+const MAX_TICKET = 2048;
 
 /**
  * A remote that would not take the worker, or ended it: the error carries what the close
@@ -41,7 +58,8 @@ export class RemoteRefusal extends PlaygroundError {
   /** How long the remote asks the page to wait, in seconds. */
   readonly retrySeconds: number | undefined;
 
-  constructor(host: string, closeCode: number, reason: string) {
+  /** `why`: what the page knows of a connection that never opened. */
+  constructor(host: string, closeCode: number, reason: string, why?: string) {
     const parsed = parseCloseReason(closeCode, reason);
     const word = parsed?.word;
     const retry = parsed?.retrySeconds;
@@ -49,7 +67,7 @@ export class RemoteRefusal extends PlaygroundError {
       closeCode === 0 || closeCode === 1006 || closeCode === 1005 || closeCode === 1001
         ? "remote-failed"
         : "remote-refused",
-      describeClose(host, closeCode, word, retry),
+      describeClose(host, closeCode, word, retry) + (why === undefined ? "" : `: ${why}`),
     );
     this.name = "RemoteRefusal";
     this.closeCode = closeCode;
@@ -76,6 +94,11 @@ function describeClose(
     case "queue-full":
     case "queue-timeout":
       return `the remote ${host} has no room just now${wait}`;
+    case "bad-hello":
+    case "protocol":
+      return `the remote ${host} did not understand this page (${word}): the two are of versions that do not fit`;
+    case "late-hello":
+      return `the remote ${host} heard nothing from this page in time`;
     case "ticket":
       return `the remote ${host} did not accept the site's ticket`;
     case "origin":
@@ -95,10 +118,18 @@ function describeClose(
       return `the worker on the remote ${host} could not start or stopped (${word})`;
     case "draining":
       return `the remote ${host} is stopping${wait}`;
+    case "memory":
+    case "cpu":
+    case "processes":
+    case "output":
+    case "time":
+    case "idle":
+      return `the remote ${host} ended the session: its ${word} limit`;
     case undefined:
       break;
     default:
-      return `the remote ${host} ended the session: its ${word} limit`;
+      // Each word of the list has its sentence: a new one fails here to compile.
+      return word satisfies never;
   }
   return code === 0 || code === 1006
     ? `could not connect to the remote ${host}`
@@ -123,7 +154,7 @@ export type SocketConstructor = new (
 export interface RemoteLauncherOptions {
   /** The package: its id, and the sha256 (hex) of its `manifest.json`. */
   package: { id: string; build: string };
-  /** A worker's cold-start budget in ms (the manifest's `remote.startMs`). */
+  /** A worker's cold-start budget in ms (the manifest's `remote.startMs`), the remote's queue not counted. */
   startMs?: (worker: string) => number | undefined;
   /** The remote has no room yet: the place in the line, 1 for the next one in. */
   onQueued?: (place: number) => void;
@@ -135,6 +166,7 @@ export interface RemoteLauncherOptions {
 
 const OPEN = 1;
 const CONNECTING = 0;
+const CLOSED = 3;
 /**
  * The code of a close the page makes because the remote broke the wire or a limit: a WebSocket
  * takes only 1000 and 3000 to 4999 from a script, and throws on any other.
@@ -162,7 +194,7 @@ export function remoteLauncher(remote: RemoteSettings, options: RemoteLauncherOp
   return {
     start(worker): Launched {
       const listeners = new Listeners();
-      const failedHandlers: ((message: string) => void)[] = [];
+      const failedHandlers: ((message: string, error: PlaygroundError) => void)[] = [];
       let settle!: { resolve(): void; reject(error: Error): void };
       const ready = new Promise<void>((resolve, reject) => {
         settle = { resolve, reject };
@@ -171,32 +203,65 @@ export function remoteLauncher(remote: RemoteSettings, options: RemoteLauncherOp
       let phase: "connecting" | "open" | "closed" = "connecting";
       let version: 1 | 2 | undefined;
       let upLimit = Number.POSITIVE_INFINITY;
-      const socket = new Socket(remote.url, [...REMOTE_SUBPROTOCOLS]);
+      let socket: InstanceType<SocketConstructor> | undefined;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let policy: PolicyWatch | undefined;
 
-      const end = (error: Error | undefined, code?: number): void => {
-        if (phase === "closed") return;
+      /** Nothing more comes of it: the socket goes, and whatever waited. Says what it was. */
+      const over = (code: number) => {
         const was = phase;
         phase = "closed";
         clearTimeout(timer);
+        policy?.end();
         running.delete(handle);
-        closeSocket(socket, code ?? 1000);
-        if (was === "connecting") settle.reject(error ?? new RemoteRefusal(remote.host, 0, ""));
-        else if (error) for (const h of failedHandlers) h(error.message);
+        if (socket) closeSocket(socket, code);
+        return was;
       };
-      const timer = setTimeout(
-        () =>
-          end(
+      const end = (error: PlaygroundError, code = 1000): void => {
+        if (phase === "closed") return;
+        if (over(code) === "connecting") settle.reject(error);
+        else for (const h of failedHandlers) h(error.message, error);
+      };
+      /** The wait that goes on has `ms` left, then the worker's start fails with what `late` says. */
+      const within = (ms: number, late: () => PlaygroundError): void => {
+        clearTimeout(timer);
+        timer = setTimeout(() => end(late()), ms);
+      };
+      const ticketFailed = (why: string, options?: { cause: unknown }) =>
+        new PlaygroundError("remote-refused", `the site's ticket endpoint ${why}`, {}, options);
+
+      const connect = (ticket?: string): void => {
+        if (phase === "closed") return;
+        policy = watchPolicy("connect-src", new URL(remote.url));
+        try {
+          socket = new Socket(remote.url, [...REMOTE_SUBPROTOCOLS]);
+        } catch (cause) {
+          // Firefox and WebKit throw where the page's policy refuses the address.
+          return void unreached(0, cause);
+        }
+        within(
+          options.startMs?.(worker) ?? REMOTE_START_MS,
+          () =>
             new PlaygroundError(
               "remote-failed",
               `the remote ${remote.host} did not start the worker in time`,
             ),
-            1000,
-          ),
-        options.startMs?.(worker) ?? REMOTE_START_MS,
-      );
+        );
+        hear(socket, ticket);
+      };
+      /** The socket never opened: said at once, with the policy's part in it if there was one. */
+      const unreached = async (code: number, cause?: unknown): Promise<void> => {
+        const why =
+          (await policy?.refused()) ?? (cause instanceof Error ? cause.message : undefined);
+        end(new RemoteRefusal(remote.host, code, "", why));
+      };
 
-      socket.onopen = () => {
-        void (async () => {
+      const hear = (socket: InstanceType<SocketConstructor>, ticket: string | undefined): void => {
+        let opened = false;
+        socket.onopen = () => {
+          opened = true;
+          policy?.end();
+          if (phase === "closed") return;
           version = remoteVersion(socket.protocol);
           if (version === undefined)
             return end(
@@ -206,20 +271,6 @@ export function remoteLauncher(remote: RemoteSettings, options: RemoteLauncherOp
               ),
               CLOSE_WIRE,
             );
-          let ticket: string | undefined;
-          try {
-            ticket = remote.ticket ? await remote.ticket() : undefined;
-          } catch (cause) {
-            return end(
-              new PlaygroundError(
-                "remote-refused",
-                `the site's ticket endpoint failed: ${cause instanceof Error ? cause.message : String(cause)}`,
-                {},
-                { cause },
-              ),
-            );
-          }
-          if (phase !== "connecting") return;
           socket.send(
             JSON.stringify({
               paidia: version,
@@ -233,47 +284,61 @@ export function remoteLauncher(remote: RemoteSettings, options: RemoteLauncherOp
                 : {}),
             }),
           );
-        })();
-      };
+        };
 
-      socket.onmessage = (event) => {
-        if (phase === "closed") return;
-        // The wire is text: a binary frame is not the remote's.
-        if (typeof event.data !== "string")
-          return end(
-            new PlaygroundError("remote-failed", `the remote ${remote.host} sent a binary frame`),
-            CLOSE_WIRE,
-          );
-        if (phase === "open") return void listeners.emit(event.data);
-        const before = readBefore(event.data);
-        if (before === undefined || before.paidia !== version)
-          return end(
-            new PlaygroundError(
-              "remote-failed",
-              `the remote ${remote.host} spoke out of turn before its welcome`,
-            ),
-            CLOSE_WIRE,
-          );
-        // The remote's own key: a `queued` on `Object.prototype` holds no welcome back.
-        if (Object.hasOwn(before, "queued"))
-          return void options.onQueued?.((before as { queued: number }).queued);
-        const welcome = before as Exclude<typeof before, { queued: number }>;
-        phase = "open";
-        clearTimeout(timer);
-        upLimit = welcome.limits.upBytes;
-        settle.resolve();
-        options.onWelcome?.(welcome);
-      };
+        socket.onmessage = (event) => {
+          if (phase === "closed") return;
+          // The wire is text: a binary frame is not the remote's.
+          if (typeof event.data !== "string")
+            return end(
+              new PlaygroundError("remote-failed", `the remote ${remote.host} sent a binary frame`),
+              CLOSE_WIRE,
+            );
+          if (phase === "open") return void listeners.emit(event.data);
+          const before = readBefore(event.data);
+          if (before === undefined || before.paidia !== version)
+            return end(
+              new PlaygroundError(
+                "remote-failed",
+                `the remote ${remote.host} spoke out of turn before its welcome`,
+              ),
+              CLOSE_WIRE,
+            );
+          // The remote's own key: a `queued` on `Object.prototype` holds no welcome back.
+          if (Object.hasOwn(before, "queued")) {
+            // From here on the remote counts, and ends the wait itself; the next frame is a new place, or the welcome.
+            within(
+              QUEUE_MS,
+              () =>
+                new PlaygroundError(
+                  "remote-failed",
+                  `the remote ${remote.host} left the page in its queue and said nothing more`,
+                ),
+            );
+            return void options.onQueued?.((before as { queued: number }).queued);
+          }
+          const welcome = before as Exclude<typeof before, { queued: number }>;
+          phase = "open";
+          clearTimeout(timer);
+          upLimit = welcome.limits.upBytes;
+          settle.resolve();
+          options.onWelcome?.(welcome);
+        };
 
-      socket.onclose = (event) => {
-        if (phase === "closed") return;
-        end(new RemoteRefusal(remote.host, event.code, event.reason));
+        socket.onclose = (event) => {
+          if (phase === "closed") return;
+          if (opened) end(new RemoteRefusal(remote.host, event.code, event.reason));
+          else void unreached(event.code);
+        };
+        // A page's policy that refuses the address leaves Chromium's socket closed, with no `close` after this.
+        socket.onerror = () => {
+          if (!opened && socket.readyState === CLOSED) void unreached(0);
+        };
       };
-      socket.onerror = () => {};
 
       const channel: Channel = {
         send: (message) => {
-          if (phase !== "open" || socket.readyState !== OPEN) return;
+          if (phase !== "open" || socket?.readyState !== OPEN) return;
           // A frame over what the remote takes ends the worker, as it would there.
           if (message.length * 3 > upLimit && encoder.encode(message).byteLength > upLimit)
             return end(
@@ -291,15 +356,26 @@ export function remoteLauncher(remote: RemoteSettings, options: RemoteLauncherOp
       const handle = {
         stop: () => {
           // The engine stopped it: no failure to report.
-          const was = phase;
-          phase = "closed";
-          clearTimeout(timer);
-          running.delete(handle);
-          closeSocket(socket, 1000);
-          if (was === "connecting") settle.reject(new Error("stopped"));
+          if (over(1000) === "connecting") settle.reject(new Error("stopped"));
         },
       };
       running.add(handle);
+      if (remote.ticket) {
+        // Before the socket: a remote waits 5 s for the hello that holds it.
+        within(TICKET_MS, () => ticketFailed(`did not answer within ${TICKET_MS / 1000} s`));
+        void (async () => remote.ticket?.())().then(
+          (ticket: unknown) =>
+            typeof ticket === "string" && ticket.length > 0 && ticket.length <= MAX_TICKET
+              ? connect(ticket)
+              : end(ticketFailed("gave something that is no ticket")),
+          (cause: unknown) =>
+            end(
+              ticketFailed(`failed: ${cause instanceof Error ? cause.message : String(cause)}`, {
+                cause,
+              }),
+            ),
+        );
+      } else connect();
       return {
         channel,
         ready,
