@@ -96,7 +96,7 @@ test("an attribute's wrong value is one warning, with the element and what it ta
   });
   const body = `
     <paidia-playground id="a" language="echo" base="/" editor="nome" tabs="run nope" live="run nope"
-      toolbar="run zzz" readonly="false" load="eager"><pre><code>echo "a"</code></pre></paidia-playground>
+      toolbar="run zzz -rest" readonly="false" load="eager"><pre><code>echo "a"</code></pre></paidia-playground>
     <paidia-output for="b" load="eager"></paidia-output>
     <paidia-output for="a" load="eager" layout=""></paidia-output>`;
   await servePage(page, `${SITE}/wrong.html`, pageOf("Wrong", body));
@@ -115,7 +115,8 @@ test("an attribute's wrong value is one warning, with the element and what it ta
       expect.stringMatching(
         /^<paidia-playground id="a"> tabs="run nope": the package "echo" has no output, part or group "nope"; it has "run", /,
       ),
-      '<paidia-playground id="a"> toolbar="run zzz": "zzz" is no built-in control and no site control\'s name (a site\'s has a dot: acme.submit), and is left out',
+      '<paidia-playground id="a"> toolbar="run zzz -rest": "-rest" is no built-in control and no site control\'s name (a site\'s has a dot: acme.submit), and is left out',
+      '<paidia-playground id="a"> toolbar="run zzz -rest": "zzz" is no built-in control and no site control\'s name (a site\'s has a dot: acme.submit), and is left out',
     ]);
   await expect(page.locator("#a").getByRole("button", { name: "Run" })).toBeVisible();
 });

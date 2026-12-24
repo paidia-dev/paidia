@@ -26,6 +26,7 @@
  * - The colours follow the reader's scheme: the document says `color-scheme` (`embedPageDocument()`).
  */
 import type { RunResult } from "../data/snapshot.ts";
+import { toolbarNames } from "../data/toolbar.ts";
 import {
   type CallResult,
   type CallType,
@@ -176,6 +177,9 @@ export const PLACED: readonly string[] = [
   "wrap",
 ];
 
+/** The toolbar of an address that says none: Reset has nothing to go back to. */
+const STOCK = ["run", "stop"];
+
 /** Names a stranger wrote, for the console: on one line, and no character that hides or turns text. */
 function quoted(names: readonly string[]): string {
   return JSON.stringify(names)
@@ -196,7 +200,9 @@ function start(): void {
   }
   const { language, code, lang, editor, toolbar = "" } = read.value;
   const named = toolbar.split(/\s+/).filter((name) => name !== "");
-  const left = [...read.unknown, ...named.filter((name) => !PLACED.includes(name))];
+  const words = ["default", "none", ...PLACED];
+  const strange = named.filter((name) => !words.includes(name));
+  const left = [...read.unknown, ...strange];
   if (left.length > 0)
     console.warn(
       `embed page: left out what this page does not take in its address: ${quoted(left)}`,
@@ -213,8 +219,12 @@ function start(): void {
   element.setAttribute("remote", "off");
   if (editor !== undefined) element.setAttribute("editor", editor);
   // Never empty: the element would read none given, and draw its own default with Reset.
-  const controls = named.filter((name) => PLACED.includes(name)).join(" ") || "run stop";
-  element.setAttribute("toolbar", controls);
+  const asked = toolbarNames(named, STOCK);
+  const controls = asked.filter((name) => PLACED.includes(name));
+  element.setAttribute(
+    "toolbar",
+    asked.length === 0 ? "none" : (controls.length > 0 ? controls : STOCK).join(" "),
+  );
   element.setAttribute("load", "eager");
   document.body.append(element);
   const model = element.ready;

@@ -113,8 +113,10 @@ const OUTPUT = /^[a-z][a-z0-9-]{0,63}$/;
 const TAB = /^[\w-]{1,64}(?:\.[a-z][a-z0-9-]{0,63})?$/;
 /** A tab that content names: an output's part is the site's to name (D174). */
 const CONTENT_TAB = /^[\w-]{1,64}$/;
-/** A control: a built-in one, or a site's own (`acme.submit`). */
-const CONTROL = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$/;
+/** A word of `toolbar`: a control, built-in or a site's own (`acme.submit`), or `-name`, which leaves it out. */
+const CONTROL = /^-?[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$/;
+/** A word of `toolbar` that content writes: a control's name. To leave one out is the site's (D228). */
+const CONTENT_CONTROL = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$/;
 
 /**
  * A session's name (docs/plan.md D98, D145): letters, digits, `.`, `_` and `-`, at most 64,
@@ -248,7 +250,15 @@ export const ATTRIBUTES = /* @__PURE__ */ table({
   shown: { type: "words", live: "update", values: SHOWN_PARTS, site: "one" },
   precompute: { type: "boolean", live: "view", content: FENCE_FLAG, site: "setting" },
   markers: { type: "string", live: "update", content: EVERYWHERE, takes: "marks", site: "one" },
-  toolbar: { type: "words", live: "view", content: ALLOW, takes: CONTROL, most: 16, site: "all" },
+  toolbar: {
+    type: "words",
+    live: "view",
+    content: ALLOW,
+    takes: CONTROL,
+    contentTakes: CONTENT_CONTROL,
+    most: 16,
+    site: "all",
+  },
   keymap: {
     type: "string",
     live: "update",

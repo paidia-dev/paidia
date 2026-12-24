@@ -9,7 +9,7 @@
  * pause, after their own press, and never on a link's program.
  */
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { FULL, openPage, servePage, shareLink } from "./sites.ts";
 
 const HELP = [
@@ -337,6 +337,15 @@ test("a toolbar the page set has them where it names them; without any, no chunk
   await expect(named.region).toHaveCount(0);
   await named.hint.click();
   await expect(named.region.getByRole("listitem")).toHaveText(["Other."]);
+
+  // A list that adds to the stock toolbar keeps Check and the row; `none` has no control at all (D228).
+  const buttons = (el: Locator) => el.locator(".pg-toolbar").getByRole("button");
+  const more = await open(p, 'toolbar="default copy"', `${HELP}${TESTS}`);
+  await expect(buttons(more.el)).toHaveText([/^Run/, /^Check/, /^Reset/, /^Copy/]);
+  await expect(more.region.getByRole("button")).toHaveCount(2);
+  const bare = await open(p, 'toolbar="none"', `${HELP}${TESTS}`);
+  await expect(bare.el.locator(".cm-content")).toBeVisible();
+  await expect(bare.el.getByRole("button")).toHaveCount(0);
 });
 
 const TESTS = "<template data-tests>\n    echo one\n    echo 2\n  </template>";

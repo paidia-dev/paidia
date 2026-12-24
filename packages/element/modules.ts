@@ -842,7 +842,7 @@ export const MODULES = {
     holds:
       "a region: the row of Hint and Solution below the code, the open hints, the solution as the lines it changes in the reader's code, and their look (D140, D172)",
     by: [
-      "a playground with hints or a solution; where its page set the toolbar, once the reader opens one",
+      "a playground with hints or a solution; where its toolbar names one of the two, once the reader opens one",
     ],
     loads: "near",
     needs: ["playground", "hints", "marks-sheet"],

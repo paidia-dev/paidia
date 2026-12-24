@@ -549,7 +549,7 @@ A playground works at every width. The default toolbar keeps one row in every
 language, so the code stays where it is when Stop comes: where the words have too little room, the
 language's name is cut, and goes from the screen with no room for four letters of it; then Run and
 Check drop their size, and last the buttons' labels are cut (a button's name and tooltip keep the
-whole). A toolbar you set, or add controls to in the slot `toolbar`, wraps instead,
+whole). A toolbar with other controls, or with yours in the slot `toolbar`, wraps instead,
 as the tabs do. Long code and wide outputs scroll inside their own box, never the page. An output is at
 most 24 lines high and then scrolls in itself: `--pg-output-max-height` sets another limit, and `none`
 lifts it. On paper all of it shows, and in the full window as much as the window has room for. Also,

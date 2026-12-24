@@ -129,8 +129,8 @@ describe("the regions' rows", () => {
       solution,
     });
     expect(help([], true, {}, { readOnly: true })).toMatchObject({ solution: { usable: false } });
-    // A toolbar the page set says where the controls are: only what is open shows.
-    const toolbar = { toolbar: true };
+    // A toolbar that names one says where they are: only what is open shows.
+    const toolbar = { placesHelp: true };
     expect(help([], false, toolbar)).toBeUndefined();
     expect(help(["a"], false, toolbar)).toEqual({ hints: ["a"] });
 

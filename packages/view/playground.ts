@@ -35,6 +35,7 @@ import type { MessageOverrides } from "../core/i18n.ts";
 import type { PlaygroundModel, PlaygroundSnapshot, StaticLines } from "../core/facade.ts";
 import { codeRows } from "../core/code-rows.ts";
 import { noteWords } from "../data/note-text.ts";
+import { placesHelp, STOCK_TOOLBAR, TESTS_TOOLBAR, toolbarNames } from "../data/toolbar.ts";
 import { settings } from "../kernel/index.ts";
 import {
   type DrawnControl,
@@ -73,8 +74,9 @@ export interface PlaygroundViewOptions {
    */
   tabs?: "all" | "none" | readonly string[];
   /**
-   * The controls, in order (default `run stop reset`, with `check` after `run` where the page has
-   * tests, D193; an exercise's Hint and Solution then have a row of their own below the code, D172).
+   * The words of `toolbar` (`data/toolbar.ts`), default the stock toolbar: `run stop reset`, with `check`
+   * after `run` where the page has tests (D193). An exercise's Hint and Solution have a row of their own
+   * below the code unless a word names one (D172).
    */
   toolbar?: readonly string[] | undefined;
   /** The colouring the page's `<pre>` came with, for the code it held: a view with no editor keeps it (D112). */
@@ -117,10 +119,6 @@ export interface PlaygroundView {
   collapse(): void;
   destroy(): void;
 }
-
-const DEFAULT_TOOLBAR = ["run", "stop", "reset"] as const;
-/** On a playground with the page's tests (D193). */
-const TESTS_TOOLBAR = ["run", "check", "stop", "reset"] as const;
 
 /**
  * What reads the names of parts and groups and draws their pane: a chunk of its own, loaded for a
@@ -365,9 +363,10 @@ export function mountPlayground(
   const shownIn = (tab = current()): readonly string[] => tab?.outputs ?? (tab ? [tab.id] : []);
   const runOutputs = () => pg.outputs.filter((o) => o.triggers.includes("run") && !o.tests);
   const loading = () => ["loading", "starting"].includes(pg.state.engine);
+  const stock = () => (pg.tests ? TESTS_TOOLBAR : STOCK_TOOLBAR);
   /** The toolbar's names; while the playground fills the window, always the button that leaves it. */
   const toolbarItems = (): readonly string[] => {
-    const names = options.toolbar ?? (pg.tests ? TESTS_TOOLBAR : DEFAULT_TOOLBAR);
+    const names = toolbarNames(options.toolbar, stock());
     return leave && !names.includes("expand") ? [...names, "expand"] : names;
   };
   /**
@@ -576,6 +575,10 @@ export function mountPlayground(
           () => {},
         );
     }
+    // A word that leaves out what no control is called (`-rest` for `-reset`) is told, as a name is.
+    for (const word of options.toolbar ?? [])
+      if (word.startsWith("-") && !word.includes(".") && !isBuiltIn(word.slice(1)))
+        unknownControl(word);
     // A control that does not apply now is not in the DOM. The toolbar's line is kept while one
     // loads (the base sheet), so the code does not move when it comes.
     const names = toolbarItems().filter((name, _, all) => !standsIn(name, all) && ready(name));
@@ -594,7 +597,9 @@ export function mountPlayground(
     const agrees = facts().notice && pg.snapshot.state.remote?.status === "consent";
     toolbar.classList.toggle(
       "pg-one-row",
-      options.toolbar === undefined && toolbarSlot.assignedNodes().length === 0 && !agrees,
+      toolbarNames(options.toolbar, stock()).join(" ") === stock().join(" ") &&
+        toolbarSlot.assignedNodes().length === 0 &&
+        !agrees,
     );
     const f = pg.state.fallback;
     if (f) {
@@ -966,7 +971,7 @@ export function mountPlayground(
                 output: fieldsOf(s),
                 page: options.host,
                 asks,
-                toolbar: options.toolbar !== undefined,
+                placesHelp: placesHelp(options.toolbar),
                 disabled: options.disabled,
               },
         ),

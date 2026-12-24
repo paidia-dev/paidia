@@ -2,6 +2,7 @@ import { afterEach, beforeAll, describe, expect, expectTypeOf, test, vi } from "
 import { createTranslator, type MessageKey } from "../i18n.ts";
 import type { Model } from "../facade.ts";
 import { english } from "../../data/messages.ts";
+import { STOCK_TOOLBAR, TESTS_TOOLBAR } from "../../data/toolbar.ts";
 import type * as ItemsText from "../../protocol/items-text.ts";
 import type * as Reader from "../../kernel/reader.ts";
 import { type Capabilities, NO_CAPABILITIES } from "../queries/capabilities.ts";
@@ -456,11 +457,10 @@ describe("the built-in definitions", () => {
     ]);
   });
 
-  test("the toolbar's default items never include Edit", async () => {
-    const source = await import("node:fs").then((fs) =>
-      fs.readFileSync(new URL("../../view/playground.ts", import.meta.url), "utf8"),
-    );
-    expect(source).toContain('["run", "stop", "reset"]');
+  test("the stock toolbar's controls are built in, and never Edit", () => {
+    const stock = [...STOCK_TOOLBAR, ...TESTS_TOOLBAR];
+    expect(stock.filter((name) => !CONTROLS.some((control) => control.name === name))).toEqual([]);
+    expect(stock).not.toContain("edit");
   });
 });
 

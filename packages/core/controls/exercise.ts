@@ -1,8 +1,8 @@
 /**
  * An exercise's controls (docs/plan.md D172, D130): Hint, which opens the next of the page's hints
  * and says how many are left, and Solution, a toggle that opens the page's solution. The view draws
- * them in a row below the code where the page wrote something for them and set no toolbar
- * (`../../view/regions.ts`); a toolbar or a `<paidia-control>` may name them, and
+ * them in a row below the code where the page wrote something for them, unless its toolbar names one
+ * (`../../view/regions.ts`); a `<paidia-control>` may name them too, and
  * `command="--hint"` presses the first. They load when one is first needed; the press loads the
  * `hints` feature, which the playground has already.
  */

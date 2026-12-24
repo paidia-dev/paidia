@@ -302,11 +302,17 @@
   }
   /*
    * An exercise's Hint and Solution (D172): their row below the code is as tall as the toolbar, for a
-   * page that wrote the templates and set no toolbar.
+   * page that wrote the templates, unless its toolbar says where they stand.
    */
-  paidia-playground:not([toolbar]):not([chrome="none"]):has(
-      > :is(template[data-hint], template[data-solution])
-    ):not(:state(mounted))
+  paidia-playground:not(
+      [toolbar~="hint"],
+      [toolbar~="solution"],
+      [toolbar~="-hint"],
+      [toolbar~="-solution"],
+      [toolbar="none"]
+    ):not([chrome="none"]):has(> :is(template[data-hint], template[data-solution])):not(
+      :state(mounted)
+    )
     > pre {
     margin-bottom: calc(var(--_bar) - var(--pg-border-width, var(--pgd-border-width)));
     border-bottom: var(--_line);

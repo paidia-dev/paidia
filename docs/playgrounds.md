@@ -94,7 +94,7 @@ output says so. [browsers.md](browsers.md) lists what degrades where.
 editor's accessible name), `start="edit"` or `start="focus"` to start the language and its server on the
 reader's first edit or focus, without waiting for Run, or `storage="indexeddb"` or `storage="local"`
 (localStorage) to keep the reader's edits in this browser, or `share` to let a link carry the code.
-The `share` control in `toolbar="run stop reset share"` gives the reader that link; one longer than
+The `share` control in `toolbar="default share"` gives the reader that link; one longer than
 8000 characters is not given ("Link too long"), since mail and chat programs cut it. It carries the
 code, the standard input and the options the reader chose, not the arguments or the files beside the code.
 The element's `id` names it for both: its link is `#pg.<id>=…`, and its edits are kept under the
@@ -116,14 +116,14 @@ no other, so a double click is one press. A button of your own with `command="--
 `command="--undo-reset"` and `<paidia-control name="undo-reset">` are the way back for a page that
 draws its own.
 
-**Undo and Redo.** `toolbar="run stop reset undo redo"` adds buttons for the editor's own steps, for
+**Undo and Redo.** `toolbar="default undo redo"` adds buttons for the editor's own steps, for
 readers on a touch screen or without the keys (Ctrl/⌘+Z; Ctrl+Y, on a Mac ⌘+Shift+Z). They work with
 `editor="full"` and `"basic"`, and are not there with `"plain"` and `"none"`. A press leaves the
 focus, and a phone's keyboard, as they are (a button of your own in `<paidia-control>` takes the focus
 as any button does). Undo right after a Reset brings the code back but not the
 input; Undo reset brings back both.
 
-**The reader's settings.** `toolbar="run stop reset keymap wrap"` adds the Vim keys checkbox and a button,
+**The reader's settings.** `toolbar="default keymap wrap"` adds the Vim keys checkbox and a button,
 Wrap lines, that wraps the long lines of the code or lets them scroll. A choice changes every playground of
 the page at once, whatever `keymap` and `wrap` say on it, and holds on the site's other pages and at the next
 visit. [sites.md](sites.md#what-stays-in-the-readers-browser) names what is kept, and how to keep nothing.
@@ -142,7 +142,7 @@ Wrap lines is not there with `editor="plain"` and `"none"`, which always wrap.
 A key that a control of yours has wins over the editor's. With `keymap="vim"`, Ctrl+I and Ctrl+F are
 Vim's own; the ⌘ keys and the others work as above.
 
-**The full window.** `toolbar="run stop reset expand"` adds a button, Expand, that fills the window
+**The full window.** `toolbar="default expand"` adds a button, Expand, that fills the window
 with the playground: the code and the selected output side by side, or one above the other in a
 narrow window. The same button, then Leave full window, puts it back; so do a phone's Back, where the
 browser lets a page hear it, and Escape: a second one in a row from inside the editor, whose first is
@@ -328,7 +328,8 @@ el.addEventListener("playground-items", ({ detail }) => {
   whoever controls the browser can report what they like. For a grade, send the code to your server
   and run the tests there.
 - A screen reader hears "Tests passed: 2 of 3." The verdicts have a tab of their own.
-- If you set `toolbar`, name `check` in it, or press it from elsewhere with `<paidia-control for="double"
+- Check stands beside Run in the stock toolbar, and with `toolbar="default copy"` too. If you name every
+  control yourself, name `check` as well, or press it from elsewhere with `<paidia-control for="double"
   name="check">` or `command="--check"`. From a script it is `playground.run("check")`, with the output's id.
 - Check is there if the package says which of its outputs answer tests (`tests`,
   [protocol.md](protocol.md#51-declarations)). With one that does not, Run produces them all, and nothing is passed.
@@ -342,8 +343,8 @@ Markdown, fences marked `hint` and `solution` before the playground's do the sam
   Solution opens the solution as the lines it changes in the reader's code, at any time and not
   only after the hints. "Use the solution" puts it in the editor, and the same button, "Undo" then,
   takes it back until the code changes again.
-- If you set `toolbar`, there is no row: name `hint` and `solution` in it where you want them; or press
-  them from elsewhere with `<paidia-control for="p" name="hint">` or `command="--hint"`.
+- To have them elsewhere, name them in the toolbar (`toolbar="default hint solution"`): a list that names one of
+  the two, or `none`, has no row. Or leave them out of the toolbar with `-hint`, and press them from elsewhere with `<paidia-control for="p" name="hint">` or `command="--hint"`.
 - They are your words to the reader, hints in Markdown ([fences.md](fences.md#hints-and-a-solution)), the solution as code, never part of the
   program: no run, share link or stored entry holds them. Once the reader puts the solution in the
   editor it is their code: a run and a share link have it at once, the stored entry only after they

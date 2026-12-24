@@ -42,8 +42,8 @@ export interface RegionAt {
   readonly page?: Element | undefined;
   /** Where a question for the reader would be asked here (D174). */
   readonly asks?: AskPlace | undefined;
-  /** The page named the toolbar's controls itself: a region draws none of its own (D172). */
-  readonly toolbar?: boolean | undefined;
+  /** The page's `toolbar` says where Hint and Solution stand: no row of them (D172). */
+  readonly placesHelp?: boolean | undefined;
   /** The controls are unavailable, as a disabled form control's are (D118). */
   readonly disabled?: boolean | undefined;
 }
@@ -148,7 +148,7 @@ export interface RemoteQuestion {
 
 /** An exercise's help (D172): its two controls, and what the reader opened. */
 export interface ExerciseHelp {
-  /** The row of Hint and Solution, by what the two read; none where the page set the toolbar. */
+  /** The row of Hint and Solution, by what the two read; none where the page's toolbar names one. */
   readonly controls?:
     | {
         readonly left: number;
@@ -207,9 +207,9 @@ const hints: RegionRow<ExerciseHelp> = {
   when(s, at) {
     if (!s.hints) return undefined;
     const { shown, left, solution } = s.hints;
-    if (at.toolbar && shown.length === 0 && !solution?.shown) return undefined;
+    if (at.placesHelp && shown.length === 0 && !solution?.shown) return undefined;
     return {
-      controls: at.toolbar
+      controls: at.placesHelp
         ? undefined
         : { left, pressed: solution?.shown, disabled: at.disabled === true },
       hints: shown,
@@ -221,7 +221,7 @@ const hints: RegionRow<ExerciseHelp> = {
   // The page wrote hints or a solution, in its templates or by a script, and the feature has not
   // read them yet: the row of their controls comes. The static view holds it the same way.
   holds(s, at) {
-    if (s.hints || at.toolbar || !at.page) return false;
+    if (s.hints || at.placesHelp || !at.page) return false;
     const page = at.page as { hints?: readonly unknown[]; solution?: unknown };
     return written(page.solution) || page.hints?.some(written) === true;
   },

@@ -281,6 +281,7 @@ describe("the three pipelines", () => {
     // Not held to what content may write: an output's part.
     expect(element({ tabs: "run.figures" })).toContain(' tabs="run.figures"');
     expect(element({ tabs: "run.figures" })).not.toContain('tabs="all"');
+    expect(element({ toolbar: "default -reset" })).toContain(' toolbar="default -reset"');
     // A list is written as the attribute's text, and a text as given.
     expect(element({ "depends-on": " a  b ", label: "A  b" })).toContain(
       ' depends-on="a b" label="A  b"',

@@ -2,7 +2,7 @@
 /**
  * An exercise's hints and solution (docs/plan.md D172): a region below the code (D140,
  * `regions.ts`), so that nothing of it moves the code. First the row of Hint and Solution, unless
- * the page set the toolbar and so said itself where they stand; below it what the reader opened. The
+ * the page's toolbar names one of them and so says where they stand; below it what the reader opened. The
  * hints are a list, in Markdown, through the same door as an author's notes (D206); the solution is the lines it changes in the reader's code, drawn as a
  * compare pane draws them (D90) and again at each edit, with a button that puts it in the editor
  * and then, until the code changes again, takes it back. The solution is text, never markup.

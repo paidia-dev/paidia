@@ -8,6 +8,7 @@ import {
   type GLOBAL_CONTENT,
   type PlaygroundAttribute,
 } from "./attributes.ts";
+import { FENCE_DEFAULTS, wrongDefaults } from "./defaults.ts";
 import {
   FENCE_ATTRIBUTES,
   FENCE_LIMITS,
@@ -184,6 +185,15 @@ describe("fenceAttributes", () => {
     // A tab of a group is a name as any other; a part's is the site's to write (D174).
     expect(fenceAttributes(parseFence('tabs="result"'))).toEqual({ tabs: "result" });
     expect(fenceAttributes(parseFence('tabs="run.figures"'))).toEqual({});
+  });
+
+  test("a toolbar from content names controls, and leaves none out: that is the site's (D228)", () => {
+    const toolbar = (meta: string) => fenceAttributes(parseFence(meta), ["toolbar"]).toolbar;
+    expect(toolbar('toolbar="default copy acme.submit"')).toBe("default copy acme.submit");
+    expect(toolbar("toolbar=none")).toBe("none");
+    for (const meta of ['toolbar="default -reset"', "toolbar=-run"])
+      expect(toolbar(meta), meta).toBeUndefined();
+    expect(wrongDefaults({ toolbar: "default -reset" }, FENCE_DEFAULTS)).toBeUndefined();
   });
 
   test("a list's words are separated by white space, and only those of `inputs` by commas too", () => {

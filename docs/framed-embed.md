@@ -59,7 +59,8 @@ value it cannot have, or is there twice, the frame shows a sentence that names t
 
 The toolbar takes `run`, `stop`, `edit`, `undo`, `redo`, `format`, `rename`, `code-actions`,
 `examples`, `copy`, `download`, `expand`, `pin`, `step-back`, `step`, `step-to`, `keymap` and `wrap`.
-Any other name is left out, with such a warning too; when none is left, the default shows.
+Any other name is left out, with such a warning too; when none is left, the default shows. As in the
+element's, `default+copy` adds to the default, and `none` shows no control.
 
 - `copy` needs `allow="clipboard-write"` on the `<iframe>`: without it Chromium lets no frame of
   another site write to the clipboard, and the button does nothing. The client sets it.

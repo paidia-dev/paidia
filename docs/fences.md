@@ -361,7 +361,7 @@ them.
 
 | Option | What a fence that gives it can do |
 |---|---|
-| `toolbar` | Choose the toolbar's controls by name (`toolbar="run reset"`), a site's own included (`acme.submit`). |
+| `toolbar` | Choose the toolbar's controls by name (`toolbar="run reset"`), a site's own included (`acme.submit`); `default` stands for the stock ones (`toolbar="default copy"`), and `none` for no control. A fence does not leave one out with `-name`: that is for your own markup and `defaults`. |
 | `keymap` | Choose the editor's keys: `default` or `vim`. |
 | `disable` | Turn editor features and server requests off (`semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`). |
 | `start` | Decide when the playground gets ready: `edit` makes the reader's browser download and start the engine on the first edit, `focus` when the editor is focused, `run` (the default) only on Run. |

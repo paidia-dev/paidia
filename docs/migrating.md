@@ -125,6 +125,7 @@ its part.
 | a flag with the value `false` (`wrap="false"`, `readonly="false"`, `unstyled="false"`) was on, as HTML's own flags are | it is off | none: write `wrap`, or leave it out |
 | `preload` with a word it does not take meant `none`; `editor`, `keymap`, `start`, `load` and the others read the default in silence | each counts as absent, with one warning in the console | none |
 | `follow-delay` took a number below 0, and an empty one was 0 | it counts as absent | write `follow-delay="0"` |
+| an exercise with a `toolbar` had no row of Hint and Solution, whatever the list said | the row goes only if the list names `hint` or `solution`, or is `none` | none: where the row is not wanted, add `-hint` to the list |
 | `precomputeAll: true` of the Markdown plugins | `precompute: "all"`, as in the Astro integration; `precompute: false` reads the word of no fence | `s/precomputeAll: true/precompute: "all"/g` |
 | `defaults: { readonly: true }` of the Markdown plugins | `defaults: { readOnly: true }`: the keys are those of `configure({ defaults })` | none: in that object, `readonly` is `readOnly` |
 
