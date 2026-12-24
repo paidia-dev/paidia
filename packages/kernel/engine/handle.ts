@@ -149,6 +149,11 @@ export class EngineHandle {
     return this.#state.kind === "failed" ? this.#failure : undefined;
   }
 
+  /** `Engine.remoteAgain`. */
+  get remoteAgain(): number | undefined {
+    return this.#engine?.remoteAgain;
+  }
+
   onState(handler: (state: EngineState) => void): () => void {
     this.#listeners.add(handler);
     return () => this.#listeners.delete(handler);

@@ -50,6 +50,7 @@ import { Listeners, textOf } from "../channel.ts";
 import { freezeSandbox } from "../config.ts";
 import type { EngineRemote } from "../engine.ts";
 import type { Speaker } from "../peer.ts";
+import { AgainState, askAgain, noneAgain } from "./again.ts";
 import { RpcError } from "./rows.ts";
 import { type RoutedWorker, Router } from "../router.ts";
 import type { Launched, Launcher } from "../sandbox.ts";
@@ -106,6 +107,8 @@ export class WorkersState {
   readonly ran = new Set<number>();
   /** The remote's launcher, once a worker went there. */
   remoteLauncher: Launcher | undefined;
+  /** Whether the page asks the remote once more by itself, and when (D226). */
+  readonly again = new AgainState();
   /** The activation under way of each set of roles, shared by every call for it. */
   readonly activations = new Map<string, Promise<void>>();
   /** The restart in progress: activations wait for it. */
@@ -146,6 +149,21 @@ export async function activateRoles(
 ): Promise<void> {
   const { workers } = me;
   const needed = workersFor(me.engine.manifest, roles);
+  // Somebody asks for a worker that waits for the remote: it is asked now, and may be again after.
+  if (!needed.every((i) => workers.generation.running.has(i))) {
+    noneAgain(me);
+    workers.again.spent = false;
+  }
+  await bringRoles(me, needed, initialize);
+}
+
+/** `activateRoles`'s work, for the `needed` workers. */
+async function bringRoles(
+  me: EngineParts,
+  needed: readonly number[],
+  initialize?: unknown,
+): Promise<void> {
+  const { workers } = me;
   for (;;) {
     // The last restart failed: whoever asks for the workers has it tried again, or hears why not.
     if (me.state.kind === "failed" && workers.started)
@@ -476,9 +494,9 @@ async function startWorkers(
     // One that fails while it joins fails its own start; one that runs restarts them all.
     const failed = new Promise<never>((_, reject) => {
       for (const [k, l] of launched.entries())
-        l.onFailed((message) => {
+        l.onFailed((message, error) => {
           const reason = `a worker failed: ${message}`;
-          if (mine.running.has(wanted[k] as number)) workerFailed(me, mine, reason);
+          if (mine.running.has(wanted[k] as number)) workerFailed(me, mine, reason, error);
           else reject(new Error(reason));
         });
     });
@@ -495,6 +513,9 @@ async function startWorkers(
     me.workers.ran.add(i);
     me.placement.refusals.delete(i);
   }
+  // The remote took a worker: the page has its own attempt again. No worker is missing: none is to come.
+  if (away.length > 0) me.workers.again.spent = false;
+  if ([...me.workers.ran].every((i) => mine.running.has(i))) noneAgain(me);
   me.workers.started = true;
 }
 
@@ -634,9 +655,10 @@ function noteUptime(me: EngineParts): void {
 }
 
 /** A worker of `mine` that ran failed (D147): a fault of the workers, also during a restart's replay. */
-function workerFailed(me: EngineParts, mine: Generation, reason: string): void {
+function workerFailed(me: EngineParts, mine: Generation, reason: string, error?: unknown): void {
   // A worker of a generation that ended is no news: a restart or `close()` stopped it.
   if (me.workers.generation !== mine) return;
+  askAgain(me, error, (taken) => void reconnect(me, taken));
   workersFaulted(me, reason);
 }
 
@@ -654,6 +676,7 @@ export function workersFaulted(me: EngineParts, reason: string, again = false): 
     void restartEngine(me, reason, again);
     return;
   }
+  noneAgain(me);
   me.workers.failures = 0;
   const error = new PlaygroundError(
     "worker-failed",
@@ -696,8 +719,10 @@ async function restartWorkers(me: EngineParts, reason: Restarted, reopen: boolea
   mine.replaying = true;
   try {
     // Each where its start placed it, or here: a restart moves none to the remote. One that the
-    // remote refuses now is asked for again by the next restart, and by an activation of its role.
-    await startEach(me, mine, running, "restart");
+    // remote refuses now is asked for again by the next restart, by an activation of its role, and
+    // once by the page itself where the refusal is one that passes (D226).
+    const refusal = await startEach(me, mine, running, "restart");
+    askAgain(me, refusal, (taken) => void reconnect(me, taken));
     mine.signal.throwIfAborted();
     if (me.workers.initialize !== undefined) {
       const timeoutMs = me.workers.initializeTimeoutMs;
@@ -723,10 +748,34 @@ async function restartWorkers(me: EngineParts, reason: Restarted, reopen: boolea
     if (mine.signal.aborted) return;
     mine.replaying = false;
     me.failure = error;
+    askAgain(me, error, (taken) => void reconnect(me, taken));
     const why = error instanceof Error ? error : new Error(String(error));
     mine.end(why);
     setState(me, { kind: "failed", reason: why.message });
   }
+}
+
+/**
+ * The page's own attempt at the workers that the remote took away (D226): all of them, after a
+ * restart that failed, or those that are missing beside what runs. A restart under way asks the
+ * remote itself, and this waits for what it left; if the attempt is `taken` away meanwhile (the
+ * restarts are paused, somebody asks, the engine closed, or that restart was refused with a time of its own),
+ * nothing is asked. A refusal is the state's to tell.
+ */
+async function reconnect(me: EngineParts, taken: AbortSignal): Promise<void> {
+  const { workers } = me;
+  while (workers.restarting) await workers.restarting;
+  if (taken.aborted) return;
+  const missing = [...workers.ran].filter((i) => !workers.generation.running.has(i));
+  const failed = me.state.kind === "failed";
+  if (!failed && (me.state.kind !== "ready" || missing.length === 0)) return;
+  workers.again.spent = true;
+  if (failed) return me.engine.restart("the remote is asked again");
+  await bringRoles(me, missing).catch(() => {
+    // It said no again, or is not there: this no longer says that the page will try.
+    const { state } = me;
+    if (state.kind === "ready") setState(me, { ...state });
+  });
 }
 
 /** Ends the workers that run, with each start under way, and makes room for the next ones. */
@@ -758,6 +807,8 @@ export function serves(me: EngineParts, row: Method): boolean {
 
 export function closeEngine(me: EngineParts): void {
   me.runs.over();
+  noneAgain(me);
+  me.workers.again.spent = false;
   const reason = new Error("the connection closed");
   nextGeneration(me, reason);
   me.workers.ran.clear();

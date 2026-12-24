@@ -212,7 +212,6 @@ describe("a worker on the remote", () => {
       closeCode: 4503,
       word: "maintenance",
       retrySeconds: 30,
-      temporary: true,
     });
     expect(maintenance.message).toBe(
       "the remote run.example.org is in maintenance; try again in 30 s",
@@ -221,7 +220,6 @@ describe("a worker on the remote", () => {
     expect((await closeWith(4403, "origin")).message).toMatch(/does not list this page's origin/);
     expect(await closeWith(4404, "unknown-build")).toMatchObject({
       word: "unknown-build",
-      temporary: false,
     });
     // A reason that is not a word of the list is never echoed.
     const odd = await closeWith(4503, "rm -rf; see /etc/passwd");

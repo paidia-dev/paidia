@@ -2001,6 +2001,8 @@ describe("a role placed on a remote (D125)", () => {
       roles?: ("outputs" | "lsp")[] | undefined;
       prefer?: "local" | "remote";
       fails?: Error | undefined;
+      /** Each worker on the remote says that it started, or that it did not, once this settles. */
+      ready?: Promise<void> | undefined;
       broken?: string[];
       native?: boolean;
     } = {},
@@ -2011,11 +2013,19 @@ describe("a role placed on a remote (D125)", () => {
     );
     const away: string[] = [];
     const state = { agreed: false };
+    /** Ends the worker that started last on the remote, as a close of its socket does. */
+    let drop: (error: PlaygroundError) => void = () => {};
     const launcherAt: Launcher = {
       start(id) {
         away.push(id);
-        if (!over.fails) return served();
-        const refused = { ...served(), ready: Promise.reject(over.fails) };
+        if (!over.fails && !over.ready)
+          return {
+            ...served(),
+            onFailed: (heard) => {
+              drop = (error) => heard(error.message, error);
+            },
+          };
+        const refused = { ...served(), ready: over.ready ?? Promise.reject(over.fails) };
         refused.ready.catch(() => {});
         return refused;
       },
@@ -2036,7 +2046,7 @@ describe("a role placed on a remote (D125)", () => {
         launcher: async () => launcherAt,
       },
     });
-    return { engine, away, state, log: here.log };
+    return { engine, away, state, log: here.log, drop: (error: PlaygroundError) => drop(error) };
   }
 
   it("places the named role's worker on the remote and leaves the others in the browser", () => {
@@ -2217,6 +2227,220 @@ describe("a role placed on a remote (D125)", () => {
     expect(engine.state.kind).toBe("failed");
     expect(engine.failure).toMatchObject({ code: "remote-consent" });
     expect(away).toEqual(["lsp"]);
+  });
+
+  describe("a remote that took a worker away for now (D226)", () => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+    const closed = (closeCode: number, retrySeconds?: number) =>
+      Object.assign(new PlaygroundError("remote-refused", `closed ${closeCode}`), {
+        closeCode,
+        retrySeconds,
+      });
+    /** The last of the wait: what the remote said, and all that the lot may add. */
+    const wait = (seconds: number) =>
+      vi.advanceTimersByTimeAsync((seconds + Math.max(5, seconds / 2)) * 1000);
+    /** An engine whose workers `roles` run, its language server on the remote alone. */
+    const running = async (roles: ("outputs" | "lsp")[]) => {
+      const over: Parameters<typeof rig>[0] = { native: true, prefer: "local" };
+      const rigged = rig(over);
+      rigged.state.agreed = true;
+      await rigged.engine.activate(roles);
+      return { ...rigged, over };
+    };
+
+    it.each([
+      ["the engine's only worker", ["lsp"] as const, "failed"],
+      ["beside one that runs here", ["outputs", "lsp"] as const, "ready"],
+    ])("is asked once more after the seconds it said: %s", async (_, roles, meanwhile) => {
+      const { engine, away, over, drop } = await running([...roles]);
+      // A deploy: it closes, and the restart that follows asks it at once, as every restart does.
+      // That one's refusal names the operator's own time, and what the remote said last holds.
+      over.fails = closed(4503, 60);
+      drop(closed(4512, 5));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(engine.state.kind).toBe(meanwhile);
+      expect(engine.failure).toMatchObject({ closeCode: 4503 });
+      expect(engine.remoteAgain).toBeGreaterThanOrEqual(60);
+      expect(engine.remoteAgain).toBeLessThanOrEqual(90);
+      await vi.advanceTimersByTimeAsync(59_000);
+      expect(away).toEqual(["lsp", "lsp"]);
+      // It is back: the engine runs as before, with no press.
+      over.fails = undefined;
+      await wait(60);
+      expect(away).toEqual(["lsp", "lsp", "lsp"]);
+      expect(engine.state.kind).toBe("ready");
+      expect(engine.failure).toBeUndefined();
+      expect(engine.remoteAgain).toBeUndefined();
+    });
+
+    it("is asked no more where the restart got the worker back: another machine took it", async () => {
+      const { engine, away, drop } = await running(["outputs", "lsp"]);
+      drop(closed(4512, 20));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(away).toEqual(["lsp", "lsp"]);
+      expect([engine.state.kind, engine.failure, engine.remoteAgain]).toEqual([
+        "ready",
+        undefined,
+        undefined,
+      ]);
+      await wait(20);
+      expect(away).toHaveLength(2);
+    });
+
+    it("is left alone after that, until somebody asks for the worker", async () => {
+      const { engine, away, over, drop } = await running(["outputs", "lsp"]);
+      over.fails = closed(4503, 20);
+      drop(closed(4429));
+      await wait(20);
+      // The restart, and the page's one attempt.
+      expect(away).toEqual(["lsp", "lsp", "lsp"]);
+      expect(engine.remoteAgain).toBeUndefined();
+      await wait(3_600);
+      expect(away).toHaveLength(3);
+      // A press is asked at once; that refusal is the reader's to act on, and the page has its one attempt again.
+      await expect(engine.activate(["lsp"])).rejects.toBe(over.fails);
+      expect(away).toHaveLength(4);
+    });
+
+    it("waits for a restart that is under way, and asks for what that left", async () => {
+      const { engine, away, over, drop } = await running(["outputs", "lsp"]);
+      over.fails = closed(4503, 20);
+      drop(closed(4512, 20));
+      await vi.advanceTimersByTimeAsync(0);
+      // A restart asks the remote, which takes its time to refuse.
+      let refuse = (_: Error): void => {};
+      over.ready = new Promise<void>((_, reject) => {
+        refuse = reject;
+      });
+      const restarted = engine.restart("the reader stopped a run");
+      await wait(20);
+      expect(away).toHaveLength(3);
+      over.fails = over.ready = undefined;
+      refuse(closed(1006));
+      await restarted;
+      await vi.advanceTimersByTimeAsync(0);
+      expect(away).toHaveLength(4);
+      expect([engine.state.kind, engine.failure]).toEqual(["ready", undefined]);
+    });
+
+    it("keeps its attempt where that restart is refused with a time of its own", async () => {
+      const { engine, away, over, drop } = await running(["outputs", "lsp"]);
+      over.fails = closed(4503, 20);
+      drop(closed(4512, 20));
+      await vi.advanceTimersByTimeAsync(0);
+      let refuse = (_: Error): void => {};
+      over.ready = new Promise<void>((_, reject) => {
+        refuse = reject;
+      });
+      const restarted = engine.restart("the reader stopped a run");
+      await wait(20);
+      over.fails = over.ready = undefined;
+      refuse(closed(4503, 600));
+      await restarted;
+      // The remote's last word holds, also for an attempt whose time had come.
+      await vi.advanceTimersByTimeAsync(599_000);
+      expect(away).toHaveLength(3);
+      expect(engine.remoteAgain).toBeGreaterThanOrEqual(600);
+      await wait(600);
+      expect(away).toHaveLength(4);
+      expect([engine.state.kind, engine.failure]).toEqual(["ready", undefined]);
+    });
+
+    it("is not asked by an attempt that waited for a restart which ended in the pause (D147)", async () => {
+      const said = vi.spyOn(console, "error").mockImplementation(() => {});
+      const now = { refuses: false, silent: false };
+      const asked = { here: 0, away: 0 };
+      let drop = (_: PlaygroundError): void => {};
+      let crash = (_: string): void => {};
+      /** A worker that answers `initialize`, unless it runs here and `silent` says not to. */
+      const worker = (away: boolean): Launched => {
+        const [host, end] = pair();
+        end.subscribe((text) => {
+          const { id, method } = JSON.parse(text) as Heard;
+          if (method === "initialize" && (away || !now.silent))
+            end.send(JSON.stringify({ jsonrpc: "2.0", id, result: { capabilities: {} } }));
+        });
+        const ready = away && now.refuses ? Promise.reject(closed(4503, 1)) : Promise.resolve();
+        ready.catch(() => {});
+        const onFailed: Launched["onFailed"] = (heard) => {
+          if (away) drop = (error) => heard(error.message, error);
+          else crash = heard;
+        };
+        return { channel: host, ready, refused: [], stop: () => {}, onFailed };
+      };
+      const start = (away: boolean) => () => {
+        asked[away ? "away" : "here"]++;
+        return worker(away);
+      };
+      const engine = new Engine({
+        manifest: split(true),
+        base,
+        fetch: fetchRole,
+        missing: () => [],
+        launch: async () => ({ start: start(false), close: () => {} }),
+        remote: {
+          name: "run",
+          host: "run.example.org",
+          prefer: "local",
+          roles: ["lsp"],
+          allowed: () => true,
+          launcher: async () => ({ start: start(true), close: () => {} }),
+        },
+      });
+      await engine.activate(["outputs", "lsp"]);
+      await engine.initialize({ capabilities: {} });
+      // The first fault: the remote closes, and refuses the restart. The page's attempt is to come.
+      now.refuses = true;
+      drop(closed(4512, 1));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(engine.remoteAgain).toBeDefined();
+      // The second: the worker here crashes, and the restart's `initialize` is not answered. The attempt's time comes, and it waits.
+      now.silent = true;
+      crash("out of memory");
+      await wait(1);
+      expect(engine.state.kind).toBe("restarting");
+      const before = { ...asked };
+      // The third pauses the restarts until somebody runs: the attempt that waits is nobody.
+      crash("out of memory");
+      await wait(1);
+      expect([engine.state.kind, asked]).toEqual(["failed", before]);
+      said.mockRestore();
+    });
+
+    it.each([
+      ["a limit ended the session", closed(4507), closed(4507)],
+      ["the connection broke", closed(1006), closed(4507)],
+      ["it said to wait for hours", closed(4503, 36_000), closed(4507)],
+      ["it said so last", closed(4512, 5), closed(4503, 36_000)],
+    ])("is not asked again by itself where that may not help: %s", async (_, error, refusal) => {
+      const { engine, away, over, drop } = await running(["outputs", "lsp"]);
+      over.fails = refusal;
+      drop(error);
+      await vi.advanceTimersByTimeAsync(0);
+      const asked = away.length;
+      expect(engine.remoteAgain).toBeUndefined();
+      await wait(36_000);
+      expect(away).toHaveLength(asked);
+    });
+
+    it("is asked nothing without the reader's agreement, nor for an engine that ended", async () => {
+      for (const gone of ["agreement", "engine"]) {
+        const { engine, away, over, drop, state } = await running(["outputs", "lsp"]);
+        over.fails = closed(4503, 1);
+        drop(closed(4512, 1));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(engine.remoteAgain).toBeDefined();
+        if (gone === "engine") engine.close();
+        else state.agreed = false;
+        // The state is told that nothing comes any more: it said that the page would ask.
+        const told: (number | undefined)[] = [];
+        engine.onState(() => told.push(engine.remoteAgain));
+        await wait(20);
+        expect(away).toEqual(["lsp", "lsp"]);
+        expect(told).toEqual(gone === "engine" ? [] : [undefined]);
+      }
+    });
   });
 
   it("keeps a role the remote does not take in the browser when it does not start there", async () => {

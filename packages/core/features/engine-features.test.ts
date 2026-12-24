@@ -245,6 +245,32 @@ describe("a language server on the site's remote, Run in the browser (D125)", ()
     await state({ engine: "ready", server: "ready", remote: { status: "connected" } });
   }, 30000);
 
+  it("has the server again with no press once a remote that was deployed is back (D226)", async () => {
+    const server: TestRemote = { agreed: true };
+    const model = echoModel({ code: 'echo "here"' }, server);
+    model.use(remote);
+    model.use(lsp);
+    await model.attach({} as HTMLElement, { editor: siteEditor().make, defer: true });
+    await model.activate();
+    const state = (expected: object) =>
+      vi.waitFor(() => expect(stateOf(model)).toMatchObject(expected), { timeout: 10000 });
+    const lot = vi.spyOn(Math, "random").mockReturnValue(0);
+    server.refuses = Object.assign(new PlaygroundError("remote-refused", "a deploy"), {
+      closeCode: 4512,
+      retrySeconds: 1,
+    });
+    await server.restart?.("a worker failed");
+    expect(stateOf(model)).toMatchObject({
+      server: "failed",
+      remote: { status: "refused", retrySeconds: 1, again: 1 },
+    });
+    server.refuses = undefined;
+    await state({ server: "ready", error: undefined, remote: { status: "connected" } });
+    expect(stateOf(model)).not.toHaveProperty("remote.again");
+    expect(server.asked).toBe(3);
+    lot.mockRestore();
+  }, 30000);
+
   it("leaves a playground nobody pressed as it is, while the engine runs for another", async () => {
     const server: TestRemote = { agreed: true };
     // Each shows another author's code (D115), which goes to no worker before the reader's press.

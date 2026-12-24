@@ -561,6 +561,14 @@ runs; `--socket <path>` or `PAIDIA_REMOTE_SOCKET` names another.
   on it does not take the machine out while sessions finish.
 - **Before a deploy**, `drain` turns maintenance on and waits: exit 0 when the last session has
   ended, 1 when the time was up and it ended the rest (4512 `draining`).
+- **After it**, a page that used the remote asks it again at once: another machine behind the same
+  address takes its worker. Where none does, a worker with a browser variant runs in the browser from then
+  on. A page whose worker runs only on the remote comes back by itself: it asks once more, after the
+  seconds it was told last (10 where it was told none) and some more, up to half as many again and at least
+  up to 5 s, so the pages do not all come at once. In a deploy that is the refusal's `maintenanceRetrySeconds`,
+  not the 30 s of the close before it. A page that is refused then waits for its reader.
+  A remote that takes a worker and closes it again is asked again each time; three such ends within
+  two minutes stop that until the reader's next run.
 - **SIGTERM** does the same with `stopSeconds`, 5 by default, and so do SIGINT and SIGHUP. A second
   signal ends the sessions at once. The module keeps `TimeoutStopSec=` ten seconds above
   `stopSeconds`.

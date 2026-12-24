@@ -60,6 +60,8 @@ export interface RemoteNow {
   readonly engine: EngineState;
   /** Why the engine failed, or, while it is ready, why the remote refused the workers that run only there. */
   readonly failure: unknown;
+  /** While the page is about to ask the remote once more by itself: about how many seconds after the refusal (D226). */
+  readonly again: number | undefined;
   /** Whether starting `role` needs a worker there (D125). */
   reaches(role: Role): boolean;
 }

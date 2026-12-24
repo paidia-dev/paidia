@@ -214,7 +214,14 @@ describe("a connection (D111)", () => {
       "uri",
     ]);
     expect(names(conn.admission)).toEqual(["admit", "carry", "check", "dropCarry", "reader"]);
-    expect(names(conn.remote)).toEqual(["allow", "consented", "facts", "names", "workers"]);
+    expect(names(conn.remote)).toEqual([
+      "again",
+      "allow",
+      "consented",
+      "facts",
+      "names",
+      "workers",
+    ]);
     expect(names(conn.package)).toEqual([
       "base",
       "build",

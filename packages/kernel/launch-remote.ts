@@ -74,11 +74,6 @@ export class RemoteRefusal extends PlaygroundError {
     this.word = word;
     this.retrySeconds = retry;
   }
-
-  /** Whether another attempt later may work: maintenance, a full queue, a busy address. */
-  get temporary(): boolean {
-    return this.closeCode === 4503 || this.closeCode === 4429 || this.closeCode === 4512;
-  }
 }
 
 function describeClose(

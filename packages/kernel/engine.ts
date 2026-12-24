@@ -363,6 +363,11 @@ export class Engine {
     return this.#m.placement.refusals.values().next().value;
   }
 
+  /** While the page is to ask the remote once more by itself (D226): about how many seconds after the refusal. */
+  get remoteAgain(): number | undefined {
+    return this.#m.workers.again.seconds;
+  }
+
   /**
    * Downloads and starts the workers `roles` need (all roles by default); safe to call again (it
    * shares a call under way), and after a restart that failed the way to try again. A role that

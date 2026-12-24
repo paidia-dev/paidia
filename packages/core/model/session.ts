@@ -237,6 +237,7 @@ export function remoteNow(me: Parts): RemoteNow | undefined {
     consented: l.remote.consented,
     engine: l.state,
     failure: l.failure,
+    again: l.remote.again,
     reaches: (role: Role) => reachesRemote(l, role),
   });
 }

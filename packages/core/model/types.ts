@@ -282,6 +282,11 @@ export interface RemoteState {
   queued?: number;
   /** While `refused` in maintenance or for room: when to try again, in seconds. */
   retrySeconds?: number;
+  /**
+   * While `refused`, after the remote took away a worker that ran: the page asks once more by itself, about
+   * this many seconds after the refusal. Nothing runs again without the reader (D226).
+   */
+  again?: number;
 }
 
 /** An output's last run, as a status line needs it. */

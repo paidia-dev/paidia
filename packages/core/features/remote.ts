@@ -47,6 +47,7 @@ function refusal(
     ...("retrySeconds" in failure && typeof failure.retrySeconds === "number"
       ? { retrySeconds: failure.retrySeconds }
       : {}),
+    ...(now.again === undefined ? {} : { again: now.again }),
   };
 }
 

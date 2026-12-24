@@ -183,6 +183,11 @@ export interface Connection extends Calls, Handshake {
     /** The workers that would run there now. */
     readonly workers: readonly string[];
     /**
+     * While the page is to ask it once more by itself for a worker it took away (D226): about how many
+     * seconds after that.
+     */
+    readonly again: number | undefined;
+    /**
      * Whether the code may go there now: the site's `consent: "site"`, or an agreement below.
      * What an autorun sends there is no agreement (D109 row 4, D123): while it runs and after
      * it, this is false, and the reader's press asks as it did before.
@@ -655,6 +660,9 @@ function connect(
     },
     get workers() {
       return Object.freeze([...l.engine.remoteWorkers]);
+    },
+    get again() {
+      return l.engine.remoteAgain;
     },
     get consented() {
       const key = consentKey(lastWhy?.document);

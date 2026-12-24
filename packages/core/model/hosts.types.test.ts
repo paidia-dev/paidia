@@ -566,7 +566,7 @@ describe("the core's own features", () => {
     };
     expectTypeOf(install).toBeFunction();
     expectTypeOf<keyof RemoteNow>().toEqualTypeOf<
-      "facts" | "workers" | "consented" | "engine" | "failure" | "reaches"
+      "facts" | "workers" | "consented" | "again" | "engine" | "failure" | "reaches"
     >();
   });
 
