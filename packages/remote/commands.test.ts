@@ -48,7 +48,9 @@ async function toy(port = 0): Promise<{ engines: string; build: string }> {
   });
   const workers = {
     idle: script('process.stderr.write("a reader said this"); setInterval(() => {}, 1000)'),
-    crash: script('process.stderr.write("no such library"); process.exitCode = 1'),
+    crash: script(
+      'process.stderr.write("x".repeat(10240) + "\\nno such library"); process.exitCode = 1',
+    ),
     exec: {
       command: [
         ...[process.execPath, NATIVE, "worker", "exec", "{engine}", "exec", "--file", "main.txt"],
@@ -238,7 +240,9 @@ describe("a remote that runs", () => {
     const idle = ended.find((event) => event.worker === "idle");
     expect(idle).not.toHaveProperty("stderr");
     const crash = ended.find((event) => event.worker === "crash");
-    expect(crash).toMatchObject({ code: 4500, reason: "start", stderr: "no such library" });
+    expect(crash).toMatchObject({ code: 4500, reason: "start", stderrBytes: 10256 });
+    // The end of it: a program that fails says why last.
+    expect(crash?.stderr).toMatch(/^x{4080}\nno such library$/);
   }, 20_000);
 
   it("is watched and drained by the same command", async () => {

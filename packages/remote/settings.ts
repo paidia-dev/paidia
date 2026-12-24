@@ -159,7 +159,7 @@ export const SETTINGS = {
     option: "log-stderr",
     default: "`false`",
     description:
-      "Keep in the log what each engine writes to stderr, up to 4 KiB a session. It can quote a reader's program.",
+      "Keep in the log what each engine writes to stderr, the last 4 KiB of a session. It can quote a reader's program.",
   },
   jail: {
     schema: oneOf(JAILS),

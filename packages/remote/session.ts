@@ -105,7 +105,8 @@ export class Session implements SessionHandle {
   #bytesUp = 0;
   #bytesDown = 0;
   #window: { start: number; count: number } = { start: 0, count: 0 };
-  #stderr = "";
+  /** The end of what the worker wrote there: a program that fails says why last. */
+  #stderr = Buffer.alloc(0);
   #stderrBytes = 0;
   /** Whether it was turned away: then its end has a line of its own already. */
   #refused = false;
@@ -417,8 +418,7 @@ export class Session implements SessionHandle {
     });
     jail.stderr.on("data", (chunk: Uint8Array) => {
       this.#stderrBytes += chunk.byteLength;
-      if (this.#stderr.length < STDERR_CAP)
-        this.#stderr = (this.#stderr + Buffer.from(chunk).toString("utf8")).slice(0, STDERR_CAP);
+      this.#stderr = Buffer.concat([this.#stderr, chunk]).subarray(-STDERR_CAP);
     });
     jail.stdout.on("error", () => {});
     jail.stderr.on("error", () => {});
@@ -557,7 +557,7 @@ export class Session implements SessionHandle {
       ...(this.#error === undefined ? {} : { error: this.#error }),
       stderrBytes: this.#stderrBytes,
       ...(this.#stderrBytes > 0 && (this.#remote.logStderr || early)
-        ? { stderr: this.#stderr }
+        ? { stderr: this.#stderr.toString("utf8") }
         : {}),
     });
   }

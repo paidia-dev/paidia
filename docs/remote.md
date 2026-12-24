@@ -225,7 +225,7 @@ opens, naming the file and the key (`remote.json: limits.perCleint: unexpected k
 | `controlSocket` | `--control-socket` | none | The Unix socket (mode 0600) that `status`, `maintenance` and `drain` of this command talk to. |
 | `maintenance` | `--maintenance` | `false` | Start in maintenance: new sessions are refused, with the time to try again. |
 | `stopSeconds` | `--stop-seconds` | `5` | How long the sessions may finish after SIGTERM before they are ended. A second signal ends them at once. |
-| `logStderr` | `--log-stderr` | `false` | Keep in the log what each engine writes to stderr, up to 4 KiB a session. It can quote a reader's program. |
+| `logStderr` | `--log-stderr` | `false` | Keep in the log what each engine writes to stderr, the last 4 KiB of a session. It can quote a reader's program. |
 | `jail` | `--jail` | `bubblewrap` | What holds an engine. `unsafe-process` holds nothing: a plain process with your rights, for trying an engine on your own machine. It listens on loopback only, and prints a ticket secret of its own. |
 | `seccomp` | `--seccomp` | `$PAIDIA_SECCOMP` | The jail's seccomp filter. The Nix package brings it. |
 | `landlock` | `--landlock` | `$PAIDIA_LANDLOCK` | The jail's Landlock launcher. The Nix package brings it. |
@@ -487,8 +487,9 @@ could read as a command is written as its escape (`\u009b`).
 What an engine writes to stderr can quote the reader's program, so the log keeps only how many bytes
 there were, except of a worker that ended by itself before it answered anything (`reason: "start"`),
 after one message at most. Paidia's page sends `initialize` first, which holds nothing of the
-reader; another client decides what its first message holds. `logStderr` keeps the rest, up to
-4 KiB a session: for looking into an engine, not for every day.
+reader; another client decides what its first message holds. `logStderr` keeps it of the
+others too: for looking into an engine, not for every day. Either way it is the last 4 KiB, where a
+program that fails says why.
 
 ## Watching and stopping
 

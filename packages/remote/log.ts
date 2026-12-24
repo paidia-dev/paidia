@@ -72,7 +72,7 @@ export interface SessionEvent {
   error?: string;
   /** How much the engine wrote to stderr. */
   stderrBytes: number;
-  /** What it wrote, up to 4 KiB: with `logStderr`, or if the worker did not start. */
+  /** The last 4 KiB of it: with `logStderr`, or if the worker did not start. */
   stderr?: string;
 }
 
