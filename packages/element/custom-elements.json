@@ -9,7 +9,7 @@
         {
           "kind": "class",
           "name": "PaidiaPlayground",
-          "description": "An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` (the browser parses what is in a template, and only its text is read: write `<` as `&lt;`) or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class=\"language-x\"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's first text, otherwise the standard input each run sends; live; D152), an exercise's `hint`s and `solution` (live; D172) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show.",
+          "description": "An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` (the browser parses what is in a template, and only its text is read: write `<` as `&lt;`) or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class=\"language-x\"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's text while the reader has typed nothing there, otherwise the standard input each run sends; live; D152), an exercise's `hint`s and `solution` (live; D172) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show.",
           "customElement": true,
           "tagName": "paidia-playground",
           "superclass": {
@@ -140,14 +140,14 @@
               "type": {
                 "text": "string"
               },
-              "description": "The command line a run sends an output that takes `argv`, and the arguments field starts with when `inputs` shows it: words split at spaces, `'…'` and `\"…\"` for words with spaces. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one."
+              "description": "The command line a run sends an output that takes `argv`, and the text of the arguments field while the reader has typed nothing there, when `inputs` shows it: words split at spaces, `'…'` and `\"…\"` for words with spaces. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91). Live: the next run sends it."
             },
             {
               "name": "inputs",
               "type": {
-                "text": "string"
+                "text": "boolean | string"
               },
-              "description": "Shows the fields an output asks the reader for up front (docs/plan.md D91): below the code, standard input, arguments and a group of choices for each option. Present and empty, every field the selected output declares; a list of `stdin`, `argv` and `options`, only those. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, below the code, and their place is not kept before; `<paidia-output>` has none. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one."
+              "description": "Shows the fields an output asks the reader for up front (docs/plan.md D91): below the code, standard input, arguments and a group of choices for each option. Present and empty, every field the selected output declares; a list of `stdin`, `argv` and `options`, only those. Live: what the reader typed stays. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, below the code, and their place is not kept before; `<paidia-output>` has none."
             },
             {
               "name": "depends-on",
@@ -340,7 +340,7 @@
               "type": {
                 "text": "string | undefined"
               },
-              "description": "The input text, as `<template data-stdin>` gives it (D152): with `inputs` the input field's first text, otherwise the standard input each run sends. Set, it wins over the template."
+              "description": "The input text, as `<template data-stdin>` gives it (D152): the text of the input field while the reader has typed nothing there, with `inputs`; otherwise the standard input each run sends. Set, it wins over the template."
             },
             {
               "kind": "field",
@@ -549,6 +549,22 @@
                 "text": "string"
               },
               "description": "As the `depends-on` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "argv",
+              "type": {
+                "text": "string"
+              },
+              "description": "As the `argv` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "inputs",
+              "type": {
+                "text": "boolean | string"
+              },
+              "description": "As the `inputs` attribute: `true` for the attribute alone (every field), `false` for none, else its words. Set to an empty text it is none, as HTML's `hidden` is."
             },
             {
               "kind": "field",

@@ -42,10 +42,10 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   start?: string;
   /** The accessible name of the editor. */
   label?: string;
-  /** The command line a run sends an output that takes `argv`, and the arguments field starts with when `inputs` shows it: words split at spaces, `'…'` and `"…"` for words with spaces. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
+  /** The command line a run sends an output that takes `argv`, and the text of the arguments field while the reader has typed nothing there, when `inputs` shows it: words split at spaces, `'…'` and `"…"` for words with spaces. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91). Live: the next run sends it. */
   argv?: string;
-  /** Shows the fields an output asks the reader for up front (docs/plan.md D91): below the code, standard input, arguments and a group of choices for each option. Present and empty, every field the selected output declares; a list of `stdin`, `argv` and `options`, only those. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, below the code, and their place is not kept before; `<paidia-output>` has none. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
-  inputs?: string;
+  /** Shows the fields an output asks the reader for up front (docs/plan.md D91): below the code, standard input, arguments and a group of choices for each option. Present and empty, every field the selected output declares; a list of `stdin`, `argv` and `options`, only those. Live: what the reader typed stays. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, below the code, and their place is not kept before; `<paidia-output>` has none. */
+  inputs?: boolean | string;
   /** The `id`s of the playgrounds, in the same root and the same language, whose code comes before this one's: ids separated by spaces. A cell's document is its dependencies' documents (each with its own setup and prelude, and what it depends on, in order, each once), then its own setup, prelude and code. Running this playground runs them all in the one document; the editor shows them folded and read-only with the prelude, the toolbar links to them, and a change in one marks this one's outputs stale. A cycle, another language or an id with no playground fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing` (docs/plan.md D92). */
   dependsOn?: string;
   /** Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`. */
@@ -90,7 +90,7 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   prelude?: string | undefined;
   /** The tests of an exercise, in the form the package documents: Check runs them on the reader's code (docs/plan.md D193). The reader can read them. Other tests make the last result stale. */
   tests?: string | undefined;
-  /** The input text, as `<template data-stdin>` gives it (D152): with `inputs` the input field's first text, otherwise the standard input each run sends. Set, it wins over the template. */
+  /** The input text, as `<template data-stdin>` gives it (D152): the text of the input field while the reader has typed nothing there, with `inputs`; otherwise the standard input each run sends. Set, it wins over the template. */
   stdin?: string | undefined;
   /** An exercise's hints, in order, as the `<template data-hint>`s give them (D172): the reader opens one after the other with the `hint` control. The page's words, shown as text and never part of the program. Set, they win over the templates and are read back as a frozen copy. */
   hints?: readonly string[] | undefined;

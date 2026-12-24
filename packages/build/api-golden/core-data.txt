@@ -636,7 +636,7 @@ element paidia-playground attribute diff	boolean
 element paidia-playground attribute disable	string
 element paidia-playground attribute editor	string
 element paidia-playground attribute follow-delay	number
-element paidia-playground attribute inputs	string
+element paidia-playground attribute inputs	boolean | string
 element paidia-playground attribute keymap	string
 element paidia-playground attribute label	string
 element paidia-playground attribute language	string
@@ -779,6 +779,7 @@ element paidia-playground event playground-link	{ ranges: CodeRange[] | null; or
 element paidia-playground event playground-state	PlaygroundState
 element paidia-playground member activate	method
 element paidia-playground member afterCode	field string | undefined
+element paidia-playground member argv	field string
 element paidia-playground member autorun	field boolean
 element paidia-playground member bands	field boolean
 element paidia-playground member base	field string
@@ -795,6 +796,7 @@ element paidia-playground member focus	method
 element paidia-playground member followDelayMs	field number | undefined
 element paidia-playground member form	field HTMLFormElement | null
 element paidia-playground member hints	field readonly string[] | undefined
+element paidia-playground member inputs	field boolean | string
 element paidia-playground member keymap	field string
 element paidia-playground member label	field string
 element paidia-playground member labels	field NodeList

@@ -322,6 +322,7 @@ name . CellsApi.uses	uses(): readonly Use[];
 name . CellsKeys	interface CellsKeys { }
 name . CellsKeys.uses	readonly uses: readonly Use[];
 name . CellsKeys.usesError	readonly usesError: { code: string; message: string; } | undefined;
+name . ChangedOptions	type ChangedOptions = ReadonlySet<keyof PlaygroundUpdate>;
 name . ChecksApi	type ChecksApi = Record<never, never>;
 name . ChecksKeys	interface ChecksKeys { }
 name . ChecksKeys.checks	readonly checks: Checks | undefined;
@@ -572,6 +573,7 @@ name . FeatureHost.engine.tell	tell<P>(row: PageNotification<P>, params: Feature
 name . FeatureHost.hold	hold(question: (start: StartQuestion) => boolean): Disposer;
 name . FeatureHost.model	readonly model: Model;
 name . FeatureHost.onDispose	onDispose(run: () => void): void;
+name . FeatureHost.onOptions	onOptions(listener: (changed: ChangedOptions) => void): Disposer;
 name . FeatureHost.onReset	onReset(hook: () => ResetUndo | Promise<ResetUndo>): Disposer;
 name . FeatureHost.options	options(): Readonly<PlaygroundOptions>;
 name . FeatureHost.outputs	readonly outputs: {};
@@ -638,7 +640,7 @@ name . InlayHint.paddingRight	paddingRight?: boolean;
 name . InlayHint.position	position: Position;
 name . InputApi	interface InputApi { }
 name . InputApi.carried	carried(): ProgramInput | undefined;
-name . InputApi.set	set(output: string, values: Partial<Omit<InputValues, "asks">>): void;
+name . InputApi.set	set(output: string, values: Partial<Pick<InputValues, "stdin" | "argv" | "options">>): void;
 name . InputApi.take	take(found: unknown): void;
 name . InputKeys	interface InputKeys { }
 name . InputKeys.input	readonly input: Readonly<Record<string, InputValues>>;
@@ -1613,7 +1615,6 @@ name . METHOD.workspaceFolders.params	readonly params: import("@paidia/protocol/
 name . METHOD.workspaceFolders.result	readonly result: import("@paidia/protocol").Schema<null | { name: string; uri: string; }[]>;
 name . METHOD.workspaceFolders.role	readonly role: "lsp";
 name . MarksApi	interface MarksApi { }
-name . MarksApi.configure	configure(): void;
 name . MarksApi.link	link(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean; }): void;
 name . MarksApi.mark	mark(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean; }): void;
 name . MarksKeys	interface MarksKeys { }
@@ -1632,7 +1633,7 @@ name . Model.addEventListener	addEventListener<K extends keyof PlaygroundEventMa
 name . Model.applyChanges	applyChanges(changes: readonly TextChange[], options?: { provenance?: "reader" | "foreign"; }): void;
 name . Model.attach	attach(host: HTMLElement, options?: { defer?: boolean; editor?: EditorFactory; lines?: StaticLines; page?: Node; }): Promise<void>;
 name . Model.code	code: string;
-name . Model.dependsOn	dependsOn: readonly (Model | string)[];
+name . Model.dependsOn	readonly dependsOn: readonly (Model | string)[];
 name . Model.detach	detach(): void;
 name . Model.dispose	dispose(): void;
 name . Model.edit	edit(options?: { editor?: EditorRung; }): void;
@@ -1650,7 +1651,7 @@ name . Model.isCurrent	isCurrent(snapshot: string | OutputSnapshot | ItemsDetail
 name . Model.isStale	isStale(snapshot: OutputSnapshot | ItemsDetail): boolean;
 name . Model.label	readonly label: string | undefined;
 name . Model.language	readonly language: LanguageInfo | undefined;
-name . Model.live	live: Live;
+name . Model.live	readonly live: Live;
 name . Model.load	readonly load: LoadMode;
 name . Model.loadText	loadText(text: string, options?: { provenance?: "site" | "foreign"; }): void;
 name . Model.onEvent	onEvent(listener: (event: CustomEvent) => void): Disposer;
@@ -1658,7 +1659,7 @@ name . Model.output	output(id: string): OutputSnapshot;
 name . Model.outputs	readonly outputs: readonly OutputDecl[];
 name . Model.packages	readonly packages: PackageIndex;
 name . Model.preload	preload(stage: PreloadStage): Promise<boolean>;
-name . Model.prelude	prelude: string | undefined;
+name . Model.prelude	readonly prelude: string | undefined;
 name . Model.progressOf	progressOf(output: string): RunProgress;
 name . Model.provenance	readonly provenance: Provenance;
 name . Model.publish	publish(source: StatesSource): void;
@@ -1671,14 +1672,13 @@ name . Model.run	run(outputs?: string | readonly string[], options?: RunOptions)
 name . Model.seed	seed(snapshots: OutputSnapshot | readonly OutputSnapshot[]): void;
 name . Model.select	select<T>(pick: (snapshot: ModelSnapshot) => T): Selected<T>;
 name . Model.selection	readonly selection: CodeRange;
-name . Model.setKeymap	setKeymap(keymap: Keymap): void;
-name . Model.setup	setup: string | undefined;
+name . Model.setup	readonly setup: string | undefined;
 name . Model.showing	showing(output: string): () => void;
 name . Model.snapshot	readonly snapshot: ModelSnapshot;
 name . Model.state	readonly state: PlaygroundState;
 name . Model.stop	stop(output?: string): void;
 name . Model.subscribe	readonly subscribe: (listener: () => void) => () => void;
-name . Model.tests	tests: string | undefined;
+name . Model.tests	readonly tests: string | undefined;
 name . Model.toCodeRange	toCodeRange(range: Range, options?: { firstLine?: number; }): CodeRange;
 name . Model.tokens	tokens(): readonly Token[];
 name . Model.undo	undo(): boolean;
@@ -1818,7 +1818,7 @@ name . PlaygroundState.runtime	runtime?: "wasm" | "js";
 name . PlaygroundState.server	server: "none" | "off" | "starting" | "ready" | "failed";
 name . PlaygroundState.stale	stale: readonly string[];
 name . PlaygroundState.stuck	stuck?: true;
-name . PlaygroundUpdate	type PlaygroundUpdate = { [K in "start" | "label" | "locale" | "share" | "storage" | "storageKey" | "runTimeoutMs" | "readOnly" | "editor" | "disable" | "shown" | "keymap" | "wrap" | "live" | "preload" | "markers" | "bands" | "removed" | "argv" | "inputs" | "stdin" | "notes" | "afterCode" | "files" | "hints" | "solution" | "followDelayMs" | "session"]?: PlaygroundOptions[K] | undefined; };
+name . PlaygroundUpdate	type PlaygroundUpdate = { [K in Exclude<keyof PlaygroundOptions, "language" | "base" | "scope" | "remote" | "variant" | "id" | "cells" | "element" | "autorun" | "load" | "editorExtensions" | "features" | "code">]?: PlaygroundOptions[K] | undefined; };
 name . Position	interface Position { }
 name . Position.character	character: number;
 name . Position.line	line: number;
@@ -1829,8 +1829,7 @@ name . Prefix.setup	setup?: string;
 name . Prefix.terminator	terminator?: string;
 name . Prefix.uses	uses?: readonly string[];
 name . Preload	type Preload = "none" | "files" | "engine";
-name . PreloadApi	interface PreloadApi { }
-name . PreloadApi.follow	follow(): void;
+name . PreloadApi	type PreloadApi = Record<never, never>;
 name . PreloadStage	type PreloadStage = Exclude<Preload, "none">;
 name . Program	interface Program { }
 name . Program.files	files: {}[];
@@ -1971,7 +1970,6 @@ name . StorageApi.clearStored	clearStored(): Promise<void>;
 name . StorageApi.flush	flush(): Promise<void>;
 name . StorageApi.key	readonly key: string | undefined;
 name . StorageApi.openKey	openKey(key: string, fallback: string): Promise<void>;
-name . StorageApi.updated	updated(changes: Pick<PlaygroundUpdate, "storage" | "storageKey">): void;
 name . StorageEntry	interface StorageEntry { }
 name . StorageEntry.key	key: string;
 name . StorageEntry.meta	meta?: Record<string, unknown>;
@@ -3002,7 +3000,7 @@ name ./element PaidiaPlaygroundAttributes."diff"	"diff"?: boolean;
 name ./element PaidiaPlaygroundAttributes."disable"	"disable"?: string;
 name ./element PaidiaPlaygroundAttributes."editor"	"editor"?: string;
 name ./element PaidiaPlaygroundAttributes."follow-delay"	"follow-delay"?: number;
-name ./element PaidiaPlaygroundAttributes."inputs"	"inputs"?: string;
+name ./element PaidiaPlaygroundAttributes."inputs"	"inputs"?: boolean | string;
 name ./element PaidiaPlaygroundAttributes."keymap"	"keymap"?: string;
 name ./element PaidiaPlaygroundAttributes."label"	"label"?: string;
 name ./element PaidiaPlaygroundAttributes."language"	"language"?: string;
@@ -3032,6 +3030,7 @@ name ./element PaidiaPlaygroundElement	interface PaidiaPlaygroundElement extends
 name ./element PaidiaPlaygroundElement.activate	activate(): Promise<void>;
 name ./element PaidiaPlaygroundElement.addEventListener	addEventListener<K extends keyof PaidiaPlaygroundEventMap>(type: K, listener: (this: PaidiaPlaygroundElement, event: PaidiaPlaygroundEventMap[K]) => unknown, options?: boolean | AddEventListenerOptions): void; ; addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
 name ./element PaidiaPlaygroundElement.afterCode	afterCode: string | undefined;
+name ./element PaidiaPlaygroundElement.argv	argv: string;
 name ./element PaidiaPlaygroundElement.autorun	autorun: boolean;
 name ./element PaidiaPlaygroundElement.bands	bands: boolean;
 name ./element PaidiaPlaygroundElement.base	base: string;
@@ -3048,6 +3047,7 @@ name ./element PaidiaPlaygroundElement.focus	focus(options?: FocusOptions): void
 name ./element PaidiaPlaygroundElement.followDelayMs	followDelayMs: number | undefined;
 name ./element PaidiaPlaygroundElement.form	readonly form: HTMLFormElement | null;
 name ./element PaidiaPlaygroundElement.hints	hints: readonly string[] | undefined;
+name ./element PaidiaPlaygroundElement.inputs	inputs: boolean | string;
 name ./element PaidiaPlaygroundElement.keymap	keymap: string;
 name ./element PaidiaPlaygroundElement.label	label: string;
 name ./element PaidiaPlaygroundElement.labels	readonly labels: NodeList;
@@ -3102,7 +3102,7 @@ name ./element PaidiaPlaygroundEventMap."playground-link"	"playground-link": Cus
 name ./element PaidiaPlaygroundEventMap."playground-link".origin	origin: "hover" | "mark";
 name ./element PaidiaPlaygroundEventMap."playground-link".ranges	ranges: CodeRange[] | null;
 name ./element PaidiaPlaygroundEventMap."playground-state"	"playground-state": CustomEvent<PlaygroundState>;
-name ./element PaidiaPlaygroundProperties	type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "stdin" | "hints" | "solution" | "afterCode" | "files" | "noteList" | "examples" | "live" | "storage" | "messages" | "editorExtensions" | "language" | "base" | "scope" | "remote" | "preload" | "chrome" | "tabs" | "toolbar" | "keymap" | "wrap" | "start" | "label" | "dependsOn" | "disable" | "shown" | "session" | "notes" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeoutMs" | "followDelayMs" | "unstyled" | "autorun" | "markers" | "bands" | "diff" | "load">> & { variant?: string | readonly number[] | null | undefined; };
+name ./element PaidiaPlaygroundProperties	type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "stdin" | "hints" | "solution" | "afterCode" | "files" | "noteList" | "examples" | "live" | "storage" | "messages" | "editorExtensions" | "language" | "base" | "scope" | "remote" | "preload" | "chrome" | "tabs" | "toolbar" | "keymap" | "wrap" | "start" | "label" | "dependsOn" | "argv" | "inputs" | "disable" | "shown" | "session" | "notes" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeoutMs" | "followDelayMs" | "unstyled" | "autorun" | "markers" | "bands" | "diff" | "load">> & { variant?: string | readonly number[] | null | undefined; };
 name ./element PaidiaTabs	const PaidiaTabs: ElementClass<PaidiaTabsElement>
 name ./element PaidiaTabsAttributes	interface PaidiaTabsAttributes { }
 name ./element PaidiaTabsAttributes."label"	"label"?: string;
@@ -3278,6 +3278,7 @@ name ./element/define PaidiaPlaygroundElement	interface PaidiaPlaygroundElement 
 name ./element/define PaidiaPlaygroundElement.activate	activate(): Promise<void>;
 name ./element/define PaidiaPlaygroundElement.addEventListener	addEventListener<K extends keyof PaidiaPlaygroundEventMap>(type: K, listener: (this: PaidiaPlaygroundElement, event: PaidiaPlaygroundEventMap[K]) => unknown, options?: boolean | AddEventListenerOptions): void; ; addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
 name ./element/define PaidiaPlaygroundElement.afterCode	afterCode: string | undefined;
+name ./element/define PaidiaPlaygroundElement.argv	argv: string;
 name ./element/define PaidiaPlaygroundElement.autorun	autorun: boolean;
 name ./element/define PaidiaPlaygroundElement.bands	bands: boolean;
 name ./element/define PaidiaPlaygroundElement.base	base: string;
@@ -3294,6 +3295,7 @@ name ./element/define PaidiaPlaygroundElement.focus	focus(options?: FocusOptions
 name ./element/define PaidiaPlaygroundElement.followDelayMs	followDelayMs: number | undefined;
 name ./element/define PaidiaPlaygroundElement.form	readonly form: HTMLFormElement | null;
 name ./element/define PaidiaPlaygroundElement.hints	hints: readonly string[] | undefined;
+name ./element/define PaidiaPlaygroundElement.inputs	inputs: boolean | string;
 name ./element/define PaidiaPlaygroundElement.keymap	keymap: string;
 name ./element/define PaidiaPlaygroundElement.label	label: string;
 name ./element/define PaidiaPlaygroundElement.labels	readonly labels: NodeList;

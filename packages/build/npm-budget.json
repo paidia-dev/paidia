@@ -1,27 +1,27 @@
 {
   "core": {
-    "packed": 2638848,
-    "unpacked": 9216000
+    "packed": 2648064,
+    "unpacked": 9239552
   },
   "react": {
-    "packed": 30720,
+    "packed": 31744,
     "unpacked": 97280
   },
   "preact": {
     "packed": 30720,
-    "unpacked": 96256
+    "unpacked": 97280
   },
   "vue": {
     "packed": 40960,
-    "unpacked": 167936
+    "unpacked": 168960
   },
   "svelte": {
     "packed": 30720,
-    "unpacked": 103424
+    "unpacked": 102400
   },
   "solid": {
     "packed": 31744,
-    "unpacked": 97280
+    "unpacked": 98304
   },
   "angular": {
     "packed": 44032,

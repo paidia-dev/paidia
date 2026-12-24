@@ -513,6 +513,7 @@ dist/core/model/speech.js
 dist/core/model/state.js
 dist/core/model/tokens.js
 dist/core/model/types.js
+dist/core/options.js
 dist/core/page-language.js
 dist/core/preferences.js
 dist/core/queries/capabilities.js

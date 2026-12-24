@@ -46,6 +46,7 @@ name . PaidiaPlaygroundElement	interface PaidiaPlaygroundElement extends HTMLEle
 name . PaidiaPlaygroundElement.activate	activate(): Promise<void>;
 name . PaidiaPlaygroundElement.addEventListener	addEventListener<K extends keyof PaidiaPlaygroundEventMap>(type: K, listener: (this: PaidiaPlaygroundElement, event: PaidiaPlaygroundEventMap[K]) => unknown, options?: boolean | AddEventListenerOptions): void; ; addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
 name . PaidiaPlaygroundElement.afterCode	afterCode: string | undefined;
+name . PaidiaPlaygroundElement.argv	argv: string;
 name . PaidiaPlaygroundElement.autorun	autorun: boolean;
 name . PaidiaPlaygroundElement.bands	bands: boolean;
 name . PaidiaPlaygroundElement.base	base: string;
@@ -62,6 +63,7 @@ name . PaidiaPlaygroundElement.focus	focus(options?: FocusOptions): void;
 name . PaidiaPlaygroundElement.followDelayMs	followDelayMs: number | undefined;
 name . PaidiaPlaygroundElement.form	readonly form: HTMLFormElement | null;
 name . PaidiaPlaygroundElement.hints	hints: readonly string[] | undefined;
+name . PaidiaPlaygroundElement.inputs	inputs: boolean | string;
 name . PaidiaPlaygroundElement.keymap	keymap: string;
 name . PaidiaPlaygroundElement.label	label: string;
 name . PaidiaPlaygroundElement.labels	readonly labels: NodeList;
@@ -148,7 +150,7 @@ name . Playground.examples	readonly examples: import("@angular/core").InputSigna
 name . Playground.files	readonly files: import("@angular/core").InputSignal<readonly SiblingFile[] | undefined>;
 name . Playground.followDelay	readonly followDelay: import("@angular/core").InputSignalWithTransform<number | undefined, unknown>;
 name . Playground.hints	readonly hints: import("@angular/core").InputSignal<readonly string[] | undefined>;
-name . Playground.inputs	readonly inputs: import("@angular/core").InputSignal<string | undefined>;
+name . Playground.inputs	readonly inputs: import("@angular/core").InputSignal<string | boolean | undefined>;
 name . Playground.items	readonly items: import("@angular/core").OutputEmitterRef<ItemsDetail>;
 name . Playground.keymap	readonly keymap: import("@angular/core").InputSignal<string | undefined>;
 name . Playground.label	readonly label: import("@angular/core").InputSignal<string | undefined>;
