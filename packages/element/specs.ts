@@ -15,6 +15,7 @@ import type {
   RunResult,
   StorageOption,
 } from "../core/facade.ts";
+import { sharedPart } from "../core/share-address.ts";
 import {
   ATTRIBUTES,
   type AttributeTable,
@@ -336,6 +337,7 @@ export const paidiaPlayground: ShellSpec = {
   form: { value: codeOf },
   seen: noteParsed,
   keepsPress: "command",
+  called: (host) => host.hasAttribute("share") && sharedPart(host.id) !== undefined,
   named: "label",
   load: () => import("./playground.ts").then((m) => m.create),
   // A cell's document holds the cells it builds on (D92).

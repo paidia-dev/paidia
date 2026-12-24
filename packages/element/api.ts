@@ -362,7 +362,7 @@ export const API: ElementApi[] = [
         notes:
           'The code carries notes (docs/fences.md "Notes", D96): the answers a build wrote (`paidia pages`) in `<template data-notes>`, the text after the code in `<template data-after>` and the files beside it in `<template data-file="<path>">`; and its author\'s notes on lines (`@note:`, D206), each a numbered button at the end of its line that opens the text. The static view and every editor show each answer as text in a box under its line (with `editor="plain"`, at the line\'s end) and hide the code\'s hidden spans (none while the document is foreign); a hover asks the language server again once it runs and 500 ms after the reader stops typing. The notes follow the reader\'s edits and are drawn only for the page\'s own code, not a stored or shared program. Run and the language server read the whole program: the hidden spans, the text after the code, and the files (D179). An edit that touches a hidden span (enters it, crosses its edge, covers it or takes a line break beside it) is made whole and shows the span from then on. In CodeMirror the cursor steps over a hidden span, the gutter counts the lines shown, and the files are folded above the code; with `editor="plain"` or `"none"` a row above the code holds a button per file, which shows its text. A fence sets it only where the site\'s build allows it (`allow: ["notes"]`), `upgrade()` never.',
         share:
-          "A link can carry this playground's code: `#pg.<id>=…` in the page's address fills it (`#pg=…` where the element has no `id`), and `feature(\"share\")` makes such a link. A page with more than one gives each an `id`.",
+          "A link can carry this playground's code: `#pg.<id>=…` in the page's address fills it (`#pg=…` where the element has no `id`), and `feature(\"share\")` makes such a link. A page with more than one gives each an `id`. A page opened by such a link brings that playground into the window once, as a link to an `id` does: out of a closed `<details>` and a tab that is not shown, not after the reader has scrolled, and without moving the focus.",
         storage: "Where edits are kept: `none` (default), `local`, `session`, `indexeddb`.",
         "storage-key":
           "The key edits are kept under, for a site that has to keep the keys it has. By default the page's path and query, then `#<id>` where the element has an `id`.",
@@ -381,7 +381,7 @@ export const API: ElementApi[] = [
         diff: 'The code has `+` and `-` lines (a space starts a kept one): the text that runs is the "after", the `+` lines are marked `ins`, and each `-` line is shown above its place, struck through and read-only, never in the code.',
         unstyled:
           "Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md).",
-        load: LOAD_DOC,
+        load: `${LOAD_DOC} So do, whatever the word is, a page address that has a program for it (a share link, with \`share\`) and a press of a button that names it with \`command\`. Loading runs nothing.`,
       },
       {
         markers: "string | readonly Marker[]",

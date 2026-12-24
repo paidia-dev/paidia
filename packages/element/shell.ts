@@ -9,7 +9,7 @@
  * loaded and the browser is idle, however far below it is. Neither loads one that is not drawn, in a
  * closed `<details>` or a tab that is not shown (D196): it waits until it is. A method, a property
  * being set, an element that needs it (a view's playground, a cell's earlier
- * cells) loads it at once.
+ * cells) or the page's address (`called`, a share link of it) loads it at once.
  *
  * A shell keeps everything a page may do before then:
  *
@@ -212,6 +212,8 @@ export interface ShellSpec {
   >;
   /** Elements whose implementation this one's needs, loaded with it whatever their `load`. */
   needs?: (host: HTMLElement) => readonly Element[];
+  /** Whether the page's address asks for it (a share link): it loads at once, shown or not. */
+  called?: (host: HTMLElement) => boolean;
   /** The attribute that names it for a screen reader (`#name`): with it the element is a group. */
   named?: string;
   /** Whether the site wants it ready ahead of the reader (D175), asked once the page has loaded. */
@@ -466,7 +468,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       this.#stopWaiting = undefined;
       const when = loadWhen(this);
       const load = () => void this.#load();
-      if (when === "eager") {
+      if (when === "eager" || spec.called?.(this)) {
         load();
         return;
       }

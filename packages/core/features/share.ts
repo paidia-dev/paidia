@@ -7,6 +7,7 @@
  * Loads with a playground that has `share`.
  */
 import { coreFeature } from "../model/core-port.ts";
+import { sharedPart, sharePrefix } from "../share-address.ts";
 import { decodeProgram, encodeProgram, type Program } from "../storage.ts";
 
 /** What `feature("share")` gives. */
@@ -21,9 +22,6 @@ declare module "../model/feature.ts" {
   }
 }
 
-/** How a playground's part of the fragment starts: its `id`, written as an address writes it. */
-const prefixOf = (id: string | undefined): string => `pg${id ? `.${encodeURIComponent(id)}` : ""}=`;
-
 export const share = coreFeature({
   name: "share",
   install: (host, core): ShareApi => {
@@ -34,13 +32,9 @@ export const share = coreFeature({
       // A link has no say on what the store holds: `openKey` asks the store alone.
       async lookup(names, force) {
         const { share, id } = host.options();
-        if (force || !share || typeof location === "undefined") return undefined;
-        const prefix = prefixOf(id);
-        const part = location.hash
-          .slice(1)
-          .split("&")
-          .find((p) => p.startsWith(prefix));
-        const program = part ? await decodeProgram(part.slice(prefix.length)) : undefined;
+        if (force || !share) return undefined;
+        const part = sharedPart(id);
+        const program = part ? await decodeProgram(part) : undefined;
         if (!program || !names.has(program.language)) return undefined;
         const text = program.files[0]?.text;
         // By own key: an `input` on Object.prototype is no part of the link.
@@ -61,7 +55,7 @@ export const share = coreFeature({
           input: model.installed("input")?.carried(),
         };
         const url = new URL(location.href);
-        const prefix = prefixOf(options.id);
+        const prefix = sharePrefix(options.id);
         // Only this playground's part of the fragment: the page's own and the others' stay.
         const others = url.hash
           .slice(1)

@@ -43,7 +43,9 @@ import {
   type PlaygroundView,
   type PlaygroundViewOptions,
 } from "../view/playground.ts";
+import { sharedPart } from "../core/share-address.ts";
 import { announce, modelOf } from "./bind.ts";
+import { bringShared } from "./bring.ts";
 import { adoptElementStyles, fire, setStates } from "./common.ts";
 import {
   codeAs,
@@ -1060,9 +1062,12 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
       });
       return;
     }
-    if (!this.#model) this.#make();
+    const model = this.#model ?? this.#make();
     this.#tell(this.#model);
     this.#show();
+    // A read-only playground does not open a link's program (D105).
+    if (!model.readOnly && this.#value("share") && sharedPart(this.#host.id) !== undefined)
+      void bringShared(this.#host);
   }
 
   disconnected(): void {

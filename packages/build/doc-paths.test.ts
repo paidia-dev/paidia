@@ -121,11 +121,13 @@ describe("the accessibility page", () => {
         .map((cell) => cell.trim()),
     );
   const criteria = rows.filter(([name]) => /^\d\.\d+\.\d+ /.test(name as string));
-  const tests = new Map(rows.filter(([n]) => /^T\d+$/.test(n as string)).map((r) => [r[0], r]));
+  const numbered = rows.filter(([n]) => /^T\d+$/.test(n as string));
+  const tests = new Map(numbered.map((r) => [r[0], r]));
   const named = (text: string) => text.match(/T\d+/g) ?? [];
 
   test("each test it names is there, by its title, and runs where it says", () => {
     expect(tests.size).toBeGreaterThan(30);
+    expect(numbered.length, "a number names one test").toBe(tests.size);
     for (const [id, [, file, title, where]] of tests) {
       const source = read((file as string).replaceAll("`", ""));
       const words = (title as string)

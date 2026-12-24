@@ -11,17 +11,17 @@ import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { hasFixedName } from "../packages/build/fixed-names.ts";
 import { startTestServer } from "../packages/testing/serve.ts";
-import { FULL, serveFile, servePage, openPage } from "./sites.ts";
+import { FULL, serveFile, servePage, openPage, shareLink } from "./sites.ts";
 
 const code = (text: string) => `<pre><code>${text}</code></pre>`;
 
 /** The page: each element given as markup, with gaps between them as tall as `gap` viewports. */
-async function open(page: Page, body: string): Promise<void> {
+async function open(page: Page, body: string, hash = ""): Promise<void> {
   await serveFile(
     page,
     `${FULL}/load-test.css`,
     "text/css",
-    ".gap { height: 400vh; } .near { height: 50vh; }",
+    ".gap { height: 400vh; } .near { height: 50vh; } .box { height: 90vh; overflow: auto; }",
   );
   await servePage(
     page,
@@ -35,7 +35,7 @@ async function open(page: Page, body: string): Promise<void> {
       `<body><main>${body}</main></body></html>`,
     ].join("\n"),
   );
-  await openPage(page, `${FULL}/load-test.html`);
+  await openPage(page, `${FULL}/load-test.html${hash}`);
   await page.waitForFunction(() => customElements.get("paidia-playground") !== undefined);
 }
 
@@ -149,6 +149,57 @@ test("a button with `command` loads the playground far below and is the reader's
   expect(await page.evaluate(() => (globalThis as unknown as { said: string[] }).said)).toContain(
     "reader",
   );
+});
+
+test("a share link brings its playground into the window, once, and leaves the focus", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const shared = playground("far", 'share label="Shared"');
+  const gap = '<div class="gap"></div>';
+  // The address may name several: the first on the page is the one.
+  const link = `#${shareLink("after", "echo after")}&${shareLink("far", 'echo "from the link"')}`;
+  const far = page.locator("#far");
+  for (const [place, body] of [
+    ["the page", shared],
+    ["above another the address names", `${shared}${gap}${playground("after", "share")}`],
+    ["below a read-only one it names", `${playground("after", "share readonly")}${gap}${shared}`],
+    ["a box that scrolls", `<div class="box">${gap}${shared}${gap}</div>`],
+    ["a closed section", `<details><summary>More</summary>${shared}</details>`],
+    ["a tab not shown", `<paidia-tabs>${playground("first")}${shared}</paidia-tabs>`],
+  ] as const)
+    await test.step(place, async () => {
+      // A page of its own each time: the same address with a fragment would load nothing anew.
+      await openPage(page, "about:blank");
+      await open(page, `${gap}${body}${gap}`, link);
+      await expect(far.locator(".cm-content")).toContainText("from the link");
+      await expect(far).toBeInViewport();
+      expect(await far.evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBeLessThan(
+        80,
+      );
+      expect(await page.evaluate(() => document.activeElement?.localName)).toBe("body");
+      // Once: the reader's own scrolling stands.
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.evaluate(() => document.getElementById("far")?.setAttribute("scope", "other"));
+      await expect(far).not.toBeInViewport();
+    });
+  await test.step("a reader who has scrolled stays", async () => {
+    await openPage(page, "about:blank");
+    await serveFile(page, `${FULL}/scrolled.js`, "text/javascript", "scrollTo(0, 50);");
+    await open(page, `${gap}${gap}<script src="/scrolled.js"></script>${shared}`, link);
+    await expect.poll(() => loaded(page, "far")).toBe(true);
+    await expect(far.locator(".pg-toolbar")).toBeAttached();
+    expect(await page.evaluate(() => scrollY)).toBe(50);
+  });
+  await test.step("also one who has scrolled the box it is in", async () => {
+    await openPage(page, "about:blank");
+    const script = "document.querySelector('.box').scrollTop = 50;";
+    await serveFile(page, `${FULL}/scrolled-box.js`, "text/javascript", script);
+    const box = `<div class="box">${gap}${shared}</div><script src="/scrolled-box.js"></script>`;
+    await open(page, box, link);
+    await expect.poll(() => loaded(page, "far")).toBe(true);
+    await expect(far.locator(".pg-toolbar")).toBeAttached();
+    expect(await page.locator(".box").evaluate((box) => box.scrollTop)).toBe(50);
+  });
 });
 
 test("an empty view in a rounded clip inside a flex item still loads when near", {
