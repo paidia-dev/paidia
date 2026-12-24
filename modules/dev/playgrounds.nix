@@ -148,7 +148,7 @@ in
             }
           );
         in
-        pkgs.runCommand "check-nix-settings" { nativeBuildInputs = [ pkgs.nodejs_24 ]; } ''
+        pkgs.runCommand "check-nix-settings" { nativeBuildInputs = [ config.nodejs ]; } ''
           node ${tools}/tests/nix-settings.ts ${names}
           touch $out
         '';
@@ -221,7 +221,7 @@ in
             ];
           };
         in
-        pkgs.runCommand "check-sandbox-default" { nativeBuildInputs = [ pkgs.nodejs_24 ]; } ''
+        pkgs.runCommand "check-sandbox-default" { nativeBuildInputs = [ config.nodejs ]; } ''
           node ${tools}/tests/sandbox-default.ts ${directory}
           touch $out
         '';
@@ -351,14 +351,15 @@ in
               perSystem.paidia.languages = {
                 echo.libraries = [ "a" ];
                 echo.sources.x = "x.txt";
-                echo.packages = [ "lens" ];
+                other.engine = "echo";
+                other.libraries = [ "lens" ];
               };
             }
             {
               perSystem.paidia.languages = {
                 echo.libraries = [ "b" ];
                 echo.sources.y = "y.txt";
-                echo.packages = _: [ "optics" ];
+                other.libraries = set: [ set.optics ];
                 echo.language = "GHC2021";
               };
             }
@@ -367,7 +368,8 @@ in
           got = {
             libraries = lib.sort lib.lessThan merged.echo.libraries;
             inherit (merged.echo) sources;
-            packages = lib.sort lib.lessThan merged.echo.packages;
+            # A list and a function of a package set.
+            chosen = lib.sort lib.lessThan (merged.other.libraries { optics = "optics"; });
             inherit (merged.echo) language;
           };
           want = {
@@ -379,7 +381,7 @@ in
               x = "x.txt";
               y = "y.txt";
             };
-            packages = [
+            chosen = [
               "lens"
               "optics"
             ];

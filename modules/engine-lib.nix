@@ -30,7 +30,7 @@ let
       {
         nativeBuildInputs = [ pkgs.jq ];
         allowedReferences = [ ];
-        # What a site's native check reads (`passthru.native', Haskell's).
+        # What a site's native check reads (`passthru.native').
         passthru = lib.optionalAttrs (package ? native) { inherit (package) native; };
         env = {
           inherit id;

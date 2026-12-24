@@ -103,7 +103,7 @@ let
     pkgs.importNpmLock.buildNodeModules (
       npm
       // {
-        nodejs = pkgs.nodejs_24;
+        inherit (import ./_lib/nodejs.nix pkgs) nodejs;
         derivationArgs = {
           npmDeps = pkgs.importNpmLock (npm // { inherit (overrides) packageSourceOverrides; });
           inherit (overrides) env;

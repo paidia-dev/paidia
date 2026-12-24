@@ -43,7 +43,7 @@
   perSystem =
     { config, pkgs, ... }:
     let
-      nodejs = pkgs.nodejs_24;
+      inherit (config) nodejs;
       vm = ../../packages/remote/vm;
 
       # The VM's own tools: the client (`ws` and the wire's token signer) and the

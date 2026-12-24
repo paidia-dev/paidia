@@ -126,8 +126,8 @@
       options = {
         nodejs = lib.mkOption {
           type = lib.types.package;
-          default = pkgs.nodejs_24;
-          defaultText = lib.literalExpression "pkgs.nodejs_24";
+          default = (import ./_lib/nodejs.nix pkgs).nodejs;
+          defaultText = lib.literalMD "the one of `modules/_lib/nodejs.nix`";
           description = "The Node.js that installs node_modules and runs every npm script.";
         };
 

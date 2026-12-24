@@ -28,7 +28,8 @@ The dendritic pattern: flake-parts, one module per concern, in two parts.
 - **Header comment first.** Every module opens with what it builds and why each non-obvious
   choice. Change the comment with the code.
 - **Share values through options,** declared where they belong (`nodejs`, `fileSets`,
-  `npmTask`, `playwrightBrowsers`), never by importing another module's file.
+  `npmTask`, `playwrightBrowsers`), never by importing another module's file. The version of
+  Node.js is named in `modules/_lib/nodejs.nix` alone.
 - **Sources are filesets of exactly what a derivation reads** (`lib.fileset.toSource`), so an
   edit elsewhere rebuilds nothing. A new file a check reads goes into its fileset; where the
   files are what a script imports, `modules/_lib/import-closure.nix` lists them.

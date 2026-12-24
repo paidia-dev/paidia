@@ -21,7 +21,7 @@
 #       output becomes items: `paidia worker exec`), `{ lsp = [ command… ]; }` (a native
 #       language server behind the wire: `paidia worker lsp`) or `{ command = [ … ]; }`
 #       (a program that speaks the protocol on stdio itself), with `closure` (the
-#       packages the jail may read besides `nodejs-slim_24` and the framework's worker files),
+#       packages the jail may read besides Node.js without npm and the framework's worker files),
 #       `env`, `limits` and `startMs`. A step is `{ name, argv, diagnostics? }`.
 #       The worker is declared in `source' with `remote = { }`; its entry (command and
 #       closure: store paths, so never in the package, D74) goes to `passthru.native`,
@@ -119,6 +119,8 @@ let
     fileset = lib.fileset.difference (lib.fileset.unions toolsFiles) withoutTests;
   };
 
+  nodejsOf = import ./_lib/nodejs.nix;
+
   # The builder imports no npm package (checks.language-inputs), so this is all it reads.
   importClosure = import ./_lib/import-closure.nix { inherit lib; };
 
@@ -172,7 +174,7 @@ let
     withSystem pkgs.stdenv.hostPlatform.system (
       { config, ... }:
       let
-        node = pkgs.nodejs-slim_24;
+        node = (nodejsOf pkgs).slim;
         cli = "${config.packages.remote-world}/packages/build/native-cli.ts";
         step = s: "${s.name}=${builtins.toJSON s.argv}";
         entry =
@@ -287,7 +289,7 @@ let
     in
     pkgs.runCommand "playground-${id}"
       {
-        nativeBuildInputs = [ pkgs.nodejs_24 ];
+        nativeBuildInputs = [ (nodejsOf pkgs).nodejs ];
         # A package directory is static files: a store path in one fails the build (D74).
         allowedReferences = [ ];
         sourceJson = builtins.toJSON (declared // { inherit id; });
@@ -339,7 +341,7 @@ let
       { config, ... }:
       pkgs.runCommand "playground-npm-${package.name}"
         {
-          nativeBuildInputs = [ pkgs.nodejs_24 ];
+          nativeBuildInputs = [ (nodejsOf pkgs).nodejs ];
           # Static files: a store path in one fails the build (D74).
           allowedReferences = [ ];
         }
@@ -356,7 +358,7 @@ let
       { config, ... }:
       pkgs.runCommand "check-${package.name}"
         {
-          nativeBuildInputs = [ pkgs.nodejs_24 ];
+          nativeBuildInputs = [ (nodejsOf pkgs).nodejs ];
           optionsJson = builtins.toJSON options;
           passAsFile = [ "optionsJson" ];
         }
@@ -376,7 +378,7 @@ let
       { config, ... }:
       pkgs.runCommand "check-remote-${package.name}"
         {
-          nativeBuildInputs = [ pkgs.nodejs_24 ];
+          nativeBuildInputs = [ (nodejsOf pkgs).nodejs ];
           optionsJson = builtins.toJSON options;
           passAsFile = [ "optionsJson" ];
         }
@@ -385,7 +387,7 @@ let
           chmod -R u+w kit
           ln -s ${config.packages.node-modules}/node_modules kit/node_modules
           cli=$PWD/kit/packages/build/cli.ts
-          node $cli engines ${package} engines --node ${pkgs.nodejs-slim_24}/bin/node --cli $cli ${
+          node $cli engines ${package} engines --node ${(nodejsOf pkgs).slim}/bin/node --cli $cli ${
             lib.optionalString (package ? native) "--native ${package.native}"
           }
           node $cli check ${package} $optionsJsonPath --engines engines
@@ -403,7 +405,7 @@ let
     withSystem pkgs.stdenv.hostPlatform.system (
       { config, ... }:
       let
-        node = pkgs.nodejs-slim_24;
+        node = (nodejsOf pkgs).slim;
         world = config.packages.remote-world;
         closure = pkgs.closureInfo {
           rootPaths = [
@@ -444,7 +446,7 @@ let
     pkgs: packages:
     pkgs.runCommand "check-language-inputs"
       {
-        nativeBuildInputs = [ pkgs.nodejs_24 ];
+        nativeBuildInputs = [ (nodejsOf pkgs).nodejs ];
         # The derivation files, not their outputs: nothing is built.
         DRVS = lib.concatMapStringsSep " " (p: builtins.unsafeDiscardOutputDependency p.drvPath) packages;
         allowed = builtins.toJSON languageInputs;
@@ -465,15 +467,17 @@ let
     }:
     withSystem pkgs.stdenv.hostPlatform.system (
       { config, ... }:
-      pkgs.runCommand "check-exercises-${package.name}" { nativeBuildInputs = [ pkgs.nodejs_24 ]; } ''
-        cp -r ${tools} kit
-        chmod -R u+w kit
-        ln -s ${config.packages.node-modules}/node_modules kit/node_modules
-        node kit/packages/build/cli.ts exercises ${package} ${src} ${
-          lib.optionalString (output != null) "--output ${lib.escapeShellArg output}"
-        } --mode ${lib.escapeShellArg mode}
-        touch $out
-      ''
+      pkgs.runCommand "check-exercises-${package.name}"
+        { nativeBuildInputs = [ (nodejsOf pkgs).nodejs ]; }
+        ''
+          cp -r ${tools} kit
+          chmod -R u+w kit
+          ln -s ${config.packages.node-modules}/node_modules kit/node_modules
+          node kit/packages/build/cli.ts exercises ${package} ${src} ${
+            lib.optionalString (output != null) "--output ${lib.escapeShellArg output}"
+          } --mode ${lib.escapeShellArg mode}
+          touch $out
+        ''
     );
 
   mkPages =
@@ -486,7 +490,7 @@ let
     }:
     withSystem pkgs.stdenv.hostPlatform.system (
       { config, ... }:
-      pkgs.runCommand "pages" { nativeBuildInputs = [ pkgs.nodejs_24 ]; } ''
+      pkgs.runCommand "pages" { nativeBuildInputs = [ (nodejsOf pkgs).nodejs ]; } ''
         cp -r ${if engines == null then pagesTools else remotePagesTools} kit
         chmod -R u+w kit
         ln -s ${config.packages.node-modules}/node_modules kit/node_modules
@@ -573,7 +577,7 @@ in
         cp -r ${remoteTools}/. $out/lib/
         chmod -R u+w $out/lib
         ln -s ${config.packages.node-modules}/node_modules $out/lib/node_modules
-        makeWrapper ${pkgs.nodejs_24}/bin/node $out/bin/paidia --add-flags $out/lib/packages/build/cli.ts
+        makeWrapper ${(nodejsOf pkgs).nodejs}/bin/node $out/bin/paidia --add-flags $out/lib/packages/build/cli.ts
       '';
 
       # The echo fixture as an npm package (`lib.mkLanguageNpm`, D88).

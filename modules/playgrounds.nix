@@ -54,10 +54,10 @@
 #       says otherwise); `package' is a package from `lib.mkLanguage' or a
 #       language project's flake. A language is on when `enable', `engine'
 #       or `package' is set. The engines' collection arguments merge across
-#       modules: `libraries', `modules', `sources' (lists concatenate,
-#       attribute sets join by name), `packages' and `extensions' (lists; a
-#       function of `pkgs.haskellPackages' becomes its list). So a project's
-#       module can add its libraries beside a site's own.
+#       modules: `libraries' and `sources' (lists concatenate, attribute sets
+#       join by name, functions of a package set join what each gives, a list
+#       beside them too) and `extensions' (lists). So a project's module can
+#       add its libraries beside a site's own.
 #         paidia.base = null;      (or where the site serves them: also renders headers/)
 #         paidia.precompress = false;
 #         paidia.connect = [ ];
@@ -99,6 +99,8 @@ let
         );
   };
 
+  nodejsOf = import ./_lib/nodejs.nix;
+
   # What the command reads with `--settings': the arguments but for those left out.
   settingsFile =
     pkgs: settings:
@@ -138,7 +140,7 @@ let
       in
       pkgs.runCommand "playgrounds"
         {
-          nativeBuildInputs = [ pkgs.nodejs_24 ];
+          nativeBuildInputs = [ (nodejsOf pkgs).nodejs ];
           # Static web files: a copy or a substitution moves the directory alone (D74).
           allowedReferences = [ ];
         }
@@ -150,7 +152,7 @@ let
 
   checkPlaygrounds =
     pkgs: directory:
-    pkgs.runCommand "check-playgrounds" { nativeBuildInputs = [ pkgs.nodejs_24 ]; } ''
+    pkgs.runCommand "check-playgrounds" { nativeBuildInputs = [ (nodejsOf pkgs).nodejs ]; } ''
       node ${tools}/packages/build/cli.ts verify ${directory}
       touch $out
     '';
@@ -179,7 +181,7 @@ let
           ;
       };
     in
-    pkgs.runCommand "check-site" { nativeBuildInputs = [ pkgs.nodejs_24 ]; } ''
+    pkgs.runCommand "check-site" { nativeBuildInputs = [ (nodejsOf pkgs).nodejs ]; } ''
       node ${tools}/packages/build/cli.ts verify ${site} --settings ${settings}
       touch $out
     '';
@@ -236,10 +238,10 @@ let
               throw "paidia: no engine ${engineName} in paidia.engines (a language repository's flake module adds its engines)";
           languagePackages = lib.mapAttrs packageOf enabled;
           # Collections that several modules may add to.
-          collection = lib.types.nullOr (
-            lib.types.either (lib.types.listOf lib.types.raw) (lib.types.attrsOf lib.types.raw)
-          );
-          list = lib.types.nullOr (lib.types.listOf lib.types.raw);
+          list = lib.types.listOf lib.types.raw;
+          collection = lib.types.either list (lib.types.attrsOf lib.types.raw);
+          # A function of the package set that the engine has, and a list beside one as such a function.
+          chosen = lib.types.coercedTo list lib.const (lib.types.functionTo list);
           # What `checks.playgrounds-site' is told of the site's header file.
           verified =
             description: type:
@@ -249,9 +251,9 @@ let
               description = "${description} As the site gave it to `paidia headers`; `checks.playgrounds-site` holds the site to it.";
             };
           collectionOption =
-            description:
+            type: description:
             lib.mkOption {
-              type = collection;
+              type = lib.types.nullOr type;
               default = null;
               inherit description;
             };
@@ -416,28 +418,10 @@ let
                         default = null;
                         description = "The name readers see.";
                       };
-                      aliases = lib.mkOption {
-                        type = list;
-                        default = null;
-                        description = "Other names that select it (they replace the engine's own).";
-                      };
-                      libraries = collectionOption "Libraries to build in, as the engine takes them: a list, names, or a function of a package set.";
-                      sources = collectionOption "The site's own code, by name: a file or a directory, for an engine that takes it.";
-                      modules = collectionOption "The old name of `sources`, for an engine that took it.";
-                      packages = lib.mkOption {
-                        type = lib.types.nullOr (
-                          lib.types.coercedTo (lib.types.functionTo (lib.types.listOf lib.types.raw)) (
-                            f: f pkgs.haskellPackages
-                          ) (lib.types.listOf lib.types.raw)
-                        );
-                        default = null;
-                        description = "The old name of `libraries` for a Haskell engine: names, packages, or a function of `pkgs.haskellPackages`.";
-                      };
-                      extensions = lib.mkOption {
-                        type = list;
-                        default = null;
-                        description = "Language extensions on by default, for an engine that takes them.";
-                      };
+                      aliases = collectionOption list "Other names that select it (they replace the engine's own).";
+                      libraries = collectionOption (lib.types.either collection chosen) "Libraries to build in, as the engine takes them: a list, names, or a function of a package set.";
+                      sources = collectionOption collection "The site's own code, by name: a file or a directory, for an engine that takes it.";
+                      extensions = collectionOption list "Language extensions on by default, for an engine that takes them.";
                     };
                   }
                 )

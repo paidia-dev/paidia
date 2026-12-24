@@ -47,7 +47,7 @@ in
       overrides = flakeLib.npmWorkerOverrides pkgs;
       nodeModules = pkgs.importNpmLock.buildNodeModules {
         inherit package packageLock;
-        nodejs = pkgs.nodejs_24;
+        inherit (config) nodejs;
         derivationArgs = {
           npmDeps = pkgs.importNpmLock {
             inherit package packageLock;
@@ -74,7 +74,7 @@ in
         ln -s ${nodeModules}/node_modules $out/node_modules
       '';
       command = [
-        "${pkgs.nodejs-slim_24}/bin/node"
+        "${(import ../_lib/nodejs.nix pkgs).slim}/bin/node"
         "${server}/server.mjs"
       ];
       closure = [ server ];
