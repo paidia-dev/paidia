@@ -81,8 +81,6 @@ internal AutorunFacts	interface AutorunFacts { }
 internal AutorunFacts.original	readonly original: string;
 internal AutorunFacts.provenances	readonly provenances: readonly ("site" | "reader" | "foreign")[];
 internal AutorunFacts.text	readonly text: string;
-internal CallResult	type CallResult<T extends CallType> = Infer<Table[T]["result"]>;
-internal CallType	type CallType = { [K in EmbedType]: Table[K] extends { result: Schema<unknown>; } ? K : never; }[EmbedType];
 internal CanvasFrame	interface CanvasFrame { }
 internal CanvasFrame.read	read(said: unknown): CanvasSaid | undefined;
 internal CanvasFrame.source	source(): string;
@@ -113,55 +111,8 @@ internal EMBED_EVENTS.input.value	value: string;
 internal EMBED_EVENTS.output	output: Schema<{}>;
 internal EMBED_EVENTS.output.output	output: string;
 internal EMBED_EVENTS.output.status	status: "error" | "ok" | "timeout" | "cancelled" | "idle" | "failed" | "running";
-internal EMBED_MESSAGES	const EMBED_MESSAGES: {}
-internal EMBED_MESSAGES.error	readonly error: {};
-internal EMBED_MESSAGES.error.from	readonly from: "page";
-internal EMBED_MESSAGES.error.message	readonly message: Schema<{}>;
-internal EMBED_MESSAGES.error.message.code	code: string;
-internal EMBED_MESSAGES.error.message.id	id: number;
-internal EMBED_MESSAGES.error.message.message	message: string;
-internal EMBED_MESSAGES.error.message.type	type: "error";
-internal EMBED_MESSAGES.event	readonly event: {};
-internal EMBED_MESSAGES.event.from	readonly from: "page";
-internal EMBED_MESSAGES.event.message	readonly message: Schema<{ type: "event"; id: number; name: "input"; detail: { value: string; }; } | { type: "event"; id: number; name: "output"; detail: { output: string; status: "error" | "ok" | "timeout" | "cancelled" | "idle" | "failed" | "running"; }; }>;
-internal EMBED_MESSAGES.getCode	readonly getCode: {};
-internal EMBED_MESSAGES.getCode.from	readonly from: "parent";
-internal EMBED_MESSAGES.getCode.message	readonly message: Schema<{}>;
-internal EMBED_MESSAGES.getCode.message.id	id: number;
-internal EMBED_MESSAGES.getCode.message.type	type: "getCode";
-internal EMBED_MESSAGES.getCode.result	readonly result: Schema<string>;
-internal EMBED_MESSAGES.ready	readonly ready: {};
-internal EMBED_MESSAGES.ready.from	readonly from: "page";
-internal EMBED_MESSAGES.ready.message	readonly message: Schema<{}>;
-internal EMBED_MESSAGES.ready.message.id	id: 0;
-internal EMBED_MESSAGES.ready.message.type	type: "ready";
-internal EMBED_MESSAGES.ready.message.version	version: number;
-internal EMBED_MESSAGES.result	readonly result: {};
-internal EMBED_MESSAGES.result.from	readonly from: "page";
-internal EMBED_MESSAGES.result.message	readonly message: Schema<{}>;
-internal EMBED_MESSAGES.result.message.id	id: number;
-internal EMBED_MESSAGES.result.message.type	type: "result";
-internal EMBED_MESSAGES.result.message.value	value: unknown;
-internal EMBED_MESSAGES.run	readonly run: {};
-internal EMBED_MESSAGES.run.from	readonly from: "parent";
-internal EMBED_MESSAGES.run.message	readonly message: Schema<{}>;
-internal EMBED_MESSAGES.run.message.id	id: number;
-internal EMBED_MESSAGES.run.message.output	output?: string | string[];
-internal EMBED_MESSAGES.run.message.type	type: "run";
-internal EMBED_MESSAGES.run.result	readonly result: Schema<{}>;
-internal EMBED_MESSAGES.run.result.outputs	outputs: Record<string, {}>;
-internal EMBED_MESSAGES.run.result.outputs.error	error?: {};
-internal EMBED_MESSAGES.run.result.outputs.error.code	code: string;
-internal EMBED_MESSAGES.run.result.outputs.error.message	message: string;
-internal EMBED_MESSAGES.run.result.outputs.status	status: "error" | "ok" | "timeout" | "cancelled" | "idle" | "failed" | "running";
-internal EMBED_MESSAGES.setCode	readonly setCode: {};
-internal EMBED_MESSAGES.setCode.from	readonly from: "parent";
-internal EMBED_MESSAGES.setCode.message	readonly message: Schema<{}>;
-internal EMBED_MESSAGES.setCode.message.code	code: string;
-internal EMBED_MESSAGES.setCode.message.id	id: number;
-internal EMBED_MESSAGES.setCode.message.type	type: "setCode";
-internal EMBED_MESSAGES.setCode.result	readonly result: Schema<null>;
-internal EmbedType	type EmbedType = keyof Table;
+internal EMBED_EVENTS.resize	resize: Schema<{}>;
+internal EMBED_EVENTS.resize.height	height: number;
 internal Entry	interface Entry<T> { }
 internal Entry.destroy	destroy?(): void;
 internal Entry.node	readonly node: Node;
@@ -291,7 +242,6 @@ internal SwitchRules.loads	loads(value: S): boolean;
 internal SwitchRules.remedy	readonly remedy: string;
 internal SwitchRules.stricter	stricter(next: S, current: S): boolean;
 internal SwitchRules.validate	validate(value: unknown, what?: string): S;
-internal Table	type Table = typeof EMBED_MESSAGES;
 internal Texts	type Texts = Readonly<Record<string, string | undefined>>;
 internal Token	interface Token { }
 internal Token.content	content: string;
@@ -3418,13 +3368,14 @@ name ./embed *	no types
 name ./embed-frame EmbedCallOptions	interface EmbedCallOptions { }
 name ./embed-frame EmbedCallOptions.timeoutMs	timeoutMs?: number;
 name ./embed-frame EmbedError	class EmbedError extends Error { }
-name ./embed-frame EmbedError.code	readonly code: string;
-name ./embed-frame EmbedError.new()	constructor(code: string, message: string);
+name ./embed-frame EmbedError.code	readonly code: EmbedErrorCode;
+name ./embed-frame EmbedError.new()	constructor(code: EmbedErrorCode, message: string);
+name ./embed-frame EmbedErrorCode	type EmbedErrorCode = PlaygroundErrorCode | "closed" | "origin" | "version" | "error";
 name ./embed-frame EmbedEventDetail	type EmbedEventDetail<N extends EmbedEventName> = Infer<(typeof EMBED_EVENTS)[N]>;
-name ./embed-frame EmbedEventName	type EmbedEventName = "input" | "output";
+name ./embed-frame EmbedEventName	type EmbedEventName = "input" | "output" | "resize";
 name ./embed-frame EmbedFrame	interface EmbedFrame extends EventTarget { }
 name ./embed-frame EmbedFrame.addEventListener	addEventListener<K extends EmbedEventName>(type: K, listener: (this: EmbedFrame, event: EmbedFrameEventMap[K]) => unknown, options?: boolean | AddEventListenerOptions): void; ; addEventListener(type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions): void;
-name ./embed-frame EmbedFrame.destroy	destroy(): void;
+name ./embed-frame EmbedFrame.dispose	dispose(): void;
 name ./embed-frame EmbedFrame.frame	readonly frame: HTMLIFrameElement;
 name ./embed-frame EmbedFrame.getCode	getCode(options?: EmbedCallOptions): Promise<string>;
 name ./embed-frame EmbedFrame.ready	readonly ready: Promise<void>;
@@ -3433,12 +3384,22 @@ name ./embed-frame EmbedFrame.run	run(output?: string | readonly string[], optio
 name ./embed-frame EmbedFrame.setCode	setCode(code: string, options?: EmbedCallOptions): Promise<void>;
 name ./embed-frame EmbedFrameEventMap	type EmbedFrameEventMap = { [N in EmbedEventName]: CustomEvent<EmbedEventDetail<N>>; };
 name ./embed-frame EmbedFrameOptions	interface EmbedFrameOptions { }
+name ./embed-frame EmbedFrameOptions.autoHeight	autoHeight?: boolean;
 name ./embed-frame EmbedFrameOptions.code	code?: string;
+name ./embed-frame EmbedFrameOptions.editor	editor?: "none" | "plain" | "basic" | "full";
 name ./embed-frame EmbedFrameOptions.lang	lang?: string;
 name ./embed-frame EmbedFrameOptions.language	language: string;
+name ./embed-frame EmbedFrameOptions.maxHeight	maxHeight?: number;
 name ./embed-frame EmbedFrameOptions.page	page: string | URL;
 name ./embed-frame EmbedFrameOptions.title	title?: string;
-name ./embed-frame EmbedRunResult	type EmbedRunResult = CallResult<"run">;
+name ./embed-frame EmbedFrameOptions.toolbar	toolbar?: string;
+name ./embed-frame EmbedOutputResult	interface EmbedOutputResult { }
+name ./embed-frame EmbedOutputResult.error	error?: {};
+name ./embed-frame EmbedOutputResult.error.code	code: EmbedErrorCode;
+name ./embed-frame EmbedOutputResult.error.message	message: string;
+name ./embed-frame EmbedOutputResult.status	status: OutputStatus;
+name ./embed-frame EmbedRunResult	interface EmbedRunResult { }
+name ./embed-frame EmbedRunResult.outputs	outputs: Record<string, EmbedOutputResult>;
 name ./embed-frame embedFrame	function embedFrame(target: Element | string, options: EmbedFrameOptions): EmbedFrame;
 name ./exercises Answer	interface Answer { }
 name ./exercises Answer.items	items: Item[];

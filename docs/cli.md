@@ -280,7 +280,7 @@ records it in `index.json` and writes `element/sandbox.js`, which a page loads i
 | `--precompress` | Write `<file>.br` and `<file>.gz` beside each file a host would compress, and headers that serve them from nginx and Caddy. |
 | `--messages <dir>` | A directory of the site's own texts, `<tag>.json` for each language, a few words or a whole catalogue (D204): they lie over the shipped catalogues, which the directory holds anyway. |
 | `--titles <dir>` | A directory of the site's own titles for what the packages declare, `<package>/<tag>.json` in the shape of a package's `l10n` files (D205): they lie over the package's translations and its manifest. |
-| `--embed-page` | Also write the framed embed's page, `embed/`, for `embedFrame()` (D101); only at the default sandbox. |
+| `--embed-page` | Also write the framed embed's page, `embed/`, for an `<iframe>` or `embedFrame()` (D101); only at the default sandbox. |
 | `--frames <dir>` | The frame documents: the frame build's output, or the framework's `cdn/` (default: this npm package's). |
 | `--element <dir>` | The elements' directory (default: this npm package's). |
 | `--network <origin>…` | The pages' `sandbox.network`, as `configure({ sandbox })` takes it (docs/sandbox.md). |
