@@ -95,6 +95,10 @@ describe("itemsToHtml", () => {
     expect(itemsToHtml([{ kind, data: [bad] }], { words: { expected: "Erwartet:" } })).toContain(
       '<dl class="pg-verdict-values"><dt>Erwartet:</dt><dd>4</dd><dt>Got:</dt><dd>&lt;0&gt;</dd></dl>',
     );
+    // From three tests on their count stands above them.
+    const three = itemsToHtml([{ kind, data: [bad, { name: "sorts", ok: true }, bad] }]);
+    expect(three).toContain('<p class="pg-note-line">Tests passed: 1 of 3.</p><ul');
+    expect(html).not.toContain("Tests passed");
     expect(html).toContain("<details open><summary>root</summary>");
     expect(html).toContain('<li class="pg-kind-x"><span class="pg-tree-leaf">leaf&lt;</span></li>');
   });

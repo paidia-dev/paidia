@@ -163,6 +163,8 @@ export interface ItemWords {
   /** Said before a verdict's name (screen readers); English by default. */
   passed: string;
   failed: string;
+  /** Above three or more tests: `{passed}` of `{total}`; English by default. */
+  testsPassed: string;
   /** Before the value a test expected, and the one it got; English by default. */
   expected: string;
   got: string;
@@ -223,6 +225,7 @@ const SAID = ["error", "error", "warning", "information", "hint"] as const;
 const ENGLISH: ItemWords = {
   passed: "passed",
   failed: "failed",
+  testsPassed: "Tests passed: {passed} of {total}.",
   expected: "Expected:",
   got: "Got:",
   error: "Error:",
@@ -332,15 +335,24 @@ function itemHtml(
           return `<li class="pg-severity-${SEVERITY[d.severity ?? 1]}"><span class="pg-place">${d.range.start.line + 1}:${d.range.start.character + 1}</span> <span class="pg-severity">${escapeText(words[SAID[d.severity ?? 1] ?? "error"])}</span> <span class="pg-message">${escapeText(d.message)}</span>${code && ` <span class="pg-diagnostic-code">${escapeText(code)}</span>`}</li>`;
         })
         .join("")}</ul>`;
-    case "application/vnd.playground.verdicts+json":
-      return `<ul class="pg-item pg-item-verdicts">${(
-        item.data as KindData<"application/vnd.playground.verdicts+json">
-      )
+    case "application/vnd.playground.verdicts+json": {
+      const verdicts = item.data as KindData<"application/vnd.playground.verdicts+json">;
+      // From three on, as the pane counts them (`view-verdicts.ts`).
+      const count =
+        verdicts.length < 3
+          ? ""
+          : `<p class="pg-note-line">${escapeText(
+              words.testsPassed
+                .replace("{passed}", String(verdicts.filter((v) => v.ok).length))
+                .replace("{total}", String(verdicts.length)),
+            )}</p>`;
+      return `${count}<ul class="pg-item pg-item-verdicts">${verdicts
         .map(
           (v) =>
             `<li class="${v.ok ? "pg-ok" : "pg-fail"}"><span class="pg-verdict" aria-hidden="true">${v.ok ? "✓" : "✗"}</span><span class="pg-sr">${escapeText(v.ok ? words.passed : words.failed)}</span> ${escapeText(v.name)}${v.message ? `<pre class="pg-verdict-message"><bdi>${escapeText(v.message)}</bdi></pre>` : ""}${verdictValues(v, words)}</li>`,
         )
         .join("")}</ul>`;
+    }
     case "application/vnd.playground.tree+json":
       return `<ul class="pg-item pg-item-tree">${treeHtml(item.data as Tree, 0)}</ul>`;
     case "application/vnd.playground.graph+json":

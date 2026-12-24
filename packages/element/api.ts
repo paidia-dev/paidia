@@ -263,6 +263,7 @@ const itemParts = (): Member[] => [
   m("table-sort", "", "A head of such a table: the button that sorts by its column."),
   m("item-diagnostics", "", "A list of diagnostics."),
   m("item-verdicts", "", "A list of verdicts."),
+  m("verdicts-count", "", "The line above three verdicts or more: how many tests passed."),
   m("item-graph", "", "A graph, drawn as SVG."),
   m("item-svg", "", "An SVG image."),
   m("item-image", "", "An image of pixels (PNG, JPEG, WebP), or its text where it is not drawn."),

@@ -222,7 +222,7 @@ export interface Messages {
   srReset: string;
   /** What a screen reader hears when the reader opens a hint of an exercise: {n} is its place in the list, {text} the hint. */
   srHint: string;
-  /** What a screen reader hears when an exercise's tests ran: {passed} of them passed, {total} is how many there are. Each may be any number, 0 and 1 too, so choose words that fit every number. */
+  /** Above the results of three tests or more, and what a screen reader hears when an exercise's tests ran: {passed} of them passed, {total} is how many there are. Each may be any number, 0 and 1 too, so choose words that fit every number. */
   srTests: string;
 
   // ---- An output
