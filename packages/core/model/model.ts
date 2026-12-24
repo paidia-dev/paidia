@@ -35,16 +35,9 @@
  */
 
 import type { PreloadStage } from "../../data/preload.ts";
-import { SESSION_NAME } from "../../data/attributes.ts";
 import type { CodeRange, ItemsDetail, OutputSnapshot, RunResult } from "../../data/snapshot.ts";
 import type { StatesSource } from "../../data/states.ts";
-import {
-  type By,
-  type PackageIndex,
-  packageIndex,
-  checkVariant,
-  onConfigure,
-} from "../../kernel/index.ts";
+import { type By, type PackageIndex, packageIndex, onConfigure } from "../../kernel/index.ts";
 import { own } from "../../protocol/freeze.ts";
 import { METHOD, type OutputDecl, type Range } from "../../protocol/index.ts";
 import { CELL, type Cell, cellsOf } from "../cells.ts";
@@ -56,7 +49,7 @@ import type { Model } from "../facade.ts";
 import { foreignTexts } from "../foreign-texts.ts";
 import type {} from "../features/input.ts";
 import type { Token } from "../highlight.ts";
-import { keep, same } from "../options.ts";
+import { checkOptions, keep, same } from "../options.ts";
 import { onPreference, preferences } from "../preferences.ts";
 import type { Provenance } from "../storage.ts";
 import type { Selected } from "../store.ts";
@@ -89,7 +82,17 @@ import {
 import { asError } from "./errors.ts";
 import type { LoadableFeature } from "../features/table.ts";
 import type { Disposer, Feature, FeatureApis } from "./feature.ts";
-import { feature, HostsState, heard, installed, loadWanted, optionsChanged, use } from "./hosts.ts";
+import {
+  begin,
+  feature,
+  hasFeatures,
+  HostsState,
+  heard,
+  installed,
+  loadWanted,
+  optionsChanged,
+  use,
+} from "./hosts.ts";
 import {
   act,
   clearOutputs,
@@ -129,17 +132,6 @@ import type {
 
 let nextId = 0;
 
-/** A `session` option (D145): the page's own name. The colon is the model's, for `:foreign`. */
-const SESSION = SESSION_NAME;
-
-/** Throws for a `session` option that is not a plain name. */
-function checkSession(value: unknown): void {
-  if (value !== undefined && (typeof value !== "string" || !SESSION.test(value)))
-    throw new TypeError(
-      `session: a name of letters, digits, ".", "_" and "-", at most 64 characters, starting with a letter or digit, not ${JSON.stringify(value)}`,
-    );
-}
-
 /** The hidden texts of the program: an empty one is none. */
 const HIDDEN = ["setup", "prelude", "tests"] as const;
 
@@ -147,13 +139,19 @@ const HIDDEN = ["setup", "prelude", "tests"] as const;
 const NO_CELLS: readonly string[] = Object.freeze([]);
 
 /**
- * Options or changes as the model keeps them: the caller's own keys, read once (nothing on
- * `Object.prototype` is an option), a copy of each list and of what it holds (the page's own may
- * change afterwards, `../options.ts`), and each line break of a text as `\n` (D38).
+ * Options or changes as the model keeps them, checked (`../options.ts`): the caller's own keys, read
+ * once (nothing on `Object.prototype` is an option), a copy of each list and of what it holds (the
+ * page's own may change afterwards), and each line break of a text as `\n` (D38).
  */
-function taken<T extends PlaygroundOptions | PlaygroundUpdate>(given: T): T {
+function taken<T extends PlaygroundOptions | PlaygroundUpdate>(
+  call: Parameters<typeof checkOptions>[0],
+  given: T,
+): T {
+  if (typeof given !== "object" || given === null)
+    throw new TypeError(`${call}(): expected an object of options`);
   const options = own(given);
-  keep(options as Record<string, unknown>);
+  keep(call, options as Record<string, unknown>);
+  checkOptions(call, options);
   withLineFeeds(options);
   for (const text of HIDDEN) if (options[text] === "") options[text] = undefined;
   return options;
@@ -180,10 +178,8 @@ export class ModelCore extends EventTarget implements Model {
     super();
     const facade = (new.target as { [FACADE]?: () => Facade })[FACADE]?.();
     // What the reader chose before stands over what the page says (D191).
-    const options = Object.assign(taken(given), preferences());
-    checkSession(options.session);
-    // The kernel reads it again as it opens (D160): what is none throws here, not later.
-    if (options.variant !== undefined) checkVariant(options.variant);
+    const call = facade ? "createPlayground" : "createModel";
+    const options = Object.assign(taken(call, given), preferences());
     const me: Parts = {
       model: this,
       options,
@@ -232,18 +228,18 @@ export class ModelCore extends EventTarget implements Model {
   }
 
   /**
-   * Changes what a page may change on a live playground (`PlaygroundUpdate`): where edits are
-   * kept (a new `storageKey` loads that key's program at once), `share`, `start`, `label`,
-   * `runTimeoutMs`, `readOnly`, `editor`, `disable`, `keymap`, `wrap`, `live`, `argv`, `inputs`, `session`
-   * (the next run names it), `locale` (the titles; the next start tells the worker).
-   * `readOnly`, `wrap` and `editor` change the editor in place (D114: the selection, scroll and
-   * history stay; a higher rung loads its chunk now, a lower one keeps the text); the editor is made
-   * again for `label` and `disable`.
+   * Changes options of a live playground (`PlaygroundUpdate`, D220), in this order: the values, what
+   * the core makes of them, then the features (`onOptions`). A new `storageKey` loads that key's
+   * program at once; the next run names a new `session`; `locale` changes the titles, and the next
+   * start tells the worker. `readOnly`, `wrap` and `editor` change the editor in place (D114: the
+   * selection, scroll and history stay; a higher rung loads its chunk now, a lower one keeps the
+   * text); the editor is made again for `label`, `disable`, `shown` and the hidden parts.
    */
   update(given: PlaygroundUpdate): void {
     const me = this.#m;
-    const changes = taken(given);
-    checkSession(changes.session);
+    const changes = taken("update", given);
+    // Before anything changes: a model that began has the features its options ask for.
+    if (me.hosts.begun) hasFeatures(me, { ...me.options, ...changes });
     const options = me.options as unknown as Record<string, unknown>;
     const changed = new Set<keyof PlaygroundUpdate>();
     for (const [name, value] of Object.entries(changes)) {
@@ -605,11 +601,12 @@ export class ModelCore extends EventTarget implements Model {
    * are those of the static code the page shows in `host` on `none` (D152), and `page` is where the
    * playground is in the page (D205), as `Model.attach`.
    */
-  attach(
+  async attach(
     host: HTMLElement,
     options: { defer?: boolean; editor?: EditorFactory; lines?: StaticLines; page?: Node } = {},
   ): Promise<void> {
-    return attach(this.#m, host, options);
+    begin(this.#m);
+    await attach(this.#m, host, options);
   }
 
   detach(): void {

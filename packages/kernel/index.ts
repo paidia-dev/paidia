@@ -34,7 +34,6 @@ export type {
 } from "../sandbox/rules.ts";
 export {
   type ConfigureOptions,
-  checkVariant,
   configure,
   type Defaults,
   defaultBase,

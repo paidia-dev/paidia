@@ -18,7 +18,7 @@ import { storage } from "../features/stored.ts";
 import { Highlighter } from "../highlight.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
 import { noStorage, type Program, type ProgramStorage, webStorage } from "../storage.ts";
-import type { Model } from "../facade.ts";
+import { createPlayground, type Model } from "../facade.ts";
 import { createModel } from "./model.ts";
 import { snapshotOf } from "./outputs.ts";
 import { HIGHLIGHTER } from "./tokens.ts";
@@ -180,6 +180,63 @@ function rig(options: Partial<PlaygroundOptions> = {}, manifest = toy) {
   models.push(model);
   return { model, engine };
 }
+
+describe("the options (D220)", () => {
+  const fails = (act: () => unknown): string => {
+    try {
+      act();
+    } catch (error) {
+      expect(error).toBeInstanceOf(TypeError);
+      return (error as Error).message;
+    }
+    return "";
+  };
+
+  it("are the ones of the table, each with a value that fits; else a TypeError names what is right", () => {
+    const { model } = rig({ readOnly: true });
+    const misspelt = { language: "toy", readonly: true } as never;
+    expect(fails(() => createModel(misspelt))).toMatch(
+      /^createModel\(\): unknown option "readonly": .*\blanguage\b.*\breadOnly\b/,
+    );
+    expect(fails(() => createPlayground(misspelt))).toMatch(/^createPlayground\(\): unknown/);
+    expect(fails(() => createModel({} as never))).toContain("createModel({ language }): missing");
+    const update = (changes: object) => fails(() => model.update(changes as never));
+    expect(update({ readonly: true })).toMatch(
+      /unknown option "readonly": (?!.*\blanguage\b).*readOnly/,
+    );
+    expect(update({ code: "b" })).toMatch(/"code": set `code`/);
+    expect(update({ language: "b" })).toMatch(/"language": .*make a new playground/);
+    // Nothing of a wrong call counts.
+    expect(
+      update({ label: "l", readOnly: false, live: 3, editor: "Plain", inputs: ["file"] }),
+    ).toBe(
+      [
+        "update({ live }): fits none of 2 alternatives: expected one of shown, all, none; expected an array, got a number",
+        "update({ editor }): expected one of none, plain, basic, full",
+        "update({ inputs })[0]: expected one of stdin, argv, options",
+      ].join("\n"),
+    );
+    expect(model.snapshot.readOnly).toBe(true);
+    model.update({ readOnly: undefined });
+    expect(model.snapshot.readOnly).toBe(false);
+  });
+
+  it("need the features that read them by the first run, on a model that loads none", async () => {
+    const needs = /"dependsOn" needs the feature "cells".*import cellsFeature from @paidia\/core/;
+    const { model } = rig({ dependsOn: ["nowhere"], argv: "-v" });
+    await expect(model.run()).rejects.toThrow(needs);
+    await expect(model.activate()).rejects.toThrow(needs);
+    await expect(model.attach({} as HTMLElement)).rejects.toThrow(needs);
+    model.use(cells);
+    await expect(model.run()).rejects.toThrow('"argv" or "input"');
+    model.use(input);
+    await expect(model.run()).rejects.toMatchObject({ code: "dependency-missing" });
+    // From then on an option is refused at once, and nothing of the call counts.
+    expect(fails(() => model.update({ label: "l", bands: true }))).toContain("marksFeature");
+    expect(model.dependsOn).toEqual(["nowhere"]);
+    model.update({ bands: false, storage: "none", session: "s" });
+  });
+});
 
 describe("a run's signal", () => {
   it("holds nothing of a run that settled", async () => {

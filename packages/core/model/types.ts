@@ -759,8 +759,8 @@ export interface PlaygroundOptions {
   /**
    * The site's features this playground loads besides those whose condition holds (D124, D152):
    * their names, each one the site registered (`configure({ features })`). For a playground made
-   * in script, which has no element whose attributes a condition reads. `createModel()` ignores
-   * it: a bare model has the features its `use()` installs.
+   * in script, which has no element whose attributes a condition reads. `createModel()` loads none:
+   * it needs each installed with `use()` by its first run.
    */
   features?: readonly string[];
   /**

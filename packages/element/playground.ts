@@ -25,7 +25,6 @@ import {
 } from "../core/facade.ts";
 import { foreignTexts } from "../core/foreign-texts.ts";
 import { forwarded, type PlaygroundEvents } from "../core/model/events.ts";
-import type { InputKind } from "../core/model/types.ts";
 import type { ProgramStorage as PgStorage } from "../core/storage.ts";
 import { refreshStyles } from "../core/styles.ts";
 import { settings } from "../kernel/index.ts";
@@ -252,14 +251,13 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     tabs: () => {},
     editor: (value) => (value === undefined ? settings().defaults.editor : rungOf(value)),
     // The fields the page asked for (D91): none listed is every one the output declares, a list
-    // names the kinds (`stdin`, `argv`, `options`, also separated by commas); the feature takes
-    // the ones it knows.
-    inputs: (list) =>
-      list === undefined
-        ? undefined
-        : list.length === 0
-          ? true
-          : (list.flatMap((w) => w.split(",")).filter(Boolean) as InputKind[]),
+    // names the kinds (`stdin`, `argv`, `options`, also separated by commas); a word that is none
+    // of them asks for nothing.
+    inputs: (list) => {
+      if (list === undefined || list.length === 0) return list && true;
+      const words = list.flatMap((word) => word.split(","));
+      return ATTRIBUTES.inputs.values.filter((kind) => words.includes(kind));
+    },
     readOnly: (on) => on || this.#disabled,
     // The page's mark, or the site's default for every playground (D123); only one model of an
     // element carries it, so that a remade or reconnected playground never runs again.
@@ -339,7 +337,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       (value === "local" || value === "session" || value === "indexeddb" ? value : undefined),
     storageKey: (value) => value || undefined,
     runTimeoutMs: (ms) => ms,
-    followDelayMs: (ms) => ms,
+    followDelayMs: (ms) => (ms !== undefined && ms >= 0 ? ms : undefined),
     unstyled: () => refreshStyles(),
     // When the chunk loads, which is done once it is here (the shell waits for it, D110).
     load: () => {},

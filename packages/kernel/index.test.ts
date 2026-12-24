@@ -11,7 +11,6 @@ const KERNEL_EXPORTS = [
   "RpcError",
   "SUPERSEDED",
   "canvasAllowed",
-  "checkVariant",
   "configure",
   "defaultBase",
   "diagnoseSandbox",

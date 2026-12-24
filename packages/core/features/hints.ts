@@ -47,9 +47,9 @@ declare module "../model/feature.ts" {
   }
 }
 
-/** A text of the page's as the model has its texts (D38); none for an empty one, or for what is no text. */
-const textOf = (given: unknown): string | undefined =>
-  typeof given === "string" && given.trim() !== "" ? lineFeeds(given) : undefined;
+/** A text of the page's as the model has its texts (D38); none for an empty one. */
+const textOf = (given = ""): string | undefined =>
+  given.trim() === "" ? undefined : lineFeeds(given);
 
 export const hints = coreFeature({
   name: "hints",
@@ -72,7 +72,7 @@ export const hints = coreFeature({
     /** Reads the options: another text closes what was open of the old ones. */
     const read = (): void => {
       const now = host.options();
-      const next = (Array.isArray(now.hints) ? now.hints : []).flatMap((h) => textOf(h) ?? []);
+      const next = (now.hints ?? []).flatMap((h) => textOf(h) ?? []);
       if (next.length !== texts.length || next.some((text, i) => text !== texts[i])) {
         texts = next;
         opened = 0;

@@ -633,11 +633,6 @@ describe("the remote feature on the model core", () => {
     expect(model.snapshot.state.error).toMatchObject({ code: "remote-unknown" });
     const first = model.snapshot.state.error;
     expect(model.snapshot.state.error).toBe(first);
-    // Another unknown name is its own error, which names it. `remote` is no row of `update()`
-    // (the element makes a new model for it); the options still say one name at a time.
-    model.update({ remote: "elsewhere" } as never);
-    expect(model.snapshot.state.error?.message).toContain('"elsewhere"');
-    expect(model.snapshot.state.error?.message).not.toContain("x.example");
   });
 });
 

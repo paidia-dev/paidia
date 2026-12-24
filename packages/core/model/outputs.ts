@@ -41,7 +41,7 @@ import {
 import { asError } from "./errors.ts";
 import type { CanvasServing } from "./core-port.ts";
 import type { RunInputs, Trigger } from "./feature.ts";
-import { installed } from "./hosts.ts";
+import { begin, installed } from "./hosts.ts";
 import type { Parts } from "./parts.ts";
 import {
   admitBeside,
@@ -601,6 +601,7 @@ async function runMany(
   options: RunOptions,
   over: (id: string) => boolean,
 ): Promise<RunResult> {
+  begin(me);
   await me.session.ready.catch((e) => {
     throw asError(e);
   });

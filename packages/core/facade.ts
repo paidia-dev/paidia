@@ -12,7 +12,6 @@ import type { StatesSource } from "../data/states.ts";
 import { type By, type PackageIndex, siteSettings } from "../kernel/index.ts";
 import { own } from "../protocol/freeze.ts";
 import type { OutputDecl, Range } from "../protocol/index.ts";
-import { array, formatIssues, type Issue, string } from "../protocol/schema.ts";
 import type { TextChange } from "./changes.ts";
 import type { EditorAdapter, EditorFactory } from "./editor.ts";
 import type { Token } from "./highlight.ts";
@@ -361,27 +360,25 @@ class PlaygroundFacade extends ModelCore implements PlaygroundModel {
   }
 }
 
-const NAMES = array(string());
-
 /**
- * `options`, whose `features` (D153), if any, are names of the site's features
- * (`configure({ features })`); else a `TypeError` that names the first that is not.
+ * `options`, whose `features` (D153), if any, name features of the site's (`configure({ features })`);
+ * else a `TypeError` that names the first that does not. The model checks the rest (`options.ts`).
  */
 function named(options: PlaygroundOptions): PlaygroundOptions {
-  const { features } = own(options);
-  if (features === undefined) return options;
-  const at = "createPlayground({ features })";
-  const issues: Issue[] = [];
-  if (!NAMES.check(features, at, issues)) throw new TypeError(formatIssues(issues));
+  const { features } = own(options ?? {});
+  if (!Array.isArray(features)) return options;
   const unknown = features.find((name) => !siteSettings.features.some((f) => f.id === name));
   if (unknown !== undefined)
     throw new TypeError(
-      `${at}: ${JSON.stringify(unknown)} is no feature the site registered with configure({ features })`,
+      `createPlayground({ features }): ${JSON.stringify(unknown)} is no feature the site registered with configure({ features })`,
     );
   return options;
 }
 
-/** Makes a playground. Nothing is fetched until it is asked for, apart from the package's manifest and grammar. */
+/**
+ * Makes a playground. Nothing is fetched until it is asked for, apart from the package's manifest and
+ * grammar. An option there is none of, and a value that does not fit, is a `TypeError`.
+ */
 export function createPlayground(options: PlaygroundOptions): PlaygroundModel {
   return new PlaygroundFacade(options);
 }

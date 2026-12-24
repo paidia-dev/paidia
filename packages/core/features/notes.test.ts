@@ -105,14 +105,15 @@ const hidden = (from: number, to: number): Note => ({
 });
 
 describe("the notes feature (D96)", () => {
-  it("is loaded for a playground with notes, an empty list too, text after the code or files", () => {
+  it("is loaded for a playground with notes, text after the code or files, and not for an empty list", () => {
     const when = FEATURES.find((row) => row.name === "notes")?.when.option;
     const options = (more: Partial<PlaygroundOptions>) =>
       Object.freeze({ language: "toy", ...more });
-    expect(when?.(options({ notes: [] }))).toBe(true);
+    const note = { kind: "note", range: {} } as never;
+    expect(when?.(options({ notes: [note] }))).toBe(true);
     expect(when?.(options({ afterCode: "tail" }))).toBe(true);
     expect(when?.(options({ files: [{ name: "a", text: "" }] }))).toBe(true);
-    expect(when?.(options({}))).toBe(false);
+    expect(when?.(options({ notes: [] }))).toBe(false);
   });
 
   it("sends a worker that names files each file and the text after the code, with the page's provenance", async () => {

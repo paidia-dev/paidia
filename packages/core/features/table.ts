@@ -5,7 +5,9 @@
  * (D124); only a feature the core made gets the core's port (`../model/core-port.ts`).
  *
  * The rows are in the order of their names. A feature that loads on a declared condition says it
- * in `when`; one loaded only when something asks for its API (`feature(name)`) says nothing.
+ * in `when` (which options ask for it, the options' table says: `../options.ts`); one loaded only when
+ * something asks for its API (`feature(name)`) says nothing. A row calls nothing as this module loads:
+ * a bundle of `createModel()` leaves the table out.
  */
 import { preloads } from "../../data/preload.ts";
 import {
@@ -20,6 +22,7 @@ import { CANVAS_KIND, declaredFeatures, type Manifest } from "../../protocol/ind
 import { stepsIn, variantsAt } from "../../protocol/roles.ts";
 import type { Feature, FeatureApis } from "../model/feature.ts";
 import type { PlaygroundOptions } from "../model/types.ts";
+import { asks, asksFor } from "../options.ts";
 
 /** Where the engine runs, once its connection is made (the kernel's type, which a site's condition reads too). */
 export type { Placement };
@@ -82,13 +85,13 @@ export const FEATURES: readonly AnyFeatureRow[] = [
     name: "argv",
     // The page's own `argv` and `stdin` reach a run; with `inputs` the `input` feature
     // holds them (D91, D152).
-    when: { option: (o) => Boolean(o.argv || o.stdin) && !o.inputs },
+    when: { option: (o) => asksFor("argv", o) && !asks(o, "inputs") },
     load: () => import("./argv.ts").then((m) => m.argv),
   },
   {
     name: "autorun",
     // The page marked it `autorun` (D123): the only playgrounds that load it.
-    when: { option: (o) => o.autorun !== undefined },
+    when: { option: (o) => asksFor("autorun", o) },
     load: () => import("./autorun.ts").then((m) => m.autorun),
   },
   {
@@ -103,7 +106,7 @@ export const FEATURES: readonly AnyFeatureRow[] = [
   {
     name: "cells",
     // A cell that builds on others: its document is more than its own code (D92).
-    when: { option: (o) => (o.dependsOn?.length ?? 0) > 0 },
+    when: { option: (o) => asksFor("cells", o) },
     load: () => import("./cells.ts").then((m) => m.cells),
   },
   {
@@ -129,13 +132,13 @@ export const FEATURES: readonly AnyFeatureRow[] = [
   {
     name: "hints",
     // The page wrote hints or a solution for an exercise (D172).
-    when: { option: (o) => Boolean(o.hints?.length || o.solution) },
+    when: { option: (o) => asksFor("hints", o) },
     load: () => import("./hints.ts").then((m) => m.hints),
   },
   {
     name: "input",
     // An output that asks the reader for input up front gets its fields (D91).
-    when: { manifest: (m, o) => Boolean(o.inputs) && asksInput(m) },
+    when: { manifest: (m, o) => asks(o, "inputs") && asksInput(m) },
     load: () => import("./input.ts").then((m) => m.input),
   },
   {
@@ -152,16 +155,14 @@ export const FEATURES: readonly AnyFeatureRow[] = [
   {
     name: "marks",
     // Marks, bands or deleted lines the page declares are drawn from the first frame (D90).
-    when: { option: (o) => Boolean(o.bands || o.removed?.length || o.markers?.length) },
+    when: { option: (o) => asksFor("marks", o) },
     load: () => import("./marks.ts").then((m) => m.marks),
   },
   {
     name: "notes",
     // The page's notes, the files beside its code and the text after it, drawn from the first
     // frame (D96); a playground with none of the three never loads it.
-    when: {
-      option: (o) => o.notes !== undefined || o.afterCode !== undefined || o.files !== undefined,
-    },
+    when: { option: (o) => asksFor("notes", o) },
     load: () => import("./notes.ts").then((m) => m.notes),
   },
   {
@@ -174,7 +175,7 @@ export const FEATURES: readonly AnyFeatureRow[] = [
     name: "remote",
     // A remote the page names, or a worker on the site's remote: asked for the reader first (D93).
     when: {
-      option: (o) => o.remote !== undefined && o.remote !== "off",
+      option: (o) => asksFor("remote", o),
       placement: (p) => p.remote,
     },
     load: () => import("./remote.ts").then((m) => m.remote),
@@ -182,12 +183,12 @@ export const FEATURES: readonly AnyFeatureRow[] = [
   {
     name: "session",
     // Playgrounds with one session's name share an environment of the worker (D98).
-    when: { option: (o) => o.session !== undefined },
+    when: { option: (o) => asksFor("session", o) },
     load: () => import("./session.ts").then((m) => m.session),
   },
   {
     name: "share",
-    when: { option: (o) => Boolean(o.share) },
+    when: { option: (o) => asksFor("share", o) },
     load: () => import("./share.ts").then((m) => m.share),
   },
   {
@@ -198,7 +199,7 @@ export const FEATURES: readonly AnyFeatureRow[] = [
   },
   {
     name: "storage",
-    when: { option: (o) => o.storage !== undefined && o.storage !== "none" },
+    when: { option: (o) => asksFor("storage", o) },
     load: () => import("./stored.ts").then((m) => m.storage),
   },
 ];

@@ -98,18 +98,20 @@ test("a playground without files fetches no region's chunk; basic draws them in 
   await servePage(p, `${FULL}/files-none.html`, page("plain", false));
   await openPage(p, `${FULL}/files-none.html`);
   await expect(p.locator("#p textarea")).toBeVisible();
-  // The notes feature is in and read no files; nothing more is fetched after that.
-  await expect
-    .poll(() =>
-      p
-        .locator("#p")
-        .evaluate(
-          (el) =>
-            (el as unknown as { playground: { snapshot: { files?: unknown } } }).playground.snapshot
-              .files,
-        ),
-    )
-    .toEqual([]);
+  type El = HTMLElement & {
+    afterCode: string | undefined;
+    playground: { snapshot: { files?: unknown } };
+  };
+  const files = () => p.locator("#p").evaluate((el) => (el as El).playground.snapshot.files);
+  // `notes` with nothing in it asks for no feature (D220).
+  await p.waitForLoadState("networkidle");
+  expect(await files()).toBeUndefined();
+  expect(chunk.asked()).toBe(false);
+  // A text after the code does; the feature read no files, and nothing more is fetched after that.
+  await p.locator("#p").evaluate((el) => {
+    (el as El).afterCode = "end";
+  });
+  await expect.poll(files).toEqual([]);
   await p.waitForLoadState("networkidle");
   expect(chunk.asked()).toBe(false);
   await expect(p.locator('#p [data-region="files"]')).toHaveCount(0);

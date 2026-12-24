@@ -721,7 +721,7 @@ describe("the model: the editor ladder (D114)", () => {
     pg.update({ editor: "plain" });
     await settle();
     expect([heard, pg.editorRung]).toEqual([["plain"], "plain"]);
-    pg.update({ editor: "Plain" as never });
+    pg.update({ editor: undefined });
     await settle();
     expect([heard, pg.snapshot.editorRung, pg.editorRung]).toEqual([
       ["plain", "full"],

@@ -140,6 +140,7 @@ type and two of its rows before adding one; add yours where the table's order sa
 | an item kind | its schema in `KINDS` | `packages/protocol/outputs.ts` | D126 |
 | a feature of the model | a row of `FEATURES`, with `when` and `load` | `packages/core/features/table.ts` | D117, D137 |
 | a button or a command | a control in `CONTROLS` (`name`, `key`, `load`); pressed by `command="--<name>"` | `packages/core/controls/builtin.ts` | D116, D137 |
+| an option of a playground | a row of `OPTIONS`, with its schema and the features that read it | `packages/core/options.ts` | D220 |
 | an attribute | a row of `ATTRIBUTES`, with `content` for what page content may set | `packages/data/attributes.ts` | D139 |
 | something drawn beside the code | a row of `REGIONS` | `packages/view/regions.ts` | D140 |
 | a view of an item kind | a row of `ITEM_VIEWS` | `packages/view/items/table.ts` | D126, D140 |

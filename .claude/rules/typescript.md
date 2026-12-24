@@ -21,6 +21,7 @@ A change adds no new case.
 - **A shared table takes rows.** Add a row to the list the code loops over, never a branch to the
   code that reads it: `METHOD` (`protocol/methods.ts`), `KINDS` (`protocol/outputs.ts`),
   `ATTRIBUTES` and its siblings (`data/attributes.ts`), `FEATURES` (`core/features/table.ts`),
+  `OPTIONS` (`core/options.ts`),
   `CONTROLS` (`core/controls/builtin.ts`), `REGIONS` (`view/regions.ts`), `ITEM_VIEWS`
   (`view/items/table.ts`), `RULES`, `SWITCHES` and `TOOLS` (`sandbox/{rules,index,node}.ts`),
   `MODULES` and `CONFIGURATIONS` (`element/modules.ts`), `generatedFiles()`

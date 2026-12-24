@@ -52,6 +52,7 @@ import {
   type Placement,
   type LoadableFeature,
 } from "../features/table.ts";
+import { checkFeatures } from "../options.ts";
 import { invalidate, scheduleLive, sessionName } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import {
@@ -80,6 +81,8 @@ export class HostsState {
   readonly features = new Map<string, unknown>();
   readonly loading = new Map<string, Promise<unknown>>();
   readonly disposers: (() => void)[] = [];
+  /** The model ran, was activated or attached: from then on it has each feature its options ask for (`begin`). */
+  begun = false;
   /** The states a build published for the code as the page has it (`Model.publish`, D199). */
   published: { source: StatesSource; code: string } | undefined;
   /** The features' hooks (`FeatureHost`), each kind in a set of its own, asked in the order they came. */
@@ -270,6 +273,21 @@ export async function optionsChanged(me: Parts, changed: ChangedOptions): Promis
   await loads;
   await installed(me);
   tell();
+}
+
+/**
+ * A model with no table has the features its `use()` installed: a `TypeError` for an option of
+ * `options` that asks for another (D220). With a table, the options load their features.
+ */
+export function hasFeatures(me: Parts, options: Parameters<typeof checkFeatures>[0]): void {
+  if (me.hosts.rows.size === 0) checkFeatures(options, (name) => me.hosts.features.has(name));
+}
+
+/** The first run, activation or attachment: by now the page has installed what its options need. */
+export function begin(me: Parts): void {
+  if (me.hosts.begun) return;
+  hasFeatures(me, me.options);
+  me.hosts.begun = true;
 }
 
 /** The features this model started loading are in: a run and an editor wait for them. */

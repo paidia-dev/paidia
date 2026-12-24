@@ -33,7 +33,7 @@ import { besideKeys, composedDocument, documentContext, makeWhy, trust } from ".
 import { editorRung, needEditor } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
 import type { Disposer, Slice } from "./feature.ts";
-import { installed, loadWanted } from "./hosts.ts";
+import { begin, installed, loadWanted } from "./hosts.ts";
 import { endRuns, holds, produceDue } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { runOutputs } from "../runs.ts";
@@ -774,6 +774,7 @@ export function takeHeadless(me: Parts): HeldDocument | undefined {
 }
 
 export async function activate(me: Parts, options: { by?: By } = {}): Promise<void> {
+  begin(me);
   // The caller's own `by`: one on `Object.prototype` is no press.
   const by = own(options).by ?? "site";
   me.session.activated = true;

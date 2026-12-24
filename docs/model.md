@@ -59,6 +59,9 @@ It takes every option but those that count once, at the beginning (`PlaygroundUp
 these, make a new playground. The parts of the program (`setup`, `prelude`, `tests`, `afterCode`, `files`, `dependsOn`) are options
 too. The code is not: `pg.code = text`, or `pg.loadText(text, { provenance })`.
 
+An option there is none of, and a value that does not fit, is a `TypeError` that names the right ones, in
+`createPlayground()`, `createModel()` and `update()`; then nothing of the call counts.
+
 The model keeps a copy of each list (`files`, `hints`, `live`, …) and of the objects in it. Adding to your own list
 afterwards changes nothing: give it to `update()` again, the same array or a new one. A value that says what the
 option says already changes nothing.
@@ -117,11 +120,12 @@ The features `@paidia/core` exports, each as `<name>Feature` with its API type (
 (`inputLiveFeature`), `lsp`, `marks`, `notes`, `preload`, `remote`, `session`, `share`, `steps` and
 `storage`.
 They are all of `FeatureApis`, so `await pg.feature("diff")` and `await pg.feature("session")`
-type-check. A bare model reads an option only once the feature that reads it is in: `notes`,
-`afterCode` and `files` take `notesFeature`, `hints` and `solution` take `hintsFeature`, what `tests` came to
-(`snapshot.checks`) takes `checksFeature`, `followDelayMs`
-takes `followFeature`, `preload` takes `preloadFeature`; `features` (the
-site's, by name) is `createPlayground()`'s alone. A bare model's snapshot type has every
+type-check. A bare model needs the feature that reads an option by its first run, activation or
+attachment: without it, that call rejects with a `TypeError` that names the option and the feature.
+`notes`, `afterCode` and `files` need `notesFeature`, `dependsOn` `cellsFeature`, `argv` and `stdin` `argvFeature` or
+`inputFeature`, `followDelayMs` `followFeature`; `features` (the site's, by name) needs each of them. What `tests`
+came to (`snapshot.checks`) is there with `checksFeature`, and what a `session` holds with `sessionFeature`: the model runs
+without either. A bare model's snapshot type has every
 built-in feature's keys as optional (`ModelSnapshot`, beside a playground's `PlaygroundSnapshot`):
 `pg.snapshot.diagnostics` is there once `use(lspFeature)` installed `lsp`, `undefined` before.
 Each is a `Feature<Api>`:
