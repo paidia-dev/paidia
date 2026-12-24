@@ -131,9 +131,12 @@ test("a foreign program's item of the site's kind never reaches the site's view"
   // The site's own code: its view draws the item, in the element's light DOM.
   await rich("own", 'echo "own"');
   await expect(page.locator("#own > [data-pg-item] .site-shout")).toHaveText('echo "own"');
-  // The link's code: the built-in drawing, the item's text alternative; the site's view never runs.
+  // The link's code: the built-in drawing, the item's text alternative; the site's view never runs,
+  // and the console says why.
+  const said = page.waitForEvent("console", (m) => m.text().includes("outside the site"));
   const foreign = await rich("f", "from the link");
-  await expect(foreign.locator(".pg-item-unknown")).toContainText("needs a renderer");
+  await expect(foreign.locator(".pg-item-unknown")).toContainText("cannot be shown here");
+  expect((await said).text()).toContain("defineItemView: the site's view of ");
   await expect(page.locator(".site-shout")).toHaveCount(1);
 });
 
@@ -160,14 +163,14 @@ test("a foreign program's output stays foreign once the site gives its own code,
   );
   await expect(l.locator(".cm-content")).toContainText("b");
   await l.locator(".pg-run").click();
-  await expect(l.locator(".pg-item-unknown")).toContainText("needs a renderer");
+  await expect(l.locator(".pg-item-unknown")).toContainText("cannot be shown here");
   await l.evaluate(async (el) => (await (el as El).ready).loadText("a\nb\nc"));
   await expect(l.locator(".cm-content")).toContainText("c");
   // The pane is made again, and so is each item's view.
   await l.evaluate((el) => el.setAttribute("tabs", "none"));
   await expect(l.locator(".pg-item-unknown")).toHaveCount(0);
   await l.evaluate((el) => el.removeAttribute("tabs"));
-  await expect(l.locator(".pg-item-unknown")).toContainText("needs a renderer");
+  await expect(l.locator(".pg-item-unknown")).toContainText("cannot be shown here");
   await expect(l.locator(".site-shout")).toHaveCount(0);
   await l.locator(".pg-run").click();
   await expect(l.locator(".site-shout")).toHaveText("3 steps");

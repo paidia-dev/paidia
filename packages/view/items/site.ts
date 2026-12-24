@@ -29,6 +29,8 @@ const deepFreeze = <T>(value: T): T => {
 };
 
 const warned = new Set<string>();
+/** The kinds of which the console heard that a foreign item is kept from the site's view. */
+const kept = new Set<string>();
 
 /**
  * The site's view for `item` and the item it may see, or nothing: the item is of no registered
@@ -90,6 +92,13 @@ export async function mountSiteView(
   ctx: ItemCtx,
 ): Promise<ItemView | undefined> {
   const owner = env.siteOwner();
+  const kind = first.kind;
+  if (!owner && siteViews.has(kind) && !kept.has(kind)) {
+    kept.add(kind);
+    console.warn(
+      `defineItemView: the site's view of ${kind} does not draw an item that may come from outside the site: what foreign code made, and items or a snapshot that the page gives an element without saying that they are the site's (its property \`provenance\`, docs/model.md)`,
+    );
+  }
   const site = owner && gate(first, true);
   if (!site) return undefined;
   const { view, item } = site;

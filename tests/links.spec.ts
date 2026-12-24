@@ -397,6 +397,54 @@ test("a graph downloads as one SVG file", async ({ page }) => {
   expect(svg).toContain(">gamma</text>");
 });
 
+test("an error that the program printed is told once: the row below it goes to its line", async ({
+  page,
+}) => {
+  const el = await run(page);
+  const at = (line: number) => ({
+    start: { line, character: 1 },
+    end: { line, character: 2 },
+  });
+  await page.evaluate(
+    (items) => {
+      const out = document.createElement("paidia-output") as HTMLElement & { items: unknown };
+      out.setAttribute("for", "links");
+      out.items = items;
+      document.querySelector("main")?.append(out);
+    },
+    [
+      {
+        kind: "text/x-ansi",
+        data: {
+          stream: "stderr",
+          text: "Traceback\n\u001b[31mIndexError\u001b[0m: out of range\n",
+        },
+      },
+      {
+        kind: "application/vnd.playground.diagnostics+json",
+        data: [
+          { range: at(1), message: "IndexError: out of range" },
+          { range: at(2), message: "never used", severity: 2 },
+          // In the stream as a part of other words, and not there at all.
+          { range: at(2), message: "Index" },
+          { range: at(2), message: "" },
+        ],
+      },
+    ],
+  );
+  const rows = page.locator("paidia-output .pg-item-diagnostics li");
+  await expect(rows).toHaveText([
+    "Go to line 2",
+    "3:2 Warning: never used",
+    "3:2 Error: Index",
+    /^3:2 Error:\s*$/,
+  ]);
+  // Away from Run: the focus scrolls the page, and the pointer would come onto another linked item.
+  await page.mouse.move(0, 0);
+  await rows.first().getByRole("button", { name: "Go to line 2" }).focus();
+  await expect(linked(el)).toHaveText("e");
+});
+
 test("a graph is drawn in the page's text colour with `unstyled` too", async ({ page }) => {
   const el = await run(page);
   await expect(el.locator(".pg-graph-node").first()).toBeVisible();

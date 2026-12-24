@@ -360,9 +360,10 @@ defineItemView({
 ```
 
 The framework checks each item with the `schema` and freezes it before the view sees it; an item
-from foreign code is never given to one, nor one the page gives without
-[saying that it is the site's](#items-of-your-own). A script that a server imports too may call
-`defineItemView` and `defineControl`. `configure({ features, editorExtensions })` adds a
+that may come from outside the site is never given to one: what foreign code made, and what the page gives a
+`<paidia-output>` without [saying that it is the site's](#items-of-your-own). The console names such a kind
+once. A script that a server imports too may call `defineItemView` and `defineControl`.
+`configure({ features, editorExtensions })` adds a
 feature or CodeMirror extensions; a feature's `load()` is the site's own import, and its integrity
 is the site's, as for any script of the page. A feature loads where its conditions say:
 `when: { option, manifest, placement }`, each a function of the same frozen facts a built-in

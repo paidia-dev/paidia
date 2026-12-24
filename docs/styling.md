@@ -908,7 +908,7 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `srFinished` | `Finished.` | What a screen reader hears when a run ended well. |
 | `srReset` | `The code was reset. This can be undone.` | What a screen reader hears after Reset put the original code back: the Undo reset button, now in Reset's place, brings the reader's code back. |
 | `srHint` | `Hint {n}: {text}` | What a screen reader hears when the reader opens a hint of an exercise: {n} is its place in the list, {text} the hint. |
-| `srTests` | `Tests passed: {passed} of {total}.` | What a screen reader hears when an exercise's tests ran: {passed} of them passed, {total} is how many there are. Each may be any number, 0 and 1 too, so choose words that fit every number. |
+| `srTests` | `Tests passed: {passed} of {total}.` | Above the results of three tests or more, and what a screen reader hears when an exercise's tests ran: {passed} of them passed, {total} is how many there are. Each may be any number, 0 and 1 too, so choose words that fit every number. |
 | `refresh` | `Refresh` | Button that computes an output again. |
 | `pressRun` | `Press Run.` | Shown in an output that Run has not filled yet. |
 | `pressCheck` | `Press Check.` | Shown in the place of an exercise's test results while Check has not run them yet: it names the button of `check`. |
@@ -925,7 +925,8 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `expected` | `Expected:` | Before the value that a test expected, on the line above `got`: "Expected: 4". |
 | `got` | `Got:` | Before the value that came, on the line under `expected`: "Got: 0". |
 | `prelude` | `prelude` | The place of a message that is in the code shown before the reader's own. |
-| `needsRenderer` | `This output needs a renderer the page does not have ({kind}).` | An output of a kind the page cannot draw: {kind} is the kind (a MIME type). |
+| `goToLine` | `Go to line {line}` | Below an error that the program printed: what a press on it does, which is to show the line of the code that the error is about. {line} is its number. |
+| `needsRenderer` | `This output cannot be shown here ({kind}).` | In the place of an output that the page does not draw: it knows no way to draw this kind, or may not use it for an output that comes from outside the site. {kind} is the kind (a MIME type). |
 | `couldNotDraw` | `This output could not be drawn: {message}` | Shown in an output's frame when its renderer failed: {message} is the renderer's error. |
 | `imageTooLarge` | `Image not shown: too many pixels.` | Shown under the description of an image that the page leaves out: it, or the images of its output together, have too many pixels. |
 | `tableRows` | `Rows {from}–{to} of {total}` | Beside a long table, of which some rows are shown: {from} and {to} are the first and the last of them, {total} how many the table has. Numbers. |

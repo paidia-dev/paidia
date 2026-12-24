@@ -258,7 +258,9 @@ export interface Messages {
   got: string;
   /** The place of a message that is in the code shown before the reader's own. @max 16 */
   prelude: string;
-  /** An output of a kind the page cannot draw: {kind} is the kind (a MIME type). */
+  /** Below an error that the program printed: what a press on it does, which is to show the line of the code that the error is about. {line} is its number. @max 40 */
+  goToLine: string;
+  /** In the place of an output that the page does not draw: it knows no way to draw this kind, or may not use it for an output that comes from outside the site. {kind} is the kind (a MIME type). */
   needsRenderer: string;
   /** Shown in an output's frame when its renderer failed: {message} is the renderer's error. */
   couldNotDraw: string;

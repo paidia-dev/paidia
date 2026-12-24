@@ -429,7 +429,7 @@ test("draws HTML in a renderer frame, where scripts stay put; a package's own ki
   await second.locator(".pg-tab", { hasText: "Rich" }).click();
   const frames = second.locator("iframe.pg-render-frame");
   await expect(frames).toHaveCount(1);
-  await expect(second.locator(".pg-item-unknown")).toContainText("needs a renderer");
+  await expect(second.locator(".pg-item-unknown")).toContainText("cannot be shown here");
   await expect(frames.nth(0)).toHaveAttribute("sandbox", "allow-scripts");
   // Its page has no title: the frame has the output's (D202).
   await expect(frames.nth(0)).toHaveAttribute("title", "Rich");
