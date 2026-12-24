@@ -8,40 +8,55 @@
  *   <Playground language="python" code={"print(1)"} markers={"{1}"} id="one" />
  *
  * Needs the integration (`@paidia/astro`), which tells it what a fence of the site is given: where the
- * playgrounds directory is, and whether the page loads the elements itself. `code` and `markers` are the fence's own, and the
- * other props are what a fence may set (`StaticAttributes`, the attribute
- * table's `content.static`; docs/fences.md), `editor` one of the `values` of its row;
- * `outputs` are snapshots computed in advance.
+ * playgrounds directory is, and whether the page loads the elements itself. The props are what a fence
+ * says with the part fences before it (docs/fences.md), under the names of the wrappers (`tests`,
+ * `hints`, `afterCode`), and `share` and `storage`, which only a site's own code may set. The same
+ * exercise gives the same HTML as fences and here (`Fences.component`). Another prop, or a value it does
+ * not take, is an error. `outputs` are snapshots computed in advance.
  */
 import config, { firstOn } from "virtual:paidia";
 import { fencesFor } from "@paidia/core/fences";
-import type { StaticAttributes, StaticInput } from "@paidia/core/static";
+import type { StaticAttributes } from "@paidia/core/static";
 
 interface Props extends StaticAttributes {
   language: string;
   code: string;
+  /** The marked lines and words, as a fence writes them: `{2} ins={3} "name"`. */
   markers?: string;
   editor?: "none" | "plain" | "basic" | "full";
-  outputs?: unknown[];
-  /**
-   * The code before and after the reader's (`prelude`, `setup`, `after`, ...), as `renderStatic`
-   * takes it.
-   */
-  parts?: StaticInput["parts"];
+  toolbar?: string;
+  keymap?: "default" | "vim";
+  live?: string;
+  start?: "run" | "edit" | "focus";
+  disable?: string;
+  session?: string;
+  /** Read the code's notes (D96); the integration's `notes: true` answers them. */
+  notes?: boolean;
+  /** Code run before the reader's, not on the page: declarations, and what the program starts with. */
+  setup?: string;
+  prelude?: string;
+  /** The tests of an exercise, in the form the package documents (D193). */
+  tests?: string;
+  stdin?: string;
+  hints?: readonly string[];
+  solution?: string;
+  /** The text a run reads after the code: only with `shown={["after"]}` (D197). */
+  afterCode?: string;
   /** The parts that stand unfolded and read-only beside the code (D197): `prelude` and `after`. */
-  shown?: StaticInput["shown"];
+  shown?: readonly ("prelude" | "after")[];
+  /** What the build's run must show, and the words for that run (D195, D199). */
+  expected?: string;
+  fails?: boolean;
+  untested?: boolean;
+  states?: boolean;
+  outputs?: readonly unknown[];
+  /** The reader's button for a link to their code. */
+  share?: boolean;
+  /** Where the reader's edits are kept. */
+  storage?: "none" | "local" | "session" | "indexeddb";
 }
-const { language, code, markers, outputs, parts, shown, ...attributes } = Astro.props;
 const fences = fencesFor(config);
-const html = fences.render({
-  language,
-  code,
-  ...(markers === undefined ? {} : { markers }),
-  ...(outputs === undefined ? {} : { outputs }),
-  ...(parts === undefined ? {} : { parts }),
-  ...(shown === undefined ? {} : { shown }),
-  attributes,
-});
+const html = fences.component(Astro.props);
 // Before the page's first one, unless the site's own bundle loads the elements (`script: false`).
 const script = config.script !== false && firstOn(Astro.request);
 ---

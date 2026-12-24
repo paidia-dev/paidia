@@ -48,6 +48,14 @@ its part.
 | the buttons of a remote's question, the one that ends a program's input and the input fields had the browser's look | they have the look of the others; `::part(remote-send)` and the rest restyle them | none |
 | the button that an empty `<paidia-control>` draws had the size of the page's text | the interface's, `--pg-font-size-ui`, as in a toolbar; `paidia-control { --pg-font-size-ui: 1em }` keeps the page's | none |
 
+## The Astro component's parts are props (D214)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `parts={{ setup, prelude, tests, stdin, expected }}` of `@paidia/astro/Playground.astro` | a prop each: `setup={setup} tests={tests}` | none |
+| `parts={{ after }}` of the same | `afterCode={after}`, as the wrappers have it, with `shown={["after"]}` | none |
+| a prop it did not know, or a value it dropped (`id="1a"`, a regular expression in `markers`), passed without a word | a `TypeError` that names it, which fails the build | none |
+
 ## One word for each thing in the page's API (D159)
 
 A value or a name means one thing wherever it stands. No old name stays as an alias.

@@ -135,6 +135,13 @@ const three = async (options: Given, markdown?: string) =>
     viaMarkdownIt(options, markdown),
   ] as const;
 
+/** What was said since the last time; Shiki has a word of its own for ten directories in one process. */
+const ours = (warn: { mock: { calls: unknown[][] } }) =>
+  warn.mock.calls
+    .splice(0)
+    .map(([message]) => String(message))
+    .filter((message) => message.startsWith("paidia:"));
+
 describe("the text after the code, from a fence (D197)", () => {
   /** Two playground fences, each after an `after` fence; the first has the word `shown`. */
   const convert = async (shown: boolean) => {
@@ -184,14 +191,89 @@ describe("the three pipelines", () => {
     const fences = new Fences({ dir, base: "/paidia/", defaults: { tabs: "run" } });
     const block = { lang: "echo", meta: "playground", value: "x" };
     expect(fences.document().convert(block)).toContain(' tabs="none"');
-    expect(fences.render({ language: "echo", code: "x" })).toContain(' tabs="none"');
+    expect(fences.component({ language: "echo", code: "x" })).toContain(' tabs="none"');
+  });
+
+  test("the same exercise gives the same HTML as fences and as the Astro component", async () => {
+    const fences = new Fences({
+      dir: await playgroundsDir(),
+      base: "/paidia/",
+      allow: ["toolbar"],
+    });
+    const document = fences.document({ script: false });
+    const written = [
+      ["prelude shown", "echo p"],
+      ["setup", "echo <s>"],
+      ["tests", "echo t"],
+      ["stdin", "in"],
+      ["hint", "One."],
+      ["hint", "Two."],
+      ["solution", "echo done"],
+      ["after shown", "echo a"],
+      ["expected", "x"],
+      ['playground id=ex title="T" toolbar="run check" inputs {1} "x" wrap fails', "echo x"],
+    ].map(([meta, value]) => document.convert({ lang: "ech", meta, value }));
+    const props = {
+      language: "ech",
+      code: "echo x",
+      prelude: "echo p",
+      setup: "echo <s>",
+      tests: "echo t",
+      stdin: "in",
+      hints: ["One.", "Two."],
+      solution: "echo done",
+      afterCode: "echo a",
+      shown: ["prelude", "after"],
+      expected: "x",
+      id: "ex",
+      title: "T",
+      toolbar: "run check",
+      inputs: "",
+      markers: '{1} "x"',
+      wrap: true,
+      fails: true,
+      states: false,
+      label: undefined,
+    };
+    expect(fences.component(props)).toBe(written.at(-1));
+    // A site's own page may set these two; no fence does.
+    expect(fences.component({ ...props, share: true, storage: "local" })).toBe(
+      written.at(-1)?.replace(" data-build", ' share storage="local" data-build'),
+    );
+  });
+
+  test("the Astro component refuses a prop it does not know and a value it would drop", async () => {
+    const fences = new Fences({ dir: await playgroundsDir(), base: "/paidia/" });
+    const code = { language: "echo", code: "x" };
+    // Astro gives a component these itself, the second on a page with a scoped `<style>`.
+    expect(fences.component({ ...code, slot: "left", "data-astro-cid-x7": true })).toBe(
+      fences.component(code),
+    );
+    for (const [props, why] of [
+      [{ language: "cobol" }, "have no such language"],
+      [{ code: undefined }, "code is a text"],
+      [{ remote: "wss://a.example" }, '"remote" is no prop of it'],
+      [{ base: "https://a.example/" }, '"base" is no prop of it'],
+      [{ class: "x" }, '"class" is no prop of it'],
+      [{ id: "1a" }, 'id does not take "1a"'],
+      [{ readonly: "true" }, "readonly is true or false"],
+      [{ hints: "one" }, "hints is a list of texts"],
+      [{ tests: ["a"] }, "tests is a text"],
+      [{ storage: "cookies" }, "storage is one of none, local"],
+      [{ markers: "/a+/" }, 'markers: "/a+/" is no mark'],
+      [{ markers: "readonly2" }, 'markers: "readonly2" is no mark'],
+      [{ afterCode: "x" }, 'afterCode needs shown={["after"]}'],
+    ] as const)
+      expect(() => fences.component({ ...code, ...props }), why).toThrow(
+        expect.objectContaining({ name: "TypeError", message: expect.stringContaining(why) }),
+      );
   });
 
   test("each says which part fences no playground takes, with the document's path (D190)", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     onTestFinished(() => warn.mockRestore());
     const options = { dir: await playgroundsDir(), base: "/paidia/" };
-    const said = () => warn.mock.calls.splice(0).map(([message]) => message);
+    const said = () => ours(warn);
     for (const via of [viaRemark, viaRehype, viaMarkdownIt]) {
       await via(options);
       expect(said()).toEqual([
@@ -231,10 +313,7 @@ describe("the three pipelines", () => {
       const document = fencesFor({ ...options, ...more }).document();
       for (const meta of metas) document.convert({ lang, meta, value: "x\ny" });
       document.end("a.md");
-      return warn.mock.calls
-        .splice(0)
-        .map(([message]) => String(message))
-        .filter((message) => message.startsWith("paidia:"));
+      return ours(warn);
     };
     // Nothing guesses at a fence that is no playground's, and what a fence may say is no mistake.
     expect(said(["playgruond id=1", "ins={2} title=x"])).toEqual([]);

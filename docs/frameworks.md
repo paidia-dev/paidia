@@ -275,7 +275,7 @@ React):
    a `<pre><code>` child). Its `base` prop sets where the playgrounds are (default `/paidia/`).
    The props that make the playground (language, the code, files) are read once.
    Without Solid, `<Playground language="my-language" code="…" />` from
-   `@paidia/astro/Playground.astro` renders the static view at build time.
+   `@paidia/astro/Playground.astro` renders the static view at build time ([below](#the-astro-component)).
    Other Markdown pipelines have a plugin each: `@paidia/core/remark`, `/rehype`,
    `/markdown-it`, and `/vite` serves and copies the built directory; `@paidia/core/static`
    renders a playground as HTML on any server. The fence notation (marked lines and words, ids,
@@ -303,8 +303,7 @@ React):
 4. Every playground of the built pages is run once when the site builds, as a reader's Run would, and one
    that ends with an error fails the build, with its page and its line. A fence that is meant to fail
    says `fails`, one that is not to be run `untested`, and a fence `expected` holds the text a run must
-   show ([fences.md](fences.md#words-for-the-build)). `<Playground>` has no prop for these: write a fence,
-   or the element in HTML. `runs: false` in the integration's options turns the step off.
+   show ([fences.md](fences.md#words-for-the-build)). `<Playground>` has a prop for each. `runs: false` in the integration's options turns the step off.
 
 Any other site runs `paidia pages <site> <playgrounds>` after its generator, which does what 2, 3 and 4
 say ([building.md](building.md#a-built-sites-pages)).
@@ -315,3 +314,42 @@ integration's `inlineScripts`, and its hash joins the policy. The integration al
 headers for the site's URL base and checks the built site (`verify`, an error by default). `host: "none"` is for a host that sends no
 headers, such as GitHub Pages: it writes no header file and verifies the pages' and frames'
 `<meta>` policies instead ([hosts.md](hosts.md#hosts-without-headers-github-pages)).
+
+### The Astro component
+
+`<Playground>` of `@paidia/astro/Playground.astro` takes what a fence says with the part fences before it,
+and writes the same HTML:
+
+```astro
+---
+import Playground from "@paidia/astro/Playground.astro";
+---
+
+<Playground
+  language="python"
+  code={"def double(x):\n    return 0"}
+  tests={"assert double(2) == 4"}
+  hints={["Twice a number is a sum."]}
+  solution={"def double(x):\n    return x + x"}
+  id="double"
+  storage="local"
+/>
+```
+
+| Props | What |
+|---|---|
+| `language`, `code` | required; `code` is a text |
+| `setup`, `prelude`, `tests`, `stdin`, `solution`, `expected`, `afterCode` | the text of the part fence of that name; `afterCode` is the fence `after`, and needs `shown` |
+| `hints` | a list of texts, a hint each |
+| `shown` | a list of `"prelude"` and `"after"`, the parts that stand beside the code |
+| `markers` | the marks as a fence writes them: `{2} "name"` |
+| `id`, `title`, `label`, `argv`, `depends-on`, `tabs`, `editor`, `inputs`, `toolbar`, `keymap`, `live`, `start`, `disable`, `session` | the options of a fence ([fences.md](fences.md#what-reaches-the-element)); the integration's options hold none back, since the page is your own |
+| `readonly`, `autorun`, `wrap`, `diff`, `bands`, `precompute`, `notes`, `fails`, `untested`, `states` | true or false, as the word in a fence |
+| `share`, `storage` | a button for a link to the reader's code, and where edits are kept ([playgrounds.md](playgrounds.md)): no fence sets these |
+| `outputs` | snapshots computed in advance |
+
+Any other prop, and a value it does not take, is an error in the build.
+
+The props are your site's own code, so nothing holds one back. Write each out, and do not spread a
+stranger's data into them (`<Playground {...entry.data} />`): that data could then choose `storage`, `share`,
+`start` and `session`, which a fence gets only where your `allow` names it, or never.

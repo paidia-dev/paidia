@@ -48,7 +48,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { defaultJavaScriptRegexConstructor } from "@shikijs/engine-javascript";
 import { type Grammar, Highlighter } from "../core/highlight.ts";
-import type { ShownPart } from "../data/attributes.ts";
+import { ATTRIBUTES, type ShownPart } from "../data/attributes.ts";
 import { splitDiff } from "../data/diff-fence.ts";
 import {
   ALLOWABLE_FENCE_ATTRIBUTES,
@@ -241,25 +241,40 @@ interface Entry {
   path: string;
 }
 
-export type Languages = Map<
-  string,
-  {
-    id: string;
-    /** What a reader calls it: the index's `name`. */
-    name: string;
-    highlighter: Highlighter;
-    grammar: string;
-    /** The manifest's `editor.comments.line`: what a fence's notes are written in (D96). */
-    comment: string | undefined;
-    /** The manifest's `document.terminator`, which a prelude that is shown ends with (D197). */
-    terminator: string | undefined;
-    /**
-     * `tabs="none"` for a package that declares no outputs: the static view then keeps no place for
-     * tabs and a pane, which the mounted playground would take away (D80, D190).
-     */
-    tabs: { tabs?: "none" };
-  }
->;
+export interface Language {
+  id: string;
+  /** What a reader calls it: the index's `name`. */
+  name: string;
+  highlighter: Highlighter;
+  grammar: string;
+  /** The manifest's `editor.comments.line`: what a fence's notes are written in (D96). */
+  comment: string | undefined;
+  /** The manifest's `document.terminator`, which a prelude that is shown ends with (D197). */
+  terminator: string | undefined;
+  /**
+   * `tabs="none"` for a package that declares no outputs: the static view then keeps no place for
+   * tabs and a pane, which the mounted playground would take away (D80, D190).
+   */
+  tabs: { tabs?: "none" };
+}
+
+/** The languages of a directory, by id and by alias. */
+export type Languages = Map<string, Language>;
+
+/** What an element is made of, each value checked. */
+interface Made {
+  code: string;
+  markers: readonly Marker[];
+  /** Cleaned (`cleanFenceAttribute`). */
+  attributes: Readonly<Record<string, string>>;
+  flags: Readonly<Record<(typeof FLAGS)[number], boolean>>;
+  /** The words for the build. */
+  build: readonly string[];
+  parts: Pick<StaticInput, "parts" | "shown" | "hints" | "solution">;
+  outputs?: readonly unknown[];
+  /** Attributes that no content gives. */
+  own: Readonly<Record<string, string | boolean>>;
+}
 
 /**
  * The languages a playgrounds directory has, loaded once, with one highlighter
@@ -391,7 +406,7 @@ export class Document {
     extra: BlockExtra = {},
     after: () => Iterable<Block> = () => [],
   ): string | undefined {
-    const { languages, base, options, otherWords } = this.#fences;
+    const { languages, base, otherWords } = this.#fences;
     const { lang, meta } = blockInfo(block);
     const skipped: string[] = [];
     const fence = readFence(meta, {}, (piece) => skipped.push(piece));
@@ -435,54 +450,33 @@ export class Document {
     }
     if (!fence.playground) return undefined;
     const code = block.value ?? "";
-    const { allowed, defaults } = this.#fences;
-    // The site's defaults first, the fence's cleaned options over them; the fence's only where allowed.
+    const { allowed, tabGroups } = this.#fences;
     const given = fenceAttributes(fence, allowed);
-    const merged: Record<string, string> = { ...defaults.attributes, ...given, ...language.tabs };
-    const known = new Set<string>(FENCE_ATTRIBUTES);
-    const here = Object.fromEntries(Object.entries(merged).filter(([name]) => known.has(name)));
-    const more = Object.fromEntries(Object.entries(merged).filter(([name]) => !known.has(name)));
     const waiting = this.#pending.get(language.id);
     this.#pending.delete(language.id);
-    // The code's notes only where the build allows them: they hide code a run evaluates (D96).
-    const notes = fence.notes && allowed.includes("notes");
-    const build = BUILD_WORDS.filter((word) => fence.flags.includes(word));
-    if (notes && !language.comment)
-      throw new Error(
-        `paidia: a ${lang} fence has notes, and its package names no line comment (editor.comments.line) to read them in`,
-      );
-    const { tabGroups } = this.#fences;
     const inGroup =
       tabGroups !== undefined &&
       isTab(fence) &&
       (this.#tabs.length > 0 || this.#tabFollows(after()));
-    // The tab's name where the fence gives none, and what the page says without scripts and on paper.
-    if (inGroup && !Object.hasOwn(merged, "label")) more["data-pg-name"] = language.name;
-    const html = renderStatic(
-      {
-        language: language.id,
-        code,
-        markers: fence.markers,
-        attributes: {
-          ...here,
-          readonly: fence.readonly || defaults.readonly,
-          autorun: fence.autorun || defaults.autorun,
-          wrap: fence.wrap || extra.wrap === true,
-          diff: fence.diff,
-          bands: fence.bands,
-          precompute:
-            fence.precompute || (options.precomputeAll === true && !build.includes("untested")),
-        },
-        ...waiting,
+    const html = this.#fences.element(language, {
+      code,
+      markers: fence.markers,
+      attributes: given,
+      flags: {
+        readonly: fence.readonly,
+        autorun: fence.autorun,
+        wrap: fence.wrap || extra.wrap === true,
+        diff: fence.diff,
+        bands: fence.bands,
+        precompute: fence.precompute,
+        // The code's notes only where the build allows them: they hide code a run evaluates (D96).
+        notes: fence.notes && allowed.includes("notes"),
       },
-      {
-        base,
-        highlight: (_, text) => language.highlighter.tokenize(language.grammar, text),
-        attributes: { ...more, ...(build.length > 0 ? { "data-build": build.join(" ") } : {}) },
-        ...(notes && language.comment ? { notes: { comment: language.comment } } : {}),
-        ...(language.terminator ? { terminator: language.terminator } : {}),
-      },
-    );
+      build: BUILD_WORDS.filter((word) => fence.flags.includes(word)),
+      parts: waiting ?? {},
+      // The tab's name where the fence gives none, and what the page says without scripts and on paper.
+      own: inGroup && given.label === undefined ? { "data-pg-name": language.name } : {},
+    });
     let out = html;
     if (inGroup) {
       this.#tabs.push(html);
@@ -670,34 +664,146 @@ export class Fences {
     return new Document(this, script);
   }
 
-  /**
-   * An element for code the site's own page holds (the Astro component): the
-   * language is a name or alias of the directory's, or it throws, since a
-   * misspelt language is the site's mistake. `input.attributes` are the
-   * untrusted list's (`renderStatic`); `options` the site's own.
-   */
-  render(
-    input: StaticInput,
-    options: { attributes?: Record<string, string | boolean> } = {},
-  ): string {
-    const language = this.languages.get(input.language);
-    if (!language)
-      throw new Error(`paidia: no language "${input.language}" in ${this.options.dir}`);
+  /** The element's HTML, for a fence and for `<Playground>` alike: the site's `defaults`, then what `made` has. */
+  element(language: Language, made: Made): string {
+    const { base, defaults, options } = this;
+    const { code, markers, attributes, flags, build, parts, outputs, own } = made;
+    const merged: Record<string, string> = {
+      ...defaults.attributes,
+      ...attributes,
+      ...language.tabs,
+    };
+    const known = (name: string) => (FENCE_ATTRIBUTES as readonly string[]).includes(name);
+    const here = Object.fromEntries(Object.entries(merged).filter(([name]) => known(name)));
+    const more = Object.fromEntries(Object.entries(merged).filter(([name]) => !known(name)));
+    if (flags.notes && !language.comment)
+      throw new Error(
+        `paidia: a ${language.id} playground has notes, and its package names no line comment (editor.comments.line) to read them in`,
+      );
     return renderStatic(
       {
-        ...input,
         language: language.id,
-        attributes: { ...input.attributes, ...language.tabs },
+        code,
+        markers,
+        ...(outputs === undefined ? {} : { outputs }),
+        attributes: {
+          ...here,
+          readonly: flags.readonly || defaults.readonly,
+          autorun: flags.autorun || defaults.autorun,
+          wrap: flags.wrap,
+          diff: flags.diff,
+          bands: flags.bands,
+          precompute:
+            flags.precompute || (options.precomputeAll === true && !build.includes("untested")),
+        },
+        ...parts,
       },
       {
-        base: this.base,
+        base,
         highlight: (_, text) => language.highlighter.tokenize(language.grammar, text),
+        attributes: {
+          ...more,
+          ...own,
+          ...(build.length > 0 ? { "data-build": build.join(" ") } : {}),
+        },
+        ...(flags.notes && language.comment ? { notes: { comment: language.comment } } : {}),
         ...(language.terminator ? { terminator: language.terminator } : {}),
-        ...options,
       },
     );
   }
+
+  /**
+   * The element for the props of `<Playground>` (the Astro component): what a fence with its parts says,
+   * and more, since the site's own page writes it (`allow` holds content back, not the site). A prop it
+   * does not know, or a value it would drop, is a `TypeError`: the site's own mistake.
+   */
+  component(props: Readonly<Record<string, unknown>>): string {
+    const { language: name, code, markers = "", outputs, shown = [], hints = [], ...rest } = props;
+    const wrong = (why: string) =>
+      new TypeError(`<Playground language=${JSON.stringify(name)}>: ${why}`);
+    const language = this.languages.get(String(name));
+    if (!language) throw wrong(`the playgrounds in ${this.options.dir} have no such language`);
+    if (typeof code !== "string") throw wrong("code is a text");
+    if (typeof markers !== "string") throw wrong('markers is a text, as {2} "x"');
+    const skipped: string[] = [];
+    const marks = readFence(markers, {}, (piece) => skipped.push(piece));
+    skipped.push(...marks.flags, ...Object.keys(marks.attributes));
+    if (skipped.length > 0) throw wrong(`markers: ${JSON.stringify(skipped[0])} is no mark`);
+    if (outputs !== undefined && !Array.isArray(outputs)) throw wrong("outputs is a list");
+    if (!isTexts(hints)) throw wrong("hints is a list of texts");
+    if (!isTexts(shown) || !shown.every((part) => part === "prelude" || part === "after"))
+      throw wrong('shown is a list of "prelude" and "after"');
+    const texts: Partial<Record<(typeof PART_PROPS)[number], string>> = {};
+    const flags: Record<string, boolean> = {};
+    const attributes: Record<string, string> = {};
+    const own: Record<string, string | boolean> = {};
+    const oneOf = <T extends string>(list: readonly T[], prop: string): T | undefined =>
+      list.find((one) => one === prop);
+    for (const [prop, value] of Object.entries(rest)) {
+      // Astro's own: where the component stands in its parent, and the mark of a page's scoped `<style>`.
+      if (value === undefined || prop === "slot" || prop.startsWith("data-astro-")) continue;
+      const part = oneOf(PART_PROPS, prop);
+      if (part !== undefined) {
+        if (typeof value !== "string") throw wrong(`${prop} is a text`);
+        texts[part] = value;
+      } else if (oneOf(FLAG_PROPS, prop) !== undefined) {
+        if (typeof value !== "boolean") throw wrong(`${prop} is true or false`);
+        if (prop === "share") own[prop] = value;
+        else flags[prop] = value;
+      } else if (prop === "storage") {
+        const kinds: readonly unknown[] = ATTRIBUTES.storage.values;
+        if (!kinds.includes(value)) throw wrong(`storage is one of ${kinds.join(", ")}`);
+        own[prop] = value as string;
+      } else if (oneOf([...FENCE_ATTRIBUTES, ...ALLOWABLE_FENCE_ATTRIBUTES], prop) !== undefined) {
+        const cleaned = typeof value === "string" ? cleanFenceAttribute(prop, value) : undefined;
+        if (cleaned === undefined) throw wrong(`${prop} does not take ${JSON.stringify(value)}`);
+        attributes[prop] = cleaned;
+      } else throw wrong(`${JSON.stringify(prop)} is no prop of it (docs/frameworks.md)`);
+    }
+    const { afterCode, solution, ...parts } = texts;
+    if (afterCode !== undefined && !shown.includes("after"))
+      throw wrong('afterCode needs shown={["after"]}: a run reads only text that the page shows');
+    const flag = (prop: string) => flags[prop] === true;
+    return this.element(language, {
+      code,
+      markers: marks.markers,
+      attributes,
+      flags: {
+        readonly: flag("readonly"),
+        autorun: flag("autorun"),
+        wrap: flag("wrap"),
+        diff: flag("diff"),
+        bands: flag("bands"),
+        precompute: flag("precompute"),
+        notes: flag("notes"),
+      },
+      build: BUILD_WORDS.filter(flag),
+      parts: {
+        parts: { ...parts, ...(afterCode === undefined ? {} : { after: afterCode }) },
+        shown: shown as readonly ShownPart[],
+        hints,
+        ...(solution === undefined ? {} : { solution }),
+      },
+      ...(outputs === undefined ? {} : { outputs }),
+      own,
+    });
+  }
 }
+
+/** The props of `<Playground>` that are a part's text, as the wrappers name them. */
+const PART_PROPS = [
+  "setup",
+  "prelude",
+  "tests",
+  "stdin",
+  "afterCode",
+  "expected",
+  "solution",
+] as const;
+/** The props that are true or false: a fence's flags, the words for the build, and `share`. */
+const FLAG_PROPS = [...FLAGS, ...BUILD_WORDS, "share"] as const;
+const isTexts = (given: unknown): given is readonly string[] =>
+  Array.isArray(given) && given.every((text) => typeof text === "string");
 
 const cache = new Map<string, Fences>();
 

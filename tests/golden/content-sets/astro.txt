@@ -1,21 +1,40 @@
 # the Astro component's props (each but language, code, markers and outputs goes to renderStatic's input.attributes)
+afterCode?: string
 argv?: string
 autorun?: boolean
 bands?: boolean
 code: string
 depends-on?: string
 diff?: boolean
+disable?: string
 editor?: "none" | "plain" | "basic" | "full"
+expected?: string
+fails?: boolean
+hints?: readonly string[]
 id?: string
 inputs?: string
+keymap?: "default" | "vim"
 label?: string
 language: string
+live?: string
 markers?: string
-outputs?: unknown[]
-parts?: Partial<Record<"prelude" | "setup" | "after" | "tests" | "stdin" | "expected", string>> | undefined
+notes?: boolean
+outputs?: readonly unknown[]
 precompute?: boolean
+prelude?: string
 readonly?: boolean
-shown?: readonly ("prelude" | "after")[] | undefined
+session?: string
+setup?: string
+share?: boolean
+shown?: readonly ("prelude" | "after")[]
+solution?: string
+start?: "run" | "edit" | "focus"
+states?: boolean
+stdin?: string
+storage?: "none" | "local" | "session" | "indexeddb"
 tabs?: string
+tests?: string
 title?: string
+toolbar?: string
+untested?: boolean
 wrap?: boolean
