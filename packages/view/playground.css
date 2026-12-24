@@ -615,7 +615,7 @@
     text-overflow: ellipsis;
   }
   @container (max-width: 30em) {
-    .pg-one-row:has(> .pg-stop) > :is(.pg-run, .pg-check) .pg-size {
+    .pg-one-row:has(> .pg-stop) > .pg-button:is(.pg-run, .pg-check) .pg-size {
       display: none;
     }
     .pg-one-row:has(> .pg-stop) > .pg-button {
@@ -713,6 +713,7 @@
   }
   .pg-indicator-track {
     stroke: var(--pg-indicator-track, var(--pgd-indicator-track));
+    stroke-opacity: 1;
     stroke-width: var(--pg-indicator-width, var(--pgd-indicator-width));
   }
   .pg-indicator-arc,

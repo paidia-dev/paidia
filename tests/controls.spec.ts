@@ -320,6 +320,24 @@ test("in a row with Check its size takes no room from a label, in any language a
       expect(row, `${lang} ${css} ${width}`).toEqual({ shown: true, over: false, cut: [] });
     }
   }
+  // Beside Stop there is no room below the labels either: both sizes go.
+  await page.setViewportSize({ width: 320, height: 500 });
+  await page.route("**/blobs/**", () => {});
+  await page.locator("#p .pg-run").click();
+  await expect(page.locator("#p .pg-stop")).toBeVisible();
+  const beside = await page.locator("#p").evaluate((el) =>
+    [...(el.shadowRoot?.querySelectorAll(".pg-run .pg-words, .pg-check .pg-words") ?? [])].map(
+      (words) => {
+        const size = document.createElement("span");
+        size.className = "pg-size";
+        words.append(size);
+        const { display } = getComputedStyle(size);
+        size.remove();
+        return display;
+      },
+    ),
+  );
+  expect(beside).toEqual(["none", "none"]);
 });
 
 test.describe("with a coarse pointer", () => {
