@@ -329,9 +329,13 @@ describe("the model: loading", () => {
   it("answers every call with one error once disposed, before its package came or after (D229)", async () => {
     const gone = new PlaygroundError("cancelled", "the playground was disposed");
     const calls = (pg: ReturnType<typeof rig>["pg"]) =>
-      [pg.ready, pg.run("run"), pg.act("run", "i", "a"), pg.activate(), pg.feature("examples")].map(
-        (call: Promise<unknown>) => expect(call).rejects.toEqual(gone),
-      );
+      [
+        pg.ready,
+        pg.run("run"),
+        pg.act({ output: "run", item: "i", action: "a" }),
+        pg.activate(),
+        pg.feature("examples"),
+      ].map((call: Promise<unknown>) => expect(call).rejects.toEqual(gone));
     for (const after of [false, true]) {
       const { pg } = rig();
       if (after) await pg.ready;
@@ -389,7 +393,7 @@ describe("the model: running", () => {
     expect(told).toEqual([undefined, 13, undefined, 13]);
     // An item's action is no run of the output.
     engine.took = 99;
-    await pg.act("run", "x", "go").catch(() => {});
+    await pg.act({ output: "run", item: "x", action: "go" }).catch(() => {});
     expect(pg.output("run").ms).toBe(13);
     engine.handler = async () => {
       throw new Error("it stopped");
@@ -799,11 +803,19 @@ describe("the model: stale, live and the table of what runs when", () => {
     expect(pg.isStale(detail.current as object as never)).toBe(true);
     expect(pg.isCurrent(detail.current)).toBe(false);
     expect(pg.state.stale).toEqual(["run"]);
-    await expect(pg.act("run", "i1", "go")).rejects.toMatchObject({ output: "run" });
+    await expect(pg.act({ output: "run", item: "i1", action: "go" })).rejects.toMatchObject({
+      output: "run",
+    });
     expect(engine.actions).toHaveLength(0);
     await pg.run("run");
     expect(pg.state.stale).toEqual([]);
-    const result = await pg.act("run", "i1", "go", { n: 1 }, { by: reader });
+    const result = await pg.act({
+      output: "run",
+      item: "i1",
+      action: "go",
+      args: { n: 1 },
+      by: reader,
+    });
     expect(result.run).toMatchObject({
       by: "reader",
       trigger: "demand",
@@ -867,7 +879,9 @@ describe("the model: stale, live and the table of what runs when", () => {
     expect(pg.output("gone").status).toBe("idle");
     expect(pg.output("missing").items).toEqual([]);
     expect(pg.isCurrent(pg.output("run"))).toBe(false);
-    await expect(pg.act("run", "i", "a")).rejects.toBeInstanceOf(PlaygroundError);
+    await expect(pg.act({ output: "run", item: "i", action: "a" })).rejects.toBeInstanceOf(
+      PlaygroundError,
+    );
     expect(engine.actions).toHaveLength(0);
     // The same code: not stale. Other code: stale.
     expect(pg.state.stale).toEqual([]);
@@ -1894,10 +1908,60 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
     await expect(pg.run()).rejects.toEqual(refused);
   });
 
-  it('refuses the old by: "reader" and remote: true with a TypeError that names the change', () => {
-    const { pg } = rig();
-    expect(() => pg.run(undefined, { by: "reader" as never })).toThrow(/is gone/);
-    expect(() => pg.run(undefined, { remote: true } as never)).toThrow(/is gone/);
+  it("names what a call that acts does not take, and does nothing (D229)", async () => {
+    const { pg, engine } = rig({ code: "mine", solution: "theirs" });
+    await pg.ready;
+    const refuses = async (call: () => unknown, says: string) => {
+      const error = await Promise.resolve()
+        .then(call)
+        .catch((e: unknown) => e);
+      expect(error).toEqual(new TypeError(says));
+    };
+    // One word for the site's own call, in each that takes one.
+    const hints = await pg.feature("hints");
+    const calls: [name: string, call: (options: never) => unknown][] = [
+      ["run", (options) => pg.run("run", options)],
+      ["activate", (options) => pg.activate(options)],
+      ["reset", (options) => pg.reset(options)],
+      ["undoReset", (options) => pg.undoReset(options)],
+      ["useSolution", (options) => hints.useSolution(options)],
+      ["undoSolution", (options) => hints.undoSolution(options)],
+    ];
+    for (const [name, call] of calls)
+      await refuses(
+        () => call({ by: "reader" } as never),
+        `${name}({ by }): expected the event that caused the call, or "site" for the site's own call, not "reader"`,
+      );
+    const run = (outputs: unknown, options?: unknown) => () =>
+      pg.run(outputs as never, options as never);
+    await refuses(run("run", { argv: "-v 3" }), "run({ argv }): expected an array, got a string");
+    await refuses(
+      run("run", { options: "O2" }),
+      "run({ options }): expected an object, got a string",
+    );
+    await refuses(
+      run("run", { range: 5 }),
+      "run({ range }): expected a range, { from, to } in offsets or { start, end } in positions",
+    );
+    await refuses(
+      run("run", { timeout: 9 }),
+      'run(): unknown option "timeout": the options are args, stdin, argv, options, range, timeoutMs, signal, by',
+    );
+    await refuses(
+      run(null),
+      "run(outputs): expected an output's id, a list of them, or nothing for what Run runs",
+    );
+    await refuses(
+      () => (pg.act as (...given: unknown[]) => unknown)("run", "item", "action"),
+      "act(): expected an object with the options output, item, action, args, by",
+    );
+    await refuses(
+      () => pg.stop(null as never),
+      "stop(output): the id of an output, or nothing to stop every run",
+    );
+    await settle();
+    expect(engine.produced).toHaveLength(0);
+    expect(pg.code).toBe("mine");
   });
 
   it("takes a stored program as the reader's own, unless the backend says it is another user's", async () => {
@@ -3039,7 +3103,12 @@ describe("the model: the remote's consent (D93)", () => {
     // An output that follows the code, and an item's button, send nothing after it.
     pg.update({ live: "all" });
     for (let i = 0; i < 10; i++) await settle();
-    const pressed = await pg.act("run", "an-item", "an-action", undefined, { by: reader });
+    const pressed = await pg.act({
+      output: "run",
+      item: "an-item",
+      action: "an-action",
+      by: reader,
+    });
     expect(pressed.outputs).toEqual({});
     expect([engine.produced.length, engine.actions.length]).toEqual([1, 0]);
     expect(pg.state.remote).toMatchObject({ status: "consent", asks: 1 });
@@ -3059,7 +3128,13 @@ describe("the model: the remote's consent (D93)", () => {
       // The page's own text needs no agreement (D123); the button in its output does.
       await pg.run(undefined, { by: mintAutorun() });
       const before = engine.produced.length;
-      await pg.act("run", "an-item", "an-action", { n: 1 }, { by: reader });
+      await pg.act({
+        output: "run",
+        item: "an-item",
+        action: "an-action",
+        args: { n: 1 },
+        by: reader,
+      });
       expect(engine.actions).toEqual([]);
       if (edited) pg.code = "other";
       await askedBy.get(pg)?.again?.(readerToken({ named: "question" }) as unknown as Event);

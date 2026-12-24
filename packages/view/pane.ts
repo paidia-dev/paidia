@@ -279,7 +279,9 @@ export function createPane(options: PaneOptions): Pane {
     stale: () => pg.state.stale.includes(output),
     live: (item) => pg.isCurrent(output) && !!item.id,
     act: (item, action, args, event) =>
-      void pg.act(output, item.id ?? "", action, args, { by: event ?? "site" }).catch(() => {}),
+      void pg
+        .act({ output, item: item.id ?? "", action, args, by: event ?? "site" })
+        .catch(() => {}),
     siteOwner: () => (foreign() ? undefined : options.owner),
     output: () => output,
     title: () => pg.outputs.find((o) => o.id === output)?.title,

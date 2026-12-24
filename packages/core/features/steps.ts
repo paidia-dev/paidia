@@ -56,6 +56,7 @@ import type { FeatureHost } from "../model/feature.ts";
 import type { StepsKeys } from "../model/types.ts";
 import type { FollowApi } from "./follow.ts";
 import { render } from "../queries/markup.ts";
+import { byOf } from "../given.ts";
 
 /** The stepper: the editor's part on `basic` and `full`, and the lines' on `plain` and `none`. */
 const STEPPER = { load: () => import("../editor/stepper.ts") };
@@ -247,11 +248,11 @@ export const steps = coreFeature({
       if (at !== undefined) show(undefined);
     };
 
-    async function step(to: StepTo, options: { readonly by?: By } = {}): Promise<void> {
+    async function step(to: StepTo, options?: { readonly by?: By }): Promise<void> {
+      const by = byOf("step", options);
       asking?.abort(new DOMException("superseded", "AbortError"));
       const controller = new AbortController();
       asking = controller;
-      const by = options.by ?? "site";
       // The code is as the build published it: the step is answered from its states, and nothing
       // starts (D199). After an edit the engine answers, as for any text.
       const states = core.published() ? await published() : undefined;

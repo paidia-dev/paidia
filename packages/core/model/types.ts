@@ -584,6 +584,23 @@ export interface Run extends Promise<RunResult>, AsyncIterable<ItemsDetail> {
   cancel(): void;
 }
 
+/** An item's button, for `act()`: which one, and who presses it. */
+export interface ActOptions {
+  /** The output that shows the item. */
+  output: string;
+  /** The item's `id`. */
+  item: string;
+  /** The action's `id` (`item.actions`). */
+  action: string;
+  /** What the package gave the button to send (the action's `args`), or a view's own. */
+  args?: unknown;
+  /**
+   * The press that caused it (D115), or `"site"` (default); a foreign document needs a press on a
+   * control that names the act.
+   */
+  by?: By;
+}
+
 export interface RunOptions {
   args?: unknown;
   /**
@@ -613,7 +630,7 @@ export interface RunOptions {
    * (default) for the site's own call. The kernel counts an event as the reader's only if it is a
    * trusted click, Enter, Space or Mod+Enter keydown, or `command` from a trusted click, younger
    * than 5 s, and used once; a foreign document runs only on a press of a control that names the
-   * act. `"reader"` and `remote: true` are gone (a `TypeError` says so).
+   * act. Any other word is a `TypeError`: a script has no reader's action to pass.
    */
   by?: By;
 }

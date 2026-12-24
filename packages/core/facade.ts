@@ -53,6 +53,7 @@ import type {
   PlaygroundUpdate,
   Run,
   RunOptions,
+  ActOptions,
   RunResult,
   StaticLines,
 } from "./model/types.ts";
@@ -162,14 +163,8 @@ export interface Model extends EventTarget {
    */
   preload(stage: PreloadStage): Promise<boolean>;
   run(outputs?: string | readonly string[], options?: RunOptions): Run;
-  /** An item's button (D115: `by` is the press that caused it; a foreign document needs a press on a control that names the act). */
-  act(
-    output: string,
-    item: string,
-    action: string,
-    args?: unknown,
-    options?: { by?: By },
-  ): Promise<RunResult>;
+  /** Presses an item's button. */
+  act(options: ActOptions): Promise<RunResult>;
   /**
    * Ends an output's run, or every run, as the Stop button does; an output not started yet is
    * skipped. The engine stays, so the next Run starts at once. One run alone: `run.cancel()`.

@@ -302,6 +302,11 @@ it("refuses a property's value or a method's argument outside its type, at the c
   await expect((pg["activate"] as (o: unknown) => unknown)(5)).rejects.toThrow(TypeError);
   expect(run).not.toHaveBeenCalled();
   expect(() => (pg["focus"] as (o: unknown) => unknown)("x")).toThrow(TypeError);
+  // `null` unsets a property and is no argument, as for the model: a call kept until the model is made
+  // throws now, not while the model is made (D229).
+  expect(() => (pg["stop"] as (o: unknown) => unknown)(null)).toThrow(
+    /^<paidia-playground>\.stop\(\)/,
+  );
 });
 
 /** A value for each property a page may set, and what it reads back as where that is another form. */

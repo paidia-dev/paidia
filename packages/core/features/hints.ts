@@ -15,11 +15,11 @@
  * The table loads it for a playground with hints or a solution; no other downloads it.
  */
 import type { By } from "../../kernel/index.ts";
-import { own } from "../../protocol/freeze.ts";
 import { lineFeeds } from "../dedent.ts";
 import { type CorePort, coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 import type { HintsKeys, HintsState } from "../model/types.ts";
+import { byOf } from "../given.ts";
 
 /** What `feature("hints")` gives. */
 export interface HintsApi {
@@ -131,17 +131,19 @@ export const hints = coreFeature({
       showSolution(shown) {
         if (solution !== undefined && shown !== open) show(opened, shown);
       },
-      useSolution(options = {}) {
+      useSolution(options) {
+        const by = byOf("useSolution", options);
         if (solution === undefined) return false;
         if (host.model.code === solution) return true;
         // An edit that still waits to be saved is saved first: this is no edit, and saves nothing.
         void host.model.installed("storage")?.flush();
-        back = core.replace(solution, own(options).by);
+        back = core.replace(solution, by);
         slice.set({});
         return back !== undefined;
       },
-      undoSolution(options = {}) {
-        return back?.(own(options).by) ?? false;
+      undoSolution(options) {
+        const by = byOf("undoSolution", options);
+        return back?.(by) ?? false;
       },
     };
   },

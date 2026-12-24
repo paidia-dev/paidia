@@ -126,7 +126,7 @@ A value or a name means one thing wherever it stands. No old name stays as an al
 
 | Before | Now | `sed` |
 |---|---|---|
-| `by: "host"` for the site's own call (`run()`, `activate()`, `act()`, `reset()`, `undoReset()`, a feature's `engine.call()`) | `by: "site"`, still the default. `"host"` is a `TypeError` in a call that may run code; `reset()` and `undoReset()`, which run none, read it as the site's call, as they read every word | `s/by: "host"/by: "site"/g`; also `event ?? "host"` |
+| `by: "host"` for the site's own call (`run()`, `activate()`, `act()`, `reset()`, `undoReset()`, a feature's `engine.call()`) | `by: "site"`, still the default. `"host"` is a `TypeError`, as every other word is | `s/by: "host"/by: "site"/g`; also `event ?? "host"` |
 | `"host"` in `run.by` of an item's event and of a result, in `by` of `playground-change`, and in what `host.run.beforeRun()`, `host.run.serve()` and `host.hold()` tell a feature | `"site"` | none: `host` stays the protocol's word for the page's side of a worker |
 | `provenance: "page"` (`loadText()`, a feature's parts of the document, `playground.provenance`, `snapshot.provenance`) | `provenance: "site"`. `"page"` is a `TypeError` in `loadText()`, and a feature's part that still says it is foreign: its run waits for the reader's press | `s/provenance: "page"/provenance: "site"/g` |
 | `by: "remote"` of a feature's `host.document.onCode()`; `by: "host"` of `playground-change` for text that an editor extension brought from elsewhere | `by: "foreign"` for both | none |
@@ -457,7 +457,7 @@ works as before.
 | `el.isStale(snapshot)`, false before the model | `(await el.ready).isStale(snapshot)` | `s/el\.isStale(/(await el.ready).isStale(/g` |
 | `el.tokens()`, empty before the model | `(await el.ready).tokens()` | `s/el\.tokens(/(await el.ready).tokens(/g` |
 | `el.progressOf(id)` | `(await el.ready).progressOf(id)` | `s/el\.progressOf(/(await el.ready).progressOf(/g` |
-| `el.act(output, item, action)` | `(await el.ready).act(output, item, action)` | `s/el\.act(/(await el.ready).act(/g` |
+| `el.act(output, item, action)` | `(await el.ready).act(output, item, action)`; since D229 one object, below | `s/el\.act(/(await el.ready).act(/g` |
 | `el.insertText(text)` | `(await el.ready).insertText(text)` | `s/el\.insertText(/(await el.ready).insertText(/g` |
 | `el.seed(snapshot)`, which waited for the model | `(await el.ready).seed(snapshot)` | `s/el\.seed(/(await el.ready).seed(/g` |
 | `el.cancel(output)` | `el.stop(output)` | `s/el\.cancel(/el.stop(/g` |
@@ -925,6 +925,10 @@ el.addEventListener("playground-items", ({ detail }) => {
 | an error of a feature's function came out of `pg.code = …`, `run()`, `reset()`, `undoReset()` or `dispose()` | it is reported with the feature's name (`window`'s `error` event), and the call goes on. A run still fails with what `run.beforeRun` throws and does not start without what `document.contribute` was to give | none: listen for `error` on the window in place of a `catch` around the call |
 | a second `use()` of a feature whose `install` threw said that something of it was there already | it installs anew, and throws the feature's own error if that fails again | none |
 | the console said `the feature acme.x did not load:`, or nothing if it loaded and its `install` threw | an uncaught error, `the feature "acme.x" was not installed: …` | none |
+| `pg.act(output, item, action, args, { by: event })` | `pg.act({ output, item, action, args, by: event })` | none: the five move into one object |
+| an option that `run()`, `activate()`, `reset()` or `undoReset()` does not take was ignored (`run("run", { timeout: 9 })`), and a string for a list was read letter by letter (`{ argv: "-v 3" }`) | a `TypeError` that names the option and what it takes | none: `timeoutMs`; `argv: ["-v", "3"]` |
+| `reset()`, `undoReset()` and the hints' `useSolution()` read every word in `by` as the site's own call | a `TypeError` for any but `"site"`, as in `run()` | none: pass the event, or nothing |
+| `el.stop(null)` threw while the playground was made, and it was never drawn; `run(output, null)` counted as no options | `null` is no argument: a `TypeError` at the call, of the element and of the model | none: leave the argument out |
 | after `dispose()` a call failed with whatever was missing first (a `TypeError`, an `Error`), and `ready` resolved | a `PlaygroundError`, `cancelled`: "the playground was disposed" | none |
 | a `run()` that rejected and that nobody awaited was silent | an unhandled rejection of the page | none: await it, or `.catch()` where the refusal does not matter |
 

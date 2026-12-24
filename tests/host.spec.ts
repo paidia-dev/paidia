@@ -259,8 +259,8 @@ test("a button sends its own action's args, though actions share an id", async (
     w.acted = [];
     const model = (document.getElementById("a") as HTMLElement & { playground: { act: unknown } })
       .playground;
-    model.act = (...args: unknown[]) => {
-      w.acted.push(args.slice(2, 4));
+    model.act = ({ action, args }: { action: string; args: unknown }) => {
+      w.acted.push([action, args]);
       return Promise.resolve();
     };
   });

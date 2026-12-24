@@ -93,6 +93,7 @@ export {
   type RemoteState,
   type Run,
   type RunOptions,
+  type ActOptions,
   type Selected,
   type StorageOption,
 } from "./facade.ts";

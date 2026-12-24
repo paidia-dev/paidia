@@ -82,6 +82,7 @@ import {
   rungChanged,
 } from "./editor-attach.ts";
 import { asError, disposedError } from "./errors.ts";
+import { byOf } from "../given.ts";
 import type { LoadableFeature } from "../features/table.ts";
 import type { Disposer, Feature, FeatureApis } from "./feature.ts";
 import {
@@ -129,6 +130,7 @@ import type {
   PlaygroundUpdate,
   Run,
   RunOptions,
+  ActOptions,
   StaticLines,
 } from "./types.ts";
 
@@ -451,7 +453,7 @@ export class ModelCore extends EventTarget implements Model {
     };
   }
 
-  activate(options: { by?: By } = {}): Promise<void> {
+  activate(options?: { by?: By }): Promise<void> {
     return activate(this.#m, options);
   }
 
@@ -459,18 +461,12 @@ export class ModelCore extends EventTarget implements Model {
     return (await preload(this.#m, stage)).ready;
   }
 
-  run(outputs?: string | readonly string[], options: RunOptions = {}): Run {
+  run(outputs?: string | readonly string[], options?: RunOptions): Run {
     return run(this.#m, outputs, options);
   }
 
-  act(
-    output: string,
-    item: string,
-    action: string,
-    args?: unknown,
-    options: { by?: By } = {},
-  ): Promise<RunResult> {
-    return act(this.#m, output, item, action, args, options);
+  act(options: ActOptions): Promise<RunResult> {
+    return act(this.#m, options);
   }
 
   stop(output?: string): void {
@@ -486,7 +482,8 @@ export class ModelCore extends EventTarget implements Model {
     this.#m.session.conn?.release();
   }
 
-  async reset(options: { by?: By } = {}): Promise<void> {
+  async reset(options?: { by?: By }): Promise<void> {
+    const by = byOf("reset", options);
     const l = this.#m.session.conn;
     stopRuns(this.#m, undefined, true);
     // This playground's session (D145). Without one there is nothing of its own in the worker to
@@ -498,7 +495,7 @@ export class ModelCore extends EventTarget implements Model {
     const { document } = this.#m;
     const { original, provenance, beforeReset: earlier } = document;
     const code = this.code;
-    resetCode(this.#m, own(options).by);
+    resetCode(this.#m, by);
     // What this Reset replaced can be put back at once (D171). One that changed nothing leaves an
     // earlier one's as it was.
     const replaced = this.code !== code;
@@ -514,13 +511,14 @@ export class ModelCore extends EventTarget implements Model {
     touched(this.#m);
   }
 
-  async undoReset(options: { by?: By } = {}): Promise<boolean> {
+  async undoReset(options?: { by?: By }): Promise<boolean> {
+    const by = byOf("undoReset", options);
     const { document } = this.#m;
     const before = document.beforeReset;
     if (!before || this.#m.disposed) return false;
     try {
       // Whose the text was is what was kept beside it, never looked up: a stranger's stays theirs.
-      putText(this.#m, before.code, before.provenance, own(options).by);
+      putText(this.#m, before.code, before.provenance, by);
     } finally {
       // An editor threw, or an extension of the site's kept the text out: it can still be undone.
       if (this.code !== before.code) {

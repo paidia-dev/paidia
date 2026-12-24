@@ -26,12 +26,12 @@ import {
   stepsIn,
   workersFor,
 } from "../../protocol/index.ts";
-import { own } from "../../protocol/freeze.ts";
 import type { HeldDocument, LspLink } from "../lsp-session.ts";
 import type { RemoteNow, ServerEngine } from "./core-port.ts";
 import { besideKeys, composedDocument, documentContext, makeWhy, trust } from "./document.ts";
 import { editorRung, needEditor } from "./editor-attach.ts";
 import { asError, disposedError } from "./errors.ts";
+import { byOf } from "../given.ts";
 import type { Disposer, Slice } from "./feature.ts";
 import { begin, brought, installed, loadWanted } from "./hosts.ts";
 import { endRuns, holds, produceDue } from "./outputs.ts";
@@ -774,19 +774,18 @@ export function takeHeadless(me: Parts): HeldDocument | undefined {
   return held;
 }
 
-export async function activate(me: Parts, options: { by?: By } = {}): Promise<void> {
+export async function activate(me: Parts, options?: { by?: By }): Promise<void> {
+  const by = byOf("activate", options);
   if (me.disposed) throw disposedError();
   try {
-    await started(me, options);
+    await started(me, by);
   } catch (error) {
     throw me.disposed ? disposedError() : error;
   }
 }
 
-async function started(me: Parts, options: { by?: By }): Promise<void> {
+async function started(me: Parts, by: By): Promise<void> {
   begin(me);
-  // The caller's own `by`: one on `Object.prototype` is no press.
-  const by = own(options).by ?? "site";
   me.session.activated = true;
   wantsServer(me);
   await installed(me);

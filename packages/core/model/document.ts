@@ -138,15 +138,17 @@ const partsOf = (parts: Contributions): readonly Contributed[] => [
   ...parts.files,
 ];
 
+/** Whose a text is by the word beside it (D117): no word, an old one or a misspelt one vouches for nothing. */
+const vouched = (word: unknown): "site" | "reader" | undefined =>
+  word === "site" || word === "reader" ? word : undefined;
+
 function trustOf(me: Parts, parts: Contributions): Provenance {
   let trust = me.document.provenance;
   if (trust === "foreign") return "foreign";
   for (const part of partsOf(parts)) {
-    // A part is foreign unless it says `site` or `reader` (D117): no word, an old one or a
-    // misspelt one vouches for nothing.
-    const by = part.provenance;
+    const by = vouched(part.provenance);
+    if (by === undefined) return "foreign";
     if (by === "reader") trust = "reader";
-    else if (by !== "site") return "foreign";
   }
   return trust;
 }
@@ -779,7 +781,9 @@ export async function loadStored(me: Parts, force = false, asked = false): Promi
   if (!force && (me.document.hostOwned || me.document.edited)) return true;
   // What the sources gave is the code now: the reader has not edited it yet.
   me.document.edited = false;
-  const { text, provenance } = found;
+  const { text } = found;
+  // Foreign unless the source says `site` or `reader`, as a part of the document is.
+  const provenance = vouched(found.provenance) ?? "foreign";
   told(me, asked, () => load(me, "foreign", text, provenance));
   // The reader's input that came with it (D91).
   me.model.installed("input")?.take(found.input);

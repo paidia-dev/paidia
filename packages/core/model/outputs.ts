@@ -45,6 +45,7 @@ import {
 import { asError, disposedError } from "./errors.ts";
 import type { CanvasServing } from "./core-port.ts";
 import type { RunInputs, Trigger } from "./feature.ts";
+import { forAct, forRun } from "../given.ts";
 import { begin, installed } from "./hosts.ts";
 import type { Parts } from "./parts.ts";
 import {
@@ -58,7 +59,7 @@ import {
   syncHeadless,
 } from "./session.ts";
 import { fire, refresh, touched } from "./state.ts";
-import type { Live, Run, RunOptions } from "./types.ts";
+import type { ActOptions, Live, Run, RunOptions } from "./types.ts";
 
 /** A model's outputs: each one's snapshot, the runs under way, what follows the code. */
 export class OutputsState {
@@ -631,18 +632,8 @@ export function seed(me: Parts, given: OutputSnapshot | readonly OutputSnapshot[
   };
 }
 
-export function run(me: Parts, outputs?: string | readonly string[], given: RunOptions = {}): Run {
-  // The caller's own keys: what `Object.prototype` holds is no `by`, `timeoutMs` or input of a run.
-  const options = own(given);
-  // The old flags are gone: say so, rather than run as the site's own call (D115).
-  if ((options as { by?: unknown }).by === "reader")
-    throw new TypeError(
-      'run(output, { by: "reader" }) is gone: pass the event that caused the call, run(output, { by: event }); a script has no reader\'s action to pass',
-    );
-  if ((options as { remote?: unknown }).remote !== undefined)
-    throw new TypeError(
-      'run(output, { remote }) is gone: the reader agrees to send code to the remote with a press on a control that names its host ((await pg.feature("remote")).nameRemoteHost)',
-    );
+export function run(me: Parts, outputs?: string | readonly string[], given?: RunOptions): Run {
+  const options = forRun(outputs, given);
   const run: RunInfo = {
     id: `run-${++nextRun}`,
     by: "site",
@@ -1152,24 +1143,16 @@ function needsRange(
   return decl.needs === "position" ? { start: doc.end, end: doc.end } : doc;
 }
 
-export function act(
-  me: Parts,
-  output: string,
-  item: string,
-  action: string,
-  args?: unknown,
-  options: { by?: By } = {},
-): Promise<RunResult> {
-  if (me.disposed) return Promise.reject(disposedError());
-  const by = own(options).by ?? "site";
+export async function act(me: Parts, given: ActOptions): Promise<RunResult> {
+  if (me.disposed) throw disposedError();
+  const asked = forAct(given);
+  const { output, item, action, args, by = "site" } = asked;
   const o = me.outputs.outs.get(output);
   if (!o || o.seeded || !o.run || staleness(me, o))
-    return Promise.reject(
-      new PlaygroundError(
-        "cancelled",
-        `the output "${output}" is not live: its buttons belong to another run or to older code`,
-        { output },
-      ),
+    throw new PlaygroundError(
+      "cancelled",
+      `the output "${output}" is not live: its buttons belong to another run or to older code`,
+      { output },
     );
   const conn = me.session.conn;
   const run: RunInfo = {
@@ -1182,13 +1165,11 @@ export function act(
   // their agreement, as a press of Run does (D93); an autorun's output is none (D123).
   // Send presses the button again; once the code is another, whose output this is not, it runs that.
   const again = (by: Event) =>
-    isCurrent(me, output)
-      ? me.model.act(output, item, action, args, { by })
-      : me.model.run(output, { by });
-  if (conn && holds(me, conn, run.by, by, false, again))
-    return Promise.resolve({ run, outputs: {} });
-  return produce(me, output, by, "demand", {
+    isCurrent(me, output) ? me.model.act({ ...asked, by }) : me.model.run(output, { by });
+  if (conn && holds(me, conn, run.by, by, false, again)) return { run, outputs: {} };
+  const snapshot = await produce(me, output, by, "demand", {
     run,
     action: { id: action, item, ...(args === undefined ? {} : { args }) },
-  }).then((snapshot) => ({ run, outputs: { [output]: snapshot } }));
+  });
+  return { run, outputs: { [output]: snapshot } };
 }

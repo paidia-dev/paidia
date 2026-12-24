@@ -222,6 +222,35 @@ describe("foreign code in an engine of its own (D105, D115)", () => {
     pg.dispose();
   });
 
+  it("is what a source of the start gives with a word it does not know (D117, D229)", async () => {
+    for (const [word, is] of [
+      ["site", "site"],
+      ["reader", "reader"],
+      ["page", "foreign"],
+      [undefined, "foreign"],
+    ]) {
+      const pg = createPlayground({
+        language: "toy",
+        code: "a()",
+        scope: scoped(fake("page", [])),
+      });
+      const given = pg.use(
+        coreFeature({
+          name: "given",
+          install(_, core: CorePort) {
+            const found = { text: "given", provenance: word as never };
+            core.source({ rank: 1, lookup: async () => found });
+            return { load: () => core.loadStored(false) };
+          },
+        }),
+      );
+      await pg.ready;
+      await given.load();
+      expect([pg.code, pg.provenance]).toEqual(["given", is]);
+      pg.dispose();
+    }
+  });
+
   it("admits the reader's press for this run before any hook sees the start (D115, D137)", async () => {
     await link("evil()");
     const engines: FakeEngine[] = [];
@@ -299,7 +328,7 @@ describe("foreign code in an engine of its own (D105, D115)", () => {
     );
     // A site's hook has no press to pass: "reader" is no `by`.
     expect(outcomes).toContainEqual(
-      expect.objectContaining({ message: expect.stringMatching(/is gone/) }),
+      expect.objectContaining({ message: expect.stringMatching(/not "reader"/) }),
     );
     // The other playground's line looks at the press only after a hook of the core's own handed it
     // on: never first, so it never claims it from this run. (The reader token of the kernel's Node

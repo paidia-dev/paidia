@@ -36,6 +36,7 @@ import { type CorePort, coreFeature } from "../model/core-port.ts";
 import type { DocumentPart, FeatureHost } from "../model/feature.ts";
 import type { Model } from "../facade.ts";
 import type { SessionKeys, SessionLost, SessionState } from "../model/types.ts";
+import { byOf } from "../given.ts";
 
 /** What `feature("session")` gives. */
 export interface SessionApi {
@@ -368,7 +369,8 @@ export const session = coreFeature<SessionApi>({
     });
 
     return {
-      async reset(options = {}) {
+      async reset(options) {
+        const by = byOf("reset", options, "rerun");
         join();
         const name = wire;
         if (name === undefined || !env) return;
@@ -378,11 +380,11 @@ export const session = coreFeature<SessionApi>({
         forgotten(env);
         // A playground that names another session now, or whose code turned foreign, runs there:
         // not again here.
-        if (options.rerun)
+        if (options?.rerun)
           for (const member of order.filter((m) => m.current()))
             await member.model
               .run(sessionOutputs(member.model), {
-                by: member === me ? (options.by ?? "site") : "site",
+                by: member === me ? by : "site",
               })
               .catch(() => {});
       },

@@ -385,18 +385,21 @@ export function reflectedValue(
   return raw ?? "";
 }
 
-/** A `TypeError` naming `<tag>.path` and what it takes, unless `value` fits. */
-function check(tag: string, path: string, fits: Check | undefined, value: unknown) {
-  if (!fits || value === undefined || value === null) return;
-  const problem = fits(value, path);
+function refuse(tag: string, problem: string | undefined): void {
   if (problem !== undefined) throw new TypeError(`<${tag}>.${problem}`);
 }
 
-/** A method's arguments, each checked by its position's check. */
+/** A `TypeError` naming `<tag>.path` and what it takes, unless `value` fits. */
+function check(tag: string, path: string, fits: Check | undefined, value: unknown) {
+  // `null` and `undefined` unset a property.
+  if (value !== undefined && value !== null) refuse(tag, fits?.(value, path));
+}
+
+/** A method's arguments, each checked by its position's check: one left out is none, and `null` is no value. */
 function checkArgs(spec: ShellSpec, name: string, args: readonly unknown[]): void {
   const checks = spec.args[name] ?? [];
   for (const [i, fits] of checks.entries())
-    check(spec.tag, `${name}() argument ${i + 1}`, fits, args[i]);
+    if (args[i] !== undefined) refuse(spec.tag, fits(args[i], `${name}() argument ${i + 1}`));
 }
 
 /** Starts the kernel's listener; a page with two copies hears of it when a playground starts (D135). */

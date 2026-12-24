@@ -65,7 +65,9 @@ too. So is `code`, the page's own text: `pg.update({ code })` gives the code and
 `pg.code = text` and `pg.loadText(text, { provenance })` give the code for now.
 
 An option there is none of, and a value that does not fit, is a `TypeError` that names the right ones, in
-`createPlayground()`, `createModel()` and `update()`; then nothing of the call counts.
+`createPlayground()`, `createModel()` and `update()`; then nothing of the call counts. So it is in `run()`, `act()`,
+`activate()`, `reset()` and `undoReset()`: `argv` is a list there (`run("run", { argv: ["-v"] })`), and `by` is the event that
+caused the call, or `"site"`. `act({ output, item, action, args, by: event })` presses an item's button.
 
 The model keeps a copy of each list (`files`, `hints`, `live`, …) and of the objects in it. Adding to your own list
 afterwards changes nothing: give it to `update()` again, the same array or a new one. A value that says what the

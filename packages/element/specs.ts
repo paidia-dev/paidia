@@ -123,7 +123,8 @@ export interface TabsMembers {
 }
 
 // What a page may set a property to, or give a method (D69): anything else is a `TypeError` at the
-// call that names it. `null` and `undefined` are always allowed: they unset.
+// call that names it. `null` and `undefined` unset a property; as an argument `null` is no value, as for the
+// model (D229).
 
 /** A shell's check of a value by `schema`. */
 const fits =
