@@ -3,16 +3,17 @@
  * An exercise's hints and solution (docs/plan.md D172): a region below the code (D140,
  * `regions.ts`), so that nothing of it moves the code. First the row of Hint and Solution, unless
  * the page set the toolbar and so said itself where they stand; below it what the reader opened. The
- * hints are a list, as text; the solution is the lines it changes in the reader's code, drawn as a
+ * hints are a list, in Markdown, through the same door as an author's notes (D206); the solution is the lines it changes in the reader's code, drawn as a
  * compare pane draws them (D90) and again at each edit, with a button that puts it in the editor
- * and then, until the code changes again, takes it back. All of it is text: nothing of the page's
- * hints or solution is read as markup.
+ * and then, until the code changes again, takes it back. The solution is text, never markup.
  *
  * The region is a named group; focus stays where the reader pressed, what a press opened is
  * scrolled into the window, and the playground's live region says a new hint (`playground.ts`).
  * A page without hints downloads none of it.
  */
 import { type DiffLine, diffText } from "../core/diff.ts";
+import { noteNodes } from "../core/note-nodes.ts";
+import { render } from "../core/queries/markup.ts";
 import { addDefaultSheet } from "../core/styles.ts";
 import type { DrawnControl } from "./controls.ts";
 import { buttonNames, h, keyedList, set, setText, turning } from "./dom.ts";
@@ -60,7 +61,19 @@ export const view: RegionView<ExerciseHelp> = (host, ctx) => {
     () => {
       // The page's words, in its own language and direction, whatever the playground's are.
       const text = h("div", { class: "pg-hint-text", dir: "auto" });
-      return { node: h("li", undefined, text), update: (hint) => setText(text, hint.text) };
+      let source: string | undefined;
+      return {
+        node: h("li", undefined, text),
+        update(hint) {
+          if (hint.text === source) return;
+          source = hint.text;
+          // At once, and with what the renderer adds to it, a list or a link to press, once it is there.
+          text.replaceChildren(...noteNodes(source));
+          void render([{ kind: "markdown", value: source }]).then(({ nodes }) => {
+            if (nodes && source === hint.text) text.replaceChildren(nodes);
+          });
+        },
+      };
     },
   );
   const lines = h("div", {

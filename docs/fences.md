@@ -139,8 +139,9 @@ def double(x):
 The reader opens the hints one at a time, in this order, and the solution as the lines it changes in
 their code ([playgrounds.md](playgrounds.md#exercises)).
 
-- **A hint is text, not Markdown.** The reader sees it as you wrote it, in every pipeline: line breaks
-  stay, and so do the backticks and stars. Only the indentation that all its lines share is taken off.
+- **A hint is Markdown**, in every pipeline, read as [a note](#notes-in-your-own-words) is: the same sanitizer, and a
+  link names the host it opens. The indentation that all its lines share is taken off. Put code between
+  backticks: `Array<T>` outside them is read as HTML.
   To put a fence in a hint, open and close the hint's own with four backticks.
 - **The solution is code.** It takes the place of the reader's code if they ask for that, so write the
   whole program and no words around it. Of two solutions before one playground the last counts.
@@ -290,7 +291,8 @@ print(area);
 
 - **The text** is Markdown, drawn as a language server's hover is: the same sanitizer, and a link names the
   host it opens. Lines that follow each other are one note, each a line of its text; an empty one starts a
-  paragraph. No code in it runs.
+  paragraph. No code in it runs. On paper and with scripts off the texts are a list below the code, with their
+  code, bold, emphasis and links; other Markdown stands there as you wrote it.
 - **The comment lines are not in the code**: the reader does not see, copy or run them, and an error names
   the line that the reader sees.
 - **Numbers** go from top to bottom, through a prelude that is shown, the code and the text after it. A

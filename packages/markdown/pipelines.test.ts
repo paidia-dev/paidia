@@ -420,7 +420,7 @@ describe("the three pipelines", () => {
     expect(two).toContain(
       '<paidia-playground language="echo" base="/paidia/" depends-on="first" readonly wrap precompute>',
     );
-    // An exercise's help (D172), each hint in order and as it was written: no Markdown is read in it.
+    // An exercise's help (D172), each hint in order and as it was written: the playground reads its Markdown.
     expect(two?.match(/<template.*?<\/template>/gs)).toEqual([
       "<template data-hint>Read *line* `two`:\n\n```\n  echo &lt;b&gt;\n```</template>",
       "<template data-hint>Change it.</template>",
@@ -740,7 +740,7 @@ describe("allow and defaults", () => {
     const [html] = await make({ allow: ["notes"] }, markdown);
     expect(html).toContain('given<span data-pg-label="[1]"></span>');
     expect(html).toContain('1<span data-pg-label="[2]"></span>\n</code>');
-    expect(html).toContain("<li>Before.</li><li>Prints **1**.</li></ol>");
+    expect(html).toContain("<li>Before.</li><li>Prints <strong>1</strong>.</li></ol>");
     expect((await make({}, markdown))[0]).toContain("// @note: Prints **1**.");
   });
 

@@ -14,6 +14,7 @@
  * not enforce them is unaffected. No default policy.
  */
 
+import { LINK_EXTRA_MAX, linkOf, OVERRIDE } from "../data/link.ts";
 import { needsHook } from "../sandbox/rules.ts";
 import { sandboxSettings } from "./config.ts";
 
@@ -129,12 +130,6 @@ function rename(el: Element, name: string): Element {
   return renamed;
 }
 
-/**
- * RIGHT-TO-LEFT OVERRIDE, left out of every text (D115): it alone draws a host's letters backwards,
- * and 63 of them exhaust the depth of the bidirectional algorithm, so that no isolate holds.
- */
-const OVERRIDE = "\u202e";
-
 /** Shows the host of a link after it, in an isolate: the words before it cannot take it apart (D115). */
 function showHost(a: Element, host: string): void {
   const text = `(${host})`;
@@ -199,30 +194,14 @@ function clean(parent: ParentNode): void {
   }
 }
 
-/** The most a link's query and fragment may hold before it is shown as text (D115). */
-export const LINK_EXTRA_MAX = 64;
-
 /**
- * The address a link opens and the host it shows, both of one parsed URL: `https:x.org/..` has
- * the host `x.org` alone, and is a path of the site when a page of the same scheme resolves it.
- * The host is ASCII, as the URL parser gives it, and `""` for a link within the page (`#…`) or
- * without an address. Undefined for a link that is text, because a server could put what it saw
- * in it: one whose query and fragment together are longer than `LINK_EXTRA_MAX`, one with a user
- * name or a password, and one that is not a URL.
+ * The address a link opens and the host it shows (`linkOf`); the host is `""` for a link within the
+ * page (`#…`) or without an address. Undefined for a link that is its text.
  */
 function shownLink(a: Element): { readonly href?: string; readonly host: string } | undefined {
   const href = (a.getAttribute("href") ?? "").trim();
   if (href.startsWith("#")) return href.length > LINK_EXTRA_MAX ? undefined : { href, host: "" };
-  if (href === "") return { host: "" };
-  let url: URL;
-  try {
-    url = new URL(href);
-  } catch {
-    return undefined;
-  }
-  if (url.username !== "" || url.password !== "") return undefined;
-  if (url.search.length + url.hash.length > LINK_EXTRA_MAX) return undefined;
-  return { href: url.href, host: url.host };
+  return href === "" ? { host: "" } : linkOf(href);
 }
 
 /** A list item (or `dd`, `dt`) under another with only `div`, `p` or inline elements between: parsed again, it would close the outer one. */

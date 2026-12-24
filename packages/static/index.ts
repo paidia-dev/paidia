@@ -60,7 +60,7 @@ import {
   escapeText,
   type ItemsHtmlOptions,
 } from "../data/items-html.ts";
-import { type NoteOrder, notePieces, numbered } from "../data/note-text.ts";
+import { type NoteOrder, type NotePiece, notePieces, numbered } from "../data/note-text.ts";
 import {
   NOTES_LIMITS,
   NotationError,
@@ -122,7 +122,7 @@ export interface StaticInput {
    */
   shown?: readonly ShownPart[];
   /**
-   * An exercise's hints, in order (D172): text, shown as written once the reader opens one. In the
+   * An exercise's hints, in order (D172): Markdown, drawn once the reader opens one. In the
    * page's source, and never on the page before. A blank one is none.
    */
   hints?: readonly string[];
@@ -420,15 +420,26 @@ function readNotation(code: string, comment: string): Notation {
   return reading("the block", () => parseNotation(code, comment));
 }
 
+/** A piece of a note as HTML; a link names its host, as in the opened note (D115). */
+function pieceHtml(
+  { text, code, strong, em, link }: NotePiece,
+  i: number,
+  all: readonly NotePiece[],
+) {
+  let html = escapeText(text);
+  if (code) html = `<code>${html}</code>`;
+  if (em) html = `<em>${html}</em>`;
+  if (strong) html = `<strong>${html}</strong>`;
+  if (!link) return html;
+  html = `<a href="${escapeAttribute(link.href)}" rel="noopener noreferrer">${html}</a>`;
+  return all[i + 1]?.link === link ? html : `${html} <bdi>(${escapeText(link.host)})</bdi>`;
+}
+
 /** The texts of the authors' notes in the order of their numbers, for a page with no script and for paper. */
 function noteList(notes: readonly NoteOrder<NoteRequest>[]): string {
   if (notes.length === 0) return "";
   const items = notes.map(({ note }) => {
-    const paragraphs = notePieces(note.text ?? "").map((pieces) =>
-      pieces
-        .map(({ text, code }) => (code ? `<code>${escapeText(text)}</code>` : escapeText(text)))
-        .join(""),
-    );
+    const paragraphs = notePieces(note.text ?? "").map((pieces) => pieces.map(pieceHtml).join(""));
     return `<li>${paragraphs.join("<br><br>")}</li>`;
   });
   return `<ol class="pg-note-list">${items.join("")}</ol>`;

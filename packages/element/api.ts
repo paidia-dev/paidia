@@ -424,7 +424,7 @@ export const API: ElementApi[] = [
       m(
         "hints",
         "readonly string[] | undefined",
-        "An exercise's hints, in order, as the `<template data-hint>`s give them (D172): the reader opens one after the other with the `hint` control. The page's words, shown as text and never part of the program. Set, they win over the templates and are read back as a frozen copy.",
+        "An exercise's hints, in order, as the `<template data-hint>`s give them (D172): the reader opens one after the other with the `hint` control. The page's words, in Markdown, and never part of the program. Set, they win over the templates and are read back as a frozen copy.",
       ),
       m(
         "solution",

@@ -141,8 +141,10 @@ test("a note opens with the keyboard at its line, one at a time, and Escape give
     await expect(text).toBeFocused();
     await expect(text).toHaveText(/^Where it starts: see the docs/);
     await expect(text.locator("strong")).toHaveText("starts");
-    await page.keyboard.press("Tab");
+    // The renderer has come: its link can be pressed.
     const link = text.getByRole("link", { name: "the docs" });
+    await expect(link).toBeVisible();
+    await page.keyboard.press("Tab");
     await expect(link).toBeFocused();
     await expect(link).toHaveAttribute("href", "https://example.com/start");
     await expect(link).toHaveAttribute("rel", /noopener/);
@@ -278,6 +280,8 @@ test("on paper the numbers stand and the texts are listed below the code", {
     const list = page.locator(`#${id} .pg-line-note-list`);
     await expect(list).toBeVisible();
     await expect(list.locator("li")).toHaveCount(4);
+    await expect(list.locator("li").nth(1).locator("strong")).toHaveText("starts");
+    await expect(list.locator("li").nth(1).locator("u")).toHaveText("the docs");
     await expect(list.locator("li").nth(2)).toContainText("A second paragraph");
     await expect(
       page
@@ -299,6 +303,7 @@ test.describe("with no script", () => {
       const list = el.getByRole("list");
       await expect(list).toBeVisible();
       await expect(list.getByRole("listitem")).toHaveCount(NAMES.length);
+      await expect(list.getByRole("link", { name: "the docs" })).toBeVisible();
       await expect(el.locator("[data-pg-label]")).toHaveCount(NAMES.length);
       await expect(el.locator('[data-pg-label="[2]"]')).toBeVisible();
     }

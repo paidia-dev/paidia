@@ -33,6 +33,7 @@ import type { Token } from "../core/highlight.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
 import type { PlaygroundModel, PlaygroundSnapshot, StaticLines } from "../core/facade.ts";
 import { codeRows } from "../core/code-rows.ts";
+import { noteWords } from "../data/note-text.ts";
 import { settings } from "../kernel/index.ts";
 import {
   type DrawnControl,
@@ -521,7 +522,7 @@ export function mountPlayground(
     const text = open?.[n - 1];
     if (n === hinted + 1 && text !== undefined) {
       acknowledged = "";
-      saidHint = t()("srHint", { n, text });
+      saidHint = t()("srHint", { n, text: noteWords(text) });
       setText(sr, saidHint);
       // Closed again: the same hint is said when it opens the next time.
     } else if (n < hinted && sr.textContent === saidHint) setText(sr, "");

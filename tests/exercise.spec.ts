@@ -13,7 +13,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { FULL, openPage, servePage, shareLink } from "./sites.ts";
 
 const HELP = [
-  "<template data-hint>\n    Read <b>line two</b>.\n      Twice.\n  </template>",
+  "<template data-hint>\n    Read **line `two`**.\n\n    [Twice](https://example.com/twice).\n  </template>",
   "<template data-hint>Change it.</template>",
   "<template data-solution>\n    echo one\n    echo 2\n  </template>",
 ].join("");
@@ -88,9 +88,14 @@ test("hints open below the code, one a press, each said once, with focus kept on
 
   await hint.focus();
   await p.keyboard.press("Enter");
-  // The page's words as text, dedented, never as markup.
-  await expect(items).toHaveText(["Read line two.\n  Twice."], { useInnerText: true });
-  await expect(said).toHaveText("Hint 1: Read line two.\n  Twice.");
+  // The page's Markdown, read as a note's is; a screen reader is told its words.
+  await expect(items).toHaveText([/^Read line two\.\s+Twice \(example\.com\)\.\s*$/]);
+  await expect(items.locator("strong code")).toHaveText("two");
+  await expect(items.getByRole("link", { name: "Twice" })).toHaveAttribute(
+    "rel",
+    "noopener noreferrer",
+  );
+  await expect(said).toHaveText("Hint 1: Read line two.\n\nTwice.");
   await expect(hint).toHaveText(/\(1 left\)/);
   await expect(hint).toBeFocused();
   expect(await box()).toEqual(before);

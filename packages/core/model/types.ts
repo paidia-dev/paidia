@@ -783,7 +783,7 @@ export interface PlaygroundOptions {
   files?: readonly SiblingFile[];
   /**
    * An exercise's hints (D172), in the order the reader opens them; an empty one is none. The
-   * page's words to the reader, never part of the program: no run, server, store or link gets them.
+   * page's words to the reader, in Markdown, never part of the program: no run, server, store or link gets them.
    * Loads the `hints` feature, as `solution` does.
    */
   hints?: readonly string[];

@@ -263,7 +263,7 @@ describe("notes (D96)", () => {
     const html = renderStatic(
       {
         language: "echo",
-        code: "one <a>\n// @note: See `x`, not <b>.\ntwo",
+        code: "one <a>\n// @note: See `x`, **not** <b> or [_y_](https://a.org/?a&b).\ntwo",
         markers: [{ lines: [1, 1], label: "L" }],
         parts: { prelude: "p\n// @note: Given.\nq", after: "z\n// @note: Last." },
         shown: ["prelude", "after"],
@@ -279,7 +279,7 @@ describe("notes (D96)", () => {
     );
     expect(html).toContain('data-part="after"><code>z<span data-pg-label="[3]"></span>\n</code>');
     expect(html).toContain(
-      '</pre><ol class="pg-note-list"><li>Given.</li><li>See <code>x</code>, not &lt;b&gt;.</li><li>Last.</li></ol><template',
+      '</pre><ol class="pg-note-list"><li>Given.</li><li>See <code>x</code>, <strong>not</strong> &lt;b&gt; or <a href="https://a.org/?a&amp;b" rel="noopener noreferrer"><em>y</em></a> <bdi>(a.org)</bdi>.</li><li>Last.</li></ol><template',
     );
     // The parts are what a run reads: without the notes.
     expect(html).toContain("<template data-prelude data-shown>p\nq</template>");
@@ -292,7 +292,7 @@ describe("notes (D96)", () => {
       {
         kind: "note",
         range: { start: { line: 0, character: 0 }, end: { line: 0, character: 7 } },
-        text: "See `x`, not <b>.",
+        text: "See `x`, **not** <b> or [_y_](https://a.org/?a&b).",
       },
     ]);
   });

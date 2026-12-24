@@ -34,6 +34,12 @@
 | `ExampleItem.label`, always there | `undefined` where the page named none: the menu calls it "Example 2" in the reader's language | none |
 | `<template data-after>` or `data-file` without `notes` was left out in silence | left out still, and said once in the console | none |
 
+## A hint is Markdown (D172)
+
+| Before | Now | `sed` |
+|---|---|---|
+| a hint's text as written, with its line breaks, stars and backticks | Markdown, as a note on a line: an empty line starts a paragraph, code goes between backticks (`Array<T>` outside them is read as HTML), `\*` is a star | none |
+
 ## An output has a greatest height (D224)
 
 | Before | Now | `sed` |

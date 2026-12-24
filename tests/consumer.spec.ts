@@ -123,7 +123,7 @@ test("neighbouring fences with the word tab are one group (D196)", {
 test.describe("an exercise written in Markdown (D172)", () => {
   const help = /Look at|solved/;
 
-  test("shows its hint and solution when the reader asks, as they were written", {
+  test("shows its hint and solution when the reader asks, the hint read as Markdown", {
     tag: "@cross-browser",
   }, async ({ page }) => {
     const found = violations(page);
@@ -134,7 +134,10 @@ test.describe("an exercise written in Markdown (D172)", () => {
     await expect(hint).toBeVisible();
     await expect(page.locator("body")).not.toContainText(help, { useInnerText: true });
     await hint.click();
-    await expect(element.getByRole("listitem")).toHaveText("Look at *line* `two`.");
+    const shown = element.getByRole("listitem");
+    await expect(shown).toHaveText(/^Look at line two\.\s*$/);
+    await expect(shown.locator("em")).toHaveText("line");
+    await expect(shown.locator("code")).toHaveText("two");
     await element.getByRole("button", { name: "Solution", exact: true }).click();
     await expect(element.getByRole("group", { name: "Solution", exact: true })).toContainText(
       "echo solved",

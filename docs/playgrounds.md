@@ -338,7 +338,7 @@ Markdown, fences marked `hint` and `solution` before the playground's do the sam
   takes it back until the code changes again.
 - If you set `toolbar`, there is no row: name `hint` and `solution` in it where you want them; or press
   them from elsewhere with `<paidia-control for="p" name="hint">` or `command="--hint"`.
-- They are your words to the reader, shown as plain text with their line breaks, never part of the
+- They are your words to the reader, hints in Markdown ([fences.md](fences.md#hints-and-a-solution)), the solution as code, never part of the
   program: no run, share link or stored entry holds them. Once the reader puts the solution in the
   editor it is their code: a run and a share link have it at once, the stored entry only after they
   edit it, so a reload finds their own attempt. What a reader opened is not kept or reported. Reset

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { describe, expect, test } from "vitest";
-import { notePieces, numbered } from "./note-text.ts";
+import { notePieces, noteWords, numbered } from "./note-text.ts";
 import { NOTES_LIMITS, NotationError, parseNotation, readNotes, takeNotes } from "./notes.ts";
 
 /** The source line `parseNotation` names for `text`, 0 if it reads it. */
@@ -186,14 +186,51 @@ describe("an author's notes (D206)", () => {
     ]);
   });
 
-  test("without a renderer are paragraphs, with what stood between backticks as code", () => {
-    expect(notePieces("a `b` c\n\n \nd ` e\nf")).toEqual([
+  test("without a renderer are paragraphs, with what is code, strong, emphasis or a link told", () => {
+    const link = { href: "https://a.org/x_y_z?q=1", host: "a.org" };
+    expect(notePieces(`a \`b*c*\` **s _both_** [w *x*](${link.href})\n\n \nd \` e\nf`)).toEqual([
       [
-        { text: "a ", code: false },
-        { text: "b", code: true },
-        { text: " c", code: false },
+        { text: "a " },
+        { text: "b*c*", code: true },
+        { text: " " },
+        { text: "s ", strong: true },
+        { text: "both", strong: true, em: true },
+        { text: " " },
+        { text: "w ", link },
+        { text: "x", link, em: true },
       ],
-      [{ text: "d ` e\nf", code: false }],
+      [{ text: "d ` e\nf" }],
     ]);
+    expect(notePieces(`See ${link.href}.`)[0]?.[1]).toEqual({ text: link.href, link });
+    // The address is the one that the renderer finds, pairs of parentheses in it and a title after it too.
+    const wiki = { href: "https://a.org/a_(b)", host: "a.org" };
+    for (const text of [`[w](${wiki.href})`, `[w](${wiki.href} "t")`, `[w](<${wiki.href}>)`])
+      expect(notePieces(text)).toEqual([[{ text: "w", link: wiki }]]);
+    expect(notePieces(`*(${wiki.href}).*`)[0]?.[1]).toEqual({
+      text: wiki.href,
+      link: wiki,
+      em: true,
+    });
+    // One that may not be a link there is its words here (D115), and no text is drawn backwards.
+    for (const href of ["https://me@a.org", `https://a.org/?${"q".repeat(64)}`])
+      expect(notePieces(`[w\u202e](${href})`)).toEqual([[{ text: "w" }]]);
+    // Not Markdown: names and sums, an escaped star, another scheme, HTML; or an address that is not told for sure.
+    for (const text of [
+      "[w](https://a.org/a_(b)",
+      "[w](https://a.org/a\\_b)",
+      "![w](https://a.org/a)",
+      "[https://a.org/a](b)",
+      '<a href="https://a.org">w</a>',
+      "snake_case_name",
+      "2 * 3 * 4",
+      "__init",
+      "[x](javascript:alert)",
+      "<b>b</b>",
+    ])
+      expect(notePieces(text)).toEqual([[{ text }]]);
+    expect(notePieces("\\*a\\*")).toEqual([[{ text: "*a*" }]]);
+    expect(noteWords("Use **`fold`**.\n\nThen [run](https://a.org).")).toBe(
+      "Use fold.\n\nThen run.",
+    );
   });
 });

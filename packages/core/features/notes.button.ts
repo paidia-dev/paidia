@@ -9,7 +9,7 @@
  * - **The text** is a popover beside the code: the browser closes it with Escape or a press
  *   elsewhere and has one open at a time; the focus goes back to the button. Its Markdown goes through
  *   `queries/markup.ts`, as a server's does, loaded once the reader turns to a button; until it is
- *   there the text stands as its author wrote it.
+ *   there the text stands as `note-nodes.ts` reads it.
  * - **On `plain`** no line may change (D152): the buttons lie over the field, each at the end of its
  *   line as the lines' layer measures it, and the field's description names the line.
  * - **The parts fixed beside the code** (D197) are the view's own lines on `plain`, on `none` and until
@@ -18,8 +18,8 @@
  * - **On paper** the numbers stand and the texts are a list below the code.
  */
 import type { ShownPart } from "../../data/attributes.ts";
-import { notePieces } from "../../data/note-text.ts";
 import { createTranslator, onLocales, resolveLanguage, watchLanguage } from "../i18n.ts";
+import { noteNodes } from "../note-nodes.ts";
 import type { CodeLines, Disposer, LinesContext } from "../model/feature.ts";
 import { sheetOf } from "../styles.ts";
 import { render } from "../queries/markup.ts";
@@ -59,12 +59,6 @@ function make<K extends keyof HTMLElementTagNameMap>(
   element.append(...children);
   return element;
 }
-
-/** A note's text with no renderer: its paragraphs, what stood between backticks as code. */
-const plainText = (text: string): Node[] =>
-  notePieces(text).map((pieces) =>
-    make("p", "", ...pieces.map((p) => (p.code ? make("code", "", p.text) : p.text))),
-  );
 
 /** What `NoteButtons` needs of a note: its number and its text. */
 export type NumberedNote = Pick<PlacedNote, "text" | "n">;
@@ -109,7 +103,7 @@ export class NoteButtons {
     button.type = "button";
     button.setAttribute("data-n", String(n));
     button.setAttribute("aria-haspopup", "dialog");
-    const text = make("div", "pg-line-note-text", ...plainText(source));
+    const text = make("div", "pg-line-note-text", ...noteNodes(source));
     text.popover = "auto";
     text.setAttribute("role", "dialog");
     text.tabIndex = -1;
@@ -182,7 +176,7 @@ export class NoteButtons {
     dress(at);
     const list = make("ol", "pg-line-note-list");
     for (const { n, text } of [...notes].sort((a, b) => (a.n ?? 0) - (b.n ?? 0))) {
-      const item = make("li", "", ...plainText(text ?? ""));
+      const item = make("li", "", ...noteNodes(text ?? ""));
       item.value = n ?? 0;
       list.append(item);
     }

@@ -28,10 +28,25 @@
   .pg-hint-list:empty {
     display: none;
   }
-  /* The page's words, with its line breaks. */
+  /* The page's words, in Markdown. */
   .pg-hint-text {
-    white-space: pre-wrap;
     overflow-wrap: anywhere;
+    > :first-child {
+      margin-block-start: 0;
+    }
+    > :last-child {
+      margin-block-end: 0;
+    }
+    :is(a, u) {
+      color: var(--pg-accent, var(--pgd-accent));
+    }
+    :is(code, pre) {
+      font-family: var(--pg-font-mono, var(--pgd-font-mono));
+      font-size: 1em;
+    }
+    pre {
+      overflow: auto;
+    }
   }
   /* Taller than the window it is scrolled to its top: the row of its button stays in view. */
   .pg-solution-shown {

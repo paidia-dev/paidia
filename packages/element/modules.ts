@@ -1045,7 +1045,7 @@ export const MODULES = {
   markdown: {
     holds: "`marked`: a server's Markdown as HTML",
     by: [
-      'a Markdown answer to a hover, completion or `inspect`, unless `configure({ sandbox: { markup: "text" } })`',
+      'a Markdown answer to a hover, completion or `inspect`, an author\'s note or a hint that the reader opens, unless `configure({ sandbox: { markup: "text" } })`',
     ],
     loads: "use",
     needs: [],
@@ -1123,7 +1123,7 @@ export const MODULES = {
   "sandbox-markup": {
     holds:
       "the `markup` switch's page side (D122): a server's Markdown shown as the text it is, in place of `marked`",
-    by: ['a Markdown answer, when `configure({ sandbox: { markup: "text" } })`'],
+    by: ['Markdown to show, when `configure({ sandbox: { markup: "text" } })`'],
     loads: "use",
     needs: [],
     entry: "sandbox/markup/page.ts",
