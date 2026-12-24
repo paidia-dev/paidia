@@ -298,9 +298,13 @@ export function bubblewrap(options: BubblewrapOptions): Sandbox {
         // on its way into its cgroup (the shell writes `cgroup.procs` as its first act),
         // so one `cgroup.kill` could find the cgroup empty and miss it: the shell itself
         // is killed too, and `end` repeats the kill until the cgroup is empty and gone
-        // (a shell that comes late finds no cgroup and exits).
+        // (a shell that comes late finds no cgroup and exits). Its output ends here too: what
+        // a caller held back in a pipe (`pause`) and never read would keep `close`, and so
+        // `exited`, from coming.
         kill: async () => {
           child.kill("SIGKILL");
+          child.stdout?.destroy();
+          child.stderr?.destroy();
           await end();
           await exited;
         },

@@ -39,11 +39,13 @@ const STDERR_CAP = 4096;
 /** Exit status of a hosted worker that has no variant this Node.js can run (`worker world`). */
 const EXIT_NO_RUNTIME = 3;
 
-/** What the remote does with a session it holds: end it, and wait for its end. */
+/** What the remote does with a session it holds. */
 export interface SessionHandle {
-  /** Closes the socket for a deploy or a shutdown. */
-  shutdown(code: number, word: CloseWord | "", retrySeconds?: number): void;
-  finished(): Promise<void>;
+  /**
+   * Closes the socket for a deploy or a shutdown. Resolves when all of the session has ended: its
+   * jail is gone, its line is in the log and its place is free.
+   */
+  shutdown(code: number, word: CloseWord | "", retrySeconds?: number): Promise<void>;
 }
 
 /** What a session reads of the remote that holds it: its settings, and the state it shares. */
@@ -80,6 +82,10 @@ export class Session implements SessionHandle {
   #began: number | undefined;
   #state: "hello" | "queued" | "starting" | "open" | "closed" = "hello";
   #jail: Jail | undefined;
+  /** The jail as it is asked for: a session may end while it starts. */
+  #spawned: Promise<Jail> | undefined;
+  /** Its whole end, once it has begun. */
+  #ending: Promise<void> | undefined;
   #engine: Engine | undefined;
   #worker = "";
   #entry: Entry | undefined;
@@ -161,7 +167,7 @@ export class Session implements SessionHandle {
       this.#closeReason = word === "" ? "" : closeReason(word, retrySeconds);
       this.ws.close(code, this.#closeReason);
     }
-    void this.#end();
+    this.#ending ??= this.#end();
   }
 
   /** Turns the connection away, before it was given a place: a line of its own, and a count. */
@@ -311,22 +317,25 @@ export class Session implements SessionHandle {
     this.#state = "starting";
     this.#began = Date.now();
 
+    const spawned = sandbox.spawn(
+      {
+        command: spec.command.map((a) => a.replaceAll("{engine}", engine.dir)),
+        env: spec.env ?? {},
+        closure: spec.closure,
+        engine: engine.dir,
+      },
+      jailLimits,
+    );
+    this.#spawned = spawned;
     let jail: Jail;
     try {
-      jail = await sandbox.spawn(
-        {
-          command: spec.command.map((a) => a.replaceAll("{engine}", engine.dir)),
-          env: spec.env ?? {},
-          closure: spec.closure,
-          engine: engine.dir,
-        },
-        jailLimits,
-      );
+      jail = await spawned;
     } catch {
       return this.#close(CloseCodes.processEnded, "start");
     }
+    // It ended meanwhile, and with it the jail.
+    if (this.#isClosed()) return;
     this.#jail = jail;
-    if (this.#isClosed()) return void jail.kill();
     this.#attach(jail);
     this.#watch(jail, jailLimits);
     const welcome: Welcome = {
@@ -494,12 +503,14 @@ export class Session implements SessionHandle {
       this.#closeCode = code;
       this.#closeReason = reason.slice(0, 64);
     }
-    void this.#end();
+    this.#ending ??= this.#end();
   }
 
-  /** Frees everything the session holds; once. */
+  /**
+   * Ends all that the session holds, in this order: its timers, its jail, its line in the log, its
+   * place. So no more jails run than there are places, and a session that has finished has its line.
+   */
   async #end(): Promise<void> {
-    if (this.#isClosed()) return;
     this.#state = "closed";
     for (const t of this.#timers) clearTimeout(t);
     clearTimeout(this.#idle);
@@ -507,15 +518,15 @@ export class Session implements SessionHandle {
     clearInterval(this.#poll);
     clearInterval(this.#monitor);
     this.#releasePreauth?.();
-    this.#entry?.release();
-    const jail = this.#jail;
+    const jail = await this.#spawned?.catch(() => undefined);
     let usage = { cpuMs: 0, memoryBytes: 0 };
     if (jail) {
       usage = await jail.usage().catch(() => usage);
       await jail.kill().catch(() => {});
     }
-    this.#remote.open.delete(this);
     if (this.#engine && this.#entry && !this.#refused) this.#log(usage);
+    this.#entry?.release();
+    this.#remote.open.delete(this);
   }
 
   #log(usage: { cpuMs: number; memoryBytes: number }): void {
@@ -545,12 +556,9 @@ export class Session implements SessionHandle {
   }
 
   /** Closes the socket for a deploy or a shutdown. */
-  shutdown(code: number, word: CloseWord | "", retrySeconds?: number): void {
+  async shutdown(code: number, word: CloseWord | "", retrySeconds?: number): Promise<void> {
     this.#close(code, word, retrySeconds);
-  }
-
-  async finished(): Promise<void> {
-    while (!this.#isClosed()) await new Promise((r) => setTimeout(r, 10));
+    await this.#ending;
   }
 }
 

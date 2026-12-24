@@ -58,8 +58,9 @@ export interface Jail {
   /** Whether a task of the jail runs or waits for a CPU now; a sandbox that cannot say leaves it out. */
   runnable?(): Promise<boolean>;
   /**
-   * Ends the process and everything it started, and resolves when that is gone. A sandbox that
-   * holds nothing says what it cannot end.
+   * Ends the process and everything it started, and resolves when that is gone, whatever was read
+   * of its output: nothing more comes from `stdout` and `stderr`. A sandbox that holds nothing
+   * says what it cannot end.
    */
   kill(): Promise<void>;
 }

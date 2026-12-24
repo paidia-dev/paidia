@@ -3,12 +3,13 @@ import { mkdtemp, stat, writeFile } from "node:fs/promises";
 import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 import { ask, control, listenControl } from "./control.ts";
 import type { Remote } from "./server.ts";
 
-/** The part of a remote the socket uses. */
-function fake(): Remote {
+/** The part of a remote the socket uses; its sessions take `endMs` to end. */
+function fake(endMs = 0): Remote {
   let maintenance = false;
   let sessions = 2;
   return {
@@ -17,6 +18,7 @@ function fake(): Remote {
       maintenance = on;
     },
     drain: async () => {
+      await sleep(endMs);
       sessions = 0;
       return false;
     },
@@ -80,6 +82,14 @@ describe("the control socket", () => {
     await socket.close();
     await expect(stat(path)).rejects.toThrow();
     await expect(ask(path, { command: "status" })).rejects.toThrow(/no remote listens there/);
+  });
+
+  it("cuts a connection that asks nothing, and gives an answer the time the sessions take to end", async () => {
+    const path = join(await mkdtemp(join(tmpdir(), "remote-control-")), "control.sock");
+    const socket = await listenControl(path, fake(200), 50);
+    expect(await raw(path, "")).toBe("");
+    expect(await ask(path, { command: "end" })).toMatchObject({ sessions: 0 });
+    await socket.close();
   });
 
   it("takes over the socket a crashed predecessor left, and never removes another kind of file", async () => {

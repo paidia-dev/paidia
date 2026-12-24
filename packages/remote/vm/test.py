@@ -320,11 +320,18 @@ with subtest("a drain waits for the sessions: 1 when the time is up, 0 when none
     nothing_left("after a drain")
 
 with subtest("the log: every line is an event with its time, from the start to the stop"):
+    # The stop of the unit tells the sessions that run (4512); their jails end after that.
+    server.succeed(f"paidia-remote maintenance off {main}")
+    client.execute(f"({CLIENT} hold {URL} attack {builds['attack']} --jails 2 --seconds 120 {SECRET} > /tmp/stop.log 2>&1 &)")
+    client.wait_until_succeeds("grep -q holding /tmp/stop.log")
     server.succeed("systemctl stop paidia-remote-main.service")
     lines = server.succeed("journalctl -u paidia-remote-main.service -t paidia-remote -o cat").splitlines()
     events = [json.loads(line) for line in lines]
     assert all(line.keys() >= {"event", "time"} for line in events), events
     seen = {line["event"] for line in events}
     assert {"start", "refused", "session", "stop"} <= seen, seen
+    assert [(line["event"], line.get("code")) for line in events[-3:]] == [
+        ("session", 4512), ("session", 4512), ("stop", None)
+    ], events[-3:]
     # What the hostile engine printed is not kept.
     assert not [line for line in events if "stderr" in line and line["code"] != 4500], events

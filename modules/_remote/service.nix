@@ -105,6 +105,9 @@ let
       # SIGTERM drains: no new sessions, 4512 to the rest after `stopSeconds`. The ten above are
       # for the program to close those and stop.
       TimeoutStopSec = (instance.settings.stopSeconds or 5) + 10;
+      # The signal is the supervisor's alone: sent to the whole unit, it would end every jail before
+      # its reader is told. What is left at the end is killed.
+      KillMode = "mixed";
 
       DynamicUser = true;
       # The control socket's directory: the service's user owns it, nobody else enters.

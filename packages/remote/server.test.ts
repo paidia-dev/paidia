@@ -3,6 +3,7 @@ import { connect } from "node:net";
 import { cp, mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
 import { assemble, type ManifestSource } from "../build/assemble.ts";
@@ -22,7 +23,7 @@ import {
 } from "../protocol/index.ts";
 import { checkMounts, loadEngines } from "./engines.ts";
 import { listen } from "./listen.ts";
-import { unsafeProcess } from "./sandbox.ts";
+import { type Sandbox, unsafeProcess } from "./sandbox.ts";
 import { serveEngines, type Tickets } from "./server.ts";
 import { type EngineServer, startEngineServer } from "./testing.ts";
 
@@ -951,6 +952,56 @@ describe("setup", () => {
     await expect(checkMounts([])).rejects.toThrow("the list is empty");
     expect(await checkMounts([`${dir}/real`])).toEqual([`${dir}/real`]);
   });
+
+  it("never runs more jails than it has places, and after a drain none, each session with its line", async () => {
+    let [alive, most] = [0, 0];
+    let sessions = 0;
+    const base = unsafeProcess();
+    /** Jails that take their time to start and to end. */
+    const slow: Sandbox = {
+      ...base,
+      spawn: async (spec, limits) => {
+        most = Math.max(most, ++alive);
+        await sleep(50);
+        const jail = await base.spawn(spec, limits);
+        const kill = async () => {
+          await jail.kill();
+          await sleep(50);
+          alive--;
+        };
+        let killed: Promise<void> | undefined;
+        return { ...jail, kill: () => (killed ??= kill()) };
+      },
+    };
+    const { remote, ...listening } = await listen({
+      engines: [engines],
+      origins: [],
+      limits: { jails: 1 },
+      sandbox: slow,
+      log: (event) => {
+        if (event.event === "session") sessions++;
+      },
+    });
+    const open = async () => {
+      const client = new Client(listening.url);
+      await client.opened();
+      client.send(await helloFor({ worker: "silent", ticket: await listening.ticket() }));
+      return client;
+    };
+    const first = await open();
+    await first.frame(0);
+    const second = await open();
+    expect(JSON.parse(await second.frame(0))).toMatchObject({ queued: 1 });
+    first.ws.close();
+    // It leaves while its jail starts.
+    await expect.poll(() => sessions, { interval: 5 }).toBe(1);
+    second.ws.close();
+    const third = await open();
+    await third.frame(0);
+    await remote.drain({ waitSeconds: 0 });
+    expect([alive, most, sessions]).toEqual([0, 1, 3]);
+    await listening.close();
+  }, 20_000);
 
   it("closing the remote ends an open session with 1001", async () => {
     const draining = await startEngineServer({ engines: [engines] });

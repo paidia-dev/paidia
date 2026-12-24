@@ -26,6 +26,8 @@ export type ControlAnswer = { ok: true; status: RemoteStatus } | { ok: false; er
 
 /** A request longer than this is not one of ours. */
 const MAX_REQUEST = 1024;
+/** How long a connection has to send its request. */
+const REQUEST_MS = 5000;
 
 /** Answers one request against a remote: the socket's logic, without the socket. */
 export async function control(remote: Remote, line: string): Promise<ControlAnswer> {
@@ -52,9 +54,14 @@ export interface Control {
 /**
  * Listens on `path`. A socket file a crashed predecessor left is removed first (a
  * file that is not a socket is never removed: the call fails). The file is made
- * with mode 0600.
+ * with mode 0600. A connection that sends no request within `requestMs` is cut; the
+ * answer has its time, for `end` waits until the last jail is gone.
  */
-export async function listenControl(path: string, remote: Remote): Promise<Control> {
+export async function listenControl(
+  path: string,
+  remote: Remote,
+  requestMs = REQUEST_MS,
+): Promise<Control> {
   const existing = await lstat(path).catch(() => undefined);
   if (existing) {
     if (!existing.isSocket()) throw new Error(`${path} exists and is not a socket`);
@@ -63,12 +70,13 @@ export async function listenControl(path: string, remote: Remote): Promise<Contr
   const server: Server = createServer((connection) => {
     let buffered = "";
     connection.setEncoding("utf8");
-    connection.setTimeout(5000, () => connection.destroy());
+    connection.setTimeout(requestMs, () => connection.destroy());
     connection.on("error", () => {});
     connection.on("data", (chunk: string) => {
       buffered += chunk;
       const end = buffered.indexOf("\n");
       if (end < 0 && buffered.length <= MAX_REQUEST) return;
+      connection.setTimeout(0);
       const line = end < 0 ? "" : buffered.slice(0, end);
       buffered = "";
       const answer: Promise<ControlAnswer> =

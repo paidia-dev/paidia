@@ -333,15 +333,12 @@ export async function serveWith(options: RemoteOptions, over: Partial<Constants>
       const deadline = Date.now() + waitSeconds * 1000;
       while (open.size > 0 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));
       const rest = [...open];
-      for (const s of rest) s.shutdown(CloseCodes.draining, "draining", 30);
-      await Promise.all(rest.map((s) => s.finished()));
+      await Promise.all(rest.map((s) => s.shutdown(CloseCodes.draining, "draining", 30)));
       return rest.length === 0;
     },
     async close() {
       maintenance = true;
-      const rest = [...open];
-      for (const s of rest) s.shutdown(CloseCodes.goingAway, "");
-      await Promise.all(rest.map((s) => s.finished()));
+      await Promise.all([...open].map((s) => s.shutdown(CloseCodes.goingAway, "")));
       wss.close();
     },
   };

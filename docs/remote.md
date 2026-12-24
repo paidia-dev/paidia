@@ -179,7 +179,8 @@ built from `packages/remote/jail/seccomp-gen.c` with libseccomp), and the Landlo
 (`packages.remote-landlock`, or `cc -O2 -static packages/remote/jail/landlock-exec.c -o
 landlock-exec`); `packages.remote` brings the three, and without one it does not start. Run it as an
 unprivileged user whose cgroup it may divide: under systemd, a unit with `Delegate=memory pids cpu`,
-`DelegateSubgroup=supervisor`, `TimeoutStopSec=` above `stopSeconds`, and no hardening that blocks
+`DelegateSubgroup=supervisor`, `KillMode=mixed` (else a stop signals the jails too, and their readers
+are not told), `TimeoutStopSec=` above `stopSeconds`, and no hardening that blocks
 namespaces (the list in `modules/_remote/service.nix`). The command works out which cgroup is its
 own, moves itself into a `supervisor` leaf, and makes `jail-<id>` siblings for the jails; before its
 first jail it removes any `jail-*` left by a crashed predecessor.

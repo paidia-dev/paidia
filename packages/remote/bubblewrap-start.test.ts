@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A jail's start, on a fake cgroup root, with the removal of the arguments' scratch directory
 // held back or failing: a jail that ends meanwhile is still heard, and a start that fails after
-// the shell runs leaves no process and no cgroup. Its own file: `node:fs/promises` is mocked.
+// the shell runs leaves no process and no cgroup. And its end, with output that nobody read. Its
+// own file: `node:fs/promises` is mocked.
 import {
   chmodSync,
   existsSync,
@@ -107,4 +108,28 @@ describe("a jail's start", () => {
       scratch.removal = () => Promise.resolve();
     }
   });
+});
+
+describe("a jail's end", () => {
+  it("comes for a jail whose output was held back after it had exited", async () => {
+    // Node reads two of the three pieces ahead. The third waits in the pipe, which holds it, so the
+    // shell can exit; in small pieces it might not, since the pipe counts each as more than its bytes.
+    const { dir, spawn, jails } = fake(
+      (d) => `echo $$ > ${d}/pid; dd if=/dev/zero bs=65536 count=3; exit 0`,
+    );
+    const jail = await spawn();
+    jail.stdout.on("data", () => jail.stdout.pause());
+    // Node reads on by itself when a process exits, so the pause that lasts is one after the exit.
+    await vi.waitFor(
+      () => {
+        const pid = Number(readFileSync(join(dir, "pid"), "utf8"));
+        expect(() => process.kill(pid, 0)).toThrow("ESRCH");
+        expect(jail.stdout.isPaused()).toBe(true);
+      },
+      { timeout: 10_000 },
+    );
+    await jail.kill();
+    expect((await jail.exited).code).toBe(0);
+    expect(jails()).toEqual([]);
+  }, 15_000);
 });
