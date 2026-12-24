@@ -195,6 +195,8 @@ name . PlaygroundProps.editor	editor?: string;
 name . PlaygroundProps.editorExtensions	editorExtensions?: readonly unknown[] | (() => Promise<unknown>) | undefined;
 name . PlaygroundProps.element	element?: PaidiaPlaygroundElement | null;
 name . PlaygroundProps.examples	examples?: readonly ExampleItem[];
+name . PlaygroundProps.examplesIcon	examplesIcon?: Snippet;
+name . PlaygroundProps.examplesLabel	examplesLabel?: Snippet;
 name . PlaygroundProps.expandIcon	expandIcon?: Snippet;
 name . PlaygroundProps.expandLabel	expandLabel?: Snippet;
 name . PlaygroundProps.files	files?: readonly SiblingFile[] | undefined;

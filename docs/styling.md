@@ -120,7 +120,7 @@ information all change; set `--pg-accent` and only the accent does.
 | `--pg-radius-inner` | `calc(var(--pg-radius, var(--pgd-radius, 8px)) - var(--pg-border-width, var(--pgd-border-width, 1px)))` |  | Corner radius of what sits against the frame's inside. |
 | `--pg-radius-small` | `calc(var(--pg-radius, var(--pgd-radius, 8px)) / 4)` |  | Corner radius of a highlighted span. |
 | `--pg-radius-control` | `calc(var(--pg-radius, var(--pgd-radius, 8px)) * 0.75)` |  | Corner radius of buttons, menus and tooltips. |
-| `--pg-control-height` | `28px` |  | Height of a button (44px with a coarse pointer). |
+| `--pg-control-height` | `28px` |  | Least height of a button and a field: a larger text makes it higher, and a coarse pointer at least 44px. |
 | `--pg-indicator-size` | `16px` |  | Size of the status indicator beside Run. |
 | `--pg-indicator-width` | `2` |  | Stroke width of the indicator's ring, in sixteenths of its size. |
 | `--pg-indicator-color` | `--pg-accent` |  | The indicator's arc. |
@@ -811,8 +811,8 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `run` | `Run` | Button that runs the program. |
 | `activate` | `Activate` | Button that starts the language's tools when the language has nothing to run. |
 | `runOn` | `Run on {host}` | Button that runs the code on the site's server, named in the label so that pressing it is the reader's agreement to send the code there: {host} is the server's address. |
-| `downloadSize` | `({size})` | Follows Run or Activate before the download, in a part of its own that a site may hide: {size} is the download ("2.8 MB"). |
-| `downloadWords` | `{action}: downloads {name}, {size}` | The Run or Activate button's name and tooltip while a download is due, so that hidden words still say what downloads: {action} is the button's label, {name} the language, {size} the download ("2.8 MB"). |
+| `downloadSize` | `({size})` | Follows Run, Activate or Check before the download, in a part of its own that a site may hide: {size} is the download ("2.8 MB"). |
+| `downloadWords` | `{action}: downloads {name}, {size}` | The name and tooltip of Run, Activate or Check while a download is due, so that hidden words still say what downloads: {action} is the button's label, {name} the language, {size} the download ("2.8 MB"). |
 | `loadingLanguage` | `Loading {name}…` | What a screen reader hears while the language downloads and starts: {name} is the language. |
 | `loadingLanguageUnnamed` | `Loading the language…` | What a screen reader hears while the language downloads and starts, before its name is known. |
 | `stop` | `Stop` | Button that stops a running program. |
@@ -821,7 +821,7 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `undo` | `Undo` | Button that takes the last edit in the editor back; in Reset's place, the Reset (`undoReset`). |
 | `redo` | `Redo` | Button that makes the edit again that Undo took back. Not "run again". |
 | `edit` | `Edit` | Button that makes read-only code editable, for a site that offers it. |
-| `examples` | `Examples` | Name of the menu of example programs, and its first entry. |
+| `examples` | `Examples` | Name of the menu of example programs, on the button that opens it. |
 | `vimKeys` | `Vim keys` | Checkbox: use Vim's key bindings in the editor. |
 | `wrapLines` | `Wrap lines` | Button that turns the wrapping of long lines in the editor on and off; it looks pressed while it is on. |
 | `pin` | `Pin` | Toggle button that holds an output's current result to compare later results with. |
@@ -859,6 +859,7 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `outputsLabel` | `Outputs` | Name of the row of tabs, one per output, and of a frame that shows one: the word for a program's outputs, not "tabs". |
 | `filesLabel` | `Files beside the code` | Name of the row above the code with one button per file the program uses beside the code; a button shows that file's text. |
 | `useSolution` | `Use the solution` | Button under an exercise's solution, drawn as the lines it changes in the reader's code: puts the solution in the editor in place of that code. |
+| `solutionUsed` | `The solution replaced the code. This can be undone.` | Under an exercise's solution once the button `useSolution` put it in the editor in place of the reader's code: the button then says Undo and brings that code back. Also said to a screen reader. |
 | `hintsLabel` | `Hints and solution` | Name of the place below the code of an exercise that holds the hints the reader opened, as a list, and the solution. |
 | `exampleN` | `Example {n}` | Name of an example without a title: {n} is its place in the list. |
 | `packageNotLoaded` | `The package did not load.` | The language package could not be fetched or is not valid. |

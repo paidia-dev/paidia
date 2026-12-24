@@ -200,6 +200,8 @@ name . PlaygroundProps.editLabel	editLabel?: JSX.Element;
 name . PlaygroundProps.editor	editor?: string;
 name . PlaygroundProps.editorExtensions	editorExtensions?: readonly unknown[] | (() => Promise<unknown>) | undefined;
 name . PlaygroundProps.examples	examples?: readonly ExampleItem[];
+name . PlaygroundProps.examplesIcon	examplesIcon?: JSX.Element;
+name . PlaygroundProps.examplesLabel	examplesLabel?: JSX.Element;
 name . PlaygroundProps.expandIcon	expandIcon?: JSX.Element;
 name . PlaygroundProps.expandLabel	expandLabel?: JSX.Element;
 name . PlaygroundProps.files	files?: readonly SiblingFile[] | undefined;

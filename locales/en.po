@@ -41,12 +41,12 @@ msgstr "Activate"
 msgid "runOn"
 msgstr "Run on {host}"
 
-#. Follows Run or Activate before the download, in a part of its own that a site may hide: {size} is the download ("2.8 MB").
+#. Follows Run, Activate or Check before the download, in a part of its own that a site may hide: {size} is the download ("2.8 MB").
 #, max-length:14, placeholders:"{size}", python-brace-format
 msgid "downloadSize"
 msgstr "({size})"
 
-#. The Run or Activate button's name and tooltip while a download is due, so that hidden words still say what downloads: {action} is the button's label, {name} the language, {size} the download ("2.8 MB").
+#. The name and tooltip of Run, Activate or Check while a download is due, so that hidden words still say what downloads: {action} is the button's label, {name} the language, {size} the download ("2.8 MB").
 #, max-length:70, placeholders:"{action}":"{name}":"{size}", python-brace-format
 msgid "downloadWords"
 msgstr "{action}: downloads {name}, {size}"
@@ -91,7 +91,7 @@ msgstr "Redo"
 msgid "edit"
 msgstr "Edit"
 
-#. Name of the menu of example programs, and its first entry.
+#. Name of the menu of example programs, on the button that opens it.
 #, max-length:18
 msgid "examples"
 msgstr "Examples"
@@ -280,6 +280,11 @@ msgstr "Files beside the code"
 #, max-length:30
 msgid "useSolution"
 msgstr "Use the solution"
+
+#. Under an exercise's solution once the button `useSolution` put it in the editor in place of the reader's code: the button then says Undo and brings that code back. Also said to a screen reader.
+#, max-length:80
+msgid "solutionUsed"
+msgstr "The solution replaced the code. This can be undone."
 
 #. Name of the place below the code of an exercise that holds the hints the reader opened, as a list, and the solution.
 #, max-length:36

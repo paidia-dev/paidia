@@ -198,6 +198,8 @@ name . PlaygroundProps.editLabel	editLabel?: ComponentChildren;
 name . PlaygroundProps.editor	editor?: string;
 name . PlaygroundProps.editorExtensions	editorExtensions?: readonly unknown[] | (() => Promise<unknown>) | undefined;
 name . PlaygroundProps.examples	examples?: readonly ExampleItem[];
+name . PlaygroundProps.examplesIcon	examplesIcon?: ComponentChildren;
+name . PlaygroundProps.examplesLabel	examplesLabel?: ComponentChildren;
 name . PlaygroundProps.expandIcon	expandIcon?: ComponentChildren;
 name . PlaygroundProps.expandLabel	expandLabel?: ComponentChildren;
 name . PlaygroundProps.files	files?: readonly SiblingFile[] | undefined;

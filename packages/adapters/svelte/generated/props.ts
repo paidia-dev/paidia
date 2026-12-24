@@ -138,6 +138,10 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   editIcon?: Snippet;
   /** Slot `edit-label`. Replaces Edit's label. */
   editLabel?: Snippet;
+  /** Slot `examples-icon`. An icon before the examples' label. */
+  examplesIcon?: Snippet;
+  /** Slot `examples-label`. Replaces the examples' label. */
+  examplesLabel?: Snippet;
   /** Slot `pin-icon`. An icon before Pin's label. */
   pinIcon?: Snippet;
   /** Slot `pin-label`. Replaces Pin's label. */

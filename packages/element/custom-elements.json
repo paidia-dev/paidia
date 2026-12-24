@@ -893,6 +893,10 @@
               "description": "The toolbar."
             },
             {
+              "name": "pane-toolbar",
+              "description": "The row with a Refresh of its own, above an output that needs a place in the code (docs/plan.md D157)."
+            },
+            {
               "name": "language",
               "description": "The language's name in the toolbar."
             },
@@ -911,6 +915,10 @@
             {
               "name": "indicator-cross",
               "description": "The indicator's mark for a failure."
+            },
+            {
+              "name": "button",
+              "description": "Every button the element draws, beside the part of its own (`button run`): `::part(button)` speaks of all of them, `::part(run)` of one. Not the editor's own, between and around the lines of the code (`prelude-toggle`): their look is the editor's."
             },
             {
               "name": "run",
@@ -1003,6 +1011,10 @@
             {
               "name": "check-label",
               "description": "Check's label."
+            },
+            {
+              "name": "check-size",
+              "description": "What follows Check's label before the first press: the download's size."
             },
             {
               "name": "hint",
@@ -1142,7 +1154,19 @@
             },
             {
               "name": "examples",
-              "description": "The examples menu."
+              "description": "The button that opens the menu of the examples."
+            },
+            {
+              "name": "examples-label",
+              "description": "The examples' label."
+            },
+            {
+              "name": "examples-menu",
+              "description": "The menu of the examples, a `popover` (docs/plan.md D223)."
+            },
+            {
+              "name": "example",
+              "description": "An example in the menu."
             },
             {
               "name": "keymap",
@@ -1249,6 +1273,10 @@
               "description": "One tab."
             },
             {
+              "name": "caption",
+              "description": "The name in the row of the tabs where there is one: no tab."
+            },
+            {
               "name": "output",
               "description": "The selected output."
             },
@@ -1335,6 +1363,10 @@
             {
               "name": "table-pages",
               "description": "The row above a table of more than 100 rows: which are shown, and the buttons to the others (`action`)."
+            },
+            {
+              "name": "table-sort",
+              "description": "A head of such a table: the button that sorts by its column."
             },
             {
               "name": "item-diagnostics",
@@ -1485,6 +1517,14 @@
             {
               "name": "edit-label",
               "description": "Replaces Edit's label."
+            },
+            {
+              "name": "examples-icon",
+              "description": "An icon before the examples' label."
+            },
+            {
+              "name": "examples-label",
+              "description": "Replaces the examples' label."
             },
             {
               "name": "pin-icon",
@@ -1880,7 +1920,7 @@
             },
             {
               "name": "--pg-control-height",
-              "description": "Height of a button (44px with a coarse pointer).",
+              "description": "Least height of a button and a field: a larger text makes it higher, and a coarse pointer at least 44px.",
               "default": "28px"
             },
             {
@@ -2294,6 +2334,10 @@
               "description": "The outer container."
             },
             {
+              "name": "button",
+              "description": "Every button the element draws, beside the part of its own (`button run`): `::part(button)` speaks of all of them, `::part(run)` of one."
+            },
+            {
               "name": "run",
               "description": "The button, for `name=\"run\"`; the part is the control's name."
             },
@@ -2387,7 +2431,19 @@
             },
             {
               "name": "examples",
-              "description": "The examples menu."
+              "description": "The button that opens the menu of the examples."
+            },
+            {
+              "name": "examples-label",
+              "description": "The examples' label."
+            },
+            {
+              "name": "examples-menu",
+              "description": "The menu of the examples, a `popover` (docs/plan.md D223)."
+            },
+            {
+              "name": "example",
+              "description": "An example in the menu."
             },
             {
               "name": "keymap",
@@ -2685,7 +2741,7 @@
             },
             {
               "name": "--pg-control-height",
-              "description": "Height of a button (44px with a coarse pointer).",
+              "description": "Least height of a button and a field: a larger text makes it higher, and a coarse pointer at least 44px.",
               "default": "28px"
             },
             {
@@ -3253,6 +3309,10 @@
               "description": "The indicator's mark for a failure."
             },
             {
+              "name": "button",
+              "description": "Every button the element draws, beside the part of its own (`button run`): `::part(button)` speaks of all of them, `::part(run)` of one."
+            },
+            {
               "name": "run",
               "description": "The Run button; it says Refresh for outputs that are computed on demand alone."
             },
@@ -3343,6 +3403,10 @@
             {
               "name": "table-pages",
               "description": "The row above a table of more than 100 rows: which are shown, and the buttons to the others (`action`)."
+            },
+            {
+              "name": "table-sort",
+              "description": "A head of such a table: the button that sorts by its column."
             },
             {
               "name": "item-diagnostics",
@@ -3724,7 +3788,7 @@
             },
             {
               "name": "--pg-control-height",
-              "description": "Height of a button (44px with a coarse pointer).",
+              "description": "Least height of a button and a field: a larger text makes it higher, and a coarse pointer at least 44px.",
               "default": "28px"
             },
             {
@@ -4074,8 +4138,16 @@
               "description": "The row of tabs."
             },
             {
+              "name": "button",
+              "description": "Every button the element draws, beside the part of its own (`button run`): `::part(button)` speaks of all of them, `::part(run)` of one."
+            },
+            {
               "name": "tab",
               "description": "One tab."
+            },
+            {
+              "name": "caption",
+              "description": "The name in the row of the tabs where there is one: no tab."
             }
           ],
           "slots": [],
@@ -4352,7 +4424,7 @@
             },
             {
               "name": "--pg-control-height",
-              "description": "Height of a button (44px with a coarse pointer).",
+              "description": "Least height of a button and a field: a larger text makes it higher, and a coarse pointer at least 44px.",
               "default": "28px"
             },
             {

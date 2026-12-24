@@ -73,6 +73,8 @@
     redoLabel,
     editIcon,
     editLabel,
+    examplesIcon,
+    examplesLabel,
     pinIcon,
     pinLabel,
     formatIcon,
@@ -121,7 +123,7 @@
   let applied: string | undefined = first;
   const attrs = $derived({ name, language, base, scope, remote, variant, preload, chrome, wrap: wrap ? true : undefined, tabs, live, toolbar, readonly: readonly ? true : undefined, editor, keymap, start, label, argv, inputs, "depends-on": dependsOn, disable, shown, session, notes: notes ? true : undefined, share: share ? true : undefined, storage, "storage-key": storageKey, "run-timeout": runTimeout, "follow-delay": followDelay, precompute: precompute ? true : undefined, autorun: autorun ? true : undefined, markers, bands: bands ? true : undefined, diff: diff ? true : undefined, unstyled: unstyled ? true : undefined, load });
   const slotted = $derived(
-    Object.entries({ toolbar: toolbarSlot, "run-icon": runIcon, "run-label": runLabel, "stop-icon": stopIcon, "stop-label": stopLabel, "reset-icon": resetIcon, "reset-label": resetLabel, "undo-reset-icon": undoResetIcon, "undo-reset-label": undoResetLabel, "undo-icon": undoIcon, "undo-label": undoLabel, "redo-icon": redoIcon, "redo-label": redoLabel, "edit-icon": editIcon, "edit-label": editLabel, "pin-icon": pinIcon, "pin-label": pinLabel, "format-icon": formatIcon, "format-label": formatLabel, "rename-icon": renameIcon, "rename-label": renameLabel, "code-actions-icon": codeActionsIcon, "code-actions-label": codeActionsLabel, "check-icon": checkIcon, "check-label": checkLabel, "hint-icon": hintIcon, "hint-label": hintLabel, "solution-icon": solutionIcon, "solution-label": solutionLabel, "copy-icon": copyIcon, "copy-label": copyLabel, "share-icon": shareIcon, "share-label": shareLabel, "download-icon": downloadIcon, "download-label": downloadLabel, "expand-icon": expandIcon, "expand-label": expandLabel, "step-back-icon": stepBackIcon, "step-back-label": stepBackLabel, "step-icon": stepIcon, "step-label": stepLabel, "step-to-icon": stepToIcon, "step-to-label": stepToLabel, "wrap-icon": wrapIcon, "wrap-label": wrapLabel }).filter(
+    Object.entries({ toolbar: toolbarSlot, "run-icon": runIcon, "run-label": runLabel, "stop-icon": stopIcon, "stop-label": stopLabel, "reset-icon": resetIcon, "reset-label": resetLabel, "undo-reset-icon": undoResetIcon, "undo-reset-label": undoResetLabel, "undo-icon": undoIcon, "undo-label": undoLabel, "redo-icon": redoIcon, "redo-label": redoLabel, "edit-icon": editIcon, "edit-label": editLabel, "examples-icon": examplesIcon, "examples-label": examplesLabel, "pin-icon": pinIcon, "pin-label": pinLabel, "format-icon": formatIcon, "format-label": formatLabel, "rename-icon": renameIcon, "rename-label": renameLabel, "code-actions-icon": codeActionsIcon, "code-actions-label": codeActionsLabel, "check-icon": checkIcon, "check-label": checkLabel, "hint-icon": hintIcon, "hint-label": hintLabel, "solution-icon": solutionIcon, "solution-label": solutionLabel, "copy-icon": copyIcon, "copy-label": copyLabel, "share-icon": shareIcon, "share-label": shareLabel, "download-icon": downloadIcon, "download-label": downloadLabel, "expand-icon": expandIcon, "expand-label": expandLabel, "step-back-icon": stepBackIcon, "step-back-label": stepBackLabel, "step-icon": stepIcon, "step-label": stepLabel, "step-to-icon": stepToIcon, "step-to-label": stepToLabel, "wrap-icon": wrapIcon, "wrap-label": wrapLabel }).filter(
       (entry): entry is [string, Snippet] => entry[1] !== undefined,
     ),
   );

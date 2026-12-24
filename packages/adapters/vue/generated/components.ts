@@ -307,7 +307,7 @@ const playgroundSpec = {
   },
   booleans: ["wrap", "readonly", "notes", "share", "precompute", "autorun", "bands", "diff", "unstyled"],
   properties: ["setup", "prelude", "tests", "stdin", "hints", "solution", "afterCode", "files", "noteList", "examples", "messages", "editorExtensions"],
-  slots: ["toolbar", "run-icon", "run-label", "stop-icon", "stop-label", "reset-icon", "reset-label", "undo-reset-icon", "undo-reset-label", "undo-icon", "undo-label", "redo-icon", "redo-label", "edit-icon", "edit-label", "pin-icon", "pin-label", "format-icon", "format-label", "rename-icon", "rename-label", "code-actions-icon", "code-actions-label", "check-icon", "check-label", "hint-icon", "hint-label", "solution-icon", "solution-label", "copy-icon", "copy-label", "share-icon", "share-label", "download-icon", "download-label", "expand-icon", "expand-label", "step-back-icon", "step-back-label", "step-icon", "step-label", "step-to-icon", "step-to-label", "wrap-icon", "wrap-label"],
+  slots: ["toolbar", "run-icon", "run-label", "stop-icon", "stop-label", "reset-icon", "reset-label", "undo-reset-icon", "undo-reset-label", "undo-icon", "undo-label", "redo-icon", "redo-label", "edit-icon", "edit-label", "examples-icon", "examples-label", "pin-icon", "pin-label", "format-icon", "format-label", "rename-icon", "rename-label", "code-actions-icon", "code-actions-label", "check-icon", "check-label", "hint-icon", "hint-label", "solution-icon", "solution-label", "copy-icon", "copy-label", "share-icon", "share-label", "download-icon", "download-label", "expand-icon", "expand-label", "step-back-icon", "step-back-label", "step-icon", "step-label", "step-to-icon", "step-to-label", "wrap-icon", "wrap-label"],
   events: {
     change: "playground-change",
     state: "playground-state",
@@ -366,6 +366,10 @@ export const Playground = defineComponent({
     "edit-icon"?: () => VNode[];
     /** Replaces Edit's label. */
     "edit-label"?: () => VNode[];
+    /** An icon before the examples' label. */
+    "examples-icon"?: () => VNode[];
+    /** Replaces the examples' label. */
+    "examples-label"?: () => VNode[];
     /** An icon before Pin's label. */
     "pin-icon"?: () => VNode[];
     /** Replaces Pin's label. */

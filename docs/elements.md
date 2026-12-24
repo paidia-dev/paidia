@@ -369,11 +369,13 @@ Every other event of the model reaches the element as the model dispatched it, b
 |---|---|
 | `root` | The outer container: restyle or re-lay it out here (`display: grid` puts the editor and the output side by side). |
 | `toolbar` | The toolbar. |
+| `pane-toolbar` | The row with a Refresh of its own, above an output that needs a place in the code (docs/plan.md D157). |
 | `language` | The language's name in the toolbar. |
 | `indicator` | The status indicator beside Run: a box that is always there and never changes the toolbar's size. Empty when idle. Its name and tooltip are the status words. |
 | `indicator-track` | The indicator's ring behind the arc. |
 | `indicator-arc` | The indicator's arc: the fraction downloaded, or a turning quarter. |
 | `indicator-cross` | The indicator's mark for a failure. |
+| `button` | Every button the element draws, beside the part of its own (`button run`): `::part(button)` speaks of all of them, `::part(run)` of one. Not the editor's own, between and around the lines of the code (`prelude-toggle`): their look is the editor's. |
 | `run` | The Run button. |
 | `run-label` | Run's label (`Run`, or `Activate`). |
 | `run-size` | What follows Run's label before the first press: the download's size. |
@@ -397,6 +399,7 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `code-actions-label` | Code actions' label. |
 | `check` | The Check button of an exercise with tests (docs/plan.md D193): beside Run in the stock toolbar, or where the page names `check` in `toolbar`. |
 | `check-label` | Check's label. |
+| `check-size` | What follows Check's label before the first press: the download's size. |
 | `hint` | The Hint button of an exercise with hints (docs/plan.md D172): in the row below the code (`hints-bar`), or where the page names `hint` in `toolbar`. |
 | `hint-label` | Hint's label. |
 | `hint-size` | What follows Hint's label: how many hints are left. |
@@ -431,7 +434,10 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `ask-line` | The text field the reader types the line in: Enter sends it, Ctrl+D ends the input. |
 | `ask-end` | The button that sends the end of input. |
 | `ask-note` | A note under the line once the run's hold is spent: its time limit counts while it waits. |
-| `examples` | The examples menu. |
+| `examples` | The button that opens the menu of the examples. |
+| `examples-label` | The examples' label. |
+| `examples-menu` | The menu of the examples, a `popover` (docs/plan.md D223). |
+| `example` | An example in the menu. |
 | `keymap` | The Vim keys checkbox and its label. |
 | `wrap` | The Wrap lines button, where the page names `wrap` in `toolbar` (D191): pressed while long lines wrap. Not there with `editor="plain"` or `"none"`, which always wrap. |
 | `wrap-label` | Wrap lines' label. |
@@ -458,6 +464,7 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `session-rerun` | Run all again, once the environment ended: the session's playgrounds run again in order. |
 | `tabs` | The row of tabs. |
 | `tab` | One tab. |
+| `caption` | The name in the row of the tabs where there is one: no tab. |
 | `output` | The selected output. |
 | `sections` | Several outputs in one pane, one below the other: a group, a list of names. |
 | `section` | One of them: its title and its output. |
@@ -480,6 +487,7 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `item-formula` | A formula (MathML). |
 | `item-table` | A table. |
 | `table-pages` | The row above a table of more than 100 rows: which are shown, and the buttons to the others (`action`). |
+| `table-sort` | A head of such a table: the button that sorts by its column. |
 | `item-diagnostics` | A list of diagnostics. |
 | `item-verdicts` | A list of verdicts. |
 | `item-graph` | A graph, drawn as SVG. |
@@ -522,6 +530,8 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `redo-label` | Replaces Redo's label. |
 | `edit-icon` | An icon before Edit's label. |
 | `edit-label` | Replaces Edit's label. |
+| `examples-icon` | An icon before the examples' label. |
+| `examples-label` | Replaces the examples' label. |
 | `pin-icon` | An icon before Pin's label. |
 | `pin-label` | Replaces Pin's label. |
 | `format-icon` | An icon before Format's label. |
@@ -572,7 +582,7 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `--rerun-session` | Once the session's environment ended, runs the playgrounds that had run in it again, in order. |
 | `--reset` | Resets, always: a Reset is undone by `--undo-reset`. |
 | `--reset-session` | Resets the playground's session (`session`, D98): the next run starts a fresh environment. |
-| `--run` | Runs, as the Run button: the `run` outputs, else the `demand` ones; a package with neither activates. The one command that names the reader's act: another admits no foreign document unless the button pressed carries `data-pg-act`. |
+| `--run` | Runs, as the Run button: the `run` outputs, else the `demand` ones that need no place in the code; a package with neither activates. The one command that names the reader's act: another admits no foreign document unless the button pressed carries `data-pg-act`. |
 | `--share` | Makes the link that carries the code (`share`, D191) and copies it, or opens the system's share sheet where a finger is the pointer; nothing without `share`. The playground's live region says "Link copied" or "Link too long" once. |
 | `--solution` | Opens the exercise's solution, or closes it (D172); nothing where the page wrote none. |
 | `--step` | Checks one more step of the code (a sentence, a tactic), for a package that steps (D95); nothing for another. On a foreign document it steps only on a press that names `activate`: the toolbar's button, a `<paidia-control>`, or a button with `data-pg-act="activate"`; never on a key. |
@@ -633,6 +643,7 @@ One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Re
 | Part | Is |
 |---|---|
 | `root` | The outer container. |
+| `button` | Every button the element draws, beside the part of its own (`button run`): `::part(button)` speaks of all of them, `::part(run)` of one. |
 | `run` | The button, for `name="run"`; the part is the control's name. |
 | `run-label` | The button's label; the part is the control's name and `-label`. |
 | `run-size` | What follows Run's label before the first press: the download's size. |
@@ -656,7 +667,10 @@ One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Re
 | `code-actions-label` | Code actions' label. |
 | `pin` | The Pin button: holds an output's result to compare later ones with. |
 | `pin-label` | Pin's label. |
-| `examples` | The examples menu. |
+| `examples` | The button that opens the menu of the examples. |
+| `examples-label` | The examples' label. |
+| `examples-menu` | The menu of the examples, a `popover` (docs/plan.md D223). |
+| `example` | An example in the menu. |
 | `keymap` | The Vim keys checkbox and its label. |
 | `wrap` | The Wrap lines button. |
 | `wrap-label` | Wrap lines' label. |
@@ -744,6 +758,7 @@ Shows an output of a `paidia-playground`, a part of one or several, anywhere on 
 | `indicator-track` | The indicator's ring behind the arc. |
 | `indicator-arc` | The indicator's arc. |
 | `indicator-cross` | The indicator's mark for a failure. |
+| `button` | Every button the element draws, beside the part of its own (`button run`): `::part(button)` speaks of all of them, `::part(run)` of one. |
 | `run` | The Run button; it says Refresh for outputs that are computed on demand alone. |
 | `run-label` | Its label. |
 | `stop` | The Stop button, while a run is in progress. |
@@ -767,6 +782,7 @@ Shows an output of a `paidia-playground`, a part of one or several, anywhere on 
 | `item-formula` | A formula (MathML). |
 | `item-table` | A table. |
 | `table-pages` | The row above a table of more than 100 rows: which are shown, and the buttons to the others (`action`). |
+| `table-sort` | A head of such a table: the button that sorts by its column. |
 | `item-diagnostics` | A list of diagnostics. |
 | `item-verdicts` | A list of verdicts. |
 | `item-graph` | A graph, drawn as SVG. |
@@ -837,4 +853,6 @@ A group of whole `paidia-playground`s of which one shows at a time, under a row 
 |---|---|
 | `root` | The container of the row of tabs. |
 | `tabs` | The row of tabs. |
+| `button` | Every button the element draws, beside the part of its own (`button run`): `::part(button)` speaks of all of them, `::part(run)` of one. |
 | `tab` | One tab. |
+| `caption` | The name in the row of the tabs where there is one: no tab. |

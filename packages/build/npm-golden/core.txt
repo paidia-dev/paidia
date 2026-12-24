@@ -691,6 +691,7 @@ dist/view/compare.js
 dist/view/controls.js
 dist/view/define-item-view.js
 dist/view/dom.js
+dist/view/examples-menu.js
 dist/view/files-region.css.js
 dist/view/files-region.js
 dist/view/fixed.js

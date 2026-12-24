@@ -222,6 +222,7 @@ catalogue sizeB	key
 catalogue sizeKB	key
 catalogue sizeMB	key
 catalogue solution	key
+catalogue solutionUsed	key
 catalogue srError	key
 catalogue srFinished	key
 catalogue srHint	key
@@ -377,11 +378,15 @@ element paidia-control member name	field string
 element paidia-control member output	field string
 element paidia-control member playground	field PlaygroundModel | undefined
 element paidia-control member unstyled	field boolean
+element paidia-control part button	
 element paidia-control part code-actions	
 element paidia-control part code-actions-label	
 element paidia-control part edit	
 element paidia-control part edit-label	
+element paidia-control part example	
 element paidia-control part examples	
+element paidia-control part examples-label	
+element paidia-control part examples-menu	
 element paidia-control part format	
 element paidia-control part format-label	
 element paidia-control part keymap	
@@ -549,6 +554,7 @@ element paidia-output member snapshot	field OutputSnapshot
 element paidia-output member unstyled	field boolean
 element paidia-output part action	
 element paidia-output part actions	
+element paidia-output part button	
 element paidia-output part degraded	
 element paidia-output part goal	
 element paidia-output part graph-save	
@@ -595,6 +601,7 @@ element paidia-output part status
 element paidia-output part stop	
 element paidia-output part stop-label	
 element paidia-output part table-pages	
+element paidia-output part table-sort	
 element paidia-output part tag	
 element paidia-output part tag-detail	
 element paidia-output part title	
@@ -835,8 +842,11 @@ element paidia-playground part ask-end
 element paidia-playground part ask-line	
 element paidia-playground part ask-note	
 element paidia-playground part ask-prompt	
+element paidia-playground part button	
+element paidia-playground part caption	
 element paidia-playground part check	
 element paidia-playground part check-label	
+element paidia-playground part check-size	
 element paidia-playground part code-actions	
 element paidia-playground part code-actions-label	
 element paidia-playground part copy	
@@ -853,7 +863,10 @@ element paidia-playground part editor-line-numbers
 element paidia-playground part editor-scroller	
 element paidia-playground part editor-tooltip	
 element paidia-playground part editor-view	
+element paidia-playground part example	
 element paidia-playground part examples	
+element paidia-playground part examples-label	
+element paidia-playground part examples-menu	
 element paidia-playground part expand	
 element paidia-playground part expand-label	
 element paidia-playground part file	
@@ -900,6 +913,7 @@ element paidia-playground part outdated
 element paidia-playground part output	
 element paidia-playground part page-controls	
 element paidia-playground part page-width	
+element paidia-playground part pane-toolbar	
 element paidia-playground part placeholder	
 element paidia-playground part prelude-toggle	
 element paidia-playground part redo	
@@ -945,6 +959,7 @@ element paidia-playground part stop
 element paidia-playground part stop-label	
 element paidia-playground part tab	
 element paidia-playground part table-pages	
+element paidia-playground part table-sort	
 element paidia-playground part tabs	
 element paidia-playground part tag	
 element paidia-playground part tag-detail	
@@ -972,6 +987,8 @@ element paidia-playground slot download-icon
 element paidia-playground slot download-label	
 element paidia-playground slot edit-icon	
 element paidia-playground slot edit-label	
+element paidia-playground slot examples-icon	
+element paidia-playground slot examples-label	
 element paidia-playground slot expand-icon	
 element paidia-playground slot expand-label	
 element paidia-playground slot format-icon	
@@ -1140,6 +1157,8 @@ element paidia-tabs member label	field string
 element paidia-tabs member show	method
 element paidia-tabs member sync	field string
 element paidia-tabs member unstyled	field boolean
+element paidia-tabs part button	
+element paidia-tabs part caption	
 element paidia-tabs part root	
 element paidia-tabs part tab	
 element paidia-tabs part tabs	

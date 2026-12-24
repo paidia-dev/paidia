@@ -350,6 +350,10 @@ export interface PlaygroundProps extends HostProps {
   editIcon?: JSX.Element;
   /** Slot `edit-label`. Replaces Edit's label. */
   editLabel?: JSX.Element;
+  /** Slot `examples-icon`. An icon before the examples' label. */
+  examplesIcon?: JSX.Element;
+  /** Slot `examples-label`. Replaces the examples' label. */
+  examplesLabel?: JSX.Element;
   /** Slot `pin-icon`. An icon before Pin's label. */
   pinIcon?: JSX.Element;
   /** Slot `pin-label`. Replaces Pin's label. */
@@ -486,6 +490,8 @@ const playgroundSpec = {
     redoLabel: "redo-label",
     editIcon: "edit-icon",
     editLabel: "edit-label",
+    examplesIcon: "examples-icon",
+    examplesLabel: "examples-label",
     pinIcon: "pin-icon",
     pinLabel: "pin-label",
     formatIcon: "format-icon",

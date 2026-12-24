@@ -269,6 +269,7 @@ name . Messages.sizeB	sizeB: string;
 name . Messages.sizeKB	sizeKB: string;
 name . Messages.sizeMB	sizeMB: string;
 name . Messages.solution	solution: string;
+name . Messages.solutionUsed	solutionUsed: string;
 name . Messages.srError	srError: string;
 name . Messages.srFinished	srFinished: string;
 name . Messages.srHint	srHint: string;

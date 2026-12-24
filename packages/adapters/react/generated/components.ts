@@ -323,6 +323,10 @@ export interface PlaygroundProps extends HostProps {
   editIcon?: ReactNode;
   /** Slot `edit-label`. Replaces Edit's label. */
   editLabel?: ReactNode;
+  /** Slot `examples-icon`. An icon before the examples' label. */
+  examplesIcon?: ReactNode;
+  /** Slot `examples-label`. Replaces the examples' label. */
+  examplesLabel?: ReactNode;
   /** Slot `pin-icon`. An icon before Pin's label. */
   pinIcon?: ReactNode;
   /** Slot `pin-label`. Replaces Pin's label. */
@@ -457,6 +461,8 @@ const playgroundSpec = {
     redoLabel: "redo-label",
     editIcon: "edit-icon",
     editLabel: "edit-label",
+    examplesIcon: "examples-icon",
+    examplesLabel: "examples-label",
     pinIcon: "pin-icon",
     pinLabel: "pin-label",
     formatIcon: "format-icon",
