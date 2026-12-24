@@ -63,7 +63,7 @@ with subtest("a jail starts first: the unit's hardening leaves bubblewrap workin
     for option in ["CapabilityBoundingSet=", "IPAddressDeny=any", "DynamicUser=true", "DelegateSubgroup=supervisor"]:
         assert option in unit, f"the unit lacks {option}"
 
-with subtest("the start refuses a wrong mount list or limits, or jails its unit cannot hold; a narrowed list starts"):
+with subtest("the start refuses a wrong mount list or limits, or a unit that holds no jail; a narrowed list starts"):
     start = f"{REMOTE} {ENGINES} --tickets off --listen 127.0.0.1:0 --origin https://example.org"
     server.succeed("ln -sfn / /run/planted")
     server.succeed("""printf '%s' '{"limits": {"perCleint": 4}}' > /tmp/misspelt.json""")
@@ -84,11 +84,10 @@ with subtest("the start refuses a wrong mount list or limits, or jails its unit 
         status, out = server.execute(f"{start} {args} 2>&1")
         print(f"{args}: exit {status}: {out.strip()}")
         assert status == 1 and says in out and '"event":"start"' not in out, (args, status, out)
-    # Under a unit whose TasksMax= is below 8 jails at the cap of 128 and the supervisor's 64.
-    server.succeed("""printf '%s' '{"limits": {"jails": 8}}' > /tmp/tasks.json""")
-    status, out = server.execute(f"systemd-run --wait --pipe --quiet -p TasksMax=500 {start} --config /tmp/tasks.json 2>&1")
-    print(f"TasksMax=500: exit {status}: {out.strip()}")
-    assert status != 0 and "are more than the service's pids.max (500)" in out and '"event":"start"' not in out, (status, out)
+    # Under a unit whose TasksMax= holds the remote's own 64 and no jail.
+    status, out = server.execute(f"systemd-run --wait --pipe --quiet -p TasksMax=70 {start} 2>&1")
+    print(f"TasksMax=70: exit {status}: {out.strip()}")
+    assert status == 1 and "the service's pids.max (70) holds no jail" in out and '"event":"start"' not in out, (status, out)
     # Where bubblewrap may make no namespace, no session could start: the remote does not either.
     status, out = server.execute(f"systemd-run --wait --pipe --quiet -p Delegate=yes -p DelegateSubgroup=supervisor -p RestrictNamespaces=yes {start} 2>&1")
     print(f"no namespaces: exit {status}: {out.strip()}")
@@ -219,9 +218,8 @@ with subtest("each resource limit ends the session with its word (4507)"):
         assert ended[0]["closed"] == {"code": 4507, "reason": word}, ended
     nothing_left("after the limits")
 
-with subtest("a jail holds the processes its engine states, above the default cap and under the unit's"):
-    # The attack engine states 200, which the unit's caps.pids of 256 lets through (the default cap,
-    # 128, would refuse it): bubblewrap's monitor, outside the jail's PID namespace, is one; the
+with subtest("a jail holds the processes its engine states, above what one gets that states none"):
+    # The attack engine states 200, where a jail gets 128 unasked: bubblewrap's monitor, outside the jail's PID namespace, is one; the
     # namespace holds the other 199, and one more is refused.
     held = results(client, f"{CLIENT} probes {URL} attack {builds['attack']} {common} {SECRET} --only tasks --tasks 199")[0]
     print(f"199 tasks: {held}")

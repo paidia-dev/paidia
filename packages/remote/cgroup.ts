@@ -14,55 +14,39 @@
 import { mkdir, readdir, readFile, rmdir, writeFile } from "node:fs/promises";
 import { totalmem } from "node:os";
 import { basename, dirname, join } from "node:path";
-
-/**
- * The memory this service may use: the smaller of the host's and the
- * `memory.max` of its cgroup or the one above its leaf (`MemoryMax=` of the
- * unit). The default number of jails is this over a default jail's memory, and admission
- * keeps the memory the running jails apply for under that count times the default
- * (./admission.ts). An operator who sets `jails` or `defaults.memoryMiB` higher, or a single
- * jail asking above the whole of it, can take the sum over `MemoryMax`: the kernel then kills
- * by the unit's limit, not the jail's.
- */
-export async function memoryBudget(): Promise<number> {
-  let budget = totalmem();
-  try {
-    const own = await ownCgroup();
-    for (const dir of [own, dirname(own)]) {
-      const max = (await readFile(join(dir, "memory.max"), "utf8").catch(() => "max")).trim();
-      if (max !== "max") budget = Math.min(budget, Number(max));
-    }
-  } catch {
-    // no cgroup v2: the host's memory stands
-  }
-  return budget;
-}
+import type { ServiceBudget } from "./limits.ts";
 
 export const CGROUP_MOUNT = "/sys/fs/cgroup";
+const MiB = 1024 * 1024;
 
 /**
- * The tasks this service may hold: the least `pids.max` of its cgroup (`own`, default this
- * process's) and every one above it up to the mount (`TasksMax=` of the unit and of its slices;
- * the limit is hierarchical), or `Infinity` for none. The jails' processes and threads count
- * there too, so `jails` times `caps.pids` and the supervisor's own must fit (`checkTasks`,
- * ./server.ts): a jail then meets its own limit, which ends it with `processes`, before the
- * service's, which would fail its process unexplained.
+ * What this service may use: the least `memory.max` and `pids.max` of its cgroup (`own`, default this
+ * process's; the one that holds the jails, where the operator named it) and of every one above it up
+ * to the mount, for both limits hold for all below them (`MemoryMax=` and `TasksMax=` of the unit and
+ * of its slices), and at most the machine's memory.
+ * The jails count there too, so admission keeps what they ask for within it (`roomFor`,
+ * ./limits.ts). An operator who sets `totalMemoryMiB` or `totalPids` above it can take the sum over:
+ * the kernel then ends a process by the unit's limit, not the jail's.
  */
-export async function tasksBudget(own?: string, mount = CGROUP_MOUNT): Promise<number> {
-  let budget = Infinity;
+export async function serviceBudget(own?: string, mount = CGROUP_MOUNT): Promise<ServiceBudget> {
+  let [bytes, tasks] = [totalmem(), Infinity];
   try {
     for (
       let dir = own ?? (await ownCgroup(mount));
       dir.startsWith(`${mount}/`);
       dir = dirname(dir)
     ) {
-      const max = (await readFile(join(dir, "pids.max"), "utf8").catch(() => "max")).trim();
-      if (/^\d+$/.test(max)) budget = Math.min(budget, Number(max));
+      const least = async (file: string, sofar: number) => {
+        const max = (await readFile(join(dir, file), "utf8").catch(() => "max")).trim();
+        return /^\d+$/.test(max) ? Math.min(sofar, Number(max)) : sofar;
+      };
+      bytes = await least("memory.max", bytes);
+      tasks = await least("pids.max", tasks);
     }
   } catch {
     // no cgroup v2: no limit of the service's own
   }
-  return budget;
+  return { memoryMiB: bytes / MiB, tasks };
 }
 
 /** The controllers a jail needs. */

@@ -24,8 +24,12 @@ export interface StartEvent {
   maintenance: boolean;
   /** `<id>.<build>` of each engine. */
   engines: string[];
+  /** The limits that decide how many jails run at once (docs/remote.md, "Limits"). */
   jails: number;
   totalMemoryMiB: number;
+  totalPids: number;
+  /** How many jails of each engine run at once if no other does, by its worker that asks for most. */
+  fit: Record<string, number>;
 }
 
 /** A connection was turned away before it was given a place. */

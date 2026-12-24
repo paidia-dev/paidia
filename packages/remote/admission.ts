@@ -8,17 +8,20 @@
  * - A hello is one decision. A client's queued and running hellos count
  *   against its cap, and its hellos in a minute against its rate, so a script
  *   cannot park sockets in the queue.
- * - Jails are limited in all, and by the memory each applies for (its `memoryMiB`):
- *   a hello that would take the running jails over either waits in a bounded queue,
+ * - Jails are limited in all, and by the memory and the tasks each applies for (`Need`):
+ *   a hello that would take the running jails over one of the three waits in a bounded queue,
  *   first in, first out, until `queueSeconds` pass.
  */
 import type { Constants } from "./limits.ts";
+import type { JailLimits } from "./sandbox.ts";
 
 export interface AdmissionLimits {
   /** Jails running at once. */
   jails: number;
   /** The memory they may be promised together. */
   totalMemoryMiB: number;
+  /** The processes and threads they may have together. */
+  totalPids: number;
   /** A client's queued and running hellos. */
   sessionsPerClient: number;
   /** A client's hellos in a minute. */
@@ -27,6 +30,9 @@ export interface AdmissionLimits {
   queuePlaces: number;
   queueSeconds: number;
 }
+
+/** What a jail takes of the budgets that all share: its limits. */
+export type Need = Pick<JailLimits, "memoryMiB" | "pids">;
 
 export type Refusal =
   | { refused: "client-limit" | "rate"; retrySeconds: number }
@@ -48,8 +54,8 @@ export class QueueTimeout extends Error {}
 const MINUTE = 60_000;
 
 interface Waiter {
-  /** The memory this hello's jail is promised, in MiB. */
-  memoryMiB: number;
+  /** What this hello's jail is promised. */
+  need: Need;
   admit: () => void;
   fail: (error: Error) => void;
   changed: () => void;
@@ -58,7 +64,7 @@ interface Waiter {
 export class Admission {
   readonly limits: AdmissionLimits;
   #running = 0;
-  #promisedMiB = 0;
+  #promised: Need = { memoryMiB: 0, pids: 0 };
   readonly #greetings: Pick<Constants, "greetings" | "greetingsPerAddress">;
   readonly #queue: Waiter[] = [];
   readonly #clients = new Map<string, { active: number; hellos: number[] }>();
@@ -73,11 +79,12 @@ export class Admission {
     this.#greetings = greetings;
   }
 
-  /** Whether a jail of `memoryMiB` may start beside the running ones. */
-  #fits(memoryMiB: number): boolean {
+  /** Whether a jail may start beside the running ones. */
+  #fits({ memoryMiB, pids }: Need): boolean {
     return (
       this.#running < this.limits.jails &&
-      this.#promisedMiB + memoryMiB <= this.limits.totalMemoryMiB
+      this.#promised.memoryMiB + memoryMiB <= this.limits.totalMemoryMiB &&
+      this.#promised.pids + pids <= this.limits.totalPids
     );
   }
 
@@ -85,9 +92,9 @@ export class Admission {
     return this.#running;
   }
 
-  /** The memory the running jails are promised, in MiB. */
-  get promisedMiB(): number {
-    return this.#promisedMiB;
+  /** What the running jails are promised together. */
+  get promised(): Need {
+    return { ...this.#promised };
   }
 
   get waiting(): number {
@@ -116,11 +123,14 @@ export class Admission {
   }
 
   /**
-   * Decides one hello from `client`. `memoryMiB` is what its jail will apply for; it counts
-   * against the budget, at most the whole budget (a jail larger than it runs alone).
+   * Decides one hello from `client`. `asked` is what its jail applies for: it counts against each
+   * budget, at most the whole of it (a jail larger than that runs alone).
    */
-  enter(client: string, memoryMiB = 0): Entry | Refusal {
-    const weight = Math.min(memoryMiB, this.limits.totalMemoryMiB);
+  enter(client: string, asked: Need): Entry | Refusal {
+    const need: Need = {
+      memoryMiB: Math.min(asked.memoryMiB, this.limits.totalMemoryMiB),
+      pids: Math.min(asked.pids, this.limits.totalPids),
+    };
     const now = Date.now();
     // Addresses are kept in memory for the rate windows only.
     if (this.#clients.size > 1024)
@@ -137,20 +147,23 @@ export class Admission {
     state.hellos.push(now);
     if (state.active >= this.limits.sessionsPerClient)
       return { refused: "client-limit", retrySeconds: 10 };
-    if (!this.#fits(weight) && this.#queue.length >= this.limits.queuePlaces)
+    // One that would fit waits too behind those that came before it.
+    const waits = this.#queue.length > 0 || !this.#fits(need);
+    if (waits && this.#queue.length >= this.limits.queuePlaces)
       return { refused: "queue-full", retrySeconds: 10 };
     state.active++;
 
     let status: "waiting" | "running" | "done" = "waiting";
     let handler: ((place: number) => void) | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const waiter = { memoryMiB: weight } as Waiter;
+    const waiter = { need } as Waiter;
     const ready = new Promise<void>((resolve, reject) => {
       waiter.admit = () => {
         clearTimeout(timer);
         status = "running";
         this.#running++;
-        this.#promisedMiB += weight;
+        this.#promised.memoryMiB += need.memoryMiB;
+        this.#promised.pids += need.pids;
         resolve();
       };
       waiter.fail = reject;
@@ -162,7 +175,8 @@ export class Admission {
       if (status === "done") return;
       if (status === "running") {
         this.#running--;
-        this.#promisedMiB -= weight;
+        this.#promised.memoryMiB -= need.memoryMiB;
+        this.#promised.pids -= need.pids;
       } else {
         const at = this.#queue.indexOf(waiter);
         if (at >= 0) this.#queue.splice(at, 1);
@@ -175,7 +189,7 @@ export class Admission {
       this.#forgetIdle(client);
       this.#drain();
     };
-    if (this.#queue.length === 0 && this.#fits(weight)) waiter.admit();
+    if (!waits) waiter.admit();
     else {
       this.#queue.push(waiter);
       timer = setTimeout(() => {
@@ -198,7 +212,7 @@ export class Admission {
 
   #drain(): void {
     // First in, first out: a head that does not fit holds the ones behind it.
-    for (let next = this.#queue[0]; next && this.#fits(next.memoryMiB); next = this.#queue[0]) {
+    for (let next = this.#queue[0]; next && this.#fits(next.need); next = this.#queue[0]) {
       this.#queue.shift();
       next.admit();
       for (const w of this.#queue) w.changed();

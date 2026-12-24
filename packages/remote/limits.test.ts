@@ -3,24 +3,19 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { CLOSE_WORDS } from "../protocol/remote.ts";
-import {
-  checkTasks,
-  jailsWithin,
-  type LimitSettings,
-  limitsWith,
-  type RemoteLimits,
-} from "./limits.ts";
+import { fitting, type LimitSettings, limitsWith, type RemoteLimits, roomFor } from "./limits.ts";
 import type { JailLimits, Limit } from "./sandbox.ts";
 
 describe("the limits in force", () => {
+  const room = { jails: 4, totalMemoryMiB: 7936, totalPids: 8128 };
+
   it("are the built-in ones, with what is set over them, a jail's field by field", () => {
-    const room = ({ defaults }: { defaults: JailLimits }) => Math.floor(8192 / defaults.memoryMiB);
-    expect(limitsWith({}, room)).toMatchObject({ jails: 16, totalMemoryMiB: 8192 });
+    expect(limitsWith({}, room)).toMatchObject(room);
     const set = limitsWith(
-      { defaults: { memoryMiB: 1024 }, caps: { memoryMiB: 2048 }, queueSeconds: 5 },
+      { jails: 8, defaults: { memoryMiB: 1024 }, caps: { memoryMiB: 2048 }, queueSeconds: 5 },
       room,
     );
-    expect(set).toMatchObject({ jails: 8, totalMemoryMiB: 8192, queueSeconds: 5, queuePlaces: 16 });
+    expect(set).toMatchObject({ jails: 8, totalMemoryMiB: 7936, queueSeconds: 5, queuePlaces: 16 });
     expect(set.defaults).toMatchObject({ memoryMiB: 1024, wallSeconds: 1800, diskMiB: 64 });
     expect(set.caps).toMatchObject({ memoryMiB: 2048, wallSeconds: 7200, diskMiB: 1024 });
   });
@@ -33,16 +28,28 @@ describe("the limits in force", () => {
   });
 });
 
-describe("the tasks", () => {
-  it("of every jail at its cap and the supervisor's are refused above the service's pids.max", () => {
-    const caps = limitsWith({}, () => 1).caps;
-    // 63 jails of 128 tasks and the supervisor's 64 are 8128: TasksMax=8192 holds them.
-    expect(jailsWithin(128, 8192)).toBe(63);
-    expect(() => checkTasks({ caps, jails: 63 }, 8192)).not.toThrow();
-    expect(() => checkTasks({ caps, jails: 64 }, 8192)).toThrow(
-      "limits.jails (64) times limits.caps.pids (128), and the supervisor's 64, are more than the service's pids.max (8192)",
-    );
-    expect(() => checkTasks({ caps, jails: 1000 }, Infinity)).not.toThrow();
+describe("the room for jails", () => {
+  it("is what the service may use, less the remote's own, and at most two for a processor", () => {
+    // Two processors, 8 GB and TasksMax=8192.
+    const room = roomFor({ memoryMiB: 8192, tasks: 8192 }, 2);
+    expect(room).toEqual({ jails: 4, totalMemoryMiB: 7936, totalPids: 8128 });
+    const limits = limitsWith({}, room);
+    expect(fitting(limits, {})).toBe(4);
+    expect(fitting(limits, { memoryMiB: 2048 })).toBe(3);
+    // With three quarters of the memory, as the NixOS module gives the unit: two.
+    const quarters = limitsWith({}, roomFor({ memoryMiB: 6144, tasks: 8192 }, 2));
+    expect(quarters.totalMemoryMiB).toBe(5888);
+    expect(fitting(quarters, { memoryMiB: 2048 })).toBe(2);
+    // More than there is of memory runs alone; more processes than may be is refused.
+    expect(fitting(limitsWith({ totalMemoryMiB: 1024 }, room), { memoryMiB: 2048 })).toBe(1);
+    expect(fitting(limitsWith({ totalPids: 1024 }, room), { pids: 512 })).toBe(2);
+    expect(fitting(limits, { pids: 513 })).toBe(0);
+    expect(fitting(limitsWith({ totalPids: 400 }, room), { pids: 512 })).toBe(0);
+  });
+
+  it("fails the start where the service holds no jail, naming its limit", () => {
+    expect(() => roomFor({ memoryMiB: 8192, tasks: 70 }, 2)).toThrow(/pids\.max \(70\).*TasksMax=/);
+    expect(() => roomFor({ memoryMiB: 200, tasks: 8192 }, 2)).toThrow(/200 MiB.*MemoryMax=/);
   });
 });
 

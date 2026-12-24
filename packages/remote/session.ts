@@ -10,7 +10,6 @@ import type { IncomingMessage } from "node:http";
 import type { BlockList } from "node:net";
 import type { RawData, WebSocket } from "ws";
 import {
-  applyLimit,
   type CloseWord,
   CloseCodes,
   closeReason,
@@ -28,7 +27,7 @@ import {
 import { type Admission, type Entry, QueueTimeout } from "./admission.ts";
 import { clientAddress, clientKey, isLoopbackAddress } from "./address.ts";
 import type { Engine } from "./engines.ts";
-import type { Constants, RemoteLimits } from "./limits.ts";
+import { type Constants, jailLimits, mostPids, type RemoteLimits } from "./limits.ts";
 import { type Log, type RefusedEvent, type Refusals, seconds } from "./log.ts";
 import type { Jail, JailExit, JailLimits, Limit, Sandbox } from "./sandbox.ts";
 import type { Tickets } from "./server.ts";
@@ -266,34 +265,12 @@ export class Session implements SessionHandle {
     this.#engine = engine;
     this.#worker = worker;
 
-    // Each limit is `max(floor, min(page, engine, cap))`; the engine's value is what it
-    // asked for, or the default (D93). Admission counts the memory a jail applies.
     const asked = spec.limits ?? {};
     // An engine that needs more processes than the operator allows would fail in its jail.
-    if (asked.pids !== undefined && asked.pids > limits.caps.pids)
+    if ((asked.pids ?? 0) > mostPids(limits))
       return this.#refuse(CloseCodes.limit, "processes", undefined, asks);
-    const page: Partial<JailLimits> = hello.value.limits ?? {};
-    const ask = <K extends keyof JailLimits>(key: K, requested: number | undefined) =>
-      applyLimit({
-        floor: limits.floors[key],
-        page: page[key],
-        engine: requested ?? limits.defaults[key],
-        cap: limits.caps[key],
-      });
-    const jailLimits: JailLimits = {
-      memoryMiB: ask("memoryMiB", asked.memoryMiB),
-      cpuSeconds: ask("cpuSeconds", asked.cpuSeconds),
-      wallSeconds: ask("wallSeconds", asked.wallSeconds),
-      idleSeconds: ask("idleSeconds", asked.idleSeconds),
-      busySeconds: ask("busySeconds", asked.busySeconds),
-      pids: ask("pids", asked.pids),
-      diskMiB: ask("diskMiB", asked.diskMiB),
-    };
-
-    const entry = admission.enter(
-      subject === undefined ? this.#client : `sub:${subject}`,
-      jailLimits.memoryMiB,
-    );
+    const jailed = jailLimits(limits, asked, hello.value.limits);
+    const entry = admission.enter(subject === undefined ? this.#client : `sub:${subject}`, jailed);
     if ("refused" in entry)
       return this.#refuse(
         entry.refused === "queue-full" ? CloseCodes.full : CloseCodes.clientLimit,
@@ -330,7 +307,7 @@ export class Session implements SessionHandle {
         closure: spec.closure,
         engine: engine.dir,
       },
-      jailLimits,
+      jailed,
     );
     this.#spawned = spawned;
     let jail: Jail;
@@ -344,7 +321,7 @@ export class Session implements SessionHandle {
     if (this.#isClosed()) return;
     this.#jail = jail;
     this.#attach(jail);
-    this.#watch(jail, jailLimits);
+    this.#watch(jail, jailed);
     const welcome: Welcome = {
       paidia: this.version,
       session: randomBytes(16).toString("hex"),
@@ -353,12 +330,12 @@ export class Session implements SessionHandle {
       limits: {
         upBytes: constants.upBytes,
         downBytes: constants.downBytes,
-        wallSeconds: jailLimits.wallSeconds,
-        idleSeconds: jailLimits.idleSeconds,
+        wallSeconds: jailed.wallSeconds,
+        idleSeconds: jailed.idleSeconds,
         resumeSeconds: 0,
         // What applies to the jail: version 2 says it, unless the sandbox enforces none of it.
         ...(this.version >= REMOTE_PROTOCOL_2 && !sandbox.unsafe
-          ? { memoryMiB: jailLimits.memoryMiB, cpuSeconds: jailLimits.cpuSeconds }
+          ? { memoryMiB: jailed.memoryMiB, cpuSeconds: jailed.cpuSeconds }
           : {}),
       },
       features: [],
@@ -366,9 +343,9 @@ export class Session implements SessionHandle {
     };
     this.#state = "open";
     this.#send(JSON.stringify(welcome));
-    this.#idleMs = jailLimits.idleSeconds * 1000;
+    this.#idleMs = jailed.idleSeconds * 1000;
     this.#touch();
-    this.#timers.push(setTimeout(() => this.#limit("time"), jailLimits.wallSeconds * 1000));
+    this.#timers.push(setTimeout(() => this.#limit("time"), jailed.wallSeconds * 1000));
   }
 
   /** Checks a hello's ticket: signed with the secret, or with the one before it. */

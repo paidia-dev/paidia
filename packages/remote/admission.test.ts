@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Admission, type AdmissionLimits, type Entry, QueueTimeout } from "./admission.ts";
+import {
+  Admission,
+  type AdmissionLimits,
+  type Entry,
+  type Need,
+  QueueTimeout,
+} from "./admission.ts";
 
 const limits = (over: Partial<AdmissionLimits> = {}): AdmissionLimits => ({
   jails: 2,
   totalMemoryMiB: 1024,
+  totalPids: 256,
   sessionsPerClient: 3,
   startsPerMinute: 5,
   queuePlaces: 2,
@@ -15,8 +22,9 @@ const limits = (over: Partial<AdmissionLimits> = {}): AdmissionLimits => ({
 const admission = (over: Partial<AdmissionLimits> = {}) =>
   new Admission(limits(over), { greetings: 3, greetingsPerAddress: 2 });
 
-const entry = (a: Admission, client: string): Entry => {
-  const e = a.enter(client);
+const small: Need = { memoryMiB: 1, pids: 1 };
+const entry = (a: Admission, client: string, need = small): Entry => {
+  const e = a.enter(client, need);
   if ("refused" in e) throw new Error(`refused: ${e.refused}`);
   return e;
 };
@@ -38,29 +46,36 @@ describe("pre-auth sockets", () => {
   });
 });
 
-describe("the memory budget", () => {
-  it("counts each jail's applied memory: a jail of two defaults takes two slots, first in first out", async () => {
-    const a = admission({ jails: 4, queuePlaces: 4 });
-    const take = (client: string, memoryMiB: number) => {
-      const e = a.enter(client, memoryMiB);
-      if ("refused" in e) throw new Error(`refused: ${e.refused}`);
-      return e;
-    };
-    const big = take("a", 1024);
-    await big.ready;
-    const small = take("b", 512);
-    const other = take("c", 512);
-    expect([small.place(), other.place()]).toEqual([1, 2]);
-    big.release();
-    await small.ready;
-    await other.ready;
-    expect(a.running).toBe(2);
-    // Larger than the budget: it runs alone, not forever in the queue.
-    small.release();
-    other.release();
-    const huge = take("d", 4096);
-    await huge.ready;
-    expect(take("e", 512).place()).toBe(1);
+describe("the budgets", () => {
+  it.each(["memoryMiB", "pids"] as const)(
+    "count what each jail applies for, %s: one that takes all of it leaves none, first in first out",
+    async (which) => {
+      const a = admission({ jails: 4, queuePlaces: 3 });
+      const all = { memoryMiB: 1024, pids: 256 }[which];
+      const take = (client: string, share: number) =>
+        entry(a, client, { ...small, [which]: all * share });
+      const big = take("a", 1);
+      await big.ready;
+      const [half, other] = [take("b", 0.5), take("c", 0.5)];
+      expect([half.place(), other.place()]).toEqual([1, 2]);
+      big.release();
+      await half.ready;
+      await other.ready;
+      expect(a.promised[which]).toBe(all);
+      half.release();
+      other.release();
+      // Larger than the budget: it runs alone, not forever in the queue.
+      const huge = take("d", 4);
+      await huge.ready;
+      expect(take("e", 0.5).place()).toBe(1);
+    },
+  );
+
+  it("let one that would fit wait behind one that does not, and refuse it where the queue is full", () => {
+    const a = admission({ jails: 4, queuePlaces: 1 });
+    entry(a, "a", { memoryMiB: 600, pids: 1 });
+    expect(entry(a, "b", { memoryMiB: 600, pids: 1 }).place()).toBe(1);
+    expect(a.enter("c", small)).toMatchObject({ refused: "queue-full" });
   });
 });
 
@@ -88,7 +103,7 @@ describe("hellos", () => {
     const a = admission({ jails: 1, queuePlaces: 1 });
     entry(a, "a");
     entry(a, "b");
-    expect(a.enter("c")).toMatchObject({ refused: "queue-full" });
+    expect(a.enter("c", small)).toMatchObject({ refused: "queue-full" });
   });
 
   it("fail with a timeout after queueSeconds and leave the queue", async () => {
@@ -105,19 +120,19 @@ describe("hellos", () => {
     const a = admission({ jails: 1, sessionsPerClient: 2, queuePlaces: 10 });
     entry(a, "a");
     entry(a, "a");
-    expect(a.enter("a")).toMatchObject({ refused: "client-limit" });
-    expect(a.enter("b")).not.toHaveProperty("refused");
+    expect(a.enter("a", small)).toMatchObject({ refused: "client-limit" });
+    expect(a.enter("b", small)).not.toHaveProperty("refused");
   });
 
   it("are limited in a minute per client, with a retry time, and the window slides", () => {
     const a = admission({ jails: 100, sessionsPerClient: 100, startsPerMinute: 2 });
     entry(a, "a").release();
     entry(a, "a").release();
-    const refused = a.enter("a");
+    const refused = a.enter("a", small);
     expect(refused).toMatchObject({ refused: "rate" });
     expect("retrySeconds" in refused && refused.retrySeconds).toBeCloseTo(60, 0);
     vi.advanceTimersByTime(60_001);
-    expect(a.enter("a")).not.toHaveProperty("refused");
+    expect(a.enter("a", small)).not.toHaveProperty("refused");
   });
 
   it("free a slot once, however often released", async () => {

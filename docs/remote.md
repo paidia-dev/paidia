@@ -146,7 +146,7 @@ another `settings.listen`. The options beside `settings` are the unit's:
 | Option | Default | What it is |
 |---|---|---|
 | `memoryMax` | 75 % of the machine, divided by the number of instances | `MemoryMax=`, for all its jails together |
-| `tasksMax` | 8192, or what `limits.jails` jails at `limits.caps.pids` and the supervisor's 64 need | `TasksMax=`; one that is too small for `limits.jails` fails the evaluation |
+| `tasksMax` | 8192, or what `limits.jails` jails at `limits.defaults.pids` and the remote's 64 need | `TasksMax=`, for all its jails together |
 | `cpuWeight` | 50 | `CPUWeight=`, against the machine's other services (100) |
 | `allowFrom` | `localhost` | `IPAddressAllow=`: the proxy's address; everything else is denied |
 | `nginx.virtualHost`, `nginx.path` | none, `/remote/` | adds the proxy location below |
@@ -183,9 +183,11 @@ built from `packages/remote/jail/seccomp-gen.c` with libseccomp), and the Landlo
 landlock-exec`); `packages.remote` brings the three, and without one it does not start. Run it as an
 unprivileged user whose cgroup it may divide: under systemd, a unit with `Delegate=memory pids cpu`,
 `DelegateSubgroup=supervisor`, `KillMode=mixed` (else a stop signals the jails too, and their readers
-are not told), `TimeoutStopSec=` above `stopSeconds`, and no hardening that blocks
-namespaces (the list in `modules/_remote/service.nix`). With `Type=notify` and `NotifyAccess=all` the
-unit is up once the remote listens; it sends the word with `systemd-notify`. The
+are not told), `TimeoutStopSec=` above `stopSeconds`, `MemoryMax=` and `TasksMax=` (what they leave
+beside the remote is what the jails may be promised; without `MemoryMax=` that is the whole machine's
+memory), and no hardening that blocks namespaces (the list in `modules/_remote/service.nix`). With
+`Type=notify` and `NotifyAccess=all` the unit is up once the remote listens; it sends the word with
+`systemd-notify`. The
 directories in `engines` may be anywhere; the closures that their engines list must be in the
 machine's store. The command works out which cgroup is its
 own, moves itself into a `supervisor` leaf, and makes `jail-<id>` siblings for the jails; before its
@@ -317,8 +319,9 @@ If the old secret leaked, leave it out in step 2: who still has an old ticket is
 
 | Limit | Default | What it is |
 |---|---|---|
-| `jails` | twice the CPUs, or fewer where the memory or the tasks of the service hold fewer | How many jails run at once. |
-| `totalMemoryMiB` | `jails` times `defaults.memoryMiB` | The memory that the running jails may be promised together. A jail that asks for more than all of it runs alone. |
+| `jails` | twice the CPUs | How many jails run at once, where their memory and their processes leave room. |
+| `totalMemoryMiB` | the memory of the service (`MemoryMax=`, or the machine's), less 256 for the remote | The memory that the running jails may be promised together. A jail that asks for more than all of it runs alone. |
+| `totalPids` | the tasks of the service (`TasksMax=`), less 64 for the remote | The processes and threads that the running jails may have together, each jail counted by its limit. |
 | `sessionsPerClient` | 8 | How many sessions one reader has, running and waiting. A reader is a ticket's `sub`, else an address (an IPv6 /64). |
 | `startsPerMinute` | 30 | How many sessions one reader starts in a minute. |
 | `queuePlaces` | 16 | How many sessions wait for a jail when all are taken. 0: none waits. |
@@ -339,7 +342,7 @@ One jail has these, each under three keys: `defaults` is what an engine gets tha
 | `wallSeconds` | 1800 | 7200 | How long the session lasts. |
 | `idleSeconds` | 600 | 3600 | How long it lasts with no message either way. |
 | `busySeconds` | 60 | 600 | How long it may use more than half a CPU and send nothing. Where the machine is short of CPUs: how much CPU time, while it always wants more. |
-| `pids` | 128 | 128 | The processes and threads. An engine that states a need above the cap is refused, not cut. |
+| `pids` | 128 | 512 | The processes and threads. An engine that states a need above the cap is refused, not cut. |
 | `diskMiB` | 64 | 1024 | The size of `/work`, and of the largest file. What is written there counts as memory. |
 
 <!-- jail-limits:end -->
@@ -364,13 +367,16 @@ address has 8 connections with none, all addresses together 256.
 and never below the floor: each is `max(floor, min(page, engine, cap))`. The welcome says what
 applies. A floor above its cap stops the start, naming both.
 
-**What runs at once.** `jails` is by default the lesser of twice the CPUs and the memory over
-`defaults.memoryMiB`, never more than the service's `MemoryMax=` allows or its `TasksMax=` holds at
-`caps.pids` each. The running jails may be promised `totalMemoryMiB` together: a jail that asks for
-two defaults takes two places, and a session that would not fit waits in line, in order. If you set
-`jails`, `defaults.memoryMiB` or `totalMemoryMiB` higher than `MemoryMax=` holds, the unit's limit
-and not the jail's ends a process, with no word for the page. A `jails` whose tasks are more than
-`TasksMax=` stops the start, naming both.
+**What runs at once** is three budgets: the number of the jails (`jails`), their memory
+(`totalMemoryMiB`) and their processes (`totalPids`). Each jail counts by its limits, which are what
+its engine asks for, so an engine of 2 GiB takes four times the room of one that asks for nothing. A
+session for which one of the three has no room waits in line, in order. By default the memory and the
+processes are those of the service (the least `MemoryMax=` and `TasksMax=` of its unit and its
+slices; with `--cgroup`, of that cgroup and those above it), less 256 MiB and 64 tasks for the
+remote itself. The `start` line of the log has the three, and under `fit` how many jails of each
+engine run at once if no other does; a service with no room for one jail does not start. If you set
+`totalMemoryMiB` or `totalPids` above what the unit has, the unit's limit and not the jail's ends a
+process, with no word for the page.
 
 **One role on the remote.** A page may place only some roles of a package here (`roles: ["lsp"]`,
 `docs/sandbox.md`): the remote sees one hello per worker, as always. A worker for the language
@@ -463,14 +469,14 @@ that the supervisor owns (the jail cannot write it).
 One JSON object a line, on stderr (the journal, under systemd). Each has `event` and `time`:
 
 ```json
-{"event":"start","time":"2026-12-23T09:00:00.000Z","version":"1.0.0","listen":"ws://127.0.0.1:8081/","publicUrl":"wss://example.org/remote/","jail":"bubblewrap","tickets":"required","maintenance":false,"engines":["echo.5f0c…"],"jails":8,"totalMemoryMiB":4096}
+{"event":"start","time":"2026-12-23T09:00:00.000Z","version":"1.0.0","listen":"ws://127.0.0.1:8081/","publicUrl":"wss://example.org/remote/","jail":"bubblewrap","tickets":"required","maintenance":false,"engines":["echo.5f0c…"],"jails":8,"totalMemoryMiB":5888,"totalPids":8128,"fit":{"echo.5f0c…":8}}
 {"event":"refused","time":"…","code":4401,"reason":"ticket","ticket":"expired","package":"echo","build":"5f0c…","worker":"server"}
 {"event":"session","time":"…","package":"echo","build":"5f0c…","worker":"server","waitSeconds":0,"wallSeconds":41.2,"cpuSeconds":0.9,"memoryMiB":58,"upBytes":912,"downBytes":20480,"code":1000,"reason":"","stderrBytes":0}
 ```
 
 | `event` | When | What it holds |
 |---|---|---|
-| `start` | the remote listens | its version, addresses, jail, `tickets`, engines and size |
+| `start` | the remote listens | its version, addresses, jail, `tickets`, engines, and how many jails run at once (`fit`: of each engine) |
 | `refused` | a connection got no place | the close `code` and `reason` the page was told; for a wrong origin the `origin`; for a ticket what was wrong with it (`missing`, `malformed`, `signature`, `expired`, `audience`); `error` where the remote's own program failed over the hello (`start`). At most 20 lines a minute for each reason: `unlogged` counts the others |
 | `session` | a session ended, also one that never got its jail | the engine, how long it waited and ran, what it used, and how it ended; `error` if its jail could not be started: why, for the page is told `start` alone |
 | `warning` | something to look into | `message`: an engine whose every session is refused, or that asks for a limit this remote does not know; what a directory of engines holds beside them; a kernel without Landlock |
@@ -496,7 +502,7 @@ program that fails says why.
 `paidia-remote` also talks to a remote that runs, over its **control socket** (`controlSocket`):
 
 ```sh
-run0 paidia-remote status                 # serving: 3 running, 0 waiting; 1536 of 4096 MiB promised
+run0 paidia-remote status                 # serving: 3 running, 0 waiting; 1536 of 5888 MiB and 384 of 8128 processes promised
 run0 paidia-remote status --json          # the same and more, for a program
 run0 paidia-remote maintenance on         # new sessions are refused, those that run finish
 run0 paidia-remote drain --wait-seconds 600 && run0 systemctl stop paidia-remote-main
@@ -527,7 +533,7 @@ usage: paidia-remote status [options]
 Says what a running remote does.
 
 `--json` prints one object: `version`, `started`, `maintenance`, `sessions` (the connections open),
-`running` and `waiting`, `promisedMemoryMiB`, `limits` (those in force) and `refused`, the refusals
+`running` and `waiting`, `promisedMemoryMiB` and `promisedPids`, `limits` (those in force) and `refused`, the refusals
 since the start by the word the page was told. A later release may add a key.
 
 | Option | What it does |

@@ -248,12 +248,12 @@ async function socketOf(named: string | undefined): Promise<string> {
 
 const countOf = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`;
 
-/** One line for a person: `serving: 3 running, 1 waiting; 1536 of 4096 MiB promised; …`. */
+/** One line for a person: `serving: 3 running, 1 waiting; 1536 of 5888 MiB and 384 of 8128 processes promised; …`. */
 export function describeStatus(status: RemoteStatus): string {
   const refused = Object.entries(status.refused).map(([word, n]) => `${word} ${n}`);
   return [
     `${status.maintenance ? "maintenance, new sessions are refused" : "serving"}: ${status.running} running, ${status.waiting} waiting`,
-    `${status.promisedMemoryMiB} of ${status.limits.totalMemoryMiB} MiB promised`,
+    `${status.promisedMemoryMiB} of ${status.limits.totalMemoryMiB} MiB and ${status.promisedPids} of ${status.limits.totalPids} processes promised`,
     ...(refused.length > 0 ? [`refused since ${status.started}: ${refused.join(", ")}`] : []),
   ].join("; ");
 }
@@ -263,7 +263,7 @@ const STATUS = command({
   summary: "Says what a running remote does.",
   args: [],
   details:
-    "`--json` prints one object: `version`, `started`, `maintenance`, `sessions` (the connections open),\n`running` and `waiting`, `promisedMemoryMiB`, `limits` (those in force) and `refused`, the refusals\nsince the start by the word the page was told. A later release may add a key.",
+    "`--json` prints one object: `version`, `started`, `maintenance`, `sessions` (the connections open),\n`running` and `waiting`, `promisedMemoryMiB` and `promisedPids`, `limits` (those in force) and `refused`, the refusals\nsince the start by the word the page was told. A later release may add a key.",
   options: {
     json: { type: "boolean", description: "Print it as JSON, for a program." },
     ...SOCKET,

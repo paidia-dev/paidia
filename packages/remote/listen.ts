@@ -121,7 +121,7 @@ export async function listenWith(
       ? options.fallback
       : await siteHandler(site, () => port, signing && (() => ticket()));
   const origins = [...options.origins];
-  const remote = await serveWith(
+  const { remote, fit } = await serveWith(
     { ...remoteOptions, path, origins, sandbox, tickets, publicUrl: reachedAt },
     constants,
   );
@@ -190,6 +190,8 @@ export async function listenWith(
     engines: remote.engines(),
     jails: limits.jails,
     totalMemoryMiB: limits.totalMemoryMiB,
+    totalPids: limits.totalPids,
+    fit,
   });
   return {
     remote,

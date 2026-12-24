@@ -26,20 +26,22 @@ import {
 } from "../protocol/index.ts";
 import { Admission } from "./admission.ts";
 import { isLoopbackHost, trustedList } from "./address.ts";
-import { memoryBudget, tasksBudget } from "./cgroup.ts";
+import { serviceBudget } from "./cgroup.ts";
 import { loadEngines } from "./engines.ts";
 import {
   CONSTANTS,
   type Constants,
-  checkTasks,
+  fitting,
   floorFaults,
   JAIL_LIMITS,
-  jailsWithin,
+  jailLimits,
   type LimitSettings,
   limitsWith,
+  mostPids,
   type RemoteLimits,
+  roomFor,
 } from "./limits.ts";
-import { type LogEvent, logTo, Refusals } from "./log.ts";
+import { type LogEvent, logTo, Refusals, type StartEvent } from "./log.ts";
 import type { Sandbox } from "./sandbox.ts";
 import { headerOf, Session, type SessionContext, type SessionHandle } from "./session.ts";
 import { originFaults, readSettings, TICKETS_UNSAID } from "./settings.ts";
@@ -125,6 +127,8 @@ export interface RemoteStatus {
   waiting: number;
   /** The memory the running jails are promised together. */
   promisedMemoryMiB: number;
+  /** The processes and threads they may have together. */
+  promisedPids: number;
   /** The limits in force. */
   limits: RemoteLimits;
   /** The refusals since the start, by the word the page was told. */
@@ -153,8 +157,6 @@ export interface Remote {
   /** Ends every session at once and stops. */
   close(): Promise<void>;
 }
-
-const MiB = 1024 * 1024;
 
 const abort = (socket: Duplex, status: string) => {
   socket.write(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
@@ -194,13 +196,17 @@ function checkOptions({ origins, sandbox, tickets, publicUrl, ...options }: Remo
 }
 
 /** A remote over directories of engines, for a server of your own; `listen()` brings the server. */
-export const serveEngines = (options: RemoteOptions): Promise<Remote> => serveWith(options, {});
+export const serveEngines = async (options: RemoteOptions): Promise<Remote> =>
+  (await serveWith(options, {})).remote;
 
 /**
  * `serveEngines`, with some of the constants another number: for this package's tests. What can fail
  * comes before the first session, in this order: the settings, the engines, the limits, a jail.
  */
-export async function serveWith(options: RemoteOptions, over: Partial<Constants>): Promise<Remote> {
+export async function serveWith(
+  options: RemoteOptions,
+  over: Partial<Constants>,
+): Promise<{ remote: Remote; fit: StartEvent["fit"] }> {
   checkOptions(options);
   const constants = { ...CONSTANTS, ...over };
   const { sandbox, tickets } = options;
@@ -214,30 +220,39 @@ export async function serveWith(options: RemoteOptions, over: Partial<Constants>
     warn,
   });
   // A sandbox that contains nothing limits no jail's tasks.
-  const tasks = sandbox.unsafe ? Infinity : await tasksBudget();
-  const memory = await memoryBudget();
-  // Jails are admitted so that their default memory, and their tasks at the cap, fit the service's.
-  const limits = limitsWith(read, ({ defaults, caps }) =>
-    Math.min(
-      2 * availableParallelism(),
-      Math.floor(memory / (defaults.memoryMiB * MiB)),
-      jailsWithin(caps.pids, tasks),
-    ),
-  );
-  checkTasks(limits, tasks);
-  for (const [name, engine] of engines)
-    for (const [worker, entry] of Object.entries(engine.spec.workers)) {
-      if ((entry.limits?.pids ?? 0) > limits.caps.pids)
-        warn(
-          `engine ${name}: worker ${worker} needs ${entry.limits?.pids} processes, above limits.caps.pids (${limits.caps.pids}): its sessions are refused (4507 processes)`,
+  const service = sandbox.unsafe
+    ? { ...(await serviceBudget()), tasks: Infinity }
+    : ((await sandbox.budget?.()) ?? (await serviceBudget()));
+  const limits = limitsWith(read, roomFor(service, availableParallelism()));
+  const fit: Record<string, number> = {};
+  for (const [name, engine] of engines) {
+    const workers = Object.entries(engine.spec.workers);
+    fit[name] = Math.min(
+      limits.jails,
+      ...workers.map(([, entry]) => fitting(limits, entry.limits ?? {})),
+    );
+    for (const [worker, { limits: asked = {} }] of workers) {
+      const says = (what: string) => warn(`engine ${name}: worker ${worker} ${what}`);
+      if ((asked.pids ?? 0) > mostPids(limits)) {
+        const [key, most] =
+          limits.caps.pids > limits.totalPids
+            ? ["totalPids", limits.totalPids]
+            : ["caps.pids", limits.caps.pids];
+        says(
+          `needs ${asked.pids} processes, above limits.${key} (${most}): its sessions are refused (4507 processes)`,
+        );
+      }
+      const { memoryMiB } = jailLimits(limits, asked);
+      if (memoryMiB > limits.totalMemoryMiB)
+        says(
+          `gets ${memoryMiB} MiB, above limits.totalMemoryMiB (${limits.totalMemoryMiB}): it runs alone, and the service's limit may end it before its own`,
         );
       // An engine may be newer than this remote, so the key is no fault; an old or misspelt one must show.
-      for (const key of Object.keys(entry.limits ?? {}))
+      for (const key of Object.keys(asked))
         if (!Object.hasOwn(JAIL_LIMITS, key))
-          warn(
-            `engine ${name}: worker ${worker} asks for limits.${key}, which this remote does not know: it has no effect`,
-          );
+          says(`asks for limits.${key}, which this remote does not know: it has no effect`);
     }
+  }
   await sandbox.prepare?.(warn);
   const trusted = options.trustedProxies ? trustedList(options.trustedProxies) : undefined;
   const source = options.source === false ? undefined : (options.source ?? SOURCE);
@@ -275,7 +290,7 @@ export async function serveWith(options: RemoteOptions, over: Partial<Constants>
     maintenance: () => maintenance,
   };
 
-  return {
+  const remote: Remote = {
     handleUpgrade(request, socket, head) {
       if (requestPath(request.url) !== path) return false;
       // The subprotocol is the version: a client that does not offer it fails the handshake.
@@ -324,7 +339,8 @@ export async function serveWith(options: RemoteOptions, over: Partial<Constants>
       sessions: open.size,
       running: admission.running,
       waiting: admission.waiting,
-      promisedMemoryMiB: admission.promisedMiB,
+      promisedMemoryMiB: admission.promised.memoryMiB,
+      promisedPids: admission.promised.pids,
       limits: structuredClone(limits),
       refused: { ...refusals.counts },
     }),
@@ -345,6 +361,7 @@ export async function serveWith(options: RemoteOptions, over: Partial<Constants>
       wss.close();
     },
   };
+  return { remote, fit };
 }
 
 /** How long a peer may take to answer a close, or to end the connection once it asked for one. */

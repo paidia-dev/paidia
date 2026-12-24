@@ -13,6 +13,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Readable, Writable } from "node:stream";
+import type { ServiceBudget } from "./limits.ts";
 
 /** What a jail may use; the sandbox enforces what it can. */
 export interface JailLimits {
@@ -78,6 +79,11 @@ export interface Sandbox {
    * know goes to `warn`. Throws, saying why, when the sandbox cannot run.
    */
   prepare?(warn: (message: string) => void): Promise<void>;
+  /**
+   * What its jails may use together, where it puts them somewhere with limits of its own
+   * (bubblewrap: the cgroup that holds them). Without it, what the remote's own service may.
+   */
+  budget?(): Promise<ServiceBudget>;
   spawn(spec: JailSpec, limits: JailLimits): Promise<Jail>;
 }
 

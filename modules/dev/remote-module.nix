@@ -30,7 +30,7 @@
         stopSeconds = 60;
         limits = {
           jails = 100;
-          caps.pids = 256;
+          defaults.pids = 256;
         };
       };
       both = system { inherit a b; };
@@ -84,13 +84,6 @@
               b = a;
             } != [ ];
           assert faultsOf { a = lib.recursiveUpdate a { settings.jail = "unsafe-process"; }; } != [ ];
-          assert
-            faultsOf {
-              b = {
-                inherit (b) settings;
-                tasksMax = 500;
-              };
-            } != [ ];
           assert
             faultsOf {
               a = a // {

@@ -202,6 +202,7 @@ describe("a remote that runs", () => {
       jail: "unsafe-process",
       listen: "127.0.0.1:0",
       origins: ["https://example.org"],
+      limits: { jails: 4, totalMemoryMiB: 1024 },
     });
     const { listen, publicUrl } = remote.start;
     expect(remote.out).toEqual([
@@ -228,6 +229,7 @@ describe("a remote that runs", () => {
       jail: "unsafe-process",
       tickets: "required",
       engines: [`toy.${build}`],
+      fit: { [`toy.${build}`]: 2 },
     });
     expect(log[1]).toMatchObject({
       code: 4401,
@@ -255,7 +257,7 @@ describe("a remote that runs", () => {
       origins: ["https://example.org"],
       controlSocket,
       logStderr: true,
-      limits: { jails: 1, queuePlaces: 1 },
+      limits: { jails: 1, queuePlaces: 1, totalMemoryMiB: 512, totalPids: 256 },
     });
     const secret = Buffer.from((remote.out[1] as string).slice("secret ".length), "hex");
     const { listen, publicUrl: audience } = remote.start;
@@ -277,11 +279,12 @@ describe("a remote that runs", () => {
       running: 1,
       waiting: 1,
       promisedMemoryMiB: 512,
+      promisedPids: 128,
       limits: { jails: 1, defaults: { memoryMiB: 512 } },
       refused: { "queue-full": 1 },
     });
     expect((await call("status", ...at)).out).toMatch(
-      /^serving: 1 running, 1 waiting; 512 of 512 MiB promised; refused since .*: queue-full 1$/,
+      /^serving: 1 running, 1 waiting; 512 of 512 MiB and 128 of 256 processes promised; refused since .*: queue-full 1$/,
     );
     expect((await call("maintenance", "on", ...at)).out).toMatch(/^maintenance, new sessions/);
     expect((await call("maintenance", "off", ...at)).out).toMatch(/^serving/);

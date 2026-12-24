@@ -52,11 +52,10 @@ let
 
   unitOf = name: "paidia-remote-${name}";
 
-  # Every jail at its cap of processes and threads, and the supervisor's own (`SUPERVISOR_TASKS`
-  # and the default of `caps.pids` in packages/remote/limits.ts): what `TasksMax=` must hold, so
-  # that a jail meets its own limit first. Known when `limits.jails` is set; else the remote starts
-  # no more jails than `TasksMax=` holds.
-  tasksOf = limits: if limits ? jails then limits.jails * (limits.caps.pids or 128) + 64 else 0;
+  # The tasks of `limits.jails` jails whose engines state no need, and the remote's own (`SUPERVISOR`
+  # and the default of `defaults.pids` in packages/remote/limits.ts). The remote runs no more jails at
+  # once than `TasksMax=` holds, whatever it is.
+  tasksOf = limits: (limits.jails or 0) * (limits.defaults.pids or 128) + 64;
 
   # The settings file, checked by the program that reads it.
   fileOf =
@@ -227,10 +226,9 @@ let
         type = types.nullOr types.ints.positive;
         default = null;
         description = ''
-          `TasksMax=` of the unit: every jail's processes and threads together, and the supervisor's
-          64. `null` is 8192, or more where `limits.jails` times `limits.caps.pids` needs it. A
-          number below what they need fails the evaluation; without `limits.jails` the remote starts
-          no more jails than it holds.
+          `TasksMax=` of the unit: every jail's processes and threads together, and the remote's
+          64. `null` is 8192, or more where `limits.jails` times `limits.defaults.pids` needs it. The
+          remote runs no more jails at once than it holds, each counted by its limit.
         '';
       };
 
@@ -301,7 +299,6 @@ in
         { settings, ... }@instance:
         let
           at = "services.paidia-remote.instances.${name}";
-          tasks = tasksOf (settings.limits or { });
         in
         [
           {
@@ -323,10 +320,6 @@ in
           {
             assertion = instance.nginx == null || instance.ticketSecretFile == null || settings ? publicUrl;
             message = "${at}.settings.publicUrl: tickets need the URL the pages connect to through nginx (`wss://example.org${instance.nginx.path}`).";
-          }
-          {
-            assertion = instance.tasksMax == null || instance.tasksMax >= tasks;
-            message = "${at}.tasksMax (${toString instance.tasksMax}) is below what limits.jails jails at limits.caps.pids and the supervisor need (${toString tasks}).";
           }
         ]
       ) cfg.instances

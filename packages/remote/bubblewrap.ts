@@ -33,7 +33,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { promisify } from "node:util";
-import { JailCgroup, prepareCgroupRoot } from "./cgroup.ts";
+import { JailCgroup, prepareCgroupRoot, serviceBudget } from "./cgroup.ts";
 import type { Jail, JailExit, JailLimits, JailSpec, Limit, Sandbox } from "./sandbox.ts";
 
 const MiB = 1024 * 1024;
@@ -240,6 +240,8 @@ export function bubblewrap(options: BubblewrapOptions): Sandbox {
       warn = notify;
       await tryJail(sandbox, options.landlock);
     },
+    // The limits of the cgroup that was named, and of those above it; else of this process's own.
+    budget: () => serviceBudget(options.cgroupRoot),
     async spawn(spec: JailSpec, limits: JailLimits): Promise<Jail> {
       const landlock = await launcher();
       const id = randomBytes(8).toString("hex");

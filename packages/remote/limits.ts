@@ -19,11 +19,15 @@
  * - `maintenanceRetrySeconds` at most 999999: the close reason's `retry=` holds six digits.
  * - A jail's `pids` from 8 to 2^22 (`JAIL_PIDS`, the engine's request has the same bounds):
  *   bubblewrap's monitor and init and a runtime's own threads come before a worker's first, and
- *   2^22 is the most a cgroup's `pids.max` takes. What the service's `TasksMax=` holds is checked
- *   at start (`checkTasks`): `jails` times `caps.pids`, and the supervisor's own.
+ *   2^22 is the most a cgroup's `pids.max` takes.
+ *
+ * How many jails run is three budgets, each counted by what a jail asks for (./admission.ts): their
+ * number, their memory and their tasks. The last two are by default what the service's own limits
+ * leave beside the supervisor (`roomFor`), so a jail meets its own limit, which the page is told,
+ * before the service's, which would end a process with no word.
  */
 import { own } from "../protocol/freeze.ts";
-import { JAIL_PIDS } from "../protocol/remote.ts";
+import { applyLimit, JAIL_PIDS } from "../protocol/remote.ts";
 import {
   type Infer,
   number,
@@ -53,14 +57,20 @@ interface Row {
 export const LIMITS = {
   jails: {
     schema: integer(1),
-    default: "twice the CPUs, or fewer where the memory or the tasks of the service hold fewer",
-    description: "How many jails run at once.",
+    default: "twice the CPUs",
+    description: "How many jails run at once, where their memory and their processes leave room.",
   },
   totalMemoryMiB: {
     schema: integer(1, 2 ** 33),
-    default: "`jails` times `defaults.memoryMiB`",
+    default: "the memory of the service (`MemoryMax=`, or the machine's), less 256 for the remote",
     description:
       "The memory that the running jails may be promised together. A jail that asks for more than all of it runs alone.",
+  },
+  totalPids: {
+    schema: integer(JAIL_PIDS.minimum, JAIL_PIDS.maximum),
+    default: "the tasks of the service (`TasksMax=`), less 64 for the remote",
+    description:
+      "The processes and threads that the running jails may have together, each jail counted by its limit.",
   },
   sessionsPerClient: {
     schema: integer(1),
@@ -126,8 +136,7 @@ export const JAIL_LIMITS = {
   pids: {
     schema: integer(JAIL_PIDS.minimum, JAIL_PIDS.maximum),
     default: 128,
-    // As the default: every jail may reach its cap, and the service's TasksMax= holds them all.
-    cap: 128,
+    cap: 512,
     description:
       "The processes and threads. An engine that states a need above the cap is refused, not cut.",
   },
@@ -223,30 +232,87 @@ const given = <T extends object>(over: T | undefined): Partial<T> =>
     Object.entries(over ?? {}).filter(([, value]) => value !== undefined),
   ) as Partial<T>;
 
+/** What the service, or the jails of a sandbox, may use in all (`serviceBudget`, ./cgroup.ts; `Sandbox.budget`). */
+export interface ServiceBudget {
+  memoryMiB: number;
+  /** Processes and threads; `Infinity` where nothing limits them. */
+  tasks: number;
+}
+
+/** What the supervisor keeps of it: its own memory, and its threads with the shells that start jails. */
+export const SUPERVISOR: ServiceBudget = { memoryMiB: 256, tasks: 64 };
+
+/** What the machine holds of jails, where no setting says. */
+export type Room = Pick<RemoteLimits, "jails" | "totalMemoryMiB" | "totalPids">;
+
+/** The room for jails on `cpus` processors within what the service may use. Throws where there is none. */
+export function roomFor(service: ServiceBudget, cpus: number): Room {
+  const totalPids = Math.min(service.tasks - SUPERVISOR.tasks, JAIL_PIDS.maximum);
+  const totalMemoryMiB = Math.floor(service.memoryMiB - SUPERVISOR.memoryMiB);
+  if (totalPids < JAIL_PIDS.minimum)
+    throw new Error(
+      `the service's pids.max (${service.tasks}) holds no jail beside the remote's own ${SUPERVISOR.tasks} tasks: raise TasksMax=`,
+    );
+  if (totalMemoryMiB < 1)
+    throw new Error(
+      `the service's memory (${Math.floor(service.memoryMiB)} MiB) holds no jail beside the remote's own ${SUPERVISOR.memoryMiB} MiB: raise MemoryMax=`,
+    );
+  return { jails: 2 * cpus, totalMemoryMiB, totalPids };
+}
+
 /**
  * The limits in force: `settings` over the built-in ones, `defaults`, `caps` and `floors` field by
- * field, on a machine that holds `room` jails of the default memory and tasks.
+ * field, on a machine with `room` for jails.
  */
-export function limitsWith(
-  settings: LimitSettings,
-  room: (jail: { defaults: JailLimits; caps: JailLimits }) => number,
-): RemoteLimits {
-  const defaults = { ...jailDefaults("default"), ...given(settings.defaults) } as JailLimits;
-  const caps = { ...jailDefaults("cap"), ...given(settings.caps) } as JailLimits;
-  const jails = settings.jails ?? Math.max(1, room({ defaults, caps }));
+export function limitsWith(settings: LimitSettings, room: Room): RemoteLimits {
   return {
-    totalMemoryMiB: jails * defaults.memoryMiB,
+    ...room,
     sessionsPerClient: LIMITS.sessionsPerClient.default,
     startsPerMinute: LIMITS.startsPerMinute.default,
     queuePlaces: LIMITS.queuePlaces.default,
     queueSeconds: LIMITS.queueSeconds.default,
     maintenanceRetrySeconds: LIMITS.maintenanceRetrySeconds.default,
     ...given(settings),
-    jails,
-    defaults,
-    caps,
+    defaults: { ...jailDefaults("default"), ...given(settings.defaults) } as JailLimits,
+    caps: { ...jailDefaults("cap"), ...given(settings.caps) } as JailLimits,
     floors: given(settings.floors),
   };
+}
+
+/**
+ * A jail's limits: each is `max(floor, min(page, engine, cap))`, the engine's value being what it
+ * asked for or the default (D93). Its processes are at most those of all jails together.
+ */
+export function jailLimits(
+  limits: RemoteLimits,
+  engine: Partial<JailLimits>,
+  page: Partial<JailLimits> = {},
+): JailLimits {
+  const all = Object.fromEntries(
+    (Object.keys(JAIL_LIMITS) as (keyof JailLimits)[]).map((key) => [
+      key,
+      applyLimit({
+        floor: limits.floors[key],
+        page: page[key],
+        engine: engine[key] ?? limits.defaults[key],
+        cap: limits.caps[key],
+      }),
+    ]),
+  ) as unknown as JailLimits;
+  return { ...all, pids: Math.min(all.pids, limits.totalPids) };
+}
+
+/** The most processes that an engine may state a need of: one that needs more would fail in its jail. */
+export const mostPids = (limits: RemoteLimits): number =>
+  Math.min(limits.caps.pids, limits.totalPids);
+
+/** How many jails for `engine` run at once, if no other does. */
+export function fitting(limits: RemoteLimits, engine: Partial<JailLimits>): number {
+  if ((engine.pids ?? 0) > mostPids(limits)) return 0;
+  const { memoryMiB, pids } = jailLimits(limits, engine);
+  const together = Math.min(limits.totalMemoryMiB / memoryMiB, limits.totalPids / pids);
+  // One that asks for more than there is runs alone.
+  return Math.max(1, Math.min(limits.jails, Math.floor(together)));
 }
 
 /** What is wrong with floors that could never be met, one line each; the caps are those in force. */
@@ -257,25 +323,6 @@ export function floorFaults(settings: LimitSettings): string[] {
     .map(
       ([key, floor]) =>
         `limits.floors.${key} (${floor}) is above its cap limits.caps.${key} (${caps[key]})`,
-    );
-}
-
-/** The tasks the supervisor keeps beside its jails: its own threads, and the shells that start jails. */
-export const SUPERVISOR_TASKS = 64;
-
-/** How many jails of `pids` tasks each fit `tasks` (`tasksBudget`, ./cgroup.ts) beside the supervisor. */
-export const jailsWithin = (pids: number, tasks: number): number =>
-  Math.floor((tasks - SUPERVISOR_TASKS) / pids);
-
-/**
- * Fails, naming the limits, when `jails` jails at `caps.pids` each and the supervisor's own tasks
- * are more than `tasks`, the service's `pids.max` (`TasksMax=`): the service's limit would then
- * fail a jail's process before the jail's own does.
- */
-export function checkTasks(limits: Pick<RemoteLimits, "jails" | "caps">, tasks: number): void {
-  if (limits.jails > jailsWithin(limits.caps.pids, tasks))
-    throw new Error(
-      `limits.jails (${limits.jails}) times limits.caps.pids (${limits.caps.pids}), and the supervisor's ${SUPERVISOR_TASKS}, are more than the service's pids.max (${tasks}): raise TasksMax=, or lower one of them`,
     );
 }
 

@@ -57,7 +57,7 @@ const workers: Record<string, RemoteWorker> = {
   // `busyMs` was a limit once: a key the remote does not know.
   threaded: {
     ...script("setInterval(() => {}, 1000)"),
-    limits: { pids: 512, busyMs: 130_000 } as { pids: number },
+    limits: { pids: 1024, busyMs: 130_000 } as { pids: number },
   },
   // Writes a frame that breaks the framing.
   garbage: script('process.stdout.write("x".repeat(2000)); setInterval(() => {}, 1000)'),
@@ -112,7 +112,7 @@ beforeAll(async () => {
     },
   });
   expect(notices).toEqual([
-    `engine native.${nativeBuild}: worker threaded needs 512 processes, above limits.caps.pids (128): its sessions are refused (4507 processes)`,
+    `engine native.${nativeBuild}: worker threaded needs 1024 processes, above limits.caps.pids (512): its sessions are refused (4507 processes)`,
     `engine native.${nativeBuild}: worker threaded asks for limits.busyMs, which this remote does not know: it has no effect`,
   ]);
 }, 60_000);
@@ -590,7 +590,10 @@ describe("limits", () => {
   });
 
   it("counts the memory a jail applies for: one that asks for two defaults leaves no room for a second", async () => {
-    const small = await startEngineServer({ engines: [engines], limits: { jails: 2 } });
+    const small = await startEngineServer({
+      engines: [engines],
+      limits: { jails: 2, totalMemoryMiB: 1024 },
+    });
     const hello = async (worker: string) =>
       JSON.stringify({
         paidia: 1,
@@ -962,6 +965,23 @@ describe("setup", () => {
         publicUrl,
       }),
     ).rejects.toThrow(/not an origin/);
+  });
+
+  it("gives its jails what their sandbox says they may use together, less its own", async () => {
+    // A jail that puts its processes somewhere with limits of its own: `--cgroup`.
+    const sandbox: Sandbox = {
+      name: "limited",
+      spawn: unsafeProcess().spawn,
+      budget: async () => ({ memoryMiB: 1024, tasks: 300 }),
+    };
+    const remote = await serveEngines({
+      engines: [engines],
+      origins: [],
+      sandbox,
+      tickets: "off",
+    });
+    expect(remote.status().limits).toMatchObject({ totalMemoryMiB: 768, totalPids: 236 });
+    await remote.close();
   });
 
   it("holds a directory it was given relatively as an absolute path: a jail starts elsewhere", async () => {
@@ -1425,7 +1445,7 @@ describe("wire version 2: lowered limits, floors, maintenance (D93)", () => {
       client.ws.close();
       await client.closed;
     }
-    expect(raised.seen.map((jail) => jail["pids"])).toEqual([512, 128]);
+    expect(raised.seen.map((jail) => jail["pids"])).toEqual([1024, 128]);
     await raised.remote.close();
     const capped = await recording({});
     const refused = await started(capped.remote, "threaded");

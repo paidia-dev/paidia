@@ -7,7 +7,7 @@
 export type { AdmissionLimits } from "./admission.ts";
 export { type BubblewrapOptions, bubblewrap } from "./bubblewrap.ts";
 export { listenOptions, readSecretFile } from "./configure.ts";
-export type { LimitSettings, RemoteLimits } from "./limits.ts";
+export type { LimitSettings, RemoteLimits, ServiceBudget } from "./limits.ts";
 export { type Listening, type ListenOptions, listen } from "./listen.ts";
 export type {
   LogEvent,

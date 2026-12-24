@@ -21,7 +21,7 @@
 # allow, and the launcher run on the host refuses a host path outside its rules.
 #
 # A jail holds the processes and threads its engine states, up to the operator's cap: the hostile
-# engine states 200, above the remote's default cap of 128 and under the unit's `caps.pids`.
+# engine states 200, above what a jail gets that states nothing (128).
 #
 # A native engine (D99) joins them: `worker exec` runs the reader's code as a program, the
 # hostile worker's own probes in program mode, so everything the jail refuses a worker it
@@ -30,8 +30,8 @@
 # The start refuses what the operator got wrong, and a machine where no jail starts, before it opens
 # a socket: a mount list entry that
 # is a planted symlink to `/` or not written plainly, a list that lacks an engine's closure, and a
-# limits file with an unknown key, a negative number or a string, and more jails at their cap of
-# processes than its unit's `TasksMax=` holds; a list narrowed to exactly the engines' closures starts.
+# limits file with an unknown key, a negative number or a string, and a unit whose `TasksMax=` holds
+# no jail; a list narrowed to exactly the engines' closures starts.
 #
 # A second instance, `paidia-remote-nofilter`, is the same remote whose seccomp
 # filter does not stop sockets, and whose launcher is a stand-in that answers
@@ -104,7 +104,7 @@
               --limits '${
                 builtins.toJSON {
                   busySeconds = 5;
-                  # Above the remote's default cap, under the unit's (`caps.pids` below).
+                  # Above what a jail gets that states nothing, under the default cap.
                   pids = 200;
                 }
               }' \
@@ -292,10 +292,11 @@
                       startsPerMinute = 1000;
                       defaults.memoryMiB = 1024;
                       floors.memoryMiB = 64;
-                      caps.pids = 256;
                     };
                   };
                   ticketSecretFile = "/etc/paidia-ticket-secret";
+                  # Room for the four jails of 1024 MiB: half the machine would hold three.
+                  memoryMax = "75%";
                   nginx.virtualHost = "server";
                 };
 
@@ -308,10 +309,7 @@
                     publicUrl = "ws://127.0.0.1:8082/";
                     seccomp = "${noSocketFilter}";
                     landlock = "${noLandlock}";
-                    limits = {
-                      startsPerMinute = 1000;
-                      caps.pids = 256;
-                    };
+                    limits.startsPerMinute = 1000;
                   };
                   ticketSecretFile = "/etc/paidia-ticket-secret";
                 };

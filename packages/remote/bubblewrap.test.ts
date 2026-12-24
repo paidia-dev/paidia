@@ -19,12 +19,12 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { tmpdir, totalmem } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { encodeFrame, FrameDecoder } from "../protocol/index.ts";
 import { bubblewrap, bubblewrapArgs, jailCommand } from "./bubblewrap.ts";
-import { tasksBudget } from "./cgroup.ts";
+import { serviceBudget } from "./cgroup.ts";
 import { listenOptions } from "./configure.ts";
 import type { Jail, JailLimits } from "./sandbox.ts";
 
@@ -204,16 +204,20 @@ describe("the jail's cgroup", () => {
   });
 });
 
-describe("the service's tasks", () => {
-  it("are the least pids.max of its cgroup and every one above it", async () => {
+describe("what the service may use", () => {
+  it("is the least memory.max and pids.max of its cgroup and every one above it", async () => {
     const mount = mkdtempSync(join(tmpdir(), "cgroups-"));
-    const own = join(mount, "system.slice", "remote.service", "supervisor");
+    const unit = join(mount, "system.slice", "remote.service");
+    const own = join(unit, "supervisor");
     mkdirSync(own, { recursive: true });
-    expect(await tasksBudget(own, mount)).toBe(Infinity);
+    const machine = totalmem() / 2 ** 20;
+    expect(await serviceBudget(own, mount)).toEqual({ memoryMiB: machine, tasks: Infinity });
     writeFileSync(join(own, "pids.max"), "max\n");
-    writeFileSync(join(mount, "system.slice", "remote.service", "pids.max"), "8192\n");
+    writeFileSync(join(unit, "pids.max"), "8192\n");
+    writeFileSync(join(unit, "memory.max"), `${2 ** 30}\n`);
     writeFileSync(join(mount, "system.slice", "pids.max"), "500\n");
-    expect(await tasksBudget(own, mount)).toBe(500);
+    writeFileSync(join(mount, "system.slice", "memory.max"), `${2 ** 29}\n`);
+    expect(await serviceBudget(own, mount)).toEqual({ memoryMiB: 512, tasks: 500 });
   });
 });
 
