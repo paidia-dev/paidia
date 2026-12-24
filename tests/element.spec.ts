@@ -212,7 +212,7 @@ test("a share link pre-fills one playground and runs nothing", async ({ page }) 
   const first = page.locator("#first");
   await first.evaluate((el) => {
     (window as unknown as { was: unknown }).was = (el as El).playground;
-    el.setAttribute("argv", "-v");
+    el.setAttribute("scope", "another");
   });
   await expect
     .poll(() =>
@@ -234,7 +234,7 @@ test("a share link pre-fills one playground and runs nothing", async ({ page }) 
   await page.keyboard.type(" typed");
   await second.evaluate((el) => {
     (window as unknown as { was: unknown }).was = (el as El).playground;
-    el.setAttribute("argv", "-v");
+    el.setAttribute("scope", "another");
   });
   await expect
     .poll(() =>
@@ -945,9 +945,9 @@ test("every attribute is live: a change does what its row's `live` says (D139)",
   });
   type Watch = { model: unknown; changed: string[] };
   /** Sets or removes the attribute, and notes what the model it had was told. */
-  const change = (name: string, value: string | null, option: string) =>
+  const change = (name: string, value: string | null) =>
     w.evaluate(
-      (el, [name, value, option]) => {
+      (el, [name, value]) => {
         type Model = Record<string, unknown> & { update(patch: object): void };
         const model = (el as unknown as { playground: Model }).playground;
         const watch = { model, changed: [] as string[] };
@@ -957,25 +957,10 @@ test("every attribute is live: a change does what its row's `live` says (D139)",
           watch.changed.push(...Object.keys(patch));
           update(patch);
         };
-        // A member the model has of the option's name: its setter says so too (`dependsOn`).
-        for (let p = Object.getPrototypeOf(model); p; p = Object.getPrototypeOf(p)) {
-          const own = Object.getOwnPropertyDescriptor(p, option as string);
-          if (!own) continue;
-          if (own.set)
-            Object.defineProperty(model, option as string, {
-              configurable: true,
-              get: () => own.get?.call(model),
-              set: (v: unknown) => {
-                watch.changed.push(option as string);
-                own.set?.call(model, v);
-              },
-            });
-          break;
-        }
         if (typeof value === "string") el.setAttribute(name as string, value);
         else el.removeAttribute(name as string);
       },
-      [name, value, option],
+      [name, value],
     );
   const now = () =>
     w.evaluate((el) => {
@@ -1011,7 +996,7 @@ test("every attribute is live: a change does what its row's `live` says (D139)",
       const other = otherOf(name, row, was);
       const before = row.live === "view" ? await settled("w") : await effects("w");
       for (const value of [other, was]) {
-        await change(name, value, option);
+        await change(name, value);
         if (row.live === "remake") {
           // A new model, with the code as it was.
           await expect.poll(now).toMatchObject({ remade: true, kept: true });

@@ -364,7 +364,10 @@ the solution must pass every hidden test ([building.md](building.md#a-built-site
 A page that wants fields adds `inputs` to the element (or a list of `stdin`, `argv`, `options`; a
 fence's `inputs` flag does the same): an output whose package declares `takes` or `options` then
 shows fields below the code for its standard input, its arguments and its options, and sends them
-with every run. Without `inputs` a playground has none and keeps its height. `argv="--fast"` on
+with every run. Without `inputs` a playground has none and keeps its height. From a script,
+`element.inputs` is `true` for the attribute alone and `false` for none, else the list as text; an
+empty text set to it is none, as with HTML's `hidden`. A wrapper's `inputs` prop takes `true`,
+`false` or the list (`<Playground inputs />`). `argv="--fast"` on
 the element is the arguments sent to an output that takes them, and the text of the
 arguments' field until the reader types in it; a child `<template data-stdin>` (a `stdin` part fence, a script's `stdin`
 option, the element's `stdin` property and each wrapper's prop) is likewise the standard input sent, and the

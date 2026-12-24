@@ -30,7 +30,7 @@ skipped ([Mistakes](#mistakes)).
 | `readonly`, `precompute`, `autorun`, `wrap` | Flags. `precompute`: outputs are computed when the site builds. `autorun`: the playground runs its own text when it comes near the viewport ([sandbox.md](sandbox.md), "Autorun"). `wrap`: long lines break instead of scrolling. |
 | `shown` | A flag on a `prelude` or `after` part fence: the part stands unfolded and read-only beside the reader's code, in the page. |
 | `after` | A part fence read only with `shown`: the text a run reads after the reader's code. Without `shown` it is left out with a warning. |
-| `prelude`, `setup`, `tests`, `stdin` | Without `playground`: the block's code goes to the next playground of its language, as a child template, and the block is removed. The element reads each: a `stdin` template is the input field's first text with `inputs`, and otherwise the standard input each run sends. |
+| `prelude`, `setup`, `tests`, `stdin` | Without `playground`: the block's code goes to the next playground of its language, as a child template, and the block is removed. The element reads each: a `stdin` template is the input field's text while the reader has typed nothing there, with `inputs`, and otherwise the standard input each run sends. |
 | `hint`, `solution` | The same for an exercise's help ("Hints and a solution", below): each `hint` is one of its hints. |
 | `expected` | The same for the text its run must show, which the build checks ("Words for the build", below). |
 | `fails`, `untested`, `states` | With `playground`: the code is meant to fail, is not to be run by the build, or has the states of its proof written into the page ("Words for the build", below). |

@@ -118,9 +118,12 @@ export function svelteComponent(e: ElementModel): string {
     markup.push(
       a.type === "boolean"
         ? `${key}: ${prop} ? true : undefined`
-        : prop === key
-          ? prop
-          : `${key}: ${prop}`,
+        : a.alone !== undefined
+          ? // A flag with words: `true`, and `""` as the attribute alone has it, are its words (`alone`).
+            `${key}: ${prop} === true || ${prop} === "" ? ${lit(a.alone)} : ${prop} || undefined`
+          : prop === key
+            ? prop
+            : `${key}: ${prop}`,
     );
   }
   const handlers = e.events.map((v) => svelteHandler(v.event));

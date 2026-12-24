@@ -56,6 +56,13 @@ function attributeInput(a: ElementModel["attributes"][number]): {
       declaration: `input<number | undefined, unknown>(undefined, { transform: numeric${a.attribute === "for" ? ', alias: "for"' : ""} })`,
       binding: `${field}()`,
     };
+  // A flag with words: `true`, and `""` as the attribute alone gives an input, are its words (`alone`).
+  if (a.alone !== undefined)
+    return {
+      field,
+      declaration: "input<boolean | string>()",
+      binding: `${field}() === true || ${field}() === '' ? '${a.alone}' : ${field}() || null`,
+    };
   const form = FORM_CONTROL[a.attribute];
   if (form) return { field, declaration: form, binding: `${field}() || null` };
   return {

@@ -496,7 +496,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     const setup = "setup" in parts ? parts.setup : templateText(host, "setup");
     const prelude = "prelude" in parts ? parts.prelude : templateText(host, "prelude");
     const tests = "tests" in parts ? parts.tests : templateText(host, "tests");
-    // A part fence's `stdin` (D152): the input's first text, the reader's from there.
+    // A part fence's `stdin` (D152): the input field's text until the reader types there.
     const stdin = this.#stdin();
     const removed = this.#removed();
     // The text after the code and the files beside it (D96), with the attribute `notes`.

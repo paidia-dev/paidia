@@ -249,12 +249,11 @@ const named =
 
 /**
  * A table's observed names, and the properties that are an attribute's value: every row's but
- * those the implementation owns (`early`) and those `bare` names, which have no property.
+ * those the implementation owns (`early`).
  */
 function observe<T extends AttributeTable>(
   table: T,
   early: object,
-  bare: readonly (keyof T & string)[] = [],
 ): Pick<TypedSpec<unknown, T>, "table" | "attributes" | "reflected"> {
   const names = Object.keys(table) as (keyof T & string)[];
   return {
@@ -263,8 +262,8 @@ function observe<T extends AttributeTable>(
     reflected: names.flatMap((attribute) => {
       const row = table[attribute] as T[keyof T];
       const name = propertyOf(attribute, row);
-      if (name in early || bare.includes(attribute)) return [];
-      return [{ name, attribute, type: row.type }];
+      if (name in early) return [];
+      return [{ name, attribute, type: row.type, flag: row.flag === true }];
     }),
   };
 }
@@ -297,8 +296,7 @@ const playgroundEarly = {
 
 export const paidiaPlayground: ShellSpec = {
   tag: "paidia-playground",
-  // `argv` and `inputs` have no property of their own (D91).
-  ...observe(ATTRIBUTES, playgroundEarly, ["argv", "inputs"]),
+  ...observe(ATTRIBUTES, playgroundEarly),
   early: playgroundEarly,
   writable: [
     "value",

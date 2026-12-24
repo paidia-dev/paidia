@@ -233,7 +233,7 @@ function useHost(
   });
   const attributes: Record<string, unknown> = { ref: setHost };
   for (const [prop, attribute] of Object.entries(spec.attributes)) {
-    const value = props[prop];
+    const value = flagged(spec.flags, prop, props[prop]);
     if (attribute === undefined || value === undefined || value === null || value === false) continue;
     attributes[attribute] = spec.booleans.includes(prop) ? ${fw === "react" ? '""' : "true"} : String(value);
   }

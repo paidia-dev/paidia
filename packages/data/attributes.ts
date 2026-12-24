@@ -8,7 +8,7 @@
  * to its implementation's function for the row; `<paidia-playground>`'s model is made from what
  * its rows give (`element/playground.ts`).
  *
- * A row says how the attribute is read (`type`, `values`), what a change of it is to do
+ * A row says how the attribute is read (`type`, `values`, `flag`), what a change of it is to do
  * (`live`), the property and the option it is (`property`, `option`), and which notation of page
  * content may set it (`content`). A row with no `content` is the site's alone.
  */
@@ -47,6 +47,12 @@ export interface AttributeRow {
   readonly option?: string;
   /** The words it takes; any other is the default, or dropped. */
   readonly values?: readonly string[];
+  /**
+   * A flag too: the attribute with no word says what all of `values` say together (`inputs`: every
+   * field). Its property reads `true` then and `false` without the attribute, and takes `false` or
+   * an empty text for none, as HTML's `hidden` does.
+   */
+  readonly flag?: true;
   /** Which notation of page content may set it; absent: none, only the site. */
   readonly content?: ContentNotations;
 }
@@ -145,7 +151,7 @@ export type PlaygroundAttribute =
  */
 export const ATTRIBUTES = {
   "depends-on": { type: "words", live: "update", content: EVERYWHERE },
-  argv: { type: "string", live: "remake", content: EVERYWHERE },
+  argv: { type: "string", live: "update", content: EVERYWHERE },
   label: { type: "string", live: "update", content: EVERYWHERE },
   tabs: { type: "words", live: "view", content: EVERYWHERE },
   editor: {
@@ -156,8 +162,9 @@ export const ATTRIBUTES = {
   },
   inputs: {
     type: "words",
-    live: "remake",
+    live: "update",
     values: ["stdin", "argv", "options"],
+    flag: true,
     content: EVERYWHERE,
   },
   readonly: { type: "boolean", live: "update", property: "readOnly", content: EVERYWHERE },

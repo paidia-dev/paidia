@@ -228,7 +228,7 @@ function host(spec: Spec, props: Record<string, any>): JSX.Element {
       Object.defineProperty(attributes, attribute, {
         enumerable: true,
         get: () => {
-          const value = props[prop];
+          const value = flagged(spec.flags, prop, props[prop]);
           if (value === undefined || value === null || value === false) return undefined;
           return spec.booleans.includes(prop) ? "" : String(value);
         },

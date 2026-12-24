@@ -22,7 +22,16 @@
  * `@change(value, detail)` beside `update:modelValue`.
  */
 import { HEADER } from "./element-types.ts";
-import { allImports, type ElementModel, elements, hasCode, literal, oneLine } from "./model.ts";
+import {
+  allImports,
+  type ElementModel,
+  elements,
+  FLAGGED,
+  flagsOf,
+  hasCode,
+  literal,
+  oneLine,
+} from "./model.ts";
 
 const lit = (value: string) => JSON.stringify(value);
 
@@ -34,8 +43,13 @@ const propsName = (e: ElementModel) =>
   `${e.component[0]?.toLowerCase()}${e.component.slice(1)}Props`;
 
 /** The Vue type of a prop's runtime declaration. */
-const runtimeType = (type: string) =>
-  type === "boolean" ? "Boolean" : type === "number" ? "Number" : "String";
+const runtimeType = (type: ElementModel["attributes"][number]["type"]) =>
+  ({
+    boolean: "Boolean",
+    number: "Number",
+    string: "String",
+    "boolean | string": "[Boolean, String]",
+  })[type];
 
 /**
  * A prop's declaration: only a Boolean needs a default (without one, Vue turns a missing prop
@@ -84,6 +98,7 @@ function spec(e: ElementModel): string {
     tag: e.tag,
     attributes: Object.fromEntries(e.attributes.map((a) => [a.camel, a.attribute])),
     booleans: e.attributes.filter((a) => a.type === "boolean").map((a) => a.camel),
+    flags: flagsOf(e, (a) => a.camel),
     properties: e.properties.map((p) => p.prop),
     slots: e.slots.map((s) => s.name),
     events: Object.fromEntries(e.events.map((v) => [vueEvent(v.event), v.event])),
@@ -133,6 +148,8 @@ interface Spec<P = Record<string, unknown>> {
   attributes: { readonly [K in keyof P]?: string };
   /** The props that are boolean attributes. */
   booleans: readonly (keyof P)[];
+  /** The props that are a flag with words, each with its words. */
+  flags: { readonly [K in keyof P]?: string };
   /** Props set as properties: values that are not text. */
   properties: readonly (keyof P)[];
   /** The named slots. */
@@ -142,6 +159,8 @@ interface Spec<P = Record<string, unknown>> {
   /** The element has \`value\`: props \`modelValue\` and \`defaultValue\`. */
   value: boolean;
 }
+
+${FLAGGED}
 
 /** What an event would have told, for a state reached before the listener was there. */
 const REPLAY: Readonly<Record<string, (el: any) => unknown>> = {
@@ -249,7 +268,7 @@ function useHost(
   return () => {
     const attributes: Record<string, unknown> = { ref: element };
     for (const [prop, attribute] of Object.entries(spec.attributes)) {
-      const value = props[prop];
+      const value = flagged(spec.flags, prop, props[prop]);
       if (attribute === undefined || value === undefined || value === null || value === false) continue;
       attributes[attribute] = spec.booleans.includes(prop) ? "" : String(value);
     }

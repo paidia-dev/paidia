@@ -300,7 +300,7 @@ for (const framework of ["vue", "svelte"] as const) {
 // shows one of the playgrounds inside it, `PlaygroundOutput`
 // draws the items the page gives it, and another shows an output of the playground, which the page's
 // `stdin` prop reaches (Vue's and Svelte's pages also pass `files` and `noteList` from the
-// framework's state), and
+// framework's state), the fields follow the `inputs` prop as the page changes it, and
 // `defineElements()` resolves once the elements are defined. React's page also reads a bare model of `createModel()` with the hook, and Preact's the
 // engine's state through `@paidia/preact/signals`.
 for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"] as const) {
@@ -331,6 +331,33 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
         await expect(page.locator("paidia-playground#lesson .pg-note-completion")).toHaveText(
           `from-${framework}`,
         );
+      });
+    // Solid's wrapper gives the element its attributes once, so its page has no such state.
+    if (framework !== "solid")
+      await test.step("`inputs`, a flag with words, follows its prop: every field, some, none (D220)", async () => {
+        const lesson = page.locator("paidia-playground#lesson");
+        const all = ["stdin", "argv", "option"];
+        // A framework gives a prop that went away to the element in its own way: Preact as `""`.
+        for (const [value, fields] of [
+          [true, all],
+          [false, []],
+          ["stdin", ["stdin"]],
+          [undefined, []],
+          ["stdin argv", ["stdin", "argv"]],
+          [true, all],
+          [undefined, []],
+        ] as const) {
+          await page.evaluate(
+            (value) => (window as unknown as { __inputs(value: unknown): void }).__inputs(value),
+            value,
+          );
+          const shown = () =>
+            lesson
+              .locator(".pg-input :is([part=stdin], [part=argv], [part=option])")
+              .evaluateAll((parts) => parts.map((part) => part.getAttribute("part")));
+          await expect.poll(shown, `inputs=${value}`).toEqual(fields);
+          expect(await lesson.evaluate((el) => el.hasAttribute("inputs"))).toBe(fields.length > 0);
+        }
       });
     if (framework === "react")
       await test.step("the hook reads a bare model, and renders when its slice changes", async () => {

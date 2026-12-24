@@ -149,7 +149,7 @@ describe("the input feature", () => {
     expect(printed(await model.run("run"))).toContain("ylater");
   }, 30000);
 
-  it("fills a run's stdin with the page's text: the field's first text with `inputs`, else each run's, as it is now (D152)", async () => {
+  it("fills a run's stdin with the page's text: the field's text with `inputs`, else each run's, as it is now (D152)", async () => {
     const withFields = echoModel({ code: "x", stdin: "|page", inputs: true });
     const api = withFields.use(input);
     await withFields.ready;

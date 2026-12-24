@@ -113,6 +113,8 @@ describe("the elements' documented API", () => {
         expect(member?.type, `${spec.tag}.${name}`).toBe(reflectedType(row));
       }
     }
+    // A flag with words takes and reads `true` for the attribute alone, `false` for none.
+    expectTypeOf<PaidiaPlaygroundElement["inputs"]>().toEqualTypeOf<boolean | string>();
   });
 
   for (const element of API) {

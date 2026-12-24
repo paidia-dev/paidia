@@ -7,7 +7,8 @@
  * says its own the same way (D143). One page, one scenario, with a step for each behaviour. A
  * program that asks for a line while it runs gets it below the output (D97); in a package with
  * more than one output, the line names the output that asks (D147). A `<template data-stdin>` is
- * the input's first text, and without `inputs` the stdin each run sends, live (D152).
+ * the input field's text until the reader types there, and without `inputs` the stdin each run
+ * sends, live (D152).
  */
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -310,11 +311,56 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
     });
   });
 
-  await test.step("`inputs` with a list shows only those kinds; a `stdin` template is the input's first text", async () => {
+  await test.step("`inputs` with a list shows only those kinds; a `stdin` template is the input's text", async () => {
     const only = page.locator("#only");
     await expect(only.getByRole("textbox", { name: "Input" })).toHaveValue("from the page");
     await expect(only.getByLabel("Arguments")).toHaveCount(0);
     await expect(only.locator("[part=option]")).toHaveCount(0);
+  });
+
+  await test.step("`argv` and `inputs` change the playground that is there: its output and what the reader typed stay (D220)", async () => {
+    const only = page.locator("#only");
+    const input = only.getByRole("textbox", { name: "Input" });
+    await input.fill("|typed");
+    await only.locator(".pg-run").click();
+    await expect(only.locator(".pg-output")).toContainText("only|typed");
+    type El = HTMLElement & { argv: string; inputs: boolean | string; playground: unknown };
+    // The reader is in the field while the page changes what it asks for: the field stays theirs.
+    await input.evaluate((field: HTMLTextAreaElement) => {
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+    });
+    const same = await only.evaluate((el) => {
+      const it = el as El;
+      const was = it.playground;
+      Object.assign(it, { argv: "--two", inputs: "stdin argv" });
+      return [it.playground === was, it.getAttribute("argv"), it.inputs];
+    });
+    expect(same).toEqual([true, "--two", "stdin argv"]);
+    await expect(only.getByLabel("Arguments")).toHaveValue("--two");
+    await page.keyboard.type("!");
+    await expect(input).toHaveValue("|typed!");
+    await expect(only.locator(".pg-output")).toContainText("only|typed");
+    await only.locator(".pg-run").click();
+    await expect(only.locator(".pg-output")).toContainText("only|typed!--two");
+    // `true` is the attribute alone, every field, and `false` none; what is read can be written back.
+    const read = (value: boolean | string) =>
+      only.evaluate((el, value) => {
+        const it = el as El;
+        it.inputs = value;
+        const was = it.inputs;
+        it.inputs = was;
+        return [it.inputs, it.getAttribute("inputs")];
+      }, value);
+    expect(await read(true)).toEqual([true, ""]);
+    await expect(only.locator("[part=option]")).toHaveCount(1);
+    await expect(input).toHaveValue("|typed!");
+    // Without the fields the page's own values are sent.
+    await only.evaluate((el) => el.setAttribute("argv", "--three"));
+    expect(await read(false)).toEqual([false, null]);
+    await expect(only.locator(".pg-input")).toHaveCount(0);
+    await only.locator(".pg-run").click();
+    await expect(only.locator(".pg-output")).toContainText("onlyfrom the page--three");
   });
 
   await test.step("without `inputs` a `stdin` template is what each run sends, and a new one is sent next", async () => {

@@ -34,10 +34,13 @@ export interface Member {
   set?: string;
 }
 
+/** What a row that is a flag too takes and reads: `true` alone, `false` absent, else its words; an empty text it takes as `false`. */
+const FLAG = "boolean | string";
+
 /** An attribute: its row, and the type and text printed from it. */
 export interface AttributeMember extends Member {
-  /** `string`, `boolean` or `number`: what the row's `type` reads it as. */
-  type: "string" | "boolean" | "number";
+  /** `string`, `boolean` or `number`, what the row's `type` reads it as; both for a row that is a flag too. */
+  type: "string" | "boolean" | "number" | typeof FLAG;
   row: AttributeRow;
 }
 
@@ -71,11 +74,11 @@ const m = (name: string, type: string, description: string, set?: string): Membe
   ...(set === undefined ? {} : { set }),
 });
 
-/** What a property that reflects an attribute reads, by the row's type (`shell.ts`'s `reflectedValue`). */
+/** What a property that reflects an attribute reads, by its row (`shell.ts`'s `reflectedValue`). */
 export function reflectedType(row: AttributeRow): string {
   if (row.type === "boolean") return "boolean";
   if (row.type === "number" || row.type === "duration-ms") return "number | undefined";
-  return "string";
+  return row.flag ? FLAG : "string";
 }
 
 /** A view's `playground`: what it reads, and what a page may set. */
@@ -102,7 +105,7 @@ const DOCUMENTED: Readonly<Record<AttributeRow["type"], AttributeMember["type"]>
 export function attributeType(row: AttributeRow): AttributeMember["type"] {
   const type = Object.hasOwn(DOCUMENTED, row.type) ? DOCUMENTED[row.type] : undefined;
   if (type === undefined) throw new Error(`api.ts documents no attribute type ${row.type}`);
-  return type;
+  return row.flag ? FLAG : type;
 }
 
 /** What a change of the attribute does, said after its prose, by the row's `live`. */
@@ -290,7 +293,7 @@ export const API: ElementApi[] = [
     tag: "paidia-playground",
     className: "PaidiaPlayground",
     summary:
-      "An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` (the browser parses what is in a template, and only its text is read: write `<` as `&lt;`) or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class=\"language-x\"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's first text, otherwise the standard input each run sends; live; D152), an exercise's `hint`s and `solution` (live; D172) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show.",
+      "An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` (the browser parses what is in a template, and only its text is read: write `<` as `&lt;`) or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class=\"language-x\"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's text while the reader has typed nothing there, otherwise the standard input each run sends; live; D152), an exercise's `hint`s and `solution` (live; D172) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show.",
     attributes: attributesOf(ATTRIBUTES, {
       name: "The name the code is submitted under in a form (the element is form-associated, like a `<textarea>`).",
       language: "The language package: a name from the package index, or an alias.",
@@ -317,9 +320,9 @@ export const API: ElementApi[] = [
       start:
         "`edit` or `focus` starts the language and its server on the reader's first edit or focus, without waiting for Run.",
       label: "The accessible name of the editor.",
-      argv: "The command line a run sends an output that takes `argv`, and the arguments field starts with when `inputs` shows it: words split at spaces, `'…'` and `\"…\"` for words with spaces. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91).",
+      argv: "The command line a run sends an output that takes `argv`, and the text of the arguments field while the reader has typed nothing there, when `inputs` shows it: words split at spaces, `'…'` and `\"…\"` for words with spaces. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91). Live: the next run sends it.",
       inputs:
-        "Shows the fields an output asks the reader for up front (docs/plan.md D91): below the code, standard input, arguments and a group of choices for each option. Present and empty, every field the selected output declares; a list of `stdin`, `argv` and `options`, only those. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, below the code, and their place is not kept before; `<paidia-output>` has none.",
+        "Shows the fields an output asks the reader for up front (docs/plan.md D91): below the code, standard input, arguments and a group of choices for each option. Present and empty, every field the selected output declares; a list of `stdin`, `argv` and `options`, only those. Live: what the reader typed stays. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, below the code, and their place is not kept before; `<paidia-output>` has none.",
       "depends-on":
         "The `id`s of the playgrounds, in the same root and the same language, whose code comes before this one's: ids separated by spaces. A cell's document is its dependencies' documents (each with its own setup and prelude, and what it depends on, in order, each once), then its own setup, prelude and code. Running this playground runs them all in the one document; the editor shows them folded and read-only with the prelude, the toolbar links to them, and a change in one marks this one's outputs stale. A cycle, another language or an id with no playground fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing` (docs/plan.md D92).",
       disable:
@@ -380,7 +383,7 @@ export const API: ElementApi[] = [
       m(
         "stdin",
         "string | undefined",
-        "The input text, as `<template data-stdin>` gives it (D152): with `inputs` the input field's first text, otherwise the standard input each run sends. Set, it wins over the template.",
+        "The input text, as `<template data-stdin>` gives it (D152): the text of the input field while the reader has typed nothing there, with `inputs`; otherwise the standard input each run sends. Set, it wins over the template.",
       ),
       m(
         "hints",
@@ -461,6 +464,12 @@ export const API: ElementApi[] = [
       m("start", "string", "As the `start` attribute."),
       m("label", "string", "As the `label` attribute."),
       m("dependsOn", "string", "As the `depends-on` attribute."),
+      m("argv", "string", "As the `argv` attribute."),
+      m(
+        "inputs",
+        "boolean | string",
+        "As the `inputs` attribute: `true` for the attribute alone (every field), `false` for none, else its words. Set to an empty text it is none, as HTML's `hidden` is.",
+      ),
       m("disable", "string", "As the `disable` attribute."),
       m("shown", "string", "As the `shown` attribute."),
       m("session", "string", "As the `session` attribute."),

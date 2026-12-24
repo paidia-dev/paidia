@@ -7,7 +7,7 @@ import {
   PlaygroundTabs,
   useElementPlayground,
 } from "@paidia/vue";
-import { provide, reactive, ref } from "vue";
+import { onMounted, provide, reactive, ref } from "vue";
 import EngineReader from "./EngineReader.vue";
 
 // The site's own context, read by the item view.
@@ -28,6 +28,11 @@ const events = ref<string[]>([]);
 const lesson = ref<InstanceType<typeof Playground> | null>(null);
 const model = useElementPlayground(lesson);
 const heard = (name: string) => events.value.push(name);
+// The fields the page asks for, which the test changes: a prop that is a flag with words.
+const inputs = ref<boolean | string | undefined>(undefined);
+onMounted(() =>
+  Object.assign(globalThis, { __inputs: (value: boolean | string | undefined) => (inputs.value = value) }),
+);
 </script>
 
 <template>
@@ -43,6 +48,7 @@ const heard = (name: string) => events.value.push(name);
       :messages="messages"
       setup="# setup <b>"
       stdin="|piped"
+      :inputs="inputs"
       :files="files"
       :note-list="notes"
       :examples="examples"

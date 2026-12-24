@@ -107,6 +107,9 @@ export const richView = controlView(RichButton);
 export function App() {
   const [code, setCode] = useState('echo "react"');
   const [kept, setKept] = useState(true);
+  // The fields the page asks for, which the test changes: a prop that is a flag with words.
+  const [inputs, setInputs] = useState<boolean | string | undefined>(undefined);
+  useEffect(() => void Object.assign(globalThis, { __inputs: setInputs }), []);
   // The wrapper hands the element to the page's callback ref, and the framework calls the
   // cleanup it returns when the element goes, in place of the ref with null.
   const tracked = useCallback((el: PaidiaOutputElement | null) => {
@@ -147,6 +150,7 @@ export function App() {
         setup: "# setup <b>",
         // The standard input of each run, a prop as `setup` is.
         stdin: "|piped",
+        inputs,
         examples: [{ id: "one", label: "One", code: 'echo "one"' }],
         runIcon: h("b", null, "R"),
       }),

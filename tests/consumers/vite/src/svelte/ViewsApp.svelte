@@ -29,6 +29,9 @@
   let element = $state<PlaygroundProps["element"]>(null);
   const model = elementPlayground(() => element);
   const heard = (name: string) => events.push(name);
+  // The fields the page asks for, which the test changes: a prop that is a flag with words.
+  let inputs = $state<boolean | string | undefined>(undefined);
+  $effect(() => void Object.assign(globalThis, { __inputs: (value: typeof inputs) => (inputs = value) }));
 </script>
 
 <main>
@@ -43,6 +46,7 @@
     {messages}
     setup="# setup <b>"
     stdin="|piped"
+    {inputs}
     {files}
     noteList={notes}
     {examples}

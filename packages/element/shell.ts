@@ -121,11 +121,13 @@ export interface TypedSpec<M, T extends AttributeTable> extends ShellSpec {
   load: () => Promise<Factory<M, T>>;
 }
 
-/** A property that is an attribute's value: read as its row's `type` reads it (`reflectedValue`). */
+/** A property that is an attribute's value: read as its row reads it (`reflectedValue`). */
 export interface Reflected<A extends string = string> {
   name: string;
   attribute: A;
   type: AttributeRow["type"];
+  /** The row's `flag`: `true` is the attribute alone, `false` none. */
+  flag: boolean;
 }
 
 /** What the shell itself needs of an implementation: its members are reached by the spec's names. */
@@ -331,14 +333,17 @@ function onceAhead(host: HTMLElement, wants: (host: HTMLElement) => boolean, the
 /**
  * A reflected property's value: a `boolean` row is whether the attribute is there, a `number` or
  * `duration-ms` row its number (`parseAttribute`: `undefined` when absent or not a number it takes),
- * a `string` or `words` row its text, `""` when absent (as HTML reflects a string).
+ * a `string` or `words` row its text, `""` when absent (as HTML reflects a string). A row that is a
+ * flag too reads `false` when absent and `true` with no word (as HTML's `hidden`), so what is read
+ * can be written back; an empty text written to it is none (the setter, below).
  */
 export function reflectedValue(
-  type: AttributeRow["type"],
+  { type, flag }: Pick<AttributeRow, "type"> & { readonly flag?: boolean | undefined },
   raw: string | null,
 ): string | boolean | number | undefined {
   if (type === "boolean") return raw !== null;
   if (type === "number" || type === "duration-ms") return parseAttribute(type, raw);
+  if (flag) return raw !== null && (raw.trim() === "" || raw);
   return raw ?? "";
 }
 
@@ -508,11 +513,11 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
     static {
       // biome-ignore lint/complexity/noThisInStatic: the class being defined
       const proto = this.prototype as unknown as Record<string, unknown>;
-      for (const { name, attribute, type } of spec.reflected) {
+      for (const { name, attribute, type, flag } of spec.reflected) {
         Object.defineProperty(proto, name, {
           configurable: true,
           get(this: HTMLElement) {
-            return reflectedValue(type, this.getAttribute(attribute));
+            return reflectedValue({ type, flag }, this.getAttribute(attribute));
           },
           set(this: HTMLElement, value: unknown) {
             check(spec.tag, name, spec.checks[name], value);
@@ -525,9 +530,16 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
             )
               throw new TypeError(`<${spec.tag}>.${name}: expected a finite number`);
             if (type === "boolean") this.toggleAttribute(attribute, Boolean(value));
-            else if (value === null || value === undefined) this.removeAttribute(attribute);
-            else
-              this.setAttribute(attribute, Array.isArray(value) ? value.join(" ") : String(value));
+            // A flag: `true` is the attribute alone, whatever it said before.
+            else if (flag && value === true) this.setAttribute(attribute, "");
+            else {
+              const text: unknown = Array.isArray(value) ? value.join(" ") : value;
+              // None; for a flag also `false`, an empty text and an empty list, as HTML's `hidden`
+              // takes them: a framework writes `""` to the property of a prop that is gone.
+              if (text === null || text === undefined || (flag && (text === false || text === "")))
+                this.removeAttribute(attribute);
+              else this.setAttribute(attribute, String(text));
+            }
           },
         });
       }

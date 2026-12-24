@@ -33,6 +33,7 @@ import { THEME } from "../app/shout";
         [messages]="messages"
         [setup]="setup"
         [stdin]="stdin"
+        [inputs]="inputs()"
         [examples]="examples"
         (edited)="heard('code:' + $event.by)"
         (state)="heard('state')"
@@ -83,6 +84,8 @@ export class App {
   readonly setup = "# setup <b>";
   /** The standard input of each run, an input as `setup` is. */
   readonly stdin = "|piped";
+  /** The fields the page asks for, which the test changes: an input that is a flag with words. */
+  readonly inputs = signal<boolean | string | undefined>(undefined);
   readonly examples = [{ id: "one", label: "One", code: 'echo "one"' }];
   readonly given = [{ kind: "text/plain", data: "given by the page" }];
 
@@ -95,6 +98,12 @@ export class App {
   readonly firstField = 'echo "field"';
   readonly account = signal({ code: this.firstField });
   readonly fields = form(this.account);
+
+  constructor() {
+    Object.assign(globalThis, {
+      __inputs: (value: boolean | string | undefined) => this.inputs.set(value),
+    });
+  }
 
   heard(name: string): void {
     this.events.update((list) => [...list, name]);

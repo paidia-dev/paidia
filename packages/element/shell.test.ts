@@ -59,10 +59,7 @@ it("gives <paidia-playground> the small surface: a form control's, its content's
   const members = Object.getOwnPropertyNames(element.prototype).filter(
     (name) => !callbacks.includes(name),
   );
-  // `argv` and `inputs` are attributes with no property (D91).
-  const perRow = Object.entries(ATTRIBUTES)
-    .filter(([name]) => name !== "argv" && name !== "inputs")
-    .map(([name, row]) => propertyOf(name, row));
+  const perRow = Object.entries(ATTRIBUTES).map(([name, row]) => propertyOf(name, row));
   const surface = [
     ...["value", "defaultValue", "form", "labels"],
     ...["setup", "prelude", "tests", "examples", "messages", "markers", "editorExtensions"],
@@ -150,8 +147,8 @@ it("reads a property of an attribute as its row's type, set and absent", async (
   };
   for (const spec of [paidiaPlayground, paidiaOutput, paidiaControl]) {
     const element = await shellOf(spec);
-    for (const { name, attribute, type } of spec.reflected) {
-      expect(element[name], `${spec.tag}.${name}`).toBe(absent[type]);
+    for (const { name, attribute, type, flag } of spec.reflected) {
+      expect(element[name], `${spec.tag}.${name}`).toBe(flag ? false : absent[type]);
       element.setAttribute(attribute, values[type][0]);
       expect(element[name], `${spec.tag}.${name}`).toBe(values[type][1]);
     }
@@ -159,6 +156,28 @@ it("reads a property of an attribute as its row's type, set and absent", async (
   const pg = await shellOf(paidiaPlayground);
   pg.setAttribute("run-timeout", "soon");
   expect(pg["runTimeoutMs"]).toBeUndefined();
+  // A flag with words reads what can be written back: none, the attribute alone, its words.
+  for (const [attribute, read] of [
+    [null, false],
+    ["", true],
+    ["stdin argv", "stdin argv"],
+  ] as const) {
+    if (attribute === null) pg.removeAttribute("inputs");
+    else pg.setAttribute("inputs", attribute);
+    const was = pg["inputs"];
+    expect(was).toBe(read);
+    pg["inputs"] = was;
+    expect(pg.getAttribute("inputs")).toBe(attribute);
+  }
+  // As HTML's `hidden`: `true` is the attribute alone, whatever it said; an empty text or list is
+  // none, as `false` is. A framework writes `""` to the property of a prop that is gone.
+  for (const none of ["", [], false, undefined]) {
+    pg["inputs"] = "stdin";
+    pg["inputs"] = true;
+    expect(pg.getAttribute("inputs")).toBe("");
+    pg["inputs"] = none;
+    expect(pg.getAttribute("inputs"), JSON.stringify(none)).toBeNull();
+  }
 });
 
 it("refuses a property's value or a method's argument outside its type, at the call, before and after the chunk", async () => {

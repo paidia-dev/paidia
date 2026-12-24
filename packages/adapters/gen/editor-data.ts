@@ -90,7 +90,12 @@ export function webTypes(): string {
               value:
                 a.type === "boolean"
                   ? { kind: "no-value" }
-                  : { kind: "plain", type: a.type === "number" ? "number" : "string" },
+                  : {
+                      kind: "plain",
+                      type: a.type === "number" ? "number" : "string",
+                      // A flag with words may stand alone.
+                      ...(a.row.flag ? { required: false } : {}),
+                    },
             })),
             js: {
               properties: e.properties.map((p) => ({
