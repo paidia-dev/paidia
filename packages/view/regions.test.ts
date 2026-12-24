@@ -93,7 +93,7 @@ describe("the regions' rows", () => {
     /** An element with the attribute `notes` or not, with a file's template or not. */
     const page = (notes: boolean, file: boolean) =>
       ({
-        hasAttribute: (name: string) => notes && name === "notes",
+        getAttribute: (name: string) => (notes && name === "notes" ? "" : null),
         querySelector: (selector: string) =>
           file && selector === ":scope > template[data-file]" ? {} : null,
       }) as unknown as Element;

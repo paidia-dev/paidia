@@ -4,7 +4,7 @@
  * constructed stylesheets, events on the host, `playground-render`, and states
  * for CSS (`:state(name)`).
  */
-import { adoptStyles, sheetOf } from "../core/styles.ts";
+import { adoptStyles, isUnstyled, sheetOf } from "../core/styles.ts";
 import css from "../view/playground.css?raw";
 
 /** What function needs, from `playground.css`: it stays when a page drops the default look. */
@@ -34,7 +34,7 @@ export function adoptElementStyles(
   adoptStyles(root, {
     required: options.inline ? sheets.inline : sheets.required,
     defaults: sheets.defaults,
-    unstyled: () => host.hasAttribute("unstyled"),
+    unstyled: () => isUnstyled(host),
   });
 }
 

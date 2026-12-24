@@ -279,7 +279,7 @@ export async function annotatePage(
   const answers = await inOrder(playgrounds, hears, async (playground, own) => {
     const { parts, attributes } = playground;
     const found = playground.template("notes");
-    if (!attributes.has("notes") || found === undefined) return undefined;
+    if (!playground.flag("notes") || found === undefined) return undefined;
     const notes = readNotes(found.text);
     if (
       !notes.some((x) => (x.kind === "hover" && !x.text) || (x.kind === "completion" && !x.items))

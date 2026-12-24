@@ -233,7 +233,10 @@
    * With `wrap` CodeMirror wraps too (D170), and the code breaks where it will: its `.cm-lineWrapping`
    * values, its lines' own padding, and the place of its line numbers (`editor.css`).
    */
-  paidia-playground[wrap]:not([editor="none"], [editor="plain"]):not(:state(mounted)) > pre {
+  paidia-playground[wrap]:not([wrap="false"], [editor="none"], [editor="plain"]):not(
+      :state(mounted)
+    )
+    > pre {
     --_gutter: calc(var(--_px) + 2ch);
     white-space: break-spaces;
     overflow-wrap: anywhere;
@@ -313,9 +316,9 @@
    * height and a hairline, kept free from the start, as the playground's place holds it until the
    * row is drawn.
    */
-  paidia-playground[notes]:is([editor="none"], [editor="plain"]):not([chrome="none"]):has(
-      > template[data-file]
-    ):not(:state(mounted))
+  paidia-playground[notes]:not([notes="false"]):is([editor="none"], [editor="plain"]):not(
+      [chrome="none"]
+    ):has(> template[data-file]):not(:state(mounted))
     > pre {
     @media not print {
       margin-top: var(--_ctl);
@@ -465,7 +468,7 @@
     background: var(--pg-del, var(--pgd-del));
   }
   /* What tells the marks apart without a colour, as the editor draws it: a line's sign, which a `diff` fence's text has already; the line below a word. */
-  paidia-playground:not([diff]) .pg-static {
+  paidia-playground:is(:not([diff]), [diff="false"]) .pg-static {
     .pg-line-ins::before {
       content: "+";
     }

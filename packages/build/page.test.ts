@@ -120,11 +120,14 @@ describe("the playgrounds of a page", () => {
       stdin: "1\n2",
       argv: ["-v", "a b"],
     };
-    const [plain, noted] = playgroundsOf(
+    const [plain, noted, off] = playgroundsOf(
       `<paidia-playground language="x" argv="-v 'a b'">${beside}</paidia-playground>
-       <paidia-playground language="x" argv="-v 'a b'" notes>${beside}</paidia-playground>`,
+       <paidia-playground language="x" argv="-v 'a b'" notes>${beside}</paidia-playground>
+       <paidia-playground language="x" argv="-v 'a b'" notes="false">${beside}</paidia-playground>`,
     );
     expect(plain?.parts).toEqual(parts);
+    // A flag that says `false` is off, as the element reads it: the build checks what the reader runs.
+    expect(off?.parts).toEqual(parts);
     expect(noted?.parts).toEqual({
       ...parts,
       after: "  tail\n",

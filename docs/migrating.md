@@ -118,6 +118,14 @@ its part.
 | `parts={{ after }}` of the same | `afterCode={after}`, as the wrappers have it, with `shown={["after"]}` | none |
 | a prop it did not know, or a value it dropped (`id="1a"`, a regular expression in `markers`), passed without a word | a `TypeError` that names it, which fails the build | none |
 
+## An attribute is read by its row (D228)
+
+| Before | Now | `sed` |
+|---|---|---|
+| a flag with the value `false` (`wrap="false"`, `readonly="false"`, `unstyled="false"`) was on, as HTML's own flags are | it is off | none: write `wrap`, or leave it out |
+| `preload` with a word it does not take meant `none`; `editor`, `keymap`, `start`, `load` and the others read the default in silence | each counts as absent, with one warning in the console | none |
+| `follow-delay` took a number below 0, and an empty one was 0 | it counts as absent | write `follow-delay="0"` |
+
 ## One word for each thing in the page's API (D159)
 
 A value or a name means one thing wherever it stands. No old name stays as an alias.

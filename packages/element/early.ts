@@ -7,11 +7,12 @@ import type { Token } from "../core/highlight.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
 import type { PlaygroundModel } from "../core/facade.ts";
 import type { Live } from "../core/model/types.ts";
-import { ATTRIBUTES, parseAttribute, SHOWN_PARTS, type ShownPart } from "../data/attributes.ts";
+import { ATTRIBUTES, SHOWN_PARTS, type ShownPart } from "../data/attributes.ts";
 import type { SiblingFile } from "../data/notes.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
 import type { Item } from "../protocol/outputs.ts";
 import { plainCopy } from "./held.ts";
+import { attributeValue } from "./read.ts";
 
 /** An example a page offers in the toolbar's menu; one with no `label` is named by its place there. */
 export interface ExampleItem {
@@ -102,8 +103,7 @@ export function notePartsOf(
 }
 
 /** The attribute `notes`: the templates of notes, the text after the code and the files count (D96). */
-export const notesOn = (host: Element): boolean =>
-  parseAttribute(ATTRIBUTES.notes.type, host.getAttribute("notes"));
+export const notesOn = (host: Element): boolean => attributeValue(host, ATTRIBUTES, "notes");
 
 /** The `<template data-example data-label="…">` children, as a menu's entries. */
 export function exampleTemplates(host: Element): ExampleItem[] {
@@ -255,11 +255,6 @@ export function liveOf(list: readonly string[] = []): Live {
   const [one] = list;
   if (list.length === 1 && (one === "shown" || one === "all" || one === "none")) return one;
   return [...list];
-}
-
-/** `storage`'s attribute: one of its words, else `none`. */
-export function storageOf(value: string | null): "none" | "local" | "session" | "indexeddb" {
-  return value === "local" || value === "session" || value === "indexeddb" ? value : "none";
 }
 
 /** Whether a value is a playground model. */

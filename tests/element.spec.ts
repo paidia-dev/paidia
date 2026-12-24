@@ -87,6 +87,39 @@ test("two playgrounds share one engine, and break no policy", { tag: "@cross-bro
   expect(violations, violations.join("\n")).toEqual([]);
 });
 
+test("an attribute's wrong value is one warning, with the element and what it takes (D228)", async ({
+  page,
+}) => {
+  const warnings: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "warning") warnings.push(m.text());
+  });
+  const body = `
+    <paidia-playground id="a" language="echo" base="/" editor="nome" tabs="run nope" live="run nope"
+      toolbar="run zzz" readonly="false" load="eager"><pre><code>echo "a"</code></pre></paidia-playground>
+    <paidia-output for="b" load="eager"></paidia-output>
+    <paidia-output for="a" load="eager" layout=""></paidia-output>`;
+  await servePage(page, `${SITE}/wrong.html`, pageOf("Wrong", body));
+  await openPage(page, `${SITE}/wrong.html`);
+  // The value counts as absent: the whole editor, and the tab the package has.
+  await expect(page.locator("#a .cm-content")).toHaveAttribute("contenteditable", "true");
+  await expect(page.locator("#a").getByRole("tab")).toHaveCount(0);
+  await expect
+    .poll(() => warnings.sort())
+    .toEqual([
+      '<paidia-output> for="b": takes the id of a <paidia-playground> of the same document or shadow root, and none has this one',
+      '<paidia-playground id="a"> editor="nome": takes "none", "plain", "basic", "full", not "nome"',
+      expect.stringMatching(
+        /^<paidia-playground id="a"> live="run nope": the package "echo" has no output "nope"; it has "run", /,
+      ),
+      expect.stringMatching(
+        /^<paidia-playground id="a"> tabs="run nope": the package "echo" has no output, part or group "nope"; it has "run", /,
+      ),
+      '<paidia-playground id="a"> toolbar="run zzz": "zzz" is no built-in control and no site control\'s name (a site\'s has a dot: acme.submit), and is left out',
+    ]);
+  await expect(page.locator("#a").getByRole("button", { name: "Run" })).toBeVisible();
+});
+
 test("keeps the reader's edits, restores them, and Reset brings the original back", async ({
   page,
 }) => {
@@ -800,7 +833,7 @@ test("a session attribute the model does not take is dropped with one warning; t
   await el.evaluate((e) => e.setAttribute("session", "bad name!"));
   await page.waitForTimeout(100);
   expect(warnings).toHaveLength(1);
-  expect(warnings[0]).toContain("<paidia-playground>");
+  expect(warnings[0]).toContain('<paidia-playground id="bad-session"> session="bad name!"');
   // From script, the property is a TypeError that names it.
   const thrown = await el.evaluate((e) => {
     try {

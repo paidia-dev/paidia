@@ -35,7 +35,7 @@ export interface ContentNotations {
 }
 
 export interface AttributeRow {
-  /** How the value is read: `parseAttribute`. `words` are separated by white space. */
+  /** How the value is read: `readAttribute`. `words` are separated by white space. */
   readonly type: "string" | "boolean" | "number" | "words" | "duration-ms";
   /**
    * What a change does once the element runs: `update` changes the model in place (`update()`),
@@ -47,7 +47,7 @@ export interface AttributeRow {
   readonly property?: string;
   /** The model's or the view's option; default: the property. */
   readonly option?: string;
-  /** The words it takes; any other is the default, or dropped. */
+  /** The words it takes; any other is left out, with a warning (`readAttribute`). */
   readonly values?: readonly string[];
   /**
    * A flag too: the attribute with no word says what all of `values` say together (`inputs`: every
@@ -55,6 +55,8 @@ export interface AttributeRow {
    * an empty text for none, as HTML's `hidden` does.
    */
   readonly flag?: true;
+  /** What the attribute alone says, and what `false` says, of a row with one word: JSX writes both. */
+  readonly bare?: { readonly on: string; readonly off: string };
   /** Which notation of page content may set it; absent: none, only the site. */
   readonly content?: ContentNotations;
   /**
@@ -80,9 +82,7 @@ export type ContentRow = Pick<
  */
 const table = <T extends Readonly<Record<string, object>>>(rows: T): T =>
   own(
-    Object.fromEntries(
-      Object.entries(rows).map(([name, row]) => [name, Object.freeze(own(row))]),
-    ),
+    Object.fromEntries(Object.entries(rows).map(([name, row]) => [name, Object.freeze(own(row))])),
   ) as T;
 
 /** Every notation of content: what a fence, a block's `data-pg-*` or the static renderer gives. */
@@ -138,6 +138,8 @@ export type EditorAid = (typeof EDITOR_AIDS)[number];
 /** The rungs `editor` names, from the code as text to the language server's help (D110). */
 export const EDITORS = ["none", "plain", "basic", "full"] as const;
 const LOAD = ["visible", "idle", "click", "eager"] as const;
+/** When an element loads its code (D110). */
+export type LoadWhen = (typeof LOAD)[number];
 const CHROME = ["full", "none"] as const;
 
 /**
@@ -237,7 +239,12 @@ export const ATTRIBUTES = /* @__PURE__ */ table({
   variant: { type: "string", live: "remake" },
   // What is made ready ahead of the reader (`data/preload.ts`, D175): it spends every visitor's
   // data and memory, so the site's choice alone. No `content`, whatever a build allows a fence.
-  preload: { type: "string", live: "update", values: PRELOADS },
+  preload: {
+    type: "string",
+    live: "update",
+    values: PRELOADS,
+    bare: { on: "files", off: "none" },
+  },
   chrome: { type: "string", live: "view", values: CHROME },
   share: { type: "boolean", live: "update" },
   storage: {
@@ -326,35 +333,74 @@ export function optionOf(name: string, row: AttributeRow): string {
   return row.option ?? propertyOf(name, row);
 }
 
-/** An attribute's value read by its type: absent is `undefined`, but a boolean is `false`. */
-export type AttributeValue<T extends AttributeRow["type"]> = T extends "boolean"
-  ? boolean
-  : T extends "words"
-    ? readonly string[] | undefined
-    : T extends "number" | "duration-ms"
-      ? number | undefined
-      : string | undefined;
+/** The words a row takes: its `values`, else any. */
+type WordOf<R extends AttributeRow> = R extends { readonly values: readonly (infer W)[] }
+  ? W
+  : string;
 
-/**
- * An attribute's value by its type: a boolean is whether it is there; `words` are split at white
- * space; a `number` is finite, a `duration-ms` also above zero, else `undefined`.
- */
-export function parseAttribute<T extends AttributeRow["type"]>(
-  type: T,
-  raw: string | null,
-): AttributeValue<T> {
-  return read(type, raw) as AttributeValue<T>;
+/** An attribute's value as its row reads it: absent is `undefined`, but a boolean is `false`. */
+export type AttributeValue<R extends AttributeRow> = R["type"] extends "boolean"
+  ? boolean
+  : R["type"] extends "words"
+    ? readonly WordOf<R>[] | undefined
+    : R["type"] extends "number" | "duration-ms"
+      ? number | undefined
+      : WordOf<R> | undefined;
+
+/** What `readAttribute` makes of a text. */
+export interface Reading {
+  /** The value; undefined where the text says none, which then counts as absent. */
+  readonly value?: boolean | number | string | readonly string[] | undefined;
+  /** The text says that there is none, which is not the same as absent (`inputs="false"`). */
+  readonly off?: true | undefined;
+  /** What of the text the row does not take, and what it takes: in English, for the page's developer. */
+  readonly wrong?: string | undefined;
 }
 
-function read(type: AttributeRow["type"], raw: string | null): AttributeValue<typeof type> {
-  if (type === "boolean") return raw !== null;
-  if (raw === null) return undefined;
-  if (type === "words") return raw.split(/\s+/).filter(Boolean);
-  if (type === "string") return raw;
-  // An empty or blank value is absent, not `Number("")`'s 0.
-  if (raw.trim() === "") return undefined;
-  const n = Number(raw);
-  return Number.isFinite(n) && (type === "number" || n > 0) ? n : undefined;
+const quoted = (words: readonly string[]): string =>
+  words.map((word) => JSON.stringify(word.slice(0, 100))).join(", ");
+
+/**
+ * A text read against its row, the one way an attribute is read (D228). A boolean is on unless it is
+ * `false`; words are separated by white space (`wordsOf`); a `number` is 0 or more, a `duration-ms`
+ * above 0. What the row does not take is `wrong`, and is left out: a text of nothing else counts as
+ * absent, as an empty one does. Each key is the reading's own: one it lacks is `undefined`, whatever
+ * another script put on `Object.prototype`.
+ */
+export const readAttribute = (row: AttributeRow, raw: string): Reading =>
+  own({ value: undefined, off: undefined, wrong: undefined, ...read(row, raw) });
+
+function read(row: AttributeRow, raw: string): Reading {
+  const { type, values, flag, bare } = row;
+  if (type === "boolean") return { value: raw !== "false" };
+  const text = raw.trim();
+  if (type === "number" || type === "duration-ms") {
+    const n = Number(text);
+    if (text === "") return {};
+    if (Number.isFinite(n) && (type === "number" ? n >= 0 : n > 0)) return { value: n };
+    return {
+      wrong: `takes a number${type === "number" ? ", 0 or more" : " of milliseconds above 0"}`,
+    };
+  }
+  // `true` and `false` are what JSX makes of `<Playground preload />` and `inputs={false}`.
+  if (flag && text === "false") return { off: true };
+  if (flag && (text === "" || text === "true")) return { value: [] };
+  if (bare && text === "false") return { value: bare.off };
+  if (bare && (text === "" || text === "true")) return { value: bare.on };
+  if (!values) {
+    if (type === "string") return { value: raw };
+    return text === "" ? {} : { value: text.split(/\s+/) };
+  }
+  if (text === "") return {};
+  const words = type === "words" ? wordsOf(row, text) : [text];
+  const known = words.filter((word) => values.includes(word));
+  const wrong = words.filter((word) => !values.includes(word));
+  return {
+    ...(known.length > 0 ? { value: type === "words" ? known : known[0] } : {}),
+    ...(wrong.length > 0
+      ? { wrong: `takes ${quoted(values)}, not ${quoted([...new Set(wrong)])}` }
+      : {}),
+  };
 }
 
 /**

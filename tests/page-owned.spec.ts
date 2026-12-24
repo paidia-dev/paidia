@@ -530,7 +530,7 @@ test("examples without a label are named in the page's language, and a gated tem
     )
     .toBe("c");
   expect(warnings.filter((text) => text.includes("data-after"))).toEqual([
-    '<paidia-playground> template="data-after": counts with the attribute `notes`, or shown="after"',
+    '<paidia-playground id="p"> template="data-after": counts with the attribute `notes`, or shown="after"',
   ]);
 });
 

@@ -89,6 +89,12 @@ export interface PlaygroundViewOptions {
   onExample?: ((example: ExampleEntry, event: Event) => void) | undefined;
   /** Called with the id of a cell this one builds on when its link is followed. */
   onUse?: ((id: string) => void) | undefined;
+  /**
+   * Called with each word of `tabs` that the package does not have, which gets no tab, and of
+   * `toolbar` that nothing can define, which is left out. Without it the console is told of the
+   * toolbar's, once a page.
+   */
+  onUnknown?: ((option: "tabs" | "toolbar", word: string) => void) | undefined;
   /** Called with what the toolbar's indicator draws (after its delay), for a host's own states (D106). */
   onIndicator?: ((activity: Activity) => void) | undefined;
   /** Called when the playground fills the window, and when it has left it, for a host's own states (D173). */
@@ -131,6 +137,9 @@ const FULL_WINDOW = { load: () => import("./full-window.ts").then((m) => m.fillW
 
 /** The toolbar's names that no control can have, each warned of once per page. */
 const unknownNames = new Set<string>();
+/** What is wrong with one, for the page's developer. */
+export const NO_CONTROL =
+  "is no built-in control and no site control's name (a site's has a dot: acme.submit), and is left out";
 
 /** The places of the regions the playground draws; the pane draws those of its start. */
 const PLACES: readonly RegionPlace[] = ["toolbar-end", "above-code", "below-code", "below-output"];
@@ -214,6 +223,15 @@ export function mountPlayground(
     return found;
   }
 
+  /** A word of the toolbar that nothing can define: the host hears of it, else the console, once. */
+  function unknownControl(word: string): void {
+    if (options.onUnknown) options.onUnknown("toolbar", word);
+    else if (!unknownNames.has(word)) {
+      unknownNames.add(word);
+      console.warn(`paidia: toolbar: ${JSON.stringify(word)} ${NO_CONTROL}`);
+    }
+  }
+
   /**
    * A control that loads on demand is drawn once its chunk is in (D91), a site's once the site
    * defines it (D124); a name nothing can define is left out, with one warning per name.
@@ -224,12 +242,7 @@ export function mountPlayground(
       (found) => {
         if (found) {
           if (!destroyed) parts.toolbar.draw();
-        } else if (!unknownNames.has(name)) {
-          unknownNames.add(name);
-          console.warn(
-            `paidia: toolbar names "${name}", which is no built-in control and no site control's name (a site's has a dot: acme.submit); it is left out.`,
-          );
-        }
+        } else unknownControl(name);
       },
       () => {},
     );
@@ -340,7 +353,11 @@ export function mountPlayground(
         },
         () => {},
       );
-    return arranged?.tabsFor({ outputs, groups }, wanted);
+    const tabs = arranged?.tabsFor({ outputs, groups }, wanted);
+    if (tabs && wanted !== "all")
+      for (const name of wanted)
+        if (!tabs.some((tab) => tab.id === name)) options.onUnknown?.("tabs", name);
+    return tabs;
   }
   const current = (): Tab | undefined =>
     shown.tabs.find((tab) => tab.id === selected) ?? shown.tabs[0];

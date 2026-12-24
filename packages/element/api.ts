@@ -1428,6 +1428,14 @@ What a page sets as a property stays until it sets the property again, or change
 (\`live\`, \`storage\`, \`markers\`): a new model of the element has it too, and it reads back in one form before and
 after the code has loaded. It wins over the \`<template>\` of the same part.
 
+Markup never stops an element. An attribute with a value it does not take (\`editor="nome"\`) counts as absent, and
+a list keeps the words it knows. The console says it once, with the element, the value and what fits; it
+does so too for a name in \`tabs\` or \`live\` that the package does not have, a name in \`toolbar\` that is no
+control, and a \`for\` that names no playground a second after the page has loaded. An empty number or list of
+words counts as absent, without a warning. The words of a list stand apart by white space. A flag
+(\`wrap\`, \`readonly\`, a type \`boolean\` below) is on where it stands, unless its value is \`false\`; a build
+(\`paidia pages\`) reads it so too.
+
 ## For a page that produces HTML
 
 These hold for any page, however it is made (a static generator, a framework that re-renders, a

@@ -12,16 +12,6 @@ export type PreloadStage = Exclude<Preload, "none">;
 
 export const PRELOADS: readonly Preload[] = Object.freeze(["none", "files", "engine"]);
 
-/**
- * The attribute's value: absent is unset, alone it is `files`, and a word it does not know is `none`.
- * `true` and `false` are what JSX makes of `<Playground preload />` and `preload={false}`.
- */
-export function parsePreload(value: string | null | undefined): Preload | undefined {
-  if (value === undefined || value === null) return undefined;
-  if (value === "" || value === "true") return "files";
-  return PRELOADS.find((p) => p === value) ?? "none";
-}
-
 /** What to make ready, by a playground's own value and the site's default for all: undefined for nothing. */
 export function preloads(
   own: Preload | undefined,

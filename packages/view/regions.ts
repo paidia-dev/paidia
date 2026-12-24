@@ -187,8 +187,8 @@ const files: RegionRow<readonly Readonly<SiblingFile>[]> = {
   holds: (s, at) =>
     regionRung(s) &&
     s.files === undefined &&
-    at.page?.hasAttribute("notes") === true &&
-    at.page.querySelector(":scope > template[data-file]") !== null,
+    (at.page?.getAttribute("notes") ?? "false") !== "false" &&
+    at.page?.querySelector(":scope > template[data-file]") !== null,
   load: () => import("./files-region.ts").then((m) => m.view),
 };
 

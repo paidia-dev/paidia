@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, expectTypeOf, test } from "vitest";
 import {
   ATTRIBUTES,
+  type AttributeRow,
   type AttributeTable,
   CONTROL_ATTRIBUTES,
   contentNames,
@@ -12,9 +13,9 @@ import {
   type OptionOf,
   OUTPUT_ATTRIBUTES,
   optionOf,
-  parseAttribute,
   type PropertyOf,
   propertyOf,
+  readAttribute,
 } from "./attributes.ts";
 
 const packages = join(import.meta.dirname, "..");
@@ -149,20 +150,34 @@ describe("what content may set", () => {
   });
 });
 
-test("an attribute is read by its row's type, and named by its property and option", () => {
-  expect(parseAttribute("boolean", "")).toBe(true);
-  expect(parseAttribute("boolean", null)).toBe(false);
-  expect(parseAttribute("words", "  a b\tc ")).toEqual(["a", "b", "c"]);
-  expect(parseAttribute("words", null)).toBeUndefined();
-  expect(parseAttribute("number", "-2.5")).toBe(-2.5);
-  expect(parseAttribute("number", "x")).toBeUndefined();
-  // `follow-delay=""` is absent, not 0 (at once).
-  expect(parseAttribute("number", "")).toBeUndefined();
-  expect(parseAttribute("number", " ")).toBeUndefined();
-  expect(parseAttribute("number", "0")).toBe(0);
-  expect(parseAttribute("duration-ms", "500")).toBe(500);
-  expect(parseAttribute("duration-ms", "0")).toBeUndefined();
-  expect(parseAttribute("string", "")).toBe("");
+test("an attribute is read against its row, and named by its property and option (D228)", () => {
+  const read = (type: AttributeRow["type"], raw: string) =>
+    readAttribute({ type, live: "view" }, raw);
+  expect(read("boolean", "")).toEqual({ value: true });
+  expect(read("boolean", "false")).toEqual({ value: false });
+  expect(read("words", "  a b\tc ")).toEqual({ value: ["a", "b", "c"] });
+  expect(read("string", "")).toEqual({ value: "" });
+  // An empty text is absent: `follow-delay=""` is not 0 (at once), `toolbar=""` no toolbar without controls.
+  for (const type of ["words", "number"] as const) expect(read(type, " ")).toEqual({});
+  expect(read("number", "0")).toEqual({ value: 0 });
+  for (const no of ["x", "-1"]) expect(read("number", no).wrong).toMatch(/0 or more/);
+  expect(read("duration-ms", "500")).toEqual({ value: 500 });
+  expect(read("duration-ms", "0").wrong).toMatch(/above 0/);
+  // A list keeps the words it knows; a flag's stands alone for all of them, or says none.
+  expect(readAttribute(ATTRIBUTES.disable, "hover zzz format")).toEqual({
+    value: ["hover", "format"],
+    wrong: expect.stringMatching(/^takes "semantic-tokens".*, not "zzz"$/),
+  });
+  // Words stand apart by white space, as the static view's styles read them; only a flag's by commas too.
+  expect(readAttribute(ATTRIBUTES.disable, "hover,format").value).toBeUndefined();
+  expect(readAttribute(ATTRIBUTES.inputs, "stdin,argv").value).toEqual(["stdin", "argv"]);
+  expect(readAttribute(ATTRIBUTES.inputs, "")).toEqual({ value: [] });
+  expect(readAttribute(ATTRIBUTES.inputs, "false")).toEqual({ off: true });
+  const preload = ["", "true", "engine", "false"].map(
+    (raw) => readAttribute(ATTRIBUTES.preload, raw).value,
+  );
+  expect(preload).toEqual(["files", "files", "engine", "none"]);
+
   expect(propertyOf("storage-key", ATTRIBUTES["storage-key"])).toBe("storageKey");
   expect(optionOf("readonly", ATTRIBUTES.readonly)).toBe("readOnly");
   expect(propertyOf("for", OUTPUT_ATTRIBUTES.for)).toBe("htmlFor");

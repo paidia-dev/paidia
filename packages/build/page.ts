@@ -20,6 +20,7 @@
  */
 import { splitArgv } from "../core/argv.ts";
 import { dedent } from "../core/dedent.ts";
+import { ATTRIBUTES, readAttribute } from "../data/attributes.ts";
 import { type ChainPart, dependencyOrder } from "../data/chain.ts";
 import { splitDiff } from "../data/diff-fence.ts";
 import type { SiblingFile } from "../data/notes.ts";
@@ -64,6 +65,8 @@ export interface PagePlayground {
   parts: ElementParts;
   /** Its attributes, by name. */
   attributes: ReadonlyMap<string, string>;
+  /** Whether a flag is on, as the element reads it: there, and not `false` (D228). */
+  flag(name: "notes" | "diff" | "precompute"): boolean;
   /** The slots its children fill. */
   slots: ReadonlySet<string>;
   /** The page's number for the `<template>` it is in; 0 outside any. */
@@ -126,6 +129,10 @@ function languageClass(pre: ElementNode): string | undefined {
 /** One element. */
 function playground(host: ElementNode, number: number, tree: number, lang: string): PagePlayground {
   const attributes = new Map([...host.attributes].map(([name, { text }]) => [name, text]));
+  const flag = (name: "notes" | "diff" | "precompute") => {
+    const raw = attributes.get(name);
+    return raw !== undefined && readAttribute(ATTRIBUTES[name], raw).value === true;
+  };
   const template = (role: string) => {
     const found = childOf(host, "template", `data-${role}`);
     return found && { text: heldBy(found), from: found.from, to: found.to };
@@ -146,7 +153,7 @@ function playground(host: ElementNode, number: number, tree: number, lang: strin
   const id = attributes.get("id") || undefined;
   const setup = dedented("setup");
   const prelude = dedented("prelude");
-  const notes = attributes.has("notes");
+  const notes = flag("notes");
   // The text after the code is read with `notes`, or where the page shows it (D197).
   const shownAfter =
     (attributes.get("shown") ?? "").split(/\s+/).includes("after") ||
@@ -176,7 +183,7 @@ function playground(host: ElementNode, number: number, tree: number, lang: strin
     parts: {
       ...(setup ? { setup } : {}),
       ...(prelude ? { prelude } : {}),
-      code: attributes.has("diff") ? splitDiff(text).code : text,
+      code: flag("diff") ? splitDiff(text).code : text,
       ...(after ? { after } : {}),
       ...(files.length > 0 ? { files } : {}),
       ...(tests ? { tests } : {}),
@@ -185,6 +192,7 @@ function playground(host: ElementNode, number: number, tree: number, lang: strin
       ...(argv || stdin ? { argv: splitArgv(argv ?? "") } : {}),
     },
     attributes,
+    flag,
     slots,
     tree,
     template,

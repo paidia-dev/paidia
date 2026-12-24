@@ -90,6 +90,10 @@ export function adoptStyles(root: ShadowRoot, sheets: RootSheets): void {
   apply(root);
 }
 
+/** Whether an element's attribute `unstyled` drops its default look. */
+export const isUnstyled = (host: Element): boolean =>
+  (host.getAttribute("unstyled") ?? "false") !== "false";
+
 /** Re-applies the sheets to every root: after an `unstyled` attribute changed. */
 export function refreshStyles(): void {
   const s = state();

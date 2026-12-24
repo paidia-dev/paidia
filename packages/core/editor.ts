@@ -105,7 +105,7 @@ import { syntaxExtension } from "./editor/typing.ts";
 import type { Highlighter, Token } from "./highlight.ts";
 import { ROLES } from "./highlight.ts";
 import { isScrolling } from "./scrolls.ts";
-import { adoptStyles, keepSlot, sheetOf } from "./styles.ts";
+import { adoptStyles, isUnstyled, keepSlot, sheetOf } from "./styles.ts";
 // The default look and what the editor needs whatever the page styles (D76).
 import CSS from "./editor.css?raw";
 import REQUIRED_CSS from "./editor-required.css?raw";
@@ -880,7 +880,7 @@ export function createEditor(options: EditorOptions): Editor {
     ...editorSheets(),
     unstyled: () => {
       const owner = options.host.getRootNode();
-      return owner instanceof ShadowRoot && owner.host.hasAttribute("unstyled");
+      return owner instanceof ShadowRoot && isUnstyled(owner.host);
     },
   });
   options.host.setAttribute("exportparts", EDITOR_PART_NAMES.join(", "));

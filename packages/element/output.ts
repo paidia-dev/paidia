@@ -28,7 +28,8 @@ import { adoptElementStyles, setStates, watchSize } from "./common.ts";
 import { givenItems, givenSnapshot, idleSnapshot } from "./early.ts";
 import type { AttributeHandlers, Factory, Implementation } from "./shell.ts";
 import type { OutputMembers, ViewHeld } from "./specs.ts";
-import type { OUTPUT_ATTRIBUTES } from "../data/attributes.ts";
+import { OUTPUT_ATTRIBUTES } from "../data/attributes.ts";
+import { attributeValue } from "./read.ts";
 
 type Table = typeof OUTPUT_ATTRIBUTES;
 
@@ -86,6 +87,11 @@ class OutputImpl extends BoundView implements Implementation<Table, ViewHeld>, O
     return this.host.getAttribute(name);
   }
 
+  /** An attribute whose row has words or is a flag, read against it (D228). */
+  #value<K extends "layout" | "chrome" | "controls">(name: K) {
+    return attributeValue(this.host, OUTPUT_ATTRIBUTES, name);
+  }
+
   protected rebind(): void {
     const target = this.target();
     if (this.#given) {
@@ -104,7 +110,7 @@ class OutputImpl extends BoundView implements Implementation<Table, ViewHeld>, O
     const wanted = target && (names || language?.outputs.length) ? target : undefined;
     const isOutput = (name: string) => !language || language.outputs.some((o) => o.id === name);
     const plain = isOutput(names) && (["", "pinned"].includes(compare) || isOutput(compare));
-    const how = ["layout", "chrome", "controls"].map((name) => this.#attr(name));
+    const how = [this.#value("layout"), this.#value("chrome"), this.#value("controls")];
     const asked = JSON.stringify([names, compare, plain, how]);
     if (wanted === this.bound && (!wanted || asked === this.#asked)) return;
     this.unbind();
@@ -118,7 +124,7 @@ class OutputImpl extends BoundView implements Implementation<Table, ViewHeld>, O
     const common = {
       pg: wanted,
       translator: () => this.#messages.translator(),
-      chrome: this.#attr("chrome") === "none" ? "none" : "full",
+      chrome: this.#value("chrome") ?? "full",
       role: "group",
       asks: this.#place?.of,
       owner: this.host,
@@ -147,7 +153,7 @@ class OutputImpl extends BoundView implements Implementation<Table, ViewHeld>, O
       const createCompare = sides && (await COMPARE.load());
       if (!current()) return;
       if (sides && createCompare) {
-        const layout: CompareLayout = this.#attr("layout") === "split" ? "split" : "unified";
+        const layout: CompareLayout = this.#value("layout") ?? "unified";
         const { subject } = sides;
         const pane = createCompare({ ...common, ...sides, names: subject.names, compare, layout });
         this.#mount(pane, subject);
@@ -194,7 +200,7 @@ class OutputImpl extends BoundView implements Implementation<Table, ViewHeld>, O
       output: this.#attr("output") || undefined,
       language: this.#attr("language") || undefined,
       base: this.#attr("base") || undefined,
-      chrome: this.#attr("chrome") === "none" ? "none" : "full",
+      chrome: this.#value("chrome") ?? "full",
       messages: this.overrides,
       owner: this.#provenance === "site" && !this.#givenForeign() ? this.host : undefined,
     } as const;
@@ -316,7 +322,7 @@ class OutputImpl extends BoundView implements Implementation<Table, ViewHeld>, O
     if (place) place.asking = false;
     pane.update();
     this.#line?.draw(this.#line.pick(pg.snapshot, { asks: place }));
-    if (this.host.hasAttribute("controls") && !this.#toolbar) this.#drawToolbar(pg, pane);
+    if (this.#value("controls") && !this.#toolbar) this.#drawToolbar(pg, pane);
     this.#toolbar?.update();
     this.#sync(pg, pane);
   }

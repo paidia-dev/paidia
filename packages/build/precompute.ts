@@ -160,12 +160,12 @@ export async function runPage(
   const chainOf = chainsOf(page);
   const wants = new Map<PagePlayground, Want>();
   for (const playground of page) {
-    const { attributes, build, name, parts, template } = playground;
+    const { build, name, parts, template } = playground;
     if (build.untested) {
       if (check) hears.untested?.(name);
       continue;
     }
-    const writes = write && attributes.has("precompute") && template("outputs") === undefined;
+    const writes = write && playground.flag("precompute") && template("outputs") === undefined;
     if ((check || states !== undefined) && build.unknown !== undefined)
       hears.fail?.(
         `${name}: data-build holds the words \`fails\`, \`untested\` and \`states\`, not ${JSON.stringify(build.unknown)}`,

@@ -36,7 +36,7 @@ import {
   type Translator,
   watchLanguage,
 } from "../i18n.ts";
-import { adoptStyles, keepSlot, sheetOf } from "../styles.ts";
+import { adoptStyles, isUnstyled, keepSlot, sheetOf } from "../styles.ts";
 import { tell } from "../tell.ts";
 import type { HiddenLines } from "./lines.ts";
 import CSS from "./plain.css?raw";
@@ -113,7 +113,7 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
     defaults: sheetOf(CSS),
     unstyled: () => {
       const owner = options.host.getRootNode();
-      return owner instanceof ShadowRoot && owner.host.hasAttribute("unstyled");
+      return owner instanceof ShadowRoot && isUnstyled(owner.host);
     },
   });
   options.host.setAttribute("exportparts", PARTS.replaceAll(" ", ", "));

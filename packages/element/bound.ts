@@ -11,6 +11,10 @@ import { resolveTarget, watchModels } from "./bind.ts";
 import { fire } from "./common.ts";
 import type { Held } from "./held.ts";
 import type { ViewHeld } from "./specs.ts";
+import { tell } from "./read.ts";
+
+/** How long after the page has loaded, and after a view came into it, its playground may still come. */
+const SETTLED_MS = 1000;
 
 export abstract class BoundView {
   protected readonly host: HTMLElement;
@@ -22,6 +26,7 @@ export abstract class BoundView {
   /** The model `playground-bind` last named: a view made again for it names it no second time. */
   #announced: PlaygroundModel | undefined;
   #stopWatching: (() => void) | undefined;
+  #settled: ReturnType<typeof setTimeout> | undefined;
 
   constructor(host: HTMLElement, states: Set<string> | undefined, held: Held<ViewHeld>) {
     this.host = host;
@@ -60,6 +65,28 @@ export abstract class BoundView {
     return resolveTarget(this.host, this.#explicit, this.host.getAttribute("for"));
   }
 
+  /** Tells the console, once the page has settled, that `for` names no playground (D228). */
+  #checkFor = (): void => {
+    clearTimeout(this.#settled);
+    if (document.readyState !== "complete") {
+      addEventListener("load", this.#checkFor, { once: true });
+      return;
+    }
+    this.#settled = setTimeout(() => {
+      const id = this.host.getAttribute("for");
+      const root = this.host.getRootNode();
+      if (!id || this.#explicit || !(root instanceof Document || root instanceof ShadowRoot))
+        return;
+      if (root.getElementById(id)?.localName !== "paidia-playground")
+        tell(
+          this.host,
+          "for",
+          id,
+          "takes the id of a <paidia-playground> of the same document or shadow root, and none has this one",
+        );
+    }, SETTLED_MS);
+  };
+
   /** `playground-bind`, when the model shown is another than the one last named. */
   protected announce(model: PlaygroundModel | undefined): void {
     if (model === this.#announced) return;
@@ -69,15 +96,20 @@ export abstract class BoundView {
 
   /** The `playground` property or an attribute changed what the view shows: bound again on the page. */
   protected changed(): void {
-    if (this.host.isConnected) this.rebind();
+    if (!this.host.isConnected) return;
+    this.rebind();
+    this.#checkFor();
   }
 
   connected(): void {
     this.#stopWatching ??= watchModels(() => this.rebind());
     this.rebind();
+    this.#checkFor();
   }
 
   disconnected(): void {
+    removeEventListener("load", this.#checkFor);
+    clearTimeout(this.#settled);
     this.#stopWatching?.();
     this.#stopWatching = undefined;
     this.unbind();

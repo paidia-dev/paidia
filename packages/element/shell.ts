@@ -39,20 +39,22 @@ import {
   type AttributeRow,
   type AttributeTable,
   type AttributeValue,
+  type LoadWhen,
   type OptionOf,
   optionOf,
   type PropertyOf,
-  parseAttribute,
+  readAttribute,
 } from "../data/attributes.ts";
 import { startReader } from "../kernel/index.ts";
 import { Held, type HeldRow, type HeldTable } from "./held.ts";
+import { attributeValue } from "./read.ts";
 
 /**
  * What a change of each attribute of a table does: one function per row, named by the row's
  * option, given the value read by the row's type. A row with no function does not compile.
  */
 export type AttributeHandlers<T extends AttributeTable> = {
-  readonly [K in keyof T & string as OptionOf<T, K>]: (value: AttributeValue<T[K]["type"]>) => void;
+  readonly [K in keyof T & string as OptionOf<T, K>]: (value: AttributeValue<T[K]>) => void;
 };
 
 /** What a chunk gives a shell besides the element's members. */
@@ -232,14 +234,6 @@ export const settable = (spec: ShellSpec): string[] => [
   ...spec.writable,
 ];
 
-/** When an element loads its implementation: its `load` attribute, `visible` unless it names another. */
-export type LoadWhen = "visible" | "idle" | "click" | "eager";
-
-export function loadWhen(host: Element): LoadWhen {
-  const value = host.getAttribute("load");
-  return value === "idle" || value === "click" || value === "eager" ? value : "visible";
-}
-
 /** What loads a shell's implementation now, by element. */
 const loaders = new WeakMap<Element, () => void>();
 
@@ -369,8 +363,8 @@ function onceAhead(host: HTMLElement, wants: (host: HTMLElement) => boolean, the
 }
 
 /**
- * A reflected property's value: a `boolean` row is whether the attribute is there, a `number` or
- * `duration-ms` row its number (`parseAttribute`: `undefined` when absent or not a number it takes),
+ * A reflected property's value: a `boolean` row is whether the attribute is there and not `false`, a
+ * `number` or `duration-ms` row its number (`undefined` when absent or not a number it takes),
  * a `string` or `words` row its text, `""` when absent (as HTML reflects a string). A row that is a
  * flag too reads `false` when absent and `true` with no word (as HTML's `hidden`), so what is read
  * can be written back; an empty text written to it is none (the setter, below).
@@ -379,8 +373,12 @@ export function reflectedValue(
   { type, flag }: Pick<AttributeRow, "type"> & { readonly flag?: boolean | undefined },
   raw: string | null,
 ): string | boolean | number | undefined {
-  if (type === "boolean") return raw !== null;
-  if (type === "number" || type === "duration-ms") return parseAttribute(type, raw);
+  if (type === "boolean" || type === "number" || type === "duration-ms")
+    return raw === null
+      ? type === "boolean"
+        ? false
+        : undefined
+      : (readAttribute({ type, live: "view" }, raw).value as boolean | number | undefined);
   if (flag) return raw !== null && (raw.trim() === "" || raw);
   return raw ?? "";
 }
@@ -483,7 +481,10 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
     #wait(): void {
       this.#stopWaiting?.();
       this.#stopWaiting = undefined;
-      const when = loadWhen(this);
+      const when =
+        "load" in spec.table
+          ? ((attributeValue(this, spec.table, "load") as LoadWhen | undefined) ?? "visible")
+          : "visible";
       const load = () => void this.#load();
       if (when === "eager" || spec.called?.(this)) {
         load();
@@ -591,8 +592,10 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       this.#held.attributeChanged(name, value);
       const row = spec.table[name];
       // The row's function, by its option, with the value its type reads (D139).
-      if (row)
-        this.#impl?.attributes[optionOf(name, row)]?.(parseAttribute(row.type, value) as never);
+      if (row && this.#impl)
+        this.#impl.attributes[optionOf(name, row)]?.(
+          attributeValue(this, spec.table, name) as never,
+        );
     }
 
     static {
@@ -614,7 +617,11 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
               (typeof value !== "number" || !Number.isFinite(value))
             )
               throw new TypeError(`<${spec.tag}>.${name}: expected a finite number`);
-            if (type === "boolean") this.toggleAttribute(attribute, Boolean(value));
+            if (type === "boolean") {
+              const is = reflectedValue({ type }, this.getAttribute(attribute));
+              if (value && !is) this.setAttribute(attribute, "");
+              else if (!value) this.removeAttribute(attribute);
+            }
             // A flag: `true` is the attribute alone, whatever it said before.
             else if (flag && value === true) this.setAttribute(attribute, "");
             else {

@@ -21,12 +21,11 @@ import {
   type AttributeTable,
   CONTROL_ATTRIBUTES,
   OUTPUT_ATTRIBUTES,
-  parseAttribute,
   propertyOf,
   SESSION_NAME,
   TABS_ATTRIBUTES,
 } from "../data/attributes.ts";
-import { parsePreload, preloads } from "../data/preload.ts";
+import { preloads } from "../data/preload.ts";
 import { saveData } from "../data/save-data.ts";
 import { parseVariant, variantOption } from "../data/variant.ts";
 import type { Marker } from "../data/fence.ts";
@@ -61,11 +60,11 @@ import {
   isModel,
   liveOf,
   noteParsed,
-  storageOf,
   TEMPLATES,
   textsOf,
 } from "./early.ts";
 import { type HeldTable, plainCopy } from "./held.ts";
+import { attributeValue } from "./read.ts";
 import type { Check, ShellSpec, TypedSpec } from "./shell.ts";
 
 /** A method of the model the element forwards with nothing to return: it runs once the model is there. */
@@ -275,20 +274,22 @@ const playgroundHeld = {
   },
   examples: { page: TEMPLATES.examples, check: CHECKS.examples, keep: examplesOf },
   live: {
-    page: (host: HTMLElement): Live => liveOf(parseAttribute("words", host.getAttribute("live"))),
+    page: (host: HTMLElement): Live => liveOf(attributeValue(host, ATTRIBUTES, "live")),
     check: CHECKS.live,
     keep: (value: string | readonly string[]): Live =>
-      liveOf(typeof value === "string" ? parseAttribute("words", value) : value),
+      liveOf(typeof value === "string" ? value.split(/\s+/).filter(Boolean) : value),
     attribute: "live",
   },
   storage: {
-    page: (host: HTMLElement): StorageOption => storageOf(host.getAttribute("storage")),
+    page: (host: HTMLElement): StorageOption =>
+      attributeValue(host, ATTRIBUTES, "storage") ?? "none",
     check: CHECKS.storage,
     attribute: "storage",
   },
   messages,
   markers: {
-    page: (host: HTMLElement): string | readonly Marker[] => host.getAttribute("markers") ?? "",
+    page: (host: HTMLElement): string | readonly Marker[] =>
+      attributeValue(host, ATTRIBUTES, "markers") ?? "",
     check: CHECKS.markers,
     attribute: "markers",
   },
@@ -344,14 +345,15 @@ export const paidiaPlayground: ShellSpec = {
   form: { value: codeOf },
   seen: noteParsed,
   keepsPress: "command",
-  called: (host) => host.hasAttribute("share") && sharedPart(host.id) !== undefined,
+  called: (host) => sharedPart(host.id) !== undefined && attributeValue(host, ATTRIBUTES, "share"),
   named: "label",
   load: () => import("./playground.ts").then((m) => m.create),
   // A cell's document holds the cells it builds on (D92).
   needs: named("depends-on"),
   ahead: (host) =>
     !saveData() &&
-    preloads(parsePreload(host.getAttribute("preload")), settings().defaults.preload) !== undefined,
+    preloads(attributeValue(host, ATTRIBUTES, "preload"), settings().defaults.preload) !==
+      undefined,
 } satisfies TypedSpec<PlaygroundMembers, typeof ATTRIBUTES, PlaygroundHeld>;
 
 const outputEarly = {

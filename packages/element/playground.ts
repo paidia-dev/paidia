@@ -9,14 +9,12 @@
  * change of an `update` row goes to the model's `update()`, of a `remake` row makes a new model
  * with the code as it is, of a `view` row draws the view again.
  */
-import type { EditorAid } from "../core/editor.ts";
 import { cellsOf } from "../core/cells.ts";
 import { controlNamed, isBuiltIn, pressControl } from "../core/controls/index.ts";
 import { lineFeeds } from "../core/dedent.ts";
 import { warnUnknownKeys } from "../core/message-keys.ts";
 import {
   createPlayground,
-  type EditorRung,
   type PlaygroundModel,
   type PlaygroundOptions,
   type PlaygroundUpdate,
@@ -31,15 +29,14 @@ import {
   type OptionOf,
   optionOf,
   type PlaygroundAttribute,
-  parseAttribute,
   SESSION_NAME,
 } from "../data/attributes.ts";
 import { type Note, readNotes } from "../data/notes.ts";
-import { parsePreload } from "../data/preload.ts";
 import type { StatesSource } from "../data/states.ts";
 import { parseVariant } from "../data/variant.ts";
 import {
   mountPlayground,
+  NO_CONTROL,
   type PlaygroundView,
   type PlaygroundViewOptions,
 } from "../view/playground.ts";
@@ -61,6 +58,7 @@ import {
   type TEMPLATES,
 } from "./early.ts";
 import type { Held } from "./held.ts";
+import { attributeValue, tell } from "./read.ts";
 import type { AttributeHandlers, Factory, Implementation } from "./shell.ts";
 import type { PlaygroundHeld, PlaygroundMembers, TabsMembers } from "./specs.ts";
 
@@ -99,7 +97,7 @@ type NameOf<O extends Option> = {
   [K in PlaygroundAttribute]: OptionOf<Table, K> extends O ? K : never;
 }[PlaygroundAttribute];
 /** The value of the attribute whose option is `O`, read by its row's type. */
-type Given<O extends Option> = AttributeValue<Table[NameOf<O>]["type"]>;
+type Given<O extends Option> = AttributeValue<Table[NameOf<O>]>;
 
 /**
  * What each attribute gives, by its option: an `update` or `remake` row, the model's option of
@@ -128,7 +126,6 @@ const REMAKE = Object.entries(ATTRIBUTES).flatMap(([name, row]) =>
 
 /** How long a disconnected element keeps its model, for a move in the DOM done by removing and inserting. */
 const GRACE_MS = 30_000;
-const FEATURES: readonly string[] = ATTRIBUTES.disable.values;
 
 /** `tabs`: the outputs' ids, `all` (also empty, and `tabs`) or `none`. */
 function tabsOf(list: readonly string[] = []): "all" | "none" | string[] {
@@ -136,12 +133,6 @@ function tabsOf(list: readonly string[] = []): "all" | "none" | string[] {
     return "all";
   if (list.length === 1 && list[0] === "none") return "none";
   return [...list];
-}
-
-/** The `editor` attribute: the rungs of D114; anything else is the default, `full`. */
-function rungOf(value: string | undefined): EditorRung {
-  if (value === undefined) return settings().defaults.editor ?? "full";
-  return value === "none" || value === "plain" || value === "basic" ? value : "full";
 }
 
 /**
@@ -196,8 +187,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
   #foreign = false;
   /** What each row of `#content` gave when the model last took it, as JSON. */
   readonly #applied = new Map<string, string | undefined>();
-  /** The last value of each attribute that was dropped, warned of once. */
-  readonly #warned = new Map<string, string>();
+  /** The package against whose outputs `live` was last read. */
+  #liveRead: unknown;
   #waiting: ((model: PlaygroundModel) => void)[] = [];
   #queued: ((model: PlaygroundModel) => void)[] = [];
   /** A disconnection waits for the end of the task: a removal and reinsertion in one keeps everything. */
@@ -235,15 +226,10 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     argv: (value) => value || undefined,
     label: (value) => value || undefined,
     tabs: () => {},
-    editor: (value) => (value === undefined ? settings().defaults.editor : rungOf(value)),
+    editor: (value) => value ?? settings().defaults.editor,
     // The fields the page asked for (D91): none listed is every one the output declares, a list
-    // names the kinds (`stdin`, `argv`, `options`, also separated by commas); a word that is none
-    // of them asks for nothing.
-    inputs: (list) => {
-      if (list === undefined || list.length === 0) return list && true;
-      const words = list.flatMap((word) => word.split(","));
-      return ATTRIBUTES.inputs.values.filter((kind) => words.includes(kind));
-    },
+    // names the kinds.
+    inputs: (list) => (list?.length === 0 ? true : list),
     readOnly: (on) => on || this.#disabled,
     // The page's mark, or the site's default for every playground (D123); only one model of an
     // element carries it, so that a remade or reconnected playground never runs again.
@@ -264,14 +250,13 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
       return diff ? diff.markers : given;
     },
     toolbar: () => {},
-    keymap: (value) => (value === "vim" ? "vim" : undefined),
-    live: () => this.#held.get("live"),
-    start: (value) =>
-      value === "edit" || value === "focus" || value === "run" ? value : undefined,
-    disable: (list) => {
-      const known = (list ?? []).filter((w): w is EditorAid => FEATURES.includes(w));
-      return known.length > 0 ? known : undefined;
+    keymap: (value) => (value === "vim" ? value : undefined),
+    live: () => {
+      this.#liveRead = undefined;
+      return this.#held.get("live");
     },
+    start: (value) => value,
+    disable: (list) => list,
     // The attribute's words and the flags of the page's templates (D197): the hidden parts that
     // stand fixed.
     shown: () => {
@@ -285,7 +270,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
       return this.#dropped(
         "session",
         value,
-        'a name of letters, digits, ".", "_" and "-", at most 64, starting with a letter or digit; it runs without a session.',
+        'takes a name of letters, digits, ".", "_" and "-", at most 64, starting with a letter or digit; it runs without a session.',
       );
     },
     // As `session`: a word it does not take is dropped, with one warning.
@@ -296,15 +281,10 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
           this.#dropped(
             "variant",
             value,
-            '"auto", "single", "threads", or indices of variants in the manifest\'s order; it is ignored.',
+            'takes "auto", "single", "threads", or indices of variants in the manifest\'s order; it is ignored.',
           )),
     // With no attribute the site's default holds, which the model reads itself (D175).
-    preload: (value) => {
-      const preload = parsePreload(value);
-      if (value && preload === "none" && value !== "none" && value !== "false")
-        this.#dropped("preload", value, '"files", "engine" or "none"; nothing is made ready.');
-      return preload;
-    },
+    preload: (value) => value,
     // What a build answered of the notes (D96), as the page's `<template data-notes>` holds them:
     // the feature checks them. With the attribute, the text after the code and the files count
     // (`TEMPLATES`).
@@ -329,7 +309,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     },
     storageKey: (value) => value || undefined,
     runTimeoutMs: (ms) => ms,
-    followDelayMs: (ms) => (ms !== undefined && ms >= 0 ? ms : undefined),
+    followDelayMs: (ms) => ms,
     unstyled: () => refreshStyles(),
     // When the chunk loads, which is done once it is here (the shell waits for it, D110).
     load: () => {},
@@ -440,8 +420,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
 
   /** The attribute whose option is `option`, read by its row's type. */
   #value<O extends Option>(option: O): Given<O> {
-    const name = NAMES[option];
-    return parseAttribute(ATTRIBUTES[name].type, this.#host.getAttribute(name)) as Given<O>;
+    return attributeValue(this.#host, ATTRIBUTES, NAMES[option]) as Given<O>;
   }
 
   /** What the attribute whose option is `option` gives now. */
@@ -450,11 +429,34 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     return row(this.#value(option));
   }
 
+  /** What an attribute says, as the console shows it: its text, else the site's default for all. */
+  #said(name: "tabs" | "toolbar"): string {
+    return this.#host.getAttribute(name) ?? (this.#value(name) ?? []).join(" ");
+  }
+
+  /**
+   * Says once which names of `live` are no output of the package, when the package is known (D228);
+   * the model runs the others.
+   */
+  #readLive(model: PlaygroundModel): void {
+    const language = model.language;
+    if (!language || language === this.#liveRead) return;
+    this.#liveRead = language;
+    const live = this.#held.get("live");
+    const names = typeof live === "string" ? [] : live;
+    const has = language.outputs.map((output) => output.id);
+    const strange = names.filter((name) => !has.includes(name));
+    if (strange.length > 0)
+      this.#dropped(
+        "live",
+        names.join(" "),
+        `the package "${language.id}" has no output ${strange.map((name) => JSON.stringify(name)).join(", ")}; it has ${has.map((name) => JSON.stringify(name)).join(", ")}`,
+      );
+  }
+
   /** An attribute's value the model does not take: none, and one warning that says what fits. */
   #dropped(attribute: string, value: string, fits: string): undefined {
-    if (this.#warned.get(attribute) === value) return;
-    this.#warned.set(attribute, value);
-    console.warn(`<paidia-playground> ${attribute}=${JSON.stringify(value)}: ${fits}`);
+    tell(this.#host, attribute, value, fits);
   }
 
   /** An `update` row changed: the model takes its option (D139). */
@@ -861,6 +863,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     setStates(this.#states, wanted);
     // The provenance may change without the text (D115): the form's state follows it.
     this.#setForm(model.code);
+    this.#readLive(model);
   }
 
   #whenModel(): Promise<PlaygroundModel> {
@@ -933,7 +936,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     // Built-in names and a site's, drawn once defined (D124); the view warns of any other.
     const toolbar = this.#value("toolbar") ?? [];
     return {
-      chrome: this.#value("chrome") === "none" ? "none" : "full",
+      chrome: this.#value("chrome") ?? "full",
       tabs: tabsOf(this.#value("tabs")),
       toolbar: toolbar.length > 0 ? toolbar : undefined,
       title: this.#title(),
@@ -953,6 +956,18 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
         this.#sync(model);
       },
       onUse: (id) => this.#goTo(id),
+      onUnknown: (option, word) => {
+        const { outputs = [], groups = [], id } = model.language ?? {};
+        const has = [...outputs, ...groups].map((one) => JSON.stringify(one.id)).join(", ");
+        const said = JSON.stringify(word);
+        this.#dropped(
+          option,
+          this.#said(option),
+          option === "tabs"
+            ? `the package "${id}" has no output, part or group ${said}; it has ${has}`
+            : `${said} ${NO_CONTROL}`,
+        );
+      },
     };
   }
 

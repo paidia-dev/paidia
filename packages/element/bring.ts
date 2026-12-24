@@ -6,6 +6,8 @@
  * stays where it is.
  */
 import { sharedPart } from "../core/share-address.ts";
+import { ATTRIBUTES } from "../data/attributes.ts";
+import { attributeValue } from "./read.ts";
 import type { TabsMembers } from "./specs.ts";
 
 let brought = false;
@@ -32,12 +34,13 @@ async function reveal(host: HTMLElement): Promise<void> {
 
 export async function bringShared(host: HTMLElement): Promise<void> {
   if (brought) return;
-  const beside = (host.getRootNode() as Document | ShadowRoot).querySelectorAll(
-    `${host.localName}[share]`,
-  );
+  const beside = (host.getRootNode() as Document | ShadowRoot).querySelectorAll(host.localName);
   // A read-only playground opens no link.
   const opens = (other: Element) =>
-    sharedPart(other.id) !== undefined && !other.matches("[readonly], :disabled");
+    sharedPart(other.id) !== undefined &&
+    attributeValue(other, ATTRIBUTES, "share") &&
+    !attributeValue(other, ATTRIBUTES, "readonly") &&
+    !other.matches(":disabled");
   if ([...beside].find(opens) !== host) return;
   brought = true;
   // The browser puts the reader back where they were.
