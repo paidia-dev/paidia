@@ -75,9 +75,10 @@ class Asking {
     if (!link?.session.capabilities.folding) return;
     const doc = view.state.doc;
     link.sync();
-    const found = await link.session.foldingRanges();
+    const signal = link.question("folding");
+    const found = await link.session.foldingRanges({ signal });
     // The ranges are lines of the text the server heard: only the unchanged text can use them.
-    if (view.state.doc !== doc) return;
+    if (signal.aborted || view.state.doc !== doc) return;
     view.dispatch({ effects: setRanges.of(found) });
   }
 }

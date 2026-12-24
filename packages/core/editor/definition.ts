@@ -21,15 +21,23 @@ const LIBRARY = { load: () => import("./library.ts").then((m) => m.openLibrary) 
 /** Underlines the name under the pointer. */
 const POINTER = { load: () => import("./pointer.ts").then((m) => m.point) };
 
-/** What goes to the definition of the name at `pos`; undefined if it has none that the editor shows. */
+/**
+ * What goes to the definition of the name at `pos`; undefined if it has none that the editor shows. `asker`:
+ * a newer question of the same one takes this one's place.
+ */
 export async function definitionAt(
   view: EditorView,
   pos: number,
+  asker: "key" | "pointer",
 ): Promise<(() => void) | undefined> {
   const link = linkOf(view);
   if (!link?.session.capabilities.definition) return undefined;
   const version = link.sync();
-  const found = await link.session.definition(positionAt(view.state.doc, pos)).catch(() => []);
+  const found = await link.session
+    .definition(positionAt(view.state.doc, pos), {
+      signal: link.question(`definition by ${asker}`),
+    })
+    .catch(() => []);
   for (const place of found) {
     const go =
       place.uri === link.session.uri
@@ -42,7 +50,7 @@ export async function definitionAt(
 
 /** F12: goes to the definition of the name at the cursor. */
 export async function goToDefinition(view: EditorView): Promise<void> {
-  (await definitionAt(view, view.state.selection.main.head))?.();
+  (await definitionAt(view, view.state.selection.main.head, "key"))?.();
 }
 
 function inDocument(view: EditorView, at: number | null): (() => void) | undefined {

@@ -184,7 +184,11 @@ export function sessionCompletion(): CompletionSource {
     const triggered = before !== "" && session.triggerCharacters("completion").includes(before);
     if (!context.explicit && !triggered && from === context.pos) return null;
     const version = link.sync();
+    // CodeMirror gives a question up: another took its place, the list was closed.
+    const asked = new AbortController();
+    context.addEventListener("abort", () => asked.abort());
     const answer = await session.completion(positionAt(context.state.doc, context.pos), {
+      signal: asked.signal,
       ...(triggered && !context.explicit ? { triggerCharacter: before } : {}),
       explicit: context.explicit,
     });

@@ -4,6 +4,9 @@
  * by Control or Command+Shift+Space, kept current while the cursor moves, closed by Escape. Of several
  * signatures it shows one and says which of how many; Control or Command+Shift+Down and Up go to the
  * others, and the one gone to stays while its call is typed (D187).
+ *
+ * While the server still thinks about one place, the next is asked about once the reader pauses, and the
+ * question before is cancelled at once (D229): a slow server answers the one that counts, not each key.
  */
 import { Prec, StateEffect, StateField, type Transaction } from "@codemirror/state";
 import {
@@ -124,24 +127,47 @@ const goBy = (by: 1 | -1) => (view: EditorView) => {
   return true;
 };
 
-/** The question each editor waits for: the answer to one before it is not shown. */
-const asked = new WeakMap<EditorView, object>();
+/** How long the reader pauses before the next question, while one waits for its answer (ms). */
+const PAUSE_MS = 150;
+
+interface Trigger {
+  triggerCharacter?: string;
+  retrigger?: boolean;
+}
+
+/** The question each editor waits for, asked or to be asked at the pause: the answer to one before is not shown. */
+const asked = new WeakMap<EditorView, AbortController>();
+
+/** The question of `view` from now on; the one before is cancelled. */
+function question(view: EditorView): AbortController {
+  asked.get(view)?.abort();
+  const next = new AbortController();
+  asked.set(view, next);
+  return next;
+}
+
+/** Asks for the signature: now, or, while the server still thinks about the one before, at the reader's pause. */
+export function askNext(view: EditorView, options: Trigger): void {
+  if (!asked.has(view)) return void ask(view, options);
+  const waiting = question(view);
+  const timer = setTimeout(() => void ask(view, options), PAUSE_MS);
+  waiting.signal.addEventListener("abort", () => clearTimeout(timer));
+}
 
 /** Asks for the signature at the cursor and shows it (or closes the tooltip). */
-async function ask(
-  view: EditorView,
-  options: { triggerCharacter?: string; retrigger?: boolean } = {},
-): Promise<boolean> {
+async function ask(view: EditorView, options: Trigger = {}): Promise<boolean> {
   const link = linkOf(view);
-  if (!link?.session.capabilities.signatureHelp) return false;
+  const mine = question(view);
+  if (!link?.session.capabilities.signatureHelp) {
+    asked.delete(view);
+    return false;
+  }
   const pos = view.state.selection.main.head;
-  const question = {};
-  asked.set(view, question);
   link.sync();
   const answer = await link.session
-    .signatureHelp(positionAt(view.state.doc, pos), options)
+    .signatureHelp(positionAt(view.state.doc, pos), { ...options, signal: mine.signal })
     .catch(() => null);
-  if (asked.get(view) !== question) return false;
+  if (mine.signal.aborted) return false;
   const current = view.state.selection.main.head;
   if (!answer) {
     asked.delete(view);
@@ -157,7 +183,7 @@ async function ask(
     chosen,
     documentation: null,
   });
-  if (asked.get(view) !== question) return false;
+  if (mine.signal.aborted) return false;
   asked.delete(view);
   view.dispatch({
     effects: show.of({ ...shown, pos: Math.min(current, view.state.doc.length) }),
@@ -197,13 +223,16 @@ const plugin = ViewPlugin.fromClass(
       const typed = u.transactions.map((tr) => typedTrigger(tr, triggers)).find(Boolean);
       if (typed !== undefined || wanted)
         // After the update: a view cannot be dispatched to inside one.
-        queueMicrotask(
-          () =>
-            void ask(this.view, {
-              ...(typed !== undefined ? { triggerCharacter: typed } : {}),
-              retrigger: open,
-            }),
+        queueMicrotask(() =>
+          askNext(this.view, {
+            ...(typed !== undefined ? { triggerCharacter: typed } : {}),
+            retrigger: open,
+          }),
         );
+    }
+    destroy() {
+      asked.get(this.view)?.abort();
+      asked.delete(this.view);
     }
   },
 );
@@ -229,6 +258,7 @@ export const signatureExtension = [
         key: "Escape",
         run: (view) => {
           if (!view.state.field(shownField)) return false;
+          asked.get(view)?.abort();
           asked.delete(view);
           view.dispatch({ effects: show.of(null) });
           return true;

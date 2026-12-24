@@ -43,7 +43,7 @@ export function point(view: EditorView, event: MouseEvent | KeyboardEvent): void
   if (place) place.word = named;
   draw(view, Decoration.none);
   if (!word || pos === null) return;
-  void definitionAt(view, pos).then((go) => {
+  void definitionAt(view, pos, "pointer").then((go) => {
     if (go && over.get(view)?.word === named && view.state.doc === state.doc)
       draw(view, Decoration.set(NAME.range(word.from, word.to)));
   });

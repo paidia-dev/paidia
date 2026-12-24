@@ -344,7 +344,8 @@ these (`packages/build/native-cli.ts`, `docs/guide.md` §7); neither adds a meth
 One JSON-RPC 2.0 connection per page and language, with LSP's conventions:
 - request ids are numbers or strings; the host sends integers, as LSP's clients do, since a
   server may take no other;
-- `$/cancelRequest` cancels a request;
+- `$/cancelRequest` cancels a request. The editor sends one for each question about the code (a hover, a signature, the
+  highlights, the tokens) that a newer one of its kind replaced: answer as usual or as cancelled, the answer is dropped;
 - errors use LSP's codes (`RequestCancelled` -32800, `MethodNotFound` -32601, and so on).
 
 The methods of the connection and of the language server that version 1 knows, printed from

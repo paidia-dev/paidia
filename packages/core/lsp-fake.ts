@@ -32,7 +32,7 @@ export async function echoServer(): Promise<{
 
 export type Handler = (params: Record<string, unknown>) => unknown;
 
-/** A server written for the test: answers what `handlers` say, records the notifications. */
+/** A server written for the test: answers what `handlers` say (a promise: once it is there), records the notifications. */
 export function fake(
   capabilities: Record<string, unknown>,
   handlers: Record<string, Handler> = {},
@@ -60,9 +60,12 @@ export function fake(
       server.send(JSON.stringify({ jsonrpc: "2.0", id: m.id, result: { capabilities } }));
       return;
     }
+    const answer = (result: unknown) =>
+      server.send(JSON.stringify({ jsonrpc: "2.0", id: m.id, result: result ?? null }));
     try {
       const result = handlers[m.method]?.(m.params);
-      server.send(JSON.stringify({ jsonrpc: "2.0", id: m.id, result: result ?? null }));
+      if (result instanceof Promise) void result.then(answer);
+      else answer(result);
     } catch (error) {
       const code = (error as { code?: number }).code ?? -32603;
       server.send(

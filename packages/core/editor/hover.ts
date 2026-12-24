@@ -15,7 +15,9 @@ export async function hoverTextAtCursor(view: EditorView): Promise<string | null
   if (!link) return null;
   link.sync();
   const answer = await link.session
-    .hover(positionAt(view.state.doc, view.state.selection.main.head))
+    .hover(positionAt(view.state.doc, view.state.selection.main.head), {
+      signal: link.question("spoken hover"),
+    })
     .catch(() => null);
   if (!answer) return null;
   return (await render(answer.contents, link.session.foreignMarkup())).text || null;
@@ -25,7 +27,9 @@ export const hoverExtension = hoverTooltip(async (view, pos) => {
   const link = linkOf(view);
   if (!link?.session.capabilities.hover) return null;
   const version = link.sync();
-  const answer = await link.session.hover(positionAt(view.state.doc, pos)).catch(() => null);
+  const answer = await link.session
+    .hover(positionAt(view.state.doc, pos), { signal: link.question("hover") })
+    .catch(() => null);
   if (!answer) return null;
   const nodes = await link.documentation(answer.contents);
   const from = answer.range ? link.place(version, answer.range.start, 1) : null;

@@ -19,7 +19,6 @@ import { linkOf } from "./link.ts";
 /** Runs `refresh` shortly after the document changes, and once soon after the plugin starts. */
 abstract class Refresher {
   timer: ReturnType<typeof setTimeout> | undefined;
-  serial = 0;
   readonly view: EditorView;
   readonly #delay: number;
   constructor(view: EditorView, delay: number) {
@@ -47,10 +46,10 @@ class TokenRefresher extends Refresher {
   async refresh(): Promise<void> {
     const link = linkOf(this.view);
     if (!link?.session.capabilities.semanticTokens) return;
-    const serial = ++this.serial;
+    const signal = link.question("tokens");
     link.sync();
-    const answer = await link.session.semanticTokens();
-    if (serial !== this.serial || !answer) return;
+    const answer = await link.session.semanticTokens({ signal });
+    if (signal.aborted || !answer) return;
     const length = this.view.state.doc.length;
     const placed = answer.tokens
       .flatMap((t) => {
@@ -80,10 +79,10 @@ class HintRefresher extends Refresher {
   async refresh(): Promise<void> {
     const link = linkOf(this.view);
     if (!link?.session.capabilities.inlayHints) return;
-    const serial = ++this.serial;
+    const signal = link.question("hints");
     link.sync();
-    const { hints, version } = await link.session.inlayHints();
-    if (serial !== this.serial) return;
+    const { hints, version } = await link.session.inlayHints(undefined, { signal });
+    if (signal.aborted) return;
     const length = this.view.state.doc.length;
     const placed = hints
       .map((h) => ({ at: link.place(version, h.position, 1), text: hintText(h) }))

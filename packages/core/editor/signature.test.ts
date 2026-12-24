@@ -1,7 +1,8 @@
 import { closeBrackets, insertBracket } from "@codemirror/autocomplete";
 import { EditorState, type Transaction } from "@codemirror/state";
-import { expect, test } from "vitest";
-import { signatureShown, typedTrigger } from "./signature.ts";
+import type { EditorView } from "@codemirror/view";
+import { expect, test, vi } from "vitest";
+import { askNext, signatureShown, typedTrigger } from "./signature.ts";
 
 const state = EditorState.create({
   doc: "f",
@@ -39,4 +40,29 @@ test("the signature the reader went to stays while the server names it, then the
   expect([undefined, "f(a, b)", "g(a)"].map((chosen) => signatureShown(answer, chosen))).toEqual([
     0, 1, 0,
   ]);
+});
+
+test("while the server thinks about a signature, the next question waits for the reader's pause (D229)", () => {
+  vi.useFakeTimers();
+  // A server that does not answer: what it was asked, by the signal of each question.
+  const questions: AbortSignal[] = [];
+  const session = {
+    capabilities: { signatureHelp: true },
+    signatureHelp: (_at: unknown, { signal }: { signal: AbortSignal }) => {
+      questions.push(signal);
+      return new Promise(() => {});
+    },
+  };
+  const view = { state, plugin: () => ({ session, sync() {} }) } as unknown as EditorView;
+  askNext(view, {});
+  expect(questions).toHaveLength(1);
+  // Five keys, each sooner than a pause after the one before: the first question is given up at once.
+  for (let key = 0; key < 5; key++) {
+    askNext(view, {});
+    vi.advanceTimersByTime(100);
+  }
+  expect(questions.map((signal) => signal.aborted)).toEqual([true]);
+  vi.advanceTimersByTime(50);
+  expect(questions.map((signal) => signal.aborted)).toEqual([true, false]);
+  vi.useRealTimers();
 });

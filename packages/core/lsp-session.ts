@@ -185,6 +185,12 @@ export interface LspLink extends Pick<Calls, "call" | "on"> {
   sync(message: DocumentSync, text?: string): boolean;
 }
 
+/** What every question about the document may say beside its own. */
+export interface Asked {
+  /** Aborted once the answer is wanted no more: the server is told, and the answer is that there is none. */
+  readonly signal?: AbortSignal;
+}
+
 export interface ConnectionOptions {
   /** How long a request may take before it fails with `Timeout` (default 30 s). */
   timeoutMs?: number;
@@ -628,23 +634,35 @@ export class LspSession {
   }
 
   /** The server's answer to one request, as it came. */
-  async #answer<P>(row: PageRequest<P, Deferred, "none">, params: P): Promise<unknown> {
+  async #answer<P>(
+    row: PageRequest<P, Deferred, "none">,
+    params: P,
+    signal?: AbortSignal,
+  ): Promise<unknown> {
     const { timeoutMs } = this.#connection;
-    const read = (await this.#link.call(row, params, { timeoutMs })).validate(unknown());
+    const options = { timeoutMs, ...(signal ? { signal } : {}) };
+    const read = (await this.#link.call(row, params, options)).validate(unknown());
     return read.ok ? read.value : undefined;
   }
 
-  /** Sends a request about this document, after the server has its text. */
+  /**
+   * Sends a request about this document, after the server has its text. `signal`: who asked wants the answer
+   * no more, which tells the server (`$/cancelRequest`) and gives nothing.
+   */
   async #ask<P extends { textDocument: { uri: string } }>(
     row: PageRequest<P, Deferred, "none">,
     params: Omit<P, "textDocument">,
     capable: boolean,
+    signal?: AbortSignal,
   ): Promise<unknown> {
-    if (this.#closed || this.#connection.closed || !capable) return undefined;
+    if (this.#closed || this.#connection.closed || !capable || signal?.aborted) return undefined;
     this.flush();
     try {
-      return await this.#answer(row, { textDocument: { uri: this.uri }, ...params } as P);
+      const asked = { textDocument: { uri: this.uri }, ...params } as P;
+      const answer = await this.#answer(row, asked, signal);
+      return signal?.aborted ? undefined : answer;
     } catch (error) {
+      if (signal?.aborted) return undefined;
       // The document moved on, or the server gave up on it: nothing to say, not a failure.
       if (
         error instanceof RpcError &&
@@ -668,13 +686,15 @@ export class LspSession {
     );
   }
 
-  async hover(at: Position): Promise<shape.HoverAnswer | null> {
-    return shape.hover(await this.#ask(METHOD.hover, { position: at }, this.capabilities.hover));
+  async hover(at: Position, { signal }: Asked = {}): Promise<shape.HoverAnswer | null> {
+    return shape.hover(
+      await this.#ask(METHOD.hover, { position: at }, this.capabilities.hover, signal),
+    );
   }
 
   async completion(
     at: Position,
-    context: { triggerCharacter?: string; explicit?: boolean } = {},
+    context: Asked & { triggerCharacter?: string; explicit?: boolean } = {},
   ): Promise<shape.CompletionAnswer> {
     const [line, place] = [{ line: at.line, character: 0 }, at].map((p) => offsetAt(this.#text, p));
     const base = /^\s*/.exec(this.#text.slice(line, place))?.[0] ?? "";
@@ -688,6 +708,7 @@ export class LspSession {
             : { triggerKind: 1 },
       },
       this.capabilities.completion,
+      context.signal,
     );
     const { items, incomplete } = shape.completion(raw, indented(base, this.indentUnit ?? "  "));
     return { items: items.map((item) => this.#editsShown(item)), incomplete };
@@ -731,7 +752,7 @@ export class LspSession {
 
   async signatureHelp(
     at: Position,
-    context: { triggerCharacter?: string; retrigger?: boolean } = {},
+    context: Asked & { triggerCharacter?: string; retrigger?: boolean } = {},
   ): Promise<shape.SignatureAnswer | null> {
     const raw = await this.#ask(
       METHOD.signatureHelp,
@@ -746,6 +767,7 @@ export class LspSession {
         },
       },
       this.capabilities.signatureHelp,
+      context.signal,
     );
     return shape.signatureHelp(raw);
   }
@@ -756,10 +778,10 @@ export class LspSession {
     return locations.filter((l) => l.uri !== this.uri || this.#shows(l.range.start, end));
   }
 
-  async definition(at: Position): Promise<shape.Location[]> {
+  async definition(at: Position, { signal }: Asked = {}): Promise<shape.Location[]> {
     return this.#ownShown(
       shape.locations(
-        await this.#ask(METHOD.definition, { position: at }, this.capabilities.definition),
+        await this.#ask(METHOD.definition, { position: at }, this.capabilities.definition, signal),
       ),
     );
   }
@@ -797,25 +819,29 @@ export class LspSession {
     );
   }
 
-  async highlights(at: Position): Promise<shape.Highlight[]> {
+  async highlights(at: Position, { signal }: Asked = {}): Promise<shape.Highlight[]> {
+    const { highlight } = this.capabilities;
     return this.#shown(
       shape.highlights(
-        await this.#ask(METHOD.documentHighlight, { position: at }, this.capabilities.highlight),
+        await this.#ask(METHOD.documentHighlight, { position: at }, highlight, signal),
       ),
       (h) => h.range.start,
     );
   }
 
-  async foldingRanges(): Promise<shape.FoldingRange[]> {
+  async foldingRanges({ signal }: Asked = {}): Promise<shape.FoldingRange[]> {
     const ranges = shape.foldingRanges(
-      await this.#ask(METHOD.foldingRange, {}, this.capabilities.folding),
+      await this.#ask(METHOD.foldingRange, {}, this.capabilities.folding, signal),
     );
     const last = this.#shownEnd()?.line ?? Number.POSITIVE_INFINITY;
     return ranges.filter((f) => f.endLine <= last);
   }
 
   /** The hints over `range` (all the document by default), and the version they are for. */
-  async inlayHints(range?: Range): Promise<{ hints: shape.InlayHintAnswer[]; version: number }> {
+  async inlayHints(
+    range?: Range,
+    { signal }: Asked = {},
+  ): Promise<{ hints: shape.InlayHintAnswer[]; version: number }> {
     this.flush();
     const whole = {
       start: { line: 0, character: 0 },
@@ -825,10 +851,16 @@ export class LspSession {
       METHOD.inlayHint,
       { range: range ?? whole },
       this.capabilities.inlayHints,
+      signal,
     );
     return { hints: this.#shown(shape.inlayHints(raw), (h) => h.position), version: this.#version };
   }
 
+  /**
+   * The actions for `range`, each with its edit: one the server resolves is asked for it now, not when it is
+   * chosen. The editor offers only the actions whose edit fits the reader's code (`editor/refactor.ts`), which it
+   * cannot know without the edit, and an entry that does nothing would be worse than a list a moment later.
+   */
   async codeActions(
     range: Range,
     options: { only?: readonly string[] } = {},
@@ -905,13 +937,20 @@ export class LspSession {
   }
 
   /** The server's tokens for the whole document, with the version they are for. */
-  async semanticTokens(): Promise<{ tokens: shape.SemanticToken[]; version: number } | null> {
+  async semanticTokens({
+    signal,
+  }: Asked = {}): Promise<{ tokens: shape.SemanticToken[]; version: number } | null> {
     this.flush();
     const version = this.#version;
     const provider = obj(this.#connection.server["semanticTokensProvider"]);
     const legend = obj(provider?.["legend"])?.["tokenTypes"];
     if (!Array.isArray(legend)) return null;
-    const raw = await this.#ask(METHOD.semanticTokens, {}, this.capabilities.semanticTokens);
+    const raw = await this.#ask(
+      METHOD.semanticTokens,
+      {},
+      this.capabilities.semanticTokens,
+      signal,
+    );
     if (raw === undefined || raw === null) return null;
     return {
       tokens: this.#shown(shape.semanticTokens(raw, legend.map(String)), (t) => t),

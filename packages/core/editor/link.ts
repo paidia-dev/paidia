@@ -60,6 +60,8 @@ export class SessionLink {
   readonly view: EditorView;
   readonly #entries = new Map<number, Entry>();
   readonly #off: (() => void)[] = [];
+  /** The question of each kind this editor asked last. */
+  readonly #asked = new Map<string, AbortController>();
 
   constructor(view: EditorView) {
     this.view = view;
@@ -88,6 +90,7 @@ export class SessionLink {
 
   destroy(): void {
     for (const off of this.#off) off();
+    for (const asked of this.#asked.values()) asked.abort();
     // The editor stays when its rung is lowered; what the server said of it goes.
     queueMicrotask(() => this.#give([]));
   }
@@ -148,6 +151,18 @@ export class SessionLink {
     this.session.show(sessionText(this.view.state));
     this.session.flush();
     return this.session.version;
+  }
+
+  /**
+   * The signal for a question of this kind, which takes the place of the one before: that is cancelled at the
+   * server (`$/cancelRequest`), so that it does not work on what nobody waits for (D229). By editor and
+   * kind, never by session: a feature may ask about many places at once.
+   */
+  question(kind: string): AbortSignal {
+    this.#asked.get(kind)?.abort();
+    const asked = new AbortController();
+    this.#asked.set(kind, asked);
+    return asked.signal;
   }
 
   /** Whether an answer to what was asked at `version` is for the document as it stands. */

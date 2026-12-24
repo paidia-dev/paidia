@@ -56,8 +56,10 @@ class Resting {
     if (!link?.session.capabilities.highlight || !main.empty) return;
     const state = view.state;
     const version = link.sync();
-    const found = await link.session.highlights(positionAt(state.doc, main.head));
+    const signal = link.question("highlights");
+    const found = await link.session.highlights(positionAt(state.doc, main.head), { signal });
     // The cursor moved or the text changed while the server thought: the answer is for another place.
+    if (signal.aborted) return;
     if (view.state.doc !== state.doc || view.state.selection.main.head !== main.head) return;
     const builder = new RangeSetBuilder<Decoration>();
     const places = found
