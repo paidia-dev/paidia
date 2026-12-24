@@ -453,6 +453,7 @@ dist/core/editor/stepper-lines.js
 dist/core/editor/stepper.css.js
 dist/core/editor/stepper.js
 dist/core/editor/tokens.js
+dist/core/editor/typing.js
 dist/core/escape.js
 dist/core/facade.js
 dist/core/features/argv.js

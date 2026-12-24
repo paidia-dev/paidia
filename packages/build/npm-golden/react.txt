@@ -5,7 +5,10 @@ LICENSES/MIT.txt
 README.md
 REUSE.toml
 dist/generated/components.js
+dist/generated/host.js
+dist/generated/use-host.js
 dist/hooks.js
+dist/host.js
 dist/index.js
 dist/portals.js
 dist/server.js

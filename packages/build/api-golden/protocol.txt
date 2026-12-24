@@ -321,6 +321,7 @@ name . Diagnostic.range.start.character	character: number;
 name . Diagnostic.range.start.line	line: number;
 name . Diagnostic.severity	severity?: 1 | 2 | 3 | 4;
 name . Diagnostic.source	source?: string;
+name . Diagnostic.tags	tags?: number[];
 name . DirectoryIndex	type DirectoryIndex = Infer<typeof directoryIndex>;
 name . DirectoryIndex.blobs	blobs: string;
 name . DirectoryIndex.frames	frames: {};
@@ -606,6 +607,7 @@ name . KINDS."application/vnd.playground.diagnostics+json".range.start.character
 name . KINDS."application/vnd.playground.diagnostics+json".range.start.line	line: number;
 name . KINDS."application/vnd.playground.diagnostics+json".severity	severity?: 1 | 2 | 3 | 4;
 name . KINDS."application/vnd.playground.diagnostics+json".source	source?: string;
+name . KINDS."application/vnd.playground.diagnostics+json".tags	tags?: number[];
 name . KINDS."application/vnd.playground.file+json"	readonly "application/vnd.playground.file+json": Schema<{}>;
 name . KINDS."application/vnd.playground.file+json".base64	base64: string;
 name . KINDS."application/vnd.playground.file+json".name	name: string;

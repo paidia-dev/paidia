@@ -8,6 +8,8 @@ dist/generated/Playground.svelte
 dist/generated/PlaygroundControl.svelte
 dist/generated/PlaygroundOutput.svelte
 dist/generated/PlaygroundTabs.svelte
+dist/generated/host.js
+dist/generated/specs.js
 dist/host.js
 dist/index.js
 dist/portals.js

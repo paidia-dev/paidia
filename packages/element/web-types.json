@@ -295,7 +295,7 @@
             "properties": [
               {
                 "name": "value",
-                "description": "The program: what a form submits, as a `<textarea>`'s `value`, each line break `\\n`. Setting it from the page replaces the code (the site's text); the reader's edits are not overwritten by the same text again, and a write of a text the element just reported is ignored.",
+                "description": "The program: what a form submits, as a `<textarea>`'s `value`, each line break `\\n`. Setting it from the page replaces the code (the site's text), whatever the reader has typed; the text that is there already changes nothing.",
                 "type": "string"
               },
               {
@@ -395,7 +395,7 @@
               },
               {
                 "name": "ready",
-                "description": "Resolves with the model once the element has made it, loading the element's code at once: `(await element.ready).feature(\"marks\")`. The model's own `ready` waits for its package. A change of a `remake` attribute makes a new model: read `ready` or `playground` again.",
+                "description": "Resolves with the model once the element has made it, loading the element's code at once: `(await element.ready).feature(\"marks\")`. The model's own `ready` waits for its package. `playground-bind` tells when another model takes its place.",
                 "type": "Promise<PlaygroundModel>"
               },
               {
@@ -567,15 +567,19 @@
             "events": [
               {
                 "name": "playground-change",
-                "description": "The code changed; `by` is who changed it. A press of Reset, of Undo reset or of the solution's button is the reader's change; `reset()` from your script, a form's reset and `insertText()` are `site`; an edit of a CodeMirror extension that does not show it is the reader's (docs/sandbox.md) is `foreign`."
+                "description": "The code changed; `by` is who changed it. What the reader asked for is their change too: a press of Reset, of Undo reset or of the solution's button, an example, Format, a rename, a fix. `reset()` from your script, a form's reset and `insertText()` are `site`; an edit of a CodeMirror extension that does not show it is the reader's (docs/sandbox.md) is `foreign`."
               },
               {
                 "name": "input",
-                "description": "The reader changed the code; `value` holds the text. Not fired for a change from the page."
+                "description": "The reader changed the code, by typing or by a control (Reset, an example, Format); `value` holds the text. Not fired for a change from the page."
               },
               {
                 "name": "change",
                 "description": "The reader left the editor with the code changed since they entered it."
+              },
+              {
+                "name": "playground-bind",
+                "description": "The element has its model, `playground`: once its code has loaded, and again when a change of an attribute, such as `language`, made a new one. `undefined` once the element has left the page."
               },
               {
                 "name": "playground-state",

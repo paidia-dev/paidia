@@ -276,7 +276,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "The program: what a form submits, as a `<textarea>`'s `value`, each line break `\\n`. Setting it from the page replaces the code (the site's text); the reader's edits are not overwritten by the same text again, and a write of a text the element just reported is ignored."
+              "description": "The program: what a form submits, as a `<textarea>`'s `value`, each line break `\\n`. Setting it from the page replaces the code (the site's text), whatever the reader has typed; the text that is there already changes nothing."
             },
             {
               "kind": "field",
@@ -436,7 +436,7 @@
               "type": {
                 "text": "Promise<PlaygroundModel>"
               },
-              "description": "Resolves with the model once the element has made it, loading the element's code at once: `(await element.ready).feature(\"marks\")`. The model's own `ready` waits for its package. A change of a `remake` attribute makes a new model: read `ready` or `playground` again."
+              "description": "Resolves with the model once the element has made it, loading the element's code at once: `(await element.ready).feature(\"marks\")`. The model's own `ready` waits for its package. `playground-bind` tells when another model takes its place."
             },
             {
               "kind": "field",
@@ -769,14 +769,14 @@
               "type": {
                 "text": "{ changes: readonly Change[]; code: string; by: \"site\" | \"reader\" | \"foreign\" }"
               },
-              "description": "The code changed; `by` is who changed it. A press of Reset, of Undo reset or of the solution's button is the reader's change; `reset()` from your script, a form's reset and `insertText()` are `site`; an edit of a CodeMirror extension that does not show it is the reader's (docs/sandbox.md) is `foreign`."
+              "description": "The code changed; `by` is who changed it. What the reader asked for is their change too: a press of Reset, of Undo reset or of the solution's button, an example, Format, a rename, a fix. `reset()` from your script, a form's reset and `insertText()` are `site`; an edit of a CodeMirror extension that does not show it is the reader's (docs/sandbox.md) is `foreign`."
             },
             {
               "name": "input",
               "type": {
                 "text": ""
               },
-              "description": "The reader changed the code; `value` holds the text. Not fired for a change from the page."
+              "description": "The reader changed the code, by typing or by a control (Reset, an example, Format); `value` holds the text. Not fired for a change from the page."
             },
             {
               "name": "change",
@@ -784,6 +784,13 @@
                 "text": ""
               },
               "description": "The reader left the editor with the code changed since they entered it."
+            },
+            {
+              "name": "playground-bind",
+              "type": {
+                "text": "{ playground: PlaygroundModel | undefined }"
+              },
+              "description": "The element has its model, `playground`: once its code has loaded, and again when a change of an attribute, such as `language`, made a new one. `undefined` once the element has left the page."
             },
             {
               "name": "playground-state",
@@ -1702,7 +1709,7 @@
             {
               "name": "--pg-mark",
               "description": "Lines and words the page marks in the code (`markers`).",
-              "default": "color-mix(in oklab, currentColor 6%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 8%, transparent)"
             },
             {
               "name": "--pg-ins",
@@ -2309,7 +2316,7 @@
             {
               "name": "playground-bind",
               "type": {
-                "text": "{ playground: PlaygroundModel | null }"
+                "text": "{ playground: PlaygroundModel | undefined }"
               },
               "description": "It found, or lost, its model."
             }
@@ -2523,7 +2530,7 @@
             {
               "name": "--pg-mark",
               "description": "Lines and words the page marks in the code (`markers`).",
-              "default": "color-mix(in oklab, currentColor 6%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 8%, transparent)"
             },
             {
               "name": "--pg-ins",
@@ -3221,7 +3228,7 @@
             {
               "name": "playground-bind",
               "type": {
-                "text": "{ playground: PlaygroundModel | null }"
+                "text": "{ playground: PlaygroundModel | undefined }"
               },
               "description": "It found, or lost, its model."
             },
@@ -3570,7 +3577,7 @@
             {
               "name": "--pg-mark",
               "description": "Lines and words the page marks in the code (`markers`).",
-              "default": "color-mix(in oklab, currentColor 6%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 8%, transparent)"
             },
             {
               "name": "--pg-ins",
@@ -4206,7 +4213,7 @@
             {
               "name": "--pg-mark",
               "description": "Lines and words the page marks in the code (`markers`).",
-              "default": "color-mix(in oklab, currentColor 6%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 8%, transparent)"
             },
             {
               "name": "--pg-ins",

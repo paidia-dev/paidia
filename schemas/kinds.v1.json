@@ -414,6 +414,12 @@
           "source": {
             "type": "string"
           },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
           "message": {
             "type": "string"
           }

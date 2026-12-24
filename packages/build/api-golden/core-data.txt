@@ -371,7 +371,7 @@ element paidia-control css-property --pg-tooltip-font
 element paidia-control css-property --pg-tooltip-radius	
 element paidia-control css-property --pg-warning	
 element paidia-control css-property --pg-yellow	
-element paidia-control event playground-bind	{ playground: PlaygroundModel | null }
+element paidia-control event playground-bind	{ playground: PlaygroundModel | undefined }
 element paidia-control member htmlFor	field string
 element paidia-control member load	field string
 element paidia-control member messages	field MessageOverrides | undefined
@@ -537,7 +537,7 @@ element paidia-output css-property --pg-tooltip-font
 element paidia-output css-property --pg-tooltip-radius	
 element paidia-output css-property --pg-warning	
 element paidia-output css-property --pg-yellow	
-element paidia-output event playground-bind	{ playground: PlaygroundModel | null }
+element paidia-output event playground-bind	{ playground: PlaygroundModel | undefined }
 element paidia-output event playground-render	{ width: number; height: number }
 element paidia-output member base	field string
 element paidia-output member chrome	field string
@@ -772,6 +772,7 @@ element paidia-playground css-property --pg-yellow
 element paidia-playground event change	
 element paidia-playground event input	
 element paidia-playground event playground-ask	AskDetail
+element paidia-playground event playground-bind	{ playground: PlaygroundModel | undefined }
 element paidia-playground event playground-change	{ changes: readonly Change[]; code: string; by: "site" | "reader" | "foreign" }
 element paidia-playground event playground-diagnostics	{ diagnostics: Diagnostic[] }
 element paidia-playground event playground-items	ItemsDetail

@@ -4,10 +4,10 @@
 
 import type { Snippet } from "svelte";
 import type { HTMLAttributes } from "svelte/elements";
-import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaTabsElement, PaidiaTabsEventMap, AskDetail, CodeRange, Diagnostic, ExampleItem, Item, ItemsDetail, Live, Marker, MessageOverrides, Note, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RunOptions, RunResult, SiblingFile, StorageOption, TextChange } from "@paidia/core/element";
+import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaTabsElement, PaidiaTabsEventMap, AskDetail, CodeRange, ControlName, Diagnostic, ExampleItem, Item, ItemsDetail, Live, Marker, MessageOverrides, Note, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RunOptions, RunResult, SiblingFile, StorageOption, TextChange } from "@paidia/core/element";
 
-/** Props of `<Playground>`. `class`, `id`, `hidden`, `title`, `lang`, `dir`, `slot`, `data-*` and `aria-*` pass to the element; `style` is left out: the page's policy refuses a `style` attribute. */
-export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundElement>, "style" | "children" | "onchange"> {
+/** The props of `Playground`: HTML's own go to the element too, but `style`, which the page's policy refuses. */
+export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundElement>, "style" | "children" | "oninput" | "onchange"> {
   /** The name the code is submitted under in a form (the element is form-associated, like a `<textarea>`). */
   name?: string;
   /** The language package: a name from the package index, or an alias. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
@@ -19,39 +19,39 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   /** Where the code runs beside the browser: `off`, or the name of a remote the site set in `configure({ remotes })` (a playground with no `remote` uses the site's `default` one, if it has one). Only a name: a URL, or a name the site does not have, is the error `remote-unknown`. The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `"site"` (docs/plan.md D93); a playground marked `autorun` sends its own original text without asking (D123). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
   remote?: string;
   /** Which of the language's variants may run here, in place of what `configure({ variants })` says of the language: `auto` (all of them, in the package's order), `single` (those that need no threads), `threads` (those that do, and no other in their place), or indices in its manifest, in its order, separated by spaces. It only leaves variants out: threads still need a build with them on, a host that sends their headers and the site's own code, and one whose requirement does not hold is passed over with its reason (`snapshot.variant`). With none left the playground says that the language cannot run here, unless the site's remote takes it. Playgrounds share an engine when what they name leaves the same variants; one that names none shares it with the others that name none. Anything else is dropped with one console warning. Not read from content (docs/plan.md D160). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
-  variant?: string;
+  variant?: string | readonly number[];
   /** What is made ready behind the page, before the reader presses anything: `files` (also `preload` alone) downloads the language; `engine` then starts it too and leaves it waiting, told nothing, so that Run answers at once. Every visitor pays for it, also one who never runs anything: `docs/sites.md#ready-before-the-reader-gets-there` says what it costs, when it begins and where not to use it. On a device with little memory, or with a touch screen alone, `engine` only downloads. `none`, the default, is for a playground of a page whose `configure({ defaults: { preload } })` asks for more. Any other word is `none`, with one console warning. Not read from content (docs/plan.md D175). */
-  preload?: string;
+  preload?: "none" | "files" | "engine";
   /** `none` is the editor alone, with no toolbar, tabs or outputs. */
-  chrome?: string;
+  chrome?: "full" | "none";
   /** Long lines of the code wrap instead of scrolling, in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor="none"` and `"plain"` always wrap. Live: the editor keeps its selection and undo history (docs/plan.md D170). A fence's word `wrap` and a block's `data-pg-wrap` set it too. At the start, what the reader chose with the control `wrap` before stands over it; after that the later of the two holds (D191). */
   wrap?: boolean;
   /** The outputs the tabs show: `all` (default), `none`, or ids separated by spaces, of outputs, of their parts (`run.figures`) and of the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows (docs/plan.md D174). */
-  tabs?: string;
+  tabs?: string | readonly string[];
   /** Which outputs follow the code: `shown` (default), `all`, `none`, or ids. An output that runs on Run follows only where its id is given, and after the reader's first press of it here: then it runs again when they pause in typing (docs/plan.md D193). Foreign code never does. */
-  live?: string;
+  live?: string | readonly string[];
   /** The toolbar's items, from the built-in controls' names (`check`, `code-actions`, `copy`, `download`, `edit`, `examples`, `expand`, `format`, `hint`, `keymap`, `pin`, `redo`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `share`, `solution`, `step`, `step-back`, `step-to`, `stop`, `undo`, `undo-reset`, `wrap`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`, with `check` after `run` where the page has tests that the package answers (D193), and with a row of `hint` and `solution` below the code for an exercise that has them; the others only when named, and of an exercise these two then only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the language runs, so the toolbar never changes its line (a press starts a server that waits for the reader to turn to the editor), and refuse in a read-only editor. `step-back`, `step` and `step-to` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package they are not there once it has loaded, and the keys stay the editor's. A step is a check: on a foreign document what follows it waits for the reader's Run. `expand` fills the window with the playground, over the page, and leaves it again (D173); while it does the toolbar has the button, named here or not. */
-  toolbar?: string;
+  toolbar?: string | readonly ControlName[];
   /** The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. */
   readonly?: boolean;
   /** How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `plain` is the browser's own text field (no colours while typing, no language server; a chunk of about 3 kB), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114). */
-  editor?: string;
+  editor?: "none" | "plain" | "basic" | "full";
   /** `vim` for Vim's key bindings; otherwise the default. At the start, what the reader chose with the control `keymap` before stands over it; after that the later of the two holds (D191). */
-  keymap?: string;
+  keymap?: "default" | "vim";
   /** `edit` or `focus` starts the language and its server on the reader's first edit or focus, without waiting for Run. */
-  start?: string;
+  start?: "run" | "edit" | "focus";
   /** The accessible name of the editor. */
   label?: string;
   /** The command line a run sends an output that takes `argv`, and the text of the arguments field while the reader has typed nothing there, when `inputs` shows it: words split at spaces, `'…'` and `"…"` for words with spaces. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91). Live: the next run sends it. */
   argv?: string;
   /** Shows the fields an output asks the reader for up front (docs/plan.md D91): below the code, standard input, arguments and a group of choices for each option. Present and empty, every field the selected output declares; a list of `stdin`, `argv` and `options`, only those. Live: what the reader typed stays. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, below the code, and their place is not kept before; `<paidia-output>` has none. */
-  inputs?: boolean | string;
+  inputs?: boolean | string | readonly ("stdin" | "argv" | "options")[];
   /** The `id`s of the playgrounds, in the same root and the same language, whose code comes before this one's: ids separated by spaces. A cell's document is its dependencies' documents (each with its own setup and prelude, and what it depends on, in order, each once), then its own setup, prelude and code. Running this playground runs them all in the one document; the editor shows them folded and read-only with the prelude, the toolbar links to them, and a change in one marks this one's outputs stale. A cycle, another language or an id with no playground fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing` (docs/plan.md D92). */
-  dependsOn?: string;
+  dependsOn?: string | readonly string[];
   /** Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`. */
-  disable?: string;
+  disable?: string | readonly ("semantic-tokens" | "signature-help" | "inlay-hints" | "completion" | "hover" | "definition" | "format" | "rename" | "references" | "highlight" | "folding" | "code-actions")[];
   /** The hidden parts that stand unfolded and read-only beside the code (docs/plan.md D197), separated by spaces: `prelude` and `after`. A page's content says the same with the flag `data-shown` on `<template data-prelude>` or `<template data-after>` (a Markdown part fence's word `shown`). The fixed lines are the program's, not the reader's: typing, paste, undo, Reset, Format, Rename and a shared text leave them, and the reader's code, its storage, share link and `code` do not hold them. `after` needs no `notes`: the text is on the page. On `basic` and `full` the text before and after the code are lines of the editor, numbered through, and the language server's document holds them, so errors, hover and definition reach them; on `plain` and `none` each is a block of its own beside the field, and errors in a part are listed with the line the reader sees. */
-  shown?: string;
+  shown?: string | readonly ("prelude" | "after")[];
   /** The name of a session (docs/plan.md D98): playgrounds that share an engine (see `scope`) and have the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`: a run sees what earlier runs defined. A chip at the end of the toolbar says "Session nb · 3 runs", this playground's own run and whether its code changed since, with Reset session. A timeout, a crash or a Stop that had to restart the engine ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. The editor also knows what the earlier playgrounds of the session on the page define, run or not (D201). Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: ["session"]`), `upgrade()` never. Letters, digits, `.`, `_` and `-`, up to 64, starting with a letter or digit. Another name set as the property, or given to `createPlayground()`, is a `TypeError`; in markup the element drops it with one console warning and runs without a session. For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic and survives a restart. */
   session?: string;
   /** The code carries notes (docs/fences.md "Notes", D96): the answers a build wrote (`paidia pages`) in `<template data-notes>`, the text after the code in `<template data-after>` and the files beside it in `<template data-file="<path>">`; and its author's notes on lines (`@note:`, D206), each a numbered button at the end of its line that opens the text. The static view and every editor show each answer as text in a box under its line (with `editor="plain"`, at the line's end) and hide the code's hidden spans (none while the document is foreign); a hover asks the language server again once it runs and 500 ms after the reader stops typing. The notes follow the reader's edits and are drawn only for the page's own code, not a stored or shared program. Run and the language server read the whole program: the hidden spans, the text after the code, and the files (D179). An edit that touches a hidden span (enters it, crosses its edge, covers it or takes a line break beside it) is made whole and shows the span from then on. In CodeMirror the cursor steps over a hidden span, the gutter counts the lines shown, and the files are folded above the code; with `editor="plain"` or `"none"` a row above the code holds a button per file, which shows its text. A fence sets it only where the site's build allows it (`allow: ["notes"]`), `upgrade()` never. */
@@ -59,7 +59,7 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   /** A link can carry this playground's code: `#pg.<id>=…` in the page's address fills it (`#pg=…` where the element has no `id`), and `feature("share")` makes such a link. A page with more than one gives each an `id`. */
   share?: boolean;
   /** Where edits are kept: `none` (default), `local`, `session`, `indexeddb`. */
-  storage?: string;
+  storage?: StorageOption;
   /** The key edits are kept under, for a site that has to keep the keys it has. By default the page's path and query, then `#<id>` where the element has an `id`. */
   storageKey?: string;
   /** A ceiling for a whole run, in milliseconds. It can stop a run sooner than the package's own limit for the output (its `timeoutMs`), and never gives it longer. It counts from the press of Run, also while the run waits for another playground's. */
@@ -71,7 +71,7 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   /** Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), in the browser or on the site's remote (which gets this text alone, without the reader's question), one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: "off" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123). Set later, it marks the new playground only if no playground of this element had the mark; removed before the run, it withdraws the mark. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
   autorun?: boolean;
   /** Lines and words of the code to mark, in the notation of a fence (docs/fences.md): `{3,5-7} ins={3} del={2} {"A":6-10} "word" /re/`. `ins` and `del` mark inserted and deleted code, a label names a range, `"word"` and `/re/` mark every match. Lines count the code from 1. The editor and the static view draw the same classes (`--pg-mark`, `--pg-ins`, `--pg-del`; `<mark>`, `<ins>`, `<del>` in the static view) and a label, a sign and a hidden word say what colour does; marks follow the reader's edits and leave with their text (the `plain` editor draws none). A `/re/` here is the page's own: `upgrade()` and Markdown never pass one. As a property, an array of `{ lines: [from, to], type?, label? }` and `{ text, type? }` markers. */
-  markers?: string;
+  markers?: string | readonly Marker[];
   /** Colours each distinct source range that a part of an output maps to (an item's `source`, a code item's `mappings`, a tree or graph node's `range`) with `--pg-band-1` to `-8`, in the editor and in the output parts alike, with its number in the editor's gutter and by the part. Kept while the reader edits elsewhere. */
   bands?: boolean;
   /** The code has `+` and `-` lines (a space starts a kept one): the text that runs is the "after", the `+` lines are marked `ins`, and each `-` line is shown above its place, struck through and read-only, never in the code. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
@@ -79,10 +79,10 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   /** Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md). */
   unstyled?: boolean;
   /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
-  load?: string;
-  /** The program, bindable: the element shows it, and `bind:value` or `onchange` hears the reader's edits; the reader's text stays (the element ignores a text it reported). The server's HTML has it as the static view. */
+  load?: "visible" | "idle" | "click" | "eager";
+  /** The program: the element shows it, and `oninput` tells every change of it that the page did not make. Give that text back and nothing happens; give another and the element shows that. The server's HTML has the first one as the static view. */
   value?: string;
-  /** The program the editor starts with, not bound. */
+  /** The program that the editor starts with, where `value` is not given. */
   defaultValue?: string;
   /** Code run before the program, not shown. */
   setup?: string | undefined;
@@ -202,8 +202,12 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   wrapIcon?: Snippet;
   /** Slot `wrap-label`. Replaces Wrap lines' label. */
   wrapLabel?: Snippet;
-  /** The code changed: the new text, then the event's detail. Called for every change but the wrapper's own writes (`value`). */
-  onchange?: (value: string, detail: { changes: readonly TextChange[]; code: string; by: "site" | "reader" | "foreign" }) => void;
+  /** The code changed, and not by what the page gave: the new text, then the event's detail, whose `by` says whose change it was. */
+  oninput?: (value: string, detail: { changes: readonly TextChange[]; code: string; by: "site" | "reader" | "foreign" }) => void;
+  /** The reader changed the code and left the editor: the text, then the event. */
+  onchange?: (value: string, event: Event) => void;
+  /** The element has its model, `playground`: once its code has loaded, and again when a change of an attribute, such as `language`, made a new one. `undefined` once the element has left the page. */
+  onbind?: (detail: { playground: PlaygroundModel | undefined }, event: CustomEvent<{ playground: PlaygroundModel | undefined }>) => void;
   /** The engine, server or editor changed state. */
   onstate?: (detail: PlaygroundState, event: CustomEvent<PlaygroundState>) => void;
   /** An output's items changed. The last one of a Check says in `checks` what the page's tests came to (docs/plan.md D193): the reader's browser says it, so it proves nothing to a server. */
@@ -221,18 +225,18 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   [data: `data-${string}`]: unknown;
 }
 
-/** Props of `<PlaygroundControl>`. `class`, `id`, `hidden`, `title`, `lang`, `dir`, `slot`, `data-*` and `aria-*` pass to the element; `style` is left out: the page's policy refuses a `style` attribute. */
-export interface PlaygroundControlProps extends Omit<HTMLAttributes<PaidiaControlElement>, "style" | "children" | "onchange"> {
+/** The props of `PlaygroundControl`: HTML's own go to the element too, but `style`, which the page's policy refuses. */
+export interface PlaygroundControlProps extends Omit<HTMLAttributes<PaidiaControlElement>, "style" | "children" | "oninput" | "onchange"> {
   /** The id of the `paidia-playground` to control. */
   for?: string;
   /** The control: a built-in's name (`check`, `code-actions`, `copy`, `download`, `edit`, `examples`, `expand`, `format`, `hint`, `keymap`, `pin`, `redo`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `share`, `solution`, `step`, `step-back`, `step-to`, `stop`, `undo`, `undo-reset`, `wrap`) or one the site defined with `defineControl`. */
-  name?: string;
+  name?: ControlName;
   /** The output a control such as Run or Copy is for, or several and their parts, named as on `<paidia-output>`; every output by default. Run then produces each of those outputs once, and Pin holds them whole. Copy then copies the text of what is named (its items' text form, plain text only), and is disabled while it has none. */
   output?: string;
   /** Leaves out the default look; what function needs stays. */
   unstyled?: boolean;
   /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
-  load?: string;
+  load?: "visible" | "idle" | "click" | "eager";
   /** The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide. */
   playground?: PlaygroundModel | Element | null | undefined;
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
@@ -242,16 +246,16 @@ export interface PlaygroundControlProps extends Omit<HTMLAttributes<PaidiaContro
   /** Slot `run-label`. Replaces the label; the name stays the words. */
   runLabel?: Snippet;
   /** It found, or lost, its model. */
-  onbind?: (detail: { playground: PlaygroundModel | null }, event: CustomEvent<{ playground: PlaygroundModel | null }>) => void;
+  onbind?: (detail: { playground: PlaygroundModel | undefined }, event: CustomEvent<{ playground: PlaygroundModel | undefined }>) => void;
   /** The custom element, once rendered: `bind:element`. */
   element?: PaidiaControlElement | null;
-  /** Content of the element. */
+  /** The element's content. */
   children?: Snippet;
   [data: `data-${string}`]: unknown;
 }
 
-/** Props of `<PlaygroundOutput>`. `class`, `id`, `hidden`, `title`, `lang`, `dir`, `slot`, `data-*` and `aria-*` pass to the element; `style` is left out: the page's policy refuses a `style` attribute. */
-export interface PlaygroundOutputProps extends Omit<HTMLAttributes<PaidiaOutputElement>, "style" | "children" | "onchange"> {
+/** The props of `PlaygroundOutput`: HTML's own go to the element too, but `style`, which the page's policy refuses. */
+export interface PlaygroundOutputProps extends Omit<HTMLAttributes<PaidiaOutputElement>, "style" | "children" | "oninput" | "onchange"> {
   /** The id of the `paidia-playground` to show. */
   for?: string;
   /** What to show, by the ids the package declares: an output (`run`), a part of one (`run.figures`), a group, or several of these separated by spaces. Parts of one output are one pane, in the order of the run; several outputs are a section each, with its title. The program runs once, however many panes show its parts. Without the attribute, what the playground's first tab shows by default, once its package has said which outputs it has (docs/plan.md D174). */
@@ -259,11 +263,11 @@ export interface PlaygroundOutputProps extends Omit<HTMLAttributes<PaidiaOutputE
   /** Compares the output, or parts of one, with another instead of showing it: an output's id, a part, or `pinned`, the result a reader pinned from this output (the `pin` control). Several outputs are shown without comparing, with one console warning. A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90). */
   compare?: string;
   /** How `compare` draws the diff: `unified` (default) or `split`, side by side. */
-  layout?: string;
+  layout?: "unified" | "split";
   /** A run button and the status. */
   controls?: boolean;
   /** `full` or `none`. */
-  chrome?: string;
+  chrome?: "full" | "none";
   /** For `items` the page gives, which name no package: the language whose renderers draw them. */
   language?: string;
   /** For `items` or a `snapshot` with no playground: where the packages are served from. */
@@ -271,7 +275,7 @@ export interface PlaygroundOutputProps extends Omit<HTMLAttributes<PaidiaOutputE
   /** Leaves out the default look; what function needs stays. */
   unstyled?: boolean;
   /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
-  load?: string;
+  load?: "visible" | "idle" | "click" | "eager";
   /** The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide. */
   playground?: PlaygroundModel | Element | null | undefined;
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
@@ -289,18 +293,18 @@ export interface PlaygroundOutputProps extends Omit<HTMLAttributes<PaidiaOutputE
   /** Slot `stop-label`. Replaces Stop's label. */
   stopLabel?: Snippet;
   /** It found, or lost, its model. */
-  onbind?: (detail: { playground: PlaygroundModel | null }, event: CustomEvent<{ playground: PlaygroundModel | null }>) => void;
+  onbind?: (detail: { playground: PlaygroundModel | undefined }, event: CustomEvent<{ playground: PlaygroundModel | undefined }>) => void;
   /** Its content's size changed. */
   onrender?: (detail: { width: number; height: number }, event: CustomEvent<{ width: number; height: number }>) => void;
   /** The custom element, once rendered: `bind:element`. */
   element?: PaidiaOutputElement | null;
-  /** Content of the element. */
+  /** The element's content. */
   children?: Snippet;
   [data: `data-${string}`]: unknown;
 }
 
-/** Props of `<PlaygroundTabs>`. `class`, `id`, `hidden`, `title`, `lang`, `dir`, `slot`, `data-*` and `aria-*` pass to the element; `style` is left out: the page's policy refuses a `style` attribute. */
-export interface PlaygroundTabsProps extends Omit<HTMLAttributes<PaidiaTabsElement>, "style" | "children" | "onchange"> {
+/** The props of `PlaygroundTabs`: HTML's own go to the element too, but `style`, which the page's policy refuses. */
+export interface PlaygroundTabsProps extends Omit<HTMLAttributes<PaidiaTabsElement>, "style" | "children" | "oninput" | "onchange"> {
   /** The name of the row of tabs, for screen readers: say what the reader chooses, such as `Language`. */
   label?: string;
   /** A name: what the reader chooses in one group is chosen in every group of this name that has such a tab, on this page and, kept in the browser's `localStorage`, on the site's other pages. Two tabs are the same choice if their playgrounds' `label`s are equal, or without one their `language`s. */
@@ -309,7 +313,7 @@ export interface PlaygroundTabsProps extends Omit<HTMLAttributes<PaidiaTabsEleme
   unstyled?: boolean;
   /** The custom element, once rendered: `bind:element`. */
   element?: PaidiaTabsElement | null;
-  /** Content of the element. */
+  /** The element's content. */
   children?: Snippet;
   [data: `data-${string}`]: unknown;
 }

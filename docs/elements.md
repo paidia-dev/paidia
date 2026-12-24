@@ -15,8 +15,9 @@ attribute is the camelCase DOM property (`storageKey`, `readOnly`, `htmlFor`, `c
 wrappers and in Angular's inputs it is the attribute's own name, camelCased (`readonly`, `storageKey`, `for`,
 `class`, `runTimeout`). In the React, Preact and Solid wrappers the code is `value` and
 `defaultValue`, `setup`, `prelude`, `tests`, `stdin`, `hints`, `solution`, `afterCode`, `files`, `noteList` and `examples` are props set as properties, a slot is a prop
-(`runIcon`), and an event `playground-x` is the prop `onX` (`playground-change` is `onChange(value, detail)`).
-A Vue event is `@x` (`@change`, `v-model`) and a Svelte one the prop `onx` (`onchange`, `bind:value`; Svelte 5.7 or later). The
+(`runIcon`), and an event `playground-x` is the prop `onX` (`playground-state` is `onState(state)`).
+A Vue event is `@x` and a Svelte one the prop `onx` (Svelte 5.7 or later). An edit, `playground-change`, is `onChange(value, detail)` in
+React, `onInput` in Preact and Solid, `@input` beside `v-model` in Vue, and `oninput` beside `bind:value` in Svelte. The
 handler of a cancelable event (`playground-ask`) is given the event beside the detail, in every wrapper.
 Angular's components (Angular 22 or later) take signal inputs and outputs (`[(value)]`, `[formField]`,
 `(edited)`; `(ask)` emits the event), and `@paidia/angular` reads the model as signals; `@angular/forms` 22 or later is for
@@ -64,9 +65,11 @@ script) (docs/plan.md D118):
    `<template>` part) after the start is the site's new text, as a write of
    `value`; a template counts whether it is replaced or edited in place (its `innerHTML` or
    `content`). The same text keeps the reader's edits. Nothing runs by itself.
-4. Echo rule: a write of a text the element reported (a `playground-change`, `input` or `change`)
-   since the site's last write is ignored, so a framework that writes the value back to the
-   element does not reset the reader. The element remembers the last 32 texts it reported.
+4. Every write of `value` counts: after `element.value = text` it reads `text`, whatever the reader has
+   typed. Writing a text back at once, in the listener that hears of it, changes nothing. A page that
+   writes it back later, once a slow store has it, would take away what the reader typed since: it
+   compares the text with those it was told. The packages for React, Preact, Vue and Solid do that
+   ([frameworks.md](frameworks.md)); in Svelte and Angular the binding takes each text at once.
 5. `<paidia-playground>` is form-associated: `name`, `value`, `form` and `labels` as a
    `<textarea>` has them, and a read-only `defaultValue`, the page's own text. The form submits the code under `name` (before the element's
    code has loaded, the page's text); a form reset is `reset()`; a disabled `<fieldset>` makes it
@@ -261,7 +264,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 
 | Property | Meaning |
 |---|---|
-| `value` : `string` | The program: what a form submits, as a `<textarea>`'s `value`, each line break `\n`. Setting it from the page replaces the code (the site's text); the reader's edits are not overwritten by the same text again, and a write of a text the element just reported is ignored. |
+| `value` : `string` | The program: what a form submits, as a `<textarea>`'s `value`, each line break `\n`. Setting it from the page replaces the code (the site's text), whatever the reader has typed; the text that is there already changes nothing. |
 | `defaultValue` : `string` | The page's own text: the `<pre><code>`, the `<template data-code>` or the text. A form reset and `reset()` return to it. |
 | `name` : `string` | As the `name` attribute. |
 | `form` : `HTMLFormElement \| null` | The form the element belongs to (read-only). |
@@ -281,7 +284,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `messages` : `MessageOverrides \| undefined` | Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). |
 | `editorExtensions` : `readonly unknown[] \| (() => Promise<unknown>) \| undefined` | CodeMirror extensions for this playground's editor (the `basic` and `full` rungs), after the site's `configure({ editorExtensions })`: an array, or a lazy `() => import(...)` of a module whose default export or `extensions` are them. Set before the editor is made; the `plain` rung ignores them. Needs a bundler that gives the site and Paidia one copy of `@codemirror/state` and `@codemirror/view` (docs/elements.md, "Extending"). |
 | `playground` : `PlaygroundModel \| undefined` | The model; undefined until the element has made it. Everything the element does not name is the model's: its `state`, `snapshot` (outputs, diagnostics, marks), `output(id)`, `applyChanges`, and its features (`feature("marks")`, `"lsp"`, `"share"`, `"storage"`, `"examples"`). |
-| `ready` : `Promise<PlaygroundModel>` | Resolves with the model once the element has made it, loading the element's code at once: `(await element.ready).feature("marks")`. The model's own `ready` waits for its package. A change of a `remake` attribute makes a new model: read `ready` or `playground` again. |
+| `ready` : `Promise<PlaygroundModel>` | Resolves with the model once the element has made it, loading the element's code at once: `(await element.ready).feature("marks")`. The model's own `ready` waits for its package. `playground-bind` tells when another model takes its place. |
 | `language` : `string` | As the attribute. |
 | `base` : `string` | As the `base` attribute. |
 | `scope` : `string` | As the `scope` attribute. |
@@ -331,9 +334,10 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 
 | Event | Meaning |
 |---|---|
-| `playground-change` : `{ changes: readonly Change[]; code: string; by: "site" \| "reader" \| "foreign" }` | The code changed; `by` is who changed it. A press of Reset, of Undo reset or of the solution's button is the reader's change; `reset()` from your script, a form's reset and `insertText()` are `site`; an edit of a CodeMirror extension that does not show it is the reader's (docs/sandbox.md) is `foreign`. |
-| `input` | The reader changed the code; `value` holds the text. Not fired for a change from the page. |
+| `playground-change` : `{ changes: readonly Change[]; code: string; by: "site" \| "reader" \| "foreign" }` | The code changed; `by` is who changed it. What the reader asked for is their change too: a press of Reset, of Undo reset or of the solution's button, an example, Format, a rename, a fix. `reset()` from your script, a form's reset and `insertText()` are `site`; an edit of a CodeMirror extension that does not show it is the reader's (docs/sandbox.md) is `foreign`. |
+| `input` | The reader changed the code, by typing or by a control (Reset, an example, Format); `value` holds the text. Not fired for a change from the page. |
 | `change` | The reader left the editor with the code changed since they entered it. |
+| `playground-bind` : `{ playground: PlaygroundModel \| undefined }` | The element has its model, `playground`: once its code has loaded, and again when a change of an attribute, such as `language`, made a new one. `undefined` once the element has left the page. |
 | `playground-state` : `PlaygroundState` | The engine, server or editor changed state. |
 | `playground-items` : `ItemsDetail` | An output's items changed. The last one of a Check says in `checks` what the page's tests came to (docs/plan.md D193): the reader's browser says it, so it proves nothing to a server. |
 | `playground-diagnostics` : `{ diagnostics: Diagnostic[] }` | The diagnostics changed. |
@@ -627,7 +631,7 @@ One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Re
 
 | Event | Meaning |
 |---|---|
-| `playground-bind` : `{ playground: PlaygroundModel \| null }` | It found, or lost, its model. |
+| `playground-bind` : `{ playground: PlaygroundModel \| undefined }` | It found, or lost, its model. |
 
 ### States (`:state()`)
 
@@ -727,7 +731,7 @@ Shows an output of a `paidia-playground`, a part of one or several, anywhere on 
 
 | Event | Meaning |
 |---|---|
-| `playground-bind` : `{ playground: PlaygroundModel \| null }` | It found, or lost, its model. |
+| `playground-bind` : `{ playground: PlaygroundModel \| undefined }` | It found, or lost, its model. |
 | `playground-render` : `{ width: number; height: number }` | Its content's size changed. |
 
 ### States (`:state()`)
