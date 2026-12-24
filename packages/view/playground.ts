@@ -28,6 +28,7 @@ import {
   playgroundFailure,
 } from "../core/controls/index.ts";
 import { type Expansion, offerExpansion } from "../core/controls/control.ts";
+import type { EditorFactory } from "../core/editor.ts";
 import type { Token } from "../core/highlight.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
 import type { PlaygroundModel, PlaygroundSnapshot, StaticLines } from "../core/facade.ts";
@@ -78,6 +79,8 @@ export interface PlaygroundViewOptions {
   coloured?: { code: string; tokens: readonly Token[] } | undefined;
   /** Texts for this view only, over the page's catalogues (D81). */
   messages?: MessageOverrides | undefined;
+  /** Makes the editor in place of the built-in one (`attach()`'s `editor`); read when it is made. */
+  editorFactory?: EditorFactory | undefined;
   /** The examples menu's entries (default: the package's own). */
   examples?: readonly ExampleEntry[] | undefined;
   /** Called with the example chosen in the menu and the press, instead of replacing the code. */
@@ -146,7 +149,7 @@ export function mountPlayground(
   let selected: string | undefined;
   let now = Date.now();
   let clock: ReturnType<typeof setInterval> | undefined;
-  let packageExamples: readonly ExampleEntry[] = [];
+  let packageExamples: readonly (ExampleEntry & { label: string })[] = [];
   let askedExamples = false;
   let destroyed = false;
 
@@ -894,8 +897,9 @@ export function mountPlayground(
   // ---- the editor's host, and what wakes it
 
   // The package's titles are in the page's language where the view is, as its labels are (D205).
-  void pg.attach(editor, { defer: true, lines: staticLines, page: container });
-  const show = () => void pg.attach(editor).catch(() => {});
+  const factory = () => (options.editorFactory ? { editor: options.editorFactory } : {});
+  void pg.attach(editor, { defer: true, lines: staticLines, page: container, ...factory() });
+  const show = () => void pg.attach(editor, factory()).catch(() => {});
   let seen: IntersectionObserver | undefined;
   // The editor loads when first seen, focused or typed into.
   if ("IntersectionObserver" in globalThis) {

@@ -4,16 +4,18 @@
  */
 import { dedent, lineFeeds } from "../core/dedent.ts";
 import type { Token } from "../core/highlight.ts";
+import type { MessageOverrides } from "../core/i18n.ts";
 import type { PlaygroundModel } from "../core/facade.ts";
 import type { Live } from "../core/model/types.ts";
-import { SHOWN_PARTS, type ShownPart } from "../data/attributes.ts";
+import { ATTRIBUTES, parseAttribute, SHOWN_PARTS, type ShownPart } from "../data/attributes.ts";
 import type { SiblingFile } from "../data/notes.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
+import { plainCopy } from "./held.ts";
 
-/** An example a page offers in the toolbar's menu. */
+/** An example a page offers in the toolbar's menu; one with no `label` is named by its place there. */
 export interface ExampleItem {
   id: string;
-  label: string;
+  label?: string;
   code: string;
 }
 
@@ -98,19 +100,64 @@ export function notePartsOf(
   };
 }
 
+/** The attribute `notes`: the templates of notes, the text after the code and the files count (D96). */
+export const notesOn = (host: Element): boolean =>
+  parseAttribute(ATTRIBUTES.notes.type, host.getAttribute("notes"));
+
 /** The `<template data-example data-label="…">` children, as a menu's entries. */
 export function exampleTemplates(host: Element): ExampleItem[] {
   const found: ExampleItem[] = [];
   for (const template of host.querySelectorAll(":scope > template[data-example]")) {
     if (!(template instanceof HTMLTemplateElement)) continue;
+    const label = template.dataset["label"];
     found.push({
       id: template.dataset["id"] ?? `t${found.length}`,
-      label: template.dataset["label"] ?? `Example ${found.length + 1}`,
+      ...(label ? { label } : {}),
       code: dedent(templateContent(template)),
     });
   }
   return found;
 }
+
+/**
+ * What a page set as `examples`, as a menu's entries: `id` its place in the list by default, `label`
+ * also as `name`.
+ */
+export function examplesOf(
+  given: readonly { id?: string | number; label?: string; name?: string; code: string }[],
+): readonly ExampleItem[] {
+  return plainCopy(
+    given.map(({ id, label, name, code }, i) => ({
+      id: String(id ?? i),
+      ...((label ?? name) ? { label: label ?? name } : {}),
+      code,
+    })),
+  );
+}
+
+/** What a page set as `messages`: its texts, each a string. */
+export function textsOf(value: Readonly<Record<string, unknown>>): MessageOverrides | undefined {
+  const texts = Object.entries(value).filter(([, text]) => typeof text === "string");
+  return texts.length > 0 ? (Object.fromEntries(texts) as MessageOverrides) : undefined;
+}
+
+/**
+ * The page's `<template>` children that are a property too, by the property (D225): what each says
+ * while the property is not set. The element reads each again when it changes. The templates that are
+ * no property (`data-code`, `data-notes`, `data-outputs`, `data-states`) are the implementation's.
+ */
+export const TEMPLATES = {
+  setup: (host: Element) => templateText(host, "setup"),
+  prelude: (host: Element) => templateText(host, "prelude"),
+  tests: (host: Element) => templateText(host, "tests"),
+  stdin: (host: Element) => templateText(host, "stdin"),
+  hints: (host: Element): readonly string[] | undefined => hintsOf(host),
+  solution: (host: Element) => templateText(host, "solution"),
+  afterCode: (host: Element) => notePartsOf(host, notesOn(host)).after,
+  files: (host: Element): readonly SiblingFile[] | undefined =>
+    notePartsOf(host, notesOn(host)).files,
+  examples: (host: Element): readonly ExampleItem[] => exampleTemplates(host),
+} as const;
 
 /**
  * The `<pre>` that holds the code (docs/plan.md D80): the element's own child, which the element
@@ -139,13 +186,14 @@ function plainText(host: Element): string {
 /** The code the element's `<pre><code>`, a `<template data-code>` or its text gives, with `lineFeeds()`. */
 export function codeOf(host: Element): string {
   const pre = preOf(host);
+  if (pre) return codeAs(host, (pre.querySelector(":scope > code") ?? pre).textContent ?? "");
+  return templateText(host, "code") ?? codeAs(host, plainText(host));
+}
+
+/** What `codeOf()` gives once the page has written `text` where the element's code is. */
+export function codeAs(host: Element, text: string): string {
   // A `<pre>` is exact text; the one newline a generator ends it with is not a line.
-  if (pre)
-    return lineFeeds((pre.querySelector(":scope > code") ?? pre).textContent ?? "").replace(
-      /\n$/,
-      "",
-    );
-  return templateText(host, "code") ?? dedent(plainText(host));
+  return preOf(host) ? lineFeeds(text).replace(/\n$/, "") : dedent(text);
 }
 
 /**

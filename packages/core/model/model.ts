@@ -61,6 +61,7 @@ import {
   insertText,
   loadStored,
   loadText,
+  pageCode,
   putText,
   resetCode,
   resetStands,
@@ -229,7 +230,8 @@ export class ModelCore extends EventTarget implements Model {
 
   /**
    * Changes options of a live playground (`PlaygroundUpdate`, D220), in this order: the values, what
-   * the core makes of them, then the features (`onOptions`). A new `storageKey` loads that key's
+   * the core makes of them, then the features (`onOptions`). `code` is the page's own text (the code is
+   * it, as after `code = …`, and Reset brings it back from then on). A new `storageKey` loads that key's
    * program at once; the next run names a new `session`; `locale` changes the titles, and the next
    * start tells the worker. `readOnly`, `wrap` and `editor` change the editor in place (D114: the
    * selection, scroll and history stay; a higher rung loads its chunk now, a lower one keeps the
@@ -250,6 +252,8 @@ export class ModelCore extends EventTarget implements Model {
       changed.add(key);
     }
     const some = (...names: (keyof PlaygroundUpdate)[]) => names.some((name) => changed.has(name));
+    // Also a text that the option already had: the code may have changed since.
+    if ("code" in changes) pageCode(me, changes.code ?? "");
     // What answered the old tests says nothing of these (D193).
     if (some("tests"))
       invalidate(
@@ -428,8 +432,8 @@ export class ModelCore extends EventTarget implements Model {
     return isCurrent(this.#m, snapshot);
   }
 
-  seed(given: OutputSnapshot | readonly OutputSnapshot[]): void {
-    seed(this.#m, given);
+  seed(given: OutputSnapshot | readonly OutputSnapshot[]): () => void {
+    return seed(this.#m, given);
   }
 
   /**
@@ -676,6 +680,7 @@ export class ModelCore extends EventTarget implements Model {
     this.#m.disposed = true;
     // The site may give it to another playground: the one that takes this one's place, say.
     if (this.provenance === "foreign") foreignTexts.add(this.code);
+    foreignTexts.hold(this.#m.document, false);
     clearTimeout(this.#m.outputs.changeTimer);
     clearTimeout(this.#m.outputs.typingTimer);
     clearTimeout(this.#m.document.prefixTimer);

@@ -5,6 +5,8 @@
  * against the members its chunk implements and against its table: a name the chunk does not
  * implement does not compile. `shell.ts` makes the classes from these; `api.ts` documents them.
  */
+import { lineFeeds } from "../core/dedent.ts";
+import type { EditorFactory } from "../core/editor.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
 import type {
   Live,
@@ -51,17 +53,16 @@ import {
 } from "../protocol/schema.ts";
 import {
   codeOf,
-  type ExampleItem,
-  exampleTemplates,
-  hintsOf,
+  examplesOf,
   idleSnapshot,
   isModel,
   liveOf,
   noteParsed,
-  notePartsOf,
   storageOf,
-  templateText,
+  TEMPLATES,
+  textsOf,
 } from "./early.ts";
+import { type HeldTable, plainCopy } from "./held.ts";
 import type { Check, ShellSpec, TypedSpec } from "./shell.ts";
 
 /** A method of the model the element forwards with nothing to return: it runs once the model is there. */
@@ -71,55 +72,24 @@ type Queued<K extends keyof PlaygroundModel> = PlaygroundModel[K] extends (
   ? (...args: A) => void
   : never;
 
-/** The members every view element has: the playground it shows, and its own words. */
+/** The member every view element's chunk has: the playground it shows. */
 export interface BoundMembers {
   /** The model shown; set: a model, a `<paidia-playground>`, or nothing (`for` decides). */
   get playground(): PlaygroundModel | undefined;
   set playground(value: unknown);
-  get messages(): MessageOverrides | undefined;
-  set messages(value: unknown);
 }
 
 /**
  * What `<paidia-playground>`'s chunk implements of the element's members (`api.ts` documents them):
- * a form control's, its content's, the model (`playground`, `ready`) and the reader's five actions.
- * Everything else is the model's: `(await element.ready).feature("marks")` (D137).
+ * a form control's, the model (`playground`, `ready`) and the reader's five actions. The properties
+ * of its content are the shell's (`playgroundHeld`), and everything else is the model's:
+ * `(await element.ready).feature("marks")` (D137).
  */
 export interface PlaygroundMembers {
   get value(): string;
   set value(value: unknown);
   readonly defaultValue: string;
-  get setup(): string | undefined;
-  set setup(value: unknown);
-  get prelude(): string | undefined;
-  set prelude(value: unknown);
-  get tests(): string | undefined;
-  set tests(value: unknown);
-  get stdin(): string | undefined;
-  set stdin(value: unknown);
-  get hints(): readonly string[] | undefined;
-  set hints(value: unknown);
-  get solution(): string | undefined;
-  set solution(value: unknown);
-  get afterCode(): string | undefined;
-  set afterCode(value: unknown);
-  get files(): readonly SiblingFile[] | undefined;
-  set files(value: unknown);
-  get noteList(): readonly Note[] | undefined;
-  set noteList(value: unknown);
-  get examples(): readonly ExampleItem[];
-  set examples(value: unknown);
-  get live(): Live;
-  set live(value: unknown);
-  get storage(): StorageOption;
-  set storage(value: unknown);
   readonly playground: PlaygroundModel | undefined;
-  get messages(): MessageOverrides | undefined;
-  set messages(value: unknown);
-  get editorExtensions(): PlaygroundOptions["editorExtensions"];
-  set editorExtensions(value: unknown);
-  get markers(): string | readonly Marker[];
-  set markers(value: unknown);
   readonly ready: Promise<PlaygroundModel>;
   run: (...args: Parameters<PlaygroundModel["run"]>) => Promise<RunResult>;
   activate: (...args: Parameters<PlaygroundModel["activate"]>) => Promise<void>;
@@ -203,6 +173,7 @@ const CHECK = {
   // An entry that is no text is dropped where the texts are read (docs/styling.md, strings).
   messages: record(unknown()),
   editorExtensions: union([array(unknown()), fn("an array of extensions or a function")]),
+  editorFactory: fn("a function that makes an editor"),
   markers: union([
     string(),
     array(
@@ -249,12 +220,12 @@ const named =
 
 /**
  * A table's observed names, and the properties that are an attribute's value: every row's but
- * those the implementation owns (`early`).
+ * those the page or the implementation owns (`own`).
  */
 function observe<T extends AttributeTable>(
   table: T,
-  early: object,
-): Pick<TypedSpec<unknown, T>, "table" | "attributes" | "reflected"> {
+  own: object,
+): Pick<TypedSpec<unknown, T, HeldTable>, "table" | "attributes" | "reflected"> {
   const names = Object.keys(table) as (keyof T & string)[];
   return {
     table,
@@ -262,70 +233,84 @@ function observe<T extends AttributeTable>(
     reflected: names.flatMap((attribute) => {
       const row = table[attribute] as T[keyof T];
       const name = propertyOf(attribute, row);
-      if (name in early) return [];
+      if (name in own) return [];
       return [{ name, attribute, type: row.type, flag: row.flag === true }];
     }),
   };
 }
 
-/** The attribute `notes`: the templates of notes, the text after the code and the files count (D96). */
-const notesOn = (host: HTMLElement): boolean =>
-  parseAttribute(ATTRIBUTES.notes.type, host.getAttribute("notes"));
+/** `messages`: the texts among what was given. The chunk names a key that is no message's. */
+const messages = {
+  page: none as () => MessageOverrides | undefined,
+  check: CHECKS.messages,
+  keep: textsOf,
+};
 
-/** `<paidia-playground>`'s members before its chunk is there. */
+/** What `<paidia-output>` and `<paidia-control>` hold of the page's. */
+const viewHeld = { messages } satisfies HeldTable;
+export type ViewHeld = typeof viewHeld;
+
+/** The properties of `<paidia-playground>` that the page owns (D225). */
+const playgroundHeld = {
+  setup: { page: TEMPLATES.setup, check: CHECKS.text },
+  prelude: { page: TEMPLATES.prelude, check: CHECKS.text },
+  tests: { page: TEMPLATES.tests, check: CHECKS.text },
+  stdin: { page: TEMPLATES.stdin, check: CHECKS.text },
+  hints: { page: TEMPLATES.hints, check: CHECKS.hints, keep: plainCopy<readonly string[]> },
+  solution: { page: TEMPLATES.solution, check: CHECKS.text },
+  afterCode: { page: TEMPLATES.afterCode, check: CHECKS.text },
+  files: { page: TEMPLATES.files, check: CHECKS.files, keep: plainCopy<readonly SiblingFile[]> },
+  noteList: {
+    page: none as () => readonly Note[] | undefined,
+    check: CHECKS.notes,
+    keep: plainCopy<readonly Note[]>,
+  },
+  examples: { page: TEMPLATES.examples, check: CHECKS.examples, keep: examplesOf },
+  live: {
+    page: (host: HTMLElement): Live => liveOf(parseAttribute("words", host.getAttribute("live"))),
+    check: CHECKS.live,
+    keep: (value: string | readonly string[]): Live =>
+      liveOf(typeof value === "string" ? parseAttribute("words", value) : value),
+    attribute: "live",
+  },
+  storage: {
+    page: (host: HTMLElement): StorageOption => storageOf(host.getAttribute("storage")),
+    check: CHECKS.storage,
+    attribute: "storage",
+  },
+  messages,
+  markers: {
+    page: (host: HTMLElement): string | readonly Marker[] => host.getAttribute("markers") ?? "",
+    check: CHECKS.markers,
+    attribute: "markers",
+  },
+  editorExtensions: {
+    page: none as () => PlaygroundOptions["editorExtensions"],
+    check: CHECKS.editorExtensions,
+  },
+  editorFactory: {
+    page: none as () => EditorFactory | undefined,
+    check: CHECKS.editorFactory,
+  },
+} satisfies HeldTable;
+export type PlaygroundHeld = typeof playgroundHeld;
+
+/** `<paidia-playground>`'s own members before its chunk is there. */
 const playgroundEarly = {
   value: codeOf,
   defaultValue: codeOf,
-  setup: (host) => templateText(host, "setup"),
-  prelude: (host) => templateText(host, "prelude"),
-  tests: (host) => templateText(host, "tests"),
-  stdin: (host) => templateText(host, "stdin"),
-  hints: hintsOf,
-  solution: (host) => templateText(host, "solution"),
-  afterCode: (host) => notePartsOf(host, notesOn(host)).after,
-  files: (host) => notePartsOf(host, notesOn(host)).files,
-  noteList: none,
-  examples: exampleTemplates,
-  live: (host) => liveOf(parseAttribute("words", host.getAttribute("live"))),
-  storage: (host) => storageOf(host.getAttribute("storage")),
   playground: none,
-  messages: none,
-  editorExtensions: none,
-  markers: (host) => host.getAttribute("markers") ?? "",
-} satisfies TypedSpec<PlaygroundMembers, typeof ATTRIBUTES>["early"];
+} satisfies TypedSpec<PlaygroundMembers, typeof ATTRIBUTES, PlaygroundHeld>["early"];
 
 export const paidiaPlayground: ShellSpec = {
   tag: "paidia-playground",
-  ...observe(ATTRIBUTES, playgroundEarly),
+  ...observe(ATTRIBUTES, { ...playgroundHeld, ...playgroundEarly }),
+  held: playgroundHeld,
   early: playgroundEarly,
-  writable: [
-    "value",
-    "setup",
-    "prelude",
-    "tests",
-    "stdin",
-    "hints",
-    "solution",
-    "afterCode",
-    "files",
-    "noteList",
-    "examples",
-    "live",
-    "storage",
-    "messages",
-    "markers",
-    "editorExtensions",
-  ],
+  writable: ["value"],
+  forms: { value: lineFeeds },
   checks: {
-    setup: CHECKS.text,
-    prelude: CHECKS.text,
-    tests: CHECKS.text,
-    stdin: CHECKS.text,
-    hints: CHECKS.hints,
-    solution: CHECKS.text,
-    afterCode: CHECKS.text,
-    files: CHECKS.files,
-    noteList: CHECKS.notes,
+    value: CHECKS.text,
     // The attribute's word turns the notes on; a list of them would say no more than `true`.
     notes: (value, path) => {
       if (Array.isArray(value))
@@ -334,12 +319,6 @@ export const paidiaPlayground: ShellSpec = {
         );
       return undefined;
     },
-    examples: CHECKS.examples,
-    live: CHECKS.live,
-    storage: CHECKS.storage,
-    messages: CHECKS.messages,
-    markers: CHECKS.markers,
-    editorExtensions: CHECKS.editorExtensions,
     session: CHECKS.session,
     variant: CHECKS.variant,
   },
@@ -363,53 +342,56 @@ export const paidiaPlayground: ShellSpec = {
   ahead: (host) =>
     !saveData() &&
     preloads(parsePreload(host.getAttribute("preload")), settings().defaults.preload) !== undefined,
-} satisfies TypedSpec<PlaygroundMembers, typeof ATTRIBUTES>;
+} satisfies TypedSpec<PlaygroundMembers, typeof ATTRIBUTES, PlaygroundHeld>;
 
 const outputEarly = {
   playground: none,
-  messages: none,
   snapshot: (host) => idleSnapshot(host.getAttribute("output") ?? ""),
   items: empty,
-} satisfies TypedSpec<OutputMembers, typeof OUTPUT_ATTRIBUTES>["early"];
+} satisfies TypedSpec<OutputMembers, typeof OUTPUT_ATTRIBUTES, ViewHeld>["early"];
 
 export const paidiaOutput: ShellSpec = {
   tag: "paidia-output",
   ...observe(OUTPUT_ATTRIBUTES, outputEarly),
+  held: viewHeld,
   early: outputEarly,
-  writable: ["playground", "snapshot", "items", "messages"],
+  writable: ["playground", "snapshot", "items"],
   checks: {
     playground: CHECKS.playground,
     snapshot: CHECKS.snapshot,
     items: CHECKS.items,
-    messages: CHECKS.messages,
   },
   methods: [],
   args: {},
   load: () => import("./output.ts").then((m) => m.create),
   needs: named("for"),
-} satisfies TypedSpec<OutputMembers, typeof OUTPUT_ATTRIBUTES>;
+} satisfies TypedSpec<OutputMembers, typeof OUTPUT_ATTRIBUTES, ViewHeld>;
 
 const controlEarly = {
   playground: none,
-  messages: none,
-} satisfies TypedSpec<ControlMembers, typeof CONTROL_ATTRIBUTES>["early"];
+} satisfies TypedSpec<ControlMembers, typeof CONTROL_ATTRIBUTES, ViewHeld>["early"];
 
 export const paidiaControl: ShellSpec = {
   tag: "paidia-control",
   ...observe(CONTROL_ATTRIBUTES, controlEarly),
+  held: viewHeld,
   early: controlEarly,
-  writable: ["playground", "messages"],
-  checks: { playground: CHECKS.playground, messages: CHECKS.messages },
+  writable: ["playground"],
+  checks: { playground: CHECKS.playground },
   methods: [],
   args: {},
   keepsPress: "click",
   load: () => import("./control.ts").then((m) => m.create),
   needs: named("for"),
-} satisfies TypedSpec<ControlMembers, typeof CONTROL_ATTRIBUTES>;
+} satisfies TypedSpec<ControlMembers, typeof CONTROL_ATTRIBUTES, ViewHeld>;
+
+const tabsHeld = {} satisfies HeldTable;
+export type TabsHeld = typeof tabsHeld;
 
 export const paidiaTabs: ShellSpec = {
   tag: "paidia-tabs",
   ...observe(TABS_ATTRIBUTES, {}),
+  held: tabsHeld,
   early: {},
   writable: [],
   checks: {},
@@ -419,4 +401,4 @@ export const paidiaTabs: ShellSpec = {
   // Also far below the reader, once the page is idle: until then the browser finds no word of a
   // playground that is not shown, and a choice kept from another page would move what they see.
   ahead: () => true,
-} satisfies TypedSpec<TabsMembers, typeof TABS_ATTRIBUTES>;
+} satisfies TypedSpec<TabsMembers, typeof TABS_ATTRIBUTES, TabsHeld>;

@@ -8,6 +8,7 @@
  */
 import { propertyOf } from "../../data/attributes.ts";
 import { API, type AttributeMember, type ElementApi, type Member } from "../../element/api.ts";
+import { settable } from "../../element/shell.ts";
 import { paidiaControl, paidiaOutput, paidiaPlayground, paidiaTabs } from "../../element/specs.ts";
 
 /** A name of the API's documented types, the type it is, and where it comes from (a path from `packages/element/generated/`; none: printed in `elements.ts` itself). */
@@ -19,6 +20,7 @@ const TYPES: Record<string, { name: string; from?: string }> = {
   InlayHint: { name: "InlayHint", from: "../../core/index.ts" },
   Live: { name: "Live", from: "../../core/index.ts" },
   StorageOption: { name: "StorageOption", from: "../../core/index.ts" },
+  EditorFactory: { name: "EditorFactory", from: "../../core/index.ts" },
   RunOptions: { name: "RunOptions", from: "../../core/index.ts" },
   PlaygroundEventMap: { name: "PlaygroundEventMap", from: "../../core/index.ts" },
   Token: { name: "Token", from: "../../core/index.ts" },
@@ -195,7 +197,7 @@ function wordsOf(a: AttributeMember): string {
 function build(api: ElementApi): ElementModel {
   const spec = SPECS[api.tag as keyof typeof SPECS];
   const imports = newImports();
-  const writable = new Set(spec.writable);
+  const writable = new Set(settable(spec));
   // The type is the row's. A property of the element's own beside an attribute of one text takes an
   // object; beside one of words (`live`) it takes the words as a list.
   const attributes: AttributeProp[] = api.attributes.map((a: AttributeMember) => ({

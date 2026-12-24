@@ -112,7 +112,7 @@ export function drawExamples(bound: BoundControl, env: ControlEnv): DrawnControl
     );
   }
 
-  const draw = (example: ExampleEntry) =>
+  const draw = (example: ExampleEntry & { label: string }) =>
     h(
       "button",
       {
@@ -140,7 +140,11 @@ export function drawExamples(bound: BoundControl, env: ControlEnv): DrawnControl
       for (const name of ["aria-label", "title"]) set(button, name, s.label);
       set(menu, "aria-label", s.label);
       set(button, "disabled", env.disabled?.() ?? false);
-      const list = env.examples?.list() ?? [];
+      const t = env.translator();
+      const list = (env.examples?.list() ?? []).map((example, i) => ({
+        ...example,
+        label: example.label ?? t("exampleN", { n: i + 1 }),
+      }));
       const signature = JSON.stringify(list);
       if (signature === listed) return;
       listed = signature;

@@ -989,7 +989,7 @@ test("a page that names whole outputs has them as before parts and groups (D174)
       '<paidia-output id="whole" for="p" output="run"></paidia-output>',
     ).replace(
       "</pre></paidia-playground>",
-      '</pre><template data-outputs>{"run":[{"kind":"text/x-ansi","data":{"stream":"stderr","text":"kept"}}]}</template></paidia-playground>',
+      '</pre><template data-outputs>[{"snapshot":1,"output":"run","language":"parts","items":[{"kind":"text/x-ansi","data":{"stream":"stderr","text":"kept"}}],"status":"ok"}]</template></paidia-playground>',
     ),
   );
   await openPage(page, `${FULL}/whole-test.html`);

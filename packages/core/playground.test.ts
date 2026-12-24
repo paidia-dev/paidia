@@ -817,6 +817,64 @@ describe("the model: stale, live and the table of what runs when", () => {
     expect(pg.state.stale).toEqual(["run"]);
   });
 
+  it("takes back what a call of `seed` gave, but what a run or a later call has replaced (D225)", async () => {
+    const { pg } = rig();
+    const snap = (output: string, text: string) => ({
+      snapshot: 1 as const,
+      output,
+      language: "toy",
+      items: [{ kind: "text/plain", data: text } as Item],
+      status: "ok" as const,
+    });
+    // Before the package is there: nothing of it comes.
+    pg.seed(snap("run", "never"))();
+    await pg.ready;
+    await settle();
+    expect(pg.output("run").status).toBe("idle");
+    const first = pg.seed([snap("run", "a"), snap("lines", "a")]);
+    await settle();
+    const second = pg.seed(snap("lines", "b"));
+    await settle();
+    first();
+    expect(pg.output("run")).toMatchObject({ status: "idle", items: [] });
+    expect(pg.output("lines").items).toEqual([{ kind: "text/plain", data: "b" }]);
+    const again = pg.seed(snap("run", "c"));
+    await settle();
+    await pg.run("run");
+    const { items } = pg.output("run");
+    again();
+    expect(pg.output("run")).toMatchObject({ status: "ok", items });
+    second();
+    expect(pg.output("lines").items).toEqual([]);
+  });
+
+  it("takes a new text of the page with `update({ code })`, which Reset brings back (D225)", async () => {
+    const { pg } = rig();
+    await pg.ready;
+    pg.code = "the site's";
+    await pg.reset();
+    expect(pg.code).toBe("let x = 1");
+    pg.update({ code: "let y\r\n" });
+    expect(pg.code).toBe("let y\n");
+    pg.code = "the site's";
+    await pg.reset();
+    expect([pg.code, pg.provenance]).toEqual(["let y\n", "site"]);
+    // A stranger's text, written into the page: foreign, and never what Reset makes the site's.
+    pg.loadText("theirs", { provenance: "foreign" });
+    pg.code = "let y\n";
+    pg.update({ code: "theirs" });
+    expect([pg.code, pg.provenance]).toEqual(["theirs", "foreign"]);
+    await pg.reset();
+    expect([pg.code, pg.provenance]).toEqual(["let y\n", "site"]);
+    // Nor the stranger's text as the reader has edited it, which nothing has replaced yet.
+    pg.loadText("theirs", { provenance: "foreign" });
+    pg.applyChanges([{ from: 6, to: 6, insert: " too" }], { provenance: "reader" });
+    pg.update({ code: pg.code });
+    expect([pg.code, pg.provenance]).toEqual(["theirs too", "foreign"]);
+    await pg.reset();
+    expect([pg.code, pg.provenance]).toEqual(["let y\n", "site"]);
+  });
+
   it("compares the document hash when a snapshot has one", async () => {
     const { pg } = rig({ prelude: "p" });
     await pg.ready;

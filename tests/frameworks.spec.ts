@@ -490,6 +490,12 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
         }
       });
     if (framework === "react")
+      await test.step("a function set as a property before the element is defined reaches it", async () => {
+        const own = page.getByRole("textbox", { name: "Own editor" });
+        await own.scrollIntoViewIfNeeded();
+        await expect(own).toHaveValue('echo "own"');
+      });
+    if (framework === "react")
       await test.step("the hook reads a bare model, and renders when its slice changes", async () => {
         await expect(page.locator("#bare")).toHaveText('echo "bare"');
         await page.locator("#bare-set").click();

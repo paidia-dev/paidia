@@ -198,7 +198,10 @@ test("a third party's control, feature, item view and words work on a strict pag
     expect([...new Set(writes)].filter((w) => !documented.includes(w))).toEqual([]);
   });
 
-  expect(found, found.join("\n")).toEqual([]);
+  // `gated` has a file's template without the attribute that counts it (D225), and hears of it once.
+  expect(found, found.join("\n")).toEqual([
+    'warning: <paidia-playground> template="data-file": counts with the attribute `notes`',
+  ]);
 
   // The page does enforce: assigning markup to a sink throws (last, it is itself a violation).
   expect(

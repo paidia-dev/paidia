@@ -74,7 +74,7 @@ const { editor, inputs, keymap, disable, load, preload, shown, start, storage } 
 const OPTIONS: Rows = {
   language: { takes: string(), instead: NEW },
   locale: { takes: string() },
-  code: { takes: string(), instead: "set `code`, or call `loadText()`" },
+  code: { takes: string() },
   setup: { takes: string() },
   prelude: { takes: string() },
   tests: { takes: string() },

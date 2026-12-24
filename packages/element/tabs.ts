@@ -21,7 +21,7 @@ import { adoptElementStyles, setStates } from "./common.ts";
 import { choices, choose } from "./tabs-choice.ts";
 import { keepingPlace, letGo } from "./tabs-place.ts";
 import type { AttributeHandlers, Factory, Implementation } from "./shell.ts";
-import type { TabsMembers } from "./specs.ts";
+import type { TabsHeld, TabsMembers } from "./specs.ts";
 
 type Table = typeof TABS_ATTRIBUTES;
 
@@ -63,7 +63,7 @@ function linkedIds(): string[] {
   });
 }
 
-class TabsImpl implements Implementation<Table>, TabsMembers {
+class TabsImpl implements Implementation<Table, TabsHeld>, TabsMembers {
   readonly #host: HTMLElement;
   readonly #states: Set<string> | undefined;
   /** What tells a child from the others, for its tab's and its panel's `id`. */
@@ -287,6 +287,8 @@ class TabsImpl implements Implementation<Table>, TabsMembers {
 
   moved(): void {}
 
+  readonly properties = {};
+
   readonly attributes: AttributeHandlers<Table> = {
     label: () => this.#draw(),
     sync: () => this.#follow(),
@@ -294,4 +296,5 @@ class TabsImpl implements Implementation<Table>, TabsMembers {
   };
 }
 
-export const create: Factory<TabsMembers, Table> = (host, states) => new TabsImpl(host, states);
+export const create: Factory<TabsMembers, Table, TabsHeld> = (host, states) =>
+  new TabsImpl(host, states);

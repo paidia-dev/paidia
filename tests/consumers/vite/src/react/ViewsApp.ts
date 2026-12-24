@@ -14,7 +14,7 @@ import {
   useElementPlayground,
   usePlaygroundState,
 } from "@paidia/react";
-import { createModel } from "@paidia/core";
+import { createModel, type EditorFactory, type TextChange } from "@paidia/core";
 import type { SiteItemCtx } from "@paidia/core/element";
 import {
   createContext,
@@ -38,6 +38,33 @@ const STORE = {
   },
   save: async (key: string | undefined) => ({ key: key ?? "one", updated: "" }),
   delete: async () => {},
+};
+
+/** The least of an editor of the page's own: a field that shows the code. */
+const field: EditorFactory = ({ host, doc, onChange }) => {
+  const el = document.createElement("textarea");
+  el.ariaLabel = "Own editor";
+  el.value = doc;
+  host.append(el);
+  const show = (text: string) => {
+    el.value = text;
+    onChange?.({ text, remote: true });
+  };
+  const changed = (changes: readonly TextChange[]) =>
+    changes.reduceRight((t, c) => t.slice(0, c.from) + c.insert + t.slice(c.to), el.value);
+  return {
+    text: () => el.value,
+    setText: show,
+    applyLocal: (changes) => show(changed(changes)),
+    applyRemote: (changes) => show(changed(changes)),
+    insert: () => false,
+    selection: () => ({ from: 0, to: 0 }),
+    setReadOnly(value) {
+      el.readOnly = value;
+    },
+    focus: () => el.focus(),
+    destroy: () => el.remove(),
+  };
 };
 
 /** How many times each reader of one slice rendered: a page's own bookkeeping, read by the test. */
@@ -171,6 +198,14 @@ export function App() {
       h(PlaygroundOutput, { htmlFor: "lesson", output: "run", controls: true }),
       h(PlaygroundOutput, { htmlFor: "lesson", output: "rich" }),
       h(PlaygroundControl, { htmlFor: "lesson", name: "site.rich" }),
+      // A function as a property, given before the elements are defined: the site's own editor.
+      h(Playground, {
+        id: "own-editor",
+        language: "echo",
+        base: "/paidia/",
+        defaultValue: 'echo "own"',
+        editorFactory: field,
+      }),
       h(PlaygroundOutput, { id: "given", items: GIVEN }),
       h(Bare, null),
       kept ? h(PlaygroundOutput, { htmlFor: "lesson", output: "lines", ref: tracked }) : null,

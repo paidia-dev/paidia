@@ -94,8 +94,8 @@ interface OutState {
    * the code there (D180).
    */
   stopped?: string;
-  /** The items came from `seed()`: their `ref`s belong to another session. */
-  seeded: boolean;
+  /** The items came from `seed()`, this call of it: their `ref`s belong to another session. */
+  seeded: object | false;
   /** Some of the items came from foreign code or a foreign package, as each run was sent (D115). */
   foreign?: boolean;
   /** The step a worker announced, while running. */
@@ -512,10 +512,14 @@ function show(me: Parts, id: string, next: Item[], replace: boolean, foreign = f
   o.foreign = after.length > 0 && (foreign || (!replace && o.foreign === true));
 }
 
-export function seed(me: Parts, given: OutputSnapshot | readonly OutputSnapshot[]): void {
+/** Shows `given`; the function it returns takes back what of it is still shown. */
+export function seed(me: Parts, given: OutputSnapshot | readonly OutputSnapshot[]): () => void {
   const list = Array.isArray(given) ? given : [given];
+  const call = {};
+  let gone = false;
   void me.session.ready.then(
     () => {
+      if (gone) return;
       const manifest = (me.session.conn as Connection).package.manifest;
       for (const value of list) {
         const checked = validateSnapshot(value);
@@ -537,7 +541,7 @@ export function seed(me: Parts, given: OutputSnapshot | readonly OutputSnapshot[
           ...(snapshot.firstLine === undefined ? {} : { firstLine: snapshot.firstLine }),
           ...(snapshot.documentHash === undefined ? {} : { documentHash: snapshot.documentHash }),
           ...(snapshot.foreign ? { foreign: true } : {}),
-          seeded: true,
+          seeded: call,
         });
         me.outputs.moved.add(id);
       }
@@ -545,6 +549,20 @@ export function seed(me: Parts, given: OutputSnapshot | readonly OutputSnapshot[
     },
     () => {},
   );
+  return () => {
+    gone = true;
+    for (const [id, out] of me.outputs.outs) {
+      if (out.seeded !== call) continue;
+      if (me.outputs.running.has(id)) {
+        // The run goes on, and shows what it gives.
+        show(me, id, [], true);
+        outputMoved(me, id);
+      } else {
+        me.outputs.outs.delete(id);
+        outputMoved(me, id);
+      }
+    }
+  };
 }
 
 export function run(me: Parts, outputs?: string | readonly string[], given: RunOptions = {}): Run {

@@ -13,19 +13,16 @@ import type { EditorAid } from "../core/editor.ts";
 import { cellsOf } from "../core/cells.ts";
 import { controlNamed, isBuiltIn, pressControl } from "../core/controls/index.ts";
 import { lineFeeds } from "../core/dedent.ts";
-import { createTranslator, type MessageOverrides, resolveLanguage } from "../core/i18n.ts";
+import { warnUnknownKeys } from "../core/message-keys.ts";
 import {
   createPlayground,
   type EditorRung,
-  type Live,
   type PlaygroundModel,
   type PlaygroundOptions,
   type PlaygroundUpdate,
-  type StorageOption,
 } from "../core/facade.ts";
 import { foreignTexts } from "../core/foreign-texts.ts";
 import { forwarded, type PlaygroundEvents } from "../core/model/events.ts";
-import type { ProgramStorage as PgStorage } from "../core/storage.ts";
 import { refreshStyles } from "../core/styles.ts";
 import { PRESS_MS, settings } from "../kernel/index.ts";
 import {
@@ -37,8 +34,7 @@ import {
   parseAttribute,
   SESSION_NAME,
 } from "../data/attributes.ts";
-import type { Marker } from "../data/fence.ts";
-import { type Note, readNotes, type SiblingFile } from "../data/notes.ts";
+import { type Note, readNotes } from "../data/notes.ts";
 import { parsePreload } from "../data/preload.ts";
 import type { StatesSource } from "../data/states.ts";
 import { parseVariant } from "../data/variant.ts";
@@ -48,25 +44,23 @@ import {
   type PlaygroundViewOptions,
 } from "../view/playground.ts";
 import { announce, modelOf } from "./bind.ts";
-import { adoptElementStyles, fire, messagesOf, setStates } from "./common.ts";
+import { adoptElementStyles, fire, setStates } from "./common.ts";
 import {
+  codeAs,
   codeOf,
   parsedOf,
   colouredOf,
-  exampleTemplates,
-  hintsOf,
+  type ExampleItem,
   languageClass,
-  languageOf,
-  liveOf,
-  notePartsOf,
+  notesOn,
   shownOf,
   preOf,
-  storageOf,
   templateContent,
-  templateText,
+  type TEMPLATES,
 } from "./early.ts";
+import type { Held } from "./held.ts";
 import type { AttributeHandlers, Factory, Implementation } from "./shell.ts";
-import type { PlaygroundMembers, TabsMembers } from "./specs.ts";
+import type { PlaygroundHeld, PlaygroundMembers, TabsMembers } from "./specs.ts";
 
 type Table = typeof ATTRIBUTES;
 
@@ -79,25 +73,20 @@ function notesOf(host: Element): readonly Note[] {
   return template instanceof HTMLTemplateElement ? readNotes(templateContent(template)) : [];
 }
 
-/** A text property's value: `undefined` and `null` unset it. */
-const textOf = (value: unknown): string | undefined =>
-  value === undefined || value === null ? undefined : String(value);
+/** The text of the page's first `<template data-role>` child, as it is (JSON, for the build's own). */
+function rawTemplate(host: Element, role: string): string | undefined {
+  const template = host.querySelector(`:scope > template[data-${role}]`);
+  return template instanceof HTMLTemplateElement ? templateContent(template) : undefined;
+}
 
 /**
- * JSON data as a plain, deeply frozen copy. `structuredClone` refuses a Proxy, which is what a
- * framework's state is (Vue's `reactive`, Svelte's `$state`, a Solid store); JSON reads through it.
- * Frozen, so that a caller who reads the value back cannot change the element's state unseen.
+ * What the element reads beside its code: the templates that are properties too, and those that are
+ * not (D225). It reads each at the start and again when it changes.
  */
-const plainCopy = <T>(value: T): T => {
-  const freeze = (v: unknown): void => {
-    if (typeof v !== "object" || v === null) return;
-    for (const inner of Object.values(v)) freeze(inner);
-    Object.freeze(v);
-  };
-  const copy = JSON.parse(JSON.stringify(value)) as T;
-  freeze(copy);
-  return copy;
-};
+type Content = keyof typeof TEMPLATES | "notes" | "shown" | "outputs" | "states";
+
+/** The rows that the attributes `notes` and `shown` have a say in. */
+const GATED: readonly Content[] = ["afterCode", "files", "notes", "shown"];
 
 /** What a `diff` host needs (D90): a chunk of its own, loaded with the first. */
 const DIFF_HOST = { load: () => import("./diff-host.ts") };
@@ -178,10 +167,15 @@ export function commandControl(command: unknown): string | undefined {
   return isBuiltIn(name) || controlNamed(name)?.command === true ? name : undefined;
 }
 
-class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
+/** How many texts the element reported a site may still write into its light DOM: an echo of one is ignored (D118). */
+const ECHO_WINDOW = 32;
+
+class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, PlaygroundMembers {
   readonly #host: HTMLElement;
   readonly #states: Set<string> | undefined;
   readonly #internals: ElementInternals | undefined;
+  /** What the page set as the element's own properties, which the shell holds (D225). */
+  readonly #held: Held<PlaygroundHeld>;
   /** What the toolbar's indicator draws now (D106): the states `busy` and `problem`. */
   #indicator: "none" | "busy" | "failed" = "none";
   /** The view fills the window (D173). */
@@ -198,33 +192,32 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   #code: string | undefined;
   /** The kept code was foreign (a share link's, D105): the next model holds it as foreign too. */
   #foreign = false;
-  #parts: { setup?: string | undefined; prelude?: string | undefined; tests?: string | undefined } =
-    {};
-  /**
-   * What the page set as `stdin`, `afterCode`, `files`, `noteList` (D152), `hints` and `solution`
-   * (D172): each, while it is set, wins over its template.
-   */
-  #own: {
-    stdin?: string | undefined;
-    afterCode?: string | undefined;
-    files?: readonly SiblingFile[] | undefined;
-    notes?: readonly Note[] | undefined;
-    hints?: readonly string[] | undefined;
-    solution?: string | undefined;
-  } = {};
-  #storage: PgStorage | undefined;
+  /** What each row of `#content` gave when the model last took it, as JSON. */
+  readonly #applied = new Map<string, string | undefined>();
   /** The last value of each attribute that was dropped, warned of once. */
   readonly #warned = new Map<string, string>();
   #waiting: ((model: PlaygroundModel) => void)[] = [];
   #queued: ((model: PlaygroundModel) => void)[] = [];
-  #messages: MessageOverrides | undefined;
-  #editorExtensions: PlaygroundOptions["editorExtensions"];
-  #exampleList: readonly { id: string; label: string; code: string }[] | undefined;
   /** A disconnection waits for the end of the task: a removal and reinsertion in one keeps everything. */
   #leaving = false;
-  /** The page's text as the light DOM last said it: a change of it is the site's new text. */
-  #pageText = "";
+  /**
+   * What the light DOM's code was when the element last read it (`codeOf()`, a `diff` host's signs included):
+   * a change of it is the page's write, and another way to read the same text is none.
+   */
+  #seen: string | undefined;
+  /**
+   * The page's own text, which Reset and `value = null` bring back: the light DOM's at the start, then each
+   * text the page wrote there that was neither an echo of the element's reports (D118) nor one of the page's
+   * foreign texts (D115). As `#seen` is; `#page()` reads it. It outlives the models.
+   */
+  #own: string | undefined;
+  /** What the page's own text was for the last model, which reads it as it then was with `diff` or without. */
+  #given: string | undefined;
+  /** Takes the page's computed outputs back from the model, but those that a run has replaced. */
+  #unseed: (() => void) | undefined;
   #watcher: MutationObserver | undefined;
+  /** The texts reported since the site last wrote, by this model and those before it: an echo of one is ignored. */
+  #reported: string[] = [];
   /** What the form was last given (`#setForm`). */
   #form: { value: string; state: string | null } | undefined;
   /** The reader changed the code since the element last fired `change`. */
@@ -234,12 +227,6 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   #autoran = false;
   /** What a `diff` host needs, once it is loaded (D90); the model waits for it. */
   #diff: typeof import("./diff-host.ts") | undefined;
-  /**
-   * `markers` as a property (D90): it replaces the attribute's until the attribute changes from
-   * what it was (`over`) when the property was set; the property is dropped then.
-   */
-  #markers: { value: string | readonly Marker[]; over: string | null } | undefined;
-
   /** What each attribute gives (D139). */
   readonly #rows: Rows = {
     dependsOn: (list) => (list && list.length > 0 ? list : undefined),
@@ -270,13 +257,13 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     bands: (on) => on,
     precompute: () => {},
     markers: (value) => {
-      const given = this.#ownMarkers() ?? value;
+      const given = this.#held.has("markers") ? this.#held.get("markers") : value;
       const diff = this.#differ()?.withDiff(given, codeOf(this.#host));
       return diff ? diff.markers : given;
     },
     toolbar: () => {},
     keymap: (value) => (value === "vim" ? "vim" : undefined),
-    live: (list) => liveOf(list),
+    live: () => this.#held.get("live"),
     start: (value) =>
       value === "edit" || value === "focus" || value === "run" ? value : undefined,
     disable: (list) => {
@@ -318,8 +305,13 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     },
     // What a build answered of the notes (D96), as the page's `<template data-notes>` holds them:
     // the feature checks them. With the attribute, the text after the code and the files count
-    // (`#update`).
-    notes: (on) => ("notes" in this.#own ? this.#own.notes : on ? notesOf(this.#host) : undefined),
+    // (`TEMPLATES`).
+    notes: (on) =>
+      this.#held.has("noteList")
+        ? this.#held.get("noteList")
+        : on
+          ? notesOf(this.#host)
+          : undefined,
     // The form submits under the attribute's name as it is: the platform reads it.
     name: () => {},
     language: (value) => value ?? languageClass(preOf(this.#host)) ?? "",
@@ -329,9 +321,10 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     chrome: () => {},
     wrap: (on) => on,
     share: (on) => on,
-    storage: (value) =>
-      this.#storage ??
-      (value === "local" || value === "session" || value === "indexeddb" ? value : undefined),
+    storage: () => {
+      const storage = this.#held.get("storage");
+      return storage === "none" ? undefined : storage;
+    },
     storageKey: (value) => value || undefined,
     runTimeoutMs: (ms) => ms,
     followDelayMs: (ms) => (ms !== undefined && ms >= 0 ? ms : undefined),
@@ -358,14 +351,75 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     }),
   ) as AttributeHandlers<Table>;
 
+  /**
+   * What the element reads beside its code, each row once (D225): `read` gives it now, `apply` gives
+   * it to the model, by default as `update()`'s option of that name. One read at the start and after
+   * every change: a page that swaps an exercise in place swaps all of it.
+   */
+  readonly #content: Readonly<
+    Record<Content, { read: () => unknown; apply?: (model: PlaygroundModel, value: never) => void }>
+  > = {
+    setup: { read: () => this.#held.get("setup") },
+    prelude: { read: () => this.#held.get("prelude") },
+    tests: { read: () => this.#held.get("tests") },
+    // A part fence's `stdin` (D152): the input's first text, the reader's from there.
+    stdin: { read: () => this.#held.get("stdin") },
+    // An exercise's (D172).
+    hints: { read: () => this.#held.get("hints") },
+    solution: { read: () => this.#held.get("solution") },
+    // With the attribute `notes` (D96); the text after the code also while it is shown (D197).
+    afterCode: { read: () => this.#held.get("afterCode") },
+    files: { read: () => this.#held.get("files") },
+    notes: { read: () => this.#give("notes") },
+    shown: { read: () => this.#give("shown") },
+    examples: { read: () => this.#held.get("examples"), apply: () => this.#redraw() },
+    outputs: {
+      read: () => rawTemplate(this.#host, "outputs"),
+      apply: (model, text: string | undefined) => this.#seedStored(model, text),
+    },
+    states: {
+      read: () => rawTemplate(this.#host, "states"),
+      apply: (model, text: string | undefined) => this.#publishStates(model, text),
+    },
+  };
+
+  readonly #contentRows = Object.keys(this.#content) as Content[];
+
+  /** What a set of each property the shell holds does (D225): the model and the view take it. */
+  readonly properties: Implementation<Table, PlaygroundHeld>["properties"] = {
+    setup: () => this.#set("setup"),
+    prelude: () => this.#set("prelude"),
+    tests: () => this.#set("tests"),
+    stdin: () => this.#set("stdin"),
+    hints: () => this.#set("hints"),
+    solution: () => this.#set("solution"),
+    afterCode: () => this.#set("afterCode"),
+    files: () => this.#set("files"),
+    noteList: () => this.#set("notes"),
+    examples: () => this.#set("examples"),
+    live: () => this.#model?.update({ live: this.#give("live") }),
+    storage: () => this.#model?.update({ storage: this.#give("storage") }),
+    messages: () => {
+      this.#warnMessages();
+      this.#redraw();
+    },
+    markers: () => this.#model?.update(this.#marks()),
+    // Read when the next model is made, and when the next editor is.
+    editorExtensions: () => {},
+    editorFactory: () => this.#redraw(),
+  };
+
   constructor(
     host: HTMLElement,
     states: Set<string> | undefined,
     internals: ElementInternals | undefined,
+    held: Held<PlaygroundHeld>,
   ) {
     this.#host = host;
     this.#states = states;
     this.#internals = internals;
+    this.#held = held;
+    this.#warnMessages();
     host.addEventListener("command", (event) => this.press(event));
     // A label of the element focuses its editor, as a label focuses a `<textarea>`: the click a
     // label sends to the element has the element itself as its first target.
@@ -405,60 +459,67 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   #update(option: Option, value: unknown): void {
     const model = this.#model;
     if (!model) return;
-    if (option === "notes")
-      model.update({
-        notes: value as readonly Note[] | undefined,
-        ...this.#noteParts(this.#value("notes")),
-      });
-    // The text after the code is read while `after` is shown (D197).
-    else if (option === "shown")
-      model.update({
-        shown: value as PlaygroundUpdate["shown"],
-        ...this.#noteParts(this.#value("notes")),
-      });
+    // They decide which templates count (D96, D197).
+    if (option === "notes" || option === "shown") this.#refresh(GATED);
     else model.update({ [option]: value } as PlaygroundUpdate);
     this.#redraw();
   }
 
-  /**
-   * The text after the code and the files as the attribute `notes` gives them now, for an update
-   * of `notes`: nothing to say when the page has no such template (D96).
-   */
-  #noteParts(on: boolean): Pick<PlaygroundUpdate, "afterCode" | "files"> {
-    const page = notePartsOf(this.#host, true);
-    const own = "afterCode" in this.#own || "files" in this.#own;
-    if (!own && page.after === undefined && page.files === undefined) return {};
-    return this.#beside(on);
+  /** The page set the property of this row: the model takes it in any case. */
+  #set(name: Content): void {
+    this.#applied.delete(name);
+    this.#refresh([name]);
   }
 
   /**
-   * The text after the code and the files beside it (D96): what the page set as `afterCode` and
-   * `files`, else the templates while the attribute `notes` is on (`on`).
+   * The model takes what changed of these rows of `#content` since it last did, in one update. All of
+   * them only once the page's code is taken (`#readPage`): the states are of that code.
    */
-  #beside(on: boolean): {
-    afterCode: string | undefined;
-    files: readonly SiblingFile[] | undefined;
-  } {
-    const own = this.#own;
-    const page = notePartsOf(this.#host, on);
-    return {
-      afterCode: "afterCode" in own ? own.afterCode : page.after,
-      files: "files" in own ? own.files : page.files,
-    };
+  #refresh(rows: readonly Content[]): void {
+    const model = this.#model;
+    if (!model) return;
+    const update: Record<string, unknown> = {};
+    const applies: (() => void)[] = [];
+    for (const [name, value] of this.#changedContent(rows)) {
+      const { apply } = this.#content[name];
+      if (apply) applies.push(() => apply(model, value as never));
+      else update[name] = value;
+    }
+    if (Object.keys(update).length > 0) model.update(update as PlaygroundUpdate);
+    for (const apply of applies) apply();
   }
 
-  /** The input text (D152): what the page set as `stdin`, else its `<template data-stdin>`. */
-  #stdin(): string | undefined {
-    return "stdin" in this.#own ? this.#own.stdin : templateText(this.#host, "stdin");
+  /** Those of `rows` that say something else than the last time this was asked of them. */
+  #changedContent(rows: readonly Content[]): [Content, unknown][] {
+    this.#warnGated();
+    return rows.flatMap((name): [Content, unknown][] => {
+      const value = this.#content[name].read();
+      const now = JSON.stringify(value);
+      const known = this.#applied.has(name) && this.#applied.get(name) === now;
+      this.#applied.set(name, now);
+      return known ? [] : [[name, value]];
+    });
   }
 
-  /** An exercise's hints and solution (D172): what the page set, else its templates. */
-  #help(): { hints: readonly string[] | undefined; solution: string | undefined } {
-    const own = this.#own;
-    return {
-      hints: "hints" in own ? own.hints : hintsOf(this.#host),
-      solution: "solution" in own ? own.solution : templateText(this.#host, "solution"),
-    };
+  /**
+   * The text after the code and the files hide code that a run evaluates, so they count only with the
+   * attribute `notes` (D96), or, the text, while it is shown (D197): a template without it is said once.
+   */
+  #warnGated(): void {
+    if (notesOn(this.#host)) return;
+    const has = (role: string) => this.#host.querySelector(`:scope > template[data-${role}]`);
+    if (has("after") && !this.#held.has("afterCode") && !shownOf(this.#host).includes("after"))
+      this.#dropped(
+        "template",
+        "data-after",
+        'counts with the attribute `notes`, or shown="after"',
+      );
+    if (has("file") && !this.#held.has("files"))
+      this.#dropped("template", "data-file", "counts with the attribute `notes`");
+  }
+
+  #warnMessages(): void {
+    warnUnknownKeys(this.#held.get("messages") ?? {});
   }
 
   /** A `remake` row changed: a new model, if what the model was made with changed. */
@@ -482,33 +543,26 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       const value = this.#give(option);
       if (value !== undefined) given[option] = value;
     }
-    const parts = this.#parts;
-    const setup = "setup" in parts ? parts.setup : templateText(host, "setup");
-    const prelude = "prelude" in parts ? parts.prelude : templateText(host, "prelude");
-    const tests = "tests" in parts ? parts.tests : templateText(host, "tests");
-    // A part fence's `stdin` (D152): the input field's text until the reader types there.
-    const stdin = this.#stdin();
     const removed = this.#removed();
-    // The text after the code and the files beside it (D96), with the attribute `notes`.
-    const { afterCode, files } = this.#beside(this.#value("notes"));
-    const { hints, solution } = this.#help();
+    const extensions = this.#held.get("editorExtensions");
+    const beside: Record<string, unknown> = {};
+    for (const name of [
+      ...(["setup", "prelude", "tests", "stdin"] as const),
+      ...(["afterCode", "files", "hints", "solution"] as const),
+    ]) {
+      const value = this.#held.get(name);
+      if (value !== undefined) beside[name] = value;
+    }
     return {
       ...(given as Pick<PlaygroundOptions, "language">),
-      // The model's original, which Reset brings back, is always the page's text; the code the
+      // The model's original, which Reset brings back, is always the page's own text; the code the
       // element kept is loaded once the model is made (`#make`).
-      code: this.#pageCode(),
-      ...(setup ? { setup } : {}),
-      ...(prelude ? { prelude } : {}),
-      ...(tests ? { tests } : {}),
-      ...(stdin ? { stdin } : {}),
-      ...(afterCode !== undefined ? { afterCode } : {}),
-      ...(files !== undefined ? { files } : {}),
-      ...(hints !== undefined ? { hints } : {}),
-      ...(solution !== undefined ? { solution } : {}),
+      code: this.#page(),
+      ...(beside as Pick<PlaygroundOptions, keyof typeof TEMPLATES & keyof PlaygroundOptions>),
       ...(host.id ? { id: host.id } : {}),
       // The cells of this root: `id`s and `depends-on` look in the root the element is in (D92).
       cells: cellsOf(host.getRootNode()),
-      ...(this.#editorExtensions ? { editorExtensions: this.#editorExtensions } : {}),
+      ...(extensions ? { editorExtensions: extensions } : {}),
       element: host,
       ...(removed ? { removed } : {}),
     };
@@ -548,19 +602,26 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   }
 
   #make(): PlaygroundModel {
+    const wrote = this.#look();
     const options = this.#options();
+    // Nobody had changed the page's own text: the next model has it as it is read now, with `diff` say.
+    if (!this.#foreign && this.#code === this.#given) this.#code = undefined;
+    this.#given = options.code;
     const model = createPlayground(options);
-    // The kept code comes back as it was: a share link's text stays foreign, never the page's
-    // (D105); any other text is the site's, as a write of `value` is.
-    const kept = this.#code;
-    if (kept !== undefined && (this.#foreign || kept !== options.code))
-      model.loadText(kept, this.#foreign ? { provenance: "foreign" } : {});
+    if (wrote !== undefined) {
+      // The page gave another text since the last model read it: a swap of the code beside the language,
+      // say. It takes the place of the kept one, and of a stored or shared one, as it does in a model.
+      model.loadText(wrote);
+    } else if (this.#code !== undefined && (this.#foreign || this.#code !== options.code)) {
+      // The kept code comes back as it was: a share link's text stays foreign, never the page's
+      // (D105); any other text is the site's, as a write of `value` is.
+      model.loadText(this.#code, this.#foreign ? { provenance: "foreign" } : {});
+    }
     this.#code = undefined;
     this.#foreign = false;
     this.#model = model;
     if (options.autorun) this.#autoran = true;
     this.#made = this.#identity();
-    this.#pageText = this.#pageCode();
     // Every event the model makes, the framework's and a site feature's, reaches the page
     // from the element (D137). The change of the code is the form control's first (D118).
     const offEvents = model.onEvent((event) => {
@@ -572,9 +633,11 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       offEvents();
       offState();
     };
-    const stored = this.#host.querySelector(":scope > template[data-outputs]");
-    if (stored instanceof HTMLTemplateElement) this.#seedStored(model, stored);
-    this.#publishStates(model);
+    // The model was made with the rest of it.
+    this.#applied.clear();
+    this.#changedContent(this.#contentRows);
+    this.#seedStored(model, rawTemplate(this.#host, "outputs"));
+    this.#publishStates(model, rawTemplate(this.#host, "states"));
     this.#setForm(model.code);
     this.#watchLight();
     for (const resolve of this.#waiting.splice(0)) resolve(model);
@@ -588,6 +651,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
    * it, as `{ changes, code, by }`, and `input` follows the reader's edit.
    */
   #changed({ changes, code, by }: PlaygroundEvents["playground-change"]): void {
+    this.#reported.push(code);
+    if (this.#reported.length > ECHO_WINDOW) this.#reported.shift();
     this.#setForm(code);
     // The page gets its own copy: the model's detail is frozen (D137).
     fire(this.#host, "playground-change", {
@@ -624,23 +689,14 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   }
 
   /**
-   * The page's text is live (D118): after start, a change of the code in the light DOM (the
-   * `<pre><code>`, the `<template>` parts) is the site's new text, as a write of `value`. An
-   * observer on the element's own subtree, never the document. A changed `<template data-stdin>` is the page's new input (D152), a changed
-   * `<template data-notes>`, `data-after` or `data-file` the page's new notes (D96), and a changed
-   * `<template data-hint>` or `data-solution` its new hints or solution (D172). A template's
+   * The page's text is live (D118): after start, a change of the code in the light DOM is the
+   * site's new text, as a write of `value`, and so is a change of every other template the element
+   * reads (`#content`, D225). An observer on the element's own subtree, never the document. A template's
    * content is a fragment of its own, outside the element's subtree: each template's is observed
    * too, so a template edited in place (`innerHTML`, `content`) counts as one replaced.
    */
   #watchLight(): void {
     this.#watcher?.disconnect();
-    let stdin = this.#stdin();
-    const on = () => this.#value("notes");
-    const noted = () => JSON.stringify([this.#give("notes"), this.#beside(on())]);
-    let shown = JSON.stringify(shownOf(this.#host));
-    let notes = noted();
-    const helps = () => JSON.stringify(this.#help());
-    let help = helps();
     const init = { childList: true, subtree: true, characterData: true } as const;
     // Observing a node again only renews its options: each call takes in a template added since.
     const templates = () => {
@@ -649,65 +705,122 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     };
     const watcher = new MutationObserver(() => {
       templates();
-      const input = this.#stdin();
-      if (input !== stdin) {
-        stdin = input;
-        this.#model?.update({ stdin: input });
-      }
-      const fixed = JSON.stringify(shownOf(this.#host));
-      if (fixed !== shown) {
-        shown = fixed;
-        this.#model?.update({ shown: this.#give("shown"), ...this.#beside(on()) });
-      }
-      const now = noted();
-      if (now !== notes) {
-        notes = now;
-        this.#model?.update({ notes: this.#give("notes"), ...this.#beside(on()) });
-      }
-      const helped = helps();
-      if (helped !== help) {
-        help = helped;
-        this.#model?.update(this.#help());
-      }
-      const text = this.#pageCode();
-      if (text === this.#pageText) return;
-      this.#pageText = text;
-      this.#siteWrote(text);
-      // A `diff` fence's inserted and deleted lines come from the same text.
-      if (this.#differ()) this.#model?.update(this.#marks());
+      this.#readPage();
     });
     watcher.observe(this.#host, init);
     templates();
     this.#watcher = watcher;
   }
 
+  /** Reads the page again after a change: its code first, then what is of that code. */
+  #readPage(): void {
+    this.#readCode();
+    this.#refresh(this.#contentRows);
+  }
+
   /**
-   * The site wrote the code (`value`, or its light DOM changed): it replaces what is there, as a
-   * write of a field's `value` does. A text that a framework gives back late is the wrapper's to
-   * tell apart (D219).
+   * Reads the page's code. Gives it if the page wrote another since the element last read it, one that is no
+   * echo of a text the element reported (D118): a write of the site's, which starts the window again. That text
+   * is the page's own from then on, unless it is one of the page's foreign texts: a site that writes a
+   * stranger's program into its page does not make it its own (D115). Nothing while a `diff` host waits for
+   * the module that reads its text.
+   */
+  #look(): string | undefined {
+    if (this.#value("diff") && !this.#diff) return undefined;
+    const written = codeOf(this.#host);
+    if (written === this.#seen) return undefined;
+    const first = this.#seen === undefined;
+    this.#seen = written;
+    if (!first && this.#echoes(written)) return undefined;
+    this.#reported = [];
+    const text = this.#pageCode(written);
+    if (!this.#isForeign(written, text)) {
+      this.#own = written;
+      return first ? undefined : text;
+    }
+    // What a `diff` host reads in a stranger's program is the stranger's.
+    if (text !== written) foreignTexts.add(text);
+    if (!first) return text;
+    // Written before this playground had loaded: its own text is the one the page was parsed with.
+    this.#own = parsedOf(this.#host) ?? written;
+    return this.#own === written ? undefined : text;
+  }
+
+  /**
+   * Whether the light DOM's code is a text that the element reported (D118), as it is read back from there: a
+   * last line break or the indentation may be gone.
+   */
+  #echoes(written: string): boolean {
+    return this.#reported.some((text) => text === written || codeAs(this.#host, text) === written);
+  }
+
+  /** Whether what the page wrote is one of its foreign texts: as it stands there, or as a `diff` host reads it. */
+  #isForeign(written: string, text: string): boolean {
+    return foreignTexts.has(written) || (text !== written && foreignTexts.has(text));
+  }
+
+  /** The page's own text: what Reset brings back. */
+  #page(): string {
+    return this.#pageCode(this.#own);
+  }
+
+  /**
+   * Takes the code that the page wrote into its light DOM since the element last read it: the code is it, and
+   * Reset brings it back. Before a write of `value` and a form's reset too, which come before the observer
+   * tells: of two writes the later one holds.
+   */
+  #readCode(): void {
+    const text = this.#look();
+    if (text === undefined) return;
+    const model = this.#model;
+    if (!model) {
+      this.#keep(text);
+      return;
+    }
+    model.update({ code: text });
+    this.#given = this.#page();
+    // Its marked lines, and a `diff` fence's inserted and deleted ones, are of the same text.
+    const marks = this.#marks();
+    if (this.#differ() || marks.markers?.length) model.update(marks);
+    // The states count for the page's code as it was when they were given: they are given again.
+    this.#applied.delete("states");
+    this.#setForm(model.code);
+  }
+
+  /** What the next model holds. A foreign text that is written back stays foreign, as in `loadText` (D115). */
+  #keep(text: string): void {
+    if (text === this.#code) return;
+    this.#code = text;
+    this.#foreign = foreignTexts.has(text);
+  }
+
+  /**
+   * The site wrote `value`, after what it wrote into its light DOM before (`#readCode`): it replaces what is
+   * there, as a write of a field's `value` does, and starts the window of echoes again. A text that a
+   * framework gives back late is the wrapper's to tell apart (D219).
    */
   #siteWrote(text: string): void {
+    this.#readCode();
+    // The text that is there changes nothing, the window neither.
+    if (text === this.value) return;
+    this.#reported = [];
     const model = this.#model;
-    if (model) {
-      if (model.code !== text) model.code = text;
-      this.#setForm(model.code);
-    } else if (text !== this.#code) {
-      // Writing back the text it holds, or another foreign one, keeps it foreign, as `loadText`
-      // does (D115).
-      this.#code = text;
-      this.#foreign = foreignTexts.has(text);
+    if (!model) {
+      this.#keep(text);
+      return;
     }
+    model.code = text;
+    this.#setForm(model.code);
   }
 
   /**
    * The states of a proof a build wrote (D199): `<template data-states>` names the file, which the
    * `steps` feature fetches at the first press.
    */
-  #publishStates(model: PlaygroundModel): void {
-    const template = this.#host.querySelector(":scope > template[data-states]");
-    if (!(template instanceof HTMLTemplateElement)) return;
+  #publishStates(model: PlaygroundModel, text: string | undefined): void {
+    if (text === undefined) return;
     try {
-      const given = JSON.parse(templateContent(template)) as StatesSource;
+      const given = JSON.parse(text) as StatesSource;
       // The `steps` feature checks it, and fetches only from the page's own origin.
       model.publish({ ...given, src: new URL(given.src, document.baseURI).href });
     } catch {
@@ -715,23 +828,17 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     }
   }
 
-  /** Outputs computed at build time: snapshots, or the old `{ output: items }` record. */
-  #seedStored(model: PlaygroundModel, template: HTMLTemplateElement): void {
+  /**
+   * Outputs computed at build time: a list of snapshots, each checked by the model. They take the place of
+   * the ones the page gave before, or go with them.
+   */
+  #seedStored(model: PlaygroundModel, text: string | undefined): void {
+    this.#unseed?.();
+    this.#unseed = undefined;
+    if (text === undefined) return;
     try {
-      const data: unknown = JSON.parse(template.content.textContent ?? "");
-      const language = languageOf(this.#host) ?? "";
-      if (Array.isArray(data)) model.seed(data);
-      else if (data && typeof data === "object") {
-        if ("snapshot" in data) model.seed(data as never);
-        else
-          model.seed(
-            Object.entries(data).flatMap(([output, items]) =>
-              Array.isArray(items)
-                ? [{ snapshot: 1 as const, output, language, items, status: "ok" as const }]
-                : [],
-            ),
-          );
-      }
+      const data: unknown = JSON.parse(text);
+      if (Array.isArray(data)) this.#unseed = model.seed(data);
     } catch {
       // Not JSON: no stored outputs.
     }
@@ -748,7 +855,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     if (this.#indicator === "busy") wanted.push("busy");
     if (this.#indicator === "failed") wanted.push("problem");
     if (this.#expanded) wanted.push("expanded");
-    if (model.code !== this.#pageCode()) wanted.push("edited");
+    if (model.code !== this.#page()) wanted.push("edited");
     setStates(this.#states, wanted);
     // The provenance may change without the text (D115): the form's state follows it.
     this.#setForm(model.code);
@@ -798,6 +905,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     this.#watcher = undefined;
     this.#code = model.code;
     this.#foreign = model.provenance === "foreign";
+    this.#unseed = undefined;
     model.dispose();
     this.#model = undefined;
     this.#indicator = "none";
@@ -818,7 +926,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   #viewOptions(): PlaygroundViewOptions {
     const host = this.#host;
     const coloured = colouredOf(host);
-    const list = this.#exampleList ?? exampleTemplates(host);
+    const list = this.#held.get("examples");
     const model = this.#model as PlaygroundModel;
     // Built-in names and a site's, drawn once defined (D124); the view warns of any other.
     const toolbar = this.#value("toolbar") ?? [];
@@ -827,7 +935,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       tabs: tabsOf(this.#value("tabs")),
       toolbar: toolbar.length > 0 ? toolbar : undefined,
       title: this.#title(),
-      messages: this.#messages,
+      messages: this.#held.get("messages"),
+      editorFactory: this.#held.get("editorFactory"),
       host,
       disabled: this.#disabled,
       ...(coloured ? { coloured } : {}),
@@ -873,14 +982,19 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     });
   }
 
-  #mount(): void {
-    const model = this.#model as PlaygroundModel;
-    const root = this.#host.shadowRoot ?? this.#host.attachShadow({ mode: "open" });
-    adoptElementStyles(root, this.#host);
+  #makeRoot(): ShadowRoot {
+    const root = this.#host.attachShadow({ mode: "open" });
     // The editor's own `input` and `beforeinput` stop at the shadow root: the element's are the
     // ones the page hears, after `value` holds the text (D118).
-    root.addEventListener("input", (event) => event.stopPropagation());
-    root.addEventListener("beforeinput", (event) => event.stopPropagation());
+    for (const type of ["input", "beforeinput"])
+      root.addEventListener(type, (event) => event.stopPropagation());
+    return root;
+  }
+
+  #mount(): void {
+    const model = this.#model as PlaygroundModel;
+    const root = this.#host.shadowRoot ?? this.#makeRoot();
+    adoptElementStyles(root, this.#host);
     const mount = document.createElement("div");
     root.replaceChildren(mount);
     this.#view = mountPlayground(mount, model, this.#viewOptions());
@@ -905,7 +1019,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   }
 
   /** An example chosen in the menu: kept under its own key where edits are kept, else replacing the code. */
-  #chosen(model: PlaygroundModel, example: { id: string; code: string }, by: Event): void {
+  #chosen(model: PlaygroundModel, example: ExampleItem, by: Event): void {
     if (this.#give("storage") !== undefined) {
       void model
         .feature("storage")
@@ -985,21 +1099,26 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   }
 
   formReset(): void {
+    this.#readCode();
+    this.#reported = [];
     this.#dirty = false;
-    const text = this.#pageCode();
-    this.#code = text;
-    this.#foreign = foreignTexts.has(text);
-    this.#setForm(text);
     const model = this.#model;
-    if (model)
-      void model
-        .reset()
-        .catch(() => {})
-        .then(() => {
-          // The page's text as it is now, which a write of `value` may have changed since the start.
-          if (model.code !== text) model.code = text;
-          this.#setForm(model.code);
-        });
+    if (!model) {
+      this.#restore();
+      return;
+    }
+    this.#setForm(this.#page());
+    void model
+      .reset()
+      .catch(() => {})
+      .then(() => this.#setForm(model.code));
+  }
+
+  /** With no model, the next one starts with the page's own text: nothing is kept for it. */
+  #restore(): void {
+    this.#code = undefined;
+    this.#foreign = false;
+    this.#setForm(this.#page());
   }
 
   formDisabled(disabled: boolean): void {
@@ -1024,221 +1143,43 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   // ---- the element's members (`PlaygroundMembers`)
 
   get value(): string {
-    return this.#model?.code ?? this.#code ?? this.#pageCode();
+    return this.#model?.code ?? this.#code ?? this.#page();
   }
 
+  /**
+   * Checked by the shell: a text; nothing gives the page's own back, whatever was reported since. That is the
+   * text Reset brings back, never an echo that the page wrote into its light DOM: the echo of a stranger's
+   * program would become the site's (D115).
+   */
   set value(value: unknown) {
-    this.#siteWrote(lineFeeds(String(value)));
+    if (typeof value === "string") {
+      this.#siteWrote(lineFeeds(value));
+      return;
+    }
+    this.#readCode();
+    this.#reported = [];
+    const model = this.#model;
+    if (!model) {
+      this.#restore();
+      return;
+    }
+    // Said to be the site's, as Reset does: a link may have held the same text.
+    const page = this.#page();
+    if (model.code !== page || model.provenance === "foreign")
+      model.loadText(page, { provenance: "site" });
+    this.#setForm(model.code);
   }
 
   get defaultValue(): string {
-    return this.#pageCode();
-  }
-
-  get setup(): string | undefined {
-    return this.#part("setup");
-  }
-
-  set setup(value: unknown) {
-    this.#setPart("setup", value);
-  }
-
-  get prelude(): string | undefined {
-    return this.#part("prelude");
-  }
-
-  set prelude(value: unknown) {
-    this.#setPart("prelude", value);
-  }
-
-  get tests(): string | undefined {
-    return this.#part("tests");
-  }
-
-  set tests(value: unknown) {
-    this.#setPart("tests", value);
-  }
-
-  get stdin(): string | undefined {
-    return this.#stdin();
-  }
-
-  set stdin(value: unknown) {
-    const stdin = textOf(value);
-    this.#own = { ...this.#own, stdin };
-    this.#model?.update({ stdin });
-  }
-
-  get hints(): readonly string[] | undefined {
-    return this.#help().hints;
-  }
-
-  /** Checked by the shell: a list of texts, kept as a frozen copy. */
-  set hints(value: unknown) {
-    const hints =
-      value === undefined || value === null ? undefined : plainCopy(value as readonly string[]);
-    this.#own = { ...this.#own, hints };
-    this.#model?.update({ hints });
-  }
-
-  get solution(): string | undefined {
-    return this.#help().solution;
-  }
-
-  set solution(value: unknown) {
-    const solution = textOf(value);
-    this.#own = { ...this.#own, solution };
-    this.#model?.update({ solution });
-  }
-
-  get afterCode(): string | undefined {
-    return this.#beside(this.#value("notes")).afterCode;
-  }
-
-  set afterCode(value: unknown) {
-    const afterCode = textOf(value);
-    this.#own = { ...this.#own, afterCode };
-    this.#model?.update({ afterCode });
-  }
-
-  get files(): readonly SiblingFile[] | undefined {
-    return this.#beside(this.#value("notes")).files;
-  }
-
-  /** Checked by the shell: a list of `{ name, text }`, kept as a frozen copy; the `notes` feature checks each file. */
-  set files(value: unknown) {
-    const files =
-      value === undefined || value === null
-        ? undefined
-        : plainCopy(value as readonly SiblingFile[]);
-    this.#own = { ...this.#own, files };
-    this.#model?.update({ files });
-  }
-
-  /** The page's own list: the template's notes are read for the model, not back here. */
-  get noteList(): readonly Note[] | undefined {
-    return this.#own.notes;
-  }
-
-  /** Checked by the shell for its shape, kept as a frozen copy; the `notes` feature checks each note. */
-  set noteList(value: unknown) {
-    const notes =
-      value === undefined || value === null ? undefined : plainCopy(value as readonly Note[]);
-    this.#own = { ...this.#own, notes };
-    this.#model?.update({ notes });
-  }
-
-  #part(name: "setup" | "prelude" | "tests"): string | undefined {
-    if (this.#model) return this.#model[name];
-    return name in this.#parts ? this.#parts[name] : templateText(this.#host, name);
-  }
-
-  #setPart(name: "setup" | "prelude" | "tests", value: unknown): void {
-    const text = textOf(value);
-    this.#parts = { ...this.#parts, [name]: text };
-    this.#model?.update({ [name]: text });
-  }
-
-  get examples(): readonly { id: string; label: string; code: string }[] {
-    return this.#exampleList ?? exampleTemplates(this.#host);
-  }
-
-  set examples(value: unknown) {
-    this.#exampleList = Array.isArray(value)
-      ? value.map((e, i) => ({
-          id: String(e.id ?? i),
-          label: String(
-            e.label ??
-              e.name ??
-              createTranslator(resolveLanguage(this.#host))("exampleN", { n: i + 1 }),
-          ),
-          code: String(e.code ?? ""),
-        }))
-      : undefined;
-    this.#redraw();
-  }
-
-  get live(): Live {
-    return this.#model?.live ?? this.#give("live") ?? "shown";
-  }
-
-  /** Checked by the shell: the attribute's words as one text, the outputs' ids, or nothing. */
-  set live(value: unknown) {
-    const model = this.#model;
-    if (!model) {
-      if (value === undefined || value === null) this.#host.removeAttribute("live");
-      else this.#host.setAttribute("live", Array.isArray(value) ? value.join(" ") : String(value));
-      return;
-    }
-    model.update({
-      live:
-        value === undefined || value === null
-          ? (this.#give("live") ?? "shown")
-          : liveOf(
-              typeof value === "string"
-                ? parseAttribute("words", value)
-                : (value as readonly string[]),
-            ),
-    });
-  }
-
-  get storage(): StorageOption {
-    return this.#storage ?? storageOf(this.#host.getAttribute("storage"));
-  }
-
-  set storage(value: unknown) {
-    if (typeof value === "object" && value !== null) {
-      this.#storage = value as PgStorage;
-      this.#model?.update({ storage: this.#storage });
-    } else {
-      this.#storage = undefined;
-      if (value === undefined || value === null) this.#host.removeAttribute("storage");
-      else this.#host.setAttribute("storage", String(value));
-    }
+    // What the page wrote a moment ago, which the observer has not told yet.
+    const written = codeOf(this.#host);
+    if (written === this.#seen || this.#echoes(written)) return this.#page();
+    const text = this.#pageCode(written);
+    return this.#isForeign(written, text) ? this.#page() : text;
   }
 
   get playground(): PlaygroundModel | undefined {
     return this.#model;
-  }
-
-  get messages(): MessageOverrides | undefined {
-    return this.#messages;
-  }
-
-  set messages(value: unknown) {
-    this.#messages = messagesOf(value);
-    this.#redraw();
-  }
-
-  get editorExtensions(): PlaygroundOptions["editorExtensions"] {
-    return this.#editorExtensions;
-  }
-
-  set editorExtensions(value: unknown) {
-    // Checked by the shell: an array, a function, or nothing.
-    this.#editorExtensions = (value ?? undefined) as PlaygroundOptions["editorExtensions"];
-  }
-
-  /** The `markers` property's value, until the attribute changes; then the property is gone. */
-  #ownMarkers(): string | readonly Marker[] | undefined {
-    if (this.#markers && this.#markers.over !== this.#host.getAttribute("markers"))
-      this.#markers = undefined;
-    return this.#markers?.value;
-  }
-
-  get markers(): string | readonly Marker[] {
-    return this.#ownMarkers() ?? this.#host.getAttribute("markers") ?? "";
-  }
-
-  set markers(value: unknown) {
-    this.#markers =
-      value === undefined || value === null
-        ? undefined
-        : {
-            value: value as string | readonly Marker[],
-            over: this.#host.getAttribute("markers"),
-          };
-    this.#model?.update(this.#marks());
   }
 
   /** The model, once the element has made it: the one of the moment, which a `remake` row replaces. */
@@ -1276,5 +1217,9 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   }
 }
 
-export const create: Factory<PlaygroundMembers, Table> = (host, states, internals) =>
-  new PaidiaPlaygroundImpl(host, states, internals);
+export const create: Factory<PlaygroundMembers, Table, PlaygroundHeld> = (
+  host,
+  states,
+  internals,
+  held,
+) => new PaidiaPlaygroundImpl(host, states, internals, held);

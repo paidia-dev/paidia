@@ -50,7 +50,7 @@ describe("dependsOn", () => {
 });
 
 describe("update() (D220)", () => {
-  it("takes every option but those that count once; `code` alone has a setter", () => {
+  it("takes every option but those that count once; `code` alone has a setter too", () => {
     expectTypeOf<Exclude<keyof PlaygroundOptions, keyof PlaygroundUpdate>>().toEqualTypeOf<
       | "language"
       | "base"
@@ -64,7 +64,6 @@ describe("update() (D220)", () => {
       | "load"
       | "editorExtensions"
       | "features"
-      | "code"
     >();
     const pg = {} as PlaygroundModel;
     pg.code = "x";

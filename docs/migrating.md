@@ -21,6 +21,19 @@
 |---|---|---|
 | `by` of `playground-change` was `"site"` for an example the reader chose, Format, a rename, a fix and `applyChanges(…, { provenance: "reader" })` | `"reader"`, and the element fires `input`. An example that opens a kept program is told too. `"site"` is `insertText()` and a script's `reset()` | none |
 
+## What a page gives an element (D225)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `value = null` or `undefined` made the code the word or an empty text | it restores the text of the page; anything else that is no string is a `TypeError` | none |
+| `<template data-outputs>` with a record from an output's id to its items | a list of snapshots, as `paidia precompute` writes it; the record is ignored: run `precompute` again | none |
+| `live` and `storage`, set as properties, wrote their attributes, and `live` read what a script had set on the model since | the attributes stay as the page wrote them, and a property reads what was set on the element: set the attribute where a sheet or a script looks for it (`[storage]`), and read `playground.live` for the model's | none |
+| Reset, and `reset()`, after the page changed its `<pre><code>` in place: the text from the start | the page's text as it is now | none |
+| A text that the page wrote back into its `<pre><code>` as it heard it (an echo) was what a form's reset brought back, what `defaultValue` read and what `:state(edited)` compared with | the page's own text is: the last one it wrote there that was no echo | none |
+| `<template data-outputs>` taken away: its outputs stayed | they go, but one that a run has replaced | none |
+| `ExampleItem.label`, always there | `undefined` where the page named none: the menu calls it "Example 2" in the reader's language | none |
+| `<template data-after>` or `data-file` without `notes` was left out in silence | left out still, and said once in the console | none |
+
 ## Run and the outputs that need a place in the code (D157)
 
 | Before | Now | `sed` |

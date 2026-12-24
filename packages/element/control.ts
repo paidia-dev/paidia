@@ -26,7 +26,7 @@ import {
 import type { PlaygroundModel } from "../core/facade.ts";
 import { refreshStyles } from "../core/styles.ts";
 import { PRESS_MS, settings } from "../kernel/index.ts";
-import { type DrawnControl, drawControl } from "../view/controls.ts";
+import { type DrawnControl, drawControl, type ExampleEntry } from "../view/controls.ts";
 import { h } from "../view/dom.ts";
 import { createViewMessages } from "../view/messages.ts";
 import { type Hold, holdPress } from "../view/press.ts";
@@ -35,12 +35,13 @@ import { BoundView } from "./bound.ts";
 import { adoptElementStyles, setStates } from "./common.ts";
 import type { AttributeHandlers, Factory, Implementation } from "./shell.ts";
 import { wake } from "./shell.ts";
-import type { ControlMembers } from "./specs.ts";
+import type { Held } from "./held.ts";
+import type { ControlMembers, ViewHeld } from "./specs.ts";
 import type { CONTROL_ATTRIBUTES } from "../data/attributes.ts";
 
 type Table = typeof CONTROL_ATTRIBUTES;
 
-class ControlImpl extends BoundView implements Implementation<Table>, ControlMembers {
+class ControlImpl extends BoundView implements Implementation<Table, ViewHeld>, ControlMembers {
   readonly #messages = createViewMessages();
   #boundName = "";
   #off: (() => void) | undefined;
@@ -65,8 +66,8 @@ class ControlImpl extends BoundView implements Implementation<Table>, ControlMem
     else this.#early = event;
   };
 
-  constructor(host: HTMLElement, states: Set<string> | undefined) {
-    super(host, states);
+  constructor(host: HTMLElement, states: Set<string> | undefined, held: Held<ViewHeld>) {
+    super(host, states, held);
     host.addEventListener("click", this.#onClick);
     this.#messages.subscribe(() => this.#sync());
   }
@@ -200,9 +201,9 @@ class ControlImpl extends BoundView implements Implementation<Table>, ControlMem
   }
 
   /** The examples the page offers: the playground element's own, else none. */
-  #examples(): { id: string; label: string; code: string }[] {
+  #examples(): readonly ExampleEntry[] {
     const list = (this.#for() as { examples?: unknown } | null)?.examples;
-    return Array.isArray(list) ? (list as { id: string; label: string; code: string }[]) : [];
+    return Array.isArray(list) ? (list as readonly ExampleEntry[]) : [];
   }
 
   #sync(): void {
@@ -302,5 +303,5 @@ class ControlImpl extends BoundView implements Implementation<Table>, ControlMem
   }
 }
 
-export const create: Factory<ControlMembers, Table> = (host, states) =>
-  new ControlImpl(host, states);
+export const create: Factory<ControlMembers, Table, ViewHeld> = (host, states, _internals, held) =>
+  new ControlImpl(host, states, held);

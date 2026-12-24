@@ -71,7 +71,8 @@ export interface BeforeReset {
  * says it holds.
  */
 export class DocumentState {
-  readonly original: string;
+  /** The page's text, which Reset brings back: the option `code`, until `update()` gives another (`pageCode`). */
+  original: string;
   code: string;
   // The page's cells: this one is found by its id, and what it builds on is the `cells` feature's (D92, D117).
   offCell: (() => void) | undefined;
@@ -192,6 +193,7 @@ export function trackText(me: Parts): { before: string; after: string } {
 export function provenanceIs(me: Parts, provenance: Provenance): void {
   if (me.document.provenance === provenance) return;
   me.document.provenance = provenance;
+  foreignTexts.hold(me.document, provenance === "foreign" && !me.disposed);
   trackText(me);
   placeEngine(me);
   touched(me);
@@ -353,6 +355,16 @@ export function loadText(
     );
   me.document.hostOwned = true;
   load(me, "site", next, as);
+}
+
+/**
+ * `update({ code })`: the page's text is `given` now, for the code and for `reset()`. A foreign text that a
+ * site wrote into its page is the code, as foreign, and nothing that Reset would bring back as the site's.
+ */
+export function pageCode(me: Parts, given: string): void {
+  const text = lineFeeds(given);
+  if (!foreignTexts.has(text)) me.document.original = text;
+  if (me.model.code !== text) loadText(me, text);
 }
 
 /**
@@ -657,6 +669,9 @@ export function localChange(
     changes: made ? composeChanges(made.changes, frozen, code) : frozen,
     code,
   };
+  // Before the page hears of it: it may write the text back at once, into another playground say.
+  if (me.document.provenance === "foreign" && code !== me.document.original)
+    foreignTexts.step(code);
   fire(me, "playground-change", Object.freeze({ changes: frozen, code, by }));
 }
 
@@ -710,7 +725,7 @@ export function codeChanged(me: Parts, code: string, remote: boolean): void {
   // (`historyMoved`), or an undo of the site's own. Where none was replaced, the text the page gave
   // this playground is not, though a link to another may hold it too.
   const { replacedForeign, original } = me.document;
-  if (!typed && (replacedForeign || code !== original) && foreignTexts.has(code))
+  if (!typed && (replacedForeign || code !== original) && foreignTexts.hasWhole(code))
     provenanceIs(me, "foreign");
   else if (me.document.nextBy === undefined) readerWrote(me);
   if (typed) me.session.conn?.admission.carry(before, after);

@@ -6,25 +6,42 @@
  */
 import type { PlaygroundModel } from "../core/facade.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
+import { warnUnknownKeys } from "../core/message-keys.ts";
 import { resolveTarget, watchModels } from "./bind.ts";
-import { fire, messagesOf } from "./common.ts";
+import { fire } from "./common.ts";
+import type { Held } from "./held.ts";
+import type { ViewHeld } from "./specs.ts";
 
 export abstract class BoundView {
   protected readonly host: HTMLElement;
   protected readonly states: Set<string> | undefined;
   /** The model shown; undefined while none is found. */
   protected bound: PlaygroundModel | undefined;
-  /** The `messages` property, checked. */
-  protected overrides: MessageOverrides | undefined;
+  readonly #held: Held<ViewHeld>;
   #explicit: unknown;
   /** The model `playground-bind` last named: a view made again for it names it no second time. */
   #announced: PlaygroundModel | undefined;
   #stopWatching: (() => void) | undefined;
 
-  constructor(host: HTMLElement, states: Set<string> | undefined) {
+  constructor(host: HTMLElement, states: Set<string> | undefined, held: Held<ViewHeld>) {
     this.host = host;
     this.states = states;
+    this.#held = held;
+    warnUnknownKeys(this.overrides ?? {});
   }
+
+  /** The `messages` property. */
+  protected get overrides(): MessageOverrides | undefined {
+    return this.#held.get("messages");
+  }
+
+  /** The page set a property the shell holds (D225). */
+  readonly properties = {
+    messages: () => {
+      warnUnknownKeys(this.overrides ?? {});
+      this.messagesChanged();
+    },
+  };
 
   /** Finds the model again and shows it, or shows nothing. */
   protected abstract rebind(): void;
@@ -76,14 +93,5 @@ export abstract class BoundView {
   set playground(value: unknown) {
     this.#explicit = value;
     this.changed();
-  }
-
-  get messages(): MessageOverrides | undefined {
-    return this.overrides;
-  }
-
-  set messages(value: unknown) {
-    this.overrides = messagesOf(value);
-    this.messagesChanged();
   }
 }

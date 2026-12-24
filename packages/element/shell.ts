@@ -7,8 +7,8 @@
  * focus or key in it, `eager` when it is connected. One that waits to come near and whose
  * language the site wants ready ahead of the reader (`ahead`, D175) loads also once the page has
  * loaded and the browser is idle, however far below it is. Neither loads one that is not drawn, in a
- * closed `<details>` or a tab that is not shown (D196): it waits until it is. A method, a property it owns
- * being set, or an element that needs it (a view's playground, a cell's earlier
+ * closed `<details>` or a tab that is not shown (D196): it waits until it is. A method, a property
+ * being set, an element that needs it (a view's playground, a cell's earlier
  * cells) loads it at once.
  *
  * A shell keeps everything a page may do before then:
@@ -21,7 +21,10 @@
  *   page's code), with the type they have once it is there;
  * - a property set to a value it does not take, or a method given an argument it does not take,
  *   is a `TypeError` at once, naming it (`checks`, `args`);
- * - a property set before the element was upgraded is taken over by its accessor;
+ * - what a page sets of its own (`setup`, `markers`, `messages`, …) the shell holds for good, and
+ *   the implementation reads it there (`held.ts`, D225);
+ * - a property set before the element was upgraded is taken over by its accessor, a function too; one
+ *   it does not take is reported and left out;
  * - states for CSS go to `ElementInternals.states` (`:state(name)`);
  * - an element whose spec has a `form` value (`<paidia-playground>`: its code) is a form control.
  *
@@ -42,6 +45,7 @@ import {
   parseAttribute,
 } from "../data/attributes.ts";
 import { startReader } from "../kernel/index.ts";
+import { Held, type HeldRow, type HeldTable } from "./held.ts";
 
 /**
  * What a change of each attribute of a table does: one function per row, named by the row's
@@ -52,7 +56,7 @@ export type AttributeHandlers<T extends AttributeTable> = {
 };
 
 /** What a chunk gives a shell besides the element's members. */
-export interface Implementation<T extends AttributeTable> {
+export interface Implementation<T extends AttributeTable, H extends HeldTable> {
   /** The element is connected (again): draw. */
   connected(): void;
   /** The form the element is in was reset: the page's text comes back. */
@@ -67,16 +71,22 @@ export interface Implementation<T extends AttributeTable> {
   moved(): void;
   /** What a change of each attribute of the element's table does. */
   readonly attributes: AttributeHandlers<T>;
+  /** What to do when the page set one of the properties the shell holds: one function per row (D225). */
+  readonly properties: { readonly [K in keyof H & string]: () => void };
   /** The last press from before this was there (`ShellSpec.keepsPress`); admission still weighs it. */
   press?(event: Event): void;
 }
 
-/** What makes the implementation of an element whose members are `M` and whose table is `T`. */
-export type Factory<M, T extends AttributeTable> = (
+/**
+ * What makes the implementation of an element whose members are `M`, whose table is `T` and whose
+ * held properties are `H`.
+ */
+export type Factory<M, T extends AttributeTable, H extends HeldTable> = (
   host: HTMLElement,
   states: Set<string> | undefined,
   internals: ElementInternals | undefined,
-) => Implementation<T> & M;
+  held: Held<H>,
+) => Implementation<T, H> & M;
 
 /** The members of `M` that are methods. */
 export type MethodsOf<M> = {
@@ -106,20 +116,22 @@ type ArgumentChecks<F> = F extends (...args: infer A) => unknown
   ? { readonly [I in keyof A]: Check }
   : never;
 
-/** A spec checked against the element's members `M` and its attribute table `T`. */
-export interface TypedSpec<M, T extends AttributeTable> extends ShellSpec {
+/** A spec checked against the element's members `M`, its attribute table `T` and its held properties `H`. */
+export interface TypedSpec<M, T extends AttributeTable, H extends HeldTable> extends ShellSpec {
   table: T;
   attributes: readonly (keyof T & string)[];
   reflected: readonly Reflected<keyof T & string>[];
+  held: H;
   early: { readonly [K in PropertiesOf<M>]?: (host: HTMLElement) => M[K] };
   writable: readonly PropertiesOf<M>[];
+  forms?: { readonly [K in PropertiesOf<M>]?: (value: never) => M[K] };
   /** What a property set from script must be: an early one's, or a reflected one's. */
   checks: { readonly [K in PropertiesOf<M> | PropertyOf<T, keyof T & string>]?: Check };
   lazy?: readonly PropertiesOf<M>[];
   methods: readonly Exclude<MethodsOf<M>, VoidMethodsOf<M>>[];
   queued?: readonly VoidMethodsOf<M>[];
   args: { readonly [K in MethodsOf<M>]: ArgumentChecks<M[K]> };
-  load: () => Promise<Factory<M, T>>;
+  load: () => Promise<Factory<M, T, H>>;
 }
 
 /** A property that is an attribute's value: read as its row reads it (`reflectedValue`). */
@@ -132,7 +144,7 @@ export interface Reflected<A extends string = string> {
 }
 
 /** What the shell itself needs of an implementation: its members are reached by the spec's names. */
-type AnyImplementation = Omit<Implementation<AttributeTable>, "attributes"> & {
+type AnyImplementation = Omit<Implementation<AttributeTable, HeldTable>, "attributes"> & {
   readonly attributes: Readonly<Record<string, (value: never) => void>>;
 };
 
@@ -145,15 +157,20 @@ export interface ShellSpec {
   attributes: readonly string[];
   /** Properties that are an attribute's value: name, attribute, and the row's type. */
   reflected: readonly Reflected[];
+  /** The properties the page owns, which the shell holds (D225). */
+  held: HeldTable;
   /** Properties the implementation owns, with the value they have before it is there. */
   early: { readonly [name: string]: ((host: HTMLElement) => unknown) | undefined };
   /** Those among them a page may set. */
   writable: readonly string[];
   /**
    * What a page may set each of them to: any other value is a `TypeError` at the set, before and
-   * after the implementation is there. `null` and `undefined` always mean unset.
+   * after the implementation is there. `null` and `undefined` always mean unset. A held property's
+   * is in its row.
    */
   checks: { readonly [name: string]: Check | undefined };
+  /** The form a value set before the implementation is there reads back in, as it does after. */
+  forms?: { readonly [name: string]: ((value: never) => unknown) | undefined };
   /** Properties whose value is a promise that waits for the implementation (`ready`). */
   lazy?: readonly string[] | undefined;
   /**
@@ -189,6 +206,8 @@ export interface ShellSpec {
       host: HTMLElement,
       states: Set<string> | undefined,
       internals: ElementInternals | undefined,
+      // Each chunk takes its own table's.
+      held: never,
     ) => AnyImplementation
   >;
   /** Elements whose implementation this one's needs, loaded with it whatever their `load`. */
@@ -196,6 +215,12 @@ export interface ShellSpec {
   /** Whether the site wants it ready ahead of the reader (D175), asked once the page has loaded. */
   ahead?: (host: HTMLElement) => boolean;
 }
+
+/** The properties a page may set that are no attribute's value: the held ones, and the implementation's. */
+export const settable = (spec: ShellSpec): string[] => [
+  ...Object.keys(spec.held),
+  ...spec.writable,
+];
 
 /** When an element loads its implementation: its `load` attribute, `visible` unless it names another. */
 export type LoadWhen = "visible" | "idle" | "click" | "eager";
@@ -378,7 +403,9 @@ function call(impl: AnyImplementation, name: string, args: readonly unknown[]): 
   return Reflect.apply(Reflect.get(impl, name), impl, args);
 }
 
-/** Makes the custom element class for a spec. */
+/**
+ * Makes the custom element class for a spec.
+ */
 export function makeShell(spec: ShellSpec): CustomElementConstructor {
   const shell = class extends HTMLElement {
     static readonly observedAttributes = spec.attributes;
@@ -389,6 +416,8 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
     #loading: Promise<AnyImplementation> | undefined;
     readonly #queue: ((impl: AnyImplementation) => void)[] = [];
     readonly #states: Set<string> | undefined;
+    readonly #held: Held<HeldTable> = new Held(this, spec.held);
+    /** What was set of the implementation's own properties before it was there, in that order. */
     readonly #pending = new Map<string, unknown>();
     #stopWaiting: (() => void) | undefined;
     #early: Event | undefined;
@@ -407,22 +436,23 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       this.#internals = internals;
       this.#states = (internals as { states?: Set<string> } | undefined)?.states;
       // A property set before the element was upgraded sits on the instance and would shadow its accessor.
-      const own = (name: string) => Object.hasOwn(this, name);
+      const own = this as unknown as Record<string, unknown>;
       const taken: [string, unknown][] = [];
-      for (const name of [
-        ...spec.reflected.map((r) => r.name),
-        ...spec.writable,
-        ...spec.methods,
-        ...(spec.queued ?? []),
-      ])
-        if (own(name)) {
-          taken.push([name, (this as never)[name]]);
-          delete (this as unknown as Record<string, unknown>)[name];
+      for (const name of [...spec.reflected.map((r) => r.name), ...settable(spec)])
+        if (Object.hasOwn(this, name)) {
+          taken.push([name, own[name]]);
+          delete own[name];
         }
-      for (const [name, value] of taken) {
-        if (typeof value === "function") continue;
-        (this as unknown as Record<string, unknown>)[name] = value;
-      }
+      // A method is the element's: nothing a page put there replaces it.
+      for (const name of [...spec.methods, ...(spec.queued ?? [])])
+        if (Object.hasOwn(this, name)) delete own[name];
+      // A value it does not take is said as a script's error, and the element works without it.
+      for (const [name, value] of taken)
+        try {
+          own[name] = value;
+        } catch (error) {
+          reportError(error);
+        }
     }
 
     /** Waits for the moment `load` names, or loads now. */
@@ -447,7 +477,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       this.#stopWaiting = undefined;
       if (this.#loading) return this.#loading;
       this.#loading = spec.load().then((factory) => {
-        const impl = factory(this, this.#states, this.#internals);
+        const impl = factory(this, this.#states, this.#internals, this.#held as never);
         this.#impl = impl;
         if (this.#disabled) impl.formDisabled?.(true);
         // The implementation reads the attributes as they are; what changes later reaches it below.
@@ -520,6 +550,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       if (name === "name") this.#formValue();
       if ((name === "load" || name === "preload") && this.#stopWaiting) this.#wait();
       else if (this.#loading) for (const element of spec.needs?.(this) ?? []) wake(element);
+      this.#held.attributeChanged(name, value);
       const row = spec.table[name];
       // The row's function, by its option, with the value its type reads (D139).
       if (row)
@@ -567,6 +598,19 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
               return this.#internals?.[name] ?? (name === "labels" ? [] : null);
             },
           });
+      for (const [name, row] of Object.entries<HeldRow>(spec.held))
+        Object.defineProperty(proto, name, {
+          configurable: true,
+          get(this: InstanceType<typeof shell>) {
+            return this.#held.get(name);
+          },
+          set(this: InstanceType<typeof shell>, value: unknown) {
+            check(spec.tag, name, row.check, value);
+            this.#held.set(name, value);
+            if (this.#impl) this.#impl.properties[name]?.();
+            else void this.#load();
+          },
+        });
       for (const name of Object.keys(spec.early)) {
         const writable = spec.writable.includes(name);
         Object.defineProperty(proto, name, {
@@ -574,7 +618,8 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
           get(this: InstanceType<typeof shell>) {
             const impl = this.#impl;
             if (impl) return Reflect.get(impl, name);
-            if (this.#pending.has(name)) return this.#pending.get(name);
+            const set = this.#pending.get(name);
+            if (set !== undefined) return set;
             return (spec.early[name] as (host: HTMLElement) => unknown)(this);
           },
           ...(writable
@@ -583,7 +628,16 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
                   check(spec.tag, name, spec.checks[name], value);
                   if (this.#impl) Reflect.set(this.#impl, name, value);
                   else {
-                    this.#pending.set(name, value);
+                    const form = spec.forms?.[name];
+                    this.#pending.delete(name);
+                    this.#pending.set(
+                      name,
+                      value === null || value === undefined
+                        ? undefined
+                        : form
+                          ? form(value as never)
+                          : value,
+                    );
                     void this.#load();
                   }
                 },
@@ -634,7 +688,9 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
 
 let warned = false;
 
-/** Defines a tag once: a second copy of this module does not throw, and says so once. */
+/**
+ * Defines a tag once: a second copy of this module does not throw, and says so once.
+ */
 export function defineOnce(tag: string, element: CustomElementConstructor): void {
   if (!customElements.get(tag)) customElements.define(tag, element);
   else if (!warned) {

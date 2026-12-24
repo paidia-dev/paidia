@@ -57,7 +57,8 @@ or the site has them ([styling.md](styling.md#titles-of-tabs-options-and-example
 It takes every option but those that count once, at the beginning (`PlaygroundUpdate`): `language`, `base`, `scope`,
 `remote`, `variant`, `id`, `cells`, `element`, `autorun`, `load`, `editorExtensions` and `features`. For another of
 these, make a new playground. The parts of the program (`setup`, `prelude`, `tests`, `afterCode`, `files`, `dependsOn`) are options
-too. The code is not: `pg.code = text`, or `pg.loadText(text, { provenance })`.
+too. So is `code`, the page's own text: `pg.update({ code })` gives the code and what Reset brings back, while
+`pg.code = text` and `pg.loadText(text, { provenance })` give the code for now.
 
 An option there is none of, and a value that does not fit, is a `TypeError` that names the right ones, in
 `createPlayground()`, `createModel()` and `update()`; then nothing of the call counts.
@@ -165,7 +166,8 @@ run's `by` is `auto`. `await pg.run()` of your own does not begin it: only a cal
 
 `reset()` puts the page's text back, and `undoReset()` what it replaced, while
 `snapshot.canUndoReset`: the text with its `provenance`, the reader's input and the stored entry. Setting the code
-(`pg.code = …`) ends that, for a page that several readers share. `reset()`,
+(`pg.code = …`) ends that, for a page that several readers share. The page's text is the option `code`;
+`pg.update({ code })` gives another, for the code and for later resets. `reset()`,
 `undoReset()`, `useSolution()` and `undoSolution()` take `{ by }`, the event that caused the call, as
 `run()` does: with the reader's press the change is told as theirs. A feature that forgets something
 on a reset (`host.onReset`) returns a function that puts it back, and nothing where there was nothing
@@ -227,6 +229,9 @@ output.snapshot = await store.load();
 output.items = [{ kind: "text/plain", data: "42" }]; // or bare items
 ```
 
+A playground of yours shows such a result with `pg.seed(snapshot)`, one or a list. It returns a function that takes
+them back, but those that a run has replaced.
+
 A result the page gives counts as foreign, and its buttons work only while it is what the
 playground named by `for` shows now. `itemsToMarkdown(items)` gives a readable copy.
 Its buttons read the toolbar's logic from `@paidia/core/controls` ([sites.md](sites.md#buttons-controls-and-commands)).
@@ -251,8 +256,10 @@ follow what is linked through `playground-link`.
 
 ## An editor of your own
 
-`pg.attach(host, { editor })` takes a function that makes the editor in `host` and returns what the model needs of it
-(`EditorAdapter`). These members are enough:
+`playground.editorFactory` of a `<paidia-playground>`, and `pg.attach(host, { editor })` for a model of your own, take
+a function that makes the editor in `host` and returns what the model needs of it
+(`EditorAdapter`). Set the property before the editor is there, best before the element is defined; it is
+read when the editor is made. These members are enough:
 
 ```ts
 import type { EditorFactory, TextChange } from "@paidia/core";

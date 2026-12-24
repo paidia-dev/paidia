@@ -3,7 +3,7 @@
  * what the browser's own parser makes of them is in `tests/exercise.spec.ts`.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { codeOf, hintsOf, templateText } from "./early.ts";
+import { codeAs, codeOf, hintsOf, templateText } from "./early.ts";
 
 class FakeElement {
   readonly localName: string = "x";
@@ -75,5 +75,6 @@ describe("an exercise's templates (D172)", () => {
       new FakeTemplate("solution", "answer", true),
     );
     expect(codeOf(host)).toBe("code");
+    expect(codeAs(host, "\n  a\n    b\n\n")).toBe("a\n  b");
   });
 });

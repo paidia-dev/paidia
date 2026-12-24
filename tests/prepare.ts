@@ -1289,10 +1289,10 @@ await writeFile(
     "  use w",
     "</paidia-playground>",
     '<paidia-playground id="alone" language="notebook" base="/" precompute><!-- no code --><i slot="run-icon">R</i>use <b>w<!--[--></b></paidia-playground>',
-    // As a build before D176 wrote it: each output's items, by its id.
+    // A result with no hash of its document: it is shown, and says nothing of being stale.
     '<paidia-playground id="older" language="notebook" base="/" precompute>',
     "  use w",
-    '<template data-outputs>{"session":[{"kind":"text/plain","data":"from an older build"}]}</template>',
+    '<template data-outputs>[{"snapshot":1,"output":"session","language":"notebook","items":[{"kind":"text/plain","data":"from a build without a hash"}],"status":"ok"}]</template>',
     "</paidia-playground>",
     "</main></body>",
     "</html>",

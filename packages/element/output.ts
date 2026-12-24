@@ -25,7 +25,7 @@ import { BoundView } from "./bound.ts";
 import { adoptElementStyles, setStates, watchSize } from "./common.ts";
 import { idleSnapshot } from "./early.ts";
 import type { AttributeHandlers, Factory, Implementation } from "./shell.ts";
-import type { OutputMembers } from "./specs.ts";
+import type { OutputMembers, ViewHeld } from "./specs.ts";
 import type { OUTPUT_ATTRIBUTES } from "../data/attributes.ts";
 
 type Table = typeof OUTPUT_ATTRIBUTES;
@@ -47,7 +47,7 @@ type Given =
 /** What a pane shows. */
 type Subject = PaneSubject & Partial<Pick<ArrangedPane, "status">>;
 
-class OutputImpl extends BoundView implements Implementation<Table>, OutputMembers {
+class OutputImpl extends BoundView implements Implementation<Table, ViewHeld>, OutputMembers {
   /** What the attributes and the package ask for, as one text. */
   #asked = "";
   /** Undefined while the pane only keeps the place of one whose chunk loads (D106). */
@@ -422,4 +422,5 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
 }
 
 export type { OutputSnapshot };
-export const create: Factory<OutputMembers, Table> = (host, states) => new OutputImpl(host, states);
+export const create: Factory<OutputMembers, Table, ViewHeld> = (host, states, _internals, held) =>
+  new OutputImpl(host, states, held);

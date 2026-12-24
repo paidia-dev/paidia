@@ -875,6 +875,5 @@ export type PlaygroundUpdate = {
     | "load"
     | "editorExtensions"
     | "features"
-    | "code"
   >]?: PlaygroundOptions[K] | undefined;
 };

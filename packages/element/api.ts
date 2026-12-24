@@ -318,7 +318,7 @@ export const API: ElementApi[] = [
     tag: "paidia-playground",
     className: "PaidiaPlayground",
     summary:
-      "An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` (the browser parses what is in a template, and only its text is read: write `<` as `&lt;`) or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class=\"language-x\"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's text while the reader has typed nothing there, otherwise the standard input each run sends; live; D152), an exercise's `hint`s and `solution` (live; D172) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show.",
+      "An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` (the browser parses what is in a template, and only its text is read: write `<` as `&lt;`) or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class=\"language-x\"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's text while the reader has typed nothing there, otherwise the standard input each run sends; D152), an exercise's `hint`s and `solution` (D172) and `example`s (`<template data-setup>`, …); each is live, and each is a property too, which wins while it is set. It makes a model (`playground`) that the other two elements can show.",
     attributes: attributesOf(
       ATTRIBUTES,
       {
@@ -393,12 +393,12 @@ export const API: ElementApi[] = [
       m(
         "value",
         "string",
-        "The program: what a form submits, as a `<textarea>`'s `value`, each line break `\\n`. Setting it from the page replaces the code (the site's text), whatever the reader has typed; the text that is there already changes nothing.",
+        "The program: what a form submits, as a `<textarea>`'s `value`, each line break `\\n`. Setting it from the page replaces the code (the site's text), whatever the reader has typed; the text that is there already changes nothing. `null` and `undefined` bring the page's own text back.",
       ),
       m(
         "defaultValue",
         "string",
-        "The page's own text: the `<pre><code>`, the `<template data-code>` or the text. A form reset and `reset()` return to it.",
+        "The page's own text: the `<pre><code>`, the `<template data-code>` or the text, the last one the page wrote there itself: not one it heard from the element, nor a stranger's. A form reset, `reset()` and `value = null` return to it.",
       ),
       m("name", "string", "As the `name` attribute."),
       m("form", "HTMLFormElement | null", "The form the element belongs to (read-only)."),
@@ -447,7 +447,7 @@ export const API: ElementApi[] = [
       m(
         "examples",
         "readonly Example[]",
-        "The page's own examples; the package's are the model's: `(await element.ready).feature(\"examples\")`.",
+        'The page\'s own examples, as the `<template data-example>`s give them (`data-label`, `data-id`); one with no `label` is called "Example 1" by its place in the menu, in the language of the playground (the text `exampleN`). Set, they win over the templates and are read back as a frozen copy. The package\'s are the model\'s: `(await element.ready).feature("examples")`.',
       ),
       m(
         "live",
@@ -464,6 +464,11 @@ export const API: ElementApi[] = [
         "editorExtensions",
         "readonly unknown[] | (() => Promise<unknown>) | undefined",
         "CodeMirror extensions for this playground's editor (the `basic` and `full` rungs), after the site's `configure({ editorExtensions })`: an array, or a lazy `() => import(...)` of a module whose default export or `extensions` are them. Set before the editor is made; the `plain` rung ignores them. Needs a bundler that gives the site and Paidia one copy of `@codemirror/state` and `@codemirror/view` (docs/elements.md, \"Extending\").",
+      ),
+      m(
+        "editorFactory",
+        "EditorFactory | undefined",
+        'Makes an editor of the site\'s own in place of the built-in one: `({ host, doc, onLocalChange, … }) => adapter`, as `pg.attach(host, { editor })` takes it (docs/model.md, "An editor of your own"). Set before the editor is made; `editor="none"` has no editor, and `editorExtensions` are for the built-in one.',
       ),
       m(
         "playground",
@@ -1270,7 +1275,7 @@ export function implemented(tag: string) {
     properties: [
       ...new Set([
         ...spec.reflected.map((r) => r.name),
-        ...Object.keys(spec.early),
+        ...Object.keys({ ...spec.held, ...spec.early }),
         ...(spec.lazy ?? []),
         ...(spec.form ? ["form", "labels"] : []),
       ]),
@@ -1407,6 +1412,10 @@ argument, of the wrong type is a \`TypeError\` that names the element and the me
 \`activate()\` and \`reset()\` reject with it, as a WebIDL operation does. \`null\` and \`undefined\`
 restore a property's default.
 
+What a page sets as a property stays until it sets the property again, or changes the attribute of the same name
+(\`live\`, \`storage\`, \`markers\`): a new model of the element has it too, and it reads back in one form before and
+after the code has loaded. It wins over the \`<template>\` of the same part.
+
 ## For a page that produces HTML
 
 These hold for any page, however it is made (a static generator, a framework that re-renders, a
@@ -1421,19 +1430,28 @@ script) (docs/plan.md D118):
 2. Removing an element and putting it back in the same task (a framework moving a node, also
    across \`await\`s of promises) keeps its editor, its selection and its undo history; a removal
    that lasts past the task tears it down.
-3. The page's text is live: a change to the code in the light DOM (the \`<pre><code>\`, a
-   \`<template>\` part) after the start is the site's new text, as a write of
-   \`value\`; a template counts whether it is replaced or edited in place (its \`innerHTML\` or
-   \`content\`). The same text keeps the reader's edits. Nothing runs by itself.
+3. The page's text is live: a change to the code in the light DOM (the \`<pre><code>\`) after the start
+   is the site's new text, as a write of \`value\`, and what Reset brings back, unless point 4 says otherwise. A
+   change of any other \`<template>\` the element reads (its tests, hints, examples, computed outputs, …) counts
+   too, whether the template is replaced or edited in place (its \`innerHTML\` or \`content\`). The same text keeps
+   the reader's edits. Of a change of the code and a write of \`value\` the later one holds, also while the
+   element is out of the page. Nothing runs by itself.
 4. Every write of \`value\` counts: after \`element.value = text\` it reads \`text\`, whatever the reader has
    typed. Writing a text back at once, in the listener that hears of it, changes nothing. A page that
    writes it back later, once a slow store has it, would take away what the reader typed since: it
    compares the text with those it was told. The packages for React, Preact, Vue and Solid do that
    ([frameworks.md](frameworks.md)); in Svelte and Angular the binding takes each text at once.
+   A text written into the light DOM is different. One that the element reported (a \`playground-change\`,
+   \`input\` or \`change\`) since the site's last write is an echo there, and is ignored. The element
+   remembers the last 32 texts it reported, also through a change that makes its playground anew (another
+   \`language\`, a while out of the page). A text written back so is not the page's own: Reset, a form's reset
+   and \`value = null\` bring back the last one that was. Nor is a share link's program that the page writes
+   into any playground, as \`value\` or as its code, with other spaces and line breaks too: it waits there for
+   the reader's Run ([sandbox.md](sandbox.md)).
 5. \`<paidia-playground>\` is form-associated: \`name\`, \`value\`, \`form\` and \`labels\` as a
-   \`<textarea>\` has them, and a read-only \`defaultValue\`, the page's own text. The form submits the code under \`name\` (before the element's
-   code has loaded, the page's text); a form reset is \`reset()\`; a disabled \`<fieldset>\` makes it
-   read-only with its controls unavailable; the browser's restored form state fills it in as the reader's
+   \`<textarea>\` has them, and a read-only \`defaultValue\`, the page's own text. The form submits the code under
+   \`name\` (before the element's code has loaded, the page's text); a form reset is \`reset()\`; a disabled
+   \`<fieldset>\` makes it read-only with its controls unavailable; the browser's restored form state fills it in as the reader's
    edit, but only where the code is not read-only and \`storage\` keeps the reader's edits, and never
    a share link's text: a foreign text gives the form no state to restore. A \`<label>\`
    focuses the editor. \`input\` fires per change by the reader, \`change\` when the reader leaves the

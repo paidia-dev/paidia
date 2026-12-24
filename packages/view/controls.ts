@@ -55,10 +55,10 @@ function nameRemoteHost(pg: PlaygroundModel, element: Element): () => void {
   };
 }
 
-/** An example the page offers in the examples menu. */
+/** An example in the examples menu; one with no `label` is named by its place there (`exampleN`). */
 export interface ExampleEntry {
   id: string;
-  label: string;
+  label?: string;
   code: string;
 }
 

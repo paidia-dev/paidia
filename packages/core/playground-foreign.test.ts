@@ -652,6 +652,30 @@ describe("a stranger's text that the reader's undo brings back (D115)", () => {
     pg.dispose();
   });
 
+  it("is foreign in each of its last steps too, which drive no whole text out", async () => {
+    const { pg, editor } = await made(true);
+    // A page that writes back what it hears, a few keys late: read from its markup, a line break is gone.
+    for (const end of ["", " # t", " # tu"]) editor.change(`evil()${end}\n`, "typed");
+    const again = (text: string) => {
+      pg.code = "other()";
+      pg.code = text;
+      return pg.provenance;
+    };
+    expect(["evil() # t", "evil() # tu", "evil() # x"].map(again)).toEqual([
+      "foreign",
+      "foreign",
+      "site",
+    ]);
+    pg.loadText("evil(1)", { provenance: "foreign" });
+    for (let i = 0; i < 65; i++) editor.change(`evil(1) # ${i}`, "typed");
+    expect(["evil(1)", "evil(1) # 0", "evil(1) # 1"].map(again)).toEqual([
+      "foreign",
+      "site",
+      "foreign",
+    ]);
+    pg.dispose();
+  });
+
   it("is foreign after Reset too when it has the short hash of the page's own text", async () => {
     // Made for the test in a second: Reset says the page's text is the site's, and no other.
     const twin =
@@ -666,6 +690,28 @@ describe("a stranger's text that the reader's undo brings back (D115)", () => {
       pg.code = kept;
       expect(pg.provenance).toBe("foreign");
       await expect(pg.run()).rejects.toEqual(refused);
+    }
+    pg.dispose();
+  });
+
+  it("is foreign after Reset too when it differs from the page's own text in blanks alone", async () => {
+    // Blanks are part of a program: a line of Python moved into a block, say.
+    const theirs = "ok(\n  )";
+    const { pg, editor } = await made(true, {}, theirs);
+    for (const own of [() => pg.reset(), async () => pg.loadText("ok()", { provenance: "site" })]) {
+      await own();
+      expect(pg.provenance).toBe("site");
+      // The reader's new line in it is no stranger's: an editor tells no kind of it, as of an undo.
+      editor.change("ok()\n", "other");
+      expect(pg.provenance).toBe("reader");
+      pg.code = theirs;
+      expect(pg.provenance).toBe("foreign");
+      await expect(pg.run()).rejects.toEqual(refused);
+      // Two that differ in blanks are two: the word of the site's for one leaves the other.
+      pg.loadText("ok( )", { provenance: "foreign" });
+      pg.loadText("ok( )", { provenance: "site" });
+      pg.code = theirs;
+      expect(pg.provenance).toBe("foreign");
     }
     pg.dispose();
   });
@@ -693,13 +739,14 @@ describe("a stranger's text that the reader's undo brings back (D115)", () => {
     },
   );
 
-  it("is foreign as an element's children give it back: without its last line break and common indentation", async () => {
+  it("is foreign as an element's children give it back and as a page tidies it: any blank may be gone", async () => {
     const { pg, editor } = await made(true, {}, "\n  evil()\n    more()\n");
     const kept = pg.code;
     for (const [text, by] of [
       ["  evil()\n    more()", "foreign"],
       ["evil()\n  more()", "foreign"],
-      ["evil()\nmore()", "site"],
+      ["evil()\nmore()", "foreign"],
+      ["evil()\n", "site"],
       [kept, "foreign"],
     ]) {
       pg.code = text as string;
@@ -718,6 +765,13 @@ describe("a stranger's text that the reader's undo brings back (D115)", () => {
     b.code = a.code;
     expect(b.provenance).toBe("foreign");
     await expect(b.run()).rejects.toEqual(refused);
+    b.code = "tab()";
+    // In the very listener that hears of the reader's key, too.
+    const both = new AbortController();
+    a.addEventListener("playground-change", ({ detail }) => (b.code = detail.code), both);
+    editor.change("evil(0)", "typed");
+    both.abort();
+    expect([b.code, b.provenance]).toEqual(["evil(0)", "foreign"]);
     b.code = "tab()";
     editor.change("evil(1)", "typed");
     const kept = a.code;
@@ -756,16 +810,41 @@ describe("a stranger's text that the reader's undo brings back (D115)", () => {
     expect([kept, typed].map(now)).toEqual(["foreign", "foreign"]);
     // Long texts, together over the bound: the oldest go, the newest stays whatever its length.
     const long = (name: string, length: number) => name.padEnd(length, "x");
+    pg.code = "tab()";
     for (let i = 0; i < 17; i++) foreignTexts.add(long(`evil${i} `, 1_000_000));
     expect([kept, long("evil0 ", 1_000_000), long("evil16 ", 1_000_000)].map(now)).toEqual([
       "site",
       "site",
       "foreign",
     ]);
+    pg.code = "tab()";
     foreignTexts.add(long("evil ", 20_000_000));
     expect(foreignTexts.has(long("evil ", 20_000_000))).toBe(true);
     expect(foreignTexts.has(long("evil16 ", 1_000_000))).toBe(false);
     pg.dispose();
+  });
+
+  it("is known while a playground holds it, whatever the others take in, and so are its last 32 keys", async () => {
+    const [{ pg: a, editor }, { pg: b, editor: other }, { pg: c }] = await Promise.all([
+      made(true),
+      made(true),
+      made(false),
+    ]);
+    // A stranger chooses the length: together these are over the bound of the steps.
+    const long = `evil()${"x".repeat(400_000)}`;
+    for (let i = 0; i < 40; i++) editor.change(`${long}${i}`, "typed");
+    const now = (text: string) => {
+      c.loadText("tab()", { provenance: "site" });
+      c.code = text;
+      return c.provenance;
+    };
+    expect([39, 8, 7].map((i) => now(`${long}${i}`))).toEqual(["foreign", "foreign", "site"]);
+    for (let i = 0; i < 300; i++) {
+      other.change(`more(${i})`, "typed");
+      foreignTexts.add(`more(${i})`);
+    }
+    expect([a.code, `${long}38`].map(now)).toEqual(["foreign", "site"]);
+    for (const pg of [a, b, c]) pg.dispose();
   });
 
   it("is taken at once however many lines it has", async () => {

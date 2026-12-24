@@ -205,7 +205,11 @@ export interface Model extends EventTarget {
   /** Whether `snapshot` is what the playground's own latest run gave, on the code as it is. An output's id asks it of that output. */
   isCurrent(snapshot: string | OutputSnapshot | ItemsDetail): boolean;
   isStale(snapshot: OutputSnapshot | ItemsDetail): boolean;
-  seed(snapshots: OutputSnapshot | readonly OutputSnapshot[]): void;
+  /**
+   * Shows results from before, as a store or a build kept them. The function it returns takes back those of
+   * them that no run and no later `seed()` has replaced.
+   */
+  seed(snapshots: OutputSnapshot | readonly OutputSnapshot[]): () => void;
   /**
    * Names the file of proof states a build wrote for this playground (D199): while the code is the
    * one they were computed from, a step is answered from them and no engine starts.

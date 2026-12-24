@@ -190,7 +190,7 @@ test("the build runs a session's cells as the page reads them, and its results a
   });
 });
 
-test("a result from the build turns stale without a session too, and an older build's still loads (D176)", async ({
+test("a result from the build turns stale without a session too, and one without a hash still loads (D176)", async ({
   page,
 }) => {
   await openPage(page, `${FULL}/notebook.html`);
@@ -199,7 +199,7 @@ test("a result from the build turns stale without a session too, and an older bu
   await expect(alone.locator(".pg-output")).toContainText("session none: run 1");
   // Its comments and what fills a slot are no code, for the build or for the page (as in page.test.ts).
   await expect(alone).toHaveJSProperty("value", "use w");
-  await expect(page.locator("#older .pg-output")).toContainText("from an older build");
+  await expect(page.locator("#older .pg-output")).toContainText("from a build without a hash");
   expect(await stale()).toBe(false);
   await alone.evaluate((e) => {
     (e as HTMLElement & { value: string }).value = "use v";

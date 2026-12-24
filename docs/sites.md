@@ -653,7 +653,7 @@ the server sent, node by node. The elements keep the guarantees of
 
 - **Nothing to do for a written element.** Give each playground an `id`, so the morph matches the
   old element with the new one. The same HTML keeps the reader's edits and focus; new text in the
-  markup is the site's new text and replaces the reader's; a new element or a clone starts from
+  markup is the site's new text, replaces the reader's, and is what Reset brings back; a new element or a clone starts from
   the page's text.
 - **No `upgrade()` on a morphing page.** `upgrade()` wraps a `<pre>` the server did not write,
   so the next morph removes the wrapper, and the reader's edits with it. Write the element in

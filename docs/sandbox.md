@@ -88,11 +88,14 @@ itself.
 
 If your site keeps texts it read from `code` (tabs, an undo button), keep `provenance` beside each,
 and give a foreign one back with `loadText(text, { provenance: "foreign" })`. That a foreign text set
-again stays foreign by itself is only a net: the page knows the last 256 that its playgrounds had,
-each whole, as it was given and as it was when other text replaced it; a common indentation and
-empty first and last lines make no difference. The code a playground starts with is always the
-site's. The other way round, a text of your site's own that a link held too, an example say, is
-yours again with `loadText(text, { provenance: "site" })`.
+again stays foreign by itself is only a net, for whole texts. The page knows what its playgrounds hold
+now, the last 256 they had (as each was given and as it was when other text replaced it) and at least the
+last 32 steps of the reader's typing in foreign code. Spaces, tabs and line breaks make no difference.
+The code a playground starts with is the site's; a `<paidia-playground>` that had not loaded yet when your
+page wrote such a text into it does not take it for its own. The other way round, a text of your site's
+own that a link held too, or that the reader typed in foreign code, waits for the reader's press;
+`loadText(text, { provenance: "site" })` makes it yours again, there and as long as no other playground
+of the page holds it as a stranger's.
 
 An [editor of your own](model.md#an-editor-of-your-own) says `history` in `onLocalChange` of an undo, a
 redo and any other way it brings earlier text back (a local history, a restored draft, a kill ring);

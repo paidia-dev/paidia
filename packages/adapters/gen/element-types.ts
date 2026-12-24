@@ -100,10 +100,10 @@ export function elementTypes(): string {
 
 export type { ${names.filter((n) => !OWN_TYPES.includes(n)).join(", ")} };
 
-/** An example in the toolbar's menu. */
+/** An example in the toolbar's menu; one with no \`label\` is named by its place there. */
 export interface ExampleItem {
   id: string;
-  label: string;
+  label?: string;
   code: string;
 }
 

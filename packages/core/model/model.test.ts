@@ -204,7 +204,6 @@ describe("the options (D220)", () => {
     expect(update({ readonly: true })).toMatch(
       /unknown option "readonly": (?!.*\blanguage\b).*readOnly/,
     );
-    expect(update({ code: "b" })).toMatch(/"code": set `code`/);
     expect(update({ language: "b" })).toMatch(/"language": .*make a new playground/);
     // Nothing of a wrong call counts.
     expect(
