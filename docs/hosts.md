@@ -328,10 +328,13 @@ A deploy from a workflow does not need it. The directory's own files are served 
 integrations: [paidia({ dir: process.env.PLAYGROUNDS, host: "none" })],
 ```
 
-For a site on Astro with `security.csp`, the policy is already a meta element at the start of
-the head; add `frame-src 'self'`, `connect-src 'self'` and `img-src blob:` to its `directives`
-and `'self'` to `scriptDirective.resources`. Astro's own code blocks (Shiki) color with `style`
-attributes, which that policy refuses: highlight them with Prism, or with Shiki set to write classes.
+On Astro, switch the policy on with `security: { csp: true }`, or with your own `directives` and
+`scriptDirective`. Astro writes it as a meta element at the end of the head. The integration adds the
+sources that playgrounds need, says in the build's log which, and moves the element, as it is, to the start
+of the head on each page with a playground. On another generator write the element first yourself, or call
+`policiesFirst("dist")` of `@paidia/core/build` after the build. Either leaves a page that is not UTF-8 as it is,
+and names it. Astro's own code blocks (Shiki) color with `style` attributes, which that policy refuses:
+highlight them with Prism, or with Shiki set to write classes.
 
 ## Deploying
 
@@ -402,7 +405,8 @@ minutes; the finding then names what was not read. An answer is read, as it is u
 - a frame document that is not the framework's: not named by its content, another script or element,
   another kind's policy;
 - a page whose policy lacks a source of [the line above](#the-pages-policy), or does not limit its
-  frames;
+  frames. A page with no policy at all is a warning, since nothing there stops a playground; with
+  `--host none`, where the policy can only be on the page, it fails;
 - a file of the playgrounds directory that is missing or changed since the build, by its list `files.json`;
 - a path in `index.json` that leaves its directory;
 - a rule the host would refuse: too many, too long, a reserved header name, or a pattern the host

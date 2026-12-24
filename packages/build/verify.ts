@@ -29,7 +29,9 @@
  *   - the pages that hold a playground allow, in their own policy (a header
  *     or a meta element), the sources `headers.json` lists for pages, and
  *     limit where a frame loads from: `frame-src` (or `child-src`, or
- *     `default-src`) without `*`, a scheme alone or a host `*`;
+ *     `default-src`) without `*`, a scheme alone or a host `*`; a page with
+ *     no policy at all is a warning, and one that cannot be read as a browser
+ *     reads it fails, with the reason (`readPage`);
  *   - one of those pages that is sent the headers which isolate a page whole gets both, and the
  *     directory has frames that load there (D160).
  *
@@ -110,7 +112,9 @@ import { findingsOf, summaryOf } from "../sandbox/node.ts";
 import { MAX_FILE_BYTES } from "./assemble.ts";
 import { changesSince, FILES, filesIn } from "./built-files.ts";
 import { count, some } from "./count.ts";
+import { headOf, policyOf } from "./head.ts";
 import { type Reading as FileReading, readAt, readingsOf } from "./header-readings.ts";
+import { type ElementNode, elementsIn, isElement, parse, Unreadable } from "./html.ts";
 import {
   askRemote,
   askSite,
@@ -162,7 +166,7 @@ export interface Served {
   headers: Sent | undefined;
   /** The host's product that reads the header file so, where its products differ at this path. */
   product?: string;
-  /** Online: why the answer is not this document. */
+  /** Why it cannot be judged: online, the answer is not this document; a page is not read. */
   problem?: string | undefined;
 }
 
@@ -181,6 +185,8 @@ export interface ServedPage extends Served {
   metas: readonly string[];
   /** The one its head begins with. */
   first: string | undefined;
+  /** Whether it writes a `<meta>` policy where a browser enforces none: in its body or a `<template>`. */
+  stray: boolean;
   /** Whether code runs on it: false where it holds only `<paidia-output>`s, which show items the page gives. */
   runs: boolean;
   /** The languages its HTML names for that code. */
@@ -342,99 +348,33 @@ export function reaches(policy: string, address: URL, origin?: string): boolean 
 }
 const DEFAULT_PORTS: Record<string, string> = { "ws:": "80", "wss:": "443" };
 
-/** A tag of a document: its text, its name in lower case (`/head` for an end tag), where it starts. */
-interface Tag {
-  name: string;
-  tag: string;
-  at: number;
+/**
+ * What a document's head says of its policy, as a browser reads it (./head.ts). `metas`: the meta
+ * policies it enforces. `first`: the one it enforces from its start, by its first element after those
+ * that name the encoding; undefined where something else comes first.
+ */
+function headPolicies(page: ElementNode): { metas: string[]; first: string | undefined } {
+  const { policies, first } = headOf(page);
+  return {
+    metas: policies.flatMap((meta) => policyOf(meta) ?? []),
+    first: first && policyOf(first),
+  };
 }
 
-/** The elements whose content is text, where no tag and no comment counts. */
-const TEXT = new Set(["script", "style", "title", "textarea"]);
-
-/**
- * The tags of `html` outside its comments, in order. One pass that never starts again: what a server
- * sends may be large and of any shape, and the time grows with its length alone.
- */
-function* tagsOf(html: string): Generator<Tag> {
-  const start = /<([/!]?[a-z][^\s/>]*)/iy;
-  for (let at = html.indexOf("<"); at >= 0; at = html.indexOf("<", at)) {
-    if (html.startsWith("<!--", at)) {
-      const end = html.indexOf("-->", at + 2); // `<!-->` is a whole comment
-      if (end < 0) return;
-      at = end + 3;
-      continue;
-    }
-    start.lastIndex = at;
-    const name = start.exec(html)?.[1]?.toLowerCase();
-    if (name === undefined) {
-      at++;
-      continue;
-    }
-    const end = html.indexOf(">", at);
-    if (end < 0) return;
-    const tag = html.slice(at, end + 1);
-    yield { name, tag, at };
-    at = end + 1;
-    if (!TEXT.has(name) || tag.endsWith("/>")) continue;
-    const close = new RegExp(`</${name}`, "gi");
-    close.lastIndex = at;
-    const closed = close.exec(html);
-    if (closed === null) return;
-    at = closed.index;
+/** A document's tree, or why it is not read (./html.ts). */
+function treeOrWhy(html: string): ElementNode | string {
+  try {
+    return parse(html);
+  } catch (error) {
+    if (error instanceof Unreadable) return error.message;
+    throw error;
   }
 }
 
-/**
- * The policy of a meta element that enforces one: `http-equiv` exactly
- * `content-security-policy` (not `…-report-only`, which enforces nothing).
- */
-function metaPolicy(tag: string): string | undefined {
-  if (!/http-equiv\s*=\s*(["']?)content-security-policy\1(?=[\s/>])/i.test(tag)) return undefined;
-  const content = /content\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);
-  return (content?.[1] ?? content?.[2])
-    ?.replaceAll("&#39;", "'")
-    .replaceAll("&#x27;", "'")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&amp;", "&");
-}
-
-/** Where a document's head starts: after the last of these that it has. */
-const ROOTS = ["!doctype", "html", "head"];
-
-/**
- * What a document's head says of its policy. `metas`: the meta policies it enforces, as a browser
- * reads a head (one in the body, a comment, `noscript` or `template` enforces nothing). `first`: the
- * one it enforces from its start, by its first element after a `<meta charset>`; undefined where
- * something else comes first.
- */
-function headPolicies(html: string): { metas: string[]; first: string | undefined } {
-  let root = -1;
-  let metas: string[] = [];
-  let first: Tag | undefined;
-  let ended = false;
-  /** The element whose content does not count. */
-  let skipped: string | undefined;
-  for (const found of tagsOf(html)) {
-    const { name, tag } = found;
-    if (ROOTS.indexOf(name) > root) {
-      root = ROOTS.indexOf(name);
-      first = undefined;
-      if (name === "head") [metas, ended, skipped] = [[], false, undefined];
-      continue;
-    }
-    if (/^[a-z]/.test(name) && !(name === "meta" && /\bcharset\s*=/i.test(tag))) first ??= found;
-    if (ended && first !== undefined && root === ROOTS.length - 1) break;
-    if (skipped !== undefined) {
-      if (name === `/${skipped}`) skipped = undefined;
-    } else if (name === "noscript" || name === "template") skipped = name;
-    else if (name === "/head" || name === "body") ended = true;
-    else if (name === "meta" && !ended) {
-      const policy = metaPolicy(tag);
-      if (policy !== undefined) metas.push(policy);
-    }
-  }
-  return { metas, first: first?.name === "meta" ? metaPolicy(first.tag) : undefined };
+/** The policy that a document enforces from its start; one that is not read has none. */
+function firstPolicy(html: string): string | undefined {
+  const page = treeOrWhy(html);
+  return typeof page === "string" ? undefined : headPolicies(page).first;
 }
 
 /** Each policy of a header's value: a comma separates two policies (CSP 3, §4.1). */
@@ -467,73 +407,103 @@ function setting(headers: Sent, header: string): string | undefined {
   return says ? value : undefined;
 }
 
-/** An attribute's value in a tag's text. */
-function attributeOf(tag: string, name: string): string | undefined {
-  const value = new RegExp(
-    `(?<![\\w-])${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]*))`,
-    "i",
-  ).exec(tag);
-  return value?.[1] ?? value?.[2] ?? value?.[3];
-}
+/** What a page's HTML says of its policy and of the code that runs on it, or why it does not say. */
+type ReadPage = Pick<ServedPage, "metas" | "first" | "stray" | "runs" | "languages" | "problem">;
+
+/** What is read of a page that no answer gave. */
+const NOT_READ: ReadPage = {
+  metas: [],
+  first: undefined,
+  stray: false,
+  runs: false,
+  languages: [],
+};
+
+/** A page with no such tag holds no playground, and is not parsed: a site may have thousands. */
+const MAY_HOLD = /<(?:paidia-|pre)/i;
+
+/** Whether the page's text writes a start tag of this name, wherever. */
+const writes = (html: string, tag: string) =>
+  new RegExp(`<${tag}[\\t\\n\\f\\r />]`, "i").test(html);
 
 /**
- * Whether code runs on a page, as its HTML shows it, and the languages it names: in
- * `<paidia-playground>`, or in a code block that `upgrade()` makes one (`pre > code` with a
- * `language-` class) on a page with a module script. An element a script makes is not seen.
+ * What the checks read of a page, or undefined where it holds no playground. One is:
+ *
+ * - a `<paidia-playground>` or a `<paidia-output>` that the page's text writes, wherever. Most are
+ *   elements of the page. One in a `<template>` is too, once a script of the page takes it out: an
+ *   island of Astro keeps there what it has not shown yet. So is one that a script writes, and one
+ *   that a browser of today keeps where the parser's standard drops it, in a `<select>`. One in a
+ *   comment is taken for one: the page is held to a policy that it may not need;
+ * - a code block that `upgrade()` makes a playground (`pre > code` with a `language-` class) on a page
+ *   with a module script, in a `<template>` too.
+ *
+ * One that a script makes of other text is not seen. A page that cannot be judged is taken for one
+ * with a playground, and `problem` says why.
  */
-function codeOf(html: string): Pick<ServedPage, "runs" | "languages"> {
-  const element = /<paidia-playground\b/i.test(html);
-  if (!element && !html.includes("language-")) return { runs: false, languages: [] };
+function readPage(html: string): ReadPage | undefined {
+  if (!MAY_HOLD.test(html)) return undefined;
+  const page = treeOrWhy(html);
+  if (typeof page === "string") return { ...NOT_READ, problem: page };
   const [elements, blocks] = [new Set<string>(), new Set<string>()];
-  let module = false;
-  /** Where the `<pre>` ends that only space separates from the next tag. */
-  let pre: number | undefined;
-  for (const { name, tag, at } of tagsOf(html)) {
-    if (name === "script") module ||= /\btype\s*=\s*["']?module\b/i.test(tag);
-    if (name === "paidia-playground") elements.add(attributeOf(tag, "language") ?? "");
-    if (name === "code" && pre !== undefined && html.slice(pre, at).trim() === "") {
-      const language = /\blanguage-(\S*)/.exec(attributeOf(tag, "class") ?? "")?.[1];
-      if (language !== undefined) blocks.add(language);
+  let [module, written] = [false, 0];
+  for (const element of elementsIn(page)) {
+    const { tag, attributes } = element;
+    if (policyOf(element) !== undefined) written++;
+    else if (tag === "paidia-playground") elements.add(attributes.get("language")?.text ?? "");
+    else if (tag === "script")
+      module ||= attributes.get("type")?.text.trim().toLowerCase() === "module";
+    else if (tag === "pre") {
+      for (const child of element.children) {
+        if (!isElement(child) || child.tag !== "code") continue;
+        const names = child.attributes.get("class")?.text ?? "";
+        const language = /\blanguage-(\S*)/.exec(names)?.[1];
+        if (language !== undefined) blocks.add(language);
+      }
     }
-    pre = name === "pre" ? at + tag.length : undefined;
   }
   const languages = [...elements, ...(module ? blocks : [])];
-  return { runs: element || languages.length > 0, languages };
+  const runs = writes(html, "paidia-playground") || languages.length > 0;
+  if (!runs && !writes(html, "paidia-output")) return undefined;
+  const head = headPolicies(page);
+  const read = { ...head, stray: written > head.metas.length, runs, languages };
+  // Browsers skip it where the standard, and so the parser, reads text, which ends a head.
+  return html.includes("\0")
+    ? {
+        ...read,
+        problem:
+          "holds a NUL character, which browsers and the HTML standard read in two ways: take it out",
+      }
+    : read;
 }
 
 /** Whether a page holds a playground: one that runs code, or a `<paidia-output>`. */
-const holdsPlayground = (html: string): boolean =>
-  /<paidia-output\b/i.test(html) || codeOf(html).runs;
+export const holdsPlayground = (html: string): boolean => readPage(html) !== undefined;
+
+/** The scripts of a document; of one that is not read, none. */
+function scriptsOf(html: string): ElementNode[] {
+  const page = treeOrWhy(html);
+  return typeof page === "string"
+    ? []
+    : [...elementsIn(page)].filter(({ tag }) => tag === "script");
+}
 
 /** A document without its scripts: a host may add one with a number of its own to each answer. */
 function withoutScripts(html: string): string {
   let text = "";
-  let from = 0;
-  let inside = false;
-  for (const { name, tag, at } of tagsOf(html)) {
-    if (name !== "script" && name !== "/script") continue;
-    if (!inside) text += html.slice(from, at);
-    inside = name === "script";
-    from = at + tag.length;
+  let at = 0;
+  for (const { outer } of scriptsOf(html).sort((a, b) => a.outer.from - b.outer.from)) {
+    text += html.slice(at, outer.from);
+    at = Math.max(at, outer.to);
   }
-  return text + html.slice(from);
+  return text + html.slice(at);
 }
 
-/** The tag of the one script that makes `html` another document than `own`; undefined if more differs. */
-function addedScript(html: string, own: string): string | undefined {
-  const tags = [...tagsOf(html)];
-  return tags.find(({ name, at }, i) => {
-    const close = tags[i + 1];
-    if (name !== "script" || close?.name !== "/script") return false;
-    const end = close.at + close.tag.length;
-    return (
-      html.length - (end - at) === own.length &&
-      html.slice(0, at) + html.slice(end) === own &&
-      // After it a browser may read `</script>` as text, and the document's own script with it.
-      !html.slice(at, end).includes("<!--")
-    );
-  })?.tag;
-}
+/** The one script that makes `html` another document than `own`; undefined if more differs. */
+const addedScript = (html: string, own: string): ElementNode | undefined =>
+  scriptsOf(html).find(
+    ({ outer: { from, to } }) =>
+      html.length - (to - from) === own.length && html.slice(0, from) + html.slice(to) === own,
+  );
 
 /**
  * The policies that a page meets, each enforced: its headers' and its meta elements'. Each rule's value
@@ -859,7 +829,7 @@ const frameDocumentsCheck: Check = async ({ dir, index }) => {
     const html = await readFile(join(dir, path), "utf8").catch(() => undefined);
     if (html === undefined) continue; // framesCheck says so
     const name = `frame ${policy} meta policy`;
-    const csp = headPolicies(html).first;
+    const csp = firstPolicy(html);
     if (csp === undefined) {
       findings.push(fail(name, `${path} has no Content-Security-Policy meta as its first element`));
       continue;
@@ -929,7 +899,7 @@ const frameReleaseCheck: Check = async ({ dir, index }) => {
       else if (other !== script)
         problems.push(`its script differs from the other ${group} frames'`);
     }
-    const csp = headPolicies(html).first;
+    const csp = firstPolicy(html);
     if (csp === undefined || !policyMatches(kind, csp, listed ? connectSrc(network) : []))
       problems.push(`its policy is not the ${kind} frame's`);
     else if (script !== undefined) {
@@ -1076,7 +1046,7 @@ async function builtRules(loaded: LoadedSite): Promise<Rule[]> {
   const frames: FrameHeaders = {};
   for (const { policy, path, isolated } of listedFrames(index)) {
     const html = await readFile(join(dir, path), "utf8").catch(() => undefined);
-    const meta = html === undefined ? undefined : headPolicies(html).first;
+    const meta = html === undefined ? undefined : firstPolicy(html);
     if (meta !== undefined)
       frames[policy] = {
         header: `${meta}; sandbox allow-scripts`,
@@ -1325,13 +1295,15 @@ const UNLIMITED =
 /**
  * The pages that hold a playground allow what `headers.json` lists for pages, and limit where a
  * frame loads from: one of the policies a page meets has `frame-src` (or `child-src`, or
- * `default-src`) without a source that allows any host. Where the page's headers are the
- * server's own (`SERVER_FILES`), only its meta policies are read, and a page that none of them
- * limits is a warning.
+ * `default-src`) without a source that allows any host. A page with no policy at all is a warning:
+ * nothing there stops a playground. Where the page's headers are the server's own (`SERVER_FILES`),
+ * only its meta policies are read, and a page that none of them limits is a warning too.
  */
 const pagesCheck: Check = ({ host, data, pages }) => {
   const findings: Finding[] = [];
   const unread: string[] = [];
+  /** The pages with no policy. */
+  const bare: string[] = [];
   /** The pages that are as they must be. */
   const read = new Set<string>();
   for (const page of pages) {
@@ -1355,13 +1327,19 @@ const pagesCheck: Check = ({ host, data, pages }) => {
     if (host === "none" && policies.length === 0) continue;
     if (limits.includes("limited")) read.add(page.path);
     else if (headers === undefined) unread.push(path);
+    else if (policies.length === 0)
+      bare.push(
+        page.stray
+          ? `${path} (its <meta> policy stands in the body or in a <template>, where a browser enforces none)`
+          : path,
+      );
     else {
       const open = limits.find((l) => typeof l === "object");
       findings.push(
         fail(
           `page ${path}`,
           open === undefined
-            ? `its policy has no frame-src, child-src or default-src: ${UNLIMITED}`
+            ? `its policy has no frame-src, child-src or default-src: ${UNLIMITED}; frame-src 'self' limits it`
             : `its ${open.directive} allows any host (${open.source}): ${UNLIMITED}`,
         ),
       );
@@ -1376,6 +1354,13 @@ const pagesCheck: Check = ({ host, data, pages }) => {
           : `${read.size === 1 ? "1 page allows the playgrounds' sources and limits" : `${read.size} pages allow the playgrounds' sources and limit`} where a frame loads from`,
       ),
     );
+  if (bare.length > 0)
+    findings.push({
+      check: "pages' policy",
+      ok: true,
+      warning: true,
+      message: `${bare.join(", ")}: no Content-Security-Policy, so ${UNLIMITED}. docs/hosts.md has the policy, and Astro's security.csp writes one`,
+    });
   if (unread.length > 0)
     findings.push({
       check: "pages' headers",
@@ -1560,7 +1545,7 @@ async function documentsOf({ dir, base, host, index }: Files) {
 }
 
 /**
- * Each page that holds a playground: its file and HTML, its URL path, and what to ask a server for, in
+ * Each page that holds a playground: its file and what is read of it, its URL path, and what to ask a server for, in
  * order. First where the host itself has the file: a host with clean URLs leads `/foo.html` to `/foo`,
  * another may not know `/foo` and answer it with its page for unknown paths.
  */
@@ -1573,15 +1558,13 @@ async function* pagesOf({ site, dir, base, prefix, host }: Files) {
     const html = await readFile(join(site, file), "utf8").catch((error) => {
       throw new Error(`${file} cannot be read: ${messageOf(error)}`);
     });
-    if (!holdsPlayground(html)) continue;
+    const page = readPage(html);
+    if (page === undefined) continue;
     const url = `${prefix}${encodeURI(file).replace(/[?#]/g, encodeURIComponent)}`;
     const urls = cleans || clean(url).endsWith("/") ? [clean(url), url] : [url, clean(url)];
-    yield { file, html, path: clean(`${prefix}${file}`), urls };
+    yield { file, page, path: clean(`${prefix}${file}`), urls };
   }
 }
-
-/** What the checks read of a page's HTML. */
-const readPage = (html: string) => ({ ...headPolicies(html), ...codeOf(html) });
 
 /** What is sent, and what was found in reading it. */
 type Reading = Pick<LoadedSite, "documents" | "pages"> & { findings: Finding[] };
@@ -1598,9 +1581,8 @@ async function servedByFiles(files: Files): Promise<Reading> {
   );
   const known = !(files.host in SERVER_FILES);
   const pages: ServedPage[] = [];
-  for await (const { html, path } of pagesOf(files)) {
+  for await (const { page, path } of pagesOf(files)) {
     const sent = known ? readAt(path, readings.length > 0 ? readings : NOTHING) : UNKNOWN;
-    const page = readPage(html);
     pages.push(...sent.map((at) => ({ path, ...at, file: at.headers, ...page })));
   }
   return { documents, pages, findings: [] };
@@ -1637,7 +1619,7 @@ const ADDED_BYTES = 64 * 1024;
 /** The files a host may answer an unknown path with. */
 const FALLBACKS = ["index.html", "404.html", "200.html"];
 
-/** A page as `pagesOf` finds it, without its HTML. */
+/** A page as `pagesOf` finds it, without what is read of its file. */
 type Listed = Record<"path" | "file", string> & { urls: readonly string[] };
 
 /**
@@ -1659,7 +1641,7 @@ async function pagesFrom(files: Files, listed: readonly Listed[], ask: Ask): Pro
   const unread = (page: Pick<ServedPage, "path" | "file">, problem: string): ServedPage => ({
     ...page,
     headers: undefined,
-    ...readPage(""),
+    ...NOT_READ,
     problem,
   });
   const find = async ({ path, file, urls }: Listed): Promise<Found> => {
@@ -1674,8 +1656,9 @@ async function pagesFrom(files: Files, listed: readonly Listed[], ask: Ask): Pro
       const { headers, body, cut, problem, failed } = await ask(url, MAX_FILE_BYTES, also);
       if (failed) return { file, page: unread(page, problem ?? "") };
       const html = cut ? "" : (body?.toString("utf8") ?? "");
-      if (holdsPlayground(html)) {
-        const found = { file, page: { ...page, headers, ...readPage(html) } };
+      const read = readPage(html);
+      if (read !== undefined) {
+        const found = { file, page: { ...page, headers, ...read } };
         if (elsewhere === undefined || withoutScripts(html) !== elsewhere) return found;
         same ??= { ...found, same: true };
       }
@@ -1747,8 +1730,8 @@ async function servedByServer(files: Files, origin: string): Promise<Reading> {
       const script = addedScript(html, text);
       // Refused by the policy of every frame, and by the embed page's when it is inline. With no
       // header the document's own policy says so, for what comes after it.
-      const refused = file.startsWith("frame/") || !/\bsrc\b/i.test(script ?? "");
-      const after = files.host !== "none" || headPolicies(html).first === headPolicies(text).first;
+      const refused = file.startsWith("frame/") || !script?.attributes.has("src");
+      const after = files.host !== "none" || firstPolicy(html) === firstPolicy(text);
       if (script !== undefined && refused && after) return { ...answer, added: true };
     }
     const longer = ` (it is over ${ADDED_BYTES / 1024} KiB longer: read no further)`;

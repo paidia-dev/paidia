@@ -69,6 +69,9 @@ async function embedOptions(): Promise<{ element: string; embedPage: string }> {
   return { element, embedPage };
 }
 
+/** Over half a million elements in 11 kB: HTML opens each `<b>` again in every paragraph after its own. */
+const MANY = `<p>${Array.from({ length: 750 }, (_, i) => `<b id=${i}>`).join("")}</p>${"<p>x".repeat(750)}`;
+
 const failures = async (
   root: string,
   options: Parameters<typeof verifySite>[1] = { base: "/paidia/" },
@@ -256,13 +259,27 @@ describe("verifySite", () => {
         failed: [],
         warned: [],
       });
+    // No policy at all stops no playground: a warning.
     const none = await verdict(undefined);
-    expect(none.failed).toEqual([
+    expect(none.failed).toEqual([]);
+    expect(none.warned).toEqual(["pages' policy"]);
+    expect(none.passed).not.toContain("pages");
+    // A policy in the body or in a template is none to a browser, and the warning says so.
+    for (const around of ["<body><meta $1>", "<template><meta $1></template>"]) {
+      const stray = await site((parts) => {
+        parts.headers = parts.headers.replace(/ {2}Content-Security-Policy: [^\n]*\n/, "");
+        parts.page = parts.page.replace(/<meta ([^>]*)>/, around);
+      });
+      const warned = (await verifySite(stray, { base: "/paidia/" })).filter((f) => f.warning);
+      expect(warned.map((f) => f.message)).toEqual([
+        expect.stringContaining("stands in the body or in a <template>"),
+      ]);
+    }
+    expect((await verdict("script-src 'self'")).failed).toEqual([
       expect.stringMatching(
         /^page \/page\/: its policy has no frame-src, child-src or default-src: nothing on the page limits where a frame loads from/,
       ),
     ]);
-    expect((await verdict("script-src 'self'")).failed).toEqual(none.failed);
     for (const [policy, words] of [
       ["frame-src *", "its frame-src allows any host (*)"],
       ["frame-src 'self' https:", "its frame-src allows any host (https:)"],
@@ -342,22 +359,71 @@ describe("verifySite", () => {
       expect(await pageFailures(`  Content-Security-Policy: ${OTHERS}\n`, page), page).toHaveLength(
         1,
       );
-    expect(
-      await pageFailures(
-        `  Content-Security-Policy: ${OTHERS}\n`,
-        '<!doctype html><pre><code class="language-echo">x</code></pre>',
-      ),
-    ).toEqual([]);
+    // Whatever stands before it, as in an icon that a program drew.
+    const block = '<pre><code class="language-echo">x</code></pre>';
+    for (const before of [
+      "<svg><title/><path/></svg>",
+      "<svg><style/></svg>",
+      "<svg><script/></svg>",
+    ])
+      expect(
+        await pageFailures(
+          `  Content-Security-Policy: ${OTHERS}\n`,
+          `<!doctype html><script type="module" src="/a.js"></script>${before}${block}`,
+        ),
+        before,
+      ).toHaveLength(1);
+    // Nor a block with no module on its page. What a template holds is one, since a script of the
+    // page shows it: so an island of Astro keeps what it has not rendered yet. So is one after a
+    // `<select>` left open, where browsers of today keep it and the parser's standard drops it.
+    const element = "<paidia-playground></paidia-playground>";
+    for (const [page, failing] of [
+      [block, 0],
+      [`<astro-island><template data-astro-template>${element}</template></astro-island>`, 1],
+      [`<script type="module" src="/a.js"></script><template>${block}</template>`, 1],
+      [`<select><option>a${element}`, 1],
+    ] as const)
+      expect(
+        await pageFailures(`  Content-Security-Policy: ${OTHERS}\n`, `<!doctype html>${page}`),
+        page,
+      ).toHaveLength(failing);
   });
 
-  it("reads a page in time that grows with its length, whatever is in it", async () => {
-    // An expression that starts again at each of these takes seconds for a few hundred KB.
-    const parts = ["<!--", "<meta ", "<template>", "<pre ", '<pre><code class="', "<script "];
+  it("reads a page in time that grows with its length, whatever is in it, or says why it does not", async () => {
+    // A reader that starts again at each of these takes seconds for a few hundred KB.
+    const again = [
+      "<!--",
+      "<meta ",
+      "<template>",
+      "<div>",
+      "<pre ",
+      '<pre><code class="',
+      "<script ",
+    ];
+    const names = Array.from({ length: 5000 }, (_, i) => ` a${i}`).join("");
+    const parts = [
+      ...again.map((part) => part.repeat(60_000)),
+      // HTML opens the `<b>` again in each paragraph, with its attributes.
+      `<b${names}>${"<p>x".repeat(10_000)}`,
+      `<b${" ".repeat(200_000)}x>${"<p>x".repeat(20_000)}`,
+    ];
     for (const part of parts) {
       const root = await site((made) => {
-        made.page = `${made.page}<pre><code class="language-echo">x</code></pre>${part.repeat(60_000)}`;
+        made.page = `${made.page}<pre><code class="language-echo">x</code></pre>${part}`;
       });
-      expect(await failures(root), part).toEqual([]);
+      expect(await failures(root), part.slice(0, 40)).toEqual([]);
+    }
+    for (const [more, why] of [
+      [MANY, /^holds more than 500000 elements, too many/],
+      // Browsers skip it, and the standard ends a head at it.
+      ["\0", /^holds a NUL character/],
+    ] as const) {
+      const root = await site((made) => {
+        made.page += more;
+      });
+      expect(await failures(root)).toEqual([
+        { check: "page /page/", ok: false, message: expect.stringMatching(why) },
+      ]);
     }
   });
 
@@ -780,6 +846,8 @@ describe("what the live site answers (--online)", () => {
     // The embed page's policy lets the site's own files run; and this text hides the script after it.
     const others = [await of("</head>", '<script src="/a.js"></script>')];
     others.push(await of("<script", "<script><!--<script></script>"));
+    // A document that is not read has no script that counts, and no policy.
+    others.push(await of("</body>", MANY));
     for (const found of [before, ...others])
       expect(found).toContainEqual(
         expect.objectContaining({ ok: false, message: expect.stringMatching(/byte for byte/) }),
@@ -1120,6 +1188,13 @@ describe("a host that sends no headers", () => {
       parts.page = `<!doctype html><head><script src="/a.js"></script>${parts.page}</head>`;
     });
     expect((await failures(late, none)).map((f) => f.check)).toEqual(["page /page/"]);
+    // What an attribute says is no policy, also after a `>` in it.
+    const said = await bare((parts) => {
+      parts.page = `<!doctype html><head><meta name="description" content="Write http-equiv=content-security-policy content='base-uri x' >">${parts.page}</head>`;
+    });
+    expect((await failures(said, none)).map((f) => f.message)).toEqual([
+      expect.stringContaining("its first head element is not"),
+    ]);
     const charset = await bare((parts) => {
       parts.page = `<!doctype html><head><meta charset="utf-8">${parts.page}</head>`;
     });

@@ -8,6 +8,7 @@
  *   buildPages(site, options)   the playgrounds of a built site's pages, finished (D195)
  *   formatFindings(findings)    findings of verifySite as text, failures and warnings first
  *   copyInto(from, site, base)  a playgrounds directory copied into a site's output at a base
+ *   policiesFirst(site)         the pages' meta policies moved to where a host with no headers needs them
  *   joinUrlPath(...parts)       URL paths joined with one slash at each end: `/a/b/`
  *   checkSandboxRecord          the sandbox a directory was built for, against the site's own
  *   inlineScriptHashes          the `sha256-` sources of a page's inline scripts
@@ -20,6 +21,7 @@ export { type AssembleOptions, type ManifestSource, packageLanguage } from "./as
 export { copyInto, joinBase as joinUrlPath } from "./copy-site.ts";
 export { type ImportMap, importMap, inlineScriptHashes } from "./inline-scripts.ts";
 export { buildPages, type PagesOptions, type PagesReport, type PagesStep } from "./pages.ts";
+export { type PoliciesFirst, policiesFirst } from "./policy-first.ts";
 export { checkSandboxRecord, type SandboxBuild } from "./sandbox-record.ts";
 export { assembleSite, type SiteOptions } from "./site.ts";
 export { type Check, type LoadedSite, verifySite, type VerifyOptions } from "./verify.ts";

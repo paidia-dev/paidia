@@ -20,9 +20,12 @@
  *   (packages/build/verify.ts): a failure fails the build (`verify: "warn"`
  *   only says it). It adds no inline script or style, so a site's CSP-hash
  *   step is unaffected, whichever runs first.
- * - CSP: with `security.csp` on, the hash of each script of `inlineScripts` (the inline
+ * - CSP: with `security.csp` on, the site's policy gets the sources a page with playgrounds needs
+ *   (./csp.ts), and the log says which; and the hash of each script of `inlineScripts` (the inline
  *   scripts the site's pages carry that Astro does not hash, such as the hydration script
- *   `@astrojs/solid-js` injects) joins `scriptDirective.hashes`, and nothing else does.
+ *   `@astrojs/solid-js` injects) joins `scriptDirective.hashes`. Nothing else of it changes. For
+ *   `host: "none"` the policy's element moves, as it is, to the start of the head of each page with a
+ *   playground: a meta policy governs only what follows it, and Astro writes it last (D214).
  * - The playgrounds of the built pages (D195) are finished as `paidia pages` does it
  *   (packages/build/pages.ts), on the packages' workers under Node.js, each started once:
  *   - `notes: true` (D96): a fence's flag `notes` is read (the fences' `allow` names it), and
@@ -42,19 +45,24 @@
  *   `<Playground>` load it in place of `define.js`, so the headers, the frames and the page's
  *   `configure` come from one set of values. A page that loads the element by its own script
  *   tag loads `sandbox.js` too.
- * - Dev server: serves the directory at `base` with its headers (`astro dev`,
- *   packages/serve).
+ * - Dev server and preview (`astro dev`, `astro preview`): serve the directory at `base` with the
+ *   headers `host` will send (packages/serve). In development Astro takes the site's base off an address
+ *   before a handler of `astro:server:setup` sees it, so that one reads the address as it was asked. A
+ *   preview runs no hook and leaves out the site's Vite plugins, but keeps its Vite options: the directory
+ *   is an entry of `preview.proxy` that answers by itself (Vite 6.1 and later).
  * - Astro's own `base` (a site served at /sub/) prefixes the URLs only: the
  *   pages load /sub/paidia/…, the copy goes to <output>/paidia/. The
  *   directory has no base of its own, so its rules name the full URL.
- * - The site's own pages need `frame-src 'self'` and `connect-src 'self'`
- *   in their CSP: `pageAdditions()` and `mergeCsp()` from packages/headers.
+ * - A site whose policy is not Astro's adds the sources itself: `frame-src 'self'` and the rest of
+ *   `pageAdditions()`, with `mergeCsp()` of packages/headers.
  *
  * Typed structurally, so this repository needs no `astro` package; the
  * hooks' parameters are loose enough that Astro's own contexts fit them
  * (`astro check` over tests/consumer, in `checks.consumer`).
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   buildPages,
@@ -64,13 +72,15 @@ import {
   inlineScriptHashes,
   joinUrlPath,
   type PagesStep,
+  policiesFirst,
   type SandboxBuild,
   verifySite,
 } from "@paidia/core/build";
 import type { FenceTabs } from "@paidia/core/fences";
-import type { Host, RenderOptions } from "@paidia/core/headers";
+import { type Host, type RenderOptions, validateHeadersData } from "@paidia/core/headers";
 import { remarkPlaygrounds } from "@paidia/core/remark";
 import { serveDirectory, toNodeHandler } from "@paidia/core/serve";
+import { type AstroCsp, withPageSources } from "./csp.ts";
 import { satteriPlaygrounds } from "./satteri.ts";
 
 export interface Options {
@@ -127,7 +137,7 @@ export interface Options {
    * The inline scripts of the site's pages that Astro's CSP does not hash, such as the hydration
    * script of `@astrojs/solid-js`: each the script's text (what is between its tags), or its
    * hash, `sha256-` and 44 characters of base64. With `security.csp` on, each script's
-   * `sha256-` hash joins `scriptDirective.hashes`; nothing else of the policy changes. Only the
+   * `sha256-` hash joins `scriptDirective.hashes`. Only the
    * site's configuration names them, never a page's content. Anything else is a `TypeError`.
    */
   inlineScripts?: readonly string[];
@@ -145,13 +155,19 @@ interface SetupContext {
     };
   };
   updateConfig(config: never): unknown;
+  command?: "dev" | "build" | "preview" | "sync";
+  logger?: Logger;
+}
+interface Logger {
+  info(message: string): void;
+  warn(message: string): void;
 }
 interface ServerContext {
   server: { middlewares: { use(...handler: never[]): unknown } };
 }
 interface BuildDoneContext {
   dir: URL;
-  logger?: { info(message: string): void; warn(message: string): void };
+  logger?: Logger;
 }
 type Handler = (request: IncomingMessage, response: ServerResponse, next: () => void) => void;
 
@@ -166,17 +182,62 @@ function configModule(value: { dir: string; base: string }) {
   };
 }
 
+/** What the directory's `headers.json` lists for the site's pages. */
+const pageOf = (dir: string) =>
+  validateHeadersData(JSON.parse(readFileSync(join(dir, "headers.json"), "utf8"))).page;
+
+/** `handle`, given the address as the browser asked it, which a server's own handlers may have shortened. */
+const asked =
+  (handle: Handler): Handler =>
+  (request: IncomingMessage & { originalUrl?: string }, response, next) => {
+    const { url } = request;
+    request.url = request.originalUrl ?? url;
+    handle(request, response, () => {
+      request.url = url;
+      next();
+    });
+  };
+
+/**
+ * An entry of Vite's `proxy` that answers by `handle` and asks no server. Vite waits for `bypass` from
+ * 6.1 on; an earlier one asks `target` as well.
+ */
+const answering = (handle: Handler) => ({
+  target: "http://127.0.0.1",
+  bypass: async (request: IncomingMessage, response?: ServerResponse) => {
+    // A web socket: nothing of the directory.
+    if (response === undefined) return false;
+    await new Promise<void>((done) => {
+      response.once("close", done);
+      handle(request, response, done);
+    });
+    return request.url;
+  },
+});
+
 export default function paidia(options: Options) {
   const base = joinUrlPath(options.base ?? "/paidia/");
   const hashes =
     options.inlineScripts === undefined
       ? []
       : inlineScriptHashes(options.inlineScripts, "paidia({ inlineScripts })");
+  const host = options.host ?? "cloudflare";
   let url = base;
+  const render = (): RenderOptions => ({
+    base: url,
+    ...(options.frameAncestors === undefined ? {} : { frameAncestors: options.frameAncestors }),
+    ...(options.xFrameOptions === undefined ? {} : { xFrameOptions: options.xFrameOptions }),
+  });
+  /** The directory as `host` will serve it. */
+  const serve = () => {
+    const sent = host === "none" ? { headers: false as const } : {};
+    return toNodeHandler(serveDirectory(options.dir, { ...render(), ...sent }));
+  };
   return {
     name: "paidia",
     hooks: {
-      "astro:config:setup": async ({ config, updateConfig }: SetupContext) => {
+      "astro:config:setup": async (context: SetupContext) => {
+        const { config, updateConfig, command, logger } = context;
         url = joinUrlPath(config.base ?? "/", base);
         // The directory and the site must hold the same sandbox, or the page would refuse its frames.
         checkSandboxRecord(options.dir, options.sandbox);
@@ -204,12 +265,31 @@ export default function paidia(options: Options) {
           updateConfig({
             markdown: { remarkPlugins: [[remarkPlaygrounds, plugin]] },
           } as never);
-        if (config.security?.csp && hashes.length > 0)
-          updateConfig({ security: { csp: { scriptDirective: { hashes } } } } as never);
+        // Without headers the copy in the output is served as the host will: by the preview itself.
+        if (command === "preview" && host !== "none")
+          updateConfig({ vite: { preview: { proxy: { [url]: answering(serve()) } } } } as never);
+        const csp = config.security?.csp;
+        if (csp) {
+          const own: AstroCsp = typeof csp === "object" ? csp : {};
+          const { directives, resources, added } = withPageSources(own, pageOf(options.dir));
+          const scriptDirective = { hashes, resources };
+          // Astro joins the lists of an update to the site's own, and a browser reads only the first of
+          // two equal directives: the site's list is changed in its place.
+          own.directives = directives;
+          updateConfig({
+            security: {
+              csp:
+                typeof csp === "object"
+                  ? { scriptDirective }
+                  : { algorithm: "SHA-256", directives, scriptDirective },
+            },
+          } as never);
+          if (added.length > 0)
+            logger?.info(`added to security.csp, for the playgrounds: ${added.join("; ")}`);
+        }
       },
       "astro:server:setup": ({ server }: ServerContext) => {
-        const handle = toNodeHandler(serveDirectory(options.dir, { base: url }));
-        (server.middlewares.use as (handler: Handler) => unknown)(handle);
+        (server.middlewares.use as (handler: Handler) => unknown)(asked(serve()));
       },
       "astro:build:done": async ({ dir, logger }: BuildDoneContext) => {
         const site = fileURLToPath(dir);
@@ -231,17 +311,20 @@ export default function paidia(options: Options) {
               `playgrounds with notes answered: ${done.notes}, with outputs: ${done.outputs}, run: ${done.runs}`,
             );
         }
-        const host = options.host ?? "cloudflare";
-        const render: RenderOptions = {
-          base: url,
-          ...(options.frameAncestors === undefined
-            ? {}
-            : { frameAncestors: options.frameAncestors }),
-          ...(options.xFrameOptions === undefined ? {} : { xFrameOptions: options.xFrameOptions }),
-        };
-        await copyInto(options.dir, site, base, options.headers ?? true, { ...render, host });
+        await copyInto(options.dir, site, base, options.headers ?? true, { ...render(), host });
+        if (host === "none") {
+          const { moved, notUtf8 } = await policiesFirst(site);
+          if (moved.length > 0)
+            logger?.info(
+              `the policy is put at the start of the head: ${moved.length} ${moved.length === 1 ? "page" : "pages"}`,
+            );
+          if (notUtf8.length > 0)
+            logger?.warn(
+              `the policy stays where it is, since the page is not UTF-8: ${notUtf8.join(", ")}`,
+            );
+        }
         if (options.verify === false) return;
-        const findings = await verifySite(site, { ...render, host, directory: base });
+        const findings = await verifySite(site, { ...render(), host, directory: base });
         const failed = findings.filter((f) => !f.ok);
         const warned = findings.filter((f) => f.ok && f.warning);
         if (warned.length > 0) logger?.warn(formatFindings(warned));

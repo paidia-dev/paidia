@@ -1,12 +1,15 @@
 import { createHash } from "node:crypto";
 import { chmod, mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import type { IncomingMessage } from "node:http";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { createServer, type InlineConfig, preview, type ViteDevServer } from "vite";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { echoDirectory } from "../build/fixtures.ts";
 import { verifySite } from "../build/verify.ts";
 import { copyInto, joinBase } from "../build/copy-site.ts";
+import { pagePolicy } from "../headers/index.ts";
 import { remarkPlaygrounds } from "../markdown/remark.ts";
 import { renderStatic } from "../static/index.ts";
 import paidia from "./index.ts";
@@ -178,7 +181,7 @@ describe("the build hook", () => {
     ).resolves.toBeUndefined();
   });
 
-  it("adds the hash of each inline script the site names to a site with a CSP, and nothing else", async () => {
+  it("adds the hash of each inline script the site names to a site with a CSP", async () => {
     const dir = await echoDirectory();
     const text = "window._$HY||(_$HY={events:[]});";
     const given = `sha256-${createHash("sha256").update("other").digest("base64")}`;
@@ -194,22 +197,160 @@ describe("the build hook", () => {
       } as never);
       return updates.filter((u) => !isVite(u));
     };
-    const csp = { security: { csp: true } };
+    const hashes = [`sha256-${createHash("sha256").update(text).digest("base64")}`, given];
     // A text is hashed as the browser hashes the script's content; a hash is taken as it is.
-    expect(await written({ inlineScripts: [text, given] }, csp)).toEqual([
-      {
-        security: {
-          csp: {
-            scriptDirective: {
-              hashes: [`sha256-${createHash("sha256").update(text).digest("base64")}`, given],
-            },
-          },
-        },
-      },
-    ]);
-    // Without the option, or without a policy, nothing is written.
-    expect(await written({}, csp)).toEqual([]);
+    expect(
+      await written({ inlineScripts: [text, given] }, { security: { csp: { directives: [] } } }),
+    ).toEqual([{ security: { csp: { scriptDirective: { hashes, resources: [] } } } }]);
+    // Without a policy, nothing is written.
     expect(await written({ inlineScripts: [text] }, {})).toEqual([]);
+  });
+
+  it("adds the sources a page with playgrounds needs to a site with a CSP, and says which", async () => {
+    const dir = await echoDirectory();
+    /** The site's `csp` with the integration's update joined as Astro joins it, and what was logged. */
+    const added = async (csp: object | true) => {
+      const said: string[] = [];
+      let update = {} as { directives?: string[]; scriptDirective: { resources: unknown[] } };
+      await paidia({ dir }).hooks["astro:config:setup"]({
+        config: { security: { csp } },
+        updateConfig: (c: { security?: { csp: typeof update } }) => {
+          if (c.security) update = c.security.csp;
+        },
+        logger: { info: (m: string) => said.push(m) },
+      } as never);
+      const { directives } = csp === true ? update : (csp as { directives: string[] });
+      return { directives, resources: update.scriptDirective.resources, said };
+    };
+    // Astro's own `script-src` has 'self'; nothing limits an image or a connection.
+    expect(await added(true)).toEqual({
+      directives: ["frame-src 'self'"],
+      resources: [],
+      said: ["added to security.csp, for the playgrounds: frame-src 'self'"],
+    });
+    const strict = {
+      directives: ["default-src 'none'", "img-src 'self'", "connect-src https://api.example"],
+      scriptDirective: { resources: ["https://cdn.example"] },
+    };
+    const full = await added(strict);
+    expect(full).toEqual({
+      directives: [
+        "default-src 'none'",
+        "img-src 'self' blob:",
+        "connect-src https://api.example 'self'",
+        "frame-src 'self'",
+      ],
+      resources: [{ resource: "'self'", kind: "default" }],
+      said: [
+        "added to security.csp, for the playgrounds: img-src 'self' blob:; connect-src https://api.example 'self'; frame-src 'self'; script-src 'self'",
+      ],
+    });
+    // A policy that has them stays.
+    strict.scriptDirective.resources.push("'self'");
+    expect(await added(strict)).toEqual({
+      directives: full.directives,
+      resources: [],
+      said: [],
+    });
+  });
+
+  it.each([
+    { command: "dev", base: "/sub" },
+    { command: "dev", base: "/" },
+    { command: "preview", base: "/sub" },
+  ])(
+    "serves the directory in $command below $base with the host's headers",
+    async ({ command, base }) => {
+      const dir = await echoDirectory();
+      const sent = async (host: "netlify" | "none") => {
+        const vite: InlineConfig[] = [];
+        const { hooks } = paidia({ dir, host, frameAncestors: "https://a.example" });
+        await hooks["astro:config:setup"]({
+          config: { base },
+          updateConfig: (c: { vite?: InlineConfig }) => c.vite && vite.push(c.vite),
+          command,
+        } as never);
+        const root = await mkdtemp(join(tmpdir(), "pg-site-"));
+        await copyInto(dir, join(root, "dist"), "/paidia/", true, { host: "none" });
+        // The servers as Astro starts them: a preview without the site's plugins, and in development a
+        // handler before all others that takes the base off.
+        const development = {
+          name: "astro",
+          configureServer(server: ViteDevServer) {
+            hooks["astro:server:setup"]({ server });
+            return () => {
+              server.middlewares.stack.unshift({
+                route: "",
+                handle: (request: IncomingMessage, _: unknown, next: () => void) => {
+                  request.url = request.url?.replace(base, "/").replace("//", "/") ?? "/";
+                  next();
+                },
+              });
+            };
+          },
+        };
+        const site: InlineConfig = { configFile: false, logLevel: "silent", root, base };
+        const bind = { port: 0, host: "127.0.0.1" };
+        const server =
+          command === "preview"
+            ? await preview({ ...site, preview: { ...vite.at(-1)?.preview, ...bind } })
+            : await createServer({ ...site, plugins: [development], server: bind });
+        onTestFinished(() => server.close());
+        if ("listen" in server) await server.listen();
+        const { frames } = JSON.parse(await readFile(join(dir, "index.json"), "utf8"));
+        const at = (path: string) =>
+          fetch(
+            new URL(joinBase(base, `paidia/${path}`).slice(0, -1), server.resolvedUrls?.local[0]),
+          );
+        const frame = await at(frames.wasm);
+        return {
+          ok: frame.ok,
+          policy: frame.headers.get("content-security-policy"),
+          missing: (await at("missing")).ok,
+        };
+      };
+      expect(await sent("netlify")).toEqual({
+        ok: true,
+        policy: expect.stringContaining("frame-ancestors https://a.example"),
+        missing: false,
+      });
+      expect(await sent("none")).toEqual({ ok: true, policy: null, missing: false });
+    },
+  );
+
+  it("moves the policy of a page with a playground to the start of the head for a host with no headers", async () => {
+    const site = await mkdtemp(join(tmpdir(), "pg-site-"));
+    const policy = `<meta http-equiv="content-security-policy" content="${pagePolicy()}">`;
+    const page = (head: string, body: string) =>
+      writeFile(
+        join(site, `${body}.html`),
+        `<head>${head}</head><paidia-${body}></paidia-${body}>`,
+      );
+    await page(`<title>T</title>${policy}`, "playground");
+    await page(`<title>T</title>${policy}`, "text");
+    const latin1 = Buffer.from(
+      `<title>\u00e9</title>${policy}<paidia-output></paidia-output>`,
+      "latin1",
+    );
+    await writeFile(join(site, "latin1.html"), latin1);
+    const said: string[] = [];
+    const built = {
+      dir: await echoDirectory(),
+      host: "none",
+      runs: false,
+      verify: "warn",
+    } as const;
+    await paidia(built).hooks["astro:build:done"]({
+      dir: pathToFileURL(`${site}/`),
+      logger: { info: (m) => said.push(m), warn: (m) => said.push(m) },
+    });
+    expect(said).toContain(
+      "the policy stays where it is, since the page is not UTF-8: latin1.html",
+    );
+    expect(await readFile(join(site, "latin1.html"))).toEqual(latin1);
+    expect(said).toContain("the policy is put at the start of the head: 1 page");
+    expect(await readFile(join(site, "playground.html"), "utf8")).toContain(`<head>${policy}<ti`);
+    expect(await readFile(join(site, "text.html"), "utf8")).toContain(`${policy}</head>`);
   });
 
   it("refuses, at configuration, an inline script that is not a script's text or its sha256- hash", async () => {

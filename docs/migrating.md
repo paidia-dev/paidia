@@ -344,7 +344,7 @@ works as before.
 | `node packages/conformance/cli.ts <package-dir> [options.json]` | `paidia check <package-dir> [options.json]` | none |
 | `node packages/conformance/exercises.ts <package-dir> <dir>`, `node node_modules/@paidia/core/dist/conformance/exercises.js …` | `paidia exercises <package-dir> <dir>` (`node node_modules/@paidia/core/dist/build/cli.js exercises …` from the npm package) | none |
 | an option a command does not take exited 1 | it prints the command's usage and exits 2 | none |
-| a page with playgrounds whose policies limit no frame passed `paidia verify` and the Astro integration's check | it fails: give the page's policy `frame-src` (or `child-src`, `default-src`) without `*`, a scheme alone or a host `*`, as `frame-src 'self'` | none |
+| a page with playgrounds whose policies limit no frame passed `paidia verify` and the Astro integration's check | it fails (a page with no policy at all gets a warning, and fails with `--host none`; Astro's `security.csp` gets the sources from the integration): give the page's policy `frame-src` (or `child-src`, `default-src`) without `*`, a scheme alone or a host `*`, as `frame-src 'self'` | none |
 
 ## Files from a CDN through the page's import map (D151)
 
