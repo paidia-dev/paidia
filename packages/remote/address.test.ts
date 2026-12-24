@@ -50,9 +50,14 @@ describe("the client's address behind proxies (CIDR, not a count)", () => {
     expect(clientAddress("10.0.0.2", "10.0.0.3, 10.0.0.4", trusted)).toBe("10.0.0.2");
   });
 
-  it("refuses a range that is not one", () => {
-    expect(() => trustedList(["proxy.example"])).toThrow(/trustedProxies/);
-  });
+  it.each(["proxy.example", "10.0.0.0/", "10.0.0.0/8/9", "10.0.0.0/x", "10.0.0.0/99"])(
+    "refuses %s, which is no range",
+    (range) => {
+      expect(() => trustedList([range])).toThrow(
+        `trustedProxies: ${JSON.stringify(range)} is not an address`,
+      );
+    },
+  );
 });
 
 describe("the rate key", () => {
