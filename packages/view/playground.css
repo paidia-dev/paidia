@@ -141,6 +141,14 @@
     --pgd-font-size-ui: var(--pgt-font-size-ui, 0.875em);
     --pgd-font-size-code: var(--pgt-font-size-code, 0.875em);
     --pgd-line-height: var(--pgt-line-height, 1.5);
+    --pgd-output-max-height: var(
+      --pgt-output-max-height,
+      calc(
+        24 *
+        var(--pg-line-height, var(--pgd-line-height, 1.5)) *
+        var(--pg-font-size-code, var(--pgd-font-size-code, 0.875em))
+      )
+    );
     --pgd-editor-bg: var(--pgt-editor-bg, var(--pg-code-bg, var(--pgd-code-bg)));
     --pgd-editor-border: var(--pgt-editor-border, none);
     --pgd-editor-radius: var(--pgt-editor-radius, 0);
@@ -989,8 +997,24 @@
 
   /* The output: code font, comfortable padding, on the same left edge as the code. */
   .pg-output {
+    /* Its padding below: what stands at the lower edge of a pane that scrolls lies over it (`items/view-tags.css`). */
+    --_pane-end: var(--pg-space-3, var(--pgd-space-3));
     padding: var(--pg-space-3, var(--pgd-space-3)) var(--pg-pad, var(--pgd-pad));
     min-height: var(--pg-space-6, var(--pgd-space-6));
+  }
+  /* A long output scrolls in itself (D224); what stands in it by its own place scrolls with it. */
+  .pg-output,
+  .pg-sections {
+    position: relative;
+    max-height: var(--pg-output-max-height, var(--pgd-output-max-height));
+    overflow: auto;
+  }
+  /* A live canvas is watched whole, and has a greatest size of its own (D203). */
+  :is(.pg-output, .pg-sections):has(.pg-item-canvas) {
+    max-height: none;
+  }
+  :is(.pg-output, .pg-sections):focus-visible {
+    outline-offset: -2px;
   }
   /* With a toolbar of its own, the empty pane keeps its height below it: "Press Run" moves nothing (D106). */
   .pg-output:has(> .pg-pane-toolbar) {
@@ -1011,6 +1035,7 @@
     );
   }
   .pg-output.pg-bare {
+    --_pane-end: 0px;
     padding: 0;
     min-height: 0;
   }
@@ -1245,8 +1270,10 @@
     .pg .pg-tabs {
       border-bottom: 0;
     }
-    .pg .pg-output {
+    .pg :is(.pg-output, .pg-sections) {
       min-height: 0;
+      max-height: none;
+      overflow: visible;
     }
     .pg .pg-output:has(> .pg-placeholder) {
       display: none;

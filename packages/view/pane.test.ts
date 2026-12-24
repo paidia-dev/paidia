@@ -33,6 +33,7 @@ class FakeNode {
   readonly #listeners = new Map<string, () => void>();
   textContent = "";
   hidden = false;
+  readonly children: FakeNode[] = [];
   get firstChild(): FakeNode | null {
     return this.childNodes[0] ?? null;
   }
@@ -74,6 +75,13 @@ beforeEach(() => {
     addEventListener: () => {},
   });
   vi.stubGlobal("addEventListener", () => {});
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
 });
 afterEach(() => {
   vi.unstubAllGlobals();

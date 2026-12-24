@@ -170,11 +170,12 @@ export const statusSlice = (s: PlaygroundSnapshot) => ({
 
 /**
  * The pane of these outputs: their snapshots and steps, the state (stale, the remote's question),
- * what this browser lacks, where the code starts, and the marks the items show.
+ * the line a program asks for, what this browser lacks, where the code starts, and the marks the items show.
  */
 export const paneSlice = (outputs: readonly string[]) => (s: PlaygroundSnapshot) => ({
   outputs: outputs.map((id) => s.outputs[id]),
   state: s.state,
+  asking: s.asking,
   language: s.language,
   provenance: s.provenance,
   degraded: s.degraded,

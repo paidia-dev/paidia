@@ -82,6 +82,14 @@
     --pgd-font-size-ui: var(--pgt-font-size-ui, 0.875em);
     --pgd-font-size-code: var(--pgt-font-size-code, 0.875em);
     --pgd-line-height: var(--pgt-line-height, 1.5);
+    --pgd-output-max-height: var(
+      --pgt-output-max-height,
+      calc(
+        24 *
+        var(--pg-line-height, var(--pgd-line-height, 1.5)) *
+        var(--pg-font-size-code, var(--pgd-font-size-code, 0.875em))
+      )
+    );
     --pgd-editor-bg: var(--pgt-editor-bg, var(--pg-code-bg, var(--pgd-code-bg)));
     --pgd-editor-padding-block: var(
       --pgt-editor-padding-block,
@@ -538,6 +546,13 @@
     padding: var(--_s3) var(--_px);
     border-top: var(--_line);
     min-height: calc(var(--_ctl) + var(--pg-space-6, var(--pgd-space-6)));
+  }
+  /* As high as the pane gets, which scrolls (D224). Without a script nothing takes its place, and all of it shows. */
+  @media screen and (scripting: enabled) {
+    paidia-playground:not(:state(mounted)) > .pg-static-output {
+      max-height: calc(var(--_ctl) + var(--pg-output-max-height, var(--pgd-output-max-height)));
+      overflow: auto;
+    }
   }
   /* A mounted playground shows one output's pane: the first copy; the others stay in the page. */
   paidia-playground:not(:state(mounted)) > .pg-static-output ~ .pg-static-output {

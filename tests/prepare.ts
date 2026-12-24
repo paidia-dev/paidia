@@ -733,6 +733,27 @@ await writeFile(
       },
     ),
     '<p id="after-filled">after the precomputed one</p>',
+    // Longer than the pane gets (D224).
+    renderStatic(
+      {
+        language: "echo",
+        code: 'echo "long"',
+        outputs: [
+          {
+            snapshot: 1,
+            output: "run",
+            language: "echo",
+            status: "ok",
+            items: [
+              { kind: "text/plain", data: Array.from({ length: 60 }, (_, i) => `${i}`).join("\n") },
+            ],
+          },
+        ],
+        attributes: { id: "long" },
+      },
+      { base: "/" },
+    ),
+    '<p id="after-long">after the long one</p>',
     // Of a package that shows a group first: the group's copy, its sections (D174).
     await runPage(
       renderStatic(
@@ -890,6 +911,8 @@ const outputRun = (items: unknown[]) => ({
   status: "ok",
   items,
 });
+// The outputs of one are as high with scripts as they are without (D224): their heights are compared.
+await writeFile(join(out, "static-height.css"), "#items { --pg-output-max-height: none }\n");
 await writeFile(
   join(out, "static-height.html"),
   [
@@ -898,6 +921,7 @@ await writeFile(
     '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
     "<title>Playgrounds static height test</title>",
     "<style>body { margin: 0 }</style>",
+    '<link rel="stylesheet" href="/static-height.css">',
     '<link rel="stylesheet" href="/element/static.css">',
     '<script type="module" src="/element/define.js"></script></head>',
     "<body><main>",

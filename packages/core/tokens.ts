@@ -275,6 +275,11 @@ export const TOKENS: Token[] = [
   { name: "font-size-ui", light: "0.875em", doc: "Size of the toolbar, tabs and status." },
   { name: "font-size-code", light: "0.875em", doc: "Size of code and output text." },
   { name: "line-height", light: "1.5", doc: "Line height of code and output text." },
+  {
+    name: "output-max-height",
+    light: `calc(24 * ${use("line-height", "1.5")} * ${use("font-size-code", "0.875em")})`,
+    doc: "Greatest height of an output on screen, without the space around it: 24 lines of its text. A longer one scrolls in itself; `none` lets it grow.",
+  },
   // The editor.
   { name: "editor-bg", light: ink(4), from: "code-bg", doc: "The editor's background." },
   { name: "editor-border", light: "none", doc: "The editor's border (a `border` shorthand)." },

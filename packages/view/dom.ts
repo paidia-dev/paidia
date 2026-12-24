@@ -359,6 +359,36 @@ export function groundAt(element: Element): string | undefined {
   return undefined;
 }
 
+/**
+ * Makes `node` a stop of the Tab key while it scrolls by itself, and only then. `look()` says that it has
+ * other children; `stop()` ends it. `resized` is called as it or a child has another size.
+ */
+export function stopWhileScrolling(
+  node: HTMLElement,
+  resized?: () => void,
+): { look(): void; stop(): void } {
+  const watched = new WeakSet<Element>();
+  const observer = new ResizeObserver(() => {
+    const { scrollHeight, clientHeight } = node;
+    const scrolls = scrollHeight > clientHeight && getComputedStyle(node).overflowY !== "visible";
+    // Not from under the reader: what has the focus keeps it.
+    set(node, "tabindex", scrolls || node.matches(":focus") ? 0 : undefined);
+    resized?.();
+  });
+  observer.observe(node);
+  return {
+    // At its greatest height it keeps its size as its children grow.
+    look() {
+      for (const child of node.children)
+        if (!watched.has(child)) {
+          watched.add(child);
+          observer.observe(child);
+        }
+    },
+    stop: () => observer.disconnect(),
+  };
+}
+
 /** Whether `node` is drawn inside `root`. */
 export function inside(root: Element, node: Element): boolean {
   for (let at: Element | null = node; at; at = drawnIn(at)) if (at === root) return true;

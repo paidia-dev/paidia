@@ -34,6 +34,7 @@ import {
   type Pane,
   paneLine,
   type PaneOptions,
+  paneScroll,
   type Said,
   startRegions,
   timeLine,
@@ -261,7 +262,13 @@ function sectioned(options: ArrangedOptions, shown: readonly Shown[]): Pane {
       title.hidden = nothing;
     });
     time.draw(root);
+    scrolling.look();
   }
+  const scrolling = paneScroll(
+    root,
+    pg,
+    shown.map((one) => one.output),
+  );
   // The page's copy of a section or of the whole came or went.
   root.addEventListener("slotchange", draw);
   draw();
@@ -277,6 +284,7 @@ function sectioned(options: ArrangedOptions, shown: readonly Shown[]): Pane {
     },
     destroy() {
       root.removeEventListener("slotchange", draw);
+      scrolling.stop();
       for (const { its } of sections) its.destroy();
       regions.destroy();
     },

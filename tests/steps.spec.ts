@@ -220,6 +220,86 @@ test("the step controls and keys move the checked code on basic; the bar moves n
   });
 });
 
+test("a term's detail is in sight in goals longer than their pane, and not over the term the keyboard is on (D224)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const code = Array.from({ length: 30 }, (_, i) => `intro v${i}.`).join("\n");
+  await page.setViewportSize({ width: 1000, height: 1600 });
+  await open(
+    page,
+    `<paidia-playground id="s" language="steps" base="/"><pre><code>${code}</code></pre></paidia-playground>`,
+  );
+  const s = page.locator("#s");
+  await s.locator(".cm-content").click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Alt+Enter");
+  await expect(s.locator(".pg-item-goals")).toContainText("v29 : nat");
+  const tags = s.locator(".pg-item-goals .pg-tag");
+  const detail = s.locator(".pg-item-goals + .pg-tag-detail");
+  await tags.first().click();
+  await expect(detail).toContainText("natural numbers");
+  await expect(detail).toBeInViewport({ ratio: 0.9 });
+  await page.keyboard.press("Escape");
+  /** The last term in sight, at the pane's lower edge. */
+  const atEdge = () =>
+    tags.evaluateAll((all) => {
+      const pane = all[0]?.closest(".pg-output")?.getBoundingClientRect().bottom ?? 0;
+      return all.findLastIndex((tag) => tag.getBoundingClientRect().bottom < pane - 2);
+    });
+  /** How far the term's lower edge is below the detail's upper edge, in px. */
+  const under = async (term: Locator) => {
+    const [its, over] = [await term.boundingBox(), await detail.boundingBox()];
+    return (its?.y ?? 0) + (its?.height ?? 0) - (over?.y ?? 0);
+  };
+  const last = await atEdge();
+  for (let i = 0; i < last; i++) await page.keyboard.press("ArrowDown");
+  await expect(tags.nth(last)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(detail).toContainText("natural numbers");
+  expect(await under(tags.nth(last))).toBeLessThanOrEqual(1);
+  await page.keyboard.press("Escape");
+  // The pointer cannot be given way to: the detail lies over its term. Escape closes it until the
+  // pointer moves (WCAG 1.4.13); from the editor it also leaves stepping, and the goals are drawn again.
+  await s.locator(".cm-content").focus();
+  const pointed = tags.nth(await atEdge());
+  await pointed.hover();
+  await expect(detail).toContainText("natural numbers");
+  expect(await under(pointed)).toBeGreaterThan(0);
+  await page.keyboard.press("Escape");
+  await expect(detail).toBeEmpty();
+  // Longer than the rest that opens a detail.
+  await page.waitForTimeout(1000);
+  await expect(detail).toBeEmpty();
+  await tags.first().hover();
+  await expect(detail).toContainText("natural numbers");
+
+  // After a press the pointer rests where it pressed, and the pane scrolls under it with each key past
+  // its edge: what is shown is the detail of the term the keyboard is on, and one term is marked.
+  await tags.nth(8).click();
+  const shown = () =>
+    tags.evaluateAll((all) => [
+      all.findIndex((tag) => tag.matches(":focus")),
+      ...all.flatMap((tag, i) => (tag.getAttribute("aria-expanded") === "true" ? [i] : [])),
+    ]);
+  await expect.poll(shown).toEqual([8, 8]);
+  for (let i = 9; i <= 28; i++) {
+    await page.keyboard.press("ArrowDown");
+    // The rest that opens a detail, and what a browser says of the pointer after a scroll.
+    if (i > 25) await page.waitForTimeout(600);
+  }
+  expect(await shown()).toEqual([28, 28]);
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(600);
+  expect(await shown()).toEqual([28, 28]);
+  // The pointer asks again once it moves.
+  const middle = await tags.evaluateAll((all) => {
+    const pane = ((all[0] as Element).closest(".pg-output") as Element).getBoundingClientRect();
+    return all.findIndex((tag) => tag.getBoundingClientRect().top > pane.y + pane.height / 2);
+  });
+  await tags.nth(middle).hover();
+  await expect.poll(shown).toEqual([28, middle]);
+});
+
 test("on plain the controls' keys step and the lines part draws the checked lines", {
   tag: "@cross-browser",
 }, async ({ page }) => {

@@ -294,7 +294,7 @@ const itemParts = (): Member[] => [
   m(
     "tag-detail",
     "",
-    "What the language says about the tag pointed at, below the item; Escape closes it. It may hold Go to definition (`action`).",
+    "What the language says about the tag pointed at, below the item or, in an output that ends before that, at its lower edge; Escape closes it. It may hold Go to definition (`action`).",
   ),
   m("item-compare", "", "The line diff of a pane that compares two outputs (`compare`)."),
   m(

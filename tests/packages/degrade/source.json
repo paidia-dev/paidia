@@ -23,7 +23,7 @@
       ]
     }
   ],
-  "outputs": [{ "id": "run", "title": "Output", "triggers": ["run"], "takes": ["stdin"], "kinds": ["text/x-ansi"] }],
+  "outputs": [{ "id": "run", "title": "Output", "triggers": ["run"], "takes": ["stdin"], "kinds": ["text/x-ansi", "image/svg+xml"] }],
   "examples": [],
   "license": "MIT OR Apache-2.0"
 }

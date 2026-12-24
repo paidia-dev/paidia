@@ -18,6 +18,10 @@
  * views those items need have loaded: nothing moves. An output that ran in the page shows its copy
  * no more (D168).
  *
+ * A pane has a greatest height (`--pg-output-max-height`, D224): a longer output scrolls in it, and it is
+ * a stop of the Tab key while it does. As a program asks for a line, the end of what it put out last is in
+ * view (`paneScroll`).
+ *
  * Where the site asks (`configure({ showRunTime: true })`, D191), the last line of a pane says how
  * long the run took.
  *
@@ -29,10 +33,11 @@
 import { failureText, playgroundStatus, runningStatus } from "../core/controls/index.ts";
 import type { Translator } from "../core/i18n.ts";
 import type { PlaygroundModel } from "../core/facade.ts";
+import type { Asking } from "../core/model/types.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
 import { settings } from "../kernel/index.ts";
 import type { Item } from "../protocol/index.ts";
-import { h, keyedList, set, setText } from "./dom.ts";
+import { h, keyedList, set, setText, stopWhileScrolling } from "./dom.ts";
 import { createItemEntry, type ItemEnv } from "./item.ts";
 import { type Linker, linkerFor } from "./linker.ts";
 import { type AskPlace, createRegions, regionContext } from "./regions.ts";
@@ -143,6 +148,54 @@ export function timeLine(
   };
 }
 
+/**
+ * How a pane of `outputs` scrolls (D224): it is a stop of the Tab key while it does, and as a program asks
+ * for a line, the end of what it put out last is in view, above the field: words, a table or a picture. It
+ * stays so as the run puts out more, unless the reader has scrolled up since. `look()` goes with each drawing.
+ */
+export function paneScroll(
+  root: HTMLElement,
+  pg: PlaygroundModel,
+  outputs: readonly string[],
+): { look(): void; stop(): void } {
+  let asked: Asking | undefined;
+  /** When the run that asked began. */
+  let begun: number | undefined;
+  /** Where the end was last brought into view; `undefined`: nothing is followed. */
+  let at: number | undefined;
+  const toEnd = ({ output }: Asking) => {
+    // The last item that is drawn (`item.ts`): one that waits for the page's copy to go has no box.
+    const last = [
+      ...root.querySelectorAll<HTMLElement>(`[data-output="${CSS.escape(output)}"] .pg-item-frame`),
+    ].findLast((item) => item.getClientRects().length > 0);
+    const around = last?.closest(".pg-output");
+    root.scrollTop +=
+      last && around
+        ? last.getBoundingClientRect().bottom +
+          Number.parseFloat(getComputedStyle(around).paddingBottom) -
+          root.getBoundingClientRect().bottom
+        : root.scrollHeight;
+    at = root.scrollTop;
+  };
+  const stops = stopWhileScrolling(root, () => {
+    if (asked && at !== undefined && root.scrollTop >= at - 1) toEnd(asked);
+  });
+  return {
+    look() {
+      stops.look();
+      const since = asked && pg.progressOf(asked.output).since;
+      // Another run: what it prints is read from its start.
+      if (since !== undefined && since !== begun) at = undefined;
+      const { asking } = pg.snapshot;
+      if (!asking || asking === asked || !outputs.includes(asking.output)) return;
+      asked = asking;
+      begun = pg.progressOf(asking.output).since;
+      toEnd(asking);
+    },
+    stop: stops.stop,
+  };
+}
+
 /** Whether an item under `root` waits for its view (`item.ts`). */
 export const viewsWait = (root: HTMLElement): boolean => !!root.querySelector("[data-pg-waits]");
 
@@ -245,6 +298,7 @@ export function createPane(options: PaneOptions): Pane {
   );
   root.append(slot, itemsStart, itemsEnd);
   const time = options.timed === false ? undefined : timeLine(options, [output]);
+  const scrolling = paneScroll(root, pg, [output]);
 
   // The regions of the pane's start, before everything else in it.
   const regions = startRegions(root, options);
@@ -369,6 +423,7 @@ export function createPane(options: PaneOptions): Pane {
     items.set(its);
     showItems();
     time?.draw(root);
+    scrolling.look();
   }
 
   update();
@@ -382,6 +437,7 @@ export function createPane(options: PaneOptions): Pane {
     destroy() {
       destroyed = true;
       clearInterval(clock);
+      scrolling.stop();
       release();
       items.destroy();
       regions.destroy();

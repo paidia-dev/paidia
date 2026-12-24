@@ -533,16 +533,32 @@ test("a long text is found, printed and copied whole", {
   await expect.poll(() => pre.evaluate((e) => e.textContent)).toBe(text);
   expect(await pre.locator(".pg-block").count()).toBeGreaterThan(1);
 
-  // WebKit's `find()` looks into no shadow tree, whatever is in it. Firefox scrolls a moment later.
+  // It scrolls in the pane, which is no higher than 24 lines, and with the keyboard (D224).
+  const pane = page.locator("paidia-output .pg-output");
+  const scrolled = () => pane.evaluate((e) => e.scrollTop);
+  const lines = () => pane.evaluate((e) => e.clientHeight / 21);
+  expect(await lines()).toBeLessThan(26);
+  await expect(pane).toHaveAttribute("tabindex", "0");
+  await pane.focus();
+  await page.keyboard.press("End");
+  // A browser may scroll there step by step: only at the end is it over.
+  const left = () => pane.evaluate((e) => e.scrollHeight - e.clientHeight - e.scrollTop);
+  await expect.poll(left).toBeLessThan(2);
+  await pane.evaluate((e) => e.scrollTo(0, 0));
+
+  // WebKit's `find()` looks into no shadow tree, whatever is in it. Chromium's scrolls the page and no box
+  // in it, whatever the box is. Firefox scrolls a moment later.
   if (browserName !== "webkit") {
     const find = "x 8765";
     expect(await page.evaluate((text) => (window as unknown as Finds).find(text), find)).toBe(true);
-    await expect.poll(() => page.evaluate(() => scrollY > innerHeight)).toBe(true);
+    if (browserName === "firefox") await expect.poll(scrolled).toBeGreaterThan(1000);
   }
 
   // Every line has a box, also far from the window.
   for (const media of ["print", "screen"] as const) {
     await page.emulateMedia({ media });
+    // On paper all of it stands.
+    if (media === "print") expect(await lines()).toBeGreaterThan(8000);
     // biome-ignore lint/performance/useDomNodeTextContent: this one leaves out what has no box
     expect((await pre.innerText()).match(/.+/g)).toEqual(text.match(/.+/g));
   }
@@ -554,6 +570,18 @@ test("a long text is found, printed and copied whole", {
   // Firefox copies the last line break too, Chromium and WebKit do not.
   const pasted = async () => (await page.locator("textarea").inputValue()).trimEnd();
   await expect.poll(pasted).toBe(text.trimEnd());
+
+  // A site lifts the limit, and a short output is no stop of the keyboard.
+  const view = page.locator("paidia-output");
+  await view.evaluate((e: HTMLElement) => e.style.setProperty("--pg-output-max-height", "none"));
+  await expect.poll(lines).toBeGreaterThan(8000);
+  await expect(pane).not.toHaveAttribute("tabindex");
+  await view.evaluate((e: HTMLElement & { items?: unknown[] }) => {
+    e.removeAttribute("style");
+    e.items = [{ kind: "text/plain", data: "short" }];
+  });
+  await expect(pane).toHaveText("short");
+  await expect(pane).not.toHaveAttribute("tabindex");
 
   await test.step("the error stream is said and not copied (WCAG 1.3.1, 1.4.1)", async () => {
     await page.evaluate(() => {

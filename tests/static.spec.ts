@@ -426,7 +426,7 @@ test.describe("with scripts off, an output a build wrote", () => {
 test("an output a build wrote stays visible when the element mounts, and nothing moves (D86)", {
   tag: "@cross-browser",
 }, async ({ page, browserName }) => {
-  await watchPositions(page, ["after-built", "after-filled", "after-grouped"]);
+  await watchPositions(page, ["after-built", "after-filled", "after-long", "after-grouped"]);
   await openPage(page, `${FULL}/static-outputs.html`);
   const element = page.locator("#built");
   // With scripts still to load, the copy is on the page after the code, marks included.
@@ -445,6 +445,7 @@ test("an output a build wrote stays visible when the element mounts, and nothing
   // The output `paidia pages` fills has the same copy, so its box is the mounted one.
   await expect(page.locator("#filled .pg-output")).toContainText("filled ahead");
   expect(seen["after-filled"], JSON.stringify(seen["after-filled"])).toHaveLength(1);
+  expect(seen["after-long"], JSON.stringify(seen["after-long"])).toHaveLength(1);
   // Of a group (D174) the copy is its sections, and so is the pane.
   const grouped = page.locator("#grouped");
   expect(await grouped.locator(":scope > .pg-static-output").count()).toBe(1);

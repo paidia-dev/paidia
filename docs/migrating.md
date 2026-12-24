@@ -34,6 +34,12 @@
 | `ExampleItem.label`, always there | `undefined` where the page named none: the menu calls it "Example 2" in the reader's language | none |
 | `<template data-after>` or `data-file` without `notes` was left out in silence | left out still, and said once in the console | none |
 
+## An output has a greatest height (D224)
+
+| Before | Now | `sed` |
+|---|---|---|
+| an output is as high as what it holds | at most 24 lines, then it scrolls in itself; `paidia-playground, paidia-output { --pg-output-max-height: none }` keeps it as before | none |
+
 ## A theme preset for a part of a page (D83)
 
 | Before | Now | `sed` |

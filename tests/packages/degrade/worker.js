@@ -3,11 +3,13 @@
 // feature `input`, it asks the reader for a line, over and over, with `playground/input`, until the
 // end of input, and says what it heard; elsewhere it prints the document and its stdin, as the
 // fallback does. The prompt is the document's first line; a second line `wait <ms>` makes it wait
-// that long before it asks again. Written without this repo's libraries.
+// that long before it asks again. After the line `draw` it draws a picture below what it heard.
+// Written without this repo's libraries.
 var documents = {};
 var asked = {};
 var next = 1;
 var named = [];
+var PICTURE = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="teal"/></svg>';
 function send(message) {
   postMessage(JSON.stringify(message));
 }
@@ -81,7 +83,9 @@ addEventListener("message", function (event) {
             return finish();
           }
           heard.push("heard: " + line);
-          send({ jsonrpc: "2.0", method: "playground/items", params: { request: m.id, items: [{ kind: "text/x-ansi", data: { stream: "stdout", text: "heard: " + line + "\n" } }] } });
+          var said = [{ kind: "text/x-ansi", data: { stream: "stdout", text: "heard: " + line + "\n" } }];
+          if (line === "draw") said.push({ kind: "image/svg+xml", data: PICTURE });
+          send({ jsonrpc: "2.0", method: "playground/items", params: { request: m.id, items: said } });
           setTimeout(again, wait);
         },
         function () {

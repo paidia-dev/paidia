@@ -11,7 +11,12 @@
  *   HTML sink (D122), in a live region that stays in the page, empty while nothing is shown.
  * - The tags of an item are one tab stop in a labelled group: the arrow keys move between them,
  *   Home and End go to the first and the last (WAI-ARIA's roving tab index). Escape closes the
- *   detail wherever the focus is (WCAG 1.4.13).
+ *   detail wherever the focus is (WCAG 1.4.13), until the pointer moves or a key asks again.
+ * - A term that comes under a pointer that rests, as the pane scrolls or a detail closes, opens nothing
+ *   until the pointer moves: what a key asked for stays.
+ * - The detail stands below the item, and where the pane ends before that, at the pane's lower edge: what a
+ *   press opens is seen. There it lies over the item's last lines in sight; the pane gives way to the term the
+ *   keyboard is on, and the pointer's term may lie under it. A long one scrolls in itself.
  * - When the worker names where the tag is defined, the detail offers "Go to definition": the
  *   place is linked in the editor and scrolled into view.
  * - Without the `steps` feature, an output or an item id, the text is drawn without its tags.
@@ -19,7 +24,7 @@
 import { htmlSink } from "../../kernel/index.ts";
 import { addDefaultSheet } from "../../core/styles.ts";
 import type { Item, Tag } from "../../protocol/index.ts";
-import { buttonNames, h, isOver } from "../dom.ts";
+import { buttonNames, h, isOver, stopWhileScrolling } from "../dom.ts";
 import type { ItemCtx, ItemViewFactory } from "./types.ts";
 import css from "./view-tags.css?raw";
 
@@ -28,6 +33,16 @@ let nextId = 0;
 
 /** How long the pointer or the focus rests on a tag before its detail is asked for, in ms. */
 export const DETAIL_DELAY = 300;
+
+/** Where the pointer last was over an item with tags, or as it left one. A page has one pointer. */
+let pointer: readonly [x: number, y: number] | undefined;
+
+/** Whether the pointer has moved since: a browser sends its events too as the page moves under it. */
+function moves({ clientX, clientY }: MouseEvent): boolean {
+  const moved = pointer?.[0] !== clientX || pointer[1] !== clientY;
+  pointer = [clientX, clientY];
+  return moved;
+}
 
 /** Whether the item's tags can be pointed at: the detail has somewhere to come from. */
 export const taggable = (ctx: ItemCtx, item: Item): boolean =>
@@ -125,10 +140,13 @@ export function tagger(
     id: `pg-tag-detail-${++nextId}`,
   });
   area.after(detail);
+  const scrolling = stopWhileScrolling(detail);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let asking: AbortController | undefined;
   /** The tag whose detail is shown or asked for. */
   let on: HTMLElement | undefined;
+  /** The tag that came under the pointer while it rested. */
+  let came: HTMLElement | undefined;
 
   const tagsIn = () => [...area.querySelectorAll<HTMLElement>(".pg-tag")];
   const tagOf = (target: EventTarget | null): HTMLElement | undefined => {
@@ -193,7 +211,12 @@ export function tagger(
           )
         : null;
     detail.replaceChildren(body, ...(go ? [go] : []));
+    scrolling.look();
     span.setAttribute("aria-expanded", "true");
+    // In a long pane it lies over the pane's end (`view-tags.css`): not over the term the keyboard is on.
+    const under = span.getBoundingClientRect().bottom - detail.getBoundingClientRect().top;
+    const pane = host.closest(".pg-sections") ?? host.closest(".pg-output");
+    if (pane && under > 0 && span.matches(":focus-visible")) pane.scrollTop += under;
     document.addEventListener("keydown", dismiss);
   };
 
@@ -213,13 +236,20 @@ export function tagger(
     }, wait);
   };
 
-  const over = (event: Event) => {
+  const over = (event: MouseEvent) => {
     const span = tagOf(event.target);
-    if (span) show(span, DETAIL_DELAY);
+    came = moves(event) ? undefined : span;
+    if (span && !came) show(span, DETAIL_DELAY);
   };
-  /** A press: the detail at once. */
+  const moved = (event: MouseEvent) => {
+    if (!moves(event) || !came) return;
+    const span = came;
+    came = undefined;
+    if (span === tagOf(event.target)) show(span, DETAIL_DELAY);
+  };
+  /** A press: the detail at once, also of the tag whose detail is shown. */
   const press = (span: HTMLElement) => {
-    on = undefined;
+    hide();
     show(span, 0);
   };
   const clicked = (event: MouseEvent) => {
@@ -230,6 +260,10 @@ export function tagger(
     const to = event.relatedTarget;
     if (to instanceof Node && host.contains(to)) return;
     hide();
+  };
+  const left = (event: MouseEvent) => {
+    // The item went from under a pointer that rests: the detail of the tag the keyboard is on stays.
+    if (moves(event) || !on?.matches(":focus")) away(event);
   };
   /** Makes `span` the one tag in the tab order. */
   const stop = (span: HTMLElement) => {
@@ -272,7 +306,8 @@ export function tagger(
   area.addEventListener("click", clicked);
   area.addEventListener("focusin", focused);
   area.addEventListener("keydown", keys);
-  host.addEventListener("mouseleave", away);
+  host.addEventListener("mousemove", moved);
+  host.addEventListener("mouseleave", left);
   host.addEventListener("focusout", away);
 
   /** The language the group was named in. */
@@ -306,12 +341,14 @@ export function tagger(
     },
     destroy() {
       hide();
+      scrolling.stop();
       detail.remove();
       area.removeEventListener("mouseover", over);
       area.removeEventListener("click", clicked);
       area.removeEventListener("focusin", focused);
       area.removeEventListener("keydown", keys);
-      host.removeEventListener("mouseleave", away);
+      host.removeEventListener("mousemove", moved);
+      host.removeEventListener("mouseleave", left);
       host.removeEventListener("focusout", away);
     },
   };

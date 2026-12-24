@@ -840,8 +840,6 @@ export function mountPlayground(
       ...below,
       ...regions.hosts("below-output"),
     ].filter((n): n is Node => n !== undefined);
-    // It scrolls by itself while the playground fills the window: reached with the keyboard.
-    if (pane) set(pane.view.root, "tabindex", leave ? 0 : undefined);
     for (const node of [...root.childNodes]) if (!nodes.includes(node)) node.remove();
     nodes.forEach((node, index) => {
       const at = root.childNodes[index];

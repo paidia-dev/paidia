@@ -21,6 +21,20 @@
       var(--pg-border, var(--pgd-border));
     border-radius: var(--pg-radius-small, var(--pgd-radius-small));
   }
+  /*
+   * Below the item, and in a pane that ends before that (D224) at its lower edge, over the item's text.
+   * A browser keeps it out of the pane's padding, where the text below would show: it goes down over that.
+   */
+  @media screen {
+    .pg-tag-detail {
+      position: sticky;
+      inset-block-end: calc(-1 * var(--_pane-end, 0px));
+      max-height: calc(var(--pg-output-max-height, var(--pgd-output-max-height)) / 2);
+      overflow: auto;
+      color: var(--pg-tooltip-fg, var(--pgd-tooltip-fg));
+      background: var(--pg-tooltip-bg, var(--pgd-tooltip-bg));
+    }
+  }
   /* The live region stays in the page, and takes no room while it says nothing. */
   .pg-tag-detail:empty {
     margin: 0;

@@ -15,6 +15,12 @@
     display: block;
     height: calc(var(--pg-space-6, var(--pgd-space-6)) + 2 * var(--pg-space-3, var(--pgd-space-3)));
   }
+  /* The sections scroll as one pane (D224), which has no padding. */
+  .pg-section > .pg-output {
+    --_pane-end: 0px;
+    max-height: none;
+    overflow: visible;
+  }
   /* What the sections say together, above them. */
   .pg-sections-head > :not(.pg-sr) {
     padding: var(--pg-space-3, var(--pgd-space-3)) var(--pg-pad, var(--pgd-pad));

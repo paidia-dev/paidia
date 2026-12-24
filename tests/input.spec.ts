@@ -558,9 +558,28 @@ test("a program that asks gets the reader's lines and the end of input; Stop end
     await expect(field).toBeFocused();
   });
 
+  /** How far the end of the output is below the lower edge of its pane, in px. */
+  const below = () =>
+    own.locator(".pg-output").evaluate((e) => e.scrollHeight - e.clientHeight - e.scrollTop);
+
+  await test.step("in a pane that scrolls, the end of what the program put out last, words or a picture, is in view above the line (D224)", async () => {
+    await own.evaluate((e: HTMLElement) => e.style.setProperty("--pg-output-max-height", "2em"));
+    for (const answer of ["one", "two", "draw"]) {
+      await page.keyboard.type(answer);
+      await page.keyboard.press("Enter");
+      await expect(own.locator(".pg-output")).toContainText(`heard: ${answer}`);
+      // After "draw" the program draws a picture below its words.
+      if (answer === "draw")
+        await expect(own.locator("img.pg-item-svg")).toHaveCSS("height", "300px");
+      await expect.poll(below).toBeLessThan(2);
+    }
+    expect(await own.locator(".pg-output").evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
+  });
+
   await test.step("Ctrl+D sends the end of input, and the run ends", async () => {
     await page.keyboard.press("Control+d");
     await expect(own.locator(".pg-output")).toContainText("end of input");
+    await expect.poll(below).toBeLessThan(2);
     await expect(ask).toHaveCount(0);
     expect(await asking("p")).toBe(false);
   });
@@ -631,8 +650,15 @@ test("a program that asks gets the reader's lines and the end of input; Stop end
     await expect(page.locator("#elsewhere")).toBeFocused();
     await expect(page.locator("#elsewhere")).toHaveValue("mine-still");
     await expect(field).toHaveValue("");
+    // The reader reads further up: what the program goes on to say does not take them from there.
+    await expect.poll(below).toBeLessThan(2);
+    const pane = own.locator(".pg-output");
+    expect(await pane.evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
+    await pane.evaluate((e) => e.scrollTo(0, 0));
     await ask.getByRole("button", { name: "End of input" }).click();
-    await expect(own.locator(".pg-output")).toContainText("end of input");
+    await expect(pane).toContainText("end of input");
+    await expect(ask).toHaveCount(0);
+    expect(await pane.evaluate((e) => e.scrollTop)).toBe(0);
     await page.evaluate(() => {
       (document.querySelector("#p") as unknown as { value: string }).value = "Name?";
     });

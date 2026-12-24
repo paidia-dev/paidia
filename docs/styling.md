@@ -133,6 +133,7 @@ information all change; set `--pg-accent` and only the accent does.
 | `--pg-font-size-ui` | `0.875em` |  | Size of the toolbar, tabs and status. |
 | `--pg-font-size-code` | `0.875em` |  | Size of code and output text. |
 | `--pg-line-height` | `1.5` |  | Line height of code and output text. |
+| `--pg-output-max-height` | `calc(24 * var(--pg-line-height, var(--pgd-line-height, 1.5)) * var(--pg-font-size-code, var(--pgd-font-size-code, 0.875em)))` |  | Greatest height of an output on screen, without the space around it: 24 lines of its text. A longer one scrolls in itself; `none` lets it grow. |
 | `--pg-editor-bg` | `--pg-code-bg` |  | The editor's background. |
 | `--pg-editor-border` | `none` |  | The editor's border (a `border` shorthand). |
 | `--pg-editor-radius` | `0` |  | The editor's corner radius. |
@@ -547,7 +548,9 @@ language, so the code stays where it is when Stop comes: where the words have to
 language's name is cut, and goes from the screen with no room for four letters of it; then Run and
 Check drop their size, and last the buttons' labels are cut (a button's name and tooltip keep the
 whole). A toolbar you set, or add controls to in the slot `toolbar`, wraps instead,
-as the tabs do. Long code and wide outputs scroll inside their own box, never the page,
+as the tabs do. Long code and wide outputs scroll inside their own box, never the page. An output is at
+most 24 lines high and then scrolls in itself: `--pg-output-max-height` sets another limit, and `none`
+lifts it. On paper all of it shows, and in the full window as much as the window has room for. Also,
 controls are at least 44px high with a coarse pointer, and code is at least 16px there. The default look has
 no rule that depends on the viewport's width: its media queries are `(pointer: coarse)`, reduced
 motion, forced colours and print, and its one container query for a size is the toolbar's own. A
@@ -909,7 +912,7 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `refresh` | `Refresh` | Button that computes an output again. |
 | `pressRun` | `Press Run.` | Shown in an output that Run has not filled yet. |
 | `pressCheck` | `Press Check.` | Shown in the place of an exercise's test results while Check has not run them yet: it names the button of `check`. |
-| `nothingToShow` | `Nothing to show.` | Shown in the place of a part of a program's result, such as its figures or its error messages, when a run gave none. It is no failure. |
+| `nothingToShow` | `Nothing to show.` | Shown in the place of a program's result when a run gave none: the program printed nothing, or a part of its result, such as its figures or its error messages, is empty. It is no failure. |
 | `outdated` | `This output may be out of date.` | Note above what an output shows, once the code, or what earlier runs defined, is no longer what it came from. |
 | `finishedIn` | `Finished in {time}` | Below what a program printed: how long its run took, which is over, on a site that shows it. `{time}` is a duration, such as "38 ms", "1.2 s" or "1 min 5 s". |
 | `errorStream` | `Error output:` | Said by a screen reader before what a program wrote to its error stream (stderr), which the page shows with a line beside it. |

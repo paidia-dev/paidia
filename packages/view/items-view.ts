@@ -17,7 +17,7 @@ import type { MessageOverrides } from "../core/i18n.ts";
 import { type PackageIndex, packageIndex } from "../kernel/index.ts";
 import { type ItemsDetail, type OutputSnapshot, validateSnapshot } from "../data/snapshot.ts";
 import { applyItems, type Item, validateItems } from "../protocol/index.ts";
-import { h, keyedList, set } from "./dom.ts";
+import { h, keyedList, set, stopWhileScrolling } from "./dom.ts";
 import { createItemEntry, type ItemEnv } from "./item.ts";
 import { type Linker, linkerFor } from "./linker.ts";
 import { createViewMessages } from "./messages.ts";
@@ -103,6 +103,8 @@ export function mountItems(
     (item) => createItemEntry(env, item),
   );
 
+  const scrolling = stopWhileScrolling(pane);
+
   function update(next: ItemsViewProps): void {
     // Which view draws an item is settled when it is drawn: each is drawn anew.
     if (next.owner !== props.owner) items.set([]);
@@ -131,6 +133,7 @@ export function mountItems(
     set(root, "lang", spoken.lang);
     set(root, "dir", spoken.dir);
     items.set(content.items);
+    scrolling.look();
     if (changed) onChange();
   }
 
@@ -144,6 +147,7 @@ export function mountItems(
       return live;
     },
     destroy() {
+      scrolling.stop();
       offMessages();
       messages.destroy();
       items.destroy();

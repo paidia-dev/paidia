@@ -35,7 +35,7 @@
   min-inline-size: 0;
 }
 .pg:popover-open > .pg-editor,
-.pg:popover-open > .pg-output {
+.pg:popover-open > :is(.pg-output, .pg-sections) {
   flex: 1 1 0;
   min-block-size: 8rem;
   max-block-size: none;
@@ -54,10 +54,6 @@
 }
 .pg:popover-open > .pg-editor::part(editor-content) {
   min-block-size: 100%;
-}
-/* Inside: the window's edge clips what is outside it. */
-.pg:popover-open > .pg-output:focus-visible {
-  outline-offset: -2px;
 }
 
 /* Side by side: the toolbar over both, the code with what belongs to it, the output with its tabs. */
@@ -82,12 +78,12 @@
     grid-row: 3;
   }
   /* No output to show: the code alone, over both. */
-  .pg:popover-open > .pg-editor:not(:has(~ .pg-output)) {
+  .pg:popover-open > .pg-editor:not(:has(~ :is(.pg-output, .pg-sections))) {
     grid-column: 1 / -1;
   }
   .pg:popover-open > .pg-tabs,
-  .pg:popover-open > .pg-output,
-  .pg:popover-open > .pg-output ~ .pg-region > * {
+  .pg:popover-open > :is(.pg-output, .pg-sections),
+  .pg:popover-open > :is(.pg-output, .pg-sections) ~ .pg-region > * {
     grid-column: 2;
     border-inline-start: var(--pg-border-width, var(--pgd-border-width)) solid
       var(--pg-border, var(--pgd-border));
@@ -97,7 +93,7 @@
     border-block-start: 0;
   }
   /* Down past the lines below the code; a row that holds nothing has no height. */
-  .pg:popover-open > .pg-output {
+  .pg:popover-open > :is(.pg-output, .pg-sections) {
     grid-row: 3 / span 8;
   }
 }
