@@ -211,7 +211,10 @@ test("diagnostics and a table's rows link to their ranges, and the editor marks 
     // As words: "no row", "row 1", "row 10", "row 100", "row 101" …
     await table.getByRole("button", { name: "row", exact: true }).click();
     // A press on the row scrolls to its line, and the pointer on it marks the line.
-    await table.getByRole("row", { name: "row 101", exact: true }).click();
+    const pressed = table.getByRole("row", { name: "row 101", exact: true });
+    await pressed.click();
+    // The press moved the page, and the row from under the pointer: the line stays marked, since the row has the focus.
+    await expect.poll(() => pressed.evaluate((row) => row.matches(":hover"))).toBe(false);
     await expect(linked(el)).toHaveText("line 101");
     await el.getByRole("button", { name: "Next rows" }).click();
     await table.getByRole("row", { name: "row 99", exact: true }).click();

@@ -138,6 +138,11 @@ const view: ItemViewFactory = (host, first, ctx) => {
     const span = target instanceof Element ? target.closest<HTMLElement>(".pg-map") : null;
     return span ? (span.dataset["maps"] ?? "").split(" ").map(Number) : [];
   };
+  /** The mappings under the pointer, else those with the focus: a press moves the page, and the text from under it. */
+  const pointedAt = (target: EventTarget | null): number[] => {
+    const maps = mapsAt(target);
+    return maps.length > 0 ? maps : mapsAt(code.querySelector(":focus"));
+  };
   const show = (maps: number[], scroll = false) => {
     here = maps;
     ctx.linker?.show(
@@ -150,10 +155,10 @@ const view: ItemViewFactory = (host, first, ctx) => {
     refresh();
   };
   code.addEventListener("mouseover", (e) => {
-    const maps = mapsAt(e.target);
+    const maps = pointedAt(e.target);
     if (maps.join() !== here.join()) show(maps);
   });
-  code.addEventListener("mouseleave", () => show([]));
+  code.addEventListener("mouseleave", () => show(pointedAt(null)));
   code.addEventListener("focusin", (e) => show(mapsAt(e.target)));
   code.addEventListener("focusout", () => show([]));
   code.addEventListener("click", (e) => {

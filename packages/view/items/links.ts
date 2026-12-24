@@ -2,7 +2,9 @@
 /// <reference types="vite/client" />
 /**
  * Parts of an item that link to a range of the document (docs/plan.md D39, D52, D126): hovering
- * or focusing one marks its range in the editor, a click, Enter or Space scrolls it into view.
+ * or focusing one marks its range in the editor, a click, Enter or Space scrolls it into view. The
+ * range of the part with the focus stays marked when the pointer leaves: a press moves the page, and
+ * the part from under the pointer.
  * `pg-linked` while the range is linked now (the pointer in the editor, a part hovered in any output),
  * `pg-marked` while the page marks it.
  */
@@ -27,17 +29,21 @@ export interface Links {
 
 export function createLinks(ctx: ItemCtx): Links {
   addDefaultSheet(css);
-  let linked: { element: Element; range: Range }[] = [];
+  let linked: { element: Element; range: Range; takesFocus: Element }[] = [];
+  const focused = () => linked.filter((l) => l.takesFocus.matches(":focus")).map((l) => l.range);
   return {
     add(element, range, control = element) {
       if (!ctx.linker || !range) return;
+      const takesFocus = (control ?? element) as Element & HTMLOrSVGElement;
       const show = (ranges: Range[], scroll = false) => ctx.linker?.show(ranges, scroll);
       element.addEventListener("mouseenter", () => show([range]));
-      element.addEventListener("mouseleave", () => show([]));
+      element.addEventListener("mouseleave", () => show(focused()));
       element.addEventListener("focusin", () => show([range]));
       element.addEventListener("focusout", () => show([]));
       element.addEventListener("click", (event) => {
         event.stopPropagation();
+        // A press beside the control, on another cell of its row, focuses nothing by itself.
+        takesFocus.focus({ preventScroll: true });
         show([range], true);
       });
       if (control) {
@@ -52,7 +58,7 @@ export function createLinks(ctx: ItemCtx): Links {
         });
       }
       element.classList.add("pg-linkable");
-      linked.push({ element, range });
+      linked.push({ element, range, takesFocus });
     },
     refresh() {
       for (const { element, range } of linked) {
