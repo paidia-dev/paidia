@@ -18,6 +18,8 @@ repositories. The author approved version 1 on 2026-11-30 (D2–D4, `docs/decisi
 - **A method is a row of `METHOD`** (`packages/protocol/methods.ts`, D133), with its real schemas;
   nothing else sends or serves one. A question to a language server also has a row of `QUERIES`
   (`queries.ts`, D215): its answer, and the capability its handler turns on.
+- **A member of a run's parameters that carries text** goes into the table `WHOSE` of
+  `packages/kernel/connection.test.ts`, with whose words it carries: somebody else's need the reader's press.
 - **Three places, one change.** The types and validators (`packages/protocol`), the prose
   (`docs/protocol.md`) and the JSON Schemas (`schemas/`, regenerated with
   `node packages/protocol/write-schemas.ts`) change in the same commit. The tables of methods

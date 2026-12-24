@@ -11,7 +11,7 @@ import {
   notification,
   success,
 } from "../protocol/index.ts";
-import { object, string } from "../protocol/schema.ts";
+import { object, type Schema, string } from "../protocol/schema.ts";
 import { fakeLanguage, fakeRegistry } from "../core/kernel-fake.ts";
 import { admissionKey, mintAutorun, type Why, type WhyDocument } from "./admit.ts";
 import { configure } from "./config.ts";
@@ -743,6 +743,55 @@ describe("the methods a connection takes (D133)", () => {
     engine.held = foreign.text;
     await conn.call(METHOD.action, press, { why: why("site", { ...foreign, text: "other()" }) });
     expect(engine.produced).toEqual([press]);
+  });
+
+  /**
+   * Every member of a run's parameters that carries text, and whose it is. The document's code has an
+   * admission of its own; a member that brings more of somebody else's words is `press`.
+   */
+  const WHOSE: Record<string, readonly ["press" | "page" | "reader" | "name", given: object]> = {
+    output: ["name", {}],
+    "textDocument.uri": ["name", {}],
+    "textDocument.text": [
+      "press",
+      { textDocument: { ...produce.textDocument, text: "worse()", firstLine: 0 } },
+    ],
+    tests: ["page", { tests: "assert(a())" }],
+    args: ["page", { args: { seed: "7" } }],
+    stdin: ["reader", { stdin: "7\n" }],
+    "argv[]": ["reader", { argv: ["-n"] }],
+    "options{}": ["reader", { options: { mode: "fast" } }],
+    session: ["name", { session: "one" }],
+  };
+  /** Where a schema takes a text, or anything at all. */
+  const textsIn = ({ kind, args }: Schema<unknown>, path = ""): string[] => {
+    const [inner] = args as [Schema<unknown> & Record<string, Schema<unknown>>];
+    if (kind === "object")
+      return Object.entries(inner).flatMap(([key, member]) =>
+        textsIn(member, path ? `${path}.${key}` : key),
+      );
+    if (kind === "array") return textsIn(inner, `${path}[]`);
+    if (kind === "record") return textsIn(inner, `${path}{}`);
+    // A word of a list and a number carry none; whatever else there is may.
+    return ["enum", "literal", "number", "boolean"].includes(kind) ? [] : [path];
+  };
+
+  it("run no text that a member of a run's parameters brings before the reader's press, whichever may", async () => {
+    // A new member is put into the table above, once somebody has said whose words it carries.
+    expect(textsIn(METHOD.produce.params).sort()).toEqual(Object.keys(WHOSE).sort());
+    for (const [member, [whose, given]] of Object.entries(WHOSE)) {
+      const { conn, engine } = await connection("foreign");
+      conn.admission.admit(why(reader, foreign));
+      const params = { ...produce, ...given };
+      const run = conn.call(METHOD.produce, params, asks("site", foreign));
+      if (whose !== "press") {
+        await run;
+        expect(engine.produced, member).toEqual([params]);
+        continue;
+      }
+      await expect(run, member).rejects.toMatchObject({ code: "foreign-code" });
+      expect(engine.produced, member).toEqual([]);
+    }
   });
 
   it("tell the files beside a foreign text only with it, once both are admitted, and run no file the run does not name (D179)", async () => {
