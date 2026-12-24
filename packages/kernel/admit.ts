@@ -1,6 +1,6 @@
 /**
  * Admission (docs/plan.md D105, D111, D115): what lets a connection start, sync and produce.
- * It runs inside `Connection.start`, `sync`, `produce` and `action` (`connection.ts`), so a
+ * It runs inside `Connection.start`, `sync`, `initialize` and `call` (`connection.ts`), so a
  * model that forgets cannot skip it.
  *
  * A document that is the site's or the reader's needs nothing: the site's call (`by: "site"`) runs
@@ -285,7 +285,7 @@ export class Admission {
     if (by === "site") return undefined;
     if (typeof by === "string")
       throw new TypeError(
-        `by: ${JSON.stringify(by)} is gone: pass the event that caused the call (run(output, { by: event })), or "site" for the site's own call`,
+        `by: ${JSON.stringify(by)} must be the event that caused the call (run(output, { by: event })), or "site" for the site's own call`,
       );
     const event = eventOf(by);
     if (!event) return undefined;

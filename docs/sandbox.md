@@ -232,16 +232,15 @@ The setting holds these keys:
 
 | Key | Values | Does |
 |---|---|---|
-| `consent` | `"notice"` (default), `"ask"`, `"site"` | `"notice"`: the Run the framework draws reads "Run on *host*" until the reader has sent code there, and a press of it sends; any other press (your own button, `run()` from a click handler) asks first, in a notice that names the host. `"ask"`: every press asks. `"site"`: your page, not the reader, consents (use it only where you have told your readers). Foreign code always asks. Was `configure({ consent })`. |
+| `consent` | `"notice"` (default), `"ask"`, `"site"` | `"notice"`: the Run the framework draws reads "Run on *host*" until the reader has sent code there, and a press of it sends; any other press (your own button, `run()` from a click handler) asks first, in a notice that names the host. `"ask"`: every press asks. `"site"`: your page, not the reader, consents (use it only where you have told your readers). Foreign code always asks. |
 | `network` | `[]` (default), a list of origins | The origins your own programs may reach. See "Network". |
-| `renderers` | `"built-in"` (default), `"package"`, a list of package ids | `"built-in"`: a package's renderers do not run; `"package"` or ids let those packages' own renderers run. `"default"` is gone. See "Renderers". |
-| `autorun` | `"marked"` (default), `"off"` | `"marked"`: a playground the page marks `autorun` runs by itself, under the rules in "Autorun". `"off"`: every mark is refused, for a site that takes markup from strangers, and no engine is started ahead of the reader. `false` is gone. |
+| `renderers` | `"built-in"` (default), `"package"`, a list of package ids | `"built-in"`: a package's renderers do not run; `"package"` or ids let those packages' own renderers run. See "Renderers". |
+| `autorun` | `"marked"` (default), `"off"` | `"marked"`: a playground the page marks `autorun` runs by itself, under the rules in "Autorun". `"off"`: every mark is refused, for a site that takes markup from strangers, and no engine is started ahead of the reader. |
 | `markup` | `"html"` (default), `"text"` | `"html"`: a language server's Markdown (hover, completion, signature help) becomes nodes in the one sanitiser. `"text"`: it is shown as the Markdown text it is, for every package, and the Markdown renderer is never downloaded. See "Markup". |
 | `threads` | `"auto"` (default), `"off"` | `"auto"`: a package's variant that needs threads runs where its frame can be isolated. `"off"`: no frame is isolated, and the package's next variant runs. See "Threads". |
 | `canvas` | `"off"` (default), `"on"` | `"off"`: no program has a canvas, and a package shows a still picture. `"on"`: your own programs may draw on one while they run, and read the reader's keys and pointer while it has the focus. See "Canvas". |
 
-No setting is read from the page's URL: `?pg-lsp=session` once chose a language-server client, and
-there is one client now.
+No setting is read from the page's URL.
 
 ## Threads
 
@@ -605,21 +604,19 @@ presses the first, the language server is not started, nothing they typed leaves
 so. Where a worker that runs the outputs is on the remote too, the notice above applies. A remote that goes away moves only the roles it served
 to the browser's variants.
 
+## The framed embed
+
+The page `embed/` of a built directory is made for other sites to frame ([framed-embed.md](framed-embed.md)).
+Its code is foreign: it runs at the default, with no remote,
+and only once the reader pressed Run on it, the parent's `run()` included. In a directory that
+holds it, every frame document allows the page's ancestors too (`*` unless `--embed-ancestors`
+is given): the frames are sandboxed on an opaque origin, so framing one gives a site nothing.
+
 ## Planned, not built yet
 
 **Frames on another site** (`sandbox.frameSite: "separate"`, with `configure({ frames })` on
 another registrable domain): designed, built when a site asks. That frame host is trusted like
 the page's own origin.
-
-**The framed embed** (`embed/`, [framed-embed.md](framed-embed.md)): a page of the built
-directory that another site frames. Its code is foreign: it runs at the default, with no remote,
-and only once the reader pressed Run on it, the parent's `run()` included. In a directory that
-holds it, every frame document allows the page's ancestors too (`*` unless `--embed-ancestors`
-is given): the frames are sandboxed on an opaque origin, so framing one gives a site nothing.
-
-**Left the plan:** the `level` key and `page-origin` (programs in workers on the page's own
-origin, no frame). The default forbids running a package on the page's origin, and no package
-needs the origin's storage. `configure({ sandbox: { level } })` is an unknown key.
 
 ## How a switch is built
 

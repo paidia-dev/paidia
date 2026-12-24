@@ -25,6 +25,30 @@ page script ─ element ─ view ─ model (core) + features
                                   └── remote (wire) ── jailed workers
 ```
 
+## An engine's life
+
+A playground that opens a connection holds the engine, and lets it go when it leaves the page. The registry
+drops an engine 30 s after the last of them left, or at once when the site has made its sandbox
+stricter since: such an engine is given to nobody new (D226). Until the first start there is only a handle, which
+keeps the documents and the handlers.
+
+1. **A start.** Admission is asked first, in the same turn as the press. Then the page's settings
+   freeze, and the engine's code loads.
+2. **Placement.** Each worker goes to the site's remote or stays here; here, the first variant runs whose
+   requirements and probes hold.
+3. **`loading`:** the files come and are checked. **`starting`:** a frame opens, says its policy, and is
+   given the files. **`ready`:** each worker has said that it runs.
+4. **A role that comes later** (the language server) joins the running workers; the state stays `ready`.
+5. **A fault or a limit** ends the generation, and every wait with it: a run whose worker crashed fails, and
+   nothing sends it again. The state is `restarting`, and a new generation gets `initialize` and the open
+   documents. After three faults with less than two minutes of running between them the state is
+   `failed`, until the next run asks. A run that the reader stopped ends the generation too, and is no fault.
+6. **A remote that takes a worker away for now** (a deploy, no room) is asked for it once more by the
+   page, after the time it named last. That is a restart as in step 5, which runs nothing (D226).
+7. **`idle`** again when the page closes it. What was kept for the engine goes with it.
+
+What a package's preload fetched or started before step 1 is not seen outside until then.
+
 ## The layers
 
 Each is a directory of `packages/`. "Imports" is what it may import from this repository;

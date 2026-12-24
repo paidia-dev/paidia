@@ -163,8 +163,8 @@ describe("admission (D105, D111, D115)", () => {
 
   it("refuses the old strings and anything that is not an event", () => {
     const a = new Admission();
-    expect(() => a.admit("run", why("reader" as never, foreign("x")))).toThrow(/is gone/);
-    expect(() => a.admit("run", why("auto" as never, foreign("x")))).toThrow(/is gone/);
+    expect(() => a.admit("run", why("reader" as never, foreign("x")))).toThrow(/must be the event/);
+    expect(() => a.admit("run", why("auto" as never, foreign("x")))).toThrow(/must be the event/);
     for (const forged of [
       {},
       { isTrusted: true, type: "click", timeStamp: 0 },

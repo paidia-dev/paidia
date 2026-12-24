@@ -21,9 +21,7 @@ export interface AutorunOption {
 export function validateAutorun(value: unknown, what = "autorun"): "marked" | "off" {
   if (value === "marked" || value === "off") return value;
   throw new TypeError(
-    value === false
-      ? `${what} false is gone: the default "marked" runs only what the page marks \`autorun\`; use "off" to refuse every mark`
-      : `${what} ${JSON.stringify(value)} must be "marked" or "off"`,
+    `${what} ${JSON.stringify(value)} must be "marked" or "off": by default only what the page marks \`autorun\` runs, with "off" nothing does`,
   );
 }
 

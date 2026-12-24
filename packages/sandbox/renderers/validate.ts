@@ -27,9 +27,7 @@ export function validateRenderers(value: unknown, what = "renderers"): "built-in
   )
     return Object.freeze([...new Set(value as string[])].sort());
   throw new TypeError(
-    value === "default"
-      ? `${what} "default" is gone: a package's own renderers do not run unless you say so; use "built-in" (the default), "package" or a list of package ids`
-      : `${what} ${JSON.stringify(value)} must be "built-in", "package" or a list of package ids`,
+    `${what} ${JSON.stringify(value)} must be "built-in" (the default: no package's own), "package" or a list of package ids`,
   );
 }
 

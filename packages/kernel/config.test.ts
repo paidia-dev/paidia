@@ -315,7 +315,9 @@ describe("configure({ sandbox }) (D105)", () => {
     expect(sandboxSettings().renderers).toBe("package");
     configure({ sandbox: { renderers: ["b-lang", "a-lang"] } });
     expect(sandboxSettings().renderers).toEqual(["a-lang", "b-lang"]);
-    expect(() => configure({ sandbox: { renderers: "default" as never } })).toThrow(/is gone/);
+    expect(() => configure({ sandbox: { renderers: "default" as never } })).toThrow(
+      /renderers "default" must be "built-in"/,
+    );
     configure({ sandbox: { network: [], renderers: "built-in" } });
     expect(sandboxSettings()).toEqual(DEFAULT);
   });
@@ -339,7 +341,7 @@ describe("configure({ sandbox }) (D105)", () => {
     [{ network: [7] }, /not a string/],
     [{ renderers: "none" }, /renderers "none"/],
     [{ autorun: true }, /autorun true must be "marked" or "off"/],
-    [{ autorun: false }, /autorun false is gone/],
+    [{ autorun: false }, /autorun false must be "marked" or "off"/],
     [{ markup: "markdown" }, /markup "markdown" must be "html" or "text"/],
     [{ consent: "always" }, /consent "always"/],
     [{ allowSameOrigin: true }, /unknown key "allowSameOrigin"/],
