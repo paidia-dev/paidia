@@ -9,7 +9,7 @@
  * manifest brings its own entry, whose hash the manifest lists; `assemble`
  * and the loader both check it.
  */
-import { chmod, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import {
   checkRemoteSpec,
@@ -21,7 +21,7 @@ import {
   sha256Hex,
   validate,
 } from "../protocol/index.ts";
-import { besidePackage } from "./output.ts";
+import { besidePackage, copy, remove } from "./output.ts";
 
 export interface EngineOptions {
   /** The argv that runs `paidia`: `[node, cli]`. A hosted worker's command starts with it. */
@@ -63,14 +63,9 @@ export async function writeEngine(
   if (problems.length > 0) throw new Error(`remote.json:\n${problems.join("\n")}`);
   const dir = join(enginesDir, `${id}.${build}`);
   await mkdir(enginesDir, { recursive: true });
-  await rm(dir, { recursive: true, force: true });
-  await cp(packageDir, dir, {
-    recursive: true,
-    dereference: true,
-    filter: (source) => !besidePackage(relative(packageDir, source)),
-  });
-  // A package from a read-only store keeps its modes through the copy.
-  await chmod(dir, 0o755);
+  // Over an engine that is there, also one copied from a store nobody may write.
+  await remove(dir);
+  await copy(packageDir, dir, (source) => !besidePackage(relative(packageDir, source)));
   await writeFile(join(dir, "remote.json"), `${JSON.stringify(spec, null, 2)}\n`);
   return { dir, id, build };
 }

@@ -54,7 +54,7 @@
  * `paidia site` (./cli.ts) runs it; so does `lib.mkPlaygrounds`.
  */
 import { createHash } from "node:crypto";
-import { chmod, copyFile, cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -89,7 +89,7 @@ import {
 } from "../protocol/index.ts";
 import { writeFixedNames } from "./fixed-names.ts";
 import { listedTags } from "./listed-tags.ts";
-import { besidePackage } from "./output.ts";
+import { besidePackage, copy } from "./output.ts";
 import { titlesPath, writeTitles } from "./titles.ts";
 
 /** What a directory is made of, its sandbox apart. */
@@ -451,12 +451,12 @@ async function storeBlob(
   if (sha256(await readFile(source)) !== piece.hash)
     throw new Error(`${id}: ${piece.path} is not the file the manifest lists (sha256 differs)`);
   const target = join(out, "blobs", blobName(piece.hash, piece.file));
-  if (!(await stat(target).catch(() => undefined))) await copyFile(source, target);
+  if (!(await stat(target).catch(() => undefined))) await copy(source, target);
 }
 
 /** Copies the files at `paths` from `dir` to `to`. */
 async function copyFiles(dir: string, to: string, paths: readonly string[]): Promise<void> {
-  for (const path of paths) await cp(join(dir, path), join(to, path), { dereference: true });
+  for (const path of paths) await copy(join(dir, path), join(to, path));
 }
 
 type FrameEntries = Record<"wasm" | "eval" | "plain" | "render", { path: string; header: string }>;
@@ -469,7 +469,7 @@ type FrameEntries = Record<"wasm" | "eval" | "plain" | "render", { path: string;
 export async function copyFrames(dir: string, out: string): Promise<FrameEntries> {
   const listed = join(dir, "frames.json");
   if (await stat(listed).catch(() => undefined)) {
-    await cp(join(dir, "frame"), join(out, "frame"), { recursive: true, dereference: true });
+    await copy(join(dir, "frame"), join(out, "frame"));
     return JSON.parse(await readFile(listed, "utf8")) as FrameEntries;
   }
   const entries: Partial<FrameEntries> = {};
@@ -483,7 +483,7 @@ export async function copyFrames(dir: string, out: string): Promise<FrameEntries
     const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html)?.[1];
     if (meta === undefined) throw new Error(`${dir}/frames/${kind}/${name}: no policy in a <meta>`);
     await mkdir(join(out, "frame", kind), { recursive: true });
-    await copyFile(join(dir, "frames", kind, name), join(out, "frame", kind, name));
+    await copy(join(dir, "frames", kind, name), join(out, "frame", kind, name));
     entries[kind] = { path: `frame/${kind}/${name}`, header: `${meta}; sandbox allow-scripts` };
   }
   return entries as FrameEntries;
@@ -590,18 +590,15 @@ async function writeSite(options: DirectoryOptions, sandbox: SwitchValues): Prom
     );
   if (options.element) {
     // The files, also where `element` or one of them is a link: a deploy copies files.
-    await cp(options.element, join(out, "element"), { recursive: true, dereference: true });
-    if (switches.record) {
-      // A copy from the Nix store keeps its read-only directory.
-      await chmod(join(out, "element"), 0o755);
+    await copy(options.element, join(out, "element"));
+    if (switches.record)
       await writeFile(join(out, "element", "sandbox.js"), scriptFor(recordOf(sandbox)));
-    }
   }
 
   if (options.embedPage !== undefined) {
     await mkdir(join(out, "embed"), { recursive: true });
     await writeFile(join(out, "embed", "index.html"), embedPageDocument().html);
-    await copyFile(options.embedPage, join(out, "embed", "page.js"));
+    await copy(options.embedPage, join(out, "embed", "page.js"));
   }
 
   const entries: IndexPackage[] = [];

@@ -208,7 +208,8 @@ checks on its workers); `./html-custom-data.json`, `./web-types.json` and `./cus
 `@paidia/core` also installs the `paidia` command as a bin. In a project that installed the
 package, `npx paidia …` runs it (or a script of `package.json`, as `paidia …`); with no such
 project, `npx @paidia/core …`. A bare `npx paidia` elsewhere asks the registry
-for a package named `paidia`, which is not this project's.
+for a package named `paidia`, which is not this project's. With Nix the command needs no npm project:
+`nix run github:paidia-dev/paidia -- <command>`, or `packages.paidia` of the flake in a development shell.
 
 ## Installing from the Nix store
 

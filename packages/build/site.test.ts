@@ -7,6 +7,8 @@ import { createHash } from "node:crypto";
 import { headersAt, renderFor, rulesFor, validateHeadersData } from "../headers/index.ts";
 import { type Manifest, validateIndex } from "../protocol/index.ts";
 import { assemble } from "./assemble.ts";
+import { run } from "./cli.ts";
+import { writeEngine } from "./engines.ts";
 import { echoDirectory, echoPackage, fakeFrames } from "./fixtures.ts";
 import {
   assembleSite,
@@ -48,6 +50,53 @@ describe("a site's package names", () => {
         { id: "b", aliases: [] },
       ]),
     ).toThrow("b names two packages: a and b");
+  });
+});
+
+describe("what is built from files nobody may write, as the Nix store's", () => {
+  /** Sets the mode of every directory and file under `dir`. */
+  const modes = async (dir: string, directory: number, file: number) => {
+    const all = await readdir(dir, { recursive: true, withFileTypes: true });
+    for (const entry of all.reverse())
+      await chmod(join(entry.parentPath, entry.name), entry.isDirectory() ? directory : file);
+    await chmod(dir, directory);
+  };
+
+  it("is a site that is built again into the same directory", async () => {
+    const element = await mkdtemp(join(tmpdir(), "element-"));
+    await mkdir(join(element, "chunks"));
+    await writeFile(join(element, "chunks", "define.js"), "x\n");
+    const parts = [await fakeFrames(), element, await echoPackage()] as const;
+    const [frames, , echo] = parts;
+    const out = await mkdtemp(join(tmpdir(), "site-"));
+    const options = { out, frames, element, packages: [echo], embedPage: join(echo, "server.js") };
+    for (const part of parts) await modes(part, 0o555, 0o444);
+    try {
+      await assembleSite(options);
+      const first = await readdir(out, { recursive: true });
+      await assembleSite(options);
+      expect(await readdir(out, { recursive: true })).toEqual(first);
+    } finally {
+      for (const part of parts) await modes(part, 0o755, 0o644);
+    }
+  });
+
+  it("is frame documents and an engine that are written again into the same directory", async () => {
+    const cdn = await mkdtemp(join(tmpdir(), "cdn-"));
+    await cp(join(await fakeFrames(), "frame"), join(cdn, "frames"), { recursive: true });
+    const parts = [cdn, await echoPackage()] as const;
+    const [, echo] = parts;
+    const out = await mkdtemp(join(tmpdir(), "written-"));
+    const io = { out: () => {}, err: () => {} };
+    for (const part of parts) await modes(part, 0o555, 0o444);
+    try {
+      for (const _ of ["once", "again"]) {
+        expect(await run(["frames", join(out, "frames"), "--from", cdn], io)).toBe(0);
+        await writeEngine(echo, join(out, "engines"), { hosted: ["node"] });
+      }
+    } finally {
+      for (const part of parts) await modes(part, 0o755, 0o644);
+    }
   });
 });
 

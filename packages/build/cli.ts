@@ -482,15 +482,17 @@ const FRAMES = command({
   async run({ positionals, values }, io) {
     const [target] = positionals;
     if (!target) throw new UsageError("frames needs an output directory");
-    const { cp, readdir } = await import("node:fs/promises");
+    const { readdir } = await import("node:fs/promises");
     const { join } = await import("node:path");
+    const { copy } = await import("./output.ts");
     const from = join((values["from"] as string | undefined) ?? frameworkCdn(), "frames");
     const found = await readdir(from).catch(() => undefined);
     if (found === undefined)
       throw new Error(
         `no frame documents in ${from}: run this from the npm package, or pass --from <cdn dir>`,
       );
-    await cp(from, target, { recursive: true });
+    // The documents may be the Nix store's: the next run writes over the copy.
+    await copy(from, target);
     const { buildSwitches, readFlags } = await import("../sandbox/node.ts");
     const flags = readFlags(values, FRAME_TOOLS);
     if (Object.keys(flags).length > 0) {
