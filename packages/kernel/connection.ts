@@ -77,7 +77,7 @@ import {
   type Serving,
 } from "./engine/rows.ts";
 import type { Prepared } from "./engine/handle.ts";
-import { autorunGate, type Language, type Registry, registry } from "./registry.ts";
+import { autorunGate, type Held, type Language, type Registry, registry } from "./registry.ts";
 import { titled } from "./titles.ts";
 
 /** A document's text going to the workers (LSP's text synchronisation). */
@@ -278,7 +278,8 @@ export interface Connection extends Calls, Handshake {
   unshare(key: string, value: unknown): void;
   /**
    * Gives the engine up: it stops once every connection that holds it has given it up, at once
-   * if this is the only one. A connection holds it again as soon as it starts it or calls it.
+   * if this is the only one. A connection holds it again as soon as it starts it or calls it; `sync`
+   * alone does not, so an editor that keeps its text up to date does not undo this.
    */
   release(): void;
   /** Lets go of the engine; the connection does nothing more. */
@@ -410,16 +411,14 @@ export async function open(language: string, given: OpenOptions): Promise<Connec
   const registryOf = (own?: Allowed): Registry =>
     registry(base, options.scope ?? "", choice.kind === "use" ? choice.remote : undefined, own);
   let page = registryOf();
-  if (options.variant !== undefined) {
-    const variant = checkVariant(options.variant);
-    const { manifest } = await page.language(language);
+  const variant = options.variant === undefined ? undefined : checkVariant(options.variant);
+  const entry = await page.packages.language(language);
+  if (variant !== undefined) {
     const said = `the playground's variant ${JSON.stringify(variant)}`;
-    page = registryOf(allowedBy(manifest, variant, said));
+    page = registryOf(allowedBy(entry.manifest, variant, said));
   }
   // A foreign package, or foreign code, runs in a registry of its own at the default (D115).
-  // The page's registry holds the package's entry (its engine is made only when used).
-  const probe = await page.language(language);
-  const foreignPackage = probe.provenance === "foreign";
+  const foreignPackage = entry.provenance === "foreign";
   const foreign = foreignPackage || ownEngine(options.trust);
   const followed = options.follows === undefined ? undefined : lines.get(options.follows);
   const line: Line =
@@ -428,14 +427,21 @@ export async function open(language: string, given: OpenOptions): Promise<Connec
       : { page, admission: followed?.admission ?? new Admission(), foreign: undefined };
   // One registry of its own for the foreign code of one line of connections, as for one document.
   if (foreign && !line.foreign) line.foreign = page.foreign({ remote: !foreignPackage });
-  const chosen: Registry = foreign ? (line.foreign as Registry) : page;
-  const l = chosen === page ? probe : await chosen.language(language);
-  const uri = typeof options.uri === "string" ? options.uri : options.uri(l.manifest);
-  // Read before there is a connection, so that a reader never sees a title change to their language.
-  const manifest = await titled(l, options.locale);
-  const connection = connect(l, manifest, chosen, uri, foreign, foreignPackage, line.admission);
-  lines.set(connection, line);
-  return connection;
+  const held = await (foreign ? (line.foreign as Registry) : page).hold(language);
+  let connection: Connection | undefined;
+  try {
+    // `configure()` said meanwhile whose package it is: another engine is the right one.
+    if (held.language.provenance !== entry.provenance) return await open(language, given);
+    const uri = typeof options.uri === "string" ? options.uri : options.uri(entry.manifest);
+    // Read before there is a connection, so that a reader never sees a title change to their language.
+    const manifest = await titled(held.language, options.locale);
+    connection = connect(held, manifest, uri, foreign, foreignPackage, line.admission);
+    lines.set(connection, line);
+    return connection;
+  } finally {
+    // Whatever ends this before there is a connection: the engine is held for nobody.
+    if (connection === undefined) held.release();
+  }
 }
 
 /** Connections that follow each other for one document: the reader's consents, and the registry of its foreign code. */
@@ -483,15 +489,14 @@ const filesOf = (context: DocumentContext | undefined): string[] =>
 const ownEngine = (trust: Provenance | undefined) => trust === "foreign";
 
 function connect(
-  l: Language,
+  held: Held,
   titles: Manifest,
-  holder: Registry,
   uri: string,
   foreign: boolean,
   foreignPackage: boolean,
   admission: Admission,
 ): Connection {
-  const letGo = holder.hold(l.manifest.id);
+  const l = held.language;
   const engineId = engineIds.get(l) ?? ++engines;
   engineIds.set(l, engineId);
   const peers = holds.get(l) ?? new Set<Hold>();
@@ -1018,7 +1023,7 @@ function connect(
       if (holding && l.engine.text(uri) === undefined) l.holds(uri, undefined);
       peers.delete(hold);
       endIfGivenUp();
-      letGo();
+      held.release();
     },
   };
   return Object.freeze(connection);

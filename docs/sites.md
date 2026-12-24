@@ -465,8 +465,10 @@ language server, which sees every document and runs every playground's code in t
 workers. A run is still a fresh program, so definitions do not carry from one run or playground
 to another; what code leaves in the workers themselves (a changed prototype, a global) does.
 Give playgrounds whose authors do not trust each other different `scope` attributes (any
-string), and each scope gets an engine of its own. An engine ends 30 s after
-its last playground leaves the page, or once `release()` was called on each of them.
+string), and each scope gets an engine of its own. An engine ends within a minute of its last
+playground leaving the page, or once `release()` was called on each of them. One that was opened under a
+`sandbox` setting you have since made stricter goes to no new playground
+([sandbox.md](sandbox.md#the-sandbox-setting)).
 
 **Trusted Types.** A page may enforce them (`require-trusted-types-for 'script'`). The
 framework makes two policies, `paidia` (its one HTML sink) and `paidia-loader` (the loader's

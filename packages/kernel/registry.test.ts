@@ -108,37 +108,36 @@ describe("the registry", () => {
 
   it("loads a grammar when something first asks for it, whose sha256 the manifest gives, and refuses one that differs (D51, D121)", async () => {
     serve(grammar);
-    const entry = await new Registry("https://example.test/pg/").language("toy");
+    const entry = await new IndexReader("https://example.test/pg/").language("toy");
     expect(fetched.some((p) => p.endsWith("g.json"))).toBe(false);
     expect((await entry.grammarSource()).grammar.name).toBe("toy");
     expect(await entry.grammarSource()).toBe(await entry.grammarSource());
     serve(grammar.replace("toy", "evil"));
-    const other = await new Registry("https://example.test/pg/").language("toy");
+    const other = await new IndexReader("https://example.test/pg/").language("toy");
     await expect(other.grammarSource()).rejects.toThrow(/g\.json: its sha256 differs/);
   });
 
   it("stops and drops an engine nobody holds, after the grace period (D63)", async () => {
     serve(grammar);
     const registry = new Registry("https://example.test/pg/", { releaseAfterMs: 20 });
-    const first = await registry.language("toy");
-    const closed = vi.spyOn(first.engine, "close");
-    const a = registry.hold("toy");
-    const b = registry.hold("toy");
-    a();
-    a();
+    const a = await registry.hold("toy");
+    const b = await registry.hold("toy");
+    const closed = vi.spyOn(a.language.engine, "close");
+    a.release();
+    a.release();
     await new Promise((r) => setTimeout(r, 40));
     expect(closed).not.toHaveBeenCalled();
     // Let go, and held again within the grace period: kept.
-    b();
-    const again = registry.hold("toy");
+    b.release();
+    const again = await registry.hold("toy");
     await new Promise((r) => setTimeout(r, 40));
     expect(closed).not.toHaveBeenCalled();
-    expect(await registry.language("toy")).toBe(first);
+    expect(again.language).toBe(a.language);
     // Let go for good: stopped, and the next use makes a new engine.
-    again();
+    again.release();
     await new Promise((r) => setTimeout(r, 40));
     expect(closed).toHaveBeenCalledOnce();
-    expect(await registry.language("toy")).not.toBe(first);
+    expect((await registry.hold("toy")).language).not.toBe(a.language);
   });
 
   it("shares one package index between scopes, and one engine between a package and its alias", async () => {
@@ -146,18 +145,18 @@ describe("the registry", () => {
     const shared = new IndexReader("https://example.test/pg/");
     const a = new Registry("https://example.test/pg/", { packages: shared });
     const b = new Registry("https://example.test/pg/", { packages: shared });
-    const toy = await a.language("toy");
+    const toy = (await a.hold("toy")).language;
     // The package index's entry is one object; the engines are each registry's own.
     expect(await shared.language("t")).toBe(await shared.language("toy"));
-    expect(await a.language("t")).toBe(toy);
-    expect((await b.language("toy")).engine).not.toBe(toy.engine);
+    expect((await a.hold("t")).language).toBe(toy);
+    expect((await b.hold("toy")).language.engine).not.toBe(toy.engine);
     expect(fetched.filter((p) => p.endsWith("index.json"))).toHaveLength(1);
   });
 
   it("lets foreign code to the remote only when every foreign text its engine holds was agreed to (D115)", async () => {
     serve(grammar);
     const foreign = new Registry("https://example.test/pg/").foreign();
-    const toy = await foreign.language("toy");
+    const toy = (await foreign.hold("toy")).language;
     toy.holds("playground:///a.toy", "key-a");
     toy.holds("playground:///b.toy", "key-b");
     toy.allowRemote("key-a");
@@ -172,7 +171,7 @@ describe("the registry", () => {
 
   it("lets an autorun's page text to the remote, and that text alone, until the reader agrees (D123)", async () => {
     serve(grammar);
-    const toy = await new Registry("https://example.test/pg/").language("toy");
+    const toy = (await new Registry("https://example.test/pg/").hold("toy")).language;
     expect([toy.weighs(), toy.remoteAllowed(), toy.remoteAllowed("key-a")]).toEqual([
       false,
       false,
@@ -200,7 +199,7 @@ describe("the registry", () => {
       true,
       true,
     ]);
-    const again = await new Registry("https://example.test/pg/").language("toy");
+    const again = (await new Registry("https://example.test/pg/").hold("toy")).language;
     again.autoran("key-a");
     again.engine.close();
     expect([again.weighs(), again.remoteAllowed("key-a")]).toEqual([false, false]);
@@ -374,7 +373,8 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
     serveAt({ fits: true });
     opened.length = 0;
     for (const foreign of [false, true]) {
-      const { engine } = await new Registry("https://pin.test/pg/", { foreign }).language("toy");
+      const { engine } = (await new Registry("https://pin.test/pg/", { foreign }).hold("toy"))
+        .language;
       await expect(engine.activate()).rejects.toThrow(/made|engine/);
     }
     const [own, foreign] = launches as [Launch, Launch];
@@ -399,7 +399,8 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
     configure({ sandbox: { consent: "site" } });
     serveAt({ fits: true });
     const remote = { name: "r", host: "r.test", prefer: "browser" } as unknown as RemoteSettings;
-    const { engine } = await new Registry("https://pin.test/pg/", { remote }).language("toy");
+    const { engine } = (await new Registry("https://pin.test/pg/", { remote }).hold("toy"))
+      .language;
     await engine.preload("engine", ["outputs"]);
     await engine.activate(["outputs"]);
     expect(allowed).toEqual([false, true]);
@@ -418,7 +419,8 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
       configure({ sandbox: { network } });
       serveAt({ fits: true });
       for (const foreign of [false, true]) {
-        const { engine } = await new Registry("https://pin.test/pg/", { foreign }).language("toy");
+        const { engine } = (await new Registry("https://pin.test/pg/", { foreign }).hold("toy"))
+          .language;
         await expect(engine.activate()).rejects.toThrow(/made/);
       }
     }
@@ -443,7 +445,7 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
     expect(own([], "[7]")).not.toBe(own([], "[8]"));
     const site = registry("https://pin.test/pg/");
     for (const r of [site, single, single.foreign(), own([0, 1], "auto")])
-      await expect((await r.language("toy")).engine.activate()).rejects.toThrow(/made/);
+      await expect((await r.hold("toy")).language.engine.activate()).rejects.toThrow(/made/);
     expect(chosen).toEqual([
       undefined,
       { indices: [1], said: "single" },
@@ -462,7 +464,7 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
       ["pg", "site", 1],
       ["other", "foreign", 6],
     ] as const) {
-      const language = await registry(`https://pin.test/${dir}/`).language("toy");
+      const { language } = await registry(`https://pin.test/${dir}/`).hold("toy");
       expect(language.provenance).toBe(provenance);
       expect(language.engine.downloadOf(["outputs"]).bytes).toBe(bytes);
       const files = language.engine.manifest.workers[0]?.variants[0]?.files ?? [];
@@ -479,16 +481,16 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
       const registry = new Registry("https://pin.test/pg/", {
         packages: indexReader("https://pin.test/pg/"),
       });
-      const early = await registry.language("toy");
+      const early = (await registry.hold("toy")).language;
       expect(await early.engine.preload("files", ["outputs"])).toEqual({ ready: true });
       pinned();
       if (!fits) {
         await expect(early.engine.activate()).rejects.toMatchObject({ code: "network" });
         expect(opened).toEqual([]);
-        await expect(registry.language("toy")).rejects.toMatchObject({ code: "network" });
+        await expect(registry.hold("toy")).rejects.toMatchObject({ code: "network" });
       } else {
         // Read again: the package is the site's now, and its pinned read is another entry.
-        const again = await registry.language("toy");
+        const again = (await registry.hold("toy")).language;
         expect(again).not.toBe(early);
         expect(again.provenance).toBe("site");
         // What was made ready of the first read is let go, and nothing is there any more (D175).
@@ -535,5 +537,205 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
     swapped = false;
     configure({ base: "https://pin.test/pg/", integrity: PIN });
     await expect(source()).rejects.toThrow(/sha256 differs/);
+  });
+});
+
+describe("who holds an engine (D63, D226)", () => {
+  const sources = { base: "https://life.test/pg/" };
+  const manifest = {
+    manifest: 1,
+    id: "toy",
+    name: "Toy",
+    version: "1",
+    aliases: [],
+    extensions: [".toy"],
+    grammar: { scopeName: "source.toy", path: "g.json" },
+    workers: [
+      {
+        id: "w",
+        serves: ["lsp", "outputs"],
+        variants: [
+          {
+            runtime: "js",
+            entry: "w.js",
+            files: [{ path: "w.js", hash, bytes: 1, compressed: 1 }],
+            policy: "wasm",
+          },
+        ],
+      },
+    ],
+    outputs: [],
+    examples: [],
+    license: "MIT",
+    l10n: { de: { path: "de.json", hash } },
+  };
+  /** An engine that opens its frame, or the remote if it has one, and is ready; and what became of each. */
+  class Started {
+    static made: Started[] = [];
+    state: { kind: string } = { kind: "idle" };
+    closed = 0;
+    readonly remoteWorkers: string[];
+    readonly #options: { launch: Launch; remote?: { launcher(): Promise<unknown> } };
+    readonly #listeners = new Set<(state: { kind: string }) => void>();
+    constructor(options: { launch: Launch; remote?: { launcher(): Promise<unknown> } }) {
+      this.#options = options;
+      this.remoteWorkers = options.remote ? ["w"] : [];
+      Started.made.push(this);
+    }
+    onState = (heard: (state: { kind: string }) => void) => {
+      this.#listeners.add(heard);
+      return () => this.#listeners.delete(heard);
+    };
+    onArriving = () => () => {};
+    text = () => undefined;
+    #is(kind: string) {
+      this.state = { kind };
+      for (const heard of this.#listeners) heard(this.state);
+    }
+    activate = async () => {
+      const { launch, remote } = this.#options;
+      await (remote ? remote.launcher() : launch("wasm", false)).catch(() => {});
+      this.#is("ready");
+    };
+    /** Its frame opens, as for a role that runs here and starts later. */
+    frame = () => this.#options.launch("wasm", false).catch(() => {});
+    close = () => {
+      this.closed++;
+      this.#is("idle");
+    };
+  }
+  /** A new page with the package at `sources`, whose titles in German take `slow` ms. */
+  const page = async (slow = 0) => {
+    vi.resetModules();
+    vi.useFakeTimers();
+    Started.made = [];
+    replaced.Engine = Started;
+    vi.stubGlobal("fetch", async (url: URL) => {
+      if (url.pathname.endsWith("index.json")) return Response.json(index());
+      if (url.pathname.endsWith("manifest.json")) return Response.json(manifest);
+      await new Promise((r) => setTimeout(r, slow));
+      return new Response("no", { status: 404 });
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { configure } = await import("./config.ts");
+    const { open } = await import("./connection.ts");
+    // Loaded now: a chunk takes real time, which the fake clock does not count.
+    await import("./titles-read.ts");
+    let documents = 0;
+    return {
+      configure,
+      open: (options: Partial<Parameters<typeof open>[1]> = {}) =>
+        open("toy", { ...sources, uri: `playground:///${++documents}/main.toy`, ...options }),
+    };
+  };
+  const site = { by: "site", document: { provenance: "site", since: 0, text: "" } } as const;
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("whoever is given an engine holds it, however long the rest of open() takes", async () => {
+    const { configure, open } = await page(2_000);
+    configure({ sources: [sources] });
+    const first = await open();
+    await first.start("lsp", site);
+    first.close();
+    await vi.advanceTimersByTimeAsync(29_000);
+    // The grace period ends while the titles are on their way.
+    const opening = open({ locale: "de" });
+    await vi.advanceTimersByTimeAsync(2_000);
+    const [second, third] = [await opening, await open()];
+    expect([second.engineId, third.engineId]).toEqual([first.engineId, first.engineId]);
+    second.close();
+    third.close();
+    expect(Started.made.map((e) => e.closed)).toEqual([0]);
+    // Nobody holds what an open() that failed was given.
+    const refuse = () => {
+      throw new Error("no address");
+    };
+    await expect(open({ uri: refuse })).rejects.toThrow("no address");
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(Started.made.map((e) => e.closed)).toEqual([1]);
+  });
+
+  it("nobody new gets an engine opened under a wider sandbox than the page's now", async () => {
+    const { configure, open } = await page();
+    configure({ sources: [sources], sandbox: { network: ["https://api.example.org"] } });
+    const [a, b] = [await open(), await open()];
+    await a.start("lsp", site);
+    expect(b.engineId).toBe(a.engineId);
+    configure({ sandbox: { network: [] } });
+    // Two playgrounds hold it, and keep it: a third gets another.
+    const c = await open();
+    expect(c.engineId).not.toBe(a.engineId);
+    expect(Started.made.map((e) => e.closed)).toEqual([0]);
+    a.close();
+    b.close();
+    // Nobody can hold it again: it does not wait for the end of the grace period.
+    expect(Started.made.map((e) => e.closed)).toEqual([1]);
+    c.close();
+  });
+
+  it("an engine under a wider sandbox ends with its last holder, though no playground came after", async () => {
+    const { configure, open } = await page();
+    configure({ sources: [sources], sandbox: { network: ["https://api.example.org"] } });
+    const only = await open();
+    await only.start("lsp", site);
+    configure({ sandbox: { network: [] } });
+    expect(Started.made.map((e) => e.closed)).toEqual([0]);
+    only.close();
+    expect(Started.made.map((e) => e.closed)).toEqual([1]);
+  });
+
+  it("an engine that asked the remote under a wider consent goes to nobody new, though its frame opened after", async () => {
+    const { configure, open } = await page();
+    const remotes = { r: { url: "wss://r.test/" } };
+    configure({ sources: [sources], remotes, sandbox: { consent: "site" } });
+    const a = await open({ remote: "r" });
+    await a.start("lsp", site);
+    configure({ sandbox: { consent: "ask" } });
+    await Started.made[0]?.frame();
+    const b = await open({ remote: "r" });
+    expect(b.engineId).not.toBe(a.engineId);
+  });
+
+  it.each([
+    ["its model was disposed of, or its element left the page", undefined],
+    ["its text became foreign, and the page's again", "foreign" as const],
+  ])("ends an engine that nobody holds, for the next playground: %s", async (_, trust) => {
+    const { configure, open } = await page();
+    configure({ sources: [sources], sandbox: { network: ["https://api.example.org"] } });
+    const first = await open();
+    await first.start("lsp", site);
+    const next = trust && (await open({ trust, follows: first }));
+    first.close();
+    expect(Started.made.map((e) => e.closed)).toEqual([0]);
+    configure({ sandbox: { network: [] } });
+    // Nobody holds it: it is gone with the call, not with the grace period or the next playground.
+    expect(Started.made.map((e) => e.closed)).toEqual([1]);
+    next?.release();
+    const again = await open(next ? { follows: next } : {});
+    expect(again.engineId).not.toBe(first.engineId);
+    expect(Started.made.map((e) => e.closed)).toEqual([1]);
+    // The same setting again changes nothing: that engine is shared as before.
+    await again.start("lsp", site);
+    configure({ sandbox: { network: [] } });
+    expect((await open()).engineId).toBe(again.engineId);
+  });
+
+  it("the page has one listener for pagehide, and with it stops the engines on the remote", async () => {
+    const listeners = new Set<unknown>();
+    vi.stubGlobal("addEventListener", (type: string, heard: unknown) => {
+      if (type === "pagehide") listeners.add(heard);
+    });
+    const { configure, open } = await page();
+    const remotes = { r: { url: "wss://r.test/" } };
+    configure({ sources: [sources], remotes, sandbox: { consent: "site" } });
+    for (let i = 0; i < 20; i++) (await open({ remote: "r", trust: "foreign" })).close();
+    expect(listeners.size).toBe(0);
+    for (const scope of ["a", "b"]) await (await open({ remote: "r", scope })).start("lsp", site);
+    expect(listeners.size).toBe(1);
+    for (const heard of listeners) (heard as () => void)();
+    expect(Started.made.map((e) => e.closed)).toEqual([1, 1]);
   });
 });

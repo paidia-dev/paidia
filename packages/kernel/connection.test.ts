@@ -261,6 +261,14 @@ describe("a connection (D111)", () => {
     await a.call(METHOD.produce, produce, asks("site"));
     b.release();
     expect(engine.state.kind).toBe("ready");
+    // A text told to the workers puts nothing to work.
+    const textDocument = {
+      uri: "playground:///2/main.toy",
+      languageId: "toy",
+      version: 1,
+      text: "",
+    };
+    b.sync({ method: "textDocument/didOpen", params: { textDocument } }, why("site"));
     a.release();
     expect(engine.state.kind).toBe("idle");
     // One that closes holds nothing: the engine goes with the last that gave it up.

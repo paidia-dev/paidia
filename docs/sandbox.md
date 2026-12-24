@@ -211,11 +211,16 @@ engine is started ahead, or files are downloaded ahead of a variant that needs t
 call may only make a setting stricter (a shorter `network` list, fewer `renderers`, `autorun: "off"`, `markup: "text"`, `threads: "off"`, `canvas: "off"`, which the build
 must have been given too, else the next engine is a `sandbox-mismatch`; `consent` toward `"ask"`,
 which no build records), and any other change throws `sandbox-frozen`. A shorter `network` and
-`threads: "off"` apply from the next engine; the others from the next time they are asked. An engine
-that runs keeps its frame, and with it the list it was opened with, until it ends. `stop()` ends a
-run and keeps the engine; `release()` ends the engine, once every playground that shares it has been
-released. So call `release()` on each of them, also on one you took out of the page less than 30
-seconds ago: the next Run then starts an engine under the stricter setting. What freezes with it: where packages
+`threads: "off"` apply from the next engine; the others from the next time they are asked.
+
+An engine that runs keeps its frame, and with it the list it was opened with, until it ends. A
+playground made after the stricter call never gets such an engine: it starts one of its own. One that
+holds the engine already keeps it until you release it: call `release()` on every playground that shares
+it, and the next Run starts an engine under the stricter setting. (`stop()` ends a run and keeps the
+engine.) A playground holds its engine again once it runs, checks or asks the language server
+something; a text you give it does not count.
+
+What freezes with the setting: where packages
 and frames come from (`sources`, `base`, `frames`, `frameDocument`, `integrity`) and which variants run
 (`variants`); repeating a value passes. `configure` copies its argument,
 and the settings the page reads back are frozen snapshots, never the live values. A directory

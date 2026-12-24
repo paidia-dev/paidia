@@ -13,16 +13,9 @@
  * fills the editor and runs only when the reader presses Run (D5, D105).
  */
 
-/**
- * Who wrote the code a playground holds (D105): `site` (an attribute,
- * a template, a `<pre>`, the `code` its script set), `reader` (typed over it, or
- * kept from the reader's own earlier edits) or `foreign` (a share link, another
- * user's stored program, a collaborator's change, the framed embed's page
- * `embed/`). Foreign code stays foreign through the reader's edits, stored ones
- * too, until `reset()` or other text from the site; the site's own `run()` of it
- * waits for the reader (D115).
- */
-export type Provenance = "site" | "reader" | "foreign";
+import type { Provenance } from "../kernel/index.ts";
+
+export type { Provenance };
 
 /**
  * What a stored entry keeps beside its code: the reader's `input`, `meta` and `provenance`, read by

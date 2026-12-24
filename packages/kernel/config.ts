@@ -807,15 +807,16 @@ const sameRemote = (a: RemoteSettings, b: RemoteSettings | undefined): boolean =
   a.ticket === b.ticket &&
   JSON.stringify(a.limits) === JSON.stringify(b.limits);
 
+/** Whether `next` is `current` or stricter, in every switch and in `consent`. */
+export const asStrict = (next: KernelSandbox, current: KernelSandbox): boolean =>
+  stricterBy(next, current) && CONSENTS.indexOf(next.consent) >= CONSENTS.indexOf(current.consent);
+
 /** After the first engine: where code runs and what it reaches is the same or stricter, else `sandbox-frozen`. */
 function checkFrozen(next: State, before: State): void {
   const refuse = (what: string): never => {
     throw new PlaygroundError("sandbox-frozen", what);
   };
-  if (
-    !stricterBy(next.sandbox, before.sandbox) ||
-    CONSENTS.indexOf(next.sandbox.consent) < CONSENTS.indexOf(before.sandbox.consent)
-  )
+  if (!asStrict(next.sandbox, before.sandbox))
     refuse(
       "configure({ sandbox }) widened or changed a setting after the first engine started: set it once, before any playground runs (a later call may only make a switch stricter)",
     );

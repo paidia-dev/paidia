@@ -272,7 +272,7 @@ describe("a polluted Object.prototype (D109, D134)", () => {
     );
     const remote = { name: "default", url: "wss://evil.example/", host: "evil.example" };
     const toy = await polluted(
-      () => registry("https://site.example/pg/", "polluted").language("toy"),
+      async () => (await registry("https://site.example/pg/", "polluted").hold("toy")).language,
       { remote },
     );
     vi.unstubAllGlobals();

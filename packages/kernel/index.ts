@@ -12,6 +12,7 @@ export {
   type AutorunToken,
   type By,
   isAutorun,
+  type Provenance,
   type ReaderToken,
   type Why,
   type WhyDocument,

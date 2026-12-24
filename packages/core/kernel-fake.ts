@@ -209,19 +209,22 @@ export function fakeLanguage(options: {
 }
 
 export interface FakeRegistry {
-  language(name: string): Promise<unknown>;
-  hold(id: string): () => void;
+  readonly packages: { language(name: string): Promise<unknown> };
+  hold(name: string): Promise<{ language: unknown; release(): void }>;
   foreign(options?: { remote?: boolean }): FakeRegistry;
 }
 
-/** A registry whose `language` the test writes; `foreign` makes the registry of foreign code (D105). */
+/**
+ * A registry whose `language` the test writes, a package's entry and its engine in one; `foreign`
+ * makes the registry of foreign code (D105).
+ */
 export function fakeRegistry(
   language: (name: string) => Promise<unknown>,
   foreign?: () => FakeRegistry,
 ): FakeRegistry {
   const registry: FakeRegistry = {
-    language,
-    hold: () => () => {},
+    packages: { language },
+    hold: async (name) => ({ language: await language(name), release: () => {} }),
     foreign: () => foreign?.() ?? registry,
   };
   return registry;

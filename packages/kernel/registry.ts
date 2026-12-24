@@ -9,8 +9,10 @@
  * registry, and its workers keep what that code leaves in them: playgrounds
  * whose authors do not trust each other must not share one. A registry is per
  * base, scope (D63), remote (D93: an engine's workers run where its registry's
- * remote says) and choice of variants (D160); a playground holds its package while it
- * lives, and an engine nobody holds is stopped and dropped after a grace period.
+ * remote says) and choice of variants (D160). Whoever gets a package's engine holds it from that
+ * moment (`Registry.hold`), and an engine nobody holds is stopped after a grace period. One opened
+ * under a `sandbox` setting that `configure()` has since made stricter is given to nobody new, and
+ * stops as soon as nobody holds it (D226).
  *
  * Internal to the kernel (D111): a page reaches an engine only through a `Connection`
  * (`connection.ts`).
@@ -28,7 +30,13 @@ import { freeze, own } from "../protocol/freeze.ts";
 import type { Manifest } from "../protocol/index.ts";
 import { mintAutorun } from "./admit.ts";
 import type { FrameOpener } from "../sandbox/switch.ts";
-import { type RemoteSettings, sandboxSettings, siteVariants } from "./config.ts";
+import {
+  asStrict,
+  onConfigure,
+  type RemoteSettings,
+  sandboxSettings,
+  siteVariants,
+} from "./config.ts";
 import { type Ahead, type EngineCode, EngineHandle } from "./engine/handle.ts";
 import { ENGINE_CODE } from "./engine/load.ts";
 import { frameSource } from "./frames.ts";
@@ -97,6 +105,25 @@ const withNoneLazy = (manifest: Manifest): Manifest =>
     })),
   });
 
+/** The engines that asked the site's remote for a worker and have not stopped since. */
+const onRemote = new Set<EngineHandle>();
+
+/**
+ * A page that leaves for the back/forward cache must not hold a socket open: engines that use the
+ * remote stop, and the reader's next Run starts them again (4001 `hidden`).
+ */
+const stopRemote = (): void => {
+  for (const engine of [...onRemote]) if (engine.remoteWorkers.length > 0) engine.close();
+};
+
+/** What ends each kept engine that nobody holds, if the page's `sandbox` got stricter than the one it runs under. */
+const settling = new Set<() => void>();
+
+/** After a `configure()`: an engine that the next playground may not be given waits for nobody (D226). */
+const settle = (): void => {
+  for (const one of [...settling]) one();
+};
+
 /** A package as a registry knows it: the package index's entry and its engine, made when first read. */
 export interface Language extends PackageEntry {
   /** The package's engine, made on first read (this registry's scope); its code loads at its first start (D141). */
@@ -156,13 +183,30 @@ export interface RegistryOptions {
   variants?: Allowed | undefined;
 }
 
+/** A package's engine in a registry, and who holds it. */
+interface Kept {
+  /** The package index's entry it was made from. */
+  readonly entry: PackageEntry;
+  readonly language: Language;
+  /** Whether the page's `sandbox` got stricter since the engine first opened a frame or the remote. */
+  readonly outgrown: () => boolean;
+  /** Ends it if it is outgrown and nobody holds it. */
+  readonly settle: () => void;
+  holders: number;
+  /** Stops it, unless somebody holds it before. */
+  dropping?: ReturnType<typeof setTimeout>;
+}
+
+/** A package's engine for one holder: `release` lets it go, once. */
+export interface Held {
+  readonly language: Language;
+  release(): void;
+}
+
 export class Registry {
   readonly packages: IndexReader;
-  /** Each package by id, with the package index's entry it was made from. */
-  readonly #languages = new Map<string, { entry: PackageEntry; language: Promise<Language> }>();
-  /** Holders per package id, and the timer that drops an engine nobody holds. */
-  readonly #held = new Map<string, number>();
-  readonly #dropping = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Each package by id. */
+  readonly #kept = new Map<string, Kept>();
   readonly #releaseAfterMs: number;
   readonly #isForeign: boolean;
   readonly #remote: RemoteSettings | undefined;
@@ -176,15 +220,6 @@ export class Registry {
     this.#isForeign = foreign === true;
     this.#remote = remote;
     this.#variants = variants;
-    // A page that leaves for the back/forward cache must not hold a socket open: engines that
-    // use the remote stop, and the reader's next Run starts them again (4001 `hidden`).
-    if (this.#remote && typeof addEventListener === "function")
-      addEventListener("pagehide", () => {
-        for (const { language } of this.#languages.values())
-          void language.then((l) => {
-            if (l.engine.remoteWorkers.length > 0) l.engine.close();
-          });
-      });
   }
 
   /**
@@ -204,55 +239,66 @@ export class Registry {
   }
 
   /**
-   * Holds a package, by its id, while a playground lives; the function
-   * returned lets go. When the last holder lets go, the package's engine is
-   * stopped (its frame and workers end) and dropped, after the grace period
-   * (D63).
+   * The engine of a package (an id or an alias), held for a playground as it is given: one per
+   * package, made when it is first asked for. Once its last holder lets go, it is stopped (its frame
+   * and workers end) and dropped, after the grace period (D63).
+   *
+   * Made again, for this holder and the later ones, where the one there is may not be theirs: it
+   * comes from an entry the package index no longer gives (read before `configure()` pinned or listed
+   * its directory; it never started, since those settings freeze as the first engine starts), or it
+   * runs under a wider `sandbox` than the page's now. Who holds that one keeps it, and it stops with
+   * its last holder, with no grace period: at once, where nobody holds it as `configure()` is called.
    */
-  hold(id: string): () => void {
-    clearTimeout(this.#dropping.get(id));
-    this.#dropping.delete(id);
-    this.#held.set(id, (this.#held.get(id) ?? 0) + 1);
+  async hold(name: string): Promise<Held> {
+    const entry = await this.packages.language(name);
+    // Nothing waits from here on: to get the engine and to hold it is one act.
+    const { id } = entry.manifest;
+    let kept = this.#kept.get(id);
+    if (kept && (kept.entry !== entry || kept.outgrown())) {
+      if (kept.entry !== entry) kept.language.engine.replaced();
+      this.#kept.delete(id);
+      if (kept.holders === 0) this.#end(id, kept);
+      kept = undefined;
+    }
+    if (!kept) {
+      const made: Kept = {
+        entry,
+        ...this.#make(entry, () => {
+          // It opened something: a `configure()` may leave it behind. The same function again is no second listener.
+          settling.add(made.settle);
+          onConfigure(settle);
+        }),
+        holders: 0,
+        settle: () => {
+          if (made.holders === 0 && made.outgrown()) this.#end(id, made);
+        },
+      };
+      this.#kept.set(id, made);
+      kept = made;
+    }
+    const mine = kept;
+    clearTimeout(mine.dropping);
+    mine.holders++;
     let held = true;
-    return () => {
-      if (!held) return;
-      held = false;
-      const left = (this.#held.get(id) ?? 1) - 1;
-      if (left > 0) {
-        this.#held.set(id, left);
-        return;
-      }
-      this.#held.delete(id);
-      this.#dropping.set(
-        id,
-        setTimeout(() => {
-          this.#dropping.delete(id);
-          const kept = this.#languages.get(id);
-          this.#languages.delete(id);
-          void kept?.language.then((l) => l.engine.close()).catch(() => {});
-        }, this.#releaseAfterMs),
-      );
+    return {
+      language: mine.language,
+      release: () => {
+        if (!held) return;
+        held = false;
+        if (--mine.holders > 0) return;
+        // Nobody can be given it again: another took its place, or the page's `sandbox` is stricter than it.
+        if (this.#kept.get(id) !== mine || mine.outgrown()) return this.#end(id, mine);
+        mine.dropping = setTimeout(() => this.#end(id, mine), this.#releaseAfterMs);
+      },
     };
   }
 
-  /**
-   * A package, once per registry under its id: the package index's entry now, the
-   * engine only when something reads `engine`. One made from an entry the package index no longer
-   * gives (read before `configure()` pinned or listed its directory) is made again; its engine
-   * never started, since those settings freeze as the first engine starts.
-   */
-  async language(name: string): Promise<Language> {
-    const entry = await this.packages.language(name);
-    const id = entry.manifest.id;
-    const kept = this.#languages.get(id);
-    if (kept?.entry === entry) return kept.language;
-    void kept?.language.then((l) => l.engine.replaced()).catch(() => {});
-    const language = this.#make(entry);
-    this.#languages.set(id, { entry, language });
-    language.catch(() => {
-      if (this.#languages.get(id)?.language === language) this.#languages.delete(id);
-    });
-    return language;
+  /** Stops `kept`, and forgets it if it is the one kept under `id`. */
+  #end(id: string, kept: Kept): void {
+    if (this.#kept.get(id) === kept) this.#kept.delete(id);
+    clearTimeout(kept.dropping);
+    settling.delete(kept.settle);
+    kept.language.engine.close();
   }
 
   /**
@@ -273,7 +319,8 @@ export class Registry {
     );
   }
 
-  async #make(entry: PackageEntry): Promise<Language> {
+  /** `opens` is called as the engine opens its first frame, or first asks the remote, since it was idle. */
+  #make(entry: PackageEntry, opens: () => void): Pick<Kept, "language" | "outgrown"> {
     const { manifest, base } = entry;
     // The directory that lists the package: its blobs (D88). Its frames are never read.
     const { blobs } = entry.index;
@@ -284,6 +331,13 @@ export class Registry {
       ...(blobs === undefined ? {} : { blobs: new URL(blobs, root) }),
     };
     let engine: EngineHandle | undefined;
+    /** The page's `sandbox` as the engine first opened a frame or asked the remote: the widest it runs under. */
+    let openedUnder: ReturnType<typeof sandboxSettings> | undefined;
+    const opening = (): void => {
+      if (openedUnder !== undefined) return;
+      openedUnder = sandboxSettings();
+      opens();
+    };
     let remoteAgreed = false;
     /** The foreign texts the reader agreed to send; in the page's registry, the texts an autorun sent. */
     const agreedTo = new Set<string>();
@@ -333,6 +387,8 @@ export class Registry {
         // What was kept for the engine goes with it: the next activation makes it again.
         e.onState((state) => {
           if (state.kind !== "idle") return;
+          openedUnder = undefined;
+          onRemote.delete(e);
           held.clear();
           // An autorun's text went to workers that stopped: the next start asks again.
           if (!isForeign) agreedTo.clear();
@@ -354,6 +410,7 @@ export class Registry {
         network: !isForeign && framesReachOut(),
         ...(isForeign ? {} : { isolation: ISOLATION }),
         launch: async (policy, isolated) => {
+          opening();
           await this.#current(entry);
           // Whatever the engine asks: foreign code has the default's frames and no other (D160).
           if (isolated && isForeign)
@@ -384,6 +441,10 @@ export class Registry {
                 // Nobody pressed anything for an engine started ahead: none opens the remote (D175).
                 allowed: () => !made().waits && remoteAllowed(),
                 launcher: async () => {
+                  opening();
+                  onRemote.add(made());
+                  // The same function again is no second listener.
+                  globalThis.addEventListener?.("pagehide", stopRemote);
                   await this.#current(entry);
                   // The remote holds a build, named by the hash of the manifest the page read.
                   if (entry.build === undefined)
@@ -403,7 +464,7 @@ export class Registry {
             }
           : {}),
       });
-    return {
+    const language: Language = {
       ...entry,
       get engine(): EngineHandle {
         return made();
@@ -434,6 +495,12 @@ export class Registry {
       unshare: (key, value) => {
         if (shared.get(key)?.value === value) shared.delete(key);
       },
+    };
+    return {
+      language,
+      // Foreign code runs at the default, whatever the page sets.
+      outgrown: () =>
+        !isForeign && openedUnder !== undefined && !asStrict(openedUnder, sandboxSettings()),
     };
   }
 }
