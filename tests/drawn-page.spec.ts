@@ -414,10 +414,15 @@ test("a page that names its elements as the DOM's members is drawn, follows the 
     const outer = await (
       await page.locator("#p iframe.pg-render-frame").elementHandle()
     )?.contentFrame();
-    return outer?.childFrames()[0]?.evaluate((tag) => {
-      const found = Document.prototype.querySelector.call(document, tag) as HTMLElement | null;
-      return tag === "h1" ? (found?.textContent ?? "") : (found as HTMLDetailsElement | null)?.open;
-    }, what);
+    return outer
+      ?.childFrames()[0]
+      ?.evaluate((tag) => {
+        const found = Document.prototype.querySelector.call(document, tag) as HTMLElement | null;
+        return tag === "h1"
+          ? (found?.textContent ?? "")
+          : (found as HTMLDetailsElement | null)?.open;
+      }, what)
+      .catch(() => undefined); // The frame's first document is replaced while it is read.
   };
   await draw(page, hostile("one"));
   await expect.poll(() => read("h1")).toBe("one");
