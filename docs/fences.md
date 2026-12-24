@@ -371,11 +371,12 @@ its option `declared`.
 
 | Pipeline | Entry |
 |---|---|
-| unified, MDX, Docusaurus, Starlight | `@paidia/core/remark`: `.use(remarkPlaygrounds, { dir, base })` before `remark-rehype` (`allowDangerousHtml: true`) |
+| unified | `@paidia/core/remark`: `.use(remarkPlaygrounds, { dir, base })` before `remark-rehype` (`allowDangerousHtml: true`) |
+| MDX (`@mdx-js/mdx` 3.1 and later) | the same plugin in `remarkPlugins`: `[[remarkPlaygrounds, { dir, base }]]`. It compiles `.mdx` and `.md` to JSX, which has no raw HTML, so the plugin writes the same elements as JSX; the page's `components` do not replace them |
 | HTML already produced (`pre > code.language-x`), or after `remark-rehype` | `@paidia/core/rehype`: reads `code.data.meta`, `data-meta`, and `data-pg-id`, `-depends-on`, `-argv`, `-inputs`, `-title`, `-label`, `-tabs`, `-editor`, `-markers`, `-wrap` (off when `false`; the other flags only in the meta), and the names of `allow` |
 | markdown-it: VitePress, Eleventy | `@paidia/core/markdown-it`: `md.use(playgroundsPlugin, { dir, base })` |
-| Astro | the integration (`@paidia/astro`); Sätteri and unified both |
-| a Vite site | `@paidia/core/vite`: serves the built directory and copies it into the output |
+| Astro | the integration (`@paidia/astro`), for `.md` and `.mdx` pages; Sätteri and unified both |
+| a Vite site | `@paidia/core/vite`: serves the built directory in development and in a preview, and copies it into the output for browsers |
 | mdBook; Hugo with a render hook | no plugin: `paidia pages <site> <playgrounds>` after the generator writes the same from the fence's words in the HTML: the class of the `<code>` after `language-x`, or `data-meta` ([sites.md](sites.md#with-a-fences-words)) |
 | MkDocs, Sphinx, Jekyll, Quarto | no plugin: they emit `<pre><code class="language-x">`; load the script with `data-upgrade` ([elements.md](elements.md)) |
 

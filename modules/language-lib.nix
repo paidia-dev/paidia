@@ -156,6 +156,7 @@ let
   pagesFiles = [
     ../packages/headers
     ../packages/markdown/fences.ts
+    ../packages/markdown/mdx.ts
     ../packages/static
   ];
   pagesTools = lib.fileset.toSource {

@@ -1,13 +1,17 @@
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { evaluate } from "@mdx-js/mdx";
 import MarkdownIt from "markdown-it";
 import rehypeStringify from "rehype-stringify";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
+import { evaluate as satteriEvaluate } from "satteri";
 import { unified } from "unified";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
+import { escapeAttribute, escapeText } from "../data/items-html.ts";
 import { satteriPlaygrounds } from "../astro/satteri.ts";
+import { type ElementNode, isElement, parse } from "../build/html.ts";
 import { Fences } from "./fences.ts";
 import { playgroundsPlugin } from "./markdown-it.ts";
 import type { MarkdownOptions } from "./fences.ts";
@@ -283,6 +287,144 @@ describe("the three pipelines", () => {
     expect(el).toContain('id="x"');
     expect(el).toContain('markers="{1}"');
     expect(el).not.toMatch(/evil|scope|\/a\//);
+  });
+});
+
+describe("MDX", () => {
+  /** A JSX runtime whose elements are their HTML. */
+  class Html {
+    readonly text: string;
+    constructor(text: string) {
+      this.text = text;
+    }
+  }
+  const textOf = (child: unknown): string =>
+    child instanceof Html
+      ? child.text
+      : Array.isArray(child)
+        ? child.map(textOf).join("")
+        : escapeText(String(child ?? ""));
+  const Fragment = Symbol("Fragment");
+  const jsx = (type: unknown, { children, ...props }: Record<string, unknown>): Html => {
+    if (typeof type === "function") return type({ ...props, children }) as Html;
+    if (type === Fragment) return new Html(textOf(children));
+    const attributes = Object.entries(props)
+      .filter(([, value]) => value !== undefined)
+      .map(
+        ([name, value]) =>
+          ` ${name === "className" ? "class" : name}="${escapeAttribute(String(value))}"`,
+      );
+    return new Html(`<${String(type)}${attributes.join("")}>${textOf(children)}</${String(type)}>`);
+  };
+  const runtime = { Fragment, jsx, jsxs: jsx };
+
+  /** What a parser gives the page's own list of its playgrounds, whatever way the HTML is spelled. */
+  const said = (html: string) => {
+    const plain = (node: ElementNode["children"][number]): unknown =>
+      isElement(node)
+        ? [node.tag, [...node.attributes].map(([k, v]) => `${k}=${v.text}`).sort(), joined(node)]
+        : node.text;
+    /** The children, with neighbouring texts as one. */
+    const joined = (node: ElementNode) => {
+      const out: unknown[] = [];
+      for (const child of node.children.map(plain))
+        if (typeof child === "string" && typeof out.at(-1) === "string")
+          out.push(`${out.pop() as string}${child}`);
+        else out.push(child);
+      return out;
+    };
+    return parse(html)
+      .children.filter(isElement)
+      .filter(({ tag }) => tag === "script" || tag.startsWith("paidia-"))
+      .map(plain);
+  };
+
+  test("a page has the same playgrounds in .md and in .mdx, whichever compiler reads it", async () => {
+    const dir = await playgroundsDir();
+    const options = { dir, base: "/paidia/", allow: ["notes" as const], tabGroups: true };
+    const page = [
+      "````echo hint",
+      "  Look at `{a}`:",
+      "",
+      "```",
+      "    *b* <c>",
+      "```",
+      "````",
+      "",
+      "```echo tests",
+      'check("a", {b: 1})',
+      "```",
+      "",
+      '```echo playground readonly wrap diff title="A & {B}" {2} ins={1} "world"',
+      " ",
+      `+  echo "wor\\ld" 'world' \`\${1 < 2}\` {x} --  `,
+      "-",
+      "",
+      "   echo {/* <b> */} &amp;   ",
+      "```",
+      "",
+      "```echo playground tab notes",
+      "echo 1",
+      "// @note: Prints **1**.",
+      "```",
+      "",
+      "```echo playground tab",
+      "echo 2",
+      "```",
+      "",
+      "```echo",
+      "not a playground",
+      "```",
+    ].join("\n");
+    const expected = said(await viaRemark(options as Given, page));
+    expect(expected).toHaveLength(3);
+    // The page's own components are not put in the place of the static view's elements.
+    const taken = () => new Html("<b>taken</b>");
+    const components = { pre: taken, code: taken, ol: taken, li: taken, template: taken };
+    const html = (module: { default?: unknown }) => textOf(jsx(module.default, { components }));
+    // `@mdx-js/mdx` compiles a `.md` file too, and drops raw HTML from it.
+    for (const format of ["mdx", "md"])
+      for (const plugins of [
+        { remarkPlugins: [[remarkPlaygrounds, options]] },
+        { rehypePlugins: [[rehypePlaygrounds, options]] },
+      ] as const) {
+        const module = await evaluate(page, { ...runtime, ...plugins, format } as never);
+        expect(said(html(module)), format).toEqual(expected);
+      }
+    const module = await satteriEvaluate(page, {
+      ...runtime,
+      mdastPlugins: [satteriPlaygrounds(options)],
+    } as never);
+    expect(said(html(module))).toEqual(expected);
+  });
+
+  test("a processor that reads raw HTML in Markdown as text gets the element as HTML all the same", async () => {
+    const options = { dir: await playgroundsDir(), base: "/paidia/" };
+    const page =
+      "```echo tests\nSECRET\n```\n\n```echo solution\nSOLVED\n```\n\n```echo playground\necho 1\n```\n";
+    /** What a site does whose pages strangers write, and `remark-mdx` too: no HTML in the parser. */
+    function noHtml(this: { data(): { micromarkExtensions?: object[] } }) {
+      const data = this.data();
+      data.micromarkExtensions ??= [];
+      data.micromarkExtensions.push({ disable: { null: ["htmlFlow", "htmlText"] } });
+    }
+    const through = async (plugin: "remark" | "rehype", html: boolean) => {
+      const out = await unified()
+        .use(remarkParse)
+        .use(html ? [] : [noHtml])
+        .use(plugin === "remark" ? [[remarkPlaygrounds, options]] : [])
+        .use(remarkRehype, { allowDangerousHtml: true })
+        .use(plugin === "rehype" ? [[rehypePlaygrounds, options]] : [])
+        .use(rehypeStringify, { allowDangerousHtml: true })
+        .process(page);
+      return String(out);
+    };
+    for (const plugin of ["remark", "rehype"] as const) {
+      const html = await through(plugin, false);
+      expect(html, plugin).toBe(await through(plugin, true));
+      // The parts stay in their templates, never as text of the page (D172).
+      expect(html).toContain("<template data-solution>SOLVED</template>");
+    }
   });
 });
 

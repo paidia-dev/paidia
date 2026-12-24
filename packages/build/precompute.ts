@@ -47,6 +47,7 @@ import {
   type ProduceParams,
 } from "../protocol/index.ts";
 import { templateJson } from "../static/index.ts";
+import type { Span } from "./html.ts";
 import { held, type Hears, hearing, inOrder, PageError, Packages } from "./packages.ts";
 import {
   type Chain,
@@ -54,7 +55,6 @@ import {
   type ElementParts,
   type PagePlayground,
   playgroundsOf,
-  type Span,
   type Used,
 } from "./page.ts";
 import {

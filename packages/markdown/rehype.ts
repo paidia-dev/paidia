@@ -15,16 +15,18 @@
  *     .use(rehypePlaygrounds, { dir, base: "/paidia/" })
  *     .use(rehypeStringify, { allowDangerousHtml: true })
  *
- * The element is a `raw` node: the serializer must let raw HTML through.
+ * The element is a `raw` node: the serializer must let raw HTML through. In what
+ * `@mdx-js/mdx` compiles, `.md` files too, it is a tree of elements (./mdx.ts).
  * Typed structurally, so this package needs no `hast` or `unified`.
  */
 import { blockExtra, Fences, type MarkdownOptions } from "./fences.ts";
+import { compilesJsx, mdxNodes } from "./mdx.ts";
 
 interface Node {
   type: string;
   tagName?: string;
   properties?: Record<string, unknown>;
-  data?: { meta?: unknown };
+  data?: { meta?: unknown; [name: string]: unknown };
   value?: string;
   children?: Node[];
 }
@@ -84,25 +86,25 @@ function* blocksAfter(siblings: readonly Node[], i: number, allowed: readonly st
   }
 }
 
-export function rehypePlaygrounds(options: MarkdownOptions) {
+export function rehypePlaygrounds(this: unknown, options: MarkdownOptions) {
   const fences = new Fences(options);
   return (tree: Node, file?: { path?: string }): void => {
     const document = fences.document();
+    const jsx = compilesJsx(this);
     const visit = (node: Node) => {
-      node.children?.forEach((child, i) => {
-        if (child.type === "element" && child.tagName === "paidia-playground") return;
+      const siblings = node.children;
+      if (!siblings) return;
+      node.children = siblings.flatMap((child, i): Node[] => {
+        if (child.type === "element" && child.tagName === "paidia-playground") return [child];
         const found = blockOf(child, fences.allowed);
-        if (found && node.children) {
-          const siblings = node.children;
-          const html = document.convert(found.block, found.extra, () =>
+        const html =
+          found &&
+          document.convert(found.block, found.extra, () =>
             blocksAfter(siblings, i, fences.allowed),
           );
-          if (html !== undefined) {
-            node.children[i] = { type: "raw", value: html };
-            return;
-          }
-        }
+        if (html !== undefined) return jsx ? mdxNodes(html) : [{ type: "raw", value: html }];
         visit(child);
+        return [child];
       });
     };
     visit(tree);

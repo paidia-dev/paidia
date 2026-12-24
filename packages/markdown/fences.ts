@@ -35,8 +35,8 @@
  * `notes` (the code's notes, read in the language's line comment, D96) only where the site's build
  * names them.
  *
- * `@paidia/core/fences` exports `Fences`, `fencesFor` and what they take, for `@paidia/astro`,
- * outside the semver guarantee (D150); the plugins' own entries (`remark.ts`, `rehype.ts`,
+ * `@paidia/core/fences` exports `Fences`, `fencesFor`, `mdxNodes` (./mdx.ts) and what they take, for
+ * `@paidia/astro`, outside the semver guarantee (D150); the plugins' own entries (`remark.ts`, `rehype.ts`,
  * `markdown-it.ts`, `vite.ts`) are the API.
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -56,6 +56,8 @@ import {
   parseFence,
 } from "../data/fence.ts";
 import { renderStatic, type StaticInput } from "../static/index.ts";
+
+export { type MdxNode, mdxNodes } from "./mdx.ts";
 
 export interface MarkdownOptions {
   /** The built playgrounds directory (`packages.playgrounds`). */
