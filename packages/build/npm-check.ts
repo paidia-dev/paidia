@@ -86,12 +86,15 @@ import { targets } from "./npm-exports.ts";
 const ids = PACKAGES.map((p) => p.id);
 const here = import.meta.dirname;
 
-/** Exports that need a browser or a framework's own build (Svelte's compiler, Angular's linker): resolved, not imported, under Node. */
-export const browserOnly: Partial<Record<PackageId, string[]>> = {
-  core: ["./element", "./element/define", "./loader", "./embed"],
-  svelte: ["."],
-  angular: ["."],
-  astro: ["./Playground.astro"],
+/**
+ * The exports that Node does not import by itself, each with the reason: only their files are looked
+ * for. Every other one is imported, as an app that renders its pages on a server does
+ * (docs/frameworks.md, "The npm packages").
+ */
+export const NOT_IN_NODE: Partial<Record<PackageId, Readonly<Record<string, string>>>> = {
+  svelte: { ".": "Svelte components as source: the site's Svelte compiler makes them" },
+  angular: { ".": "Angular's partial format: the site's Angular linker finishes it" },
+  astro: { "./Playground.astro": "an Astro component as source: Astro's compiler makes it" },
 };
 
 /** The dependencies each package may have: a framework package has none, only peers. */
@@ -771,7 +774,7 @@ if (import.meta.main) {
       const files = targets(value);
       // Types only (the JSX and template types of the bare elements): nothing to load.
       if (files.every((f) => f.endsWith(".d.ts"))) continue;
-      if (browserOnly[id]?.includes(key) || files.every((f) => /\.(css|json)$/.test(f)))
+      if (NOT_IN_NODE[id]?.[key] !== undefined || files.every((f) => /\.(css|json)$/.test(f)))
         steps.push(`resolve(${JSON.stringify(spec)})`);
       else steps.push(`load(${JSON.stringify(spec)})`);
     }

@@ -268,6 +268,12 @@ an engine with a launcher you inject, and a stand-in for the reader's action in 
 `./conformance` (under Node only: the conformance kit and `startPackage`, a language's own
 checks on its workers); `./html-custom-data.json`, `./web-types.json` and `./custom-elements.json` (editor data).
 
+Every export of the packages imports under Node too, also `./element` and `./element/define`, so a module that a
+server renders with may import `defineItemView` or `configure` from there: where there is no DOM the
+elements' classes are only names, and nothing is defined. Three exports are sources for a framework's own
+compiler, and Node alone imports none of them: `@paidia/svelte`, `@paidia/angular` and
+`@paidia/astro/Playground.astro`.
+
 `@paidia/core` also installs the `paidia` command as a bin. In a project that installed the
 package, `npx paidia …` runs it (or a script of `package.json`, as `paidia …`); with no such
 project, `npx @paidia/core …`. A bare `npx paidia` elsewhere asks the registry

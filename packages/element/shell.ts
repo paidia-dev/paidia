@@ -404,10 +404,13 @@ function call(impl: AnyImplementation, name: string, args: readonly unknown[]): 
 }
 
 /**
- * Makes the custom element class for a spec.
+ * Makes the custom element class for a spec. Where there is no DOM (a page rendered on a server) the
+ * class is there to be imported and named, and no element of it can be made.
  */
 export function makeShell(spec: ShellSpec): CustomElementConstructor {
-  const shell = class extends HTMLElement {
+  const Base =
+    typeof HTMLElement === "undefined" ? (class {} as unknown as typeof HTMLElement) : HTMLElement;
+  const shell = class extends Base {
     static readonly observedAttributes = spec.attributes;
     static readonly formAssociated = spec.form !== undefined;
     #internals: ElementInternals | undefined;
@@ -689,9 +692,11 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
 let warned = false;
 
 /**
- * Defines a tag once: a second copy of this module does not throw, and says so once.
+ * Defines a tag once: a second copy of this module does not throw, and says so once. Nothing where
+ * there is no DOM.
  */
 export function defineOnce(tag: string, element: CustomElementConstructor): void {
+  if (typeof customElements === "undefined") return;
   if (!customElements.get(tag)) customElements.define(tag, element);
   else if (!warned) {
     warned = true;
