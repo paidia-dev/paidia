@@ -280,6 +280,7 @@ records it in `index.json` and writes `element/sandbox.js`, which a page loads i
 | `--precompress` | Write `<file>.br` and `<file>.gz` beside each file a host would compress, and headers that serve them from nginx and Caddy. |
 | `--messages <dir>` | A directory of the site's own texts, `<tag>.json` for each language, a few words or a whole catalogue (D204): they lie over the shipped catalogues, which the directory holds anyway. |
 | `--titles <dir>` | A directory of the site's own titles for what the packages declare, `<package>/<tag>.json` in the shape of a package's `l10n` files (D205): they lie over the package's translations and its manifest. |
+| `--connect <origin>…` | A server of the site's that its pages connect to, such as a remote (`wss://run.example.org`): `headers.json` lists it for the pages' `connect-src`, and `paidia verify` holds each page to it. |
 | `--embed-page` | Also write the framed embed's page, `embed/`, for an `<iframe>` or `embedFrame()` (D101); only at the default sandbox. |
 | `--frames <dir>` | The frame documents: the frame build's output, or the framework's `cdn/` (default: this npm package's). |
 | `--element <dir>` | The elements' directory (default: this npm package's). |
@@ -352,6 +353,8 @@ reading the header file, and also fails on a document that is not the directory'
 | `--base <base>` | The URL path the site serves the directory under. |
 | `--host cloudflare\|netlify\|nginx\|caddy\|apache\|none` | The host (default `cloudflare`); `none` sends no headers, so each page carries its policy in a meta element (D75). |
 | `--online <origin>` | Ask the live site at &lt;origin> (`https://example.org`) for `index.json`, each frame document, the framed embed's page and each page with a playground: the same checks read the headers it answers, and `index.json` and the framework's documents must be the directory's, byte for byte. Only `GET` requests with no cookie, to that origin alone, for 10 minutes at most. |
+| `--remote <url>` | Ask the site's remote at &lt;url> (`wss://…`, as the page's `configure` has it) what it serves (`GET <url>info`). It fails for each package that only a remote runs and whose build in this directory the remote lacks, warns of one that has a browser variant too, and fails for a page whose policy does not let it reach the remote (docs/remote.md). |
+| `--origin <origin>` | With --remote and without --online: the site's origin, whose `'self'` in a page's policy reaches a remote there. |
 | `--frame-ancestors <sources>` | Who may embed a frame, as `frame-ancestors` sources (default `'self'`). A directory with the framed embed's page (`embed/`) adds the page's ancestors to every frame document: `*`, which overrides this list, unless --embed-ancestors is given. |
 | `--x-frame-options keep\|detach` | `keep` (default) leaves the site's own `X-Frame-Options` on the frames and the embed page; `detach` removes it there, so `frame-ancestors` decides. |
 | `--embed-ancestors <sources>` | Who may frame the framed embed's page, `embed/` (`site --embed-page`, D101), as `frame-ancestors` sources (default `*`); every frame document of the directory allows them too. |

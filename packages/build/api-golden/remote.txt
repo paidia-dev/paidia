@@ -8,6 +8,7 @@ name . AdmissionLimits.queueSeconds	queueSeconds: number;
 name . AdmissionLimits.sessionsPerClient	sessionsPerClient: number;
 name . AdmissionLimits.startsPerMinute	startsPerMinute: number;
 name . AdmissionLimits.totalMemoryMiB	totalMemoryMiB: number;
+name . AdmissionLimits.totalPids	totalPids: number;
 name . BubblewrapOptions	interface BubblewrapOptions { }
 name . BubblewrapOptions.bwrap	bwrap?: string;
 name . BubblewrapOptions.cgroupRoot	cgroupRoot?: string;
@@ -73,6 +74,7 @@ name . LimitSettings.queueSeconds	queueSeconds?: number;
 name . LimitSettings.sessionsPerClient	sessionsPerClient?: number;
 name . LimitSettings.startsPerMinute	startsPerMinute?: number;
 name . LimitSettings.totalMemoryMiB	totalMemoryMiB?: number;
+name . LimitSettings.totalPids	totalPids?: number;
 name . ListenOptions	interface ListenOptions extends Omit<RemoteOptions, "publicUrl" | "tickets"> { }
 name . ListenOptions.controlSocket	controlSocket?: string;
 name . ListenOptions.fallback	fallback?: (request: IncomingMessage, response: ServerResponse) => void;
@@ -90,6 +92,7 @@ name . LogEvent	type LogEvent = StartEvent | RefusedEvent | SessionEvent | Warni
 name . RefusedEvent	interface RefusedEvent { }
 name . RefusedEvent.build	build?: string;
 name . RefusedEvent.code	code: number;
+name . RefusedEvent.error	error?: string;
 name . RefusedEvent.event	event: "refused";
 name . RefusedEvent.origin	origin?: string;
 name . RefusedEvent.package	package?: string;
@@ -129,6 +132,7 @@ name . RemoteStatus	interface RemoteStatus { }
 name . RemoteStatus.limits	limits: RemoteLimits;
 name . RemoteStatus.maintenance	maintenance: boolean;
 name . RemoteStatus.promisedMemoryMiB	promisedMemoryMiB: number;
+name . RemoteStatus.promisedPids	promisedPids: number;
 name . RemoteStatus.refused	refused: Partial<Record<CloseWord, number>>;
 name . RemoteStatus.running	running: number;
 name . RemoteStatus.sessions	sessions: number;
@@ -137,15 +141,20 @@ name . RemoteStatus.version	version: string;
 name . RemoteStatus.waiting	waiting: number;
 name . SOURCE	const SOURCE = "https://github.com/paidia-dev/paidia"
 name . Sandbox	interface Sandbox { }
+name . Sandbox.budget	budget?(): Promise<ServiceBudget>;
 name . Sandbox.name	name: string;
 name . Sandbox.prepare	prepare?(warn: (message: string) => void): Promise<void>;
 name . Sandbox.spawn	spawn(spec: JailSpec, limits: JailLimits): Promise<Jail>;
 name . Sandbox.unsafe	unsafe?: boolean;
+name . ServiceBudget	interface ServiceBudget { }
+name . ServiceBudget.memoryMiB	memoryMiB: number;
+name . ServiceBudget.tasks	tasks: number;
 name . SessionEvent	interface SessionEvent { }
 name . SessionEvent.build	build: string;
 name . SessionEvent.code	code: number;
 name . SessionEvent.cpuSeconds	cpuSeconds: number;
 name . SessionEvent.downBytes	downBytes: number;
+name . SessionEvent.error	error?: string;
 name . SessionEvent.event	event: "session";
 name . SessionEvent.memoryMiB	memoryMiB: number;
 name . SessionEvent.package	package: string;
@@ -196,6 +205,7 @@ name . Settings.limits.queueSeconds	queueSeconds?: number;
 name . Settings.limits.sessionsPerClient	sessionsPerClient?: number;
 name . Settings.limits.startsPerMinute	startsPerMinute?: number;
 name . Settings.limits.totalMemoryMiB	totalMemoryMiB?: number;
+name . Settings.limits.totalPids	totalPids?: number;
 name . Settings.listen	listen?: string;
 name . Settings.logStderr	logStderr?: boolean;
 name . Settings.maintenance	maintenance?: boolean;
@@ -212,6 +222,7 @@ name . Settings.trustedProxies	trustedProxies?: string[];
 name . StartEvent	interface StartEvent { }
 name . StartEvent.engines	engines: string[];
 name . StartEvent.event	event: "start";
+name . StartEvent.fit	fit: Record<string, number>;
 name . StartEvent.jail	jail: string;
 name . StartEvent.jails	jails: number;
 name . StartEvent.listen	listen: string;
@@ -220,6 +231,7 @@ name . StartEvent.publicUrl	publicUrl: string;
 name . StartEvent.tickets	tickets: "required" | "optional" | "off";
 name . StartEvent.time	time: string;
 name . StartEvent.totalMemoryMiB	totalMemoryMiB: number;
+name . StartEvent.totalPids	totalPids: number;
 name . StartEvent.version	version: string;
 name . StopEvent	interface StopEvent { }
 name . StopEvent.event	event: "stop";
