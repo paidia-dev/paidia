@@ -4,7 +4,12 @@
 # a site names come from `paidia.engines', which a language
 # repository's flake module fills (the languages repository's does).
 #
-#   lib.mkPlaygrounds pkgs { packages, base ? null, precompress ? false, connect ? [ ], sandbox ? { } }
+# What `paidia site' and `paidia verify' take as options, the functions here take by the same
+# names (`--embed-page' is `embedPage'), and give to the command as one file of settings
+# (docs/plan.md D217); tests/nix-settings.ts holds the names together.
+#
+#   lib.mkPlaygrounds pkgs { packages, base ? null, precompress ? false, connect ? [ ],
+#                            messages ? null, titles ? null, embedPage ? false, sandbox ? { } }
 #       A directory with no base in it (D68): the frame documents, the
 #       element, each package without its worker files, every worker file once
 #       in blobs/, index.json and headers.json (`paidia site`). With a
@@ -15,23 +20,28 @@
 #       Caddy. The directory references no store path (D74), so copying or
 #       substituting it moves nothing else. `connect' lists the site's
 #       own servers that its pages connect to, such as a remote
-#       (`wss://run.example.org'), for their `connect-src'. `sandbox' is the page's
+#       (`wss://run.example.org'), for their `connect-src'. `messages' and `titles' are
+#       directories of the site's own texts, over the shipped catalogues and the
+#       packages' titles. `embedPage' adds the framed embed's page, `embed/', and takes the
+#       elements and the frames from `packages.cdn', which holds its script. `sandbox' is the page's
 #       `configure({ sandbox })' (D105), as `{ network = [ origins ]; renderers =
 #       "package"; autorun = "off"; markup = "text"; }', a default spelled out too
 #       (a key left out or null is the default). For a value that is not the
 #       default, and only then, the directory also holds the frames made for
 #       the list and `element/sandbox.js', which a page loads in place of
 #       `define.js' to configure the same values, and `index.json' records
-#       them. They go to the build as one JSON object (D134).
+#       them.
 #   lib.checkPlaygrounds pkgs directory
 #       A derivation that fails unless the directory is whole and unchanged
 #       (`paidia verify <directory>`).
-#   lib.checkSite pkgs { site, base, host ? "cloudflare" }
+#   lib.checkSite pkgs { site, base, host ? "cloudflare", frameAncestors ? null,
+#                        xFrameOptions ? null, embedAncestors ? null, threads ? null }
 #       A derivation that fails unless a site that holds the directory at
 #       `base' serves it as `host' would (`paidia verify`). `host'
 #       is cloudflare, netlify, nginx, caddy, apache, or none (a host that sends no
 #       headers, as GitHub Pages: the pages' and frames' meta policies are
-#       checked instead, D75).
+#       checked instead, D75). The others are what the site gave `paidia headers'
+#       for its header file.
 #   flakeModules.default
 #       For dendritic consumers, per system:
 #         paidia.engines.<id> = pkgs: { id ? ; name ? ; aliases ? ; libraries ? ; sources ? ; … }: package;
@@ -51,9 +61,10 @@
 #         paidia.base = null;      (or where the site serves them: also renders headers/)
 #         paidia.precompress = false;
 #         paidia.connect = [ ];
+#         paidia.messages = null; paidia.titles = null; paidia.embedPage = false;
 #         paidia.sandbox = { network = [ ]; renderers = null; autorun = null; markup = null; threads = null; canvas = null; };   (D105)
 #         paidia.site = <a built site>;   (optional)
-#         paidia.host = "cloudflare";
+#         paidia.host = "cloudflare";   (and frameAncestors, xFrameOptions, embedAncestors, threads)
 #       gives packages.playgrounds and checks.playgrounds, and with `site'
 #       checks.playgrounds-site (`checkSite' at `base', "/paidia/" when
 #       null); `paidia.languagePackages' is each language's package,
@@ -88,17 +99,43 @@ let
         );
   };
 
-  build =
+  # What the command reads with `--settings': the arguments but for those left out.
+  settingsFile =
+    pkgs: settings:
+    pkgs.writeText "paidia-settings.json" (
+      builtins.toJSON (lib.filterAttrsRecursive (_: v: v != null) settings)
+    );
+
+  mkPlaygrounds =
     pkgs:
     {
       base ? null,
       precompress ? false,
       connect ? [ ],
+      messages ? null,
+      titles ? null,
+      embedPage ? false,
       sandbox ? { },
       packages,
     }:
     withSystem pkgs.stdenv.hostPlatform.system (
       { config, ... }:
+      let
+        cdn = config.packages.cdn;
+        settings = settingsFile pkgs {
+          inherit
+            base
+            precompress
+            connect
+            messages
+            titles
+            embedPage
+            sandbox
+            ;
+          frames = if embedPage then cdn else config.packages.frame;
+          element = if embedPage then "${cdn}/element" else config.packages.element;
+        };
+      in
       pkgs.runCommand "playgrounds"
         {
           nativeBuildInputs = [ pkgs.nodejs_24 ];
@@ -106,16 +143,10 @@ let
           allowedReferences = [ ];
         }
         ''
-          node ${tools}/packages/build/cli.ts site ${lib.optionalString precompress "--precompress"} \
-            ${lib.optionalString (base != null) "--base ${lib.escapeShellArg base}"} \
-            ${lib.concatMapStringsSep " " (origin: "--connect ${lib.escapeShellArg origin}") connect} \
-            --sandbox ${lib.escapeShellArg (builtins.toJSON (lib.filterAttrs (_: v: v != null) sandbox))} \
-            --frames ${config.packages.frame} --element ${config.packages.element} \
+          node ${tools}/packages/build/cli.ts site --settings ${settings} \
             $out ${lib.escapeShellArgs packages}
         ''
     );
-
-  mkPlaygrounds = build;
 
   checkPlaygrounds =
     pkgs: directory:
@@ -124,16 +155,32 @@ let
       touch $out
     '';
 
-  # `checkSite pkgs { site; base; host ? "cloudflare"; }': the site, as its host serves it.
+  # The site, as its host serves it.
   checkSite =
     pkgs:
     {
       site,
       base,
       host ? "cloudflare",
+      frameAncestors ? null,
+      xFrameOptions ? null,
+      embedAncestors ? null,
+      threads ? null,
     }:
+    let
+      settings = settingsFile pkgs {
+        inherit
+          base
+          host
+          frameAncestors
+          xFrameOptions
+          embedAncestors
+          threads
+          ;
+      };
+    in
     pkgs.runCommand "check-site" { nativeBuildInputs = [ pkgs.nodejs_24 ]; } ''
-      node ${tools}/packages/build/cli.ts verify ${site} --base ${lib.escapeShellArg base} --host ${host}
+      node ${tools}/packages/build/cli.ts verify ${site} --settings ${settings}
       touch $out
     '';
 
@@ -193,6 +240,14 @@ let
             lib.types.either (lib.types.listOf lib.types.raw) (lib.types.attrsOf lib.types.raw)
           );
           list = lib.types.nullOr (lib.types.listOf lib.types.raw);
+          # What `checks.playgrounds-site' is told of the site's header file.
+          verified =
+            description: type:
+            lib.mkOption {
+              type = lib.types.nullOr type;
+              default = null;
+              description = "${description} As the site gave it to `paidia headers`; `checks.playgrounds-site` holds the site to it.";
+            };
           collectionOption =
             description:
             lib.mkOption {
@@ -241,6 +296,36 @@ let
               example = [ "wss://run.example.org" ];
               description = "Servers of the site's that its pages connect to, such as a remote, as origins: `headers.json` lists them for the pages' `connect-src`, and `checks.playgrounds-site` holds each page to it.";
             };
+            messages = lib.mkOption {
+              type = lib.types.nullOr lib.types.path;
+              default = null;
+              description = "A directory of the site's own texts, `<tag>.json` for each language, over the shipped catalogues.";
+            };
+            titles = lib.mkOption {
+              type = lib.types.nullOr lib.types.path;
+              default = null;
+              description = "A directory of the site's own titles for what the packages declare, `<package>/<tag>.json`.";
+            };
+            embedPage = lib.mkOption {
+              type = lib.types.bool;
+              default = false;
+              description = "Also write the framed embed's page, `embed/`, for an `<iframe>` or `embedFrame()`; only at the default sandbox.";
+            };
+            frameAncestors = verified "Who may embed a frame, as `frame-ancestors` sources (default `'self'`)." lib.types.str;
+            xFrameOptions =
+              verified
+                "`\"detach\"` where the header file removes `X-Frame-Options` from the frames and the embed page."
+                (
+                  lib.types.enum [
+                    "keep"
+                    "detach"
+                  ]
+                );
+            embedAncestors = verified "Who may frame the framed embed's page, as `frame-ancestors` sources (default `*`)." lib.types.str;
+            threads =
+              verified
+                "`\"off\"` where the header file isolates no frame, though the directory has frames for it. `sandbox.threads` is the page's own setting."
+                (lib.types.enum [ "off" ]);
             sandbox = {
               network = lib.mkOption {
                 type = lib.types.listOf lib.types.str;
@@ -382,6 +467,9 @@ let
                   base
                   precompress
                   connect
+                  messages
+                  titles
+                  embedPage
                   sandbox
                   ;
               };
@@ -389,7 +477,14 @@ let
             })
             (lib.mkIf (cfg.languages != { } && cfg.site != null) {
               checks.playgrounds-site = checkSite pkgs {
-                inherit (cfg) site host;
+                inherit (cfg)
+                  site
+                  host
+                  frameAncestors
+                  xFrameOptions
+                  embedAncestors
+                  threads
+                  ;
                 base = if cfg.base == null then "/paidia/" else cfg.base;
               };
             })

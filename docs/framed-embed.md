@@ -37,7 +37,7 @@ vouch for.
 
 ## The page in the directory
 
-`paidia site --embed-page` writes `embed/` into the directory: `embed/index.html` and its script
+`paidia site --embed-page` (with Nix `embedPage = true;`) writes `embed/` into the directory: `embed/index.html` and its script
 `embed/page.js` (`cdn/embed-page.js` of `@paidia/core`). A directory built without it holds no such
 page and its headers are unchanged. What the page shows is in its URL's fragment, which no server
 sees:
@@ -137,7 +137,8 @@ origin, Trusted Types, no inline code), and `frame-ancestors`, any site (`*`) by
 headers with which a site isolates its pages ([hosts.md](hosts.md#threads)) off the page: with them the
 page would load no frame, and run nothing.
 `paidia headers <dir> --base /paidia/ --host cloudflare --embed-ancestors "https://docs.example.org"`
-lets only that site frame it (`paidia verify` takes the same flag). Every frame document of the
+lets only that site frame it (`paidia verify` takes the same flag, and `lib.checkSite` takes
+`embedAncestors`). Every frame document of the
 directory allows the sources of `--frame-ancestors` (default `'self'`) and the page's ancestors
 together, `*` if either is `*`: a browser checks `frame-ancestors` against every ancestor, the
 framing page included. So with no `--embed-ancestors` the frames allow any site. The frame

@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, stat } from "node:fs/promises";
+import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -60,7 +60,7 @@ describe("the switches' flags of paidia site (D105, D134)", () => {
   });
 });
 
-describe("paidia site --sandbox, as mkPlaygrounds runs it (D134)", () => {
+describe("paidia site --settings, as mkPlaygrounds runs it (D217)", () => {
   const node = promisify(execFile);
   /** The exit code, what it said, and the record, if a directory was made. */
   async function build(...args: string[]) {
@@ -86,28 +86,48 @@ describe("paidia site --sandbox, as mkPlaygrounds runs it (D134)", () => {
       () => false,
     );
     const index = await readFile(join(out, "index.json"), "utf8").catch(() => "{}");
-    return { code, stderr, made, sandbox: JSON.parse(index).sandbox };
+    const { sandbox, headers } = JSON.parse(index);
+    return { code, stderr, made, sandbox, base: headers?.base };
   }
 
-  it("takes the values that configure takes, a default spelled out too", async () => {
-    const given = { network: [], renderers: "built-in", autorun: "off", markup: "html" };
-    expect(await build("--sandbox", JSON.stringify(given))).toMatchObject({
+  const settings = async (json: string) => {
+    const file = join(await mkdtemp(join(tmpdir(), "settings-")), "settings.json");
+    await writeFile(file, json);
+    return file;
+  };
+
+  it("takes the values that configure takes, a default spelled out too, and an option beside it wins", async () => {
+    const sandbox = { network: [], renderers: "built-in", autorun: "off", markup: "html" };
+    const connect = ["wss://run.example.org"];
+    const file = await settings(JSON.stringify({ base: "/p/", connect, sandbox }));
+    expect(await build("--settings", file)).toMatchObject({
       code: 0,
       sandbox: { autorun: "off" },
+      base: "/p/",
     });
+    expect(
+      await build("--settings", file, "--base", "/q/", "--renderers", "package"),
+    ).toMatchObject({ sandbox: { autorun: "off", renderers: "package" }, base: "/q/" });
+    // A relative directory is beside the file.
+    const beside = await settings('{"messages":"texts"}');
+    expect((await build("--settings", beside)).stderr).toContain(join(beside, "..", "texts"));
   });
 
   it("refuses what is no setting, names it, and writes nothing", async () => {
     const refused = [
-      ["null", "--sandbox: expected an object, got null"],
-      ['["off"]', '--sandbox: expected an object, got ["off"]'],
-      ['{"autoRun":"off"}', '--sandbox: unknown key "autoRun"'],
-      ['{"consent":"site"}', '--sandbox: unknown key "consent"'],
-      ['{"autorun":null}', '--sandbox: autorun null must be "marked" or "off"'],
+      ["{base}", "settings.json: no JSON: "],
+      ["[]", ": a JSON object of settings, not []"],
+      ['{"embed-page":true}', ": unknown setting embed-page"],
+      ['{"connect":"wss://a.example"}', ": connect is a list of strings"],
+      ['{"precompress":"yes"}', ": precompress is true or false"],
+      ['{"sandbox":["off"]}', ': sandbox: expected an object, got ["off"]'],
+      ['{"sandbox":{"autoRun":"off"}}', ': sandbox: unknown key "autoRun"'],
+      ['{"sandbox":{"consent":"site"}}', ': sandbox: unknown key "consent"'],
+      ['{"sandbox":{"autorun":null}}', ': sandbox: autorun null must be "marked" or "off"'],
     ] as const;
     await Promise.all([
       ...refused.map(async ([json, words]) =>
-        expect(await build("--sandbox", json)).toMatchObject({
+        expect(await build("--settings", await settings(json))).toMatchObject({
           code: 2,
           stderr: expect.stringContaining(words),
           made: false,
@@ -118,14 +138,6 @@ describe("paidia site --sandbox, as mkPlaygrounds runs it (D134)", () => {
         expect(unknown).toMatchObject({
           code: 2,
           stderr: expect.stringContaining("Unknown option '--autoRun'"),
-          made: false,
-        }),
-      ),
-      // One way to say the switches: the object, or the flags.
-      build("--sandbox", "{}", "--autorun", "off").then((both) =>
-        expect(both).toMatchObject({
-          code: 2,
-          stderr: expect.stringContaining("--sandbox and --autorun exclude each other"),
           made: false,
         }),
       ),

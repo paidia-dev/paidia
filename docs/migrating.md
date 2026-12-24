@@ -953,3 +953,4 @@ These hold for a handle of `embedFrame()`.
 | `paidia verify` had a finding `blob <name>` for each file of `blobs/` that was missing or changed | the finding `files` names what is missing or changed anywhere in the directory, by `files.json` | none |
 | `paidia verify` had a finding `messages <tag>` and `titles of <id> <tag>` for each translation | one finding `messages` and one `titles` when all are well; one for each that fails | none |
 | `paidia pages --only notes,outputs`, `--allow notes,toolbar`, `paidia site --renderers a,b` | the option repeated, as every other option of the command that takes several: `--only notes --only outputs` | none: the command says which option to repeat |
+| `paidia site --sandbox <json>` | `--settings <file.json>`, whose `sandbox` is that object, or a flag for each switch | none |

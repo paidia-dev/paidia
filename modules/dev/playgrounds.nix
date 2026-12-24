@@ -13,6 +13,11 @@
 #                           for a network list, records the sandbox in index.json and
 #                           the servers in headers.json
 #   checks.playgrounds-sandbox-site  that build passes `paidia verify` (host none)
+#   checks.nix-settings     mkPlaygrounds, checkSite and the flake module take what the
+#                           command takes, by the same names, and a switch each of the
+#                           sandbox (tests/nix-settings.ts, D217)
+#   checks.playgrounds-settings   messages, titles and embedPage reach the directory, and
+#                           what checkSite takes reaches `paidia verify'
 #   checks.playgrounds-remote-only   a directory of the native template, whose
 #                           workers run only on a remote, passes `paidia verify`
 #                           (host none): such a package has its place (D162)
@@ -123,6 +128,63 @@ in
           [ ! -e ${directory}/element/sandbox.js ]
           touch $out
         '';
+      checks.nix-settings =
+        let
+          tools = lib.fileset.toSource {
+            root = ../../.;
+            fileset = lib.fileset.unions [
+              ../../package.json
+              ../../tests/nix-settings.ts
+              (lib.fileset.fileFilter (f: f.hasExt "ts" && !lib.hasSuffix ".test.ts" f.name) ../../packages)
+            ];
+          };
+          inherit ((consumer [ ]).allSystems.${system}) paidia;
+          names = pkgs.writeText "names.json" (
+            builtins.toJSON {
+              mkPlaygrounds = lib.attrNames (lib.functionArgs (self.lib.mkPlaygrounds pkgs));
+              checkSite = lib.attrNames (lib.functionArgs (self.lib.checkSite pkgs));
+              module = lib.attrNames paidia;
+              sandbox = lib.attrNames paidia.sandbox;
+            }
+          );
+        in
+        pkgs.runCommand "check-nix-settings" { nativeBuildInputs = [ pkgs.nodejs_24 ]; } ''
+          node ${tools}/tests/nix-settings.ts ${names}
+          touch $out
+        '';
+      checks.playgrounds-settings =
+        let
+          texts = pkgs.writeTextDir "de.json" (builtins.toJSON { run = "Los"; });
+          titles = pkgs.writeTextDir "echo/de.json" (builtins.toJSON { name = "Hall"; });
+          made = self.lib.mkPlaygrounds pkgs {
+            base = "/";
+            packages = [ echo ];
+            messages = texts;
+            inherit titles;
+            embedPage = true;
+          };
+          # The header file of a site that lets another origin frame it.
+          site = pkgs.runCommand "site" { nativeBuildInputs = [ config.packages.paidia ]; } ''
+            cp -r ${made} $out
+            chmod u+w $out
+            paidia headers ${made} --base / --host netlify --embed-ancestors https://example.org > $out/_headers
+          '';
+        in
+        pkgs.runCommand "check-playgrounds-settings"
+          {
+            site = self.lib.checkSite pkgs {
+              inherit site;
+              base = "/";
+              host = "netlify";
+              embedAncestors = "https://example.org";
+            };
+          }
+          ''
+            grep -q '"run":"Los"' ${made}/blobs/*.js
+            grep -rq Hall ${made}/packages/titles
+            [ -s ${made}/embed/page.js ]
+            touch $out
+          '';
       checks.playgrounds-remote-only = self.lib.checkSite pkgs {
         site = self.lib.mkPlaygrounds pkgs { packages = [ config.packages.native-template ]; };
         base = "/";

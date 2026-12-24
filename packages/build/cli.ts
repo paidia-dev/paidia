@@ -24,6 +24,7 @@ import { type AnyTools, FRAME_TOOLS, flagsOf, TOOLS } from "../sandbox/node.ts";
 import type { SwitchValues } from "../sandbox/rules.ts";
 import {
   type Args,
+  checkChoice,
   type Command,
   command,
   dispatch,
@@ -209,6 +210,61 @@ function switchOptions(tools: AnyTools): Options {
       },
     ]),
   );
+}
+
+/** The settings of `site` and `verify` in a file, which the Nix library writes. */
+const SETTINGS_FILE = {
+  settings: {
+    type: "string",
+    value: "<file.json>",
+    description:
+      "A JSON object of this command's options: `embedPage` for --embed-page, a list where an option is repeated, and for `site` the switches under `sandbox`, as `configure({ sandbox })` takes them. A relative path in it is from the file's own directory. An option given beside it wins. `lib.mkPlaygrounds` and `lib.checkSite` take the same names.",
+  },
+} as const satisfies Options;
+
+/** An option's name as a key of a settings file, and as an argument of the Nix library. */
+const settingOf = (option: string): string =>
+  option.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+
+/**
+ * What a settings file says, as the values of `options`; `sandbox` apart, unchecked, where `switches`.
+ * A directory is taken from the file's own. What is no JSON, a key that is no option's, or a value the
+ * option does not take, is a `UsageError`.
+ */
+async function settingsIn<O extends Options>(
+  file: string | undefined,
+  options: O,
+  switches = false,
+): Promise<{ values: Args<O>["values"]; sandbox?: unknown }> {
+  if (file === undefined) return { values: {} as Args<O>["values"] };
+  const { dirname, resolve } = await import("node:path");
+  const text = (await read(file)) as string;
+  let given: unknown;
+  try {
+    given = JSON.parse(text);
+  } catch (error) {
+    throw new UsageError(`${file}: no JSON: ${messageOf(error)}`);
+  }
+  if (typeof given !== "object" || given === null || Array.isArray(given))
+    throw new UsageError(`${file}: a JSON object of settings, not ${JSON.stringify(given)}`);
+  const { sandbox, ...rest } = given as Record<string, unknown>;
+  if (sandbox !== undefined && !switches) throw new UsageError(`${file}: unknown setting sandbox`);
+  const values: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(rest)) {
+    const [name, option] = Object.entries(options).find(([o]) => settingOf(o) === key) ?? [];
+    if (name === undefined || option === undefined)
+      throw new UsageError(`${file}: unknown setting ${key}`);
+    const texts = option.multiple ? value : [value];
+    const type = option.type === "boolean" ? "true or false" : "a string";
+    if (!Array.isArray(texts) || texts.some((text) => typeof text !== option.type))
+      throw new UsageError(`${file}: ${key} is ${option.multiple ? "a list of strings" : type}`);
+    checkChoice(`${file}: ${key}`, option, texts);
+    values[name] = option.value === "<dir>" ? resolve(dirname(file), String(value)) : value;
+  }
+  return {
+    values: values as Args<O>["values"],
+    ...(sandbox === undefined ? {} : { sandbox }),
+  };
 }
 
 // ---- The commands, by name --------------------------------------------------------------------
@@ -993,65 +1049,65 @@ const SERVE = command({
   },
 });
 
+/** What `site` writes, its sandbox apart: a key each of its settings file. */
+const SITE_OPTIONS = {
+  base: {
+    type: "string",
+    value: "<base>",
+    description: "Where the site serves the directory: also writes `headers/` for that base.",
+  },
+  precompress: {
+    type: "boolean",
+    description:
+      "Write `<file>.br` and `<file>.gz` beside each file a host would compress, and headers that serve them from nginx and Caddy.",
+  },
+  messages: {
+    type: "string",
+    value: "<dir>",
+    description:
+      "A directory of the site's own texts, `<tag>.json` for each language, a few words or a whole catalogue (D204): they lie over the shipped catalogues, which the directory holds anyway.",
+  },
+  titles: {
+    type: "string",
+    value: "<dir>",
+    description:
+      "A directory of the site's own titles for what the packages declare, `<package>/<tag>.json` in the shape of a package's `l10n` files (D205): they lie over the package's translations and its manifest.",
+  },
+  connect: {
+    type: "string",
+    multiple: true,
+    value: "<origin>",
+    description:
+      "A server of the site's that its pages connect to, such as a remote (`wss://run.example.org`): `headers.json` lists it for the pages' `connect-src`, and `paidia verify` holds each page to it.",
+  },
+  "embed-page": {
+    type: "boolean",
+    description:
+      "Also write the framed embed's page, `embed/`, for an `<iframe>` or `embedFrame()` (D101); only at the default sandbox.",
+  },
+  frames: {
+    type: "string",
+    value: "<dir>",
+    description:
+      "The frame documents: the frame build's output, or the framework's `cdn/` (default: this npm package's).",
+  },
+  element: {
+    type: "string",
+    value: "<dir>",
+    description: "The elements' directory (default: this npm package's).",
+  },
+} as const satisfies Options;
+
 const SITE = command({
   name: "site",
   summary: "Builds a playgrounds directory from built and npm language packages.",
   args: ["<out> <package>…"],
   details:
-    "A playgrounds directory (D68) from built package directories and from npm language packages (a\npackage's `cdn/` directory), with the framework's frame documents and elements. A switch's\nflag (or --sandbox) is the pages' `sandbox` setting (D105): the build makes frames for it,\nrecords it in `index.json` and writes `element/sandbox.js`, which a page loads in place of\n`define.js` to configure the same values.\n\n<out> is new or empty, or it holds an earlier build, and then all of that is replaced once the new one is\nwhole. A directory with a file that no build wrote, or that was changed since, is refused. A `.git`\nstays, and so does a header file that `paidia headers` wrote there (`_headers`, `.htaccess`,\n`headers/nginx.conf`, `headers/Caddyfile`), unless this build writes it.",
+    "A playgrounds directory (D68) from built package directories and from npm language packages (a\npackage's `cdn/` directory), with the framework's frame documents and elements. A switch's\nflag is the pages' `sandbox` setting (D105): the build makes frames for it,\nrecords it in `index.json` and writes `element/sandbox.js`, which a page loads in place of\n`define.js` to configure the same values.\n\n<out> is new or empty, or it holds an earlier build, and then all of that is replaced once the new one is\nwhole. A directory with a file that no build wrote, or that was changed since, is refused. A `.git`\nstays, and so does a header file that `paidia headers` wrote there (`_headers`, `.htaccess`,\n`headers/nginx.conf`, `headers/Caddyfile`), unless this build writes it.",
   options: {
-    base: {
-      type: "string",
-      value: "<base>",
-      description: "Where the site serves the directory: also writes `headers/` for that base.",
-    },
-    precompress: {
-      type: "boolean",
-      description:
-        "Write `<file>.br` and `<file>.gz` beside each file a host would compress, and headers that serve them from nginx and Caddy.",
-    },
-    messages: {
-      type: "string",
-      value: "<dir>",
-      description:
-        "A directory of the site's own texts, `<tag>.json` for each language, a few words or a whole catalogue (D204): they lie over the shipped catalogues, which the directory holds anyway.",
-    },
-    titles: {
-      type: "string",
-      value: "<dir>",
-      description:
-        "A directory of the site's own titles for what the packages declare, `<package>/<tag>.json` in the shape of a package's `l10n` files (D205): they lie over the package's translations and its manifest.",
-    },
-    connect: {
-      type: "string",
-      multiple: true,
-      value: "<origin>",
-      description:
-        "A server of the site's that its pages connect to, such as a remote (`wss://run.example.org`): `headers.json` lists it for the pages' `connect-src`, and `paidia verify` holds each page to it.",
-    },
-    "embed-page": {
-      type: "boolean",
-      description:
-        "Also write the framed embed's page, `embed/`, for an `<iframe>` or `embedFrame()` (D101); only at the default sandbox.",
-    },
-    frames: {
-      type: "string",
-      value: "<dir>",
-      description:
-        "The frame documents: the frame build's output, or the framework's `cdn/` (default: this npm package's).",
-    },
-    element: {
-      type: "string",
-      value: "<dir>",
-      description: "The elements' directory (default: this npm package's).",
-    },
+    ...SITE_OPTIONS,
     ...switchOptions(TOOLS),
-    sandbox: {
-      type: "string",
-      value: "<json>",
-      description:
-        "Every switch's value as one JSON object, as `configure({ sandbox })` takes it, a default spelled out too (what `lib.mkPlaygrounds` passes, D134); not with a switch's flag.",
-    },
+    ...SETTINGS_FILE,
     modules: {
       type: "boolean",
       description:
@@ -1059,23 +1115,23 @@ const SITE = command({
     },
     json: { type: "boolean", description: "With --modules: print them as JSON." },
   },
-  async run({ positionals, values }, io) {
+  async run({ positionals, values: given }, io) {
     const { readFlags } = await import("../sandbox/node.ts");
+    const file = await settingsIn(given.settings, SITE_OPTIONS, true);
+    const values = { ...file.values, ...given };
     let sandbox: Record<string, unknown>;
     try {
-      sandbox = readFlags(values);
+      sandbox = readFlags(given);
     } catch (error) {
       throw new UsageError(messageOf(error));
     }
-    if (values.sandbox !== undefined) {
-      const given = Object.keys(sandbox);
-      if (given.length > 0) throw new UsageError(`--sandbox and --${given[0]} exclude each other`);
+    if (file.sandbox !== undefined) {
       const { checkSwitches, onlySwitches } = await import("../sandbox/rules.ts");
       try {
-        sandbox = { ...onlySwitches(JSON.parse(values.sandbox as string)) };
+        sandbox = { ...onlySwitches(file.sandbox), ...sandbox };
         checkSwitches(sandbox);
       } catch (error) {
-        throw new UsageError(`--sandbox: ${messageOf(error)}`);
+        throw new UsageError(`${given.settings}: sandbox: ${messageOf(error)}`);
       }
     }
     const [out, ...packages] = positionals;
@@ -1084,12 +1140,17 @@ const SITE = command({
     const { readFile } = await import("node:fs/promises");
     const { join } = await import("node:path");
     const cdn = frameworkCdn();
-    const frames = (values.frames as string | undefined) ?? cdn;
-    const element = (values.element as string | undefined) ?? join(cdn, "element");
+    const frames = values.frames ?? cdn;
+    const element = values.element ?? join(cdn, "element");
+    const embedPage = join(frames, "embed-page.js");
+    if (values["embed-page"] && (await read(embedPage).catch(() => undefined)) === undefined)
+      throw new UsageError(
+        `--embed-page needs the framework's cdn/ directory as --frames: ${frames} holds no embed-page.js`,
+      );
     const root = JSON.parse(
       await readFile(join(cdn, "..", "package.json"), "utf8").catch(() => "{}"),
     ) as { version?: string };
-    const connect = values.connect === undefined ? {} : { connectSrc: values.connect as string[] };
+    const connect = values.connect === undefined ? {} : { connectSrc: values.connect };
     try {
       (await import("../headers/index.ts")).pageAdditions(connect);
     } catch (error) {
@@ -1101,12 +1162,12 @@ const SITE = command({
       frames,
       element,
       packages,
-      ...(values.base === undefined ? {} : { base: values.base as string }),
+      ...(values.base === undefined ? {} : { base: values.base }),
       ...(values.precompress ? { precompress: true } : {}),
-      ...(values.messages === undefined ? {} : { messages: values.messages as string }),
-      ...(values.titles === undefined ? {} : { titles: values.titles as string }),
+      ...(values.messages === undefined ? {} : { messages: values.messages }),
+      ...(values.titles === undefined ? {} : { titles: values.titles }),
       ...connect,
-      ...(values["embed-page"] ? { embedPage: join(cdn, "embed-page.js") } : {}),
+      ...(values["embed-page"] ? { embedPage } : {}),
       ...sandbox,
       ...(root.version === undefined ? {} : { version: root.version }),
     });
@@ -1226,6 +1287,41 @@ const THEME = command({
   },
 });
 
+/** What `verify` asks of a site: a key each of its settings file. */
+const VERIFY_OPTIONS = {
+  base: {
+    type: "string",
+    value: "<base>",
+    description:
+      "The URL path the site serves the directory under. Every option but --json goes with it.",
+  },
+  host: {
+    type: "string",
+    choices: ["cloudflare", "netlify", "nginx", "caddy", "apache", "none"],
+    description:
+      "The host (default `cloudflare`); `none` sends no headers, so each page carries its policy in a meta element (D75).",
+  },
+  online: {
+    type: "string",
+    value: "<origin>",
+    description:
+      "Ask the live site at <origin> (`https://example.org`) for `index.json`, each frame document, the framed embed's page and each page with a playground: the same checks read the headers it answers, and `index.json` and the framework's documents must be the directory's, byte for byte. Only `GET` requests with no cookie, to that origin alone, for 10 minutes at most.",
+  },
+  remote: {
+    type: "string",
+    value: "<url>",
+    description:
+      "Ask the site's remote at <url> (`wss://…`, as the page's `configure` has it) what it serves (`GET <url>info`). It fails for each package that only a remote runs and whose build in this directory the remote lacks, warns of one that has a browser variant too, and fails for a page whose policy does not let it reach the remote (docs/remote.md).",
+  },
+  origin: {
+    type: "string",
+    value: "<origin>",
+    description:
+      "With --remote and without --online: the site's origin, whose `'self'` in a page's policy reaches a remote there.",
+  },
+  ...RENDER_OPTIONS,
+} as const satisfies Options;
+
 const VERIFY = command({
   name: "verify",
   summary: "Checks a playgrounds directory, or a built site that holds one, as its host serves it.",
@@ -1233,47 +1329,20 @@ const VERIFY = command({
   details:
     "Without --base, <directory> is a playgrounds directory as `paidia site` or Nix built it, and it is\nchecked alone: that every file the build wrote is there and unchanged, by the hashes in `files.json`, and\nthat the packages, the frame documents and the translations are sound. A header file that\n`paidia headers` wrote there is not looked at, and a file that no build wrote is a warning.\n\nWith --base it reads a whole site as well: it takes the site's header file and applies it as the host does (packages/build/verify.ts,\ndocs/hosts.md). It fails on a frame with no policy or two, a frame document that is not the\nframework's, a page policy that does not allow the sources `headers.json` lists for pages or that\nlimits no frame (no `frame-src`, `child-src` or `default-src`, or one that allows any host), and a\nrule the host would refuse. With --online it asks the live site instead of reading the header file, and\nalso fails on a document that is not the directory's.",
   options: {
-    base: {
-      type: "string",
-      value: "<base>",
-      description:
-        "The URL path the site serves the directory under. Every option but --json goes with it.",
-    },
-    host: {
-      type: "string",
-      choices: ["cloudflare", "netlify", "nginx", "caddy", "apache", "none"],
-      description:
-        "The host (default `cloudflare`); `none` sends no headers, so each page carries its policy in a meta element (D75).",
-    },
-    online: {
-      type: "string",
-      value: "<origin>",
-      description:
-        "Ask the live site at <origin> (`https://example.org`) for `index.json`, each frame document, the framed embed's page and each page with a playground: the same checks read the headers it answers, and `index.json` and the framework's documents must be the directory's, byte for byte. Only `GET` requests with no cookie, to that origin alone, for 10 minutes at most.",
-    },
-    remote: {
-      type: "string",
-      value: "<url>",
-      description:
-        "Ask the site's remote at <url> (`wss://…`, as the page's `configure` has it) what it serves (`GET <url>info`). It fails for each package that only a remote runs and whose build in this directory the remote lacks, warns of one that has a browser variant too, and fails for a page whose policy does not let it reach the remote (docs/remote.md).",
-    },
-    origin: {
-      type: "string",
-      value: "<origin>",
-      description:
-        "With --remote and without --online: the site's origin, whose `'self'` in a page's policy reaches a remote there.",
-    },
-    ...RENDER_OPTIONS,
+    ...VERIFY_OPTIONS,
+    ...SETTINGS_FILE,
     json: {
       type: "boolean",
       description:
         "Print the findings as one JSON array of `{ check, ok, warning?, message? }`, and nothing else on standard output.",
     },
   },
-  async run({ positionals, values }, io) {
+  async run({ positionals, values: given }, io) {
+    const file = await settingsIn(given.settings, VERIFY_OPTIONS);
+    const values = { ...file.values, ...given };
     const [site] = positionals;
     if (!site) throw new UsageError("verify needs a playgrounds directory, or a site and --base");
-    const stray = Object.keys(values).find((option) => option !== "json");
+    const stray = Object.keys(values).find((option) => option !== "json" && option !== "settings");
     if (values.base === undefined && stray !== undefined)
       throw new UsageError(`--${stray} needs --base: it is about a site that holds the directory`);
     const { host = "cloudflare" } = values;
@@ -1334,6 +1403,12 @@ export const COMMANDS: readonly Command[] = [
   VERIFY,
   ...WORKER_COMMANDS,
 ];
+
+/** The keys of a settings file, by command: the Nix library takes each, or says why not (tests/nix-settings.ts). */
+export const SETTINGS = {
+  site: [...Object.keys(SITE_OPTIONS).map(settingOf), "sandbox"],
+  verify: Object.keys(VERIFY_OPTIONS).map(settingOf),
+};
 
 /** What `docs/cli.md` says before the commands. */
 const INTRO = `# The paidia command

@@ -48,6 +48,12 @@ file a host would compress gets a `<file>.br` and a `<file>.gz`, and the nginx a
 serve them. [hosts.md](hosts.md) has each host's recipe and the policy your pages need. Without flake-parts, call
 `inputs.paidia.lib.mkPlaygrounds pkgs { packages = [ … ]; }`.
 
+**Every option of `paidia site` and `paidia verify` is there by the same name**, in the module
+(`paidia.<name>`) and as an argument of `lib.mkPlaygrounds` and `lib.checkSite`: `--embed-page` is
+`embedPage = true`, `--messages <dir>` is `messages = ./texts`, `--connect` (repeated) is a list, and the switches of the
+sandbox are in `sandbox`. [cli.md](cli.md) says what each does. Left out: `--online`, `--remote` and `--origin`, as
+a derivation has no network, and `--frames` and `--element`, which are the flake's own.
+
 The flake keeps a consumer's lock small: its own inputs are `nixpkgs` and `flake-parts`, so a
 site that follows both locks one more node, `paidia`. The inputs of development (the
 formatter, the Rust toolchain for the template) belong to a partition with a lock of its own
@@ -75,7 +81,8 @@ The directory holds every shipped message catalogue. `--precompress` writes the 
 `--messages <dir>` lays the site's own texts over them ([styling.md](styling.md#your-own-labels)),
 `--titles <dir>` its own titles over the packages' ([styling.md](styling.md#titles-of-tabs-options-and-examples)), and
 `--network`, `--renderers`, `--autorun`, `--markup`, `--threads` and `--canvas` build for a sandbox other than the default
-([sandbox.md](sandbox.md#the-sandbox-setting)). `--modules` prints, for each package, the
+([sandbox.md](sandbox.md#the-sandbox-setting)). `--embed-page` adds the framed embed's page
+([framed-embed.md](framed-embed.md)). `--settings <file.json>` reads the options from a file, by the names that Nix has, with relative paths from the file's own directory. `--modules` prints, for each package, the
 modules of the elements a playground loads and their sizes.
 
 ## A built site's pages

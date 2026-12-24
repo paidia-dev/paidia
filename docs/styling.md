@@ -620,8 +620,8 @@ import eo from "./eo.json"; // { "$lang": "eo", "@name": "Esperanto", "@dir": "l
 registerLocale(eo);
 ```
 
-**Without a script,** for a directory that `paidia site` builds: `paidia site … --messages <dir>`, with a
-file for each language in `<dir>`. `de.json` is `{ "run": "Los" }`, or a whole catalogue. English is
+**Without a script,** for a directory that `paidia site` builds: `paidia site … --messages <dir>` (with Nix
+`messages = ./texts;`), with a file for each language in `<dir>`. `de.json` is `{ "run": "Los" }`, or a whole catalogue. English is
 built in and not fetched, so its words go through `configure()`.
 
 The keys are in [the table below](#the-keys). A few texts name a button, such as `pressRun`
@@ -656,7 +656,7 @@ The keys are `name` (of the language), `outputs`, `groups` and `examples`. An ou
 ([protocol.md](protocol.md#2-the-manifest), `l10n`). The ids are those of the package's `manifest.json`.
 They stay in every language, so `tabs="run"` works on each page.
 
-**Without a script:** `paidia site … --titles <dir>`, with a file `<package>/<tag>.json` for each language, such
+**Without a script:** `paidia site … --titles <dir>` (with Nix `titles = ./titles;`), with a file `<package>/<tag>.json` for each language, such
 as `{ "outputs": { "run": { "title": "Ergebnis" } } }`. The page fetches no more files for it, and
 `paidia pages` writes these titles into the pages. It does not know those of `configure()`.
 
