@@ -100,6 +100,12 @@ Schema `schemas/manifest.v1.json`. A package is held to it word by word, so that
 of a mistake. A host may be older than a package, so it ignores a key it does not know, and leaves
 out what names a word it does not know, with only what depends on it (§7).
 
+An author writes `source.json`, whose schema is `schemas/source.v1.json`: the manifest without
+`manifest`, `hash` and the sizes, with each file of a variant as its path (`"server.js"`, or
+`"assets/*.wasm"` for every file that matches) or as `{ path, lazy }`. There a key that the schema does not
+know is an error. With `"$schema": "https://paidia-dev.github.io/schemas/source.v1.json"` as its first
+key an editor completes and checks it as it is written.
+
 | Field | Meaning |
 |---|---|
 | `manifest` | `1` |

@@ -2,8 +2,8 @@
 /**
  * The protocol's JSON Schema documents, written to `schemas/` by
  * `write-schemas.ts`; a unit test holds the committed files equal to these.
- * For implementers in other languages, and for editors that validate a
- * manifest as it is written. A method's schemas are its row's (`METHOD`, docs/plan.md D133):
+ * For implementers in other languages, and for editors that check a package's
+ * `source.json` as it is written. A method's schemas are its row's (`METHOD`, docs/plan.md D133):
  * `playground/produce`, `playground/action`, `playground/items` and `playground/progress` have a
  * file each, and `methods.v1.json` holds every other.
  */
@@ -21,7 +21,8 @@ import {
 } from "./outputs.ts";
 import { beforeSchema, helloSchema, infoSchema, remoteSpecSchema } from "./remote.ts";
 import { type JsonSchema, object } from "./schema.ts";
-import { document } from "./schema-json.ts";
+import { closed, document } from "./schema-json.ts";
+import { sourceSchema } from "./source.ts";
 
 /**
  * The base of every schema's `$id`, and of each `$ref` that names another file (D104): the site
@@ -44,6 +45,7 @@ const ofMethod = (row: Method) =>
 export function jsonSchemas(): Record<string, JsonSchema> {
   return {
     "manifest.v1.json": document(`${BASE}manifest.v1.json`, manifestSchema, DEFS),
+    "source.v1.json": closed(document(`${BASE}source.v1.json`, sourceSchema)),
     "compiled-grammar.v1.json": document(`${BASE}compiled-grammar.v1.json`, compiledGrammarSchema),
     "l10n.v1.json": document(`${BASE}l10n.v1.json`, l10nFile),
     "item.v1.json": document(`${BASE}item.v1.json`, item, DEFS),

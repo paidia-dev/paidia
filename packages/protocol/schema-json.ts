@@ -83,6 +83,22 @@ export function json(schema: Schema<unknown>): JsonSchema {
   return print(schema.args);
 }
 
+/**
+ * A printed schema with every object closed to keys it does not name, for what an author writes
+ * (`source.ts`): an editor marks a misspelt key, which a manifest's reader would ignore.
+ */
+export function closed(printed: JsonSchema): JsonSchema {
+  const inside = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(inside);
+    if (!value || typeof value !== "object") return value;
+    return closed(value as JsonSchema);
+  };
+  const all = Object.fromEntries(Object.entries(printed).map(([key, v]) => [key, inside(v)]));
+  return all["type"] === "object" && all["properties"]
+    ? { ...all, additionalProperties: false }
+    : all;
+}
+
 /** A complete JSON Schema document for `schema`, with the definitions `lazy` refers to. */
 export function document(
   id: string,

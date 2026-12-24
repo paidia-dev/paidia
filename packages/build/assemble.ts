@@ -4,8 +4,10 @@
  * whose name the build chooses: `app.assets/*.wasm`), or as `{ path, lazy }`
  * for one the worker reads on demand; this adds every file's
  * sha256, size and compressed size
- * (brotli, what a reader downloads from a host that compresses), checks the
- * result against the schema, and writes `manifest.json`. `mkLanguage` runs
+ * (brotli, what a reader downloads from a host that compresses), and writes
+ * `manifest.json`. The spec is checked against its schema
+ * (`packages/protocol/source.ts`) before any file is read, and the manifest
+ * against its own before it is written. `mkLanguage` runs
  * it (docs/plan.md D19); so do the tests, on fixtures.
  *
  * A file whose extension hosts do not compress (see `HOST_COMPRESSED`) is
@@ -29,18 +31,16 @@ import {
   formatIssues,
   type Manifest,
   manifestSchema,
-  type RemoteDecl,
   type RemoteWorker,
   remoteWorkerSchema,
   sha256Hex,
   validate,
   workerBuild,
 } from "../protocol/index.ts";
-import { unknownKeys } from "../protocol/unknown-keys.ts";
+import { type ManifestSource, names, readSource } from "../protocol/source.ts";
 
-type SourceVariant = Omit<Manifest["workers"][number]["variants"][number], "files"> & {
-  files: (string | Pick<FileEntry, "path" | "lazy">)[];
-};
+export type { ManifestSource };
+
 /** The largest file a site may serve: 25 MiB, what Cloudflare Workers static assets accept. */
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 /** The size of a part, and the size over which a file is split, unless `--part-bytes` says another: 16 MiB. */
@@ -84,33 +84,18 @@ function gzipped(path: string, bytes: Uint8Array): Uint8Array | undefined {
   return stream.byteLength <= bytes.byteLength * (1 - MIN_SAVING) ? stream : undefined;
 }
 
-/**
- * A worker of the source. Its `remote` may leave out `build`: the hash of the entry
- * the worker runs by on the remote, which a package whose entry names store paths
- * (D74: none may be in the package) gets from `options.native` (D99).
- */
-type SourceWorker = Omit<Manifest["workers"][number], "variants" | "remote"> & {
-  variants: SourceVariant[];
-  remote?: Omit<RemoteDecl, "build"> & { build?: string };
-};
-
-export type ManifestSource = Omit<Manifest, "manifest" | "workers"> & {
-  workers: SourceWorker[];
-};
+type SourceWorker = ManifestSource["workers"][number];
 
 /** The paths a spec entry names: itself, or what its `*` matches (at least one file). */
 export async function expand(dir: string, entry: string): Promise<string[]> {
   if (!entry.includes("*")) return [entry];
   const parent = dirname(entry);
-  const [prefix = "", suffix = ""] = entry.slice(parent === "." ? 0 : parent.length + 1).split("*");
-  const names = (await readdir(join(dir, parent === "." ? "" : parent)))
-    .filter(
-      (n) =>
-        n.length >= prefix.length + suffix.length && n.startsWith(prefix) && n.endsWith(suffix),
-    )
+  const found = (await readdir(join(dir, parent)))
+    .map((name) => (parent === "." ? name : `${parent}/${name}`))
+    .filter((path) => names(entry, path))
     .sort();
-  if (names.length === 0) throw new Error(`${entry} matches no file`);
-  return names.map((n) => (parent === "." ? n : `${parent}/${n}`));
+  if (found.length === 0) throw new Error(`${entry} matches no file`);
+  return found;
 }
 
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -160,6 +145,10 @@ async function compileGrammarStep(
   return { path };
 }
 
+/**
+ * Writes the manifest of the package whose files are in `dir`, from its `source`, which is checked
+ * before any file is read (`readSource`); compresses and splits the files in place.
+ */
 export async function assemble(
   dir: string,
   source: ManifestSource,
@@ -170,6 +159,7 @@ export async function assemble(
     native?: Record<string, RemoteWorker>;
   } = {},
 ): Promise<Manifest> {
+  readSource(source);
   const partBytes = options.partBytes ?? PART_BYTES;
   const compiled =
     options.compile === false || source.grammar.compiled
@@ -231,9 +221,10 @@ export async function assemble(
   };
   // The grammar and renderer modules are fetched by the page itself: their hashes let it check them (D51).
   const hashOf = async (path: string) => sha256(await readFile(join(dir, path)));
+  const { $schema: _, ...written } = source;
   const manifest = {
     manifest: 1,
-    ...source,
+    ...written,
     grammar: {
       ...source.grammar,
       hash: await hashOf(source.grammar.path),
@@ -292,9 +283,6 @@ export async function assemble(
   };
   const result = validate(manifestSchema, manifest);
   if (!result.ok) throw new Error(`the manifest is not valid:\n${formatIssues(result.issues)}`);
-  // A host ignores them, so a misspelt one would say nothing (D190).
-  const unknown = unknownKeys(manifestSchema, manifest);
-  if (unknown.length > 0) console.warn(`warning: the manifest:\n${formatIssues(unknown)}`);
   const bytes = `${JSON.stringify(manifest, null, 2)}\n`;
   await writeFile(join(dir, "manifest.json"), bytes);
   await checkRemoteFile(dir, result.value, bytes);

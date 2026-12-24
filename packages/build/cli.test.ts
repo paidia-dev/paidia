@@ -160,7 +160,7 @@ describe("the paidia command", () => {
     expect(a.out.join("")).toContain("ok   manifest");
     // A key no host reads is a warning, with the likely right one (D190).
     expect(a.out.join("")).toContain(
-      'warn manifest retird: no such key, which is ignored: is it "retired"?',
+      'warn manifest retird: no such key: is it "retired"? (a host ignores it)',
     );
     const b = capture();
     expect(await run(["check"], b.io)).toBe(2);

@@ -269,6 +269,36 @@ describe("expand", () => {
   });
 });
 
+describe("assemble's source", () => {
+  it("is checked before any file is read, each slip named (D190)", async () => {
+    const source = JSON.parse(await readFile(join(echo, "source.json"), "utf8"));
+    source.$schema = "https://paidia-dev.github.io/schemas/source.v1.json";
+    source.gruops = [];
+    source.workers[0].variants[0].files.push({ path: "data/*.txt", lasy: true }, "../data/*/a.txt");
+    source.groups = [{ id: "g", titel: "G", shows: ["run"] }];
+    delete source.version;
+    await expect(assemble("/nowhere", source)).rejects.toThrow(
+      [
+        "the package's source is not valid:",
+        "version: missing",
+        "workers[0].variants[0].files[4]: expected a path in the package, with at most one * in its last part",
+        "groups[0].title: missing",
+        'workers[0].variants[0].files[3].lasy: no such key: is it "lazy"?',
+        "gruops: no such key",
+        'groups[0].titel: no such key: is it "title"?',
+      ].join("\n"),
+    );
+  });
+
+  it("names its schema for an editor, which the manifest does not carry", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "assemble-"));
+    await cp(echo, dir, { recursive: true });
+    const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
+    const manifest = await assemble(dir, { $schema: "x", ...source });
+    expect(manifest).not.toHaveProperty("$schema");
+  });
+});
+
 describe("assemble's requirements", () => {
   it("refuses a requirement this version does not know, which a host would skip (D160)", async () => {
     const dir = await mkdtemp(join(tmpdir(), "assemble-"));

@@ -43,11 +43,11 @@ describe("manifest", () => {
     m.future = {};
     m.l10n = { de: { path: "l10n/de.json", hsah: "x" } };
     expect(formatIssues(unknownKeys(manifestSchema, m)).split("\n")).toEqual([
-      'workers[0].variants[0].require: no such key, which is ignored: is it "requires"?',
-      "outputs[0].Title: no such key, which is ignored",
-      "examples[0].nmae: no such key, which is ignored",
-      "future: no such key, which is ignored",
-      'l10n.de.hsah: no such key, which is ignored: is it "hash"?',
+      'workers[0].variants[0].require: no such key: is it "requires"?',
+      "outputs[0].Title: no such key",
+      "examples[0].nmae: no such key",
+      "future: no such key",
+      'l10n.de.hsah: no such key: is it "hash"?',
     ]);
   });
 

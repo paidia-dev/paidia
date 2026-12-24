@@ -2,9 +2,10 @@
 /**
  * The keys of a value that its schema does not know (docs/plan.md D190). A host ignores them, so that a
  * newer package runs on an older host; an author's misspelt key would say nothing at all.
- * `assemble` and `paidia check` warn of them. No page uses this.
+ * In a package's source one is an error (`readSource`, `source.ts`), and `paidia check` warns of one
+ * in a built manifest. No page uses this.
  */
-import type { Issue, Schema } from "./schema.ts";
+import { is, isPlainObject, type Issue, type Schema } from "./schema.ts";
 
 type Shape = Readonly<Record<string, Schema<unknown>>>;
 
@@ -38,14 +39,14 @@ function likely(key: string, known: readonly string[]): string | undefined {
   return near && near.far <= Math.max(1, Math.floor(key.length / 3)) ? near.name : undefined;
 }
 
-/** `value`, which fits `schema`, looked through for keys that no object of the schema names. */
+/** `value` looked through for keys that no object of `schema` names; what does not fit is passed over. */
 export function unknownKeys(schema: Schema<unknown>, value: unknown, path = ""): Issue[] {
   const [inner] = schema.args;
   switch (schema.kind) {
     case "object": {
+      if (!isPlainObject(value)) return [];
       const shape = inner as Shape;
-      const given = value as Record<string, unknown>;
-      return Object.entries(given).flatMap(([key, held]) => {
+      return Object.entries(value).flatMap(([key, held]) => {
         const at = path ? `${path}.${key}` : key;
         const own = Object.hasOwn(shape, key) ? shape[key] : undefined;
         if (own) return held === undefined ? [] : unknownKeys(own, held, at);
@@ -53,20 +54,26 @@ export function unknownKeys(schema: Schema<unknown>, value: unknown, path = ""):
         if (at === "$schema") return [];
         const meant = likely(
           key,
-          Object.keys(shape).filter((name) => !Object.hasOwn(given, name)),
+          Object.keys(shape).filter((name) => !Object.hasOwn(value, name)),
         );
         const question = meant === undefined ? "" : `: is it ${JSON.stringify(meant)}?`;
-        return [{ path: at, message: `no such key, which is ignored${question}` }];
+        return [{ path: at, message: `no such key${question}` }];
       });
     }
     case "array":
-      return (value as unknown[]).flatMap((item, i) =>
+      if (!Array.isArray(value)) return [];
+      return value.flatMap((item, i) =>
         unknownKeys(inner as Schema<unknown>, item, `${path}[${i}]`),
       );
     case "record":
-      return Object.entries(value as object).flatMap(([key, item]) =>
+      if (!isPlainObject(value)) return [];
+      return Object.entries(value).flatMap(([key, item]) =>
         unknownKeys(inner as Schema<unknown>, item, path ? `${path}.${key}` : key),
       );
+    case "union": {
+      const fits = (inner as readonly Schema<unknown>[]).find((schema) => is(schema, value));
+      return fits ? unknownKeys(fits, value, path) : [];
+    }
     default:
       return [];
   }

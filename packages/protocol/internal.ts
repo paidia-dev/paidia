@@ -16,4 +16,5 @@ export * from "./readable.ts";
 export * from "./renderers.ts";
 export * from "./schema.ts";
 export * from "./schema-json.ts";
+export * from "./source.ts";
 export * from "./unknown-keys.ts";

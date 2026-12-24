@@ -829,3 +829,10 @@ These hold for whoever runs a remote (`@paidia/remote`, `services.paidia-remote`
 | `remote.sessions()`, `remote.maintenance()`, `remote.drain(ms)` | `remote.status()` (`sessions`, `maintenance` and more), `remote.drain({ waitSeconds })`, which says whether all ended by themselves | none |
 | `readLimits(file)` of `@paidia/remote` | `readSettingsFile(file)`, and `listenOptions(settings)` for what `listen()` takes | none |
 | `bubblewrap({ warn, workMiB, tmpMiB, fileMiB, openFiles })` | a jail's `diskMiB` is its `/work` and its largest file; the rest is fixed | none |
+
+## A language package's source is checked
+
+| Before | Now | `sed` |
+|---|---|---|
+| a key of `source.json` that the manifest does not have was a warning of `mkLanguage` and `assemble` | an error, which names the key it was likely meant to be (D190) | none: correct or delete the key |
+| `manifest`, or a `hash`, in `source.json` was overwritten | an error: the build writes them | delete the key |

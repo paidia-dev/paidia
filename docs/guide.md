@@ -487,7 +487,7 @@ and `paidia check <package-dir> --engines <dir>` run the same checks with every 
 by a remote (`docs/protocol.md` §8); `--remote <url>` does it against a remote that is running.
 An option the kit does not know, or one of the wrong shape, is refused: `checkPackage` throws a
 `TypeError` naming it, and `paidia check` exits 2. A key of the manifest that no host reads is a warning,
-which names the key it was likely meant to be; `assemble` prints the same.
+which names the key it was likely meant to be; in `source.json` it is an error, before any file is read.
 
 It checks:
 
