@@ -36,6 +36,7 @@ import type { Tickets } from "./server.ts";
 const MiB = 1024 * 1024;
 const BACKPRESSURE_POLL_MS = 20;
 const STDERR_CAP = 4096;
+const ERROR_CAP = 1024;
 /** Exit status of a hosted worker that has no variant this Node.js can run (`worker world`). */
 const EXIT_NO_RUNTIME = 3;
 
@@ -110,6 +111,8 @@ export class Session implements SessionHandle {
   #refused = false;
   /** Whether the worker ended by itself, not by the page or the remote. */
   #ownEnd = false;
+  /** Why its hello could not be taken or its jail did not start: for the operator, never for the page. */
+  #error: string | undefined;
   #closeCode = 1006;
   #closeReason = "";
   #releasePreauth: (() => void) | undefined;
@@ -175,7 +178,7 @@ export class Session implements SessionHandle {
     code: number,
     word: CloseWord,
     retrySeconds?: number,
-    details: Pick<RefusedEvent, "origin" | "ticket"> &
+    details: Pick<RefusedEvent, "origin" | "ticket" | "error"> &
       Partial<Pick<Hello, "package" | "build" | "worker">> = {},
   ): undefined {
     if (this.#isClosed()) return;
@@ -198,9 +201,11 @@ export class Session implements SessionHandle {
       ? Buffer.concat(data).toString("utf8")
       : Buffer.from(data as Buffer).toString("utf8");
     if (this.#state === "hello")
-      return void this.#onHello(text).catch(() => {
-        // A failure of the hello's own work ends this session, never the process.
-        this.#close(CloseCodes.processEnded, "start");
+      return void this.#onHello(text).catch((error: unknown) => {
+        // A failure of the hello's own work ends this session, never the process, and the log says why.
+        this.#error = (error instanceof Error ? error.message : String(error)).slice(0, ERROR_CAP);
+        if (this.#entry) this.#close(CloseCodes.processEnded, "start");
+        else this.#refuse(CloseCodes.processEnded, "start", undefined, { error: this.#error });
       });
     if (this.#state !== "open" || !this.#jail) return this.#wrong(CloseCodes.badHello);
     // Frames a second.
@@ -330,7 +335,8 @@ export class Session implements SessionHandle {
     let jail: Jail;
     try {
       jail = await spawned;
-    } catch {
+    } catch (error) {
+      this.#error = (error instanceof Error ? error.message : String(error)).slice(0, ERROR_CAP);
       return this.#close(CloseCodes.processEnded, "start");
     }
     // It ended meanwhile, and with it the jail.
@@ -548,6 +554,7 @@ export class Session implements SessionHandle {
       downBytes: this.#bytesDown,
       code: this.#closeCode,
       reason: this.#closeReason,
+      ...(this.#error === undefined ? {} : { error: this.#error }),
       stderrBytes: this.#stderrBytes,
       ...(this.#stderrBytes > 0 && (this.#remote.logStderr || early)
         ? { stderr: this.#stderr }

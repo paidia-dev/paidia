@@ -39,6 +39,8 @@ export interface RefusedEvent {
   origin?: string;
   /** What was wrong with the ticket, where that is the reason. */
   ticket?: "missing" | Extract<TicketResult, { ok: false }>["reason"];
+  /** Why the remote's own program could not take the hello (`start`); the page is told the word alone. */
+  error?: string;
   /** What the page asked for, once its hello was read. */
   package?: string;
   build?: string;
@@ -66,6 +68,8 @@ export interface SessionEvent {
   code: number;
   /** A word of the fixed list; the page's own, cut to 64 characters, if it closed first. */
   reason: string;
+  /** Why the jail could not be started, where that ended it; the page is told `start` alone. */
+  error?: string;
   /** How much the engine wrote to stderr. */
   stderrBytes: number;
   /** What it wrote, up to 4 KiB: with `logStderr`, or if the worker did not start. */
@@ -74,7 +78,8 @@ export interface SessionEvent {
 
 /**
  * Something the operator should know: an engine whose every session is refused, or that asks for a
- * limit this remote does not know; a kernel without Landlock.
+ * limit this remote does not know; what a directory of engines holds beside them; a kernel without
+ * Landlock.
  */
 export interface WarningEvent {
   event: "warning";

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { spawnSync } from "node:child_process";
 import { mkdtemp, stat, writeFile } from "node:fs/promises";
 import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
@@ -92,21 +93,20 @@ describe("the control socket", () => {
     await socket.close();
   });
 
-  it("takes over the socket a crashed predecessor left, and never removes another kind of file", async () => {
+  it("takes the place of a socket whose remote has ended, and of nothing else", async () => {
     const dir = await mkdtemp(join(tmpdir(), "remote-control-"));
     const path = join(dir, "control.sock");
     const first = await listenControl(path, fake());
-    // The first one "crashes": its file stays, its server is gone.
-    await new Promise<void>((resolve) => {
-      const probe = createConnection(path);
-      probe.on("connect", () => {
-        probe.destroy();
-        resolve();
-      });
-    });
+    // One that is served stays the other's, and is still answered.
+    await expect(listenControl(path, fake())).rejects.toThrow(`${path}: another remote answers`);
+    expect(await ask(path, { command: "status" })).toMatchObject({ sessions: 2 });
+    await first.close();
+    // A program that crashed leaves the file, and nobody behind it.
+    const crash = `require("node:net").createServer().listen(${JSON.stringify(path)}, () => process.kill(process.pid, "SIGKILL"))`;
+    spawnSync(process.execPath, ["-e", crash]);
+    expect((await stat(path)).isSocket()).toBe(true);
     const second = await listenControl(path, fake());
     await second.close();
-    await first.close().catch(() => {});
     const file = join(dir, "not-a-socket");
     await writeFile(file, "x");
     await expect(listenControl(file, fake())).rejects.toThrow(/not a socket/);

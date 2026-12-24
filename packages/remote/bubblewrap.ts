@@ -80,9 +80,8 @@ export function bubblewrapArgs(
   seccompFd: number,
   launcher?: string,
 ): string[] {
-  const binds = [...mounted(spec), ...(launcher === undefined ? [] : [launcher])].flatMap(
-    (path) => ["--ro-bind", path, path],
-  );
+  const paths = new Set([...mounted(spec), ...(launcher === undefined ? [] : [launcher])]);
+  const binds = [...paths].flatMap((path) => ["--ro-bind", path, path]);
   const env = Object.entries({
     HOME: "/work",
     TMPDIR: "/tmp",
@@ -181,43 +180,90 @@ async function landlockLauncher(
   return options.landlock;
 }
 
+/** What `make` gives, made once; one that fails is made again at the next call. */
+function once<T>(make: () => Promise<T>): () => Promise<T> {
+  let made: Promise<T> | undefined;
+  return () => {
+    made ??= make().catch((error: unknown) => {
+      made = undefined;
+      throw error;
+    });
+    return made;
+  };
+}
+
+/** What the first jail may use, and how long it may take. */
+const TRIAL: JailLimits = {
+  memoryMiB: 64,
+  cpuSeconds: 30,
+  wallSeconds: 30,
+  idleSeconds: 30,
+  busySeconds: 30,
+  pids: 32,
+  diskMiB: 1,
+};
+
+/**
+ * Starts one jail as a session's, whose command ends at once (`landlock-exec --true`), so that a
+ * host where none starts is known before a reader comes. Throws with what the jail said.
+ */
+async function tryJail(sandbox: Sandbox, launcher: string): Promise<void> {
+  const jail = await sandbox.spawn(
+    { command: [launcher, "--true"], env: {}, closure: [], engine: launcher },
+    TRIAL,
+  );
+  let said = "";
+  jail.stderr.on("data", (chunk) => (said = `${said}${chunk}`.slice(-1000)));
+  jail.stdout.resume();
+  let late = false;
+  const timer = setTimeout(() => {
+    late = true;
+    void jail.kill().catch(() => {});
+  }, TRIAL.wallSeconds * 1000);
+  const { code, signal, limit } = await jail.exited;
+  clearTimeout(timer);
+  if (code === 0) return;
+  const how = late
+    ? `it had not ended after ${TRIAL.wallSeconds} s`
+    : (limit ?? signal ?? `exit ${code}`);
+  throw new Error(`no jail starts on this machine (${how})${said ? `: ${said.trim()}` : ""}`);
+}
+
 export function bubblewrap(options: BubblewrapOptions): Sandbox {
   const { bwrap = "bwrap", prlimit = "prlimit", sh = "sh" } = options;
-  let root: Promise<string> | undefined;
-  const cgroupRoot = () => {
-    root ??= prepareCgroupRoot(options.cgroupRoot);
-    return root;
-  };
-  let launcher: Promise<string | undefined> | undefined;
-  const prepare = (warn: (message: string) => void) => {
-    launcher ??= landlockLauncher(options, warn);
-    return launcher;
-  };
-  return {
+  const cgroupRoot = once(() => prepareCgroupRoot(options.cgroupRoot));
+  let warn: (message: string) => void = (message) => console.warn(message);
+  const launcher = once(() => landlockLauncher(options, warn));
+  const sandbox: Sandbox = {
     name: "bubblewrap",
-    async prepare(warn) {
-      await prepare(warn);
+    async prepare(notify) {
+      warn = notify;
+      await tryJail(sandbox, options.landlock);
     },
     async spawn(spec: JailSpec, limits: JailLimits): Promise<Jail> {
-      // The remote has prepared it; without one, the notice goes to the console.
-      const landlock = await prepare((message) => console.warn(message));
+      const landlock = await launcher();
       const id = randomBytes(8).toString("hex");
       const cgroup = await JailCgroup.create(await cgroupRoot(), id, {
         memoryBytes: limits.memoryMiB * MiB,
         pids: limits.pids,
         cpus: 1,
       });
-      // The arguments go through a file: a closure has thousands of paths.
-      const scratch = await mkdtemp(join(tmpdir(), "paidia-args-"));
       let seccompFd = -1;
       let argsFd = -1;
       let child: ChildProcess | undefined;
       let closed: Promise<[number | null, NodeJS.Signals | null]>;
       try {
         try {
-          const argsPath = join(scratch, "args");
-          await writeFile(argsPath, `${bubblewrapArgs(spec, limits, 3, landlock).join("\0")}\0`);
-          argsFd = openSync(argsPath, "r");
+          // The arguments go through a file, for a closure has thousands of paths. It is gone before
+          // the jail starts: only its descriptor is needed.
+          const scratch = await mkdtemp(join(tmpdir(), "paidia-args-"));
+          try {
+            const argsPath = join(scratch, "args");
+            await writeFile(argsPath, `${bubblewrapArgs(spec, limits, 3, landlock).join("\0")}\0`);
+            argsFd = openSync(argsPath, "r");
+          } finally {
+            await rm(scratch, { recursive: true, force: true });
+          }
           seccompFd = openSync(options.seccomp, "r");
           // The shell puts itself in the cgroup, then becomes prlimit, then bubblewrap:
           // every process of the jail is counted from its first instruction.
@@ -245,7 +291,8 @@ export function bubblewrap(options: BubblewrapOptions): Sandbox {
             },
           );
           child = shell;
-          // Heard at once: a jail that ends during the awaits below must still settle `exited`.
+          // Heard at once, and nothing is waited for between the start and the caller's own listeners:
+          // Node drops what a process that has ended wrote to a pipe that nobody reads.
           closed = new Promise((resolve) => shell.once("close", (...status) => resolve(status)));
           await new Promise<void>((resolve, reject) => {
             shell.once("spawn", resolve);
@@ -254,10 +301,9 @@ export function bubblewrap(options: BubblewrapOptions): Sandbox {
         } finally {
           if (seccompFd >= 0) closeSync(seccompFd);
           if (argsFd >= 0) closeSync(argsFd);
-          await rm(scratch, { recursive: true, force: true });
         }
       } catch (error) {
-        // A jail that did not start, or whose scratch would not go: nothing of it stays.
+        // A jail that did not start: nothing of it stays.
         child?.kill("SIGKILL");
         await cgroup.remove();
         throw error;
@@ -311,4 +357,5 @@ export function bubblewrap(options: BubblewrapOptions): Sandbox {
       };
     },
   };
+  return sandbox;
 }

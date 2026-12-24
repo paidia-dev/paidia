@@ -1,10 +1,10 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, readdir, readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { connect } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
+import { echoEngines, echoPackage } from "../build/fixtures.ts";
 
 /** Whether something listens on `port` of this machine. */
 const listens = (port: number) =>
@@ -25,7 +25,7 @@ async function processesWith(word: string): Promise<number> {
 
 it("starts a remote that ends with the program that started it, also when that one is killed", async () => {
   // A directory of this test alone, which names its two processes.
-  const engines = await mkdtemp(join(tmpdir(), "engines-"));
+  const engines = await echoEngines(await echoPackage());
   const starter = spawn(
     process.execPath,
     [

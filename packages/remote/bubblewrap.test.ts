@@ -119,7 +119,7 @@ describe("Landlock", () => {
     expect(args).not.toContain("--seccomp");
   });
 
-  it("is required, says once at start when the kernel has none, and fails a launcher that does not run", async () => {
+  it("is required, says once at start when the kernel has none, and fails a launcher or a jail that does not run", async () => {
     const saved = process.env["PAIDIA_LANDLOCK"];
     delete process.env["PAIDIA_LANDLOCK"];
     try {
@@ -136,9 +136,13 @@ describe("Landlock", () => {
       chmodSync(file, 0o755);
       return file;
     };
-    const notices = async (landlock: string) => {
+    // A cgroup root as a delegated one looks; nothing in it is the kernel's.
+    const cgroupRoot = join(dir, "root");
+    mkdirSync(cgroupRoot);
+    writeFileSync(join(cgroupRoot, "cgroup.controllers"), "cpu memory pids\n");
+    const notices = async (landlock: string, sh = launcher("sh", "exit 0")) => {
       const warn = vi.fn();
-      const box = bubblewrap({ seccomp: "/f", landlock });
+      const box = bubblewrap({ seccomp: sh, landlock, cgroupRoot, sh });
       await box.prepare?.(warn);
       await box.prepare?.(warn);
       return warn.mock.calls.map(([message]) => message as string);
@@ -158,6 +162,14 @@ describe("Landlock", () => {
       ),
     ).rejects.toThrow(/did not run: .*Operation not permitted/s);
     await expect(notices(launcher("words", "echo yes"))).rejects.toThrow(/printed no ABI version/);
+    // The first jail is a real one: what it says is why the remote does not start.
+    const refused = launcher(
+      "no-userns",
+      "echo 'bwrap: No permissions to create a new namespace' >&2; exit 1",
+    );
+    await expect(notices(launcher("nine", "echo 9"), refused)).rejects.toThrow(
+      "no jail starts on this machine (exit 1): bwrap: No permissions to create a new namespace",
+    );
   });
 });
 

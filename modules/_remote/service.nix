@@ -88,7 +88,13 @@ let
     description = "Paidia remote ${name}: engines in jails";
     wantedBy = [ "multi-user.target" ];
     after = [ "network.target" ];
+    # `systemd-notify`, with which the remote says that it is ready.
+    path = [ config.systemd.package ];
     serviceConfig = {
+      # Ready once it listens, which is after an engine's jail has started: a unit that is up serves.
+      # The word comes from a program that the remote starts; a jail has no path to the socket.
+      Type = "notify";
+      NotifyAccess = "all";
       ExecStart = lib.escapeShellArgs [
         (lib.getExe cfg.package)
         "--config"

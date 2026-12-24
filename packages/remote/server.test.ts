@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { connect } from "node:net";
+import { once } from "node:events";
+import { createServer as createHttpServer } from "node:http";
+import { type AddressInfo, connect, createServer } from "node:net";
 import { cp, mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
@@ -23,6 +25,7 @@ import {
 } from "../protocol/index.ts";
 import { checkMounts, loadEngines } from "./engines.ts";
 import { listen } from "./listen.ts";
+import type { LogEvent, SessionEvent } from "./log.ts";
 import { type Sandbox, unsafeProcess } from "./sandbox.ts";
 import { serveEngines, type Tickets } from "./server.ts";
 import { type EngineServer, startEngineServer } from "./testing.ts";
@@ -31,9 +34,11 @@ const echoFixture = join(import.meta.dirname, "..", "conformance", "fixtures", "
 const stdioServer = join(import.meta.dirname, "fixtures", "stdio-server.ts");
 const cli = join(import.meta.dirname, "..", "build", "cli.ts");
 
+/** The store path that Node is in: what a jail would need of the machine. */
+const closure = [process.execPath.split("/").slice(0, 4).join("/")];
 const node = (...argv: string[]): RemoteWorker => ({
   command: [process.execPath, ...argv],
-  closure: [],
+  closure,
 });
 const script = (code: string) => node("-e", code);
 
@@ -79,7 +84,7 @@ async function assembled(edit: (source: ManifestSource) => void): Promise<string
 beforeAll(async () => {
   engines = await mkdtemp(join(tmpdir(), "remote-engines-"));
   const hosted = [process.execPath, cli];
-  const echo = await writeEngine(await assembled(() => {}), engines, { hosted });
+  const echo = await writeEngine(await assembled(() => {}), engines, { hosted, closure });
   echoBuild = echo.build;
   const native: Record<string, RemoteWorker> = {};
   // The manifest lists each entry's hash, so the entries come first.
@@ -468,6 +473,49 @@ describe("refusals", () => {
     await guarded.close();
   });
 
+  it("each have a line in the log, with what the operator needs of it and no address", async () => {
+    const secret = new Uint8Array(32).fill(7);
+    const lines: LogEvent[] = [];
+    const own = await startEngineServer({
+      engines: [engines],
+      origins: ["https://example.org"],
+      tickets: { secret },
+      log: (event) => {
+        if (event.event === "refused") lines.push(event);
+      },
+    });
+    const signed = (by: Uint8Array, audience = own.url) =>
+      signRemoteTicket(by, { ttlSeconds: 60, audience });
+    const asks = { package: "native", build: nativeBuild, worker: "stdio" };
+    const refused = async (hello: object, origin = "https://example.org") => {
+      const client = new Client(own.url, { origin });
+      await client.opened();
+      client.send(JSON.stringify({ paidia: 1, ...asks, ...hello }));
+      await client.closed;
+    };
+    await refused({});
+    await refused({ ticket: await signed(new Uint8Array(32).fill(8)) });
+    await refused({ ticket: await signed(secret, "wss://run.example.org/") });
+    await refused({ ticket: await own.ticket(), build: "0".repeat(64) });
+    await refused({ ticket: await own.ticket(), worker: "nobody" });
+    await refused({ paidia: 7 });
+    await refused({}, "https://evil.example");
+    own.setMaintenance(true);
+    await refused({});
+    expect(lines.map(({ event: _event, time: _time, ...line }) => line)).toEqual([
+      { code: 4401, reason: "ticket", ticket: "missing", ...asks },
+      { code: 4401, reason: "ticket", ticket: "signature", ...asks },
+      { code: 4401, reason: "ticket", ticket: "audience", ...asks },
+      { code: 4404, reason: "unknown-build", ...asks, build: "0".repeat(64) },
+      { code: 4404, reason: "unknown-worker", ...asks, worker: "nobody" },
+      { code: 4400, reason: "bad-hello" },
+      { code: 4403, reason: "origin", origin: "https://evil.example" },
+      { code: 4503, reason: "maintenance" },
+    ]);
+    expect(JSON.stringify(lines)).not.toContain("127.0.0.1");
+    await own.close();
+  });
+
   it("a handshake without the subprotocol fails", async () => {
     const client = new Client(server.url, { protocols: ["something-else"] });
     expect((await client.closed).code).toBe(-1);
@@ -815,21 +863,87 @@ describe("setup", () => {
     ).rejects.toThrow(why);
   });
 
-  it("stops when the sandbox cannot be prepared", async () => {
-    const tickets = { secret: new Uint8Array(32), required: true };
-    const sandbox = {
-      ...unsafeProcess(),
-      prepare: () => Promise.reject(new Error("the Landlock launcher did not run")),
-    };
-    await expect(
-      serveEngines({
+  it("listens once a jail can start, and not at all where none can", async () => {
+    // A port that is free now.
+    const probe = createServer().listen(0, "127.0.0.1");
+    await once(probe, "listening");
+    const { port } = probe.address() as AddressInfo;
+    await new Promise((closed) => probe.close(closed));
+    const reached = () =>
+      new Promise<string>((resolve) => {
+        const socket = connect(port, "127.0.0.1");
+        socket.on("connect", () => resolve("open") ?? socket.destroy());
+        socket.on("error", (error: NodeJS.ErrnoException) => resolve(String(error.code)));
+      });
+    const seen: string[] = [];
+    const start = (fails: boolean) =>
+      startEngineServer({
         engines: [engines],
-        origins: [],
-        sandbox,
-        tickets,
-        publicUrl: "ws://127.0.0.1/",
-      }),
-    ).rejects.toThrow(/the Landlock launcher did not run/);
+        port,
+        sandbox: {
+          ...unsafeProcess(),
+          prepare: async () => {
+            seen.push(await reached());
+            if (fails) throw new Error("no jail starts on this machine (exit 1): bwrap: …");
+          },
+        },
+      });
+    await expect(start(true)).rejects.toThrow(/no jail starts on this machine/);
+    seen.push(await reached());
+    const started = await start(false);
+    seen.push(await reached());
+    expect(seen).toEqual(["ECONNREFUSED", "ECONNREFUSED", "ECONNREFUSED", "open"]);
+    await started.close();
+  });
+
+  it("tells the page that a jail did not start, and the log why", async () => {
+    let failing: SessionEvent | undefined;
+    const remote = await startEngineServer({
+      engines: [engines],
+      sandbox: {
+        ...unsafeProcess(),
+        spawn: () => Promise.reject(new Error("cannot set the limits of a jail's cgroup (EIO)")),
+      },
+      log: (event) => {
+        if (event.event === "session") failing = event;
+      },
+    });
+    const client = new Client(remote.url);
+    await client.opened();
+    client.send(await helloFor({ worker: "silent", ticket: await remote.ticket() }));
+    expect(await client.closed).toEqual({ code: 4500, reason: "start" });
+    await expect
+      .poll(() => failing)
+      .toMatchObject({ code: 4500, error: "cannot set the limits of a jail's cgroup (EIO)" });
+    await remote.close();
+  });
+
+  it("tells the page that its hello could not be taken, and the log why", async () => {
+    const lines: LogEvent[] = [];
+    const remote = await serveEngines({
+      engines: [engines],
+      origins: [],
+      sandbox: unsafeProcess(),
+      tickets: { secret: new Uint8Array(32) },
+      publicUrl: () => {
+        throw new Error("no address yet");
+      },
+      log: (event) => {
+        if (event.event === "refused") lines.push(event);
+      },
+    });
+    const http = createHttpServer().listen(0, "127.0.0.1");
+    http.on("upgrade", (request, socket, head) => remote.handleUpgrade(request, socket, head));
+    await once(http, "listening");
+    const client = new Client(`ws://127.0.0.1:${(http.address() as AddressInfo).port}/`);
+    await client.opened();
+    client.send(await helloFor());
+    expect(await client.closed).toEqual({ code: 4500, reason: "start" });
+    expect(lines).toMatchObject([
+      { event: "refused", code: 4500, reason: "start", error: "no address yet" },
+    ]);
+    await remote.close();
+    http.close();
   });
 
   it('refuses an origin of "*" and one that is not an origin', async () => {
@@ -854,6 +968,44 @@ describe("setup", () => {
     const found = await loadEngines([relative(process.cwd(), engines)]);
     expect([...found.values()].every((e) => isAbsolute(e.dir))).toBe(true);
     expect(found.size).toBe(2);
+  });
+
+  it("follows a link to an engine, names what it does not serve, and refuses a directory that has none", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "remote-links-"));
+    const name = `echo.${echoBuild}`;
+    await symlink(join(engines, name), join(dir, name));
+    await writeFile(join(dir, "README"), "");
+    await mkdir(join(dir, "echo.old"));
+    await symlink(join(dir, "nowhere"), join(dir, `echo.${"0".repeat(64)}`));
+    const said: string[] = [];
+    const found = await loadEngines([dir], { warn: (message) => said.push(message) });
+    expect([...found.values()].map((e) => e.dir)).toEqual([await realpath(join(engines, name))]);
+    expect(said).toEqual([
+      `engines: ${dir}: not served, for a directory <id>.<build> is an engine: README, echo.${"0".repeat(64)}, echo.old`,
+    ]);
+    const none = (at: string) => expect(loadEngines([at])).rejects;
+    await none(await mkdtemp(join(tmpdir(), "remote-empty-"))).toThrow(/holds no engine/);
+    await none(echoFixture).toThrow(/holds no engine/);
+    await none(await assembled(() => {})).toThrow(/a package's own directory/);
+    await none(join(engines, name)).toThrow(/it is an engine itself/);
+    await none(join(dir, "nowhere")).toThrow(/no directory that can be read \(ENOENT\)/);
+  });
+
+  it("refuses an engine whose command a jail would not have, naming both", async () => {
+    const load = async (program: string, jailed = true) => {
+      const out = await mkdtemp(join(tmpdir(), "remote-command-"));
+      await writeEngine(await assembled(() => {}), out, { hosted: [program], closure });
+      return loadEngines([out], { jailed });
+    };
+    const why = (text: string) => new RegExp(`echo\\..*worker server: the command ${text}`, "s");
+    await expect(load("/bin/sh")).rejects.toThrow(why("/bin/sh is neither in its closure nor in"));
+    await expect(load("node")).rejects.toThrow(why('"node" is not an absolute path'));
+    await expect(load(`${closure[0]}/bin/nothing`)).rejects.toThrow(
+      why(".* is not on this machine"),
+    );
+    expect((await load(process.execPath)).size).toBe(1);
+    // Where no jail holds it, it has the machine's files.
+    expect((await load("/bin/sh", false)).size).toBe(1);
   });
 
   it("loads an engine whose variant names a requirement this remote does not know, as a page does (D160)", async () => {

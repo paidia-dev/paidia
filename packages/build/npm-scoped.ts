@@ -172,7 +172,7 @@ engines on a server: a WebSocket endpoint, admission, limits, and a jail for eac
 source, \`jail/landlock-exec.c\` the Landlock launcher's).
 \`paidia-remote --config <file>\` runs it, and \`paidia-remote --help\` lists the rest;
 \`docs/remote.md\` in the repository says how to run it, and its NixOS module is the supported
-way. For operators only: no package a site installs depends on it.
+way. Its jails need Linux with a cgroup of its own (systemd delegates one), and Nix, whose store paths they hold. For operators only: no package a site installs depends on it.
 
 To try engines beside a built site, on your own machine:
 

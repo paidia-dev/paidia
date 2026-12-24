@@ -4,11 +4,11 @@
  * reader's presses of Step are answered from it, with the same controls and view, and no engine
  * starts while the code is as published; after an edit the engine answers as for any text.
  */
-import { readFile, readdir, mkdtemp, rm } from "node:fs/promises";
+import { readFile, readdir, rm } from "node:fs/promises";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { echoEngines, echoPackage } from "../packages/build/fixtures.ts";
 import { startEngineServer } from "../packages/remote/testing.ts";
 import { openPage, startTestServer } from "../packages/testing/index.ts";
 import { FULL } from "./sites.ts";
@@ -177,7 +177,8 @@ test("on a site with a remote an edited proof asks the reader, and never says th
   const [name] = await readdir(join(dir, "goals-remote", "paidia-states"));
   const html = await readFile(join(dir, "goals-remote", "index.html"), "utf8");
   const documentHash = /"documentHash":"([^"]*)"/.exec(html)?.[1] ?? "";
-  const engines = await mkdtemp(join(tmpdir(), "e2e-goals-"));
+  // It holds another package's engine: the page asks before it finds that out.
+  const engines = await echoEngines(await echoPackage());
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
   const remote = await startEngineServer({ engines: [engines], origins: [origin] });

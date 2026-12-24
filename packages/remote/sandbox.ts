@@ -73,9 +73,9 @@ export interface Sandbox {
    */
   unsafe?: boolean;
   /**
-   * Called once at the remote's start, before any jail: what the sandbox learns of the host
-   * (bubblewrap: whether the kernel has Landlock). What the operator should know goes to `warn`.
-   * Throws when the sandbox cannot run.
+   * Called once at the remote's start, before it listens: what the sandbox learns of the host
+   * (bubblewrap: whether the kernel has Landlock, and that a jail starts). What the operator should
+   * know goes to `warn`. Throws, saying why, when the sandbox cannot run.
    */
   prepare?(warn: (message: string) => void): Promise<void>;
   spawn(spec: JailSpec, limits: JailLimits): Promise<Jail>;

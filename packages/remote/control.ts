@@ -51,11 +51,25 @@ export interface Control {
   close(): Promise<void>;
 }
 
+/** Whether something listens on a Unix socket. */
+const answers = (path: string): Promise<boolean> =>
+  new Promise((resolve, reject) => {
+    const connection = createConnection(path);
+    connection.on("connect", () => {
+      connection.destroy();
+      resolve(true);
+    });
+    connection.on("error", (error: NodeJS.ErrnoException) => {
+      if (error.code === "ECONNREFUSED" || error.code === "ENOENT") resolve(false);
+      else reject(new Error(`${path}: ${error.message}`));
+    });
+  });
+
 /**
- * Listens on `path`. A socket file a crashed predecessor left is removed first (a
- * file that is not a socket is never removed: the call fails). The file is made
- * with mode 0600. A connection that sends no request within `requestMs` is cut; the
- * answer has its time, for `end` waits until the last jail is gone.
+ * Listens on `path`. The socket file of a predecessor that has ended is removed first; one where
+ * another remote still answers is not, nor a file that is no socket: the call fails. The file is
+ * made with mode 0600. A connection that sends no request within `requestMs` is cut; the answer
+ * has its time, for `end` waits until the last jail is gone.
  */
 export async function listenControl(
   path: string,
@@ -65,6 +79,8 @@ export async function listenControl(
   const existing = await lstat(path).catch(() => undefined);
   if (existing) {
     if (!existing.isSocket()) throw new Error(`${path} exists and is not a socket`);
+    if (await answers(path))
+      throw new Error(`${path}: another remote answers there: give this one a socket of its own`);
     await unlink(path);
   }
   const server: Server = createServer((connection) => {

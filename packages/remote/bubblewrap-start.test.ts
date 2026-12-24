@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A jail's start, on a fake cgroup root, with the removal of the arguments' scratch directory
-// held back or failing: a jail that ends meanwhile is still heard, and a start that fails after
-// the shell runs leaves no process and no cgroup. And its end, with output that nobody read. Its
-// own file: `node:fs/promises` is mocked.
+// held back or failing: a jail that ends at once is still heard, and a start that fails leaves no
+// process and no cgroup. And its end, with output that nobody read. Its own file:
+// `node:fs/promises` is mocked.
 import {
   chmodSync,
   existsSync,
@@ -69,40 +69,28 @@ const fake = (body: (dir: string) => string) => {
   return { dir, spawn, jails };
 };
 
-const alive = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 describe("a jail's start", () => {
-  it("hears a jail that ends before the start is done", async () => {
-    const { spawn, jails } = fake(() => "exit 0");
+  it("hears a jail that ends at once, and what it said", async () => {
+    const { spawn, jails } = fake(() => "echo why >&2; exit 3");
     scratch.removal = () => new Promise((resolve) => setTimeout(resolve, 50));
     try {
       const jail = await spawn();
-      expect((await jail.exited).code).toBe(0);
+      let said = "";
+      jail.stderr.on("data", (chunk) => (said += chunk));
+      expect((await jail.exited).code).toBe(3);
+      expect(said).toBe("why\n");
       expect(jails()).toEqual([]);
     } finally {
       scratch.removal = () => Promise.resolve();
     }
   });
 
-  it("ends the shell and removes the cgroup when the start fails after the shell runs", async () => {
-    // The shell says it runs, then waits to be killed.
+  it("runs no shell and leaves no cgroup when what comes before the shell fails", async () => {
     const { dir, spawn, jails } = fake((d) => `echo $$ > ${d}/shell.pid\nexec sleep 60`);
-    const pidFile = join(dir, "shell.pid");
-    scratch.removal = async () => {
-      await vi.waitFor(() => expect(existsSync(pidFile)).toBe(true));
-      throw new Error("the scratch would not go");
-    };
+    scratch.removal = () => Promise.reject(new Error("the scratch would not go"));
     try {
       await expect(spawn()).rejects.toThrow("the scratch would not go");
-      const pid = Number(readFileSync(pidFile, "utf8"));
-      await vi.waitFor(() => expect(alive(pid)).toBe(false));
+      expect(existsSync(join(dir, "shell.pid"))).toBe(false);
       expect(jails()).toEqual([]);
     } finally {
       scratch.removal = () => Promise.resolve();

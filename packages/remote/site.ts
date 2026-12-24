@@ -75,12 +75,12 @@ async function playgroundsIn(dir: string, path = "/", depth = 0): Promise<string
 
 /**
  * Answers a site's requests; a playgrounds directory's files with the headers its host sends.
- * `ticket` signs one for a browser that brought the key; `port` names its cookie, since a browser
- * keeps one jar for all ports of a host.
+ * `ticket` signs one for a browser that brought the key; `port`, read at each request, names its
+ * cookie, since a browser keeps one jar for all ports of a host.
  */
 export async function siteHandler(
   { directory, key }: Site,
-  port: number,
+  port: () => number,
   ticket: (() => Promise<string>) | undefined,
 ): Promise<(request: IncomingMessage, response: ServerResponse) => void> {
   const index = await stat(join(directory, "index.html")).catch(() => undefined);
@@ -92,10 +92,10 @@ export async function siteHandler(
     ),
     serveDirectory(directory, { headers: false }),
   ].map(toNodeHandler);
-  const cookie = `paidia-site-${port}`;
   const refuse = (response: ServerResponse, why: string) =>
     response.writeHead(403, { "Content-Type": "text/plain", "Cache-Control": "no-store" }).end(why);
   return (request, response) => {
+    const cookie = `paidia-site-${port()}`;
     // A page on another name must not reach this port (DNS rebinding), nor a proxy's readers.
     if (
       !isLoopbackHost(request.headers.host) ||

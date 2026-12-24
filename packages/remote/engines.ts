@@ -6,8 +6,8 @@
  * loader checks what the build hash promises: the directory's name, the
  * spec and the manifest's own bytes agree.
  */
-import { readdir, readFile, realpath } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, normalize, resolve, sep } from "node:path";
+import { readdir, readFile, realpath, stat } from "node:fs/promises";
+import { basename, dirname, isAbsolute, join, normalize, sep } from "node:path";
 import {
   checkRemoteSpec,
   formatIssues,
@@ -96,9 +96,66 @@ async function strayClosure(
   return stray;
 }
 
+/**
+ * What is wrong with the programs that `spec` starts, for a jail: it holds the entry's closure and the
+ * build's directory and no other path of the machine, so a program elsewhere would end each session
+ * as it starts.
+ */
+async function strayCommands(spec: RemoteSpec, dir: string): Promise<string[]> {
+  const stray: string[] = [];
+  for (const [worker, { command, closure }] of Object.entries(spec.workers)) {
+    const program = (command[0] ?? "").replaceAll("{engine}", dir);
+    if (!isAbsolute(program))
+      stray.push(
+        `worker ${worker}: the command ${JSON.stringify(program)} is not an absolute path`,
+      );
+    else if (![...closure, dir].some((path) => within(normalize(program), path)))
+      stray.push(
+        `worker ${worker}: the command ${program} is neither in its closure nor in the engine's directory, so a jail does not have it`,
+      );
+    else if ((await stat(program).catch(() => undefined))?.isFile() !== true)
+      stray.push(`worker ${worker}: the command ${program} is not on this machine`);
+  }
+  return stray;
+}
+
 const NAME = /^([a-z][a-z0-9-]{0,63})\.([0-9a-f]{64})$/;
 
-/** Every engine under `dirs`, by `<id>.<build>`; the first directory that has one wins. Throws on one that is wrong. */
+/** The engines of `root`: the directories in it, and the links to one, whose name is an engine's. */
+async function enginesIn(root: string, warn: (message: string) => void): Promise<string[]> {
+  const names = await readdir(root).catch((error: NodeJS.ErrnoException) => {
+    throw new Error(`engines: ${root} is no directory that can be read (${error.code})`);
+  });
+  const found: string[] = [];
+  const skipped: string[] = [];
+  for (const name of names.sort()) {
+    const directory = (await stat(join(root, name)).catch(() => undefined))?.isDirectory() === true;
+    (directory && NAME.test(name) ? found : skipped).push(name);
+  }
+  if (found.length === 0) {
+    const why = names.includes("remote.json")
+      ? "it is an engine itself: name the directory that holds it"
+      : names.includes("manifest.json")
+        ? "it is a package's own directory, which `paidia engines` writes an engine from"
+        : "each is a directory <id>.<build> that `paidia engines` writes";
+    throw new Error(`engines: ${root} holds no engine: ${why}`);
+  }
+  if (skipped.length > 0) {
+    const more = skipped.length > SKIPPED ? ` and ${skipped.length - SKIPPED} more` : "";
+    warn(
+      `engines: ${root}: not served, for a directory <id>.<build> is an engine: ${skipped.slice(0, SKIPPED).join(", ")}${more}`,
+    );
+  }
+  return found;
+}
+
+/** How many of a directory's entries that are no engines a warning names. */
+const SKIPPED = 8;
+
+/**
+ * Every engine under `dirs`, by `<id>.<build>`; the first directory that has one wins. Throws on one
+ * that is wrong, and on a directory that has none.
+ */
 export async function loadEngines(
   dirs: readonly string[],
   options: {
@@ -112,6 +169,10 @@ export async function loadEngines(
      * resolve to one of them or beneath one. Default: the store directory, resolved.
      */
     mounts?: readonly string[];
+    /** Whether the engines run in jails, which hold nothing but what an engine lists. */
+    jailed?: boolean;
+    /** Takes what the operator should know: the entries that are no engines. */
+    warn?: (message: string) => void;
   } = {},
 ): Promise<Map<string, Engine>> {
   const storeRoot = options.storeRoot ?? STORE;
@@ -120,14 +181,11 @@ export async function loadEngines(
     : [await realpath(storeRoot).catch(() => storeRoot)];
   const engines = new Map<string, Engine>();
   for (const root of dirs) {
-    for (const entry of (await readdir(root, { withFileTypes: true })).sort((a, b) =>
-      a.name < b.name ? -1 : 1,
-    )) {
-      const match = NAME.exec(entry.name);
-      if (!entry.isDirectory() || !match || engines.has(entry.name)) continue;
-      // Absolute: a jail starts in a directory of its own.
-      const dir = join(resolve(root), entry.name);
-      const [id, build] = [match[1] as string, match[2] as string];
+    for (const name of await enginesIn(root, options.warn ?? (() => {}))) {
+      if (engines.has(name)) continue;
+      const [, id, build] = NAME.exec(name) as unknown as [string, string, string];
+      // Absolute, as a jail starts in a directory of its own, and where a link leads.
+      const dir = await realpath(join(root, name));
       const read = async (file: string): Promise<Uint8Array> => {
         try {
           return await readFile(join(dir, file));
@@ -150,8 +208,10 @@ export async function loadEngines(
       if (manifest.value.id !== id)
         throw new Error(`${dir}: the manifest is for ${manifest.value.id}`);
       const problems = await checkRemoteSpec(manifest.value, build, spec.value);
+      if (options.jailed && problems.length === 0)
+        problems.push(...(await strayCommands(spec.value, dir)));
       if (problems.length > 0) throw new Error(`${dir}/remote.json:\n${problems.join("\n")}`);
-      engines.set(entry.name, { id, build, dir, spec: spec.value, manifest: manifest.value });
+      engines.set(name, { id, build, dir, spec: spec.value, manifest: manifest.value });
     }
   }
   return engines;

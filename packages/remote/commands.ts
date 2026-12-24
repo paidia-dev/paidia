@@ -5,8 +5,10 @@
  * program's options are the rows of `SETTINGS` (./settings.ts). `--help`, and the reference in
  * docs/remote.md, are printed from the table.
  */
+import { execFile } from "node:child_process";
 import { readdir, stat } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
+import { promisify } from "node:util";
 import {
   command,
   dispatch,
@@ -116,6 +118,21 @@ function stopSignals(stdin: boolean): Stop {
   return stop;
 }
 
+/**
+ * Tells systemd that the remote listens, where its unit asked to be told (`Type=notify`): what is
+ * ordered after the unit then starts, and `systemctl start` says whether it did. Node has no Unix
+ * datagram socket, so systemd's own program sends the word.
+ */
+async function sayReady(io: Io): Promise<void> {
+  if (process.env["NOTIFY_SOCKET"] === undefined) return;
+  try {
+    await promisify(execFile)("systemd-notify", ["--ready"], { timeout: 10_000 });
+  } catch (error) {
+    const message = `systemd is not told that the remote is ready, and will end it if the unit has Type=notify: ${(error as Error).message.trim()}`;
+    io.err(logLine({ event: "warning", time: new Date().toISOString(), message }));
+  }
+}
+
 /** Runs a remote until `stop` says so: by default at a signal (`stopSignals`). */
 export async function serve(
   settings: Settings,
@@ -138,6 +155,7 @@ export async function serve(
     if (options.tickets === undefined && listening.secret)
       io.out(`secret ${Buffer.from(listening.secret).toString("hex")}`);
   }
+  await sayReady(io);
   await asked;
   await Promise.race([listening.remote.drain({ waitSeconds: settings.stopSeconds ?? 5 }), again]);
   await listening.close();

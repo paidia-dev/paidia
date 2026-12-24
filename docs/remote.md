@@ -80,6 +80,9 @@ engine whose remote was killed with a signal it cannot answer (`kill -9`), each 
   (`kernel.unprivileged_userns_clone` or `user.max_user_namespaces` not zero; Debian, Ubuntu
   24.04+ and others have an AppArmor rule to lift too). The jails use namespaces
   and nothing needs root.
+- Nix, for engines in jails: a jail holds the store paths its engine lists and nothing else of the
+  machine, so an engine is built with Nix and copied with its closure (`nix copy`). Without Nix a
+  remote can try engines (`--jail unsafe-process`) and serve none.
 - systemd, to delegate a cgroup to the service (`Delegate=`). Without it the remote can run
   as a plain command with `--cgroup <dir>` naming a directory it owns.
 - Landlock (Linux 5.13 or later, `landlock` in the kernel's `lsm=` list), which NixOS and most
@@ -181,9 +184,19 @@ landlock-exec`); `packages.remote` brings the three, and without one it does not
 unprivileged user whose cgroup it may divide: under systemd, a unit with `Delegate=memory pids cpu`,
 `DelegateSubgroup=supervisor`, `KillMode=mixed` (else a stop signals the jails too, and their readers
 are not told), `TimeoutStopSec=` above `stopSeconds`, and no hardening that blocks
-namespaces (the list in `modules/_remote/service.nix`). The command works out which cgroup is its
+namespaces (the list in `modules/_remote/service.nix`). With `Type=notify` and `NotifyAccess=all` the
+unit is up once the remote listens; it sends the word with `systemd-notify`. The
+directories in `engines` may be anywhere; the closures that their engines list must be in the
+machine's store. The command works out which cgroup is its
 own, moves itself into a `supervisor` leaf, and makes `jail-<id>` siblings for the jails; before its
 first jail it removes any `jail-*` left by a crashed predecessor.
+
+**The start** checks the settings, reads the engines, works out the limits, starts one jail with a
+command that ends at once, and only then opens the port. What fails is one message and exit 1: an
+engine that is not its build, whose command is neither in its closure nor in its own directory, or a
+machine where no jail starts (`no jail starts on this machine (exit 1): bwrap: …`). A directory in
+`engines` that holds no engine fails it too; one that holds other things beside engines gets a
+`warning` that names them.
 
 No check runs a remote outside NixOS: `checks.remote-vm` (below) starts the NixOS module. The
 commands and the unit above follow what the module sets, untested on other distributions.
@@ -458,9 +471,9 @@ One JSON object a line, on stderr (the journal, under systemd). Each has `event`
 | `event` | When | What it holds |
 |---|---|---|
 | `start` | the remote listens | its version, addresses, jail, `tickets`, engines and size |
-| `refused` | a connection got no place | the close `code` and `reason` the page was told; for a wrong origin the `origin`; for a ticket what was wrong with it (`missing`, `malformed`, `signature`, `expired`, `audience`). At most 20 lines a minute for each reason: `unlogged` counts the others |
-| `session` | a session ended, also one that never got its jail | the engine, how long it waited and ran, what it used, and how it ended |
-| `warning` | something to look into | `message`: an engine whose every session is refused, or that asks for a limit this remote does not know; a kernel without Landlock |
+| `refused` | a connection got no place | the close `code` and `reason` the page was told; for a wrong origin the `origin`; for a ticket what was wrong with it (`missing`, `malformed`, `signature`, `expired`, `audience`); `error` where the remote's own program failed over the hello (`start`). At most 20 lines a minute for each reason: `unlogged` counts the others |
+| `session` | a session ended, also one that never got its jail | the engine, how long it waited and ran, what it used, and how it ended; `error` if its jail could not be started: why, for the page is told `start` alone |
+| `warning` | something to look into | `message`: an engine whose every session is refused, or that asks for a limit this remote does not know; what a directory of engines holds beside them; a kernel without Landlock |
 | `stop` | the remote ended | `wallSeconds`, how long it ran |
 
 A later release may add an event or a field, and changes none of these: let a program that reads
@@ -592,6 +605,8 @@ package's own checks decide that it runs hosted (`paidia check <dir> --engines`,
 
 ## Running it well
 
+- **An engine that crashes at each start** has close code 4500 `start` in the log: `error` says why its
+  jail did not start, `stderr` what the engine said.
 - **Updates.** `drain`, then stop and start. A new build of an engine is a new directory; list both
   while pages that name the old build exist.
 - **The source.** The remote is AGPL-3.0-or-later. `GET /info` and the welcome tell its users where

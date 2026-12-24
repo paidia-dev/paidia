@@ -10,6 +10,9 @@
  *       prints the kernel's Landlock ABI version, 0 if it has none (ENOSYS,
  *       EOPNOTSUPP), and exits 0; any other error (a host's own seccomp filter
  *       refusing the call, say) is printed and exits 126
+ *   landlock-exec --true
+ *       does nothing and exits 0: the command of the jail that the remote starts
+ *       first, to know that one starts (this program needs no other file)
  *   landlock-exec --seccomp FD [--exec PATH]… [--write PATH]… [--device PATH]…
  *                 [--read PATH]… -- COMMAND [ARG]…
  *
@@ -116,7 +119,7 @@ static int die(const char *what) {
 }
 
 static int usage(void) {
-  fprintf(stderr, "usage: landlock-exec --abi\n"
+  fprintf(stderr, "usage: landlock-exec --abi | --true\n"
                   "       landlock-exec --seccomp FD [--exec|--write|--device|"
                   "--read PATH]... -- COMMAND [ARG]...\n");
   return 2;
@@ -198,6 +201,7 @@ static int load_filter(int fd) {
 }
 
 int main(int argc, char **argv) {
+  if (argc == 2 && !strcmp(argv[1], "--true")) return 0;
   if (argc == 2 && !strcmp(argv[1], "--abi")) {
     int version = abi();
     if (version < 0) return 126;

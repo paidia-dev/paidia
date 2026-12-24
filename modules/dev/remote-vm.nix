@@ -27,7 +27,8 @@
 # hostile worker's own probes in program mode, so everything the jail refuses a worker it
 # refuses a program the worker started; the limits end the session from there too.
 #
-# The start refuses what the operator got wrong before it opens a socket: a mount list entry that
+# The start refuses what the operator got wrong, and a machine where no jail starts, before it opens
+# a socket: a mount list entry that
 # is a planted symlink to `/` or not written plainly, a list that lacks an engine's closure, and a
 # limits file with an unknown key, a negative number or a string, and more jails at their cap of
 # processes than its unit's `TasksMax=` holds; a list narrowed to exactly the engines' closures starts.
@@ -180,8 +181,18 @@
           '';
 
       # A launcher for a kernel without Landlock: the remote then runs its jails without one.
-      noLandlock = pkgs.writeShellScript "no-landlock" ''
-        [ "$1" = --abi ] && echo 0 || exit 126
+      # Static, as the launcher is: the remote's first jail runs it, and holds no other file.
+      noLandlock = pkgs.runCommandCC "no-landlock" { buildInputs = [ pkgs.glibc.static ]; } ''
+        cat > no-landlock.c <<'EOF'
+        #include <stdio.h>
+        #include <string.h>
+        int main(int argc, char **argv) {
+          if (argc == 2 && !strcmp(argv[1], "--true")) return 0;
+          if (argc == 2 && !strcmp(argv[1], "--abi")) return puts("0") < 0;
+          return 126;
+        }
+        EOF
+        $CC -static no-landlock.c -o $out
       '';
 
       # A test value: the ticket secret of a machine that exists for minutes.

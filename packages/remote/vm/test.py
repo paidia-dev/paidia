@@ -89,8 +89,12 @@ with subtest("the start refuses a wrong mount list or limits, or jails its unit 
     status, out = server.execute(f"systemd-run --wait --pipe --quiet -p TasksMax=500 {start} --config /tmp/tasks.json 2>&1")
     print(f"TasksMax=500: exit {status}: {out.strip()}")
     assert status != 0 and "are more than the service's pids.max (500)" in out and '"event":"start"' not in out, (status, out)
+    # Where bubblewrap may make no namespace, no session could start: the remote does not either.
+    status, out = server.execute(f"systemd-run --wait --pipe --quiet -p Delegate=yes -p DelegateSubgroup=supervisor -p RestrictNamespaces=yes {start} 2>&1")
+    print(f"no namespaces: exit {status}: {out.strip()}")
+    assert status == 1 and "no jail starts on this machine" in out and '"event":"start"' not in out, (status, out)
     narrowed = " ".join(f"--mount {path}" for path in closures)
-    server.succeed(f"systemd-run --unit=narrowed --property=StandardOutput=file:/tmp/narrowed.log --property=StandardError=file:/tmp/narrowed.log {start} {narrowed}")
+    server.succeed(f"systemd-run --unit=narrowed -p Delegate=yes -p DelegateSubgroup=supervisor --property=StandardOutput=file:/tmp/narrowed.log --property=StandardError=file:/tmp/narrowed.log {start} {narrowed}")
     try:
         server.wait_until_succeeds("grep -q '\"event\":\"start\"' /tmp/narrowed.log", timeout=120)
     finally:

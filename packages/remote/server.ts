@@ -196,15 +196,23 @@ function checkOptions({ origins, sandbox, tickets, publicUrl, ...options }: Remo
 /** A remote over directories of engines, for a server of your own; `listen()` brings the server. */
 export const serveEngines = (options: RemoteOptions): Promise<Remote> => serveWith(options, {});
 
-/** `serveEngines`, with some of the constants another number: for this package's tests. */
+/**
+ * `serveEngines`, with some of the constants another number: for this package's tests. What can fail
+ * comes before the first session, in this order: the settings, the engines, the limits, a jail.
+ */
 export async function serveWith(options: RemoteOptions, over: Partial<Constants>): Promise<Remote> {
   checkOptions(options);
   const constants = { ...CONSTANTS, ...over };
   const { sandbox, tickets } = options;
   const log = logTo(options.log);
   const started = new Date().toISOString();
-  await sandbox.prepare?.((message) => log({ event: "warning", message }));
+  const warn = (message: string) => log({ event: "warning", message });
   const read = readLimitSettings(options.limits);
+  const engines = await loadEngines(options.engines, {
+    ...(options.mounts ? { mounts: options.mounts } : {}),
+    jailed: !sandbox.unsafe,
+    warn,
+  });
   // A sandbox that contains nothing limits no jail's tasks.
   const tasks = sandbox.unsafe ? Infinity : await tasksBudget();
   const memory = await memoryBudget();
@@ -217,25 +225,20 @@ export async function serveWith(options: RemoteOptions, over: Partial<Constants>
     ),
   );
   checkTasks(limits, tasks);
-  const engines = await loadEngines(
-    options.engines,
-    options.mounts ? { mounts: options.mounts } : {},
-  );
   for (const [name, engine] of engines)
     for (const [worker, entry] of Object.entries(engine.spec.workers)) {
       if ((entry.limits?.pids ?? 0) > limits.caps.pids)
-        log({
-          event: "warning",
-          message: `engine ${name}: worker ${worker} needs ${entry.limits?.pids} processes, above limits.caps.pids (${limits.caps.pids}): its sessions are refused (4507 processes)`,
-        });
+        warn(
+          `engine ${name}: worker ${worker} needs ${entry.limits?.pids} processes, above limits.caps.pids (${limits.caps.pids}): its sessions are refused (4507 processes)`,
+        );
       // An engine may be newer than this remote, so the key is no fault; an old or misspelt one must show.
       for (const key of Object.keys(entry.limits ?? {}))
         if (!Object.hasOwn(JAIL_LIMITS, key))
-          log({
-            event: "warning",
-            message: `engine ${name}: worker ${worker} asks for limits.${key}, which this remote does not know: it has no effect`,
-          });
+          warn(
+            `engine ${name}: worker ${worker} asks for limits.${key}, which this remote does not know: it has no effect`,
+          );
     }
+  await sandbox.prepare?.(warn);
   const trusted = options.trustedProxies ? trustedList(options.trustedProxies) : undefined;
   const source = options.source === false ? undefined : (options.source ?? SOURCE);
   const path = options.path ?? "/";

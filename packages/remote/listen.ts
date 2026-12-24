@@ -7,6 +7,9 @@
  * a worker. Requests the remote does not answer go to `fallback`, so that
  * a site can be served beside the engines (`paidia-remote --site`, ./site.ts): its pages get
  * tickets of that secret, in a browser that brought the key the command printed.
+ *
+ * The port opens last, once an engine can start: until then a connection is refused, never left
+ * waiting, and whatever is wrong has ended the start.
  */
 import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -100,51 +103,28 @@ export async function listenWith(
   const signing = tickets === "off" ? undefined : tickets;
   const server = createServer();
   server.headersTimeout = 10_000;
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(options.port ?? 0, host, resolve);
-  });
-  const { port } = server.address() as AddressInfo;
-  const own = `${host.includes(":") ? `[${host}]` : host}:${port}`;
-  const url = `ws://${own}${path}`;
+  // Known once it listens, which is last: nobody connects before the rest is ready.
+  let port = options.port ?? 0;
+  const own = () => `${host.includes(":") ? `[${host}]` : host}:${port}`;
+  const url = () => `ws://${own()}${path}`;
+  const reachedAt = () => publicUrl ?? url();
   const ticket: Listening["ticket"] = async ({ subject, ttlSeconds = 60 } = {}) => {
     if (!signing) throw new Error("this remote has no ticket secret");
     return signRemoteTicket(signing.secret, {
       ttlSeconds,
-      audience: publicUrl ?? url,
+      audience: reachedAt(),
       ...(subject === undefined ? {} : { subject }),
     });
   };
-  let remote: Remote;
-  let fallback = options.fallback;
-  try {
-    if (site !== undefined) fallback = await siteHandler(site, port, signing && (() => ticket()));
-    remote = await serveWith(
-      {
-        ...remoteOptions,
-        path,
-        origins: [
-          ...options.origins,
-          ...(site === undefined ? [] : [`http://${own}`, `http://localhost:${port}`]),
-        ],
-        sandbox,
-        tickets,
-        publicUrl: publicUrl ?? url,
-      },
-      constants,
-    );
-  } catch (error) {
-    await new Promise((closed) => server.close(closed));
-    throw error;
-  }
-  let controlSocket: Control | undefined;
-  try {
-    if (controlPath !== undefined) controlSocket = await listenControl(controlPath, remote);
-  } catch (error) {
-    await remote.close();
-    server.close();
-    throw error;
-  }
+  const fallback =
+    site === undefined
+      ? options.fallback
+      : await siteHandler(site, () => port, signing && (() => ticket()));
+  const origins = [...options.origins];
+  const remote = await serveWith(
+    { ...remoteOptions, path, origins, sandbox, tickets, publicUrl: reachedAt },
+    constants,
+  );
   server.on("upgrade", (request, socket, head) => {
     socket.on("error", () => {});
     try {
@@ -182,13 +162,28 @@ export async function listenWith(
     if (socket.writable) socket.end("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
     else socket.destroy();
   });
+  let controlSocket: Control | undefined;
+  try {
+    if (controlPath !== undefined) controlSocket = await listenControl(controlPath, remote);
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(port, host, resolve);
+    });
+  } catch (error) {
+    await controlSocket?.close();
+    await remote.close();
+    throw error;
+  }
+  port = (server.address() as AddressInfo).port;
+  // The remote reads the list at each connection: the site's own pages are among those that may.
+  if (site !== undefined) origins.push(`http://${own()}`, `http://localhost:${port}`);
   const log = logTo(options.log);
   const { limits, maintenance } = remote.status();
   log({
     event: "start",
     version: VERSION,
-    listen: url,
-    publicUrl: publicUrl ?? url,
+    listen: url(),
+    publicUrl: reachedAt(),
     jail: sandbox.name,
     tickets: signing === undefined ? "off" : signing.required === false ? "optional" : "required",
     maintenance,
@@ -198,7 +193,7 @@ export async function listenWith(
   });
   return {
     remote,
-    url,
+    url: url(),
     secret: signing?.secret,
     ticket,
     close: async () => {
