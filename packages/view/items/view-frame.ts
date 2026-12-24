@@ -11,7 +11,7 @@
 import { type Drawing, drawInFrame } from "../../kernel/index.ts";
 import type { Item, Range } from "../../protocol/index.ts";
 import { h, setText } from "../dom.ts";
-import { tokensAt } from "../tokens.ts";
+import { tokenAt, tokensOf } from "../tokens.ts";
 import { type DrawnPage, drawPage } from "./drawn-page.ts";
 import type { ItemCtx, ItemView, ItemViewFactory } from "./types.ts";
 
@@ -91,7 +91,7 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
       onAction: (id, args) => ctx.act?.(id, args),
       onLink: (ranges, scroll) => ctx.linker?.show(ranges ?? [], scroll),
       // The page's tokens where the item is shown, read as the frame connects.
-      tokens: (names) => tokensAt(box, names),
+      tokens: (names) => tokensOf(names, (name) => tokenAt(box, name)),
     });
     drawing.links(links);
   }

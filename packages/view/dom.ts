@@ -12,8 +12,8 @@
  * - `blocksIn()` cuts a long text into blocks of whole lines, and `frame()` waits for the next frame.
  * - `buttonNames()` gives a button its class and its part.
  * - `turning()` makes a button one that its press turns into the way back (D171).
- * - `drawnIn()`, `inside()` and `isOver()` read the tree as it is drawn, through slots and shadow
- *   roots: what an element is in, and whether an event is in something shown over it.
+ * - `drawnIn()`, `inside()`, `groundAt()` and `isOver()` read the tree as it is drawn, through slots and
+ *   shadow roots: what an element is in, the colour behind it, and whether an event is in something shown over it.
  */
 
 import type { Hold } from "./press.ts";
@@ -349,6 +349,15 @@ export const drawnIn = (node: Element): Element | null => {
   const parent = node.parentNode;
   return parent instanceof ShadowRoot ? parent.host : parent instanceof Element ? parent : null;
 };
+
+/** The colour behind what is drawn in `element`: the nearest around it that lets nothing through, if there is one. */
+export function groundAt(element: Element): string | undefined {
+  for (let at: Element | null = element; at; at = drawnIn(at)) {
+    const colour = getComputedStyle(at).backgroundColor;
+    if (!/^rgba|\//.test(colour)) return colour;
+  }
+  return undefined;
+}
 
 /** Whether `node` is drawn inside `root`. */
 export function inside(root: Element, node: Element): boolean {

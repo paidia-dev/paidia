@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * The page's design tokens and colour scheme where an item is shown (docs/plan.md D39, D132, D140,
- * D202): what a renderer frame and an SVG item are given. The view reads them, since it is the one
- * in the page; the kernel only bounds what it hands a frame, and `data` only puts values in place
- * (`themeSvg`).
+ * D202): what a renderer frame and an SVG item are given, and what tells that they changed. The view
+ * reads them, since it is the one in the page; the kernel only bounds what it hands a frame, and
+ * `data` only puts values in place (`themeSvg`).
  */
-import { themeSvg } from "../data/svg.ts";
+import { drawnIn } from "./dom.ts";
 
 /**
  * The value of design token `name` (without `--pg-`) at `element`: the page's `--pg-<name>`, else
@@ -36,72 +36,113 @@ function colorAt(element: Element, color: string): string {
 export const schemeAt = (element: Element): "light" | "dark" =>
   colorAt(element, "light-dark(rgb(1, 1, 1), rgb(2, 2, 2))") === "rgb(2, 2, 2)" ? "dark" : "light";
 
-/** The tokens `names` (`--pg-<name>`) at `element`, each that has a value. */
-export function tokensAt(element: Element, names: readonly string[]): Record<string, string> {
+/** The tokens `names` (`--pg-<name>`), each that has a value, as `token` reads one. */
+export function tokensOf(
+  names: readonly string[],
+  token: (name: string) => string,
+): Record<string, string> {
   const out: Record<string, string> = {};
   for (const name of names) {
-    const value = tokenAt(element, name.replace(/^--pg-/, ""));
+    const value = token(name.replace(/^--pg-/, ""));
     if (value) out[name] = value;
   }
   return out;
 }
 
-/** `themeSvg` with the values computed for `element`. */
-export function themeSvgFor(svg: string, element: Element): string {
-  return themeSvg(svg, (name) => tokenAt(element, name), getComputedStyle(element).color);
-}
-
-/** The colour behind `element`: the nearest around it that lets nothing through, if there is one. */
-export function groundAt(element: Element): string | undefined {
-  for (let node: Node | null = element; node; ) {
-    if (node instanceof Element) {
-      const colour = getComputedStyle(node).backgroundColor;
-      if (colour && !/^rgba|\/|^transparent$/.test(colour)) return colour;
-    }
-    node = node.parentNode ?? (node instanceof ShadowRoot ? node.host : null);
-  }
-  return undefined;
-}
-
-/** Watches what gives the tokens their values at an element, until `stop()`. */
+/** Reads the page's look at an element, and watches what it read, until `stop()`. */
 export interface ThemeWatch {
-  /** Calls `changed`, and looks again at which elements are around: one may have been moved. */
+  /** The value of design token `name` (without `--pg-`) there. */
+  token(name: string): string;
+  /** Calls `changed`, and looks again at what is around the element: it may have been moved. */
   look(): void;
   stop(): void;
 }
 
 /**
- * Calls `changed` when the colour scheme changes, or an attribute that a site switches its theme with
- * on an element around `element`: the playground's, the page's root, or one between.
+ * Calls `changed` when `element` stands in another look than before, whatever switched it: an attribute,
+ * a sheet that came later, the reader's system, a script. A hidden element beside it inherits the
+ * values, each with a transition of a millisecond, and the browser tells when one begins, also where
+ * the reader asked for less motion. Three things that does not tell are looked for:
+ *
+ * - The colour behind (`groundAt`) is not inherited: an attribute that sites switch a theme with
+ *   changes on an element around.
+ * - What is not drawn (a closed `<details>`, another tab) begins no transition: it comes into view.
+ * - A page that fades from one look to the other: the values are read again as the fade ends.
  */
 export function watchTheme(element: Element, changed: () => void): ThemeWatch {
-  const scheme = matchMedia("(prefers-color-scheme: dark)");
-  scheme.addEventListener("change", changed);
-  const observer = new MutationObserver(changed);
+  const probe = element.ownerDocument.createElement("span");
+  // Above what a sheet says of every element, as a site's `* { transition: none !important }`.
+  const style = (name: string, value: string) => probe.style.setProperty(name, value, "important");
+  style("position", "absolute");
+  style("visibility", "hidden");
+  // Of the scheme alone: a value may hold a `light-dark()` as it was written.
+  style("outline-color", "light-dark(#fff, #000)");
+  style("transition", "none 1ms");
+  style("transition-behavior", "allow-discrete");
+  /** What the probe has a transition for: these, and the tokens that were read. */
+  const watched = new Set(["color", "outline-color"]);
+  const arm = () => style("transition-property", [...watched].join());
+  arm();
+
+  let stopped = false;
   let frame = 0;
+  let due = 0;
+  const around: Element[] = [];
+  const fades = new WeakSet<Animation>();
+  const again = () => {
+    if (stopped) return;
+    changed();
+    for (const node of around)
+      for (const fade of node.getAnimations())
+        if (fade instanceof CSSTransition && !fades.has(fade)) {
+          fades.add(fade);
+          fade.finished.then(soon, soon);
+        }
+  };
+  // One switch changes many values, and tells each.
+  const soon = () => {
+    cancelAnimationFrame(due);
+    due = requestAnimationFrame(again);
+  };
+  probe.addEventListener("transitionrun", soon);
+  const observer = new MutationObserver(soon);
+  const seen = new IntersectionObserver((entries) => {
+    if (entries.at(-1)?.isIntersecting) soon();
+  });
+  seen.observe(element);
+
   // An item drawn with its pane may not be in the page yet: look again once it is.
   const settle = (tries: number) => {
     observer.disconnect();
-    for (let node: Node | null = element; node; ) {
-      if (node instanceof Element)
-        observer.observe(node, {
-          attributes: true,
-          attributeFilter: ["class", "data-theme", "style"],
-        });
-      node = node.parentNode ?? (node instanceof ShadowRoot ? node.host : null);
+    around.length = 0;
+    for (let node = drawnIn(element); node; node = drawnIn(node)) {
+      around.push(node);
+      observer.observe(node, { attributeFilter: ["class", "data-theme", "style"] });
     }
+    if (probe.nextSibling !== element) element.before(probe);
     changed();
     if (!element.isConnected && tries > 0) frame = requestAnimationFrame(() => settle(tries - 1));
   };
   return {
+    token(name) {
+      const value = tokenAt(element, name);
+      if (value && /^[a-z0-9-]+$/.test(name) && !watched.has(`--pg-${name}`)) {
+        watched.add(`--pg-${name}`).add(`--pgd-${name}`);
+        arm();
+      }
+      return value;
+    },
     look() {
       cancelAnimationFrame(frame);
       settle(60);
     },
     stop() {
+      stopped = true;
       cancelAnimationFrame(frame);
-      scheme.removeEventListener("change", changed);
+      cancelAnimationFrame(due);
+      seen.disconnect();
       observer.disconnect();
+      probe.remove();
     },
   };
 }

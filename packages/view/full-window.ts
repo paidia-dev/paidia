@@ -15,7 +15,7 @@
  * with nothing over it.
  */
 import { sheetOf } from "../core/styles.ts";
-import { drawnIn, inside, isOver } from "./dom.ts";
+import { drawnIn, groundAt, inside, isOver } from "./dom.ts";
 import css from "./full-window.css?raw";
 
 let sheet: CSSStyleSheet | undefined;
@@ -83,18 +83,6 @@ function focused(): Element | null {
   return at;
 }
 
-/**
- * The colour behind the root: the first opaque one of its ancestors, which the default look lets
- * through. None: the browser's own canvas, which the sheet falls back to.
- */
-function groundOf(root: Element): string | undefined {
-  for (let at = drawnIn(root); at; at = drawnIn(at)) {
-    const colour = getComputedStyle(at).backgroundColor;
-    if (!/^rgba|\//.test(colour)) return colour;
-  }
-  return undefined;
-}
-
 /** Whether the browser draws the root: no ancestor hides it, or skips what it holds (a closed `<details>`). */
 const isDrawn = (root: Element): boolean =>
   root.checkVisibility?.() ?? root.getClientRects().length > 0;
@@ -126,7 +114,9 @@ export function fillWindow(root: HTMLElement, options: FillOptions): void {
     for (const name of [...PLACE, "border-color", "max-inline-size"]) place.removeProperty(name);
   });
 
-  const ground = groundOf(root);
+  // What the default look lets through; none: the browser's own canvas, which the sheet falls back to.
+  const page = drawnIn(root);
+  const ground = page && groundAt(page);
   if (ground) root.style.setProperty("--_ground", ground);
   undo.push(() => root.style.removeProperty("--_ground"));
 

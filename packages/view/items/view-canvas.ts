@@ -16,8 +16,8 @@
 import type { TakenCanvas } from "../../core/features/canvas.ts";
 import { drawCanvas } from "../../kernel/index.ts";
 import type { Item, KindData } from "../../protocol/index.ts";
-import { h, setText } from "../dom.ts";
-import { groundAt, schemeAt, tokensAt, watchTheme } from "../tokens.ts";
+import { groundAt, h, setText } from "../dom.ts";
+import { schemeAt, tokensOf, watchTheme } from "../tokens.ts";
 import { type MotionRow, motionRow } from "./motion-row.ts";
 import type { ItemCtx, ItemView, ItemViewFactory } from "./types.ts";
 
@@ -104,7 +104,7 @@ function show(box: HTMLElement, taken: TakenCanvas, alt: () => string, ctx: Item
     onLeave: () => row.focus(),
     title: ctx.title || t("outputsLabel"),
     texts: { couldNotDraw: t("couldNotDraw"), lang: t.lang, dir: t.dir },
-    tokens: (names) => tokensAt(box, names),
+    tokens: (names) => tokensOf(names, theme.token),
     onRemoved: fail,
   }).then(
     (made) => {

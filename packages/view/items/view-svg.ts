@@ -3,15 +3,16 @@
 /**
  * An SVG as an image (docs/protocol.md §5.3, docs/plan.md D126): its scripts never run, and it can
  * reach nothing. Its `var(--pg-…)` and `currentColor` take the page's values where it is
- * shown (`data/svg.ts`), again when the colour scheme or a theme attribute changes. A second image
+ * shown (`data/svg.ts`), again when those change. A second image
  * has the values of paper, which are the light ones (D170): an image loads too late to be drawn again
  * as the page is printed. The sheet shows one of the two. Its own `<title>` names it, else the title
  * of its output (D185).
  */
 import { addDefaultSheet } from "../../core/styles.ts";
+import { themeSvg } from "../../data/svg.ts";
 import { svgTitle } from "../../data/svg-title.ts";
-import { themeSvgFor, watchTheme } from "../tokens.ts";
 import { h, set } from "../dom.ts";
+import { tokenAt, watchTheme } from "../tokens.ts";
 import type { ItemViewFactory } from "./types.ts";
 import css from "./view-svg.css?raw";
 
@@ -28,7 +29,8 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   /** Draws the images from the SVG with the page's values, when those or the SVG differ from what is drawn. */
   const draw = () => {
     for (const image of [img, paper]) {
-      const text = image.isConnected ? themeSvgFor(svg, image) : svg;
+      const token = image === img ? theme.token : (name: string) => tokenAt(image, name);
+      const text = image.isConnected ? themeSvg(svg, token, getComputedStyle(image).color) : svg;
       const was = drawn.get(image);
       if (was?.text === text) continue;
       if (was) URL.revokeObjectURL(was.url);

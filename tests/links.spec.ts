@@ -397,8 +397,18 @@ test("a graph downloads as one SVG file", async ({ page }) => {
   expect(svg).toContain(">gamma</text>");
 });
 
-test("an SVG item takes the page's colours, and follows a theme change", async ({ page }) => {
+test("an SVG item takes the page's colours, and follows them whatever switches them", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  // Also for a reader who asked for less motion: what tells the change is a transition.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const el = await run(page);
+  // Nor does a sheet of the site's own that ends every transition.
+  await el.evaluate((e) => {
+    const still = new CSSStyleSheet();
+    still.replaceSync("* { transition: none !important }");
+    e.shadowRoot?.adoptedStyleSheets.push(still);
+  });
   const img = el.locator("img.pg-item-svg");
   /** The colour of the image's middle pixel. */
   const pixel = () =>
@@ -417,6 +427,53 @@ test("an SVG item takes the page's colours, and follows a theme change", async (
   // A theme change is a change of that colour.
   await el.evaluate((e) => (e.style.color = "rgb(200, 210, 220)"));
   await expect.poll(pixel).toBe("rgb(200, 210, 220)");
+  await el.evaluate((e) => e.removeAttribute("style"));
+
+  const sheet = (css: string) =>
+    page.evaluate((text) => {
+      const more = new CSSStyleSheet();
+      more.replaceSync(text);
+      document.adoptedStyleSheets.push(more);
+    }, css);
+  const root = (name: string, value: string) =>
+    page.evaluate(
+      ([n, v]) => document.documentElement.setAttribute(n as string, v as string),
+      [name, value],
+    );
+  await sheet(
+    `[data-pg-theme="mine"] { --pgt-fg: rgb(1, 100, 50) } [data-look="b"] { --pg-fg: rgb(2, 90, 160) }
+     [data-look="c"] { --pg-fg: light-dark(rgb(3, 3, 80), rgb(240, 200, 3)) }
+     [data-look="d"] { --pg-fg: initial; --pgt-fg: initial; color: rgb(160, 5, 5) } html { transition: color 200ms }`,
+  );
+  await test.step("a preset", async () => {
+    await root("data-pg-theme", "mine");
+    await expect.poll(pixel).toBe("rgb(1, 100, 50)");
+  });
+  await test.step("an attribute of the site's own", async () => {
+    await root("data-look", "b");
+    await expect.poll(pixel).toBe("rgb(2, 90, 160)");
+  });
+  await test.step("the colour scheme", async () => {
+    await root("data-look", "c");
+    await expect.poll(pixel).toBe("rgb(3, 3, 80)");
+    await sheet("html { color-scheme: dark }");
+    await expect.poll(pixel).toBe("rgb(240, 200, 3)");
+  });
+  await test.step("a page that fades to it", async () => {
+    await root("data-look", "d");
+    await expect.poll(pixel).toBe("rgb(160, 5, 5)");
+  });
+  await test.step("a switch while it is not drawn", async () => {
+    await el.evaluate(async (e) => {
+      e.setAttribute("hidden", "");
+      // Hidden for the reader too, not only between two frames.
+      for (let i = 0; i < 3; i++) await new Promise((done) => requestAnimationFrame(done));
+    });
+    await sheet(":root { --pg-fg: rgb(7, 70, 7) !important }");
+    await el.evaluate((e) => e.removeAttribute("hidden"));
+    await img.scrollIntoViewIfNeeded();
+    await expect.poll(pixel).toBe("rgb(7, 70, 7)");
+  });
 });
 
 test("outputs link to each other, the page's marks stay, and a run takes the page's args (D52)", async ({

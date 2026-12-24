@@ -9,8 +9,8 @@
  * that it follows the width of its window.
  */
 import { type Drawing, drawInFrame } from "../../kernel/index.ts";
-import { h, set, setText } from "../dom.ts";
-import { groundAt, schemeAt, tokensAt, watchTheme } from "../tokens.ts";
+import { groundAt, h, set, setText } from "../dom.ts";
+import { schemeAt, tokensOf, watchTheme } from "../tokens.ts";
 import { motionRow } from "./motion-row.ts";
 import type { ItemCtx } from "./types.ts";
 
@@ -78,6 +78,7 @@ export function drawPage(
   const sizes = new ResizeObserver(measure);
   sizes.observe(box);
 
+  const theme = watchTheme(box, () => drawing.update());
   const drawing = drawInFrame({
     container,
     packages: ctx.packages,
@@ -101,13 +102,12 @@ export function drawPage(
     },
     title: ctx.title || t("outputsLabel"),
     texts: { couldNotDraw: t("couldNotDraw"), lang: t.lang, dir: t.dir },
-    tokens: (names) => tokensAt(box, names),
+    tokens: (names) => tokensOf(names, theme.token),
     onRemoved() {
       stop();
       onRemoved();
     },
   });
-  const theme = watchTheme(box, () => drawing.update());
   theme.look();
 
   function stop(): void {
