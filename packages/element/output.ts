@@ -6,10 +6,12 @@
  * that `for` names in the pane's own root. Loaded by the shell.
  *
  * With `items` or `snapshot` set it shows those instead, with a playground or without one (D65,
- * D191), through a view of its own (`view/items-view.ts`).
+ * D191), through a view of its own (`view/items-view.ts`). They are foreign unless the page says of
+ * them, with `provenance`, that they are the site's (D225).
  */
 import { refreshStyles } from "../core/styles.ts";
 import type { PlaygroundModel } from "../core/facade.ts";
+import { anyForeign } from "../data/foreign-items.ts";
 import type { ItemsDetail, OutputSnapshot } from "../data/snapshot.ts";
 import type { Item } from "../protocol/outputs.ts";
 import type { ArrangedPane } from "../view/arranged.ts";
@@ -23,7 +25,7 @@ import { createRegions, regionContext } from "../view/regions.ts";
 import { joinPlaces, type OutputPlace } from "./asks.ts";
 import { BoundView } from "./bound.ts";
 import { adoptElementStyles, setStates, watchSize } from "./common.ts";
-import { idleSnapshot } from "./early.ts";
+import { givenItems, givenSnapshot, idleSnapshot } from "./early.ts";
 import type { AttributeHandlers, Factory, Implementation } from "./shell.ts";
 import type { OutputMembers, ViewHeld } from "./specs.ts";
 import type { OUTPUT_ATTRIBUTES } from "../data/attributes.ts";
@@ -70,6 +72,13 @@ class OutputImpl extends BoundView implements Implementation<Table, ViewHeld>, O
   /** The line a program asks for, below the pane (D97). */
   #line: ReturnType<typeof createRegions> | undefined;
   #given: Given | undefined;
+  /** The page's word on `#given`, which the next one it gives does not have (D225). */
+  #provenance: "site" | undefined;
+  /**
+   * The page said `site` of what it gave before: it likely says it of this too, so the drawing waits for
+   * the end of the task. Without that each item would be drawn anew twice.
+   */
+  #awaitsWord = false;
   /** The view of what the page gave; undefined while its chunk loads. */
   #items: ItemsView | undefined;
 
@@ -152,7 +161,13 @@ class OutputImpl extends BoundView implements Implementation<Table, ViewHeld>, O
   /** Shows what the page gave, with `model` for its buttons and links if there is one. */
   #bindGiven(model: PlaygroundModel | undefined): void {
     if (this.#items && model === this.bound) {
-      this.#drawGiven();
+      if (this.#awaitsWord)
+        queueMicrotask(() => {
+          if (!this.#awaitsWord) return;
+          this.#awaitsWord = false;
+          this.#drawGiven();
+        });
+      else this.#drawGiven();
       return;
     }
     this.#awaitPackage(undefined);
@@ -181,10 +196,18 @@ class OutputImpl extends BoundView implements Implementation<Table, ViewHeld>, O
       base: this.#attr("base") || undefined,
       chrome: this.#attr("chrome") === "none" ? "none" : "full",
       messages: this.overrides,
+      owner: this.#provenance === "site" && !this.#givenForeign() ? this.host : undefined,
     } as const;
   }
 
+  /** What the page gave says itself that a foreign run made it: nothing said of it later counts (D225). */
+  #givenForeign(): boolean {
+    const { snapshot, items = snapshot?.items ?? [] } = this.#given ?? {};
+    return snapshot?.foreign === true || anyForeign(items);
+  }
+
   #drawGiven(): void {
+    if (!this.#given) return;
     this.#items?.update(this.#givenProps());
     this.#syncGiven();
   }
@@ -203,6 +226,8 @@ class OutputImpl extends BoundView implements Implementation<Table, ViewHeld>, O
   #give(given: Given | undefined): void {
     const had = this.#given;
     this.#given = given;
+    this.#awaitsWord = this.#provenance === "site";
+    this.#provenance = undefined;
     if (had && !given) this.unbind();
     this.changed();
   }
@@ -389,7 +414,9 @@ class OutputImpl extends BoundView implements Implementation<Table, ViewHeld>, O
       const { snapshot, items = [] } = this.#given;
       const language = this.#attr("language") ?? "";
       const named = idleSnapshot(this.#attr("output") ?? "");
-      return snapshot ?? { ...named, language, items: [...items], status: "ok" };
+      const shown = snapshot ?? { ...named, language, items: [...items], status: "ok" };
+      // What a foreign run made stays so for who seeds or stores the snapshot (D225).
+      return this.#givenForeign() ? { ...shown, foreign: true } : shown;
     }
     const first = this.#subject?.outputs[0];
     return (
@@ -400,7 +427,7 @@ class OutputImpl extends BoundView implements Implementation<Table, ViewHeld>, O
 
   /** Checked by the shell. Nothing takes back a snapshot, not items given since. */
   set snapshot(value: unknown) {
-    if (value) this.#give({ snapshot: value as OutputSnapshot });
+    if (value) this.#give({ snapshot: givenSnapshot(value as OutputSnapshot) });
     else if (this.#given?.snapshot) this.#give(undefined);
   }
 
@@ -410,8 +437,19 @@ class OutputImpl extends BoundView implements Implementation<Table, ViewHeld>, O
 
   /** Checked by the shell. Nothing takes back items, not a snapshot given since. */
   set items(value: unknown) {
-    if (value) this.#give({ items: value as Item[] });
+    if (value) this.#give({ items: givenItems(value as Item[]) });
     else if (this.#given?.items) this.#give(undefined);
+  }
+
+  get provenance(): "site" | "foreign" {
+    return this.#provenance ?? "foreign";
+  }
+
+  /** Checked by the shell. The page's word on what it gave last, and on nothing it gives later (D225). */
+  set provenance(value: unknown) {
+    this.#provenance = value === "site" && this.#given ? "site" : undefined;
+    this.#awaitsWord = false;
+    if (this.#given) this.changed();
   }
 
   override disconnected(): void {

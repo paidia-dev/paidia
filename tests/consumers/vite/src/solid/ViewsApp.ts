@@ -157,7 +157,7 @@ function Page(): JSX.Element {
     createComponent(PlaygroundOutput, { for: "lesson", output: "run", controls: true }),
     createComponent(PlaygroundOutput, { for: "lesson", output: "rich" }),
     createComponent(PlaygroundControl, { for: "lesson", name: "site.rich" }),
-    createComponent(PlaygroundOutput, { id: "given", items: GIVEN }),
+    createComponent(PlaygroundOutput, { id: "given", items: GIVEN, provenance: "site" }),
     createComponent(Dynamic, {
       component: "button",
       type: "button",

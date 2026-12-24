@@ -52,7 +52,7 @@ import { THEME } from "../app/shout";
       <paidia-output for="lesson" output="run" controls />
       <paidia-output for="lesson" output="rich" />
       <paidia-control for="lesson" name="site.rich" />
-      <paidia-output id="given" [items]="given" />
+      <paidia-output id="given" [items]="given" provenance="site" />
       <!-- A press before the element has made its model would be lost: the button waits for it. -->
       <button type="button" id="rich" [disabled]="!model()" (click)="model()?.run('rich')">
         Rich

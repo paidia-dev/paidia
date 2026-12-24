@@ -1774,12 +1774,12 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
     // Stored by the site and given back, it is foreign still.
     const later = rig().pg;
     later.seed(toStorable(old));
-    await vi.waitFor(() => expect(later.output("run").items).toEqual(old.items));
+    await vi.waitFor(() => expect(later.output("run").items).toMatchObject(old.items));
     expect(later.output("run").foreign).toBe(true);
     // In pieces, as an older version stored what a program printed: one text (D177), foreign still.
     const print = (text: string) => ({ kind: "text/x-ansi", data: { stream: "stdout", text } });
     later.seed({ ...toStorable(old), items: [print("a"), print("b")] });
-    await vi.waitFor(() => expect(later.output("run").items).toEqual([print("ab")]));
+    await vi.waitFor(() => expect(later.output("run").items).toMatchObject([print("ab")]));
     expect(later.output("run").foreign).toBe(true);
     await pg.run("run");
     expect(pg.output("run")).toMatchObject({ status: "ok", code: "mine" });

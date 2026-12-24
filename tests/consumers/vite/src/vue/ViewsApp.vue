@@ -88,7 +88,7 @@ onMounted(() =>
     <PlaygroundOutput for="lesson" output="run" controls />
     <PlaygroundOutput for="lesson" output="rich" />
     <PlaygroundControl for="lesson" name="site.rich" />
-    <PlaygroundOutput id="given" :items="given" />
+    <PlaygroundOutput id="given" :items="given" provenance="site" />
     <!-- A press before the element has made its model would be lost: the button waits for it. -->
     <button type="button" id="rich" :disabled="!model" @click="void model?.run('rich')">
       Rich

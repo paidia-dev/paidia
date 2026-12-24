@@ -1128,14 +1128,20 @@ export const API: ElementApi[] = [
       m(
         "snapshot",
         "OutputSnapshot",
-        "What is shown: the output's snapshot, `idle` while unbound. Of a part it is the whole output's (`partItems` of `@paidia/core/items` gives the part's items), of several outputs the first one's. Set it (a `playground-items` detail, a stored snapshot) to show that instead; its items' buttons work while it is what the playground shows now. `undefined` or `null` takes it back. One that does not fit is a `TypeError`.",
+        "What is shown: the output's snapshot, `idle` while unbound. Of a part it is the whole output's (`partItems` of `@paidia/core/items` gives the part's items), of several outputs the first one's. Set it (a `playground-items` detail, a stored snapshot) to show that instead, as foreign (`provenance`); its items' buttons work while it is what the playground shows now. `undefined` or `null` takes it back. One that does not fit is a `TypeError`.",
         "OutputSnapshot | ItemsDetail | null | undefined",
       ),
       m(
         "items",
         "Item[]",
-        "The items of `snapshot`. Set it to show bare items instead, in place of a `snapshot` set before; their buttons do nothing. `undefined` or `null` takes them back. An item that does not fit is a `TypeError`.",
+        "The items of `snapshot`. Set it to show bare items instead, in place of a `snapshot` set before, as foreign (`provenance`); their buttons do nothing. `undefined` or `null` takes them back. An item that does not fit is a `TypeError`.",
         "Item[] | null | undefined",
+      ),
+      m(
+        "provenance",
+        '"site" | "foreign"',
+        'Whose the `items` or the `snapshot` set last are: `foreign`, the default, or `site`, which lets the site\'s own item views (`defineItemView`) draw them, and nothing else. Set it after them, once the element is defined (before that it does not count, with one console warning); the next ones are foreign again. Say `site` only of items your site made itself, never of what a program printed or a reader sent; items that a playground made from foreign code stay foreign whatever it says. From a script only: no attribute, page setting or message has it. Any other word is a `TypeError`. docs/model.md, "Items of your own".',
+        '"site" | "foreign" | null | undefined',
       ),
       m("htmlFor", "string", "As `for`."),
       m("output", "string", "As the attribute."),

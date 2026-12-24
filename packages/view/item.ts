@@ -42,8 +42,8 @@ export interface ItemEnv {
   /**
    * The element whose light DOM holds a view the site wrote, so the site's stylesheet reaches it
    * (D124); none where there is none, and none when the items may come from foreign code or a
-   * foreign package, or are items the site only holds (a stored snapshot): no site view draws
-   * those.
+   * foreign package, or are items the site only holds (a stored snapshot) and has not said to be its
+   * own (D225): no site view draws those.
    */
   siteOwner(): HTMLElement | undefined;
   /** The playground that produced the items, for its features' APIs (D152); none where none did. */

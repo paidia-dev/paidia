@@ -167,6 +167,32 @@ const ECHO_MS = 1000;
 /** The most texts that wait to be given back. */
 const ECHOES = 100;
 
+/** The last write to each element that waits for its definition. */
+const waiting = new WeakMap<Element, () => void>();
+
+/**
+ * Writes to an element now, or once it is defined: `provenance` counts only then, as it is said of the
+ * items set before it.
+ */
+function onceDefined(el: Element, write: () => void): void {
+  const tag = el.localName;
+  if (customElements.get(tag)) {
+    waiting.delete(el);
+    // Made from a template and not in the page yet, it is not upgraded, and a property would shadow the class's.
+    customElements.upgrade(el);
+    write();
+    return;
+  }
+  const first = !waiting.has(el);
+  waiting.set(el, write);
+  if (first)
+    void customElements.whenDefined(tag).then(() => {
+      customElements.upgrade(el);
+      waiting.get(el)?.();
+      waiting.delete(el);
+    });
+}
+
 /** One element and what its component gives it and hears of it. */
 export class Host {
   readonly #el: HTMLElement;
@@ -254,7 +280,16 @@ export class Host {
     for (const attribute of this.#rendered)
       if (!rendered.has(attribute)) this.#el.removeAttribute(attribute);
     this.#rendered = rendered;
-    for (const name of properties) this.#set(name, props[name]);
+    const write = () => {
+      let written = false;
+      for (const name of properties) {
+        // `provenance` is said of the items set with it (D225): written after them, again with new ones.
+        if (name === "provenance") this.#set(name, props[name], written);
+        else written = this.#set(name, props[name]) || written;
+      }
+    };
+    if (properties.includes("provenance")) onceDefined(this.#el, write);
+    else write();
     for (const name of objects) {
       const text = attributeOf(props[name]);
       if (text === undefined) this.#set(name, props[name]);
@@ -277,12 +312,14 @@ export class Host {
     (this.#el as unknown as Record<string, unknown>)[name] = value;
   }
 
-  #set(name: string, value: unknown): void {
+  /** Writes a property that differs from what was given, or `again`; whether it wrote. */
+  #set(name: string, value: unknown, again = false): boolean {
     const next = value ?? undefined;
-    if (same(this.#given.get(name), next)) return;
+    if (!again && same(this.#given.get(name), next)) return false;
     if (next === undefined) this.#given.delete(name);
     else this.#given.set(name, next);
     this.#write(name, next);
+    return true;
   }
 
   /**

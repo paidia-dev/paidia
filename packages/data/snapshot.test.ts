@@ -2,6 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { validateItems } from "../protocol/items.ts";
 import { itemsToText } from "../protocol/items-text.ts";
+import { type Item, type Trace, TRACE_KIND } from "../protocol/outputs.ts";
+import { markForeign } from "./foreign-items.ts";
 import { type ItemsDetail, type OutputSnapshot, toStorable, validateSnapshot } from "./snapshot.ts";
 
 const KIND = "application/vnd.playground.";
@@ -78,6 +80,20 @@ describe("toStorable", () => {
       final: true,
     };
     expect(toStorable(detail)).toEqual(snapshot());
+  });
+
+  it("says `foreign` where only its items do, also those of a trace's steps and of a trace built around them", () => {
+    const step: Item = { kind: "text/plain", data: "x" };
+    const trace: Item = { kind: TRACE_KIND, data: { steps: [{ items: [step] }] } };
+    const [marked, markedTrace] = markForeign([step, trace]) as [Item, Item];
+    const inStep = (markedTrace.data as Trace).steps.flatMap((s) => s.items) as Item[];
+    const { foreign: _, ...bare } = snapshot();
+    expect(toStorable({ ...bare, items: [step] })).not.toHaveProperty("foreign");
+    const built: Item = { kind: TRACE_KIND, data: { steps: [{ items: inStep }] } };
+    for (const items of [[step, { ...marked }], inStep, [built]]) {
+      expect(toStorable({ ...bare, items }).foreign).toBe(true);
+      expect(validateSnapshot({ ...bare, items }).snapshot?.foreign).toBe(true);
+    }
   });
 });
 

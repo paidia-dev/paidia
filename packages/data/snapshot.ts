@@ -8,6 +8,7 @@
  * without a browser.
  */
 import type { PlaygroundError } from "../protocol/error.ts";
+import { anyForeign } from "./foreign-items.ts";
 import { validateItems, type ItemIssue } from "../protocol/items.ts";
 import type { Item } from "../protocol/outputs.ts";
 import type { Probe } from "../protocol/manifest.ts";
@@ -125,8 +126,12 @@ export interface RunResult {
   outputs: Record<string, OutputSnapshot>;
 }
 
-/** The snapshot a host stores: without `run`, `final`, `ms` and `checks`, and nothing else. */
+/**
+ * The snapshot a host stores: without `run`, `final`, `ms` and `checks`, and nothing else. It says `foreign` also where
+ * only its items do (D225).
+ */
 export function toStorable(detail: OutputSnapshot | ItemsDetail): OutputSnapshot {
+  const foreign = anyForeign(detail.items) || detail.foreign;
   return {
     snapshot: 1,
     output: detail.output,
@@ -136,7 +141,7 @@ export function toStorable(detail: OutputSnapshot | ItemsDetail): OutputSnapshot
     ...(detail.code === undefined ? {} : { code: detail.code }),
     ...(detail.firstLine === undefined ? {} : { firstLine: detail.firstLine }),
     ...(detail.documentHash === undefined ? {} : { documentHash: detail.documentHash }),
-    ...(detail.foreign === undefined ? {} : { foreign: detail.foreign }),
+    ...(foreign === undefined ? {} : { foreign }),
     ...(detail.error === undefined ? {} : { error: detail.error }),
   };
 }

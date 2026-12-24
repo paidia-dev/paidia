@@ -45,6 +45,9 @@ describe("what content may set", () => {
     ]);
     for (const table of [OUTPUT_ATTRIBUTES, CONTROL_ATTRIBUTES])
       expect(none(table)).toEqual(Object.keys(table));
+    // Whose the items a page gives are is said by its script alone (D225).
+    for (const table of [ATTRIBUTES, OUTPUT_ATTRIBUTES, CONTROL_ATTRIBUTES])
+      expect(table).not.toHaveProperty("provenance");
   });
 
   test("what content may set is pinned, by notation and by word", () => {

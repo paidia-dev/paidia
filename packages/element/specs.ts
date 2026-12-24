@@ -55,6 +55,8 @@ import {
 import {
   codeOf,
   examplesOf,
+  givenItems,
+  givenSnapshot,
   idleSnapshot,
   isModel,
   liveOf,
@@ -107,6 +109,9 @@ export interface OutputMembers extends BoundMembers {
   set snapshot(value: unknown);
   get items(): Item[];
   set items(value: unknown);
+  /** Whose the items or the snapshot given last are (D225): foreign, unless the page says the site's. */
+  get provenance(): "site" | "foreign";
+  set provenance(value: unknown);
 }
 
 /** What `<paidia-control>`'s chunk implements. */
@@ -193,6 +198,7 @@ const CHECK = {
   // drops one that does not fit (`validateSnapshot`, `validateItems`).
   snapshot: object({ output: string(), items: array(object({ kind: string() })) }),
   items: array(object({ kind: string() })),
+  provenance: oneOf(["site", "foreign"]),
   /** `run()`'s outputs: an id or ids. */
   outputs: union([string(), array(string())]),
   options: record(unknown()),
@@ -351,6 +357,7 @@ const outputEarly = {
   playground: none,
   snapshot: (host) => idleSnapshot(host.getAttribute("output") ?? ""),
   items: empty,
+  provenance: () => "foreign",
 } satisfies TypedSpec<OutputMembers, typeof OUTPUT_ATTRIBUTES, ViewHeld>["early"];
 
 export const paidiaOutput: ShellSpec = {
@@ -358,11 +365,15 @@ export const paidiaOutput: ShellSpec = {
   ...observe(OUTPUT_ATTRIBUTES, outputEarly),
   held: viewHeld,
   early: outputEarly,
-  writable: ["playground", "snapshot", "items"],
+  // `provenance` is said of the items or the snapshot set before it, so it is last, and `resets` names it.
+  writable: ["playground", "snapshot", "items", "provenance"],
+  resets: { items: "provenance", snapshot: "provenance" },
+  forms: { items: givenItems, snapshot: givenSnapshot },
   checks: {
     playground: CHECKS.playground,
     snapshot: CHECKS.snapshot,
     items: CHECKS.items,
+    provenance: CHECKS.provenance,
   },
   methods: [],
   args: {},

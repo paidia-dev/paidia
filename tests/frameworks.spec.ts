@@ -442,6 +442,8 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
       await expect(events.filter({ hasText: /^code:reader$/ })).toHaveCount(1);
     });
     await expect(page.locator("#given")).toHaveText("given by the page");
+    // Written after the items, which take it back (D225).
+    await expect(page.locator("#given")).toHaveJSProperty("provenance", "site");
     await page.locator("#run").click();
     const run = page.locator('paidia-output[output="run"]');
     await expect(run).toContainText(framework);

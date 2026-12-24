@@ -232,8 +232,8 @@ output.items = [{ kind: "text/plain", data: "42" }]; // or bare items
 A playground of yours shows such a result with `pg.seed(snapshot)`, one or a list. It returns a function that takes
 them back, but those that a run has replaced.
 
-A result the page gives counts as foreign, and its buttons work only while it is what the
-playground named by `for` shows now. `itemsToMarkdown(items)` gives a readable copy.
+Buttons of a result that the page gives work only while it is what the playground named by `for` shows now.
+`itemsToMarkdown(items)` gives a readable copy.
 Its buttons read the toolbar's logic from `@paidia/core/controls` ([sites.md](sites.md#buttons-controls-and-commands)).
 
 `highlight(language, code)` from `@paidia/core/highlight` colours static code as the editor does
@@ -253,6 +253,32 @@ document holds `\n` too. A page can start the language server on a reader's acti
 without running anything (`activate()`), pass a run its own parameters
 (`run(output, { args })`), keep ranges marked in the editor and every output (the `marks` feature's `mark(ranges)`), and
 follow what is linked through `playground-link`.
+
+### Items of your own
+
+What a page gives a `<paidia-output>` counts as foreign: an item of a kind that your own item view draws
+([below](#a-sites-own-item-views-controls-and-features)) gets the built-in drawing, since your view may trust what it
+is given. For items your site made itself, say so with `provenance`, from the script that sets them:
+
+- **Say `"site"`** where your own code or your build wrote the data: a table of results, a worked example.
+- **Do not** where a program printed it, or a reader, another site, a language model or a shared link had a hand in
+  it, also when your server stored it in between. If you are not sure, leave it out.
+
+```ts
+await customElements.whenDefined("paidia-output");
+output.items = [{ kind: "application/vnd.acme.chart+json", data: { points: [1, 4, 9] } }];
+output.provenance = "site";                     // after the items, and again for the next ones
+```
+
+It is said of the items or the snapshot set last, as the list was then; the next ones are foreign again. Said before the element is defined
+it does not count, and the console says so: nobody can tell then which items were there first. All it does is let your item
+views draw them: they still get a frozen copy that fits their `schema`, HTML stays in its frame, links stay checked
+and nothing runs. No attribute, Markdown, setting or message can say it. A wrapper's component takes it as a prop, for the
+`items` or `snapshot` beside it, from the first render on.
+
+Items that a playground made from foreign code, or with a foreign package, say so themselves and stay
+foreign whatever you say, also spread into new objects or as the steps of a trace you build, and so does a snapshot that holds one. A copy through JSON keeps that only as the `foreign` of its snapshot: store the
+snapshot (`toStorable`), not its bare items.
 
 ## An editor of your own
 
@@ -334,7 +360,9 @@ defineItemView({
 ```
 
 The framework checks each item with the `schema` and freezes it before the view sees it; an item
-from foreign code is never given to one. `configure({ features, editorExtensions })` adds a
+from foreign code is never given to one, nor one the page gives without
+[saying that it is the site's](#items-of-your-own). A script that a server imports too may call
+`defineItemView` and `defineControl`. `configure({ features, editorExtensions })` adds a
 feature or CodeMirror extensions; a feature's `load()` is the site's own import, and its integrity
 is the site's, as for any script of the page. A feature loads where its conditions say:
 `when: { option, manifest, placement }`, each a function of the same frozen facts a built-in

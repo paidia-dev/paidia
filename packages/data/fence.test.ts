@@ -153,7 +153,7 @@ describe("the fence's words and the attribute table (D139)", () => {
 describe("fenceAttributes", () => {
   test("takes only the allowlist, cleaned", () => {
     const f = parseFence(
-      'id=area depends-on="a b" tabs="x y" title="T\u0007x" argv="-n 3" src=http://x scope=s share=1 load=1 remote=x base=/ storage=1',
+      'id=area depends-on="a b" tabs="x y" title="T\u0007x" argv="-n 3" src=http://x scope=s share=1 load=1 remote=x base=/ storage=1 provenance=site',
     );
     expect(fenceAttributes(f)).toEqual({
       id: "area",

@@ -10,6 +10,7 @@ import type { Live } from "../core/model/types.ts";
 import { ATTRIBUTES, parseAttribute, SHOWN_PARTS, type ShownPart } from "../data/attributes.ts";
 import type { SiblingFile } from "../data/notes.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
+import type { Item } from "../protocol/outputs.ts";
 import { plainCopy } from "./held.ts";
 
 /** An example a page offers in the toolbar's menu; one with no `label` is named by its place there. */
@@ -235,6 +236,18 @@ export function languageOf(host: Element): string | undefined {
 export function idleSnapshot(output: string): OutputSnapshot {
   return { snapshot: 1, output, language: "", items: [], status: "idle" };
 }
+
+/**
+ * The items a page gave an output, as the list was then (D225): what the page says of them it says of
+ * these, and not of what it puts into its own list later.
+ */
+export const givenItems = (items: readonly Item[]): Item[] => [...items];
+
+/** The same for a snapshot. */
+export const givenSnapshot = <S extends OutputSnapshot>(snapshot: S): S => ({
+  ...snapshot,
+  items: givenItems(snapshot.items),
+});
 
 /** `live`'s words: `shown` (also none), `all`, `none`, or the outputs' ids. */
 export function liveOf(list: readonly string[] = []): Live {

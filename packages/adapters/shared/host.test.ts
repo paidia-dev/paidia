@@ -24,6 +24,7 @@ const spec: Wiring = {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 /** A playground element: the writes it takes, and a model whose code changes as a real one's. */
@@ -252,4 +253,58 @@ test("read() gives what the pick of now picks, and the kept value where that is 
   snapshot = { runs: [1, 3] };
   expect(read(model, pick(0), first)).toBe(first);
   expect(read(model, pick(1), first)).toEqual({ run: 3 });
+});
+
+test("an output is written once it is defined: the last props alone, and whose they are after them (D225)", async () => {
+  const output: Wiring = {
+    ...spec,
+    tag: "paidia-output",
+    attributes: {},
+    properties: ["items", "messages", "provenance"],
+    objects: [],
+    events: {},
+  };
+  const writes: unknown[] = [];
+  const el = { localName: "paidia-output", removeAttribute() {} };
+  for (const name of output.properties)
+    Object.defineProperty(el, name, { set: (value) => writes.push([name, value]) });
+  let define = () => {};
+  let defined = false;
+  const whenDefined = new Promise<void>((resolve) => {
+    define = () => {
+      defined = true;
+      resolve();
+    };
+  });
+  vi.stubGlobal("customElements", {
+    get: () => (defined ? class {} : undefined),
+    whenDefined: () => whenDefined,
+    upgrade: () => writes.push("upgrade"),
+  });
+  const host = () => new Host(el as unknown as Element, output, {}, () => {});
+  const [first, second] = [host(), host()];
+  const [a, b] = [["a"], ["b"]];
+  // A framework may run a component's effect twice, each with a host of its own.
+  first.give({ items: a, provenance: "site" });
+  second.give({ items: a, provenance: "site" });
+  second.give({ items: b, messages: a });
+  expect(writes).toEqual([]);
+  define();
+  await whenDefined;
+  expect(writes.splice(0)).toEqual([
+    "upgrade",
+    ["items", b],
+    ["messages", a],
+    ["provenance", undefined],
+  ]);
+  // From then on at once, an element made from a template too; the word again with each new list.
+  second.give({ items: b, messages: a, provenance: "site" });
+  second.give({ items: a, messages: a, provenance: "site" });
+  expect(writes).toEqual([
+    "upgrade",
+    ["provenance", "site"],
+    "upgrade",
+    ["items", a],
+    ["provenance", "site"],
+  ]);
 });

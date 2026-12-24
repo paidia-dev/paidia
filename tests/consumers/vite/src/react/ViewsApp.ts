@@ -206,7 +206,7 @@ export function App() {
         defaultValue: 'echo "own"',
         editorFactory: field,
       }),
-      h(PlaygroundOutput, { id: "given", items: GIVEN }),
+      h(PlaygroundOutput, { id: "given", items: GIVEN, provenance: "site" }),
       h(Bare, null),
       kept ? h(PlaygroundOutput, { htmlFor: "lesson", output: "lines", ref: tracked }) : null,
       h("button", { type: "button", id: "drop", onClick: () => setKept(false) }, "Drop"),

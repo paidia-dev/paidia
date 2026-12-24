@@ -163,7 +163,7 @@ export function App() {
       h(PlaygroundOutput, { htmlFor: "lesson", output: "run", controls: true }),
       h(PlaygroundOutput, { htmlFor: "lesson", output: "rich" }),
       h(PlaygroundControl, { htmlFor: "lesson", name: "site.rich" }),
-      h(PlaygroundOutput, { id: "given", items: GIVEN }),
+      h(PlaygroundOutput, { id: "given", items: GIVEN, provenance: "site" }),
       h(SignalEngine, { element }),
       kept ? h(PlaygroundOutput, { htmlFor: "lesson", output: "lines", ref: tracked }) : null,
       h("button", { type: "button", id: "drop", onClick: () => setKept(false) }, "Drop"),

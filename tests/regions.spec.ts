@@ -172,3 +172,188 @@ test("a foreign program's output stays foreign once the site gives its own code,
   await l.locator(".pg-run").click();
   await expect(l.locator(".site-shout")).toHaveText("3 steps");
 });
+
+test("the site's view draws items the page gives where its script says they are the site's, and only those (D225)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const script = siteViewScript(
+    "application/vnd.echo.shout+json",
+    "schema.object({ text: schema.string() })",
+    "item.data.text",
+  );
+  await serveFile(page, `${FULL}/site-view.js`, "text/javascript", script);
+  const html = siteViewPage(
+    '<paidia-playground id="p" language="echo" base="/" tabs="rich"><pre><code>echo "p"</code></pre></paidia-playground>',
+    '<paidia-output id="o" provenance="site"></paidia-output>',
+    '<paidia-playground id="q" language="echo" base="/"><pre><code>echo "q"</code></pre></paidia-playground>',
+    '<paidia-output id="stored"></paidia-output>',
+  );
+  await servePage(page, `${FULL}/site-view-test.html`, html);
+  await openPage(page, `${FULL}/site-view-test.html`);
+  type Output = HTMLElement & { items: object[]; snapshot: object; provenance: unknown };
+  type Model = {
+    output(id: string): { items: object[]; foreign?: boolean };
+    loadText(text: string, options?: { provenance: "foreign" }): void;
+    seed(snapshot: object): void;
+  };
+  type Given = { text?: string; run?: "items" | "snapshot" | "copy"; say?: "site" | "foreign" };
+  /** Gives the output an item of its own or what the playground's run made, then says whose it is. */
+  const give = (given: Given) =>
+    page.evaluate(async ({ text, run, say }) => {
+      const o = document.querySelector("#o") as Output;
+      const p = document.querySelector("#p") as HTMLElement & { ready: Promise<Model> };
+      const shout = "application/vnd.echo.shout+json";
+      if (text !== undefined) o.items = [{ kind: shout, data: { text } }];
+      const made = (await p.ready).output("rich");
+      const its = made.items.filter((i) => (i as { kind: string }).kind === shout);
+      if (run === "items") o.items = its;
+      if (run === "copy") o.items = its.map((i) => ({ ...i }));
+      if (run === "snapshot") o.snapshot = { ...made, items: its };
+      if (say) o.provenance = say;
+      return o.provenance;
+    }, given);
+  const site = page.locator("#o > [data-pg-item] .site-shout");
+  const builtIn = page.locator("#o .pg-item-unknown");
+  const drawn = async (by: "site" | "built-in", text?: string) => {
+    await expect(site).toHaveCount(by === "site" ? 1 : 0);
+    await expect(builtIn).toHaveCount(by === "site" ? 0 : 1);
+    if (text !== undefined) await expect(site).toHaveText(text);
+  };
+
+  await test.step("by default they are foreign, whatever an attribute says", async () => {
+    expect(await give({ text: "one" })).toBe("foreign");
+    await drawn("built-in");
+  });
+  await test.step("said to be the site's they are drawn by its view; what comes next is foreign again", async () => {
+    expect(await give({ say: "site" })).toBe("site");
+    await drawn("site", "one");
+    expect(await give({ text: "two" })).toBe("foreign");
+    await drawn("built-in");
+    await give({ text: "three", say: "site" });
+    await drawn("site", "three");
+    await give({ say: "foreign" });
+    await drawn("built-in");
+  });
+  await test.step("it is said of the list as it was given: what the page puts into it later is not drawn", async () => {
+    const held = await page.evaluate(async () => {
+      const o = document.querySelector("#o") as Output;
+      const shout = "application/vnd.echo.shout+json";
+      const list = [{ kind: shout, data: { text: "mine" } }];
+      o.items = list;
+      o.provenance = "site";
+      list.push({ kind: shout, data: { text: "a stranger's" } });
+      // Drawn anew, in its place again.
+      const next = o.nextSibling;
+      const at = o.parentNode as Node;
+      o.remove();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      at.insertBefore(o, next);
+      return o.items.length;
+    });
+    expect(held).toBe(1);
+    await drawn("site", "mine");
+    await give({ say: "foreign" });
+  });
+  await test.step("another word is refused, and changes nothing", async () => {
+    const thrown = await page.evaluate(() => {
+      const o = document.querySelector("#o") as Output;
+      try {
+        o.provenance = "mine";
+      } catch (error) {
+        return (error as Error).name;
+      }
+      return "";
+    });
+    expect(thrown).toBe("TypeError");
+  });
+  const press = async () => {
+    await page.locator("#p .pg-run").click();
+    await expect(page.locator("#p .pg-item-unknown, #p .site-shout")).toHaveCount(1);
+  };
+  await test.step("a run of the site's own code: as said", async () => {
+    await press();
+    await give({ run: "items" });
+    await drawn("built-in");
+    await give({ run: "items", say: "site" });
+    await drawn("site", 'echo "p"');
+  });
+  await test.step("a foreign run's stay foreign, whatever is said of them", async () => {
+    await page.locator("#p").evaluate(async (el) => {
+      const pg = await (el as unknown as { ready: Promise<Model> }).ready;
+      pg.loadText('echo "foreign"', { provenance: "foreign" });
+    });
+    await expect(page.locator("#p .cm-content")).toContainText("foreign");
+    await press();
+    await expect(page.locator("#p .pg-item-unknown")).toHaveCount(1);
+    for (const run of ["items", "copy", "snapshot"] as const) {
+      await give({ text: "between", say: "site" });
+      await drawn("site", "between");
+      await give({ run, say: "site" });
+      await drawn("built-in");
+    }
+  });
+  await test.step("and so does the output's own snapshot of them, stored or seeded", async () => {
+    await give({ run: "items" });
+    const said = await page.evaluate(async () => {
+      const [o, stored, q] = ["#o", "#stored", "#q"].map((s) => document.querySelector(s)) as [
+        Output,
+        Output,
+        HTMLElement & { ready: Promise<Model> },
+      ];
+      const its = { ...o.snapshot, output: "run", language: "echo" };
+      (await q.ready).seed(its);
+      stored.snapshot = JSON.parse(JSON.stringify(its)) as object;
+      stored.provenance = "site";
+      return (its as { foreign?: boolean }).foreign;
+    });
+    expect(said).toBe(true);
+    await expect(page.locator("#q .pg-item-unknown, #stored .pg-item-unknown")).toHaveCount(2);
+    await expect(page.locator(".site-shout")).toHaveCount(0);
+  });
+});
+
+test("`provenance` said before the element is defined does not count, and the console says so (D225)", async ({
+  page,
+}) => {
+  const kind = "application/vnd.echo.shout+json";
+  const schema = "schema.object({ text: schema.string() })";
+  await serveFile(
+    page,
+    `${FULL}/site-view.js`,
+    "text/javascript",
+    siteViewScript(kind, schema, "item.data.text"),
+  );
+  const outputs = ["items", "snapshot", "after"].map(
+    (id) => `<paidia-output id="${id}"></paidia-output>`,
+  );
+  const html = siteViewPage(...outputs).replace(/<script[^>]*define\.js"><\/script>/, "");
+  await servePage(page, `${FULL}/site-view-test.html`, html);
+  await openPage(page, `${FULL}/site-view-test.html`);
+  const warned: string[] = [];
+  page.on("console", (m) => m.type() === "warning" && warned.push(m.text()));
+  await page.evaluate((kind) => {
+    type Output = HTMLElement & { items: object[]; snapshot: object; provenance: string };
+    const shown = (text: string) => [{ kind, data: { text } }];
+    const [items, snapshot, after] = [...document.querySelectorAll("paidia-output")] as Output[];
+    for (const o of [items, snapshot] as Output[]) {
+      o.items = shown("the site's");
+      o.provenance = "site";
+    }
+    // Others' then, of which nothing is said.
+    (items as Output).items = shown("a stranger's");
+    delete (snapshot as Partial<Output>).items;
+    const envelope = { snapshot: 1, output: "rich", language: "echo", status: "ok" };
+    (snapshot as Output).snapshot = { ...envelope, items: shown("a stranger's") };
+    void customElements.whenDefined("paidia-output").then(() => {
+      (after as Output).items = shown("the site's");
+      (after as Output).provenance = "site";
+    });
+    const script = Object.assign(document.createElement("script"), { type: "module" });
+    script.src = "/element/define.js";
+    document.head.append(script);
+  }, kind);
+  await expect(page.locator("#after .site-shout")).toHaveText("the site's");
+  await expect(page.locator("#items .pg-item-unknown, #snapshot .pg-item-unknown")).toHaveCount(2);
+  await expect(page.locator(".site-shout")).toHaveCount(1);
+  expect(warned.filter((text) => text.includes("whenDefined"))).toHaveLength(2);
+});

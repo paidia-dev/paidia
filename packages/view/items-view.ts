@@ -34,6 +34,11 @@ export interface ItemsViewProps {
   language?: string | undefined;
   base?: string | undefined;
   chrome?: "full" | "none" | undefined;
+  /**
+   * The element whose light DOM the site's own item views draw in (D124), when the page said that these
+   * items are the site's (D225): the caller passes it for no foreign one. Without it no such view draws.
+   */
+  owner?: HTMLElement | undefined;
   /** Texts for these items only, over the page's catalogues (D81). */
   messages?: MessageOverrides | undefined;
 }
@@ -82,9 +87,9 @@ export function mountItems(
     packages,
     language: () => content.snapshot?.language ?? props.language,
     // What the page holds (a store's, a share's) may come from anywhere: no view of the site's draws
-    // it (D115, D124).
+    // it (D115, D124) unless the page said that it is its own, and that opens nothing else (D225).
     foreign: () => true,
-    siteOwner: () => undefined,
+    siteOwner: () => props.owner,
     playground: () => undefined,
     translator: () => messages.translator(),
     linker: () => linker,
@@ -105,6 +110,8 @@ export function mountItems(
   );
 
   function update(next: ItemsViewProps): void {
+    // Which view draws an item is settled when it is drawn: each is drawn anew.
+    if (next.owner !== props.owner) items.set([]);
     props = next;
     const pg = props.playground;
     const { snapshot, items: plain } = props;

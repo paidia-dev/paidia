@@ -3,6 +3,7 @@
  * and when (`live`, protocol section 5.1), each output's snapshot, staleness, actions.
  */
 
+import { markForeign } from "../../data/foreign-items.ts";
 import {
   type ItemsDetail,
   type OutputSnapshot,
@@ -508,8 +509,9 @@ function show(me: Parts, id: string, next: Item[], replace: boolean, foreign = f
   const refs = releasedRefs([...(o.seeded ? [] : before), ...next], after);
   if (refs.length > 0) me.session.conn?.tell(METHOD.release, { refs });
   if (replace) o.seeded = false;
-  o.items = after;
   o.foreign = after.length > 0 && (foreign || (!replace && o.foreign === true));
+  // Each says it itself too, for a page that hands them on without their snapshot (D225).
+  o.items = o.foreign ? markForeign(after) : after;
 }
 
 /** Shows `given`; the function it returns takes back what of it is still shown. */
@@ -533,8 +535,9 @@ export function seed(me: Parts, given: OutputSnapshot | readonly OutputSnapshot[
           id = renamed.id;
         }
         if (me.outputs.running.has(id)) continue;
+        const items = applyItems([], snapshot.items);
         me.outputs.outs.set(id, {
-          items: applyItems([], snapshot.items),
+          items: snapshot.foreign ? markForeign(items) : items,
           status: snapshot.status === "running" ? "idle" : snapshot.status,
           ...(snapshot.error ? { error: snapshot.error } : {}),
           ...(snapshot.code === undefined ? {} : { code: snapshot.code }),

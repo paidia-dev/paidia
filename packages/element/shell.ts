@@ -124,6 +124,7 @@ export interface TypedSpec<M, T extends AttributeTable, H extends HeldTable> ext
   held: H;
   early: { readonly [K in PropertiesOf<M>]?: (host: HTMLElement) => M[K] };
   writable: readonly PropertiesOf<M>[];
+  resets?: { readonly [K in PropertiesOf<M>]?: PropertiesOf<M> };
   forms?: { readonly [K in PropertiesOf<M>]?: (value: never) => M[K] };
   /** What a property set from script must be: an early one's, or a reflected one's. */
   checks: { readonly [K in PropertiesOf<M> | PropertyOf<T, keyof T & string>]?: Check };
@@ -169,6 +170,11 @@ export interface ShellSpec {
    * is in its row.
    */
   checks: { readonly [name: string]: Check | undefined };
+  /**
+   * What a set of a property takes away of another: `items`, the `provenance` said of the ones before. What is
+   * said so counts only once the element is defined: before that nobody can tell what was set after it.
+   */
+  resets?: { readonly [name: string]: string | undefined };
   /** The form a value set before the implementation is there reads back in, as it does after. */
   forms?: { readonly [name: string]: ((value: never) => unknown) | undefined };
   /** Properties whose value is a promise that waits for the implementation (`ready`). */
@@ -453,10 +459,18 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       // A method is the element's: nothing a page put there replaces it.
       for (const name of [...spec.methods, ...(spec.queued ?? [])])
         if (Object.hasOwn(this, name)) delete own[name];
+      const said = Object.values(spec.resets ?? {});
       // A value it does not take is said as a script's error, and the element works without it.
       for (const [name, value] of taken)
         try {
-          own[name] = value;
+          if (!said.includes(name)) own[name] = value;
+          else {
+            check(spec.tag, name, spec.checks[name], value);
+            if ((value ?? own[name]) !== own[name])
+              console.warn(
+                `<${spec.tag}>.${name} was set before the element was defined and does not count: set it again after the value it is about, once customElements.whenDefined("${spec.tag}") has resolved.`,
+              );
+          }
         } catch (error) {
           reportError(error);
         }
@@ -651,6 +665,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
                   else {
                     const form = spec.forms?.[name];
                     this.#pending.delete(name);
+                    this.#pending.delete(spec.resets?.[name] ?? "");
                     this.#pending.set(
                       name,
                       value === null || value === undefined
