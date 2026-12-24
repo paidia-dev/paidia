@@ -39,11 +39,11 @@ import {
   pinOf,
   unpinnedDefault,
 } from "./config.ts";
+import { fetchBytes, fitsPin, jsonOf, sha256 } from "./fetched.ts";
 import { type FrameSource, frameSource, type Release } from "./frames.ts";
 import { type Grammar, type GrammarSource, loadGrammar } from "./grammar.ts";
-import { checkHash, httpError, sha256 } from "./hash.ts";
 
-export { configure, defaultBase, httpError };
+export { configure, defaultBase };
 export type { Grammar };
 
 /** A package as the package index knows it: its manifest and what draws its code. */
@@ -220,20 +220,37 @@ export class IndexReader implements PackageIndex {
     return this.#base;
   }
 
-  /** A JSON file; with `integrity` (a Subresource Integrity value) the browser refuses other bytes. */
-  async #json(url: URL, integrity?: string): Promise<unknown> {
-    const response = await fetch(url, integrity === undefined ? {} : { integrity }).catch(
-      (cause: unknown) => {
+  /**
+   * The bytes of `index.json`; with a pin (a Subresource Integrity value) the browser refuses others. It
+   * says of them what it says of no answer, so the page asks once more without the pin and compares
+   * what comes with it: `integrity` for bytes it saw differ, `network` for the rest. Those bytes
+   * are used for nothing else.
+   */
+  async #indexBytes(url: URL, integrity?: string): Promise<ArrayBuffer> {
+    const name = url.pathname;
+    if (integrity === undefined) return fetchBytes(url, { name });
+    try {
+      return await fetchBytes(url, { name, get: (at) => fetch(at, { integrity }) });
+    } catch (cause) {
+      // An answer that is an error said what it is.
+      if ((cause as Error).cause === undefined) throw cause;
+      const fits = await fitsPin(await fetchBytes(url, { name }), integrity);
+      // The pinned file is there: the first request was lost on its way.
+      if (fits === true) throw cause;
+      if (fits === undefined)
         throw new PlaygroundError(
           "network",
-          `${url.pathname}: ${cause instanceof Error ? cause.message : String(cause)}`,
+          `${name} did not come under its pin, and whether another file came this page cannot tell: it has no crypto.subtle (it is not a secure context: use https)`,
           { url: url.href },
           { cause },
         );
-      },
-    );
-    if (!response.ok) throw httpError(url, response.status);
-    return response.json();
+      throw new PlaygroundError(
+        "integrity",
+        `${name} is not the file the site pinned: its bytes do not match ${integrity}`,
+        { url: url.href },
+        { cause },
+      );
+    }
   }
 
   /**
@@ -262,7 +279,8 @@ export class IndexReader implements PackageIndex {
 
   async #index(pin: string | undefined): Promise<DirectoryIndex> {
     const url = new URL("index.json", this.base);
-    const result = readKnown(directoryIndex, await this.#json(url, pin));
+    const json = await jsonOf(url, url.pathname, await this.#indexBytes(url, pin));
+    const result = readKnown(directoryIndex, json);
     if (!result.ok)
       throw new PlaygroundError("package-invalid", `${url.href}: ${formatIssues(result.issues)}`, {
         url: url.href,
@@ -291,18 +309,16 @@ export class IndexReader implements PackageIndex {
     // never for a foreign package (D115).
     if (language.provenance === "foreign" || !(await rendererGate(language.manifest.id)))
       return undefined;
-    const url = new URL(entry.module, language.base).href;
+    const url = new URL(entry.module, language.base);
     const { renderers } = this.#read;
-    let module = renderers.get(url);
+    let module = renderers.get(url.href);
     if (!module) {
-      module = fetch(url).then(async (r) => {
-        if (!r.ok) throw httpError(new URL(url), r.status);
-        const bytes = await r.arrayBuffer();
-        await checkHash(bytes, entry.hash, entry.module, pinOf(language.root) !== undefined);
-        return new Blob([bytes], { type: "text/javascript" });
-      });
-      renderers.set(url, module);
-      module.catch(() => renderers.delete(url));
+      const pinned = pinOf(language.root) !== undefined;
+      module = fetchBytes(url, { name: entry.module, hash: entry.hash, pinned }).then(
+        (bytes) => new Blob([bytes], { type: "text/javascript" }),
+      );
+      renderers.set(url.href, module);
+      module.catch(() => renderers.delete(url.href));
     }
     return module;
   }
@@ -336,10 +352,12 @@ export class IndexReader implements PackageIndex {
       return undefined;
     }
     const url = new URL(entry.path, new URL("index.json", this.base));
-    const response = await fetch(url);
-    if (!response.ok) throw httpError(url, response.status);
-    const bytes = await response.arrayBuffer();
-    await checkHash(bytes, entry.hash, entry.path, this.#read.pin !== undefined);
+    const bytes = await fetchBytes(url, {
+      name: entry.path,
+      hash: entry.hash,
+      listedBy: "index",
+      pinned: this.#read.pin !== undefined,
+    });
     const text = new TextDecoder().decode(bytes).trim();
     const match = /^export default ([\s\S]*?);?$/.exec(text);
     const catalogue = JSON.parse(match?.[1] ?? "null") as Catalogue;
@@ -409,19 +427,10 @@ export class IndexReader implements PackageIndex {
     hash: string | undefined,
     pinned: boolean,
   ): Promise<{ json: unknown; build: string | undefined }> {
-    const response = await fetch(url).catch((cause: unknown) => {
-      throw new PlaygroundError(
-        "network",
-        `${url.pathname}: ${cause instanceof Error ? cause.message : String(cause)}`,
-        { url: url.href },
-        { cause },
-      );
-    });
-    if (!response.ok) throw httpError(url, response.status);
-    const bytes = await response.arrayBuffer();
-    await checkHash(bytes, hash, url.href, pinned);
+    const name = url.pathname;
+    const bytes = await fetchBytes(url, { name, hash, listedBy: "index", pinned });
     return {
-      json: JSON.parse(new TextDecoder().decode(bytes)),
+      json: await jsonOf(url, name, bytes),
       build: hash ?? (await sha256(bytes)),
     };
   }

@@ -18,7 +18,7 @@ import {
 } from "../protocol/index.ts";
 import type { PackageEntry } from "./package-index.ts";
 import { pinOf } from "./config.ts";
-import { checkHash, httpError } from "./hash.ts";
+import { fetchBytes, jsonOf } from "./fetched.ts";
 import type { TitleSources, TitlesFile } from "./titles.ts";
 
 /** The files read, by package and URL. */
@@ -28,11 +28,13 @@ const warn = (name: string, message: string): void =>
   console.warn(`paidia: titles of ${name}: ${message}`);
 
 async function read(entry: PackageEntry, file: TitlesFile): Promise<L10nFile> {
-  const response = await fetch(file.url);
-  if (!response.ok) throw httpError(file.url, response.status);
-  const bytes = await response.arrayBuffer();
-  await checkHash(bytes, file.hash, file.path, pinOf(entry.root) !== undefined);
-  const result = validate(l10nFile, await new Response(bytes).json());
+  const { url, path, hash } = file;
+  const bytes = await fetchBytes(url, {
+    name: path,
+    hash,
+    pinned: pinOf(entry.root) !== undefined,
+  });
+  const result = validate(l10nFile, await jsonOf(url, path, bytes));
   if (!result.ok) throw new Error(`${file.path}: ${formatIssues(result.issues)}`);
   return result.value;
 }

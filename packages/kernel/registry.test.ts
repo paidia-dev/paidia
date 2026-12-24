@@ -114,7 +114,9 @@ describe("the registry", () => {
     expect(await entry.grammarSource()).toBe(await entry.grammarSource());
     serve(grammar.replace("toy", "evil"));
     const other = await new IndexReader("https://example.test/pg/").language("toy");
-    await expect(other.grammarSource()).rejects.toThrow(/g\.json: its sha256 differs/);
+    await expect(other.grammarSource()).rejects.toThrow(
+      /g\.json is not the file the manifest lists \(sha256 differs/,
+    );
   });
 
   it("stops and drops an engine nobody holds, after the grace period (D63)", async () => {
@@ -485,9 +487,9 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
       expect(await early.engine.preload("files", ["outputs"])).toEqual({ ready: true });
       pinned();
       if (!fits) {
-        await expect(early.engine.activate()).rejects.toMatchObject({ code: "network" });
+        await expect(early.engine.activate()).rejects.toMatchObject({ code: "integrity" });
         expect(opened).toEqual([]);
-        await expect(registry.hold("toy")).rejects.toMatchObject({ code: "network" });
+        await expect(registry.hold("toy")).rejects.toMatchObject({ code: "integrity" });
       } else {
         // Read again: the package is the site's now, and its pinned read is another entry.
         const again = (await registry.hold("toy")).language;

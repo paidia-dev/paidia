@@ -10,7 +10,7 @@
  * grammar.
  */
 import type { Manifest } from "../protocol/index.ts";
-import { checkHash, httpError } from "./hash.ts";
+import { fetchBytes, jsonOf } from "./fetched.ts";
 
 /** A grammar as a package ships it: TextMate JSON with a name and a scopeName. */
 export interface Grammar {
@@ -33,11 +33,7 @@ async function fetchJson(
   path: string,
   pinned: boolean,
 ): Promise<unknown> {
-  const response = await fetch(url);
-  if (!response.ok) throw httpError(url, response.status);
-  const bytes = await response.arrayBuffer();
-  await checkHash(bytes, hash, path, pinned);
-  return new Response(bytes).json();
+  return jsonOf(url, path, await fetchBytes(url, { name: path, hash, pinned }));
 }
 
 /**
@@ -47,7 +43,7 @@ async function fetchJson(
  * grammar file the manifest lists. Without one, or if it is not usable (one console note),
  * the grammar file is fetched and checked against its own hash, and the highlighter
  * translates its patterns. `pinned`: the site pinned the directory, so a file without a hash
- * is refused (`checkHash`).
+ * is refused (`fetched.ts`).
  */
 export async function loadGrammar(
   manifest: Manifest,
