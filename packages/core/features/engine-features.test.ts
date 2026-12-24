@@ -61,16 +61,13 @@ function siteEditor() {
   const nothing = () => {};
   const editor: EditorAdapter = {
     setReadOnly: nothing,
-    setKeymap: async () => {},
     applyRemote: nothing,
     applyLocal: nothing,
     selection: () => ({ from: 0, to: 0 }),
     setText: nothing,
-    setPrefix: nothing,
     text: () => text,
     insert: () => false,
     focus: nothing,
-    setTranslator: nothing,
     destroy: nothing,
   };
   return {
@@ -82,8 +79,8 @@ function siteEditor() {
     type(insert: string): void {
       const at = text.length;
       text += insert;
-      options?.onLocalChange?.([{ from: at, to: at, insert }], text, true);
-      options?.onChange?.(text, false);
+      options?.onLocalChange?.({ changes: [{ from: at, to: at, insert }], text, typed: true });
+      options?.onChange?.({ text, remote: false });
     },
   };
 }

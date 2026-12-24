@@ -246,7 +246,7 @@ export class ModelCore extends EventTarget implements Model {
     // The text after the code is drawn in the editor only while it is shown (D197).
     if ("afterCode" in changes && this.#m.options.shown?.includes("after")) rebuild = true;
     if ("live" in changes) this.live = changes.live ?? "shown";
-    if ("keymap" in changes) void this.#m.attach.editor?.setKeymap(changes.keymap ?? "default");
+    if ("keymap" in changes) void this.#m.attach.editor?.setKeymap?.(changes.keymap ?? "default");
     if ("readOnly" in changes || "editor" in changes)
       this.#m.attach.editor?.setReadOnly(readOnly(this.#m));
     if ("wrap" in changes) this.#m.attach.editor?.setWrap?.(changes.wrap === true);
@@ -637,7 +637,7 @@ export class ModelCore extends EventTarget implements Model {
   /** Switches the key bindings of this editor (the `keymap` attribute); the reader's own choice is the control's. */
   setKeymap(keymap: Keymap): void {
     this.#m.options.keymap = keymap;
-    void this.#m.attach.editor?.setKeymap(keymap);
+    void this.#m.attach.editor?.setKeymap?.(keymap);
     publish(this.#m);
   }
 

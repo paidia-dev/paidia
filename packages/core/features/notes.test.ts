@@ -52,25 +52,22 @@ function siteEditor() {
   const nothing = () => {};
   const editor: EditorAdapter = {
     setReadOnly: nothing,
-    setKeymap: async () => {},
     applyRemote: (changes) => {
       text = applyTextChanges(text, changes);
-      options?.onChange?.(text, true);
+      options?.onChange?.({ text, remote: true });
     },
     applyLocal: (changes) => {
       text = applyTextChanges(text, changes);
-      options?.onLocalChange?.([...changes], text, false);
-      options?.onChange?.(text, false);
+      options?.onLocalChange?.({ changes: [...changes], text, typed: false });
+      options?.onChange?.({ text, remote: false });
     },
     selection: () => ({ from: 0, to: 0 }),
     setText: (next) => {
       text = next;
     },
-    setPrefix: nothing,
     text: () => text,
     insert: () => false,
     focus: nothing,
-    setTranslator: nothing,
     destroy: nothing,
   };
   return {
@@ -83,15 +80,15 @@ function siteEditor() {
     typeAll(edits: readonly { from: number; to?: number; insert: string }[]): void {
       for (const { from, to = from, insert } of edits) {
         text = text.slice(0, from) + insert + text.slice(to);
-        options?.onLocalChange?.([{ from, to, insert }], text, true);
+        options?.onLocalChange?.({ changes: [{ from, to, insert }], text, typed: true });
       }
-      options?.onChange?.(text, false);
+      options?.onChange?.({ text, remote: false });
     },
     /** The reader replaces `from` to `to` with `insert`. */
     type(from: number, insert: string, to = from): void {
       text = text.slice(0, from) + insert + text.slice(to);
-      options?.onLocalChange?.([{ from, to, insert }], text, true);
-      options?.onChange?.(text, false);
+      options?.onLocalChange?.({ changes: [{ from, to, insert }], text, typed: true });
+      options?.onChange?.({ text, remote: false });
     },
   };
 }

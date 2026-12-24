@@ -577,8 +577,23 @@ export function prefixNow(me: Parts): void {
   clearTimeout(me.document.prefixTimer);
   me.document.prefixTimer = undefined;
   if (me.disposed) return;
-  me.attach.editor?.setPrefix(editorPrefix(me) ?? {});
+  const prefix = editorPrefix(me) ?? {};
+  me.attach.editor?.setPrefix?.(prefix);
+  unseenPrelude(me, prefix);
   refresh(me);
+}
+
+/**
+ * Says once that the site's own editor does not show the prelude it has: one without `setPrefix`
+ * (D213). For the built-in `plain` field the view draws what is shown (D197).
+ */
+export function unseenPrelude(me: Parts, prefix: Prefix | undefined): void {
+  const { adapter, editor, preludeUnseen } = me.attach;
+  if (!prefix?.prelude || !adapter || !editor || editor.setPrefix || preludeUnseen) return;
+  me.attach.preludeUnseen = true;
+  console.warn(
+    "paidia: this playground has a prelude, which runs before the code, and its editor does not show it: an editor given to attach() shows one with setPrefix()",
+  );
 }
 
 /** The code changed with no editor to report it: a call of the site's, or a remote source's. */
@@ -645,7 +660,7 @@ export async function insertText(
 /** Tells the page of a change that `code =` or `applyChanges()` did not make: the reader's, `insertText()`'s, text from elsewhere. */
 export function localChange(
   me: Parts,
-  changes: TextChange[],
+  changes: readonly TextChange[],
   code: string,
   by: CodeChange["by"],
 ): void {

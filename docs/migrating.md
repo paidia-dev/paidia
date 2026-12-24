@@ -198,6 +198,15 @@ These hold for the `editor` of a manifest.
 | `codeStart` of an editor part's context (`EditorContext`), a number, and the part called again when it moved | `readersCode(state)`, which gives `{ from, to, numberedFrom }` for any state of the editor; the part is not called again | none: read `context.readersCode(state).from` where you draw |
 | `EditorOptions.onPrefix` and `EditorAdapter.prefixLines` | gone; an editor that is CodeMirror and holds more than the code has `readersCode(state)` | none |
 
+## What an editor of your own has (D213)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `onLocalChange(changes, text, typed, history)` of `EditorOptions` | `onLocalChange({ changes, text, typed, history })` | none: put braces around the arguments, each under its name |
+| `onChange(text, remote)` of `EditorOptions` | `onChange({ text, remote })` | the same |
+| `setKeymap()` and `setPrefix()` had to be there in an `EditorAdapter` | they are optional: drop empty ones | none |
+| `EditorAdapter.setTranslator()` | gone from there: the model never called it. The built-in `Editor` has it | none: drop it |
+
 ## Words of a later version (D209)
 
 | Before | Now | `sed` |

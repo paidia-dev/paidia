@@ -189,7 +189,7 @@ describe("the steps feature", () => {
       destroy: () => {},
       applyRemote: (changes) => {
         text = applyTextChanges(text, changes);
-        given?.onChange?.(text, true);
+        given?.onChange?.({ text, remote: true });
       },
     };
     const make = (options: EditorOptions) => {

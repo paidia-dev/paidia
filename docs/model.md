@@ -229,6 +229,66 @@ without running anything (`activate()`, D54), pass a run its own parameters
 (`run(output, { args })`), keep ranges marked in the editor and every output (the `marks` feature's `mark(ranges)`), and
 follow what is linked through `playground-link` (D52).
 
+## An editor of your own
+
+`pg.attach(host, { editor })` takes a function that makes the editor in `host` and returns what the model needs of it
+(`EditorAdapter`). These members are enough:
+
+```ts
+import type { EditorFactory, TextChange } from "@paidia/core";
+
+const editor: EditorFactory = ({ host, doc, readOnly, label, name, onLocalChange, onChange }) => {
+  const field = document.createElement("textarea");
+  // What a screen reader calls the field: the page's `label`, else the language's name.
+  field.ariaLabel = label ?? name ?? null;
+  field.value = doc;
+  field.readOnly = readOnly ?? false;
+  host.append(field);
+  let text = doc;
+  /** The code is `next`; `changes`, from the code before it, if they were made here. */
+  const now = (next: string, changes?: readonly TextChange[], how = { typed: false, history: false }) => {
+    text = next;
+    if (field.value !== next) field.value = next;
+    if (changes) onLocalChange?.({ changes, text, ...how });
+    onChange?.({ text, remote: !changes });
+  };
+  /** The code with `changes`, which are in its order: the last first, so that the offsets hold. */
+  const changed = (changes: readonly TextChange[]) =>
+    changes.reduceRight((t, c) => t.slice(0, c.from) + c.insert + t.slice(c.to), text);
+  const whole = (insert: string) => [{ from: 0, to: text.length, insert }];
+  field.addEventListener("input", (event) => {
+    const history = (event as InputEvent).inputType.startsWith("history");
+    now(field.value, whole(field.value), { typed: !history, history });
+  });
+  return {
+    text: () => text,
+    setText: (next) => now(next, whole(next)),
+    applyLocal: (changes) => now(changed(changes), changes),
+    applyRemote: (changes) => now(changed(changes)),
+    insert(insert, at) {
+      if (field.readOnly) return false;
+      const end = text.length;
+      const { selectionStart, selectionEnd } = field;
+      const [from, to] = at === "end" ? [end, end] : [selectionStart, selectionEnd];
+      now(changed([{ from, to, insert }]), [{ from, to, insert }]);
+      return true;
+    },
+    selection: () => ({ from: field.selectionStart, to: field.selectionEnd }),
+    setReadOnly(value) {
+      field.readOnly = value;
+    },
+    focus: () => field.focus(),
+    destroy: () => field.remove(),
+  };
+};
+```
+
+The rest is optional, and the model asks before it calls. `setKeymap` and `setWrap` follow the attributes of these names,
+`history` gives the page's Undo and Redo buttons something to do, `markHistory` tells a step back to foreign text from one
+of the reader's, and `extend` takes the features' CodeMirror parts. `setPrefix` shows the prelude; without it a playground
+that has one says once on the console that its reader does not see it. What an editor reports decides whose the code
+is: [sandbox.md](sandbox.md#programs-from-elsewhere) says what `typed`, `history` and `remote` mean.
+
 ## A site's own item views, controls and features
 
 A site adds its own item views, controls and features from its own script, and draws them in

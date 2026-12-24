@@ -18,7 +18,7 @@ import {
 } from "../../protocol/index.ts";
 import type { Cell } from "../cells.ts";
 import type { Control } from "../controls/control.ts";
-import type { EditorAid } from "../editor.ts";
+import type { EditorAdapter, EditorAid, EditorOptions } from "../editor.ts";
 import type { ReadersCode } from "../editor/code.ts";
 import type { ATTRIBUTES, EDITOR_AIDS, EditorAid as Word } from "../../data/attributes.ts";
 import type { createPlayground, PlaygroundModel } from "../facade.ts";
@@ -599,5 +599,29 @@ describe("the core's own features", () => {
     expectTypeOf<(typeof core)["METHOD"]["step"]["limits"]["timeoutMs"]>().toEqualTypeOf<number>();
     expectTypeOf<(typeof core)["METHOD"]["release"]["admits"]>().toEqualTypeOf<"none">();
     expectTypeOf<Port>().toBeAny();
+  });
+});
+
+describe("an editor of the site's own (D213)", () => {
+  it("needs these members alone, and is told of a change in one object", () => {
+    type Needed = {
+      [K in keyof EditorAdapter]-?: undefined extends EditorAdapter[K] ? never : K;
+    }[keyof EditorAdapter];
+    expectTypeOf<Needed>().toEqualTypeOf<
+      | "applyLocal"
+      | "applyRemote"
+      | "destroy"
+      | "focus"
+      | "insert"
+      | "selection"
+      | "setReadOnly"
+      | "setText"
+      | "text"
+    >();
+    const reports = ({ onLocalChange, onChange }: EditorOptions) => {
+      onLocalChange?.({ changes: [{ from: 0, to: 0, insert: "a" }], text: "a", typed: true });
+      onChange?.({ text: "a", remote: false });
+    };
+    expectTypeOf(reports).returns.toEqualTypeOf<void>();
   });
 });

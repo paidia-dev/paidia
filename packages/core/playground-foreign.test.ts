@@ -364,16 +364,18 @@ function siteEditor(takes = (next: string) => next) {
     const changes = diffText(text, next);
     text = next;
     if (how !== "remote")
-      options?.onLocalChange?.(changes, text, how === "typed", how === "history");
+      options?.onLocalChange?.({
+        changes,
+        text,
+        typed: how === "typed",
+        history: how === "history",
+      });
   };
   /** One update of the editor: a change, or several. */
   const change = (...steps: [string, How] | [string, How][]) => {
     const all = (typeof steps[0] === "string" ? [steps] : steps) as [string, How][];
     for (const [next, how] of all) write(next, how);
-    options?.onChange?.(
-      text,
-      all.every(([, how]) => how === "remote"),
-    );
+    options?.onChange?.({ text, remote: all.every(([, how]) => how === "remote") });
   };
   const editor: Partial<EditorAdapter> = {
     text: () => text,
@@ -402,8 +404,8 @@ function stateEditor(options: EditorOptions): EditorAdapter {
   const text = () => state.doc.toString();
   const write = (changes: ReturnType<typeof diffText>, remote: boolean) => {
     state = state.update({ changes }).state;
-    if (!remote) options.onLocalChange?.(changes, text(), false);
-    options.onChange?.(text(), remote);
+    if (!remote) options.onLocalChange?.({ changes, text: text(), typed: false });
+    options.onChange?.({ text: text(), remote });
   };
   const editor: Partial<EditorAdapter> = {
     extend: extender((spec) => {
@@ -1103,8 +1105,12 @@ describe("line breaks (D38)", () => {
     });
     await pg.insertText("\r\nc()");
     expect(given).toEqual(["\nc()"]);
-    options?.onLocalChange?.([{ from: 0, to: 4, insert: "a()\r\nb()" }], "a()\r\nb()", true);
-    options?.onChange?.("a()\r\nb()", false);
+    options?.onLocalChange?.({
+      changes: [{ from: 0, to: 4, insert: "a()\r\nb()" }],
+      text: "a()\r\nb()",
+      typed: true,
+    });
+    options?.onChange?.({ text: "a()\r\nb()", remote: false });
     expect([...said, pg.snapshot.code, pg.code]).toEqual(Array(4).fill("a()\nb()"));
     pg.dispose();
   });

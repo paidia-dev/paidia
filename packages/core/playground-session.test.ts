@@ -461,7 +461,6 @@ describe("the model's edits from the server", () => {
     // No editor: nothing can ask the reader, now or later.
     expect(await lsp.command("rename")).toBe(false);
     const editor = {
-      prefixLines: 0,
       text: () => "let x = 1",
       selection: () => ({ from: 0, to: 0 }),
       setPrefix: () => {},

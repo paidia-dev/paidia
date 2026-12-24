@@ -94,7 +94,7 @@ empty first and last lines make no difference. The code a playground starts with
 site's. The other way round, a text of your site's own that a link held too, an example say, is
 yours again with `loadText(text, { provenance: "site" })`.
 
-An editor of your own (`attach(host, { editor })`) says `history` in `onLocalChange` of an undo, a
+An [editor of your own](model.md#an-editor-of-your-own) says `history` in `onLocalChange` of an undo, a
 redo and any other way it brings earlier text back (a local history, a restored draft, a kill ring);
 none of these is `typed`. It has `markHistory()` only if it can count its steps both back and forth,
 and says `history` of each one it cannot count: joined with one from before the mark, dropped by a

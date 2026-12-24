@@ -247,7 +247,7 @@ async function typist(pg: PlaygroundModel) {
     },
     setText: (next) => {
       text = next;
-      told?.onChange?.(text, true);
+      told?.onChange?.({ text, remote: true });
     },
     destroy: () => {
       text = "";
@@ -264,8 +264,8 @@ async function typist(pg: PlaygroundModel) {
     type(insert: string) {
       const at = text.length;
       text += insert;
-      told?.onLocalChange?.([{ from: at, to: at, insert }], text, true);
-      told?.onChange?.(text, false);
+      told?.onLocalChange?.({ changes: [{ from: at, to: at, insert }], text, typed: true });
+      told?.onChange?.({ text, remote: false });
     },
     hold(insert: string) {
       text += insert;
@@ -2260,6 +2260,24 @@ describe("the model: a Run", () => {
   });
 });
 
+describe("the model: an editor of the site's own that shows no prelude (D213)", () => {
+  it("is said once on the console, and not of a setup, which is hidden anyway", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { pg } = rig({ setup: "s" });
+    await typist(pg);
+    expect(warn).not.toHaveBeenCalled();
+    pg.prelude = "p";
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
+    expect(warn.mock.calls[0]?.[0]).toContain("does not show it");
+    pg.prelude = "q";
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    pg.detach();
+    await typist(pg);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+});
+
 describe("the model: workers by role (D113)", () => {
   it("runs on the outputs worker alone while no element is attached, and says that download", async () => {
     const { pg, engine } = rig();
@@ -2324,7 +2342,7 @@ describe("the model: a language server with a worker of its own (D178)", () => {
           applyRemote: (changes) => {
             for (const c of [...changes].reverse())
               text = text.slice(0, c.from) + c.insert + text.slice(c.to);
-            onChange?.(text, true);
+            onChange?.({ text, remote: true });
           },
           setPrefix: () => {},
           destroy: () => {},

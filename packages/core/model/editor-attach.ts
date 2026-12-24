@@ -17,7 +17,14 @@ import type { LinesModule, PlainEditor } from "../editor/plain.ts";
 import type { MessageKey } from "../i18n.ts";
 import { lineFeeds } from "../dedent.ts";
 import { watchScrolls } from "../scrolls.ts";
-import { codeChanged, editorPrefix, historyMoved, localChange, trust } from "./document.ts";
+import {
+  codeChanged,
+  editorPrefix,
+  historyMoved,
+  localChange,
+  trust,
+  unseenPrelude,
+} from "./document.ts";
 import { asError } from "./errors.ts";
 import type { CodeLines, Disposer, EditorContext, EditorPart, LinesContext } from "./feature.ts";
 import { installed } from "./hosts.ts";
@@ -120,6 +127,8 @@ export class AttachState {
   readonly linesHeld = new Map<EditorPart, LinesHeld>();
   /** The site's own editor (`attach(host, { editor })`), else the built-in CodeMirror one. */
   adapter: EditorFactory | undefined;
+  /** The console said that the site's editor shows no prelude (`unseenPrelude`). */
+  preludeUnseen = false;
   /** The editor made is the `plain` rung's field (D120), not CodeMirror: a change of rung between them makes it again. */
   editorPlain = false;
   editorMaking: Promise<void> | undefined;
@@ -664,13 +673,13 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
           },
         }
       : {}),
-    onLocalChange: (changes, text, typed, history) => {
+    onLocalChange: ({ changes, text, typed, history }) => {
       if (history) historyMoved(me);
       // An update of several changes is typing only if each of them is.
       me.document.lastTyped = typed && (me.document.made === undefined || me.document.lastTyped);
       localChange(me, changes, lineFeeds(text), me.document.nextBy ?? "reader");
     },
-    onChange: (text, remote) => {
+    onChange: ({ text, remote }) => {
       codeChanged(me, lineFeeds(text), remote);
       if (!remote) followEdit(me);
       touched(me);
@@ -685,7 +694,8 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
   if (me.document.replacedForeign) editor.markHistory?.();
   me.attach.editorPlain = plain;
   if (startsApart(conn)) watchTurn(me, host);
-  if (options.keymap) void editor.setKeymap(options.keymap);
+  if (options.keymap) void editor.setKeymap?.(options.keymap);
+  unseenPrelude(me, prefix);
   if (me.attach.focusQueued) {
     editor.focus(me.attach.focusQueued.at);
     me.attach.focusQueued = undefined;

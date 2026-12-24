@@ -135,8 +135,8 @@ function siteEditor() {
   const write = (changes: readonly TextChange[], local: boolean) => {
     if (changes.length === 0) return;
     text = applyTextChanges(text, changes);
-    if (local) options?.onLocalChange?.([...changes], text, false);
-    options?.onChange?.(text, !local);
+    if (local) options?.onLocalChange?.({ changes: [...changes], text, typed: false });
+    options?.onChange?.({ text, remote: !local });
   };
   const editor: Partial<EditorAdapter> = {
     text: () => text,
@@ -156,8 +156,8 @@ function siteEditor() {
     type(insert: string): void {
       const at = text.length;
       text += insert;
-      options?.onLocalChange?.([{ from: at, to: at, insert }], text, true);
-      options?.onChange?.(text, false);
+      options?.onLocalChange?.({ changes: [{ from: at, to: at, insert }], text, typed: true });
+      options?.onChange?.({ text, remote: false });
     },
   };
 }

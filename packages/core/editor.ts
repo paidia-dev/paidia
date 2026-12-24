@@ -530,15 +530,16 @@ export interface EditorOptions {
    */
   onKey?: (event: KeyboardEvent) => boolean;
   /**
-   * After each update that changed the code; `remote` unless every change in it was the reader's or
-   * one of `applyLocal`, `setText` and `insert`. A change that `applyRemote`, `applyLocal` or
-   * `setText` makes is reported before that call returns: the model names who made it only then.
-   * A `remote` one that none of them made is somebody else's text, and makes the code foreign (D192).
+   * After each update that changed the code: the code now. `remote` unless every change in it was
+   * the reader's or one of `applyLocal`, `setText` and `insert`. A change that `applyRemote`,
+   * `applyLocal` or `setText` makes is reported before that call returns: the model names who made
+   * it only then. A `remote` one that none of them made is somebody else's text, and makes the code
+   * foreign (D192).
    */
-  onChange?: (text: string, remote: boolean) => void;
+  onChange?: (now: { readonly text: string; readonly remote: boolean }) => void;
   /**
-   * Each change of the code in an update that is not `remote`: its changes, against the
-   * code before it (offsets in the code, not the document), and the code after it. `typed`: the
+   * Each change of the code in an update that is not `remote`: its `changes`, against the
+   * code before it (offsets in the code, not the document), and the code after it, `text`. `typed`: the
    * reader's own typing, pasting or deleting (not undo, redo, a format, a completion or a fix).
    * `history`: a step of the editor's undo history, back or forth, that may bring back what the
    * code held at the last `markHistory()`; without that method, any step. So is any other way the
@@ -546,7 +547,12 @@ export interface EditorOptions {
    * them is `typed`. In a document that held foreign text it makes the code foreign again (D115);
    * of an editor that leaves this out, only a step back to a whole foreign text is recognized.
    */
-  onLocalChange?: (changes: TextChange[], text: string, typed: boolean, history?: boolean) => void;
+  onLocalChange?: (change: {
+    readonly changes: readonly TextChange[];
+    readonly text: string;
+    readonly typed: boolean;
+    readonly history?: boolean;
+  }) => void;
   /** The editor takes focus. */
   onFocus?: () => void;
   /** Accessible name, the site's own text. */
@@ -600,7 +606,8 @@ export const hoverReader = Facet.define<
 
 /**
  * What the model needs of an editor (D114): the interface a site's own editor implements
- * (`attach(host, { editor })`); the built-in one is `createEditor`. What the features draw
+ * (`attach(host, { editor })`); the built-in one is `createEditor`. What an editor may lack is
+ * optional, and the model asks before it calls (D213). What the features draw
  * (the session's diagnostics and completion, the marks) comes as editor parts through
  * `extend()`; an adapter without it draws none. An editor with an undo of its own says which
  * changes are its steps (`onLocalChange`'s `history`), as they may bring a stranger's text back.
@@ -622,8 +629,8 @@ export interface EditorAdapter {
   readersCode?(state: EditorState): ReadersCode;
   /** Allows or refuses the reader's edits, in place: the selection, scroll and history stay. */
   setReadOnly(readOnly: boolean): void;
-  /** Switches the key bindings; Vim's load on first use. */
-  setKeymap(keymap: Keymap): Promise<void>;
+  /** Switches the key bindings (the `keymap` attribute). An editor with one set of keys leaves it out. */
+  setKeymap?(keymap: Keymap): Promise<void>;
   /**
    * Wraps long lines or lets them scroll, in place: the selection and history stay (D170). An
    * editor that has only one way leaves it out.
@@ -674,9 +681,11 @@ export interface EditorAdapter {
   setText(text: string): void;
   /**
    * Replaces the prefix in place (D92): one transaction outside the undo history, so the
-   * reader's history, selection, scroll and the fold stay. The code must be the same.
+   * reader's history, selection, scroll and the fold stay. The code must be the same. An editor
+   * that shows the code alone leaves it out: a run and the language server still read the prefix, and
+   * the console says once that a prelude is not seen.
    */
-  setPrefix(prefix: Prefix): void;
+  setPrefix?(prefix: Prefix): void;
   /** The reader's code, without the prefix. */
   text(): string;
   /**
@@ -686,8 +695,6 @@ export interface EditorAdapter {
   insert(text: string, at: "end" | "cursor"): boolean;
   /** Takes focus, the cursor moved to the start or end of the code if asked. */
   focus(at?: "start" | "end"): void;
-  /** Says the editor's own words (its name, its keys, CodeMirror's phrases) in another translator's language. */
-  setTranslator(t: Translator): void;
   destroy(): void;
 }
 
@@ -698,6 +705,11 @@ export type EditorFactory = (options: EditorOptions) => EditorAdapter;
 export interface Editor extends EditorAdapter {
   readonly view: EditorView;
   extend(extension: Extension): ExtensionSlot;
+  /** Vim's bindings load on first use. */
+  setKeymap(keymap: Keymap): Promise<void>;
+  setPrefix(prefix: Prefix): void;
+  /** Says the editor's own words (its name, its keys, CodeMirror's phrases) in another translator's language. */
+  setTranslator(t: Translator): void;
 }
 
 /**
@@ -1026,18 +1038,19 @@ export function createEditor(options: EditorOptions): Editor {
             tr.changes.iterChanges((from, to, _fromB, _toB, inserted) => {
               changes.push({ from: from - start, to: to - start, insert: inserted.toString() });
             });
-            options.onLocalChange?.(
+            options.onLocalChange?.({
               changes,
-              code(tr.state),
-              tr.isUserEvent("input.type") ||
+              text: code(tr.state),
+              typed:
+                tr.isUserEvent("input.type") ||
                 tr.isUserEvent("input.paste") ||
                 tr.isUserEvent("input.drop") ||
                 tr.isUserEvent("delete"),
               // A command that does not name itself may be another history's undo (a shared text's).
-              crossed || whose === "pressed",
-            );
+              history: crossed || whose === "pressed",
+            });
           }
-          options.onChange?.(code(u.state), remote);
+          options.onChange?.({ text: code(u.state), remote });
         }),
         EditorView.domEventHandlers({
           keydown: (event, view) => {

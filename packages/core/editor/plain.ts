@@ -13,9 +13,8 @@
  * - **Read-only** is `readonly` on the field, changed in place (the selection stays).
  * - **Nothing shifts the code (D106)**: the field takes the static `<pre>`'s font, line height
  *   and padding from the same tokens, and grows with the reader's lines.
- * - What a textarea cannot show is left out: the hidden parts of a cell (`prefix`), so
- *   `prefixLines` is 0 and `setPrefix` does nothing. Diagnostics, marks and links are editor
- *   parts, which a field has none of (D138).
+ * - What a textarea cannot show is left out: the hidden parts of a cell (`prefix`), so there is no
+ *   `setPrefix`. Diagnostics, marks and links are editor parts, which a field has none of (D138).
  * - **Edits** the reader types, pastes or drops are typed input; undo and redo are not (the
  *   same split as CodeMirror's `input.type` events). A site's calls (`applyLocal`, `insert`,
  *   `setText`) set the value directly: the browser may drop its undo steps then.
@@ -307,13 +306,13 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
     grow();
     drawLines();
     if (local)
-      options.onLocalChange?.(
-        changes ? [...changes] : diffText(before, full),
-        full,
+      options.onLocalChange?.({
+        changes: changes ?? diffText(before, full),
+        text: full,
         typed,
         history,
-      );
-    options.onChange?.(full, !local);
+      });
+    options.onChange?.({ text: full, remote: !local });
   };
 
   /**
@@ -411,14 +410,13 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
     field.setSelectionRange(first, Math.max(first, to + block.length - (end - start)));
   }
 
-  const setTranslator = (next: Translator): void => {
-    t = next;
-    words();
-  };
   const stopFollowing = options.text
     ? () => {}
     : (() => {
-        const follow = () => setTranslator(createTranslator(resolveLanguage(options.host)));
+        const follow = () => {
+          t = createTranslator(resolveLanguage(options.host));
+          words();
+        };
         const stopLanguage = watchLanguage(options.host, follow);
         const stopLocales = onLocales(follow);
         return () => {
@@ -503,7 +501,6 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
     setReadOnly: (readOnly) => {
       field.readOnly = readOnly;
     },
-    setKeymap: () => Promise.resolve(),
     applyRemote: (changes) => {
       if (changes.length === 0) return;
       const before = full;
@@ -527,7 +524,6 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
       }
       changed(before, false, true);
     },
-    setPrefix: () => {},
     text: () => full,
     insert: (text, at) => {
       if (field.readOnly) return false;
@@ -556,7 +552,6 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
       }
       field.focus();
     },
-    setTranslator,
     destroy: () => {
       stopFollowing();
       resized?.disconnect();

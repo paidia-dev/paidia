@@ -174,8 +174,8 @@ function siteEditor() {
     type(insert: string): void {
       const at = text.length;
       text += insert;
-      options?.onLocalChange?.([{ from: at, to: at, insert }], text, true);
-      options?.onChange?.(text, false);
+      options?.onLocalChange?.({ changes: [{ from: at, to: at, insert }], text, typed: true });
+      options?.onChange?.({ text, remote: false });
     },
   };
 }
