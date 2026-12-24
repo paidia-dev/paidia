@@ -18,7 +18,9 @@ function rig() {
   const calls: PageCalls = {
     run: async () => ({ outputs: {} }),
     setCode: async () => {
-      throw Object.assign(new Error("no"), { code: "busy" });
+      throw Object.assign(new Error('refused: loadText(text, { provenance: "page" })'), {
+        code: "foreign-code",
+      });
     },
     getCode: async () => "code",
   };
@@ -90,7 +92,16 @@ describe("the framed embed's page, toward its parent (D101)", () => {
     expect(posted).toEqual([
       [{ type: "event", id: 2, name: "input", detail: { value: "late" } }, "https://a.example"],
       [{ type: "result", id: 2, value: "code" }, "https://a.example"],
-      [{ type: "error", id: 4, code: "busy", message: "no" }, "https://a.example"],
+      // In words the framing page can act on: it has no `loadText()`.
+      [
+        {
+          type: "error",
+          id: 4,
+          code: "foreign-code",
+          message: "the reader has to press Run for this code: they have not run it yet",
+        },
+        "https://a.example",
+      ],
       [{ type: "event", id: 3, name: "resize", detail: { height: 90 } }, "https://a.example"],
     ]);
     expect(warnings).toEqual([

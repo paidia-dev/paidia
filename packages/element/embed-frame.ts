@@ -25,8 +25,10 @@
  * `timeout`. A call made before then waits for it, and fails with the handshake's error if the
  * handshake fails. Every call ends: it fails with `EmbedError` code `timeout` 10 s
  * after it was made (`timeoutMs` changes it), with the page's code (`foreign-code`, …) when the
- * page refuses it, and with `closed` after `destroy()`.
+ * page refuses it, and with `closed` after `dispose()`.
  */
+import type { OutputStatus } from "../data/snapshot.ts";
+import { ERROR_CODES, type PlaygroundErrorCode } from "../protocol/error.ts";
 import {
   CALL_TIMEOUT_MS,
   type CallResult,
@@ -36,7 +38,6 @@ import {
   type EmbedEventDetail,
   type EmbedEventName,
   type EmbedMessage,
-  type EmbedRunResult,
   fragmentOf,
   isAnswer,
   isLang,
@@ -46,7 +47,7 @@ import {
   type SentBy,
 } from "./embed-messages.ts";
 
-export type { EmbedEventDetail, EmbedEventName, EmbedRunResult } from "./embed-messages.ts";
+export type { EmbedEventDetail, EmbedEventName } from "./embed-messages.ts";
 
 export interface EmbedFrameOptions {
   /** The framed embed's page: the URL of `embed/` in a built directory, resolved against the document's. */
@@ -89,12 +90,29 @@ export interface EmbedCallOptions {
 }
 
 /**
- * A call the page refused or did not answer: `code` is the page's (`foreign-code`, …), `timeout`,
- * `closed`, or the handshake's `origin` or `version`.
+ * Why a call failed: a playground's own code (`foreign-code`, `timeout`, …), or one of the frame's.
+ * `closed`: after `dispose()`. `origin`, `version`: the handshake's. `error`: any other failure, which
+ * the message tells, and a code of a newer page that this client does not know.
  */
+export type EmbedErrorCode = PlaygroundErrorCode | "closed" | "origin" | "version" | "error";
+
+/** A code the page sent, as this client knows it. The page is no judge of the client's own codes. */
+const codeOf = (code: string): EmbedErrorCode =>
+  (ERROR_CODES as readonly string[]).includes(code) ? (code as PlaygroundErrorCode) : "error";
+
+/** What a run came to, by output: its status, and its error when it failed. */
+export interface EmbedRunResult {
+  outputs: Record<string, EmbedOutputResult>;
+}
+export interface EmbedOutputResult {
+  status: OutputStatus;
+  error?: { code: EmbedErrorCode; message: string };
+}
+
+/** A call the page refused or did not answer. */
 export class EmbedError extends Error {
-  readonly code: string;
-  constructor(code: string, message: string) {
+  readonly code: EmbedErrorCode;
+  constructor(code: EmbedErrorCode, message: string) {
     super(message);
     this.name = "EmbedError";
     this.code = code;
@@ -138,7 +156,7 @@ export interface EmbedFrame extends EventTarget {
   /** The code as the reader sees it. */
   getCode(options?: EmbedCallOptions): Promise<string>;
   /** Removes the frame and stops listening; the calls not yet answered fail with `closed`. */
-  destroy(): void;
+  dispose(): void;
   /** As `EventTarget`'s, typed by `EmbedFrameEventMap`. */
   addEventListener<K extends EmbedEventName>(
     type: K,
@@ -204,8 +222,16 @@ class Handle extends EventTarget implements EmbedFrame {
     }, CALL_TIMEOUT_MS);
   }
 
-  run(output?: string | readonly string[], options?: EmbedCallOptions): Promise<EmbedRunResult> {
-    return this.#call("run", output === undefined ? {} : { output }, options);
+  async run(
+    output?: string | readonly string[],
+    options?: EmbedCallOptions,
+  ): Promise<EmbedRunResult> {
+    const answer = await this.#call("run", output === undefined ? {} : { output }, options);
+    const outputs = Object.entries(answer.outputs).map(([id, { status, error }]) => [
+      id,
+      { status, ...(error ? { error: { ...error, code: codeOf(error.code) } } : {}) },
+    ]);
+    return { outputs: Object.fromEntries(outputs) };
   }
 
   async setCode(code: string, options?: EmbedCallOptions): Promise<void> {
@@ -217,7 +243,7 @@ class Handle extends EventTarget implements EmbedFrame {
     return this.#call("getCode", {}, options);
   }
 
-  destroy(): void {
+  dispose(): void {
     removeEventListener("message", this.#listener);
     this.frame.remove();
     const closed = new EmbedError("closed", "the embed's frame was removed");
@@ -359,7 +385,7 @@ class Handle extends EventTarget implements EmbedFrame {
     error: (message) => {
       const call = this.#sent.get(message.id);
       if (call === undefined) this.#warn("an answer to no call");
-      else this.#end(call).reject(new EmbedError(message.code, message.message));
+      else this.#end(call).reject(new EmbedError(codeOf(message.code), message.message));
     },
   };
 }

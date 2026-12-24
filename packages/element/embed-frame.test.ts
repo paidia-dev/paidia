@@ -148,6 +148,21 @@ describe("the framed embed's client (D101)", () => {
       message: "press Run",
     });
     await expect(run).rejects.toMatchObject({ name: "EmbedError", code: "foreign-code" });
+    // A code of a newer page's, or one that is the client's to say, is `error`.
+    for (const code of ["of-a-newer-page", "closed"]) {
+      const failed = handle.getCode();
+      post({ type: "error", id: sent.at(-1)?.message.id, code, message: "why" });
+      await expect(failed).rejects.toMatchObject({ code: "error", message: "why" });
+    }
+    const ran = handle.run();
+    const failure = { code: "of-a-newer-page", message: "why" };
+    answer({ outputs: { run: { status: "failed", error: failure }, check: { status: "ok" } } });
+    expect(await ran).toEqual({
+      outputs: {
+        run: { status: "failed", error: { ...failure, code: "error" } },
+        check: { status: "ok" },
+      },
+    });
     vi.useFakeTimers();
     const slow = handle.setCode("x", { timeoutMs: 50 });
     expect(sent.at(-1)?.message).toEqual({
@@ -183,7 +198,7 @@ describe("the framed embed's client (D101)", () => {
     await expect(waiting).rejects.toMatchObject({ code: "timeout" });
   });
 
-  it("fails every waiting call with the handshake's timeout, and what waits when destroyed", async () => {
+  it("fails every waiting call with the handshake's timeout, and what waits when disposed of", async () => {
     vi.useFakeTimers();
     const silent = handleOf();
     const waiting = silent.getCode({ timeoutMs: 60_000 });
@@ -193,7 +208,7 @@ describe("the framed embed's client (D101)", () => {
     await expect(waiting).rejects.toMatchObject({ code: "timeout" });
     const handle = handleOf();
     const pending = handle.getCode();
-    handle.destroy();
+    handle.dispose();
     await expect(pending).rejects.toBeInstanceOf(EmbedError);
     await expect(handle.ready).rejects.toMatchObject({ code: "closed" });
     expect(handle.frame.remove).toHaveBeenCalled();
@@ -202,7 +217,7 @@ describe("the framed embed's client (D101)", () => {
     expect(sent).toHaveLength(1);
     const open = await opened();
     const sentCall = open.getCode();
-    open.destroy();
+    open.dispose();
     await expect(sentCall).rejects.toMatchObject({ code: "closed" });
   });
 });

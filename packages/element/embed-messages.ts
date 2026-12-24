@@ -184,9 +184,6 @@ export type SentBy<S extends Side> = {
   [K in EmbedType]: Table[K]["from"] extends S ? K : never;
 }[EmbedType];
 
-/** What a run comes to, as `run`'s answer gives it. */
-export type EmbedRunResult = CallResult<"run">;
-
 export type Reading<S extends Side> =
   | { ok: true; message: EmbedMessage<SentBy<S>> }
   | { ok: false; reason: string };

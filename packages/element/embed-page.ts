@@ -32,7 +32,6 @@ import {
   type EmbedEventDetail,
   type EmbedEventName,
   type EmbedMessage,
-  type EmbedRunResult,
   type FragmentReading,
   readFragment,
   readMessage,
@@ -40,14 +39,29 @@ import {
 import type { PaidiaPlaygroundElement } from "./generated/elements.ts";
 
 /** What a run comes to, as the parent is told: each output's status and error. */
-function summary(result: RunResult): EmbedRunResult {
+function summary(result: RunResult): CallResult<"run"> {
   return {
     outputs: Object.fromEntries(
       Object.entries(result.outputs).map(([id, { status, error }]) => [
         id,
-        { status, ...(error ? { error: { code: error.code, message: error.message } } : {}) },
+        { status, ...(error ? { error: told(error) } : {}) },
       ]),
     ),
+  };
+}
+
+/**
+ * A failure as the parent is told it. The kernel's words on foreign code name `loadText()`, which the
+ * framing page does not have.
+ */
+function told(error: unknown): { code: string; message: string } {
+  const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
+  return {
+    code: typeof code === "string" && code !== "" ? code.slice(0, 64) : "error",
+    message:
+      code === "foreign-code"
+        ? "the reader has to press Run for this code: they have not run it yet"
+        : String(message ?? error).slice(0, 4000),
   };
 }
 
@@ -109,16 +123,7 @@ export function channel(
         .then(() => call(message.message))
         .then(
           (value) => send({ type: "result", id, value }),
-          (error: unknown) =>
-            send({
-              type: "error",
-              id,
-              code:
-                typeof (error as { code?: unknown })?.code === "string"
-                  ? (error as { code: string }).code.slice(0, 64)
-                  : "error",
-              message: String((error as { message?: unknown })?.message ?? error).slice(0, 4000),
-            }),
+          (error: unknown) => send({ type: "error", id, ...told(error) }),
         )
         .then(() => first());
     },

@@ -96,12 +96,13 @@ await pg.run(); // EmbedError "foreign-code" until the reader pressed Run on tha
 - `run(output?)`, `setCode(code)`, `getCode()` each end, and each takes `{ timeoutMs }` as its last
   argument (default 10 000, counted from the call, before `ready` too). `run(output)` runs one output
   or several by id, as the element's `run(output)`, and answers each output's `status` and `error`.
-  A call fails with `EmbedError`: `code` is `timeout`, `closed` (after `destroy()`), the handshake's
-  error when the handshake fails, or the page's refusal (`foreign-code`, …).
+  A call fails with `EmbedError`, whose `code` is one of a closed list (`EmbedErrorCode`): `timeout`,
+  `closed` (after `dispose()`), the handshake's error when the handshake fails, a playground's own
+  code (`foreign-code`, …), or `error` for any other failure. An output's `error` has such a `code` too.
 - Events: `input` (`{ value }`, the reader's edits, as the element's `input`; `setCode` is not
   told back), `output` (`{ output, status }`, a run ended) and `resize` (`{ height }`, what the frame
   shows became that high, in CSS pixels; told with `autoHeight: false` too).
-- `destroy()` removes the frame and fails the calls not yet answered.
+- `dispose()` removes the frame and fails the calls not yet answered.
 - The framing page needs an origin of its own. One with an opaque origin (a `data:` page, a
   sandboxed frame without `allow-same-origin`) cannot use the client: the page answers only an
   origin it can name, never `*`, since its events carry the reader's edits. It drops such a call

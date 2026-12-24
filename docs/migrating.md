@@ -849,3 +849,13 @@ These hold for whoever runs a remote (`@paidia/remote`, `services.paidia-remote`
 | `lib.mkLanguageNpm` named a package `@paidia/lang-<id>` without a `name`, in a scope that is not its author's | `name` is required | none: give one in your scope |
 | the bin `paidia-test-server <dir> <port> <mode> [base]` | `paidia test-server <dir> --port <port> --mode <mode> --base <base>`: `@paidia/core` has one command, so `npx @paidia/core <command>` runs it | the line for `serve.js` under "The next API (D78)" does both |
 | `startTestServer({ dir })` of a site whose playgrounds are at `/paidia/` served them with no headers | it finds them by `index.json` and `headers.json`; with none, or with several and no `base`, it rejects | none: a `base` that is right may go |
+
+## The framed embed's client (D101)
+
+These hold for a handle of `embedFrame()`.
+
+| Before | Now | `sed` |
+|---|---|---|
+| `destroy()` | `dispose()` | none: other handles have a `destroy()` of their own |
+| `EmbedError.code` was a `string` | it is an `EmbedErrorCode`: a `PlaygroundError`'s code, `closed`, `origin`, `version` or `error` | none |
+| the frame's height was the page's CSS | it follows what the frame shows; `autoHeight: false` leaves it to the CSS | none |
