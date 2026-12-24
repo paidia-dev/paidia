@@ -20,9 +20,11 @@ An unknown option, or a command line the command cannot take, prints the command
 | [`paidia exercises`](#paidia-exercises) | Checks a site's cells and exercises on a built package. |
 | [`paidia frames`](#paidia-frames) | Copies the frame documents, for a page that serves them itself. |
 | [`paidia headers`](#paidia-headers) | Prints the headers a playgrounds directory needs, or what a page adds to its policy. |
+| [`paidia package`](#paidia-package) | Builds a language package from its source, for a site or for npm. |
 | [`paidia pages`](#paidia-pages) | Finishes the playgrounds of a built site's pages: makes them of the fences a generator left, answers their notes, computes their outputs, and runs each one, so that a broken one fails the build. |
 | [`paidia serve`](#paidia-serve) | Serves a playgrounds directory with its headers. |
 | [`paidia site`](#paidia-site) | Builds a playgrounds directory from built and npm language packages. |
+| [`paidia test-server`](#paidia-test-server) | Serves a built directory to browser tests, with strict headers. |
 | [`paidia theme`](#paidia-theme) | Prints the CSS of a theme: a preset with tokens of your own. |
 | [`paidia verify`](#paidia-verify) | Checks a built site that holds a playgrounds directory, as its host serves it. |
 | [`paidia worker exec`](#paidia-worker-exec) | Runs the reader's code as native programs, on a remote. |
@@ -177,6 +179,35 @@ scripts that use a sink add their policies by hand; an inline frame cannot run u
 | `--importmap <url>` | The page's import map for the core package at &lt;url> on a CDN, and its hash. |
 | `--from <dir>` | With --importmap: the `cdn/` directory whose table of mapped chunks names the map's key (default: this npm package's). |
 
+## paidia package
+
+```sh
+paidia package <source-dir> <out-dir> [options]
+```
+
+Builds a language package from its source, for a site or for npm.
+
+&lt;source-dir> holds `source.json` and the files it names: the workers your own build made, the
+grammar and the examples (docs/guide.md). &lt;out-dir> gets a copy of them and `manifest.json`, with every
+file's hash and size; large files are split and others compressed. `lib.mkLanguage` does the same in a
+flake.
+
+&lt;out-dir> is new or empty, or it holds a package, and then everything in it is replaced once the new
+package is whole. Any other directory is refused. A `.git` in it stays, and one in &lt;source-dir> is not
+copied.
+
+With --npm, &lt;out-dir> is an npm package instead, ready for `npm publish`: `package.json`, a README and
+`cdn/`, which a site takes with `paidia site` and a CDN serves. It is replaced only if it holds nothing
+but these three. &lt;source-dir> may then also be a package that is built already.
+
+| Option | Does |
+|---|---|
+| `--npm <name>[@<version>]` | Write an npm package of this name (`@me/tally`), of the manifest's version unless one is given. |
+| `--part-bytes <size>` | Store a file larger than &lt;size> as parts of at most that size, which the page joins (default 16MiB; bytes, or a number with KiB, MiB or GiB). |
+| `--no-compile-grammar` | Ship the grammar alone, without the form of it that is compiled for a faster page (D121). |
+| `--native <file>` | A JSON file of the entries of the workers that declare `remote`, as `paidia engines` takes it: the manifest gets their hashes (D99). |
+| `--frames <dir>` | With --npm: the frame documents, as `paidia site` takes them (default: this npm package's). |
+
 ## paidia pages
 
 ```sh
@@ -261,6 +292,24 @@ records it in `index.json` and writes `element/sandbox.js`, which a page loads i
 | `--sandbox <json>` | Every switch's value as one JSON object, as `configure({ sandbox })` takes it, a default spelled out too (what `lib.mkPlaygrounds` passes, D134); not with a switch's flag. |
 | `--modules` | Also print, for each package, the modules of the elements a playground loads and their sizes (D124). |
 | `--json` | With --modules: print them as JSON. |
+
+## paidia test-server
+
+```sh
+paidia test-server <dir> [options]
+```
+
+Serves a built directory to browser tests, with strict headers.
+
+For a Playwright `webServer` (docs/guide.md); from a test, `startTestServer()` of `@paidia/core/testing`
+is the same. &lt;dir> is a playgrounds directory, or a built site that holds one: the server finds it by its
+`index.json` and `headers.json`, and does not start without.
+
+| Option | Does |
+|---|---|
+| `--port <n>` | The port (default 4310). |
+| `--mode full\|none\|site` | The headers beside the frames' own: `full` (default) is a strict policy for every page, `site` leaves the policy to the pages' own meta elements, `none` sends no header at all. |
+| `--base <base>` | Where in &lt;dir> the playgrounds directory is, such as `/paidia/`: needed only where there are several. |
 
 ## paidia theme
 

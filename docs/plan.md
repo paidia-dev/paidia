@@ -227,3 +227,4 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D209](decisions/D209.md). A host leaves out what it does not know, and only what depends on it (2026-12-23)
 - [D210](decisions/D210.md). The outputs are written once, and a run says what it runs once (2026-12-23)
 - [D211](decisions/D211.md). An item may carry a text that stands for it (2026-12-23)
+- [D212](decisions/D212.md). From a language's source to a package others can use, with and without Nix (2026-12-24)

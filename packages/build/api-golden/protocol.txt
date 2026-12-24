@@ -12,6 +12,7 @@ export ./schemas/methods.v1.json	"./schemas/methods.v1.json"
 export ./schemas/produce.v1.json	"./schemas/produce.v1.json"
 export ./schemas/progress.v1.json	"./schemas/progress.v1.json"
 export ./schemas/remote.v1.json	"./schemas/remote.v1.json"
+export ./schemas/source.v1.json	"./schemas/source.v1.json"
 internal InferObject	type InferObject<S extends Shape> = Simplify<{ [K in RequiredKeys<S>]: Infer<S[K]>; } & { [K in OptionalKeys<S>]?: Infer<S[K]>; }>;
 internal LeftOut	interface LeftOut { }
 internal LeftOut.path	readonly path: string;
@@ -1986,4 +1987,5 @@ name ./schemas/methods.v1.json *	no types
 name ./schemas/produce.v1.json *	no types
 name ./schemas/progress.v1.json *	no types
 name ./schemas/remote.v1.json *	no types
+name ./schemas/source.v1.json *	no types
 subpath ./internal	outside the semver guarantee

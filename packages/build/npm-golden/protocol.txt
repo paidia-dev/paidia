@@ -48,6 +48,8 @@ schemas/methods.v1.json
 schemas/produce.v1.json
 schemas/progress.v1.json
 schemas/remote.v1.json
+schemas/source.v1.json
+source.js
 steps.js
 text.js
 unknown-keys.js

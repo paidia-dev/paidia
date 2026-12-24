@@ -345,7 +345,9 @@ dist/build/listed-tags.js
 dist/build/module-report.js
 dist/build/native-exec.js
 dist/build/native-lsp.js
+dist/build/npm-language.js
 dist/build/online.js
+dist/build/output.js
 dist/build/packages.js
 dist/build/page.js
 dist/build/pages.js
@@ -678,7 +680,6 @@ dist/serve/index.js
 dist/static/index.js
 dist/testing/index.js
 dist/testing/node.js
-dist/testing/serve-cli.js
 dist/testing/serve.js
 dist/themes/presets.js
 dist/themes/theme.js
