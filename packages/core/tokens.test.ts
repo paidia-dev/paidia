@@ -17,9 +17,9 @@ const root = join(import.meta.dirname, "..", "..");
 const read = (file: string) => readFileSync(join(root, file), "utf8");
 
 describe("tokens", () => {
-  test("playground.css holds the generated defaults", () => {
+  test("playground.css holds the generated defaults, and the roles' colours", () => {
     const css = read("packages/view/playground.css");
-    expect(sameCss(withDefaults(css), css)).toBe(true);
+    expect(sameCss(withDefaults(withRoles(css)), css)).toBe(true);
   });
 
   test("marks.css holds the generated defaults of the tokens that load with it", () => {
