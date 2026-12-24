@@ -9,8 +9,9 @@
 #   checks.sandbox-default  the default build's frame documents and header
 #                           files are the goldens (tests/golden/sandbox-default),
 #                           and no bundle names `allow-same-origin` (D105)
-#   checks.playgrounds-sandbox       mkPlaygrounds { sandbox } builds the frames
-#                           for a network list and records the sandbox in index.json
+#   checks.playgrounds-sandbox       mkPlaygrounds { sandbox, connect } builds the frames
+#                           for a network list, records the sandbox in index.json and
+#                           the servers in headers.json
 #   checks.playgrounds-sandbox-site  that build passes `paidia verify` (host none)
 #   checks.playgrounds-remote-only   a directory of the native template, whose
 #                           workers run only on a remote, passes `paidia verify`
@@ -106,6 +107,7 @@ in
         let
           lowered = self.lib.mkPlaygrounds pkgs {
             packages = [ echo ];
+            connect = [ "wss://run.example.org" ];
             sandbox = {
               network = [ "https://api.example.org" ];
               renderers = "package";
@@ -115,6 +117,7 @@ in
         pkgs.runCommand "check-playgrounds-sandbox" { nativeBuildInputs = [ pkgs.jq ]; } ''
           jq -e '.sandbox.network == ["https://api.example.org"] and .sandbox.renderers == "package" and (.sandbox.frames | keys) == ["eval","plain","wasm"]' ${lowered}/index.json
           grep -qF 'configure({ sandbox: {"network":["https://api.example.org"],"renderers":"package"} });' ${lowered}/element/sandbox.js
+          jq -e '.page["connect-src"] == ["\u0027self\u0027", "wss://run.example.org"]' ${lowered}/headers.json
           # The default directory records nothing and has no such script.
           jq -e 'has("sandbox") | not' ${directory}/index.json
           [ ! -e ${directory}/element/sandbox.js ]

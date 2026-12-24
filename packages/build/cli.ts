@@ -1043,6 +1043,13 @@ const SITE = command({
       description:
         "A directory of the site's own titles for what the packages declare, `<package>/<tag>.json` in the shape of a package's `l10n` files (D205): they lie over the package's translations and its manifest.",
     },
+    connect: {
+      type: "string",
+      multiple: true,
+      value: "<origin>",
+      description:
+        "A server of the site's that its pages connect to, such as a remote (`wss://run.example.org`): `headers.json` lists it for the pages' `connect-src`, and `paidia verify` holds each page to it.",
+    },
     "embed-page": {
       type: "boolean",
       description:
@@ -1103,6 +1110,12 @@ const SITE = command({
     const root = JSON.parse(
       await readFile(join(cdn, "..", "package.json"), "utf8").catch(() => "{}"),
     ) as { version?: string };
+    const connect = values.connect === undefined ? {} : { connectSrc: values.connect as string[] };
+    try {
+      (await import("../headers/index.ts")).pageAdditions(connect);
+    } catch (error) {
+      throw new UsageError(`--connect: ${messageOf(error)}`);
+    }
     const { assembleSite } = await import("./site.ts");
     await assembleSite({
       out,
@@ -1113,6 +1126,7 @@ const SITE = command({
       ...(values.precompress ? { precompress: true } : {}),
       ...(values.messages === undefined ? {} : { messages: values.messages as string }),
       ...(values.titles === undefined ? {} : { titles: values.titles as string }),
+      ...connect,
       ...(values["embed-page"] ? { embedPage: join(cdn, "embed-page.js") } : {}),
       ...sandbox,
       ...(root.version === undefined ? {} : { version: root.version }),
@@ -1259,6 +1273,18 @@ const VERIFY = command({
       description:
         "Ask the live site at <origin> (`https://example.org`) for `index.json`, each frame document, the framed embed's page and each page with a playground: the same checks read the headers it answers, and `index.json` and the framework's documents must be the directory's, byte for byte. Only `GET` requests with no cookie, to that origin alone, for 10 minutes at most.",
     },
+    remote: {
+      type: "string",
+      value: "<url>",
+      description:
+        "Ask the site's remote at <url> (`wss://…`, as the page's `configure` has it) what it serves (`GET <url>info`). It fails for each package that only a remote runs and whose build in this directory the remote lacks, warns of one that has a browser variant too, and fails for a page whose policy does not let it reach the remote (docs/remote.md).",
+    },
+    origin: {
+      type: "string",
+      value: "<origin>",
+      description:
+        "With --remote and without --online: the site's origin, whose `'self'` in a page's policy reaches a remote there.",
+    },
     ...RENDER_OPTIONS,
   },
   async run({ positionals, values }, io) {
@@ -1268,13 +1294,25 @@ const VERIFY = command({
     const host = (values.host ?? "cloudflare") as Host;
     if (!HOSTS.includes(host)) throw new UsageError(`unknown host ${host}`);
     const render = renderOptions(values);
-    const { ORIGIN, siteOrigin } = await import("./online.ts");
+    const { ORIGIN, REMOTE_ADDRESS, remoteAddress, siteOrigin } = await import("./online.ts");
     if (values.online !== undefined && siteOrigin(values.online) === undefined)
       throw new UsageError(`--online takes ${ORIGIN}`);
-    const online = values.online === undefined ? {} : { online: values.online };
+    if (values.origin !== undefined && siteOrigin(values.origin) === undefined)
+      throw new UsageError(`--origin takes ${ORIGIN}`);
+    if (values.origin !== undefined && (values.remote === undefined || values.online !== undefined))
+      throw new UsageError(
+        "--origin goes with --remote, and without --online, which says the site's origin itself",
+      );
+    if (values.remote !== undefined && remoteAddress(values.remote) === undefined)
+      throw new UsageError(`--remote takes ${REMOTE_ADDRESS}`);
+    const asked = {
+      ...(values.online === undefined ? {} : { online: values.online }),
+      ...(values.origin === undefined ? {} : { origin: values.origin }),
+      ...(values.remote === undefined ? {} : { remote: values.remote }),
+    };
     const { verifySite } = await import("./verify.ts");
     const { report } = await import("../conformance/findings.ts");
-    const findings = await verifySite(site, { base: values.base, host, ...online, ...render });
+    const findings = await verifySite(site, { base: values.base, host, ...asked, ...render });
     io.out(report(findings));
     const failed = findings.filter((f) => !f.ok).length;
     io.out(

@@ -4,7 +4,7 @@
 # a site names come from `paidia.engines', which a language
 # repository's flake module fills (the languages repository's does).
 #
-#   lib.mkPlaygrounds pkgs { packages, base ? null, precompress ? false, sandbox ? { } }
+#   lib.mkPlaygrounds pkgs { packages, base ? null, precompress ? false, connect ? [ ], sandbox ? { } }
 #       A directory with no base in it (D68): the frame documents, the
 #       element, each package without its worker files, every worker file once
 #       in blobs/, index.json and headers.json (`paidia site`). With a
@@ -13,7 +13,9 @@
 #       renders them. `precompress' adds `<file>.br' and `<file>.gz' beside each file
 #       a host would compress, and headers that serve them from nginx and
 #       Caddy. The directory references no store path (D74), so copying or
-#       substituting it moves nothing else. `sandbox' is the page's
+#       substituting it moves nothing else. `connect' lists the site's
+#       own servers that its pages connect to, such as a remote
+#       (`wss://run.example.org'), for their `connect-src'. `sandbox' is the page's
 #       `configure({ sandbox })' (D105), as `{ network = [ origins ]; renderers =
 #       "package"; autorun = "off"; markup = "text"; }', a default spelled out too
 #       (a key left out or null is the default). For a value that is not the
@@ -49,6 +51,7 @@
 #       module can add its libraries beside a site's own.
 #         paidia.base = null;      (or where the site serves them: also renders headers/)
 #         paidia.precompress = false;
+#         paidia.connect = [ ];
 #         paidia.sandbox = { network = [ ]; renderers = null; autorun = null; markup = null; threads = null; canvas = null; };   (D105)
 #         paidia.site = <a built site>;   (optional)
 #         paidia.host = "cloudflare";
@@ -91,6 +94,7 @@ let
     {
       base ? null,
       precompress ? false,
+      connect ? [ ],
       sandbox ? { },
       packages,
     }:
@@ -105,6 +109,7 @@ let
         ''
           node ${tools}/packages/build/cli.ts site ${lib.optionalString precompress "--precompress"} \
             ${lib.optionalString (base != null) "--base ${lib.escapeShellArg base}"} \
+            ${lib.concatMapStringsSep " " (origin: "--connect ${lib.escapeShellArg origin}") connect} \
             --sandbox ${lib.escapeShellArg (builtins.toJSON (lib.filterAttrs (_: v: v != null) sandbox))} \
             --frames ${config.packages.frame} --element ${config.packages.element} \
             $out ${lib.escapeShellArgs packages}
@@ -250,6 +255,12 @@ let
               default = false;
               description = "Write `<file>.br` and `<file>.gz` beside each file a host would compress, for nginx and Caddy.";
             };
+            connect = lib.mkOption {
+              type = lib.types.listOf lib.types.str;
+              default = [ ];
+              example = [ "wss://run.example.org" ];
+              description = "Servers of the site's that its pages connect to, such as a remote, as origins: `headers.json` lists them for the pages' `connect-src`, and `checks.playgrounds-site` holds each page to it.";
+            };
             sandbox = {
               network = lib.mkOption {
                 type = lib.types.listOf lib.types.str;
@@ -387,7 +398,12 @@ let
                     throw "paidia.languages: every language is switched off (${lib.concatStringsSep ", " (lib.attrNames cfg.languages)}), and a playgrounds directory needs one: enable one, or remove the entries"
                   else
                     lib.attrValues languagePackages;
-                inherit (cfg) base precompress sandbox;
+                inherit (cfg)
+                  base
+                  precompress
+                  connect
+                  sandbox
+                  ;
               };
               checks.playgrounds = checkPlaygrounds pkgs config.packages.playgrounds;
             })

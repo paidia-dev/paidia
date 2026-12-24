@@ -627,8 +627,17 @@ package's own checks decide that it runs hosted (`paidia check <dir> --engines`,
 
 - **An engine that crashes at each start** has close code 4500 `start` in the log: `error` says why its
   jail did not start, `stderr` what the engine said.
-- **Updates.** `drain`, then stop and start. A new build of an engine is a new directory; list both
-  while pages that name the old build exist.
+- **Updates.** A page names the exact build it wants, so the remote is always ahead of the site. In
+  this order:
+  1. Build the site, and the engines from the same packages. A new build of an engine is a new
+     directory.
+  2. List the new engines beside the old ones, `drain`, and restart the remote.
+  3. Ask it, before the new pages are up: `paidia verify <site-dir> --base <base> --remote
+     wss://run.example.org/`. It fails for each package that only a remote runs and whose build the
+     remote lacks, and for each page whose policy does not let it reach the remote. Where the remote is
+     behind the site's own origin, add `--origin https://example.org`.
+  4. Deploy the site.
+  5. Take the old engines away once no open or cached page names them, at the next restart.
 - **The source.** The remote is AGPL-3.0-or-later. `GET /info` and the welcome tell its users where
   its source is: this repository, unless you changed the program and set `source`.
 - **Watch** `status --json` (`running`, `waiting`, `refused`), the machine's memory, `pids.events` of

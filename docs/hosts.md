@@ -433,8 +433,13 @@ get a header twice and not load.
 ## A remote behind the proxy
 
 The page's policy needs the remote's address in `connect-src` (`connect-src 'self'
-wss://run.example.org`; a page on a CDN gives it with `paidia headers --cdn <url>… --connect <url>…
---connect wss://run.example.org`, as `--connect` replaces the CDN's prefixes); under host mode
+wss://run.example.org`). `'self'` alone is enough for a remote behind the site's own origin. Write the
+scheme: browsers do not let a WebSocket through for `https://run.example.org` or `run.example.org`.
+Name the address to the build, `paidia site --connect wss://run.example.org` (`paidia.connect` in the
+flake module), and `headers.json` lists it for the pages, where `paidia verify` holds each to it. With
+`paidia verify --remote wss://run.example.org/remote/` you also ask the remote whether it holds the
+site's builds ([remote.md](remote.md#running-it-well)). (A page on a CDN gives it with `paidia headers --cdn <url>… --connect <url>…
+--connect wss://run.example.org`, as `--connect` replaces the CDN's prefixes.) Under host mode
 `none` the same goes in the `<meta>` policy. Only the page connects: the frame's
 and the workers' policies never list it.
 

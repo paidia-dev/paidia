@@ -128,6 +128,11 @@ export interface DirectoryOptions {
    * `TypeError`.
    */
   embedPage?: string;
+  /**
+   * Origins of the site's own servers that its pages connect to, such as a remote
+   * (`wss://run.example.org`): `headers.json` lists them for the pages' `connect-src`.
+   */
+  connectSrc?: string[];
 }
 
 /**
@@ -672,6 +677,7 @@ async function writeSite(options: DirectoryOptions, sandbox: SwitchValues): Prom
       ...switches.headers,
       ...needed.headers,
     },
+    ...(options.connectSrc === undefined ? {} : { connectSrc: options.connectSrc }),
     ...(options.embedPage === undefined ? {} : { embed: { header: embedPageDocument().policy } }),
     ...(options.precompress ? { precompressed: true } : {}),
   });

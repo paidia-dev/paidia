@@ -55,9 +55,11 @@
  * directory's, byte for byte, and the documents sent as HTML; a script that something in front of the
  * site adds to a document is a warning, since the document's policy refuses it.
  *
- * Each check is a function of the loaded site that returns findings, so a
- * later check (a `connect-src` source that is a server the site operates,
- * D71) is one more entry of `CHECKS`.
+ * With `remote`, the address of the site's remote, it asks that what it serves (`GET info`): it must
+ * hold the site's build of each package that only a remote runs, and the pages' policies must let
+ * them connect to it (D71).
+ *
+ * Each check is a function of the loaded site that returns findings, an entry of `CHECKS`.
  *
  * `paidia verify` (./cli.ts) runs it; so do `lib.checkSite` and the Astro integration.
  */
@@ -102,7 +104,16 @@ import { findingsOf, summaryOf } from "../sandbox/node.ts";
 import { MAX_FILE_BYTES } from "./assemble.ts";
 import { count } from "./count.ts";
 import { type Reading as FileReading, readAt, readingsOf } from "./header-readings.ts";
-import { askSite, ORIGIN, OutOfTime, siteOrigin, withoutSecrets } from "./online.ts";
+import {
+  askRemote,
+  askSite,
+  ORIGIN,
+  OutOfTime,
+  REMOTE_ADDRESS,
+  remoteAddress,
+  siteOrigin,
+  withoutSecrets,
+} from "./online.ts";
 import { aliasesDiffer, embedPageDocument, pieces } from "./site.ts";
 
 export interface VerifyOptions
@@ -121,6 +132,13 @@ export interface VerifyOptions
    * header file, which may then be absent. Only `GET` requests, to that origin alone.
    */
   online?: string;
+  /** The address of the site's remote (`wss://…`), which is asked for the engines it serves. */
+  remote?: string;
+  /**
+   * The site's origin, where `online` does not say it: the `'self'` of a page's policy lets the page
+   * reach a remote there.
+   */
+  origin?: string;
 }
 
 /** The headers sent at a path, by name. */
@@ -173,7 +191,8 @@ export interface LoadedSite {
   options: VerifyOptions;
   index: DirectoryIndex;
   data: HeadersData;
-  manifests: { path: string; manifest: Manifest }[];
+  /** `build`: the hash of its manifest, by which a remote knows it. */
+  manifests: { path: string; manifest: Manifest; build: string }[];
   /** Empty where nothing says what they are sent with (`none`, or no header file). */
   documents: readonly ServedDocument[];
   pages: readonly ServedPage[];
@@ -280,8 +299,38 @@ export function allows(policy: string, directive: string, source: string): boole
   if (list === undefined) return true;
   if (list.includes(source)) return true;
   // `*` matches network schemes, not `blob:` or `'self'` written as a keyword.
-  return list.includes("*") && /^https?:|^'self'$/.test(source);
+  return list.includes("*") && /^(?:https?|wss?):|^'self'$/.test(source);
 }
+
+/**
+ * Whether a policy lets a page of `origin` open a WebSocket to `address`, as Chromium, Firefox and
+ * WebKit read it: only a source with a WebSocket scheme does, besides `*` and, for the page's own
+ * host, `'self'`; `https://run.example.org` and `run.example.org` do not. `ws` lets `wss` through.
+ */
+export function reaches(policy: string, address: URL, origin?: string): boolean {
+  const directives = parsePolicy(policy);
+  const list = directives.get("connect-src") ?? directives.get("default-src");
+  if (list === undefined) return true;
+  const { protocol, hostname, port, host, pathname } = address;
+  return list.some((given) => {
+    if (given === "*") return true;
+    if (given.toLowerCase() === "'self'") {
+      const site = origin === undefined ? undefined : new URL(origin);
+      return site?.host === host && (protocol === "wss:" || site.protocol === "http:");
+    }
+    const parts = /^(wss?:)(?:\/\/([^/:[]+|\[[^\]]*\])(?::(\d+|\*))?(\/.*)?)?$/i.exec(given);
+    const [scheme, name] = [parts?.[1]?.toLowerCase(), parts?.[2]?.toLowerCase()];
+    if (scheme === undefined || (scheme !== protocol && scheme !== "ws:")) return false;
+    if (name === undefined) return true; // the scheme alone
+    const [itsPort = "", path = "/"] = parts?.slice(3) ?? [];
+    return (
+      (name.startsWith("*") ? hostname.endsWith(name.slice(1)) : name === hostname) &&
+      (itsPort === "*" || itsPort === port || (port === "" && itsPort === DEFAULT_PORTS[scheme])) &&
+      (path.endsWith("/") ? pathname.startsWith(path) : pathname === path)
+    );
+  });
+}
+const DEFAULT_PORTS: Record<string, string> = { "ws:": "80", "wss:": "443" };
 
 /** A tag of a document: its text, its name in lower case (`/head` for an end tag), where it starts. */
 interface Tag {
@@ -476,6 +525,15 @@ function addedScript(html: string, own: string): string | undefined {
   })?.tag;
 }
 
+/**
+ * The policies that a page meets, each enforced: its headers' and its meta elements'. Each rule's value
+ * and each comma-separated policy in it is a policy of its own.
+ */
+const policiesOf = ({ headers, metas }: ServedPage): string[] => [
+  ...splitPolicies(headerOf(headers ?? {}, "Content-Security-Policy") ?? ""),
+  ...metas,
+];
+
 // ---- the checks ---------------------------------------------------------------
 
 async function walk(dir: string): Promise<string[]> {
@@ -583,6 +641,12 @@ function remoteMayRun({ workers }: Manifest): boolean {
   return (outputs.length > 0 ? outputs : workers).every((w) => w.remote !== undefined);
 }
 
+/** Whether every variant of the package needs an isolated frame. */
+const needsThreads = (manifest: Manifest): boolean =>
+  Array.from({ length: variantCount(manifest) }, (_, index) =>
+    variantsAt(manifest, index).some((v) => v?.requires?.includes("threads")),
+  ).every(Boolean);
+
 /**
  * Each package has a variant that can run where the site is served (D160): one whose every variant
  * needs `threads` runs only in an isolated frame. Where the workers that serve its outputs also
@@ -592,16 +656,96 @@ const variantsCheck: Check = (loaded) => {
   const why = noIsolation(loaded);
   if (why === undefined) return [];
   return loaded.manifests.flatMap(({ manifest }) => {
-    const needsThreads = Array.from({ length: variantCount(manifest) }, (_, index) =>
-      variantsAt(manifest, index).some((v) => v?.requires?.includes("threads")),
-    ).every(Boolean);
-    if (!needsThreads) return [];
+    if (!needsThreads(manifest)) return [];
     const check = `variants of ${manifest.id}`;
     const message = `every one needs threads, whose frame needs the header Document-Isolation-Policy, and ${why}`;
     return remoteMayRun(manifest)
       ? [{ check, ok: true, warning: true, message: `${message}: its code runs only on a remote` }]
       : [fail(check, `${message}: ${manifest.name} cannot run`)];
   });
+};
+
+/** Whether some variant of each worker runs in the browser, as the host serves the frames. */
+const runsInBrowser = (manifest: Manifest, isolation: boolean): boolean =>
+  manifest.workers.every((worker) => worker.variants.length > 0) &&
+  (isolation || !needsThreads(manifest));
+
+/** What of a package that does not run in the browser has no variant there, for a message. */
+function onlyThere({ workers, name }: Manifest): string {
+  const ids = workers.filter((worker) => worker.variants.length === 0).map(({ id }) => id);
+  return ids.length > 0 && ids.length < workers.length ? `its worker ${ids.join(", ")}` : name;
+}
+
+/**
+ * The site's remote (`remote`) serves the site: it holds this build of each package that only a remote
+ * runs, and each page whose code may go there can connect to it. One that has a browser variant too is a
+ * warning, where the package declares a remote or the remote holds another build of it.
+ */
+const remoteCheck: Check = async (loaded) => {
+  const { host, manifests, options, pages } = loaded;
+  const address = options.remote === undefined ? undefined : remoteAddress(options.remote);
+  if (address === undefined) return [];
+  const site = options.online ?? options.origin;
+  const check = `remote ${address.host}`;
+  const findings: Finding[] = [];
+  const warn = (message: string) => findings.push({ check, ok: true, warning: true, message });
+
+  const isolation = noIsolation(loaded) === undefined;
+  const info = await askRemote(address).catch((error) => {
+    findings.push(fail(check, messageOf(error)));
+  });
+  const held = new Set(info?.engines.map(({ id, build }) => `${id}.${build}`));
+  const served = manifests.filter(({ manifest, build }) => held.has(`${manifest.id}.${build}`));
+  for (const { manifest, build } of info ? manifests : []) {
+    if (held.has(`${manifest.id}.${build}`)) continue;
+    const others = info?.engines.filter(({ id }) => id === manifest.id).length ?? 0;
+    const lacks = `it does not hold the site's build of ${manifest.id} (${build.slice(0, 12)}…)${others > 0 ? `, only ${others} other` : ""}`;
+    if (!runsInBrowser(manifest, isolation))
+      findings.push(fail(check, `${lacks}, and only a remote runs ${onlyThere(manifest)}`));
+    else if (others > 0 || manifest.workers.some((w) => w.remote !== undefined))
+      warn(`${lacks}: it runs in the browser alone`);
+  }
+  if (info?.maintenance) warn("it is in maintenance and takes no new session");
+
+  /** Whether a page's code may go to the remote; of one that names no language here, it may. */
+  const mayGo = ({ runs, languages }: ServedPage) => {
+    const named = manifests.filter(({ manifest: { id, aliases = [] } }) =>
+      [id, ...aliases].some((name) => languages.includes(name)),
+    );
+    const there = (m: Manifest) =>
+      !runsInBrowser(m, isolation) || m.workers.some((w) => w.remote !== undefined);
+    return (
+      runs &&
+      (named.length === 0 ||
+        named.some((found) => there(found.manifest) || !info || served.includes(found)))
+    );
+  };
+  const asked = pages.filter((page) => page.problem === undefined && mayGo(page));
+  for (const page of asked) {
+    const policies = policiesOf(page);
+    if (!policies.every((policy) => reaches(policy, address, site)))
+      findings.push(
+        fail(
+          `page ${placeOf(page)}`,
+          `its policy does not let it reach the remote: add ${address.origin} to connect-src${site === undefined ? " (or, for a remote behind the site's own origin, give that with --origin)" : ""}`,
+        ),
+      );
+    else if (page.headers === undefined)
+      findings.push({
+        check: `page ${placeOf(page)}`,
+        ok: true,
+        warning: true,
+        message: `${host} sends its headers from its own configuration, which verify reads only from the live site (--online): a policy there needs ${address.origin} in connect-src`,
+      });
+  }
+  if (findings.every((finding) => finding.warning))
+    findings.push(
+      ok(
+        check,
+        `holds the site's build of ${served.map(({ manifest }) => manifest.id).join(", ") || "no package"}; ${asked.length} pages may connect to it`,
+      ),
+    );
+  return findings;
 };
 
 /** The recorded sandbox is sound, as each switch says of its part; its values, for the page to configure. */
@@ -1122,17 +1266,13 @@ const pagesCheck: Check = ({ host, data, pages }) => {
   /** The pages that are as they must be. */
   const read = new Set<string>();
   for (const page of pages) {
-    const { headers, metas, problem } = page;
+    const { headers, problem } = page;
     const path = placeOf(page);
     if (problem !== undefined) {
       findings.push(fail(`page ${path}`, problem));
       continue;
     }
-    // Each rule's value and each comma-separated policy in it is a policy of its own.
-    const policies = [
-      ...splitPolicies(headerOf(headers ?? {}, "Content-Security-Policy") ?? ""),
-      ...metas,
-    ];
+    const policies = policiesOf(page);
     for (const policy of policies)
       for (const [directive, sources] of Object.entries(data.page))
         for (const source of sources)
@@ -1301,6 +1441,7 @@ export const CHECKS: readonly Check[] = [
   pagesCheck,
   isolatedPagesCheck,
   metaPagesCheck,
+  remoteCheck,
 ];
 
 // ---- what is sent, by the site's files or by the server ----------------------------
@@ -1580,6 +1721,10 @@ export async function verifySite(siteDir: string, options: VerifyOptions): Promi
   const origin = options.online === undefined ? undefined : siteOrigin(options.online);
   if (options.online !== undefined && origin === undefined)
     throw new TypeError(`verifySite: online is not ${ORIGIN}`);
+  if (options.origin !== undefined && siteOrigin(options.origin) === undefined)
+    throw new TypeError(`verifySite: origin is not ${ORIGIN}`);
+  if (options.remote !== undefined && remoteAddress(options.remote) === undefined)
+    throw new TypeError(`verifySite: remote is not ${REMOTE_ADDRESS}`);
   const base = normaliseBase(options.base);
   const directory = options.directory === undefined ? base : normaliseBase(options.directory);
   const dir = join(siteDir, directory);
@@ -1590,13 +1735,10 @@ export async function verifySite(siteDir: string, options: VerifyOptions): Promi
     const manifests: LoadedSite["manifests"] = [];
     const problems: Finding[] = [];
     for (const entry of index.packages) {
-      const result = validate(
-        manifestSchema,
-        JSON.parse(
-          await readFile(join(dir, entry.path, "manifest.json"), "utf8").catch(() => "null"),
-        ),
-      );
-      if (result.ok) manifests.push({ path: entry.path, manifest: result.value });
+      const text = await readFile(join(dir, entry.path, "manifest.json")).catch(() => "null");
+      const result = validate(manifestSchema, JSON.parse(text.toString()));
+      const build = createHash("sha256").update(text).digest("hex");
+      if (result.ok) manifests.push({ path: entry.path, manifest: result.value, build });
       else problems.push(fail(`manifest ${entry.id}`, formatIssues(result.issues)));
     }
     const files = { site: siteDir, dir, base, prefix, host, options, index, data, manifests };

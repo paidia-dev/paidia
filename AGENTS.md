@@ -33,8 +33,8 @@ What is built is what `check` builds and tests; a decision's file says what it b
 and not built:
 
 - `frameSite`, the frames on another site (D105, D109);
-- for a remote: resume, warm pools, tickets in the page, gVisor, an OCI image, `paidia verify
-  --online` asking it which builds it holds (D71); the jail's check of a native language server (D99).
+- for a remote: resume, warm pools, tickets in the page, gVisor, an OCI image
+  (D71); the jail's check of a native language server (D99).
 
 The catalogues ship in 27 languages besides English (`locales/<tag>.json`, in every built
 directory and the npm package's `locales/`; the module `@paidia/core/locales/<tag>`), each

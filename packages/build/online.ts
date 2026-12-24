@@ -1,11 +1,14 @@
 /**
- * Asks a live site for its documents, for `paidia verify --online` (docs/plan.md D68): what the
+ * Asks a live site for its documents, for `paidia verify --online` (docs/plan.md D68), and a remote
+ * for what it serves, for `--remote`: what the
  * host, and whatever stands in front of it, sends a reader. It only reads: `GET` with no cookie and
  * no credentials, under a client name that says nothing of who asks, a few requests at a time. A
  * request has a time limit and so has the whole run, and a body is read up to a size: what is at the
  * origin may hang or never end. Every request goes to the one origin: a redirect elsewhere is an
  * error, not followed.
  */
+
+import { type Info, infoSchema, validate } from "../protocol/index.ts";
 
 /** What the server answers at a path, after redirects within the site. */
 export interface Answer {
@@ -147,4 +150,31 @@ export function askSite(
       else running--;
     }
   };
+}
+
+/** What `remoteAddress` takes, for a caller's message. */
+export const REMOTE_ADDRESS = "a remote's address, as configure({ remotes }) has it (wss://…)";
+
+/** `value` as a remote's address, or `undefined`. */
+export function remoteAddress(value: string): URL | undefined {
+  const url = URL.canParse(value) ? new URL(value) : undefined;
+  if (!url || !/^wss?:$/.test(url.protocol)) return undefined;
+  return url.username || url.password || url.search || url.hash ? undefined : url;
+}
+
+/** What the remote at `address` says it serves (`GET <address>info`); an `Error` says why it says nothing. */
+export async function askRemote(address: URL): Promise<Info> {
+  const { host, pathname, protocol } = address;
+  const ask = askSite(`${protocol === "wss:" ? "https" : "http"}://${host}`);
+  const { status, body, cut } = await ask(`${pathname}info`, 1024 * 1024);
+  if (status !== 200) throw new Error(`answers ${pathname}info with ${status}`);
+  let said: unknown;
+  try {
+    said = cut ? undefined : JSON.parse(body.toString("utf8"));
+  } catch {
+    // no JSON
+  }
+  const info = validate(infoSchema, said);
+  if (!info.ok) throw new Error(`answers ${pathname}info with what no remote says`);
+  return info.value;
 }

@@ -22,7 +22,7 @@ import { echoPackage, fakeFrames, HOST_READING } from "./fixtures.ts";
 import { readAt, readingsOf } from "./header-readings.ts";
 import { askSite } from "./online.ts";
 import { assembleSite } from "./site.ts";
-import { allows, parseHeadersFile, verifySite } from "./verify.ts";
+import { allows, parseHeadersFile, reaches, verifySite } from "./verify.ts";
 
 const PAGE_POLICY =
   "default-src 'none'; script-src 'self'; connect-src 'self'; frame-src 'self'; img-src 'self' blob:";
@@ -1198,6 +1198,110 @@ describe("a package whose every variant needs threads (D160)", () => {
       { ok: true, warning: true, message: expect.stringMatching(/only on a remote$/) },
     ]);
     expect(await away("lsp")).toMatchObject([{ ok: false }]);
+  });
+});
+
+describe("the site's remote (--remote)", () => {
+  /** The address of a server that answers `info` as a remote with these engines does. */
+  async function remote(engines: { id: string; build: string }[], more: object = {}) {
+    const info = { "paidia-remote": 1, version: "1.0.0", engines, ...more };
+    const server = createServer((request, response) =>
+      request.url === "/remote/info"
+        ? response.setHeader("Content-Type", "application/json").end(JSON.stringify(info))
+        : response.writeHead(404).end(),
+    );
+    await new Promise<void>((resolve) => void server.listen(0, "127.0.0.1", resolve));
+    onTestFinished(() => void server.close());
+    return `ws://127.0.0.1:${(server.address() as AddressInfo).port}/remote/`;
+  }
+  /** What is found of a site with the `echo` package made so, by the address of its remote. */
+  async function checked(change: Parameters<typeof echoPackage>[0]) {
+    const packages = [await echoPackage(change)];
+    const build = createHash("sha256")
+      .update(await readFile(join(packages[0] as string, "manifest.json")))
+      .digest("hex");
+    const root = await site(undefined, { packages });
+    const found = async (address: string, origin = new URL(address.replace("ws", "http")).origin) =>
+      (await verifySite(root, { base: "/paidia/", remote: address, origin })).filter(
+        ({ check, ok, warning }) => !ok || warning || check.startsWith("remote"),
+      );
+    return { build, found };
+  }
+  const away: Parameters<typeof echoPackage>[0] = (source) => {
+    for (const worker of source.workers)
+      Object.assign(worker, { variants: [], remote: { build: "0".repeat(64) } });
+  };
+
+  it("holds this build of each package that only a remote runs; for another its lack is a warning", async () => {
+    const { build, found } = await checked(away);
+    expect(await found(await remote([{ id: "echo", build }]))).toMatchObject([
+      { ok: true, message: expect.stringContaining("the site's build of echo; 1 pages") },
+    ]);
+    const lacks = `does not hold the site's build of echo (${build.slice(0, 12)}…)`;
+    const old = [{ id: "echo", build: "a".repeat(64) }];
+    expect(await found(await remote(old))).toMatchObject([
+      { ok: false, message: `it ${lacks}, only 1 other, and only a remote runs Echo` },
+    ]);
+    const both = await checked((source) => {
+      for (const worker of source.workers)
+        Object.assign(worker, { remote: { build: "0".repeat(64) } });
+    });
+    expect(await both.found(await remote([], { maintenance: true }))).toMatchObject([
+      { ok: true, warning: true, message: expect.stringContaining("runs in the browser alone") },
+      { ok: true, warning: true, message: expect.stringContaining("in maintenance") },
+      { ok: true },
+    ]);
+  });
+
+  it("fails for one that does not answer as a remote, and for a page whose policy lacks its address", async () => {
+    const { build, found } = await checked(away);
+    const address = await remote([{ id: "echo", build }]);
+    expect(await found(address, "https://example.org")).toMatchObject([
+      {
+        check: "page /page/",
+        ok: false,
+        message: expect.stringContaining(new URL(address).origin),
+      },
+    ]);
+    expect(await found(address.replace("/remote/", "/"))).toMatchObject([
+      { ok: false, message: "answers /info with 404" },
+    ]);
+  });
+
+  it("is reached by what the browsers take: a WebSocket's source, *, or 'self' on the same host", () => {
+    const at = (source: string, address = "wss://run.example.org/remote/") =>
+      reaches(`connect-src ${source}`, new URL(address), "https://run.example.org");
+    for (const source of [
+      "*",
+      "'self'",
+      "wss:",
+      "ws:",
+      "wss://run.example.org",
+      "WSS://Run.example.org:443/remote/",
+      "wss://*.example.org:*",
+      "ws://run.example.org",
+    ])
+      expect(at(source), source).toBe(true);
+    for (const source of [
+      "'none'",
+      "https:",
+      "https://run.example.org",
+      "run.example.org",
+      "wss://example.org",
+      "wss://run.example.org:8443",
+      "wss://run.example.org/remote",
+    ])
+      expect(at(source), source).toBe(false);
+    expect(at("'self'", "ws://run.example.org/")).toBe(false);
+    expect(reaches("default-src 'self'", new URL("wss://run.example.org/"))).toBe(false);
+    expect(reaches("img-src blob:", new URL("wss://run.example.org/"))).toBe(true);
+  });
+
+  it("is a source that every page must allow where the directory names it (connectSrc)", async () => {
+    const root = await site(undefined, { connectSrc: ["wss://run.example.org"] });
+    expect((await failures(root)).map((f) => f.message)).toContain(
+      "its policy does not allow wss://run.example.org in connect-src",
+    );
   });
 });
 

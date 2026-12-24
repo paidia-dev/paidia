@@ -169,7 +169,7 @@ export function readBefore(text: string): Before | undefined {
   return checked.ok ? checked.value : undefined;
 }
 
-/** `GET <url>info`: what an operator or `verify --online` reads. A page never asks. */
+/** `GET <url>info`: what an operator or `paidia verify --remote` reads. A page never asks. */
 export const infoSchema = object(
   {
     "paidia-remote": literal(REMOTE_PROTOCOL),

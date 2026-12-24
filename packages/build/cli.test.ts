@@ -404,6 +404,11 @@ describe("the paidia command", () => {
     const b = capture();
     expect(await run(["verify", root, "--base", "/paidia/"], b.io)).toBe(1);
     expect(b.out.join("")).toContain("FAIL frame wasm");
+    // An option that would be read by nothing is refused.
+    const alone = ["--origin", "https://example.org"];
+    const twice = [...alone, "--remote", "wss://example.org/remote/", "--online", "https://x.test"];
+    for (const options of [alone, twice])
+      expect(await run(["verify", root, "--base", "/paidia/", ...options], b.io)).toBe(2);
   });
 
   it("checks exercises through a loopback remote, as check does", { timeout: 60_000 }, async () => {
