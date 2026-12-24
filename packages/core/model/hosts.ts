@@ -595,8 +595,8 @@ function port(me: Parts): CorePort {
       me.document.sources.add(source);
       return () => void me.document.sources.delete(source);
     },
-    loadStored: (force) => loadStored(me, force),
-    fallback: (text) => fallbackText(me, text),
+    loadStored: (force, asked) => loadStored(me, force, asked),
+    fallback: (text, asked) => fallbackText(me, text, asked),
     replace: (text, by) => replaceForReader(me, text, by),
     remote: (state) => {
       if (me.hosts.remote)

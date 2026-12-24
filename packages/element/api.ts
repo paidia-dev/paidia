@@ -532,12 +532,12 @@ export const API: ElementApi[] = [
       m(
         "playground-change",
         '{ changes: readonly Change[]; code: string; by: "site" | "reader" | "foreign" }',
-        "The code changed; `by` is who changed it. A press of Reset, of Undo reset or of the solution's button is the reader's change; `reset()` from your script, a form's reset and `insertText()` are `site`; an edit of a CodeMirror extension that does not show it is the reader's (docs/sandbox.md) is `foreign`.",
+        "The code changed; `by` is who changed it. What the reader asked for is their change too: a press of Reset, of Undo reset or of the solution's button, an example, Format, a rename, a fix. `reset()` from your script, a form's reset and `insertText()` are `site`; an edit of a CodeMirror extension that does not show it is the reader's (docs/sandbox.md) is `foreign`.",
       ),
       m(
         "input",
         "",
-        "The reader changed the code; `value` holds the text. Not fired for a change from the page.",
+        "The reader changed the code, by typing or by a control (Reset, an example, Format); `value` holds the text. Not fired for a change from the page.",
       ),
       m("change", "", "The reader left the editor with the code changed since they entered it."),
       m("playground-state", "PlaygroundState", "The engine, server or editor changed state."),

@@ -63,8 +63,8 @@ export interface Slice<T extends object> {
 export interface CodeChange {
   readonly code: string;
   /**
-   * Who made it: `reader`, typing; `site` (`code`, `loadText()`, `reset()`, an edit made for the
-   * reader); or `foreign`, nobody on this page: the text came from elsewhere (a collaborator's
+   * Who made it: `reader`, typing or an edit they asked for (Format, an example); `site` (`code`,
+   * `loadText()`, `reset()`, `insertText()`); or `foreign`, nobody on this page: the text came from elsewhere (a collaborator's
    * `applyChanges()`, a link, the store). What the store gives may be the reader's own program of
    * an earlier visit: whose a text is says the playground's `provenance`, not `by`. The same with
    * an editor or without.
@@ -79,8 +79,8 @@ export interface CodeChange {
   /**
    * The edits that made it, as one set on the code of the change before (D157): applying them to
    * that code gives `code`, however many edits the editor made in between. Present for an edit the
-   * editor reported: the reader's, a server's (Format, a rename), the site's for the reader
-   * (`applyChanges(…, { provenance: "reader" })`) and `insertText()`; and for a collaborator's
+   * editor reported: the reader's, one made for them (Format, a rename,
+   * `applyChanges(…, { provenance: "reader" })`) and `insertText()`; and for a collaborator's
    * (`applyChanges()`, text an editor took from elsewhere; D206). Absent for code set whole (`code`,
    * a share link, the store) and for an editor whose reports do not add up: what follows the code (a
    * note's place) moves by them, and starts again without them.

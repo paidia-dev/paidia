@@ -486,7 +486,9 @@ describe("a feature on the model core", () => {
     });
     model.applyChanges([{ from: 0, to: 0, insert: "x" }], { provenance: "reader" });
     expect(refused).toEqual([true, true, true]);
-    expect(heard).toEqual([{ changes: [{ from: 0, to: 0, insert: "x" }], code: "xa", by: "site" }]);
+    expect(heard).toEqual([
+      { changes: [{ from: 0, to: 0, insert: "x" }], code: "xa", by: "reader" },
+    ]);
   });
 
   it("lists a feature's state among the model's own while it holds, a site's under its vendor", async () => {

@@ -133,8 +133,8 @@ export interface Model extends EventTarget {
   readonly packages: PackageIndex;
   /**
    * Changes the code in place. `provenance` says whose the edits are: `foreign`, a collaborator's
-   * (the default), or `reader`, made for the reader. The offsets are into `code` as it reads now: a
-   * line break counts as one.
+   * (the default), or `reader`, made for the reader: `playground-change` tells of those as the
+   * reader's. The offsets are into `code` as it reads now: a line break counts as one.
    */
   applyChanges(
     changes: readonly TextChange[],

@@ -841,7 +841,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       disabled: this.#disabled,
       ...(coloured ? { coloured } : {}),
       examples: list.length > 0 ? list : undefined,
-      onExample: (example) => this.#chosen(model, example),
+      onExample: (example, event) => this.#chosen(model, example, event),
       onIndicator: (activity) => {
         this.#indicator = activity.kind;
         this.#sync(model);
@@ -914,11 +914,11 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   }
 
   /** An example chosen in the menu: kept under its own key where edits are kept, else replacing the code. */
-  #chosen(model: PlaygroundModel, example: { id: string; code: string }): void {
+  #chosen(model: PlaygroundModel, example: { id: string; code: string }, by: Event): void {
     if (this.#give("storage") !== undefined) {
       void model
         .feature("storage")
-        .then((storage) => storage.openKey(`${storage.key}:${example.id}`, example.code))
+        .then((storage) => storage.openKey(`${storage.key}:${example.id}`, example.code, { by }))
         .catch(() => {});
       return;
     }

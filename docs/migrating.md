@@ -1,5 +1,11 @@
 # Migrating
 
+## What the reader asked for is their change (D192)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `by` of `playground-change` was `"site"` for an example the reader chose, Format, a rename, a fix and `applyChanges(…, { provenance: "reader" })` | `"reader"`, and the element fires `input`. An example that opens a kept program is told too. `"site"` is `insertText()` and a script's `reset()` | none |
+
 ## Run and the outputs that need a place in the code (D157)
 
 | Before | Now | `sed` |

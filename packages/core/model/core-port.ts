@@ -203,13 +203,15 @@ export interface CorePort {
    * Looks the sources up again and takes what they hold, unless the site wrote the code or the
    * reader edited it (`force`: the store alone is asked, and what it holds replaces the code
    * whatever happened). True when there was some. A read-only playground takes none (D117).
+   * `asked`: the reader's press asked for it, so the page hears the change as theirs.
    */
-  loadStored(force: boolean): Promise<boolean>;
+  loadStored(force: boolean, asked?: boolean): Promise<boolean>;
   /**
    * Makes `text` the code, as the page's own, without the site having written it: what a storage
-   * key starts with when nothing is kept under it. A read-only playground ignores it.
+   * key starts with when nothing is kept under it. A read-only playground ignores it. `asked` as
+   * for `loadStored`.
    */
-  fallback(text: string): void;
+  fallback(text: string, asked?: boolean): void;
   /**
    * Makes `text`, the page's own, the code because the reader asked for it (`useSolution()`,
    * D172): one undo step in an editor that has undo. Who wrote the document stays as it was: a

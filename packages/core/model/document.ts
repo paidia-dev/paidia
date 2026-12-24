@@ -96,7 +96,11 @@ export class DocumentState {
   made: { readonly changes: readonly TextChange[]; readonly code: string } | undefined;
   /** Stored or shared code is looked up: the editor waits for it. */
   loaded!: Promise<void>;
-  nextBy: "site" | undefined;
+  /**
+   * Whose the edit is that the editor reports next, where the reader did not type it: a call of the
+   * site's makes it, or it is made for the reader (`applyChanges(…, { provenance: "reader" })`).
+   */
+  nextBy: "site" | "made" | undefined;
   /** Who sets the code whole through the editor now (`setCode`): the editor's report is their change. */
   setBy: "site" | "foreign" | undefined;
   readonly codeListeners = new Set<(change: CodeChange) => void>();
@@ -287,7 +291,7 @@ function replaceCode(
     // With no editor to report it.
     const now = me.model.code;
     if (!me.attach.editor && now !== was) {
-      localChange(me, diffText(was, now), now, me.document.nextBy ?? "reader");
+      localChange(me, diffText(was, now), now, whose(me));
       me.document.made = undefined;
     }
   } finally {
@@ -596,17 +600,18 @@ export function applyChanges(
     );
   const changes = lineFeedChanges(me.model.code, given);
   if (provenance === "reader") {
-    // A server's edit or the site's call for the reader: not typing, so no admission follows it.
+    // An edit the reader asked for (Format, a rename, an example): theirs, but not typed, so no
+    // admission follows it.
     readerWrote(me);
     me.session.conn?.admission.dropCarry();
-    me.document.nextBy = "site";
+    me.document.nextBy = "made";
     if (me.attach.editor) me.attach.editor.applyLocal(changes);
     else {
       // What the editor's change would do, but the live outputs, which follow the editor alone:
       // the event, the document and its time, the code's listeners, the snapshot, and the
       // language server, which the editor's session would tell.
       const code = applyTextChanges(me.document.code, changes);
-      localChange(me, changes, code, "site");
+      localChange(me, changes, code, "reader");
       codeChanged(me, code, false);
       touched(me);
       void syncHeadless(me).catch(() => {});
@@ -681,7 +686,7 @@ export function codeChanged(me: Parts, code: string, remote: boolean): void {
   // The edits, only if they are the whole way from the code told last to this one.
   const edits =
     made?.code === code && madeFrom(was, made.changes) === code ? made.changes : undefined;
-  const typed = me.document.lastTyped && me.document.nextBy !== "site";
+  const typed = me.document.lastTyped && me.document.nextBy === undefined;
   me.document.lastTyped = false;
   const { before, after } = trackText(me);
   const set = me.document.setBy;
@@ -707,19 +712,24 @@ export function codeChanged(me: Parts, code: string, remote: boolean): void {
   const { replacedForeign, original } = me.document;
   if (!typed && (replacedForeign || code !== original) && foreignTexts.has(code))
     provenanceIs(me, "foreign");
-  else if (me.document.nextBy !== "site") readerWrote(me);
+  else if (me.document.nextBy === undefined) readerWrote(me);
   if (typed) me.session.conn?.admission.carry(before, after);
   else me.session.conn?.admission.dropCarry();
-  codeIs(me, code, me.document.nextBy === "site" ? "site" : "reader", "editor", edits);
+  codeIs(me, code, whose(me), "editor", edits);
 }
+
+/** Whose change the editor reports now: the reader's, or the site's while a call of its own makes it. */
+export const whose = (me: Parts): "site" | "reader" =>
+  me.document.nextBy === "site" ? "site" : "reader";
 
 /**
  * Looks up the code the page's share link and the store hold (the `share` and `storage`
  * features) and takes it unless the site wrote or the reader edited; `force`: only the store
  * is asked, and what it holds replaces the code whatever happened. True if there was some.
- * A read-only playground takes none: its code is the site's text (D117).
+ * A read-only playground takes none: its code is the site's text (D117). `asked`: the reader's press
+ * asked for it, and the page hears the change as theirs.
  */
-export async function loadStored(me: Parts, force = false): Promise<boolean> {
+export async function loadStored(me: Parts, force = false, asked = false): Promise<boolean> {
   const options = me.options;
   try {
     await me.session.ready;
@@ -745,7 +755,8 @@ export async function loadStored(me: Parts, force = false): Promise<boolean> {
   if (!force && (me.document.hostOwned || me.document.edited)) return true;
   // What the sources gave is the code now: the reader has not edited it yet.
   me.document.edited = false;
-  load(me, "foreign", found.text, found.provenance);
+  const { text, provenance } = found;
+  told(me, asked, () => load(me, "foreign", text, provenance));
   // The reader's input that came with it (D91).
   me.model.installed("input")?.take(found.input);
   touched(me);
@@ -755,16 +766,26 @@ export async function loadStored(me: Parts, force = false): Promise<boolean> {
 /**
  * Makes `text` the code, as the site's own: what a storage key starts with when nothing is kept
  * under it. The site did not write it, so a stored program may still replace it. A read-only
- * playground ignores it, as it does the store.
+ * playground ignores it, as it does the store. `asked`: see `loadStored`.
  */
-export function fallbackText(me: Parts, text: string): void {
+export function fallbackText(me: Parts, text: string, asked = false): void {
   if (readOnly(me)) {
     ignored(me);
     return;
   }
   me.document.edited = false;
-  load(me, "site", text, "site");
+  told(me, asked, () => load(me, "site", text, "site"));
   touched(me);
+}
+
+/** Loads a text: where the reader asked for it (an example they chose), the page hears of a change of theirs. */
+function told(me: Parts, asked: boolean, take: () => void): void {
+  const was = me.model.code;
+  take();
+  const { code } = me.model;
+  if (!asked || code === was) return;
+  localChange(me, diffText(was, code), code, "reader");
+  me.document.made = undefined;
 }
 
 /** Says once that `share` and `storage` are ignored because the playground is read-only (D117). */

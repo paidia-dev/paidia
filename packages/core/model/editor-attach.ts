@@ -24,6 +24,7 @@ import {
   localChange,
   trust,
   unseenPrelude,
+  whose,
 } from "./document.ts";
 import { asError } from "./errors.ts";
 import type { CodeLines, Disposer, EditorContext, EditorPart, LinesContext } from "./feature.ts";
@@ -677,7 +678,7 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
       if (history) historyMoved(me);
       // An update of several changes is typing only if each of them is.
       me.document.lastTyped = typed && (me.document.made === undefined || me.document.lastTyped);
-      localChange(me, changes, lineFeeds(text), me.document.nextBy ?? "reader");
+      localChange(me, changes, lineFeeds(text), whose(me));
     },
     onChange: ({ text, remote }) => {
       codeChanged(me, lineFeeds(text), remote);

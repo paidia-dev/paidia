@@ -338,7 +338,7 @@ describe("the model's edits from the server", () => {
     pg.addEventListener("playground-change", (e) => changes.push(e.detail.by));
     expect(await (await pg.feature("lsp")).format()).toBe(true);
     expect(pg.code).toBe("LET x = 1");
-    expect(changes).toEqual(["site"]);
+    expect(changes).toEqual(["reader"]);
     // The spaces it changes in the setup's line are left out.
     edits = [
       { range: range(0, 6, 6), newText: "  " },

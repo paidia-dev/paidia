@@ -120,9 +120,9 @@ export function drawExamples(bound: BoundControl, env: ControlEnv): DrawnControl
         ...buttonNames("example"),
         role: "menuitem",
         tabindex: -1,
-        onclick: () => {
+        onclick: (event: Event) => {
           close();
-          env.examples?.choose(example);
+          env.examples?.choose(example, event);
         },
       },
       example.label,

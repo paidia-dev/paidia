@@ -80,8 +80,8 @@ export interface PlaygroundViewOptions {
   messages?: MessageOverrides | undefined;
   /** The examples menu's entries (default: the package's own). */
   examples?: readonly ExampleEntry[] | undefined;
-  /** Called with the example chosen in the menu, instead of replacing the code. */
-  onExample?: ((example: ExampleEntry) => void) | undefined;
+  /** Called with the example chosen in the menu and the press, instead of replacing the code. */
+  onExample?: ((example: ExampleEntry, event: Event) => void) | undefined;
   /** Called with the id of a cell this one builds on when its link is followed. */
   onUse?: ((id: string) => void) | undefined;
   /** Called with what the toolbar's indicator draws (after its delay), for a host's own states (D106). */
@@ -199,8 +199,8 @@ export function mountPlayground(
       },
       examples: {
         list: examples,
-        choose: (example) =>
-          options.onExample ? options.onExample(example) : replaceCode(example),
+        choose: (example, event) =>
+          options.onExample ? options.onExample(example, event) : replaceCode(example),
       },
     });
   function control(name: string): DrawnControl {

@@ -75,7 +75,7 @@ export interface ControlEnv {
   /** The examples menu's entries, and what choosing one does. */
   examples?: {
     list(): readonly ExampleEntry[];
-    choose(example: ExampleEntry): void;
+    choose(example: ExampleEntry, event: Event): void;
   };
 }
 

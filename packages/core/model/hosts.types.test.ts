@@ -465,8 +465,8 @@ describe("the core's own features", () => {
     >();
     expectTypeOf<CorePort>().toEqualTypeOf<{
       source(source: StoredSource): () => void;
-      loadStored(force: boolean): Promise<boolean>;
-      fallback(text: string): void;
+      loadStored(force: boolean, asked?: boolean): Promise<boolean>;
+      fallback(text: string, asked?: boolean): void;
       replace(text: string, by?: By): ((by?: By) => boolean) | undefined;
       remote(state: (now: RemoteNow | undefined) => RemoteState | undefined): RemoteLink;
       autorun(original: string): Promise<AutorunGate | undefined>;

@@ -503,11 +503,37 @@ describe("a change of the code", () => {
       ["aR", "foreign", "model", true],
       ["zz", "site", "model", false],
       ["y", "site", "model", false],
-      ["xy", "site", "editor", true],
+      ["xy", "reader", "editor", true],
       ["a", "site", "model", false],
     ];
     expect(await heard(true)).toEqual(told);
     expect(await heard(false)).toEqual(told);
+  });
+
+  it("is told to the page as the reader's when their press opened a kept program", async () => {
+    const kept = (text: string) => ({ language: "toy", files: [{ name: "main", text }] });
+    const load = async (key: string) => (key === "k" ? undefined : kept(key));
+    const { model } = rig({ storage: { ...noStorage(), load }, storageKey: "k" });
+    const api = model.use(storage);
+    const page = siteEditor();
+    await model.attach({} as HTMLElement, { editor: page.make });
+    const press = { by: new Event("click") };
+    vi.mocked(isReaderPress).mockImplementation((by) => by === press.by);
+    const told: unknown[] = [];
+    let code = model.code;
+    model.addEventListener("playground-change", ({ detail }) => {
+      code = applyTextChanges(code, detail.changes);
+      told.push([detail.by, detail.code, code]);
+    });
+    await api.openKey("b", "", press);
+    await api.openKey("k", "fallback", press);
+    // The page's own call is not told: it asked.
+    await api.openKey("c", "");
+    expect(model.code).toBe("c");
+    expect(told).toEqual([
+      ["reader", "b", "b"],
+      ["reader", "fallback", "fallback"],
+    ]);
   });
 });
 

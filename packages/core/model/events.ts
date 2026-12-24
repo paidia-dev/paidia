@@ -23,8 +23,10 @@ export interface PlaygroundEvents {
   "playground-state": PlaygroundState;
   /**
    * The code changed here: the reader's edit, a Reset, `insertText()` or a fix. Not the site's own
-   * write. `by`: `reader` also for what their press of Reset or of the solution's button changed;
-   * `foreign` for text from elsewhere that an editor extension put in the code (D192).
+   * write. `by`: `reader` also for what they asked for: a press of Reset or of the solution's
+   * button, an example, Format, a rename, a fix; `site` for `insertText()` and a script's `reset()`;
+   * `foreign` for text from elsewhere that an editor extension put in the code (D192). It does not
+   * say whose the text is: `provenance` does.
    */
   "playground-change": Readonly<{
     changes: readonly Readonly<TextChange>[];

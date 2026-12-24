@@ -1342,7 +1342,7 @@ describe("the model: what an exercise's tests came to (D193)", () => {
 });
 
 describe("the model: code, events and subscription", () => {
-  it("reads and writes code silently, and tells the site's changes apart from the reader's", async () => {
+  it("reads and writes code silently, and tells what the reader asked for from the site's calls", async () => {
     const { pg } = rig();
     const changes: unknown[] = [];
     pg.addEventListener("playground-change", (e) => changes.push(e.detail));
@@ -1353,7 +1353,7 @@ describe("the model: code, events and subscription", () => {
     pg.applyChanges([{ from: 0, to: 1, insert: "X" }], { provenance: "reader" });
     expect(pg.code).toBe("Xbcd");
     expect(changes).toEqual([
-      { changes: [{ from: 0, to: 1, insert: "X" }], code: "Xbcd", by: "site" },
+      { changes: [{ from: 0, to: 1, insert: "X" }], code: "Xbcd", by: "reader" },
     ]);
     // A Reset and its undo are told without an editor too.
     changes.length = 0;

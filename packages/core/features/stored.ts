@@ -14,6 +14,7 @@
  * Loads with a playground that names a `storage`. A read-only playground
  * ignores it: its code is always the site's text (D117).
  */
+import { type By, isReaderPress } from "../../kernel/index.ts";
 import { own } from "../../protocol/freeze.ts";
 import { coreFeature } from "../model/core-port.ts";
 import type { StorageOption } from "../model/types.ts";
@@ -40,8 +41,13 @@ export interface StorageApi {
   flush(): Promise<void>;
   /** Forgets what is kept under the key. */
   clearStored(): Promise<void>;
-  /** Switches to the program kept under `key`; where none is, to `fallback`, saved only once the reader edits it. */
-  openKey(key: string, fallback: string): Promise<void>;
+  /**
+   * Switches to the program kept under `key`; where none is, to `fallback`, saved only once the
+   * reader edits it. `by`: the event of the reader's press that asked for it (an example they
+   * chose). `playground-change` then tells of it as their change; without one the page, which
+   * called, is not told.
+   */
+  openKey(key: string, fallback: string, options?: { by?: By }): Promise<void>;
 }
 
 declare module "../model/feature.ts" {
@@ -280,11 +286,11 @@ export const storage = coreFeature({
      * types until then belongs to the text they see. Nothing waits for the key before, whose store
      * may never answer.
      */
-    async function move(next: string | undefined): Promise<boolean> {
+    async function move(next: string | undefined, asked = false): Promise<boolean> {
       const mine = { key: next ?? "" };
       opening = mine;
       void flush();
-      const found = await core.loadStored(true);
+      const found = await core.loadStored(true, asked);
       // Another key was asked for since.
       if (opening !== mine) return true;
       const left = place();
@@ -295,10 +301,16 @@ export const storage = coreFeature({
       return found;
     }
 
-    async function openKey(opened: string, fallback: string): Promise<void> {
-      if (await move(opened)) return;
+    async function openKey(
+      opened: string,
+      fallback: string,
+      options: { by?: By } = {},
+    ): Promise<void> {
+      // Judged now: the store may answer long after the press.
+      const asked = isReaderPress(own(options).by);
+      if (await move(opened, asked)) return;
       // Nothing is kept under this key yet: it starts as `fallback`, which only a reader's edit saves.
-      core.fallback(fallback);
+      core.fallback(fallback, asked);
     }
 
     // A stored program is the reader's own only where its entry says so, by a key of its own; an
