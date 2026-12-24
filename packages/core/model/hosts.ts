@@ -36,7 +36,7 @@ import {
   trackText,
 } from "./document.ts";
 import { editorPartsChanged, linesPartsChanged, linesReady } from "./editor-attach.ts";
-import { asError } from "./errors.ts";
+import { asError, disposedError } from "./errors.ts";
 import { forwarded, type PlaygroundEvents } from "./events.ts";
 import type {
   EditorPart,
@@ -162,7 +162,7 @@ export function use<Api>(me: Parts, feature: Feature<Api>): Api {
   // with, never a built-in one's (D137).
   const { name, needs, install } = feature;
   if (me.hosts.features.has(name)) return me.hosts.features.get(name) as Api;
-  if (me.disposed) throw new Error(`use(${name}): the playground was disposed`);
+  if (me.disposed) throw disposedError();
   if (!builtIn && (typeof name !== "string" || !name.includes(".")))
     throw new TypeError(
       `A feature of a third party has a dot in its name, like "acme.grader": "${String(name)}"`,
@@ -264,6 +264,7 @@ const guardQuestion = <A extends readonly unknown[], R>(
  * once what is loading is in, a name nobody installed rejects with a `TypeError`.
  */
 export function feature<N extends keyof FeatureApis>(me: Parts, name: N): Promise<FeatureApis[N]> {
+  if (me.disposed) return Promise.reject(disposedError());
   if (me.hosts.features.has(name))
     return Promise.resolve(me.hosts.features.get(name) as FeatureApis[N]);
   let loading = me.hosts.loading.get(name);

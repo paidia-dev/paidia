@@ -206,6 +206,10 @@ export interface Model extends EventTarget {
   isCurrent(snapshot: string | OutputSnapshot | ItemsDetail): boolean;
   isStale(snapshot: OutputSnapshot | ItemsDetail): boolean;
   /**
+   * Shows outputs that a build or an earlier visit kept, until a run replaces them. What it cannot take (a
+   * snapshot of another shape, an output the package lacks) it leaves out and tells the console.
+   */
+  /**
    * Shows results from before, as a store or a build kept them. The function it returns takes back those of
    * them that no run and no later `seed()` has replaced.
    */
@@ -277,7 +281,10 @@ export interface Model extends EventTarget {
   readonly getSnapshot: () => ModelSnapshot;
   /** One part of the snapshot, identical while that part does not change. */
   select<T>(pick: (snapshot: ModelSnapshot) => T): Selected<T>;
-  /** Takes the model off the page for good: its runs end, its editor goes and its engine is given up. */
+  /**
+   * Takes the model off the page for good: its runs end, its editor goes and its engine is given up. `ready`
+   * and each call that answers with a promise reject from then on with a `PlaygroundError` (`cancelled`).
+   */
   dispose(): void;
   /** `dispose()` at the end of the block of `using pg = createPlayground(…)`, where the browser has `Symbol.dispose`. */
   [Symbol.dispose](): void;
@@ -330,7 +337,7 @@ const EMPTY = {
  * the start, empty.
  */
 class PlaygroundFacade extends ModelCore implements PlaygroundModel {
-  readonly #ready: Promise<void>;
+  #ready: Promise<void>;
 
   /**
    * The core's table and the site's features (D124), read at each playground made: what the
@@ -351,6 +358,11 @@ class PlaygroundFacade extends ModelCore implements PlaygroundModel {
   /** The package is loaded and the features the page's options name are installed. */
   override get ready(): Promise<void> {
     return this.#ready;
+  }
+
+  override dispose(): void {
+    super.dispose();
+    this.#ready = super.ready;
   }
 
   override get snapshot(): PlaygroundSnapshot {

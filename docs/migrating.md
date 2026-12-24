@@ -925,6 +925,7 @@ el.addEventListener("playground-items", ({ detail }) => {
 | an error of a feature's function came out of `pg.code = …`, `run()`, `reset()`, `undoReset()` or `dispose()` | it is reported with the feature's name (`window`'s `error` event), and the call goes on. A run still fails with what `run.beforeRun` throws and does not start without what `document.contribute` was to give | none: listen for `error` on the window in place of a `catch` around the call |
 | a second `use()` of a feature whose `install` threw said that something of it was there already | it installs anew, and throws the feature's own error if that fails again | none |
 | the console said `the feature acme.x did not load:`, or nothing if it loaded and its `install` threw | an uncaught error, `the feature "acme.x" was not installed: …` | none |
+| after `dispose()` a call failed with whatever was missing first (a `TypeError`, an `Error`), and `ready` resolved | a `PlaygroundError`, `cancelled`: "the playground was disposed" | none |
 | a `run()` that rejected and that nobody awaited was silent | an unhandled rejection of the page | none: await it, or `.catch()` where the refusal does not matter |
 
 ## Whose an edit in the editor is (D192)

@@ -20,6 +20,7 @@ import {
   applyItems,
   type Id,
   type Item,
+  type ItemIssue,
   keepsSession,
   METHOD,
   type OutputDecl,
@@ -41,7 +42,7 @@ import {
   admittedWith,
   runDocument,
 } from "./document.ts";
-import { asError } from "./errors.ts";
+import { asError, disposedError } from "./errors.ts";
 import type { CanvasServing } from "./core-port.ts";
 import type { RunInputs, Trigger } from "./feature.ts";
 import { begin, installed } from "./hosts.ts";
@@ -555,6 +556,19 @@ function show(me: Parts, id: string, next: Item[], replace: boolean, foreign = f
   o.items = o.foreign ? markForeign(after) : after;
 }
 
+/**
+ * Says in the console why a snapshot given to `seed()` is not shown, or which of its items are not (`some`).
+ * It is no error: one that was kept from an older version of the page is not the reader's fault (D229).
+ */
+function unread(value: unknown, some: boolean, errors: readonly ItemIssue[]): void {
+  const output = (value as { output?: unknown } | null | undefined)?.output;
+  const said = errors.slice(0, 3).map(({ path, message }) => `${path}: ${message}`);
+  if (errors.length > said.length) said.push(`and ${errors.length - said.length} more`);
+  console.warn(
+    `seed(): ${some ? "left out items" : "did not take the snapshot"} of the output ${JSON.stringify(output)}: ${said.join("; ")}`,
+  );
+}
+
 /** Shows `given`; the function it returns takes back what of it is still shown. */
 export function seed(me: Parts, given: OutputSnapshot | readonly OutputSnapshot[]): () => void {
   const list = Array.isArray(given) ? given : [given];
@@ -565,14 +579,22 @@ export function seed(me: Parts, given: OutputSnapshot | readonly OutputSnapshot[
       if (gone) return;
       const manifest = (me.session.conn as Connection).package.manifest;
       for (const value of list) {
-        const checked = validateSnapshot(value);
-        const snapshot = checked.snapshot;
+        const { snapshot, errors } = validateSnapshot(value);
+        if (errors.length > 0) unread(value, snapshot !== undefined, errors);
         if (!snapshot) continue;
         let id = snapshot.output;
         if (manifest.retired?.includes(id)) continue;
         if (!manifest.outputs.some((o) => o.id === id)) {
           const renamed = manifest.outputs.find((o) => o.replaces?.includes(id));
-          if (!renamed) continue;
+          if (!renamed) {
+            unread(value, false, [
+              {
+                path: "output",
+                message: `the package ${manifest.name} has no output of this name`,
+              },
+            ]);
+            continue;
+          }
           id = renamed.id;
         }
         if (me.outputs.running.has(id)) continue;
@@ -663,6 +685,7 @@ async function runMany(
   options: RunOptions,
   over: (id: string) => boolean,
 ): Promise<RunResult> {
+  if (me.disposed) throw disposedError();
   begin(me);
   await me.session.ready.catch((e) => {
     throw asError(e);
@@ -670,6 +693,7 @@ async function runMany(
   // The code to run is what a link or the store put in the editor, if either did (D105).
   await me.document.loaded;
   await installed(me);
+  if (me.disposed) throw disposedError();
   const conn = me.session.placing ? await placed(me) : (me.session.conn as Connection);
   // Foreign code waits for the reader's own Run (D105): the kernel refuses, before anything starts.
   const by = options.by ?? "site";
@@ -1136,6 +1160,7 @@ export function act(
   args?: unknown,
   options: { by?: By } = {},
 ): Promise<RunResult> {
+  if (me.disposed) return Promise.reject(disposedError());
   const by = own(options).by ?? "site";
   const o = me.outputs.outs.get(output);
   if (!o || o.seeded || !o.run || staleness(me, o))

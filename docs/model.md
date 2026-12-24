@@ -24,7 +24,8 @@ const errors = pg.select((s) => s.diagnostics);      // one part, identical unti
 errors.subscribe(() => show(errors.get()));
 ```
 
-`pg.dispose()` takes the model off the page for good. Where it lives as long as a block, `using pg =
+`pg.dispose()` takes the model off the page for good: `ready`, `run()` and the other calls that answer with a promise
+reject from then on with a `PlaygroundError` whose `code` is `cancelled`. Where it lives as long as a block, `using pg =
 createPlayground({ language: "ocaml", code })` does it at the block's end.
 
 `run.cancel()` and the `signal` given to `run()` end that run at once, and `pg.stop()` every run, as the Stop

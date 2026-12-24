@@ -16,3 +16,7 @@ export function asError(error: unknown): PlaygroundError {
     { cause: error },
   );
 }
+
+/** What each call on a playground ends with once `dispose()` was called, whatever was under way (D229). */
+export const disposedError = (): PlaygroundError =>
+  new PlaygroundError("cancelled", "the playground was disposed");

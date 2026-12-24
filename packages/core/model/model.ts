@@ -81,7 +81,7 @@ import {
   remakeEditor,
   rungChanged,
 } from "./editor-attach.ts";
-import { asError } from "./errors.ts";
+import { asError, disposedError } from "./errors.ts";
 import type { LoadableFeature } from "../features/table.ts";
 import type { Disposer, Feature, FeatureApis } from "./feature.ts";
 import {
@@ -214,6 +214,7 @@ export class ModelCore extends EventTarget implements Model {
     const loadingPackage = connectEngine(me).then(
       () => {},
       (error: unknown) => {
+        if (me.disposed) throw disposedError();
         me.session.packageError = asError(error);
         refresh(me);
         throw me.session.packageError;
@@ -668,7 +669,10 @@ export class ModelCore extends EventTarget implements Model {
     return installed(this.#m);
   }
 
-  /** Whatever an editor or a listener of the page's throws, all of it is done: the engine is let go. */
+  /**
+   * Whatever an editor or a listener of the page's throws, all of it is done: the engine is let go.
+   * `ready` and every later call that answers with a promise reject with one `PlaygroundError` (`cancelled`).
+   */
   dispose(): void {
     if (this.#m.disposed) return;
     this.#m.disposed = true;
@@ -682,6 +686,8 @@ export class ModelCore extends EventTarget implements Model {
     this.#m.document.offCell?.call(this);
     this.#m.document.offCell = undefined;
     const { attach, document, hosts, session, state } = this.#m;
+    session.ready = Promise.reject(disposedError());
+    session.ready.catch(() => {});
     tell([
       () => stopRuns(this.#m, undefined, true),
       () => attach.stopWaiting?.call(this),

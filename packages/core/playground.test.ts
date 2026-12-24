@@ -325,6 +325,24 @@ describe("the model: loading", () => {
     pg.dispose();
     await settle();
   });
+
+  it("answers every call with one error once disposed, before its package came or after (D229)", async () => {
+    const gone = new PlaygroundError("cancelled", "the playground was disposed");
+    const calls = (pg: ReturnType<typeof rig>["pg"]) =>
+      [pg.ready, pg.run("run"), pg.act("run", "i", "a"), pg.activate(), pg.feature("examples")].map(
+        (call: Promise<unknown>) => expect(call).rejects.toEqual(gone),
+      );
+    for (const after of [false, true]) {
+      const { pg } = rig();
+      if (after) await pg.ready;
+      // Under way as it goes, and asked for afterwards.
+      const during = after ? [] : [pg.ready, pg.run("run"), pg.activate()];
+      const ended = during.map((call) => expect(call).rejects.toEqual(gone));
+      await Promise.resolve();
+      pg.dispose();
+      await Promise.all([...ended, ...calls(pg)]);
+    }
+  });
 });
 
 describe("the model: running", () => {
@@ -820,9 +838,30 @@ describe("the model: stale, live and the table of what runs when", () => {
       status: "ok" as const,
       code: "let x = 1",
     });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     pg.seed([snap("old", "from old"), snap("gone", "x"), snap("missing", "y"), snap("run", "z")]);
     await pg.ready;
     await settle();
+    // What it does not take is told, but for a name the package retired: an old store holds such (D229).
+    expect(warn.mock.calls).toEqual([
+      [
+        'seed(): did not take the snapshot of the output "missing": output: the package Toy has no output of this name',
+      ],
+    ]);
+    warn.mockClear();
+    const broken = { ...snap("run", "z"), snapshot: 2 } as never;
+    const partly = { ...snap("run", "z"), items: [...snap("run", "z").items, { kind: "?" }] };
+    pg.seed([broken, partly as never]);
+    await settle();
+    expect(warn.mock.calls).toEqual([
+      [
+        expect.stringMatching(
+          /^seed\(\): did not take the snapshot of the output "run": snapshot: /,
+        ),
+      ],
+      [expect.stringMatching(/^seed\(\): left out items of the output "run": items\[1\]: /)],
+    ]);
+    warn.mockRestore();
     // `old` was seeded first and `run` replaced it: both are the output `run`.
     expect(pg.output("run").items).toEqual([{ kind: "text/plain", data: "z" }]);
     expect(pg.output("gone").status).toBe("idle");

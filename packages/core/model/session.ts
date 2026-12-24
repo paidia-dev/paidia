@@ -31,7 +31,7 @@ import type { HeldDocument, LspLink } from "../lsp-session.ts";
 import type { RemoteNow, ServerEngine } from "./core-port.ts";
 import { besideKeys, composedDocument, documentContext, makeWhy, trust } from "./document.ts";
 import { editorRung, needEditor } from "./editor-attach.ts";
-import { asError } from "./errors.ts";
+import { asError, disposedError } from "./errors.ts";
 import type { Disposer, Slice } from "./feature.ts";
 import { begin, brought, installed, loadWanted } from "./hosts.ts";
 import { endRuns, holds, produceDue } from "./outputs.ts";
@@ -151,7 +151,7 @@ export async function connectEngine(me: Parts, from?: Connection): Promise<void>
   }
   if (me.disposed) {
     if (conn !== from) conn.close();
-    return;
+    throw disposedError();
   }
   bind(me, conn);
 }
@@ -775,12 +775,22 @@ export function takeHeadless(me: Parts): HeldDocument | undefined {
 }
 
 export async function activate(me: Parts, options: { by?: By } = {}): Promise<void> {
+  if (me.disposed) throw disposedError();
+  try {
+    await started(me, options);
+  } catch (error) {
+    throw me.disposed ? disposedError() : error;
+  }
+}
+
+async function started(me: Parts, options: { by?: By }): Promise<void> {
   begin(me);
   // The caller's own `by`: one on `Object.prototype` is no press.
   const by = own(options).by ?? "site";
   me.session.activated = true;
   wantsServer(me);
   await installed(me);
+  if (me.disposed) throw disposedError();
   // A server on the site's remote starts with the press that agrees to check the code there (D125).
   const held = me.session.conn;
   if (held) admitBeside(me, held, by);
