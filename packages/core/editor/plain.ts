@@ -514,7 +514,7 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
       if (changes.length === 0) return;
       const before = full;
       apply(changes);
-      if (full !== before) changed(before, true, true, changes);
+      if (full !== before) changed(before, false, true, changes);
     },
     selection: () => ({ from: toCode(field.selectionStart), to: toCode(field.selectionEnd) }),
     setText: (text) => {
@@ -546,7 +546,7 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
         field.setRangeText(text, from, to, "end");
         full = field.value;
       }
-      changed(before, true, true);
+      changed(before, false, true);
       return true;
     },
     focus: (at) => {

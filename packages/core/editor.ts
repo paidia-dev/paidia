@@ -660,11 +660,17 @@ export interface EditorAdapter {
     undo(): void;
     redo(): void;
   };
-  /** Applies changes as the reader's own typing: an undo entry, `onLocalChange`. */
+  /**
+   * Applies changes that the page makes for the reader: `onLocalChange`, not `typed`, and a step of their
+   * own to undo.
+   */
   applyLocal(changes: readonly TextChange[]): void;
   /** The selection in the code, as offsets into it (clamped to the code). */
   selection(): { from: number; to: number };
-  /** Replaces the code as a local change (Reset): one undo entry, `onLocalChange`. */
+  /**
+   * Replaces the code as a local change (Reset): `onLocalChange`, not `typed`. With an undo history
+   * it is one step of it.
+   */
   setText(text: string): void;
   /**
    * Replaces the prefix in place (D92): one transaction outside the undo history, so the
@@ -674,8 +680,8 @@ export interface EditorAdapter {
   /** The reader's code, without the prefix. */
   text(): string;
   /**
-   * Inserts text as the reader's own typing (one undo entry, `onLocalChange`),
-   * at the end of the code or at the cursor; false in a read-only editor.
+   * Inserts text at the end of the code or in place of the selection, as `applyLocal` does; false in a
+   * read-only editor.
    */
   insert(text: string, at: "end" | "cursor"): boolean;
   /** Takes focus, the cursor moved to the start or end of the code if asked. */
@@ -837,6 +843,15 @@ export function syntaxExtension({
     wordChars ? EditorState.languageData.of(() => [{ wordChars }]) : [],
   ];
 }
+
+/**
+ * An edit that the page makes for the reader: no typing, which would open the completion, and a step of
+ * its own to undo, not one with what was typed just before it (D171, D213).
+ */
+const PAGE_EDIT = {
+  userEvent: "input",
+  annotations: /* @__PURE__ */ isolateHistory.of("full"),
+} as const;
 
 export function createEditor(options: EditorOptions): Editor {
   const root = options.host.shadowRoot ?? options.host.attachShadow({ mode: "open" });
@@ -1185,10 +1200,7 @@ export function createEditor(options: EditorOptions): Editor {
     applyLocal: (changes) => {
       const made = inDocument(changes);
       if (made.length === 0) return;
-      view.dispatch({
-        changes: made,
-        userEvent: "input.type",
-      });
+      view.dispatch({ changes: made, ...PAGE_EDIT });
     },
     selection: () => {
       const { from, to } = view.state.selection.main;
@@ -1198,13 +1210,7 @@ export function createEditor(options: EditorOptions): Editor {
     },
     setText: (text) => {
       const changes = inDocument(diffText(code(view.state), text));
-      if (changes.length > 0)
-        view.dispatch({
-          changes,
-          // A step of its own, not one with what was typed just before it (D171).
-          annotations: isolateHistory.of("full"),
-          userEvent: "input",
-        });
+      if (changes.length > 0) view.dispatch({ changes, ...PAGE_EDIT });
     },
     readersCode: (state) => readersCode(state),
     text: () => code(view.state),
@@ -1219,7 +1225,7 @@ export function createEditor(options: EditorOptions): Editor {
               selection: EditorSelection.cursor(end + text.length),
             }
           : state.replaceSelection(text);
-      view.dispatch(spec, { userEvent: "input.type", scrollIntoView: true });
+      view.dispatch(spec, { ...PAGE_EDIT, scrollIntoView: true });
       return true;
     },
     focus: (at) => {

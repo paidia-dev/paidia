@@ -189,7 +189,7 @@ reader to turn to the editor (D178), and waits for it; so a page that lists the 
 An element that is never shown still answers from its language server
 (`snapshot.diagnostics` of the model `await el.ready` gives, `hover(position)` and
 `inlayHints()` of its `lsp` feature, the `playground-diagnostics` event); the model's
-`insertText(text)` and `el.focus({ at: "end" })` type and focus as the reader would, waiting for
+`insertText(text)` puts text into the editor, a step of its own to undo, and `el.focus({ at: "end" })` focuses it, waiting for
 the editor (`state.editorReady`); `--pg-tooltip-bg`, `-fg`, `-border`,
 `-font` and `-radius` style its tooltips (D66).
 

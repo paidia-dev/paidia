@@ -100,6 +100,37 @@ test("session: a reader's page reaches the session's hover through the harness, 
   expect(JSON.stringify(hover)).toContain("echo: 6 characters");
 });
 
+test("text that the page inserts opens no completion and is a step of its own to undo (D213)", async ({
+  page,
+}) => {
+  await requestsPage(page);
+  const e = page.locator("#e");
+  const value = () => e.evaluate((el) => (el as HTMLElement & { value: string }).value);
+  const list = e.locator(".cm-tooltip-autocomplete");
+  await e.locator(".cm-content").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await expect(e.locator("button[part~=format]")).toBeHidden();
+  await page.keyboard.press("Enter");
+  // The server is there once a list opens.
+  await expect(async () => {
+    await page.keyboard.type(" e");
+    await expect(list).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await page.keyboard.press("Escape");
+  await expect(list).toHaveCount(0);
+  const typed = await value();
+  await e.evaluate((el) =>
+    (
+      el as unknown as { playground: { insertText(text: string, at: object): Promise<boolean> } }
+    ).playground.insertText(" ec", { at: "cursor" }),
+  );
+  await expect.poll(value).toBe(`${typed} ec`);
+  await page.waitForTimeout(400); // the time a list needs
+  await expect(list).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(value).toBe(typed);
+});
+
 /** A page with the toolbars that name the language server's requests (D94), for a server that offers them and one that does not. */
 async function requestsPage(page: Page, attributes = ""): Promise<void> {
   await servePage(
@@ -188,9 +219,16 @@ test("the server's format, highlights, folding, references, rename and code acti
   await expect(signature).toHaveText("2/2call(one, two)With two.");
   await page.keyboard.press("Escape");
 
-  // Format, by its control: the trailing spaces go. The control is the reader's press, a server's edit, not typing.
+  // Format, by its control: the trailing spaces go. The control is the reader's press, a server's edit, not
+  // typing: it opens nothing, and one undo takes it back alone (D213).
+  await page.keyboard.type("b)");
+  const typed = await value();
   await r.locator("button[part~='format']").click();
   await expect.poll(value).toMatch(/^let bar = 1\n/);
+  await expect(r.locator(".cm-tooltip")).toHaveCount(0);
+  await r.locator(".cm-content").focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(value).toBe(typed);
 
   // Read-only: the controls refuse.
   await r.evaluate((el) => el.setAttribute("readonly", ""));
