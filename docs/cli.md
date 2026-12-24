@@ -131,7 +131,8 @@ page's policy `frame-src 'self'`. A switch's flag also writes the frames made fo
 ## paidia headers
 
 ```sh
-paidia headers <dir> --base <base> --for <host> [options]
+paidia headers <dir> --base <base> --host <host> [options]
+paidia headers <dir> --base <base> --json [options]
 paidia headers --cdn <url>… [--importmap <url>] [--trusted-types] [options]
 paidia headers --importmap <url> [--trusted-types] [options]
 paidia headers --trusted-types [options]
@@ -140,10 +141,13 @@ paidia headers --trusted-types [options]
 Prints the headers a playgrounds directory needs, or what a page adds to its policy.
 
 With a directory: the header file for the directory served under `<base>` (D68), from its
-`headers.json`, on the standard output.
+`headers.json`, on the standard output. The file begins with a comment: the policy that a page with a
+playground needs, which the site's own headers send (docs/hosts.md). Every other form is about a
+page's own policy, and takes no directory.
 
 With --cdn: what a page that loads the elements and languages from a CDN adds to its policy
-(D88): `script-src` and `connect-src` for the CDN's prefixes, and what the flags below add.
+(D88): `script-src` and `connect-src` for the CDN's prefixes, `img-src` for the images a program
+draws, and what the flags below add.
 Never `'unsafe-eval'`.
 
 With --importmap: the import map of a page that loads the elements from a CDN (D151), `<url>`
@@ -158,7 +162,8 @@ scripts that use a sink add their policies by hand; an inline frame cannot run u
 | Option | Does |
 |---|---|
 | `--base <base>` | With a directory: the URL path the site serves it under. |
-| `--for cloudflare\|netlify\|nginx\|caddy\|json` | With a directory: the host's syntax; `json` is the path, name and value of each header, for a server framework's own settings. |
+| `--host cloudflare\|netlify\|nginx\|caddy\|apache` | With a directory: the host whose file it is. |
+| `--json` | With a directory: the path, name and value of each header as JSON, for a server framework's own settings. |
 | `--frame-ancestors <sources>` | Who may embed a frame, as `frame-ancestors` sources (default `'self'`). A directory with the framed embed's page (`embed/`) adds the page's ancestors to every frame document: `*`, which overrides this list, unless --embed-ancestors is given. |
 | `--x-frame-options keep\|detach` | `keep` (default) leaves the site's own `X-Frame-Options` on the frames and the embed page; `detach` removes it there, so `frame-ancestors` decides. |
 | `--embed-ancestors <sources>` | Who may frame the framed embed's page, `embed/` (`site --embed-page`, D101), as `frame-ancestors` sources (default `*`); every frame document of the directory allows them too. |
@@ -212,15 +217,17 @@ paidia serve <dir> [options]
 
 Serves a playgrounds directory with its headers.
 
-For a look at the directory on your machine. To try engines beside a site, `paidia-remote --site
-<dir>` of @paidia/remote serves both (docs/remote.md).
+The directory is one that `paidia site` or Nix built. It is served to this machine alone, unless
+--listen names another address. To try engines beside a site, `paidia-remote --site <dir>` of
+@paidia/remote serves both (docs/remote.md).
 
 | Option | Does |
 |---|---|
 | `--base <base>` | The URL path the directory is served under (default `/`). |
-| `--port <n>` | The port (default 8080). |
+| `--port <n>` | The port on this machine (default 8080; 0 is any free one). |
+| `--listen <host:port>` | The address to listen on, in place of `127.0.0.1` and --port: `0.0.0.0:8080` is every network the machine is on. |
 | `--html-handling none\|cloudflare` | `cloudflare` serves `<name>.html` at `<name>` as Cloudflare does (default `none`). |
-| `--precompressed` | Serve a `<file>.br` beside a file to a client that takes brotli. |
+| `--precompressed` | Serve the `<file>.br` or `<file>.gz` beside a file to a client that takes it (`paidia site --precompress`). |
 
 ## paidia site
 
@@ -239,7 +246,7 @@ records it in `index.json` and writes `element/sandbox.js`, which a page loads i
 | Option | Does |
 |---|---|
 | `--base <base>` | Where the site serves the directory: also writes `headers/` for that base. |
-| `--precompress` | Write `<file>.br` beside each file a host would compress, and headers that serve them from nginx and Caddy. |
+| `--precompress` | Write `<file>.br` and `<file>.gz` beside each file a host would compress, and headers that serve them from nginx and Caddy. |
 | `--messages <dir>` | A directory of the site's own texts, `<tag>.json` for each language, a few words or a whole catalogue (D204): they lie over the shipped catalogues, which the directory holds anyway. |
 | `--titles <dir>` | A directory of the site's own titles for what the packages declare, `<package>/<tag>.json` in the shape of a package's `l10n` files (D205): they lie over the package's translations and its manifest. |
 | `--embed-page` | Also write the framed embed's page, `embed/`, for `embedFrame()` (D101); only at the default sandbox. |
@@ -294,7 +301,7 @@ reading the header file, and also fails on a document that is not the directory'
 | Option | Does |
 |---|---|
 | `--base <base>` | The URL path the site serves the directory under. |
-| `--host cloudflare\|netlify\|nginx\|caddy\|none` | The host (default `cloudflare`); `none` sends no headers, so each page carries its policy in a meta element (D75). |
+| `--host cloudflare\|netlify\|nginx\|caddy\|apache\|none` | The host (default `cloudflare`); `none` sends no headers, so each page carries its policy in a meta element (D75). |
 | `--online <origin>` | Ask the live site at &lt;origin> (`https://example.org`) for `index.json`, each frame document, the framed embed's page and each page with a playground: the same checks read the headers it answers, and `index.json` and the framework's documents must be the directory's, byte for byte. Only `GET` requests with no cookie, to that origin alone, for 10 minutes at most. |
 | `--frame-ancestors <sources>` | Who may embed a frame, as `frame-ancestors` sources (default `'self'`). A directory with the framed embed's page (`embed/`) adds the page's ancestors to every frame document: `*`, which overrides this list, unless --embed-ancestors is given. |
 | `--x-frame-options keep\|detach` | `keep` (default) leaves the site's own `X-Frame-Options` on the frames and the embed page; `detach` removes it there, so `frame-ancestors` decides. |

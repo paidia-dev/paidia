@@ -3467,13 +3467,12 @@ name ./headers DataOptions.frames	frames: Record<string, {}>;
 name ./headers DataOptions.frames.header	header: string;
 name ./headers DataOptions.frames.headers	headers?: Readonly<Record<string, string>>;
 name ./headers DataOptions.precompressed	precompressed?: boolean;
-name ./headers FORMATS	const FORMATS: readonly [ ...("cloudflare" | "netlify" | "nginx" | "caddy")[], "json" ]
-name ./headers HOSTS	const HOSTS: readonly [ "cloudflare", "netlify", "nginx", "caddy", "none" ]
+name ./headers HOSTS	const HOSTS: readonly [ "cloudflare", "netlify", "nginx", "caddy", "apache", "none" ]
 name ./headers HeadersData	interface HeadersData { }
 name ./headers HeadersData.headers	headers: 1;
 name ./headers HeadersData.page	page: Record<string, string[]>;
 name ./headers HeadersData.rules	rules: Rule[];
-name ./headers Host	type Host = "caddy" | "cloudflare" | "netlify" | "nginx" | "none";
+name ./headers Host	type Host = "apache" | "caddy" | "cloudflare" | "netlify" | "nginx" | "none";
 name ./headers PageOptions	interface PageOptions { }
 name ./headers PageOptions.connectSrc	connectSrc?: string[];
 name ./headers RenderOptions	interface RenderOptions { }
@@ -3489,16 +3488,20 @@ name ./headers Rule.frame	frame?: boolean;
 name ./headers Rule.pattern	pattern: string;
 name ./headers Rule.precompressed	precompressed?: boolean;
 name ./headers Rule.set	set: Record<string, string>;
+name ./headers SERVER_FILES	const SERVER_FILES: Readonly<Partial<Record<Host, string>>>
 name ./headers TRUSTED_TYPES_POLICIES	const TRUSTED_TYPES_POLICIES: readonly [ "paidia", "paidia-loader" ]
 name ./headers cdnAdditions	function cdnAdditions(options: CdnOptions): Record<string, string[]>;
+name ./headers headerFiles	const headerFiles: () => [ file: string, host: Host ][]
 name ./headers headersAt	function headersAt(path: string, rules: readonly Rule[], site?: Record<string, string>): Record<string, string>;
 name ./headers headersData	function headersData(options: DataOptions): HeadersData;
 name ./headers mergeCsp	function mergeCsp(policy: string, additions: Record<string, string[]>): string;
 name ./headers normaliseBase	function normaliseBase(base: string): string;
 name ./headers pageAdditions	function pageAdditions(options?: PageOptions): Record<string, string[]>;
+name ./headers pagePolicy	function pagePolicy(page?: Record<string, string[]>): string;
 name ./headers patternMatches	function patternMatches(pattern: string, path: string): boolean;
-name ./headers renderFor	function renderFor(host: Host, list: Rule[]): string;
+name ./headers renderFor	function renderFor(host: Host, data: HeadersData, options: RenderOptions): string;
 name ./headers rulesFor	function rulesFor(data: HeadersData, options: RenderOptions): Rule[];
+name ./headers toApache	function toApache(list: Rule[]): string;
 name ./headers toCaddy	function toCaddy(list: Rule[]): string;
 name ./headers toHeadersFile	function toHeadersFile(list: Rule[]): string;
 name ./headers toJson	function toJson(list: Rule[]): string;

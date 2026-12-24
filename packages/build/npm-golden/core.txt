@@ -333,8 +333,10 @@ dist/build/blobs.js
 dist/build/cli-table.js
 dist/build/cli.js
 dist/build/copy-site.js
+dist/build/count.js
 dist/build/engines.js
 dist/build/fence-blocks.js
+dist/build/fixed-names.js
 dist/build/grammar-compile.js
 dist/build/header-readings.js
 dist/build/index.js
