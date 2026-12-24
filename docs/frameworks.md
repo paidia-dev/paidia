@@ -267,9 +267,43 @@ React):
 
 ## Astro and the Markdown plugins
 
-1. In Astro, add `paidia({ dir, base: "/paidia/" })` from `@paidia/astro`, with
-   `dir` the built playgrounds directory. Fences such as ` ```my-language playground ` become
-   playgrounds, with Sätteri (Astro 7's default) or the unified processor. In a Solid island
+In Astro, install `@paidia/astro`, `@paidia/core` and, for `.mdx` pages, `@astrojs/mdx`, and add the
+integration. This is a whole configuration, with a [policy](hosts.md#the-pages-policy):
+
+```ts
+// astro.config.ts
+import mdx from "@astrojs/mdx";
+import paidia from "@paidia/astro";
+import { defineConfig } from "astro/config";
+
+export default defineConfig({
+  integrations: [mdx(), paidia({ dir: "playgrounds", base: "/paidia/" })],
+  security: { csp: true },
+});
+```
+
+`dir` is the built playgrounds directory ([building.md](building.md)), and `base` where your site serves
+it. Leave out `mdx()` if you have no `.mdx` pages. Then a page, `src/pages/index.md` or
+`src/pages/index.mdx`:
+
+````md
+# Doubling
+
+```python playground
+print(21 * 2)
+```
+````
+
+`astro build` copies the directory into your site, writes its headers and checks the result.
+
+**Only a build does some of this.** `astro dev` shows every playground and runs it, but computes nothing in
+advance: outputs (`precompute`), answers to notes, proof states and the run of every playground come with
+`astro build`, and so does the check. `astro preview` shows the built site. Both send the playgrounds' files with
+the headers that your host will send (a preview with Vite 6.1 or later); the site's own pages get none of your
+host's headers in either.
+
+1. Fences such as ` ```my-language playground ` become playgrounds in `.md` and in `.mdx` pages, with
+   Sätteri (Astro 7's default) or the unified processor. In a Solid island
    (Solid 2: `solid-js`, `@solidjs/web` and `@astrojs/solid-js` 8), `<Playground>` of `@paidia/solid`:
    `<Playground client:visible language="my-language" value="…" />`, with the code as `value` (or
    a `<pre><code>` child). Its `base` prop sets where the playgrounds are (default `/paidia/`).
@@ -279,8 +313,9 @@ React):
    Other Markdown pipelines have a plugin each: `@paidia/core/remark`, `/rehype`,
    `/markdown-it`, and `/vite` serves and copies the built directory; `@paidia/core/static`
    renders a playground as HTML on any server. The fence notation (marked lines and words, ids,
-   titles) is in [fences.md](fences.md). A plugin writes the element's script before a page's
-   first playground; give it `script: false` (to the integration, or to a plugin) when the page's
+   titles) is in [fences.md](fences.md), and so is what the build says of a
+   [mistake](fences.md#mistakes) in a fence. A plugin and `<Playground>` write the element's script
+   before a page's first playground; give the integration, or the plugin, `script: false` when the page's
    own bundle imports `@paidia/core/element/define`, since beside the tag that copy fails with
    `two-copies`. A wrapper beside the tag works: it uses the tag's elements
    ([sites.md](sites.md)).
@@ -299,21 +334,26 @@ React):
 4. With `notes: true` in the integration's options, a fence's flag `notes` is read and its
    notes (a hover, completions, hidden lines, files beside the code) are answered by the package's
    workers when the site builds ([fences.md](fences.md#notes)).
-
-4. Every playground of the built pages is run once when the site builds, as a reader's Run would, and one
+5. Every playground of the built pages is run once when the site builds, as a reader's Run would, and one
    that ends with an error fails the build, with its page and its line. A fence that is meant to fail
    says `fails`, one that is not to be run `untested`, and a fence `expected` holds the text a run must
    show ([fences.md](fences.md#words-for-the-build)). `<Playground>` has a prop for each. `runs: false` in the integration's options turns the step off.
 
-Any other site runs `paidia pages <site> <playgrounds>` after its generator, which does what 2, 3 and 4
+Any other site runs `paidia pages <site> <playgrounds>` after its generator, which does what 2 to 5
 say ([building.md](building.md#a-built-sites-pages)).
 
-A site that uses Astro's `security.csp` and has an inline script Astro does not hash, such as the
-hydration script of `@astrojs/solid-js`, names its text (or its `sha256-` hash) in the
-integration's `inlineScripts`, and its hash joins the policy. The integration also writes the
-headers for the site's URL base and checks the built site (`verify`, an error by default). `host: "none"` is for a host that sends no
-headers, such as GitHub Pages: it writes no header file and verifies the pages' and frames'
-`<meta>` policies instead ([hosts.md](hosts.md#hosts-without-headers-github-pages)).
+**The policy.** With Astro's `security.csp` on, the integration adds the sources that playgrounds need
+(`frame-src 'self'`, and to a list of your own `connect-src 'self'`, `img-src blob:` and `script-src 'self'`), and
+the build's log says which. A site whose policy is written elsewhere adds them itself
+([hosts.md](hosts.md#the-pages-policy)). An inline script that Astro does not hash, such as the hydration script
+of `@astrojs/solid-js`, goes into the integration's `inlineScripts`, as its text or its `sha256-` hash, and its hash
+joins the policy.
+
+**The host.** `host` names the one that serves the site (default `cloudflare`): the integration writes
+its header rules for the site's URL base and checks the built site (`verify`, an error by default; a page with no
+policy at all is a warning). `host: "none"` is for a host that sends no headers, such as GitHub Pages: it writes no
+header file, moves each page's `<meta>` policy to the start of the head, and verifies that and the frames' own
+([hosts.md](hosts.md#hosts-without-headers-github-pages)).
 
 ### The Astro component
 

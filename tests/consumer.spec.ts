@@ -84,6 +84,17 @@ test("a Markdown fence becomes a playground that runs", { tag: "@cross-browser" 
   expect(found, found.join("\n")).toEqual([]);
 });
 
+test("a fence in an MDX page is the same playground, and runs", { tag: "@cross-browser" }, async ({
+  page,
+}) => {
+  const found = violations(page);
+  await openPage(page, `${SITE}/mdx/`);
+  await expect(page.getByText("The value 2 is computed")).toBeVisible();
+  await page.locator("#mdx .pg-run").click();
+  await expect(page.locator("#mdx .pg-output")).toContainText('echo "{braces} <tags>"');
+  expect(found, found.join("\n")).toEqual([]);
+});
+
 test("a precompute fence shows outputs computed when the site was built", {
   tag: "@cross-browser",
 }, async ({ page }) => {

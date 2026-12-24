@@ -61,6 +61,7 @@ export const ELSEWHERE: Readonly<Record<string, string>> = {
   "embed/page.js": "the same, its script",
   "cdn/embed-frame.js": "the framed embed's client among the CDN's files (D101)",
   "cdn/embed-page.js": "the framed embed's page script among them (D101)",
+  "src/pages/index.md": "a page of a reader's Astro site (docs/frameworks.md)",
   "headers/nginx.conf": "a built directory's headers for nginx (packages/build/site.ts)",
   "fixed-names.txt": "a built directory's files whose name stays (packages/build/fixed-names.ts)",
   "files.json": "a built directory's files with their hashes (packages/build/built-files.ts)",

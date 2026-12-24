@@ -5,6 +5,7 @@
   "type": "module",
   "description": "A site that installs the npm packages @paidia/core, @paidia/astro and @paidia/solid from the store, as a consuming project would (docs/plan.md D35, D148)",
   "dependencies": {
+    "@astrojs/mdx": "8.2.1",
     "@astrojs/solid-js": "8.0.1",
     "@paidia/astro": "file:.paidia-astro",
     "@paidia/core": "file:.paidia-core",

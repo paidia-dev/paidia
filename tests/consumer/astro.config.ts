@@ -1,3 +1,4 @@
+import mdx from "@astrojs/mdx";
 import solid from "@astrojs/solid-js";
 import { generateHydrationScript } from "@solidjs/web";
 import { defineConfig } from "astro/config";
@@ -14,6 +15,7 @@ if (hydration === undefined) throw new Error("@solidjs/web wrote no hydration sc
 export default defineConfig({
   integrations: [
     solid(),
+    mdx(),
     paidia({
       dir,
       base: "/paidia/",
@@ -21,22 +23,11 @@ export default defineConfig({
       tabGroups: { label: "Version", sync: "version" },
     }),
   ],
-  // A strict policy, as a meta element with hashes for Astro's own inline
-  // scripts, plus what a page with playgrounds needs (packages/headers'
-  // pageAdditions): the frames, the packages' files, and blob: images.
+  // A strict policy, as a meta element with hashes for Astro's own inline scripts. The integration
+  // adds what a page with playgrounds needs: the frames, the packages' files, and blob: images.
   security: {
     csp: {
-      directives: [
-        "default-src 'none'",
-        "connect-src 'self'",
-        "frame-src 'self'",
-        "img-src 'self' blob:",
-        "base-uri 'none'",
-        "form-action 'none'",
-      ],
-      // Solid's hydration bootstrap is hashed by the playgrounds integration (`inlineScripts`).
-      scriptDirective: { resources: ["'self'"] },
-      styleDirective: { resources: ["'self'"] },
+      directives: ["default-src 'none'", "img-src 'self'", "base-uri 'none'", "form-action 'none'"],
     },
   },
 });

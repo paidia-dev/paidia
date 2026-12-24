@@ -15,6 +15,10 @@
 #                           style attribute and no inline script on the Markdown
 #                           page, the playgrounds directory at /paidia/,
 #                           its header rules in _headers
+#   checks.consumer-start   the configuration and the page of docs/frameworks.md ("Astro and the
+#                           Markdown plugins"), built as they stand, as `.md` and as `.mdx`, and for
+#                           a host with no headers; then that `mistakes: "error"` fails a site whose
+#                           collection Astro rendered before (D214)
 #   checks.consumer-playgrounds-site
 #                           `lib.checkSite` on the output (D68)
 #
@@ -154,6 +158,50 @@
         site = config.packages.consumer-site;
         base = "/paidia/";
       };
+
+      checks.consumer-start =
+        pkgs.runCommand "check-consumer-start" { nativeBuildInputs = [ config.nodejs ]; }
+          ''
+            cp ${lockFiles}/package.json .
+            mkdir -p node_modules src/pages
+            ln -s ${nodeModules}/node_modules/* node_modules/
+            ln -s ${playgrounds} playgrounds
+            export HOME=$TMPDIR ASTRO_TELEMETRY_DISABLED=1
+            # Each block from its first line to its end; only the language is another, the echo fixture's.
+            docs=${../../docs/frameworks.md}
+            sed -n '/^\/\/ astro\.config\.ts$/,/^```$/p' $docs | sed '$d' > astro.config.ts
+            sed -n '/^# Doubling$/,/^````$/p' $docs | sed '$d; s/^```python/```echo/' > src/pages/index.md
+            cp src/pages/index.md src/pages/other.mdx
+            astro() { node node_modules/astro/bin/astro.mjs build 2>&1 | tee log; }
+            build() {
+              astro
+              grep -q "added to security.csp, for the playgrounds: frame-src 'self'" log
+              grep -q '<paidia-playground' dist/index.html
+              grep -q '<paidia-playground' dist/other/index.html
+            }
+            build
+            [ -f dist/_headers ]
+            rm -r dist
+            sed -i 's|base: "/paidia/"|&, host: "none"|' astro.config.ts
+            build
+            [ ! -e dist/_headers ]
+            # Astro keeps a collection's rendered entries from one build to the next.
+            mkdir src/content
+            printf '```echo playground reodonly\necho 1\n```\n' > src/content/a.md
+            cat > src/content.config.ts <<'END'
+            import { defineCollection } from "astro:content";
+            import { glob } from "astro/loaders";
+            export const collections = {
+              notes: defineCollection({ loader: glob({ pattern: "*.md", base: "src/content" }) }),
+            };
+            END
+            build
+            grep -q 'a.md: "reodonly" is no word' log
+            sed -i 's|host: "none"|&, mistakes: "error"|' astro.config.ts
+            if astro; then echo "a mistake in a rendered entry passed" >&2; exit 1; fi
+            grep -q 'a.md: "reodonly" is no word' log
+            touch $out
+          '';
 
       checks.consumer = pkgs.runCommand "check-consumer" { } ''
         site=${config.packages.consumer-site}
