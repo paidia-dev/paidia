@@ -816,6 +816,12 @@ function caddyValue(rule: Rule, name: string, value: string): string {
 }
 
 /**
+ * Whether nginx and Apache send a header with an error answer too. How long a browser keeps an answer is
+ * said of a file that is there: a 404 kept for a year outlives the deploy that brings the file (D68).
+ */
+const onErrors = (name: string): boolean => name !== "Cache-Control";
+
+/**
  * nginx `location` blocks. nginx drops every inherited `add_header` in a
  * location that sets one, so these blocks detach the site's headers by
  * construction: repeat in them any other header the site needs everywhere.
@@ -831,7 +837,8 @@ export function toNginx(list: Rule[]): string {
         ? `location ^~ ${nginxPrefix(rule.pattern.slice(0, -1))}`
         : `location = ${nginxPrefix(rule.pattern)}`;
       const lines = Object.entries(rule.set).map(
-        ([name, value]) => `    add_header ${name} ${nginxValue(rule, name, value)} always;`,
+        ([name, value]) =>
+          `    add_header ${name} ${nginxValue(rule, name, value)}${onErrors(name) ? " always" : ""};`,
       );
       if (rule.precompressed)
         lines.push("    gzip_static on;", "    gzip_proxied any;", "    gzip_vary on;");
@@ -935,8 +942,8 @@ function apachePath(pattern: string): string {
  * Apache: an `<If>` block per rule, for the directory's `.htaccess` or the site's configuration, with
  * mod_headers (and `AllowOverride FileInfo` for the `.htaccess`). Apache applies `<If>` after every
  * other section, so these win over a site's own `Header`. It keeps two lists of headers and sends both,
- * so a name is taken out of the plain one and set in the `always` one, which error answers carry
- * too: one value is sent, whichever list the site used. The rules set headers alone: what keeps a site's
+ * so a name is taken out of one and set in the other: one value is sent, whichever list the site used.
+ * Error answers carry the `always` list alone. The rules set headers alone: what keeps a site's
  * handlers away from the directory is `APACHE_FILES`, which `renderFor` writes.
  */
 export function toApache(list: Rule[]): string {
@@ -946,8 +953,8 @@ export function toApache(list: Rule[]): string {
       const lines = [
         ...removed.flatMap((name) => [`Header unset ${name}`, `Header always unset ${name}`]),
         ...Object.entries(rule.set).flatMap(([name, value]) => [
-          `Header unset ${name}`,
-          `Header always set ${name} ${apacheValue(rule, name, value)}`,
+          `Header ${onErrors(name) ? "" : "always "}unset ${name}`,
+          `Header ${onErrors(name) ? "always " : ""}set ${name} ${apacheValue(rule, name, value)}`,
         ]),
       ];
       return `<If "${apachePath(rule.pattern)}">\n${lines.map((line) => `    ${line}\n`).join("")}</If>`;

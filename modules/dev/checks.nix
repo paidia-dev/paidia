@@ -488,6 +488,14 @@ in
                   grep -qi '^X-Content-Type-Options: nosniff' sent ||
                   { echo "port $port does not send the directory's file with its rule's headers" >&2; fail=1; }
               done
+              # A file that is missing, as for a moment in a deploy: no browser is told to keep the answer.
+              for port in 8083 8084 8086; do
+                for path in /paidia/blobs/gone /paidia/chunks/gone.js; do
+                  curl -s -I "http://127.0.0.1:$port$path" | tr -d '\r' > gone
+                  grep -q '^HTTP/[0-9.]* 404' gone && ! grep -i '^Cache-Control:.*\(immutable\|max-age=[1-9]\)' gone ||
+                    { echo "port $port tells a browser to keep that $path is missing" >&2; fail=1; }
+                done
+              done
               kill $nginx $caddy $httpd
               for port in 8081 8082 8085; do
                 while IFS= read -r line; do
