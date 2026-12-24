@@ -417,9 +417,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   #update(option: Option, value: unknown): void {
     const model = this.#model;
     if (!model) return;
-    // The cells it builds on are the model's own member (D92), not an option of `update()`.
-    if (option === "dependsOn") model.dependsOn = (value ?? []) as readonly string[];
-    else if (option === "notes")
+    if (option === "notes")
       model.update({
         notes: value as readonly Note[] | undefined,
         ...this.#noteParts(this.#value("notes")),
@@ -1133,7 +1131,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   #setPart(name: "setup" | "prelude" | "tests", value: unknown): void {
     const text = textOf(value);
     this.#parts = { ...this.#parts, [name]: text };
-    if (this.#model) this.#model[name] = text;
+    this.#model?.update({ [name]: text });
   }
 
   get examples(): readonly { id: string; label: string; code: string }[] {

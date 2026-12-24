@@ -320,7 +320,8 @@ test("a prelude that comes after the editor is fixed, not folded; it changes and
   await expect(el.locator(".cm-content")).toBeVisible();
   const model = (prelude: string | undefined) =>
     el.evaluate((e, text) => {
-      (e as unknown as { playground: { prelude: string | undefined } }).playground.prelude = text;
+      type Pg = { playground: { update(changes: { prelude: string | undefined }): void } };
+      (e as unknown as Pg).playground.update({ prelude: text });
     }, prelude);
   const numbers = () =>
     el.locator(".cm-lineNumbers .cm-gutterElement:not([style*='height: 0'])").allTextContents();

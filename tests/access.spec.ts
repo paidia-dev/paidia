@@ -144,13 +144,14 @@ test("F8 goes through the problems, Ctrl/⌘+I reads one, Ctrl/⌘+Shift+M lists
   const keys = page.locator("#keys");
   const content = keys.locator(".cm-content");
   type Pg = {
-    prelude: string | undefined;
+    update(changes: { prelude: string }): void;
     snapshot: { diagnostics: readonly unknown[] };
     applyChanges(changes: { from: number; to: number; insert: string }[], as: object): void;
   };
   // Hidden code with a problem and a line of its own that the search would find: no key reaches either.
   await keys.evaluate(async (el) => {
-    (await (el as unknown as { ready: Promise<Pg> }).ready).prelude = "echo two\n!hidden";
+    const pg = await (el as unknown as { ready: Promise<Pg> }).ready;
+    pg.update({ prelude: "echo two\n!hidden" });
   });
   await expect(keys.locator(".pg-prelude-toggle")).toBeVisible();
   await content.click();

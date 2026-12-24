@@ -653,7 +653,7 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
     doc: code,
     ...(prefix ? { prefix } : {}),
     // A cell that builds on others gets a toggle line later: keep its place (D106).
-    reserve: me.document.declared.length > 0,
+    reserve: me.model.dependsOn.length > 0,
     // The parts the page fixes beside the code (D197).
     ...(options.shown?.length ? { fixed: fixedFor(me) } : {}),
     highlighter,

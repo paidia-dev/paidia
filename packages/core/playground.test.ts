@@ -783,7 +783,7 @@ describe("the model: stale, live and the table of what runs when", () => {
   it("counts a changed hidden part as a change", async () => {
     const { pg } = rig({ prelude: "p" });
     await pg.run("run");
-    pg.prelude = "q";
+    pg.update({ prelude: "q" });
     expect(pg.state.stale).toEqual(["run"]);
   });
 
@@ -1310,7 +1310,7 @@ describe("the model: what an exercise's tests came to (D193)", () => {
     await pg.run("check");
     expect(passed()).toBe(true);
     // Other tests: what answered the old ones says nothing of them.
-    pg.tests = "x is 2";
+    pg.update({ tests: "x is 2" });
     expect(pg.snapshot.checks).toBeUndefined();
     expect(pg.state.stale).toEqual(expect.arrayContaining(["check", "style"]));
   });
@@ -2266,10 +2266,10 @@ describe("the model: an editor of the site's own that shows no prelude (D213)", 
     const { pg } = rig({ setup: "s" });
     await typist(pg);
     expect(warn).not.toHaveBeenCalled();
-    pg.prelude = "p";
+    pg.update({ prelude: "p" });
     await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
     expect(warn.mock.calls[0]?.[0]).toContain("does not show it");
-    pg.prelude = "q";
+    pg.update({ prelude: "q" });
     await new Promise((resolve) => setTimeout(resolve, 400));
     pg.detach();
     await typist(pg);
@@ -2719,7 +2719,7 @@ describe("the model: cells that build on earlier cells (D92)", () => {
     expect(c.pg.state.stale).toEqual(["run"]);
     await c.pg.run("run");
     expect(c.pg.state.stale).toEqual([]);
-    b.pg.prelude = "p";
+    b.pg.update({ prelude: "p" });
     await settle();
     expect(c.pg.state.stale).toEqual(["run"]);
   });
@@ -2732,17 +2732,17 @@ describe("the model: cells that build on earlier cells (D92)", () => {
     await expect(a.pg.run("run")).rejects.toMatchObject({ code: "dependency-cycle" });
     await expect(b.pg.run("run")).rejects.toMatchObject({ code: "dependency-cycle" });
     expect(a.pg.snapshot.usesError?.code).toBe("dependency-cycle");
-    b.pg.dependsOn = [];
+    b.pg.update({ dependsOn: [] });
     await settle();
     expect(a.pg.snapshot.usesError).toBeUndefined();
     await expect(a.pg.run("run")).resolves.toBeDefined();
 
     const other = rig(cellOptions(cells, "o"), manifest({ id: "other", aliases: [] }));
     await other.pg.ready;
-    a.pg.dependsOn = ["o"];
+    a.pg.update({ dependsOn: ["o"] });
     await expect(a.pg.run("run")).rejects.toMatchObject({ code: "dependency-language" });
 
-    a.pg.dependsOn = ["late"];
+    a.pg.update({ dependsOn: ["late"] });
     await expect(a.pg.run("run")).rejects.toMatchObject({ code: "dependency-missing" });
     // The cell arrives later: the dependent hears of it.
     const late = rig(cellOptions(cells, "late", { code: "x\ny" }));
@@ -2867,7 +2867,7 @@ describe("the model: the remote's consent (D93)", () => {
     expect(pg.state.remote).toEqual({ name: "run", host: "run.example.org", status: "consent" });
 
     // An output that follows the code, and an item's button, send nothing after it.
-    pg.live = "all";
+    pg.update({ live: "all" });
     for (let i = 0; i < 10; i++) await settle();
     const pressed = await pg.act("run", "an-item", "an-action", undefined, { by: reader });
     expect(pressed.outputs).toEqual({});
@@ -2943,7 +2943,7 @@ describe("the model: the remote's consent (D93)", () => {
     expect(auto.engine.produced).toHaveLength(1);
     expect(auto.engine.sent.join()).toMatch(/"lib\(\)".*didOpen/);
     auto.pg.update({ files: [{ name: "lib.toy", text: "other()" }] });
-    auto.pg.live = "all";
+    auto.pg.update({ live: "all" });
     for (let i = 0; i < 10; i++) await settle();
     await auto.pg.run("run", { by: "site" });
     expect(auto.engine.sent.join()).not.toContain("other()");

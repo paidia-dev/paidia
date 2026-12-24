@@ -51,11 +51,12 @@ import { CELL, type Cell, cellsOf } from "../cells.ts";
 import type { TextChange } from "../changes.ts";
 import { codeRangeOf, firstLineOf, toCodeRange as toCode } from "../code-range.ts";
 import { lineFeeds } from "../dedent.ts";
-import type { EditorAdapter, EditorFactory, Keymap } from "../editor.ts";
+import type { EditorAdapter, EditorFactory } from "../editor.ts";
 import type { Model } from "../facade.ts";
 import { foreignTexts } from "../foreign-texts.ts";
 import type {} from "../features/input.ts";
 import type { Token } from "../highlight.ts";
+import { keep, same } from "../options.ts";
 import { onPreference, preferences } from "../preferences.ts";
 import type { Provenance } from "../storage.ts";
 import type { Selected } from "../store.ts";
@@ -64,7 +65,6 @@ import {
   type BeforeReset,
   DocumentState,
   documentLayout,
-  hidden,
   insertText,
   loadStored,
   loadText,
@@ -83,12 +83,13 @@ import {
   editorRung,
   focus,
   readOnly,
+  remakeEditor,
   rungChanged,
 } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
 import type { LoadableFeature } from "../features/table.ts";
 import type { Disposer, Feature, FeatureApis } from "./feature.ts";
-import { feature, featureOptions, HostsState, heard, installed, loadWanted, use } from "./hosts.ts";
+import { feature, HostsState, heard, installed, loadWanted, use } from "./hosts.ts";
 import {
   act,
   clearOutputs,
@@ -96,6 +97,7 @@ import {
   showing,
   isCurrent,
   isStale,
+  liveNow,
   OutputsState,
   produceDue,
   run,
@@ -108,7 +110,7 @@ import type { Parts } from "./parts.ts";
 import { activate, connectEngine, language, preload, SessionState, unnameAll } from "./session.ts";
 import { trackSince } from "./since.ts";
 import { chooseLanguage, speak } from "./speech.ts";
-import { publish, refresh, SnapshotState, startSnapshot, touched } from "./state.ts";
+import { refresh, SnapshotState, startSnapshot, touched } from "./state.ts";
 import { TokensState, tokens } from "./tokens.ts";
 import type {
   EditorRung,
@@ -138,11 +140,24 @@ function checkSession(value: unknown): void {
     );
 }
 
+/** The hidden texts of the program: an empty one is none. */
+const HIDDEN = ["setup", "prelude", "tests"] as const;
+
+/** What a playground that builds on no cell builds on: the same list at each read. */
+const NO_CELLS: readonly string[] = Object.freeze([]);
+
 /**
- * The playground's options as they are now (`FeatureHost.options()`), for the facade: a function,
- * not a member, so no script of the page reads them from the model.
+ * Options or changes as the model keeps them: the caller's own keys, read once (nothing on
+ * `Object.prototype` is an option), a copy of each list and of what it holds (the page's own may
+ * change afterwards, `../options.ts`), and each line break of a text as `\n` (D38).
  */
-export let optionsOf: (model: ModelCore) => Readonly<PlaygroundOptions>;
+function taken<T extends PlaygroundOptions | PlaygroundUpdate>(given: T): T {
+  const options = own(given);
+  keep(options as Record<string, unknown>);
+  withLineFeeds(options);
+  for (const text of HIDDEN) if (options[text] === "") options[text] = undefined;
+  return options;
+}
 
 /** What a class built on `ModelCore` installs from the start (`facade.ts`): its features' rows, and its snapshot's empty keys. */
 export interface Facade {
@@ -164,10 +179,8 @@ export class ModelCore extends EventTarget implements Model {
   constructor(given: PlaygroundOptions) {
     super();
     const facade = (new.target as { [FACADE]?: () => Facade })[FACADE]?.();
-    // Its own keys, read once, as they come in: nothing on `Object.prototype` is an option.
-    const options = withLineFeeds(own(given));
     // What the reader chose before stands over what the page says (D191).
-    Object.assign(options, preferences());
+    const options = Object.assign(taken(given), preferences());
     checkSession(options.session);
     // The kernel reads it again as it opens (D160): what is none throws here, not later.
     if (options.variant !== undefined) checkVariant(options.variant);
@@ -179,7 +192,7 @@ export class ModelCore extends EventTarget implements Model {
       disposed: false,
       session: new SessionState(),
       document: new DocumentState(options),
-      outputs: new OutputsState(options),
+      outputs: new OutputsState(),
       attach: new AttachState(),
       tokens: new TokensState(),
       state: new SnapshotState(),
@@ -218,10 +231,6 @@ export class ModelCore extends EventTarget implements Model {
     void loadWanted(me);
   }
 
-  static {
-    optionsOf = (model) => featureOptions(model.#m);
-  }
-
   /**
    * Changes what a page may change on a live playground (`PlaygroundUpdate`): where edits are
    * kept (a new `storageKey` loads that key's program at once), `share`, `start`, `label`,
@@ -232,34 +241,40 @@ export class ModelCore extends EventTarget implements Model {
    * again for `label` and `disable`.
    */
   update(given: PlaygroundUpdate): void {
-    // Its own keys, read once: nothing on `Object.prototype` is a change.
-    const changes = own(given);
+    const me = this.#m;
+    const changes = taken(given);
     checkSession(changes.session);
-    const options = this.#m.options as unknown as Record<string, unknown>;
-    const editorOnes = ["label", "disable", "shown"];
-    let rebuild = false;
+    const options = me.options as unknown as Record<string, unknown>;
+    const changed = new Set<string>();
     for (const [key, value] of Object.entries(changes)) {
+      if (same(key as keyof PlaygroundUpdate, options[key], value)) continue;
       if (value === undefined) delete options[key];
       else options[key] = value;
-      if (editorOnes.includes(key)) rebuild = true;
+      changed.add(key);
     }
-    // The text after the code is drawn in the editor only while it is shown (D197).
-    if ("afterCode" in changes && this.#m.options.shown?.includes("after")) rebuild = true;
-    if ("live" in changes) this.live = changes.live ?? "shown";
-    if ("keymap" in changes) void this.#m.attach.editor?.setKeymap?.(changes.keymap ?? "default");
-    if ("readOnly" in changes || "editor" in changes)
-      this.#m.attach.editor?.setReadOnly(readOnly(this.#m));
-    if ("wrap" in changes) this.#m.attach.editor?.setWrap?.(changes.wrap === true);
-    if ("editor" in changes) rungChanged(this.#m);
-    if ("locale" in changes) chooseLanguage(this.#m);
-    void loadWanted(this.#m);
-    const host = this.#m.attach.host;
-    if (rebuild && this.#m.attach.editor && host) {
-      this.#m.document.code = this.code;
-      this.detach();
-      void this.attach(host);
-    }
-    refresh(this.#m, true);
+    const some = (...names: (keyof PlaygroundUpdate)[]) => names.some((name) => changed.has(name));
+    // What answered the old tests says nothing of these (D193).
+    if (some("tests"))
+      invalidate(
+        me,
+        this.outputs.filter((o) => o.tests).map((o) => o.id),
+      );
+    if (some("live")) queueMicrotask(() => produceDue(me));
+    if (some("keymap")) void me.attach.editor?.setKeymap?.(me.options.keymap ?? "default");
+    if (some("readOnly", "editor")) me.attach.editor?.setReadOnly(readOnly(me));
+    if (some("wrap")) me.attach.editor?.setWrap?.(me.options.wrap === true);
+    if (some("editor")) rungChanged(me);
+    // Also one that is the page's language now: from here on it does not follow the page.
+    if ("locale" in changes) chooseLanguage(me);
+    void loadWanted(me);
+    // An editor holds these in its document or its frame; the text after the code only while it is
+    // shown (D197).
+    if (
+      some("label", "disable", "shown", "setup", "prelude") ||
+      (some("afterCode") && me.options.shown?.includes("after"))
+    )
+      remakeEditor(me);
+    touched(me, true);
   }
 
   get ready(): Promise<void> {
@@ -326,38 +341,15 @@ export class ModelCore extends EventTarget implements Model {
   }
 
   get setup(): string | undefined {
-    return this.#m.document.setup;
-  }
-
-  set setup(value: string | undefined) {
-    hidden(this.#m, { setup: value || undefined });
+    return this.#m.options.setup;
   }
 
   get prelude(): string | undefined {
-    return this.#m.document.prelude;
-  }
-
-  set prelude(value: string | undefined) {
-    hidden(this.#m, { prelude: value || undefined });
+    return this.#m.options.prelude;
   }
 
   get tests(): string | undefined {
-    return this.#m.document.tests;
-  }
-
-  set tests(value: string | undefined) {
-    const { tests } = withLineFeeds({ tests: value || undefined });
-    if (tests === this.#m.document.tests) return;
-    this.#m.document.tests = tests;
-    if (tests === undefined) delete this.#m.options.tests;
-    else this.#m.options.tests = tests;
-    // What answered the old tests says nothing of these (D193).
-    invalidate(
-      this.#m,
-      this.outputs.filter((o) => o.tests).map((o) => o.id),
-    );
-    void loadWanted(this.#m);
-    refresh(this.#m);
+    return this.#m.options.tests;
   }
 
   // ---- cells that build on earlier cells (D92, D117)
@@ -382,18 +374,12 @@ export class ModelCore extends EventTarget implements Model {
   }
 
   get dependsOn(): readonly (Model | string)[] {
-    return this.#m.document.declared;
+    return this.#m.options.dependsOn ?? NO_CELLS;
   }
 
   /** The session its runs share: the `session` option (D145). */
   get session(): string | undefined {
     return this.#m.options.session;
-  }
-
-  set dependsOn(value: readonly (Model | string)[]) {
-    this.#m.document.declared = [...value];
-    // The cells it builds on are what the `cells` feature follows.
-    touched(this.#m);
   }
 
   applyChanges(
@@ -414,14 +400,9 @@ export class ModelCore extends EventTarget implements Model {
 
   // ---- outputs
 
-  /** Which outputs stay current (`live`). Changing it produces what became live. */
+  /** Which outputs stay current (`live`). */
   get live(): Live {
-    return this.#m.outputs.live;
-  }
-
-  set live(value: Live) {
-    this.#m.outputs.live = value;
-    queueMicrotask(() => produceDue(this.#m));
+    return liveNow(this.#m);
   }
 
   showing(output: string): () => void {
@@ -632,13 +613,6 @@ export class ModelCore extends EventTarget implements Model {
 
   detach(): void {
     detach(this.#m);
-  }
-
-  /** Switches the key bindings of this editor (the `keymap` attribute); the reader's own choice is the control's. */
-  setKeymap(keymap: Keymap): void {
-    this.#m.options.keymap = keymap;
-    void this.#m.attach.editor?.setKeymap?.(keymap);
-    publish(this.#m);
   }
 
   focus(options: FocusOptions & { at?: "start" | "end" } = {}): void {

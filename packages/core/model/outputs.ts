@@ -54,7 +54,7 @@ import {
   syncHeadless,
 } from "./session.ts";
 import { fire, refresh, touched } from "./state.ts";
-import type { Live, PlaygroundOptions, Run, RunOptions } from "./types.ts";
+import type { Live, Run, RunOptions } from "./types.ts";
 
 /** A model's outputs: each one's snapshot, the runs under way, what follows the code. */
 export class OutputsState {
@@ -63,7 +63,6 @@ export class OutputsState {
   readonly moved = new Set<string>();
   readonly controllers = new Map<string, AbortController>();
   readonly follows = new Map<string, number>();
-  live: Live;
   /** The wait between a change of the code and the live outputs it brings up to date. */
   changeTimer: ReturnType<typeof setTimeout> | undefined;
   /** The outputs that run on Run and wait for the reader's pause (`followTyping`), and the wait. */
@@ -76,11 +75,10 @@ export class OutputsState {
   /** How often `stop()` was called for an output, or for all (undefined): a run skips what was cancelled before it started. */
   readonly cancels = new Map<string | undefined, number>();
   readonly autoTried = new Map<string, string>();
-
-  constructor(options: PlaygroundOptions) {
-    this.live = options.live ?? "shown";
-  }
 }
+
+/** Which outputs stay current: the `live` option, `shown` without it. */
+export const liveNow = (me: Parts): Live => me.options.live ?? "shown";
 
 /** What a model keeps per output. */
 interface OutState {
@@ -285,8 +283,8 @@ export function followEdit(me: Parts): void {
  * own run so, never a stranger's (D115), and not in a session, whose memory each run would change.
  */
 function followsTyping(me: Parts, o: OutputDecl): boolean {
-  const { live, outs } = me.outputs;
-  const out = outs.get(o.id);
+  const live = liveNow(me);
+  const out = me.outputs.outs.get(o.id);
   return (
     typeof live === "object" &&
     live.includes(o.id) &&
@@ -350,7 +348,7 @@ const wasStopped = (me: Parts, id: string): boolean =>
 
 function isLiveOutput(me: Parts, id: string): boolean {
   if (me.outputs.follows.has(id)) return true;
-  const live = me.outputs.live;
+  const live = liveNow(me);
   if (live === "all") return true;
   if (live === "none" || live === "shown") return false;
   return live.includes(id);
@@ -957,7 +955,7 @@ async function produce(
             textDocument: { uri: conn.uri, ...sent },
             trigger: kind,
             ...(range ? { range } : {}),
-            ...(me.document.tests ? { tests: me.document.tests } : {}),
+            ...(me.options.tests ? { tests: me.options.tests } : {}),
             ...(options.args === undefined ? {} : { args: options.args }),
             ...inputsOf(decl, runInputs(me, id, options, kind, by)),
             // The model's name, never a feature's (D145).

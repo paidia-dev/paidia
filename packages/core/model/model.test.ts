@@ -297,7 +297,7 @@ describe("the snapshot's slices", () => {
     await model.ready;
     const heard = vi.fn();
     model.subscribe(heard);
-    model.setKeymap("vim");
+    model.update({ keymap: "vim" });
     expect(model.snapshot.keymap).toBe("vim");
     await vi.waitFor(() => expect(heard).toHaveBeenCalledOnce());
   });
@@ -529,7 +529,7 @@ describe("a Reset undone (D171)", () => {
       const made = await typed();
       const { model } = made;
       await model.reset();
-      model.live = "all";
+      model.update({ live: "all" });
       await vi.waitFor(() => expect(model.output("graph").status).toBe("idle"));
       await model.activate();
       await vi.waitFor(() => expect(model.output("graph").status).toBe("ok"));
@@ -1146,7 +1146,7 @@ describe("the tokens", () => {
     expect(tokenize).not.toHaveBeenCalled();
     const first = model.tokens();
     expect(first).toEqual([{ from: 0, to: 3, classes: "pg-t-keyword" }]);
-    model.setup = "hidden";
+    model.update({ setup: "hidden" });
     expect(model.tokens()).toBe(first);
     expect(tokenize).toHaveBeenCalledOnce();
     model.loadText("x let");

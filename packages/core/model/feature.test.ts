@@ -279,16 +279,60 @@ describe("a feature on the model core", () => {
     ).rejects.toMatchObject({ code: "remote-consent" });
   });
 
-  it("reads the options as they are now, after update() and setKeymap()", () => {
+  it("keeps a copy of a list, so the page's own counts only when update() gets it (D220)", () => {
+    const model = modelOf();
+    let host!: FeatureHost;
+    model.use(third("acme.c", (given) => (host = given)));
+    const live = ["a"];
+    const files = [{ name: "f", text: "one" }];
+    model.update({ live, files });
+    live.push("b");
+    Object.assign(files[0] ?? {}, { text: "two" });
+    expect([model.live, host.options().files]).toEqual([["a"], [{ name: "f", text: "one" }]]);
+    // What the list holds now counts, whichever array carries it; the same again is no change.
+    model.update({ live, files: [...files] });
+    const kept = [model.live, host.options().files];
+    expect(kept).toEqual([["a", "b"], [{ name: "f", text: "two" }]]);
+    model.update({ live: [...live], files: [{ name: "f", text: "two" }] });
+    expect(model.live).toBe(kept[0]);
+    expect(host.options().files).toBe(kept[1]);
+    const loop: unknown[] = [];
+    loop.push(loop);
+    expect(() => model.update({ notes: loop as never })).toThrow(TypeError);
+  });
+
+  it("reads the options as they are now, after update()", () => {
     const model = modelOf();
     let host!: FeatureHost;
     model.use(third("acme.o", (given) => (host = given)));
-    model.setKeymap("vim");
+    model.update({ keymap: "vim" });
     expect(host.options().keymap).toBe("vim");
     model.update({ keymap: undefined, argv: "-v" });
     expect(host.options()).toMatchObject({ argv: "-v" });
     expect("keymap" in host.options()).toBe(false);
     expect(Object.isFrozen(host.options())).toBe(true);
+    // The parts of the program are options as the others: the model and a feature read one value.
+    const parts = {
+      setup: "s",
+      prelude: "p\n",
+      tests: "t",
+      live: "all",
+      dependsOn: ["x"],
+    } as const;
+    model.update({ ...parts, prelude: "p\r\n" });
+    expect(model).toMatchObject(parts);
+    expect(host.options()).toMatchObject(parts);
+    // The same again is no change; an empty text is none.
+    const { snapshot, dependsOn } = model;
+    model.update({ dependsOn: ["x"], prelude: "p\n" });
+    expect([model.snapshot, model.dependsOn]).toEqual([snapshot, dependsOn]);
+    expect(model.dependsOn).toBe(dependsOn);
+    model.update({ setup: "", dependsOn: undefined });
+    expect([model.setup, model.dependsOn, "setup" in host.options()]).toEqual([
+      undefined,
+      [],
+      false,
+    ]);
     // A change is the object's own key, never one it inherits.
     const proto = Object.prototype as { live?: string };
     const live = model.live;
@@ -1011,11 +1055,11 @@ describe("a session's name (D145)", () => {
     expect(host.run.session()).toBe("nb");
     // An output that follows the code runs in a fresh environment: no session.
     model.loadText("b");
-    model.live = "all";
+    model.update({ live: "all" });
     await vi.waitFor(() => expect(produced()).toHaveLength(2), { timeout: 2000 });
     expect(produced()[1]?.params).toMatchObject({ trigger: "change" });
     expect(Object.hasOwn(produced()[1]?.params, "session")).toBe(false);
-    model.live = "none";
+    model.update({ live: "none" });
     model.loadText("evil()", { provenance: "foreign" });
     expect(host.run.session()).toBe("nb:foreign");
     await model.run("run", { by: readerToken() });

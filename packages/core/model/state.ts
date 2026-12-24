@@ -180,9 +180,9 @@ function coreSlices(me: Parts): CoreSlices {
       provenance: me.document.provenance,
       canUndoReset: me.document.beforeReset !== undefined,
       share: me.options.share === true,
-      setup: me.document.setup,
-      prelude: me.document.prelude,
-      tests: me.document.tests,
+      setup: me.options.setup,
+      prelude: me.options.prelude,
+      tests: me.options.tests,
       selection: me.model.selection,
     })),
     // As `refresh()` computed it last.

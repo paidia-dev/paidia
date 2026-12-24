@@ -49,6 +49,32 @@ describe("dependsOn", () => {
   });
 });
 
+describe("update() (D220)", () => {
+  it("takes every option but those that count once; `code` alone has a setter", () => {
+    expectTypeOf<Exclude<keyof PlaygroundOptions, keyof PlaygroundUpdate>>().toEqualTypeOf<
+      | "language"
+      | "base"
+      | "scope"
+      | "remote"
+      | "variant"
+      | "id"
+      | "cells"
+      | "element"
+      | "autorun"
+      | "load"
+      | "editorExtensions"
+      | "features"
+      | "code"
+    >();
+    const pg = {} as PlaygroundModel;
+    pg.code = "x";
+    // @ts-expect-error -- an option is changed with update()
+    pg.prelude = "x";
+    // @ts-expect-error -- an option is changed with update()
+    pg.live = "all";
+  });
+});
+
 describe("the variants a site lets run (D160)", () => {
   it("are one option, for a language, a playground and a connection; never of update()", () => {
     type Taken = VariantOption | undefined;

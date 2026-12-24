@@ -252,7 +252,7 @@ export async function installed(me: Parts): Promise<void> {
 
 /**
  * The playground's options as a feature reads them: a frozen copy of its own keys, made at each
- * call, so no write (`update()`, `setKeymap()`, `openKey()`) leaves one behind.
+ * call, so no write (`update()`, `openKey()`) leaves one behind.
  */
 export function featureOptions(me: Parts): Readonly<PlaygroundOptions> {
   return Object.freeze(own(me.options));

@@ -98,6 +98,14 @@ const scoped = (old: string, now: string) => [`import "${old}";`, `import "${now
 
 /** Old text and new, by the command as the page prints it. */
 const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
+  "s/\\bpg\\.(setup|prelude|tests|dependsOn|live) = ([^;]*);/pg.update({ \\1: \\2 });/": [
+    ['pg.prelude = "let x = 1";', 'pg.update({ prelude: "let x = 1" });'],
+    ['pg.live = ["run"];', 'pg.update({ live: ["run"] });'],
+    ["element.setup = text;", "element.setup = text;"],
+  ],
+  "s/\\.setKeymap(\\([^)]*\\))/.update({ keymap: \\1 })/g": [
+    ['playground.setKeymap("vim");', 'playground.update({ keymap: "vim" });'],
+  ],
   's/by: "host"/by: "site"/g': [
     ['pg.run("run", { by: "host" });', 'pg.run("run", { by: "site" });'],
   ],

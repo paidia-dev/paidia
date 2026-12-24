@@ -51,6 +51,18 @@ or the site has them ([styling.md](styling.md#titles-of-tabs-options-and-example
 `attach(host)` puts the editor in, or around `page` with `attach(host, { page })`, and it is followed.
 `createPlayground({ locale })` and `pg.update({ locale })` say another. Compare ids, never titles.
 
+## Changing a playground
+
+`pg.update({ prelude, readOnly: true })` changes options of a live playground, and `undefined` takes one away.
+It takes every option but those that count once, at the beginning (`PlaygroundUpdate`): `language`, `base`, `scope`,
+`remote`, `variant`, `id`, `cells`, `element`, `autorun`, `load`, `editorExtensions` and `features`. For another of
+these, make a new playground. The parts of the program (`setup`, `prelude`, `tests`, `afterCode`, `files`, `dependsOn`) are options
+too. The code is not: `pg.code = text`, or `pg.loadText(text, { provenance })`.
+
+The model keeps a copy of each list (`files`, `hints`, `live`, …) and of the objects in it. Adding to your own list
+afterwards changes nothing: give it to `update()` again, the same array or a new one. A value that says what the
+option says already changes nothing.
+
 ## The variant that runs
 
 A package may come in variants, each needing more of the browser than the next (protocol §3).

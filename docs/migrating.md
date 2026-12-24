@@ -95,6 +95,14 @@ A value or a name means one thing wherever it stands. No old name stays as an al
 | `state.variant.runtime`, `state.variant.fallback` | `state.runtime`, `state.fallback`. `snapshot.variant`, the variant that runs, is as before | `s/\bstate\.variant?*\.runtime\b/state.runtime/g; s/\bstate\.variant?*\.fallback\b/state.fallback/g` |
 | `state.editor`, `"ready"` or `"none"` | `state.editorReady`, true or false: `editor="none"` means that there never is one | `s/\bstate\.editor === "ready"/state.editorReady/g` |
 
+**The model's options (D220)**
+
+| Before | Now | `sed` |
+|---|---|---|
+| `playground.setup = text`, and the setters `prelude`, `tests`, `dependsOn` and `live` of the model | `playground.update({ setup: text })`: `update()` changes every option that can change, and `code` alone has a setter. An assignment is a `TypeError`. An element's properties are as before | `s/\bpg\.(setup\|prelude\|tests\|dependsOn\|live) = ([^;]*);/pg.update({ \1: \2 });/` (with `-E`) |
+| a list given as an option (`files`, `hints`, `live`, `markers`, …) was the model's own: a change of it in place counted at once, or never | the model keeps a copy: change your list, then `playground.update({ files })` with it | none |
+| `playground.setKeymap("vim")` | `playground.update({ keymap: "vim" })` | `s/\.setKeymap(\([^)]*\))/.update({ keymap: \1 })/g`, not on an editor's own `setKeymap()` |
+
 **The model's types**
 
 | Before | Now | `sed` |
@@ -299,7 +307,7 @@ works as before.
 | `readonly` of `<paidia-items>` | gone: the buttons work only in what the playground shows now. To hide them: `paidia-output::part(actions) { display: none }` | none |
 | `::part(items)`; `:state(live)` | `::part(output)`; `:not(:state(seeded))` | none |
 | `ITEMS_ATTRIBUTES` of `@paidia/core/data` | `OUTPUT_ATTRIBUTES` | none |
-| the control `keymap` changed its own playground, and was forgotten at the next page | it changes every playground of the page, and is kept in the reader's browser; `configure({ rememberSettings: false })` keeps nothing. `setKeymap()` changes one playground, as before | none |
+| the control `keymap` changed its own playground, and was forgotten at the next page | it changes every playground of the page, and is kept in the reader's browser; `configure({ rememberSettings: false })` keeps nothing. `update({ keymap })` changes one playground | none |
 | `control(pg, "keymap", () => ({ keymap }))`: `ViewFacts` of `@paidia/core/controls` had `keymap` | gone: the control shows what the playground's snapshot says | none |
 
 ## The language server comes with the editor (D178)

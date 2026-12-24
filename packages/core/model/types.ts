@@ -853,35 +853,28 @@ export interface FixedParts {
   readonly after?: FixedPart;
 }
 
-/** What `update()` may change on a live playground; `undefined` takes the option away. */
+/**
+ * What `update()` changes: every option but those that count once, at a playground's beginning. Those
+ * are its package and engine (`language`, `base`, `scope`, `remote`, `variant`), its place among the
+ * others (`id`, `cells`, `element`), the page's mark (`autorun`), what its editor is made with (`load`,
+ * `editorExtensions`) and the site's features by name (`features`). `code` has a setter of its own.
+ * `undefined` takes an option away.
+ */
 export type PlaygroundUpdate = {
-  [K in
-    | "start"
-    | "label"
-    | "locale"
-    | "share"
-    | "storage"
-    | "storageKey"
-    | "runTimeoutMs"
-    | "readOnly"
-    | "editor"
-    | "disable"
-    | "shown"
-    | "keymap"
-    | "wrap"
-    | "live"
-    | "preload"
-    | "markers"
-    | "bands"
-    | "removed"
-    | "argv"
-    | "inputs"
-    | "stdin"
-    | "notes"
-    | "afterCode"
-    | "files"
-    | "hints"
-    | "solution"
-    | "followDelayMs"
-    | "session"]?: PlaygroundOptions[K] | undefined;
+  [K in Exclude<
+    keyof PlaygroundOptions,
+    | "language"
+    | "base"
+    | "scope"
+    | "remote"
+    | "variant"
+    | "id"
+    | "cells"
+    | "element"
+    | "autorun"
+    | "load"
+    | "editorExtensions"
+    | "features"
+    | "code"
+  >]?: PlaygroundOptions[K] | undefined;
 };

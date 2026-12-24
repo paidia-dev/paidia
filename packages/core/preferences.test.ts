@@ -51,7 +51,7 @@ test("a choice holds for every playground of the page and at the next visit, wha
   ]);
   expect([...kept]).toEqual([["paidia:settings", '{"keymap":"default","wrap":false}']]);
   // What the page changes is of one playground, and is not kept.
-  a.model.setKeymap("vim");
+  a.model.update({ keymap: "vim" });
   a.model.update({ wrap: true });
   expect([a.pressed("keymap"), a.pressed("wrap"), ...b.now()]).toEqual([
     true,

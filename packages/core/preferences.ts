@@ -4,7 +4,7 @@
  * kept in `localStorage` for the site's other pages and the next visit. `configure({ rememberSettings:
  * false })` neither writes nor reads it: then it holds for this page alone.
  *
- * What the page itself changes (`setKeymap()`, `update()`, an attribute) is of its playground alone,
+ * What the page itself changes (`update()`, an attribute) is of its playground alone,
  * and kept nowhere. The later of the two holds.
  */
 import { settings } from "../kernel/index.ts";

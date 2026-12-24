@@ -1118,7 +1118,7 @@ describe("line breaks (D38)", () => {
   it("are one kind in a link's text and the hidden parts", async () => {
     for (const { theirs, held } of TEXTS) {
       const pg = await started("ok()", undefined);
-      Object.assign(pg, { setup: theirs, prelude: theirs, tests: theirs });
+      pg.update({ setup: theirs, prelude: theirs, tests: theirs });
       expect([pg.setup, pg.prelude, pg.tests]).toEqual([held, held, held]);
       pg.dispose();
       await link(theirs);

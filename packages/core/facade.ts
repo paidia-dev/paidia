@@ -14,7 +14,7 @@ import { own } from "../protocol/freeze.ts";
 import type { OutputDecl, Range } from "../protocol/index.ts";
 import { array, formatIssues, type Issue, string } from "../protocol/schema.ts";
 import type { TextChange } from "./changes.ts";
-import type { EditorAdapter, EditorFactory, Keymap } from "./editor.ts";
+import type { EditorAdapter, EditorFactory } from "./editor.ts";
 import type { Token } from "./highlight.ts";
 import { FEATURES, siteRows } from "./features/table.ts";
 import type { Disposer, Feature, FeatureApis } from "./model/feature.ts";
@@ -100,9 +100,9 @@ export interface Model extends EventTarget {
    * it of the items it holds.
    */
   readonly foreign: boolean;
-  setup: string | undefined;
-  prelude: string | undefined;
-  tests: string | undefined;
+  readonly setup: string | undefined;
+  readonly prelude: string | undefined;
+  readonly tests: string | undefined;
   /** The name this playground has as a cell (D92). */
   readonly id: string | undefined;
   /** The accessible name the page gave the editor (the `label` option). */
@@ -113,7 +113,7 @@ export interface Model extends EventTarget {
    * this one's outputs stale. A cycle, a dependency in another language or an id with no cell
    * fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing`.
    */
-  dependsOn: readonly (Model | string)[];
+  readonly dependsOn: readonly (Model | string)[];
   /** Whether the reader cannot edit: `readOnly`, or the `none` rung, which implies it (D114). */
   readonly readOnly: boolean;
   /**
@@ -128,8 +128,8 @@ export interface Model extends EventTarget {
    * only then. The Edit control's press; a site may call it too.
    */
   edit(options?: { editor?: EditorRung }): void;
-  /** Which outputs follow the code (`Live`); setting it produces what became live. */
-  live: Live;
+  /** Which outputs follow the code (`Live`). */
+  readonly live: Live;
   /** The catalogue this playground's package comes from: its renderers, frames and messages. */
   readonly packages: PackageIndex;
   /**
@@ -231,9 +231,14 @@ export interface Model extends EventTarget {
   focus(options?: FocusOptions & { at?: "start" | "end" }): void;
   /** The step a running output reports and when it began, for a status line. */
   progressOf(output: string): RunProgress;
-  /** Switches the editor's key bindings. */
-  setKeymap(keymap: Keymap): void;
-  /** Changes what a page may change on a live playground: `storageKey` (loads that key's program), `share`, `start`, `label`, `runTimeoutMs`, `readOnly`, `editor`, `disable`, `keymap`, `wrap`, `live`, `storage`, `preload`, `markers`, `bands`, `removed`, `argv`, `inputs`, `hints`, `solution`, `locale`. */
+  /**
+   * Changes options of the live playground: each one but those that count once, at its beginning
+   * (`PlaygroundUpdate`). `undefined` takes one away, and a value that says what is there already
+   * changes nothing. The model keeps a copy of a list: change yours and give it again. The parts of
+   * the program (`setup`, `prelude`, `tests`, `afterCode`, `files`, `dependsOn`) are options too;
+   * `code` alone has a setter. A new `storageKey` loads that key's program, and a new `live`
+   * produces what became live.
+   */
   update(changes: PlaygroundUpdate): void;
   /**
    * Installs `feature` in this playground, once (its `needs` first), and gives its API. A model from
@@ -364,15 +369,6 @@ class PlaygroundFacade extends ModelCore implements PlaygroundModel {
 
   override select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selected<T> {
     return super.select(pick as (snapshot: CoreKeys) => T);
-  }
-
-  // ---- cells
-  override get dependsOn(): readonly (Model | string)[] {
-    return super.dependsOn;
-  }
-  override set dependsOn(value: readonly (Model | string)[]) {
-    super.dependsOn = value;
-    if (value.length > 0) void this.feature("cells").catch(() => {});
   }
 }
 

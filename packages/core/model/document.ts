@@ -25,10 +25,9 @@ import {
 import { type DocumentLayout, layoutFrom } from "../code-range.ts";
 import { lineFeeds } from "../dedent.ts";
 import type { EditorAdapter } from "../editor.ts";
-import type { Model } from "../facade.ts";
 import { foreignTexts } from "../foreign-texts.ts";
 import type { Provenance } from "../storage.ts";
-import { linesTrustChanged, needEditor, readOnly, remakeEditor } from "./editor-attach.ts";
+import { linesTrustChanged, needEditor, readOnly } from "./editor-attach.ts";
 import type { StoredSource } from "./core-port.ts";
 import type {
   AfterPart,
@@ -66,19 +65,16 @@ export interface BeforeReset {
 }
 
 /**
- * A model's document: the code and its hidden parts, who wrote it, what features add to it. Every
- * text of it has `\n` for each line break (D38), made so where the model is given one: the options,
- * `load`, `applyChanges`, `insertText`, `hidden`, `contributed`, and what an editor says it holds.
+ * A model's document: the code, who wrote it, what features add to it; its hidden parts are options.
+ * Every text of it has `\n` for each line break (D38), made so where the model is given one: the
+ * options and their changes, `load`, `applyChanges`, `insertText`, `contributed`, and what an editor
+ * says it holds.
  */
 export class DocumentState {
   readonly original: string;
   code: string;
-  setup: string | undefined;
-  prelude: string | undefined;
-  tests: string | undefined;
   // The page's cells: this one is found by its id, and what it builds on is the `cells` feature's (D92, D117).
   offCell: (() => void) | undefined;
-  declared: (Model | string)[];
   /** The site's script wrote the code: a stored or shared program never replaces it. */
   hostOwned = false;
   /** Who wrote the code (D105). */
@@ -117,10 +113,6 @@ export class DocumentState {
   constructor(options: PlaygroundOptions) {
     this.original = options.code ?? "";
     this.code = this.original;
-    this.setup = options.setup;
-    this.prelude = options.prelude;
-    this.tests = options.tests;
-    this.declared = [...(options.dependsOn ?? [])];
   }
 }
 
@@ -388,18 +380,6 @@ export function setCode(
   }
 }
 
-/** The hidden parts changed: an editor holds them in its document, so it is made again. */
-export function hidden(
-  me: Parts,
-  given: { setup?: string | undefined; prelude?: string | undefined },
-): void {
-  const parts = withLineFeeds({ ...given });
-  if ("setup" in parts) me.document.setup = parts.setup;
-  if ("prelude" in parts) me.document.prelude = parts.prelude;
-  remakeEditor(me);
-  refresh(me);
-}
-
 export function documentLayout(me: Parts): DocumentLayout {
   return layoutFrom(
     me.model,
@@ -448,8 +428,8 @@ function composable(me: Parts, parts: Contributions = contributed(me)): ChainPar
       ...(p.reading === true ? { reading: true } : {}),
     })),
     {
-      setup: me.document.setup,
-      prelude: me.document.prelude,
+      setup: me.options.setup,
+      prelude: me.options.prelude,
       code: me.document.code,
       after: afterText(parts.after),
     },
@@ -544,14 +524,14 @@ export function editorPrefix(me: Parts): Prefix | undefined {
   const manifest = me.session.conn?.package.manifest;
   const uses = usedDocuments(composable(me), manifest);
   const reads = readDocuments(composable(me), manifest);
-  if (!me.document.setup && !me.document.prelude && uses.length === 0 && reads.length === 0)
+  if (!me.options.setup && !me.options.prelude && uses.length === 0 && reads.length === 0)
     return undefined;
   const terminator = manifest?.document?.terminator;
   return {
     ...(uses.length > 0 ? { uses } : {}),
     ...(reads.length > 0 ? { reads } : {}),
-    ...(me.document.setup ? { setup: me.document.setup.replace(/\n$/, "") } : {}),
-    ...(me.document.prelude ? { prelude: me.document.prelude.replace(/\n$/, "") } : {}),
+    ...(me.options.setup ? { setup: me.options.setup.replace(/\n$/, "") } : {}),
+    ...(me.options.prelude ? { prelude: me.options.prelude.replace(/\n$/, "") } : {}),
     ...(terminator ? { terminator } : {}),
   };
 }
