@@ -12,6 +12,8 @@ const TABLE = [
     options: {
       out: { type: "string", value: "<dir>", description: "Where." },
       fast: { type: "boolean", description: "Quickly." },
+      kind: { type: "string", choices: ["a", "b"], unset: "c", description: "Which." },
+      step: { type: "string", multiple: true, choices: ["x", "y"], description: "What." },
     },
     async run({ positionals, values }) {
       if (positionals.length !== 1) throw new UsageError("build needs a directory");
@@ -76,6 +78,21 @@ describe("dispatch", () => {
     expect((await call("group", "one", "x")).err).toMatch(/^group one takes no argument, not x\n/);
     // An error of the command itself: its message, exit 1.
     expect(await call("group", "one")).toEqual({ code: 1, out: "", err: "it broke" });
+  });
+
+  it("names the words an option takes for another word, in the message and the help", async () => {
+    for (const [args, said] of [
+      [["--kind", "d"], "--kind takes a or b, not d"],
+      [["--kind", "c"], "--kind takes a or b, not c, which is what holds without it: leave it out"],
+      [["--step", "x", "--step", "z"], "--step takes x or y, not z"],
+      [["--step", "x,y"], "--step takes x or y, not x,y: repeat --step for each"],
+    ] as const) {
+      const { code, err } = await call("build", "d", ...args);
+      expect([code, err.split("\n")[0]]).toEqual([2, said]);
+    }
+    expect((await call("build", "--help")).out).toMatch(
+      / --kind a\|b +Which\.\n +--step x\|y… +What/,
+    );
   });
 
   it("names the commands for an unknown one, and a group's for an unknown word", async () => {

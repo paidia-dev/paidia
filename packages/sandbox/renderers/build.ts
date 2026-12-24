@@ -8,13 +8,15 @@ import type { Renderers } from "../../protocol/renderers.ts";
 import type { SwitchBuild } from "../switch.ts";
 
 export const renderersBuild = Object.freeze<SwitchBuild<"built-in" | Renderers>>({
-  flag: Object.freeze({ takes: "package|<ids>" }),
-  parse([text = ""]) {
-    if (text === "package") return text;
-    const ids = text.split(",");
-    if (!ids.every((id) => /^[a-z][a-z0-9-]*$/.test(id)))
-      throw new Error(`renderers takes "package" or package ids joined by commas, got "${text}"`);
-    return ids;
+  flag: Object.freeze({ value: "package|<id>", multiple: true }),
+  parse(texts) {
+    if (texts.length === 1 && texts[0] === "package") return "package";
+    const wrong = texts.find((id) => id === "package" || !/^[a-z][a-z0-9-]*$/.test(id));
+    if (wrong !== undefined)
+      throw new Error(
+        `--renderers takes package alone, or a package's id, once for each package, not ${wrong}`,
+      );
+    return texts;
   },
   record: (value) => (value === "built-in" ? undefined : value),
   note(manifest, value) {

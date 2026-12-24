@@ -16,7 +16,6 @@ import {
   summaryOf,
   TOOLS,
   type Tool,
-  usageOf,
 } from "../sandbox/node.ts";
 import { checkSwitches, RULES, type SwitchOptions, stricterBy } from "../sandbox/rules.ts";
 import type { PageHooks, PageHost, Switch, SwitchRules } from "../sandbox/switch.ts";
@@ -42,8 +41,7 @@ const door: SwitchRules<Door> = {
 const tool: Tool<Door> = {
   rules: door,
   build: {
-    flag: { takes: "open" },
-    parse: ([text]) => text,
+    flag: { choices: ["open"] },
     record: (value) => (value === "open" ? value : undefined),
     note: (manifest, value) => (value === "open" ? `${manifest.id} has a door` : undefined),
   },
@@ -69,8 +67,12 @@ describe("a switch more in the list (D134)", () => {
   });
 
   it("is read from the command line, recorded, and compared with the page", async () => {
-    expect(usageOf(tools)).toBe(`${usageOf()} [--door open]`);
-    expect(flagsOf(tools)["door"]).toEqual({ type: "string", multiple: false });
+    expect(flagsOf(tools)["door"]).toEqual({
+      type: "string",
+      multiple: false,
+      choices: ["open"],
+      unset: "shut",
+    });
     const built = check(readFlags({ door: "open", autorun: "off" }, tools));
     expect(recordOf(built, tools)).toEqual({ autorun: "off", door: "open" });
     const { record } = await buildSwitches(

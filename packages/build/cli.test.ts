@@ -6,14 +6,17 @@ import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
+import { ALLOWABLE_FENCE_ATTRIBUTES } from "../data/fence.ts";
 import { HOSTS } from "../headers/index.ts";
 import { blobName, type Manifest, type RemoteWorker, workerBuild } from "../protocol/index.ts";
+import { MODES } from "../testing/serve.ts";
 import { assemble, type ManifestSource } from "./assemble.ts";
 import { parseCommand, usageOf } from "./cli-table.ts";
 import { COMMANDS, run } from "./cli.ts";
 import { writeEngine } from "./engines.ts";
 import { echoDirectory, echoPackage } from "./fixtures.ts";
 import { importMap } from "./inline-scripts.ts";
+import { PAGES_STEPS } from "./pages.ts";
 
 /** The echo package, with a terminator, and an exercise beside it. */
 async function setup() {
@@ -45,24 +48,24 @@ const capture = () => {
 };
 
 /**
- * A command line of a usage form, every option given: a placeholder `<x>` becomes `x`, a choice
- * `a|b` its first word, brackets and ellipses go.
+ * A command line of a usage form, every option given: a placeholder `<x>` becomes `x`, brackets and
+ * ellipses go. An option with `choices` gets the first.
  */
 function example(form: string, options: (typeof COMMANDS)[number]["options"]): string[] {
-  const word = (w: string) =>
-    w
-      .replace(/[[\]…]/g, "")
-      .replace(/^<(.*)>$/, "$1")
-      .split("|")[0] ?? "";
+  const word = (w: string) => w.replace(/[[\]…]/g, "").replace(/^<(.*)>$/, "$1");
   const words = form.split(" ").filter((w) => w !== "");
   const at = words.indexOf("--");
   const given = Object.entries(options).flatMap(([name, option]) =>
-    option.type === "boolean" ? [`--${name}`] : [`--${name}`, word(option.value ?? "v")],
+    option.type === "boolean"
+      ? [`--${name}`]
+      : [`--${name}`, option.choices?.[0] ?? word(option.value ?? "v")],
   );
   // A form names some options itself (`--base <base>`): given once, from the form.
   const named = new Set(words.filter((w) => w.startsWith("--") && w !== "--"));
   const rest = given.filter((w, i) => !(named.has(w) || named.has(given[i - 1] ?? "")));
-  const before = (at < 0 ? words : words.slice(0, at)).map(word);
+  const before = (at < 0 ? words : words.slice(0, at)).map(
+    (w, i, all) => options[all[i - 1]?.slice(2) ?? ""]?.choices?.[0] ?? word(w),
+  );
   return at < 0
     ? [...before, ...rest]
     : [...before, ...rest, "--", ...words.slice(at + 1).map(word)];
@@ -111,13 +114,16 @@ describe("the table of commands", () => {
     expect(a.out).toEqual([root.paidia.version]);
   });
 
-  it("lists the rows by their first word, and spells the hosts as the headers package does", () => {
+  it("lists the rows by their first word, and each option's words as the code that reads them does", () => {
     const words = COMMANDS.map((row) => row.name.split(" ")[0]);
     expect(words).toEqual([...words].sort());
-    const option = (name: string, flag: string) =>
-      COMMANDS.find((row) => row.name === name)?.options[flag]?.value;
-    expect(option("headers", "host")).toBe(HOSTS.filter((host) => host !== "none").join("|"));
-    expect(option("verify", "host")).toBe(HOSTS.join("|"));
+    const choices = (name: string, flag: string) =>
+      COMMANDS.find((row) => row.name === name)?.options[flag]?.choices;
+    expect(choices("headers", "host")).toEqual(HOSTS.filter((host) => host !== "none"));
+    expect(choices("verify", "host")).toEqual(HOSTS);
+    expect(choices("test-server", "mode")).toEqual(MODES);
+    expect(choices("pages", "only")).toEqual(PAGES_STEPS);
+    expect(choices("pages", "allow")).toEqual(ALLOWABLE_FENCE_ATTRIBUTES);
   });
 });
 
@@ -242,7 +248,9 @@ describe("the paidia command", () => {
     const c = capture();
     const dir = await echoDirectory();
     expect(await run(["headers", dir, "--base", "/p/", "--host", "none"], c.io)).not.toBe(0);
-    expect(c.err.join("")).toContain("nothing to render");
+    expect(c.err.join("")).toContain(
+      "--host takes cloudflare, netlify, nginx, caddy or apache, not",
+    );
   });
 
   it("renders headers for a base and a host, with the options", async () => {

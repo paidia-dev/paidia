@@ -7,14 +7,6 @@ import type { SwitchBuild } from "../switch.ts";
 import type { CanvasSwitch } from "./validate.ts";
 
 export const canvasBuild = Object.freeze<SwitchBuild<CanvasSwitch>>({
-  flag: Object.freeze({ takes: "on" }),
-  parse([text = ""]) {
-    if (text === "on") return text;
-    throw new Error(
-      text === "off"
-        ? 'canvas "off" is the default: leave --canvas out, or give "on" to let a program draw on a canvas'
-        : `canvas takes "on", got "${text}"`,
-    );
-  },
+  flag: Object.freeze({ choices: Object.freeze(["on"] as const) }),
   record: (value) => (value === "on" ? value : undefined),
 });

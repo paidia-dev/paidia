@@ -20,8 +20,7 @@ export const networkFrames = (
   writeFrames("network", { out, frames, prefix }, (html) => withNetwork(html, network));
 
 export const networkBuild = Object.freeze<SwitchBuild<readonly string[]>>({
-  flag: Object.freeze({ takes: "<origin>", multiple: true }),
-  parse: (texts) => texts,
+  flag: Object.freeze({ value: "<origin>", multiple: true }),
   record: (value) => (value.length > 0 ? value : undefined),
   frames: (value, { out, frames, prefix }) => networkFrames(out, frames, value, prefix),
 });

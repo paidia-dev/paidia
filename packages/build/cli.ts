@@ -15,15 +15,15 @@ import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import type { KitOptions, RemoteOptions } from "../conformance/kit.ts";
 import type { Manifest, Policy, RemoteWorker } from "../protocol/index.ts";
-import type { Host, RenderOptions } from "../headers/index.ts";
+import type { RenderOptions } from "../headers/index.ts";
 import type { ServeOptions } from "../serve/index.ts";
-import type { AllowableFenceAttribute } from "../data/fence.ts";
 import type { ImportMap } from "./inline-scripts.ts";
 import type { ModuleReport } from "./module-report.ts";
 import { count } from "./count.ts";
 import { type AnyTools, FRAME_TOOLS, flagsOf, TOOLS } from "../sandbox/node.ts";
 import type { SwitchValues } from "../sandbox/rules.ts";
 import {
+  type Args,
   type Command,
   command,
   dispatch,
@@ -41,10 +41,10 @@ async function manifestOf(dir: string): Promise<Manifest> {
   const { readFile } = await import("node:fs/promises");
   const { join } = await import("node:path");
   const { formatIssues, manifestSchema, validate } = await import("../protocol/index.ts");
-  const result = validate(
-    manifestSchema,
-    JSON.parse(await readFile(join(dir, "manifest.json"), "utf8")),
-  );
+  const text = await readFile(join(dir, "manifest.json"), "utf8").catch(() => {
+    throw new Error(`${dir} is no built language package: it holds no manifest.json`);
+  });
+  const result = validate(manifestSchema, JSON.parse(text));
   if (!result.ok) throw new Error(`${dir}/manifest.json:\n${formatIssues(result.issues)}`);
   return result.value;
 }
@@ -117,9 +117,12 @@ async function throughRemote<T>(
   if (values.remote !== undefined) {
     const url = values.remote;
     const { signRemoteTicket } = await import("../protocol/index.ts");
-    const secret = values["ticket-secret-file"]
-      ? Buffer.from((await read(values["ticket-secret-file"])) as string, "hex")
-      : undefined;
+    const file = values["ticket-secret-file"];
+    // `Buffer.from` would stop at the first character that is no hex, and sign with the rest.
+    const hex = (await read(file))?.trim();
+    if (hex !== undefined && !/^(?:[0-9a-f]{2})+$/i.test(hex))
+      throw new Error(`${file}: the remote's ticket secret is in hex, and this is not`);
+    const secret = hex === undefined ? undefined : Buffer.from(hex, "hex");
     return use({
       url,
       ...(secret
@@ -162,7 +165,7 @@ const RENDER_OPTIONS = {
   },
   "x-frame-options": {
     type: "string",
-    value: "keep|detach",
+    choices: ["keep", "detach"],
     description:
       "`keep` (default) leaves the site's own `X-Frame-Options` on the frames and the embed page; `detach` removes it there, so `frame-ancestors` decides.",
   },
@@ -174,24 +177,15 @@ const RENDER_OPTIONS = {
   },
   threads: {
     type: "string",
-    value: "off",
+    choices: ["off"],
     description:
       "`off`: no frame document is isolated (D160), also where the directory was built with them: a variant that needs threads does not run, and its package's next one does.",
   },
 } as const satisfies Options;
 
 /** `--frame-ancestors`, `--x-frame-options`, `--embed-ancestors` and `--threads` as render options. */
-function renderOptions(values: {
-  "frame-ancestors"?: string | undefined;
-  "x-frame-options"?: string | undefined;
-  "embed-ancestors"?: string | undefined;
-  threads?: string | undefined;
-}): Omit<RenderOptions, "base"> {
+function renderOptions(values: Args<typeof RENDER_OPTIONS>["values"]): Omit<RenderOptions, "base"> {
   const frameOptions = values["x-frame-options"];
-  if (frameOptions !== undefined && frameOptions !== "keep" && frameOptions !== "detach")
-    throw new UsageError(`unknown --x-frame-options ${frameOptions}`);
-  if (values.threads !== undefined && values.threads !== "off")
-    throw new UsageError(`unknown --threads ${values.threads}`);
   return {
     ...(values["frame-ancestors"] === undefined
       ? {}
@@ -200,21 +194,18 @@ function renderOptions(values: {
     ...(values["embed-ancestors"] === undefined
       ? {}
       : { embedAncestors: values["embed-ancestors"] }),
-    ...(values.threads === undefined ? {} : { threads: "off" as const }),
+    ...(values.threads === undefined ? {} : { threads: values.threads }),
   };
 }
 
 /** The security switches' flags (D105, D134), one per switch of `tools`: a new switch adds its own. */
 function switchOptions(tools: AnyTools): Options {
-  const flags = flagsOf(tools);
   return Object.fromEntries(
-    tools.map(({ rules, build }) => [
-      rules.id,
+    Object.entries(flagsOf(tools)).map(([id, flag]) => [
+      id,
       {
-        ...flags[rules.id],
-        type: "string",
-        value: build.flag.takes,
-        description: `The pages' \`sandbox.${rules.id}\`, as \`configure({ sandbox })\` takes it (docs/sandbox.md).`,
+        ...flag,
+        description: `The pages' \`sandbox.${id}\`, as \`configure({ sandbox })\` takes it (docs/sandbox.md).`,
       },
     ]),
   );
@@ -320,7 +311,7 @@ const COMPOSE = command({
     },
     part: {
       type: "string",
-      value: "template|solution",
+      choices: ["template", "solution"],
       description: "With --exercise: the code it takes (default `template`).",
     },
     json: {
@@ -340,7 +331,6 @@ const COMPOSE = command({
       const exercise = found.find((e) => e.path === ".") ?? found[0];
       if (!exercise) throw new UsageError(`no exercise under ${values.exercise}`);
       const role = values.part ?? "template";
-      if (role !== "template" && role !== "solution") throw new UsageError(`unknown part ${role}`);
       const file = (name: string | undefined) =>
         name === undefined ? undefined : join(values.exercise as string, exercise.path, name);
       const code = await read(file(exercise.files[role]));
@@ -433,7 +423,7 @@ const EXERCISES = command({
     },
     mode: {
       type: "string",
-      value: "tests|gaps",
+      choices: ["tests", "gaps"],
       description:
         "`tests` (default): the template fails the tests and the solution passes them; `gaps`: both run clean, with no tests file.",
     },
@@ -443,7 +433,6 @@ const EXERCISES = command({
     const [dir, src] = positionals;
     const mode = values.mode ?? "tests";
     if (!dir || !src) throw new UsageError("exercises needs a package directory and a directory");
-    if (mode !== "tests" && mode !== "gaps") throw new UsageError(`unknown mode ${mode}`);
     return throughRemote(values, async (remote) => {
       const { relative } = await import("node:path");
       const { checkExercises } = await import("../conformance/exercises.ts");
@@ -575,7 +564,7 @@ const HEADERS = command({
     },
     host: {
       type: "string",
-      value: "cloudflare|netlify|nginx|caddy|apache",
+      choices: ["cloudflare", "netlify", "nginx", "caddy", "apache"],
       description: "With a directory: the host whose file it is.",
     },
     json: {
@@ -681,10 +670,7 @@ const HEADERS = command({
     const [dir] = positionals;
     if (!dir || !values.base || (values.host === undefined) === !values.json)
       throw new UsageError("headers needs a directory, --base, and --host or --json");
-    if (values.host === "none")
-      throw new UsageError("none sends no headers: there is nothing to render");
-    const host = headers.HOSTS.find((known) => known === values.host);
-    if (host === undefined && !values.json) throw new UsageError(`unknown host ${values.host}`);
+    const { host } = values;
     const render = { base: values.base, ...renderOptions(values) };
     const data = headers.validateHeadersData(
       JSON.parse(await readFile(join(dir, "headers.json"), "utf8")),
@@ -709,8 +695,9 @@ const PAGES = command({
   options: {
     only: {
       type: "string",
-      value: "<step>,…",
-      description: "Do only these steps, of `fences`, `notes`, `outputs`, `runs` and `states`.",
+      multiple: true,
+      choices: ["fences", "notes", "outputs", "runs", "states"],
+      description: "Do only this step, or each one it is given with.",
     },
     states: {
       type: "boolean",
@@ -725,9 +712,10 @@ const PAGES = command({
     },
     allow: {
       type: "string",
-      value: "<name>,…",
+      multiple: true,
+      choices: ["toolbar", "keymap", "live", "start", "disable", "session", "notes"],
       description:
-        'The options that the fences `fences` reads may give besides the default ones, such as `notes` or `toolbar` (docs/fences.md, "`allow` and `defaults`").',
+        'An option that the fences `fences` reads may give besides the default ones (docs/fences.md, "`allow` and `defaults`").',
     },
     "tab-groups": {
       type: "string",
@@ -773,12 +761,7 @@ const PAGES = command({
     const groups = values["tab-groups"];
     const diagnosticsMs = milliseconds("diagnostics-ms", values["diagnostics-ms"]);
     const { buildPages, PAGES_STEPS } = await import("./pages.ts");
-    const only = values.only?.split(",").map((step) => {
-      const known = PAGES_STEPS.find((s) => s === step.trim());
-      if (known === undefined)
-        throw new UsageError(`--only takes steps of ${PAGES_STEPS.join(", ")}, not ${step}`);
-      return known;
-    });
+    const { only, allow } = values;
     const jobs = values.jobs === undefined ? undefined : Number(values.jobs);
     if (jobs !== undefined && !(Number.isSafeInteger(jobs) && jobs > 0))
       throw new UsageError(`--jobs takes a number from 1, not ${values.jobs}`);
@@ -791,10 +774,7 @@ const PAGES = command({
         ...(jobs === undefined ? {} : { jobs }),
         fences: {
           ...(values.base === undefined ? {} : { base: values.base }),
-          // Checked where it is read: a name that is none is a `TypeError`.
-          ...(values.allow === undefined
-            ? {}
-            : { allow: values.allow.split(",") as AllowableFenceAttribute[] }),
+          ...(allow === undefined ? {} : { allow }),
           ...(groups === undefined ? {} : { tabGroups: { label: groups, sync: groups } }),
         },
         ...(timeoutMs === undefined ? {} : { timeoutMs }),
@@ -984,7 +964,7 @@ const SERVE = command({
     },
     "html-handling": {
       type: "string",
-      value: "none|cloudflare",
+      choices: ["none", "cloudflare"],
       description:
         "`cloudflare` serves `<name>.html` at `<name>` as Cloudflare does (default `none`).",
     },
@@ -998,8 +978,6 @@ const SERVE = command({
     const [dir] = positionals;
     if (!dir) throw new UsageError("serve needs a directory");
     const handling = values["html-handling"] ?? "none";
-    if (handling !== "none" && handling !== "cloudflare")
-      throw new UsageError(`unknown --html-handling ${handling}`);
     const { host, port } = addressOf(values.listen, values.port);
     const { normaliseBase } = await import("../headers/index.ts");
     const base = normaliseBase(values.base ?? "/");
@@ -1154,7 +1132,7 @@ const TEST_SERVER = command({
     port: { type: "string", value: "<n>", description: "The port (default 4310)." },
     mode: {
       type: "string",
-      value: "full|none|site",
+      choices: ["full", "none", "site"],
       description:
         "The headers beside the frames' own: `full` (default) is a strict policy for every page, `site` leaves the policy to the pages' own meta elements, `none` sends no header at all.",
     },
@@ -1168,10 +1146,8 @@ const TEST_SERVER = command({
   async run({ positionals, values }, io) {
     const [dir] = positionals;
     if (!dir) throw new UsageError("test-server needs a directory");
-    const { MODES, startTestServer } = await import("../testing/serve.ts");
-    const mode = MODES.find((m) => m === (values.mode ?? "full"));
-    if (mode === undefined)
-      throw new UsageError(`--mode takes ${MODES.join(", ")}, not ${values.mode}`);
+    const { startTestServer } = await import("../testing/serve.ts");
+    const { mode = "full" } = values;
     const port = Number(values.port ?? 4310);
     if (!Number.isInteger(port) || port < 0 || port > 65535)
       throw new UsageError(`--port takes a number up to 65535, not ${values.port}`);
@@ -1265,7 +1241,7 @@ const VERIFY = command({
     },
     host: {
       type: "string",
-      value: "cloudflare|netlify|nginx|caddy|apache|none",
+      choices: ["cloudflare", "netlify", "nginx", "caddy", "apache", "none"],
       description:
         "The host (default `cloudflare`); `none` sends no headers, so each page carries its policy in a meta element (D75).",
     },
@@ -1300,9 +1276,7 @@ const VERIFY = command({
     const stray = Object.keys(values).find((option) => option !== "json");
     if (values.base === undefined && stray !== undefined)
       throw new UsageError(`--${stray} needs --base: it is about a site that holds the directory`);
-    const { HOSTS } = await import("../headers/index.ts");
-    const host = (values.host ?? "cloudflare") as Host;
-    if (!HOSTS.includes(host)) throw new UsageError(`unknown host ${host}`);
+    const { host = "cloudflare" } = values;
     const render = renderOptions(values);
     const { ORIGIN, REMOTE_ADDRESS, remoteAddress, siteOrigin } = await import("./online.ts");
     if (values.online !== undefined && siteOrigin(values.online) === undefined)

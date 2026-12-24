@@ -27,7 +27,7 @@ describe("the switches' flags of paidia site (D105, D134)", () => {
   it("are recorded in index.json, sorted, and a default is not", async () => {
     const lowered = await site(
       ...["--network", "https://b.example", "--network", "https://a.example"],
-      ...["--renderers", "b-lang,a-lang", "--autorun", "off", "--markup", "text"],
+      ...["--renderers", "b-lang", "--renderers", "a-lang", "--autorun", "off", "--markup", "text"],
     );
     expect(lowered.code).toBe(0);
     expect(lowered.sandbox).toEqual({
@@ -44,9 +44,9 @@ describe("the switches' flags of paidia site (D105, D134)", () => {
 
   it("say what is wrong with a value: a text the flag does not take, or an origin that is none", async () => {
     for (const [flag, text, words] of [
-      ["--renderers", "Toy", 'renderers takes "package" or package ids joined by commas'],
-      ["--autorun", "marked", 'autorun "marked" is the default: leave --autorun out'],
-      ["--markup", "html", 'markup "html" is the default: leave --markup out'],
+      ["--renderers", "Toy", "--renderers takes package alone, or a package's id"],
+      ["--autorun", "marked", "--autorun takes off, not marked, which is what holds without it"],
+      ["--markup", "html", "--markup takes text, not html, which is what holds without it"],
     ] as const)
       expect(await site(flag, text)).toMatchObject({
         code: 2,

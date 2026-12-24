@@ -729,7 +729,7 @@ its marks and its code coloured, and the part fences before it (`setup`, `tests`
 `solution`, `expected`) are in it. The other blocks stay the generator's. It then answers notes, computes
 outputs and runs every playground ([building.md](building.md#a-built-sites-pages)). Say where the site
 serves the playgrounds with `--base`, if not at `/paidia/`, and which of the options that need the
-site's word a fence may use with `--allow`, such as `--allow notes,toolbar`
+site's word a fence may use with `--allow`, once for each, such as `--allow notes --allow toolbar`
 ([fences.md](fences.md#allow-and-defaults)). `--tab-groups Language` joins neighbouring fences with the word
 `tab` into one group ([fences.md](fences.md#tabs)). A page gets the element's script tag, unless it has it; link
 `element/static.css` in the generator's `<head>` yourself.

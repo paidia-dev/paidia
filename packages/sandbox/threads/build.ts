@@ -23,8 +23,7 @@ export const ISOLATION_HEADERS: Readonly<Record<string, string>> = Object.freeze
 });
 
 export const threadsBuild = Object.freeze<SwitchBuild<Threads>>({
-  flag: Object.freeze({ takes: "off" }),
-  parse: (texts) => texts.at(-1),
+  flag: Object.freeze({ choices: Object.freeze(["off"] as const) }),
   record: (value) => (value === "auto" ? undefined : value),
   packageFrames: async (value, packages, target) => {
     const asks = packages.some((m) =>

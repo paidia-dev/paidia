@@ -22,8 +22,12 @@ export interface Io {
 export interface Option extends ParseArgsOptionDescriptor {
   /** What it does, in a sentence or two. */
   readonly description: string;
-  /** The value's name in the usage, for an option that takes one: `<dir>`, `keep|detach`. */
+  /** The value's name in the usage, for an option that takes one: `<dir>`. */
   readonly value?: string;
+  /** The words it takes, where they are all of them: the usage and the message for any other word name them. */
+  readonly choices?: readonly [string, ...string[]];
+  /** The word for what holds without the option, where that is none of `choices`: the message says to leave it out. */
+  readonly unset?: string;
 }
 
 export type Options = Readonly<Record<string, Option>>;
@@ -35,8 +39,22 @@ type Config<O extends Options> = {
   tokens: true;
 };
 
+/** What the options with `choices` hold: one of the words, or several where it may be repeated. */
+type Chosen<O extends Options> = {
+  [K in keyof O as O[K] extends { choices: readonly string[] } ? K : never]?: O[K] extends {
+    choices: readonly (infer Word)[];
+  }
+    ? O[K] extends { multiple: true }
+      ? Word[]
+      : Word
+    : never;
+};
+type Parsed<O extends Options> = ReturnType<typeof parseArgs<Config<O>>>;
+
 /** What `parseArgs` read: `values` by option, `positionals`, and `tokens` (where `--` was). */
-export type Args<O extends Options> = ReturnType<typeof parseArgs<Config<O>>>;
+export type Args<O extends Options> = Omit<Parsed<O>, "values"> & {
+  values: Parsed<O>["values"] & Chosen<O>;
+};
 
 export interface Command<O extends Options = Options> {
   /** The words that name it: `check`, `worker exec`; empty for the program's own. */
@@ -71,19 +89,41 @@ const HELP = { type: "boolean", short: "h", description: "Print this help." } as
 const VERSION = { type: "boolean", description: "Print the version." } as const;
 const isHelp = (word: string | undefined) => word === "--help" || word === "-h";
 
-/** Reads a command's options from its row. Throws a `UsageError` for an option it does not take. */
+/** Throws a `UsageError` for a text that is none of the words that the option `named` takes. */
+export function checkChoice(named: string, option: Option, texts: readonly unknown[]): void {
+  const { choices, unset } = option;
+  const wrong = choices && texts.find((text) => !choices.some((word) => word === text));
+  if (wrong === undefined || choices === undefined) return;
+  const takes = `${named} takes ${listOf(choices, "or")}, not ${String(wrong)}`;
+  throw new UsageError(
+    wrong === unset
+      ? `${takes}, which is what holds without it: leave it out`
+      : option.multiple && String(wrong).includes(",")
+        ? `${takes}: repeat ${named} for each`
+        : takes,
+  );
+}
+
+/**
+ * Reads a command's options from its row. Throws a `UsageError` for an option it does not take, and for
+ * a word that is none of the option's `choices`.
+ */
 export function parseCommand<O extends Options>(
   row: Command<O>,
   args: readonly string[],
 ): Args<O & { help: typeof HELP }> {
   try {
-    return parseArgs({
+    const parsed = parseArgs({
       args: [...args],
       options: { ...row.options, help: HELP },
       allowPositionals: true,
       strict: true,
       tokens: true,
     });
+    for (const token of parsed.tokens)
+      if (token.kind === "option" && row.options[token.name])
+        checkChoice(`--${token.name}`, row.options[token.name] as Option, [token.value]);
+    return parsed as unknown as Args<O & { help: typeof HELP }>;
   } catch (error) {
     // `parseArgs` throws a TypeError with an `ERR_PARSE_ARGS_*` code for what it refuses.
     if ((error as { code?: unknown }).code?.toString().startsWith("ERR_PARSE_ARGS_"))
@@ -94,7 +134,7 @@ export function parseCommand<O extends Options>(
 
 /** An option as the usage writes it: `-h, --help`, `--base <base>`, `--step <name>=<argv>…`. */
 const spelling = (name: string, option: Option): string =>
-  `${option.short ? `-${option.short}, ` : ""}--${name}${option.type === "string" ? ` ${option.value ?? "<value>"}` : ""}${option.multiple ? "…" : ""}`;
+  `${option.short ? `-${option.short}, ` : ""}--${name}${option.type === "string" ? ` ${option.choices?.join("|") ?? option.value ?? "<value>"}` : ""}${option.multiple ? "…" : ""}`;
 
 /** The words that start a command: `paidia check`, or the program's own name. */
 const nameOf = (row: Command, program: string): string => `${program} ${row.name}`.trimEnd();

@@ -85,7 +85,7 @@ languages' own workers under Node.js (D195). Run it once, after the generator an
 
 ```sh
 paidia pages <site> <playgrounds>                  # every step
-paidia pages <site> <playgrounds> --only outputs   # one of them; several with a comma
+paidia pages <site> <playgrounds> --only outputs   # one of them; repeat it for more
 ```
 
 It goes over every `.html` file under `<site>`, and does in this order:

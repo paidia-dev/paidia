@@ -242,13 +242,16 @@ export interface PackageFrames {
 
 /** A switch's `build.ts`: what `paidia site` does with a value. Node only. */
 export interface SwitchBuild<S> {
-  /** The flag `--<id>`: what it takes, for the usage line, and whether it may be repeated. */
-  readonly flag: { readonly takes: string; readonly multiple?: true };
+  /** The flag `--<id>`: the words it takes, or what a value is, and whether it may be repeated. */
+  readonly flag: (
+    | { readonly choices: readonly [string, ...string[]] }
+    | { readonly value: string }
+  ) & { readonly multiple?: true };
   /**
-   * The value that the texts given to the flag say, for `validate` to check. Throws an `Error`
-   * for a text the flag does not take.
+   * The value that the texts given to the flag say, for `validate` to check; without it, the texts
+   * where it may be repeated, else the last. Throws an `Error` for a text the flag does not take.
    */
-  parse(texts: readonly string[]): unknown;
+  parse?(texts: readonly string[]): unknown;
   /** What `index.json` records of the value, as JSON; `undefined` for the default. */
   record(value: S): unknown;
   /** Writes a frame document per worker policy for the value: its path, and the policy its header carries. */

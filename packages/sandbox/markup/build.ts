@@ -6,14 +6,6 @@
 import type { SwitchBuild } from "../switch.ts";
 
 export const markupBuild = Object.freeze<SwitchBuild<"html" | "text">>({
-  flag: Object.freeze({ takes: "text" }),
-  parse([text = ""]) {
-    if (text === "text") return text;
-    throw new Error(
-      text === "html"
-        ? 'markup "html" is the default: leave --markup out, or give "text" to show a server\'s Markdown as text'
-        : `markup takes "text", got "${text}"`,
-    );
-  },
+  flag: Object.freeze({ choices: Object.freeze(["text"] as const) }),
   record: (value) => (value === "text" ? value : undefined),
 });

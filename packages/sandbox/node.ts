@@ -61,25 +61,30 @@ export const FRAME_TOOLS: AnyTools = Object.freeze(
   (TOOLS as AnyTools).filter((t) => t.build.frames),
 );
 
-/** The switches' flags, as `parseArgs` takes its options. */
-export const flagsOf = (
-  tools: AnyTools = TOOLS,
-): Record<string, { type: "string"; multiple: boolean }> =>
+/** A switch's flag as an option of a command (`packages/build/cli-table.ts`), but for its description. */
+export interface Flag {
+  readonly type: "string";
+  readonly multiple: boolean;
+  readonly value?: string;
+  readonly choices?: readonly [string, ...string[]];
+  /** The word of the default, which a flag of `choices` does not take. */
+  readonly unset?: string;
+}
+
+/** The switches' flags. */
+export const flagsOf = (tools: AnyTools = TOOLS): Record<string, Flag> =>
   Object.fromEntries(
-    tools.map(({ rules, build }) => [
+    tools.map(({ rules, build: { flag } }) => [
       rules.id,
-      { type: "string", multiple: build.flag.multiple === true },
+      {
+        type: "string",
+        multiple: flag.multiple === true,
+        ...("choices" in flag
+          ? { choices: flag.choices, unset: String(rules.default) }
+          : { value: flag.value }),
+      },
     ]),
   );
-
-/** The switches' flags, as a usage line shows them. */
-export const usageOf = (tools: AnyTools = TOOLS): string =>
-  tools
-    .map(({ rules, build }) => {
-      const { takes, multiple } = build.flag;
-      return `[--${rules.id} ${takes}${multiple ? "…" : ""}]`;
-    })
-    .join(" ");
 
 /**
  * The values that a command line's flags say, for `checkSwitches`: a key per flag given. Throws
@@ -90,7 +95,9 @@ export function readFlags(given: object, tools: AnyTools = TOOLS): Record<string
   const read: Record<string, unknown> = {};
   for (const { rules, build } of tools) {
     const texts = keys[rules.id];
-    if (texts !== undefined) read[rules.id] = build.parse([texts].flat());
+    if (texts === undefined) continue;
+    const given = [texts].flat();
+    read[rules.id] = build.parse ? build.parse(given) : build.flag.multiple ? given : given.at(-1);
   }
   return read;
 }

@@ -333,7 +333,7 @@ configure({ sandbox: { renderers: "package" } });   // or ["my-language"]
 By default (`"built-in"`) a package's renderer module (a chart, a custom view) does not run.
 Its kind of output shows the text alternative the output carries, and the framework's own
 `text/html` renderer still draws. To let packages' renderers draw, build with `paidia site
---renderers package` (or `--renderers <id>`; `mkPlaygrounds { sandbox = { renderers =
+--renderers package` (or `--renderers <id>`, once for each; `mkPlaygrounds { sandbox = { renderers =
 "package"; }; }`) so `index.json` records it, and give `configure` the same value; a page and a
 build that disagree fail with `sandbox-mismatch`. The built-in default closes the WebKit leak
 under "Residual risks"; the cost is that package renderers do not draw until you say so. A

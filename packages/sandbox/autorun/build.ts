@@ -6,14 +6,6 @@
 import type { SwitchBuild } from "../switch.ts";
 
 export const autorunBuild = Object.freeze<SwitchBuild<"marked" | "off">>({
-  flag: Object.freeze({ takes: "off" }),
-  parse([text = ""]) {
-    if (text === "off") return text;
-    throw new Error(
-      text === "marked"
-        ? 'autorun "marked" is the default: leave --autorun out, or give "off" to refuse every mark'
-        : `autorun takes "off", got "${text}"`,
-    );
-  },
+  flag: Object.freeze({ choices: Object.freeze(["off"] as const) }),
   record: (value) => (value === "off" ? value : undefined),
 });

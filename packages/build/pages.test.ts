@@ -178,7 +178,7 @@ describe("the pages of a built site (D195)", () => {
     });
     const lines: string[] = [];
     const io = { out: (t: string) => lines.push(t), err: (t: string) => lines.push(t) };
-    const exit = await run(["pages", site, playgrounds, "--only", "outputs,runs"], io);
+    const exit = await run(["pages", site, playgrounds, "--only", "outputs", "--only", "runs"], io);
     expect(lines).toEqual([
       "1 playground is left out: the page holds no code for it",
       "1 page written: outputs in 1 playground, 5 playgrounds run, 1 not (`untested`)",
