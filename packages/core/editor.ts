@@ -410,11 +410,13 @@ const TAGS = Object.fromEntries(
 ) as Record<string, Tag>;
 
 interface LineState {
-  /** The grammar's state at the start of the current line. */
+  /**
+   * The grammar's state at the start of the next line, known once this one is tokenized: CodeMirror may
+   * leave a long line before its end.
+   */
   state: GrammarState;
-  /** The current line's tokens and the state after it, once tokenized. */
+  /** The current line's tokens. */
   tokens: Token[];
-  after: GrammarState;
 }
 
 /** The colours of the code's tokens. */
@@ -428,17 +430,16 @@ export const TOKEN_COLOURS: Extension = /* @__PURE__ */ syntaxHighlighting(
 export function textmate(highlighter: Highlighter, language: string): Extension {
   const parser: StreamParser<LineState> = {
     name: language,
-    startState: () => ({ state: undefined, tokens: [], after: undefined }),
-    copyState: (s) => ({ state: s.state, tokens: s.tokens, after: s.after }),
+    startState: () => ({ state: undefined, tokens: [] }),
+    copyState: (s) => ({ state: s.state, tokens: s.tokens }),
     token(stream, s) {
       if (stream.sol()) {
         const result = highlighter.tokenizeLine(language, stream.string, s.state);
         s.tokens = result.tokens;
-        s.after = result.state;
+        s.state = result.state;
       }
       const token = s.tokens.find((t) => t.from <= stream.pos && t.to > stream.pos);
       stream.pos = token ? token.to : stream.string.length;
-      if (stream.eol()) s.state = s.after;
       const classes = token?.classes.split(" ").filter((c) => c in TAGS) ?? [];
       return classes.length > 0 ? classes.join(" ") : null;
     },
@@ -872,7 +873,7 @@ export function createEditor(options: EditorOptions): Editor {
   });
   options.host.setAttribute("exportparts", EDITOR_PART_NAMES.join(", "));
   const parent = document.createElement("div");
-  // The keys, for a screen reader; and where Control+I says the hover.
+  // The keys, for a screen reader.
   const described = `pg-keys-${Math.random().toString(36).slice(2)}`;
   const description = document.createElement("span");
   description.id = described;
@@ -897,10 +898,7 @@ export function createEditor(options: EditorOptions): Editor {
     ].join(" ");
   };
   describe();
-  const said = document.createElement("div");
-  said.className = "pg-sr";
-  said.setAttribute("aria-live", "polite");
-  root.append(description, said, parent);
+  root.append(description, parent);
   keepSlot(root);
 
   const access = new Compartment();
@@ -991,10 +989,7 @@ export function createEditor(options: EditorOptions): Editor {
                 view,
                 () => t(options.unavailable?.() ?? "nothingYet"),
                 () => t("hoverNothing"),
-              ).then((text) => {
-                said.textContent = "";
-                said.textContent = text;
-              });
+              ).then((text) => view.dispatch({ effects: EditorView.announce.of(text) }));
               return true;
             },
             preventDefault: true,
@@ -1251,7 +1246,6 @@ export function createEditor(options: EditorOptions): Editor {
       drawn?.classList.remove("pg-behind");
       parent.remove();
       description.remove();
-      said.remove();
     },
   };
 }

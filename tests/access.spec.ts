@@ -86,7 +86,7 @@ test("the first edit starts the server: hints, Ctrl/⌘+I, the status line, kept
 
   // Ctrl/⌘+I says the hover at the cursor to a screen reader.
   await page.keyboard.press("ControlOrMeta+i");
-  await expect(keys.locator("div.pg-sr[aria-live]")).toHaveText(/echo: \d+ characters/);
+  await expect(keys.locator(".cm-announced")).toHaveText(/echo: \d+ characters/);
 
   // The toolbar's status line says how the run ended.
   await keys.locator(".pg-run").click();
@@ -181,7 +181,7 @@ test("F8 goes through the problems, Ctrl/⌘+I reads one, Ctrl/⌘+Shift+M lists
   });
 
   await test.step("Ctrl/⌘+I reads the problem at the cursor, and the hover where there is none", async () => {
-    const said = keys.locator("div.pg-sr[aria-live]");
+    const said = keys.locator(".cm-announced");
     await page.keyboard.press("ControlOrMeta+i");
     await expect(said).toHaveText("Error: a bang");
     // The first press only leaves the selection.
@@ -222,7 +222,7 @@ test("F8 goes through the problems, Ctrl/⌘+I reads one, Ctrl/⌘+Shift+M lists
     await expect(keys.locator(".cm-lintRange-active")).toHaveText("!three");
     await page.keyboard.press("Enter");
     await expect(content).toBeFocused();
-    await heard(keys, 5, "Error: a bang", "3");
+    await heard(keys, 7, "Error: a bang", "3");
   });
 
   await test.step("the list keeps its problem as the code changes", async () => {
@@ -300,7 +300,7 @@ test("F8 goes through the problems, Ctrl/⌘+I reads one, Ctrl/⌘+Shift+M lists
     // The prelude's line that says the same is not found, and does not count.
     await field.press("ControlOrMeta+a");
     await field.pressSequentially("two");
-    for (const count of [6, 7]) {
+    for (const count of [8, 9]) {
       await page.keyboard.press("Enter");
       await heard(keys, count, "current match. echo two on line 2.", "2");
     }

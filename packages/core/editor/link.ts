@@ -9,7 +9,7 @@
 import { ChangeSet, type EditorState, Facet, MapMode, type Text } from "@codemirror/state";
 import { type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import type { Position } from "../../protocol/index.ts";
-import type { TextChange } from "../changes.ts";
+import { diffText, type TextChange } from "../changes.ts";
 import type { LspSession } from "../lsp-session.ts";
 import type { TextEdit } from "../queries/shape.ts";
 import { offsetOf, readersCode } from "./code.ts";
@@ -37,6 +37,19 @@ interface Entry {
   changes: ChangeSet;
 }
 
+/**
+ * The text a version went to the server with, and what makes the document of it. The model may have
+ * sent a prefix that the editor takes a moment later (D92).
+ */
+function entryOf(text: string, state: EditorState): Entry {
+  const { doc } = state;
+  if (text.startsWith(sessionText(state))) return { doc, changes: ChangeSet.empty(doc.length) };
+  return {
+    doc: state.toText(text),
+    changes: ChangeSet.of(diffText(text, doc.toString()), text.length),
+  };
+}
+
 export class SessionLink {
   readonly session: LspSession;
   readonly view: EditorView;
@@ -51,9 +64,8 @@ export class SessionLink {
     if (this.session.synced)
       this.#entries.set(this.session.version, { doc, changes: ChangeSet.empty(doc.length) });
     this.#off.push(
-      this.session.onSent((version) => {
-        const now = this.view.state.doc;
-        this.#entries.set(version, { doc: now, changes: ChangeSet.empty(now.length) });
+      this.session.onSent((version, text) => {
+        this.#entries.set(version, entryOf(text, this.view.state));
         for (const old of [...this.#entries.keys()].sort((a, b) => a - b).slice(0, -KEPT))
           this.#entries.delete(old);
       }),

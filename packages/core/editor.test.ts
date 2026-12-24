@@ -4,11 +4,16 @@
  * reader's typing over a selection; any other is refused whole, never cut. And the manifest's `editor`,
  * of which every field has a reader.
  */
+import { ensureSyntaxTree, highlightingFor } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
+import { highlightTree } from "@lezer/highlight";
+import ocaml from "@shikijs/langs/ocaml";
 import { describe, expect, it } from "vitest";
 import { editorSyntax } from "../protocol/manifest.ts";
-import { prefixGuard, syntaxExtension } from "./editor.ts";
+import { prefixGuard, syntaxExtension, textmate } from "./editor.ts";
 import { codeReader } from "./editor/code.ts";
+import { translate } from "./highlight-translate.ts";
+import { type Grammar, Highlighter } from "./highlight.ts";
 
 // "pre\n" is the prefix; the code starts at 4.
 const code = codeReader.of(({ doc }) => ({ from: 4, to: doc.length, numberedFrom: 4 }));
@@ -53,4 +58,23 @@ it("has a reader for every field of the manifest's editor (D9)", () => {
     new Proxy({}, { get: (_, field) => void (typeof field === "string" && read.push(field)) }),
   );
   expect([...read, ...carried].sort()).toEqual(Object.keys(editorSyntax.args[0] as object).sort());
+});
+
+it("colours what follows a line longer than CodeMirror reads by that line's end (D9)", () => {
+  const grammars = ocaml as unknown as Grammar[];
+  const highlighter = new Highlighter(grammars, { translate, tokenizeTimeLimit: 0 });
+  // CodeMirror stops at the first token after 10 000 characters; the comment opens behind them.
+  const long = `${"let ".repeat(3000)}(* a`;
+  const state = EditorState.create({
+    doc: `${long}\nstill let`,
+    extensions: textmate(highlighter, "ocaml"),
+  });
+  const classes: string[] = [];
+  highlightTree(
+    ensureSyntaxTree(state, state.doc.length, 5000) as never,
+    { style: (tags) => highlightingFor(state, tags) },
+    (_from, _to, cls) => classes.push(cls),
+    long.length + 1,
+  );
+  expect(classes).toEqual([expect.stringContaining("pg-t-comment")]);
 });

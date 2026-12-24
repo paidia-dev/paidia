@@ -204,7 +204,7 @@ test.describe("on CodeMirror", () => {
     const hover = async (n: number) => {
       await content.locator(".cm-line").nth(n).click();
       await page.keyboard.press("ControlOrMeta+i");
-      const said = el.locator("div.pg-sr[aria-live]");
+      const said = el.locator(".cm-announced");
       await expect(said).toHaveText(/echo: \d+ characters/);
       return (await said.textContent()) ?? "";
     };
