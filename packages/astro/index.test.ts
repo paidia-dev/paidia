@@ -409,15 +409,52 @@ describe("the build hook", () => {
     expect(updates.filter((u) => !isVite(u))).toHaveLength(1);
   });
 
-  it("gives the plugin script: false, so that no fence writes the element's script tag", async () => {
+  it("stands in the configuration with its options and languages, by which Astro renders a collection anew", async () => {
+    const dir = await playgroundsDir();
+    /** The processors' lists as Astro writes them to tell whether its configuration changed. */
+    const written = async (options: object) => {
+      const lists = { remarkPlugins: [] as unknown[], mdastPlugins: [] as unknown[] };
+      for (const name of ["unified", "satteri"])
+        await paidia({ dir, ...options }).hooks["astro:config:setup"]({
+          config: { markdown: { processor: { name, options: lists } } },
+          updateConfig: () => {},
+        } as never);
+      return [JSON.stringify(lists.remarkPlugins), JSON.stringify(lists.mdastPlugins)];
+    };
+    const [before, same, strict] = [
+      await written({}),
+      await written({}),
+      await written({ mistakes: "error" }),
+    ];
+    await writeFile(join(dir, "index.json"), JSON.stringify({ packages: [] }));
+    const fewer = await written({});
+    expect(same).toEqual(before);
+    for (const other of [strict, fewer])
+      for (const [i, list] of other.entries()) expect(list).not.toBe(before[i]);
+  });
+
+  it("gives the plugin and <Playground> script: false, so that neither writes the element's script tag", async () => {
     const dir = await echoDirectory();
     const given = async (options: { script?: boolean }) => {
+      let module = "";
       const remarkPlugins: unknown[] = [];
       await paidia({ dir, ...options }).hooks["astro:config:setup"]({
         config: { markdown: { processor: { name: "unified", options: { remarkPlugins } } } },
-        updateConfig: () => {},
+        updateConfig: (c: { vite?: { plugins?: { load(id: string): string }[] } }) => {
+          module += c.vite?.plugins?.[0]?.load("\0virtual:paidia") ?? "";
+        },
       } as never);
-      return (remarkPlugins[0] as [unknown, { script?: boolean }])[1].script;
+      const body = module
+        .replace("export default", "const config =")
+        .replace("export const", "const");
+      const { config, firstOn } = new Function(`${body}; return { config, firstOn };`)() as {
+        config: { script?: boolean };
+        firstOn(page: object): boolean;
+      };
+      expect((remarkPlugins[0] as [unknown, object])[1]).toMatchObject(config);
+      const [one, other] = [{}, {}];
+      expect([one, one, other].map((page) => firstOn(page))).toEqual([true, false, true]);
+      return config.script;
     };
     expect(await given({ script: false })).toBe(false);
     expect(await given({})).toBeUndefined();

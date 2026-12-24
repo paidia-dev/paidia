@@ -10,7 +10,8 @@
  *   The plugin joins the Markdown processor's own list: the unified
  *   processor's `remarkPlugins`, Sätteri's `mdastPlugins` (./satteri.ts); only
  *   where the processor has neither does it fall back to `markdown.remarkPlugins`.
- *   `script: false` reaches the plugin: no fence writes the element's script tag. So does `tabGroups`:
+ *   `script: false` reaches the plugin and `<Playground>`: neither writes the element's script tag, which
+ *   otherwise stands before the first playground of a page. So does `tabGroups`:
  *   neighbouring fences with the word `tab` become one `<paidia-tabs>` (D196).
  * - Build: copies the playgrounds directory (`packages.playgrounds`) into
  *   the output at `base`, writable, renders its `headers.json` for the site's
@@ -81,7 +82,7 @@ import {
   type SandboxBuild,
   verifySite,
 } from "@paidia/core/build";
-import type { FenceTabs } from "@paidia/core/fences";
+import type { FenceTabs, MarkdownOptions } from "@paidia/core/fences";
 import { type Host, type RenderOptions, validateHeadersData } from "@paidia/core/headers";
 import { remarkPlaygrounds } from "@paidia/core/remark";
 import { serveDirectory, toNodeHandler } from "@paidia/core/serve";
@@ -129,7 +130,8 @@ export interface Options {
    */
   runs?: boolean;
   /**
-   * Write the element's script tag before a page's first playground fence (default true). `false`
+   * Write the element's script tag before a page's first playground, a fence or a `<Playground>`
+   * (default true). `false`
    * for a site whose own bundle loads the elements (packages/markdown/fences.ts, docs/fences.md).
    */
   script?: boolean;
@@ -183,14 +185,21 @@ interface BuildDoneContext {
 }
 type Handler = (request: IncomingMessage, response: ServerResponse, next: () => void) => void;
 
-/** The Vite plugin behind `virtual:paidia`: the directory and its URL base. */
-function configModule(value: { dir: string; base: string }) {
+/**
+ * The Vite plugin behind `virtual:paidia`, for `<Playground>` (./Playground.astro): what the fences are
+ * given, and `firstOn(request)`, true the first time a page asks, for the element's one script tag.
+ */
+function configModule(value: MarkdownOptions) {
   const id = "virtual:paidia";
   return {
     name: "paidia-config",
     resolveId: (source: string) => (source === id ? `\0${id}` : undefined),
     load: (loaded: string) =>
-      loaded === `\0${id}` ? `export default ${JSON.stringify(value)};` : undefined,
+      loaded === `\0${id}`
+        ? `export default ${JSON.stringify(value)};
+const asked = new WeakSet();
+export const firstOn = (page) => !asked.has(page) && !!asked.add(page);`
+        : undefined,
   };
 }
 
@@ -253,11 +262,7 @@ export default function paidia(options: Options) {
         url = joinUrlPath(config.base ?? "/", base);
         // The directory and the site must hold the same sandbox, or the page would refuse its frames.
         checkSandboxRecord(options.dir, options.sandbox);
-        // `<Playground>` (./Playground.astro) learns where the directory is from this module.
-        updateConfig({
-          vite: { plugins: [configModule({ dir: options.dir, base: url })] },
-        } as never);
-        const plugin = {
+        const plugin: MarkdownOptions = {
           dir: options.dir,
           base: url,
           precomputeAll: options.precompute === "all",
@@ -267,6 +272,7 @@ export default function paidia(options: Options) {
           ...(options.mistakes === undefined ? {} : { mistakes: options.mistakes }),
           ...(options.otherWords === undefined ? {} : { otherWords: options.otherWords }),
         };
+        updateConfig({ vite: { plugins: [configModule(plugin)] } } as never);
         const index = createHash("sha256").update(readFileSync(join(options.dir, "index.json")));
         const rendered = { ...plugin, index: index.digest("hex") };
         const processor = config.markdown?.processor;

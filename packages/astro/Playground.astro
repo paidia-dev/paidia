@@ -7,13 +7,13 @@
  *
  *   <Playground language="python" code={"print(1)"} markers={"{1}"} id="one" />
  *
- * Needs the integration (`@paidia/astro`), which tells it where the
- * playgrounds directory is. `code` and `markers` are the fence's own, and the
+ * Needs the integration (`@paidia/astro`), which tells it what a fence of the site is given: where the
+ * playgrounds directory is, and whether the page loads the elements itself. `code` and `markers` are the fence's own, and the
  * other props are what a fence may set (`StaticAttributes`, the attribute
  * table's `content.static`; docs/fences.md), `editor` one of the `values` of its row;
  * `outputs` are snapshots computed in advance.
  */
-import config from "virtual:paidia";
+import config, { firstOn } from "virtual:paidia";
 import { fencesFor } from "@paidia/core/fences";
 import type { StaticAttributes, StaticInput } from "@paidia/core/static";
 
@@ -42,8 +42,9 @@ const html = fences.render({
   ...(shown === undefined ? {} : { shown }),
   attributes,
 });
-const script = `${config.base}element/${fences.script}`;
+// Before the page's first one, unless the site's own bundle loads the elements (`script: false`).
+const script = config.script !== false && firstOn(Astro.request);
 ---
 
-<script type="module" src={script}></script>
+{script && <script type="module" src={`${config.base}element/${fences.script}`} />}
 <Fragment set:html={html} />
