@@ -29,6 +29,7 @@ import type { Place } from "../queries/snippet.ts";
 import { positionAt, readersCode } from "./code.ts";
 import { linkOf, type SessionLink } from "./link.ts";
 import { begun, choicesHere, offerChoices } from "./places.ts";
+import { wordBefore } from "./typing.ts";
 
 /** CodeMirror's completion type for LSP's `CompletionItemKind`. */
 const TYPES: Record<number, string> = {
@@ -53,8 +54,6 @@ const TYPES: Record<number, string> = {
   24: "keyword",
   25: "type",
 };
-
-const escapeRegExp = (text: string) => text.replace(/[\\^$.*+?()[\]{}|\-/]/g, "\\$&");
 
 /** `changes` in the document's order; undefined if one is not in the reader's code, or two overlap. */
 function possible(state: EditorState, changes: readonly TextChange[]): TextChange[] | undefined {
@@ -181,18 +180,16 @@ export function sessionCompletion(): CompletionSource {
     const link = view && linkOf(view);
     if (!view || !link?.session.capabilities.completion) return null;
     const session = link.session;
-    const wordChars = context.state.languageDataAt<string>("wordChars", context.pos).join("") || "";
-    const word = context.matchBefore(new RegExp(`[\\w${escapeRegExp(wordChars)}]*`));
+    const from = wordBefore(context.state, context.pos);
     const before = context.state.sliceDoc(Math.max(0, context.pos - 1), context.pos);
     const triggered = before !== "" && session.triggerCharacters("completion").includes(before);
-    if (!context.explicit && !triggered && (!word || word.from === word.to)) return null;
+    if (!context.explicit && !triggered && from === context.pos) return null;
     const version = link.sync();
     const answer = await session.completion(positionAt(context.state.doc, context.pos), {
       ...(triggered && !context.explicit ? { triggerCharacter: before } : {}),
       explicit: context.explicit,
     });
     if (context.aborted) return null;
-    const from = word && word.from !== word.to ? word.from : context.pos;
     if (answer.items.length === 0)
       // If the reader typed on meanwhile, CodeMirror asks again after an outdated list, not after null.
       return view.state.doc === context.state.doc ? null : { from, options: [] };
@@ -202,7 +199,9 @@ export function sessionCompletion(): CompletionSource {
       from,
       options: answer.items.map((i) => toCompletion(i, link, range, version)),
       // A partial list is asked again as the word grows.
-      ...(answer.incomplete ? {} : { validFor: new RegExp(`^[\\w${escapeRegExp(wordChars)}]*$`) }),
+      ...(answer.incomplete
+        ? {}
+        : { validFor: (_, from, to, state) => from === to || wordBefore(state, to) === from }),
     };
   };
 }

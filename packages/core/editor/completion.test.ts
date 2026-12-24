@@ -1,4 +1,8 @@
-import { CompletionContext, type Completion } from "@codemirror/autocomplete";
+import {
+  CompletionContext,
+  type Completion,
+  type CompletionResult,
+} from "@codemirror/autocomplete";
 import { EditorState, type TransactionSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { describe, expect, it } from "vitest";
@@ -62,6 +66,14 @@ async function editor(items: object[], resolve?: Handler, hidden = "module m") {
       const answer = sessionCompletion()(asked());
       if (insert) view.dispatch({ changes: { from: view.state.doc.length, insert } });
       return answer;
+    },
+    /** Types `insert`, and says whether CodeMirror keeps `answer` as the list of the word. */
+    keeps: (answer: CompletionResult | null, insert: string) => {
+      const to = view.state.doc.length + insert.length;
+      view.dispatch({ changes: { from: view.state.doc.length, insert } });
+      const { from, validFor } = answer as CompletionResult;
+      if (typeof validFor !== "function") throw new Error("the list's word is a function's");
+      return validFor(view.state.sliceDoc(from, to), from, to, view.state);
     },
     options: list?.options ?? [],
     /** Types `insert` at the end, or at `from` in the reader's code, where the cursor is not. */
@@ -156,6 +168,24 @@ describe("a completion that changes the document elsewhere too (D187)", () => {
     e.type("dom");
     e.pick();
     expect(e.code()).toBe("let x = 1\nr[r]|");
+  });
+
+  it("replaces the whole word in any script, and keeps the list while the word grows", async () => {
+    const e = await editor([{ label: "größe" }]);
+    for (const [word, more] of [
+      [" grö", "ß"],
+      [" na", "ï"],
+      // The same letter as two characters.
+      [" na", "ï"],
+    ] as const) {
+      const from = e.code().length;
+      e.type(word);
+      const list = await e.ask("");
+      // The reader's code and `|`, and the blank before the word.
+      expect(list?.from).toBe(from + "module m".length + 1);
+      expect(e.keeps(list, more)).toBe(true);
+      expect(e.keeps(list, " ")).toBe(false);
+    }
   });
 
   it("is asked for again if the server had nothing and the reader typed on meanwhile", async () => {
