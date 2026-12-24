@@ -16,8 +16,10 @@ import {
   type TextDocument,
   type ProduceContext,
   RpcError,
+  type Server,
   type Serving,
   serve,
+  type World,
 } from "./index.ts";
 
 /** A worker on an in-memory endpoint: what the host sends, and what comes back. */
@@ -856,6 +858,37 @@ describe("input during a run (D97)", () => {
     stopped.send({ method: "$/cancelRequest", params: { id: 2 } });
     await stopped.tick();
     expect(stopped.out.find((m) => m["id"] === 2)).toMatchObject({ error: { code: -32800 } });
+  });
+});
+
+describe("a server that loads first", () => {
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it("is given as a promise: the frame hears that the worker starts, and messages wait for it", async () => {
+    const promises: PromiseLike<unknown>[] = [];
+    const starting = (promise: PromiseLike<unknown>) => void promises.push(promise);
+    vi.stubGlobal("playground", { files: [], url: String, starting } satisfies World);
+    const out: { id: number }[] = [];
+    let receive: ((text: string) => void) | undefined;
+    const endpoint = {
+      post: (m: string) => void out.push(JSON.parse(m)),
+      listen: (h: (text: string) => void) => {
+        receive = h;
+      },
+    };
+    let loaded: (server: Server) => void = () => {};
+    serve(new Promise<Server>((resolve) => (loaded = resolve)), endpoint);
+    expect(promises).toHaveLength(1);
+    // The world keeps what comes before somebody listens.
+    expect(receive).toBeUndefined();
+    loaded({ name: "toy" });
+    await promises[0];
+    receive?.(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }));
+    await vi.waitFor(() => expect(out).toMatchObject([{ id: 1, result: {} }]));
+    // One that does not load makes the worker unavailable, by the promise the frame waits for.
+    serve(Promise.reject(new Error("no module")), endpoint);
+    await expect(promises[1]).rejects.toThrow("no module");
+    expectTypeOf(globalThis.playground).toEqualTypeOf<World>();
   });
 });
 

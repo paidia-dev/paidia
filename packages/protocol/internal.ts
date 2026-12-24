@@ -19,3 +19,4 @@ export * from "./schema.ts";
 export * from "./schema-json.ts";
 export * from "./source.ts";
 export * from "./unknown-keys.ts";
+export * from "./world.ts";

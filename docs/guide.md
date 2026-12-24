@@ -395,7 +395,17 @@ Before your entry runs, the frame's bootstrap gives the worker its world:
 - `fetch("path/in/package")` answers your package's files, and only those.
 - `self.playground.url(path)` is a `blob:` URL of a file, for a loader that wants a URL.
 - `self.playground.starting(promise)` holds readiness, if your loader finishes
-  asynchronously.
+  asynchronously. In TypeScript, `serve()` does it for a promise of your server:
+
+  ```ts
+  serve(start());
+  async function start(): Promise<Server> {
+    const { instance } = await WebAssembly.instantiateStreaming(fetch("compiler.wasm"));
+    return { name: "toy", diagnose: (document) => check(instance, document.text) };
+  }
+  ```
+
+`@paidia/worker` declares `self.playground` with its types (`World`), so no cast is needed.
 
 **A large file that few programs need** (a part of the standard library, a macro's compiler) can come
 later: list it as `{ "path": "lib/net.pack", "lazy": true }` in `source.json`, and leave the worker's

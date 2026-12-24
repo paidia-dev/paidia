@@ -13,6 +13,7 @@
  * This file is put into the worker as source (`installWorld.toString()`), so
  * it uses nothing from outside its own body.
  */
+import type { World } from "../protocol/world.ts";
 
 /** The asynchronous half of the `WebAssembly` namespace, as the world replaces it. */
 export interface WorldWasm {
@@ -46,17 +47,7 @@ export interface WorldScope {
   addEventListener(type: string, listener: unknown, options?: unknown): void;
   removeEventListener(type: string, listener: unknown, options?: unknown): void;
   onmessage: unknown;
-  playground?: {
-    files: readonly string[];
-    url(path: string): string;
-    starting(promise: PromiseLike<unknown>): void;
-    /** The worker's interrupt word (docs/protocol.md §4.4); only where the frame gives one. */
-    interrupt?: Int32Array;
-    /** The canvas the page handed over for a run, once (docs/protocol.md §5.2.2); only in the sandbox frame. */
-    canvas?(request: number): Promise<OffscreenCanvas>;
-    /** Only in the conformance kit's Node world (docs/protocol.md §3.1). */
-    node?: { getBuiltinModule(id: string): unknown };
-  };
+  playground?: World;
 }
 
 export interface WorldOptions {

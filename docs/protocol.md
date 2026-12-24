@@ -284,7 +284,9 @@ The frame's origin is opaque, and its policy allows no request.
   listeners alone, not to `self.onerror`.
 
 You need no library for this. In TypeScript, `serve({ … })` gives you the loop
-(the npm package `@paidia/worker`, `packages/worker` here). It handles each method by the
+(the npm package `@paidia/worker`, `packages/worker` here). A server that loads first is given as a promise,
+`serve(start())`, and `serve()` calls `playground.starting` for you. The package declares `self.playground` with its
+types (`World`). It handles each method by the
 protocol's table: a request whose parameters do not fit the method's schema is answered with
 `InvalidParams` (-32602) before your handler sees it, and such a notification is dropped. An answer of yours
 that does not fit is answered with an error that names the place (`[1].detail: expected a string, got null`),

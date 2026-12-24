@@ -62,6 +62,7 @@ import { member } from "../protocol/freeze.ts";
 import type { METHOD as PUBLISHED } from "../protocol/public.ts";
 import { type Answered, type Asked, QUERIES, type Query } from "../protocol/queries.ts";
 import { array } from "../protocol/schema.ts";
+import type { World } from "../protocol/world.ts";
 import { type Canvas, type CanvasOptions, canvasOf } from "./canvas.ts";
 import { fileItem } from "./file.ts";
 import { printer, type Stream } from "./print.ts";
@@ -83,7 +84,19 @@ export interface TextDocument {
 }
 
 export type { Canvas, CanvasOptions, CompletionItem, Diagnostic, Position };
+export type { World };
 export { type TraceStep, traceItem } from "./trace.ts";
+
+declare global {
+  /**
+   * What the frame gives a package's worker (docs/protocol.md §3.1), as `self.playground`. A program that a
+   * remote starts by itself, on `stdioEndpoint()`, has none.
+   */
+  var playground: World;
+}
+
+/** The world, where there is one. */
+const world = (): World | undefined => globalThis.playground;
 
 /** What the host said at `initialize` (D84). */
 export interface HostInfo {
@@ -663,8 +676,31 @@ function languageServer(server: Server) {
   return { handlers, capabilities };
 }
 
-/** Runs `server` on `endpoint` until the worker ends; gives what it sends of its own accord. */
-export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Serving {
+/**
+ * Runs `server` on `endpoint` until the worker ends; gives what it sends of its own accord.
+ *
+ * A server that has to load first (a WebAssembly module, a library's files) is given as a promise:
+ * `serve(start())`. The frame is told that the worker is starting (`self.playground.starting`): messages wait,
+ * and a promise that rejects makes this variant unavailable, so the host tries the next.
+ */
+export function serve(
+  server: Server | PromiseLike<Server>,
+  endpoint: Endpoint = scopeEndpoint(),
+): Serving {
+  if (!("then" in server)) return serveNow(server, endpoint);
+  let serving: Serving | undefined;
+  const loading = Promise.resolve(server).then((loaded) => {
+    serving = serveNow(loaded, endpoint);
+  });
+  world()?.starting(loading);
+  return {
+    interrupt: world()?.interrupt,
+    // Before the server is there, no document is.
+    checking: (document, ranges) => serving?.checking(document, ranges),
+  };
+}
+
+function serveNow(server: Server, endpoint: Endpoint): Serving {
   const implied = [
     ...(server.inspect ? ["inspect"] : []),
     ...(server.step ? ["steps"] : []),
@@ -677,8 +713,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
   if (none !== undefined)
     throw new TypeError(`serve: sideBySide: no function for the output ${none}`);
   const { handlers, capabilities } = languageServer(server);
-  const { interrupt } =
-    (globalThis as { playground?: { interrupt?: Int32Array } }).playground ?? {};
+  const interrupt = world()?.interrupt;
   const documents = new Map<string, TextDocument>();
   /** What goes with each document (D179), told before the text it is for. */
   const contexts = new Map<string, DocumentContext>();
@@ -911,14 +946,12 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
   const canvases = new Map<Id, ReturnType<typeof canvasOf>>();
   const canvasFor = (run: Run) => {
     const { id, signal, emit } = run;
-    const { canvas: take } =
-      (globalThis as { playground?: { canvas?(id: Id): Promise<OffscreenCanvas> } }).playground ??
-      {};
-    const given = take && host.features.includes("canvas");
+    const give = host.features.includes("canvas") ? world()?.canvas : undefined;
     const canvas = canvasOf({
       signal,
-      ask: given ? (params) => ask(METHOD.canvas, run, { ...params, request: id }) : undefined,
-      take: () => (take as NonNullable<typeof take>)(id),
+      ask: give ? (params) => ask(METHOD.canvas, run, { ...params, request: id }) : undefined,
+      // The host numbers its requests, and the frame keeps a canvas by that number.
+      take: () => (give as NonNullable<typeof give>)(Number(id)),
       say: (state) => send(notification(METHOD.canvasState.name, { request: id, ...state })),
       emit,
       kinds: host.kinds,
