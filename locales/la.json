@@ -112,7 +112,7 @@
   "passed": "Probatum:",
   "failed": "Reprobatum:",
   "expected": "Exspectatum:",
-  "got": "Acceptum:",
+  "got": "Effectum:",
   "prelude": "praeludium",
   "needsRenderer": "Hic exitus instrumentum reddendi requirit quod pagina non habet ({kind}).",
   "couldNotDraw": "Hic exitus delineari non potuit: {message}",

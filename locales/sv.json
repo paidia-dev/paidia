@@ -112,7 +112,7 @@
   "passed": "Lyckades:",
   "failed": "Misslyckades:",
   "expected": "Förväntat:",
-  "got": "Fick:",
+  "got": "Faktiskt:",
   "prelude": "preludium",
   "needsRenderer": "Den här utdatan behöver en renderare som sidan saknar ({kind}).",
   "couldNotDraw": "Den här utdatan kunde inte ritas: {message}",
