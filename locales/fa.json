@@ -172,6 +172,7 @@
   "phraseNoReferences": "ارجاعی پیدا نشد",
   "phraseCodeActions": "کنش‌های کد",
   "phraseNoCodeActions": "اینجا کنش کدی نیست",
+  "phraseRefused": "چیزی تغییر نکرد: این کار کدی را هم که نمی‌توانید ویرایش کنید تغییر می‌داد",
   "phraseError": "خطا: {text}",
   "phraseWarning": "هشدار: {text}",
   "phraseInformation": "اطلاعات: {text}",

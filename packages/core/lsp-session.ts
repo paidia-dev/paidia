@@ -17,8 +17,8 @@
  *   `references`, `highlights`, `foldingRanges`, `inlayHints`, `codeActions`,
  *   `format`, `rename`, `semanticTokens`), each asking only what the server
  *   offers, each timed. The text may end with hidden text after the reader's code (D152,
- *   `hidden`): what the server says of it is not the editor's, so an answer there is left out
- *   and an edit that reaches it refused.
+ *   `hidden`): what the server says of it is not the editor's, so an answer there is left out.
+ *   What an edit may change is not judged here (`queries/edits.ts`).
  *
  * No CodeMirror and no DOM: it runs under Node, in a worker and on a page. It speaks by the rows
  * of the protocol's table (D133) through an `LspLink`: on a page the document's own connection
@@ -309,12 +309,13 @@ export class LspConnection {
     // Edits apply to this host's documents only, and only while the server holds a document's
     // current text: it edits nothing it never saw. Anything else is refused whole.
     if (uris.length === 0 || sessions.some((s) => !s?.applier || !s.synced)) return notHeld;
-    // Nor the hidden text after a reader's code (D152).
-    if (sessions.some((s, i) => !s?.showsAll(edit.changes[uris[i] as string] ?? [])))
-      return { applied: false, failureReason: "the edit reaches hidden text" };
-    for (const [i, uri] of uris.entries())
-      if (!(sessions[i] as LspSession).applier?.(edit.changes[uri] as shape.TextEdit[]))
-        return { applied: false };
+    // Nor what is not the reader's to change: then none of the documents is.
+    const made = uris.map((uri, i) =>
+      sessions[i]?.applier?.(edit.changes[uri] as shape.TextEdit[]),
+    );
+    if (made.some((apply) => !apply))
+      return { applied: false, failureReason: "the edit reaches text that is not the reader's" };
+    for (const apply of made) apply?.();
     return { applied: true };
   }
 
@@ -369,7 +370,7 @@ export class LspSession {
    * @internal Applies edits to this document when the server asks (`workspace/applyEdit`), while
    * the server holds its current text (`synced`).
    */
-  applier: ((edits: shape.TextEdit[]) => boolean) | undefined;
+  applier: ((edits: shape.TextEdit[]) => (() => void) | undefined) | undefined;
   /** Whether the server has the document: its `didOpen` was not held back. */
   #opened = false;
   /** Whether the server's Markdown is text: a foreign package, or a foreign document (D115). The model sets it. */
@@ -381,6 +382,11 @@ export class LspSession {
    * text after the reader's code (D152), given with that text (`update`).
    */
   #hidden = 0;
+
+  /** The text without the hidden end. */
+  #shownText(): string {
+    return this.#text.slice(0, this.#text.length - this.#hidden);
+  }
 
   /** Where the text the editor shows ends, in the text as last given; none when it shows all. */
   #shownEnd(): Position | undefined {
@@ -398,7 +404,7 @@ export class LspSession {
   }
 
   /** Whether every edit stays in the text the editor shows: none reaches the hidden text after it. */
-  showsAll(edits: readonly shape.TextEdit[]): boolean {
+  #showsAll(edits: readonly shape.TextEdit[]): boolean {
     const end = this.#shownEnd();
     return edits.every((e) => this.#shows(e.range.end, end));
   }
@@ -463,11 +469,6 @@ export class LspSession {
     return this.#version;
   }
 
-  /** The text the server last heard. */
-  get sentText(): string {
-    return this.#sent;
-  }
-
   get closed(): boolean {
     return this.#closed;
   }
@@ -508,6 +509,12 @@ export class LspSession {
     if (text === this.#text) return;
     this.#text = text;
     if (this.#timer === undefined) this.#timer = setTimeout(() => this.flush(), FLUSH_MS);
+  }
+
+  /** What the editor shows of the document is `text` now: the hidden text after it stays (`update`). */
+  show(text: string): void {
+    const after = this.#text.slice(this.#text.length - this.#hidden);
+    this.update(text + after, after.length);
   }
 
   /**
@@ -640,9 +647,17 @@ export class LspSession {
     }
   }
 
-  /** Whether the answer a query got is for the document as it stands (nothing was typed meanwhile). */
-  isCurrent(version: number): boolean {
-    return !this.#closed && version === this.#version && this.synced;
+  /**
+   * Whether the answer a query got at `version` is for `document` as it stands, the asker's text now:
+   * the whole, or what an editor shows of it.
+   */
+  isCurrent(version: number, document: string): boolean {
+    return (
+      !this.#closed &&
+      version === this.#version &&
+      this.synced &&
+      (document === this.#text || document === this.#shownText())
+    );
   }
 
   async hover(at: Position): Promise<shape.HoverAnswer | null> {
@@ -672,7 +687,7 @@ export class LspSession {
 
   /** `item` without its edits elsewhere if one reaches the hidden text after the code (D152). */
   #editsShown({ additionalTextEdits, ...item }: shape.CompletionItem): shape.CompletionItem {
-    return additionalTextEdits && this.showsAll(additionalTextEdits)
+    return additionalTextEdits && this.#showsAll(additionalTextEdits)
       ? { ...item, additionalTextEdits }
       : item;
   }
@@ -849,8 +864,7 @@ export class LspSession {
       ? await this.#ask(METHOD.rangeFormatting, { range, options }, caps.rangeFormat)
       : await this.#ask(METHOD.formatting, { options }, caps.format);
     if (raw === undefined || raw === null) return null;
-    const edits = shape.textEdits(raw);
-    return this.showsAll(edits) ? { edits, version } : null;
+    return { edits: shape.textEdits(raw), version };
   }
 
   /**
@@ -897,8 +911,7 @@ export class LspSession {
     if (edit.unsupported) return null;
     const uris = Object.keys(edit.changes);
     if (uris.length === 0 || uris.some((u) => u !== this.uri)) return null;
-    const edits = edit.changes[this.uri];
-    return edits && this.showsAll(edits) ? edits : null;
+    return edit.changes[this.uri] ?? null;
   }
 
   /** The offsets of an LSP range in the text the server last heard. */

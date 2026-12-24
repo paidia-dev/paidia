@@ -12,7 +12,8 @@ import {
   ViewPlugin,
   type ViewUpdate,
 } from "@codemirror/view";
-import { linkOf, positionOf } from "./link.ts";
+import { positionAt } from "./code.ts";
+import { linkOf } from "./link.ts";
 
 /** How long the cursor rests before the server is asked (ms). */
 const REST_MS = 250;
@@ -55,7 +56,7 @@ class Resting {
     if (!link?.session.capabilities.highlight || !main.empty) return;
     const state = view.state;
     const version = link.sync();
-    const found = await link.session.highlights(positionOf(state.doc, main.head));
+    const found = await link.session.highlights(positionAt(state.doc, main.head));
     // The cursor moved or the text changed while the server thought: the answer is for another place.
     if (view.state.doc !== state.doc || view.state.selection.main.head !== main.head) return;
     const builder = new RangeSetBuilder<Decoration>();

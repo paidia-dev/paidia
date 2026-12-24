@@ -9,10 +9,11 @@
  * The feature keeps what is marked; this module draws it. A mounted editor registers its drawer
  * with the feature, so the feature holds functions and never the editor.
  */
-import { Compartment, type Extension, Facet, StateEffect, StateField } from "@codemirror/state";
+import { Compartment, type Extension, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, ViewPlugin } from "@codemirror/view";
 import type { Diagnostic, Position, Range } from "../../protocol/index.ts";
-import { type EditorDecorations, offsetOf, positionAt } from "../editor.ts";
+import type { EditorDecorations } from "../editor.ts";
+import { codeReader, offsetOf, positionAt } from "../editor/code.ts";
 import type { createMarks } from "../editor/markers.ts";
 import { giveProblems, problemOf } from "../editor/problems.ts";
 import { createTranslator, resolveLanguage } from "../i18n.ts";
@@ -71,9 +72,6 @@ const linked = markLayer("pg-linked");
 /** Ranges the page marks until it changes them (D52). */
 const marked = markLayer("pg-marked");
 
-/** Where the reader's code starts in the document: the part's context, which moves with the prefix. */
-const codeStart = Facet.define<number, number>({ combine: (values) => values[0] ?? 0 });
-
 /** Replaces a mark layer's ranges; scrolls the first into view without taking focus. */
 function setMarks(
   view: EditorView,
@@ -95,8 +93,8 @@ function setMarks(
 }
 
 /**
- * The part for one playground's feature: the same plugin for every context, so a move of the
- * code's start keeps what is drawn where the reader's edits moved it.
+ * The part for one playground's feature: the same plugin for every context, so a change of rung keeps
+ * what is drawn where the reader's edits moved it.
  */
 export function marksPart(side: MarksSide): (context: EditorContext) => Extension {
   const marking = new Compartment();
@@ -113,7 +111,6 @@ export function marksPart(side: MarksSide): (context: EditorContext) => Extensio
           markers ??= create({
             view,
             slot: marking,
-            start: () => view.state.facet(codeStart),
             t: (key) => createTranslator(resolveLanguage(view.dom))(key),
           });
           markers.draw(drawn);
@@ -162,7 +159,7 @@ export function marksPart(side: MarksSide): (context: EditorContext) => Extensio
     },
   );
   return (context) => [
-    codeStart.of(context.codeStart),
+    codeReader.of(context.readersCode),
     marked.field,
     linked.field,
     marking.of([]),

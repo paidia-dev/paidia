@@ -171,7 +171,9 @@ and `const lsp = await pg.feature("lsp")`, then `lsp.hover(at)`, `lsp.complete(a
 `lsp.signatureHelp(at)`, `lsp.definition(at)`, `lsp.references(at)`, `lsp.highlights(at)`,
 `lsp.foldingRanges()`, `lsp.inlayHints()`, `lsp.codeActions(range)`, `lsp.format()`, `lsp.rename(at, name)`
 and `await lsp.diagnosticsSettled()` (the server's diagnostics for the document as it is now).
-Positions are in the reader's code; an edit that reaches hidden code is refused. An item of
+Positions are in the reader's code. `lsp.format()` changes that code alone, and leaves out the spaces and line breaks
+the server would change in the hidden code around it; `lsp.format()`, `lsp.rename()` and a code action that would change
+more there do nothing (D213). An item of
 `lsp.complete(at)` has `changes`, such as the import its name needs, if the server gives them with the
 list: `pg.applyChanges()` makes them with the name (D187).
 Its `insertText` is plain text, ready to put in. Where the reader goes on in it, such as between the

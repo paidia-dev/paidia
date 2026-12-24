@@ -170,6 +170,7 @@
   "phraseNoReferences": "Tidak ada referensi",
   "phraseCodeActions": "Tindakan kode",
   "phraseNoCodeActions": "Tidak ada tindakan kode di sini",
+  "phraseRefused": "Tidak ada yang diubah: ini juga akan mengubah kode yang tidak dapat Anda edit",
   "phraseError": "Kesalahan: {text}",
   "phraseWarning": "Peringatan: {text}",
   "phraseInformation": "Informasi: {text}",

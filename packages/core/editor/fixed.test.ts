@@ -9,14 +9,17 @@ import { describe, expect, it } from "vitest";
 import { prefixLayout } from "../../data/prefix.ts";
 import { prefixChange, prefixExtension, prefixGuard, setLayout } from "../editor.ts";
 import { createTranslator } from "../i18n.ts";
-import { codeEndOf, FIXED_LINE, tailExtension } from "./fixed.ts";
+import { codeReader, readersCode } from "./code.ts";
+import { FIXED_LINE, tailExtension } from "./fixed.ts";
 
 const DOC = "pre\ncode\nafter";
+const code = codeReader.of(({ doc }) => ({
+  from: 4,
+  to: doc.length - "\nafter".length,
+  numberedFrom: 4,
+}));
 const state = () =>
-  EditorState.create({
-    doc: DOC,
-    extensions: [prefixGuard(() => 4, codeEndOf), tailExtension("\nafter".length)],
-  });
+  EditorState.create({ doc: DOC, extensions: [code, prefixGuard(), tailExtension] });
 
 interface Edit {
   readonly name: string;
@@ -161,7 +164,7 @@ describe("fixed code in the document", () => {
       annotations: Transaction.remote.of(true),
     }).state;
     expect(next.doc.toString()).toBe("pre\ntheirs\nafter");
-    expect(codeEndOf(next)).toBe(10);
+    expect(readersCode(next).to).toBe(10);
   });
 
   it("marks the lines after the code as fixed, and none of the code", () => {

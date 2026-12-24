@@ -1,19 +1,20 @@
 // The problems the editor keeps (docs/plan.md D169); the keys and what is drawn are the browser
 // tests' (tests/access.spec.ts, tests/links.spec.ts).
-import { EditorState } from "@codemirror/state";
+import { EditorState, StateEffect } from "@codemirror/state";
 import { type DecorationSet, EditorView } from "@codemirror/view";
 import { describe, expect, it } from "vitest";
+import { codeReader } from "./code.ts";
 import { stillChosen } from "./problem-list.ts";
-import { giveProblems, problemOf, problemsExtension, problemsFrom, SERVER } from "./problems.ts";
+import { giveProblems, problemOf, problemsExtension, problemsOf, SERVER } from "./problems.ts";
 
 const at = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
 const problem = (message: string, from: number, to: number, more: object = {}) =>
   problemOf({ range: at, message, ...more }, from, to, () => false);
-const said = (state: EditorState, start = 0) =>
-  problemsFrom(state, start).map(({ message, from, to }) => [message, from, to]);
+const said = (state: EditorState) =>
+  problemsOf(state).map(({ message, from, to }) => [message, from, to]);
 
 describe("the editor's problems", () => {
-  const extensions = problemsExtension({ start: () => 0, none: () => "" });
+  const extensions = problemsExtension(() => "");
   const empty = EditorState.create({ doc: "one two three", extensions });
   const given = empty.update({
     effects: [
@@ -28,7 +29,10 @@ describe("the editor's problems", () => {
       ["both", 4, 7],
       ["server", 8, 13],
     ]);
-    expect(said(given, 4).map(([message]) => message)).toEqual(["both", "server"]);
+    // One before the first numbered line is not the reader's.
+    const later = codeReader.of(({ doc }) => ({ from: 8, to: doc.length, numberedFrom: 4 }));
+    const beside = given.update({ effects: StateEffect.appendConfig.of(later) }).state;
+    expect(said(beside).map(([message]) => message)).toEqual(["both", "server"]);
     const cleared = given.update({ effects: giveProblems.of({ by: SERVER, problems: [] }) }).state;
     expect(said(cleared).map(([message]) => message)).toEqual(["run", "both"]);
   });
@@ -96,7 +100,7 @@ describe("the editor's problems", () => {
           giveProblems.of({ by: "run", problems: second ? [second] : [] }),
         ],
       });
-      expect(problemsFrom(state, 0)).toEqual([kept]);
+      expect(problemsOf(state)).toEqual([kept]);
     }
   });
 

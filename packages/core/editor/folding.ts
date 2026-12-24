@@ -10,7 +10,8 @@ import { codeFolding, foldKeymap, foldService } from "@codemirror/language";
 import { type EditorState, type Extension, StateEffect, StateField } from "@codemirror/state";
 import { type EditorView, keymap, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import type { FoldingRange } from "../queries/shape.ts";
-import { linkOf, offsetOf, sessionSetup } from "./link.ts";
+import { offsetOf, readersCode } from "./code.ts";
+import { linkOf } from "./link.ts";
 
 /** How long the text settles before the ranges are asked for again (ms). */
 const SETTLE_MS = 500;
@@ -28,8 +29,7 @@ const ranges = StateField.define<readonly FoldingRange[]>({
 
 /** The range that starts on the line at `lineStart`, as offsets to hide (the rest of the line, and the lines after it). */
 const foldAt = (state: EditorState, lineStart: number, lineEnd: number) => {
-  const setup = state.facet(sessionSetup);
-  if (!setup || lineStart < setup.codeStart) return null;
+  if (lineStart < readersCode(state).from) return null;
   const startLine = state.doc.lineAt(lineStart).number - 1;
   let best: { from: number; to: number } | undefined;
   for (const r of state.field(ranges)) {

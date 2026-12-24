@@ -60,6 +60,7 @@ export type {
   EditorOptions,
   Keymap,
 } from "./editor.ts";
+export type { ReadersCode } from "./editor/code.ts";
 export type { ExtensionSlot } from "./editor/extend.ts";
 export type { Token } from "./highlight.ts";
 export type { Deferred } from "../protocol/index.ts";

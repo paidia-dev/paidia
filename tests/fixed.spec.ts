@@ -7,7 +7,7 @@
  */
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { pixelAt } from "./pixel.ts";
-import { FULL, openPage } from "./sites.ts";
+import { FULL, openPage, servePage } from "./sites.ts";
 
 const CODE = 'echo "yours"\n!wrong';
 const FIXED = ['echo "head"', "!bad", 'echo "tail"', "!worse"];
@@ -237,6 +237,67 @@ test.describe("on CodeMirror", () => {
       await page.keyboard.press("F12");
       await expect(content.locator(".cm-activeLine")).toHaveText('echo "head"');
     }
+  });
+
+  test("a rename, the references, the fixes and a format keep to the code between the fixed parts", async ({
+    page,
+  }) => {
+    await servePage(
+      page,
+      `${FULL}/fixed-requests.html`,
+      [
+        '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>fixed requests</title>',
+        '<script type="module" src="/element/define.js"></script></head><body><main>',
+        '<paidia-playground id="r" language="checker" base="/" start="focus" shown="prelude after">',
+        "<template data-prelude>let given \nTODO</template><template data-after>given \nwhole </template>",
+        "<pre><code>let own  \nTODO own  \ngiven</code></pre></paidia-playground></main></body></html>",
+      ].join("\n"),
+    );
+    await openPage(page, `${FULL}/fixed-requests.html`);
+    const el = page.locator("#r");
+    const line = (n: number) => el.locator(".cm-content .cm-line").nth(n);
+    await expect(line(0)).toBeVisible();
+    await el.locator(".cm-content").click();
+    await expect(el.locator(".cm-lintRange-warning")).toHaveCount(2, { timeout: 15000 });
+    const options = el.getByRole("option");
+
+    // The key and the lists: each place has the number the gutter shows.
+    await line(4).click();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Shift+F12");
+    await expect(options).toHaveText(["1: let given", "5: given", "6: given"]);
+    await page.keyboard.press("Escape");
+    // The name stands in the fixed parts too: half a rename would break the program, and it is said.
+    await page.keyboard.press("F2");
+    await el.locator(".pg-rename-input").fill("other");
+    await page.keyboard.press("Enter");
+    const refused = el.locator(".pg-refused");
+    await expect(refused).toHaveText(
+      "Nothing changed: this would also change code you cannot edit",
+    );
+    await page.keyboard.press("Escape");
+    await expect(refused).toHaveCount(0);
+    expect(await value(el)).toBe("let own  \nTODO own  \ngiven");
+    // One of the code alone is renamed.
+    await line(2).click();
+    await page.keyboard.press("End");
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("F2");
+    await el.locator(".pg-rename-input").fill("my");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => value(el)).toBe("let my  \nTODO my  \ngiven");
+    await line(3).click();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Control+.");
+    await expect(options).toHaveText(["Replace TODO with DONE"]);
+    await page.keyboard.press("Enter");
+    await expect.poll(() => value(el)).toBe("let my  \nDONE my  \ngiven");
+    // The server writes the whole document anew: the code of it is taken, in one step to undo.
+    await page.keyboard.press("Shift+Alt+f");
+    await expect.poll(() => value(el)).toBe("let my\nDONE my\ngiven");
+    await expect(el.locator(".cm-line.pg-fixed-line").first()).toHaveText("let given ");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(() => value(el)).toBe("let my  \nDONE my  \ngiven");
   });
 
   test("the fixed ground is the same on the editor and on the drawn code", async ({ page }) => {

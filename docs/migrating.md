@@ -191,6 +191,13 @@ These hold for the `editor` of a manifest.
 | `manifest.aliases` was always there | absent, the language has none: `manifest.aliases ?? []` | none |
 | `warm` in `mkLanguage`'s `remote`, and in `remote.json` | gone: nothing read it | none: delete it |
 
+## Where the reader's code is, in an editor part (D213)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `codeStart` of an editor part's context (`EditorContext`), a number, and the part called again when it moved | `readersCode(state)`, which gives `{ from, to, numberedFrom }` for any state of the editor; the part is not called again | none: read `context.readersCode(state).from` where you draw |
+| `EditorOptions.onPrefix` and `EditorAdapter.prefixLines` | gone; an editor that is CodeMirror and holds more than the code has `readersCode(state)` | none |
+
 ## Words of a later version (D209)
 
 | Before | Now | `sed` |

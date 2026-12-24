@@ -39,14 +39,14 @@ import {
   Decoration,
   type DecorationSet,
   EditorView,
-  GutterMarker,
+  type GutterMarker,
   lineNumberMarkers,
   ViewPlugin,
   WidgetType,
 } from "@codemirror/view";
 import type { ShownPart } from "../../data/attributes.ts";
 import type { Position } from "../../protocol/index.ts";
-import { offsetOf, positionAt } from "../editor.ts";
+import { codeReader, LineNumber, offsetOf, positionAt, readersCode } from "../editor/code.ts";
 import type { EditorContext } from "../model/feature.ts";
 import { reaches } from "../editor/lines.ts";
 import { addDefaultSheet } from "../styles.ts";
@@ -125,21 +125,6 @@ class File extends WidgetType {
   }
 }
 
-/** A line's number as the reader counts it, past a hidden span. */
-class LineNumber extends GutterMarker {
-  readonly number: string;
-  constructor(number: string) {
-    super();
-    this.number = number;
-  }
-  override eq(other: LineNumber): boolean {
-    return other.number === this.number;
-  }
-  override toDOM(): Node {
-    return document.createTextNode(this.number);
-  }
-}
-
 /** A note held by the field, in the document's offsets. */
 interface Held {
   readonly kind: PlacedNote["kind"];
@@ -158,9 +143,6 @@ interface NotesValue {
   readonly hidden: DecorationSet;
   readonly numbers: RangeSet<GutterMarker>;
 }
-
-/** Where the reader's code starts in the document: the part's context, which moves with the prefix. */
-const codeStart = Facet.define<number, number>({ combine: (values) => values[0] ?? 0 });
 
 /**
  * Where a part fixed beside the code (D197) starts in the document: the prelude's lines end before
@@ -194,7 +176,7 @@ function held(doc: Text, code: number, side: NotesSide): Held[] {
 /** What the notes draw: boxes, marks, the hidden spans, the files and the gutter's numbers. */
 function drawn(state: EditorState, notes: readonly Held[], files: readonly NoteFile[]): NotesValue {
   const doc = state.doc;
-  const start = Math.min(state.facet(codeStart), doc.length);
+  const { from: start, numberedFrom } = readersCode(state);
   const ranges: Range<Decoration>[] = [];
   for (const file of files) {
     // `file`: by which F12 finds the box (`editor/actions.ts`, D179).
@@ -247,13 +229,13 @@ function drawn(state: EditorState, notes: readonly Held[], files: readonly NoteF
     files,
     deco: Decoration.set(ranges, true),
     hidden: Decoration.set(replaced, true),
-    numbers: numbersAfter(doc, doc.lineAt(start).number - 1, hiddenLines),
+    numbers: numbersAfter(doc, doc.lineAt(numberedFrom).number - 1, hiddenLines),
   };
 }
 
 /**
- * The numbers of the lines after a hidden span, counted over the lines shown from the code's first
- * line (`before`: the prefix's lines, which the editor's own numbers leave out too).
+ * The numbers of the lines after a hidden span, counted over the lines shown from the first
+ * that has a number (`before`: how many lines have none, as the editor's own numbers leave them out).
  */
 function numbersAfter(
   doc: Text,
@@ -275,7 +257,7 @@ function numbersAfter(
       continue;
     }
     const line = doc.line(n);
-    markers.push(new LineNumber(String(n - before - gone)).range(line.from));
+    markers.push(new LineNumber(n - before - gone).range(line.from));
   }
   return RangeSet.of(markers, true);
 }
@@ -290,7 +272,7 @@ const setNotes = StateEffect.define<null>();
 const taken = (state: EditorState): Pick<NotesValue, "notes" | "files"> => {
   const side = state.facet(sideOf);
   return {
-    notes: side ? held(state.doc, state.facet(codeStart), side) : [],
+    notes: side ? held(state.doc, readersCode(state).from, side) : [],
     files: side?.files() ?? [],
   };
 };
@@ -301,7 +283,7 @@ const taken = (state: EditorState): Pick<NotesValue, "notes" | "files"> => {
  * prefix's own, the only one the editor makes there, and touches none.
  */
 const touched = (tr: Transaction, notes: readonly Held[]): Set<Held> => {
-  const start = tr.startState.facet(codeStart);
+  const start = readersCode(tr.startState).from;
   const found = new Set<Held>();
   tr.changes.iterChangedRanges((from, to) => {
     if (from < start) return;
@@ -334,7 +316,7 @@ const field = StateField.define<NotesValue>({
     // The code's start moved (the prefix changed): the feature has the notes by the code's own
     // lines, which no change of the prefix moves. A prefix where there was none is an insertion
     // at the code's start, as typing there is, and may have shown a span that starts the code.
-    if (tr.startState.facet(codeStart) !== tr.state.facet(codeStart)) {
+    if (readersCode(tr.startState).from !== readersCode(tr.state).from) {
       ({ notes, files } = taken(tr.state));
       changed = true;
     }
@@ -399,5 +381,5 @@ export function notesPart(side: NotesSide): (context: EditorContext) => Extensio
       },
     };
   });
-  return (context) => [sideOf.of(side), codeStart.of(context.codeStart), field, plugin];
+  return (context) => [sideOf.of(side), codeReader.of(context.readersCode), field, plugin];
 }

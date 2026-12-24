@@ -374,6 +374,8 @@ export interface Messages {
   phraseCodeActions: string;
   /** The editor's own phrase: said when the language server offers no fix at the cursor. @max 40 */
   phraseNoCodeActions: string;
+  /** Said at the cursor when the language server's answer to a format or a rename would change the page's fixed or hidden code around the reader's own: the whole answer is left out. @max 100 */
+  phraseRefused: string;
   /** Said when the cursor goes to an error in the code: {text} is the compiler's own text (screen readers). */
   phraseError: string;
   /** Said when the cursor goes to a warning in the code: {text} is the compiler's own text (screen readers). */

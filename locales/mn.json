@@ -172,6 +172,7 @@
   "phraseNoReferences": "Лавлагаа олдсонгүй",
   "phraseCodeActions": "Кодын үйлдлүүд",
   "phraseNoCodeActions": "Энд кодын үйлдэл алга",
+  "phraseRefused": "Юу ч өөрчлөгдсөнгүй: энэ нь таны засаж болохгүй кодыг ч өөрчлөх байсан",
   "phraseError": "Алдаа: {text}",
   "phraseWarning": "Анхааруулга: {text}",
   "phraseInformation": "Мэдээлэл: {text}",

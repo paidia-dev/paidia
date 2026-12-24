@@ -25,8 +25,8 @@ import { justTyped } from "../editor.ts";
 import { render } from "../queries/markup.ts";
 import type { CompletionItem } from "../queries/shape.ts";
 import type { Place } from "../queries/snippet.ts";
-import { codeEndOf } from "./fixed.ts";
-import { linkOf, positionOf, type SessionLink, sessionSetup } from "./link.ts";
+import { positionAt, readersCode } from "./code.ts";
+import { linkOf, type SessionLink } from "./link.ts";
 import { begun, choicesHere, offerChoices } from "./places.ts";
 
 /** CodeMirror's completion type for LSP's `CompletionItemKind`. */
@@ -57,7 +57,7 @@ const escapeRegExp = (text: string) => text.replace(/[\\^$.*+?()[\]{}|\-/]/g, "\
 
 /** `changes` in the document's order; undefined if one is not in the reader's code, or two overlap. */
 function possible(state: EditorState, changes: readonly TextChange[]): TextChange[] | undefined {
-  const start = state.facet(sessionSetup)?.codeStart ?? 0;
+  const { from, to } = readersCode(state);
   // Stable: what goes in where the name starts comes before it.
   const all = [...changes].sort((a, b) => a.from - b.from || a.to - b.to);
   try {
@@ -65,8 +65,7 @@ function possible(state: EditorState, changes: readonly TextChange[]): TextChang
   } catch {
     return undefined;
   }
-  const end = codeEndOf(state);
-  return all.some((c) => c.from < start || c.to > end) ? undefined : all;
+  return all.some((c) => c.from < from || c.to > to) ? undefined : all;
 }
 
 /**
@@ -187,7 +186,7 @@ export function sessionCompletion(): CompletionSource {
     const triggered = before !== "" && session.triggerCharacters("completion").includes(before);
     if (!context.explicit && !triggered && (!word || word.from === word.to)) return null;
     const version = link.sync();
-    const answer = await session.completion(positionOf(context.state.doc, context.pos), {
+    const answer = await session.completion(positionAt(context.state.doc, context.pos), {
       ...(triggered && !context.explicit ? { triggerCharacter: before } : {}),
       explicit: context.explicit,
     });
@@ -197,7 +196,7 @@ export function sessionCompletion(): CompletionSource {
       // If the reader typed on meanwhile, CodeMirror asks again after an outdated list, not after null.
       return view.state.doc === context.state.doc ? null : { from, options: [] };
     const { doc } = context.state;
-    const range = { start: positionOf(doc, from), end: positionOf(doc, context.pos) };
+    const range = { start: positionAt(doc, from), end: positionAt(doc, context.pos) };
     return {
       from,
       options: answer.items.map((i) => toCompletion(i, link, range, version)),

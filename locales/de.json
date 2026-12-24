@@ -172,6 +172,7 @@
   "phraseNoReferences": "Keine Verweise gefunden",
   "phraseCodeActions": "Codeaktionen",
   "phraseNoCodeActions": "Hier keine Codeaktionen",
+  "phraseRefused": "Nichts geändert: Dies würde auch Code ändern, den Sie nicht bearbeiten können",
   "phraseError": "Fehler: {text}",
   "phraseWarning": "Warnung: {text}",
   "phraseInformation": "Information: {text}",

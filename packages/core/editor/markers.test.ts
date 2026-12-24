@@ -6,7 +6,6 @@ import { createMarks } from "./markers.ts";
 const { marksExtension, setMarks } = createMarks({
   view: undefined as never,
   slot: undefined as never,
-  start: () => 0,
   t: (key) => key,
 });
 
@@ -37,7 +36,7 @@ const said = (state: EditorState): string[] =>
   });
 
 const start = (doc: string) =>
-  EditorState.create({ doc, extensions: [marksExtension({ start: () => 0, words: () => words })] });
+  EditorState.create({ doc, extensions: [marksExtension(() => words)] });
 
 describe("editor marks", () => {
   it("draws lines and words, and moves them with an edit", () => {

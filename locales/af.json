@@ -172,6 +172,7 @@
   "phraseNoReferences": "Geen verwysings gevind nie",
   "phraseCodeActions": "Kode-aksies",
   "phraseNoCodeActions": "Geen kode-aksies hier nie",
+  "phraseRefused": "Niks is verander nie: dit sou ook kode verander wat jy nie kan redigeer nie",
   "phraseError": "Fout: {text}",
   "phraseWarning": "Waarskuwing: {text}",
   "phraseInformation": "Inligting: {text}",

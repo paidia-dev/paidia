@@ -7,7 +7,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { FULL, openPage } from "./sites.ts";
+import { FULL, openPage, servePage } from "./sites.ts";
 
 test("a setup and a prelude run before the code, folded and read-only, out of the code", async ({
   page,
@@ -67,4 +67,68 @@ test("a setup and a prelude run before the code, folded and read-only, out of th
     .poll(() => el.evaluate((e) => (e as HTMLElement & { value: string }).value))
     .toBe('echo "code"\n!wrong');
   await expect(content).toContainText('echo "from the prelude"');
+});
+
+test("a place in the folded prelude unfolds it, and one in the setup is nowhere (D213)", async ({
+  page,
+}) => {
+  await servePage(
+    page,
+    `${FULL}/prelude-places.html`,
+    [
+      '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>places</title>',
+      '<script type="module" src="/element/define.js"></script></head><body><main>',
+      '<paidia-playground id="p" language="checker" base="/" start="focus">',
+      "<template data-setup>one\nlet deep</template><template data-prelude>let given</template>",
+      "<pre><code>let own\nown deep given\nTODO</code></pre></paidia-playground></main></body></html>",
+    ].join("\n"),
+  );
+  await openPage(page, `${FULL}/prelude-places.html`);
+  const el = page.locator("#p");
+  const code = el.locator(".cm-content");
+  await code.click();
+  await expect(el.locator(".cm-lintRange-warning")).toHaveCount(1, { timeout: 15000 });
+  const places = el.getByRole("option");
+  const active = el.locator(".cm-line.cm-activeLine");
+  const toggle = el.locator(".pg-prelude-toggle");
+  /** Puts the cursor on the word `word` of the code's second line. */
+  const on = async (word: number) => {
+    await code.locator(".cm-line", { hasText: "own deep given" }).click();
+    await page.keyboard.press("Home");
+    for (let i = 0; i < word; i++) await page.keyboard.press("ControlOrMeta+ArrowRight");
+    await page.keyboard.press("ArrowLeft");
+    if (word === 0) await page.keyboard.press("ArrowRight");
+  };
+
+  // A list of places: the number the gutter shows, none for a line that has none, none of the setup.
+  await on(0);
+  await page.keyboard.press("Shift+F12");
+  await expect(places).toHaveText(["1: let own", "2: own deep given"]);
+  await page.keyboard.press("Escape");
+  await on(2);
+  await page.keyboard.press("Shift+F12");
+  await expect(places).toHaveText(["2: own deep given"]);
+  await page.keyboard.press("Escape");
+  await on(3);
+  await page.keyboard.press("Shift+F12");
+  await expect(places).toHaveText(["let given", "2: own deep given"]);
+  await page.keyboard.press("Enter");
+  await expect(active).toHaveText("let given");
+  await expect(active).toBeInViewport();
+  await toggle.click();
+  await expect(code).not.toContainText("let given");
+
+  // F12: the setup's line is hidden always, so the cursor stays. The server answers in turn: once the
+  // list of references is there, the definition was answered.
+  await on(2);
+  await page.keyboard.press("F12");
+  await page.keyboard.press("Shift+F12");
+  await expect(places).toHaveText(["2: own deep given"]);
+  await page.keyboard.press("Escape");
+  await expect(active).toHaveText("own deep given");
+  // The prelude's line comes into sight.
+  await on(3);
+  await page.keyboard.press("F12");
+  await expect(active).toHaveText("let given");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
 });

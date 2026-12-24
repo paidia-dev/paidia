@@ -176,6 +176,7 @@
   "phraseNoReferences": "Ссылок не найдено",
   "phraseCodeActions": "Действия с кодом",
   "phraseNoCodeActions": "Здесь нет действий с кодом",
+  "phraseRefused": "Ничего не изменено: это затронуло бы и код, который нельзя редактировать",
   "phraseError": "Ошибка: {text}",
   "phraseWarning": "Предупреждение: {text}",
   "phraseInformation": "Сведения: {text}",

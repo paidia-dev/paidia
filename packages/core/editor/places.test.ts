@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import type { TextChange } from "../changes.ts";
 import { MAX_REPEATED, readSnippet } from "../queries/snippet.ts";
 import { accepted, sessionCompletion } from "./completion.ts";
-import { sessionSetup } from "./link.ts";
+import { codeReader } from "./code.ts";
 import { placesExtension, standing } from "./places.ts";
 
 /** A reader at the end of `doc`. */
@@ -156,7 +156,7 @@ describe("Tab goes through the places of a completion", () => {
   it("not in an editor nobody may type in, nor where the item could not go in", () => {
     const fixed = reader("", EditorState.readOnly.of(true)).accept("f($1)");
     expect(fixed.press("Tab")).toBe(false);
-    const setup = sessionSetup.of({ session: undefined as never, codeStart: 5 });
+    const setup = codeReader.of(({ doc }) => ({ from: 5, to: doc.length, numberedFrom: 5 }));
     expect(reader("abcd", setup).accept("f($1)", 1).places()).toBeNull();
   });
 });

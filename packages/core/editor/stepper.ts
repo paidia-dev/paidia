@@ -14,7 +14,7 @@
  *   rung. Escape leaves stepping and keeps its meaning for the editor: Escape then Tab still
  *   leaves it (D61).
  */
-import { type Extension, Facet, Prec, StateEffect, StateField } from "@codemirror/state";
+import { type Extension, Prec, StateEffect, StateField } from "@codemirror/state";
 import {
   Decoration,
   type DecorationSet,
@@ -27,7 +27,7 @@ import {
 import type { CodeRange } from "../../data/snapshot.ts";
 import type { StepsApi } from "../features/steps.ts";
 import type { EditorContext, FeatureHost } from "../model/feature.ts";
-import { codeEndOf } from "./fixed.ts";
+import { codeReader, readersCode } from "./code.ts";
 import { stepperSheet, stepsOf } from "./stepper-lines.ts";
 
 /** A span of the editor's document, as offsets. */
@@ -35,9 +35,6 @@ interface Span {
   readonly from: number;
   readonly to: number;
 }
-
-/** Where the reader's code starts in the document: the part's context, which moves with the prefix. */
-export const codeStart = Facet.define<number, number>({ combine: (values) => values[0] ?? 0 });
 
 /** Sets the end of the checked code, an offset of the document (`null`: none). */
 export const setChecked = StateEffect.define<number | null>();
@@ -52,9 +49,8 @@ export const checkedField = StateField.define<{ end: number | null; deco: Decora
   update(value, tr) {
     let end = value.end === null ? null : tr.changes.mapPos(value.end, -1);
     for (const effect of tr.effects) if (effect.is(setChecked)) end = effect.value;
-    const moved = tr.startState.facet(codeStart) !== tr.state.facet(codeStart);
-    if (end === value.end && !tr.docChanged && !moved) return value;
-    const from = tr.state.facet(codeStart);
+    if (end === value.end && !tr.docChanged) return value;
+    const { from } = readersCode(tr.state);
     const to = end === null ? from : Math.min(end, tr.newDoc.length);
     return { end, deco: to > from ? Decoration.set([CHECKED.range(from, to)]) : Decoration.none };
   },
@@ -98,12 +94,11 @@ const stepGutter = gutter({
     for (const span of view.state.field(checkingField))
       if (span.from <= line.to && span.to >= line.from) return CHECKING_BAR;
     const end = view.state.field(checkedField).end;
-    const start = view.state.facet(codeStart);
+    const start = readersCode(view.state).from;
     return end !== null && line.to >= start && line.from < end ? CHECKED_BAR : null;
   },
   lineMarkerChange: (update) =>
     update.docChanged ||
-    update.startState.facet(codeStart) !== update.state.facet(codeStart) ||
     update.transactions.some((tr) => tr.effects.some((e) => e.is(setChecking) || e.is(setChecked))),
   // The column has no width: its cells sit in the code's own padding, so nothing moves (D106).
   initialSpacer: () => CHECKING_BAR,
@@ -113,10 +108,7 @@ const stepGutter = gutter({
 const spans = (ranges: readonly CodeRange[], start: number): Span[] =>
   ranges.map((r) => ({ from: r.from + start, to: r.to + start }));
 
-/**
- * The part for one playground: the same plugin for every context, so a move of the code's start
- * keeps what is drawn where the reader's edits moved it.
- */
+/** The part for one playground: the same plugin for every context. */
 export function stepperPart(
   host: FeatureHost,
   api: StepsApi,
@@ -124,7 +116,7 @@ export function stepperPart(
   const stepping = host.model.select((s) => stepsOf(s).checked !== undefined);
   const plugin = ViewPlugin.define((view) => {
     stepperSheet();
-    const start = () => view.state.facet(codeStart);
+    const start = () => readersCode(view.state).from;
     const checked = host.model.select((s) => stepsOf(s).checked);
     const checking = host.model.select((s) => stepsOf(s).checking ?? []);
     let gone = false;
@@ -145,7 +137,7 @@ export function stepperPart(
       const first = view.visibleRanges[0];
       const last = view.visibleRanges.at(-1);
       if (!first || !last) return;
-      const length = codeEndOf(view.state) - start();
+      const length = readersCode(view.state).to - start();
       const from = Math.min(Math.max(0, first.from - start()), length);
       const to = Math.min(Math.max(from, last.to - start()), length);
       if (`${from}:${to}` === told) return;
@@ -182,7 +174,7 @@ export function stepperPart(
     ]),
   );
   return (context) => [
-    codeStart.of(context.codeStart),
+    codeReader.of(context.readersCode),
     checkedField,
     checkingField,
     stepGutter,

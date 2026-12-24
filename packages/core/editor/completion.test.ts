@@ -6,7 +6,8 @@ import { linkOver } from "../../kernel/node.ts";
 import { fake, type Handler } from "../lsp-fake.ts";
 import { LspConnection } from "../lsp-session.ts";
 import { sessionCompletion } from "./completion.ts";
-import { SessionLink, sessionSetup } from "./link.ts";
+import { codeReader } from "./code.ts";
+import { SessionLink, sessionOf } from "./link.ts";
 
 const URI = "playground:///t/main.toy";
 const at = (line: number, character: number) => ({ line, character });
@@ -28,7 +29,7 @@ async function editor(items: object[], resolve?: Handler, hidden = "module m") {
       ...(resolve ? { "completionItem/resolve": resolve } : {}),
     },
   );
-  const codeStart = hidden.length + 1;
+  const begins = hidden.length + 1;
   const doc = `${hidden}\nlet x = 1\nran`;
   const session = (await LspConnection.start(linkOver(server.channel))).open(URI, "toy", doc);
   let link: SessionLink;
@@ -36,7 +37,10 @@ async function editor(items: object[], resolve?: Handler, hidden = "module m") {
     state: EditorState.create({
       doc,
       selection: { anchor: doc.length },
-      extensions: sessionSetup.of({ session, codeStart }),
+      extensions: [
+        sessionOf.of(session),
+        codeReader.of(({ doc }) => ({ from: begins, to: doc.length, numberedFrom: begins })),
+      ],
     }),
     plugin: () => link,
     dispatch(...specs: TransactionSpec[]) {
@@ -62,7 +66,7 @@ async function editor(items: object[], resolve?: Handler, hidden = "module m") {
     options: list?.options ?? [],
     /** Types `insert` at the end, or at `from` in the reader's code, where the cursor is not. */
     type: (insert: string, from?: number) => {
-      const place = from === undefined ? view.state.doc.length : codeStart + from;
+      const place = from === undefined ? view.state.doc.length : begins + from;
       if (from !== undefined) word += insert.length;
       view.dispatch({
         changes: { from: place, insert },
@@ -79,7 +83,7 @@ async function editor(items: object[], resolve?: Handler, hidden = "module m") {
       const { doc, selection } = view.state;
       const text = doc.toString();
       const { head } = selection.main;
-      return `${text.slice(codeStart, head)}|${text.slice(head)}`;
+      return `${text.slice(begins, head)}|${text.slice(head)}`;
     },
   };
 }

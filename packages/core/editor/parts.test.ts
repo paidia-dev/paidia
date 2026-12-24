@@ -47,7 +47,6 @@ vi.mock("./plain.ts", () => {
         applyRemote: () => {},
         applyLocal: () => {},
         setText: () => {},
-        prefixLines: 0,
         text: () => options.doc,
         selection: () => ({ from: 0, to: 0 }),
         setReadOnly: () => {},
@@ -107,15 +106,25 @@ const seen = Facet.define<string>();
 
 /** The site's own editor: a CodeMirror state with `extend()`, and the options it was made with. */
 function siteEditors() {
-  const made: { options: EditorOptions; values: () => readonly string[] }[] = [];
+  const made: {
+    options: EditorOptions;
+    values: () => readonly string[];
+    /** Puts a text above the code. */
+    above(text: string): void;
+  }[] = [];
   const make = (options: EditorOptions): EditorAdapter => {
     let state = EditorState.create({ extensions: seen.of("own") });
     const dispatch = (spec: TransactionSpec) => {
       state = state.update(spec).state;
     };
-    made.push({ options, values: () => state.facet(seen) });
+    made.push({
+      options,
+      values: () => state.facet(seen),
+      above: (insert) => dispatch({ changes: { from: 0, insert } }),
+    });
     const editor: Partial<EditorAdapter> = {
       extend: extender(dispatch),
+      readersCode: ({ doc }) => ({ from: doc.length, to: doc.length, numberedFrom: doc.length }),
       text: () => options.doc,
       selection: () => ({ from: 0, to: 0 }),
       setReadOnly: () => {},
@@ -125,7 +134,7 @@ function siteEditors() {
     return editor as EditorAdapter;
   };
   const last = () => made[made.length - 1];
-  return { make, made, values: () => last()?.values() ?? [], options: () => last()?.options };
+  return { make, made, values: () => last()?.values() ?? [], last };
 }
 
 /** A site's feature that adds `part`; the disposer of its part. */
@@ -142,8 +151,8 @@ function addPart(model: Model, name: string, part: EditorPart): () => void {
 
 const named =
   (name: string) =>
-  ({ rung, codeStart }: EditorContext): Extension =>
-    seen.of(`${name} ${rung} ${codeStart}`);
+  ({ rung, readersCode }: EditorContext): Extension =>
+    seen.compute(["doc"], (state) => `${name} ${rung} ${readersCode(state).from}`);
 
 describe("a feature's editor part (D138)", () => {
   it("is extended into every editor in the order the parts were added, after the site's extensions, and follows its context", async () => {
@@ -170,12 +179,10 @@ describe("a feature's editor part (D138)", () => {
       expect(editors.values()).toEqual(["own", "site", "first basic 0", "second basic 0"]),
     );
 
-    // The code's start moved: each part is made again for it; nothing else called it again.
-    editors.options()?.onPrefix?.(12);
-    await vi.waitFor(() =>
-      expect(editors.values()).toEqual(["own", "site", "first basic 12", "second basic 12"]),
-    );
-    expect(second).toHaveBeenCalledTimes(2);
+    // The code's start moved: each part asks the editor's state again, and none is made again (D213).
+    editors.last()?.above("x".repeat(12));
+    expect(editors.values()).toEqual(["own", "site", "first basic 12", "second basic 12"]);
+    expect(second).toHaveBeenCalledTimes(1);
 
     // A higher rung keeps the editor; a part added while it is mounted comes after the others.
     model.update({ editor: "full" });
@@ -198,7 +205,7 @@ describe("a feature's editor part (D138)", () => {
     await vi.waitFor(() =>
       expect(editors.values()).toEqual(["own", "site", "first full 0", "third full 0"]),
     );
-    expect(second).toHaveBeenCalledTimes(3);
+    expect(second).toHaveBeenCalledTimes(2);
 
     // The site's extensions follow the rung as the parts do: none on `plain`, back on `basic`.
     model.update({ editor: "plain" });

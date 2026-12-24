@@ -17,47 +17,48 @@ import {
 } from "@codemirror/search";
 import { EditorState, type Extension, StateEffect, Transaction } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
-import { codeEndOf } from "./fixed.ts";
+import { gutterNumber, readersCode } from "./code.ts";
 
 /**
  * Each query finds the reader's code alone: the text around it is hidden, folded or fixed, and not
  * theirs.
  */
-const inCode = (start: () => number): Extension =>
-  EditorState.transactionFilter.of((tr) => {
-    const asked = tr.effects.findLast((effect) => effect.is(setSearchQuery))?.value;
-    if (!(asked instanceof SearchQuery) || asked.test) return tr;
-    const query = new SearchQuery({
-      ...asked,
-      test: (_match, state, from, to) => from >= start() && to <= codeEndOf(state),
-    });
-    return [tr, { effects: setSearchQuery.of(query) }];
+const inCode: Extension = EditorState.transactionFilter.of((tr) => {
+  const asked = tr.effects.findLast((effect) => effect.is(setSearchQuery))?.value;
+  if (!(asked instanceof SearchQuery) || asked.test) return tr;
+  const query = new SearchQuery({
+    ...asked,
+    test: (_match, state, from, to) => {
+      const code = readersCode(state);
+      return from >= code.from && to <= code.to;
+    },
   });
+  return [tr, { effects: setSearchQuery.of(query) }];
+});
 
 /**
  * CodeMirror has a screen reader hear a match's line as the document counts them, the hidden ones
- * before the reader's code included; the number, the last one it says, becomes the reader's own.
+ * included; the number, the last one it says, becomes the gutter's.
  */
-const ownLines = (start: () => number): Extension =>
-  EditorState.transactionFilter.of((tr) => {
-    const event = tr.annotation(Transaction.userEvent);
-    if (event !== "select.search" && event !== "input.replace") return tr;
-    const hidden = tr.startState.doc.lineAt(start()).number - 1;
-    if (hidden === 0) return tr;
-    return {
-      changes: tr.changes,
-      ...(tr.selection ? { selection: tr.selection } : {}),
-      scrollIntoView: tr.scrollIntoView,
-      userEvent: event,
-      effects: tr.effects.map((effect) =>
-        effect.is(EditorView.announce)
-          ? EditorView.announce.of(
-              effect.value.replace(/\d+(?=\D*$)/, (line) => String(Number(line) - hidden)),
-            )
-          : effect,
-      ),
-    };
-  });
+const ownLines: Extension = EditorState.transactionFilter.of((tr) => {
+  const event = tr.annotation(Transaction.userEvent);
+  if (event !== "select.search" && event !== "input.replace") return tr;
+  const { doc } = tr.startState;
+  /** The document's line `line` as the gutter numbers it. */
+  const own = (line: string) =>
+    String(gutterNumber(tr.startState, doc.line(Number(line)).from) ?? line);
+  return {
+    changes: tr.changes,
+    ...(tr.selection ? { selection: tr.selection } : {}),
+    scrollIntoView: tr.scrollIntoView,
+    userEvent: event,
+    effects: tr.effects.map((effect) =>
+      effect.is(EditorView.announce)
+        ? EditorView.announce.of(effect.value.replace(/\d+(?=\D*$)/, own))
+        : effect,
+    ),
+  };
+});
 
 const scope = "editor search-panel";
 const KEYS = keymap.of([
@@ -85,22 +86,12 @@ const PARTS: Extension = [
 /** The editors that have the search. */
 const ready = new WeakSet<EditorView>();
 
-/** Opens the search and moves the focus into its field. `start` is where the reader's code starts now. */
-export function openSearch(
-  view: EditorView,
-  start: () => number,
-  numbered: () => number = start,
-): void {
+/** Opens the search and moves the focus into its field. */
+export function openSearch(view: EditorView): void {
   if (!ready.has(view)) {
     ready.add(view);
     view.dispatch({
-      effects: StateEffect.appendConfig.of([
-        search(),
-        inCode(start),
-        ownLines(numbered),
-        KEYS,
-        PARTS,
-      ]),
+      effects: StateEffect.appendConfig.of([search(), inCode, ownLines, KEYS, PARTS]),
     });
   }
   openSearchPanel(view);

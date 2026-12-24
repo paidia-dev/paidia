@@ -94,7 +94,14 @@ import type { Marker } from "../data/fence.ts";
 import type { Diagnostic, Manifest, Position, Range } from "../protocol/index.ts";
 import { checkChanges, diffText, type TextChange } from "./changes.ts";
 import { type ExtensionSlot, extender } from "./editor/extend.ts";
-import { codeEndOf, fixedCells, fixedLines, tailExtension } from "./editor/fixed.ts";
+import {
+  codeReader,
+  positionAt,
+  type ReadersCode,
+  readersCode,
+  togglePrelude,
+} from "./editor/code.ts";
+import { fixedCells, fixedLines, tailExtension } from "./editor/fixed.ts";
 import { historyMark } from "./editor/history.ts";
 import { ownEdits } from "./editor/own-edits.ts";
 import { upright } from "./editor/selection.ts";
@@ -115,22 +122,6 @@ import { suffixOf } from "../data/chain.ts";
 import { type Prefix, type PrefixLayout, prefixLayout } from "../data/prefix.ts";
 
 export type { Diagnostic, Position, Range };
-
-/** The offset of a position, clamped to the document. */
-export function offsetOf(doc: Text, p: Position): number {
-  if (p.line >= doc.lines) return doc.length;
-  const line = doc.line(Math.max(0, p.line) + 1);
-  return Math.min(line.from + Math.max(0, p.character), line.to);
-}
-
-/** The position of an offset. */
-export function positionAt(doc: Text, offset: number): Position {
-  const line = doc.lineAt(offset);
-  return { line: line.number - 1, character: offset - line.from };
-}
-
-/** Unfolds or folds the prelude. */
-const togglePrelude = StateEffect.define<boolean>();
 
 /** The prefix changed in place (D92): its new layout. */
 export const setLayout = StateEffect.define<PrefixLayout>();
@@ -193,27 +184,23 @@ class ReserveLine extends WidgetType {
 }
 
 /**
- * The prefix is not the reader's (D49, D157); `end` gives where the code starts. A change that
- * reaches into it is cut or refused. Cut, if it is the reader's typing, paste or deletion over a
- * selection that starts in the prefix (Shift+Up over the folded lines): its part in the prefix is
- * dropped and the rest made, keeping what it inserts, the cursor after it, as on `plain`, which has
- * no prefix to select, and as CodeMirror's `changeFilter` cuts at a read-only range. The text after
- * the code (D197) is guarded the same way at its end: `codeEnd` gives where the code ends. Refused
- * whole, if it is any other change (a completion's range, a drop, an extension's edit): cut, its
- * text would stand beside the prefix it meant to replace, and a run would read that text twice.
+ * The prefix is not the reader's (D49, D157). A change that reaches into it is cut or refused. Cut,
+ * if it is the reader's typing, paste or deletion over a selection that starts in the prefix
+ * (Shift+Up over the folded lines): its part in the prefix is dropped and the rest made, keeping
+ * what it inserts, the cursor after it, as on `plain`, which has no prefix to select, and as
+ * CodeMirror's `changeFilter` cuts at a read-only range. The text after the code (D197) is guarded
+ * the same way at its end. Refused whole, if it is any other change (a completion's range, a drop,
+ * an extension's edit): cut, its text would stand beside the prefix it meant to replace, and a run
+ * would read that text twice.
  */
-export function prefixGuard(
-  end: (state: EditorState) => number,
-  codeEnd: (state: EditorState) => number = (state) => state.doc.length,
-): Extension {
+export function prefixGuard(): Extension {
   return EditorState.transactionFilter.of((tr) => {
     if (tr.annotation(prefixChange)) return tr;
-    const codeStart = end(tr.startState);
-    const stop = codeEnd(tr.startState);
+    const { from: start, to: stop } = readersCode(tr.startState);
     let touches = false;
     // An insertion at either end is the code's: the end of the code is where its last line ends.
     tr.changes.iterChangedRanges((fromA, toA) => {
-      if (fromA < codeStart || toA > stop) touches = true;
+      if (fromA < start || toA > stop) touches = true;
     });
     if (!touches) return tr;
     const typed =
@@ -221,15 +208,15 @@ export function prefixGuard(
     if (!typed) return { effects: tr.effects };
     const changes: { from: number; to: number; insert: Text }[] = [];
     tr.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
-      if (toA <= codeStart && fromA < codeStart) return;
+      if (toA <= start && fromA < start) return;
       if (fromA >= stop && toA > stop) return;
-      const from = Math.max(fromA, codeStart);
+      const from = Math.max(fromA, start);
       changes.push({ from, to: Math.min(toA, stop), insert: inserted });
     });
     // Wholly in a fixed part: nothing is made, and the caret stays where it is.
     if (changes.length === 0) return { effects: tr.effects };
     const set = ChangeSet.of(changes, tr.startState.doc.length);
-    const head = Math.min(Math.max(tr.startState.selection.main.head, codeStart), stop);
+    const head = Math.min(Math.max(tr.startState.selection.main.head, start), stop);
     return {
       changes: set,
       selection: EditorSelection.single(set.mapPos(head, 1)),
@@ -243,7 +230,9 @@ export function prefixGuard(
  * The prefix in the editor (packages/data/prefix.ts, D49): read-only, the setup
  * hidden, the prelude and the documents of the cells this one builds on (D92) folded
  * behind one toggle, the cursor stepping over what is hidden, and line numbers
- * counted from the code. With `reserve`, the toggle's line is kept free until there is one.
+ * counted from the code. With `reserve`, the toggle's line is kept free until there is one. Its field
+ * is the one that knows where the code is (`editor/code.ts`, D213); `tail` is the length of the fixed
+ * text at the document's end.
  */
 export function prefixExtension(
   initial: PrefixLayout,
@@ -354,34 +343,35 @@ export function prefixExtension(
       EditorView.atomicRanges.of((view) => view.state.field(field).decorations),
     ],
   });
-  const layoutOf = (state: EditorState) => state.field(folds).layout;
-  /**
-   * The lines of the document that the gutter leaves out: the prelude's too, unless it is shown.
-   */
-  const numberedFrom = (layout: PrefixLayout) =>
-    layout.usesLines +
-    layout.readsLines +
-    layout.setupLines +
-    (shownPrelude ? 0 : layout.preludeLines);
   return [
     folds,
-    prefixGuard((state) => layoutOf(state).end, codeEndOf),
+    codeReader.of((state) => {
+      const { layout } = state.field(folds);
+      return {
+        from: layout.end,
+        to: state.doc.length - fixed.tail,
+        // A prelude that is shown is numbered with the code.
+        numberedFrom: shownPrelude ? layout.setupEnd : layout.end,
+      };
+    }),
+    prefixGuard(),
     lineNumbers({
       formatNumber: (n, state) => {
-        const lines = numberedFrom(state.field(folds).layout);
-        return n > lines ? String(n - lines) : "";
+        const first = state.doc.lineAt(readersCode(state).numberedFrom).number;
+        return n >= first ? String(n - first + 1) : "";
       },
     }),
     // The text after the code: the document's last lines, numbered on from the code's.
-    fixed.tail > 0 ? tailExtension(fixed.tail) : [],
+    fixed.tail > 0 ? tailExtension : [],
     // Select all selects the reader's code: a selection over the hidden lines
     // would let the browser's own editing reach them. Ctrl+End goes to where the code ends.
     keymap.of([
       {
         key: "Mod-a",
         run: (view) => {
+          const { from, to } = readersCode(view.state);
           view.dispatch({
-            selection: EditorSelection.single(layoutOf(view.state).end, codeEndOf(view.state)),
+            selection: EditorSelection.single(from, to),
             userEvent: "select",
           });
           return true;
@@ -393,7 +383,7 @@ export function prefixExtension(
               key: "Mod-End",
               run: (view: EditorView) => {
                 view.dispatch({
-                  selection: EditorSelection.cursor(codeEndOf(view.state)),
+                  selection: EditorSelection.cursor(readersCode(view.state).to),
                   scrollIntoView: true,
                   userEvent: "select",
                 });
@@ -403,7 +393,7 @@ export function prefixExtension(
                 view.dispatch({
                   selection: EditorSelection.single(
                     view.state.selection.main.anchor,
-                    codeEndOf(view.state),
+                    readersCode(view.state).to,
                   ),
                   scrollIntoView: true,
                   userEvent: "select",
@@ -546,8 +536,6 @@ export interface EditorOptions {
    * A `remote` one that none of them made is somebody else's text, and makes the code foreign (D192).
    */
   onChange?: (text: string, remote: boolean) => void;
-  /** The prefix changed in place (`setPrefix`): the offset in the document where the code starts now. */
-  onPrefix?: (codeStart: number) => void;
   /**
    * Each change of the code in an update that is not `remote`: its changes, against the
    * code before it (offsets in the code, not the document), and the code after it. `typed`: the
@@ -626,6 +614,12 @@ export interface EditorAdapter {
    * part into it, at every mount. An editor that is not CodeMirror leaves this out (`plain`).
    */
   extend?(extension: Extension): ExtensionSlot;
+  /**
+   * Where the reader's code is in the document of `state`, the editor's CodeMirror state, read again
+   * after each change (D213): each editor part asks it. An editor whose document is the code alone
+   * leaves it out.
+   */
+  readersCode?(state: EditorState): ReadersCode;
   /** Allows or refuses the reader's edits, in place: the selection, scroll and history stay. */
   setReadOnly(readOnly: boolean): void;
   /** Switches the key bindings; Vim's load on first use. */
@@ -672,8 +666,6 @@ export interface EditorAdapter {
   selection(): { from: number; to: number };
   /** Replaces the code as a local change (Reset): one undo entry, `onLocalChange`. */
   setText(text: string): void;
-  /** Lines of the document before the code (D49); 0 without a prefix. */
-  readonly prefixLines: number;
   /**
    * Replaces the prefix in place (D92): one transaction outside the undo history, so the
    * reader's history, selection, scroll and the fold stay. The code must be the same.
@@ -865,8 +857,8 @@ export function createEditor(options: EditorOptions): Editor {
   description.hidden = true;
   let t = options.text ?? createTranslator(resolveLanguage(options.host));
   let wanted: Keymap = options.keymap ?? "default";
+  /** Changed by `setPrefix` alone; where the code is, the state says (`readersCode`). */
   let layout = prefixLayout(options.prefix);
-  let start = layout.end;
   /**
    * The fixed text after the code as the document ends with it: a line break, the terminator, the
    * text.
@@ -902,12 +894,10 @@ export function createEditor(options: EditorOptions): Editor {
         (options.name ? t("editorLabelNamed", { name: options.name }) : t("editorLabel")),
       "aria-describedby": described,
     });
-  /** Where the problems' numbers start: the first fixed line of the prelude, else the code. */
-  const numbering = () =>
-    options.fixed?.prelude === true && layout.end > layout.setupEnd ? layout.setupEnd : start;
-  /** Where the reader's code ends: the fixed text after it, if any, is the tail of the document. */
-  const end = (doc: Text) => doc.length - tail;
-  const code = (doc: Text) => doc.sliceString(start, end(doc));
+  const code = (state: EditorState) => {
+    const { from, to } = readersCode(state);
+    return state.sliceDoc(from, to);
+  };
   /** The search's chunk did not load. */
   let noSearch = false;
   const mark = historyMark();
@@ -950,14 +940,12 @@ export function createEditor(options: EditorOptions): Editor {
         justTyped,
         syntaxExtension(options.syntax),
         textmate(options.highlighter, options.language),
-        problemsExtension({
-          start: numbering,
-          // What the list says too, unless a server is about to say more.
-          none: (state) =>
-            options.unavailable?.() === "hoverServerStarting"
-              ? t("hoverServerStarting")
-              : state.phrase("No problems"),
-        }),
+        // What the list says too, unless a server is about to say more.
+        problemsExtension((state) =>
+          options.unavailable?.() === "hoverServerStarting"
+            ? t("hoverServerStarting")
+            : state.phrase("No problems"),
+        ),
         access.of(accessExtension(options.readOnly ?? false)),
         wrapping.of(wrapExtension(options.wrap ?? false)),
         EditorView.editorAttributes.of({ part: "editor-view" }),
@@ -997,7 +985,7 @@ export function createEditor(options: EditorOptions): Editor {
               // Without it the key is the browser's again, which searches the page.
               if (noSearch) return false;
               void SEARCH.load().then(
-                (open) => open(view, () => start, numbering),
+                (open) => open(view),
                 (error: unknown) => {
                   noSearch = true;
                   console.error("the search did not load, and its key is the browser's:", error);
@@ -1019,12 +1007,13 @@ export function createEditor(options: EditorOptions): Editor {
           const remote = steps.some(({ whose }) => whose === undefined);
           for (const { tr, crossed, whose } of remote ? [] : steps) {
             const changes: TextChange[] = [];
+            const start = readersCode(tr.startState).from;
             tr.changes.iterChanges((from, to, _fromB, _toB, inserted) => {
               changes.push({ from: from - start, to: to - start, insert: inserted.toString() });
             });
             options.onLocalChange?.(
               changes,
-              code(tr.newDoc),
+              code(tr.state),
               tr.isUserEvent("input.type") ||
                 tr.isUserEvent("input.paste") ||
                 tr.isUserEvent("input.drop") ||
@@ -1033,7 +1022,7 @@ export function createEditor(options: EditorOptions): Editor {
               crossed || whose === "pressed",
             );
           }
-          options.onChange?.(code(u.state.doc), remote);
+          options.onChange?.(code(u.state), remote);
         }),
         EditorView.domEventHandlers({
           keydown: (event, view) => {
@@ -1082,7 +1071,9 @@ export function createEditor(options: EditorOptions): Editor {
     const off = () => {
       if (line < 0) return bottom() - at;
       const { doc } = view.state;
-      const { from } = doc.line(Math.min(doc.lines, doc.lineAt(start).number + line));
+      const { from } = doc.line(
+        Math.min(doc.lines, doc.lineAt(readersCode(view.state).from).number + line),
+      );
       return (view.coordsAtPos(from)?.top ?? view.documentTop + view.lineBlockAt(from).top) - at;
     };
     // An editor out of sight is not measured: its end comes into sight for that.
@@ -1095,6 +1086,12 @@ export function createEditor(options: EditorOptions): Editor {
   if (kept) settle();
   queueMicrotask(() => queueMicrotask(settle));
   const extend = extender((spec) => view.dispatch(spec));
+  /** Changes of the code as a transaction's, for the document. Throws a RangeError for an invalid set. */
+  const inDocument = (changes: readonly TextChange[]) => {
+    const { from: start, to: end } = readersCode(view.state);
+    checkChanges(changes, end - start);
+    return changes.map(({ from, to, insert }) => ({ from: from + start, to: to + start, insert }));
+  };
   const stopParts = exposeParts(view);
 
   const setTranslator = (next: Translator): void => {
@@ -1147,7 +1144,6 @@ export function createEditor(options: EditorOptions): Editor {
       if (next.text === layout.text) return;
       const old = layout;
       layout = next;
-      start = next.end;
       const change =
         next.text.slice(next.usesEnd) === old.text.slice(old.usesEnd)
           ? { from: 0, to: old.usesEnd, insert: next.text.slice(0, next.usesEnd) }
@@ -1165,18 +1161,13 @@ export function createEditor(options: EditorOptions): Editor {
         ],
       });
       describe();
-      options.onPrefix?.(start);
     },
     setKeymap,
     applyRemote: (changes) => {
-      checkChanges(changes, end(view.state.doc) - start);
-      if (changes.length === 0) return;
+      const made = inDocument(changes);
+      if (made.length === 0) return;
       view.dispatch({
-        changes: changes.map(({ from, to, insert }) => ({
-          from: from + start,
-          to: to + start,
-          insert,
-        })),
+        changes: made,
         annotations: [Transaction.remote.of(true), Transaction.addToHistory.of(false)],
       });
     },
@@ -1192,60 +1183,50 @@ export function createEditor(options: EditorOptions): Editor {
       redo: () => void redo(view),
     },
     applyLocal: (changes) => {
-      checkChanges(changes, end(view.state.doc) - start);
-      if (changes.length === 0) return;
+      const made = inDocument(changes);
+      if (made.length === 0) return;
       view.dispatch({
-        changes: changes.map(({ from, to, insert }) => ({
-          from: from + start,
-          to: to + start,
-          insert,
-        })),
+        changes: made,
         userEvent: "input.type",
       });
     },
     selection: () => {
       const { from, to } = view.state.selection.main;
-      const length = end(view.state.doc) - start;
-      return {
-        from: Math.min(length, Math.max(0, from - start)),
-        to: Math.min(length, Math.max(0, to - start)),
-      };
+      const { from: start, to: end } = readersCode(view.state);
+      const inCode = (at: number) => Math.min(end, Math.max(start, at)) - start;
+      return { from: inCode(from), to: inCode(to) };
     },
     setText: (text) => {
-      const changes = diffText(code(view.state.doc), text);
+      const changes = inDocument(diffText(code(view.state), text));
       if (changes.length > 0)
         view.dispatch({
-          changes: changes.map(({ from, to, insert }) => ({
-            from: from + start,
-            to: to + start,
-            insert,
-          })),
+          changes,
           // A step of its own, not one with what was typed just before it (D171).
           annotations: isolateHistory.of("full"),
           userEvent: "input",
         });
     },
-    get prefixLines() {
-      return layout.usesLines + layout.readsLines + layout.setupLines + layout.preludeLines;
-    },
-    text: () => code(view.state.doc),
+    readersCode: (state) => readersCode(state),
+    text: () => code(view.state),
     insert: (text, at) => {
       if (view.state.readOnly) return false;
       const state = view.state;
+      const { to: end } = readersCode(state);
       const spec =
         at === "end"
           ? {
-              changes: { from: end(state.doc), insert: text },
-              selection: EditorSelection.cursor(end(state.doc) + text.length),
+              changes: { from: end, insert: text },
+              selection: EditorSelection.cursor(end + text.length),
             }
           : state.replaceSelection(text);
       view.dispatch(spec, { userEvent: "input.type", scrollIntoView: true });
       return true;
     },
     focus: (at) => {
+      const { from, to } = readersCode(view.state);
       if (at)
         view.dispatch({
-          selection: EditorSelection.cursor(at === "end" ? end(view.state.doc) : start),
+          selection: EditorSelection.cursor(at === "end" ? to : from),
           scrollIntoView: true,
         });
       view.focus();

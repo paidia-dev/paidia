@@ -2,7 +2,7 @@
  * Going to the definition of a name (docs/plan.md D85, D179, D187): with F12 the one at the cursor, with
  * Ctrl (⌘ on a Mac) and a click the one pressed. A definition may be
  *
- * - in the document: the cursor goes there;
+ * - in the document: the cursor goes there, a folded prelude unfolds; the hidden setup shows nothing;
  * - in a file beside the code: the file's box opens;
  * - in a file of the server's own, such as a library's, if the server gives its text: `library.ts`
  *   shows it below the code.
@@ -13,7 +13,8 @@
 import { EditorSelection, type Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import type { Location } from "../queries/shape.ts";
-import { linkOf, positionOf, type SessionLink, sessionSetup } from "./link.ts";
+import { positionAt, readersCode, showing } from "./code.ts";
+import { linkOf, type SessionLink } from "./link.ts";
 
 /** Reads a file of the server's own below the code. */
 const LIBRARY = { load: () => import("./library.ts").then((m) => m.openLibrary) };
@@ -28,7 +29,7 @@ export async function definitionAt(
   const link = linkOf(view);
   if (!link?.session.capabilities.definition) return undefined;
   const version = link.sync();
-  const found = await link.session.definition(positionOf(view.state.doc, pos)).catch(() => []);
+  const found = await link.session.definition(positionAt(view.state.doc, pos)).catch(() => []);
   for (const place of found) {
     const go =
       place.uri === link.session.uri
@@ -45,9 +46,10 @@ export async function goToDefinition(view: EditorView): Promise<void> {
 }
 
 function inDocument(view: EditorView, at: number | null): (() => void) | undefined {
-  if (at === null || at > view.state.doc.length) return undefined;
+  if (at === null || at > view.state.doc.length || !showing(view.state, at)) return undefined;
   return () => {
     view.dispatch({
+      effects: showing(view.state, at) ?? [],
       selection: EditorSelection.cursor(at),
       scrollIntoView: true,
       userEvent: "select.definition",
@@ -70,7 +72,7 @@ function besideCode(view: EditorView, uri: string, own: string): (() => void) | 
     return undefined; // The server's own words.
   }
   // The editor draws what is in view alone: its decorations say which files have a box.
-  const start = view.state.facet(sessionSetup)?.codeStart ?? 0;
+  const start = readersCode(view.state).from;
   let shown = false;
   for (const set of view.state.facet(EditorView.decorations))
     if (typeof set !== "function")

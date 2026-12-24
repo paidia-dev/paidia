@@ -317,8 +317,8 @@ const harness = {
     const opened = connection.open(uri, id, text);
     session = opened;
     sessions.set(id, opened);
-    // The editor's one extension point (D138): no prefix here, so the code starts at 0.
-    editor.extend(sessionExtensions(opened, 0, new Set()));
+    // The editor's one extension point (D138).
+    editor.extend(sessionExtensions(opened, new Set()));
     return true;
   },
   /**
@@ -335,10 +335,10 @@ const harness = {
         feature.editor.part({
           codemirror: {
             load: async () => (context) =>
-              EditorView.decorations.of(
+              EditorView.decorations.compute(["doc"], (state) =>
                 Decoration.set(
                   Decoration.widget({ widget: new RungMark(context.rung), side: -1 }).range(
-                    context.codeStart,
+                    context.readersCode(state).from,
                   ),
                 ),
               ),

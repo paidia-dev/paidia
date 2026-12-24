@@ -170,6 +170,7 @@
   "phraseNoReferences": "ไม่พบการอ้างอิง",
   "phraseCodeActions": "การดำเนินการโค้ด",
   "phraseNoCodeActions": "ไม่มีการดำเนินการโค้ดที่นี่",
+  "phraseRefused": "ไม่มีการเปลี่ยนแปลง: การทำเช่นนี้จะเปลี่ยนโค้ดที่คุณแก้ไขไม่ได้ด้วย",
   "phraseError": "ข้อผิดพลาด: {text}",
   "phraseWarning": "คำเตือน: {text}",
   "phraseInformation": "ข้อมูล: {text}",

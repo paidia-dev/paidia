@@ -32,6 +32,7 @@ import {
   WidgetType,
 } from "@codemirror/view";
 import type { Diagnostic } from "../../protocol/index.ts";
+import { readersCode } from "./code.ts";
 
 /** A diagnostic at its place in the document now, as offsets. */
 export interface Problem extends Omit<Diagnostic, "range" | "severity"> {
@@ -181,9 +182,11 @@ const field = StateField.define<Kept>({
 export const serverProblems = (state: EditorState): readonly Problem[] =>
   state.field(field).given.get(SERVER) ?? [];
 
-/** The problems from offset `start` on, the reader's code, in its order. */
-export const problemsFrom = (state: EditorState, start: number): Problem[] =>
-  state.field(field).all.filter((p) => p.from >= start);
+/** The problems of the lines that have a number, the reader's, in the code's order. */
+export const problemsOf = (state: EditorState): Problem[] => {
+  const { numberedFrom } = readersCode(state);
+  return state.field(field).all.filter((p) => p.from >= numberedFrom);
+};
 
 const PHRASES = {
   error: "Error: $",
@@ -307,22 +310,17 @@ export function goToProblem(view: EditorView, problem: Problem, mine: readonly P
 /** The list of problems: a chunk the key loads. */
 const LIST = { load: () => import("./problem-list.ts").then((m) => m.openProblemList) };
 
-/** What the problems' keys need of their editor. */
-export interface ProblemsSetup {
-  /** The offset where the reader's code starts now. */
-  start(): number;
-  /** What a screen reader hears at F8 when there is none. */
-  none(state: EditorState): string;
-}
-
-/** The problems, their underlines and tooltip, and their keys. */
-export function problemsExtension(setup: ProblemsSetup): Extension {
+/**
+ * The problems, their underlines and tooltip, and their keys; `none` is what a screen reader hears
+ * at F8 when there is none.
+ */
+export function problemsExtension(none: (state: EditorState) => string): Extension {
   const go = (way: -1 | 1) => (view: EditorView) => {
     const { state } = view;
-    const mine = problemsFrom(state, setup.start());
+    const mine = problemsOf(state);
     const next = problemBeside(mine, state.selection.main, way);
     if (next) goToProblem(view, next, mine);
-    else view.dispatch({ effects: EditorView.announce.of(setup.none(state)) });
+    else view.dispatch({ effects: EditorView.announce.of(none(state)) });
     return true;
   };
   return [
@@ -335,7 +333,7 @@ export function problemsExtension(setup: ProblemsSetup): Extension {
         key: "Mod-Shift-m",
         run: (view) => {
           void LIST.load().then(
-            (open) => open(view, () => setup.start()),
+            (open) => open(view),
             (error: unknown) => console.error("the list of problems did not load:", error),
           );
           return true;

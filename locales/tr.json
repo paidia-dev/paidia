@@ -172,6 +172,7 @@
   "phraseNoReferences": "Başvuru bulunamadı",
   "phraseCodeActions": "Kod eylemleri",
   "phraseNoCodeActions": "Burada kod eylemi yok",
+  "phraseRefused": "Hiçbir şey değişmedi: bu, düzenleyemediğiniz kodu da değiştirirdi",
   "phraseError": "Hata: {text}",
   "phraseWarning": "Uyarı: {text}",
   "phraseInformation": "Bilgi: {text}",

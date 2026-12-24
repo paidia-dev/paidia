@@ -23,12 +23,15 @@ vi.mock("../kernel/registry.ts", () => ({
 let rigs = 0;
 
 // The editor's part, whose chunk the test holds back: the commands it was asked to run.
-const part = vi.hoisted(() => ({ in: Promise.resolve(), asked: [] as string[] }));
+const part = vi.hoisted(() => ({ in: Promise.resolve(), asked: [] as string[], refused: 0 }));
 vi.mock("./features/lsp.editor.ts", () => ({
   serverPart: async (_session: unknown, side: ServerSide) => {
     await part.in;
     return () => {
-      side.mounted(async (name) => part.asked.push(name) > 0);
+      side.mounted({
+        run: async (name) => part.asked.push(name) > 0,
+        refused: () => void part.refused++,
+      });
       return [];
     };
   },
@@ -312,7 +315,7 @@ describe("the model's edits from the server", () => {
     expect(pg.code).toBe("SECRET a = 1");
   });
 
-  it("formats the code as the reader's edit, and refuses edits that reach hidden code", async () => {
+  it("formats the code as the reader's edit, and the hidden code around it never", async () => {
     let edits: unknown[] = [{ range: range(1, 0, 3), newText: "LET" }];
     const { pg } = await active(
       {
@@ -336,13 +339,44 @@ describe("the model's edits from the server", () => {
     expect(await (await pg.feature("lsp")).format()).toBe(true);
     expect(pg.code).toBe("LET x = 1");
     expect(changes).toEqual(["site"]);
-    // An edit in the setup line refuses the whole.
+    // The spaces it changes in the setup's line are left out.
     edits = [
-      { range: range(0, 0, 1), newText: "H" },
+      { range: range(0, 6, 6), newText: "  " },
       { range: range(1, 0, 1), newText: "l" },
     ];
-    expect(await (await pg.feature("lsp")).format()).toBe(false);
-    expect(pg.code).toBe("LET x = 1");
+    expect(await (await pg.feature("lsp")).format()).toBe(true);
+    expect(pg.code).toBe("lET x = 1");
+    // A word it changes there, or a line of both, which is neither's: nothing changes.
+    for (const refused of [
+      [
+        { range: range(0, 0, 1), newText: "H" },
+        { range: range(1, 0, 1), newText: "L" },
+      ],
+      [
+        {
+          range: { start: { line: 0, character: 6 }, end: { line: 1, character: 1 } },
+          newText: "L",
+        },
+      ],
+    ]) {
+      edits = refused;
+      expect(await (await pg.feature("lsp")).format()).toBe(false);
+      expect(pg.code).toBe("lET x = 1");
+    }
+    // An editor says so, once it shows the session.
+    expect(part.refused).toBe(0);
+    const editor = {
+      text: () => "lET x = 1",
+      selection: () => ({ from: 0, to: 0 }),
+      setPrefix: () => {},
+      destroy: () => {},
+      extend: () => ({ set: () => {}, remove: () => {} }),
+    } as unknown as EditorAdapter;
+    await pg.attach({} as HTMLElement, { editor: () => editor });
+    await vi.waitFor(async () => {
+      expect(await (await pg.feature("lsp")).format()).toBe(false);
+      expect(part.refused).toBeGreaterThan(0);
+    });
     // A read-only playground is not edited.
     const ro = await active({ "textDocument/formatting": () => [] }, { readOnly: true });
     expect(await (await ro.pg.feature("lsp")).format()).toBe(false);

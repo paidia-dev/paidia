@@ -38,6 +38,7 @@ export const PANEL_PHRASES = {
   "No references found": "phraseNoReferences",
   "Code actions": "phraseCodeActions",
   "No code actions here": "phraseNoCodeActions",
+  "Nothing changed: this would also change code you cannot edit": "phraseRefused",
   Problems: "phraseProblems",
   "No problems": "phraseNoProblems",
   "Error: $": "phraseError",

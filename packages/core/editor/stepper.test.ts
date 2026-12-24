@@ -10,14 +10,7 @@ import { type DecorationSet, EditorView } from "@codemirror/view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CodeRange } from "../../data/snapshot.ts";
 import type { CodeLines, FeatureHost } from "../model/feature.ts";
-import {
-  checkedField,
-  checkingField,
-  codeStart,
-  setChecked,
-  setChecking,
-  stepperPart,
-} from "./stepper.ts";
+import { checkedField, checkingField, setChecked, setChecking, stepperPart } from "./stepper.ts";
 import { stepperLines } from "./stepper-lines.ts";
 
 beforeEach(() => {
@@ -99,13 +92,16 @@ describe("the stepper in the editor", () => {
       extensions: stepperPart(
         fakeHost().host,
         api,
-      )({ codeStart: start, disabled: new Set(), rung: "basic" }),
+      )({
+        readersCode: ({ doc }) => ({ from: start, to: doc.length, numberedFrom: start }),
+        disabled: new Set(),
+        rung: "basic",
+      }),
     });
 
   it("draws the checked code from the code's start, moves it with an edit, and takes it away", () => {
     // Four characters of setup before the reader's code.
     let state = create("set\nintro n.\nsimpl.\n", 4);
-    expect(state.facet(codeStart)).toBe(4);
     state = state.update({ effects: setChecked.of(12) }).state;
     expect(drawn(state)).toEqual(["pg-checked@4-12"]);
     // Text typed before the end moves it; text typed after it does not.

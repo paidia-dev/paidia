@@ -1,7 +1,8 @@
 // A check-only language for the browser tests: diagnostics, no outputs. Any
 // line with "TODO" is flagged, and offers a fix. A word of lowercase letters is a name:
 // `let name` writes it, any other use reads it. A line that ends with "{" folds to its "}".
-// The server also formats (trailing spaces go), renames and lists references. A call has two
+// The server also formats (trailing spaces go; a document with the word "whole" is written anew), renames
+// and lists references. A call has two
 // signatures, whatever is called. A name is defined at its `let`; one with none, but for `lost`, in
 // the library, whose text the server gives; that name completes, and brings its import. `print`, `class`,
 // `tag` and `mode` complete to snippets, for a host that takes them. Written without this repo's libraries.
@@ -177,7 +178,11 @@ addEventListener("message", function (event) {
     });
     return respond(m, ranges);
   }
-  if (m.method === "textDocument/formatting") return respond(m, trailing(uri, 0, lines(uri).length));
+  if (m.method === "textDocument/formatting") {
+    if (!/\bwhole\b/.test(documents[uri])) return respond(m, trailing(uri, 0, lines(uri).length));
+    var all = { start: { line: 0, character: 0 }, end: { line: lines(uri).length, character: 0 } };
+    return respond(m, [{ range: all, newText: documents[uri].replace(/[ \t]+$/gm, "") }]);
+  }
   if (m.method === "textDocument/rangeFormatting")
     return respond(m, trailing(uri, m.params.range.start.line, m.params.range.end.line));
   if (m.method === "textDocument/codeAction") {

@@ -172,6 +172,7 @@
   "phraseNoReferences": "Nullae referentiae inventae",
   "phraseCodeActions": "Actiones codicis",
   "phraseNoCodeActions": "Nullae actiones codicis hic",
+  "phraseRefused": "Nihil mutatum est: mutaretur etiam codex quem recensere non potes",
   "phraseError": "Error: {text}",
   "phraseWarning": "Monitum: {text}",
   "phraseInformation": "Nuntius: {text}",

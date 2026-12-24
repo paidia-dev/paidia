@@ -172,6 +172,7 @@
   "phraseNoReferences": "Δεν βρέθηκαν αναφορές",
   "phraseCodeActions": "Ενέργειες κώδικα",
   "phraseNoCodeActions": "Καμία ενέργεια κώδικα εδώ",
+  "phraseRefused": "Δεν άλλαξε τίποτα: αυτό θα άλλαζε και κώδικα που δεν μπορείτε να επεξεργαστείτε",
   "phraseError": "Σφάλμα: {text}",
   "phraseWarning": "Προειδοποίηση: {text}",
   "phraseInformation": "Πληροφορία: {text}",

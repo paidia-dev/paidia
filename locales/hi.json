@@ -172,6 +172,7 @@
   "phraseNoReferences": "कोई संदर्भ नहीं मिला",
   "phraseCodeActions": "कोड क्रियाएँ",
   "phraseNoCodeActions": "यहाँ कोई कोड क्रिया नहीं",
+  "phraseRefused": "कुछ नहीं बदला: इससे वह कोड भी बदल जाता जिसे आप संपादित नहीं कर सकते",
   "phraseError": "त्रुटि: {text}",
   "phraseWarning": "चेतावनी: {text}",
   "phraseInformation": "जानकारी: {text}",

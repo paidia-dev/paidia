@@ -298,14 +298,12 @@ describe("the session's queries, with a server written for the test", () => {
       "playground:///t/other.toy",
     ]);
     expect(await session.foldingRanges()).toEqual([{ startLine: 0, endLine: 0 }]);
-    // An edit of the hidden text is refused, whoever asks.
-    expect(await session.format()).toBeNull();
-    expect(
-      session.editsFor({
-        changes: { [URI]: [{ range: at(2, 0, 1), newText: "" }] },
-        unsupported: false,
-      }),
-    ).toBeNull();
+    // An answer is for the whole text, or for what an editor shows of it, which keeps the rest.
+    expect(session.isCurrent(1, code + suffix)).toBe(true);
+    expect(session.isCurrent(1, code)).toBe(true);
+    expect(session.isCurrent(1, "let x = 2")).toBe(false);
+    session.show(code);
+    expect(session.text).toBe(code + suffix);
     // A diagnostic in the hidden text is left out; one that reaches it ends with the code.
     server.push({
       jsonrpc: "2.0",
@@ -361,9 +359,9 @@ describe("the session's queries, with a server written for the test", () => {
     expect(await session.references({ line: 0, character: 4 })).toHaveLength(1);
     const formatted = await session.format();
     expect(formatted?.edits).toEqual([{ range: range(0, 3), newText: "LET" }]);
-    expect(session.isCurrent(formatted?.version ?? 0)).toBe(true);
+    expect(session.isCurrent(formatted?.version ?? 0, "let x = 1")).toBe(true);
     session.update("changed");
-    expect(session.isCurrent(formatted?.version ?? 0)).toBe(false);
+    expect(session.isCurrent(formatted?.version ?? 0, "changed")).toBe(false);
   });
 
   it("asks for a range's formatting when given one, and renames with a workspace edit for this document", async () => {
@@ -490,10 +488,8 @@ describe("the session's queries, with a server written for the test", () => {
     const connection = await LspConnection.start(linkOver(server.channel));
     const session = connection.open(URI, "toy", "let x = 1");
     const applied: unknown[] = [];
-    session.applier = (edits) => {
-      applied.push(edits);
-      return true;
-    };
+    let takes = true;
+    session.applier = (edits) => (takes ? () => applied.push(edits) : undefined);
     const ask = (id: string, method: string, params: object) => server.push({ id, method, params });
     ask("srv-1", "workspace/configuration", { items: [{}, {}] });
     ask("srv-2", "window/workDoneProgress/create", { token: 1 });
@@ -515,21 +511,20 @@ describe("the session's queries, with a server written for the test", () => {
       { applied: false },
     ]);
     expect(applied).toHaveLength(1);
-    // The last 4 characters are the hidden text after the reader's code (D152): an edit there is
-    // refused whole, one in the code is not.
-    session.update("let x = 1", 4);
+    // One that the document's owner refuses changes nothing, in any document.
+    const other = connection.open("playground:///other", "toy", "let x = 1");
+    other.applier = (edits) => () => applied.push(edits);
+    takes = false;
+    const edits = [{ range: range(0, 3), newText: "LET" }];
     ask("srv-6", "workspace/applyEdit", {
-      edit: { changes: { [URI]: [{ range: range(6, 9), newText: "2" }] } },
-    });
-    ask("srv-7", "workspace/applyEdit", {
-      edit: { changes: { [URI]: [{ range: range(0, 3), newText: "LET" }] } },
+      edit: { changes: { [other.uri]: edits, [URI]: edits } },
     });
     await settle();
-    expect(server.responses.slice(5).map((r) => r.result)).toEqual([
-      { applied: false, failureReason: "the edit reaches hidden text" },
-      { applied: true },
-    ]);
-    expect(applied).toHaveLength(2);
+    expect(server.responses.at(-1)?.result).toEqual({
+      applied: false,
+      failureReason: "the edit reaches text that is not the reader's",
+    });
+    expect(applied).toHaveLength(1);
   });
 
   it("answers the server's own requests whether a document is open or not, while a playground that spoke to it is there (D133)", async () => {

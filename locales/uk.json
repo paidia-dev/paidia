@@ -176,6 +176,7 @@
   "phraseNoReferences": "Посилань не знайдено",
   "phraseCodeActions": "Дії з кодом",
   "phraseNoCodeActions": "Тут немає дій з кодом",
+  "phraseRefused": "Нічого не змінено: це змінило б і код, який не можна редагувати",
   "phraseError": "Помилка: {text}",
   "phraseWarning": "Попередження: {text}",
   "phraseInformation": "Відомості: {text}",

@@ -8,9 +8,11 @@ import { EditorState } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
 import { editorSyntax } from "../protocol/manifest.ts";
 import { prefixGuard, syntaxExtension } from "./editor.ts";
+import { codeReader } from "./editor/code.ts";
 
 // "pre\n" is the prefix; the code starts at 4.
-const start = () => EditorState.create({ doc: "pre\ncode", extensions: prefixGuard(() => 4) });
+const code = codeReader.of(({ doc }) => ({ from: 4, to: doc.length, numberedFrom: 4 }));
+const start = () => EditorState.create({ doc: "pre\ncode", extensions: [code, prefixGuard()] });
 
 describe("the prefix's guard", () => {
   it("makes the reader's typing over a selection into the prefix act on the code alone", () => {

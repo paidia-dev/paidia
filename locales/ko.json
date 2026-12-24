@@ -170,6 +170,7 @@
   "phraseNoReferences": "참조를 찾을 수 없음",
   "phraseCodeActions": "코드 작업",
   "phraseNoCodeActions": "여기에는 코드 작업이 없음",
+  "phraseRefused": "변경하지 않음: 편집할 수 없는 코드까지 변경되기 때문입니다",
   "phraseError": "오류: {text}",
   "phraseWarning": "경고: {text}",
   "phraseInformation": "정보: {text}",

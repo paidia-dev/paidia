@@ -170,6 +170,7 @@
   "phraseNoReferences": "未找到引用",
   "phraseCodeActions": "代码操作",
   "phraseNoCodeActions": "此处没有代码操作",
+  "phraseRefused": "未做任何更改：这也会更改您无法编辑的代码",
   "phraseError": "错误：{text}",
   "phraseWarning": "警告：{text}",
   "phraseInformation": "信息：{text}",

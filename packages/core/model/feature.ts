@@ -19,7 +19,7 @@
  * comment names it (D117).
  */
 
-import type { Extension } from "@codemirror/state";
+import type { EditorState, Extension } from "@codemirror/state";
 import type { By, MethodHandler } from "../../kernel/index.ts";
 import type {
   Manifest,
@@ -31,6 +31,7 @@ import type {
 } from "../../protocol/index.ts";
 import type { TextChange } from "../changes.ts";
 import type { EditorAid } from "../editor.ts";
+import type { ReadersCode } from "../editor/code.ts";
 import type { Provenance } from "../storage.ts";
 import type { PlaygroundEvents } from "./events.ts";
 import type { Model } from "../facade.ts";
@@ -235,8 +236,12 @@ export interface StartQuestion {
 
 /** What an editor part is called with: the editor it is extended into, as it is now. */
 export interface EditorContext {
-  /** The offset in the editor's document where the reader's code starts (after the cells' text, setup and prelude). */
-  readonly codeStart: number;
+  /**
+   * Where the reader's code is in the editor's document (D213), which may hold the setup, the prelude
+   * and other cells' text before it and a fixed text after it. A part asks it of each state it draws,
+   * since the code moves when the text before it changes.
+   */
+  readonly readersCode: (state: EditorState) => ReadersCode;
   /** The editor features the playground turned off (`disable`). */
   readonly disabled: ReadonlySet<EditorAid>;
   /** The rung of the editor: a CodeMirror part exists on these two only. */

@@ -172,6 +172,7 @@
   "phraseNoReferences": "Inga referenser hittades",
   "phraseCodeActions": "Kodåtgärder",
   "phraseNoCodeActions": "Inga kodåtgärder här",
+  "phraseRefused": "Inget ändrades: det skulle även ändra kod som du inte kan redigera",
   "phraseError": "Fel: {text}",
   "phraseWarning": "Varning: {text}",
   "phraseInformation": "Information: {text}",

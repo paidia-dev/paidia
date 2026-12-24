@@ -7,18 +7,12 @@
  */
 import { EditorSelection } from "@codemirror/state";
 import type { EditorView, Tooltip } from "@codemirror/view";
+import { codeChanges } from "../queries/edits.ts";
 import type { CodeAction } from "../queries/shape.ts";
 import { applyEdits } from "./actions.ts";
-import { linkOf, positionOf } from "./link.ts";
+import { gutterNumber, positionAt, readersCode, showing } from "./code.ts";
+import { linkOf } from "./link.ts";
 import { closePanel, type Command, setPanel } from "./panel.ts";
-
-/** Whether the server's answer to a request made at `version` is still for the document as it stands. */
-function current(view: EditorView, version: number): boolean {
-  const link = linkOf(view);
-  return (
-    !!link && link.session.isCurrent(version) && link.session.text === view.state.doc.toString()
-  );
-}
 
 function show(
   view: EditorView,
@@ -51,9 +45,9 @@ async function startRename(view: EditorView): Promise<boolean> {
   const head = view.state.selection.main.head;
   const version = link.sync();
   const prepared = await link.session
-    .prepareRename(positionOf(view.state.doc, head))
+    .prepareRename(positionAt(view.state.doc, head))
     .catch(() => null);
-  if (!prepared || !current(view, version)) return false;
+  if (!prepared || !link.isCurrent(version)) return false;
   const from = prepared.range ? link.place(version, prepared.range.start, 1) : null;
   const to = prepared.range ? link.place(version, prepared.range.end, -1) : null;
   const span = from !== null && to !== null && from <= to ? { from, to } : wordAt(view, head);
@@ -89,13 +83,12 @@ async function startRename(view: EditorView): Promise<boolean> {
 async function rename(view: EditorView, head: number, newName: string): Promise<void> {
   const link = linkOf(view);
   if (!link) return;
-  const version = link.sync();
+  link.sync();
   const answer = await link.session
-    .rename(positionOf(view.state.doc, head), newName)
+    .rename(positionAt(view.state.doc, head), newName)
     .catch(() => null);
-  if (!answer || !current(view, version)) return;
-  const edits = link.session.editsFor(answer.edit);
-  if (edits) applyEdits(view, edits, "input.rename");
+  const edits = answer && link.session.editsFor(answer.edit);
+  if (edits) applyEdits(view, answer.version, edits, "input.rename");
 }
 
 /** Makes the options' ids unique across panels. */
@@ -168,21 +161,27 @@ async function references(view: EditorView): Promise<boolean> {
   if (!link?.session.capabilities.references) return false;
   const version = link.sync();
   const found = await link.session
-    .references(positionOf(view.state.doc, view.state.selection.main.head))
+    .references(positionAt(view.state.doc, view.state.selection.main.head))
     .catch(() => []);
-  if (!current(view, version)) return false;
+  if (!link.isCurrent(version)) return false;
   const own = found.flatMap((l) => {
     const at = l.uri === link.session.uri ? link.place(version, l.range.start, 1) : null;
     return at === null ? [] : [at];
   });
+  // One in the hidden setup is left out; one in the folded prelude has no number, and unfolds it.
   const choices = [...own]
     .sort((a, b) => a - b)
+    .filter((at) => showing(view.state, at))
     .map((at) => {
-      const line = view.state.doc.lineAt(at);
+      const number = gutterNumber(view.state, at);
       return {
-        text: `${line.number}: ${line.text.trim()}`,
+        text: `${number === undefined ? "" : `${number}: `}${view.state.doc.lineAt(at).text.trim()}`,
         choose() {
-          view.dispatch({ selection: EditorSelection.cursor(at), scrollIntoView: true });
+          view.dispatch({
+            effects: showing(view.state, at) ?? [],
+            selection: EditorSelection.cursor(at),
+            scrollIntoView: true,
+          });
           view.focus();
         },
       };
@@ -198,15 +197,17 @@ async function codeActions(view: EditorView): Promise<boolean> {
   const version = link.sync();
   const found = await link.session
     .codeActions({
-      start: positionOf(view.state.doc, main.from),
-      end: positionOf(view.state.doc, main.to),
+      start: positionAt(view.state.doc, main.from),
+      end: positionAt(view.state.doc, main.to),
     })
     .catch(() => [] as CodeAction[]);
-  if (!current(view, version)) return false;
-  // One that only runs a command, or edits another document, is not offered (D85).
+  if (!link.isCurrent(version)) return false;
+  // One that only runs a command, or edits another document (D85) or text around the code, is not
+  // offered.
   const offered = found.flatMap((a) => {
     const edits = a.edit ? link.session.editsFor(a.edit) : null;
-    return edits ? [{ a, edits }] : [];
+    const code = readersCode(view.state);
+    return edits && codeChanges(link.session.text, code, edits, "kept") ? [{ a, edits }] : [];
   });
   listbox(
     view,
@@ -214,7 +215,7 @@ async function codeActions(view: EditorView): Promise<boolean> {
     offered.map(({ a, edits }) => ({
       text: a.title,
       choose() {
-        if (current(view, version)) applyEdits(view, edits, "input.fix");
+        applyEdits(view, version, edits, "input.fix");
       },
     })),
     view.state.phrase("No code actions here"),

@@ -170,6 +170,7 @@
   "phraseNoReferences": "找不到參考",
   "phraseCodeActions": "程式碼動作",
   "phraseNoCodeActions": "此處沒有程式碼動作",
+  "phraseRefused": "未做任何變更：這也會變更您無法編輯的程式碼",
   "phraseError": "錯誤：{text}",
   "phraseWarning": "警告：{text}",
   "phraseInformation": "資訊：{text}",

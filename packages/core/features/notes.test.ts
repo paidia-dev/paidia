@@ -66,7 +66,6 @@ function siteEditor() {
     setText: (next) => {
       text = next;
     },
-    prefixLines: 0,
     setPrefix: nothing,
     text: () => text,
     insert: () => false,

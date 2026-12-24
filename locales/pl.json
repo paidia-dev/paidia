@@ -176,6 +176,7 @@
   "phraseNoReferences": "Nie znaleziono odwołań",
   "phraseCodeActions": "Akcje kodu",
   "phraseNoCodeActions": "Brak akcji kodu w tym miejscu",
+  "phraseRefused": "Nic nie zmieniono: zmieniłoby to też kod, którego nie można edytować",
   "phraseError": "Błąd: {text}",
   "phraseWarning": "Ostrzeżenie: {text}",
   "phraseInformation": "Informacja: {text}",

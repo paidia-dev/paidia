@@ -12,42 +12,24 @@ import type { Position } from "../../protocol/index.ts";
 import type { TextChange } from "../changes.ts";
 import type { LspSession } from "../lsp-session.ts";
 import type { TextEdit } from "../queries/shape.ts";
-import { tailLength } from "./fixed.ts";
+import { offsetOf, readersCode } from "./code.ts";
 import { giveProblems, type Problem, problemOf, SERVER } from "./problems.ts";
 
 /** How many past versions are kept to place answers. */
 const KEPT = 16;
 
-/** The session an editor is a client of, and where the reader's code starts in its document. */
-export interface SessionSetup {
-  session: LspSession;
-  /** The offset in the document where the reader's code starts: before it, text is read-only. */
-  codeStart: number;
-}
-
-export const sessionSetup = Facet.define<SessionSetup, SessionSetup | undefined>({
+/** The session an editor is a client of. */
+export const sessionOf = Facet.define<LspSession, LspSession | undefined>({
   combine: (values) => values[0],
 });
 
 /**
- * The text the server holds for the editor's document: the document itself, and with the fixed text
- * after the code (D197) the line break that ends it, as the model composes it.
+ * The text the server holds for the editor's document, but for a hidden text after it that the session
+ * keeps (D152): the document itself, and with a fixed text after the code (D197) the line break that
+ * ends it, as the model composes it.
  */
-export const sessionText = (state: EditorState): string =>
-  state.doc.toString() + (state.facet(tailLength) > 0 ? "\n" : "");
-
-/** The offset of a position, clamped to the document. */
-export function offsetOf(doc: Text, p: Position): number {
-  if (p.line >= doc.lines) return doc.length;
-  const line = doc.line(Math.max(0, p.line) + 1);
-  return Math.min(line.from + Math.max(0, p.character), line.to);
-}
-
-/** The position of an offset. */
-export function positionOf(doc: Text, offset: number): Position {
-  const line = doc.lineAt(offset);
-  return { line: line.number - 1, character: offset - line.from };
-}
+const sessionText = (state: EditorState): string =>
+  state.doc.toString() + (readersCode(state).to < state.doc.length ? "\n" : "");
 
 interface Entry {
   doc: Text;
@@ -62,12 +44,11 @@ export class SessionLink {
   readonly #off: (() => void)[] = [];
 
   constructor(view: EditorView) {
-    const setup = view.state.facet(sessionSetup) as SessionSetup;
     this.view = view;
-    this.session = setup.session;
+    this.session = view.state.facet(sessionOf) as LspSession;
     const doc = view.state.doc;
-    this.session.update(sessionText(view.state));
-    if (this.session.sentText === sessionText(view.state))
+    this.session.show(sessionText(view.state));
+    if (this.session.synced)
       this.#entries.set(this.session.version, { doc, changes: ChangeSet.empty(doc.length) });
     this.#off.push(
       this.session.onSent((version) => {
@@ -85,7 +66,7 @@ export class SessionLink {
   update(u: ViewUpdate): void {
     if (!u.docChanged) return;
     for (const entry of this.#entries.values()) entry.changes = entry.changes.compose(u.changes);
-    this.session.update(sessionText(u.state));
+    this.session.show(sessionText(u.state));
   }
 
   destroy(): void {
@@ -131,9 +112,14 @@ export class SessionLink {
 
   /** Sends what is pending; the version a query asked now is answered for. */
   sync(): number {
-    this.session.update(sessionText(this.view.state));
+    this.session.show(sessionText(this.view.state));
     this.session.flush();
     return this.session.version;
+  }
+
+  /** Whether an answer to what was asked at `version` is for the document as it stands. */
+  isCurrent(version: number): boolean {
+    return this.session.isCurrent(version, sessionText(this.view.state));
   }
 
   showDiagnostics(): void {

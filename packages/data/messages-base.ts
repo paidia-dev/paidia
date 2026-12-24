@@ -199,6 +199,7 @@ export const english: Readonly<Messages> = Object.freeze({
   phraseNoReferences: "No references found",
   phraseCodeActions: "Code actions",
   phraseNoCodeActions: "No code actions here",
+  phraseRefused: "Nothing changed: this would also change code you cannot edit",
   phraseError: "Error: {text}",
   phraseWarning: "Warning: {text}",
   phraseInformation: "Information: {text}",

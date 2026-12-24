@@ -6,7 +6,8 @@
 import { hoverTooltip } from "@codemirror/view";
 import type { EditorView } from "@codemirror/view";
 import { render } from "../queries/markup.ts";
-import { linkOf, positionOf } from "./link.ts";
+import { positionAt } from "./code.ts";
+import { linkOf } from "./link.ts";
 
 /** The hover at the cursor, as plain text; null when the editor has no session or the server says nothing. */
 export async function hoverTextAtCursor(view: EditorView): Promise<string | null> {
@@ -14,7 +15,7 @@ export async function hoverTextAtCursor(view: EditorView): Promise<string | null
   if (!link) return null;
   link.sync();
   const answer = await link.session
-    .hover(positionOf(view.state.doc, view.state.selection.main.head))
+    .hover(positionAt(view.state.doc, view.state.selection.main.head))
     .catch(() => null);
   if (!answer) return null;
   return (await render(answer.contents, link.session.foreignMarkup())).text || null;
@@ -24,7 +25,7 @@ export const hoverExtension = hoverTooltip(async (view, pos) => {
   const link = linkOf(view);
   if (!link?.session.capabilities.hover) return null;
   const version = link.sync();
-  const answer = await link.session.hover(positionOf(view.state.doc, pos)).catch(() => null);
+  const answer = await link.session.hover(positionAt(view.state.doc, pos)).catch(() => null);
   if (!answer) return null;
   const { nodes } = await render(answer.contents, link.session.foreignMarkup());
   const from = answer.range ? link.place(version, answer.range.start, 1) : null;

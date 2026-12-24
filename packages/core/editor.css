@@ -388,6 +388,11 @@
   border-radius: var(--pg-radius-small, var(--pgd-radius-small));
   padding: 2px 6px;
 }
+.cm-editor .pg-refused {
+  font-family: var(--pg-tooltip-font, var(--pgd-tooltip-font));
+  max-width: 30em;
+  padding: 2px 8px;
+}
 .cm-editor .pg-list {
   list-style: none;
   margin: 0;

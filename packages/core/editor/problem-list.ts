@@ -7,8 +7,8 @@
  * show its place in the code, Enter or a click goes to it as F8 does, and Escape, the list's own key
  * or the button closes the list and gives the focus back. It opens on the problem at the cursor or
  * the next one after it, and what is chosen stays chosen when the problems are told again. An entry
- * says what F8 says, after its line and column. A code is text here: assistive technology offers
- * nothing inside an option. The link is in the problem's tooltip.
+ * says what F8 says, after its line, as the gutter numbers it, and column. A code is text here:
+ * assistive technology offers nothing inside an option. The link is in the problem's tooltip.
  */
 import { EditorState, StateEffect, StateField } from "@codemirror/state";
 import {
@@ -22,7 +22,8 @@ import {
   showPanel,
   type ViewUpdate,
 } from "@codemirror/view";
-import { giveProblems, goToProblem, inWords, type Problem, problemsFrom } from "./problems.ts";
+import { gutterNumber, positionAt } from "./code.ts";
+import { giveProblems, goToProblem, inWords, type Problem, problemsOf } from "./problems.ts";
 
 /** What the reader chose, and where the edits since took it: it is chosen again if it comes back. */
 interface Choice {
@@ -30,14 +31,8 @@ interface Choice {
   readonly at: number;
 }
 
-/** The open list. */
-interface Listing {
-  /** Where the reader's code starts now. */
-  readonly start: () => number;
-  readonly choice: Choice;
-}
-
-const show = StateEffect.define<Listing | null>();
+/** Opens the list, or closes it. */
+const show = StateEffect.define<Choice | null>();
 const choose = StateEffect.define<Choice>();
 
 /** The code the chosen problem is about. */
@@ -64,8 +59,8 @@ export function stillChosen(
 /** The problems the open list holds, and the chosen one. */
 function listed(state: EditorState) {
   const open = state.field(listing, false);
-  const problems = open ? problemsFrom(state, open.start()) : [];
-  const chosen = stillChosen(problems, open?.choice.problem, open?.choice.at ?? 0);
+  const problems = open ? problemsOf(state) : [];
+  const chosen = stillChosen(problems, open?.problem, open?.at ?? 0);
   return { problems, chosen, problem: problems[chosen] };
 }
 
@@ -128,16 +123,15 @@ const KEYS = (
   ] satisfies KeyBinding[]
 ).map((binding) => ({ ...binding, scope: SCOPE }));
 
-/** The open list, or null; its panel, keys and mark are on the editor with it. */
-const listing: StateField<Listing | null> = StateField.define<Listing | null>({
+/** What is chosen in the open list, or null; its panel, keys and mark are on the editor with it. */
+const listing: StateField<Choice | null> = StateField.define<Choice | null>({
   create: () => null,
   update(value, tr) {
     let now = value;
-    if (now && tr.docChanged)
-      now = { ...now, choice: { ...now.choice, at: tr.changes.mapPos(now.choice.at, 1) } };
+    if (now && tr.docChanged) now = { ...now, at: tr.changes.mapPos(now.at, 1) };
     for (const effect of tr.effects)
       if (effect.is(show)) now = effect.value;
-      else if (effect.is(choose) && now) now = { ...now, choice: effect.value };
+      else if (effect.is(choose) && now) now = effect.value;
     return now;
   },
   provide: (field) => [
@@ -236,35 +230,30 @@ const moved = (update: ViewUpdate) =>
 /** Each problem as the list says it, or that there is none. */
 function lines(state: EditorState, problems: readonly Problem[]): string[] {
   if (problems.length === 0) return [state.phrase("No problems")];
-  const code = state.field(listing)?.start() ?? 0;
-  const first = state.doc.lineAt(code).number;
   return problems.map((problem) => {
-    const line = state.doc.lineAt(problem.from);
-    const column = problem.from - Math.max(line.from, code) + 1;
-    return `${line.number - first + 1}:${column} ${inWords(state, problem)}`;
+    const line = gutterNumber(state, problem.from);
+    const column = positionAt(state.doc, problem.from).character + 1;
+    // A line that the page hides has no number.
+    return `${line === undefined ? "" : `${line}:${column} `}${inWords(state, problem)}`;
   });
 }
 
 const inSight = (list: Element) =>
   list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
 
-/**
- * Opens the list on the problem at the cursor or the next one, and moves the focus into it. `start`
- * is where the reader's code starts now.
- */
-export function openProblemList(view: EditorView, start: () => number): void {
+/** Opens the list on the problem at the cursor or the next one, and moves the focus into it. */
+export function openProblemList(view: EditorView): void {
   const { state } = view;
   const { head } = state.selection.main;
-  const problems = problemsFrom(state, start());
+  const problems = problemsOf(state);
   const { choice, sight } = chosenNow(problems.find((p) => p.to >= head) ?? problems[0]);
-  const open: Listing = { start, choice };
   view.dispatch({
     effects: [
       state.field(listing, false) === undefined
-        ? StateEffect.appendConfig.of(listing.init(() => open))
+        ? StateEffect.appendConfig.of(listing.init(() => choice))
         : state.field(listing)
           ? choose.of(choice)
-          : show.of(open),
+          : show.of(choice),
       ...sight,
     ],
   });

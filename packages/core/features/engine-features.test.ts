@@ -66,7 +66,6 @@ function siteEditor() {
     applyLocal: nothing,
     selection: () => ({ from: 0, to: 0 }),
     setText: nothing,
-    prefixLines: 0,
     setPrefix: nothing,
     text: () => text,
     insert: () => false,

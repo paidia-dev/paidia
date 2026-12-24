@@ -5,20 +5,32 @@
  */
 import {
   type ChangeSpec,
-  Compartment,
   EditorState,
+  StateEffect,
+  StateField,
   Transaction,
-  type TransactionSpec,
 } from "@codemirror/state";
 import { type DecorationSet, EditorView, lineNumberMarkers } from "@codemirror/view";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { applyTextChanges } from "../changes.ts";
+import type { EditorContext } from "../model/feature.ts";
 import type { NoteFile, NotesSide, PlacedNote } from "./notes.ts";
 import type { NoteButtons } from "./notes.button.ts";
 import { notesPart } from "./notes.editor.ts";
 
 const at = (line: number, character: number) => ({ line, character });
+
+/** What a part is called with, the reader's code from `from` to the document's end. */
+const context = (from: number): EditorContext => ({
+  readersCode: ({ doc }) => ({
+    from: Math.min(from, doc.length),
+    to: doc.length,
+    numberedFrom: from,
+  }),
+  disabled: new Set(),
+  rung: "basic",
+});
 
 /** A side that gives these notes, the code starting at `codeStart` of the document. */
 function start(doc: string, notes: readonly PlacedNote[], codeStart = 0, files: NoteFile[] = []) {
@@ -29,7 +41,7 @@ function start(doc: string, notes: readonly PlacedNote[], codeStart = 0, files: 
     fixed: () => ({}),
     buttons: () => undefined,
   };
-  const part = notesPart(side)({ codeStart, disabled: new Set(), rung: "basic" });
+  const part = notesPart(side)(context(codeStart));
   return EditorState.create({ doc, extensions: part });
 }
 
@@ -148,8 +160,7 @@ describe("the notes in the editor (D96)", () => {
       fixed: () => ({ prelude: part("given\nb"), after: part("after") }),
       buttons: () => ({}) as NoteButtons,
     };
-    const of = (codeStart: number) =>
-      notesPart(side)({ codeStart, disabled: new Set(), rung: "basic" });
+    const of = (from: number) => notesPart(side)(context(from));
     let state = EditorState.create({ doc, extensions: of(14) });
     expect(drawn(state)).toEqual(["note:n1@11-11", "note:n2@17-17", "note:n3@27-27"]);
     // Text at the end of the line goes before the number; one whose text went goes with it.
@@ -411,26 +422,32 @@ describe("the notes in the editor (D96)", () => {
       fixed: () => ({}),
       buttons: () => undefined,
     };
-    const part = notesPart(side);
-    const slot = new Compartment();
-    const from = (codeStart: number) => part({ codeStart, disabled: new Set(), rung: "basic" });
-    let state = EditorState.create({ doc: "pre\nhid\nb", extensions: slot.of(from(4)) });
-    const step = (spec: TransactionSpec) => {
-      state = state.update(spec).state;
+    // As the editor's own: the code's start is a field, changed with the prefix.
+    const moves = StateEffect.define<number>();
+    const start = StateField.define<number>({
+      create: () => 4,
+      update: (from, tr) => tr.effects.find((e) => e.is(moves))?.value ?? from,
+    });
+    const part = notesPart(side)({
+      ...context(0),
+      readersCode: (state) => {
+        const from = state.field(start);
+        return { from, to: state.doc.length, numberedFrom: from };
+      },
+    });
+    let state = EditorState.create({ doc: "pre\nhid\nb", extensions: [start, part] });
+    const prefix = (to: number, insert: string) => {
+      state = state.update({
+        changes: { from: 0, to, insert },
+        effects: moves.of(insert.length),
+      }).state;
       return [state.doc.toString(), ...hiddenIn(state)];
     };
-    // The prefix written again ends where the span starts: a change that starts before the code is not the code's.
-    expect(step({ changes: { from: 0, to: 4, insert: "prefix\n" } })).toEqual([
-      "prefix\nhid\nb",
-      "hidden@7-10",
-    ]);
-    expect(step({ effects: slot.reconfigure(from(7)) })).toEqual(["prefix\nhid\nb", "hidden@7-10"]);
-    step({ changes: { from: 0, to: 7 } });
-    expect(step({ effects: slot.reconfigure(from(0)) })).toEqual(["hid\nb", "hidden@0-3"]);
-    // A prefix where there was none is an insertion at the span's own start, as the reader's
-    // typing there is: once the code's start has moved, the notes are the feature's again.
-    step({ changes: { from: 0, insert: "pre\n" } });
-    expect(step({ effects: slot.reconfigure(from(4)) })).toEqual(["pre\nhid\nb", "hidden@4-7"]);
+    // Written again it ends where the span starts: a change that starts before the code is not the code's.
+    expect(prefix(4, "prefix\n")).toEqual(["prefix\nhid\nb", "hidden@7-10"]);
+    expect(prefix(7, "")).toEqual(["hid\nb", "hidden@0-3"]);
+    // A prefix where there was none is an insertion at the span's own start, as the reader's typing there is.
+    expect(prefix(0, "pre\n")).toEqual(["pre\nhid\nb", "hidden@4-7"]);
   });
 
   it("hides overlapping or touching spans once, and counts each hidden line once", () => {

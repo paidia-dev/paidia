@@ -16,7 +16,8 @@ import {
 } from "@codemirror/view";
 import { render } from "../queries/markup.ts";
 import type { SignatureAnswer } from "../queries/shape.ts";
-import { linkOf, positionOf, type SessionLink } from "./link.ts";
+import { positionAt } from "./code.ts";
+import { linkOf, type SessionLink } from "./link.ts";
 
 interface Shown {
   pos: number;
@@ -140,7 +141,7 @@ async function ask(
   asked.set(view, question);
   link.sync();
   const answer = await link.session
-    .signatureHelp(positionOf(view.state.doc, pos), options)
+    .signatureHelp(positionAt(view.state.doc, pos), options)
     .catch(() => null);
   if (asked.get(view) !== question) return false;
   const current = view.state.selection.main.head;

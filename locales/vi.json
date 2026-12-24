@@ -170,6 +170,7 @@
   "phraseNoReferences": "Không tìm thấy tham chiếu",
   "phraseCodeActions": "Hành động mã",
   "phraseNoCodeActions": "Không có hành động mã ở đây",
+  "phraseRefused": "Không có gì thay đổi: việc này cũng sẽ sửa mã mà bạn không thể chỉnh sửa",
   "phraseError": "Lỗi: {text}",
   "phraseWarning": "Cảnh báo: {text}",
   "phraseInformation": "Thông tin: {text}",

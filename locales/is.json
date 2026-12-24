@@ -172,6 +172,7 @@
   "phraseNoReferences": "Engar tilvísanir fundust",
   "phraseCodeActions": "Kóðaaðgerðir",
   "phraseNoCodeActions": "Engar kóðaaðgerðir hér",
+  "phraseRefused": "Engu var breytt: þetta myndi líka breyta kóða sem ekki er hægt að breyta",
   "phraseError": "Villa: {text}",
   "phraseWarning": "Viðvörun: {text}",
   "phraseInformation": "Upplýsingar: {text}",

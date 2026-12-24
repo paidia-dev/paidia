@@ -23,7 +23,8 @@ import {
 } from "@codemirror/view";
 import { oneLine } from "../../data/one-line.ts";
 import type { Position } from "../../protocol/index.ts";
-import { offsetOf, TOKEN_COLOURS } from "../editor.ts";
+import { TOKEN_COLOURS } from "../editor.ts";
+import { offsetOf } from "./code.ts";
 
 export interface LibraryFile {
   readonly uri: string;

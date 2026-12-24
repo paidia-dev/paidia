@@ -500,7 +500,6 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
   return {
     field,
     linesWith,
-    prefixLines: 0,
     setReadOnly: (readOnly) => {
       field.readOnly = readOnly;
     },

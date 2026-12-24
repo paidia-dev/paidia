@@ -8,7 +8,6 @@
 
 import type { Extension } from "@codemirror/state";
 import { type Connection, settings, siteSettings } from "../../kernel/index.ts";
-import { prefixLayout } from "../../data/prefix.ts";
 import { saveData } from "../../data/save-data.ts";
 import { own } from "../../protocol/freeze.ts";
 import { PlaygroundError } from "../../protocol/index.ts";
@@ -89,8 +88,6 @@ interface LinesHeld {
 export class AttachState {
   host: HTMLElement | undefined;
   editor: EditorAdapter | undefined;
-  /** Where the reader's code starts in the editor's document: after the cells' text, setup and prelude. */
-  codeStart = 0;
   /** Each part's CodeMirror module, loaded once for the playground's life. */
   readonly loaded = new WeakMap<EditorPart, Promise<PartExtension | undefined>>();
   /** What the editor mounted now holds of each part; emptied when that editor goes. */
@@ -257,11 +254,16 @@ export function rungChanged(me: Parts): void {
 function partContext(me: Parts): EditorContext | undefined {
   const rung = editorRung(me);
   if (!me.attach.editor?.extend || (rung !== "basic" && rung !== "full")) return undefined;
-  return { codeStart: me.attach.codeStart, disabled: new Set(me.options.disable ?? []), rung };
+  const { editor } = me.attach;
+  return {
+    readersCode: (state) =>
+      editor.readersCode?.(state) ?? { from: 0, to: state.doc.length, numberedFrom: 0 },
+    disabled: new Set(me.options.disable ?? []),
+    rung,
+  };
 }
 
 const sameContext = (a: EditorContext, b: EditorContext): boolean =>
-  a.codeStart === b.codeStart &&
   a.rung === b.rung &&
   a.disabled.size === b.disabled.size &&
   [...a.disabled].every((f) => b.disabled.has(f));
@@ -318,13 +320,13 @@ function sitePart(me: Parts): EditorPart | undefined {
 
 /**
  * Brings the editor mounted now in line with the features' parts (`host.editor.part()`,
- * `me.hosts.editorParts`), at each mount, change of rung, move of the code's start and change of
- * the parts (D138). A new part gets a slot at once, after the slots there are, so the parts keep
- * the order they were added in whatever loads first; once its module is loaded it is called with
- * the editor's context and its extension fills the slot. When the context changes it is called
- * again and the slot replaced; a part taken away empties its slot. The site's extensions are the
- * first part (`sitePart`). On `plain` and `none`, and in an editor without `extend()`, no part's
- * CodeMirror module is loaded; the parts' `lines` follow first (`linesPartsChanged`).
+ * `me.hosts.editorParts`), at each mount, change of rung and change of the parts (D138). A new part
+ * gets a slot at once, after the slots there are, so the parts keep the order they were added in
+ * whatever loads first; once its module is loaded it is called with the editor's context and its
+ * extension fills the slot. When the context changes it is called again and the slot replaced; a
+ * part taken away empties its slot. The site's extensions are the first part (`sitePart`). On
+ * `plain` and `none`, and in an editor without `extend()`, no part's CodeMirror module is loaded;
+ * the parts' `lines` follow first (`linesPartsChanged`).
  */
 export function editorPartsChanged(me: Parts): void {
   linesPartsChanged(me);
@@ -637,7 +639,6 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
   const options = me.options;
   const code = me.document.code;
   const prefix = editorPrefix(me);
-  const codeStart = prefixLayout(prefix).end;
   const editor = createEditor({
     host,
     doc: code,
@@ -663,11 +664,6 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
           },
         }
       : {}),
-    onPrefix: (start) => {
-      if (me.attach.editor !== editor || start === me.attach.codeStart) return;
-      me.attach.codeStart = start;
-      editorPartsChanged(me);
-    },
     onLocalChange: (changes, text, typed, history) => {
       if (history) historyMoved(me);
       // An update of several changes is typing only if each of them is.
@@ -688,7 +684,6 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
   // A new editor's history is empty; one of the site's own may have kept what was replaced since.
   if (me.document.replacedForeign) editor.markHistory?.();
   me.attach.editorPlain = plain;
-  me.attach.codeStart = codeStart;
   if (startsApart(conn)) watchTurn(me, host);
   if (options.keymap) void editor.setKeymap(options.keymap);
   if (me.attach.focusQueued) {

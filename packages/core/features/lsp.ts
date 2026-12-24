@@ -12,7 +12,7 @@
  */
 import type { RangeInput } from "../../data/snapshot.ts";
 import type { Position, Range } from "../../protocol/index.ts";
-import { codeChanges } from "../queries/edits.ts";
+import { type Around, codeChanges } from "../queries/edits.ts";
 import { render } from "../queries/markup.ts";
 import {
   firstLineOf,
@@ -38,7 +38,7 @@ import type {
   LspKeys,
   SignatureHelp,
 } from "../model/types.ts";
-import type { ServerCommand, ServerSide } from "./lsp.editor.ts";
+import type { ServerCommand, ServerEditor, ServerSide } from "./lsp.editor.ts";
 
 /** What `feature("lsp")` gives. */
 export interface LspApi {
@@ -81,8 +81,8 @@ export const lsp = /* @__PURE__ */ coreFeature({
     let offSession: (() => void) | undefined;
     /** The session's part of the editor (`lsp.editor.ts`), registered while a session is open. */
     let offPart: (() => void) | undefined;
-    /** The command runners of the editors that show the session now: none, and no editor shows its diagnostics. */
-    const shown = new Set<(name: ServerCommand) => Promise<boolean>>();
+    /** The editors that show the session now: none, and no editor shows its diagnostics. */
+    const shown = new Set<ServerEditor>();
     /**
      * The session's part on its way into an editor, settled once the editor has it or its load
      * failed: a command pressed meanwhile waits for its runner. None while no editor asked for it.
@@ -141,7 +141,7 @@ export const lsp = /* @__PURE__ */ coreFeature({
           link.takeHeadless(),
         );
         session = opened;
-        opened.applier = (edits) => applyServerEdits(edits);
+        opened.applier = (edits) => applyServerEdits(opened, edits);
         opened.foreignMarkup = () => link.foreign();
         opened.indentUnit = host.package()?.manifest.editor?.indentUnit;
         give(opened);
@@ -189,10 +189,10 @@ export const lsp = /* @__PURE__ */ coreFeature({
           const at = layoutNow();
           reported(found.map((d) => ({ ...d, range: toCode(d.range, at) })));
         },
-        mounted: (run) => {
-          shown.add(run);
+        mounted: (editor) => {
+          shown.add(editor);
           return () => {
-            shown.delete(run);
+            shown.delete(editor);
             sessionDiagnostics();
           };
         },
@@ -239,15 +239,29 @@ export const lsp = /* @__PURE__ */ coreFeature({
       current.update(text, hidden && text.endsWith(hidden) ? hidden.length : 0);
     }
 
-    /** A server's `workspace/applyEdit` for this document: the reader's edit, if it lies in the code. */
-    function applyServerEdits(edits: readonly { range: Range; newText: string }[]): boolean {
-      const current = session;
+    /**
+     * Server edits of the text `session` heard at `version` as changes in the reader's code; null if
+     * the document is another one now, or they are refused (`codeChanges`).
+     */
+    function changesOf(
+      session: LspSession,
+      version: number,
+      edits: readonly { range: Range; newText: string }[],
+      around: Around = "kept",
+    ): TextChange[] | null {
       const doc = host.document.composed();
-      if (!current || current.text !== doc.text) return false;
-      const changes = codeChanges(doc.text, doc.codeStart, edits, doc.codeEnd);
-      if (!changes) return false;
-      model.applyChanges(changes, { provenance: "reader" });
-      return true;
+      return session.isCurrent(version, doc.text)
+        ? codeChanges(doc.text, { from: doc.codeStart, to: doc.codeEnd }, edits, around)
+        : null;
+    }
+
+    /** What applies a server's `workspace/applyEdit` to this document as the reader's edit; none if it is refused. */
+    function applyServerEdits(
+      session: LspSession,
+      edits: readonly { range: Range; newText: string }[],
+    ): (() => void) | undefined {
+      const changes = changesOf(session, session.version, edits);
+      return changes ? () => model.applyChanges(changes, { provenance: "reader" }) : undefined;
     }
 
     const link = core.server({
@@ -344,12 +358,12 @@ export const lsp = /* @__PURE__ */ coreFeature({
     async function complete(at: number | Position): Promise<CompletionItem[]> {
       const position = atPosition(at);
       const layout = layoutNow();
-      const doc = host.document.composed();
+      const { text, codeStart: from, codeEnd: to } = host.document.composed();
       const answer = await ask(undefined, (s) => s.completion(position));
       return (answer?.items ?? []).map((i) => {
         // An edit of hidden code is not offered, as nowhere.
         const changes =
-          i.additionalTextEdits && codeChanges(doc.text, doc.codeStart, i.additionalTextEdits);
+          i.additionalTextEdits && codeChanges(text, { from, to }, i.additionalTextEdits, "kept");
         return {
           label: i.label,
           ...(i.kind === undefined ? {} : { kind: i.kind }),
@@ -424,16 +438,6 @@ export const lsp = /* @__PURE__ */ coreFeature({
         .map((f) => ({ ...f, startLine: f.startLine - first, endLine: f.endLine - first }));
     }
 
-    /** Server edits as changes in the reader's code, for the document as it stands; null if they reach hidden code. */
-    function changesOf(
-      session: LspSession,
-      edits: readonly { range: Range; newText: string }[],
-    ): TextChange[] | null {
-      const doc = host.document.composed();
-      if (session.text !== doc.text) return null;
-      return codeChanges(doc.text, doc.codeStart, edits);
-    }
-
     async function codeActions(
       range: RangeInput,
       options: { only?: readonly string[] } = {},
@@ -442,11 +446,12 @@ export const lsp = /* @__PURE__ */ coreFeature({
       const resolved = toDocumentRange(resolveRange(range, layout), layout);
       const code = model.code;
       return ask([], async (session) => {
+        session.flush();
+        const { version } = session;
         const actions = await session.codeActions(resolved, options);
-        if (!session.isCurrent(session.version)) return [];
         return actions.flatMap((a) => {
           const edits = a.edit ? session.editsFor(a.edit) : null;
-          const changes = edits ? changesOf(session, edits) : null;
+          const changes = edits ? changesOf(session, version, edits) : null;
           // One that only runs a command, or edits elsewhere or in hidden code, is not offered.
           return changes
             ? [
@@ -481,8 +486,10 @@ export const lsp = /* @__PURE__ */ coreFeature({
         : undefined;
       return ask(false, async (session) => {
         const answer = await session.format(range);
-        if (!answer || !session.isCurrent(answer.version)) return false;
-        const changes = changesOf(session, answer.edits);
+        const doc = host.document.composed().text;
+        if (!answer || !session.isCurrent(answer.version, doc)) return false;
+        const changes = changesOf(session, answer.version, answer.edits, "respaced");
+        if (!changes) for (const editor of shown) editor.refused();
         if (!changes) return false;
         if (changes.length > 0) model.applyChanges(changes, { provenance: "reader" });
         return true;
@@ -494,9 +501,8 @@ export const lsp = /* @__PURE__ */ coreFeature({
       const position = atPosition(at);
       return ask(0, async (session) => {
         const answer = await session.rename(position, newName);
-        if (!answer || !session.isCurrent(answer.version)) return 0;
-        const edits = session.editsFor(answer.edit);
-        const changes = edits ? changesOf(session, edits) : null;
+        const edits = answer && session.editsFor(answer.edit);
+        const changes = edits && changesOf(session, answer.version, edits);
         if (!changes) return 0;
         if (changes.length > 0) model.applyChanges(changes, { provenance: "reader" });
         return changes.length;
@@ -510,9 +516,9 @@ export const lsp = /* @__PURE__ */ coreFeature({
       const caps = capabilities();
       const offered = name === "rename" ? caps.rename : caps.codeActions;
       // An editor on the `full` rung that shows the session runs it.
-      const [run] = shown;
-      if (!run || !session || !offered || model.readOnly) return false;
-      return run(name);
+      const [editor] = shown;
+      if (!editor || !session || !offered || model.readOnly) return false;
+      return editor.run(name);
     }
 
     /** A query brings a server that waits for the reader's turn to the editor, and waits for it (D178). */

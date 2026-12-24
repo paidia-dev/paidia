@@ -3,44 +3,48 @@
  * click with Ctrl or ⌘ held, `definition.ts`),
  * format the document or the selection (Shift+Alt+F), rename (F2), the references (Shift+F12)
  * and the code actions (Ctrl+.). Format and definition act at once; the others ask the reader
- * something first, in a panel the lazy `refactor.ts` draws. Edits apply as the reader's own
- * typing but not as typed (they never lift provenance, D115), and only to the reader's code:
- * one that reaches into hidden code (setup, prelude) refuses the whole.
+ * something first, in a panel the lazy `refactor.ts` draws. Edits apply as the reader's own change, an
+ * undo step of its own, but not as typed (they never lift provenance, D115), and only to the reader's
+ * code: a format leaves out the spaces and line breaks it changes around it; a format that changes more
+ * there, and a rename or a fix that changes anything there, is refused whole, and the reader is told
+ * (D213).
  */
+import { isolateHistory } from "@codemirror/commands";
 import { type EditorView, keymap } from "@codemirror/view";
 import type { EditorAid } from "../../data/attributes.ts";
 import { codeChanges } from "../queries/edits.ts";
 import type { TextEdit } from "../queries/shape.ts";
 import { definitionPointer, goToDefinition } from "./definition.ts";
-import { codeEndOf } from "./fixed.ts";
-import { linkOf, positionOf, sessionSetup, sessionText } from "./link.ts";
-import type { Command } from "./panel.ts";
+import { positionAt, readersCode } from "./code.ts";
+import { linkOf } from "./link.ts";
+import { type Command, sayRefused } from "./panel.ts";
 
-/** Applies `edits` (against the document the server heard) as the reader's change; whether it did. */
+/**
+ * Applies `edits`, the server's answer to what was asked at `version`, as the reader's change. An answer
+ * for a text that changed since is dropped; one refused is said.
+ */
 export function applyEdits(
   view: EditorView,
+  version: number,
   edits: readonly TextEdit[],
-  event = "input.format",
-): boolean {
-  const setup = view.state.facet(sessionSetup);
-  if (!setup || view.state.readOnly) return false;
-  const changes = codeChanges(
-    sessionText(view.state),
-    setup.codeStart,
-    edits,
-    codeEndOf(view.state),
-  );
-  if (!changes) return false;
-  if (changes.length === 0) return true;
-  view.dispatch({
-    changes: changes.map((c) => ({
-      from: c.from + setup.codeStart,
-      to: c.to + setup.codeStart,
-      insert: c.insert,
-    })),
-    userEvent: event,
-  });
-  return true;
+  event: "input.format" | "input.rename" | "input.fix",
+): void {
+  const link = linkOf(view);
+  if (view.state.readOnly || !link?.isCurrent(version)) return;
+  const code = readersCode(view.state);
+  const around = event === "input.format" ? "respaced" : "kept";
+  const changes = codeChanges(link.session.text, code, edits, around);
+  if (!changes) sayRefused(view);
+  else if (changes.length > 0)
+    view.dispatch({
+      changes: changes.map(({ from, to, insert }) => ({
+        from: from + code.from,
+        to: to + code.from,
+        insert,
+      })),
+      annotations: isolateHistory.of("full"),
+      userEvent: event,
+    });
 }
 
 async function format(view: EditorView): Promise<void> {
@@ -51,13 +55,10 @@ async function format(view: EditorView): Promise<void> {
   const { from, to, empty } = view.state.selection.main;
   const range =
     !empty && link.session.capabilities.rangeFormat
-      ? { start: positionOf(view.state.doc, from), end: positionOf(view.state.doc, to) }
+      ? { start: positionAt(view.state.doc, from), end: positionAt(view.state.doc, to) }
       : undefined;
   const answer = await link.session.format(range).catch(() => null);
-  // Typing since the request makes its edits stale.
-  if (!answer || !link.session.isCurrent(answer.version)) return;
-  if (link.session.text !== sessionText(view.state)) return;
-  applyEdits(view, answer.edits);
+  if (answer) applyEdits(view, answer.version, answer.edits, "input.format");
 }
 
 /** The panels that ask the reader before a request (D94): their chunk loads on first use. */
@@ -68,7 +69,7 @@ async function ask(view: EditorView, command: Command): Promise<boolean> {
   return (await REFACTOR.load())(view, command);
 }
 
-export { ask as runCommand };
+export { ask as runCommand, sayRefused };
 
 /** The keys, but those `disable` names: `format`, `rename`, `references`, `code-actions` (D94). */
 export function actionsExtension(disable: ReadonlySet<EditorAid>) {

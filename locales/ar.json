@@ -180,6 +180,7 @@
   "phraseNoReferences": "لم يُعثر على مراجع",
   "phraseCodeActions": "إجراءات الشيفرة",
   "phraseNoCodeActions": "لا إجراءات للشيفرة هنا",
+  "phraseRefused": "لم يتغيّر شيء: كان هذا سيغيّر أيضًا شيفرة لا يمكنك تحريرها",
   "phraseError": "خطأ: {text}",
   "phraseWarning": "تحذير: {text}",
   "phraseInformation": "معلومة: {text}",

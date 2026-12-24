@@ -172,6 +172,7 @@
   "phraseNoReferences": "Geen verwijzingen gevonden",
   "phraseCodeActions": "Codeacties",
   "phraseNoCodeActions": "Geen codeacties hier",
+  "phraseRefused": "Niets gewijzigd: dit zou ook code wijzigen die je niet kunt bewerken",
   "phraseError": "Fout: {text}",
   "phraseWarning": "Waarschuwing: {text}",
   "phraseInformation": "Informatie: {text}",

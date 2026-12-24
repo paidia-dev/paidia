@@ -170,6 +170,7 @@
   "phraseNoReferences": "参照が見つかりません",
   "phraseCodeActions": "コードアクション",
   "phraseNoCodeActions": "ここにはコードアクションはありません",
+  "phraseRefused": "変更されませんでした。編集できないコードも変更されてしまうためです",
   "phraseError": "エラー: {text}",
   "phraseWarning": "警告: {text}",
   "phraseInformation": "情報: {text}",

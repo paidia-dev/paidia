@@ -9,6 +9,7 @@
 import type { Extension } from "@codemirror/state";
 import { EditorView, ViewPlugin } from "@codemirror/view";
 import { type Diagnostic, diagnosticsIn } from "../editor.ts";
+import { codeReader } from "../editor/code.ts";
 import { giveProblems, SERVER } from "../editor/problems.ts";
 import type { LspSession } from "../lsp-session.ts";
 import type { EditorContext } from "../model/feature.ts";
@@ -20,14 +21,20 @@ export type ServerCommand = "rename" | "code-actions";
 export interface ServerSide {
   /** The diagnostics the editor shows now, in the document's positions. */
   diagnostics(found: Diagnostic[]): void;
-  /** An editor that shows the session mounted, with its runner of commands; the function returned is called when it goes. */
-  mounted(run: (name: ServerCommand) => Promise<boolean>): () => void;
+  /** An editor that shows the session mounted; the function returned is called when it goes. */
+  mounted(editor: ServerEditor): () => void;
+}
+
+/** An editor that shows the session, as the feature uses it. */
+export interface ServerEditor {
+  /** Runs a command at the cursor; whether it opened a panel. */
+  run(name: ServerCommand): Promise<boolean>;
+  /** Tells the reader that an answer of the server's was refused (D213). */
+  refused(): void;
 }
 
 /** The session's extensions, the `full` rung's chunk (D114). */
-const SESSION = { load: () => import("../editor-lsp.ts").then((m) => m.sessionExtensions) };
-/** The command runner of the same chunk. */
-const COMMAND = { load: () => import("../editor-lsp.ts").then((m) => m.runCommand) };
+const SESSION = { load: () => import("../editor-lsp.ts") };
 /** Highlights and folding: code only a server that offers them downloads (D130). */
 const CAPABLE = { load: () => import("../editor/capable.ts").then((m) => m.capable) };
 
@@ -37,9 +44,8 @@ export async function serverPart(
   side: ServerSide,
 ): Promise<(context: EditorContext) => Extension> {
   const caps = session.capabilities;
-  const [extensions, command, capable] = await Promise.all([
+  const [{ sessionExtensions, runCommand, sayRefused }, capable] = await Promise.all([
     SESSION.load(),
-    COMMAND.load(),
     caps.highlight || caps.folding ? CAPABLE.load() : undefined,
   ]);
   const report = EditorView.updateListener.of((update) => {
@@ -48,12 +54,16 @@ export async function serverPart(
       side.diagnostics(diagnosticsIn(update.state));
   });
   const runner = ViewPlugin.define((view) => ({
-    destroy: side.mounted((name) => command(view, name)),
+    destroy: side.mounted({
+      run: (name) => runCommand(view, name),
+      refused: () => sayRefused(view),
+    }),
   }));
   return (context) =>
     context.rung === "full"
       ? [
-          extensions(session, context.codeStart, context.disabled),
+          codeReader.of(context.readersCode),
+          sessionExtensions(session, context.disabled),
           capable?.(caps, context.disabled) ?? [],
           report,
           runner,
