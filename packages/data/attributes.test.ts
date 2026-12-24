@@ -111,7 +111,8 @@ describe("what content may set", () => {
     const fromKernel = imports("element/playground.ts").flatMap(([, names]) =>
       (names as string).split(",").map((n) => n.trim().replace(/^type\s+/, "")),
     );
-    expect(fromKernel.filter((n) => n !== "")).toEqual(["settings"]);
+    // The first is a number: how long an event is the reader's press.
+    expect(fromKernel.filter((n) => n !== "")).toEqual(["PRESS_MS", "settings"]);
   });
 
   test("names come in the order the static view writes them, HTML's own first", () => {

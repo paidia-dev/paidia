@@ -7,7 +7,8 @@
  *   looks like an event, a `Proxy` of one or an event from another frame's realm throws or
  *   fails the `instanceof` and is refused;
  * - it is trusted, and a `click`, a `keydown` of Enter or Space (not repeating, not composing)
- *   or Mod+Enter, or a `command` whose `source` took a trusted `click` in the same task;
+ *   or Mod+Enter, or a `command` whose `source` took a trusted `click` in the same task, as it was
+ *   dispatched (`onCommand`);
  * - it is younger than 5 s (the platform's transient activation is about as long);
  * - it has not been used by another line of connections (`admit.ts` keeps that).
  *
@@ -107,8 +108,8 @@ const accessor = (target: object | undefined, name: string): Slot | undefined =>
 
 /** The presses the capture listener recorded, by event. */
 const presses = new WeakMap<object, Press>();
-/** The `command` events that were the reader's when they were dispatched (`isReaderPress`). */
-const commands = new WeakSet<object>();
+/** The press behind each `command`, or why it has none, as it was dispatched (`onCommand`). */
+const commands = new WeakMap<object, Press | string>();
 /**
  * The most recent trusted click, until the task ends: a `command`'s `source` is looked up in it.
  * `refused`: why it names nothing (`refusal`); `forwarded`, the browser gave it to the control for
@@ -587,16 +588,39 @@ function onBlur(event: Event): void {
 }
 
 /**
- * A command is judged as it is dispatched, while its click is this task's: a control that loads
- * before it acts (Copy, Download) asks later.
+ * A command is judged as it is dispatched, while its click is this task's, and the verdict stays
+ * the event's: what acts on it may still have to load (a playground below the fold, Copy). The
+ * command names the act: a site's own button with `command="--run"` needs no attribute.
  */
 function onCommand(event: Event): void {
-  if (typeof inspect(event) !== "string") commands.add(event);
+  const g = getters;
+  if (!g) return;
+  try {
+    // The event's own type, not a script's word for it: the getter throws for any other object.
+    if (Reflect.apply(g.type, event, []) !== "command" || !trusted(event)) return;
+    const source = g.source ? Reflect.apply(g.source, event, []) : undefined;
+    const click = recentClick;
+    if (!click || !isElement(source) || !click.path.includes(source)) {
+      commands.set(event, "a command not from a trusted click in its task");
+      return;
+    }
+    const name = g.command ? Reflect.apply(g.command, event, []) : undefined;
+    // A click a label forwarded, or a held key gave, names no act, through a command neither.
+    commands.set(
+      event,
+      name === "--run" && click.refused === undefined
+        ? { ...click.press, event, acts: new Set([...click.press.acts, "run" as const]) }
+        : click.press,
+    );
+  } catch {
+    // Not a real event: it has no press.
+  }
 }
 
 /**
  * Installs the capture listener and takes the platform's getters, once. Called by `configure`
- * and `open`, before a page's own scripts can have changed the prototypes in a way that outlives
+ * and `open`, and by an element that keeps a press from before its code is there (D110), before a
+ * page's own scripts can have changed the prototypes in a way that outlives
  * the first use (a site that does so first is the site's own script, D109 row 6). Throws
  * `two-copies` if another copy's kernel started on this page.
  *
@@ -666,22 +690,11 @@ export function startReader(): void {
 
 /**
  * Whether `by` is the reader's press (D115, D153): what `inspect` takes for one, without the
- * use-once rule, which admission alone keeps (`admit.ts`). A trusted event of this realm that the
- * page's listener saw, younger than 5 s: a `click`, a `keydown` of Enter (or of Space on a control
- * that names an act) that is neither repeating nor composing, or a `command` whose `source` took a
- * trusted click in the same task, so a script's `click()` on a `commandfor` button is none. A
- * `command` is judged as it is dispatched, while its click is this task's: a control that loads
- * before it acts (Copy, Download) asks later, and its age is judged again then. For the controls
- * that act on the page and admit nothing; `@paidia/core/controls` exports it.
+ * use-once rule, which admission alone keeps (`admit.ts`). For the controls that act on the page and
+ * admit nothing; `@paidia/core/controls` exports it.
  */
 export function isReaderPress(by: unknown): boolean {
-  const now = performance.now();
-  if (typeof inspect(by, now) !== "string") return true;
-  const g = getters;
-  const event = eventOf(by);
-  if (!g || !event || !commands.has(event) || !trusted(event)) return false;
-  const stamp = Reflect.apply(g.stamp, event, []) as number;
-  return now - stamp < PRESS_MS && now - stamp >= -1;
+  return typeof inspect(by) !== "string";
 }
 
 /** When the reader's press behind `by` began (`Press.stamp`); undefined where `by` is none. */
@@ -719,21 +732,10 @@ export function inspect(by: unknown, now = performance.now()): Press | string {
     const stamp = Reflect.apply(g.stamp, event, []) as number;
     if (typeof stamp !== "number" || now - stamp >= PRESS_MS || now - stamp < -1)
       return "older than 5 s";
-    let press = presses.get(event);
-    if (type === "command") {
-      const source = g.source ? Reflect.apply(g.source, event, []) : undefined;
-      const click = recentClick;
-      if (!click || !isElement(source) || !click.path.includes(source))
-        return "a command not from a trusted click in this task";
-      // The command names the act: a site's own button with `command="--run"` needs no attribute.
-      const name = g.command ? Reflect.apply(g.command, event, []) : undefined;
-      const act: Act | undefined = name === "--run" ? "run" : undefined;
-      // A click a label forwarded, or a held key gave, names no act, through a command neither.
-      press =
-        act && click.refused === undefined
-          ? { ...click.press, event, acts: new Set([...click.press.acts, act]) }
-          : click.press;
-    } else if (type === "click") {
+    const press = presses.get(event);
+    if (type === "command")
+      return commands.get(event) ?? "a command the page's listener did not see";
+    if (type === "click") {
       if (!press) return "a click the page's listener did not see";
     } else if (type === "keydown") {
       if (!press) return "a key the page's listener did not see";

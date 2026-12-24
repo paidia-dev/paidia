@@ -356,6 +356,7 @@ export const paidiaPlayground: ShellSpec = {
   },
   form: { value: codeOf },
   seen: noteParsed,
+  keepsPress: "command",
   load: () => import("./playground.ts").then((m) => m.create),
   // A cell's document holds the cells it builds on (D92).
   needs: named("depends-on"),
@@ -401,7 +402,7 @@ export const paidiaControl: ShellSpec = {
   checks: { playground: CHECKS.playground, messages: CHECKS.messages },
   methods: [],
   args: {},
-  keepsPress: true,
+  keepsPress: "click",
   load: () => import("./control.ts").then((m) => m.create),
   needs: named("for"),
 } satisfies TypedSpec<ControlMembers, typeof CONTROL_ATTRIBUTES>;

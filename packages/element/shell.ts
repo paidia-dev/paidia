@@ -41,6 +41,7 @@ import {
   type PropertyOf,
   parseAttribute,
 } from "../data/attributes.ts";
+import { startReader } from "../kernel/index.ts";
 
 /**
  * What a change of each attribute of a table does: one function per row, named by the row's
@@ -66,7 +67,7 @@ export interface Implementation<T extends AttributeTable> {
   moved(): void;
   /** What a change of each attribute of the element's table does. */
   readonly attributes: AttributeHandlers<T>;
-  /** The last click on the element from before this was there (`ShellSpec.keepsPress`); admission still weighs it. */
+  /** The last press from before this was there (`ShellSpec.keepsPress`); admission still weighs it. */
   press?(event: Event): void;
 }
 
@@ -175,11 +176,13 @@ export interface ShellSpec {
   /** Called once, when the element first connects: what the page's markup said is kept (D123). */
   seen?: (host: HTMLElement) => void;
   /**
-   * Keep the last click on the element until the implementation is there, then hand it to its
-   * `press(event)` (D61): a site's own button in a `<paidia-control>` exists before the chunk
-   * does. The reader's rule still decides (trusted, at most 5 s old, unused, D115).
+   * Load at the last event of this type on the element, keep it until the implementation is there,
+   * then hand it to its `press(event)` (D61): a site's own button exists before the chunk does, in a
+   * `<paidia-control>` (`click`) or with `command="--run"` for a playground (`command`). The kernel
+   * judges it as it is dispatched, and the reader's rule decides (trusted, at most 5 s old, unused,
+   * D115, D153).
    */
-  keepsPress?: boolean;
+  keepsPress?: "click" | "command";
   /** Loads the chunk. */
   load: () => Promise<
     (
@@ -361,6 +364,15 @@ function checkArgs(spec: ShellSpec, name: string, args: readonly unknown[]): voi
     check(spec.tag, `${name}() argument ${i + 1}`, fits, args[i]);
 }
 
+/** Starts the kernel's listener; a page with two copies hears of it when a playground starts (D135). */
+function hearReader(): void {
+  try {
+    startReader();
+  } catch {
+    // `open()` throws it again, where the playground says it.
+  }
+}
+
 /** Calls the implementation's method that the spec names. */
 function call(impl: AnyImplementation, name: string, args: readonly unknown[]): unknown {
   return Reflect.apply(Reflect.get(impl, name), impl, args);
@@ -385,8 +397,10 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       super();
       loaders.set(this, () => void this.#load());
       if (spec.keepsPress)
-        this.addEventListener("click", (event) => {
-          if (!this.#impl) this.#early = event;
+        this.addEventListener(spec.keepsPress, (event) => {
+          if (this.#impl) return;
+          this.#early = event;
+          void this.#load();
         });
       const internals =
         typeof this.attachInternals === "function" ? this.attachInternals() : undefined;
@@ -457,6 +471,8 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
     }
 
     connectedCallback(): void {
+      // The kernel must see a press that is kept as it is dispatched (D153).
+      if (spec.keepsPress) hearReader();
       if (!this.#impl) spec.seen?.(this);
       this.#formValue();
       if (this.#impl) this.#impl.connected();

@@ -122,6 +122,35 @@ test("a method, a changed `load`, a view and a cell built on it load an element 
   await expect.poll(() => loaded(page, "changed")).toBe(true);
 });
 
+test("a button with `command` loads the playground far below and is the reader's press there", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await open(
+    page,
+    [
+      '<button type="button" commandfor="far" command="--run">Run it</button>',
+      '<div class="gap"></div>',
+      playground("far"),
+    ].join("\n"),
+  );
+  test.skip(await page.evaluate(() => !("CommandEvent" in globalThis)), "no Invoker Commands");
+  // Who ran it, as the page hears it.
+  await page.evaluate(() => {
+    const said: string[] = [];
+    Object.assign(globalThis, { said });
+    document.getElementById("far")?.addEventListener("playground-items", (event) => {
+      said.push((event as CustomEvent<{ run: { by: string } }>).detail.run.by);
+    });
+  });
+  await page.waitForTimeout(500);
+  expect(await loaded(page, "far")).toBe(false);
+  await page.getByRole("button", { name: "Run it" }).click();
+  await expect(page.locator("#far .pg-output")).toContainText("far");
+  expect(await page.evaluate(() => (globalThis as unknown as { said: string[] }).said)).toContain(
+    "reader",
+  );
+});
+
 test("an empty view in a rounded clip inside a flex item still loads when near", {
   tag: "@cross-browser",
 }, async ({ page }) => {

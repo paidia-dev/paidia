@@ -27,7 +27,7 @@ import { foreignTexts } from "../core/foreign-texts.ts";
 import { forwarded, type PlaygroundEvents } from "../core/model/events.ts";
 import type { ProgramStorage as PgStorage } from "../core/storage.ts";
 import { refreshStyles } from "../core/styles.ts";
-import { settings } from "../kernel/index.ts";
+import { PRESS_MS, settings } from "../kernel/index.ts";
 import {
   ATTRIBUTES,
   type AttributeValue,
@@ -366,14 +366,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     this.#host = host;
     this.#states = states;
     this.#internals = internals;
-    host.addEventListener("command", (event) => {
-      const model = this.#model;
-      const name = commandControl((event as Event & { command?: unknown }).command);
-      // The control presses with the event and decides nothing here: whether it is the reader's
-      // act is the kernel's (D115), and only Run and Activate name one.
-      if (model && name !== undefined)
-        void pressControl(model, name, event, { title: this.#title() }).catch(() => {});
-    });
+    host.addEventListener("command", (event) => this.press(event));
     // A label of the element focuses its editor, as a label focuses a `<textarea>`: the click a
     // label sends to the element has the element itself as its first target.
     host.addEventListener("click", (event) => {
@@ -926,6 +919,21 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   }
 
   // ---- Implementation
+
+  /**
+   * A command, also the one the shell kept from before this was there (D61, D110): pressed once the
+   * model is made, unless it is older than a press may be by then (D115). The control presses with
+   * the event and decides nothing here: whether it is the reader's act is the kernel's, which
+   * judged it as it was dispatched (D153).
+   */
+  press(event: Event): void {
+    const name = commandControl((event as Event & { command?: unknown }).command);
+    if (name === undefined) return;
+    this.#later((model) => {
+      if (performance.now() - event.timeStamp < PRESS_MS)
+        void pressControl(model, name, event, { title: this.#title() }).catch(() => {});
+    });
+  }
 
   connected(): void {
     clearTimeout(this.#timer);

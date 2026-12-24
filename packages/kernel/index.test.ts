@@ -28,6 +28,7 @@ const KERNEL_EXPORTS = [
   "serve",
   "settings",
   "siteSettings",
+  "startReader",
 ];
 
 describe("the kernel's browser entry (D111)", () => {

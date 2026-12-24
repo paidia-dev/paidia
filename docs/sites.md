@@ -219,6 +219,9 @@ a link ([sandbox.md](sandbox.md#programs-from-elsewhere)):
 <button type="button" commandfor="p" command="--run">Run</button>
 ```
 
+Either button works at the first press, also while its playground is far below and has loaded nothing:
+the press loads it and counts once it is there, if that takes less than 5 s.
+
 `Edit` makes read-only code editable, and from `editor="none"` loads the editor then. `Copy` puts
 the code on the clipboard, or an output's text for `<paidia-control name="copy" output="…">` (a
 table as CSV), and says "Copied" for about 2 s; `Share`, where the playground has `share`, copies a
