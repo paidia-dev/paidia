@@ -7,7 +7,13 @@ serve(
   {
     name: "stdio-fixture",
     hover: (document) => `${document.text.length} characters`,
-    requests: { "test/pid": () => process.pid, "test/text": () => "x".repeat(4_000_000) },
+    completion: () => [],
+    // Its pid, for the tests that ask whether the process is there; for "long", more than a connection holds.
+    requests: {
+      "completionItem/resolve": ({ label }) => ({
+        label: label === "long" ? "x".repeat(4_000_000) : String(process.pid),
+      }),
+    },
   },
   stdioEndpoint(),
 );

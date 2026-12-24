@@ -39,7 +39,7 @@ export interface Problem extends Omit<Diagnostic, "range" | "severity"> {
   readonly from: number;
   readonly to: number;
   /** LSP's: 1 an error, 2 a warning, 3 information, 4 a hint. */
-  readonly severity: number;
+  readonly severity: NonNullable<Diagnostic["severity"]>;
   /** Makes the code's words in the element a link to the page that describes it, where one does. */
   readonly link: (words: HTMLElement) => void;
 }

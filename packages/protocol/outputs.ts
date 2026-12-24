@@ -65,7 +65,8 @@ export type Range = Infer<typeof range>;
 
 export const diagnostic = object({
   range,
-  severity: optional(number({ integer: true, minimum: 1, maximum: 4 })),
+  /** LSP's `DiagnosticSeverity`: 1 an error, 2 a warning, 3 information, 4 a hint. */
+  severity: optional(union([literal(1), literal(2), literal(3), literal(4)])),
   code: optional(union([string({ maxLength: 100 }), number({ integer: true })])),
   /**
    * The page that describes `code`: LSP's `{ href }`, an `http(s)` URL. Whatever else it holds makes

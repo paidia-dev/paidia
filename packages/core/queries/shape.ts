@@ -10,7 +10,7 @@
  * an entry never its list.
  */
 import { own } from "../../protocol/freeze.ts";
-import type { Position, Range } from "../../protocol/index.ts";
+import type { Diagnostic, Position, Range } from "../../protocol/index.ts";
 import {
   is,
   literal,
@@ -481,7 +481,7 @@ export function semanticTokens(raw: unknown, legend: readonly string[]): Semanti
 
 export interface DiagnosticAnswer {
   range: Range;
-  severity?: number;
+  severity?: NonNullable<Diagnostic["severity"]>;
   code?: string | number;
   /** The page that describes the code: an `http(s)` URL. */
   codeDescription?: { href: string };
@@ -498,7 +498,7 @@ export const diagnostics = each<DiagnosticAnswer>(
   fields(
     { range, message: text },
     {
-      severity: fits(number({ integer: true, minimum: 1, maximum: 4 })),
+      severity: fits(union([literal(1), literal(2), literal(3), literal(4)])),
       code: fits(union([string(), number({ integer: true })])),
       codeDescription: fields({ href: webUrl }),
       source: (value: unknown) => words(value)?.slice(0, 100),

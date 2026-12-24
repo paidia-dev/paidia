@@ -331,9 +331,12 @@ types from `@paidia/protocol`: npm packages, installed as
 - `diagnose`, `hover` and `completion` answer the editor; `produce` has one function per
   output; `action` and `release` serve items with `ref` and `actions`; `reset` and `release`
   forget sessions (above).
-- Any other LSP request (inlay hints, signature help, definition, semantic tokens) goes in
-  `requests`, by method, with its capability in `capabilities`: `(params, signal, document)`, the
-  document as the other functions get it. A definition in a library opens in the page if you give the
+- What else the editor asks (inlay hints, signature help, definition, semantic tokens) goes in
+  `requests`, by LSP's method: `"textDocument/definition": (params, signal, document) => …`, the
+  document as the other functions get it. Parameters and answer are typed, and checked by the table of
+  methods: an answer that does not fit is an error on the console that names the place, and the reader sees
+  nothing. A handler turns its own capability on. `capabilities` has the rest: trigger characters, the
+  legend that semantic tokens need, the schemes of a library's files. A definition in a library opens in the page if you give the
   file's text. A completion may bring the import its name needs, and put the cursor where the reader goes on: a
   function as `` { label: "print", insertText: "print($1)", insertTextFormat: 2 } ``
   (`docs/protocol.md` §4.1.1).

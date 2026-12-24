@@ -13,6 +13,8 @@
  *   });
  */
 import type {
+  CompletionItem,
+  Diagnostic,
   InspectResult,
   Item,
   Position,
@@ -54,7 +56,9 @@ import {
   success,
   validate,
 } from "../protocol/index.ts";
-import { deferred } from "../protocol/methods.ts";
+import { member } from "../protocol/freeze.ts";
+import type { METHOD as PUBLISHED } from "../protocol/public.ts";
+import { type Answered, type Asked, QUERIES, type Query } from "../protocol/queries.ts";
 import { type Canvas, type CanvasOptions, canvasOf } from "./canvas.ts";
 import { fileItem } from "./file.ts";
 import { printer, type Stream } from "./print.ts";
@@ -75,37 +79,8 @@ export interface TextDocument {
   codeEnd: number;
 }
 
-export type { Canvas, CanvasOptions, Position };
+export type { Canvas, CanvasOptions, CompletionItem, Diagnostic, Position };
 export { type TraceStep, traceItem } from "./trace.ts";
-
-export interface Diagnostic {
-  range: Range;
-  severity?: 1 | 2 | 3 | 4;
-  message: string;
-  source?: string;
-  code?: string | number;
-}
-
-/** An LSP completion item: the label, and optionally what inserting it edits. */
-export interface CompletionItem {
-  label: string;
-  kind?: number;
-  detail?: string;
-  documentation?: string | { kind: "markdown" | "plaintext"; value: string };
-  filterText?: string;
-  sortText?: string;
-  insertText?: string;
-  /**
-   * 2: the text is a snippet (docs/protocol.md §4.1.1). `f($1, ${2:x})` puts in `f(, x)` with the cursor
-   * between the brackets, and Tab goes on to `x`. A `$`, `}` or `\` that is text has a `\` before it.
-   */
-  insertTextFormat?: 1 | 2;
-  /** 1: the further lines go in as they are. By default the editor indents them as the first one's. */
-  insertTextMode?: 1 | 2;
-  textEdit?: { range: Range; newText: string };
-  additionalTextEdits?: { range: Range; newText: string }[];
-  deprecated?: boolean;
-}
 
 /** What the host said at `initialize` (D84). */
 export interface HostInfo {
@@ -298,6 +273,22 @@ export interface Serving {
   readonly interrupt: Int32Array | undefined;
 }
 
+/**
+ * The language server's other handlers, by the name of LSP's method (docs/protocol.md §4.1.1, D215): one
+ * for each question the page asks. Its parameters are checked before it is called, and its answer
+ * after. `document` is the open document that the parameters name, and undefined for a method that is
+ * about none (`…/resolve`, `workspace/textDocumentContent`).
+ */
+export type Requests = {
+  [K in keyof typeof QUERIES as (typeof PUBLISHED)[K]["name"]]?: (
+    params: Asked<K>,
+    signal: AbortSignal,
+    document: (typeof PUBLISHED)[K] extends { readonly document: unknown }
+      ? TextDocument
+      : undefined,
+  ) => Answered<K> | Promise<Answered<K>>;
+};
+
 export type Status = "ok" | "error";
 /** What a produce or an action handler returns: a status, or a status with the items to show. */
 export type Produced = Status | { status: Status; items?: Item[] };
@@ -314,7 +305,12 @@ export interface Server {
    * that no host knows is ignored.
    */
   features?: string[];
-  /** More LSP server capabilities (hover and completion are set when handled). */
+  /**
+   * What no handler says of itself, as LSP's server capabilities: trigger characters, the legend of the
+   * semantic tokens, the schemes of a library's files, the kinds of code actions. Each handler turns its
+   * own capability on (`hover`, `completion`, those of `requests`); what is given here is put into
+   * that, and wins.
+   */
   capabilities?: Record<string, unknown>;
   /** Diagnostics of a document, published after each open and change. */
   diagnose?(document: TextDocument): Diagnostic[] | Promise<Diagnostic[]>;
@@ -355,11 +351,14 @@ export interface Server {
   release?(refs: string[], sessions: string[]): void;
   /** Forget the session named, or every one when none is (D98). */
   reset?(session?: string): void | Promise<void>;
-  /** Any other request, by method, with the open document that its `textDocument` names, if any. */
-  requests?: Record<
-    string,
-    (params: unknown, signal: AbortSignal, document: TextDocument | undefined) => unknown
-  >;
+  /**
+   * What else the language server answers: `"textDocument/definition": (params, signal, document) => …`.
+   * A method the page never asks for is a `TypeError` of `serve()`, and so is one that `hover` or
+   * `completion` answers already, and one that goes on from a question with no handler
+   * (`completionItem/resolve` without a completion). An answer that does not fit its method goes out
+   * as an error that names the place, and to the console: the page shows no error of these.
+   */
+  requests?: Requests;
 }
 
 /** Where messages come from and go to: by default the worker's own scope. */
@@ -419,6 +418,30 @@ class Cancelled extends Error {}
 const ROWS: ReadonlyMap<string, Method> = /* @__PURE__ */ new Map(
   Object.values<Method>(METHOD).map((row) => [row.name, row]),
 );
+
+/** The questions of the page whose answers the table defers, each with its row (`queries.ts`). */
+const QUESTIONS: ReadonlyMap<string, Query> = /* @__PURE__ */ new Map(
+  Object.entries<Query>(QUERIES).map(([key, query]) => [
+    METHOD[key as keyof typeof QUERIES].name,
+    query,
+  ]),
+);
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * Capabilities with more put in: members of objects one by one, else the one put in. LSP's `true`
+ * says less than the options it stands for, and leaves them.
+ */
+function withCapabilities(have: unknown, more: unknown): unknown {
+  if (!isObject(have)) return more;
+  if (!isObject(more)) return more === true ? have : more;
+  const out = { ...have };
+  for (const [key, value] of Object.entries(more))
+    out[key] = Object.hasOwn(have, key) ? withCapabilities(have[key], value) : value;
+  return out;
+}
 
 /** What a run may still send, counted as the host counts it (docs/protocol.md §4.5). */
 interface Left {
@@ -498,20 +521,24 @@ function pieces(item: Item): Item[] {
  */
 interface Handling {
   readonly checked: boolean;
+  /** What a question asks and answers, which its row does not say. */
+  readonly query?: Query | undefined;
   readonly handle: (params: never, run: Run) => unknown;
 }
+
+/** The most faults of one message that an error names: a list may have one in each entry. */
+const MAX_FAULTS = 3;
 
 /**
  * What is wrong with what the worker says by its method's row, as the host judges it
  * (docs/protocol.md §4.5): `schema` (a request's `result`, or a notification's `params`), and each
- * entry of the lists the row judges one by one (the items of a run); undefined if nothing is. The
- * answer of a language server's request (`deferred`) is the page's to read. The value is checked as
- * it is, before JSON: one that JSON changes (`NaN`, a `toJSON`) may still fit here and not there.
+ * entry of the lists the row judges one by one (the items of a run); undefined if nothing is. Each
+ * fault is named with its place, the first `MAX_FAULTS` of many. The value is checked as it is,
+ * before JSON: one that JSON changes (`NaN`, a `toJSON`) may still fit here and not there.
  */
 function unfit(row: Method, schema: Schema<unknown>, value: unknown): string | undefined {
-  if (schema === deferred) return undefined;
   const read = validate(schema, value);
-  if (!read.ok) return formatIssues(read.issues);
+  if (!read.ok) return formatIssues(read.issues, MAX_FAULTS);
   for (const [list, entry] of Object.entries(row.entries ?? {})) {
     const entries: unknown = (value as Record<string, unknown>)[list];
     if (!Array.isArray(entries)) continue;
@@ -523,6 +550,7 @@ function unfit(row: Method, schema: Schema<unknown>, value: unknown): string | u
             path: path ? `${list}[${i}].${path}` : `${list}[${i}]`,
             message,
           })),
+          MAX_FAULTS,
         );
     }
   }
@@ -571,6 +599,53 @@ function documentWith(open: TextDocument, text: string, firstLine: number): Text
   return { ...open, text, firstLine, codeStart, codeEnd };
 }
 
+type Answering = (
+  params: never,
+  signal: AbortSignal,
+  document: TextDocument | undefined,
+) => unknown;
+
+/** A server's handlers of the page's questions, by method, and the capabilities they and it offer. */
+function languageServer(server: Server) {
+  const handlers = new Map<string, Answering>();
+  // Bound to the server: a class's methods keep their `this`.
+  const hover = server.hover?.bind(server);
+  const completion = server.completion?.bind(server);
+  type Asks = { position: Position };
+  if (hover)
+    handlers.set(METHOD.hover.name, async ({ position }: Asks, _, document) => {
+      const value = await hover(document as TextDocument, position);
+      return typeof value === "string" ? { contents: { kind: "markdown", value } } : value;
+    });
+  if (completion)
+    handlers.set(METHOD.completion.name, ({ position }: Asks, _, document) =>
+      completion(document as TextDocument, position),
+    );
+  for (const [method, handler] of Object.entries(server.requests ?? {})) {
+    if (handler === undefined) continue;
+    if (!QUESTIONS.has(method))
+      throw new TypeError(`serve: requests: the page never asks for ${method}`);
+    if (handlers.has(method))
+      throw new TypeError(`serve: requests: ${method} has a handler of its own beside it`);
+    handlers.set(method, handler as Answering);
+  }
+  let offers: unknown = { textDocumentSync: 1 };
+  for (const method of handlers.keys())
+    offers = withCapabilities(offers, QUESTIONS.get(method)?.offers);
+  const capabilities = withCapabilities(offers, server.capabilities ?? {}) as Record<
+    string,
+    unknown
+  >;
+  for (const method of handlers.keys()) {
+    const { needs, follows } = QUESTIONS.get(method) as Query;
+    if (needs !== undefined && member(capabilities, ...needs.split(".")) === undefined)
+      throw new TypeError(`serve: ${method} needs capabilities.${needs}`);
+    if (follows !== undefined && !handlers.has(METHOD[follows].name))
+      throw new TypeError(`serve: ${method} needs a handler of ${METHOD[follows].name}`);
+  }
+  return { handlers, capabilities };
+}
+
 /** Runs `server` on `endpoint` until the worker ends; gives what it sends of its own accord. */
 export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Serving {
   const implied = [
@@ -584,6 +659,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
   const none = server.sideBySide?.find((id) => !Object.hasOwn(server.produce ?? {}, id));
   if (none !== undefined)
     throw new TypeError(`serve: sideBySide: no function for the output ${none}`);
+  const { handlers, capabilities } = languageServer(server);
   const { interrupt } =
     (globalThis as { playground?: { interrupt?: Int32Array } }).playground ?? {};
   const documents = new Map<string, TextDocument>();
@@ -869,44 +945,42 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     row: Method<P>,
     checked: boolean,
     handle: (params: P, run: Run) => unknown,
+    query?: Query,
   ): void =>
     void (row.kind === "request" ? requests : notifications).set(row, {
       checked,
+      query,
       handle: handle as Handling["handle"],
     });
 
   on(METHOD.initialize, false, (params) => {
     initialized = true;
     host = { ...hostNegotiation(params), kinds: hostKinds(params) };
-    const capabilities: Record<string, unknown> = {
-      textDocumentSync: 1,
-      ...(server.hover ? { hoverProvider: true } : {}),
-      ...(server.completion ? { completionProvider: {} } : {}),
-      ...server.capabilities,
-    };
-    capabilities["experimental"] = {
+    const experimental = {
       ...(capabilities["experimental"] as object | undefined),
       playground: { version: PROTOCOL_VERSION, ...(features.length > 0 ? { features } : {}) },
     };
     return {
-      capabilities,
+      capabilities: { ...capabilities, experimental },
       serverInfo: { name: server.name, ...(server.version ? { version: server.version } : {}) },
     };
   });
   on(METHOD.shutdown, false, () => null);
-  // Bound to the server: a class's methods keep their `this`.
-  const hover = server.hover?.bind(server);
-  const completion = server.completion?.bind(server);
+  // Bound to the server, as `languageServer` does it.
   const action = server.action?.bind(server);
   const step = server.step?.bind(server);
   const inspect = server.inspect?.bind(server);
   const viewRange = server.viewRange?.bind(server);
-  if (hover)
-    on(METHOD.hover, true, async (params) => {
-      const value = await hover(doc(params), params.position);
-      return value === null ? null : { contents: { kind: "markdown", value } };
-    });
-  if (completion) on(METHOD.completion, true, (params) => completion(doc(params), params.position));
+  for (const [method, answers] of handlers) {
+    const row = ROWS.get(method) as Method;
+    on(
+      row,
+      true,
+      async (params, { signal }) =>
+        (await answers(params as never, signal, row.document && doc(params))) ?? null,
+      QUESTIONS.get(method),
+    );
+  }
   on(METHOD.produce, true, async (p, ctx) => {
     const { emit, file, print, step, signal } = ctx;
     // The server's own output: not `constructor` or `toString` from Object.prototype.
@@ -1025,10 +1099,10 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
   on(METHOD.exit, false, () => (globalThis as { close?: () => void }).close?.());
 
   /** The parameters, if the row does not check them or they fit; else why not. */
-  const fits = (row: Method, { checked }: Handling, params: unknown): string | undefined => {
+  const fits = (row: Method, { checked, query }: Handling, params: unknown): string | undefined => {
     if (!checked) return undefined;
-    const read = validate(row.params, params);
-    return read.ok ? undefined : `${row.name}: ${formatIssues(read.issues)}`;
+    const read = validate(query?.asks ?? row.params, params);
+    return read.ok ? undefined : `${row.name}: ${formatIssues(read.issues, MAX_FAULTS)}`;
   };
 
   const handle = async (method: string, params: unknown, id: Id, signal: AbortSignal) => {
@@ -1087,8 +1161,11 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
         throw close() ?? error;
       }
       const over = close();
+      // Cancelled meanwhile: nobody waits for the answer, so none is checked, sent or written of.
+      if (signal.aborted) throw new Cancelled();
       if (over) throw over;
-      const wrong = row.result && unfit(row, row.result, answer);
+      const schema = handling.query?.answer ?? row.result;
+      const wrong = schema && unfit(row, schema, answer);
       // A run's items in its answer go as emitted ones do where they must: streamed before it,
       // when one does not fit or the answer is too long for a message.
       const items = row.entries?.["items"] && itemsOf(answer);
@@ -1102,16 +1179,14 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
         if (error) throw error;
         return { ...(answer as object), items: [] };
       }
-      if (wrong !== undefined)
-        throw new RpcError(
-          ErrorCodes.InternalError,
-          `${row.name}: the answer does not fit the protocol: ${wrong}`,
-        );
+      if (wrong !== undefined) {
+        const message = `${row.name}: the answer does not fit the protocol: ${wrong}`;
+        // The page shows no error of the editor's questions: the author finds it here.
+        console.error(`${server.name}: ${message}`);
+        throw new RpcError(ErrorCodes.InternalError, message);
+      }
       return answer;
     }
-    const own = server.requests;
-    const custom = own && Object.hasOwn(own, method) ? own[method] : undefined;
-    if (custom) return custom(params, signal, openAt(uriOf(params)));
     throw new RpcError(ErrorCodes.MethodNotFound, `unknown method ${method}`);
   };
 

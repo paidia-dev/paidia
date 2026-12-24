@@ -45,15 +45,20 @@ export interface Optional<T> extends Schema<T> {
 
 export type Infer<S> = S extends Schema<infer T> ? T : never;
 
-/** What a value is, with its article: `null`, `undefined`, `an array`, `an object`, `a string`. */
+/**
+ * What a value is, with its article: `null`, `undefined`, `an array`, `an object`, `a string`. An
+ * object that no schema takes for one, since it is of a class, is `an object of a class`.
+ */
 const kindOf = (value: unknown): string =>
   value === null || value === undefined
     ? String(value)
     : Array.isArray(value)
       ? "an array"
-      : typeof value === "object"
-        ? "an object"
-        : `a ${typeof value}`;
+      : typeof value !== "object"
+        ? `a ${typeof value}`
+        : isPlainObject(value)
+          ? "an object"
+          : "an object of a class";
 
 /**
  * A schema, frozen with what it was made from (a shape, a list of values, options): nothing
@@ -78,9 +83,14 @@ export function is<T>(schema: Schema<T>, value: unknown): value is T {
   return schema.check(value, "", []);
 }
 
-/** The issues in one line each, for an error message. */
-export function formatIssues(issues: Issue[]): string {
-  return issues.map((i) => `${i.path || "(root)"}: ${i.message}`).join("\n");
+/**
+ * The issues in one line each, for an error message: with `most`, the first so many, and a line that
+ * says how many more there are. A list may have an issue in each of its entries.
+ */
+export function formatIssues(issues: readonly Issue[], most = issues.length): string {
+  const lines = issues.slice(0, most).map((i) => `${i.path || "(root)"}: ${i.message}`);
+  if (issues.length > most) lines.push(`and ${issues.length - most} more`);
+  return lines.join("\n");
 }
 
 /**
@@ -250,6 +260,9 @@ export type InferObject<S extends Shape> = Simplify<
   { [K in RequiredKeys<S>]: Infer<S[K]> } & { [K in OptionalKeys<S>]?: Infer<S[K]> }
 >;
 
+/** What `object()` says of a member that it needs and the value lacks; `union()` counts them. */
+const MISSING = "missing";
+
 /** Whether a value is an object of keys alone: no array, and of no class. */
 export const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" &&
@@ -279,7 +292,7 @@ export function object<const S extends Shape>(
         const at = path ? `${path}.${key}` : key;
         if (!Object.hasOwn(value, key) || value[key] === undefined) {
           if (!isOptional(schema)) {
-            issues.push({ path: at, message: "missing" });
+            issues.push({ path: at, message: MISSING });
             ok = false;
           }
           continue;
@@ -388,23 +401,66 @@ export function tuple<const T extends readonly Schema<unknown>[]>(
   );
 }
 
-/** The first alternative that fits; the issues of all of them if none. */
+/** How far below the place `from` the place `at` is: its keys and indexes; 0 for `from` itself. */
+const below = (from: string, at: string): number =>
+  at.length === from.length ? 0 : at.slice(from.length + 1).split(/[.[]/).length;
+
+/**
+ * The first alternative that fits. Where none does, the issues of the one nearest to the value, each
+ * at its place:
+ *
+ * 1. the one that lacks the fewest members it needs of the value itself. A member that is there and
+ *    wrong shows which form was meant; one that is missing does not;
+ * 2. then the one that goes furthest into the value: it took the form of more of it;
+ * 3. then the one with the fewest issues, then the first.
+ *
+ * An alternative that refuses the value itself (an object, where the value is a number) is nearest
+ * only if all do. Then one issue there says what was expected: of literals, all of them; else what
+ * each alternative found, the same words once.
+ */
 export function union<const T extends readonly Schema<unknown>[]>(
   alternatives: T,
 ): Schema<Infer<T[number]>> {
+  const literals = alternatives.every((schema) => schema.kind === "literal")
+    ? `expected one of ${alternatives.map((schema) => JSON.stringify(schema.args[0])).join(", ")}`
+    : undefined;
   return make(
     "union",
     (value, path, issues) => {
-      const all: Issue[] = [];
+      const here = new Set<string>();
+      let nearest: Issue[] = [];
+      let lacks = 0;
+      let reach = 0;
       for (const schema of alternatives) {
         const mine: Issue[] = [];
         if (schema.check(value, path, mine)) return true;
-        all.push(...mine);
+        let lacking = 0;
+        let far = 0;
+        for (const issue of mine) {
+          const steps = below(path, issue.path);
+          if (steps === 1 && issue.message === MISSING) lacking += 1;
+          far = Math.max(far, steps);
+        }
+        if (far === 0) for (const issue of mine) here.add(issue.message);
+        else if (
+          reach === 0 ||
+          lacking < lacks ||
+          (lacking === lacks && (far > reach || (far === reach && mine.length < nearest.length)))
+        ) {
+          nearest = mine;
+          lacks = lacking;
+          reach = far;
+        }
       }
-      issues.push({
-        path,
-        message: `fits none of ${alternatives.length} alternatives: ${all.map((i) => i.message).join("; ")}`,
-      });
+      // One by one: a list may have more issues than a call takes arguments.
+      if (reach > 0) for (const issue of nearest) issues.push(issue);
+      else {
+        const found = [...here].join("; ");
+        const message =
+          literals ??
+          (here.size === 1 ? found : `fits none of ${alternatives.length} alternatives: ${found}`);
+        issues.push({ path, message });
+      }
       return false;
     },
     alternatives,

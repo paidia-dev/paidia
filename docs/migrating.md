@@ -920,6 +920,17 @@ These hold for whoever runs a remote (`@paidia/remote`, `services.paidia-remote`
 | the bin `paidia-test-server <dir> <port> <mode> [base]` | `paidia test-server <dir> --port <port> --mode <mode> --base <base>`: `@paidia/core` has one command, so `npx @paidia/core <command>` runs it | the line for `serve.js` under "The next API (D78)" does both |
 | `startTestServer({ dir })` of a site whose playgrounds are at `/paidia/` served them with no headers | it finds them by `index.json` and `headers.json`; with none, or with several and no `base`, it rejects | none: a `base` that is right may go |
 
+## A language server in TypeScript (D215)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `requests` of `serve()` took any method and any answer; the handler's parameters were `unknown` | a handler for each question the page asks, its parameters and its answer typed and checked; any other name is a `TypeError` | none: the casts of `params` go. An optional member that is `null` is refused, as LSP has none |
+| a handler of `requests` needed its capability in `capabilities` | it turns the capability on; `capabilities` has what it cannot say (trigger characters, a legend, schemes) | none: delete `definitionProvider: true` and the like |
+| the type `CompletionItem` of `@paidia/worker` had `deprecated` | gone: nothing read it | none |
+| `textEdit` of a `CompletionItem` was one range and its text | that, or a range to insert at and one to replace, as LSP has it: code that reads the `range` of its own items looks first which it is | none |
+| `requests` could answer `completionItem/resolve`, `codeAction/resolve` or `textDocument/prepareRename` alone | a `TypeError`: each needs the handler of the question it goes on from (a completion, a code action, a rename) | none |
+| the type `Diagnostic` of `@paidia/protocol` had a `severity` that was any `number` | `1 \| 2 \| 3 \| 4`, as that of `@paidia/worker` had it; the two are one type | none: a severity that is computed gets that type |
+
 ## The framed embed's client (D101)
 
 These hold for a handle of `embedFrame()`.

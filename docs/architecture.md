@@ -135,6 +135,7 @@ type and two of its rows before adding one; add yours where the table's order sa
 | A feature adds | Table | File | Decision |
 |---|---|---|---|
 | a method between worker and host | `METHOD`, a row with its schemas | `packages/protocol/methods.ts` | D133 |
+| a question to a language server | a row of `METHOD`, and one of `QUERIES` with its answer and the capability | `packages/protocol/queries.ts` | D215 |
 | a handler for a worker's method | `host.engine.on(row, handler)`, installed before the first start | the feature | D137 |
 | an item kind | its schema in `KINDS` | `packages/protocol/outputs.ts` | D126 |
 | a feature of the model | a row of `FEATURES`, with `when` and `load` | `packages/core/features/table.ts` | D117, D137 |

@@ -480,7 +480,8 @@ describe("engine", () => {
     const seen: string[] = [];
     const server = (): Server => ({
       name: "toy",
-      requests: { "test/wait": () => new Promise(() => {}) },
+      completion: () => [],
+      requests: { "completionItem/resolve": () => new Promise(() => {}) },
       produce: {
         run: async ({ document, emit, signal }) => {
           seen.push(document.text);
@@ -535,7 +536,7 @@ describe("engine", () => {
       textDocument: { uri, version: 3 },
       contentChanges: [{ text: "loop" }],
     });
-    const waiting = editor.request("test/wait", {});
+    const waiting = editor.request("completionItem/resolve", { label: "" });
     await expect(
       engine.produce({ output: "run", textDocument: { uri }, trigger: "run" }),
     ).rejects.toBeInstanceOf(Timeout);
@@ -634,10 +635,12 @@ describe("engine", () => {
     const server = (): Server => ({
       name: "toy",
       requests: {
-        "test/wait": () => new Promise(() => {}),
-        "test/quick": () => "done",
+        "completionItem/resolve": () => new Promise(() => {}),
+        "textDocument/codeAction": () => null,
+        "codeAction/resolve": (action) => action,
       },
       hover: () => new Promise(() => {}),
+      completion: () => [],
       produce: { run: async () => "ok" as const },
     });
     const { launch, log } = launcher(server);
@@ -654,20 +657,21 @@ describe("engine", () => {
     await editor.request("initialize", { capabilities: {} }).result;
 
     // An answered request leaves the workers alone, however long the wait after it.
-    expect(await editor.request("test/quick", {}).result).toBe("done");
+    const quick = { title: "done" };
+    expect(await editor.request("codeAction/resolve", quick).result).toEqual(quick);
     await new Promise((r) => setTimeout(r, 120));
     expect(log.filter((l) => l.startsWith("start"))).toHaveLength(1);
 
     // One left unanswered: the engine restarts the workers and answers it with an error.
-    const stuck = editor.request("test/wait", {});
+    const stuck = editor.request("completionItem/resolve", { label: "" });
     await expect(stuck.result).rejects.toMatchObject({
       code: ErrorCodes.ContentModified,
-      message: expect.stringContaining("did not answer test/wait"),
+      message: expect.stringContaining("did not answer completionItem/resolve"),
     });
     await new Promise((r) => setTimeout(r, 20));
     expect(engine.state.kind).toBe("ready");
     expect(log.filter((l) => l.startsWith("start"))).toHaveLength(2);
-    expect(await editor.request("test/quick", {}).result).toBe("done");
+    expect(await editor.request("codeAction/resolve", quick).result).toEqual(quick);
 
     // So is a connection's own, while a run has limits of its own.
     editor.notify("textDocument/didOpen", {
@@ -680,10 +684,15 @@ describe("engine", () => {
 
     // A third with no running a while between counts as a third crash would: no restart (D147).
     await vi.waitFor(() => expect(engine.state.kind).toBe("ready"));
-    await expect(editor.request("test/wait", {}).result).rejects.toMatchObject({
+    await expect(
+      editor.request("completionItem/resolve", { label: "" }).result,
+    ).rejects.toMatchObject({
       code: ErrorCodes.ContentModified,
     });
-    expect(engine.state).toMatchObject({ kind: "failed", reason: /did not answer test\/wait/ });
+    expect(engine.state).toMatchObject({
+      kind: "failed",
+      reason: /did not answer completionItem\/resolve/,
+    });
     expect(log.filter((l) => l.startsWith("start"))).toHaveLength(3);
     engine.close();
   });

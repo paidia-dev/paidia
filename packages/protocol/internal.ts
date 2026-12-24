@@ -12,6 +12,7 @@ export * from "./freeze.ts";
 export * from "./index.ts";
 export * from "./kinds.ts";
 export * from "./methods.ts";
+export * from "./queries.ts";
 export * from "./readable.ts";
 export * from "./renderers.ts";
 export * from "./schema.ts";

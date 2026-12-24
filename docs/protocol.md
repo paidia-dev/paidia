@@ -286,7 +286,10 @@ The frame's origin is opaque, and its policy allows no request.
 You need no library for this. In TypeScript, `serve({ … })` gives you the loop
 (the npm package `@paidia/worker`, `packages/worker` here). It handles each method by the
 protocol's table: a request whose parameters do not fit the method's schema is answered with
-`InvalidParams` (-32602) before your handler sees it, and such a notification is dropped.
+`InvalidParams` (-32602) before your handler sees it, and such a notification is dropped. An answer of yours
+that does not fit is answered with an error that names the place (`[1].detail: expected a string, got null`),
+the editor's questions (§4.1.1) included, and each handler of those turns its capability on (D215). The page
+shows no error of such a question, so `serve()` writes it to the console too.
 `templates/rust` shows it by hand in Rust; in the languages repository
 (`github.com/paidia-dev/languages`), `languages/koka` and `languages/rocq` drive an existing
 server from a worker of their own.

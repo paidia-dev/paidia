@@ -298,9 +298,11 @@ describe("a worker through the remote", () => {
     await client.frame(0);
     client.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }));
     await client.frame(1);
-    client.send(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "test/pid", params: {} }));
+    const method = "completionItem/resolve";
+    client.send(JSON.stringify({ jsonrpc: "2.0", id: 2, method, params: { label: "" } }));
     // The method needs `initialize` first; the pid is in the result.
-    const pid = (JSON.parse(await client.frame(2)) as { result: number }).result;
+    const { result } = JSON.parse(await client.frame(2)) as { result: { label: string } };
+    const pid = Number(result.label);
     expect(() => process.kill(pid, 0)).not.toThrow();
     client.ws.close(1000);
     await client.closed;
@@ -766,14 +768,14 @@ describe("limits", () => {
     const client = new Client(small.url);
     await client.opened();
     client.send(await helloFor({ ticket: await small.ticket() }));
-    const ask = (id: number, method: string) =>
-      client.send(JSON.stringify({ jsonrpc: "2.0", id, method, params: {} }));
+    const ask = (id: number, method: string, params: object) =>
+      client.send(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
     await client.frame(0);
-    ask(0, "initialize");
+    ask(0, "initialize", {});
     await client.frame(1);
     // The page reads no more, and what its worker writes waits for it: more than a connection holds.
     client.ws.pause();
-    for (const id of [1, 2, 3]) ask(id, "test/text");
+    for (const id of [1, 2, 3]) ask(id, "completionItem/resolve", { label: "long" });
     const refused = JSON.stringify({
       jsonrpc: "2.0",
       id: 4,
@@ -1410,9 +1412,10 @@ describe("the limits the supervisor enforces from outside", () => {
     client.send(await hello(remote, "stdio"));
     await client.frame(0);
     // The fixture answers each request: ask often, but under the frame rate.
+    const method = "completionItem/resolve";
+    const ask = JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: { label: "" } });
     const asking = setInterval(() => {
-      if (client.ws.readyState === client.ws.OPEN)
-        client.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "test/pid", params: {} }));
+      if (client.ws.readyState === client.ws.OPEN) client.send(ask);
     }, 12);
     const closed = await client.closed;
     clearInterval(asking);

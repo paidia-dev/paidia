@@ -3,6 +3,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   array,
+  boolean,
   formatIssues,
   is,
   lazy,
@@ -47,6 +48,70 @@ describe("schema", () => {
     expect(got(string(), null)).toBe("(root): expected a string, got null");
     expect(got(string(), [])).toBe("(root): expected a string, got an array");
     expect(got(object({}), 1)).toBe("(root): expected an object, got a number");
+    expect(got(object({}), new Date())).toBe(
+      "(root): expected an object, got an object of a class",
+    );
+  });
+
+  it("says of a union where the alternative nearest to the value does not fit", () => {
+    const place = object({ uri: string(), line: optional(union([number(), literal(null)])) });
+    const edit = union([
+      object({ text: string(), range: place }),
+      object({ text: string(), insert: place, replace: place }),
+    ]);
+    const answer = union([literal(null), place, array(union([place, edit]))]);
+    const said = (value: unknown) => {
+      const read = validate(answer, value);
+      return read.ok ? [] : read.issues.map(({ path, message }) => `${path}: ${message}`);
+    };
+    // In a list, the entry and its member; of two forms, the one whose members were there.
+    expect(said([{ uri: "a" }, { uri: "b", line: "1" }])).toEqual([
+      "[1].line: fits none of 2 alternatives: expected a finite number, got a string; expected null",
+    ]);
+    expect(said([{ text: "", insert: { uri: "a" }, replace: { uri: 1 } }])).toEqual([
+      "[0].replace.uri: expected a string, got a number",
+    ]);
+    expect(said({ line: 1 })).toEqual(["uri: missing"]);
+    // A member that is there and wrong says which form was meant; one that is missing does not.
+    const action = union([
+      object({ title: string(), command: string() }),
+      object({ title: string(), kind: optional(string()), preferred: optional(boolean()) }),
+    ]);
+    const faults = (schema: Schema<unknown>, value: unknown) => {
+      const read = validate(schema, value);
+      return read.ok ? "" : formatIssues(read.issues);
+    };
+    expect(faults(action, { title: "Fix", kind: null })).toBe("kind: expected a string, got null");
+    expect(faults(action, { title: "Fix", kind: null, preferred: null })).toBe(
+      "kind: expected a string, got null\npreferred: expected a boolean, got null",
+    );
+    // Of two forms that lack as many, the one that goes further into the value, then the one with fewer issues.
+    const told = union([
+      object({ title: string(), command: string() }),
+      object({ title: string(), command: object({ name: string() }) }),
+    ]);
+    expect(faults(told, { title: "Fix", command: {} })).toBe("command.name: missing");
+    expect(faults(action, { command: "fix", kind: null })).toBe("title: missing");
+    // No alternative takes a string at all.
+    expect(said("a")).toEqual([
+      ": fits none of 3 alternatives: expected null; expected an object, got a string; expected an array, got a string",
+    ]);
+    // What every alternative says is said once, and literals are one list.
+    expect(faults(union([place, object({ text: string() })]), null)).toBe(
+      "(root): expected an object, got null",
+    );
+    expect(faults(union([literal(1), literal("b"), literal(null)]), 9)).toBe(
+      '(root): expected one of 1, "b", null',
+    );
+    // Every entry of a long list is wrong: each is said once, and the message names the first.
+    const many = validate(
+      answer,
+      Array.from({ length: 200_000 }, () => ({})),
+    );
+    expect(many.ok ? [] : many.issues).toHaveLength(200_000);
+    expect(many.ok ? "" : formatIssues(many.issues, 2)).toBe(
+      "[0].uri: missing\n[1].uri: missing\nand 199998 more",
+    );
   });
 
   it("refuses a missing key, and an unknown one only when strict", () => {

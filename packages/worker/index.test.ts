@@ -9,7 +9,14 @@ import {
   type Range,
 } from "../protocol/index.ts";
 import { type Item, parseAnsi } from "../protocol/public.ts";
-import { type TextDocument, type ProduceContext, RpcError, type Serving, serve } from "./index.ts";
+import {
+  type CompletionItem,
+  type TextDocument,
+  type ProduceContext,
+  RpcError,
+  type Serving,
+  serve,
+} from "./index.ts";
 
 /** A worker on an in-memory endpoint: what the host sends, and what comes back. */
 function start() {
@@ -198,7 +205,8 @@ describe("serve", () => {
           whole: emitting([{ kind: "text/plain", id: "w", data: long }]),
           colour: emitting([{ kind: "text/x-ansi", data: { stream: "stdout", text: colour } }]),
         },
-        requests: { "toy/long": () => long },
+        completion: () => [],
+        requests: { "completionItem/resolve": () => ({ label: long }) },
       },
       {
         post: (m) => {
@@ -223,7 +231,7 @@ describe("serve", () => {
         method: "playground/produce",
         params: { output, textDocument: { uri }, trigger: "run" },
       });
-    send({ id: 8, method: "toy/long", params: {} });
+    send({ id: 8, method: "completionItem/resolve", params: { label: "" } });
     await new Promise((r) => setTimeout(r, 0));
     const answer = (id: number) => out.find((m) => m["id"] === id);
     const items = (id: number) =>
@@ -278,7 +286,7 @@ describe("serve", () => {
       error: {
         code: -32603,
         message: expect.stringMatching(
-          `^toy/long: a message of \\d+ characters is longer than ${MAX_MESSAGE_LENGTH}$`,
+          `^completionItem/resolve: a message of \\d+ characters is longer than ${MAX_MESSAGE_LENGTH}$`,
         ),
       },
     });
@@ -687,10 +695,8 @@ describe("a document's context (D179)", () => {
     tell("textDocument/didOpen", open("code"));
     ask("playground/produce", { output: "run", textDocument: { uri }, trigger: "run" });
     ask("textDocument/definition", { textDocument: { uri }, position: { line: 0, character: 0 } });
-    ask("textDocument/definition", {});
     await new Promise((resolve) => setTimeout(resolve, 0));
-    // A request of the worker's own gets the document the others get, or none where it names none.
-    expect(seen.pop()).toBeUndefined();
+    // A handler of `requests` gets the document that the others get.
     expect(seen.pop()).toBe(seen.at(-1));
     expect(out.find((m) => m["id"] === 1)).toMatchObject({
       result: { capabilities: { experimental: { playground: { version: 1 } } } },
@@ -860,19 +866,20 @@ describe("the interrupt word (D165)", () => {
     let receive: (text: string) => void = () => {};
     let found: number | undefined;
     const requests = {
-      "toy/run": () => {
+      "completionItem/resolve": (item: CompletionItem) => {
         found = interrupt[0];
+        return item;
       },
     };
     const listen = (h: typeof receive) => {
       receive = h;
     };
-    serve({ name: "toy", requests }, { post: () => {}, listen });
+    serve({ name: "toy", completion: () => [], requests }, { post: () => {}, listen });
     for (const [id, method] of [
       [1, "initialize"],
-      [2, "toy/run"],
+      [2, "completionItem/resolve"],
     ])
-      receive(JSON.stringify({ jsonrpc: "2.0", id, method, params: {} }));
+      receive(JSON.stringify({ jsonrpc: "2.0", id, method, params: { label: "" } }));
     expect(found).toBe(2);
   });
 

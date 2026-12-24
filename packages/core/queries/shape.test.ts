@@ -1,4 +1,8 @@
 import { describe, expect, test } from "vitest";
+import type { CompletionItem, Diagnostic } from "../../protocol/public.ts";
+import { QUERIES, type Query } from "../../protocol/queries.ts";
+import { validate } from "../../protocol/schema.ts";
+import { capabilitiesOf } from "./capabilities.ts";
 import * as shape from "./shape.ts";
 
 const at = (line: number, character: number) => ({ line, character });
@@ -503,5 +507,56 @@ const answers: Record<string, [what: string, read: unknown, expected: unknown][]
 describe.each(Object.entries(answers))("%s", (_, rows) => {
   test.each(rows)("%s", (_what, read, expected) => {
     expect(read).toStrictEqual(expected);
+  });
+});
+
+describe("the protocol's types", () => {
+  /** The members of `value` that `read` asks for. */
+  const asked = (value: object, read: (value: unknown) => unknown) => {
+    const members = new Set<PropertyKey>();
+    const get = (o: object, key: PropertyKey) => {
+      members.add(key);
+      return Reflect.get(o, key) as unknown;
+    };
+    read(new Proxy(value, { get }));
+    return members;
+  };
+
+  test("have every member read here, of a completion item and of a diagnostic", () => {
+    const item: Required<CompletionItem> = {
+      label: "map",
+      kind: 3,
+      detail: "f",
+      documentation: { kind: "markdown", value: "*m*" },
+      filterText: "map",
+      sortText: "0",
+      insertText: "map($1)",
+      insertTextFormat: 2,
+      insertTextMode: 1,
+      textEdit: { newText: "map($1)", insert: R, replace: R },
+      additionalTextEdits: [{ range: R, newText: "x" }],
+      data: { any: "thing" },
+    };
+    // `data` goes back to the server unread.
+    expect(new Set([...asked(item, (one) => shape.completion([one])), "data"])).toEqual(
+      new Set(Object.keys(item)),
+    );
+    expect(validate(QUERIES.completion.answer, [item])).toMatchObject({ ok: true });
+    const diagnostic: Required<Diagnostic> = {
+      range: R,
+      severity: 2,
+      code: "E1",
+      codeDescription: { href: "https://doc.test/E1" },
+      source: "toy",
+      message: "no",
+    };
+    expect(asked(diagnostic, (one) => shape.diagnostics([one]))).toEqual(
+      new Set(Object.keys(diagnostic)),
+    );
+  });
+
+  test("offer by a handler alone what is read as its capability", () => {
+    const offers = Object.values<Query>(QUERIES).map((query) => query.offers);
+    expect(Object.values(capabilitiesOf(Object.assign({}, ...offers)))).not.toContain(false);
   });
 });

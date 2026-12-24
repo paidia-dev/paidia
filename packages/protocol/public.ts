@@ -109,6 +109,7 @@ export {
   type WorkerMethod,
 } from "./methods.ts";
 export { METHOD } from "./published.ts";
+export type { CompletionItem } from "./queries.ts";
 export {
   type ActionParams,
   type ClientCapability,
