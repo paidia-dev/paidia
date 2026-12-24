@@ -192,9 +192,10 @@ export interface LeftOut {
 
 /**
  * An array of `item`: at most `maxItems`, and with `unique` no item twice (compared by `===`). The
- * other two are for a reader that leaves out what it does not know (`readable.ts`): with `whole` the
- * list counts only with every item; `standIn` makes what keeps the place of one left out, from the
- * words it named, each with its place in the item, and the item as it was given.
+ * other three are for a reader that leaves out what it does not know (`readable.ts`): with `whole` the
+ * list counts only with every item, with `some` only while one is left; `standIn` makes what keeps the
+ * place of one left out, from the words it named, each with its place in the item, and the item as it
+ * was given.
  */
 export function array<T>(
   item: Schema<T>,
@@ -202,6 +203,7 @@ export function array<T>(
     maxItems?: number;
     unique?: boolean;
     whole?: boolean;
+    some?: boolean;
     standIn?: (left: readonly LeftOut[], given: unknown) => T;
   } = {},
 ): Schema<T[]> {

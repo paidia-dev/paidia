@@ -10,7 +10,8 @@
  * - An unknown word in a list leaves the list. An unknown word that a key holds leaves out the
  *   object that has the key, and so on outwards to the next list.
  * - A list marked `whole` counts only with every item (what a variant needs), so an unknown one
- *   leaves out what holds the list. `standIn` keeps the place of an item where places are named.
+ *   leaves out what holds the list. One marked `some` counts while an item is left (what an output's
+ *   kinds are, what a worker serves). `standIn` keeps the place of an item where places are named.
  * - A `strict` object with a key this version does not know says something it cannot follow.
  * - A rule that no longer holds because something was left out leaves out what it is about.
  * - What is left out is not held to the schema: a later version may give its other keys another form.
@@ -30,11 +31,18 @@ import {
 /** In place of a value that is left out. */
 const OUT = Symbol("left out");
 
+/** The most unknown words that a reason names: a package may have one in each of its files. */
+export const MAX_NAMED = 8;
+
 /** The longest word of a closed list is a vendor's kind, of 128 characters. */
 const WORD = /^[A-Za-z][\w.+/-]{0,127}$/;
 
 type Any = Schema<unknown>;
-type Lists = { whole?: boolean; standIn?: (left: readonly LeftOut[], given: unknown) => unknown };
+type Lists = {
+  whole?: boolean;
+  some?: boolean;
+  standIn?: (left: readonly LeftOut[], given: unknown) => unknown;
+};
 type Bounds = { strict?: boolean };
 
 /** Whether the schema is a closed list, which a later version may widen. */
@@ -97,7 +105,7 @@ class Reading {
   }
 
   #list(schema: Any, value: readonly unknown[], path: string): unknown {
-    const [item, { whole, standIn, ...bounds }] = schema.args as [Any, Lists];
+    const [item, { whole, some, standIn, ...bounds }] = schema.args as [Any, Lists];
     if (!array(unknown(), bounds).check(value, path, this.issues)) return value;
     const kept: unknown[] = [];
     let out = false;
@@ -111,7 +119,7 @@ class Reading {
         kept.push(standIn(this.unknown.slice(before).map(inside), one));
       } else out = true;
     });
-    if (whole && out) return OUT;
+    if (out && (whole || (some && kept.length === 0))) return OUT;
     return out || kept.some((one, i) => one !== value[i]) ? kept : value;
   }
 
@@ -144,9 +152,15 @@ export function readKnown<T>(schema: Schema<T>, value: unknown): Result<T> {
   const { issues, unknown: words } = reading;
   if (issues.length > 0) return { ok: false, issues };
   if (read !== OUT) return { ok: true, value: read as T };
-  const named = words.map((u) => `${u.path} ${JSON.stringify(u.word)}`).join(", ");
+  const named = words.slice(0, MAX_NAMED).map((u) => `${u.path} ${JSON.stringify(u.word)}`);
+  const more = words.length > MAX_NAMED ? ` and ${words.length - MAX_NAMED} more` : "";
   return {
     ok: false,
-    issues: [{ path: "", message: `needs a newer Paidia: this version does not know ${named}` }],
+    issues: [
+      {
+        path: "",
+        message: `needs a newer Paidia: this version does not know ${named.join(", ")}${more}`,
+      },
+    ],
   };
 }

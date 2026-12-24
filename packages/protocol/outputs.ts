@@ -406,7 +406,7 @@ export const outputPart = refine(
       id: outputId,
       /** Its name where it is shown alone. */
       title: string({ minLength: 1, maxLength: 64 }),
-      kinds: array(kind),
+      kinds: array(kind, { some: true }),
       /** Of the `text/x-ansi` items, only this stream's. */
       stream: optional(oneOf(STREAMS)),
     },
@@ -429,13 +429,13 @@ export const outputDecl = refine(
      * Run: on the Run button. Change: after a pause in typing. Demand: when
      * asked. At least one (docs/protocol.md §5.1 says what each does).
      */
-    triggers: array(oneOf(TRIGGERS)),
+    triggers: array(oneOf(TRIGGERS), { some: true }),
     /** A demand output that works on the selection, or the cursor's position. */
     needs: optional(oneOf(["selection", "position"] as const)),
     /** The host's limit; then it cancels, and restarts the worker (D4). */
     timeoutMs: optional(number({ integer: true, minimum: 100, maximum: 600_000 })),
     /** The kinds its items may take. */
-    kinds: array(kind),
+    kinds: array(kind, { some: true }),
     /**
      * Ids this output had before: a host that holds snapshots stored under
      * one of them maps them to this output (D67).

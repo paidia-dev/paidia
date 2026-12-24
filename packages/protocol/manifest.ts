@@ -33,7 +33,7 @@ import { featureList, isLocaleTag, RUN_INPUT_LIMITS } from "./features.ts";
 import { member } from "./freeze.ts";
 import { filePath, isPageWord, outputDecl, outputId, ownKind, VERDICTS_KIND } from "./outputs.ts";
 import { arrangementProblem } from "./parts-check.ts";
-import { readKnown } from "./readable.ts";
+import { MAX_NAMED, readKnown } from "./readable.ts";
 
 /**
  * The longest `license` of a manifest, in UTF-16 code units: room for the full SPDX expression of
@@ -241,10 +241,11 @@ export type Variant = Infer<typeof variant>;
 
 /**
  * What keeps the place of a variant this version cannot read (D209), since a site names variants by
- * their place: it has no file, and requires each word that this version does not know, so no host runs
- * it. A requirement stands as it was written. Any other word stands with the key it was under
- * (`policy "wasm-gpu"`), which is a requirement in no version: a later one may call a probe or a
- * policy as this one calls a requirement. Never a variant of a weaker policy.
+ * their place: it has no file, and requires the words that this version does not know, the first
+ * `MAX_NAMED` of them, so no host runs it. A requirement stands as it was written. Any other word
+ * stands with the key it was under (`policy "wasm-gpu"`), which is a requirement in no version: a
+ * later one may call a probe or a policy as this one calls a requirement. Never a variant of a
+ * weaker policy.
  */
 const unreadVariant = (left: readonly LeftOut[], given: unknown): Variant => {
   const features = member(given, "features");
@@ -257,7 +258,7 @@ const unreadVariant = (left: readonly LeftOut[], given: unknown): Variant => {
     entry: "unread",
     files: [],
     policy: "plain",
-    requires: [...new Set(requires)],
+    requires: [...new Set(requires)].slice(0, MAX_NAMED),
     ...(is(featureList(16), features) ? { features } : {}),
   };
 };
@@ -294,7 +295,7 @@ export const workerDecl = refine(
   object({
     id: identifier,
     /** Which methods the router sends to this worker (D4). */
-    serves: array(oneOf(SERVES)),
+    serves: array(oneOf(SERVES), { some: true }),
     /**
      * In order of preference: the first whose requirements hold and whose probes pass is used
      * (D8, D160). Empty only with `remote`: a worker that runs nowhere but on a remote.

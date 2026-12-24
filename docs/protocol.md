@@ -1436,11 +1436,11 @@ colours, if your server offers them.
 - **A host leaves out what it does not know, and only what depends on it** (D209). It ignores a key it
   does not know. For a word of a manifest:
   - in a list (`triggers`, `kinds`, `takes`, `serves`), the word leaves the list. An output with no
-    trigger or no kind left is not shown;
+    trigger or no kind left is left out, and so is a worker that serves nothing the host knows;
   - what a variant needs (a probe, a requirement, its runtime, its policy, a file's encoding): the
     variant is passed over, as one whose requirement is not met, and the report names the word
-    (`policy "wasm-gpu"`). It keeps its place in the list, since a site names variants by their
-    place, and never runs at a policy the host knows;
+    (`policy "wasm-gpu"`; of many, the first eight). It keeps its place in the list, since a site
+    names variants by their place, and never runs at a policy the host knows;
   - any other (`needs`, `follow`, `session`, `tests`, an example's `status`): what has the key is
     left out, the output or the example;
   - in a part or a group a key too, which may cut by more than this version knows: the part or the

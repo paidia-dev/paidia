@@ -231,12 +231,40 @@ describe("a manifest of a later version (D209)", () => {
     );
   });
 
+  it("does not hold an output, a part or a worker to it either, when no word of its list is left", () => {
+    const m = full();
+    Object.assign(m.outputs[0].parts[0], { kinds: ["audio/wav"], title: {} });
+    m.outputs.push(
+      { id: "saved", triggers: ["save"], timeoutMs: "none" },
+      { id: "heard", triggers: ["run"], kinds: ["audio/wav"], title: {} },
+    );
+    m.workers.push({ id: "later", serves: ["debug"] });
+    const got = read(m);
+    expect(got.outputs.map((o) => o.id)).toEqual(["run", "tree", "check"]);
+    expect(got.outputs[0]?.parts?.map((p) => p.id)).toEqual(["err", "rest"]);
+    expect(got.workers.map((w) => w.id)).toEqual(["both", "runs"]);
+    // With a word left, it is.
+    m.outputs[3].triggers.push("run");
+    expect(issue(m)).toContain("outputs[3].timeoutMs");
+  });
+
+  it("names the first unknown words of many, never all", () => {
+    const m = full();
+    const files = Array.from({ length: 4096 }, (_, i) => ({ ...file, encoding: `later${i}` }));
+    m.workers[0].variants[0].files = files;
+    expect(read(m).workers[0]?.variants[0]?.requires).toHaveLength(8);
+    for (const w of m.workers) w.serves = Array.from({ length: 20 }, (_, i) => `later${i}`);
+    expect(issue(m)).toMatch(/"later7" and \d+ more$/);
+  });
+
   it("leaves a word out of a list, and what holds the list when nothing is left of it", () => {
     const m = full();
     m.outputs[0].kinds.push("audio/wav");
     m.outputs[0].takes = ["files"];
     m.outputs[1].triggers = ["save"];
     m.workers[0].serves.push("debug");
+    // A worker that serves only what this version does not know serves nothing here.
+    m.workers.push({ id: "later", serves: ["debug"], variants: [plain] });
     const got = read(m);
     expect(got.outputs.map((o) => o.id)).toEqual(["run", "check"]);
     expect(got.outputs[0]).toMatchObject({ kinds: ["text/plain", ANSI], takes: [] });
