@@ -397,6 +397,20 @@ test("a graph downloads as one SVG file", async ({ page }) => {
   expect(svg).toContain(">gamma</text>");
 });
 
+test("a graph is drawn in the page's text colour with `unstyled` too", async ({ page }) => {
+  const el = await run(page);
+  await expect(el.locator(".pg-graph-node").first()).toBeVisible();
+  await el.evaluate((e) => {
+    e.style.color = "rgb(1, 2, 3)";
+    e.setAttribute("unstyled", "");
+  });
+  const node = el.locator(".pg-graph-node").first();
+  await expect(node.locator("rect")).toHaveCSS("fill", "none");
+  await expect(node.locator("rect")).toHaveCSS("stroke", "rgb(1, 2, 3)");
+  await expect(node.locator("text").first()).toHaveCSS("fill", "rgb(1, 2, 3)");
+  await expect(el.locator(".pg-graph-edge path").first()).toHaveCSS("fill", "none");
+});
+
 test("an SVG item takes the page's colours, and follows them whatever switches them", {
   tag: "@cross-browser",
 }, async ({ page }) => {

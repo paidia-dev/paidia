@@ -6,7 +6,8 @@
  * of its size; a wider one scrolls in its own box (`pg-graph-wide`), so its labels stay
  * readable on a phone (D34), and is a tab stop while it does. To a screen reader that box is an image,
  * with a hidden list beside it: each node, and what its edges go to. Where nodes are buttons it is a
- * group, and the list describes them (D185).
+ * group, and the list describes them (D185). Its attributes draw it in the text's colour, as the file
+ * that is saved (`graphSvg`); the sheet, which `unstyled` leaves out, sets the look's.
  */
 import { classToken } from "../../data/items-html.ts";
 import {
@@ -43,9 +44,16 @@ export function graphNode(n: Layout["nodes"][number]): SVGGElement {
       width: n.width,
       height: n.height,
       rx: 4,
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-opacity": 0.4,
     }),
     ...lines.map(({ text, x, y }) =>
-      s("text", { x, y, "text-anchor": anchor, "dominant-baseline": "central" }, text),
+      s(
+        "text",
+        { x, y, "text-anchor": anchor, "dominant-baseline": "central", fill: "currentColor" },
+        text,
+      ),
     ),
   );
 }
@@ -118,8 +126,14 @@ const view: ItemViewFactory = (host, _first, ctx) => {
       s(
         "g",
         { class: "pg-graph-edge" },
-        s("path", { d: edgePath(e.points), "marker-end": `url(#${arrow})` }),
-        ...edgeLines(e).map(({ text, x, y }) => s("text", { x, y }, text)),
+        s("path", {
+          d: edgePath(e.points),
+          fill: "none",
+          stroke: "currentColor",
+          "stroke-opacity": 0.6,
+          "marker-end": `url(#${arrow})`,
+        }),
+        ...edgeLines(e).map(({ text, x, y }) => s("text", { x, y, fill: "currentColor" }, text)),
       ),
     );
     const described = (index: number) =>
@@ -158,7 +172,12 @@ const view: ItemViewFactory = (host, _first, ctx) => {
               markerHeight: 6,
               orient: "auto-start-reverse",
             },
-            s("path", { class: "pg-graph-arrow", d: "M0,0 L10,5 L0,10 z" }),
+            s("path", {
+              class: "pg-graph-arrow",
+              d: "M0,0 L10,5 L0,10 z",
+              fill: "currentColor",
+              "fill-opacity": 0.6,
+            }),
           ),
         ),
         ...edges,

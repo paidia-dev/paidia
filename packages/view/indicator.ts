@@ -14,6 +14,16 @@ import { h, s, set } from "./dom.ts";
 /** The shortest arc, in percent of the ring: 0 % still reads as a ring that turns, not a dot, with round caps too. */
 const MINIMUM_ARC = 10;
 
+/** What both drawings are without a sheet too (`unstyled`): small, and in the text's colour. */
+const DRAWING = {
+  class: "pg-indicator-svg",
+  viewBox: "0 0 16 16",
+  width: 16,
+  height: 16,
+  stroke: "currentColor",
+  "aria-hidden": "true",
+};
+
 export interface Indicator {
   readonly node: HTMLElement;
   /** What is going on now; the indicator holds it back and forward by its own rules. */
@@ -54,7 +64,7 @@ export function createIndicator(onShown?: (activity: Activity) => void): Indicat
         node.replaceChildren(
           s(
             "svg",
-            { class: "pg-indicator-svg", viewBox: "0 0 16 16", "aria-hidden": "true" },
+            DRAWING,
             s("path", {
               class: "pg-indicator-cross",
               part: "indicator-cross",
@@ -80,7 +90,7 @@ export function createIndicator(onShown?: (activity: Activity) => void): Indicat
         node.replaceChildren(
           s(
             "svg",
-            { class: "pg-indicator-svg", viewBox: "0 0 16 16", "aria-hidden": "true" },
+            DRAWING,
             s("circle", {
               class: "pg-indicator-track",
               part: "indicator-track",
@@ -89,6 +99,7 @@ export function createIndicator(onShown?: (activity: Activity) => void): Indicat
               r: 6.5,
               fill: "none",
               "stroke-width": 2,
+              "stroke-opacity": 0.2,
             }),
             arc,
           ),

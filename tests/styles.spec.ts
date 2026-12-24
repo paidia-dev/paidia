@@ -145,6 +145,15 @@ test("`unstyled` and setDefaultStyles(false) drop the default look, not what fun
   await expect(a.locator(".pg-toolbar")).toHaveCSS("display", "block");
   await a.evaluate((e) => e.removeAttribute("unstyled"));
   await expect(a.locator(".pg-toolbar")).toHaveCSS("display", "flex");
+
+  // The status ring is a small drawing by itself, while a download goes on.
+  await a.evaluate((e) => e.setAttribute("unstyled", ""));
+  await page.route("**/blobs/**", () => {});
+  await a.locator(".pg-run").click();
+  const ring = a.locator(".pg-indicator svg");
+  await expect(ring).toBeVisible();
+  expect(await ring.boundingBox()).toMatchObject({ width: 16, height: 16 });
+  await expect(ring.locator("circle").last()).not.toHaveCSS("stroke", "none");
 });
 
 test("a page's container query reaches a part: the playground can be re-laid out by width", async ({

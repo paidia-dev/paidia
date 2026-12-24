@@ -20,6 +20,7 @@
   .pg-graph-node rect {
     fill: var(--pg-code-bg, var(--pgd-code-bg));
     stroke: var(--pg-border, var(--pgd-border));
+    stroke-opacity: 1;
     rx: var(--pg-radius-control, var(--pgd-radius-control));
   }
   .pg-graph-node text,
@@ -31,9 +32,11 @@
   .pg-graph-edge path {
     fill: none;
     stroke: var(--pg-muted, var(--pgd-muted));
+    stroke-opacity: 1;
   }
   .pg-graph-arrow {
     fill: var(--pg-muted, var(--pgd-muted));
+    fill-opacity: 1;
   }
   .pg-graph-save {
     --_side: var(--pg-space-2, var(--pgd-space-2));
