@@ -145,6 +145,7 @@ name . World.files	readonly files: readonly string[];
 name . World.interrupt	readonly interrupt?: Int32Array;
 name . World.node	readonly node?: {};
 name . World.node.getBuiltinModule	getBuiltinModule(id: string): unknown;
+name . World.picture	picture?(request: number, picture: ImageBitmap): void;
 name . World.starting	starting(promise: PromiseLike<unknown>): void;
 name . World.url	url(path: string): string;
 name . serve	function serve(server: Server | PromiseLike<Server>, endpoint?: Endpoint): Serving;

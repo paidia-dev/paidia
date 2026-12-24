@@ -84,7 +84,7 @@ internal AutorunFacts.text	readonly text: string;
 internal CanvasFrame	interface CanvasFrame { }
 internal CanvasFrame.read	read(said: unknown): CanvasSaid | undefined;
 internal CanvasFrame.source	source(): string;
-internal CanvasSaid	type CanvasSaid = { readonly type: "canvas"; readonly canvas: OffscreenCanvas; } | { readonly type: "input"; readonly events: CanvasInput[]; } | { readonly type: "leave"; };
+internal CanvasSaid	type CanvasSaid = ({ readonly type: "canvas"; } & GivenCanvas) | { readonly type: "input"; readonly events: CanvasInput[]; } | { readonly type: "leave"; };
 internal Channel	interface Channel { }
 internal Channel.send	send(message: string): void;
 internal Channel.subscribe	subscribe(handler: (message: string) => void): void;
@@ -152,7 +152,7 @@ internal ItemView.update	update(item: Item): void;
 internal KeyOf	type KeyOf<K extends string> = Exclude<K, `${string}_${"one" | "other"}`> | PluralBase<K>;
 internal Launched	interface Launched { }
 internal Launched.bound	bound?: (run: RunBound) => void;
-internal Launched.canvas	canvas?: (id: number, canvas: OffscreenCanvas) => void;
+internal Launched.canvas	canvas?: (id: number, given: GivenCanvas) => void;
 internal Launched.channel	channel: Channel;
 internal Launched.interrupt	interrupt?: (id: number) => void;
 internal Launched.onFailed	onFailed(handler: (message: string) => void): void;
@@ -612,6 +612,9 @@ name . FrameDocument	type FrameDocument = (kind: FrameKind) => Promise<string>;
 name . FrameKind	type FrameKind = Policy | "render";
 name . FrameSource	type FrameSource = { url: string; } | { srcdoc: string; };
 name . FramesOption	type FramesOption = "auto" | "inline" | (string & {});
+name . GivenCanvas	interface GivenCanvas { }
+name . GivenCanvas.canvas	readonly canvas: OffscreenCanvas;
+name . GivenCanvas.last	readonly last: MessagePort;
 name . GrammarSource	interface GrammarSource { }
 name . GrammarSource.compiledForm	compiledForm?: unknown;
 name . GrammarSource.grammar	grammar: Grammar;
@@ -1983,7 +1986,7 @@ name . TakenCanvas.asked.height	readonly height: number;
 name . TakenCanvas.asked.keys	readonly keys?: boolean;
 name . TakenCanvas.asked.pointer	readonly pointer?: boolean;
 name . TakenCanvas.asked.width	readonly width: number;
-name . TakenCanvas.give	give(canvas: OffscreenCanvas, view: CanvasView): boolean;
+name . TakenCanvas.give	give(canvas: GivenCanvas, view: CanvasView): boolean;
 name . TakenCanvas.leave	leave(): void;
 name . TakenCanvas.onOver	onOver(listener: () => void): void;
 name . TakenCanvas.over	readonly over: "whole" | "cut" | undefined;
