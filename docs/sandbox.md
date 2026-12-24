@@ -477,7 +477,8 @@ canvas for as long as they run: a pendulum, a sort bar by bar, a game. The progr
 which Stop ends. The canvas is in a frame of its own, `sandbox="allow-scripts"` with an opaque origin,
 in which only the framework's code runs. The page checks the size of the canvas (at most 4000 units a
 side) and hands it from that frame to the worker once; pixels go from the program to the frame, and the
-page has no way to read them.
+page is told none. When the run ends, its last picture takes the canvas's place, and nothing that the program draws
+later is seen.
 
 - **What the program learns.** The keys and the pointer, only while the reader has the focus on the
   canvas, with a ring around it that shows so; how sharp to draw; whether the page is light or dark; and whether
@@ -487,8 +488,7 @@ page has no way to read them.
 - **The focus is the reader's.** The frame never takes it. Tab leaves the canvas in the page's order, and
   Escape puts the focus on the canvas's Pause button.
 - **How long it runs.** Until Stop, another Run or Reset. A program that draws nothing for the output's
-  time limit is ended as any other; a site's own `run-timeout` still ends each run. In Firefox, one that
-  answers Stop and computes on by itself right after can hold your page once, for up to ten seconds.
+  time limit is ended as any other; a site's own `run-timeout` still ends each run.
 - **When it stands still.** While the reader pauses it, does not see it, or asks for reduced motion and has
   not started it. The program is told so and its clock stops; one that computes on all the same uses the
   processor until its limit ends it, as any program does.

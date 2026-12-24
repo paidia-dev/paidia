@@ -235,6 +235,8 @@ The frame's origin is opaque, and its policy allows no request.
     name `interrupt`: your interrupt word (§4.4).
   - `self.playground.canvas(request)`, in a browser: a promise of the `OffscreenCanvas` that the page
     handed over for that `playground/produce` request (§5.2.2), once for each.
+  - `self.playground.picture(request, bitmap)`, there too: hands over the last picture of that canvas, an
+    `ImageBitmap`, once, before you answer the request (§5.2.2).
   - `self.playground.node`, only under the conformance kit in Node.js, never in a browser:
     `{ getBuiltinModule }`, for code that must work differently there (Node cannot
     `import()` a `blob:` URL). The kit's world has no `process`, as a browser worker has
@@ -1123,9 +1125,16 @@ it: set `width` and `height` to the size in units times `ratio`, and scale what 
 no picture is wanted: the reader paused it, prefers reduced motion, or does not see it. Draw the
 first picture all the same, then stand still, and let the program's own time stand still too.
 
-What a worker draws goes to the page's frame alone. Nothing of it comes back to the page as data, and
-the last picture stays when the run ends. Where the worker had to be ended with it, a browser may take
-the picture away, so the page shows `alt` under it.
+What a worker draws goes to the page's frame alone. Nothing of it comes back to the page as data.
+
+**The last picture** stays when the run ends if you hand it over before you answer, however the run ended:
+`self.playground.picture(request, bitmap)` with an `ImageBitmap` of at most `MAX_CANVAS_PIXELS`; a larger one is
+refused. It takes the canvas's place at once, and what is drawn from then on is not seen. One for each run counts,
+and none that comes after the answer; without one, `alt` takes the canvas's place. Copy it from your canvas with
+`drawImage` onto another `OffscreenCanvas`, scaled down where you made your canvas larger than that, and
+`transferToImageBitmap()`. A canvas of WebGL has it only with `preserveDrawingBuffer`, one of WebGPU only until
+your code gives up its turn. `ctx.canvas()` does all this. Where the worker
+had to be ended with its run, a browser may take the picture away, so the page shows `alt` under it.
 
 **`playground/canvasState`** (notification, worker → host, during a produce)
 
@@ -1542,7 +1551,7 @@ none. Each later addition adds its row.
 | formulas | the kind `application/mathml+xml` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | files for the reader | the kind `application/vnd.playground.file+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | the steps of a run | the kind `application/vnd.playground.trace+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
-| a canvas | the request `playground/canvas` and the notification `playground/canvasState`, worker to host, the notification `playground/canvasEvents`, host to worker, all during a produce (§5.2.2); `self.playground.canvas(request)` (§3.1); the kind `application/vnd.playground.canvas+json` (§5.3) | host feature `canvas`; the kind by `kinds` (§4.1) | names none: the package draws a still picture. Lists no such kind, so is sent none | asks for none |
+| a canvas | the request `playground/canvas` and the notification `playground/canvasState`, worker to host, the notification `playground/canvasEvents`, host to worker, all during a produce (§5.2.2); `self.playground.canvas(request)` and `self.playground.picture(request, bitmap)` (§3.1); the kind `application/vnd.playground.canvas+json` (§5.3) | host feature `canvas`; the kind by `kinds` (§4.1) | names none: the package draws a still picture. Lists no such kind, so is sent none | asks for none |
 | places of a table's rows | `ranges?` of the table kind (§5.3) | declared | shows the table without links | sends none |
 | a library's text | LSP's `workspace/textDocumentContent`, host to worker, for a definition's URI (§4.1.1) | LSP's server capability `workspace.textDocumentContent.schemes` | asks for none: a definition in a library does nothing | names no scheme, is not asked |
 | the values of a verdict | `expected?` and `got?` of the verdicts kind (§5.3) | declared | shows the name and the message alone | sends none: the page shows its `message` |

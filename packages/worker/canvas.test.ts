@@ -4,7 +4,13 @@
  * `tests/canvas.spec.ts`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type CanvasEvent, type CanvasInput, KINDS, PAGE_KINDS } from "../protocol/index.ts";
+import {
+  type CanvasEvent,
+  type CanvasInput,
+  KINDS,
+  MAX_CANVAS_PIXELS,
+  PAGE_KINDS,
+} from "../protocol/index.ts";
 import { type Canvas, type ProduceContext, type Produced, serve } from "./index.ts";
 
 class Surface {
@@ -15,13 +21,15 @@ class Surface {
     this.width = width;
     this.height = height;
   }
-  getContext() {
+  getContext(kind = "2d", settings?: object) {
+    if (kind !== "2d") return { settings, getCurrentTexture: () => {} };
     const call =
       (name: string) =>
       (...given: unknown[]) =>
         void this.drawn.push([name, ...given.map((g) => (g instanceof Surface ? "kept" : g))]);
     return { setTransform: call("setTransform"), drawImage: call("drawImage") };
   }
+  transferToImageBitmap = () => ({ width: this.width, height: this.height, drawn: this.drawn });
   convertToBlob = async () => new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10])]);
 }
 
@@ -37,16 +45,29 @@ async function rig(
 ) {
   type Said = { id?: unknown; method?: string; params?: object; result?: object; error?: object };
   const out: Said[] = [];
+  /** What it said and which pictures it handed over, in their order. */
+  const order: unknown[] = [];
+  const pictures: ReturnType<Surface["transferToImageBitmap"]>[] = [];
   let receive: (text: string) => void = () => {};
   const surface = new Surface(1, 1);
-  if (live) vi.stubGlobal("playground", { canvas: async () => surface });
+  if (live) {
+    const picture = (id: number, given: ReturnType<Surface["transferToImageBitmap"]>) => {
+      pictures.push(given);
+      order.push(["picture", id, given.width, given.height]);
+    };
+    vi.stubGlobal("playground", { canvas: async () => surface, picture });
+  }
   serve(
     {
       name: "toy",
       produce: { run: async (ctx) => (await program(await ctx.canvas(options), ctx)) as Produced },
     },
     {
-      post: (m) => out.push(JSON.parse(m) as Said),
+      post: (m) => {
+        const said = JSON.parse(m) as Said;
+        out.push(said);
+        if (said.id === 2) order.push("answer");
+      },
       listen: (h) => {
         receive = h;
       },
@@ -70,6 +91,8 @@ async function rig(
   const of = (method: string) => out.filter((m) => m.method === method).map((m) => m.params);
   return {
     surface,
+    order,
+    pictures,
     send,
     of,
     /** Answers the request for the canvas. */
@@ -143,11 +166,10 @@ describe("a canvas the page gives (D203)", () => {
 
     await run.tells(view({ ratio: 3 }));
     await run.paint(4, 20);
-    // The rest until it says that it is done; then its time counts no more.
+    // The rest until it says that it is done; then its last picture goes out, and the answer after it.
     expect(times).toEqual([0, 20, 40, 40, 40, 60, 80, 100, 120]);
-    expect(run.answer()).toBeUndefined();
-    await run.paint();
     expect(run.answer()).toEqual({ status: "ok" });
+    expect(run.order).toEqual([["picture", 2, 600, 300], "answer"]);
     const [first] = run.of("playground/canvasState");
     expect(first).toEqual({ request: 2, alt: "A clock", held: false });
   });
@@ -186,9 +208,49 @@ describe("a canvas the page gives (D203)", () => {
     expect([times, run.states()]).toEqual([[0], [true]]);
     await run.send({ method: "$/cancelRequest", params: { id: 2 } });
     expect(run.answer()).toMatchObject({ code: -32800 });
+    expect(run.order).toEqual([["picture", 2, 200, 100], "answer"]);
     await run.tells(view());
     await run.paint(2);
     expect(times).toEqual([0]);
+  });
+
+  it("keeps the picture of WebGL, and copies each of WebGPU in the turn that drew it", async () => {
+    /** A program that draws `drawn` pictures in a loop of its own, 16 ms apart, and is stopped after 64 ms. */
+    const stopped = async (kind: string, drawn: number) => {
+      let settings: unknown;
+      const run = await rig(async (canvas, ctx) => {
+        const surface = canvas?.surface as unknown as Surface;
+        const context = surface.getContext(kind, { alpha: false });
+        settings = (context as { settings?: unknown }).settings;
+        for (let i = 0; i < drawn; i++) {
+          (context as { getCurrentTexture?(): void }).getCurrentTexture?.();
+          await new Promise((resolve) => setTimeout(resolve, 16));
+        }
+        await new Promise((_, reject) => ctx.signal.addEventListener("abort", reject));
+      });
+      await run.gives();
+      await vi.advanceTimersByTimeAsync(64);
+      await run.send({ method: "$/cancelRequest", params: { id: 2 } });
+      return { settings, copies: run.pictures.map(({ drawn }) => drawn.length) };
+    };
+    const keeps = { alpha: false, preserveDrawingBuffer: true };
+    expect(await stopped("webgl2", 2)).toEqual({ settings: keeps, copies: [1] });
+    expect(await stopped("webgpu", 2)).toEqual({ settings: { alpha: false }, copies: [2] });
+    // WebGPU that drew nothing has no picture: at the end its canvas could be read as an empty one.
+    expect(await stopped("webgpu", 0)).toEqual({ settings: { alpha: false }, copies: [] });
+  });
+
+  it("hands over no more pixels than a canvas may have, whatever size the program gave its own", async () => {
+    const run = await rig(async (canvas) => {
+      const surface = canvas?.surface as OffscreenCanvas;
+      surface.width = 5000;
+      surface.height = 4000;
+    });
+    await run.gives();
+    const [picture] = run.pictures;
+    expect(run.order).toEqual([["picture", 2, 4579, 3663], "answer"]);
+    expect(picture?.drawn).toEqual([["drawImage", "kept", 0, 0, 4579, 3663]]);
+    expect(4579 * 3663).toBeLessThanOrEqual(MAX_CANVAS_PIXELS);
   });
 
   it("hears the reader, says new words, and ends the run with what a listener throws", async () => {

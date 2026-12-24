@@ -15,6 +15,27 @@ function fill({ context, width, height }: Canvas, colour: string): void {
   context.fillRect(0, 0, width, height);
 }
 
+/** Computes for three seconds: its worker answers and draws nothing meanwhile. */
+function compute(): void {
+  const until = performance.now() + 3000;
+  while (performance.now() < until);
+}
+
+/** A red picture. */
+function red(width = 20, height = 10): ImageBitmap {
+  const picture = new OffscreenCanvas(width, height);
+  const context = picture.getContext("2d") as OffscreenCanvasRenderingContext2D;
+  context.fillStyle = "#d00000";
+  context.fillRect(0, 0, width, height);
+  return picture.transferToImageBitmap();
+}
+
+/** Hands over a red picture for the run `id` past the library, as its last one. */
+function hand(id: unknown, picture: ImageBitmap = red()): void {
+  type World = { playground: { picture(id: unknown, picture: ImageBitmap): void } };
+  (globalThis as unknown as World).playground.picture(id, picture);
+}
+
 /** The answers to what `raw()` asked, by its id. */
 const answers = new Map<string, (answer: { result?: unknown; error?: { message: string } }) => void>();
 /** The run that goes on, as its request is named. */
@@ -67,6 +88,35 @@ const PROGRAMS: Record<string, Program> = {
     });
     await canvas.animate(() => fill(canvas, right ? "#d00000" : "#00a000"));
   },
+  /** Green to its end, after which it computes. */
+  async spin(ctx) {
+    const canvas = await ctx.canvas({ ...size, alt: "It computes on." });
+    let pictures = 0;
+    await canvas?.animate(() => {
+      fill(canvas, "#00a000");
+      return ++pictures < 10;
+    });
+    setTimeout(compute, 20);
+  },
+  /**
+   * Green until Stop, after which it computes. It draws with WebGL, which forgets a picture once it was shown;
+   * with 2D where the worker has none, as in a browser without a graphics card.
+   */
+  async spun(ctx, say) {
+    const canvas = await ctx.canvas({ ...size, alt: "It computes on after Stop." });
+    if (!canvas) return;
+    ctx.signal.addEventListener("abort", () => setTimeout(compute, 20));
+    const gl = canvas.surface.getContext("webgl");
+    let first = true;
+    await canvas.animate(() => {
+      if (gl) {
+        gl.clearColor(0, 0.6, 0, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      } else fill(canvas, "#00a000");
+      if (first) say("drawn");
+      first = false;
+    });
+  },
   /** One picture, then it computes for ever. */
   async stuck(ctx) {
     const canvas = await ctx.canvas({ ...size, alt: "One picture." });
@@ -89,17 +139,29 @@ const PROGRAMS: Record<string, Program> = {
     });
   },
   /**
-   * Draws green, and red on its canvas once it is stopped, for as long as its worker lives. It begins
-   * after 300 ms: what it draws as it hears of Stop is its last picture.
+   * Draws green, and red on its canvas once it is stopped, for as long as its worker lives; and hands over
+   * red pictures. Before its end: for another run, and for its own one that is too large and one in a message
+   * with more than a picture's members. After its end: for its own. It begins to draw after 300 ms: what it
+   * draws as it hears of Stop is its last picture.
    */
   async keep(ctx, say) {
     const canvas = await ctx.canvas({ ...size, alt: "Kept." });
     if (!canvas) return;
+    // Made now: Stop gives a worker a second.
+    const large = red(4097, 4096);
     ctx.signal.addEventListener("abort", () => {
+      const its = run;
       kept = canvas;
       clearInterval(painting);
+      hand(Number(its) + 1);
+      hand(its, large);
+      const picture = red();
+      postMessage({ type: "picture", id: its, picture, more: true }, { transfer: [picture] });
       setTimeout(() => {
-        painting = setInterval(() => fill(canvas, "#d00000"), 10);
+        painting = setInterval(() => {
+          fill(canvas, "#d00000");
+          hand(its);
+        }, 10);
       }, 300);
     });
     let first = true;
@@ -108,6 +170,19 @@ const PROGRAMS: Record<string, Program> = {
       if (first) say("drawn");
       first = false;
     });
+  },
+  /** Draws green, and has no picture to hand over at its end. */
+  async mute(ctx) {
+    const canvas = await ctx.canvas({ ...size, alt: "No picture is left." });
+    OffscreenCanvas.prototype.transferToImageBitmap = () => {
+      throw new Error("no memory");
+    };
+    let pictures = 0;
+    await canvas?.animate(() => {
+      fill(canvas, "#00a000");
+      return ++pictures < 10;
+    });
+    setInterval(() => canvas && fill(canvas, "#d00000"), 10);
   },
   /** Draws blue, while the canvas of the last run is still painted red. */
   async again(ctx, say) {

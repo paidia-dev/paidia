@@ -14,7 +14,7 @@ import {
   type CanvasView,
   MAX_CANVAS_PIXELS,
 } from "../protocol/canvas.ts";
-import type { CanvasShown } from "../sandbox/switch.ts";
+import type { CanvasShown, GivenCanvas } from "../sandbox/switch.ts";
 import type { PackageIndex } from "./package-index.ts";
 import type { FrameTexts } from "../frame/messages.ts";
 import { type Drawing, drawInFrame } from "./render-host.ts";
@@ -49,7 +49,7 @@ export interface CanvasOptions {
   /** Asked for when the frame connects and at each `update()`. */
   look(): CanvasLook;
   /** The canvas, once: for the worker of the run, with how it is shown. */
-  onCanvas(canvas: OffscreenCanvas, view: CanvasView): void;
+  onCanvas(given: GivenCanvas, view: CanvasView): void;
   /** How it is shown changed. */
   onView(view: CanvasView): void;
   /** What the reader did on it, while it had the focus; once that is gone, only what comes up. */
@@ -111,7 +111,7 @@ export async function drawCanvas(
           given = true;
           const now = view();
           told = JSON.stringify(now);
-          options.onCanvas(said.canvas, now);
+          options.onCanvas({ canvas: said.canvas, last: said.last }, now);
         } else if (said?.type === "input") {
           const root = iframe.getRootNode() as Document | ShadowRoot;
           const events =

@@ -38,6 +38,7 @@ import {
 import { freezeSandbox } from "../config.ts";
 import type { Arriving, Asking, Engine, EngineState } from "../engine.ts";
 import type { CanvasOver } from "../router.ts";
+import type { GivenCanvas } from "../../sandbox/switch.ts";
 import type { Ahead, Prepared } from "./ahead.ts";
 import { DocumentsState, trackDocument } from "./documents.ts";
 import type { Early } from "./early.ts";
@@ -229,8 +230,8 @@ export class EngineHandle {
   }
 
   /** `Engine.canvas`: no run asked for one before the engine was made. */
-  canvas(id: Id, canvas: OffscreenCanvas, over: CanvasOver): boolean {
-    return this.#engine?.canvas(id, canvas, over) === true;
+  canvas(id: Id, given: GivenCanvas, over: CanvasOver): boolean {
+    return this.#engine?.canvas(id, given, over) === true;
   }
 
   /** `Engine.serve`; before the engine, kept for it, with the peer's checks. */

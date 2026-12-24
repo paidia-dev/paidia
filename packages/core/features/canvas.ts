@@ -12,6 +12,7 @@
  * The program's new words replace the item's, at most every `WORDS_MS`, the newest ones: the view says
  * them to a screen reader.
  */
+import type { GivenCanvas } from "../../kernel/index.ts";
 import { CANVAS_KIND, type CanvasEvent, type CanvasView, type Item } from "../../protocol/index.ts";
 import { type CanvasRun, coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
@@ -38,12 +39,12 @@ export interface TakenCanvas {
     readonly pointer?: boolean;
   };
   /** Hands the canvas to the program, once, with how it is shown; false when the run is over. */
-  give(canvas: OffscreenCanvas, view: CanvasView): boolean;
+  give(canvas: GivenCanvas, view: CanvasView): boolean;
   /** Tells the program how it is shown now, and what the reader does on it. */
   tell(events: readonly CanvasEvent[]): void;
   /**
-   * Whether the program is done with the canvas: `whole`, or `cut` when its worker ended with the run. A
-   * program that was stopped has up to a second for it.
+   * Whether the program is done with the canvas: `whole`, its worker answered the run, or `cut`, its
+   * worker ended with it. A program that was stopped has up to a second for it.
    */
   readonly over: "whole" | "cut" | undefined;
   /** Calls `listener` once it is. */

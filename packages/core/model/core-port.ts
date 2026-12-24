@@ -13,7 +13,7 @@
 
 import type { PreloadStage } from "../../data/preload.ts";
 import type { StatesSource } from "../../data/states.ts";
-import type { By, EngineState, Prepared, RemoteFacts } from "../../kernel/index.ts";
+import type { By, EngineState, GivenCanvas, Prepared, RemoteFacts } from "../../kernel/index.ts";
 import type {
   CanvasEvent,
   CanvasParams,
@@ -172,10 +172,10 @@ export interface CanvasRun {
   show(item: Item): void;
   /**
    * Hands the run's worker the canvas it asked for, as the kernel allows it: once, within its size.
-   * `over` is told once the worker is done with the run, up to a second after a Stop; `cut`: the worker
+   * `over` is told once the worker answered the run, up to a second after a Stop; `cut`: the worker
    * ended with it.
    */
-  hand(canvas: OffscreenCanvas, over: (cut: boolean) => void): boolean;
+  hand(canvas: GivenCanvas, over: (cut: boolean) => void): boolean;
   /** Tells the worker what happened to the canvas. */
   tell(events: readonly CanvasEvent[]): void;
   /** Stops this run, as the reader's Stop does. */

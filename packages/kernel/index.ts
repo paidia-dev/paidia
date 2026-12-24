@@ -62,7 +62,7 @@ export {
   type RemoteFacts,
 } from "./connection.ts";
 export type { VariantOption } from "../data/variant.ts";
-export type { AutorunFacts } from "../sandbox/switch.ts";
+export type { AutorunFacts, GivenCanvas } from "../sandbox/switch.ts";
 export { diagnoseSandbox } from "./diagnosis.ts";
 export type { EngineState } from "./engine.ts";
 export type { Prepared } from "./engine/handle.ts";

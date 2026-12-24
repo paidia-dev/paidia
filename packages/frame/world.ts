@@ -83,6 +83,8 @@ export interface WorldOptions {
   interrupt?: Int32Array;
   /** The canvas that the page hands over for a run (D203). */
   canvas?: (request: number) => Promise<OffscreenCanvas>;
+  /** Hands over the last picture of that canvas (D203): once for a run, before its answer. */
+  picture?: (request: number, picture: ImageBitmap) => void;
   /**
    * The frame's compilation of one of the package's files (D161), named by its path or by bytes
    * that may be one (transferred to the frame, and given back), with the compile options: its
@@ -259,6 +261,7 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
     },
     ...(options.interrupt ? { interrupt: options.interrupt } : {}),
     ...(options.canvas ? { canvas: options.canvas } : {}),
+    ...(options.picture ? { picture: options.picture } : {}),
     ...(options.node ? { node: options.node } : {}),
   });
 

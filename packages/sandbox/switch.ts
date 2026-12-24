@@ -112,15 +112,25 @@ export interface CanvasShown {
   /** It stands still: nothing the reader does goes to the program. */
   readonly held: boolean;
   /**
-   * The program is done with the canvas, so its last picture stays: `whole`, its worker has nothing to
-   * do; `cut`, its worker ended with the run, and may have taken the picture.
+   * The program is done with the canvas: `whole`, its worker answered the run, and its last picture comes
+   * on the port `last` (`GivenCanvas`); `cut`, its worker ended with the run, and may have taken the picture.
    */
   readonly over?: "whole" | "cut" | undefined;
 }
 
+/** A canvas on its way from the frame that shows it to the worker of the run that asked for it. */
+export interface GivenCanvas {
+  readonly canvas: OffscreenCanvas;
+  /**
+   * Where the sandbox frame, which keeps it, says once what stays of the canvas: the worker's last picture,
+   * an `ImageBitmap`, or `null` for none. The page passes it on, and so holds no pixel.
+   */
+  readonly last: MessagePort;
+}
+
 /** What that frame says. */
 export type CanvasSaid =
-  | { readonly type: "canvas"; readonly canvas: OffscreenCanvas }
+  | ({ readonly type: "canvas" } & GivenCanvas)
   /** What the reader did on it since the last message: only while it had the focus. */
   | { readonly type: "input"; readonly events: CanvasInput[] }
   /** The reader pressed Escape. */

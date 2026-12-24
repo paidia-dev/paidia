@@ -47,6 +47,7 @@ import {
 } from "../protocol/index.ts";
 import { member, own } from "../protocol/freeze.ts";
 import type { RunBound } from "../frame/messages.ts";
+import type { GivenCanvas } from "../sandbox/switch.ts";
 import { type Channel, Listeners, textOf } from "./channel.ts";
 import { rowOf } from "./engine/rows.ts";
 import { type Given, Line } from "./line.ts";
@@ -61,7 +62,7 @@ export interface RoutedWorker {
   /** Interrupts the run `id` once the worker computes it (D165); only for one that reads an interrupt word. */
   interrupt?(id: number): void;
   /** Hands the worker the canvas that its run `id` asked for (D203); none on a remote. */
-  canvas?(id: number, canvas: OffscreenCanvas): void;
+  canvas?(id: number, given: GivenCanvas): void;
 }
 
 type Collect = {
@@ -114,8 +115,6 @@ export class Router implements Channel {
   readonly #listeners = new Listeners();
   /** The host's requests that one worker answers, by the id that worker saw. */
   readonly #routed = new Map<number, Routed>();
-  /** The answered runs with a canvas whose worker still has something to do. */
-  #drawn: { readonly worker: RoutedWorker; readonly over: CanvasOver }[] = [];
   /** The id the workers saw of each of the host's requests, and who got it: for `$/cancelRequest`. */
   readonly #sent = new Map<Id, { id: number; to: readonly RoutedWorker[] }>();
   /** The host's requests that every worker answers, by the id the workers saw. */
@@ -275,24 +274,15 @@ export class Router implements Channel {
   /**
    * Hands the canvas that the host's run `id` asked for to its worker, once (D203). False for a run
    * that is over, one that has a canvas, and one that takes none. `over` is told once the worker
-   * answered the run, stopped or not, and has answered all else it was asked: a page that reads the
-   * picture may have to wait for the worker that drew it. Or once the worker is gone (`cut`).
+   * answered the run, stopped or not, or is gone (`cut`).
    */
-  canvas(id: Id, canvas: OffscreenCanvas, over: CanvasOver): boolean {
+  canvas(id: Id, given: GivenCanvas, over: CanvasOver): boolean {
     const sent = this.#sent.get(id);
     const routed = sent && this.#routed.get(sent.id);
     if (!sent || !routed?.run || routed.drawn || !routed.worker.canvas) return false;
     routed.drawn = over;
-    routed.worker.canvas(sent.id, canvas);
+    routed.worker.canvas(sent.id, given);
     return true;
-  }
-
-  /** Tells the canvases of `worker` that their runs are over, once it has nothing left to answer. */
-  #idle(worker: RoutedWorker): void {
-    if ([...this.#routed.values()].some((routed) => routed.worker === worker)) return;
-    const over = this.#drawn.filter((it) => it.worker === worker);
-    this.#drawn = this.#drawn.filter((it) => it.worker !== worker);
-    for (const it of over) it.over(false);
   }
 
   #request(message: RequestMessage): void {
@@ -422,8 +412,7 @@ export class Router implements Channel {
       this.#sent.delete(routed.id);
       const answer = routed.initialize ? this.#judged(worker, message) : message;
       this.#emit({ ...answer, id: routed.id }, worker, text.length);
-      if (routed.drawn) this.#drawn.push({ worker, over: routed.drawn });
-      if (this.#drawn.length > 0) this.#idle(worker);
+      routed.drawn?.(false);
     } else if (isRequest(message)) {
       const asked = this.#during(worker, message);
       if (!asked) {
@@ -515,8 +504,8 @@ export class Router implements Channel {
   close(): void {
     for (const [worker, handler] of this.#handlers) worker.channel.unsubscribe(handler);
     this.#handlers.clear();
-    const over = [...this.#drawn.splice(0), ...this.#routed.values()];
-    for (const it of over) ("over" in it ? it.over : it.drawn)?.(true);
+    const runs = [...this.#routed.values()];
     this.#routed.clear();
+    for (const { drawn } of runs) drawn?.(true);
   }
 }

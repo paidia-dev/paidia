@@ -32,6 +32,8 @@
  *
  * The canvas of a run (docs/plan.md D203) comes there: `canvas` with the run's `id` and the
  * `OffscreenCanvas`. The world gives it to whoever asks for that run's, before it came or after, once.
+ * Its last picture goes back beside the worker's own messages, `picture` with the `id` and an `ImageBitmap`:
+ * on the control port it could come after the run's answer.
  */
 import type { installWorld as InstallWorld } from "./world.ts";
 
@@ -71,6 +73,7 @@ export function bootstrap(install: typeof InstallWorld): void {
     const apply = Reflect.apply;
     const say = (message: object) => post(message, []);
     const later = setTimeout; // Taken now, as `post` is.
+    const send = self.postMessage.bind(self) as (m: unknown, t: Transferable[]) => void;
     const reason = (error: unknown) => {
       const said = String(error);
       const stack = (error instanceof Error && error.stack) || said;
@@ -131,6 +134,8 @@ export function bootstrap(install: typeof InstallWorld): void {
         if (came) resolve(came);
         else drawers.set(request, resolve);
       });
+    const picture = (id: number, picture: ImageBitmap) =>
+      send({ type: "picture", id, picture }, [picture]);
     const compiled = (
       of: { file: string } | { bytes: ArrayBuffer },
       options: WebAssembly.WebAssemblyCompileOptions | undefined,
@@ -187,6 +192,7 @@ export function bootstrap(install: typeof InstallWorld): void {
       ...(shares ? { threads: bootModule } : {}),
       ...(word ? { interrupt: word } : {}),
       canvas,
+      picture,
       url: (path) => URL.createObjectURL(files.get(path) as Blob),
       ...(native ? { importScripts: (url: string) => native(url) } : {}),
       refused: (what) => say({ type: "refused", what }),

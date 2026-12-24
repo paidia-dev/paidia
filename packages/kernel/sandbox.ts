@@ -9,6 +9,7 @@
  */
 import { fromFrame, listening, type RunBound } from "../frame/messages.ts";
 import { expectedPolicy, type FrameKind, policyMatches } from "../sandbox/frame/policy.ts";
+import type { GivenCanvas } from "../sandbox/switch.ts";
 import { PlaygroundError } from "../protocol/error.ts";
 import { own } from "../protocol/freeze.ts";
 import { is } from "../protocol/schema.ts";
@@ -32,7 +33,7 @@ export interface Launched {
   /** Interrupts a worker started with `interrupt` once it computes the run `id`, which was stopped (D165). */
   interrupt?: (id: number) => void;
   /** Hands the worker the canvas that its run `id` asked for (D203). None on a remote. */
-  canvas?: (id: number, canvas: OffscreenCanvas) => void;
+  canvas?: (id: number, given: GivenCanvas) => void;
   stop(): void;
 }
 
@@ -331,8 +332,8 @@ async function openFrameOnce(
         ready,
         refused,
         bound: (run) => port.postMessage({ type: "run", worker: id, ...run }),
-        canvas: (run, canvas) =>
-          port.postMessage({ type: "canvas", worker: id, id: run, canvas }, [canvas]),
+        canvas: (run, { canvas, last }) =>
+          port.postMessage({ type: "canvas", worker: id, id: run, canvas, last }, [canvas, last]),
         ...(interrupt
           ? { interrupt: (run) => port.postMessage({ type: "interrupt", worker: id, id: run }) }
           : {}),

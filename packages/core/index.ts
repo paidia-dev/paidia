@@ -32,6 +32,7 @@ export {
   type AutorunOption,
   type AutorunToken,
   type CanvasOption,
+  type GivenCanvas,
   type PackageIndex,
   type MarkupOption,
   type NetworkOption,

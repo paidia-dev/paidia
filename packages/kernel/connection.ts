@@ -67,6 +67,7 @@ import type { Arriving, Asking, EngineState } from "./engine.ts";
 import { type Allowed, allowedBy } from "./engine/requirements.ts";
 import { naming } from "./negotiation.ts";
 import type { CanvasOver } from "./router.ts";
+import type { GivenCanvas } from "../sandbox/switch.ts";
 import {
   asTimeout,
   type Disposer,
@@ -204,15 +205,13 @@ export interface Connection extends Calls, Handshake {
   };
   /**
    * Hands a run's worker the canvas it asked for (`METHOD.canvas`, D203), by the `request` it named:
-   * once for a run, an `OffscreenCanvas` of at most `MAX_CANVAS_PIXELS`; false for anything else, and
-   * once the run is over. `over` is told once its worker answered the run and has nothing else to do,
-   * or, as `cut`, ended with it: until then a read of the picture could wait for the program. Absent where no program draws on one: `sandbox.canvas` is off, the code or
-   * the package is foreign, or the outputs' worker runs on the site's remote. Such a connection
-   * serves no row whose answer goes with one, so its host names no feature `canvas`.
+   * once for a run, an `OffscreenCanvas` of at most `MAX_CANVAS_PIXELS` with the port for its last
+   * picture; false for anything else, and once the run is over. `over` is told once its worker answered
+   * the run or, as `cut`, ended with it. Absent where no program draws on one: `sandbox.canvas` is off,
+   * the code or the package is foreign, or the outputs' worker runs on the site's remote. Such a
+   * connection serves no row whose answer goes with one, so its host names no feature `canvas`.
    */
-  readonly canvas:
-    | ((request: Id, canvas: OffscreenCanvas, over: CanvasOver) => boolean)
-    | undefined;
+  readonly canvas: ((request: Id, given: GivenCanvas, over: CanvasOver) => boolean) | undefined;
   /** This connection's document. */
   readonly uri: string;
   readonly state: EngineState;
@@ -762,12 +761,13 @@ function connect(
   };
 
   /** `Connection.canvas`, where it is there. */
-  const giveCanvas = (request: Id, given: OffscreenCanvas, over: CanvasOver): boolean =>
+  const giveCanvas = (request: Id, { canvas, last }: GivenCanvas, over: CanvasOver): boolean =>
     !closed &&
     typeof OffscreenCanvas === "function" &&
-    given instanceof OffscreenCanvas &&
-    given.width * given.height <= MAX_CANVAS_PIXELS &&
-    l.engine.canvas(request, given, over);
+    canvas instanceof OffscreenCanvas &&
+    canvas.width * canvas.height <= MAX_CANVAS_PIXELS &&
+    last instanceof MessagePort &&
+    l.engine.canvas(request, { canvas, last }, over);
   const canvas = () =>
     foreignPackage || foreign || !canvasAllowed() || reachesRemote(["outputs"])
       ? undefined

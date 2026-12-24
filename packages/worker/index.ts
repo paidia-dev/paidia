@@ -947,11 +947,13 @@ function serveNow(server: Server, endpoint: Endpoint): Serving {
   const canvasFor = (run: Run) => {
     const { id, signal, emit } = run;
     const give = host.features.includes("canvas") ? world()?.canvas : undefined;
+    const picture = world()?.picture;
     const canvas = canvasOf({
       signal,
       ask: give ? (params) => ask(METHOD.canvas, run, { ...params, request: id }) : undefined,
       // The host numbers its requests, and the frame keeps a canvas by that number.
       take: () => (give as NonNullable<typeof give>)(Number(id)),
+      keep: (last) => picture?.(Number(id), last),
       say: (state) => send(notification(METHOD.canvasState.name, { request: id, ...state })),
       emit,
       kinds: host.kinds,
@@ -1086,6 +1088,7 @@ function serveNow(server: Server, endpoint: Endpoint): Serving {
     try {
       return settle(await compute(p.output, p.trigger, ctx, work));
     } finally {
+      canvas.end();
       canvases.delete(ctx.id);
     }
   });

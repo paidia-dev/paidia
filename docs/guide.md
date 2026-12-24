@@ -230,7 +230,8 @@ Bind it to what your language has: CodeWorld's `animationOf`, `big-bang`, a turt
   reader pauses the canvas or does not see it. A picture may be asked for again at the same time.
 - **What to draw with.** `canvas.context` is a 2D context in units; `canvas.surface` is the
   `OffscreenCanvas` for a library. The whole of a picture is best drawn each time: when the reader's window
-  changes, the canvas keeps the last one, scaled, and forgets its colours and font.
+  changes, the canvas keeps the last one, scaled, and forgets its colours and font. With WebGL too the canvas keeps
+  its picture until you clear it.
 - **What the reader does.** Ask for `keys` or `pointer` only if the program reads them: the canvas then takes the
   focus. Tab and Escape never come.
 - **The words.** `alt` says what the canvas shows and must not be empty: take it from the program (its title), and

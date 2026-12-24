@@ -7,6 +7,7 @@ import {
   request,
   success,
 } from "../protocol/index.ts";
+import type { GivenCanvas } from "../sandbox/switch.ts";
 import { type Channel, Listeners, pair } from "./channel.ts";
 import type { Speaker } from "./peer.ts";
 import { Router } from "./router.ts";
@@ -302,7 +303,7 @@ describe("the router", () => {
       { id: "b", serves: ["lsp"], channel: pair()[0] },
     ]);
     const tick = () => new Promise((r) => setTimeout(r, 0));
-    const given = {} as OffscreenCanvas;
+    const given = {} as GivenCanvas;
     const events = (id: string) =>
       router.post(notification("playground/canvasEvents", { request: id, events: [] }));
     router.post(request("other", "playground/inspect", {}));
@@ -324,10 +325,7 @@ describe("the router", () => {
     events("run");
     await tick();
     expect(heard).toHaveLength(4);
-    // The run is over once its worker has nothing else to do, or is gone.
-    expect(over).not.toHaveBeenCalled();
-    worker.send(JSON.stringify(success(1, {})));
-    await tick();
+    // The run is over once its worker answered it, whatever else that has to do, or is gone.
     expect(over.mock.calls.splice(0)).toEqual([[false]]);
     router.post(request("next", "playground/produce", {}));
     expect(give("next")).toBe(true);

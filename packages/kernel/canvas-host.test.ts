@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeLanguage, fakeRegistry } from "../core/kernel-fake.ts";
 import { MAX_CANVAS_PIXELS, type Manifest, METHOD } from "../protocol/index.ts";
+import type { GivenCanvas } from "../sandbox/switch.ts";
 import { ratioFor } from "./canvas-host.ts";
 import { configure } from "./config.ts";
 import { open } from "./connection.ts";
@@ -61,15 +62,18 @@ describe("a program's canvas (D203)", () => {
 
     const conn = await connection();
     const over = () => {};
-    const give = (canvas: unknown) => conn.canvas?.("p1", canvas as OffscreenCanvas, over);
+    const { port2: last } = new MessageChannel();
+    const give = (canvas: unknown, port: unknown = last) =>
+      conn.canvas?.("p1", { canvas, last: port } as GivenCanvas, over);
     expect([give({ width: 1, height: 1 }), give(new Canvas(4097, 4096))]).toEqual([false, false]);
+    expect(give(new Canvas(1, 1), {})).toBe(false);
     expect(engine.canvas).not.toHaveBeenCalled();
     const canvas = new Canvas(4096, 4096);
     expect(give(canvas)).toBe(true);
-    expect(engine.canvas.mock.calls).toEqual([["p1", canvas, over]]);
+    expect(engine.canvas.mock.calls).toEqual([["p1", { canvas, last }, over]]);
     const { canvas: kept } = conn;
     conn.close();
-    expect(kept?.("p1", canvas as unknown as OffscreenCanvas, over)).toBe(false);
+    expect(kept?.("p1", { canvas, last } as unknown as GivenCanvas, over)).toBe(false);
   });
 
   it("has the screen's pixels, fewer where it is shown narrower, and never too many", () => {

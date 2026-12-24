@@ -45,7 +45,10 @@ class Canvas {
   readonly height = 1;
 }
 vi.stubGlobal("OffscreenCanvas", Canvas);
-const given = () => new Canvas() as unknown as OffscreenCanvas;
+const given = () => ({
+  canvas: new Canvas() as unknown as OffscreenCanvas,
+  last: new MessageChannel().port2,
+});
 const seen = { ratio: 2, scheme: "light", held: false } as const;
 const wanted: CanvasParams = { request: "p1", width: 40, height: 30, alt: "A clock.", keys: true };
 

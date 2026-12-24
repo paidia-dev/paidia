@@ -89,6 +89,7 @@ import {
 } from "./engine/rows.ts";
 import { Peer, type Sending } from "./peer.ts";
 import type { CanvasOver } from "./router.ts";
+import type { GivenCanvas } from "../sandbox/switch.ts";
 import type { Launcher } from "./sandbox.ts";
 
 export type EngineState =
@@ -539,8 +540,8 @@ export class Engine {
   }
 
   /** Hands a worker the canvas that the run `id` asked for (`METHOD.canvas`, D203), as `Router.canvas` does. */
-  canvas(id: Id, canvas: OffscreenCanvas, over: CanvasOver): boolean {
-    return this.#m.workers.generation.router?.canvas(id, canvas, over) === true;
+  canvas(id: Id, given: GivenCanvas, over: CanvasOver): boolean {
+    return this.#m.workers.generation.router?.canvas(id, given, over) === true;
   }
 
   /** Serves a worker's method for `owner`, until it is taken back; it outlives the workers. */

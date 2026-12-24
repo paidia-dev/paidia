@@ -190,7 +190,9 @@ of `packages/sandbox/` with its table, D119; `page-origin` and the `level` key a
   `kernel/switches.ts` beside `network`. Its table runs in `tests/isolation.spec.ts`.
 - `canvas` (D203) is `"off"` by default. `canvas/frame.ts` is the only code in the frame that shows a
   program's canvas, and `canvas/page.ts` reads what that frame says: a canvas, input, or that the reader
-  left. `kernel/connection.ts` hands the canvas on (`Connection.canvas`), never for foreign code or a
+  left. The last picture goes from the worker through the sandbox frame to that frame, never to the page;
+  never read the live canvas, which waits for the worker.
+  `kernel/connection.ts` hands the canvas on (`Connection.canvas`), never for foreign code or a
   remote. A new kind of input, or a message with pixels or text for the page, needs the author's approval.
   Its table runs in `tests/canvas.spec.ts`.
 - The switches and their exact deltas are D105's and D108's; nothing else changes with a

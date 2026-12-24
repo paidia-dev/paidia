@@ -47,11 +47,12 @@ const run = object(
 );
 export type RunBound = Omit<Infer<typeof run>, "type" | "worker">;
 
-/** What the browser hands over of a canvas; one without the class hands none. */
+/** What the browser hands over of a canvas; one without a class hands none. */
 const canvas = instance(
   (globalThis.OffscreenCanvas ?? class {}) as typeof OffscreenCanvas,
   "OffscreenCanvas",
 );
+const last = instance((globalThis.MessagePort ?? class {}) as typeof MessagePort, "MessagePort");
 
 export const listening = object(
   {
@@ -100,8 +101,9 @@ export const toFrame = union([
   // stores, and stores it only once the worker computes that run.
   object({ type: literal("interrupt"), worker: workerId, id: count }, { strict: true }),
   // The canvas that a run of the worker asked for (D203), handed over: what the worker draws on it
-  // goes to the frame that shows it.
-  object({ type: literal("canvas"), worker: workerId, id: count, canvas }, { strict: true }),
+  // goes to the frame that shows it, and so does its last picture, on the port `last`, which this
+  // frame keeps: once, before the run's answer, an `ImageBitmap`, or `null` for none.
+  object({ type: literal("canvas"), worker: workerId, id: count, canvas, last }, { strict: true }),
   // The lazy file the worker asked for (D189), or why it did not come.
   object(
     { type: literal("file"), worker: workerId, path: packagePath, file: instance(Blob, "Blob") },

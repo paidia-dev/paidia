@@ -10,9 +10,10 @@ describe("what the page reads of the canvas's frame (D203)", () => {
     vi.stubGlobal("OffscreenCanvas", Canvas);
     const frame = page().canvas;
     const canvas = new Canvas();
+    const { port2: last } = new MessageChannel();
     const pointer = { type: "pointer", x: 1, y: 2, buttons: 0 };
     const kept = [
-      { type: "canvas", canvas },
+      { type: "canvas", canvas, last },
       { type: "input", events: [pointer] },
       { type: "leave" },
     ];
@@ -21,9 +22,11 @@ describe("what the page reads of the canvas's frame (D203)", () => {
       null,
       "canvas",
       { type: "canvas" },
-      { type: "canvas", canvas: { width: 1, height: 1 } },
-      { type: "canvas", canvas: new ArrayBuffer(8) },
-      { type: "canvas", canvas, pixels: [1] },
+      { type: "canvas", canvas },
+      { type: "canvas", canvas, last: {} },
+      { type: "canvas", canvas: { width: 1, height: 1 }, last },
+      { type: "canvas", canvas: new ArrayBuffer(8), last },
+      { type: "canvas", canvas, last, pixels: [1] },
       { type: "input", events: Array(65).fill(pointer) },
       { type: "input", events: [{ ...pointer, text: "clipboard" }] },
       { type: "input", events: [{ type: "paste", text: "a" }] },

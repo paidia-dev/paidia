@@ -27,7 +27,11 @@ const leave = object({ type: literal("leave") }, { strict: true });
 const said = (): Schema<CanvasSaid> =>
   union([
     object(
-      { type: literal("canvas"), canvas: instance(OffscreenCanvas, "OffscreenCanvas") },
+      {
+        type: literal("canvas"),
+        canvas: instance(OffscreenCanvas, "OffscreenCanvas"),
+        last: instance(MessagePort, "MessagePort"),
+      },
       { strict: true },
     ),
     input,

@@ -11,6 +11,7 @@ import {
   type CanvasParams,
   type CanvasView,
   formatIssues,
+  MAX_CANVAS_PIXELS,
   METHOD,
   validate,
 } from "../protocol/index.ts";
@@ -39,7 +40,10 @@ export interface Canvas {
   readonly ratio: number;
   /** The colour scheme of the page around it. */
   readonly scheme: "light" | "dark";
-  /** The canvas itself, for a library that wants one, or a context other than `context`. */
+  /**
+   * The canvas itself, for a library that wants one, or a context other than `context`. A WebGL context of the
+   * page's canvas keeps its picture (`preserveDrawingBuffer`), as a 2D one does: clear it for the next one.
+   */
   readonly surface: OffscreenCanvas;
   /**
    * Its 2D context, scaled so that 1 is a unit. When the reader's page changes how large a unit is, the
@@ -76,6 +80,8 @@ interface Host {
   readonly ask: ((asked: Omit<CanvasParams, "request">) => Promise<CanvasView>) | undefined;
   /** The canvas that the page hands over. */
   readonly take: () => Promise<OffscreenCanvas>;
+  /** Hands the page the last picture of it. */
+  readonly keep: (picture: ImageBitmap) => void;
   readonly say: (state: { alt: string; held: boolean }) => void;
   readonly emit: (items: Item[]) => boolean;
   /** The kinds the host shows. */
@@ -90,12 +96,71 @@ const SAY_MS = 250;
 /** The pixels for each unit of a picture sent as an image. */
 const STILL_RATIO = 2;
 
+/**
+ * Keeps the last picture on `surface` for the run's end: a 2D context keeps it, and WebGL is told to. WebGPU has
+ * no such setting and loses a picture with the turn that drew it, so each of its is copied before that turn ends.
+ * The copy has at most `MAX_CANVAS_PIXELS`, the canvas scaled down where the program made it larger: the page
+ * takes no larger picture.
+ */
+function keeping(surface: OffscreenCanvas) {
+  const { getContext } = surface;
+  const copy = new OffscreenCanvas(1, 1);
+  let copied = false;
+  const take = () => {
+    copied = false;
+    const { width, height } = surface;
+    const scale = Math.min(1, Math.sqrt(MAX_CANVAS_PIXELS / (width * height)));
+    copy.width = Math.max(1, Math.floor(width * scale));
+    copy.height = Math.max(1, Math.floor(height * scale));
+    copy.getContext("2d")?.drawImage(surface, 0, 0, copy.width, copy.height);
+    copied = true;
+  };
+  /** Whether WebGPU draws on it, and whether a picture of this turn is still to be copied. */
+  let gpu = false;
+  let due = false;
+  const takeDue = () => {
+    if (!due) return;
+    due = false;
+    try {
+      take();
+    } catch {
+      // No picture is to be had of it.
+    }
+  };
+  surface.getContext = ((kind: OffscreenRenderingContextId | "webgpu", settings?: object) => {
+    const keeps = kind === "webgl" || kind === "webgl2";
+    const its = keeps ? { ...settings, preserveDrawingBuffer: true } : settings;
+    const context = getContext.call(surface, kind as OffscreenRenderingContextId, its);
+    if (kind === "webgpu" && context && !gpu) {
+      gpu = true;
+      const drawn = context as unknown as { getCurrentTexture(): unknown };
+      const { getCurrentTexture } = drawn;
+      // A picture begins with its texture: what is on it when the program gives up the turn is copied.
+      drawn.getCurrentTexture = () => {
+        if (!due) queueMicrotask(takeDue);
+        due = true;
+        return getCurrentTexture.call(drawn);
+      };
+    }
+    return context;
+  }) as OffscreenCanvas["getContext"];
+  return {
+    /** The last picture; none of WebGPU where no copy of one was to be had. */
+    last(): ImageBitmap | undefined {
+      if (gpu) takeDue();
+      else take();
+      return copied ? copy.transferToImageBitmap() : undefined;
+    },
+  };
+}
+
 /** The canvas of one run: what `ctx.canvas` calls, what the page's events go to, and the run's end. */
 export function canvasOf(host: Host) {
   const { signal } = host;
   let made = false;
   let heard: ((events: readonly CanvasEvent[]) => void) | undefined;
   let done: () => Promise<void> = async () => {};
+  let end = () => {};
 
   const canvas = async (options: CanvasOptions): Promise<Canvas | undefined> => {
     signal.throwIfAborted();
@@ -133,6 +198,7 @@ export function canvasOf(host: Host) {
         ...(pointer ? { pointer } : {}),
       });
     const surface = ask ? await host.take() : new OffscreenCanvas(1, 1);
+    const kept = ask && keeping(surface);
     let context: OffscreenCanvasRenderingContext2D | null = null;
     /** Gives the canvas the pixels it is to have, with the picture on it. */
     const resize = () => {
@@ -140,12 +206,12 @@ export function canvasOf(host: Host) {
         Math.max(1, Math.round(side * view.ratio)),
       );
       if (surface.width === wide && surface.height === high) return;
-      const kept = context && new OffscreenCanvas(surface.width, surface.height);
-      kept?.getContext("2d")?.drawImage(surface, 0, 0);
+      const before = context && new OffscreenCanvas(surface.width, surface.height);
+      before?.getContext("2d")?.drawImage(surface, 0, 0);
       surface.width = wide as number;
       surface.height = high as number;
       context?.setTransform(surface.width / width, 0, 0, surface.height / height, 0, 0);
-      if (kept) context?.drawImage(kept, 0, 0, width, height);
+      if (before) context?.drawImage(before, 0, 0, width, height);
     };
     resize();
 
@@ -227,14 +293,17 @@ export function canvasOf(host: Host) {
     done = async () => {
       if (broken) throw broken.error;
       if (!ask) return still();
-      if (over) return;
       if (timer !== undefined) tell();
+    };
+    end = () => {
       over = true;
-      // The answer goes out once the last picture is on its way. A page that is not seen paints none.
-      await new Promise<void>((resolve) => {
-        paint(resolve);
-        setTimeout(resolve, 100);
-      });
+      clearTimeout(timer);
+      try {
+        const last = kept?.last();
+        if (last) host.keep(last);
+      } catch {
+        // No picture is to be had of it: the page shows its words.
+      }
     };
 
     const frame = async (): Promise<number | null> => {
@@ -319,6 +388,9 @@ export function canvasOf(host: Host) {
   return {
     canvas,
     hear: (events: readonly CanvasEvent[]) => heard?.(events),
+    /** The program ended by itself: throws what a listener threw. */
     done: () => done(),
+    /** The run is over, however it ended: its last picture goes out before its answer. */
+    end: () => end(),
   };
 }

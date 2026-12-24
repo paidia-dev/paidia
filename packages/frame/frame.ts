@@ -32,7 +32,10 @@
  * - It passes a worker's request for a lazy file on to the page (docs/plan.md D189): only for a path
  *   that the worker's start named as lazy, once until the page answers, and never again once the
  *   file came.
+ * - It hands the last picture of a run's canvas (docs/plan.md D203) from the worker to the frame that shows
+ *   it, on a port of its own: one for each run, and none once the run is answered.
  */
+import { MAX_CANVAS_PIXELS } from "../protocol/canvas.ts";
 import { linesIn } from "../protocol/items.ts";
 import { isResponse } from "../protocol/jsonrpc.ts";
 import {
@@ -117,6 +120,16 @@ const moduleRequest = union([
 type ModuleRequest = Infer<typeof moduleRequest>;
 type CompileOptions = ModuleRequest["options"];
 
+/** The last picture of a run's canvas (D203), as the worker's bootstrap hands it over. */
+const lastPicture = object(
+  {
+    type: literal("picture"),
+    id: askId,
+    picture: instance((globalThis.ImageBitmap ?? class {}) as typeof ImageBitmap, "ImageBitmap"),
+  },
+  { strict: true },
+);
+
 /** The most requests of one worker the frame serves at once; more are answered `null`. */
 const MAX_ASKED = 64;
 
@@ -145,6 +158,8 @@ interface Left {
   idle: boolean;
   /** Whether it went past what it may send. */
   over: boolean;
+  /** Where its canvas's last picture goes, until it went (D203). */
+  last?: MessagePort | undefined;
 }
 
 /** A policy that lets the frame compile WebAssembly: `wasm` and `eval`, not `plain`. */
@@ -254,6 +269,20 @@ function interruptStopped(running: Running): void {
 }
 
 /**
+ * Hands the last picture of a run's canvas to the frame that shows it, if `said` is one (D203): one for each
+ * run, which has a canvas and is not answered, of no more pixels than a canvas may have.
+ */
+function keepPicture({ runs }: Running, said: unknown): void {
+  if (!is(lastPicture, said)) return;
+  const { id, picture } = said;
+  const left = runs.get(id);
+  if (left?.last && picture.width * picture.height <= MAX_CANVAS_PIXELS) {
+    left.last.postMessage(picture, [picture]);
+    left.last = undefined;
+  } else picture.close();
+}
+
+/**
  * Takes the items a worker sent off what their run may send, and returns what is left of it;
  * undefined for any other message. It reads the items' messages as the page does: a request's id in
  * `request`, and the list `items`. A run is over for the count once the worker answered it with what
@@ -268,6 +297,8 @@ function counted({ runs, stopped }: Running, text: string): Left | undefined {
     return undefined;
   }
   if (isResponse(said)) {
+    // It handed over no picture of its canvas, and one that comes later is none (D203).
+    runs.get(said.id as number)?.last?.postMessage(null);
     runs.delete(said.id as number);
     stopped.delete(said.id as number);
     return undefined;
@@ -579,7 +610,10 @@ export function serve(frame: Window): void {
       const left = typeof text === "string" ? counted(running, text) : undefined;
       const length = typeof text === "string" ? text.length : 0;
       if ((left === undefined || left.idle) && floods(id, running, length)) return;
-      if (typeof text !== "string") return;
+      if (typeof text !== "string") {
+        keepPicture(running, text);
+        return;
+      }
       if (running.stopped.size > 0) interruptStopped(running);
       if (left === undefined) {
         // In order: what was gathered goes first.
@@ -676,10 +710,13 @@ export function serve(frame: Window): void {
       }
       case "canvas": {
         // For a run that goes on: one that is over has nobody to draw on it.
-        const { id, canvas } = data;
+        const { id, canvas, last } = data;
         const running = workers.get(data.worker);
-        if (running?.runs.has(id))
+        const left = running?.runs.get(id);
+        if (running && left && !left.last) {
+          left.last = last;
           running.control.postMessage({ type: "canvas", id, canvas }, [canvas]);
+        } else last.postMessage(null);
         break;
       }
       case "stop":
