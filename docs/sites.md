@@ -207,6 +207,7 @@ configure({ defaults: { editor: "basic", toolbar: "run copy", wrap: true, runTim
   `true` or `false` for a flag, a number, else its text. `editor`, `tabs`, `toolbar`, `inputs`, `readOnly`, `autorun`,
   `wrap`, `keymap`, `live`, `start`, `disable`, `preload`, `chrome`, `runTimeoutMs`, `followDelayMs`, `load`, `share` and
   `storage` have one. An unknown key, or a value it does not take, is a `TypeError` that lists what there is.
+  [playgrounds.md](playgrounds.md#what-can-be-turned-off) has a table of what each turns off or on.
 - **Order:** the playground's own attribute, then the site's default, then the built-in value. `wrap="false"` turns a
   flag off for one playground (`inputs="false"` the fields), and so does `element.wrap = false`. A block of
   `upgrade()` says it with `data-pg-wrap="false"`.

@@ -596,6 +596,98 @@ languages, or in several versions.
 In Markdown, a word of the fence does it ([fences.md](fences.md#tabs)); each wrapper has the component
 `PlaygroundTabs` ([frameworks.md](frameworks.md#the-wrappers)).
 
+## What can be turned off
+
+A page downloads the code of what it uses. These are the words that take something away, or add it, for one
+playground and for every playground of the site
+([sites.md](sites.md#defaults-for-every-playground); a build's `defaults` take the same). A playground's own
+attribute wins over the site's word: `wrap="false"`, `inputs="false"`, `toolbar="default"`. Several words of `disable`
+stand in one attribute, separated by spaces.
+
+<!-- switches:begin -->
+| What | By itself | One playground | Every playground | Its modules |
+|---|---|---|---|---|
+| Everything but the editor: toolbar, tabs and outputs | yes | `chrome="none"` | `chrome: "none"` | – |
+| Every button; the bar with the language's name stays | yes | `toolbar="none"` | `toolbar: "none"` | – |
+| One button of the stock toolbar, here Reset | yes | `toolbar="default -reset"` | `toolbar: "default -reset"` | – |
+| The outputs and their tabs | yes | `tabs="none"` | `tabs: "none"` | – |
+| The editor: the code stays as text, read-only | yes | `editor="none"` | `editor: "none"` | `editor-basic` |
+| CodeMirror: the browser's own text field instead | yes | `editor="plain"` | `editor: "plain"` | `editor-basic` |
+| The language server's help | yes | `editor="basic"` | `editor: "basic"` | `lsp`, `lsp-editor`, `editor-lsp`, the package's language server |
+| Typing in the code | yes | `readonly` | `readOnly: true` | – |
+| The code's colours, with every `editor` | yes | `disable="syntax-highlighting"` | `disable: "syntax-highlighting"` | `highlighter` |
+| The line numbers | yes | `disable="line-numbers"` | `disable: "line-numbers"` | – |
+| The ground of the cursor's line | yes | `disable="active-line"` | `disable: "active-line"` | – |
+| The bracket or quote that closes the one typed | yes | `disable="closing-brackets"` | `disable: "closing-brackets"` | – |
+| The search in the code; without it Ctrl/⌘+F is the browser's | yes | `disable="search"` | `disable: "search"` | `editor-search` once used |
+| The problems: underlines, texts, F8 and the list | yes | `disable="problems"` | `disable: "problems"` | `editor-problems` once used, `code-link` once used |
+| Completion | yes | `disable="completion"` | `disable: "completion"` | – |
+| The type or text under the pointer | yes | `disable="hover"` | `disable: "hover"` | – |
+| The signature of the call being typed | yes | `disable="signature-help"` | `disable: "signature-help"` | – |
+| Types and names written between the code | yes | `disable="inlay-hints"` | `disable: "inlay-hints"` | – |
+| The server's colours over the grammar's | yes | `disable="semantic-tokens"` | `disable: "semantic-tokens"` | – |
+| The other places of the name at the cursor | yes | `disable="highlight"` | `disable: "highlight"` | `editor-capable` |
+| Folding | yes | `disable="folding"` | `disable: "folding"` | `editor-capable` |
+| Going to a definition | yes | `disable="definition"` | `disable: "definition"` | `editor-pointer` once used, `editor-library` once used |
+| The list of references | yes | `disable="references"` | `disable: "references"` | `editor-refactor` once used |
+| Rename | yes | `disable="rename"` | `disable: "rename"` | `editor-refactor` once used |
+| Fixes and other actions | yes | `disable="code-actions"` | `disable: "code-actions"` | `editor-refactor` once used |
+| Format | yes | `disable="format"` | `disable: "format"` | – |
+| The playground's own scripts before the reader clicks it | yes | `load="click"` | `load: "click"` | `playground` |
+| One more button, here Copy | no | `toolbar="default copy"` | `toolbar: "default copy"` | `control-copy` |
+| Fields for standard input, arguments and options | no | `inputs` | `inputs: true` | `input`, `input-fields` |
+| Long lines broken, not scrolled | no | `wrap` | `wrap: true` | – |
+| Vim's keys | no | `keymap="vim"` | `keymap: "vim"` | `editor-vim` |
+| A run after each pause in typing, once the reader pressed Run | no | `live="run"` | `live: "run"` | – |
+| A run without a press | no | `autorun` | `autorun: true` | `autorun`, the engine |
+| The language started before Run, here on focus | no | `start="focus"` | `start: "focus"` | the engine |
+| The language downloaded behind the page | no | `preload="files"` | `preload: "files"` | `preload`, `ahead`, the engine |
+| The reader's edits kept in this browser | no | `storage="local"` | `storage: "local"` (not in a build) | `stored`, `storage-codec` |
+| A link that carries the code | no | `share` | `share: true` (not in a build) | `share`, `storage-codec` |
+<!-- switches:end -->
+
+[sizes.md](sizes.md#modules) says how many bytes each module is, and [modules.md](modules.md) what is in it. The
+other words of `disable` save nothing to download: the parts of the editor come together. Code that the build has
+not coloured loads `highlighter` with every `editor`, unless the colours are off. Hidden code, tests, hints,
+notes, files and marks are there only where you write them. The look goes with `unstyled` on one element, or with
+`setDefaultStyles(false)` ([styling.md](styling.md#starting-from-nothing)).
+
+### Only a Run button
+
+The code as text, coloured by the page, with Run and the outputs. No editor is downloaded:
+
+```html
+<paidia-playground language="my-language" editor="none" toolbar="run">
+  <pre><code>print(6 * 7)</code></pre>
+</paidia-playground>
+```
+
+### Only an editor
+
+No bar, no buttons and no outputs. `chrome="none" editor="basic"` is without the language server too:
+
+```html
+<paidia-playground language="my-language" chrome="none">
+  <pre><code>print(6 * 7)</code></pre>
+</paidia-playground>
+```
+
+### Only an output
+
+The program is in the page and not shown; the output has a Run button of its own (`controls`):
+
+```html
+<div hidden>
+  <paidia-playground id="answer" language="my-language" editor="none" chrome="none" load="eager">
+    print(6 * 7)
+  </paidia-playground>
+</div>
+<paidia-output for="answer" controls></paidia-output>
+```
+
+A result that was computed before needs no program: give a `<paidia-output>` its items
+([model.md](model.md#a-page-with-its-own-interface)).
+
 ## Languages of the page
 
 Every word of the controls and messages is a key of a catalogue; English

@@ -5,6 +5,7 @@
  * types; the table of modules (`docs/modules.md`, from `modules.ts`, D108); the
  * index of the decisions (`docs/plan.md`, from `docs/decisions/`, D144); the
  * tables of methods and members of a run in `docs/protocol.md` (from the protocol's `METHOD`, D133);
+ * the table of what a playground can go without in `docs/playgrounds.md` (`switches.ts`, D228);
  * the reference of the `paidia` command (`docs/cli.md`, from its rows, D142); and, in each framework
  * package, the files that the wrappers share (`shared/`, D219).
  * The files are checked in; `gen.test.ts` holds each equal to what is printed
@@ -21,6 +22,7 @@ import { decisionsIndex } from "./decisions.ts";
 import { htmlCustomData, webTypes } from "./editor-data.ts";
 import { modulesMarkdown } from "./modules.ts";
 import { protocolMarkdown } from "./protocol.ts";
+import { playgroundsMarkdown } from "./switches.ts";
 import { preactJsx, reactJsx, solidJsx, svelteTypes, vueTypes } from "./types.ts";
 import { angularComponents } from "./angular.ts";
 import { solidComponents } from "./solid.ts";
@@ -54,6 +56,7 @@ export function generatedFiles(): [string, string][] {
     ["docs/elements.md", markdown()],
     ["docs/modules.md", modulesMarkdown()],
     ["docs/plan.md", decisionsIndex()],
+    ["docs/playgrounds.md", playgroundsMarkdown()],
     ["docs/protocol.md", protocolMarkdown()],
     ["packages/element/custom-elements.json", `${JSON.stringify(manifest(), null, 2)}\n`],
     ["packages/element/html-custom-data.json", htmlCustomData()],

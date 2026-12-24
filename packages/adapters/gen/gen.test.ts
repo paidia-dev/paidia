@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { ATTRIBUTES, type AttributeRow } from "../../data/attributes.ts";
+import { ATTRIBUTES, type AttributeRow, readAttribute } from "../../data/attributes.ts";
 import { readHeading } from "./decisions.ts";
 import { attributeType, liveSentence } from "../../element/api.ts";
 import { elements, newImports, tsType } from "./model.ts";
 import { FRAMEWORKS, type Framework, surface } from "./baseline.ts";
 import { generatedFiles } from "./index.ts";
+import { SWITCHES } from "./switches.ts";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 
@@ -15,6 +16,14 @@ describe("files printed from the elements' API (docs/plan.md D87)", () => {
     test(`${file} is what the generators print`, () => {
       expect(readFileSync(join(root, file), "utf8")).toBe(text);
     });
+
+  test("the words of the table of what a playground can go without are ones their rows take (D228)", () => {
+    for (const [name, rows] of Object.entries(SWITCHES))
+      for (const { value } of rows)
+        expect(readAttribute(ATTRIBUTES[name as keyof typeof SWITCHES], value), name).toEqual({
+          value: expect.anything(),
+        });
+  });
 
   test("every attribute and property is a prop of its wrapper", () => {
     for (const e of elements()) {

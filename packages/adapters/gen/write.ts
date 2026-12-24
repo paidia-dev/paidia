@@ -1,7 +1,7 @@
 /**
  * Writes (`--write`) or checks every file that `generatedFiles()` prints: those of the
- * elements' API (docs/plan.md D87), `docs/modules.md`, `docs/plan.md` and the tables of methods
- * and members of a run in `docs/protocol.md`:
+ * elements' API (docs/plan.md D87), `docs/modules.md`, `docs/plan.md` and the tables in
+ * `docs/protocol.md` and `docs/playgrounds.md`:
  *
  *   node packages/adapters/gen/write.ts --write
  */
