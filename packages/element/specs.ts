@@ -336,6 +336,7 @@ export const paidiaPlayground: ShellSpec = {
   form: { value: codeOf },
   seen: noteParsed,
   keepsPress: "command",
+  named: "label",
   load: () => import("./playground.ts").then((m) => m.create),
   // A cell's document holds the cells it builds on (D92).
   needs: named("depends-on"),

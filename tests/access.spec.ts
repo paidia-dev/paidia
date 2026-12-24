@@ -9,7 +9,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { requestsOf } from "./rows.ts";
-import { FULL, openPage } from "./sites.ts";
+import { FULL, openPage, servePage } from "./sites.ts";
 
 test("Escape, then Tab, leaves the editor, and the editor says so", {
   tag: "@cross-browser",
@@ -388,4 +388,43 @@ test("with Vim's keys, the editor describes neither Ctrl+I nor Ctrl+F, which are
   await keys.evaluate((el) => el.setAttribute("keymap", "vim"));
   await expect(content).not.toHaveAccessibleDescription(/\+[IF] /);
   await expect(content).toHaveAccessibleDescription(/F8 goes /);
+});
+
+test("a playground with a label is a group of its name, unless the page gave it a role", async ({
+  page,
+}) => {
+  const playground = (attributes: string) =>
+    `<paidia-playground language="echo" base="/" ${attributes}><pre><code>x</code></pre></paidia-playground>`;
+  await servePage(
+    page,
+    `${FULL}/groups.html`,
+    `<!doctype html><html lang="en"><head><title>groups</title><script type="module" src="/element/define.js"></script></head><body><main>${[
+      playground('label="First"'),
+      playground('label="Second"'),
+      playground(""),
+      playground('label="Mine" role="region"'),
+    ].join("")}</main></body></html>`,
+  );
+  await openPage(page, `${FULL}/groups.html`);
+  const session = await page.context().newCDPSession(page);
+  // The browser's own tree: what internals say is in no attribute.
+  const roles = async () => {
+    const { nodes } = await session.send("Accessibility.getFullAXTree");
+    const main = nodes.find((node) => node.role?.value === "main");
+    const hosts = nodes.filter((node) => main?.childIds?.includes(node.nodeId));
+    return hosts.map((node) => [node.role?.value, node.name?.value]);
+  };
+  await expect
+    .poll(async () => (await roles()).filter(([role]) => role === "group" || role === "region"))
+    .toEqual([
+      ["group", "First"],
+      ["group", "Second"],
+      ["region", "Mine"],
+    ]);
+  // The label is live.
+  await page
+    .locator("paidia-playground")
+    .first()
+    .evaluate((el) => el.setAttribute("label", "Third"));
+  await expect.poll(async () => (await roles())[0]).toEqual(["group", "Third"]);
 });

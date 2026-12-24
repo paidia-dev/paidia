@@ -346,7 +346,8 @@ export const API: ElementApi[] = [
           "`vim` for Vim's key bindings; otherwise the default. At the start, what the reader chose with the control `keymap` before stands over it; after that the later of the two holds (D191).",
         start:
           "`edit` or `focus` starts the language and its server on the reader's first edit or focus, without waiting for Run.",
-        label: "The accessible name of the editor.",
+        label:
+          "The accessible name of the editor. The element is then also a group of this name for a screen reader, unless the page gave it a `role` of its own.",
         argv: "The command line a run sends an output that takes `argv`, and the text of the arguments field while the reader has typed nothing there, when `inputs` shows it: words split at spaces, `'…'` and `\"…\"` for words with spaces. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91). Live: the next run sends it.",
         inputs:
           "Shows the fields an output asks the reader for up front (docs/plan.md D91): below the code, standard input, arguments and a group of choices for each option. Present and empty, every field the selected output declares; a list of `stdin`, `argv` and `options`, only those. Live: what the reader typed stays. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, below the code, and their place is not kept before; `<paidia-output>` has none.",

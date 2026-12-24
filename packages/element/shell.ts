@@ -212,6 +212,8 @@ export interface ShellSpec {
   >;
   /** Elements whose implementation this one's needs, loaded with it whatever their `load`. */
   needs?: (host: HTMLElement) => readonly Element[];
+  /** The attribute that names it for a screen reader (`#name`): with it the element is a group. */
+  named?: string;
   /** Whether the site wants it ready ahead of the reader (D175), asked once the page has loaded. */
   ahead?: (host: HTMLElement) => boolean;
 }
@@ -507,9 +509,22 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       // The kernel must see a press that is kept as it is dispatched (D153).
       if (spec.keepsPress) hearReader();
       if (!this.#impl) spec.seen?.(this);
+      this.#nameGroup();
       this.#formValue();
       if (this.#impl) this.#impl.connected();
       else if (!this.#loading) this.#wait();
+    }
+
+    /**
+     * With its `named` attribute the element is a group of that name, by its internals: a `role` or an
+     * `aria-label` that the page wrote on it wins. Without one it is no group: an empty name helps nobody.
+     */
+    #nameGroup(): void {
+      const internals = this.#internals;
+      if (!spec.named || !internals) return;
+      const name = this.getAttribute(spec.named) || null;
+      internals.role = name === null ? null : "group";
+      internals.ariaLabel = name;
     }
 
     /** Before the implementation is there, the form has the page's text under the element's `name`. */
@@ -551,6 +566,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
 
     attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
       if (name === "name") this.#formValue();
+      if (name === spec.named) this.#nameGroup();
       if ((name === "load" || name === "preload") && this.#stopWaiting) this.#wait();
       else if (this.#loading) for (const element of spec.needs?.(this) ?? []) wake(element);
       this.#held.attributeChanged(name, value);
