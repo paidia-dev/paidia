@@ -58,13 +58,7 @@ function checked(props: ItemsViewProps): { items: Item[]; snapshot?: OutputSnaps
     return snapshot ? { items: applyItems([], snapshot.items), snapshot } : { items: [] };
   }
   const plain = Array.isArray(props.items) ? props.items : [];
-  // `svg` is what `playground-items` once added to a graph item; the item is the rest.
-  const cleaned = plain.map((v) => {
-    if (v === null || typeof v !== "object") return v;
-    const { svg: _svg, ...rest } = v as Record<string, unknown>;
-    return rest;
-  });
-  return { items: applyItems([], validateItems(cleaned).items) };
+  return { items: applyItems([], validateItems(plain).items) };
 }
 
 export function mountItems(
