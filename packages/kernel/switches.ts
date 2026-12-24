@@ -32,6 +32,7 @@ import type {
   Switch,
 } from "../sandbox/switch.ts";
 import { sandboxSettings } from "./config.ts";
+import { notLoaded } from "./not-loaded.ts";
 
 /** Any list of switches: the kernel's, or a test's. */
 type AnySwitches = readonly Switch<unknown>[];
@@ -63,6 +64,9 @@ function load(s: Switch<unknown>, host: HookHosts[Hook], values: SwitchValues): 
   if (known) return known;
   const made = s
     .load()
+    .catch((cause: unknown) => {
+      throw notLoaded(`the sandbox switch "${rules.id}"`, cause);
+    })
     .then((side) => side.page(value, host))
     .then((answer) => {
       const hooks = own(answer);
@@ -73,9 +77,10 @@ function load(s: Switch<unknown>, host: HookHosts[Hook], values: SwitchValues): 
     })
     .catch((cause: unknown) => {
       answers.delete(key);
+      if (cause instanceof PlaygroundError) throw cause;
       throw new PlaygroundError(
         "package-invalid",
-        `the sandbox switch "${rules.id}" did not load, so no engine starts: ${cause instanceof Error ? cause.message : String(cause)}`,
+        `the sandbox switch "${rules.id}" does not work, so no engine starts: ${cause instanceof Error ? cause.message : String(cause)}`,
         {},
         { cause },
       );

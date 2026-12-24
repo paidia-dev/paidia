@@ -79,6 +79,7 @@ export const english: Readonly<Messages> = Object.freeze({
   exampleN: "Example {n}",
 
   packageNotLoaded: "The package did not load.",
+  networkFailed: "The download failed. Check your connection and try again.",
   downloading: "Downloading {name}…",
   downloadingUnnamed: "Downloading the language…",
   downloadingPercent: "Downloading {name}… {percent}",
@@ -104,6 +105,8 @@ export const english: Readonly<Messages> = Object.freeze({
   remoteCheckCancel: "Not now",
   remoteQueued: "Waiting for room on {host}: place {place}…",
   remoteMaintenance: "{host} is down for maintenance. Try again in {seconds} s.",
+  remoteFailed: "The site's server cannot be used now. Try again later.",
+  remoteAgain: "{host} is not available right now. Trying again in about {seconds} s…",
 
   running: "Running",
   progress: "{what}…",

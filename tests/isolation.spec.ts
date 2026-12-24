@@ -206,9 +206,11 @@ for (const [host, form] of [
   ["a host", "inline"],
   ["Netlify", "escape"],
 ] as const)
-  test(`foreign code does not run on a page isolated whole, and the message says why: ${form}.html on ${host}`, {
+  test(`foreign code does not run on a page isolated whole, and the console says why: ${form}.html on ${host}`, {
     tag: "@cross-browser",
   }, async ({ page }) => {
+    const said: string[] = [];
+    page.on("console", (m) => m.type() === "error" && said.push(m.text()));
     const { url } = host === "Netlify" ? netlify : whole;
     const at = `${url}/${form}.html`;
     await openPage(page, at);
@@ -219,7 +221,8 @@ for (const [host, form] of [
     // An inline frame inherits the page's isolation: Firefox and WebKit would give the frame's
     // workers shared memory, in what may be the page's process.
     expect(await escapeRows(page, "#x")).toEqual([]);
-    await expect(page.locator("#x .pg-output")).toContainText("cross-origin isolated");
+    await expect(page.locator("#x .pg-output")).toContainText("Could not run.");
+    expect(said.filter((text) => text.includes("cross-origin isolated"))).toHaveLength(1);
     await expect(page.locator("iframe")).toHaveCount(0);
   });
 

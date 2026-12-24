@@ -20,6 +20,26 @@ export function formatSeconds(ms: number, t: Translator = pageLanguage()): strin
   return t.duration(ms);
 }
 
+/** The codes whose message is the package's or the author's own words, which no catalogue has. */
+const OWN_WORDS: readonly (string | undefined)[] = [
+  undefined,
+  "worker-failed",
+  "dependency-cycle",
+  "dependency-language",
+  "dependency-missing",
+];
+
+/**
+ * What the reader can do about an error, where they can do something. Of the others the console has the
+ * text, which is the developer's (D226).
+ */
+function helpFor(code: string | undefined, t: Translator): string | undefined {
+  if (code === "no-variant") return t("noVariant");
+  if (code === "network") return t("networkFailed");
+  if (code === "remote-refused" || code === "remote-failed") return t("remoteFailed");
+  return undefined;
+}
+
 /**
  * The words for what the playground is doing or why it cannot: why the package
  * did not load, the download (the engine's, or a language server's that comes later), starting the
@@ -31,12 +51,14 @@ export function playgroundStatus(pg: PlaygroundModel, t: Translator = pageLangua
   const state = pg.state;
   // Before the package names its language, whole sentences of their own (D103).
   const name = pg.language?.name;
-  if (state.package === "failed") return state.error?.message ?? t("packageNotLoaded");
+  if (state.package === "failed") return helpFor(state.error?.code, t) ?? t("packageNotLoaded");
   const remote = state.remote;
   if (remote?.status === "queued")
     return t("remoteQueued", { host: remote.host, place: t.number(remote.queued ?? 1) });
   // Not when all it refused is a server that another playground of the engine wants.
   const failed = state.engine === "failed" || state.server === "failed";
+  if (failed && remote?.status === "refused" && remote.again !== undefined)
+    return t("remoteAgain", { host: remote.host, seconds: t.number(remote.again) });
   if (failed && remote?.status === "refused" && remote.retrySeconds !== undefined)
     return t("remoteMaintenance", { host: remote.host, seconds: t.number(remote.retrySeconds) });
   // The engine's files, those of a language server that joins it (D178), or a lazy one (D189).
@@ -58,11 +80,10 @@ export function playgroundStatus(pg: PlaygroundModel, t: Translator = pageLangua
     case "restarting":
       return name ? t("restarting", { name }) : t("restartingUnnamed");
     case "failed":
-      if (state.error?.code === "no-variant") return t("noVariant");
-      return state.error?.message ?? t("engineFailed");
+      return helpFor(state.error?.code, t) ?? t("engineFailed");
   }
   if (state.engine === "ready" && state.server === "starting") return t("serverStarting");
-  if (state.server === "failed") return state.error?.message ?? t("serverFailed");
+  if (state.server === "failed") return helpFor(state.error?.code, t) ?? t("serverFailed");
   return state.stuck ? t("checkingStopped") : "";
 }
 
@@ -81,7 +102,10 @@ export function runningStatus(
     : t("progress", { what });
 }
 
-/** An output's failure as words for the reader. */
+/**
+ * An output's failure as words for the reader: a sentence of the catalogue, and with it the message of an error
+ * that the package or the page's author words.
+ */
 export function failureText(
   snapshot: {
     status: string;
@@ -89,8 +113,8 @@ export function failureText(
   },
   t: Translator = pageLanguage(),
 ): string | undefined {
-  // No variant of the package runs in this browser (D160): the reader's words, not the developer's.
-  if (snapshot.error?.code === "no-variant") return t("noVariant");
+  const help = helpFor(snapshot.error?.code, t);
+  if (help) return help;
   if (snapshot.error?.code === "output-too-long") return t("outputTooLong");
   if (snapshot.error?.code === "engine-restarted") return t("engineRestarted");
   if (snapshot.status === "timeout") {
@@ -103,7 +127,7 @@ export function failureText(
     return t("timedOut");
   }
   if (snapshot.status === "failed")
-    return snapshot.error?.message
+    return snapshot.error?.message && OWN_WORDS.includes(snapshot.error.code)
       ? t("couldNotRunWhy", { message: snapshot.error.message })
       : t("couldNotRun");
   if (snapshot.status === "cancelled") return t("stopped");

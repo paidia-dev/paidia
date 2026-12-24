@@ -138,6 +138,8 @@ export interface Messages {
   // ---- The status line
   /** The language package could not be fetched or is not valid. */
   packageNotLoaded: string;
+  /** A download failed: the language, its code or one of its files could not be fetched, most often because the reader is offline. Said beside Run and in the output. The reader can press Run again. */
+  networkFailed: string;
   /** The language downloads: {name} is the language. */
   downloading: string;
   /** The language downloads, before its name is known. */
@@ -184,6 +186,10 @@ export interface Messages {
   remoteQueued: string;
   /** The server is being maintained: {host} is its address, {seconds} the seconds to wait. */
   remoteMaintenance: string;
+  /** The site's server, which runs the code or checks it, was not reached, refused or went away, for a reason the reader can do nothing about. */
+  remoteFailed: string;
+  /** The server went away for now, as while it is updated, and the page asks it again by itself: {host} is its address, {seconds} about how many seconds after this is first said. The number does not count down. */
+  remoteAgain: string;
 
   // ---- Runs
   /** The step a run is in when it has not named one. */

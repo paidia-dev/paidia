@@ -40,6 +40,7 @@ import {
 import { type Ahead, type EngineCode, EngineHandle } from "./engine/handle.ts";
 import { ENGINE_CODE } from "./engine/load.ts";
 import { frameSource } from "./frames.ts";
+import { notLoaded } from "./not-loaded.ts";
 import { type Allowed, allowedBy, type Isolation } from "./engine/requirements.ts";
 import {
   autorunGate as gate,
@@ -452,7 +453,9 @@ export class Registry {
                       "remote-unavailable",
                       `the build of ${manifest.name} is unknown, so no remote can be asked for it: this page has no crypto.subtle (use https) and index.json pins no hash`,
                     );
-                  const { remoteLauncher } = await REMOTE_LAUNCH.load();
+                  const { remoteLauncher } = await REMOTE_LAUNCH.load().catch((cause: unknown) => {
+                    throw notLoaded("the code that calls a remote", cause);
+                  });
                   return remoteLauncher(remote, {
                     package: { id: manifest.id, build: entry.build },
                     startMs: (worker) =>

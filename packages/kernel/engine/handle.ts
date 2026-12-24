@@ -37,6 +37,7 @@ import {
 } from "../../protocol/index.ts";
 import { freezeSandbox } from "../config.ts";
 import type { Arriving, Asking, Engine, EngineState } from "../engine.ts";
+import { notLoaded } from "../not-loaded.ts";
 import type { CanvasOver } from "../router.ts";
 import type { GivenCanvas } from "../../sandbox/switch.ts";
 import type { Ahead, Prepared } from "./ahead.ts";
@@ -373,7 +374,7 @@ export class EngineHandle {
     freezeSandbox();
     const making = ENGINE_CODE.load().then(
       (code) => this.#take(code),
-      (cause: unknown) => this.#fail("the engine's code did not load", cause),
+      (cause: unknown) => this.#fail(notLoaded("the engine's code", cause)),
     );
     this.#making = making;
     return making;
@@ -408,19 +409,16 @@ export class EngineHandle {
       for (const off of moved) off();
       waiting?.close();
       early?.drop();
-      return this.#fail("the engine could not be made", cause);
+      const why = cause instanceof Error ? cause.message : String(cause);
+      return this.#fail(
+        new PlaygroundError("network", `the engine could not be made: ${why}`, {}, { cause }),
+      );
     }
   }
 
   /** The start failed: the state says why, and the next start loads the chunk again. */
-  #fail(what: string, cause: unknown): never {
+  #fail(error: PlaygroundError): never {
     this.#making = undefined;
-    const error = new PlaygroundError(
-      "network",
-      `${what}: ${cause instanceof Error ? cause.message : String(cause)}`,
-      {},
-      { cause },
-    );
     this.#failure = error;
     this.#set({ kind: "failed", reason: error.message });
     throw error;

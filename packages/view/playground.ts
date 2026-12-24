@@ -576,15 +576,14 @@ export function mountPlayground(
       options.toolbar === undefined && toolbarSlot.assignedNodes().length === 0 && !agrees,
     );
     const f = pg.state.fallback;
-    const fallback =
-      f?.kind === "missing"
-        ? tr("missingFeatures", { features: tr.list(f.probes) })
-        : f?.kind === "refused"
-          ? f.error.message
-          : undefined;
-    if (fallback) {
+    if (f) {
       setText(note, tr("jsFallback"));
-      set(note, "title", fallback);
+      // Why a variant did not start is the developer's to read: the console has it (D226).
+      set(
+        note,
+        "title",
+        f.kind === "missing" ? tr("missingFeatures", { features: tr.list(f.probes) }) : null,
+      );
       if (!note.parentNode) toolbar.append(note);
     } else note.remove();
   }

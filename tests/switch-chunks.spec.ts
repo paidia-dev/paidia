@@ -87,7 +87,9 @@ for (const { id, url, at, output } of [
     await run(page.locator(at), output);
     expect(asked).toEqual([id]);
 
-    // The same page, its chunk refused.
+    // The same page, its chunk refused. The console says why, the page that the engine did not start.
+    const said: string[] = [];
+    page.on("console", (m) => said.push(m.text()));
     const frames: string[] = [];
     page.on("request", (request) => {
       if (/\/frame\//.test(request.url())) frames.push(request.url());
@@ -97,7 +99,8 @@ for (const { id, url, at, output } of [
     await page.locator(`${at} .pg-run`).click();
     const indicator = page.locator(`${at} .pg-indicator`);
     await expect(indicator).toHaveAttribute("data-state", "failed", { timeout: 15000 });
-    await expect(indicator).toHaveAttribute("title", new RegExp(`"${id}" did not load`));
+    await expect(indicator).toHaveAttribute("title", /^The download failed\./);
+    expect(said.filter((text) => text.includes(`"${id}" did not load`))).toHaveLength(1);
     expect(frames).toEqual([]);
   });
 }

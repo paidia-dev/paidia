@@ -168,10 +168,10 @@ test("with the loader, a changed engine chunk fails each run with its reason", a
   await open(page, ["start"], true);
   // The engine's code (D141): the start that needed it says why, and nothing of it ran. The next
   // press asks again, and the loader, which keeps what it refused, refuses it again.
-  await expect(page.locator("#p")).toContainText("the engine's code did not load");
+  await expect(page.locator("#p")).toContainText("The download failed.");
   await page.locator("#p .pg-run").click();
   await page.waitForTimeout(500);
-  await expect(page.locator("#p")).toContainText("the engine's code did not load");
+  await expect(page.locator("#p")).toContainText("The download failed.");
   expect(await ran(page)).toEqual([]);
 });
 

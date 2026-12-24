@@ -10,7 +10,8 @@
  */
 
 import type { OutputSnapshot } from "../../data/snapshot.ts";
-import type { PlaygroundError, Role } from "../../protocol/index.ts";
+import { logOnce } from "../../data/log-once.ts";
+import type { PlaygroundError, PlaygroundErrorCode, Role } from "../../protocol/index.ts";
 import { createStore, type Store, share } from "../store.ts";
 import { trackText } from "./document.ts";
 import { editorRung, readOnly } from "./editor-attach.ts";
@@ -140,7 +141,20 @@ export function refresh(me: Parts, follow = false): void {
   me.state.current = state;
   if (state === me.state.told) return;
   me.state.told = state;
+  logFailure(state);
   fire(me, "playground-state", state);
+}
+
+/** Codes that a playground says in full to the reader, or that are the reader's own doing or the next question. */
+const READERS: readonly PlaygroundErrorCode[] = ["no-variant", "remote-consent", "cancelled"];
+
+/** Why the package, the engine or the server failed is the developer's to read: the page says it in a sentence (D226). */
+function logFailure(state: PlaygroundState): void {
+  const failed =
+    state.package === "failed" || state.engine === "failed" || state.server === "failed";
+  if (failed && state.error && !READERS.includes(state.error.code)) logOnce(state.error);
+  // The reader's variant runs, slower or with less: why the one before it did not is told nowhere else.
+  if (state.fallback?.kind === "refused") logOnce(state.fallback.error);
 }
 
 /** Tells the listeners something besides the state changed. `follow`: see `publish()`. */

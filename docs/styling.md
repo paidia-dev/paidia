@@ -341,7 +341,9 @@ them.
   nothing. It has the attribute `disabled` only when the whole playground is disabled. Style it with
   `paidia-playground:state(running)::part(run)`.
 - **Reduced motion** slows the turn to four times its duration (6 s) instead of stopping it.
-- **Failures stay words.** A package, engine or language-server failure is a line (part `status`)
+- **Failures stay words,** in the reader's language, and say what the reader can do where there is something
+  ("Check your connection and try again."). What went wrong in the terms of files, addresses and headers
+  is in the console, for you. A package, engine or language-server failure is a line (part `status`)
   below the code, and only when no output shows it; a run's failure or timeout is the line in the
   output pane, and then nothing repeats it below the code. The indicator shows a cross with the same
   words in its tooltip. The same holds for a chain of cells that cannot be built (`depends-on`: a
@@ -867,6 +869,7 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `hintsLabel` | `Hints and solution` | Name of the place below the code of an exercise that holds the hints the reader opened, as a list, and the solution. |
 | `exampleN` | `Example {n}` | Name of an example without a title: {n} is its place in the list. |
 | `packageNotLoaded` | `The package did not load.` | The language package could not be fetched or is not valid. |
+| `networkFailed` | `The download failed. Check your connection and try again.` | A download failed: the language, its code or one of its files could not be fetched, most often because the reader is offline. Said beside Run and in the output. The reader can press Run again. |
 | `downloading` | `Downloading {name}…` | The language downloads: {name} is the language. |
 | `downloadingUnnamed` | `Downloading the language…` | The language downloads, before its name is known. |
 | `downloadingPercent` | `Downloading {name}… {percent}` | The same with progress: {percent} is a percentage ("42%"). |
@@ -890,6 +893,8 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `remoteCheckCancel` | `Not now` | Button that declines, for now, to send the code for checking. |
 | `remoteQueued` | `Waiting for room on {host}: place {place}…` | The server has no room yet: {host} is its address, {place} this run's place in the line, 1 for the next one in. |
 | `remoteMaintenance` | `{host} is down for maintenance. Try again in {seconds} s.` | The server is being maintained: {host} is its address, {seconds} the seconds to wait. |
+| `remoteFailed` | `The site's server cannot be used now. Try again later.` | The site's server, which runs the code or checks it, was not reached, refused or went away, for a reason the reader can do nothing about. |
+| `remoteAgain` | `{host} is not available right now. Trying again in about {seconds} s…` | The server went away for now, as while it is updated, and the page asks it again by itself: {host} is its address, {seconds} about how many seconds after this is first said. The number does not count down. |
 | `running` | `Running` | The step a run is in when it has not named one. |
 | `progress` | `{what}…` | A step in progress: {what} is its name. |
 | `progressTime` | `{what}… {time}` | A step in progress for a while: {what} is its name, {time} how long ("12 s"). |

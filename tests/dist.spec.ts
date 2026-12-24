@@ -114,6 +114,9 @@ test("a second copy on the page does not start, and the first runs on", {
   expect(await first.settled("run")).toMatchObject({ status: "ok" });
   expect(said).toEqual([
     expect.stringMatching(/^warning: paidia: another copy of the framework defined <paidia-/),
+    expect.stringMatching(
+      /^error: Paidia .+ runs on this page, and a second copy .+ does not start/,
+    ),
   ]);
 });
 

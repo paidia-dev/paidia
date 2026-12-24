@@ -82,7 +82,10 @@ export function downloadOf(
   t: Translator,
   label: string,
 ): Pick<ControlState, "detail" | "words"> {
-  if (!s.language?.download || !["idle", ...LOADING].includes(s.state.engine)) return {};
+  // A download that failed is still to come.
+  const { engine, error } = s.state;
+  const comes = engine === "failed" && error?.code === "network";
+  if (!s.language?.download || !(comes || ["idle", ...LOADING].includes(engine))) return {};
   const size = t.bytes(s.language.download);
   return {
     detail: t("downloadSize", { size }),

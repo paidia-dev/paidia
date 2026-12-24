@@ -553,6 +553,8 @@ test("the embed never opens a remote: not from an attribute, a script's data-*, 
 }) => {
   const opened: string[] = [];
   page.on("websocket", (ws) => opened.push(ws.url()));
+  const said: string[] = [];
+  page.on("console", (m) => said.push(m.text()));
   // Also a constructor call that fails before it opens anything.
   await page.addInitScript(() => {
     const Native = WebSocket;
@@ -589,10 +591,9 @@ test("the embed never opens a remote: not from an attribute, a script's data-*, 
   await expect(page.locator("paidia-playground")).toHaveCount(3);
   for (const id of ["url", "named"]) {
     await page.locator(`#${id} .pg-run`).click();
-    await expect(page.locator(`#${id} .pg-output`)).toContainText(
-      /is not one of this site's remotes/,
-    );
+    await expect(page.locator(`#${id} .pg-output`)).toContainText("Could not run.");
   }
+  expect(said.filter((text) => text.includes("is not one of this site's remotes"))).toHaveLength(2);
   // The upgraded block ignores `data-pg-remote`: it has none, and runs in the browser.
   const upgraded = page.locator("paidia-playground").nth(2);
   await upgraded.locator(".pg-run").click();

@@ -5,10 +5,12 @@ import { outputActivity, playgroundActivity, playgroundFailure } from "./status.
 
 const t = createTranslator("en");
 
+const error = { code: "worker-failed", message: "TypeError: x is not a function" };
+
 interface Fake {
   state?: Record<string, unknown>;
   status?: string;
-  error?: { message: string };
+  error?: { code?: string; message: string };
   since?: number;
   usesError?: { code: string; message: string };
 }
@@ -72,6 +74,12 @@ describe("the toolbar's activity", () => {
     }
     // A server that only another playground of the engine uses is no problem of this one.
     expect(playgroundActivity(refused({ server: "none" }), 0, t).kind).toBe("none");
+    // The page asks once more by itself: that is what it says, not when the reader may (D226).
+    const again = refused({ server: "failed" });
+    Object.assign(again.state.remote ?? {}, { again: 40 });
+    expect(playgroundFailure(again, t)).toBe(
+      "run.example.org is not available right now. Trying again in about 40 s…",
+    );
   });
 
   test("a download of a known size has a fraction and a percentage in its words", () => {
@@ -132,11 +140,24 @@ describe("the toolbar's activity", () => {
   });
 
   test("a failed package, engine or server is a failure in words", () => {
-    for (const state of [{ package: "failed" }, { engine: "failed" }, { server: "failed" }]) {
-      const pg = fake({ state: { ...state, error: { message: "Boom" } } });
-      expect(playgroundActivity(pg, 0, t)).toEqual({ kind: "failed", text: "Boom" });
-      expect(playgroundFailure(pg, t)).toBe("Boom");
-    }
+    const states = [
+      [{ package: "failed" }, "The package did not load."],
+      [{ engine: "failed" }, "The engine could not start."],
+      [{ server: "failed" }, "The language server failed."],
+    ] as const;
+    // What the reader can do something about has a sentence of its own; no text of an error shows (D226).
+    const own = [
+      [error.code, undefined],
+      ["integrity", undefined],
+      ["network", "The download failed. Check your connection and try again."],
+      ["remote-refused", "The site's server cannot be used now. Try again later."],
+    ] as const;
+    for (const [state, general] of states)
+      for (const [code, help] of own) {
+        const pg = fake({ state: { ...state, error: { ...error, code } } });
+        expect(playgroundActivity(pg, 0, t)).toEqual({ kind: "failed", text: help ?? general });
+        expect(playgroundFailure(pg, t)).toBe(help ?? general);
+      }
     expect(playgroundFailure(fake(), t)).toBeUndefined();
   });
 
@@ -166,9 +187,15 @@ describe("the toolbar's activity", () => {
     expect(
       outputActivity(fake({ status: "failed", error: { message: "Bad" } }), "run", 0, t).text,
     ).toBe("Could not run: Bad");
+    // The package's words show; an error of the page's code, or of a file, is the developer's.
+    const failed = (code: string) =>
+      outputActivity(fake({ status: "failed", error: { ...error, code } }), "run", 0, t).text;
+    expect(failed("worker-failed")).toBe(`Could not run: ${error.message}`);
+    expect(failed("integrity")).toBe("Could not run.");
+    expect(failed("network")).toBe("The download failed. Check your connection and try again.");
     // Another run's end restarted the engine: the reader's words, not the error's (D180).
-    const error = { code: "engine-restarted", message: "the engine was restarted" };
-    expect(outputActivity(fake({ status: "failed", error }), "run", 0, t).text).toBe(
+    const restarted = { code: "engine-restarted", message: "the engine was restarted" };
+    expect(outputActivity(fake({ status: "failed", error: restarted }), "run", 0, t).text).toBe(
       "The engine was restarted. Run it again.",
     );
     expect(outputActivity(fake({ status: "ok" }), "run", 0, t).kind).toBe("none");

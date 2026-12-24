@@ -490,11 +490,16 @@ test("site: the site asked the reader itself, so the element says and asks nothi
 test("a URL as the remote attribute is the error remote-unknown, and nothing connects", {
   tag: "@cross-browser",
 }, async ({ page }) => {
+  const said: string[] = [];
+  page.on("console", (m) => said.push(m.text()));
   const sockets = await open(page);
   const b = page.locator("#b");
   await b.locator(".pg-run").click();
   await expect(b.locator(".pg-remote")).toHaveCount(0);
-  await expect(b.locator(".pg-output")).toContainText(/remote "wss:\/\/evil.example\/" is not one/);
+  await expect(b.locator(".pg-output")).toContainText("Could not run.");
+  expect(
+    said.filter((text) => /remote "wss:\/\/evil.example\/" is not one/.test(text)),
+  ).toHaveLength(1);
   expect(sockets).toEqual([]);
 });
 
@@ -519,6 +524,28 @@ test("a remote in maintenance is refused, and the playground runs in the browser
   await a.locator(".pg-remote-send").click();
   await expect(a.locator(".pg-output")).toHaveAttribute("data-status", "ok");
   expect(sockets).toHaveLength(1);
+});
+
+test("a remote that the page's policy refuses is given up at once, and the console names the source to add", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const said: string[] = [];
+  page.on("console", (m) => said.push(m.text()));
+  await page.route(`${NONE}/remote.html`, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      headers: { ...response.headers(), "content-security-policy": "connect-src 'self'" },
+    });
+  });
+  await open(page);
+  const a = page.locator("#a");
+  await a.locator(".pg-run").click();
+  await a.locator(".pg-remote-send").click();
+  // Its browser variant takes over: the start's limit on the remote is 30 s.
+  await expect(a.locator(".pg-output")).toHaveAttribute("data-status", "ok", { timeout: 10_000 });
+  const source = new URL(server.url).origin;
+  expect(said.filter((text) => text.includes(`add ${source} to its connect-src`))).toHaveLength(1);
 });
 
 test("a role on the remote: Run stays local, and the reader's own question connects the language server", {

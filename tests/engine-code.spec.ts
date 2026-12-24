@@ -12,7 +12,7 @@ import { FULL, servePage, openPage } from "./sites.ts";
 const isEngine = (path: string) => /\/start-[\w-]{8}\.js$/.test(path);
 
 /** Opens a page with one playground, and lists the paths it fetches and the sockets it opens. */
-async function open(page: Page): Promise<{ paths: string[]; sockets: string[] }> {
+async function open(page: Page, more = ""): Promise<{ paths: string[]; sockets: string[] }> {
   const paths: string[] = [];
   const sockets: string[] = [];
   page.on("request", (request) => paths.push(new URL(request.url()).pathname));
@@ -26,7 +26,7 @@ async function open(page: Page): Promise<{ paths: string[]; sockets: string[] }>
       '<link rel="stylesheet" href="/element/static.css">',
       '<script type="module" src="/element/define.js"></script></head>',
       '<body><main><paidia-playground id="a" language="echo" base="/" load="eager">',
-      '<pre><code>echo "a"</code></pre></paidia-playground></main></body></html>',
+      `<pre><code>echo "a"</code></pre></paidia-playground>${more}</main></body></html>`,
     ].join("\n"),
   );
   await openPage(page, `${FULL}/engine-code.html`);
@@ -55,6 +55,45 @@ for (const way of ["pointer", "focus"] as const)
     await expect(page.locator("#a .pg-output")).toHaveAttribute("data-status", "ok");
     expect(paths.filter(isEngine)).toHaveLength(1);
   });
+
+test("without a connection the reader gets a sentence in their language, and the console what failed", {
+  tag: "@cross-browser",
+}, async ({ page, context }) => {
+  const said: string[] = [];
+  page.on("console", (m) => m.type() === "error" && said.push(m.text()));
+  const { paths } = await open(
+    page,
+    '<paidia-playground id="b" language="echo" lang="de" base="/" load="eager"><pre><code>echo "b"</code></pre></paidia-playground>',
+  );
+  const run = page.locator("#a .pg-run");
+  const german = page.locator("#b .pg-run");
+  await expect(german).toHaveText(/^Ausführen \(.+\)$/);
+  const size = (await run.textContent()) ?? "";
+  const other = (await german.textContent()) ?? "";
+  expect(size).toMatch(/^Run \(.+\)$/);
+  expect(paths.filter(isEngine)).toEqual([]);
+
+  await context.setOffline(true);
+  const failed = "The download failed. Check your connection and try again.";
+  await run.click();
+  await expect(page.locator("#a .pg-output .pg-status")).toHaveText(failed);
+  await expect(page.locator('#a span.pg-sr[role="status"]')).toHaveText(failed);
+  await german.click();
+  await expect(page.locator("#b .pg-output .pg-status")).toHaveText(
+    "Der Download ist fehlgeschlagen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+  );
+  // Nothing came: what the press downloads is as large as before.
+  await expect(run).toHaveText(size);
+  await expect(german).toHaveText(other);
+  for (const id of ["#a", "#b"])
+    await expect(page.locator(id)).not.toContainText(/http|fetch|import|the engine/i);
+  expect(said.filter((text) => text.startsWith("the engine's code did not load"))).not.toEqual([]);
+
+  await context.setOffline(false);
+  await run.click();
+  await expect(page.locator("#a .pg-output")).toHaveAttribute("data-status", "ok");
+  await expect(page.locator("#a .pg-output")).toContainText("a");
+});
 
 /** A share link's fragment: deflate-raw, then base64url (core/storage.ts). */
 const payload = (page: Page, text: string): Promise<string> =>

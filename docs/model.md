@@ -93,6 +93,20 @@ workers, the engine fails before anything is fetched: `state.error.code` is `no-
 says so to the reader in their language. The element draws the variant's `lacks` above the output,
 beside the `degradations` feature's `degraded` (the first variant's features the one that runs lacks).
 
+## When something fails
+
+`state.error` is the `PlaygroundError` of a package, an engine or a language server that failed, and
+`output(id).error` a run's. Their `message` is for you: it names files, addresses and headers, in English. The
+elements show their reader a sentence of the catalogue instead, chosen by `code` (`playgroundStatus()` and
+`failureText()` of `@paidia/core/controls` give it to a page of your own), and write the message to the console, once.
+Only the message of a program's own worker (`worker-failed`) is shown as it is.
+
+`network` is a file that did not come, most often since the reader is offline; `integrity` one that
+came and is not the file the directory lists. Where your page's own policy refused it, the message says what to
+add to which directive.
+
+While the engine loads, `state.download` has the bytes that came and those to come, told at most ten times a second.
+
 ## Features
 
 `createModel()` is the same model with no feature in the bundle: the language server's

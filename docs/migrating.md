@@ -53,6 +53,14 @@
 | `class="pg-theme-nord"` | `data-pg-theme="nord"`, with `themes/all.css` on the page | none |
 | a preset's file set its values on the playgrounds and the outputs alone | on the page's root: `<paidia-control>` and `<paidia-tabs>` have them too, and a `data-pg-theme` further in wins | none |
 
+## What a playground says when something fails (D226)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `playgroundStatus()`, `playgroundFailure()` and `failureText()` gave the text of the error, and so did the elements: a test that looks for it on the page | a sentence of the catalogue (`networkFailed`, `remoteFailed`, `remoteAgain`, `packageNotLoaded`, `engineFailed`, `serverFailed`, `couldNotRun`); the text is `state.error.message`, and on the console. A worker's own message is shown as before | none |
+| a catalogue of your own, or `messages`, without `networkFailed`, `remoteFailed` and `remoteAgain` | those three are English until it has them | none |
+| a failed remote with `temporary` on its error | gone: `closeCode` and `retrySeconds` say it, and `state.remote.again` that the page asks again | none |
+
 ## Run and the outputs that need a place in the code (D157)
 
 | Before | Now | `sed` |

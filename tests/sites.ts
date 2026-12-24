@@ -77,7 +77,12 @@ export function shareLink(id: string, code: string): string {
  * sends no policy fails the navigation: a spec on the no-headers server serves its page bare, and
  * says so.
  */
-export async function servePage(page: Page, url: string, body: string): Promise<void> {
+export async function servePage(
+  page: Page,
+  url: string,
+  body: string,
+  changed: Record<string, string> = {},
+): Promise<void> {
   await page.route(url, async (route) => {
     const own = await route.fetch({ url: new URL("/element.html", url).href });
     const headers = Object.fromEntries(
@@ -87,7 +92,7 @@ export async function servePage(page: Page, url: string, body: string): Promise<
     if (!headers["content-security-policy"]) return route.abort("failed");
     await route.fulfill({
       status: 200,
-      headers: { ...headers, "content-type": "text/html; charset=utf-8" },
+      headers: { ...headers, "content-type": "text/html; charset=utf-8", ...changed },
       body,
     });
   });

@@ -16,6 +16,7 @@ import { own } from "../protocol/freeze.ts";
 import { is } from "../protocol/schema.ts";
 import { type Channel, Listeners } from "./channel.ts";
 import { diagnoseSandbox } from "./diagnosis.ts";
+import { notLoaded } from "./not-loaded.ts";
 import { type PolicyWatch, watchPolicy } from "./policy.ts";
 import { sink } from "./sink.ts";
 
@@ -182,7 +183,12 @@ async function openFrameOnce(
   iframe.tabIndex = -1;
   iframe.hidden = true;
   if (served) iframe.src = served.url;
-  else setInline(iframe, (source as { srcdoc: string }).srcdoc, await sink.load());
+  else {
+    const html = await sink.load().catch((cause: unknown) => {
+      throw notLoaded("what gives an inline frame its document", cause);
+    });
+    setInline(iframe, (source as { srcdoc: string }).srcdoc, html);
+  }
 
   const port = await new Promise<MessagePort>((resolve, reject) => {
     let grace: ReturnType<typeof setTimeout> | undefined;

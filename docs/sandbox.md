@@ -582,10 +582,10 @@ reader saw it when pressing. So Run asks if it does not show the host: with your
 that text and its files alone (no other foreign text on the same engine goes to the remote by it),
 and no other control agrees; typing in it asks again for the new text, without taking focus from the
 editor (only a press moves focus to the question); a foreign package never runs on a remote. If the remote is full, down for maintenance or does not
-have the package, a playground whose workers all have a browser variant runs there and says why;
-one that does not says that the server cannot be used. A remote that took a worker away for now (a
-deploy, no room, maintenance) is asked for it once more by the page itself, after the seconds the remote named last and up
-to half as many again: the playground says so and gets its worker back, but runs nothing until the
+have the package, a playground whose workers all have a browser variant runs there, and the console says why;
+one that does not says that the server cannot be used. A remote that took such a worker away for now (a
+deploy, no room, maintenance) is asked for it once more by the page itself, after the seconds the remote named last and some
+more (up to half as many again, and at least up to 5 s): the playground says so and gets its worker back, but runs nothing until the
 reader presses Run. If the remote refuses again, the next press asks it. While the remote connects or has no room, the
 toolbar's indicator says so ("Waiting for room on *host*: place 2…"); a refusal, maintenance
 included, puts it in its problem state with the same words, and writes them once below the code

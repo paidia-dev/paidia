@@ -94,13 +94,20 @@ test("an inline frame loads the sink, and without it has no document and starts 
   await expect(p.locator(".pg-output")).toContainText('hello, echo "hi"');
   expect(asked).toEqual(["html"]);
 
+  const said: string[] = [];
+  page.on("console", (m) => said.push(m.text()));
   await page.route("**/chunks/html-*", (route) => route.abort());
   await page.reload();
   await p.locator(".pg-run").click();
   const indicator = p.locator(".pg-indicator");
   await expect(indicator).toHaveAttribute("data-state", "failed", { timeout: 15_000 });
-  // The load's own error, which each browser words.
-  await expect(indicator).toHaveAttribute("title", /module/i);
+  // The reader's sentence; the load's own error, which each browser words, is on the console.
+  const sentence = "The download failed. Check your connection and try again.";
+  await expect(indicator).toHaveAttribute("title", sentence);
+  await expect(p.locator(".pg-output .pg-status")).toHaveText(sentence);
+  expect(said.filter((text) => /inline frame its document did not load/.test(text))).toHaveLength(
+    1,
+  );
   await expect(page.locator("iframe")).toHaveCount(0);
 });
 

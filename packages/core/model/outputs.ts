@@ -13,6 +13,7 @@ import {
   type RunResult,
   validateSnapshot,
 } from "../../data/snapshot.ts";
+import { logOnce } from "../../data/log-once.ts";
 import { type By, type Connection, isAutorun, SUPERSEDED, serve } from "../../kernel/index.ts";
 import { type AskedBy, askedBy, runOutputs } from "../runs.ts";
 import {
@@ -23,6 +24,7 @@ import {
   METHOD,
   type OutputDecl,
   PlaygroundError,
+  type PlaygroundErrorCode,
   type ProduceParams,
   type Range,
   releasedRefs,
@@ -140,9 +142,24 @@ export function endRuns(me: Parts, output?: string, left = false): void {
 
 let nextRun = 0;
 
-/** The parts of a `PlaygroundError` an output's snapshot keeps. */
+/** The codes whose error `failureText` tells the reader: in a sentence with all of it, or in its own words. */
+const SAID: readonly PlaygroundErrorCode[] = [
+  "worker-failed",
+  "timeout",
+  "cancelled",
+  "output-too-long",
+  "engine-restarted",
+  "no-variant",
+  "remote-consent",
+  "dependency-cycle",
+  "dependency-language",
+  "dependency-missing",
+];
+
+/** The parts of a `PlaygroundError` an output's snapshot keeps. The console has the rest (D226). */
 function errorOf(error: unknown): NonNullable<OutState["error"]> {
   const e = asError(error);
+  if (!SAID.includes(e.code)) logOnce(e);
   return {
     code: e.code,
     message: e.message,

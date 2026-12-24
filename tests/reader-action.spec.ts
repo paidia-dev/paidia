@@ -464,6 +464,8 @@ test.describe("a document from a link", () => {
   test("that came after the press is refused, and the output says so", {
     tag: "@cross-browser",
   }, async ({ page }) => {
+    const said: string[] = [];
+    page.on("console", (m) => said.push(m.text()));
     // The directory's index is held: the press waits for the package while the link's text arrives.
     let release = () => {};
     const held = new Promise<void>((resolve) => {
@@ -483,18 +485,23 @@ test.describe("a document from a link", () => {
       ).playground?.loadText('echo "late"', { provenance: "foreign" }),
     );
     release();
-    await expect(page.locator("#a .pg-output")).toContainText("Could not run: run() was refused");
+    await expect(page.locator("#a .pg-output")).toContainText("Could not run.");
     await expect(page.locator('#a span.pg-sr[role="status"]')).toHaveText("Could not run.");
+    // The refusal itself, which the console has: any other failure reads the same on the page.
+    expect(said.filter((text) => text.startsWith("run() was refused"))).toHaveLength(1);
     expect(await page.locator("iframe").count()).toBe(0);
   });
 
   test("that came during a press of Run is refused, another key pressed or not; the next press runs it", {
     tag: "@cross-browser",
   }, async ({ page }) => {
+    const said: string[] = [];
+    page.on("console", (m) => said.push(m.text()));
+    const refusals = () => said.filter((text) => text.startsWith("run() was refused"));
     await open(page);
     const run = page.locator("#a .pg-run");
     const output = page.locator("#a .pg-output");
-    for (const by of ["the mouse", "Space"]) {
+    for (const [round, by] of ["the mouse", "Space"].entries()) {
       if (by === "Space") await run.focus();
       else await run.hover();
       await (by === "Space" ? page.keyboard.down(by) : page.mouse.down());
@@ -509,7 +516,9 @@ test.describe("a document from a link", () => {
       );
       await page.keyboard.press("Shift");
       await (by === "Space" ? page.keyboard.up(by) : page.mouse.up());
-      await expect(output).toContainText("Could not run: run() was refused");
+      await expect(output).toContainText("Could not run.");
+      // The refusal itself, on the console: one for this press.
+      expect(refusals()).toHaveLength(round + 1);
       await run.click();
       await expect(output).toContainText(`echo "late for ${by}"`);
     }

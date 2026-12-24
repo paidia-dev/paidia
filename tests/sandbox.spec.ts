@@ -15,6 +15,7 @@ import {
   RENDERERS_NONE,
   UNLISTED,
   openPage,
+  servePage,
 } from "./sites.ts";
 import { expect, type Page, test } from "@playwright/test";
 
@@ -187,6 +188,33 @@ test("a frame refused by its headers fails at once, saying why", { tag: "@cross-
   expect(outcome).toMatch(/X-Frame-Options: DENY.*frame-ancestors/);
   expect(ms).toBeLessThan(10_000);
 });
+
+for (const [lacks, policy, output] of [
+  ["frame-src", "connect-src 'self'", "Could not run."],
+  ["connect-src", "frame-src 'self'", "The download failed. Check your connection and try again."],
+] as const)
+  test(`a page whose policy lacks ${lacks} hears so from the console, at once`, {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    const said: string[] = [];
+    page.on("console", (m) => m.type() === "error" && said.push(m.text()));
+    const url = `${FULL}/policy.html`;
+    await servePage(
+      page,
+      url,
+      '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Policy</title><script type="module" src="/element/define.js"></script></head><body><main><paidia-playground id="a" language="echo" base="/" load="eager">echo "a"</paidia-playground></main></body></html>',
+      {
+        "content-security-policy": `default-src 'none'; script-src 'self'; style-src 'self'; ${policy}`,
+      },
+    );
+    await openPage(page, url);
+    await page.locator("#a .pg-run").click();
+    // In the output; below the code when not even the package came.
+    const status = page.locator("#a .pg-status");
+    // Before the frame's own limits: nothing is waited for.
+    await expect(status).toHaveText(output, { timeout: 4_000 });
+    expect(said.filter((text) => text.includes(`add 'self' to its ${lacks}`))).toHaveLength(1);
+  });
 
 test("a frame whose policy is not its kind's is refused, and left unconnected (D105)", {
   tag: "@cross-browser",

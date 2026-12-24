@@ -3,14 +3,9 @@ import { SWITCHES } from "../sandbox/index.ts";
 import type { Switch } from "../sandbox/switch.ts";
 import { configure } from "./config.ts";
 
-const load = vi.hoisted(() => ({ fail: true }));
-
 // The switches are the real ones; what a page downloads for them is not.
 vi.mock("../sandbox/network/page.ts", () => ({
-  page: async () => {
-    if (load.fail) throw new Error("the chunk did not load");
-    return { launcher: () => async () => ({ started: true }) };
-  },
+  page: async () => ({ launcher: () => async () => ({ started: true }) }),
 }));
 vi.mock("../sandbox/autorun/page.ts", () => ({
   page: () => ({ autorun: { permits: () => true, enlist: () => () => {} } }),
@@ -92,11 +87,16 @@ describe("the page's side of the switches (D119)", () => {
 
   it("fails the start when a switch's chunk does not load, and tries again at the next", async () => {
     configure({ sandbox: { network: ["https://api.example.org"] } });
-    await expect(networkHooks(host)).rejects.toMatchObject({
-      code: "package-invalid",
+    let fail = true;
+    const switches = (SWITCHES as readonly Switch<unknown>[]).map((s) => ({
+      ...s,
+      load: () => (fail ? Promise.reject(new Error("the chunk did not load")) : s.load()),
+    }));
+    await expect(networkHooks(host, switches)).rejects.toMatchObject({
+      code: "network",
       message: expect.stringMatching(/"network" did not load.*chunk did not load/),
     });
-    load.fail = false;
-    expect((await networkHooks(host)).launcher).toBeTypeOf("function");
+    fail = false;
+    expect((await networkHooks(host, switches)).launcher).toBeTypeOf("function");
   });
 });
