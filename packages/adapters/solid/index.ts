@@ -12,6 +12,7 @@
  * `@paidia/solid/types` types the bare elements in JSX instead.
  */
 export * from "./generated/components.ts";
+export { defineElements } from "./generated/host.ts";
 export { createElementPlayground, createPlaygroundState, type Selectable } from "./state.ts";
 export {
   type ControlViewProps,

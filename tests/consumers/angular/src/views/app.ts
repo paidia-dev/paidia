@@ -34,6 +34,11 @@ import { THEME } from "../app/shout";
         [setup]="setup"
         [stdin]="stdin"
         [inputs]="inputs()"
+        [toolbar]="toolbar"
+        [disable]="disabled"
+        [markers]="markers"
+        [storage]="store"
+        storageKey="lesson"
         [examples]="examples"
         (edited)="heard('code:' + $event.by)"
         (state)="heard('state')"
@@ -87,6 +92,19 @@ export class App {
   /** The fields the page asks for, which the test changes: an input that is a flag with words. */
   readonly inputs = signal<boolean | string | undefined>(undefined);
   readonly examples = [{ id: "one", label: "One", code: 'echo "one"' }];
+  /** What is no text goes to the element's property: marks as a list, and a store of the page's own. */
+  readonly markers = [{ lines: [1, 1] as [number, number] }];
+  readonly store = {
+    list: async () => ({ entries: [] }),
+    load: async () => {
+      (globalThis as { __loads?: number }).__loads = 1;
+      return undefined;
+    },
+    save: async (key: string | undefined) => ({ key: key ?? "one", updated: "" }),
+    delete: async () => {},
+  };
+  readonly toolbar = ["run", "examples"] as const;
+  readonly disabled = ["rename", "references"] as const;
   readonly given = [{ kind: "text/plain", data: "given by the page" }];
 
   readonly first = 'echo "angular"';

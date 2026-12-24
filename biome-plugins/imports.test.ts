@@ -236,6 +236,17 @@ for (const [name, framework] of Object.entries(own)) {
   };
 }
 
+// What `gen/` copies into each wrapper: it names no framework (D219).
+files["packages/adapters/shared/x.ts"] = {
+  passes: ["./y.ts", "@paidia/core/element", "@paidia/core/element/define"],
+  refused: [
+    "../react/hooks.ts",
+    "../../element/playground.ts",
+    "@paidia/core",
+    ...Object.values(own).flat(),
+  ],
+};
+
 const line = (row: string) => (row.includes(" ") ? row : `import ${JSON.stringify(row)};`);
 
 /** The rows of each file on which Biome reports an error. */

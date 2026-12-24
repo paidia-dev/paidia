@@ -5,8 +5,8 @@
  * (modules/dev/consumer.nix), each under its own strict policy and in its framework's
  * development build, which says so on the console when the server's HTML and the first render
  * differ. One test per framework, with a step for each idiom: the server's HTML, hydration with
- * no warning, a component that reads one slice, the code bound both ways, a typed event and a
- * named slot; Angular adds a signal form's field, and React's page is slow to take the reader's
+ * no warning, a component that reads one slice, the code bound both ways, a typed event, a named
+ * slot, and what the page changes of a playground that is there; Angular adds a signal form's field, and React's page is slow to take the reader's
  * text back.
  *
  * Needs E2E_FRAMEWORKS (the built site), which the `e2e-sites` check and the `e2e` command set.
@@ -65,18 +65,17 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
       // The code ends with the one line feed a generator writes, which the element does not read.
       if (framework !== "angular") expect(html).toMatch(/<code[^>]*>[^<]*\n<\/code><\/pre>/);
       expect(html).toMatch(/<span[^>]* slot="run-icon"/);
-      expect(html).toContain("<paidia-output ");
+      expect(html).toMatch(/<paidia-output [^>]*\bcontrols\b/);
       // The setup and the examples are properties the wrapper sets, never markup of its own.
       expect(html).not.toContain("<template");
     });
 
-    // The asker (Angular) is the package whose first variant needs JSPI: this browser is given the
-    // probe it needs, as tests/input.spec.ts does (the protocol is what is tested).
-    if (framework === "angular")
-      await page.addInitScript(() => {
-        if (typeof (WebAssembly as unknown as { Suspending?: unknown }).Suspending !== "function")
-          Object.defineProperty(WebAssembly, "Suspending", { value: () => {}, configurable: true });
-      });
+    // The page's second language is the package whose first variant needs JSPI: this browser is given
+    // the probe it needs, as tests/input.spec.ts does (the protocol is what is tested).
+    await page.addInitScript(() => {
+      if (typeof (WebAssembly as unknown as { Suspending?: unknown }).Suspending !== "function")
+        Object.defineProperty(WebAssembly, "Suspending", { value: () => {}, configurable: true });
+    });
     await openPage(page, url);
 
     await test.step("hydration logs no warning, and the wrapper takes over", async () => {
@@ -134,12 +133,45 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
       );
     });
 
+    const told = async (name: string) =>
+      (await events.allTextContents()).filter((text) => text === name).length;
+    const value = () => element.evaluate((el) => (el as unknown as { value: string }).value);
+
+    await test.step("each edit is told, and the committed code once, when the reader leaves", async () => {
+      const [edits, commits] = [await told("code:reader"), await told("commit")];
+      await element.locator(".cm-content").click();
+      await page.keyboard.press("End");
+      await page.keyboard.type("ab");
+      await page.locator("#mirror").click();
+      await expect.poll(() => told("code:reader")).toBe(edits + 2);
+      // React has one handler, `onChange`, as for its own fields.
+      await expect.poll(() => told("commit")).toBe(framework === "react" ? 0 : commits + 1);
+      // A handler of HTML's own reaches the element.
+      expect(await told("click")).toBeGreaterThan(0);
+    });
+
+    await test.step("the page may write a text that it was told before, at once", async () => {
+      await page.locator("#set").click();
+      await expect.poll(value).toBe('echo "set by the page"');
+      // The reader passes through the page's text and goes on; the page has each text back.
+      await element.locator(".cm-content").click();
+      await page.keyboard.press("End");
+      await page.keyboard.type("a");
+      await page.keyboard.press("Backspace");
+      await page.keyboard.type("b");
+      await expect(page.locator("#mirror")).toHaveText('echo "set by the page"b');
+      await page.locator("#set").click();
+      await expect.poll(value).toBe('echo "set by the page"');
+      await expect(element.locator(".cm-content")).toHaveText('echo "set by the page"');
+      await expect(page.locator("#mirror")).toHaveText('echo "set by the page"');
+    });
+
     await test.step("a typed event reaches its handler, and the output element follows", async () => {
       await expect(events.filter({ hasText: /^items$/ }).first()).toBeAttached();
       await expect(events.filter({ hasText: /^state$/ }).first()).toBeAttached();
-      // The change event carries the detail's `by`: the reader's edits, never the page's own write.
+      // The change event carries the detail's `by`: the reader's edits. The page's own write is not told.
       await expect(events.filter({ hasText: /^code:reader$/ }).first()).toBeAttached();
-      await expect(events.filter({ hasText: /^code:host$/ })).toHaveCount(0);
+      await expect(events.filter({ hasText: /^code:site$/ })).toHaveCount(0);
       await page.locator("#mark").click();
       await expect(events.filter({ hasText: /^link$/ }).first()).toBeAttached();
     });
@@ -155,6 +187,77 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
         })),
       ).toEqual({ button: expect.stringContaining("pg-run"), display: "contents" });
     });
+
+    await test.step("a prop taken away has its default back", async () => {
+      const tests = () => element.evaluate((el) => (el as unknown as { tests?: string }).tests);
+      await page.locator("#tests").click();
+      await expect.poll(tests).toBe("the tests");
+      await page.locator("#tests").click();
+      await expect.poll(tests).toBeUndefined();
+    });
+
+    await test.step("another language, another part and another element reach the page's readers", async () => {
+      const part = page.locator("#part");
+      const engine = page.locator("#engine");
+      const code = await page.locator("#mirror").textContent();
+      await expect(part).toHaveText("echo");
+      await expect(engine).toHaveText("ready");
+      // Another language makes another model.
+      await page.locator("#language").click();
+      await expect(part).toHaveText("degrade");
+      await expect(engine).not.toHaveText("ready");
+      await page.locator("#run").click();
+      await expect(engine).toHaveText("ready");
+      // What the page reads of the model changes, and the model does not.
+      await page.locator("#read-code").click();
+      await expect(part).toHaveText(code ?? "");
+      // Then the model changes, to what the part was before: the part follows.
+      await element.evaluate((el) => {
+        (el as unknown as { value: string }).value = "degrade";
+      });
+      await expect(part).toHaveText("degrade");
+      await element.evaluate((el, text) => {
+        (el as unknown as { value: string }).value = text;
+      }, code ?? "");
+      await expect(page.locator("#mirror")).toHaveText(code ?? "");
+      // The playground leaves the page, and another comes.
+      await page.locator("#toggle").click();
+      await expect(element).toHaveCount(0);
+      await expect(part).toHaveText("none");
+      await page.locator("#toggle").click();
+      await expect(part).toHaveText(code ?? "");
+      await expect(engine).not.toHaveText("none");
+      expect(await value()).toBe(code);
+    });
+
+    await test.step("a flag follows its prop, on an element that is there and on a new one", async () => {
+      await expect(element).not.toHaveAttribute("wrap");
+      await page.locator("#wrap").click();
+      await expect(element).toHaveAttribute("wrap");
+      await page.locator("#toggle").click();
+      await expect(element).toHaveCount(0);
+      await page.locator("#toggle").click();
+      await expect(element).toHaveAttribute("wrap");
+      await page.locator("#wrap").click();
+      await expect(element).not.toHaveAttribute("wrap");
+    });
+
+    if (framework === "preact")
+      await test.step("what the page makes of a foreign text stays foreign", async () => {
+        type Model = { provenance: string; loadText(text: string, options: object): void };
+        // A stranger's program, as a link brings it: the page takes the tab out of it.
+        await element.evaluate((el, text) => {
+          const { playground } = el as unknown as { playground: Model };
+          playground.loadText(text, { provenance: "foreign" });
+        }, 'echo\t"from a link"');
+        await expect(page.locator("#mirror")).toHaveText('echo "from a link"');
+        await expect.poll(value).toBe('echo "from a link"');
+        expect(
+          await element.evaluate(
+            (el) => (el as unknown as { playground: Model }).playground.provenance,
+          ),
+        ).toBe("foreign");
+      });
 
     if (framework === "angular")
       await test.step("[formField] binds a signal form's field to the component", async () => {
@@ -306,11 +409,38 @@ for (const framework of ["vue", "svelte"] as const) {
 for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"] as const) {
   test(`${framework}: PlaygroundOutput with items of the page's, and defineElements, as a page uses them`, async ({
     page,
+    request,
   }) => {
     const found = problems(page);
-    await openPage(page, `${FRAMEWORKS}/${framework}-views/`);
+    const url = `${FRAMEWORKS}/${framework}-views/`;
+    await openPage(page, url);
     await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
     await expect(page.locator("html")).toHaveAttribute("data-defined", "true");
+    const lesson = page.locator("paidia-playground#lesson");
+    await test.step("a list of words is in the server's HTML; marks and a store of the page's reach the element", async () => {
+      const html = await (await request.get(url)).text();
+      expect(html).toContain('disable="rename references"');
+      expect(html).toContain('toolbar="run examples"');
+      expect(html).not.toContain("[object");
+      await expect(lesson.locator(".pg-line-mark")).toHaveCount(1);
+      await expect
+        .poll(() => page.evaluate(() => (globalThis as { __loads?: number }).__loads))
+        .toBe(1);
+    });
+    await test.step("an example the reader picks and a script's reset() reach the bound value", async () => {
+      const value = () => lesson.evaluate((el) => (el as unknown as { value: string }).value);
+      const before = await value();
+      await lesson.locator(".pg-examples").click();
+      await lesson.getByRole("menuitem", { name: "One", exact: true }).click();
+      await expect(page.locator("#mirror")).toHaveText('echo "one"');
+      expect(await value()).toBe('echo "one"');
+      await lesson.evaluate((el) => (el as unknown as { reset(): Promise<void> }).reset());
+      await expect(page.locator("#mirror")).toHaveText(before);
+      expect(await value()).toBe(before);
+      const events = page.locator("#events li");
+      await expect(events.filter({ hasText: /^code:site$/ })).toHaveCount(1);
+      await expect(events.filter({ hasText: /^code:reader$/ })).toHaveCount(1);
+    });
     await expect(page.locator("#given")).toHaveText("given by the page");
     await page.locator("#run").click();
     const run = page.locator('paidia-output[output="run"]');

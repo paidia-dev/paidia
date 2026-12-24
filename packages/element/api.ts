@@ -1375,8 +1375,9 @@ attribute is the camelCase DOM property (\`storageKey\`, \`readOnly\`, \`htmlFor
 wrappers and in Angular's inputs it is the attribute's own name, camelCased (\`readonly\`, \`storageKey\`, \`for\`,
 \`class\`, \`runTimeout\`). In the React, Preact and Solid wrappers the code is \`value\` and
 \`defaultValue\`, \`setup\`, \`prelude\`, \`tests\`, \`stdin\`, \`hints\`, \`solution\`, \`afterCode\`, \`files\`, \`noteList\` and \`examples\` are props set as properties, a slot is a prop
-(\`runIcon\`), and an event \`playground-x\` is the prop \`onX\` (\`playground-change\` is \`onChange(value, detail)\`).
-A Vue event is \`@x\` (\`@change\`, \`v-model\`) and a Svelte one the prop \`onx\` (\`onchange\`, \`bind:value\`; Svelte 5.7 or later). The
+(\`runIcon\`), and an event \`playground-x\` is the prop \`onX\` (\`playground-state\` is \`onState(state)\`).
+A Vue event is \`@x\` and a Svelte one the prop \`onx\` (Svelte 5.7 or later). An edit, \`playground-change\`, is \`onChange(value, detail)\` in
+React, \`onInput\` in Preact and Solid, \`@input\` beside \`v-model\` in Vue, and \`oninput\` beside \`bind:value\` in Svelte. The
 handler of a cancelable event (\`playground-ask\`) is given the event beside the detail, in every wrapper.
 Angular's components (Angular 22 or later) take signal inputs and outputs (\`[(value)]\`, \`[formField]\`,
 \`(edited)\`; \`(ask)\` emits the event), and \`@paidia/angular\` reads the model as signals; \`@angular/forms\` 22 or later is for

@@ -1,31 +1,35 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 "use client";
 /**
- * Hooks over the model of a playground (docs/plan.md D87, D154). The model is any playground: a
+ * Hooks over the model of a playground (docs/plan.md D87, D154, D219). The model is any playground: a
  * `<Playground>`'s `playground`, `createPlayground()`'s or `createModel()`'s. Its snapshot is an
  * external store, which `useSyncExternalStore` reads.
  */
-import { type RefObject, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type RefCallback,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type {
   PaidiaPlaygroundElement,
   PlaygroundModel,
   PlaygroundSnapshot,
 } from "@paidia/core/element";
+import { follow, read, type Selectable } from "./generated/host.ts";
 
-/**
- * What the hooks read of a model: `select()`, typed by the model's snapshot `S`. Every model has
- * it: a `<Playground>`'s and `createPlayground()`'s give a `PlaygroundSnapshot`, `createModel()`'s
- * the core's keys, and each feature's as optional (D117).
- */
-export interface Selectable<S> {
-  select<T>(pick: (snapshot: S) => T): { get(): T; subscribe(listener: () => void): () => void };
-}
+export type { Selectable } from "./generated/host.ts";
 
-const nothing = { get: () => undefined, subscribe: () => () => {} };
+const nothing = () => () => {};
 
 /**
  * The model's snapshot, or the part `pick` returns (kept identical while that part does not
- * change), typed by that model's snapshot; `undefined` while there is no model.
+ * change), typed by that model's snapshot; `undefined` while there is no model. `pick` may read
+ * anything the component renders with (a prop, a state): the value is what the `pick` of this
+ * rendering gives.
  */
 export function usePlaygroundState<S = PlaygroundSnapshot>(
   playground: Selectable<S> | null | undefined,
@@ -38,35 +42,47 @@ export function usePlaygroundState<T, S>(
   playground: Selectable<S> | null | undefined,
   pick?: (snapshot: S) => T,
 ): T | S | undefined {
-  const latest = useRef(pick);
-  latest.current = pick;
-  const selection = useMemo(
-    () =>
-      playground ? playground.select((s) => (latest.current ? latest.current(s) : s)) : nothing,
+  /** What the last rendering on the page gave: an equal part is that object again. */
+  const shown = useRef<T | S | undefined>(undefined);
+  const get = useMemo(() => {
+    if (!playground) return () => undefined;
+    let kept = shown.current;
+    return () => {
+      kept = read(playground, pick, kept);
+      return kept;
+    };
+  }, [playground, pick]);
+  const subscribe = useMemo(
+    () => playground?.select((snapshot) => snapshot).subscribe ?? nothing,
     [playground],
   );
-  return useSyncExternalStore(selection.subscribe, selection.get, selection.get);
+  const value = useSyncExternalStore(subscribe, get, get);
+  useEffect(() => {
+    shown.current = value;
+  });
+  return value;
 }
 
-/** The model of a `<Playground>` once the element has made it; `undefined` before, and on the server. */
-export function useElementPlayground(
-  ref: RefObject<PaidiaPlaygroundElement | null>,
-): PlaygroundModel | undefined {
+/**
+ * The model of a `<Playground>` or of the bare element, and the `ref` to give it. The model is
+ * `undefined` until the element has made it, on the server, and while no element with the `ref` is
+ * on the page; it follows the element when a change (of `language`, say) makes a new one.
+ *
+ *   const [playground, ref] = useElementPlayground();
+ *   <Playground ref={ref} language="python" />
+ */
+export function useElementPlayground(): [
+  playground: PlaygroundModel | undefined,
+  ref: RefCallback<PaidiaPlaygroundElement>,
+] {
   const [playground, setPlayground] = useState<PlaygroundModel | undefined>();
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    let current = true;
-    // The element may not be defined yet: its `ready` is there once it is.
-    void customElements
-      .whenDefined(el.localName)
-      .then(() => el.ready)
-      .then(() => {
-        if (current) setPlayground(el.playground as PlaygroundModel | undefined);
-      });
+  const ref = useCallback((element: PaidiaPlaygroundElement | null) => {
+    if (!element) return;
+    const stop = follow(element, setPlayground);
     return () => {
-      current = false;
+      stop();
+      setPlayground(undefined);
     };
-  }, [ref]);
-  return playground;
+  }, []);
+  return [playground, ref];
 }

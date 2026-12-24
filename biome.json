@@ -1052,6 +1052,31 @@
           }
         }
       }
+    },
+    {
+      "includes": ["packages/adapters/shared/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../**",
+                      "{paidia,react,react-dom,preact,vue,svelte,solid-js,rxjs}",
+                      "{paidia,@paidia,@codemirror,@lezer,react,react-dom,preact,vue,svelte,solid-js,rxjs,@angular,@solidjs}/**",
+                      "!@paidia/core/{element,element/define,loader}"
+                    ],
+                    "message": "What the wrappers share imports no framework, only @paidia/core/element (the elements and their types), @paidia/core/element/define and @paidia/core/loader (docs/plan.md D127, D148, D219)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }

@@ -29,7 +29,7 @@ export type {
   PlaygroundProps,
   PlaygroundTabsProps,
 } from "./generated/props.ts";
-export { defineElements } from "./host.ts";
+export { defineElements } from "./generated/host.ts";
 export { elementPlayground, playgroundState, type Selectable } from "./state.ts";
 export {
   type ControlViewProps,

@@ -1,278 +1,78 @@
 /**
- * The React and Preact wrappers (docs/plan.md D87, D127), printed from the elements'
- * API: `packages/adapters/<framework>/generated/components.ts`. A wrapper is
- * one component per element that
+ * The React and Preact wrappers (docs/plan.md D87, D127, D219), printed from the elements' API:
+ * `packages/adapters/<framework>/generated/components.ts`. A component per element: the type of its
+ * props with their texts, the table of its wiring, and the call that renders it. What runs is in
+ * files of its own: `shared/use-host.ts`, which both packages have, and `<framework>/host.ts`.
  *
- * - renders the element with its attributes (so the server's HTML has them), and
- *   the code as a `<pre><code>` child, rendered once from the first value: the
- *   static view, which a crawler and a reader without scripts have, and which the
- *   element reads as the site's text, so it never changes after hydration;
- * - sets the properties that are not text (also `setup`, `prelude`, `tests`, `stdin`,
- *   `solution`, `afterCode` and `examples`: no markup of the wrapper's own), and listens to the events, in a layout
- *   effect, so it works while hydrating (React does not set a custom element's
- *   properties or listeners then) and before the element is defined;
- * - binds the code both ways: `value` (or `defaultValue`) and `onChange(value, detail)`,
- *   written to the element when the prop changes, never over the reader's edits (the
- *   element ignores an echo of a text it reported);
- * - renders each named slot as a prop, in a `<span slot>`;
- * - takes `ref` as a prop (React 19, Preact) and gives it the element, with its cleanup;
- * - loads the elements' definition in the browser, never while rendering on a server.
- *
- * The hand-written parts are the hooks (`hooks.ts`) and, for React, the server
- * component `StaticCode` (`server.ts`).
+ * `ref` is a prop (React 19, Preact) and gives the element. The other hand-written parts are the
+ * hooks (`hooks.ts`), the views (`views.ts`) and, for React, the server component `StaticCode`
+ * (`server.ts`).
  */
 import { HEADER } from "./element-types.ts";
-import {
-  allImports,
-  type ElementModel,
-  elements,
-  hasCode,
-  literal,
-  oneLine,
-  WIRING_RUNTIME,
-  wiring,
-} from "./model.ts";
+import { type ElementModel, elements, hasCode, importNames, literal, oneLine } from "./model.ts";
+import { propLines, type Spelling, slotProps, specName, wiring } from "./props.ts";
 
 export type Framework = "react" | "preact";
 
-const node = (fw: Framework) => (fw === "react" ? "ReactNode" : "ComponentChildren");
+const pascal = (name: string) => name.replace(/(?:^|-)([a-z])/g, (_, c: string) => c.toUpperCase());
+/** The handler prop of the event `playground-<name>`. */
+export const handler = (name: string): string => `on${pascal(name)}`;
 
-function propsInterface(e: ElementModel, fw: Framework): string {
-  const lines: string[] = [];
-  const doc = (text: string) => `  /** ${oneLine(text)} */`;
-  for (const a of e.attributes) lines.push(doc(a.description), `  ${a.prop}?: ${a.type};`);
-  if (hasCode(e)) {
-    lines.push(
-      doc(
-        "The program. The element shows it and `onChange` hears the reader's edits; write them back and the reader's text stays (the element ignores a text it reported). The server's HTML has it as the static view.",
-      ),
-      "  value?: string;",
-      doc("The program the editor starts with, not controlled."),
-      "  defaultValue?: string;",
-    );
-  }
-  for (const p of e.properties) lines.push(doc(p.description), `  ${p.prop}?: ${p.type};`);
-  for (const s of e.slots)
-    lines.push(doc(`Slot \`${s.name}\`. ${s.description}`), `  ${s.prop}?: ${node(fw)};`);
-  for (const v of e.events) {
-    if (v.event === "playground-change")
-      lines.push(
-        doc(
-          "The code changed: the new text, then the event's detail. Called for every change but the wrapper's own writes (`value`).",
-        ),
-        `  ${v.prop}?: (value: string, detail: ${v.detail}) => void;`,
-      );
-    else
-      lines.push(
-        doc(v.description),
-        `  ${v.prop}?: (detail: ${v.detail}, event: CustomEvent<${v.detail}>) => void;`,
-      );
-  }
-  return `export interface ${e.component}Props extends HostProps {\n${lines.join("\n")}\n  /** ${hasCode(e) ? "The static view, for a server component: a `<pre><code>`, `<StaticCode>`. Replaces the one `value` renders." : "The element's content."} */\n  children?: ${node(fw)};\n}\n`;
-}
+/** React calls `onChange` at each edit, as for its own fields; `onInput` is the DOM's there. */
+const SPELLING: Record<Framework, Spelling> = {
+  react: {
+    attribute: "prop",
+    slot: "ReactNode",
+    event: handler,
+    input: "onChange",
+    value: "value",
+  },
+  preact: {
+    attribute: "prop",
+    slot: "ComponentChildren",
+    event: handler,
+    input: "onInput",
+    change: "onChange",
+    value: "value",
+  },
+};
 
-const specName = (e: ElementModel) => `${e.component[0]?.toLowerCase()}${e.component.slice(1)}Spec`;
+const VIEW =
+  "The static view, for a server component: a `<pre><code>`, `<StaticCode>`. Replaces the one `value` renders.";
 
-function spec(e: ElementModel): string {
-  return `const ${specName(e)} = ${literal(wiring(e))} satisfies Spec<${e.component}Props>;
-`;
-}
-
-/** The text of a component: the call that renders it. React 19 and Preact pass `ref` as a prop. */
 function component(e: ElementModel, fw: Framework): string {
-  return `export function ${e.component}(
-  props: ${e.component}Props & { ref?: Ref<${e.element}> },
-): ${fw === "react" ? "ReactElement" : "VNode"} {
+  const spelling = SPELLING[fw];
+  const own = ["style", "children", "dangerouslySetInnerHTML", spelling.input, spelling.change];
+  const omitted = own.filter((name) => name !== undefined).map((name) => JSON.stringify(name));
+  return `/** The props of \`${e.component}\`: HTML's own go to the element too, but \`style\`, which the page's policy refuses. */
+export interface ${e.component}Props extends Omit<HTMLAttributes<${e.element}>, ${omitted.join(" | ")}> {
+${propLines(e, spelling)}
+  /** ${hasCode(e) ? VIEW : "The element's content."} */
+  children?: ${spelling.slot};
+  [data: \`data-\${string}\`]: string | number | boolean | undefined;
+}
+
+const ${specName(e)} = ${literal({ ...wiring(e, spelling), slots: slotProps(e) })} satisfies Spec<${e.component}Props>;
+
+/** <${e.tag}>. ${oneLine(e.summary)} */
+export function ${e.component}(props: ${e.component}Props & { ref?: Ref<${e.element}> }): ${fw === "react" ? "ReactElement" : "VNode"} {
   return useHost(${specName(e)}, props, props.ref);
 }
 `;
 }
 
-const RUNTIME = (fw: Framework) => `
-/** The props every element takes. \`style\` is left out: the page's policy refuses a \`style\` attribute. */
-export interface HostProps {
-  id?: string;
-  className?: string;
-  hidden?: boolean;
-  title?: string;
-  lang?: string;
-  dir?: "ltr" | "rtl" | "auto";
-  slot?: string;
-  [data: \`data-\${string}\`]: string | number | boolean | undefined;
-  [aria: \`aria-\${string}\`]: string | number | boolean | undefined;
-}
-
-${WIRING_RUNTIME}
-let defined: Promise<unknown> | undefined;
-
-/**
- * Loads the elements' definition, in the browser only; a wrapper calls it, so a
- * page need not import \`@paidia/core/element/define\`. Resolves when they are defined.
- */
-export function defineElements(): Promise<void> {
-  if (typeof customElements === "undefined") return Promise.resolve();
-  defined ??= import("@paidia/core/element/define");
-  return defined.then(() => undefined);
-}
-
-/** Equal by identity, or two plain objects or arrays of equal JSON: an inline \`messages={{ … }}\` is not a change. */
-const plain = (v: unknown): boolean =>
-  typeof v === "object" && v !== null && [Object.prototype, Array.prototype].includes(Object.getPrototypeOf(v));
-function same(a: unknown, b: unknown): boolean {
-  try {
-    return Object.is(a, b) || (plain(a) && plain(b) && JSON.stringify(a) === JSON.stringify(b));
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Renders one element and wires it: the attributes as attributes, properties
- * and listeners in a layout effect (they run after hydration, and before or
- * after the element is defined: the element takes over a property set on it
- * before that). The static view is made once, from the first value: the element reads a later
- * change of its children as the site's new text.
- */
-function useHost(
-  spec: Spec,
-  props: Record<string, any>,
-  forwarded: Ref<any> | undefined,
-): ${fw === "react" ? "ReactElement" : "VNode"} {
-  const host = useRef<any>(null);
-  const latest = useRef(props);
-  const first = useRef<{ view: ${node(fw)}; value: string | undefined } | undefined>(undefined);
-  if (first.current === undefined) {
-    const value: string | undefined = props["value"] ?? props["defaultValue"];
-    first.current = {
-      value,
-      view:
-        spec.value && value !== undefined
-          ? createElement(
-              "pre",
-              null,
-              createElement(
-                "code",
-                props["language"] ? { ${fw === "react" ? "className" : "class"}: \`language-\${props["language"]}\` } : null,
-                value + "\\n",
-              ),
-            )
-          : null,
-    };
-  }
-  // What the element has been given: the first value is already its text.
-  const applied = useRef<Record<string, unknown>>(spec.value ? { value: first.current.value } : {});
-  // A callback ref's cleanup is kept: the framework calls it, in place of the ref with \`null\`.
-  const setHost = useCallback(
-    (el: any) => {
-      host.current = el;
-      if (typeof forwarded !== "function") {
-        if (forwarded) (forwarded as { current: unknown }).current = el;
-        return;
-      }
-      const cleanup = forwarded(el);
-      if (typeof cleanup !== "function") return;
-      return () => {
-        host.current = null;
-        cleanup();
-      };
-    },
-    [forwarded],
-  );
-  useLayoutEffect(() => {
-    latest.current = props;
-  });
-  useLayoutEffect(() => {
-    void defineElements();
-  }, []);
-  // Listeners: once per element. Each calls the handler of the latest render.
-  useLayoutEffect(() => {
-    const el = host.current;
-    if (!el) return;
-    const offs = Object.entries(spec.events).map(([prop, type = ""]) => {
-      const listener = (event: Event) => {
-        const handler = latest.current[prop];
-        if (typeof handler !== "function") return;
-        const detail = (event as CustomEvent).detail;
-        if (type === "playground-change") {
-          // Only the reader's edits: not the site's own writes, nor text from elsewhere (D192).
-          if (detail?.by === "reader") handler(detail.code, detail);
-        } else handler(detail, event);
-      };
-      el.addEventListener(type, listener);
-      return () => el.removeEventListener(type, listener);
-    });
-    // A model that made its state before the listeners were there: say it once.
-    if (el.playground !== undefined)
-      for (const [prop, read] of Object.entries(REPLAY)) {
-        const handler = latest.current[prop];
-        const type = spec.events[prop];
-        if (type !== undefined && typeof handler === "function") {
-          const detail = read(el);
-          handler(detail, new CustomEvent(type, { detail }));
-        }
-      }
-    return () => {
-      for (const off of offs) off();
-    };
-  }, []);
-  // Properties, and the value: written when the prop changed, never over what the reader typed.
-  useLayoutEffect(() => {
-    const el = host.current;
-    if (!el) return;
-    for (const name of spec.properties) {
-      const value = props[name];
-      if (value === undefined || same(applied.current[name], value)) continue;
-      applied.current[name] = value;
-      el[name] = value;
-    }
-    const value = props["value"];
-    if (spec.value && value !== undefined && !Object.is(applied.current["value"], value)) {
-      applied.current["value"] = value;
-      el.value = value;
-    }
-  });
-  const attributes: Record<string, unknown> = { ref: setHost };
-  for (const [prop, attribute] of Object.entries(spec.attributes)) {
-    const value = flagged(spec.flags, prop, props[prop]);
-    if (attribute === undefined || value === undefined || value === null || value === false) continue;
-    attributes[attribute] = spec.booleans.includes(prop) ? ${fw === "react" ? '""' : "true"} : String(value);
-  }
-  for (const name of ["id", "title", "lang", "dir", "slot"]) if (props[name] !== undefined) attributes[name] = props[name];
-  if (props["className"] !== undefined) attributes["${fw === "react" ? "className" : "class"}"] = props["className"];
-  if (props["hidden"]) attributes["hidden"] = ${fw === "react" ? '""' : "true"};
-  for (const name of Object.keys(props))
-    if (name.startsWith("data-") || name.startsWith("aria-")) attributes[name] = props[name];
-  // A slot's content goes in an element of its own, which the element's sheet shows with \`display: contents\`.
-  const slots = Object.entries(spec.slots).map(([prop, slot]) =>
-    props[prop] === undefined ? null : createElement("span", { slot }, props[prop]),
-  );
-  // The portals of the views a site registered (itemView, controlView) draw after the element's children.
-  return createElement(spec.tag, attributes, props["children"] ?? first.current.view, ...slots, createElement(Outlet, { owner: host }));
-}
-`;
-
 export function wrapperComponents(fw: Framework): string {
   const all = elements();
-  // Every type comes through the generated interfaces: an adapter imports nothing else of the package.
-  const { names } = allImports(all);
-  const elementImport = `import type { ${[
-    ...all.flatMap((e) => [e.element, `${e.className}EventMap`]),
-    ...names,
-  ].join(", ")} } from "@paidia/core/element";`;
   const framework =
     fw === "react"
-      ? `import { createElement, useCallback, useLayoutEffect, useRef } from "react";
-import type { ReactElement, ReactNode, Ref } from "react";
-import { Outlet } from "../portals.ts";`
-      : `import { createElement } from "preact";
-import type { ComponentChildren, Ref, VNode } from "preact";
-import { useCallback, useLayoutEffect, useRef } from "preact/hooks";
-import { Outlet } from "../portals.ts";`;
+      ? `import type { HTMLAttributes, ReactElement, ReactNode, Ref } from "react";`
+      : `import type { ComponentChildren, HTMLAttributes, Ref, VNode } from "preact";`;
   return `${fw === "react" ? '"use client";\n' : ""}${HEADER(`the ${fw === "react" ? "React" : "Preact"} wrapper of each element`)}
 ${framework}
-${elementImport}
-${RUNTIME(fw)}
-${all.map((e) => `${propsInterface(e, fw)}\n${spec(e)}\n${component(e, fw)}`).join("\n")}
+import type { ${importNames(all)} } from "@paidia/core/element";
+import { type Spec, useHost } from "../host.ts";
+
+${all.map((e) => component(e, fw)).join("\n")}
 export type { ${all.map((e) => `${e.element}, ${e.className}EventMap`).join(", ")} };
 `;
 }

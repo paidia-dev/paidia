@@ -13,6 +13,7 @@
 import "./generated/jsx.ts";
 
 export * from "./generated/components.ts";
+export { defineElements } from "./generated/host.ts";
 export { type Selectable, useElementPlayground, usePlaygroundState } from "./hooks.ts";
 export {
   type ControlViewProps,

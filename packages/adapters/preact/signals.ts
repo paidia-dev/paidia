@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * `@paidia/preact/signals` (docs/plan.md D127, D154): the model's `select()` slices as
+ * `@paidia/preact/signals` (docs/plan.md D127, D154, D219): the model's `select()` slices as
  * `@preact/signals-core` signals, for a Preact site already on signals. A signal listens to the
  * model only while something watches it (the signal's `watched` and `unwatched` options), so an
  * unread one costs nothing and a component or effect that reads `.value` re-runs on the slice
@@ -8,13 +8,13 @@
  *
  *   const engine = playgroundSignal(model, (s) => s.state.engine);
  */
-import { type ReadonlySignal, signal } from "@preact/signals-core";
+import { computed, type ReadonlySignal, signal } from "@preact/signals-core";
 import type {
   PaidiaPlaygroundElement,
   PlaygroundModel,
   PlaygroundSnapshot,
 } from "@paidia/core/element";
-import type { Selectable } from "./hooks.ts";
+import { follow, read, type Selectable } from "./generated/host.ts";
 
 /** A model, or a signal of one (`elementPlayground` gives one). Any model: `M` is its type. */
 export type ModelSource<M extends Selectable<unknown> = PlaygroundModel> =
@@ -29,7 +29,8 @@ const isSignal = <M extends Selectable<unknown>>(
  * The model's snapshot, or the part `pick` returns (kept identical while that part does not
  * change), as a signal typed by that model's snapshot; `undefined` while there is no model.
  * `playground` is any model (a `<Playground>`'s, `createPlayground()`'s or `createModel()`'s)
- * or a signal of one.
+ * or a signal of one; a signal that `pick` reads is followed too. Read it in a component, an effect
+ * or a `computed`: unwatched, a signal does not hear the model.
  */
 export function playgroundSignal<S = PlaygroundSnapshot>(
   playground: ModelSource<Selectable<S>>,
@@ -44,25 +45,20 @@ export function playgroundSignal<T, S>(
 ): ReadonlySignal<T | S | undefined> {
   let release: (() => void) | undefined;
   let unwatch: (() => void) | undefined;
-  const state = signal<T | S | undefined>(undefined, {
+  /** Counts the changes of the model: the part is read again after each. */
+  const changes = signal(0, {
     watched() {
       // The model may change (a signal of one): follow it while watched.
-      const follow = (model: Selectable<S> | undefined) => {
+      const listen = (model: Selectable<S> | undefined) => {
         release?.();
-        release = undefined;
-        if (!model) {
-          state.value = undefined;
-          return;
-        }
-        const selection = model.select((s) => (pick ? pick(s) : s));
-        state.value = selection.get();
-        release = selection.subscribe(() => {
-          state.value = selection.get();
-        });
+        release = model
+          ?.select((snapshot) => snapshot)
+          .subscribe(() => {
+            changes.value++;
+          });
       };
-      if (isSignal(playground)) {
-        unwatch = playground.subscribe(follow);
-      } else follow(playground);
+      if (isSignal(playground)) unwatch = playground.subscribe(listen);
+      else listen(playground);
     },
     unwatched() {
       unwatch?.();
@@ -70,36 +66,41 @@ export function playgroundSignal<T, S>(
       unwatch = release = undefined;
     },
   });
-  return state;
+  let kept: T | S | undefined;
+  return computed(() => {
+    void changes.value;
+    const model = isSignal(playground) ? playground.value : playground;
+    kept = model ? read(model, pick, kept) : undefined;
+    return kept;
+  });
 }
 
 /**
- * The model of a playground element once the element has made it, as a signal: `undefined`
- * before, and on the server. `element` is a signal of the element (a ref's `.current` set into
- * one, or `signal(null)` given to a callback ref).
+ * The model of a playground element, as a signal: `undefined` until the element has made it, on
+ * the server, and while there is no element; it follows the element when a change (of `language`,
+ * say) makes a new one. `element` is a signal of the element (`signal(null)`, set by a callback ref).
  */
 export function elementPlayground(
   element: ReadonlySignal<PaidiaPlaygroundElement | null | undefined>,
 ): ReadonlySignal<PlaygroundModel | undefined> {
+  let stop: (() => void) | undefined;
   let unwatch: (() => void) | undefined;
   const model = signal<PlaygroundModel | undefined>(undefined, {
     watched() {
       unwatch = element.subscribe((el) => {
+        stop?.();
         model.value = undefined;
-        if (!el || typeof customElements === "undefined") return;
-        // The element may not be defined yet: its `ready` is there once it is.
-        void customElements
-          .whenDefined(el.localName)
-          .then(() => el.ready)
-          .then(() => {
-            if (unwatch && element.peek() === el)
-              model.value = el.playground as PlaygroundModel | undefined;
+        stop = undefined;
+        if (el)
+          stop = follow(el, (next) => {
+            model.value = next;
           });
       });
     },
     unwatched() {
       unwatch?.();
-      unwatch = undefined;
+      stop?.();
+      unwatch = stop = undefined;
     },
   });
   return model;

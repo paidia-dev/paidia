@@ -142,7 +142,7 @@ where a row names no other.
 | `packages/core/` | the model without a framework, its features, the editor, the controls as data and the translations (D137, D117, D138, D116, D103) |
 | `packages/view/` | the views in plain DOM and the default sheets (D118, D126) |
 | `packages/element/` | the custom elements, the API and the modules as data, the build, the loader and the embeds (D139, D69, D101) |
-| `packages/adapters/` | a wrapper per framework (D87, D127), and `gen/`, which prints every generated file |
+| `packages/adapters/` | a wrapper per framework (D87, D127), `shared/`, what they all run (D219), and `gen/`, which prints every generated file |
 | `packages/astro/`, `packages/markdown/` | the Astro integration; the Markdown and Vite plugins over one fence transform (D86) |
 | `packages/static/` | a playground as HTML, with no DOM (D86) |
 | `packages/themes/` | the theme presets and the builder page (D83) |

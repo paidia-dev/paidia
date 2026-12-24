@@ -6,7 +6,6 @@ import {
   itemView,
   type ItemViewProps,
   type PaidiaOutputElement,
-  type PaidiaPlaygroundElement,
   Playground,
   PlaygroundControl,
   PlaygroundOutput,
@@ -24,12 +23,22 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useRef,
   useState,
 } from "react";
 
 const MESSAGES = { downloadSize: "[{size}]" };
 const GIVEN = [{ kind: "text/plain", data: "given by the page" }];
+/** What is no text goes to the element's property: marks as a list, and a store of the page's own. */
+const MARKERS = [{ lines: [1, 1] as [number, number] }];
+const STORE = {
+  list: async () => ({ entries: [] }),
+  load: async () => {
+    (globalThis as { __loads?: number }).__loads = 1;
+    return undefined;
+  },
+  save: async (key: string | undefined) => ({ key: key ?? "one", updated: "" }),
+  delete: async () => {},
+};
 
 /** How many times each reader of one slice rendered: a page's own bookkeeping, read by the test. */
 const renders = (globalThis as { __renders?: Record<string, number> }).__renders ?? {};
@@ -119,8 +128,7 @@ export function App() {
     };
   }, []);
   const [events, setEvents] = useState<string[]>([]);
-  const ref = useRef<PaidiaPlaygroundElement>(null);
-  const model = useElementPlayground(ref);
+  const [model, ref] = useElementPlayground();
   const heard = (name: string) => setEvents((list) => [...list, name]);
   return h(
     Theme.Provider,
@@ -147,6 +155,12 @@ export function App() {
         onDiagnostics: () => heard("diagnostics"),
         onLink: () => heard("link"),
         messages: MESSAGES,
+        // A list of words is an attribute, in the server's HTML too.
+        toolbar: ["run", "examples"],
+        disable: ["rename", "references"],
+        markers: MARKERS,
+        storage: STORE,
+        storageKey: "lesson",
         setup: "# setup <b>",
         // The standard input of each run, a prop as `setup` is.
         stdin: "|piped",
@@ -179,7 +193,7 @@ export function App() {
       ),
       h(
         "button",
-        { type: "button", id: "run", onClick: () => void ref.current?.run() },
+        { type: "button", id: "run", onClick: () => void model?.run() },
         "Run from the page",
       ),
       h(

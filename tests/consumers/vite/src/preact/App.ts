@@ -1,6 +1,5 @@
 // A Preact page that uses `@paidia/preact`: the server renders it, the client hydrates it.
 import {
-  type PaidiaPlaygroundElement,
   Playground,
   PlaygroundOutput,
   type PlaygroundModel,
@@ -9,7 +8,7 @@ import {
 } from "@paidia/preact";
 import { h } from "preact";
 import { memo } from "preact/compat";
-import { useRef, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 
 const MESSAGES = { downloadSize: "[{size}]" };
 
@@ -24,36 +23,57 @@ const Engine = memo(function Engine(props: { model: PlaygroundModel | undefined 
   return h("p", { id: "engine" }, engine ?? "none");
 });
 
+/** Reads the part of the model that the page asks for: `part` changes, the model does not. */
+function Part(props: { model: PlaygroundModel | undefined; part: "language" | "code" }) {
+  const shown = usePlaygroundState(props.model, (s) =>
+    props.part === "code" ? s.code : s.language?.id,
+  );
+  return h("p", { id: "part" }, shown ?? "none");
+}
+
 export function App() {
   const [code, setCode] = useState('echo "preact"');
   const [events, setEvents] = useState<string[]>([]);
-  const ref = useRef<PaidiaPlaygroundElement>(null);
-  const model = useElementPlayground(ref);
+  const [language, setLanguage] = useState("echo");
+  const [tests, setTests] = useState<string | undefined>();
+  const [wrap, setWrap] = useState(false);
+  const [part, setPart] = useState<"language" | "code">("language");
+  const [open, setOpen] = useState(true);
+  const [model, ref] = useElementPlayground();
   const heard = (name: string) => setEvents((list) => [...list, name]);
   return h(
     "main",
     null,
     h("p", { id: "mirror" }, code),
     h(Engine, { model }),
-    h(Playground, {
-      ref,
-      id: "lesson",
-      language: "echo",
-      base: "/paidia/",
-      value: code,
-      onChange: (value, detail) => {
-        setCode(value);
-        heard(`code:${detail.by}`);
-      },
-      onState: () => heard("state"),
-      onItems: () => heard("items"),
-      onDiagnostics: () => heard("diagnostics"),
-      onLink: () => heard("link"),
-      messages: MESSAGES,
-      setup: "# setup <b>",
-      examples: [{ id: "one", label: "One", code: 'echo "one"' }],
-      runIcon: h("b", null, "R"),
-    }),
+    h(Part, { model, part }),
+    open &&
+      h(Playground, {
+        ref,
+        id: "lesson",
+        language,
+        tests,
+        wrap,
+        base: "/paidia/",
+        value: code,
+        // The page tidies what it is told: no tab stays in the code.
+        onInput: (value, detail) => {
+          setCode(value.replaceAll("\t", " "));
+          heard(`code:${detail.by}`);
+        },
+        onChange: () => heard("commit"),
+        onState: () => heard("state"),
+        onItems: () => heard("items"),
+        onDiagnostics: () => heard("diagnostics"),
+        onLink: () => heard("link"),
+        onBind: ({ playground }) => heard(playground ? "bind" : "gone"),
+        // HTML's own attributes and handlers reach the element.
+        onClick: () => heard("click"),
+        messages: MESSAGES,
+        setup: "# setup <b>",
+        examples: [{ id: "one", label: "One", code: 'echo "one"' }],
+        runIcon: h("b", null, "R"),
+      }),
     h(PlaygroundOutput, { htmlFor: "lesson", output: "run", controls: true }),
     // A site's item view, written as Preact component, is on the page of ViewsApp (`/<name>-views/`), so that this page registers nothing (D124).
     h(
@@ -63,7 +83,7 @@ export function App() {
     ),
     h(
       "button",
-      { type: "button", id: "run", onClick: () => void ref.current?.run() },
+      { type: "button", id: "run", onClick: () => void model?.run() },
       "Run from the page",
     ),
     h(
@@ -74,6 +94,29 @@ export function App() {
         onClick: () => void model?.feature("marks").then((m) => m.link([{ from: 0, to: 4 }])),
       },
       "Link",
+    ),
+    // What the page changes of a playground that is there: its language, a prop it takes away, the
+    // part that a component reads, and whether the playground is on the page at all.
+    h(
+      "button",
+      { type: "button", id: "language", onClick: () => setLanguage("degrade") },
+      "Language",
+    ),
+    h("button", { type: "button", id: "wrap", onClick: () => setWrap(!wrap) }, "Wrap"),
+    h(
+      "button",
+      { type: "button", id: "tests", onClick: () => setTests(tests ? undefined : "the tests") },
+      "Tests",
+    ),
+    h(
+      "button",
+      { type: "button", id: "read-code", onClick: () => setPart("code") },
+      "Read the code",
+    ),
+    h(
+      "button",
+      { type: "button", id: "toggle", onClick: () => setOpen((on) => !on) },
+      "Open or close",
     ),
     h(
       "ul",

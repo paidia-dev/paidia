@@ -88,6 +88,9 @@ A change adds no new case.
   `noRestrictedImports` rule: it may import its framework, `@paidia/core/element`, `@paidia/core/element/define`,
   `@paidia/core/loader` and the generated types, nothing else (`docs/plan.md` D78, D127). A build fails a chunk that holds Solid or
   `axe-core` (`packages/element/no-framework.ts`; `npm-check.ts` for the npm packages).
+  What a wrapper runs is in ordinary files: `packages/adapters/shared/`, which `gen/` copies into each
+  package's `generated/`, and `<framework>/host.ts`; `gen/` prints types, comments and tables, never a
+  function's body (D219).
   **No HTML sink in a wrapper:** no `dangerouslySetInnerHTML`, `{@html}`, `innerHTML`, `v-html`
   or `createStaticVNode`; it builds nodes, and `StaticCode` takes tokens.
 - **Solid 2, not 1** (`docs/plan.md` D55), in the Solid wrapper only. Check an API against

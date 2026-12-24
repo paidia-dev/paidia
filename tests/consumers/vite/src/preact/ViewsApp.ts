@@ -16,13 +16,24 @@ import {
 } from "@paidia/preact";
 import { elementPlayground, playgroundSignal } from "@paidia/preact/signals";
 import type { SiteItemCtx } from "@paidia/core/element";
-import { effect, signal } from "@preact/signals-core";
-import { createContext, h, type RefObject } from "preact";
+import { effect, type ReadonlySignal, signal } from "@preact/signals-core";
+import { createContext, h } from "preact";
 import { memo } from "preact/compat";
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useContext, useEffect, useMemo, useState } from "preact/hooks";
 
 const MESSAGES = { downloadSize: "[{size}]" };
 const GIVEN = [{ kind: "text/plain", data: "given by the page" }];
+/** What is no text goes to the element's property: marks as a list, and a store of the page's own. */
+const MARKERS = [{ lines: [1, 1] as [number, number] }];
+const STORE = {
+  list: async () => ({ entries: [] }),
+  load: async () => {
+    (globalThis as { __loads?: number }).__loads = 1;
+    return undefined;
+  },
+  save: async (key: string | undefined) => ({ key: key ?? "one", updated: "" }),
+  delete: async () => {},
+};
 
 /** How many times each reader of one slice rendered: a page's own bookkeeping, read by the test. */
 const renders = (globalThis as { __renders?: Record<string, number> }).__renders ?? {};
@@ -43,17 +54,13 @@ const Engine = memo(function Engine(props: { model: PlaygroundModel | undefined 
  * The same slice through `@paidia/preact/signals`: a signal of the element, its model's signal,
  * the signal of the engine's state, and an effect that writes it into the page.
  */
-function SignalEngine(props: { element: RefObject<PaidiaPlaygroundElement | null> }) {
-  const element = useMemo(() => signal<PaidiaPlaygroundElement | null>(null), []);
+function SignalEngine(props: { element: ReadonlySignal<PaidiaPlaygroundElement | null> }) {
   const engine = useMemo(
-    () => playgroundSignal(elementPlayground(element), (s) => s.state.engine),
+    () => playgroundSignal(elementPlayground(props.element), (s) => s.state.engine),
     [],
   );
   const [shown, setShown] = useState("none");
-  useEffect(() => {
-    element.value = props.element.current;
-    return effect(() => setShown(engine.value ?? "none"));
-  }, []);
+  useEffect(() => effect(() => setShown(engine.value ?? "none")), []);
   return h("p", { id: "signal-engine" }, shown);
 }
 
@@ -106,8 +113,16 @@ export function App() {
     };
   }, []);
   const [events, setEvents] = useState<string[]>([]);
-  const ref = useRef<PaidiaPlaygroundElement>(null);
-  const model = useElementPlayground(ref);
+  const [model, ref] = useElementPlayground();
+  // The element itself too, for the signals: a callback ref that hands it on.
+  const element = useMemo(() => signal<PaidiaPlaygroundElement | null>(null), []);
+  const both = useCallback(
+    (el: PaidiaPlaygroundElement | null) => {
+      element.value = el;
+      return ref(el);
+    },
+    [ref],
+  );
   const heard = (name: string) => setEvents((list) => [...list, name]);
   return h(
     Theme.Provider,
@@ -118,12 +133,12 @@ export function App() {
       h("p", { id: "mirror" }, code),
       h(Engine, { model }),
       h(Playground, {
-        ref,
+        ref: both,
         id: "lesson",
         language: "echo",
         base: "/paidia/",
         value: code,
-        onChange: (value, detail) => {
+        onInput: (value, detail) => {
           setCode(value);
           heard(`code:${detail.by}`);
         },
@@ -132,6 +147,12 @@ export function App() {
         onDiagnostics: () => heard("diagnostics"),
         onLink: () => heard("link"),
         messages: MESSAGES,
+        // A list of words is an attribute, in the server's HTML too.
+        toolbar: ["run", "examples"],
+        disable: ["rename", "references"],
+        markers: MARKERS,
+        storage: STORE,
+        storageKey: "lesson",
         setup: "# setup <b>",
         // The standard input of each run, a prop as `setup` is.
         stdin: "|piped",
@@ -143,7 +164,7 @@ export function App() {
       h(PlaygroundOutput, { htmlFor: "lesson", output: "rich" }),
       h(PlaygroundControl, { htmlFor: "lesson", name: "site.rich" }),
       h(PlaygroundOutput, { id: "given", items: GIVEN }),
-      h(SignalEngine, { element: ref }),
+      h(SignalEngine, { element }),
       kept ? h(PlaygroundOutput, { htmlFor: "lesson", output: "lines", ref: tracked }) : null,
       h("button", { type: "button", id: "drop", onClick: () => setKept(false) }, "Drop"),
       h(
@@ -164,7 +185,7 @@ export function App() {
       ),
       h(
         "button",
-        { type: "button", id: "run", onClick: () => void ref.current?.run() },
+        { type: "button", id: "run", onClick: () => void model?.run() },
         "Run from the page",
       ),
       h(

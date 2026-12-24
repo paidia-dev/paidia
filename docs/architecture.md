@@ -42,7 +42,7 @@ section lists the narrower walls. A layer with no rule of its own keeps only the
 | `core` | the model, its features, the editor, the highlighter, the controls as data, translations | `protocol`, `data`, the kernel's entry | D108, D117, D137 |
 | `view` | the plain-DOM views: toolbar, panes, items, regions | `protocol`, `data`, the kernel's entry, `core` | D118, D126, D140 |
 | `element` | the custom elements (shells and implementations), `upgrade()`, the builds, the loader | `protocol`, `data`, the kernel's entry, `core`, `view` | D69, D110, D135 |
-| `adapters/<framework>` | the wrappers for React, Preact, Vue, Svelte, Solid and Angular | its framework, `element/generated/`, `@paidia/core/element`, `@paidia/core/element/define`, `@paidia/core/loader` | D87, D89, D127 |
+| `adapters/<framework>` | the wrappers for React, Preact, Vue, Svelte, Solid and Angular | its framework, `element/generated/`, its own `generated/` (with a copy of `adapters/shared/`), `@paidia/core/element`, `@paidia/core/element/define`, `@paidia/core/loader` | D87, D89, D127, D219 |
 | `remote` | the supervisor that runs a site's engines in jails; AGPL-3.0-or-later | no rule of its own (today `protocol`, `serve` and the command table of `build`) | D71, D73 |
 | `build` | the Node-side tools and the `paidia` command | no rule of its own | D68, D82 |
 

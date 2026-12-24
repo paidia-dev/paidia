@@ -6,7 +6,7 @@
     PlaygroundControl,
     PlaygroundOutput,
     PlaygroundTabs,
-    type PlaygroundProps,
+    type PaidiaPlaygroundElement,
   } from "@paidia/svelte";
   import { setContext } from "svelte";
   import Engine from "./Engine.svelte";
@@ -17,6 +17,17 @@
   const messages = { downloadSize: "[{size}]" };
   const examples = [{ id: "one", label: "One", code: 'echo "one"' }];
   const given = [{ kind: "text/plain", data: "given by the page" }];
+  // What is no text goes to the element's property: marks as a list, and a store of the page's own.
+  const markers = [{ lines: [1, 1] as [number, number] }];
+  const store = {
+    list: async () => ({ entries: [] }),
+    load: async () => {
+      (globalThis as { __loads?: number }).__loads = 1;
+      return undefined;
+    },
+    save: async (key: string | undefined) => ({ key: key ?? "one", updated: "" }),
+    delete: async () => {},
+  };
   // Lists from `$state` reach the element as Svelte's Proxies, set before it is defined.
   const at = { line: 0, character: 4 };
   const files = $state([{ name: "lib.echo", text: "x" }]);
@@ -26,7 +37,7 @@
 
   let code = $state('echo "svelte"');
   let events = $state<string[]>([]);
-  let element = $state<PlaygroundProps["element"]>(null);
+  let element = $state<PaidiaPlaygroundElement>();
   const model = elementPlayground(() => element);
   const heard = (name: string) => events.push(name);
   // The fields the page asks for, which the test changes: a prop that is a flag with words.
@@ -50,7 +61,12 @@
     {files}
     noteList={notes}
     {examples}
-    onchange={(_value, detail) => heard(`code:${detail.by}`)}
+    toolbar={["run", "examples"]}
+    disable={["rename", "references"]}
+    {markers}
+    storage={store}
+    storageKey="lesson"
+    oninput={(_value, detail) => heard(`code:${detail.by}`)}
     onstate={() => heard("state")}
     onitems={() => heard("items")}
     ondiagnostics={() => heard("diagnostics")}

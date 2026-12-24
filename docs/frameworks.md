@@ -31,36 +31,91 @@ import { Playground, PlaygroundOutput } from "@paidia/react";
 ```
 
 A wrapper renders the element with its attributes and the code as a `<pre><code>` child (the static
-view, made once from the first value, so the server's HTML has it). It sets the properties that are
-not text (`messages`, `setup`, `prelude`, `tests`, `stdin`, `hints`, `solution`, `afterCode`,
-`files`, `noteList`, `examples`) and listens to the events in an effect, so it works while hydrating and before the
-element is defined. Each option the element alone reads from a `<template>` child is such a prop,
-and a set prop wins over the template: `setup`, `prelude`, `tests` (an exercise's; `onItems` gets what they came to as `checks`), `stdin` (the input text),
-`hints` and `solution` (an exercise's), `afterCode` (hidden text after the code; `after` is the DOM's own method), `files` (`{ name, text
-}[]`, beside the code) and `noteList` (a build's notes, and your own on lines). The templates `data-after`, `data-file`
-and `data-notes` count only with the attribute `notes`; the props count without it. A prop set
-back to `undefined` leaves the last value on the element; pass `null` to clear it. The wrapper
-writes no `<template>` of its own; it loads the elements'
-definition in the browser, so a page need not import `@paidia/core/element/define`
-(`defineElements()`, in every package, loads it and resolves once the elements are defined). `value` with
-`onChange` binds the code both ways: the wrapper writes the element only when the prop changed,
-a write of the page's own does not come back as an edit, and the reader's text stays (the element
-ignores an echo of a text it reported); `defaultValue` is the uncontrolled form. Handlers are
-`onChange(value, detail)`, `onState`, `onItems`, `onDiagnostics`, `onLink`, `onAsk`, `onBind` and
-`onRender`, typed from the element's API; a handler of a cancelable event (`onAsk`) is called with
-the event beside the detail, so it can `preventDefault()`. Every other event of the model (`playground-input`, a site feature's) reaches
-the element, not a prop: listen on `element`. A named slot (`run-icon`) is a prop (`runIcon`, a node) drawn in a
-`<span slot>`. A bundled page whose playgrounds directory is not `/paidia/` calls
+view, made once from the first value, so the server's HTML has it). It loads the elements' definition
+in the browser, so a page need not import `@paidia/core/element/define`; `defineElements()`, in every
+package, does it and resolves once they are defined. It writes no `style` attribute and no HTML of its
+own, so a strict page policy holds. A bundled page whose playgrounds directory is not `/paidia/` calls
 `configure({ base: "/…/" })` from `@paidia/core/element/define` before any Run: the frame documents
 come from that directory, never from an element's `base`, which names packages only.
-`usePlaygroundState(model, pick?)` reads any model, an element's, `createPlayground()`'s or
-`createModel()`'s, and types the slice by that model's snapshot (a bare model's has each
-feature's keys as optional: present once `use()` installed it); `useElementPlayground(ref)` gives
-an element's model. A component that reads one slice renders when the slice changes. In a React Server Component, pass
-`<StaticCode language code tokens? />` from `@paidia/react/server` as the children of `<Playground>`:
-the code reaches the page as spans, none of it as JavaScript (rendered where it hydrates, it is in
-the bundle too). A wrapper renders no `style`
-attribute and no HTML of its own, so a strict page policy holds.
+
+**Props.** What the elements can do ([elements.md](elements.md)) is a prop:
+
+- An attribute with a fixed set of words has them as its type, so a misspelt `editor` is an error where
+  you write it. A control's `name` is a built-in's, or your own, which has a dot.
+- A list of words (`toolbar={["run", "reset"]}`, `disable`, `live`, `variant`) is written into the
+  attribute, joined with spaces, and is in the server's HTML; an object (a list of `markers`, a
+  `storage` of your own) is set by the script, so the server's HTML lacks it.
+- What the element alone reads from a `<template>` child is a prop, set by the script: `setup`,
+  `prelude`, `tests` (an exercise's; `onItems` gets what they came to as `checks`), `stdin` (the input
+  text), `hints` and `solution` (an exercise's), `afterCode` (hidden text after the code; `after` is the
+  DOM's own method), `files` (`{ name, text }[]`, beside the code), `noteList` (a build's notes, and your
+  own on lines) and `examples`. It wins over the template. The templates `data-after`, `data-file` and
+  `data-notes` count only with the attribute `notes`; the props count without it.
+- A prop that you take away (`undefined`, `null`, or left out) has its default back. One that you never
+  gave leaves the element's own children alone.
+- HTML's own props and handlers (`id`, `role`, `onClick`) go to the element, except `style`, which a
+  strict policy refuses.
+- A named slot (`run-icon`) is a prop (`runIcon`, a node), drawn in a `<span slot>`.
+
+**The code.** `value` with the handler of an edit binds it both ways; `defaultValue` is the uncontrolled
+form. Every change that your page did not make by `value` is told, with the text and a detail whose
+`by` says who made it:
+
+| `by` | What |
+|---|---|
+| `reader` | typing, Reset, an example from the menu, Format, Rename, "Use the solution" |
+| `site` | a script's `reset()` or `insertText()` |
+| `foreign` | a text from a link or the page's storage, and an edit of another person |
+
+So the bound value is always the code on the page. Give another text, also one that was there before, and
+the element shows it.
+
+In React, Preact, Vue and Solid your page gives each text back with its next rendering. It may do so late,
+once a slow store has it: a text that comes back within a second of being told is not written, so what the
+reader typed since stays. A page that only listens, and gives no text back, waits that second before it can
+set a text that the reader has just passed through (an undo button of its own, pressed while the reader
+types). In Svelte and Angular the binding takes each text at once, and whatever your page gives afterwards
+is written, as with the framework's own fields: a store that gives an old text back late takes away what
+the reader typed since.
+
+`by` does not say whose text it is: Undo reset can bring back a text from a link. If you store the value,
+store `provenance` beside it ([sandbox.md](sandbox.md#programs-from-elsewhere)). A handler that alters the
+text before it gives it back (it tidies it, say) must not make a stranger's program your site's own. What
+your page gives within a second of a change to a foreign document stays foreign, also when it gives the same
+text again later; a text that you alter later, give with
+`playground.loadText(text, { provenance: "foreign" })`. A text that is your page's own (its Reset button's)
+is that again with `playground.loadText(text, { provenance: "site" })`.
+
+| | Each edit | When the reader leaves the editor |
+|---|---|---|
+| React | `onChange(value, detail)`, as React's own fields | |
+| Preact, Solid | `onInput(value, detail)` | `onChange(value, event)` |
+| Vue | `v-model`, `@input(value, detail)` | `@change(value, event)` |
+| Svelte | `bind:value`, `oninput(value, detail)` | `onchange(value, event)` |
+| Angular | `[(value)]`, `(edited)` | `(change)`, the element's own event |
+
+**The other events** are `onState`, `onItems`, `onDiagnostics`, `onLink`, `onAsk`, `onBind` and `onRender`,
+typed from the elements' API; a handler gets the detail and then the event, so that of `onAsk` can
+`preventDefault()`. Every other event of the model (`playground-input`, a site feature's) reaches the
+element, not a prop: listen on the element.
+
+**The model.** `useElementPlayground()` gives an element's model and the `ref` to put on it. The model is
+`undefined` until the element has made it and once the element has left the page, and it is the new one
+when a change (of `language`, say) makes another. `usePlaygroundState(model, pick?)` reads any model, an
+element's, `createPlayground()`'s or `createModel()`'s, and types the part by that model's snapshot (a bare
+model's has each feature's keys as optional: present once `use()` installed it). A component that reads one
+part renders when the part changes, and `pick` may use the component's own props and state.
+
+```tsx
+const [playground, ref] = useElementPlayground();
+const running = usePlaygroundState(playground, (s) => s.state.running.length > 0);
+
+<Playground ref={ref} language="python" />
+```
+
+In a React Server Component, pass `<StaticCode language code tokens? />` from `@paidia/react/server` as the
+children of `<Playground>`: the code reaches the page as spans, none of it as JavaScript (rendered where it
+hydrates, it is in the bundle too).
 
 **So that nothing moves while a page loads**, link the static view's sheet in its head
 (`@paidia/core/static.css`, or `element/static.css` of the playgrounds directory): without it the
@@ -113,32 +168,40 @@ playgrounds inside it are its tabs, each a component as anywhere else.
 In Angular the element's own name is the component's selector: `<paidia-tabs>` with `<paidia-playground>`s
 inside. In Astro, write `<paidia-tabs>` around `<Playground>`s.
 
-A bound value follows what the reader changes: their typing, and their press of Reset, Undo reset, "Use
-the solution" and its Undo. Not told back: a text your own script sets, its `reset()`, and an example
-from the menu, Format and Rename. The change says who changed the code, not whose text it is: Undo reset
-can bring back a text from a link. If you store the value, store `provenance` beside it
-([sandbox.md](sandbox.md#programs-from-elsewhere)).
+In Vue, `@state`, `@items`, `@diagnostics`, `@link`, `@ask`, `@bind` and `@render` are the other events, the
+default slot is the static view and a named slot is `#run-icon`. `useElementPlayground(ref)` takes the
+template ref of a `<Playground>` (or of the bare element) and is a ref of the model, and
+`usePlaygroundState(model, pick?)` a computed ref of the part; a component exposes its `element`.
 
-In Vue, `v-model` with `@change(value, detail)` is the same binding, `@state`, `@items`,
-`@diagnostics`, `@link`, `@ask`, `@bind` and `@render` are the other events, the default slot is the static
-view, a named slot is `#run-icon`, and `usePlaygroundState(model, pick?)` (a `ShallowRef`) and
-`useElementPlayground(ref)` read the model; a component exposes its `element`. In Svelte the
-handlers are the props `onchange(value, detail)`, `onstate`, `onitems`, `ondiagnostics`, `onlink`,
-`onask`, `onbind` and `onrender`, a slot is a snippet prop (`runIcon`), `bind:element` is the custom element,
-and `playgroundState(() => model, pick?)` (`.current` follows the slice in an effect or a template)
-and `elementPlayground(() => element)` read the model. The Svelte components ship as source, as
-Svelte libraries do; their types are in the package. Server rendering (Nuxt, SvelteKit) prints
-the element and its static view, and the client hydrates it with no warning.
+In Svelte the handlers are the props `onstate`, `onitems`, `ondiagnostics`, `onlink`, `onask`, `onbind` and
+`onrender`, and a slot is a snippet prop (`runIcon`). `bind:element` is the custom element;
+`elementPlayground(() => element)` and `playgroundState(() => model, pick?)` read the model, and `.current`
+follows it in an effect or a template:
+
+```svelte
+<script lang="ts">
+  import { elementPlayground, type PaidiaPlaygroundElement, Playground, playgroundState } from "@paidia/svelte";
+  let element = $state<PaidiaPlaygroundElement>();
+  const playground = elementPlayground(() => element);
+  const engine = playgroundState(() => playground.current, (s) => s.state.engine);
+</script>
+<Playground language="python" bind:element />
+<p>{engine.current}</p>
+```
+
+The Svelte components ship as source, as Svelte libraries do; their types are in the package. Server
+rendering (Nuxt, SvelteKit) prints the element and its static view, and the client hydrates it with no
+warning.
 
 In Solid, `createElementPlayground()` returns `[model, ref]` (give `ref` to `<Playground>`), and
-`createPlaygroundState(model, pick?)` is an accessor over a slice. The wrapper is written without
+`createPlaygroundState(model, pick?)` is an accessor over a part. The wrapper is written without
 JSX, so it needs no Solid compiler plugin; the page's own JSX does. Solid's server rendering leaves
 its hydration script to the page: a strict policy admits it by hash.
 
 Angular has a standalone component per element (`Playground`, `PlaygroundOutput`, …) with signal
 inputs and outputs: `[(value)]` binds the code, `[formField]` binds a field of a signal form
-(`FormValueControl<string>`; there is no `ControlValueAccessor`), `(edited)` carries the detail of a
-change, `(touch)` marks the field touched, `(ask)` emits the `CustomEvent` itself (`event.detail`,
+(`FormValueControl<string>`; there is no `ControlValueAccessor`), `(edited)` carries the detail of an
+edit, `(touch)` marks the field touched, `(ask)` emits the `CustomEvent` itself (`event.detail`,
 `event.preventDefault()`: the page draws its own line and answers through `input-live`), and the static view and a slot (`slot="run-icon"`) are
 the element's children. `@paidia/angular` also has `playgroundSignal(source, pick?)` (a `Signal` of
 the snapshot or a part, in an injection context), `elementPlayground(source)` and the elements'

@@ -3,7 +3,15 @@
  * interfaces, their event maps, and the tag-name map (docs/plan.md D87). The
  * wrappers and the JSX, Vue and Svelte types all import these.
  */
-import { allImports, type ElementModel, elements, importLines, oneLine } from "./model.ts";
+import { CONTROLS } from "../../core/controls/builtin.ts";
+import {
+  allImports,
+  type ElementModel,
+  elements,
+  importLines,
+  oneLine,
+  OWN_TYPES,
+} from "./model.ts";
 
 // The tag, written so that `reuse lint` does not read it as this file's.
 const SPDX = ["SPDX", "License", "Identifier"].join("-");
@@ -23,7 +31,7 @@ function eventMap(e: ElementModel): string {
 
 function attributes(e: ElementModel): string {
   const lines = e.attributes.map(
-    (a) => `  /** ${oneLine(a.description)} */\n  "${a.attribute}"?: ${a.type};`,
+    (a) => `  /** ${oneLine(a.description)} */\n  "${a.attribute}"?: ${a.text};`,
   );
   return `/** The attributes of \`<${e.tag}>\`, as markup spells them. */\nexport interface ${e.className}Attributes {\n${lines.join("\n")}\n}\n`;
 }
@@ -90,7 +98,7 @@ export function elementTypes(): string {
   const tags = all.map((e) => `    "${e.tag}": ${e.element};`).join("\n");
   return `${HEADER("the elements' interfaces")}${importLines(imports, (p) => p)}
 
-export type { ${names.filter((n) => n !== "ExampleItem").join(", ")} };
+export type { ${names.filter((n) => !OWN_TYPES.includes(n)).join(", ")} };
 
 /** An example in the toolbar's menu. */
 export interface ExampleItem {
@@ -98,6 +106,9 @@ export interface ExampleItem {
   label: string;
   code: string;
 }
+
+/** A control's name: a built-in's, or one that the site defines, which has a dot (\`acme.submit\`). */
+export type ControlName = ${CONTROLS.map((row) => JSON.stringify(row.name)).join(" | ")} | \`\${string}.\${string}\`;
 
 ${all.map((e) => `${attributes(e)}\n${eventMap(e)}\n${properties(e)}\n${declaration(e)}`).join("\n")}
 declare global {

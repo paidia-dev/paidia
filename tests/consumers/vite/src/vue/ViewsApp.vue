@@ -16,6 +16,17 @@ provide("theme", "ocean");
 const messages = { downloadSize: "[{size}]" };
 const examples = [{ id: "one", label: "One", code: 'echo "one"' }];
 const given = [{ kind: "text/plain", data: "given by the page" }];
+// What is no text goes to the element's property: marks as a list, and a store of the page's own.
+const markers = [{ lines: [1, 1] as [number, number] }];
+const store = {
+  list: async () => ({ entries: [] }),
+  load: async () => {
+    (globalThis as { __loads?: number }).__loads = 1;
+    return undefined;
+  },
+  save: async (key: string | undefined) => ({ key: key ?? "one", updated: "" }),
+  delete: async () => {},
+};
 // Lists from reactive state reach the element as Vue's Proxies, set before it is defined.
 const at = { line: 0, character: 4 };
 const files = reactive([{ name: "lib.echo", text: "x" }]);
@@ -52,7 +63,12 @@ onMounted(() =>
       :files="files"
       :note-list="notes"
       :examples="examples"
-      @change="(_value, detail) => heard(`code:${detail.by}`)"
+      :toolbar="['run', 'examples']"
+      :disable="['rename', 'references']"
+      :markers="markers"
+      :storage="store"
+      storage-key="lesson"
+      @input="(_value, detail) => heard(`code:${detail.by}`)"
       @state="heard('state')"
       @items="heard('items')"
       @diagnostics="heard('diagnostics')"

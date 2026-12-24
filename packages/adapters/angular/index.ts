@@ -19,7 +19,9 @@ import {
   effect,
   isSignal,
   type Signal,
+  computed,
   signal,
+  untracked,
   type WritableSignal,
 } from "@angular/core";
 import type {
@@ -27,8 +29,10 @@ import type {
   PlaygroundModel,
   PlaygroundSnapshot,
 } from "@paidia/core/element";
+import { follow, read, type Selectable } from "./generated/host.ts";
 
 export * from "./generated/components.ts";
+export { defineElements, type Selectable } from "./generated/host.ts";
 export {
   type ControlViewInputs,
   controlView,
@@ -46,15 +50,6 @@ export type {
 } from "@paidia/core/element";
 
 /**
- * What `playgroundSignal` reads of a model: `select()`, typed by the model's snapshot `S`. Every
- * model has it: an element's and `createPlayground()`'s give a `PlaygroundSnapshot`,
- * `createModel()`'s the core's keys, and each feature's as optional (D117).
- */
-export interface Selectable<S> {
-  select<T>(pick: (snapshot: S) => T): { get(): T; subscribe(listener: () => void): () => void };
-}
-
-/**
  * What names a playground: its model, its element, or a view child's `ElementRef`. `M` is the
  * model's type: any model (`createModel()`'s too) where `playgroundSignal` takes one.
  */
@@ -70,11 +65,11 @@ const isRef = (value: object): value is ElementRef<PaidiaPlaygroundElement> =>
   "nativeElement" in value;
 
 /**
- * The model of a playground as a signal: `source` is read in an effect (it may
- * read signals, such as `viewChild()`), and may give the model, the element or
- * an `ElementRef` of it. For an element, the signal is `undefined` until the
- * element is defined and has made its model, and on the server. Call in an
- * injection context.
+ * The model of a playground as a signal: `source` is read in an effect (it may read signals, such as
+ * `viewChild()`), and may give the model, the element or an `ElementRef` of it. For an element, the
+ * signal is `undefined` until the element has made its model, on the server, and once the element
+ * has left the page; it follows the element when a change (of `language`, say) makes a new one.
+ * Call in an injection context.
  */
 export function elementPlayground(
   source: () => PlaygroundSource,
@@ -89,28 +84,15 @@ function modelOf<M extends Selectable<unknown>>(
   const model: WritableSignal<M | PlaygroundModel | undefined> = signal(undefined);
   effect((onCleanup) => {
     const value = source();
-    if (!value) {
+    const target = value && (isRef(value) ? value.nativeElement : value);
+    // On a server an element is none of the browser's: it has no listeners and makes no model.
+    if (target && isElement(target)) {
       model.set(undefined);
-      return;
-    }
-    const target = isRef(value) ? value.nativeElement : value;
-    if (!isElement(target)) {
-      model.set(target);
-      return;
-    }
-    // On a server there is no registry and no element to wait for.
-    if (typeof customElements === "undefined") return;
-    let current = true;
-    onCleanup(() => {
-      current = false;
-    });
-    // The element may not be defined yet: its `ready` is there once it is.
-    void customElements
-      .whenDefined(target.localName)
-      .then(() => target.ready)
-      .then(() => {
-        if (current) model.set(target.playground as PlaygroundModel | undefined);
-      });
+      if (typeof customElements !== "undefined")
+        // The element makes its new model while Angular writes the attribute, in a rendering, which
+        // allows no write of its own.
+        onCleanup(follow(target, (next) => untracked(() => model.set(next))));
+    } else model.set(target ?? undefined);
   });
   return model.asReadonly();
 }
@@ -119,8 +101,8 @@ function modelOf<M extends Selectable<unknown>>(
  * The model's snapshot, or the part `pick` returns (kept identical while that part does not
  * change), as a signal typed by that model's snapshot; `undefined` while there is no model.
  * `playground` is any model (an element's, `createPlayground()`'s or `createModel()`'s), a signal
- * of one, or a function (as `elementPlayground` takes). Call in an injection context: the
- * subscription ends with it.
+ * of one, or a function (as `elementPlayground` takes); a signal that `pick` reads is followed too.
+ * Call in an injection context: the subscription ends with it.
  */
 export function playgroundSignal<S = PlaygroundSnapshot>(
   playground:
@@ -148,16 +130,17 @@ export function playgroundSignal<T, S>(
       : () => playground;
   // Given an element, `S` is `PlaygroundSnapshot` (nothing else names it), its model's snapshot.
   const model = modelOf(source) as Signal<Selectable<S> | undefined>;
-  const state: WritableSignal<T | S | undefined> = signal(undefined);
+  /** Counts the changes of the model: the part is read again after each. */
+  const changes = signal(0);
   effect((onCleanup) => {
-    const current = model();
-    if (!current) {
-      state.set(undefined);
-      return;
-    }
-    const selection = current.select((s) => (pick ? pick(s) : s));
-    state.set(selection.get());
-    onCleanup(selection.subscribe(() => state.set(selection.get())));
+    const whole = model()?.select((snapshot) => snapshot);
+    if (whole) onCleanup(whole.subscribe(() => untracked(() => changes.update((n) => n + 1))));
   });
-  return state.asReadonly();
+  let kept: T | S | undefined;
+  return computed(() => {
+    changes();
+    const current = model();
+    kept = current ? read(current, pick, kept) : undefined;
+    return kept;
+  });
 }

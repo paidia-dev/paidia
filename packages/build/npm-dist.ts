@@ -44,7 +44,7 @@ const BY_PATH = [
   "build/cli.ts",
   "conformance/node-worker.ts",
   "adapters/svelte/host.ts",
-  "adapters/svelte/portals.ts",
+  "adapters/svelte/generated/specs.ts",
 ];
 
 /** The source of each script that the packages export, the Angular compiler's aside. */

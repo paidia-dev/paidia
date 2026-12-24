@@ -1,57 +1,60 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * Composables over the model of a playground (docs/plan.md D89, D154). The model is any
+ * Composables over the model of a playground (docs/plan.md D89, D154, D219). The model is any
  * playground: a `<Playground>`'s `playground`, `createPlayground()`'s or `createModel()`'s. Its
- * snapshot is an external store; these keep a `ShallowRef` of the part read.
+ * snapshot is an external store; these keep a ref of the part read.
  */
-import { type MaybeRefOrGetter, onMounted, shallowRef, toValue, watch } from "vue";
-import type { Ref, ShallowRef } from "vue";
+import {
+  type ComputedRef,
+  computed,
+  type MaybeRefOrGetter,
+  type Ref,
+  shallowRef,
+  toValue,
+  watch,
+} from "vue";
 import type {
   PaidiaPlaygroundElement,
   PlaygroundModel,
   PlaygroundSnapshot,
 } from "@paidia/core/element";
+import { follow, read, type Selectable } from "./generated/host.ts";
 
-/**
- * What the composables read of a model: `select()`, typed by the model's snapshot `S`. Every
- * model has it: a `<Playground>`'s and `createPlayground()`'s give a `PlaygroundSnapshot`,
- * `createModel()`'s the core's keys, and each feature's as optional (D117).
- */
-export interface Selectable<S> {
-  select<T>(pick: (snapshot: S) => T): { get(): T; subscribe(listener: () => void): () => void };
-}
+export type { Selectable } from "./generated/host.ts";
 
 /**
  * The model's snapshot, or the part `pick` returns (kept identical while that part does not
- * change), as a `ShallowRef` typed by that model's snapshot; `undefined` while there is no model.
- * `playground` may be a ref or a getter; the subscription ends with the scope.
+ * change), as a computed ref typed by that model's snapshot; `undefined` while there is no model.
+ * `playground` may be a ref or a getter; what `pick` reads of the component (a prop, a ref) is
+ * followed too. The subscription ends with the scope.
  */
 export function usePlaygroundState<S = PlaygroundSnapshot>(
   playground: MaybeRefOrGetter<Selectable<S> | null | undefined>,
-): Readonly<ShallowRef<S | undefined>>;
+): ComputedRef<S | undefined>;
 export function usePlaygroundState<T, S = PlaygroundSnapshot>(
   playground: MaybeRefOrGetter<Selectable<S> | null | undefined>,
   pick: (snapshot: S) => T,
-): Readonly<ShallowRef<T | undefined>>;
+): ComputedRef<T | undefined>;
 export function usePlaygroundState<T, S>(
   playground: MaybeRefOrGetter<Selectable<S> | null | undefined>,
   pick?: (snapshot: S) => T,
-): Readonly<ShallowRef<T | S | undefined>> {
-  const state = shallowRef<T | S | undefined>(undefined);
+): ComputedRef<T | S | undefined> {
+  /** Counts the changes of the model: the ref reads the model again after each. */
+  const changes = shallowRef(0);
   watch(
     () => toValue(playground),
     (model, _before, onCleanup) => {
-      if (!model) {
-        state.value = undefined;
-        return;
-      }
-      const selection = model.select((s) => (pick ? pick(s) : s));
-      state.value = selection.get();
-      onCleanup(selection.subscribe(() => (state.value = selection.get())));
+      if (!model) return;
+      const whole = model.select((snapshot) => snapshot);
+      onCleanup(whole.subscribe(() => void changes.value++));
     },
     { immediate: true, flush: "sync" },
   );
-  return state;
+  return computed<T | S | undefined>((kept) => {
+    void changes.value;
+    const model = toValue(playground);
+    return model ? read(model, pick, kept) : undefined;
+  });
 }
 
 /** What a template ref holds: the element, or a wrapper component's instance, which exposes it as `element`. */
@@ -61,41 +64,36 @@ export type ElementSource =
   | null
   | undefined;
 
+/** The element of a template ref: the ref's own, or the one its component exposes. */
+function elementOf(source: ElementSource): PaidiaPlaygroundElement | undefined {
+  if (!source) return undefined;
+  const element = "localName" in source ? source : (source.element ?? source.$el);
+  return typeof element === "object" && element !== null && "localName" in element
+    ? (element as PaidiaPlaygroundElement)
+    : undefined;
+}
+
 /**
- * The model of a `<Playground>` once its element has made it; `undefined`
- * before, and on the server. `source` is a template ref of the component or of
- * the bare element.
+ * The model of a `<Playground>` or of the bare element that `source`, a template ref, holds. It is
+ * `undefined` until the element has made it, on the server, and while the ref holds no element; it
+ * follows the element when a change (of `language`, say) makes a new one.
  */
 export function useElementPlayground(
   source: MaybeRefOrGetter<ElementSource>,
 ): Readonly<Ref<PlaygroundModel | undefined>> {
-  const playground = shallowRef<PlaygroundModel | undefined>(undefined);
-  const mounted = shallowRef(false);
-  onMounted(() => {
-    mounted.value = true;
-  });
+  const playground = shallowRef<PlaygroundModel>();
   watch(
-    [() => toValue(source), mounted] as const,
-    ([value, isMounted], _before, onCleanup) => {
-      if (!isMounted || !value) return;
-      const el = ("localName" in value ? value : (value.element ?? value.$el)) as
-        | PaidiaPlaygroundElement
-        | null
-        | undefined;
-      if (!el || typeof el !== "object" || !("localName" in el)) return;
-      let current = true;
-      onCleanup(() => {
-        current = false;
-      });
-      // The element may not be defined yet: its `ready` is there once it is.
-      void customElements
-        .whenDefined(el.localName)
-        .then(() => el.ready)
-        .then(() => {
-          if (current) playground.value = el.playground as PlaygroundModel | undefined;
-        });
+    () => elementOf(toValue(source)),
+    (element, _before, onCleanup) => {
+      playground.value = undefined;
+      if (!element) return;
+      onCleanup(
+        follow(element, (model) => {
+          playground.value = model;
+        }),
+      );
     },
-    { immediate: true },
+    { immediate: true, flush: "post" },
   );
   return playground;
 }

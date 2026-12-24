@@ -12,6 +12,7 @@
  * `@paidia/vue/types` types the bare elements in a template instead.
  */
 export * from "./generated/components.ts";
+export { defineElements } from "./generated/host.ts";
 export {
   type ElementSource,
   type Selectable,

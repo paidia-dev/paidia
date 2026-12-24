@@ -26,6 +26,7 @@
     "packages/adapters/vue/index.ts",
     "packages/adapters/svelte/index.ts",
     "packages/adapters/svelte/host.ts",
+    "packages/adapters/svelte/generated/specs.ts",
     "packages/element/index.ts",
     "packages/element/define.ts",
     "packages/element/highlight.ts",

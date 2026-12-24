@@ -1,5 +1,20 @@
 # Migrating
 
+## The wrappers follow their frameworks (D219)
+
+| Before | Now | `sed` |
+|---|---|---|
+| React, Preact: `const ref = useRef(null)`, `const playground = useElementPlayground(ref)` | `const [playground, ref] = useElementPlayground()`: it follows the element when that comes, goes or gets another model | none |
+| Preact, Solid: `onChange(value, detail)` at each edit | `onInput(value, detail)`; `onChange(value, event)` is called once the reader leaves the editor. React's `onChange` stays each edit | `onChange=` to `onInput=` on a `<Playground>` |
+| Vue: `@change(value, detail)`; Svelte: `onchange(value, detail)` | `@input(value, detail)`, `oninput(value, detail)`; `change` is as above. `v-model` and `bind:value` stay | `@change=` to `@input=`, `onchange=` to `oninput=` |
+| Svelte: `let element = $state(null)` for `bind:element` | `let element = $state<PaidiaPlaygroundElement>()`: a bound `null` is `undefined` once the element goes | none |
+| only the reader's edits were told | also a script's `reset()` and `insertText()` (`by: "site"`), and a text from a link or a store and another person's edit (`by: "foreign"`) | none: compare `detail.by` where you count the reader's edits alone |
+| a prop set back to `undefined` left the last value on the element, `null` cleared it | both give the default back | none |
+| `HostProps` of `@paidia/react`, `/preact` and `/solid` | gone: the components' props extend the framework's `HTMLAttributes` | none |
+| `editor`, `load`, `chrome`, `start`, `keymap`, `storage`, `preload` and `layout` took any `string` in types | the words they know; a control's `name` a built-in's, or any with a dot | none: type a variable with the prop's type, such as `PlaygroundProps["editor"]` |
+| `playground-bind` with `{ playground: null }` | `undefined`; `<paidia-playground>` fires it too, so a listener on an ancestor hears it: look at `event.target` | none |
+| `element.value = text` did nothing for one of the last 32 texts that the element had told of | it is applied. A page with no wrapper that writes back what `playground-change` told it, later than the event, writes only a text that the event did not tell | none |
+
 ## What the reader asked for is their change (D192)
 
 | Before | Now | `sed` |
@@ -468,15 +483,15 @@ works as before.
 
 | Before | Now | `sed` |
 |---|---|---|
-| React, Preact: `code`, `defaultCode`, `onCodeChange(code)` | `value`, `defaultValue`, `onChange(value, detail)`; `detail.by` says who wrote, and only the reader's edits are reported | `code=` to `value=`, `defaultCode=` to `defaultValue=`, `onCodeChange` to `onChange` |
-| Vue: `v-model:code`, `@code-change` | `v-model` (`modelValue`), `defaultValue`, `@change(value, detail)` | `v-model:code` to `v-model` |
-| Svelte: `bind:code`, `defaultCode`, `oncodechange` | `bind:value`, `defaultValue`, `onchange(value, detail)` | `bind:code` to `bind:value` |
+| React, Preact: `code`, `defaultCode`, `onCodeChange(code)` | `value`, `defaultValue`, `onChange(value, detail)` (since D219 `onInput` in Preact); `detail.by` says who wrote | `code=` to `value=`, `defaultCode=` to `defaultValue=`, `onCodeChange` to `onChange` |
+| Vue: `v-model:code`, `@code-change` | `v-model` (`modelValue`), `defaultValue`, `@input(value, detail)` | `v-model:code` to `v-model` |
+| Svelte: `bind:code`, `defaultCode`, `oncodechange` | `bind:value`, `defaultValue`, `oninput(value, detail)` | `bind:code` to `bind:value` |
 | Angular: an attribute-only component with a `code` input | one standalone component per element: `[(value)]` (a `model()`) or `[formField]` of a signal form (`FormValueControl<string>`, no `ControlValueAccessor`), `(edited)` for the detail, `(touch)`, typed outputs; no zone.js; `@angular/core` 19 or later, `@angular/forms` 21.1 or later for `[formField]` only | `[code]` to `[(value)]` |
 | `<template>` children of the element (setup, prelude, tests, examples) | props, set as properties of the element: `setup`, `prelude`, `tests`, `examples` | pass them as props |
 | A slot as a child with a `slot` attribute | a prop (`runIcon`, `stopLabel`; a slot named like an attribute, `toolbar`, is `toolbarSlot`), a Svelte snippet, a Vue named slot, an Angular `slot="…"` child; each is drawn in a `<span slot>` | rename the prop |
 | `StaticCode`'s `html` prop (`paidia/react/server`) | `tokens` (`{ from, to, classes }`, from `highlightRanges` or `Highlighter.tokenize`): spans, no HTML | pass tokens |
 | `playgroundStore(pg)` (Svelte) | `playgroundState(() => pg, (s) => s.state).current`: a slice of `select()` | pass a pick |
-| `paidia/solid`: `Playground`, `PlaygroundOutput`, `PlaygroundItems` (Solid components that drew the views), the item components (`ItemView`, `CodeItem`, `TreeItem`, `TableItem`, `DiagnosticsItem`, `VerdictsItem`, `GraphItem`, `SvgItem`, `CustomItem`, `TextItem`, `AnsiItem`) and `RemoteNotice` (D126) | the same three names, generated wrappers of the elements, and `PlaygroundControl`; an item's view is plain DOM in the element, one chunk each; `Playground` takes `value`, `defaultValue` and `onChange(value, detail)` | none |
+| `paidia/solid`: `Playground`, `PlaygroundOutput`, `PlaygroundItems` (Solid components that drew the views), the item components (`ItemView`, `CodeItem`, `TreeItem`, `TableItem`, `DiagnosticsItem`, `VerdictsItem`, `GraphItem`, `SvgItem`, `CustomItem`, `TextItem`, `AnsiItem`) and `RemoteNotice` (D126) | the same three names, generated wrappers of the elements, and `PlaygroundControl`; an item's view is plain DOM in the element, one chunk each; `Playground` takes `value`, `defaultValue` and `onInput(value, detail)` | none |
 | `paidia/solid`: `createPlayground`, `trackPlayground`, `untracked` | `createModel` from `paidia/core`; `createPlaygroundState(model, pick)` is an accessor over a slice, and `const [model, ref] = createElementPlayground()` gives the model of an element (pass `ref` to `Playground`) | `createPlayground(` to `createModel(` |
 | `paidia/solid`: `configure` | `configure` from `paidia/element/define` | change the import |
 | `paidia/solid`: `createTranslator`, `registerLocale`, `createMessages`, `MessagesContext`, `useMessages`, `Catalogue`, `MessageKey`, `Translator` | `createTranslator`, `registerLocale` and the types from `paidia/i18n`; an element takes `messages`, so the context is gone | change the import |

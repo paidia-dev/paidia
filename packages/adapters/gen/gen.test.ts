@@ -16,14 +16,12 @@ describe("files printed from the elements' API (docs/plan.md D87)", () => {
       expect(readFileSync(join(root, file), "utf8")).toBe(text);
     });
 
-  test("every attribute is a prop of its wrapper, and every event a handler", () => {
+  test("every attribute and property is a prop of its wrapper", () => {
     for (const e of elements()) {
       expect(e.attributes.length).toBeGreaterThan(0);
       for (const a of e.attributes) expect(a.attribute.length).toBeGreaterThan(0);
-      for (const v of e.events) expect(v.prop).toMatch(/^on[A-Z]/);
     }
     const playground = elements().find((e) => e.tag === "paidia-playground");
-    expect(playground?.events.map((v) => v.prop)).toContain("onChange");
     expect(playground?.attributes.map((a) => a.prop)).toContain("readOnly");
     expect(playground?.attributes.map((a) => a.prop)).toContain("storageKey");
     expect(playground?.attributes.map((a) => a.prop)).not.toContain("outputs");
@@ -36,12 +34,12 @@ describe("files printed from the elements' API (docs/plan.md D87)", () => {
     );
   });
 
-  // Each JSX wrapper spells `readonly`, `for` and the class as its framework's own JSX does (D127).
+  // Each JSX wrapper spells `readonly` and `for` as its framework's own JSX does (D127).
   test.each([
     ["react", "node_modules/@types/react/index.d.ts"],
     ["preact", "node_modules/preact/src/dom.d.ts"],
     ["solid", "node_modules/@solidjs/web/types/jsx.d.ts"],
-  ])("%s: the props for readonly, for and the class are its JSX's attributes", (name, types) => {
+  ])("%s: the props for readonly and for are its JSX's attributes", (name, types) => {
     const wrapper = readFileSync(
       join(root, "packages", "adapters", name, "generated", "components.ts"),
       "utf8",
@@ -50,12 +48,11 @@ describe("files printed from the elements' API (docs/plan.md D87)", () => {
     const spelt = [
       /\n\s+(\w+): "readonly",/.exec(wrapper)?.[1],
       /\n\s+(\w+): "for",/.exec(wrapper)?.[1],
-      /\n\s+(class|className)\?: string;/.exec(wrapper)?.[1],
     ];
     expect(spelt.every((n) => n !== undefined)).toBe(true);
     for (const n of spelt) expect(jsx).toMatch(new RegExp(`\\n\\s+${n}\\?:`));
     // One convention in a package: the names of Solid are the attributes' own.
-    if (name === "solid") expect(spelt).toEqual(["readonly", "for", "class"]);
+    if (name === "solid") expect(spelt).toEqual(["readonly", "for"]);
   });
 
   // One rule in a package (D127): React and Preact name the element's property, the other four the
@@ -65,7 +62,7 @@ describe("files printed from the elements' API (docs/plan.md D87)", () => {
     ["preact", "components.ts", (a: string) => `\\n\\s+(\\w+): "${a}",`],
     ["solid", "components.ts", (a: string) => `\\n\\s+(\\w+): "${a}",`],
     ["vue", "components.ts", (a: string) => `\\n\\s+(\\w+): "${a}",`],
-    ["svelte", "Playground.svelte", (a: string) => `"${a}": (\\w+)[,\\s]`],
+    ["svelte", "specs.ts", (a: string) => `\\n\\s+(\\w+): "${a}",`],
     ["angular", "components.ts", (a: string) => `"\\[attr\\.${a}\\]": "(\\w+)\\(\\)`],
   ] as const)("%s: a prop is spelt by its package's one rule", (name, file, prop) => {
     const wrapper = readFileSync(
@@ -170,10 +167,6 @@ const DIFFERENT: readonly { names: Partial<Record<Framework, string>>; why: stri
     names: Object.fromEntries(["react", "preact", "svelte", "solid"].map((f) => [f, `${c}Props`])),
     why: "a Vue component declares its props at run time (ComponentProps reads them); an Angular component has inputs",
   })),
-  {
-    names: { react: "HostProps", preact: "HostProps", solid: "HostProps" },
-    why: "Svelte's props extend its own HTMLAttributes, Vue passes such attributes through as attrs, Angular as the host's",
-  },
   {
     names: {
       ...Object.fromEntries(USE.map((f) => [f, "usePlaygroundState"])),

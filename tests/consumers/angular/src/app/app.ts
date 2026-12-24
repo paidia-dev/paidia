@@ -4,7 +4,7 @@
 // `elementPlayground` and `playgroundSignal` read one slice of the model.
 import { Component, signal, viewChild } from "@angular/core";
 import { form, FormField } from "@angular/forms/signals";
-import { elementPlayground, Playground, PlaygroundOutput } from "@paidia/angular";
+import { elementPlayground, Playground, PlaygroundOutput, playgroundSignal } from "@paidia/angular";
 import { Engine } from "./engine";
 
 @Component({
@@ -14,28 +14,43 @@ import { Engine } from "./engine";
     <main>
       <p id="mirror">{{ code() }}</p>
       <app-engine [model]="model()" />
+      <p id="part">{{ shown() ?? "none" }}</p>
+      @if (open()) {
       <paidia-playground
         #lesson
         id="lesson"
-        language="echo"
+        [language]="language()"
+        [tests]="tests()"
+        [wrap]="wrap()"
         base="/paidia/"
         [(value)]="code"
         [messages]="messages"
         [setup]="setup"
         [examples]="examples"
         (edited)="heard('code:' + $event.by)"
+        (change)="heard('commit')"
         (state)="heard('state')"
         (items)="heard('items')"
         (diagnostics)="heard('diagnostics')"
         (link)="heard('link')"
+        (bind)="heard($event.playground ? 'bind' : 'gone')"
+        (click)="heard('click')"
       >
         <pre><code class="language-echo">{{ first }}</code></pre>
         <span slot="run-icon"><b>R</b></span>
       </paidia-playground>
+      }
       <paidia-output for="lesson" output="run" controls />
       <button type="button" id="set" (click)="code.set('echo &quot;set by the page&quot;')">Set</button>
       <button type="button" id="run" (click)="run()">Run from the page</button>
       <button type="button" id="mark" (click)="mark()">Link</button>
+      <!-- What the page changes of a playground that is there: its language, an input it takes away,
+           the part that a component reads, and whether the playground is on the page at all. -->
+      <button type="button" id="language" (click)="language.set('degrade')">Language</button>
+      <button type="button" id="wrap" (click)="wrap.set(!wrap())">Wrap</button>
+      <button type="button" id="tests" (click)="tests.set(tests() ? undefined : 'the tests')">Tests</button>
+      <button type="button" id="read-code" (click)="part.set('code')">Read the code</button>
+      <button type="button" id="toggle" (click)="open.set(!open())">Open or close</button>
       <ul id="events">
         @for (name of events(); track $index) {
           <li>{{ name }}</li>
@@ -69,6 +84,15 @@ export class App {
   readonly events = signal<string[]>([]);
   readonly lesson = viewChild("lesson", { read: Playground });
   readonly model = elementPlayground(() => this.lesson()?.element);
+  readonly language = signal("echo");
+  readonly tests = signal<string | undefined>(undefined);
+  readonly wrap = signal(false);
+  readonly open = signal(true);
+  /** Changes while the model does not: the signal reads the part that the page asks for. */
+  readonly part = signal<"language" | "code">("language");
+  readonly shown = playgroundSignal(this.model, (s) =>
+    this.part() === "code" ? s.code : s.language?.id,
+  );
 
   readonly askerRef = viewChild("asker", { read: Playground });
   readonly askerModel = elementPlayground(() => this.askerRef()?.element);

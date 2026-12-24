@@ -39,6 +39,7 @@ const TYPES: Record<string, { name: string; from?: string }> = {
   Note: { name: "Note", from: "../../data/notes.ts" },
   SiblingFile: { name: "SiblingFile", from: "../../data/notes.ts" },
   Example: { name: "ExampleItem" },
+  ControlName: { name: "ControlName" },
   Progress: { name: "{ step?: string; since?: number }" },
 };
 
@@ -107,6 +108,12 @@ export interface AttributeProp {
    * two read `""` differently (`element/shell.ts`); the words say to both what the attribute alone says.
    */
   alone?: string;
+  /** What its text may be, as TypeScript: the words where they are fixed. */
+  text: string;
+  /** What the prop takes: also a list where it is several words, and data. */
+  accepts: string;
+  /** The property of the same name takes an object too (a list of `markers`, a `storage` of the site's). */
+  object: boolean;
   description: string;
 }
 
@@ -121,8 +128,6 @@ export interface PropertyProp {
 export interface EventProp {
   /** The DOM event: `playground-change`. */
   event: string;
-  /** The prop: `onChange`. */
-  prop: string;
   /** The event's `detail` as TypeScript. */
   detail: string;
   description: string;
@@ -180,9 +185,6 @@ const COMPONENT: Record<string, string> = {
   "paidia-tabs": "PlaygroundTabs",
 };
 
-/** An event whose prop is not `on` plus its name: the change of the code is `onChange(value, detail)`. */
-const HANDLER: Record<string, string> = { "playground-change": "onChange" };
-
 /** Every word of a flag with words; a flag with none throws, as nothing would say what it says alone. */
 function wordsOf(a: AttributeMember): string {
   if (!a.row.values?.length)
@@ -193,17 +195,21 @@ function wordsOf(a: AttributeMember): string {
 function build(api: ElementApi): ElementModel {
   const spec = SPECS[api.tag as keyof typeof SPECS];
   const imports = newImports();
-  // The type is the row's.
+  const writable = new Set(spec.writable);
+  // The type is the row's. A property of the element's own beside an attribute of one text takes an
+  // object; beside one of words (`live`) it takes the words as a list.
   const attributes: AttributeProp[] = api.attributes.map((a: AttributeMember) => ({
     prop: propertyOf(a.name, a.row),
     camel: camel(a.name),
     attribute: a.name,
     type: a.type,
     ...(a.row.flag ? { alone: wordsOf(a) } : {}),
+    text: tsType(a.text, imports),
+    accepts: tsType(a.accepts, imports),
+    object: a.row.type === "string" && writable.has(a.name),
     description: a.description,
   }));
   const attributeNames = new Set(attributes.map((a) => a.prop));
-  const writable = new Set(spec.writable);
   const properties: PropertyProp[] = [];
   for (const p of api.properties) {
     if (!writable.has(p.name) || attributeNames.has(p.name)) continue;
@@ -220,16 +226,22 @@ function build(api: ElementApi): ElementModel {
     .filter((e) => e.name.startsWith("playground-"))
     .map((e) => ({
       event: e.name,
-      prop: HANDLER[e.name] ?? `on${pascal(e.name.replace(/^playground-/, ""))}`,
       // The documented type is the detail's: `api.test.ts` holds it equal to the model's.
       detail: tsType(e.type, imports),
       description: e.description,
     }));
+  // A property that reflects an attribute reads text, and takes what the attribute's row says.
+  const setType = (p: Member): { set?: string } => {
+    if (p.set !== undefined) return { set: tsType(p.set, imports) };
+    const row = attributes.find((a) => a.prop === p.name);
+    const same = row === undefined || row.object || row.accepts === row.type;
+    return same ? {} : { set: `${row.accepts} | null | undefined` };
+  };
   const members = [
     ...api.properties.map((p) => ({
       name: p.name,
       type: tsType(p.type, imports),
-      ...(p.set === undefined ? {} : { set: tsType(p.set, imports) }),
+      ...setType(p),
       readonly: !writable.has(p.name) && !spec.reflected.some((r) => r.name === p.name),
       method: false,
       description: p.description,
@@ -268,6 +280,9 @@ function build(api: ElementApi): ElementModel {
   };
 }
 
+/** The types that `elements.ts` declares itself, beside the elements'. */
+export const OWN_TYPES: readonly string[] = ["ControlName", "ExampleItem"];
+
 /** The elements, arranged for the generators. */
 export const elements = (): ElementModel[] => API.map(build);
 
@@ -289,8 +304,8 @@ export function allImports(all: ElementModel[]): { imports: Imports; names: stri
       for (const n of names) have.add(n);
       imports.map.set(from, have);
     }
-  // `ExampleItem` is printed in `elements.ts` itself.
-  const names = [...imports.map.values()].flatMap((s) => [...s]).concat(["ExampleItem"]);
+  // Those that are printed in `elements.ts` itself.
+  const names = [...imports.map.values()].flatMap((s) => [...s]).concat(OWN_TYPES);
   return { imports, names: [...new Set(names)].sort() };
 }
 
@@ -313,67 +328,11 @@ export function literal(value: unknown, indent = ""): string {
   return JSON.stringify(value);
 }
 
-/** An element's flags with words, by the prop a wrapper names each by: the text for `true` (`AttributeProp.alone`). */
-export const flagsOf = (
-  e: ElementModel,
-  name: (a: AttributeProp) => string,
-): Record<string, string> =>
-  Object.fromEntries(
-    e.attributes.flatMap((a) => (a.alone === undefined ? [] : [[name(a), a.alone]])),
-  );
-
-/** An element's wiring in the React, Preact and Solid wrappers: its props' attributes, slots and events. */
-export function wiring(e: ElementModel): object {
-  return {
-    tag: e.tag,
-    attributes: Object.fromEntries(e.attributes.map((a) => [a.prop, a.attribute])),
-    booleans: e.attributes.filter((a) => a.type === "boolean").map((a) => a.prop),
-    flags: flagsOf(e, (a) => a.prop),
-    properties: e.properties.map((p) => p.prop),
-    slots: Object.fromEntries(e.slots.map((s) => [s.prop, s.name])),
-    events: Object.fromEntries(e.events.map((v) => [v.prop, v.event])),
-    value: hasCode(e),
-  };
-}
-
 /**
- * A wrapper's reading of a flag with words, in each runtime that keeps the flags in its `Spec`: `true`,
- * and `""` as the attribute alone has it, are its words (`AttributeProp.alone`).
+ * What a wrapper imports from `@paidia/core/element`: every type comes through the generated
+ * interfaces, as an adapter imports nothing else of the package.
  */
-export const FLAGGED = `/**
- * A prop as the element is given it: a flag's \`true\`, and \`""\` (the attribute alone), as every word of
- * it. The framework writes the text to the element's property or to its attribute, as it finds the
- * element, and the words say the same to both.
- */
-const flagged = (flags: Readonly<Record<string, string | undefined>>, prop: string, value: unknown): unknown =>
-  flags[prop] !== undefined && (value === true || value === "") ? flags[prop] : value;`;
-
-/** The type of `wiring()`'s literal, a flag's text and the events a wrapper replays, in the React, Preact and Solid runtimes. */
-export const WIRING_RUNTIME = `
-/** An element's wiring, named by its component's props \`P\`: a name the props lack does not compile. */
-interface Spec<P = Record<string, unknown>> {
-  tag: string;
-  /** Prop to attribute. */
-  attributes: { readonly [K in keyof P]?: string };
-  /** The props that are boolean attributes. */
-  booleans: readonly (keyof P)[];
-  /** The props that are a flag with words, each with its words. */
-  flags: { readonly [K in keyof P]?: string };
-  /** Props set as properties: values that are not text. */
-  properties: readonly (keyof P)[];
-  /** Slot prop to slot name. */
-  slots: { readonly [K in keyof P]?: string };
-  /** Handler prop to the event it hears; \`playground-change\`'s is called with the value first. */
-  events: { readonly [K in keyof P]?: string };
-  /** The element has \`value\`: props \`value\` and \`defaultValue\`. */
-  value: boolean;
-}
-
-${FLAGGED}
-
-/** What an event would have told, for a state reached before the listener was there. */
-const REPLAY: Readonly<Record<string, (el: any) => unknown>> = {
-  onState: (el) => el.playground.state,
-  onDiagnostics: (el) => ({ diagnostics: el.playground.snapshot.diagnostics }),
-};
-`;
+export const importNames = (all: ElementModel[]): string =>
+  [...all.flatMap((e) => [e.element, `${e.className}EventMap`]), ...allImports(all).names].join(
+    ", ",
+  );

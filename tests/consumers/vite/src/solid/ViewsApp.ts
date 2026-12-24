@@ -26,6 +26,17 @@ import type { JSX } from "@solidjs/web";
 
 const MESSAGES = { downloadSize: "[{size}]" };
 const GIVEN = [{ kind: "text/plain", data: "given by the page" }];
+/** What is no text goes to the element's property: marks as a list, and a store of the page's own. */
+const MARKERS = [{ lines: [1, 1] as [number, number] }];
+const STORE = {
+  list: async () => ({ entries: [] }),
+  load: async () => {
+    (globalThis as { __loads?: number }).__loads = 1;
+    return undefined;
+  },
+  save: async (key: string | undefined) => ({ key: key ?? "one", updated: "" }),
+  delete: async () => {},
+};
 
 /** An element, as JSX would make it. */
 const h = (
@@ -122,7 +133,7 @@ function Page(): JSX.Element {
       get value() {
         return code();
       },
-      onChange: (value, detail) => {
+      onInput: (value, detail) => {
         setCode(value);
         heard(`code:${detail.by}`);
       },
@@ -131,6 +142,12 @@ function Page(): JSX.Element {
       onDiagnostics: () => heard("diagnostics"),
       onLink: () => heard("link"),
       messages: MESSAGES,
+      // A list of words is an attribute, in the server's HTML too.
+      toolbar: ["run", "examples"],
+      disable: ["rename", "references"],
+      markers: MARKERS,
+      storage: STORE,
+      storageKey: "lesson",
       setup: "# setup <b>",
       // The standard input of each run, a prop as `setup` is.
       stdin: "|piped",

@@ -7,7 +7,14 @@ import {
   PlaygroundOutput,
 } from "@paidia/solid";
 import { Dynamic } from "@solidjs/web";
-import { createComponent, createEffect, createSignal, type Accessor } from "solid-js";
+import {
+  createComponent,
+  createEffect,
+  createSignal,
+  Show,
+  type Accessor,
+  type Component,
+} from "solid-js";
 import type { JSX } from "@solidjs/web";
 
 const MESSAGES = { downloadSize: "[{size}]" };
@@ -44,32 +51,59 @@ export function App(): JSX.Element {
   const [events, setEvents] = createSignal<string[]>([]);
   const [model, ref] = createElementPlayground();
   const engine = createPlaygroundState(model, (s) => s.state.engine);
+  const [language, setLanguage] = createSignal("echo");
+  const [tests, setTests] = createSignal<string | undefined>();
+  const [wrap, setWrap] = createSignal(false);
+  const [open, setOpen] = createSignal(true);
+  // `part` changes, the model does not: the accessor reads the part that the page asks for.
+  const [part, setPart] = createSignal<"language" | "code">("language");
+  const shown = createPlaygroundState(model, (s) => (part() === "code" ? s.code : s.language?.id));
   const heard = (name: string) => setEvents((list) => [...list, name]);
   return h(
     "main",
     null,
     h("p", { id: "mirror" }, code),
     createComponent(Engine, { engine }),
-    createComponent(Playground, {
-      ref,
-      id: "lesson",
-      language: "echo",
-      base: "/paidia/",
-      get value() {
-        return code();
+    h("p", { id: "part" }, () => shown() ?? "none"),
+    createComponent(Show as Component<{ when: boolean; children: JSX.Element }>, {
+      get when() {
+        return open();
       },
-      onChange: (value, detail) => {
-        setCode(value);
-        heard(`code:${detail.by}`);
+      get children() {
+        return createComponent(Playground, {
+          ref,
+          id: "lesson",
+          get language() {
+            return language();
+          },
+          get tests() {
+            return tests();
+          },
+          get wrap() {
+            return wrap();
+          },
+          base: "/paidia/",
+          get value() {
+            return code();
+          },
+          onInput: (value, detail) => {
+            setCode(value);
+            heard(`code:${detail.by}`);
+          },
+          onChange: () => heard("commit"),
+          onState: () => heard("state"),
+          onItems: () => heard("items"),
+          onDiagnostics: () => heard("diagnostics"),
+          onLink: () => heard("link"),
+          onBind: ({ playground }) => heard(playground ? "bind" : "gone"),
+          // HTML's own attributes and handlers reach the element.
+          onClick: () => heard("click"),
+          messages: MESSAGES,
+          setup: "# setup <b>",
+          examples: [{ id: "one", label: "One", code: 'echo "one"' }],
+          runIcon: h("b", null, "R"),
+        });
       },
-      onState: () => heard("state"),
-      onItems: () => heard("items"),
-      onDiagnostics: () => heard("diagnostics"),
-      onLink: () => heard("link"),
-      messages: MESSAGES,
-      setup: "# setup <b>",
-      examples: [{ id: "one", label: "One", code: 'echo "one"' }],
-      runIcon: h("b", null, "R"),
     }),
     createComponent(PlaygroundOutput, { for: "lesson", output: "run", controls: true }),
     // A site's item view, written as Solid component, is on the page of ViewsApp (`/<name>-views/`), so that this page registers nothing (D124).
@@ -94,6 +128,29 @@ export function App(): JSX.Element {
             .then((m) => m.link([{ from: 0, to: 4 }])),
       },
       "Link",
+    ),
+    // What the page changes of a playground that is there: its language, a prop it takes away, the
+    // part that a component reads, and whether the playground is on the page at all.
+    h(
+      "button",
+      { type: "button", id: "language", onClick: () => setLanguage("degrade") },
+      "Language",
+    ),
+    h("button", { type: "button", id: "wrap", onClick: () => setWrap(!wrap()) }, "Wrap"),
+    h(
+      "button",
+      { type: "button", id: "tests", onClick: () => setTests(tests() ? undefined : "the tests") },
+      "Tests",
+    ),
+    h(
+      "button",
+      { type: "button", id: "read-code", onClick: () => setPart("code") },
+      "Read the code",
+    ),
+    h(
+      "button",
+      { type: "button", id: "toggle", onClick: () => setOpen((on) => !on) },
+      "Open or close",
     ),
     h("ul", { id: "events" }, () => events().map((name) => h("li", null, name))),
   );
