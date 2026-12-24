@@ -257,6 +257,63 @@ test("the toolbar keeps its one row down to 240 px", { tag: "@cross-browser" }, 
   }
 });
 
+test("line numbers scroll away with long code, the cursor's line is tinted with the focus alone, and the search has targets of 24 px (D227)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await servePage(
+    page,
+    `${FULL}/narrow-code.html`,
+    [
+      '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>narrow code</title>',
+      '<meta name="viewport" content="width=device-width, initial-scale=1">',
+      '<link rel="stylesheet" href="/element/static.css">',
+      '<script type="module" src="/element/define.js"></script></head><body><main>',
+      `<paidia-playground id="p" language="echo" base="/"><pre><code>echo "${"wide ".repeat(30)}"</code></pre></paidia-playground>`,
+      "</main></body></html>",
+    ].join("\n"),
+  );
+  await openPage(page, `${FULL}/narrow-code.html`);
+  const el = page.locator("#p");
+  const code = el.locator(".cm-content");
+  await expect(code).toBeVisible();
+  const ground = () =>
+    el.locator(".cm-activeLine").evaluate((line) => getComputedStyle(line).backgroundColor);
+  const clear = "rgba(0, 0, 0, 0)";
+  expect(await ground()).toBe(clear);
+
+  const numbers = el.locator(".cm-lineNumbers");
+  const left = async () => {
+    const [n, box] = [await numbers.boundingBox(), await el.locator(".cm-editor").boundingBox()];
+    return (n?.x ?? Number.NaN) + (n?.width ?? 0) - (box?.x ?? 0);
+  };
+  const seen = await left();
+  expect(seen).toBeGreaterThan(0);
+  await code.click();
+  expect(await ground()).not.toBe(clear);
+  await page.keyboard.press("End");
+  // Out of the box: nothing stands over the code.
+  await expect.poll(left).toBeLessThanOrEqual(0);
+  // The start of the line comes with its number.
+  await page.keyboard.press("Home");
+  await expect.poll(left).toBe(seen);
+
+  await page.keyboard.press("ControlOrMeta+f");
+  const targets = el.locator(".cm-search :is(input:not([type=checkbox]), button, label):visible");
+  await expect(targets.first()).toBeFocused();
+  expect(await ground()).toBe(clear);
+  const small = await targets.evaluateAll((all) =>
+    all
+      .map((e) => ({
+        name: e.textContent || e.getAttribute("name"),
+        box: e.getBoundingClientRect(),
+      }))
+      .filter(({ box }) => box.height < 24 || box.width < 24)
+      .map(({ name, box }) => `${name}: ${box.width} x ${box.height}`),
+  );
+  expect(small).toEqual([]);
+  expect(await overflow(page)).toBe(0);
+});
+
 /** English, and the three languages whose Run, Stop and Reset are the widest together. */
 for (const lang of ["en", "nl", "ru", "de"])
   test(`the code stays in its place at every width in ${lang}, with Stop, after a Reset and with an exercise (D106, D172)`, {

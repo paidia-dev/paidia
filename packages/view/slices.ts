@@ -66,7 +66,7 @@ export const toolbarSlice =
 export interface CodeSlice {
   readonly code: string;
   readonly tokens: readonly Token[];
-  /** The cell builds on others: its box keeps room for their lines (D92). */
+  /** Its box keeps room for the prelude's toggle: a cell that builds on others, or a prelude that will fold (D92). */
   readonly reserve: boolean;
   /**
    * Long lines wrap, as the editor that follows wraps them: the `none` and `plain` rungs do, and
@@ -85,8 +85,8 @@ export interface CodeSlice {
 
 /**
  * The code before the editor is there: the code, its colouring (the page's while it holds, else
- * the highlighter's, which loads at the first read, D112), whether the cell builds on others and
- * whether its lines wrap. Nothing once the editor is drawn.
+ * the highlighter's, which loads at the first read, D112), whether the prelude's toggle will stand above
+ * it and whether its lines wrap. Nothing once the editor is drawn.
  */
 export const codeSlice =
   (
@@ -101,7 +101,7 @@ export const codeSlice =
     return {
       code: s.code,
       tokens: kept !== undefined && kept.code === s.code ? kept.tokens : pg.tokens(),
-      reserve: pg.dependsOn.length > 0,
+      reserve: pg.dependsOn.length > 0 || (!field && !!s.prelude && !s.fixed.prelude),
       wrap,
       numbered: wrap && !field,
       edited: s.editorRung !== "none",

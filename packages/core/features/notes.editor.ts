@@ -8,6 +8,7 @@
  * - **A hover or a completion note** is a block widget after its line, its text set as text.
  * - **An author's note** (D206) is a widget at the end of its line, its button (`notes.button.ts`); one
  *   on a part fixed beside the code (D197) is at that part's line in the document.
+ *   On a line longer than the box the code ends before the button.
  * - **A highlight** is a mark over its range.
  * - **A hidden span** is whole lines the reader does not see: a block replacement the cursor steps
  *   over (an atomic range). Spans that overlap or touch are drawn as one. No change is split or
@@ -28,7 +29,7 @@ import {
   type EditorState,
   type Extension,
   Facet,
-  type Range,
+  type Range as Placed,
   RangeSet,
   StateEffect,
   StateField,
@@ -177,7 +178,7 @@ function held(doc: Text, code: number, side: NotesSide): Held[] {
 function drawn(state: EditorState, notes: readonly Held[], files: readonly NoteFile[]): NotesValue {
   const doc = state.doc;
   const { from: start, numberedFrom } = readersCode(state);
-  const ranges: Range<Decoration>[] = [];
+  const ranges: Placed<Decoration>[] = [];
   for (const file of files) {
     // `file`: by which F12 finds the box (`editor/actions.ts`, D179).
     const spec = { widget: new File(file), block: true, side: -1, file: file.name };
@@ -244,7 +245,7 @@ function numbersAfter(
 ): RangeSet<GutterMarker> {
   if (hidden.length === 0) return RangeSet.empty;
   const spans = [...hidden].sort((a, b) => a[0] - b[0]);
-  const markers: Range<GutterMarker>[] = [];
+  const markers: Placed<GutterMarker>[] = [];
   let gone = 0;
   let next = 0;
   for (let n = (spans[0] as [number, number])[0]; n <= doc.lines; n++) {
@@ -334,6 +335,75 @@ const field = StateField.define<NotesValue>({
   ],
 });
 
+/** The code that lies under a note's number, in every editor of the page: the sheet draws no text there. */
+const UNDER_NOTE = "pg-under-note";
+
+/**
+ * A line longer than its box runs under its note's number, which stands at the edge (D206): the
+ * line's text ends before it, at a whole character (D227). A highlight of the browser's changes no
+ * node and no measure of the line; where there is none, the number covers the code.
+ */
+const underNotes = ViewPlugin.fromClass(
+  class {
+    ranges: Range[] = [];
+    readonly view: EditorView;
+    readonly scrolled = () => this.measure();
+    constructor(view: EditorView) {
+      this.view = view;
+      view.scrollDOM.addEventListener("scroll", this.scrolled, { passive: true });
+      this.measure();
+    }
+    update(): void {
+      this.measure();
+    }
+    measure(): void {
+      if (typeof Highlight === "undefined") return;
+      this.view.requestMeasure({
+        key: this,
+        read: (view) => {
+          const found: Range[] = [];
+          for (const button of view.contentDOM.querySelectorAll(".pg-line-note-button")) {
+            const box = button.getBoundingClientRect();
+            // Three pixels are free between the two.
+            const left =
+              box.left - 3 + Number.parseFloat(getComputedStyle(button, "::after").marginLeft);
+            const end = view.posAtDOM(button);
+            if ((view.coordsAtPos(end, -1)?.right ?? 0) <= left) continue;
+            const { from } = view.state.doc.lineAt(end);
+            let at = Math.min(
+              view.posAtCoords({ x: left, y: (box.top + box.bottom) / 2 }, false),
+              end,
+            );
+            while (at > from && (view.coordsAtPos(at, -1)?.right ?? 0) > left) at--;
+            const range = document.createRange();
+            const { node, offset } = view.domAtPos(at, 1);
+            range.setStart(node, offset);
+            range.setEndBefore(button);
+            found.push(range);
+          }
+          return found;
+        },
+        write: (found) => {
+          this.clear();
+          this.ranges = found;
+          const all = CSS.highlights.get(UNDER_NOTE) ?? new Highlight();
+          for (const range of found) all.add(range);
+          if (found.length > 0) CSS.highlights.set(UNDER_NOTE, all);
+        },
+      });
+    }
+    clear(): void {
+      const all = CSS.highlights?.get(UNDER_NOTE);
+      for (const range of this.ranges) all?.delete(range);
+      this.ranges = [];
+    }
+    destroy(): void {
+      this.view.scrollDOM.removeEventListener("scroll", this.scrolled);
+      this.clear();
+    }
+  },
+);
+
 const sameNotes = (a: readonly Held[], b: readonly Held[]): boolean =>
   a.length === b.length && a.every((n, i) => n.n === b[i]?.n && n.text === b[i]?.text);
 
@@ -381,5 +451,11 @@ export function notesPart(side: NotesSide): (context: EditorContext) => Extensio
       },
     };
   });
-  return (context) => [sideOf.of(side), codeReader.of(context.readersCode), field, plugin];
+  return (context) => [
+    sideOf.of(side),
+    codeReader.of(context.readersCode),
+    field,
+    plugin,
+    underNotes,
+  ];
 }

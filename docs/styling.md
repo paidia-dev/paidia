@@ -50,7 +50,8 @@ information all change; set `--pg-accent` and only the accent does.
   code have a ground of 5 to 8 % of a colour, the most that leaves a text its contrast, and never two
   under one text: the outer one stays. A sign beside the tint tells each without a colour: a bar, a
   line below or around, `+` and `-`, a number. `--pg-highlight-read` and `--pg-highlight-write` are
-  the colours of a ring and have no ground. All selected text is black, or white on a dark page
+  the colours of a ring and have no ground. The current line has its tint only while the editor has the
+  focus. All selected text is black, or white on a dark page
   (`--pg-selection-fg`), as its ground (`--pg-selection`) is too strong for the syntax's colours.
 - **Space.** `--pg-space-1` to `--pg-space-6` are a scale on a 4px base. `--pg-pad` is the one
   left edge: the toolbar's label, the line numbers (or the code, with no numbers) and the output
@@ -73,7 +74,7 @@ information all change; set `--pg-accent` and only the accent does.
 | `--pg-cyan` | `#036e77` | `#65c9d4` | Cyan: types. |
 | `--pg-blue` | `#2e61a0` | `#8ebaf4` | Blue: accent, links, functions. |
 | `--pg-purple` | `#704d94` | `#c5a8e9` | Purple: keywords. |
-| `--pg-mark` | `color-mix(in oklab, currentColor 6%, transparent)` |  | Lines and words the page marks in the code (`markers`). |
+| `--pg-mark` | `color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 8%, transparent)` |  | Lines and words the page marks in the code (`markers`). |
 | `--pg-ins` | `color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 8%, transparent)` |  | Inserted lines and words (`ins`, a `diff` fence). |
 | `--pg-del` | `color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 8%, transparent)` |  | Deleted lines and words (`del`, a `diff` fence). |
 | `--pg-band-1` | `color-mix(in oklab, var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 8%, transparent)` |  | Band 1: a source range that parts of an output map to (`bands`). |

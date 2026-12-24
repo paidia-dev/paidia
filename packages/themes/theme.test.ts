@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { colour, editorGrounds, hex, over, ratio, selectionGrounds } from "../core/contrast.ts";
 import { sameCss } from "../core/tokens-gen.ts";
-import { HUES } from "../core/tokens.ts";
+import { HUES, SELECTION_SHARE } from "../core/tokens.ts";
 import { ALL } from "../core/tokens-all.ts";
 import { files } from "./generate.ts";
 import {
@@ -129,6 +129,13 @@ describe("presets", () => {
             );
             for (const g of selectionGrounds(hex(page.bg), fg, hex(all["accent"] as string), hues))
               expect(ratio(own, g)).toBeGreaterThanOrEqual(preset.target);
+            // The chosen line of a list, on a tooltip's ground.
+            const chosen = over(
+              hex(all["accent"] as string),
+              hex(all["surface"] as string),
+              SELECTION_SHARE,
+            );
+            expect(ratio(own, chosen)).toBeGreaterThanOrEqual(preset.target);
             // What tells a state or a place reaches 3:1 (WCAG 1.4.11): the focus ring lies between
             // the accent and the text's colour, a field's border is the muted text's.
             for (const name of ["accent", "fg", "muted", "green", "red"])

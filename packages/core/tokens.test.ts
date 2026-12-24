@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { colour, editorGrounds, hex, ratio, selectionGrounds } from "./contrast.ts";
+import { colour, editorGrounds, hex, over, ratio, selectionGrounds } from "./contrast.ts";
 import { ALL } from "./tokens-all.ts";
-import { FIXED_SHARE, HUES, MARK_SHARE, percent, SELECTION_SHARE, TINT_SHARE } from "./tokens.ts";
+import { FIXED_SHARE, HUES, percent, SELECTION_SHARE, TINT_SHARE } from "./tokens.ts";
 import {
   readBy,
   sameCss,
@@ -115,6 +115,10 @@ describe("contrast", () => {
       const canvasText = hex(page.dark ? "#ffffff" : "#000000");
       for (const on of selectionGrounds(hex(page.bg), fg, accent, hues))
         expect(ratio(canvasText, on)).toBeGreaterThanOrEqual(4.5);
+      // The chosen line of a list lies on a tooltip's ground.
+      const surface = ALL.find((t) => t.name === "surface");
+      const floats = hex((page.dark ? surface?.dark : surface?.light) as string);
+      expect(ratio(canvasText, over(accent, floats, SELECTION_SHARE))).toBeGreaterThanOrEqual(4.5);
       // The focus ring lies between the accent and the text's colour, which both reach 3:1 (WCAG 1.4.11).
       for (const end of [accent, fg])
         for (const on of [hex(page.bg), ...grounds])
@@ -126,8 +130,7 @@ describe("contrast", () => {
     const share = (name: string) =>
       Number(/ (\d+)%, transparent\)$/.exec(ALL.find((t) => t.name === name)?.light ?? "")?.[1]);
     expect(share("active-line")).toBe(5);
-    expect(share("mark")).toBe(percent(MARK_SHARE));
-    const tints = ["pointed", "linked", "checked", "ins", "del"];
+    const tints = ["mark", "pointed", "linked", "checked", "ins", "del"];
     for (const name of [...tints, ...ALL.map((t) => t.name).filter((n) => /^band-/.test(n))])
       expect(share(name), name).toBeLessThanOrEqual(percent(TINT_SHARE));
     expect(share("selection")).toBe(percent(SELECTION_SHARE));

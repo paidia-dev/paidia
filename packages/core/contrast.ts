@@ -3,7 +3,7 @@
  * `tokens.test.ts` and `packages/themes` hold the default look and every preset to
  * 4.5:1 with them, and the theme builder shows the ratios live.
  */
-import { FIXED_SHARE, MARK_SHARE, SELECTION_SHARE, TINT_SHARE } from "./tokens.ts";
+import { FIXED_SHARE, SELECTION_SHARE, TINT_SHARE } from "./tokens.ts";
 
 export type Rgb = [number, number, number];
 
@@ -42,7 +42,7 @@ export function ratio(a: Rgb, b: Rgb): number {
 
 /**
  * Every ground that coloured text of the editor lies on, on a page of `bg` and `fg`: the editor's
- * own first, the current line's, the fixed code's (D197), a marked line's, and a tint of each hue.
+ * own first, the current line's, the fixed code's (D197), and a tint of each hue, a marked line's among them.
  * The fainter tints of the checked code (D95) and the linked code (D90) lie between the first and
  * the green's and the yellow's. No two tints lie under one text (`editor.css`).
  */
@@ -55,7 +55,6 @@ const tinted = (ground: Rgb, fg: Rgb, hues: readonly Rgb[]): [Rgb, ...Rgb[]] => 
   ground,
   over(fg, ground, 0.05),
   over(fg, ground, FIXED_SHARE),
-  over(fg, ground, MARK_SHARE),
   ...hues.map((hue) => over(hue, ground, TINT_SHARE)),
 ];
 

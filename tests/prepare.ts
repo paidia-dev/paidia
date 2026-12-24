@@ -532,7 +532,7 @@ await writeFile(
     '<link rel="stylesheet" href="/element/themes/all.css">',
     '<script type="module" src="/element/define.js"></script></head>',
     "<body><main>",
-    '<paidia-playground id="themed" language="echo" base="/">',
+    '<paidia-playground id="themed" language="echo" base="/" start="focus">',
     '  echo "themed"',
     "  Shout",
     "</paidia-playground>",

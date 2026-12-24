@@ -1,8 +1,8 @@
 /**
  * Theme presets (docs/plan.md D83): a preset reaches the playground through the shadow
  * root, `data-pg-theme` switches it on a page that loads `themes/all.css`, `.pg-theme-<name>`
- * scopes it to a subtree, a page's own `--pg-*` still wins, and the builder page runs under
- * the strict policy and writes the CSS.
+ * scopes it to a subtree, the chosen line of a list reads in each, a page's own `--pg-*` still wins, and
+ * the builder page runs under the strict policy and writes the CSS.
  */
 import { expect, type Page, test } from "@playwright/test";
 import { hex } from "../packages/core/contrast.ts";
@@ -17,6 +17,36 @@ const preset = (name: string) => {
 };
 const ground = (name: string, scheme: "light" | "dark" = "light") =>
   rgb(resolveAll(preset(name), scheme)["bg"] as string);
+/** In the page, under a preset: the least contrast that a text in `line` has with the grounds below it. */
+const contrastOf = (line: Element, [theme, scheme]: readonly [string, string]): number => {
+  Object.assign(document.documentElement.dataset, { pgTheme: theme, scheme });
+  const context = Object.assign(document.createElement("canvas"), {
+    width: 1,
+    height: 1,
+  }).getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
+  const paint = (colour: string): number => {
+    context.fillStyle = colour;
+    context.fillRect(0, 0, 1, 1);
+    const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((v) => {
+      const x = v / 255;
+      return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    }) as [number, number, number];
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const texts = [line, ...line.querySelectorAll("*")].filter((e) =>
+    [...e.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.nodeValue?.trim()),
+  );
+  return Math.min(
+    ...texts.map((element) => {
+      const grounds: string[] = [];
+      for (let at: Element | null = element; at; at = at.parentElement)
+        grounds.unshift(getComputedStyle(at).backgroundColor);
+      const ground = grounds.map(paint).at(-1) as number;
+      const text = paint(getComputedStyle(element).color);
+      return (Math.max(ground, text) + 0.05) / (Math.min(ground, text) + 0.05);
+    }),
+  );
+};
 const frame = (page: Page, id: string) => page.locator(`#${id} .pg`).first();
 
 test.describe("presets on a playground", () => {
@@ -48,6 +78,28 @@ test.describe("presets on a playground", () => {
       });
     }
   }
+
+  test("the chosen line of a list reads in every preset, light and dark (WCAG 1.4.3)", async ({
+    page,
+  }) => {
+    const el = page.locator("#themed");
+    await el.locator(".cm-content").click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type("\nsh");
+    const chosen = el.locator(".cm-tooltip-autocomplete li[aria-selected]");
+    // The list opens by itself as the word is typed; Control+Space asks for it where it did not.
+    await expect(async () => {
+      if ((await chosen.count()) === 0) await page.keyboard.press("Control+Space");
+      await expect(chosen).toHaveText("shout", { timeout: 1500 });
+    }).toPass();
+    const low: string[] = [];
+    for (const { name, target } of PRESETS)
+      for (const scheme of ["light", "dark"]) {
+        const worst = await chosen.evaluate(contrastOf, [name, scheme] as const);
+        if (worst < target) low.push(`${name}, ${scheme}: ${worst.toFixed(2)}`);
+      }
+    expect(low).toEqual([]);
+  });
 
   test(".pg-theme-<name> scopes a preset to a subtree", async ({ page }) => {
     await expect(frame(page, "inner")).toHaveCSS("background-color", ground("gruvbox"));

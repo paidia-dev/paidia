@@ -6,7 +6,7 @@
  * the server saw.
  */
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { FULL, openPage, servePage } from "./sites.ts";
 
 test("a setup and a prelude run before the code, folded and read-only, out of the code", async ({
@@ -67,6 +67,56 @@ test("a setup and a prelude run before the code, folded and read-only, out of th
     .poll(() => el.evaluate((e) => (e as HTMLElement & { value: string }).value))
     .toBe('echo "code"\n!wrong');
   await expect(content).toContainText('echo "from the prelude"');
+});
+
+test("the line that unfolds a prelude is 24 px high, and its place is free before the editor is there (D106, D227)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/chunks\/editor-[\w-]{8}\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await servePage(
+    page,
+    `${FULL}/prelude-place.html`,
+    [
+      '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>place</title>',
+      '<link rel="stylesheet" href="/element/static.css">',
+      '<script type="module" src="/element/define.js"></script></head><body><main>',
+      '<paidia-playground id="p" language="echo" base="/">',
+      '<template data-prelude>echo "given"</template>',
+      '<pre><code>echo "own"</code></pre></paidia-playground></main></body></html>',
+    ].join("\n"),
+  );
+  await openPage(page, `${FULL}/prelude-place.html`);
+  const el = page.locator("#p");
+  /** Where the code's first letters are drawn; a line that is just being drawn anew has no place. */
+  const top = async (line: Locator) => {
+    let at = 0;
+    await expect(async () => {
+      at = await line.evaluate((e) => {
+        const range = document.createRange();
+        range.selectNodeContents(e);
+        return Math.round(range.getBoundingClientRect().top);
+      });
+      expect(at).toBeGreaterThan(0);
+    }).toPass();
+    return at;
+  };
+  const drawn = el.locator(".pg-static");
+  await expect(drawn).toContainText("own");
+  const before = await top(drawn.locator(".pg-line").first());
+  const box = await el.locator(".pg-editor").boundingBox();
+  release();
+  const toggle = el.locator(".pg-prelude-toggle");
+  await expect(toggle).toBeVisible();
+  expect((await toggle.boundingBox())?.height).toBeGreaterThanOrEqual(24);
+  expect(Math.abs((await top(el.locator(".cm-line"))) - before)).toBeLessThanOrEqual(1);
+  expect(await el.locator(".pg-editor").boundingBox()).toEqual(box);
 });
 
 test("a place in the folded prelude unfolds it, and one in the setup is nowhere (D213)", async ({

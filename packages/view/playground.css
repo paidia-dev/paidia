@@ -902,9 +902,12 @@
   .pg .pg-static:focus-visible {
     outline-offset: -2px;
   }
-  /* A cell that builds on others: the line its prelude toggle will take, kept free (D106). */
+  /* The line that the prelude's toggle will take, kept free (D106): 24 px at least, as in `editor.css`. */
   .pg .pg-static.pg-reserve {
-    padding-top: calc(var(--pg-editor-padding-block, var(--pgd-editor-padding-block)) + 1lh);
+    padding-top: calc(
+      var(--pg-editor-padding-block, var(--pgd-editor-padding-block)) +
+      max(1lh, 24px)
+    );
   }
   /*
    * The files beside the code on `plain` and `none` (D164): one row of their names above the code,

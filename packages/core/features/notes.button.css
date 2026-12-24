@@ -60,7 +60,8 @@
    * bracket, the number, a bracket, at 0.85em), so that a line that wraps has as many rows with a
    * script as without (D106). It is as tall as the line, which it never makes higher, and holds no
    * text: the code's text stays the code. On a line longer than its box it stands at the edge, over
-   * the code that scrolls below it.
+   * the code that scrolls below it: there the text ends before the number, at a whole character
+   * (`notes.editor.ts`, D227), on whatever ground the page has.
    */
   .pg-line-note-button {
     position: sticky;
@@ -79,6 +80,11 @@
     -webkit-user-select: none;
     user-select: none;
     outline: none;
+  }
+  @media not print {
+    ::highlight(pg-under-note) {
+      color: transparent;
+    }
   }
   .pg-line-note-button::after,
   .pg-line-note-mark::after {

@@ -221,6 +221,7 @@
 .cm-editor .cm-gutter .cm-gutterElement {
   padding: 0 0 0 var(--pg-pad, var(--pgd-pad));
   min-width: 0;
+  color: var(--pg-gutter, var(--pgd-gutter));
 }
 /*
  * Wrapped code (docs/plan.md D170): the numbers of up to three digits stand in the pad and two digits,
@@ -229,9 +230,6 @@
 .cm-editor.pg-wraps .cm-lineNumbers .cm-gutterElement {
   padding: 0;
   min-width: calc(var(--pg-pad, var(--pgd-pad)) + 2ch);
-}
-.cm-editor .cm-gutter .cm-gutterElement:not(.cm-activeLineGutter) {
-  color: var(--pg-gutter, var(--pgd-gutter));
 }
 @media (pointer: coarse) {
   .cm-editor .cm-scroller {
@@ -255,9 +253,24 @@
 .cm-editor .cm-gutterElement.pg-fixed-line {
   box-shadow: inset 2px 0 0 var(--pg-border, var(--pgd-border));
 }
+/*
+ * The line with the cursor, while the reader is in this code and not in a panel or elsewhere on the
+ * page (D227): an editor in the panel of another has its own.
+ */
+.cm-editor {
+  --_here: none;
+  --_number: var(--pg-gutter, var(--pgd-gutter));
+}
+.cm-editor.cm-focused {
+  --_here: var(--pg-active-line, var(--pgd-active-line));
+  --_number: currentColor;
+}
 .cm-editor .cm-activeLine,
 .cm-editor .cm-activeLineGutter {
-  background: var(--pg-active-line, var(--pgd-active-line));
+  background: var(--_here);
+}
+.cm-editor .cm-gutter .cm-activeLineGutter {
+  color: var(--_number);
 }
 .cm-editor .cm-cursor {
   border-left-color: currentColor;
@@ -285,6 +298,9 @@
   border: none;
   padding: 0;
   cursor: pointer;
+  /* A target of 24 px (WCAG 2.5.8): `static.css` and `playground.css` keep a line as high for it (D106). */
+  min-block-size: 24px;
+  vertical-align: top;
 }
 .cm-editor .pg-prelude-reserve {
   visibility: hidden;
@@ -368,8 +384,7 @@
     .pg-checked,
     .pg-marked,
     .pg-linked
-  ),
-.cm-editor:not(.cm-focused):has(.cm-selectionBackground) .cm-activeLine {
+  ) {
   background: none;
 }
 .cm-editor .cm-foldPlaceholder {
@@ -411,10 +426,14 @@
   cursor: pointer;
   white-space: pre;
 }
-/* The chosen line of a list: a ring too, which is seen where the tint is too faint (WCAG 1.4.11) or dropped. */
+/*
+ * The chosen line of a list: the ground of selected text, and so its colour, since CodeMirror's own is white. A
+ * ring too, which is seen where the tint is too faint (WCAG 1.4.11) or dropped.
+ */
 .cm-editor .pg-list li[aria-selected="true"],
 .cm-editor .cm-tooltip-autocomplete ul li[aria-selected],
 .cm-editor .pg-problems [aria-selected="true"] {
+  color: var(--pg-selection-fg, var(--pgd-selection-fg));
   background: var(--pg-selection, var(--pgd-selection));
   outline: 1px solid var(--pg-focus, var(--pgd-focus));
   outline-offset: -1px;
@@ -557,6 +576,9 @@
   overflow: auto;
 }
 .cm-editor .cm-panel.cm-search label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   font-size: inherit;
 }
 .cm-editor .cm-panel .cm-textfield,
@@ -567,6 +589,8 @@
   border: 1px solid var(--pg-muted, var(--pgd-muted));
   border-radius: var(--pg-radius-small, var(--pgd-radius-small));
   padding: 2px 6px;
+  box-sizing: border-box;
+  min-height: 24px;
 }
 .cm-editor .cm-panel .cm-button:hover {
   background: var(--pg-hover, var(--pgd-hover));

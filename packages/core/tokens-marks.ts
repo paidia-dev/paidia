@@ -4,7 +4,7 @@
  * values: the default look defines them in `marks.css`, which a page downloads when it first
  * uses one. `tokens-all.ts` has them in order with the rest.
  */
-import { ink, MARK_SHARE, percent, TINT_SHARE, type Token, use, YELLOW } from "./tokens.ts";
+import { percent, TINT_SHARE, type Token, use, YELLOW } from "./tokens.ts";
 
 const HUE_PLAIN = {
   red: "light-dark(#97423e, #eea099)",
@@ -33,7 +33,8 @@ const BAND_COLOURS = [
 export const MARK_TOKENS: Token[] = [
   {
     name: "mark",
-    light: ink(percent(MARK_SHARE)),
+    // A hue, as the current line's tint is one of the text's colour (D227).
+    light: tint(YELLOW),
     lazy: true,
     doc: "Lines and words the page marks in the code (`markers`).",
   },

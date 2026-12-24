@@ -28,7 +28,14 @@
     --pgd-green: var(--pgt-green, light-dark(#23723b, #8bc997));
     --pgd-blue: var(--pgt-blue, light-dark(#2e61a0, #8ebaf4));
     --pgd-purple: var(--pgt-purple, light-dark(#704d94, #c5a8e9));
-    --pgd-mark: var(--pgt-mark, color-mix(in oklab, currentColor 6%, transparent));
+    --pgd-mark: var(
+      --pgt-mark,
+      color-mix(
+        in oklab,
+        var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 8%,
+        transparent
+      )
+    );
     --pgd-ins: var(
       --pgt-ins,
       color-mix(
@@ -215,14 +222,6 @@
     padding-top: 0;
   }
   /*
-   * A cell that builds on others (depends-on) gets a line above its code for the prelude's
-   * toggle once its dependencies resolve: keep one line free from the start, as the editor does,
-   * so nothing moves (D106). One line is `1lh` of the code.
-   */
-  paidia-playground[depends-on]:not(:state(mounted)) > pre:first-of-type {
-    padding-top: calc(var(--_py) + 1lh);
-  }
-  /*
    * With `wrap` CodeMirror wraps too (D170), and the code breaks where it will: its `.cm-lineWrapping`
    * values, its lines' own padding, and the place of its line numbers (`editor.css`).
    */
@@ -242,6 +241,20 @@
       margin-inline: calc(var(--_gutter) - var(--_px)) calc(-1 * var(--_px));
       padding-inline: var(--pg-editor-padding-inline, var(--pgd-editor-padding-inline));
     }
+  }
+  /*
+   * The line of the prelude's toggle above the code: a cell that builds on others (depends-on) gets
+   * it once its dependencies resolve, a prelude of its own once the editor is there. Its place is
+   * free from the start, so nothing moves (D106): a line of the code, 24 px at least (`editor.css`).
+   */
+  paidia-playground:is(
+      [depends-on],
+      :not([editor="none"], [editor="plain"], [shown~="prelude"]):has(
+        > template[data-prelude]:where(:not([data-shown]))
+      )
+    ):not(:state(mounted))
+    > pre:first-of-type {
+    padding-top: calc(var(--_py) + max(1lh, 24px));
   }
   /*
    * The place of the tabs and the empty pane, which a playground draws unless its attributes say it

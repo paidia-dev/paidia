@@ -69,6 +69,7 @@ import {
   EditorView,
   type GutterMarker,
   gutterLineClass,
+  gutters,
   hasHoverTooltips,
   highlightActiveLine,
   highlightActiveLineGutter,
@@ -846,6 +847,24 @@ function keptPlace(host: HTMLElement): Kept | undefined {
 }
 
 /**
+ * The line numbers scroll away with the code (D227): they stand on the page's own ground, which the
+ * editor does not know, so code scrolled below them would show through. They and the blank after
+ * them count as covered, so the start of a line comes into view with its number.
+ */
+const scrollingGutters: Extension = [
+  gutters({ fixed: false }),
+  EditorView.coveredMargins.of((view) => {
+    const { contentDOM, scrollDOM } = view;
+    const elt = scrollDOM.querySelector(":scope > .cm-gutters-before");
+    const line = contentDOM.querySelector(".cm-line");
+    if (!elt || !line) return null;
+    const blank = Number.parseFloat(getComputedStyle(line).paddingLeft);
+    const { width } = elt.getBoundingClientRect();
+    return { elt, left: scrollDOM.getBoundingClientRect().left + width + blank };
+  }),
+];
+
+/**
  * An edit that the page makes for the reader: no typing, which would open the completion, and a step of
  * its own to undo, not one with what was typed just before it (D171, D213).
  */
@@ -943,6 +962,7 @@ export function createEditor(options: EditorOptions): Editor {
           }),
         ),
         escapeTooltip,
+        scrollingGutters,
         highlightActiveLineGutter(),
         highlightActiveLine(),
         drawSelection(),

@@ -6,6 +6,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { spreadIn } from "./pixel.ts";
 import { FULL, openPage } from "./sites.ts";
 
 const RUNGS = ["full", "basic", "plain", "none"];
@@ -78,6 +79,41 @@ test("each rung has the numbers where the page had them, and nothing moves when 
     expect(await code(el)).not.toContain("@note");
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(380);
+});
+
+test("code that runs under a number at the edge ends before it, on a ground of any colour (D227)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await open(page);
+  // A ground the editor does not know of: the page's own.
+  await page.evaluate(() => {
+    document.body.style.background = "rgb(255, 214, 170)";
+  });
+  for (const id of ["full", "basic"]) {
+    const el = page.locator(`#${id}`);
+    // The line wider than the box, whose number stands over it.
+    const button = note(el, 3);
+    await button.scrollIntoViewIfNeeded();
+    const box = await button.boundingBox();
+    if (!box) throw new Error("no number");
+    const { height, y } = box;
+    const pill = await button.evaluate((b) => {
+      const { marginInlineStart } = getComputedStyle(b, "::after");
+      return Number.parseFloat(marginInlineStart);
+    });
+    // Right before the number nothing is left of a letter, wherever the line is scrolled to; further
+    // away the code is as it was.
+    const beside = { x: box.x + pill - 3, y: y + 2, width: 2, height: height - 4 };
+    for (const left of [0, 3, 6, 9]) {
+      await el.locator(".cm-scroller").evaluate((scroller, to) => {
+        scroller.scrollLeft = to;
+      }, left);
+      await expect.poll(() => spreadIn(page, beside), `${id}, ${left}`).toBeLessThan(10);
+    }
+    const code = { x: box.x - 60, y: y + 2, width: 40, height: height - 4 };
+    expect(await spreadIn(page, code), id).toBeGreaterThan(100);
+  }
 });
 
 test("a note opens with the keyboard at its line, one at a time, and Escape gives the focus back", {

@@ -97,6 +97,8 @@ test("a cycle and an id with no cell fail a run with their error", async ({ page
     cell.setAttribute("base", "/");
     cell.textContent = 'echo "now here"';
     document.querySelector("main")?.append(cell);
+    // An element starts as it comes near the window.
+    cell.scrollIntoView();
   });
   await expect(lost.locator("p[role=alert]")).toHaveCount(0);
   await lost.locator(".pg-run").click();
@@ -243,6 +245,8 @@ test("the line of what a cell builds on and its error never move the code", asyn
     cell.setAttribute("base", "/");
     cell.textContent = 'echo "now here"';
     document.querySelector("main")?.append(cell);
+    // An element starts as it comes near the window.
+    cell.scrollIntoView();
   });
   await expect(lost.locator("p[role=alert]")).toHaveCount(0);
   expect(await boxIn(lost, ".pg-editor")).toEqual(editor);
