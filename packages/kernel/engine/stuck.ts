@@ -49,16 +49,14 @@ export function heldBack(me: EngineParts, row: Method, params: unknown): string 
 /**
  * The document whose text the worker did not come out of, now that the request `id` is given up;
  * none where the worker is at something else, or was silent for less than `ms`. The restart that
- * follows holds its text back.
+ * follows holds its text back, unless it changed since: the text as it is now was not tried yet.
  */
 export function blame(me: EngineParts, id: Id, ms = CHECK_MS): string | undefined {
   const { router } = me.workers.generation;
   const at = router?.before(id);
   const doc = at && me.documents.open.get(at.uri);
-  // A text that changed since was not tried yet.
-  if (!router || !doc || at.version < doc.since) return undefined;
-  if (!doc.stuck && router.line.silent < ms) return undefined;
-  doc.stuck = "held";
+  if (!router || !doc || (!doc.stuck && router.line.silent < ms)) return undefined;
+  if (at.version >= doc.since) doc.stuck = "held";
   return at.uri;
 }
 

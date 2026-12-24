@@ -318,7 +318,8 @@ test("a text whose check has no end stops no other playground, and is checked ag
   await expect(says).toHaveCount(0);
   await code.click();
   await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.type("endless TODO");
+  // At once: letter by letter, the worker may stop at a version that is not the last.
+  await page.keyboard.insertText("endless TODO");
   const told = () =>
     page.evaluate(() => (window as unknown as { told: string[] }).told.at(-1) ?? "");
   await expect.poll(told).toContain("endless TODO");

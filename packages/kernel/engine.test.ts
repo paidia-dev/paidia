@@ -2627,6 +2627,25 @@ describe("a text its language does not come out of (D208)", () => {
     engine.close();
   });
 
+  it("is told as it is now if it changed meanwhile, and a run that waited behind it is sent again", async () => {
+    const { engine, log, open, change, run } = await checking();
+    open(uri, "fine");
+    open(slow, "fine");
+    await vi.advanceTimersByTimeAsync(0);
+    for (let round = 1; round <= FAILURES_BEFORE_PAUSE + 1; round++) {
+      change(slow, 2 * round, "endless");
+      const other = run(uri);
+      change(slow, 2 * round + 1, "typed on");
+      await vi.advanceTimersByTimeAsync(CHECK_MS + GRACE_MS);
+      expect(await other).toBe("fine");
+      expect(log).toHaveLength(round + 1);
+      expect(engine.stuck(slow)).toBe(false);
+      expect(await run(slow)).toBe("typed on");
+    }
+    expect(engine.state.kind).toBe("ready");
+    engine.close();
+  });
+
   it("is given once more for a run that somebody asks for, and none that follows the code", async () => {
     const { engine, open, run, news } = await checking();
     open(slow, "endless");

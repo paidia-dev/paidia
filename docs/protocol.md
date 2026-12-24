@@ -652,6 +652,7 @@ the host looks at what it gave the language server's worker and what of it is no
 that begins with a document's text, or with a question about it, and the worker said nothing for 30 s, the
 restarted worker is not told that document. The others go on. It is told again, with a `didOpen` of the whole
 text, once the text or what goes with it (`playground/documentContext`) changes, or when the reader runs it.
+Where the text changed before the restart, the worker is told the new one at once.
 Such a restart is no failure of the worker (below). For the host to find the right text:
 
 - **publish the diagnostics of each version** of a document, an empty list too, with its `version`;
