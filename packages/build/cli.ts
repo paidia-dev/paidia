@@ -251,6 +251,11 @@ const CHECK = command({
   async run({ positionals, values }, io) {
     const [dir, optionsFile] = positionals;
     if (!dir) throw new UsageError("check needs a package directory");
+    const files = await (await import("node:fs/promises")).readdir(dir);
+    if (files.includes("source.json") && !files.includes("manifest.json"))
+      throw new Error(
+        `${dir} is a package's source: build it first, paidia package ${dir} <out-dir>`,
+      );
     let options: KitOptions = {};
     if (optionsFile) {
       const given: unknown = JSON.parse((await read(optionsFile)) as string);
@@ -813,6 +818,99 @@ const PAGES = command({
   },
 });
 
+const PACKAGE = command({
+  name: "package",
+  summary: "Builds a language package from its source, for a site or for npm.",
+  args: ["<source-dir> <out-dir>"],
+  details:
+    "<source-dir> holds `source.json` and the files it names: the workers your own build made, the\ngrammar and the examples (docs/guide.md). <out-dir> gets a copy of them and `manifest.json`, with every\nfile's hash and size; large files are split and others compressed. `lib.mkLanguage` does the same in a\nflake.\n\n<out-dir> is new or empty, or it holds a package, and then everything in it is replaced once the new\npackage is whole. Any other directory is refused. A `.git` in it stays, and one in <source-dir> is not\ncopied.\n\nWith --npm, <out-dir> is an npm package instead, ready for `npm publish`: `package.json`, a README and\n`cdn/`, which a site takes with `paidia site` and a CDN serves. It is replaced only if it holds nothing\nbut these three. <source-dir> may then also be a package that is built already.",
+  options: {
+    npm: {
+      type: "string",
+      value: "<name>[@<version>]",
+      description:
+        "Write an npm package of this name (`@me/tally`), of the manifest's version unless one is given.",
+    },
+    "part-bytes": {
+      type: "string",
+      value: "<size>",
+      description:
+        "Store a file larger than <size> as parts of at most that size, which the page joins (default 16MiB; bytes, or a number with KiB, MiB or GiB).",
+    },
+    "no-compile-grammar": {
+      type: "boolean",
+      description:
+        "Ship the grammar alone, without the form of it that is compiled for a faster page (D121).",
+    },
+    native: {
+      type: "string",
+      value: "<file>",
+      description:
+        "A JSON file of the entries of the workers that declare `remote`, as `paidia engines` takes it: the manifest gets their hashes (D99).",
+    },
+    frames: {
+      type: "string",
+      value: "<dir>",
+      description:
+        "With --npm: the frame documents, as `paidia site` takes them (default: this npm package's).",
+    },
+  },
+  async run({ positionals, values }, io) {
+    const [from, out] = positionals;
+    if (!from || !out) throw new UsageError("package needs a source and an output directory");
+    const { packageLanguage, parseSize } = await import("./assemble.ts");
+    const usage = <T>(read: () => T): T => {
+      try {
+        return read();
+      } catch (error) {
+        throw new UsageError(messageOf(error));
+      }
+    };
+    const { "part-bytes": size } = values;
+    const native = await read(values.native);
+    const options = {
+      ...(size === undefined ? {} : { partBytes: usage(() => parseSize(size)) }),
+      ...(values["no-compile-grammar"] ? { compileGrammar: false } : {}),
+      ...(native === undefined
+        ? {}
+        : { native: JSON.parse(native) as Record<string, RemoteWorker> }),
+    };
+    if (values.npm === undefined) {
+      if (values.frames !== undefined) throw new UsageError("--frames goes with --npm");
+      const { name, version } = await packageLanguage(from, out, options);
+      io.out(`wrote ${out}: ${name} ${version}`);
+      return 0;
+    }
+    const { directoryForNpm, npmName, writeLanguageNpm } = await import("./npm-language.ts");
+    const { replaceOutput } = await import("./output.ts");
+    const named = usage(() => npmName(values.npm as string));
+    const { access, mkdtemp, rm } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const has = (file: string) =>
+      access(join(from, file)).then(
+        () => true,
+        () => false,
+      );
+    const built = !(await has("source.json")) && (await has("manifest.json"));
+    if (built && Object.keys(options).length > 0)
+      throw new UsageError(`${from} is built already: --npm alone goes with it`);
+    const temporary = built ? undefined : await mkdtemp(join(tmpdir(), "paidia-package-"));
+    try {
+      const packageDir = temporary ? join(temporary, "package") : from;
+      if (temporary) await packageLanguage(from, packageDir, options);
+      const frames = values.frames ?? frameworkCdn();
+      await replaceOutput(from, out, "npm", (dir) =>
+        writeLanguageNpm({ out: dir, packageDir, frames, ...named }),
+      );
+    } finally {
+      if (temporary) await rm(temporary, { recursive: true, force: true });
+    }
+    io.out(`wrote ${out}: the npm package ${named.name}, for npm publish ${directoryForNpm(out)}`);
+    return 0;
+  },
+});
+
 /** Where `serve` listens: `--listen`, or `--port` on loopback. */
 function addressOf(
   listen: string | undefined,
@@ -1154,6 +1252,7 @@ export const COMMANDS: readonly Command[] = [
   EXERCISES,
   FRAMES,
   HEADERS,
+  PACKAGE,
   PAGES,
   SERVE,
   SITE,

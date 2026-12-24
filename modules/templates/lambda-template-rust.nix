@@ -134,7 +134,6 @@ in
           cp -r ${dir + "/examples"} $out/examples
         '';
         source = lib.importJSON (dir + "/source.json");
-        nodeModules = config.packages.node-modules;
       };
     in
     {

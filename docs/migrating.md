@@ -425,7 +425,7 @@ changed too).
 | the Cachix cache `playgroundkit` | `paidia`, key `paidia.cachix.org-1:8nN9nLJeh2GZU7xmBZT16aSqcBaI2wGMNZHVew72TIM=` |
 | the npm package `code-playgrounds`, imports `code-playgrounds/…` | `paidia`, `paidia/…` |
 | `@code-playgrounds/protocol`, `/worker`, `/remote` | `@paidia/protocol`, `/worker`, `/remote` |
-| `lib.mkLanguageNpm`'s default name `@playgroundkit/<id>` | `@paidia/lang-<id>` |
+| `lib.mkLanguageNpm`'s default name `@playgroundkit/<id>` | none: `name` is required |
 | `<code-playground>`, `<code-playground-output>`, `<code-playground-items>` (and in CSS selectors) | `<paidia-playground>`, `<paidia-output>`, `<paidia-items>` |
 | `CodePlayground`, `CodePlaygroundOutput`, `CodePlaygroundItems`, `CodePlaygroundElement`, … | `PaidiaPlayground`, `PaidiaOutput`, `PaidiaItems`, `PaidiaPlaygroundElement`, … |
 | the command `playgrounds` (`playgrounds check`, `site`, `serve`, …) | `paidia` (`paidia check`, …) |
@@ -613,7 +613,7 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | `pg.tokens()` right after `await pg.ready` | empty until the highlighter's chunk has loaded; the first call starts it and `subscribe` listeners hear when it is there (D112) | call it again after the next notification, or use `highlightRanges()` of `paidia/highlight` |
 | `configure({ sandbox: { level: "frame" } })` (the only value the key took) | the key is gone: any `level` is an unknown key and throws a `TypeError` (D119) | delete the key |
 | a `configure({ sandbox })` after the first engine started was `sandbox-frozen` whatever it changed | a call may still make a switch stricter (a shorter `network` list, fewer `renderers`, `consent: "ask"`), and only a wider or changed one is `sandbox-frozen`; build the directory with the same stricter value, else the next engine is a `sandbox-mismatch` (D119) | none |
-| a package's grammar was translated on every page | `assemble` also writes `<name>.compiled.json` (manifest `grammar.compiled`: the grammar with its patterns translated, which a page reads in place of the grammar file) where it gives the same tokens; `lib.mkLanguage` does it when given `nodeModules = inputs.paidia.packages.${system}.node-modules`; a package without it is translated as before (D121) | add `nodeModules` |
+| a package's grammar was translated on every page | `assemble` also writes `<name>.compiled.json` (manifest `grammar.compiled`: the grammar with its patterns translated, which a page reads in place of the grammar file) where it gives the same tokens; `lib.mkLanguage` does it too, unless `compileGrammar = false`; a package without it is translated as before (D121) | none |
 | `highlighterOf(entry)` from `paidia/highlight`, used as a value | returns a promise: the grammar is fetched when it is first asked for, not when the package index makes the entry; `entry.grammar` is the grammar's scope name (D121) | `(await highlighterOf(entry))` |
 | the element's `code` property (D118) | `value` (and `defaultValue`, the page's own text); the detail of `playground-change` keeps `code`: `{ changes, code, by }`. The wrappers kept their `code` prop until D127 gave them `value` (above) | `sed -i 's/\.code\b/.value/g'` on the element's properties; `[code]` becomes `[value]` |
 | `sandbox.consent` defaulted to `"ask"` (D109, D118) | `"notice"`: the Run the framework draws reads "Run on *host*" and its press sends; your own button and `run()` still ask | set `consent: "ask"` to keep the question on every press |
@@ -836,3 +836,13 @@ These hold for whoever runs a remote (`@paidia/remote`, `services.paidia-remote`
 |---|---|---|
 | a key of `source.json` that the manifest does not have was a warning of `mkLanguage` and `assemble` | an error, which names the key it was likely meant to be (D190) | none: correct or delete the key |
 | `manifest`, or a `hash`, in `source.json` was overwritten | an error: the build writes them | delete the key |
+
+## One command from a language's source to a package (D212)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `node packages/build/assemble.ts <dir> <source.json>`, on a copy of the files | `paidia package <source-dir> <out-dir>`, which copies them; `source.json` stays behind | none |
+| `assemble(dir, source)` of `@paidia/core/build`, in place | `packageLanguage(from, out)`, which reads `source.json` in `from`; `{ source }` gives another | none |
+| its option `compile: false`; `--no-compile` | `compileGrammar: false`; `--no-compile-grammar` | none |
+| `lib.mkLanguage` compiled the grammar only when given `nodeModules` | it does by default, with this flake's; `compileGrammar = false` turns it off | none: `nodeModules = inputs.paidia.packages.${system}.node-modules` may go, and so may an `id` that `source` has |
+| `lib.mkLanguageNpm` named a package `@paidia/lang-<id>` without a `name`, in a scope that is not its author's | `name` is required | none: give one in your scope |

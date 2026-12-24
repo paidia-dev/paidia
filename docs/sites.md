@@ -595,7 +595,7 @@ a host with no headers does without it. The frame reports its own policy in `lis
 (`sandbox-mismatch`). What the sandbox holds, and the setting, is in [sandbox.md](sandbox.md).
 
 `paidia site <out> node_modules/@scope/language …` builds a playgrounds directory from npm
-language packages (a package's `cdn/` is a one-package built directory; `lib.mkLanguageNpm`
+language packages (a package's `cdn/` is a one-package built directory; `paidia package --npm`
 makes it) with the framework's frames and elements; `paidia frames <dir>` copies the frame
 documents alone.
 

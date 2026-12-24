@@ -1,8 +1,8 @@
 /**
- * `@paidia/core/build`: what a site's own build calls (docs/plan.md D68),
+ * `@paidia/core/build`: what a language's and a site's own build call (docs/plan.md D68),
  * Node only. The `paidia` command (./cli.ts) runs the same functions.
  *
- *   assemble(dir, source)       a package's manifest from its source spec
+ *   packageLanguage(from, out)  a language package from its source, as `paidia package` builds it
  *   assembleSite(options)       a playgrounds directory: blobs, index.json, headers.json
  *   verifySite(site, options)   a site that holds one, as its host serves it
  *   buildPages(site, options)   the playgrounds of a built site's pages, finished (D195)
@@ -16,7 +16,7 @@
  * The Astro integration (`@paidia/astro`) builds on these (D148).
  */
 export { report as formatFindings } from "../conformance/findings.ts";
-export { assemble, type ManifestSource } from "./assemble.ts";
+export { type AssembleOptions, type ManifestSource, packageLanguage } from "./assemble.ts";
 export { copyInto, joinBase as joinUrlPath } from "./copy-site.ts";
 export { type ImportMap, importMap, inlineScriptHashes } from "./inline-scripts.ts";
 export { buildPages, type PagesOptions, type PagesReport, type PagesStep } from "./pages.ts";

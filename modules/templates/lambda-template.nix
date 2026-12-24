@@ -32,7 +32,6 @@ in
         id = "lambda-template";
         src = workers;
         source = lib.importJSON (dir + "/source.json");
-        nodeModules = config.packages.node-modules;
       };
     in
     {

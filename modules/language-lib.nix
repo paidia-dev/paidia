@@ -1,20 +1,20 @@
 # The functions that make and check a language package, for this flake and
 # for any other (docs/plan.md D19, docs/protocol.md):
 #
-#   lib.mkLanguage pkgs { id, src, source, partBytes ? null, nodeModules ? null, remote ? { } }
-#       A package directory: `src' (any derivation or path holding the
-#       workers' files, the grammar and the examples) with `manifest.json'
-#       written from `source' (the manifest without hashes and sizes;
-#       packages/build/assemble.ts adds them and validates the result). It
-#       stores a file over `partBytes' (default 16 MiB; Cloudflare Workers static
-#       assets accept no file over 25 MiB, and CDNs limit files too) as parts of
+#   lib.mkLanguage pkgs { src, source, id ? source.id, partBytes ? null, compileGrammar ? true,
+#                         nodeModules ? <this flake's>, remote ? { } }
+#       A package directory, as `paidia package' builds it (packages/build/assemble.ts): `src' (any
+#       derivation or path holding the workers' files, the grammar and the examples) with
+#       `manifest.json' written from `source' (what `source.json' holds: the manifest without
+#       hashes and sizes). It stores a file over `partBytes' (default 16 MiB; Cloudflare Workers
+#       static assets accept no file over 25 MiB, and CDNs limit files too) as parts of
 #       at most that size, which the host joins. It
 #       references no store path (D74): a worker that names one fails the build.
-#       With `nodeModules' (this flake's `packages.node-modules') `assemble' also
-#       writes the grammar's compiled form where it gives the same tokens (D121:
-#       Shiki is the one npm package it then imports); without it the package ships
-#       its grammar alone, and a derivation depends on the protocol layer and the
-#       builder only (D77).
+#       It also writes the grammar's compiled form where that gives the same tokens (D121): Shiki is
+#       the one npm package it then imports, from `nodeModules' (a derivation with
+#       `node_modules/'; by default this flake's `packages.node-modules'). With
+#       `compileGrammar = false' the package ships its grammar alone, and its derivation depends on
+#       the protocol layer and the builder only (D77).
 #   `remote' (D99, for mkLanguage): the workers that run natively on a remote the site
 #       operates, an attribute set by worker id: each is `{ exec = { file, steps,
 #       maxOutput? }; }` (the reader's code saved as `file`, each step a command whose
@@ -27,9 +27,9 @@
 #       closure: store paths, so never in the package, D74) goes to `passthru.native`,
 #       a file beside the package that `assemble' hashes into the manifest's
 #       `remote.build'. `mkRemoteEngines' and `checkLanguageRemote' pass it on.
-#   lib.mkLanguageNpm pkgs { package, name ? "@paidia/lang-<id>", version ? <the manifest's> }
-#       A language's built package directory as an npm package (D88): `package.json`
-#       (name, version and licence from the manifest), a README, and `cdn/`, a
+#   lib.mkLanguageNpm pkgs { package, name, version ? <the manifest's> }
+#       A language's built package directory as an npm package (D88), as `paidia package --npm'
+#       writes it: `package.json` (version and licence from the manifest), a README, and `cdn/`, a
 #       one-package built directory (`index.json` with the manifest's hash, the
 #       package, `blobs/`, the framework's frame documents). The same tarball serves
 #       `npm install`, `paidia site` and a CDN that mirrors npm.
@@ -84,6 +84,7 @@
 # this flake's node_modules beside it.
 #
 #   packages.echo-npm         the echo fixture through `lib.mkLanguageNpm`
+#   checks.package-command    `paidia package' gives what `lib.mkLanguage' and `lib.mkLanguageNpm' do
 #   checks.echo-conformance   the kit on its own hand-written fixture
 #   checks.echo-remote-conformance   the same, through a loopback remote
 { lib, withSystem, ... }:
@@ -251,13 +252,17 @@ let
   mkLanguage =
     pkgs:
     {
-      id,
       src,
       source,
+      id ? source.id,
       # A file over this many bytes is stored as parts of at most that size (default 16 MiB).
       partBytes ? null,
-      # `packages.node-modules' of this flake: lets `assemble' compile the grammar (D121).
-      nodeModules ? null,
+      # Whether the package also holds its grammar compiled (D121), and the node_modules with Shiki
+      # that compiles it.
+      compileGrammar ? true,
+      nodeModules ? withSystem pkgs.stdenv.hostPlatform.system (
+        { config, ... }: config.packages.node-modules
+      ),
       # The workers that run natively on a remote (see the header, D99); none by default.
       remote ? { },
     }:
@@ -291,10 +296,8 @@ let
         passthru = lib.optionalAttrs (remote != { }) { inherit native; };
       }
       ''
-        cp -r ${src} $out
-        chmod -R u+w $out
         ${
-          if nodeModules == null then
+          if !compileGrammar then
             "builder=${builder}"
           else
             ''
@@ -306,11 +309,14 @@ let
         }
         node $builder/packages/build/assemble.ts ${
           lib.optionalString (partBytes != null) "--part-bytes ${toString partBytes}"
-        } ${lib.optionalString (remote != { }) "--native ${native}"} $out $sourceJsonPath
+        } ${lib.optionalString (!compileGrammar) "--no-compile-grammar"} ${
+          lib.optionalString (remote != { }) "--native ${native}"
+        } ${src} $out $sourceJsonPath
       '';
 
-  # What `lib.mkLanguageNpm' runs: the site builder, and what it imports: the headers, the
-  # sandbox's switches, the pure data and the protocol layer (packages.echo-npm builds with it).
+  # What `lib.mkLanguageNpm' runs: the command, and what its `package' imports: the site builder,
+  # the headers, the sandbox's switches, the pure data and the protocol layer (packages.echo-npm
+  # builds with it).
   npmLanguageTools = lib.fileset.toSource {
     root = ../.;
     fileset = lib.fileset.difference (lib.fileset.unions [
@@ -326,7 +332,7 @@ let
     pkgs:
     {
       package,
-      name ? null,
+      name,
       version ? null,
     }:
     withSystem pkgs.stdenv.hostPlatform.system (
@@ -338,9 +344,9 @@ let
           allowedReferences = [ ];
         }
         ''
-          node ${npmLanguageTools}/packages/build/npm-language.ts $out ${package} ${config.packages.frame} \
-            ${lib.optionalString (name != null) "--name ${lib.escapeShellArg name}"} \
-            ${lib.optionalString (version != null) "--version ${lib.escapeShellArg version}"}
+          node ${npmLanguageTools}/packages/build/cli.ts package ${package} $out \
+            --frames ${config.packages.frame} \
+            --npm ${lib.escapeShellArg (name + lib.optionalString (version != null) "@${version}")}
         ''
     );
 
@@ -425,6 +431,8 @@ let
     "packages/protocol/"
     "packages/worker/"
     "packages/build/assemble.ts"
+    # How it copies the source and replaces the directory it writes (D212).
+    "packages/build/output.ts"
     # `assemble' compiles the grammar when it has Shiki beside it (D121): these two and the protocol.
     "packages/build/grammar-compile.ts"
     "packages/core/grammar-engine.ts"
@@ -515,10 +523,8 @@ in
     let
       echoDir = ../packages/conformance/fixtures/echo;
       echo = mkLanguage pkgs {
-        id = "echo";
         src = echoDir;
         source = lib.importJSON (echoDir + "/source.json");
-        nodeModules = config.packages.node-modules;
       };
       echoOptions = {
         diagnostic.text = "fine\n!wrong";
@@ -578,6 +584,17 @@ in
 
       # The kit options for the echo fixture (packages.echo, modules/dev/playgrounds.nix).
       packages.echo-kit-options = pkgs.writeText "echo-kit-options.json" (builtins.toJSON echoOptions);
+
+      # The two ways to a package, without Nix and with it, give the same files (D212).
+      checks.package-command =
+        pkgs.runCommand "check-package-command" { nativeBuildInputs = [ config.packages.remote-kit ]; }
+          ''
+            paidia package ${echoDir} package
+            diff -r package ${echo}
+            paidia package ${echoDir} npm --npm echo-language --frames ${config.packages.frame}
+            diff -r npm ${config.packages.echo-npm}
+            touch $out
+          '';
 
       checks.echo-conformance = checkLanguage pkgs echo echoOptions;
       checks.echo-remote-conformance = checkLanguageRemote pkgs echo echoOptions;

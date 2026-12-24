@@ -10,7 +10,7 @@
  * and the loader both check it.
  */
 import { chmod, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import {
   checkRemoteSpec,
   formatIssues,
@@ -21,6 +21,7 @@ import {
   sha256Hex,
   validate,
 } from "../protocol/index.ts";
+import { besidePackage } from "./output.ts";
 
 export interface EngineOptions {
   /** The argv that runs `paidia`: `[node, cli]`. A hosted worker's command starts with it. */
@@ -63,7 +64,11 @@ export async function writeEngine(
   const dir = join(enginesDir, `${id}.${build}`);
   await mkdir(enginesDir, { recursive: true });
   await rm(dir, { recursive: true, force: true });
-  await cp(packageDir, dir, { recursive: true, dereference: true });
+  await cp(packageDir, dir, {
+    recursive: true,
+    dereference: true,
+    filter: (source) => !besidePackage(relative(packageDir, source)),
+  });
   // A package from a read-only store keeps its modes through the copy.
   await chmod(dir, 0o755);
   await writeFile(join(dir, "remote.json"), `${JSON.stringify(spec, null, 2)}\n`);

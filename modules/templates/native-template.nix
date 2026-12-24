@@ -30,7 +30,6 @@ in
         id = "native-template";
         src = dir;
         source = lib.importJSON (dir + "/source.json");
-        nodeModules = config.packages.node-modules;
         remote.exec = {
           # The reader's code is saved as main.lam in the jail's working directory.
           exec = {

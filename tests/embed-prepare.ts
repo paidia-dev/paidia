@@ -47,7 +47,7 @@ for (const [id, dir] of Object.entries(languages)) {
   await cp(dir, target, { recursive: true });
   const source = JSON.parse(await readFile(join(target, "source.json"), "utf8")) as ManifestSource;
   await assemble(target, source);
-  await writeLanguageNpm({ out: join(out, "cdn-root", id), packageDir: target, frames });
+  await writeLanguageNpm({ out: join(out, "cdn-root", id), packageDir: target, frames, name: id });
 }
 await assembleSite({
   out: join(out, "site"),

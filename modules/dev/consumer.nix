@@ -123,13 +123,11 @@
             id = "escape";
             src = ../../tests/packages/escape;
             source = lib.importJSON ../../tests/packages/escape/source.json;
-            nodeModules = config.packages.node-modules;
           })
           (self.lib.mkLanguage pkgs {
             id = "degrade";
             src = ../../tests/packages/degrade;
             source = lib.importJSON ../../tests/packages/degrade/source.json;
-            nodeModules = config.packages.node-modules;
           })
         ];
       };

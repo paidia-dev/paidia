@@ -1,5 +1,8 @@
 /**
- * A package's manifest from its source spec: the spec lists each variant's
+ * A language package from its source (`packageLanguage`): what `paidia package` and Nix's
+ * `mkLanguage` run (docs/plan.md D19).
+ *
+ * The manifest is written from the source spec, `source.json` (`assemble`): the spec lists each variant's
  * files by path (a name in the last segment may hold one `*`, for a file
  * whose name the build chooses: `app.assets/*.wasm`), or as `{ path, lazy }`
  * for one the worker reads on demand; this adds every file's
@@ -7,8 +10,7 @@
  * (brotli, what a reader downloads from a host that compresses), and writes
  * `manifest.json`. The spec is checked against its schema
  * (`packages/protocol/source.ts`) before any file is read, and the manifest
- * against its own before it is written. `mkLanguage` runs
- * it (docs/plan.md D19); so do the tests, on fixtures.
+ * against its own before it is written.
  *
  * A file whose extension hosts do not compress (see `HOST_COMPRESSED`) is
  * stored as a gzip stream when that saves at least `MIN_SAVING`; its entry
@@ -23,8 +25,9 @@
  * it is split, so the parts are pieces of the gzip stream.
  */
 import { createHash } from "node:crypto";
-import { readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { access, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join, relative } from "node:path";
+import { parseArgs } from "node:util";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import {
   type FileEntry,
@@ -38,6 +41,7 @@ import {
   workerBuild,
 } from "../protocol/index.ts";
 import { type ManifestSource, names, readSource } from "../protocol/source.ts";
+import { besidePackage, copy, replaceOutput } from "./output.ts";
 
 export type { ManifestSource };
 
@@ -86,11 +90,28 @@ function gzipped(path: string, bytes: Uint8Array): Uint8Array | undefined {
 
 type SourceWorker = ManifestSource["workers"][number];
 
+/** Whether `error` says that a file or a directory is not there. */
+const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === "ENOENT";
+
+/** The file `path` of the package in `dir`. One that is not there is named as the source names it. */
+async function fileIn(dir: string, path: string): Promise<Buffer> {
+  try {
+    return await readFile(join(dir, path));
+  } catch (error) {
+    if (!isMissing(error)) throw error;
+    throw new Error(`the source names ${path}, and the package has no such file`);
+  }
+}
+
 /** The paths a spec entry names: itself, or what its `*` matches (at least one file). */
 export async function expand(dir: string, entry: string): Promise<string[]> {
   if (!entry.includes("*")) return [entry];
   const parent = dirname(entry);
-  const found = (await readdir(join(dir, parent)))
+  const held = await readdir(join(dir, parent)).catch((error) => {
+    if (isMissing(error)) return [];
+    throw error;
+  });
+  const found = held
     .map((name) => (parent === "." ? name : `${parent}/${name}`))
     .filter((path) => names(entry, path))
     .sort();
@@ -127,7 +148,7 @@ async function compileGrammarStep(
     console.log(`${grammarPath}: not compiled (the builder has no node_modules for Shiki)`);
     return undefined;
   }
-  const text = await readFile(join(dir, grammarPath), "utf8");
+  const text = (await fileIn(dir, grammarPath)).toString("utf8");
   const result = compile.compileGrammar(
     text,
     compile.samplesOf(
@@ -145,24 +166,40 @@ async function compileGrammarStep(
   return { path };
 }
 
+/** `value` with the keys of every object in the order of the alphabet, as Nix writes JSON. */
+function sorted<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(sorted) as T;
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.keys(value)
+      .sort()
+      .map((key) => [key, sorted(value[key as keyof typeof value])]),
+  ) as T;
+}
+
+export interface AssembleOptions {
+  /** The size over which a file is stored as parts of at most that size (default `PART_BYTES`). */
+  partBytes?: number;
+  /** `false`: the package ships its grammar alone, and not its compiled form too (D121). */
+  compileGrammar?: boolean;
+  /** The entries of the workers that declare `remote`, by worker id: their hashes become `remote.build`. */
+  native?: Record<string, RemoteWorker>;
+}
+
 /**
- * Writes the manifest of the package whose files are in `dir`, from its `source`, which is checked
+ * Writes the manifest of the package whose files are in `dir`, from its source, which is checked
  * before any file is read (`readSource`); compresses and splits the files in place.
  */
 export async function assemble(
   dir: string,
-  source: ManifestSource,
-  options: {
-    partBytes?: number;
-    compile?: boolean;
-    /** The entries of the workers that declare `remote`, by worker id: their hashes become `remote.build`. */
-    native?: Record<string, RemoteWorker>;
-  } = {},
+  given: ManifestSource,
+  options: AssembleOptions = {},
 ): Promise<Manifest> {
-  readSource(source);
+  // In one order, however it was written: one source is one manifest, and so one hash.
+  const source = sorted(readSource(given));
   const partBytes = options.partBytes ?? PART_BYTES;
   const compiled =
-    options.compile === false || source.grammar.compiled
+    options.compileGrammar === false || source.grammar.compiled
       ? source.grammar.compiled
       : await compileGrammarStep(dir, source);
   const remoteDecl = async (id: string, remote: NonNullable<SourceWorker["remote"]>) => {
@@ -183,7 +220,7 @@ export async function assemble(
     return known;
   };
   const file = async (path: string): Promise<FileEntry> => {
-    const original = await readFile(join(dir, path));
+    const original = await fileIn(dir, path);
     // An encoded file's stored bytes are its gzip stream, written over it.
     const stream = gzipped(path, original);
     const bytes = stream ?? original;
@@ -220,7 +257,7 @@ export async function assemble(
     };
   };
   // The grammar and renderer modules are fetched by the page itself: their hashes let it check them (D51).
-  const hashOf = async (path: string) => sha256(await readFile(join(dir, path)));
+  const hashOf = async (path: string) => sha256(await fileIn(dir, path));
   const { $schema: _, ...written } = source;
   const manifest = {
     manifest: 1,
@@ -316,36 +353,91 @@ async function checkRemoteFile(dir: string, manifest: Manifest, manifestBytes: s
   if (problems.length > 0) throw new Error(`remote.json:\n${problems.join("\n")}`);
 }
 
-/** `node packages/build/assemble.ts [--part-bytes <size>] <dir> <source.json>`: for the Nix build. */
-if (import.meta.main) {
-  const args = process.argv.slice(2);
-  let partBytes: number | undefined;
-  let compile = true;
-  let nativeFile: string | undefined;
-  while (args[0]?.startsWith("--")) {
-    const flag = args.shift();
-    if (flag === "--part-bytes") partBytes = parseSize(args.shift() ?? "");
-    else if (flag === "--no-compile") compile = false;
-    else if (flag === "--native") nativeFile = args.shift();
-    else {
-      console.error(`unknown option ${flag}`);
-      process.exit(2);
-    }
+/** Whether `path` is a file, a directory or anything else that exists. */
+const exists = (path: string) =>
+  access(path).then(
+    () => true,
+    () => false,
+  );
+
+/** The file of a package's source beside its files. */
+const SOURCE = "source.json";
+
+/** The source of the package in `dir`, as its author wrote it. */
+async function sourceIn(dir: string): Promise<ManifestSource> {
+  const file = join(dir, SOURCE);
+  const text = await readFile(file, "utf8").catch(async (error: NodeJS.ErrnoException) => {
+    if (error.code !== "ENOENT") throw error;
+    throw new Error(
+      (await exists(join(dir, "manifest.json")))
+        ? `${dir} is a built package already: it has a manifest.json and no ${SOURCE}`
+        : `${dir} has no ${SOURCE}, what the package's manifest is written from (docs/guide.md)`,
+    );
+  });
+  let source: unknown;
+  try {
+    source = JSON.parse(text);
+  } catch (error) {
+    throw new Error(`${file}: ${error instanceof Error ? error.message : String(error)}`);
   }
-  const [dir, sourceFile] = args;
-  if (!dir || !sourceFile) {
+  try {
+    return readSource(source);
+  } catch (error) {
+    throw new Error(`${file}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+/**
+ * Builds a language package: `out` gets the files of `from`, a directory with a `source.json` and the
+ * files that it names, and the manifest written from it (`assemble`). What `paidia package` and
+ * `lib.mkLanguage` run; Nix gives the source as `options.source`. A repository in `from` (`.git`) is
+ * not copied. A package that `out` holds is replaced once the new one is whole, with every file
+ * beside it but a repository. Throws with nothing changed where the source is not valid, a file is
+ * missing, or `out` holds something else (`replaceOutput`).
+ */
+export async function packageLanguage(
+  from: string,
+  out: string,
+  options: AssembleOptions & { source?: ManifestSource } = {},
+): Promise<Manifest> {
+  const { source: given, ...rest } = options;
+  const source = given === undefined ? await sourceIn(from) : readSource(given);
+  return replaceOutput(from, out, "package", async (dir) => {
+    // `assemble` writes beside and over the files, which `copy` lets it also where `from` is read-only.
+    await copy(from, dir, (path) => {
+      const name = relative(from, path);
+      return name !== SOURCE && !besidePackage(name);
+    });
+    return assemble(dir, source, rest);
+  });
+}
+
+/**
+ * `node packages/build/assemble.ts [options] <source-dir> <out-dir> <source.json>`: `packageLanguage`
+ * for `lib.mkLanguage`, whose builder holds this file and the few it imports (D77), where `paidia
+ * package` needs the whole command.
+ */
+if (import.meta.main) {
+  const { positionals, values } = parseArgs({
+    allowPositionals: true,
+    options: {
+      "part-bytes": { type: "string" },
+      "no-compile-grammar": { type: "boolean" },
+      native: { type: "string" },
+    },
+  });
+  const [from, out, sourceFile] = positionals;
+  if (!from || !out || !sourceFile) {
     console.error(
-      "usage: assemble.ts [--part-bytes <size>] [--no-compile] [--native <entries.json>] <package-dir> <source.json>",
+      "usage: assemble.ts [--part-bytes <size>] [--no-compile-grammar] [--native <entries.json>] <source-dir> <out-dir> <source.json>",
     );
     process.exit(2);
   }
-  const source = JSON.parse(await readFile(sourceFile, "utf8")) as ManifestSource;
-  const native = nativeFile
-    ? (JSON.parse(await readFile(nativeFile, "utf8")) as Record<string, RemoteWorker>)
-    : undefined;
-  await assemble(dir, source, {
-    compile,
-    ...(partBytes === undefined ? {} : { partBytes }),
-    ...(native ? { native } : {}),
+  const json = async (file: string) => JSON.parse(await readFile(file, "utf8"));
+  await packageLanguage(from, out, {
+    source: await json(sourceFile),
+    ...(values["part-bytes"] === undefined ? {} : { partBytes: parseSize(values["part-bytes"]) }),
+    ...(values["no-compile-grammar"] ? { compileGrammar: false } : {}),
+    ...(values.native === undefined ? {} : { native: await json(values.native) }),
   });
 }

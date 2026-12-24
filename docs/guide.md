@@ -30,8 +30,9 @@ A **language package**, a directory:
 | worker scripts and their files | your compiler, interpreter or checker, compiled for the browser |
 | `examples/` | programs, each with the text its run prints (`.expected`) |
 
-`lib.mkLanguage` turns it into a package (it adds hashes and sizes); `lib.checkLanguage` tests
-it; `flakeModules.default` puts it on a site.
+Your own build makes the workers. Then `paidia package` turns the directory into a package (it adds hashes
+and sizes), `paidia check` tests it, and `paidia site` puts it on a site (§5, §6). A Nix flake does the same
+with `lib.mkLanguage`, `lib.checkLanguage` and `flakeModules.default`.
 
 ## 1. Choose a runtime
 
@@ -94,7 +95,7 @@ the manifest: `"l10n": { "de": { "path": "l10n/de.json" } }`. It holds the title
 the manifest: `{ "outputs": { "run": { "title": "Ausgabe" } }, "examples": { "world": "Welt" } }`. A page in German, Swiss
 German too, fetches the file as it loads the package and shows its titles on the tabs, the fields and the
 menus. A page in another language fetches nothing. What the file leaves out stays as the manifest has it. A
-site may say other titles than yours. `assemble` writes the hash, and the kit fails a file that names what the
+site may say other titles than yours. The build writes the hash, and the kit fails a file that names what the
 manifest does not declare.
 
 **Files beside the code** (D179, protocol §4.2). A page may put files beside the reader's code (a header, a
@@ -285,7 +286,7 @@ declare what you produce as separately as it can be read:
    - A reader who sees the group sees all its outputs, so one that is produced on demand is produced
      as soon as the group shows, and again by its Run: leave a costly one out.
    - At most one output of a group has input fields (`takes`, `options`): a page draws the fields of
-     one. `assemble` and the kit refuse a second.
+     one. The build and the kit refuse a second.
 
 **Tests** (D193, protocol §5.1). An output that runs an exercise's tests declares `tests: true`, has the trigger `run`
 and answers a verdict for each test. The reader's Check runs it, Run does not, and the page knows whether the
@@ -413,11 +414,11 @@ Regular expressions must work under Shiki's JavaScript engine. The kit checks ev
 tokenizes every example.
 
 **Compiled grammars.** A page translates each rule's Oniguruma pattern to JavaScript before it
-can colour anything, with a 17.8 kB translator. `assemble` does it once at build time and writes
+can colour anything, with a 17.8 kB translator. `paidia package` does it once and writes
 `<name>.tmLanguage.compiled.json` beside `<name>.tmLanguage.json`: the grammar with its
 patterns translated, listed as `grammar.compiled`. A page fetches that file in place of the
 grammar, as data, and downloads no translator.
-`assemble` keeps the file only where the tokens of your examples and sample files equal the
+It keeps the file only where the tokens of your examples and sample files equal the
 translated grammar's. When it cannot, it prints a line and ships the grammar alone, which still
 works:
 
@@ -427,10 +428,7 @@ my-language.tmLanguage.json: not compiled, shipped as source only: the pattern "
 
 An `end` or `while` that refers to what `begin` matched (`\1`) compiles. A `\G` inside an
 alternative does not: put it first, or in a rule of its own, where the language allows.
-`mkLanguage` compiles only when given `nodeModules = inputs.paidia.packages.${system}.node-modules`
-(Shiki is the one npm package the builder then imports; without it the derivation stays what it
-was and prints that it did not compile). `paidia check` fails a compiled form that is stale or
-differs.
+`--no-compile-grammar` leaves the form out. `paidia check` fails one that is stale or differs.
 
 ### How it is typed
 
@@ -448,24 +446,40 @@ completing `foo-ba` offers nothing for `foo-bar`, because the word under the cur
 Give only the characters an identifier really has: letters, digits, `_` and whitespace are not
 allowed. The kit's `wordCompletion` option checks it (below).
 
-## 5. Build it with Nix
+## 5. Build it and check it
 
 Build the workers as your project builds anything: `templates/typescript/build.ts` bundles
 the server into one classic script with Vite; `modules/templates/lambda-template-rust.nix`
 builds the Rust template with crane and rust-overlay (inputs your flake then needs too).
-A package references no store path (a copy of the built directory then moves nothing else), and
+Put the scripts, the grammar, the examples and `source.json` in one directory, `build/` say. Then:
+
+```sh
+paidia package build dist   # dist/ is the package: the files and manifest.json
+paidia check dist options.json
+```
+
+`paidia` is the command of the npm package `@paidia/core`
+([frameworks.md](frameworks.md#the-npm-packages) says how to install it). `package` checks `source.json`
+before it reads a file and names what is wrong: with
+`"$schema": "https://paidia-dev.github.io/schemas/source.v1.json"` as its first key, your editor does so as
+you type. `dist/` is new or empty, or it holds a package, and then `package` replaces everything in it once
+the new package is whole: a build that fails leaves the old one. Any other directory it refuses. A `.git` in
+`dist/` stays, for those who keep the package in a repository.
+`options.json` holds the kit's options (below).
+
+### With Nix
+
+`lib.mkLanguage` runs the same code, and gives the same directory. A package references no store path (a copy of the built directory then moves nothing else), and
 `lib.mkLanguage` fails the build if one does. Set `resolve: { preserveSymlinks: true }` in a Vite
 build, whose module comments name the store path that `node_modules` links to, and pass
 `lib.rustRemapFlags { toolchain, cargoVendorDir }` as `CARGO_BUILD_RUSTFLAGS` in a Rust build,
 whose panic locations name the toolchain and the vendored crates (D74).
-Then, in your project's flake, with this repository as an input `paidia`:
+In your project's flake, with this repository as an input `paidia`:
 
 ```nix
 packages.my-language = inputs.paidia.lib.mkLanguage pkgs {
-  id = "my-language";
   src = myWorkers;                       # a derivation with the files source.json lists
   source = lib.importJSON ./playground/source.json;
-  nodeModules = inputs.paidia.packages.${system}.node-modules;  # optional: compile the grammar
 };
 checks.my-language-playground = inputs.paidia.lib.checkLanguage pkgs
   config.packages.my-language {
@@ -476,8 +490,10 @@ checks.my-language-playground = inputs.paidia.lib.checkLanguage pkgs
   };
 ```
 
-To offer the package to other flakes as a module, see "From your project's flake" below
-(`lib.mkLanguageModule`, `lib.checkFlakeModule`).
+`id` gives the package another id than `source`'s, `partBytes` another size of parts, and
+`compileGrammar = false` leaves the compiled grammar out; `nodeModules` is where Shiki, which compiles it,
+comes from (by default this flake's own). To offer the package to other flakes as a module, see "From your
+project's flake" below (`lib.mkLanguageModule`, `lib.checkFlakeModule`).
 
 ### The conformance kit
 
@@ -602,7 +618,35 @@ try {
 | `RpcError` | a worker's error answer (`code`, `message`, `data`), made as `@paidia/worker`'s is, `new RpcError(code, message, data?)`; a run or request past its limit rejects with the page's `PlaygroundError` (`@paidia/protocol`), `code` `timeout`, with `output`, `step` and `ms`; a run that prints too much, `code` `output-too-long` |
 | `checkPackage(dir, options)` | the conformance kit itself, as `paidia check` runs it: a list of findings |
 
+### Publish it
+
+A language is published as an npm package. Any site can take it from there, whether it is built with Nix, with
+npm or by hand:
+
+```sh
+paidia package build npm --npm @me/my-language
+npm publish ./npm --access public
+```
+
+The name is yours to choose, in your npm scope or a free one. The version is the `version` of
+`source.json`; `--npm @me/my-language@1.2.1` says another. The directory holds `package.json` with your
+`license`, a README and `cdn/`, which has everything a page fetches. The command writes these three again
+over their earlier build, and refuses a directory that holds anything else beside them (a `.git` stays). In
+a flake it is `lib.mkLanguageNpm pkgs { package; name; }`. Now a site uses it in one of these ways (§6):
+
+- it installs the package and builds it in: `paidia site public/paidia node_modules/@me/my-language`;
+- it has no build, and loads the package from a CDN that mirrors npm, checked by a hash
+  ([sites.md](sites.md#from-a-cdn-with-no-build));
+- its flake takes your flake's package, or your module.
+
 ## 6. Put it on a site
+
+With the command, from built packages and from npm packages, side by side
+([building.md](building.md#with-the-paidia-command)):
+
+```sh
+paidia site public/paidia --base /paidia/ dist node_modules/@someone/their-language
+```
 
 A site whose flake imports `flakeModules.default`:
 
@@ -616,7 +660,7 @@ The flake that builds the language can also show it, in the same `perSystem`:
 
 ```nix
 perSystem = { config, pkgs, ... }: {
-  packages.my-language = inputs.paidia.lib.mkLanguage pkgs { /* section 2 */ };
+  packages.my-language = inputs.paidia.lib.mkLanguage pkgs { /* §5 */ };
   paidia.languages.my-language.package = config.packages.my-language;
 };
 ```
@@ -798,7 +842,7 @@ the column and the severity optional (`main.src:3: message` is an error).
 
 `@paidia/core/testing` runs a built directory in a real browser, from any
 project: it reads nothing but the directory it serves. The directory is what `packages.playgrounds`
-builds (or `assemble` and `site`, docs/hosts.md) plus a page with the element.
+builds (or `paidia site`) plus a page with the element.
 
 ```ts
 // playwright.config.ts: serve the built directory, with the strict headers (or `none`, `site`)
@@ -925,10 +969,10 @@ engines directory) or `--remote <url>` (with `--ticket-secret-file`).
 - [ ] A language whose code can use a file beside it reads the files, and gives the kit the option
       `documentContext`.
 - [ ] The grammar passes the kit; examples cover an error (`"status": "error"`).
-- [ ] No file in the built package is over 16 MiB: `assemble` stores a larger one as parts
+- [ ] No file in the built package is over 16 MiB: the build stores a larger one as parts
       (`partBytes` changes the size), which the host joins, so the worker sees it whole.
       Cloudflare Workers static assets accept no file over 25 MiB. A worker entry script must stay under the limit.
-- [ ] Nothing to do for size on a static host: `assemble` gzips every file whose extension
+- [ ] Nothing to do for size on a static host: the build gzips every file whose extension
       hosts do not compress (anything but `.js`, `.mjs`, `.json`, `.wasm`, `.html`, `.css`,
       `.svg`, `.txt`, `.map`) when that saves 10 %, and the host decodes it, so the worker reads
       the original bytes. Data gzip barely shrinks is left alone.

@@ -53,6 +53,7 @@
           ../../package.json
           ../../packages/protocol
           ../../packages/build/assemble.ts
+          ../../packages/build/output.ts
           ../../packages/build/engines.ts
           (vm + "/client.ts")
           (vm + "/make-engine.ts")

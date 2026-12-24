@@ -34,7 +34,7 @@
  * package's word on the site's origin. One that the manifest names is an error: a page would ask for it.
  *
  * A package may also come from npm (D88): a directory with `cdn/index.json` (a language's
- * npm package, `packages/build/npm-language.ts`) or an `index.json` itself, which is a built
+ * npm package, `paidia package --npm`) or an `index.json` itself, which is a built
  * directory of one or more packages. Its index is validated (its paths stay inside it), its
  * package directories and the blobs they list are copied as they are, and its entries join the site's
  * index. A package directory is one only under the id of its manifest and the name this build gives its
@@ -89,6 +89,7 @@ import {
 } from "../protocol/index.ts";
 import { writeFixedNames } from "./fixed-names.ts";
 import { listedTags } from "./listed-tags.ts";
+import { besidePackage } from "./output.ts";
 import { titlesPath, writeTitles } from "./titles.ts";
 
 /** What a directory is made of, its sandbox apart. */
@@ -413,9 +414,10 @@ async function packageFiles(
         throw new Error(
           `${manifest.id}: the manifest names ${asked}, which no site gets: a web server may read a file whose name begins with a dot as its settings. Give it another name`,
         );
-      console.warn(
-        `note: ${manifest.id}: ${path} is left out: a web server may read a file whose name begins with a dot as its settings`,
-      );
+      if (!besidePackage(path))
+        console.warn(
+          `note: ${manifest.id}: ${path} is left out: a web server may read a file whose name begins with a dot as its settings`,
+        );
     } else if ((await stat(join(dir, path))).isDirectory())
       for (const name of await readdir(join(dir, path)))
         await walk(path === "" ? name : `${path}/${name}`);

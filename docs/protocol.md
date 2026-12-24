@@ -16,7 +16,7 @@ playable. Approved by the author 2026-11-30 (`docs/plan.md` D2–D4).
 A package is a directory:
 
 ```
-manifest.json           written by mkLanguage from what you give it
+manifest.json           written by the build (`paidia package`) from what you give it
 <grammar>.tmLanguage.json
 <worker files>          scripts, .wasm modules, data: anything the workers read
 <examples>
@@ -41,7 +41,7 @@ need threads, when a package of the directory has one (D160).
 An `index.json` entry may carry `hash`, the sha256 (hex) of the package's `manifest.json`: a
 host that checked the index (`configure({ integrity })`, `data-sources` of the embed) then checks
 each manifest against it, and the manifest checks every file (D88). `paidia site` and
-`mkLanguageNpm` write it.
+`paidia package --npm` write it.
 
 Each of a package's `variants` there also names its download: `bytes` (the compressed size of
 every file, a file two workers list counted once: it is one `blobs/<sha256>` file), `runBytes`
@@ -65,7 +65,7 @@ that the directory holds for the language.
 **No file in the built package is larger than 16 MiB** unless `--part-bytes` (or `mkLanguage`'s
 `partBytes`) says another size; none a site serves is larger than 25 MiB (26 214 400 bytes).
 Why: Cloudflare Workers static assets refuse a file over 25 MiB, and CDNs that mirror npm
-limit files too (docs/plan.md D88). `mkLanguage` (`assemble`) stores a larger file as parts:
+limit files too (docs/plan.md D88). `paidia package` (`assemble`, which `mkLanguage` runs too) stores a larger file as parts:
 `<path>.part0`, `<path>.part1`, … of at most that size each, and removes the original. A file
 of exactly the part size stays whole. The worker is not affected: the host joins the parts, so `fetch(path)` and
 `self.playground.files` give the whole file under its own path. A script's embedded data
