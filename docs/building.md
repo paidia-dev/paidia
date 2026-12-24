@@ -143,8 +143,9 @@ packages.site = inputs.paidia.lib.mkPages pkgs {
 
 ## In a Vite site
 
-`@paidia/core/vite` serves the built directory from Vite's dev server at `base` with its headers,
-and a build copies it into the output (writable) and renders the header rules for the site, as
+`@paidia/core/vite` (Vite 6 and later) serves the built directory from Vite's dev server and from
+`vite preview`, at `base` with the headers that `host` will send (`none`: no headers). A build copies it into the
+output for browsers (writable; a server's output gets none) and renders the header rules for the site, as
 the Astro integration does ([frameworks.md](frameworks.md)):
 
 ```ts

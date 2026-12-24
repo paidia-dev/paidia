@@ -87,7 +87,8 @@ const manifest = {
     // from 13 to 15.
     "markdown-it": ">=13",
     // The Markdown and Vite entries take their host's objects structurally; the host is the site's.
-    vite: ">=5",
+    // From 6 a plugin's hook knows its environment (a build's part for browsers, or a server's).
+    vite: ">=6",
   },
   peerDependenciesMeta: Object.fromEntries(optional.map((name) => [name, { optional: true }])),
   dependencies: {

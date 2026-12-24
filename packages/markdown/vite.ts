@@ -1,9 +1,10 @@
 /**
  * A Vite plugin (`@paidia/core/vite`; docs/plan.md D86): the built
  * playgrounds directory (`packages.playgrounds`, or `paidia site`'s
- * output) in a Vite site. The dev server serves it at `base` with its
- * headers; a build copies it into the output, writable, and renders its
- * header rules for the site, as the Astro integration does.
+ * output) in a Vite site. The dev server and `vite preview` serve it at
+ * `base` with the headers `host` will send; a build copies it into the output for
+ * browsers (none of a server's part), writable, and renders its header rules
+ * for the site, as the Astro integration does.
  *
  *   // vite.config.ts
  *   import paidia from "@paidia/core/vite";
@@ -47,40 +48,46 @@ export interface ViteOptions {
 type Handler = (request: IncomingMessage, response: ServerResponse, next: () => void) => void;
 
 interface ResolvedConfig {
+  command: "build" | "serve";
   base: string;
   root: string;
-  build: { outDir: string };
 }
-interface DevServer {
+/** One of a build's environments: `client` for browsers, `ssr` and others for a server. */
+interface Environment {
+  config: { consumer: "client" | "server"; build: { outDir: string } };
+}
+interface Server {
   middlewares: { use(...handler: never[]): unknown };
 }
 
 export default function paidia(options: ViteOptions) {
   const own = joinBase(options.base ?? "/paidia/");
+  const host = options.host ?? "cloudflare";
   let config: ResolvedConfig | undefined;
-  /** The URL base of the directory: Vite's base, then ours. */
-  const url = () => joinBase(config?.base ?? "/", own);
+  const render = (): RenderOptions => ({
+    // The URL base of the directory: Vite's base, then ours.
+    base: joinBase(config?.base ?? "/", own),
+    ...(options.frameAncestors === undefined ? {} : { frameAncestors: options.frameAncestors }),
+    ...(options.xFrameOptions === undefined ? {} : { xFrameOptions: options.xFrameOptions }),
+  });
+  const serve = ({ middlewares }: Server) => {
+    const sent = host === "none" ? { headers: false as const } : {};
+    const handle = toNodeHandler(serveDirectory(options.dir, { ...render(), ...sent }));
+    (middlewares.use as (handler: Handler) => unknown)(handle);
+  };
   return {
     name: "paidia",
     configResolved(resolved: ResolvedConfig) {
       config = resolved;
       checkSandboxRecord(options.dir, options.sandbox);
     },
-    configureServer(server: DevServer) {
-      const handle = toNodeHandler(serveDirectory(options.dir, { base: url() }));
-      (server.middlewares.use as (handler: Handler) => unknown)(handle);
-    },
-    async closeBundle() {
-      // Only a build has an output (the dev server never closes a bundle).
-      if (!config) return;
-      const out = resolve(config.root, config.build.outDir);
-      const render: Partial<RenderOptions> & { host?: Host } = {
-        base: url(),
-        ...(options.frameAncestors === undefined ? {} : { frameAncestors: options.frameAncestors }),
-        ...(options.xFrameOptions === undefined ? {} : { xFrameOptions: options.xFrameOptions }),
-        host: options.host ?? "cloudflare",
-      };
-      await copyInto(options.dir, out, own, options.headers ?? true, render);
+    configureServer: serve,
+    configurePreviewServer: serve,
+    async closeBundle(this: { environment: Environment }) {
+      // The dev server closes its bundles too, and a build with a server's part closes one for each.
+      if (config?.command !== "build" || this.environment.config.consumer !== "client") return;
+      const out = resolve(config.root, this.environment.config.build.outDir);
+      await copyInto(options.dir, out, own, options.headers ?? true, { ...render(), host });
     },
   };
 }

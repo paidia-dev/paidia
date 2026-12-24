@@ -64,7 +64,7 @@ describe("the sandbox a directory records and a site expects (D105)", () => {
       });
     await expect(setup({ dir: lowered, sandbox: { network: NETWORK } })).resolves.toBeUndefined();
     await expect(setup({ dir: lowered })).rejects.toThrow(/same values/);
-    const resolved = { base: "/", root: tmpdir(), build: { outDir: "dist" } };
+    const resolved = { command: "build" as const, base: "/", root: tmpdir() };
     paidiaVite({ dir: lowered, sandbox: { network: NETWORK } }).configResolved(resolved);
     expect(() => paidiaVite({ dir: lowered }).configResolved(resolved)).toThrow(/same values/);
   });
