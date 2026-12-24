@@ -2,7 +2,7 @@
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import type { Variant } from "../protocol/index.ts";
 import { startNodeWorker } from "./node-host.ts";
 
@@ -56,6 +56,27 @@ it("has what a worker of the sandbox frame has, and not what it lacks", async ()
     await says(`WebAssembly.${compile}(fetch("empty.txt"))`, expect.stringContaining("TypeError"));
   }
   await worker.terminate();
+});
+
+it("says nothing of Node's own loader, and passes on any other warning", async () => {
+  const written = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+  const { worker, says } = await started();
+  await says(
+    `(async () => {
+      const vm = self.playground.node.getBuiltinModule("node:vm");
+      const loader = vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER;
+      const options = { importModuleDynamically: loader };
+      const os = await new vm.Script("import('node:os')", options).runInThisContext();
+      self.playground.node.getBuiltinModule("node:process").emitWarning("another");
+      return typeof os.cpus;
+    })()`,
+    "function",
+  );
+  const said = () => written.mock.calls.map(([text]) => String(text)).join("");
+  await expect.poll(said).toContain("Warning: another");
+  expect(said()).not.toContain("ExperimentalWarning");
+  await worker.terminate();
+  written.mockRestore();
 });
 
 it("tells the worker of an error or a rejection nothing caught, and ends with one it leaves", async () => {

@@ -46,6 +46,16 @@ Object.defineProperty(globalThis, "location", {
 // gets Node's modules from `self.playground.node` instead.
 const node = process;
 const getBuiltinModule = node.getBuiltinModule.bind(node);
+// A worker that imports with Node's own loader (`importModuleDynamically`) has Node say that the
+// constant is experimental: nothing its reader can act on. Any other warning is said.
+const emitWarning = node.emitWarning.bind(node) as (
+  warning: string | Error,
+  ...rest: unknown[]
+) => void;
+node.emitWarning = (warning: string | Error, ...rest: unknown[]) => {
+  if (!String(warning).startsWith("vm.USE_MAIN_CONTEXT_DEFAULT_LOADER"))
+    emitWarning(warning, ...rest);
+};
 Object.defineProperty(globalThis, "process", { value: undefined, configurable: true });
 
 const target = new EventTarget();
