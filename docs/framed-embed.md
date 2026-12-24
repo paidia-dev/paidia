@@ -8,9 +8,9 @@ The decision is D101.
 
 | | `embed.js` ([sites.md](sites.md#from-a-cdn-with-no-build)) | the framed embed |
 |---|---|---|
-| Runs on the page | the elements, from a CDN, every file pinned by hash | `embed-frame.js` (5 KB compressed), no element |
+| Runs on the page | the elements, from a CDN, every file pinned by hash | `embed-frame.js` (7 KB compressed), no element |
 | The page's policy | the CDN's origin in `script-src`, the import map | `frame-src` for the playgrounds' host |
-| The playground | part of the page: its sheets, its theme, its form | a document of its own in an iframe, sized by the page |
+| The playground | part of the page: its sheets, its theme, its form | a document of its own in an iframe, in the default look, sized by the page |
 | Its code | the page's own, or foreign when the page says so | always foreign: it runs when the reader presses Run |
 | Needs | nothing but the CDN | a playgrounds directory built with `--embed-page`, served with its headers |
 
@@ -34,15 +34,27 @@ https://play.example.org/paidia/embed/#language=python&code=print(1)&lang=de
 | `language` | the language package: a name or an alias of the directory's index. The one key that must be there |
 | `code` | the program the playground starts with |
 | `lang` | the language of the texts the reader meets, as a language tag (`de`, `pt-BR`) |
+| `editor` | how the code is shown and edited: `none`, `plain`, `basic` or `full` (the default), as the element's [`editor`](elements.md) |
+| `toolbar` | the controls, separated by spaces (`+` in an address), as the element's [`toolbar`](elements.md): `run+stop+copy`. Default `run stop` |
 
-The page leaves out a key it does not know, with one warning on the console: an address written for
+The page leaves out a key it does not know, with a warning on the console: an address written for
 a newer release still shows its playground on a host with an older one. When a known key has a
 value it cannot have, or is there twice, the frame shows a sentence that names the key.
 
-The page runs at the default
-sandbox, whatever the fragment or a message says: no remote (`remote="off"`), no base, no
-setting. So `--embed-page` refuses a directory built with a sandbox setting (its index records the
-setting, and the page would not load it).
+The toolbar takes `run`, `stop`, `edit`, `undo`, `redo`, `format`, `rename`, `code-actions`,
+`examples`, `copy`, `download`, `expand`, `pin`, `step-back`, `step`, `step-to`, `keymap` and `wrap`.
+Any other name is left out, with such a warning too; when none is left, the default shows.
+
+- `copy` needs `allow="clipboard-write"` on the `<iframe>`: without it Chromium lets no frame of
+  another site write to the clipboard, and the button does nothing. The client sets it.
+- `expand` fills the frame, not the page that holds it.
+- `reset` is not taken: the page has no text of its own to go back to.
+
+Its colours are light or dark as the reader's system is.
+
+The page runs at the default sandbox, whatever the fragment or a message says: no remote
+(`remote="off"`), no base, no setting. So `--embed-page` refuses a directory built with a sandbox
+setting (its index records the setting, and the page would not load it).
 
 ## The client
 
@@ -65,7 +77,8 @@ await pg.run(); // EmbedError "foreign-code" until the reader pressed Run on tha
 
 - `embedFrame(target, options)`: `target` is an element or a selector; `options` are `page` (the
   URL of `embed/`), `language`, and optionally `code`, `lang` (default: the document's `lang`, left
-  out when it is no language tag) and `title` (the frame's accessible name, default the language).
+  out when it is no language tag), `editor` and `toolbar` (as in the address, the names separated by
+  spaces), and `title` (the frame's accessible name, default the language).
   A wrong argument is a `TypeError`. It returns the handle, an `EmbedFrame`: a type, which only
   `embedFrame()` makes, so the URL's checks and the origin pinned are always its own.
 - The code in `options` travels in the URL, and a long one can pass what a browser or server takes
@@ -116,7 +129,7 @@ where it loads `embed-frame.js` from.
 
 It can:
 
-- choose the language and the code, read the code, replace it;
+- choose the language, the code, the editor and the toolbar, read the code, replace it;
 - hear the reader's edits and the end of each run;
 - call `run()`, which runs only code the reader has already run: new code from `setCode` or the
   fragment waits for the reader's press;

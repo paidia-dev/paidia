@@ -3,7 +3,7 @@
  * directory (`embedPageDocument()` of `packages/build/site.ts`), `embed/page.js`, after `../element/define.js`;
  * `embed-build.ts` builds it as `cdn/embed-page.js`, and `paidia site --embed-page` copies it
  * there. It makes one `<paidia-playground>` from its URL's
- * fragment (`#language=…&code=…&lang=…`, `readFragment`) and answers its parent's calls
+ * fragment (`#language=…&code=…`, `readFragment`) and answers its parent's calls
  * (`embed-messages.ts`). A key of the fragment that it does not know is left out, with one console
  * warning for all of them; a known one with a wrong value shows a sentence that names it.
  *
@@ -17,7 +17,9 @@
  *   that it says nothing but `ready`, which holds only the table's version. A call from an opaque
  *   origin (`"null"`: a sandboxed frame, a `data:` page) is dropped with one warning: `postMessage`
  *   cannot name such an origin, and the events carry the reader's edits, so never `"*"`.
- * - The toolbar is Run and Stop: Reset would go back to the page's own text, which is empty.
+ * - The toolbar is the address's, else Run and Stop. A stranger wrote it, so it places the controls of
+ *   `PLACED` alone.
+ * - The colours follow the reader's scheme: the document says `color-scheme` (`embedPageDocument()`).
  */
 import type { RunResult } from "../data/snapshot.ts";
 import {
@@ -131,6 +133,38 @@ export function refusal({ key, problem }: Extract<FragmentReading, { ok: false }
   return `No playground to show: ${what}.`;
 }
 
+/**
+ * The built-in controls that an address may place. The others need what this page has not (tests,
+ * hints, a session, a share link), and Reset would go back to the page's own text, which is empty.
+ */
+export const PLACED: readonly string[] = [
+  "run",
+  "stop",
+  "edit",
+  "undo",
+  "redo",
+  "format",
+  "rename",
+  "code-actions",
+  "examples",
+  "copy",
+  "download",
+  "expand",
+  "pin",
+  "step-back",
+  "step",
+  "step-to",
+  "keymap",
+  "wrap",
+];
+
+/** Names a stranger wrote, for the console: on one line, and no character that hides or turns text. */
+function quoted(names: readonly string[]): string {
+  return JSON.stringify(names)
+    .replace(/[^ -~]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)
+    .slice(0, 200);
+}
+
 /** The page's code, a playground and a channel to the parent. */
 function start(): void {
   const read = readFragment(location.hash);
@@ -142,11 +176,13 @@ function start(): void {
     console.error(`embed page: ${text.textContent}`);
     return;
   }
-  if (read.unknown.length > 0)
+  const { language, code, lang, editor, toolbar = "" } = read.value;
+  const named = toolbar.split(/\s+/).filter((name) => name !== "");
+  const left = [...read.unknown, ...named.filter((name) => !PLACED.includes(name))];
+  if (left.length > 0)
     console.warn(
-      `embed page: left out what this release does not know in the address: ${read.unknown.join(", ").slice(0, 200)}`,
+      `embed page: left out what this page does not take in its address: ${quoted(left)}`,
     );
-  const { language, code, lang } = read.value;
   if (lang !== undefined) document.documentElement.lang = lang;
   // The page is the playground: no margin around it. A constructed sheet, as the elements' own:
   // the page's policy allows no inline style.
@@ -156,7 +192,10 @@ function start(): void {
   const element = document.createElement("paidia-playground") as PaidiaPlaygroundElement;
   element.setAttribute("language", language);
   element.setAttribute("remote", "off");
-  element.setAttribute("toolbar", "run stop");
+  if (editor !== undefined) element.setAttribute("editor", editor);
+  // Never empty: the element would read none given, and draw its own default with Reset.
+  const controls = named.filter((name) => PLACED.includes(name)).join(" ") || "run stop";
+  element.setAttribute("toolbar", controls);
   element.setAttribute("load", "eager");
   document.body.append(element);
   const model = element.ready;

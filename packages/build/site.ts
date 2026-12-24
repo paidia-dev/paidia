@@ -207,8 +207,8 @@ export async function precompress(dir: string): Promise<string[]> {
  * `frame-ancestors`, which its header adds (`rulesFor` of `packages/headers`). The policy is the document's own, as a
  * frame document's is: scripts, sheets and data from the page's origin, the frames on it,
  * Trusted Types enforced (D122), no inline script or style, and no `connect-src` but `'self'`:
- * the page opens no remote. The document holds it in a `<meta>` first in its head, then loads the
- * elements and its own script, `page.js` (`packages/element/embed-page.ts`).
+ * the page opens no remote. The document holds it in a `<meta>` first in its head, follows the
+ * reader's colour scheme, then loads the elements and its own script, `page.js` (`packages/element/embed-page.ts`).
  */
 export function embedPageDocument(): { html: string; policy: string } {
   // What any page with playgrounds needs (`pageAdditions`), on nothing else: no remote listed.
@@ -226,6 +226,7 @@ export function embedPageDocument(): { html: string; policy: string } {
     '<meta charset="utf-8">',
     `<meta http-equiv="Content-Security-Policy" content="${policy}">`,
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    '<meta name="color-scheme" content="light dark">',
     "<title>Paidia</title>",
     '<script type="module" src="../element/define.js"></script>',
     '<script type="module" src="page.js"></script>',

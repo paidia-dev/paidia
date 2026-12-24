@@ -14,10 +14,13 @@
  * - The page tells `event`s (`EMBED_EVENTS`: `input`, `output`), each with an id of its own.
  *
  * The URL's fragment is the page's first word (`fragmentOf`, `readFragment`): the language, the
- * code and the reader's language. A message's shape is exact; a fragment may have keys this release
- * does not know, which it leaves out. No message and no fragment names a remote, a base, a
- * sandbox setting or anything else the page would configure: the page runs at the default.
+ * code, the reader's language, the editor and the toolbar. A message's shape is exact; a fragment
+ * may have keys this release does not know, which it leaves out. No message and no fragment names a
+ * remote, a base, a sandbox setting or anything else the page would configure: the page runs at the
+ * default.
  */
+import { EDITORS } from "../data/attributes.ts";
+import { cleanToolbar } from "../data/fence.ts";
 import { OUTPUT_STATUSES } from "../data/snapshot.ts";
 import { freeze } from "../protocol/freeze.ts";
 import {
@@ -29,6 +32,7 @@ import {
   oneOf,
   optional,
   record,
+  refine,
   type Schema,
   string,
   union,
@@ -59,6 +63,11 @@ const lang = string({
   maxLength: 35,
   pattern: /^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/,
 });
+/** The `editor` and the `toolbar` attribute, each by the check that a page's content passes (D139). */
+const editor = oneOf(EDITORS);
+const toolbar = refine(string({ maxLength: 1000 }), (value) =>
+  cleanToolbar(value) === undefined ? "not a list of controls' names" : undefined,
+);
 /** An output's id, as a manifest names it. */
 const outputId = string({ pattern: /^[a-z][a-z0-9-]{0,63}$/ });
 const failure = object(
@@ -221,12 +230,18 @@ export function isLang(value: string): boolean {
 }
 
 /** What the page reads from its URL's fragment, by key: a key more is a row more. */
-const FRAGMENT = { language, code: optional(code), lang: optional(lang) } as const;
+const FRAGMENT = {
+  language,
+  code: optional(code),
+  lang: optional(lang),
+  editor: optional(editor),
+  toolbar: optional(toolbar),
+} as const;
 const fragment = object(FRAGMENT, strict);
 export type EmbedFragment = Infer<typeof fragment>;
 export type EmbedKey = keyof EmbedFragment;
 
-/** The fragment of the page's URL for `value`: `#language=…&code=…&lang=…`, URL-encoded. */
+/** The fragment of the page's URL for `value`: `#language=…&code=…`, URL-encoded. */
 export function fragmentOf(value: { [K in EmbedKey]?: EmbedFragment[K] | undefined }): string {
   const params = new URLSearchParams();
   for (const key of Object.keys(FRAGMENT) as EmbedKey[]) {

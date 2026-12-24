@@ -7,7 +7,8 @@
  * another (C).
  *
  * - the client pins the page, and calls, events and the frame's attributes are as documented;
- * - the parent's `run()` on foreign code is refused until the reader pressed Run in the frame;
+ * - the parent's `run()` is refused until the reader pressed Run in the frame;
+ * - Copy works in the frame, and the program's own frame may not write to the clipboard;
  * - a message from another window, one from the parent's window with another origin after the
  *   first, and each wrong shape: nothing happens, on either side;
  * - the page takes no remote, base or other key it does not know from its fragment, and says in the
@@ -22,6 +23,7 @@ import { join } from "node:path";
 import { expect, type Frame, type Page, test } from "@playwright/test";
 import { serveDirectory, toNodeHandler } from "../packages/serve/index.ts";
 import { checkAttempts, escapeTable } from "./escape-table.ts";
+import { pixelAt } from "./pixel.ts";
 import { openPage } from "./sites.ts";
 
 const dir = process.env["E2E_EMBED"];
@@ -144,6 +146,7 @@ async function attacker(page: Page): Promise<string[]> {
 interface Options {
   language?: string;
   code?: string;
+  toolbar?: string;
 }
 
 /**
@@ -154,13 +157,13 @@ async function framed(page: Page, options: Options = {}): Promise<Frame> {
   await openPage(page, `${A}/`);
   await expect(page.locator("body[data-ready]")).toHaveCount(1);
   await page.evaluate(
-    ([page, { language = "echo", code = 'echo "hi"' }]) => {
+    ([page, options]) => {
       const w = window as unknown as Record<string, unknown> & {
         embedFrame(t: string, o: object): EventTarget & { frame: HTMLIFrameElement };
       };
       w["said"] = [];
       w["events"] = [];
-      const pg = w.embedFrame("#here", { page, language, code });
+      const pg = w.embedFrame("#here", { page, ...options });
       w["pg"] = pg;
       addEventListener("message", (e) => {
         if (e.source === pg.frame.contentWindow) (w["said"] as unknown[]).push(e.data);
@@ -170,7 +173,7 @@ async function framed(page: Page, options: Options = {}): Promise<Frame> {
           (w["events"] as unknown[]).push({ name, ...(e as CustomEvent).detail }),
         );
     },
-    [PAGE, options] as const,
+    [PAGE, { language: "echo", code: 'echo "hi"', ...options }] as const,
   );
   return embedFrameOf(page);
 }
@@ -207,6 +210,7 @@ test("embedFrame() frames the page without a sandbox attribute, its calls and ev
   await ready(page);
   const iframe = page.locator("#here iframe");
   expect(await iframe.getAttribute("sandbox")).toBeNull();
+  expect(await iframe.getAttribute("allow")).toBeNull();
   expect(await iframe.getAttribute("title")).toBe("echo");
   expect(await iframe.getAttribute("src")).toBe(`${PAGE}#language=echo&code=echo+%22hi%22&lang=en`);
   // The page made the playground of the fragment, with no remote and Run and Stop.
@@ -267,6 +271,32 @@ test("the parent's run() of foreign code is refused until the reader pressed Run
   // New foreign code is refused again.
   await call(page, "setCode", 'echo "other"');
   expect(await call(page, "run")).toEqual({ error: "foreign-code" });
+});
+
+test("Copy, in a toolbar that names it, copies from the frame @cross-browser", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  // Chromium with no window has nobody to grant it to; without `allow` on the frame it is refused still.
+  if (browserName === "chromium") await context.grantPermissions(["clipboard-write"]);
+  const frame = await framed(page, { toolbar: "run copy" });
+  await ready(page);
+  await frame.locator("paidia-playground [part=copy]").click();
+  await expect(frame.locator('paidia-playground .pg-sr[role="status"]')).toHaveText("Copied");
+  // The page alone may write to the clipboard: the frame the program runs in may not.
+  await frame.locator("paidia-playground .pg-run").click();
+  await expect(frame.locator("paidia-playground .pg-output")).toContainText("hello");
+  const allowed = (where: Frame) =>
+    where.evaluate(() =>
+      (
+        document as unknown as { featurePolicy: { allowsFeature(name: string): boolean } }
+      ).featurePolicy.allowsFeature("clipboard-write"),
+    );
+  if (browserName !== "chromium") return;
+  expect(await allowed(frame)).toBe(true);
+  for (const inner of frame.childFrames()) expect(await allowed(inner)).toBe(false);
+  expect(frame.childFrames().length).toBeGreaterThan(0);
 });
 
 test("a message from another window is ignored on both sides @cross-browser", async ({ page }) => {
@@ -455,7 +485,7 @@ test("the page leaves out a key it does not know, and says which known one is wr
 }) => {
   const messages = logged(page);
   const hits = await attacker(page);
-  const others = "remote=https://evil.example/&base=https://evil.example/&zzz=1";
+  const others = "remote=https://evil.example/&base=https://evil.example/&zzz%0A%E2%80%AE=1";
   await openPage(page, `${PAGE}#language=echo&code=x&${others}`);
   const element = page.locator("paidia-playground");
   await element.locator(".pg-run").click();
@@ -463,9 +493,28 @@ test("the page leaves out a key it does not know, and says which known one is wr
   await expect(element).toHaveAttribute("remote", "off");
   expect(await element.getAttribute("base")).toBeNull();
   expect(messages.filter((m) => /left out/.test(m))).toEqual([
-    "embed page: left out what this release does not know in the address: remote, base, zzz",
+    'embed page: left out what this page does not take in its address: ["remote","base","zzz\\n\\u202e"]',
   ]);
   expect(hits).toEqual([]);
+  // The look, by the keys it does know: Run alone, and the code as text. Reset, which has nothing to go
+  // back to, is left out.
+  await page.goto("about:blank");
+  await openPage(page, `${PAGE}#language=echo&code=x&editor=none&toolbar=run+reset`);
+  await expect(element.locator(".pg-toolbar button")).toHaveCount(1);
+  await expect(element.locator(".pg-toolbar .pg-run")).toBeVisible();
+  await expect(element.locator(".cm-editor")).toHaveCount(0);
+  // The ground is the reader's scheme's.
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    const ground = Math.max(...(await pixelAt(page, 10, 700)));
+    if (colorScheme === "dark") expect(ground).toBeLessThan(64);
+    else expect(ground).toBe(255);
+  }
+  // Reset alone names nothing that is left: Run and Stop, not the element's default.
+  await page.goto("about:blank");
+  await openPage(page, `${PAGE}#language=echo&code=x&toolbar=reset`);
+  await expect(element.locator(".pg-toolbar .pg-run")).toBeVisible();
+  await expect(element.locator(".pg-toolbar .pg-reset")).toHaveCount(0);
   // A new document: a change of the fragment alone loads none.
   await page.goto("about:blank");
   await openPage(page, `${PAGE}#language=echo&language=escape`);

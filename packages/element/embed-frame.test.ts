@@ -248,6 +248,7 @@ describe("embedFrame", () => {
       ["#here", { page: "http://[", language: "echo" }, /options\.page/],
       ["#here", { page: PAGE, language: "a b" }, /options\.language/],
       ["#here", { page: PAGE, language: "echo", lang: "--" }, /options\.lang/],
+      ["#here", { page: PAGE, language: "echo", toolbar: "Run!" }, /options\.toolbar/],
       ["#here", { page: PAGE, language: "echo", code: 1 as unknown as string }, /options\.code/],
     ];
     for (const [target, options, message] of wrong)

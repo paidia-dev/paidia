@@ -60,6 +60,14 @@ export interface EmbedFrameOptions {
    * the page takes; else none).
    */
   lang?: string;
+  /** How the code is shown and edited, as the element's `editor` attribute (default `full`). */
+  editor?: "none" | "plain" | "basic" | "full";
+  /**
+   * The toolbar's controls, as the element's `toolbar` attribute: names separated by spaces (default
+   * `run stop`). The page leaves out what it does not take, `reset` among it (docs/framed-embed.md).
+   * With `copy` the frame may write to the clipboard (`allow="clipboard-write"`).
+   */
+  toolbar?: string;
   /** The frame's accessible name (default: the language). */
   title?: string;
 }
@@ -364,7 +372,8 @@ export function embedFrame(target: Element | string, options: EmbedFrameOptions)
   if (options.code !== undefined) checkCode(options.code, "embedFrame: options.code");
   const own = document.documentElement.lang;
   const lang = options.lang ?? (own && isLang(own) ? own : undefined);
-  const given = { language: options.language, code: options.code, lang };
+  const { language, code, editor, toolbar } = options;
+  const given = { language, code, lang, editor, toolbar };
   page.hash = fragmentOf(given);
   const read = readFragment(page.hash);
   if (!read.ok)
@@ -373,6 +382,8 @@ export function embedFrame(target: Element | string, options: EmbedFrameOptions)
     );
   const frame = document.createElement("iframe");
   frame.title = options.title ?? options.language;
+  // Copy's press: Chromium lets a frame of another origin write to the clipboard only with this.
+  if (toolbar?.split(/\s+/).includes("copy")) frame.allow = "clipboard-write";
   frame.src = page.href;
   const handle = new Handle(frame, page.origin);
   parent.append(frame);

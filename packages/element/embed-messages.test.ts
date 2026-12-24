@@ -159,7 +159,13 @@ describe("the framed embed's messages (D101)", () => {
   });
 
   it("writes the fragment and reads it back; leaves out a key it does not know, and names a known one that is wrong", () => {
-    const value = { language: "c++", code: "a & b = c#\n", lang: "de-CH" };
+    const value = {
+      language: "c++",
+      code: "a & b = c#\n",
+      lang: "de-CH",
+      editor: "plain",
+      toolbar: "run copy",
+    } as const;
     expect(readFragment(fragmentOf(value))).toEqual({ ok: true, value, unknown: [] });
     expect(fragmentOf({ language: "echo" })).toBe("#language=echo");
     // None configures the page, and none keeps the address from being read.
@@ -178,6 +184,9 @@ describe("the framed embed's messages (D101)", () => {
       ["#language=", "language", "value"],
       ["#language=a%20b", "language", "value"],
       ["#language=echo&lang=x", "lang", "value"],
+      ["#language=echo&editor=huge", "editor", "value"],
+      ["#language=echo&toolbar=", "toolbar", "value"],
+      ["#language=echo&toolbar=run,stop", "toolbar", "value"],
     ])
       expect(readFragment(hash as string), hash).toEqual({ ok: false, key, problem });
   });

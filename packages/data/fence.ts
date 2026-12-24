@@ -490,6 +490,17 @@ const NAME = /^[A-Za-z][\w-]{0,63}$/;
 const SESSION = /^[A-Za-z0-9][\w.-]{0,63}$/;
 
 /**
+ * The names of a `toolbar` that content gives, or undefined when it is refused: the built-in ones and
+ * a site's own controls (`acme.submit`), at most 16. An unknown name draws nothing.
+ */
+export function cleanToolbar(value: string): string | undefined {
+  const names = value.trim().split(/\s+/);
+  return names.length <= 16 && names.every((n) => /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/.test(n))
+    ? names.join(" ")
+    : undefined;
+}
+
+/**
  * The value an allowlisted attribute may take from Markdown, or undefined
  * when it is refused: `id` and `depends-on` are names (`depends-on` a list
  * of them), `tabs` a list of names, `editor`, `keymap` and `start` one of their row's `values`,
@@ -520,15 +531,8 @@ export function cleanFenceAttribute(name: string, raw: string): string | undefin
       const kinds = value.split(/[\s,]+/).filter((k) => valuesOf(name).includes(k));
       return kinds.length > 0 ? [...new Set(kinds)].join(" ") : undefined;
     }
-    case "toolbar": {
-      // Built-in names and a site's own controls (`acme.submit`); an unknown name draws nothing.
-      const names = value.trim().split(/\s+/);
-      return value.trim() !== "" &&
-        names.length <= 16 &&
-        names.every((n) => /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/.test(n))
-        ? names.join(" ")
-        : undefined;
-    }
+    case "toolbar":
+      return cleanToolbar(value);
     case "live": {
       const ids = value.trim().split(/\s+/);
       return value.trim() !== "" &&

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { channel, type PageCalls } from "./embed-page.ts";
+import { CONTROLS } from "../core/controls/builtin.ts";
+import { channel, PLACED, type PageCalls } from "./embed-page.ts";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -25,6 +26,13 @@ function rig() {
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+it("says of every built-in control whether a stranger's address may place it (D101)", () => {
+  const names = CONTROLS.map((row) => row.name);
+  const exercise = ["check", "hint", "solution"];
+  const others = ["reset", "undo-reset", "rerun-session", "reset-session", "share"];
+  expect([...PLACED, ...exercise, ...others].sort()).toEqual(names.sort());
+});
 
 describe("the framed embed's page, toward its parent (D101)", () => {
   it("answers no opaque origin: one warning, nothing thrown, and a parent it can name still pinned", async () => {

@@ -5,30 +5,18 @@
  * prelude is `echo "head"` and `!bad`, the code `echo "yours"` and `!wrong`, the text after it
  * `echo "tail"` and `!worse`: the echo language's server calls each `!` line an error.
  */
-import { inflateSync } from "node:zlib";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { pixelAt } from "./pixel.ts";
 import { FULL, openPage } from "./sites.ts";
 
 const CODE = 'echo "yours"\n!wrong';
 const FIXED = ['echo "head"', "!bad", 'echo "tail"', "!worse"];
 
-/**
- * The colour of a small patch at the empty right end of the middle of an element: what is drawn.
- * The patch is flat, so its first pixel is it; a PNG's first row has no neighbour to unfilter by.
- */
+/** The colour at the empty right end of the middle of an element: what is drawn. */
 const paint = async (page: Page, selector: string): Promise<number[]> => {
   const box = await page.locator(selector).first().boundingBox();
   if (!box) throw new Error(`${selector} has no box`);
-  const clip = { x: box.x + box.width - 40, y: box.y + box.height / 2 - 3, width: 6, height: 6 };
-  const png = await page.screenshot({ clip });
-  const data: Buffer[] = [];
-  for (let at = 8; at < png.length; ) {
-    const length = png.readUInt32BE(at);
-    if (png.toString("latin1", at + 4, at + 8) === "IDAT")
-      data.push(png.subarray(at + 8, at + 8 + length));
-    at += length + 12;
-  }
-  return [...inflateSync(Buffer.concat(data)).subarray(1, 4)];
+  return pixelAt(page, box.x + box.width - 40, box.y + box.height / 2 - 3);
 };
 /** Two grounds the eye cannot tell apart: layers rounded in a different order may differ by one. */
 const alike = (a: number[], b: number[]) => a.every((c, i) => Math.abs(c - (b[i] ?? 0)) <= 1);

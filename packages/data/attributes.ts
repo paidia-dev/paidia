@@ -92,6 +92,8 @@ export const EDITOR_AIDS = [
 ] as const;
 /** A word `disable` takes: something that the editor offers the reader. */
 export type EditorAid = (typeof EDITOR_AIDS)[number];
+/** The rungs `editor` names, from the code as text to the language server's help (D110). */
+export const EDITORS = ["none", "plain", "basic", "full"] as const;
 const LOAD = ["visible", "idle", "click", "eager"] as const;
 const CHROME = ["full", "none"] as const;
 
@@ -149,7 +151,7 @@ export const ATTRIBUTES = {
   editor: {
     type: "string",
     live: "update",
-    values: ["none", "plain", "basic", "full"],
+    values: EDITORS,
     content: EVERYWHERE,
   },
   inputs: {
