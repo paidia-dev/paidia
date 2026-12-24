@@ -14,7 +14,7 @@ const said = (state: EditorState) =>
   problemsOf(state).map(({ message, from, to }) => [message, from, to]);
 
 describe("the editor's problems", () => {
-  const extensions = problemsExtension(() => "");
+  const extensions = problemsExtension(() => "", true);
   const empty = EditorState.create({ doc: "one two three", extensions });
   const given = empty.update({
     effects: [

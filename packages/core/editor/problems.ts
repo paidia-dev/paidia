@@ -184,7 +184,6 @@ function after(kept: Kept, tr: Transaction): Kept {
 const field = StateField.define<Kept>({
   create: () => NONE,
   update: after,
-  provide: (kept) => EditorView.decorations.from(kept, (value) => value.drawn),
 });
 
 /** The language server's problems, where the document has them now. */
@@ -321,9 +320,10 @@ const LIST = { load: () => import("./problem-list.ts").then((m) => m.openProblem
 
 /**
  * The problems, their underlines and tooltip, and their keys; `none` is what a screen reader hears
- * at F8 when there is none.
+ * at F8 when there is none. Not `shown`, they are only held: a fix is still asked for with them.
  */
-export function problemsExtension(none: (state: EditorState) => string): Extension {
+export function problemsExtension(none: (state: EditorState) => string, shown: boolean): Extension {
+  if (!shown) return field;
   const go = (way: -1 | 1) => (view: EditorView) => {
     const { state } = view;
     const mine = problemsOf(state);
@@ -334,6 +334,7 @@ export function problemsExtension(none: (state: EditorState) => string): Extensi
   };
   return [
     field,
+    EditorView.decorations.from(field, (value) => value.drawn),
     hover,
     LOOK,
     keymap.of([

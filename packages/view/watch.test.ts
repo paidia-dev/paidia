@@ -284,6 +284,15 @@ describe("the view's parts", () => {
       }
   });
 
+  it("what `disable` names is off before the editor too: no colours, no place for the numbers (D228)", () => {
+    const pg = rig();
+    const kept = { code: pg.code, tokens: [{ from: 0, to: 1, classes: "pg-t-keyword" }] };
+    const drawn = () => codeSlice(pg, () => kept)(pg.snapshot);
+    expect(drawn()).toMatchObject({ tokens: kept.tokens, gutterless: false });
+    pg.update({ disable: ["syntax-highlighting", "line-numbers"] });
+    expect(drawn()).toMatchObject({ tokens: [], gutterless: true });
+  });
+
   it("stops drawing once disposed", async () => {
     const pg = rig();
     const view = parts(pg);

@@ -128,6 +128,7 @@ its part.
 | an exercise with a `toolbar` had no row of Hint and Solution, whatever the list said | the row goes only if the list names `hint` or `solution`, or is `none` | none: where the row is not wanted, add `-hint` to the list |
 | `precomputeAll: true` of the Markdown plugins | `precompute: "all"`, as in the Astro integration; `precompute: false` reads the word of no fence | `s/precomputeAll: true/precompute: "all"/g` |
 | `defaults: { readonly: true }` of the Markdown plugins | `defaults: { readOnly: true }`: the keys are those of `configure({ defaults })` | none: in that object, `readonly` is `readOnly` |
+| `EditorOptions.highlighter` was always there (an editor of the site's own, `attach(host, { editor })`) | it is not there where the playground turns the colours off; `disabled` names what else is off | none: draw the code without colours then |
 
 ## One word for each thing in the page's API (D159)
 

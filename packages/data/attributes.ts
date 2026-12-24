@@ -79,6 +79,8 @@ export interface AttributeRow {
   readonly takes?: RegExp | "text" | "marks";
   /** What content may write, where that is less than `takes`, which the site's defaults keep. */
   readonly contentTakes?: RegExp;
+  /** The words content may write, where they are fewer than `values`, which the site's defaults keep. */
+  readonly contentValues?: readonly string[];
   /** The most words content may write. */
   readonly most?: number;
 }
@@ -86,7 +88,7 @@ export interface AttributeRow {
 /** A row as far as content is concerned. */
 export type ContentRow = Pick<
   AttributeRow,
-  "type" | "values" | "flag" | "content" | "takes" | "contentTakes" | "most"
+  "type" | "values" | "flag" | "content" | "takes" | "contentTakes" | "contentValues" | "most"
 >;
 
 /**
@@ -132,11 +134,10 @@ export const SHOWN_PARTS = ["prelude", "after"] as const;
 export type ShownPart = (typeof SHOWN_PARTS)[number];
 
 /**
- * What `disable` may name: the editor's features, the language server's requests and the
- * toolbar's buttons that ask for them. The one list: the model's `EditorAid` and the
- * element's property read it.
+ * The words of `disable` that content may write: the language server's requests and the toolbar's
+ * buttons that ask for them. The words of the editor's own parts are the site's to say (D228).
  */
-export const EDITOR_AIDS = [
+export const SERVER_AIDS = [
   "semantic-tokens",
   "signature-help",
   "inlay-hints",
@@ -149,6 +150,20 @@ export const EDITOR_AIDS = [
   "highlight",
   "folding",
   "code-actions",
+] as const;
+/**
+ * What `disable` may name: the language server's requests, the editor's own parts, and
+ * `syntax-highlighting`, the code's colours on every rung. The one list: the model's `EditorAid`
+ * and the element's property read it.
+ */
+export const EDITOR_AIDS = [
+  ...SERVER_AIDS,
+  "search",
+  "closing-brackets",
+  "active-line",
+  "line-numbers",
+  "problems",
+  "syntax-highlighting",
 ] as const;
 /** A word `disable` takes: something that the editor offers the reader. */
 export type EditorAid = (typeof EDITOR_AIDS)[number];
@@ -274,7 +289,14 @@ export const ATTRIBUTES = /* @__PURE__ */ table({
     content: ALLOW,
     site: "all",
   },
-  disable: { type: "words", live: "update", values: EDITOR_AIDS, content: ALLOW, site: "all" },
+  disable: {
+    type: "words",
+    live: "update",
+    values: EDITOR_AIDS,
+    contentValues: SERVER_AIDS,
+    content: ALLOW,
+    site: "all",
+  },
   // A block that names the site's session joins its environment: only where the build allows it,
   // never from an upgraded `<pre>` (the author, 2026-12-16, D98).
   session: { type: "string", live: "update", content: ALLOW, takes: SESSION_NAME, site: "one" },

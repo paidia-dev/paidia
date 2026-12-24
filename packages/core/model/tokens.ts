@@ -49,8 +49,8 @@ export function tokens(me: Parts): readonly Token[] {
 }
 
 /**
- * The package and its highlighter, which is `undefined` until it is loaded. The first ask starts
- * the load; the listeners hear once when it is there (told at most once a microtask). The one place
+ * The package and its highlighter, which is `undefined` until it is loaded, and with the colours
+ * off, which load none. The first ask starts the load; the listeners hear once when it is there (told at most once a microtask). The one place
  * that asks, for the code and for the fixed parts.
  */
 function highlighterOf(me: Parts): {
@@ -59,6 +59,7 @@ function highlighterOf(me: Parts): {
 } {
   const own = me.tokens;
   const l = me.session.conn?.package;
+  if (!isColoured(me)) return { l, highlighter: undefined };
   const highlighter = l && own.highlightingFor === l.grammarSource ? own.highlighter : undefined;
   if (l && !highlighter)
     void loadHighlight(me, l).then(
@@ -67,6 +68,10 @@ function highlighterOf(me: Parts): {
     );
   return { l, highlighter };
 }
+
+/** Whether the code has its colours: not where `disable` names `syntax-highlighting`. */
+export const isColoured = (me: Parts): boolean =>
+  !me.options.disable?.includes("syntax-highlighting");
 
 /** The highlighter's chunk (`highlighter`): loaded with an editor above `plain`, or for tokens. */
 export const HIGHLIGHTER = { load: () => import("../highlight.ts").then((m) => m.highlighterOf) };

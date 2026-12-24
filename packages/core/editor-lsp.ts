@@ -33,7 +33,7 @@ export function sessionExtensions(session: LspSession, disable: ReadonlySet<Edit
     disable.has("signature-help") ? [] : signatureExtension,
     // After the signature, which takes Escape first.
     disable.has("completion") ? [] : placesExtension,
-    disable.has("semantic-tokens") ? [] : tokensExtension,
+    disable.has("semantic-tokens") || disable.has("syntax-highlighting") ? [] : tokensExtension,
     disable.has("inlay-hints") ? [] : hintsExtension,
   ];
 }

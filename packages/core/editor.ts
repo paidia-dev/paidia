@@ -79,6 +79,7 @@ import {
   WidgetType,
 } from "@codemirror/view";
 import { Tag, tagHighlighter } from "@lezer/highlight";
+import type { EditorAid } from "../data/attributes.ts";
 import type { RemovedLine } from "../data/diff-fence.ts";
 import type { Marker } from "../data/fence.ts";
 import type { Diagnostic, Manifest, Position, Range } from "../protocol/index.ts";
@@ -103,9 +104,9 @@ import {
 } from "./editor/problems.ts";
 import { syntaxExtension } from "./editor/typing.ts";
 import type { Highlighter, Token } from "./highlight.ts";
-import { ROLES } from "./highlight.ts";
 import { isScrolling } from "./scrolls.ts";
 import { adoptStyles, isUnstyled, keepSlot, sheetOf } from "./styles.ts";
+import { ROLES } from "./token-roles.ts";
 // The default look and what the editor needs whatever the page styles (D76).
 import CSS from "./editor.css?raw";
 import REQUIRED_CSS from "./editor-required.css?raw";
@@ -223,13 +224,13 @@ export function prefixGuard(): Extension {
  * behind one toggle, the cursor stepping over what is hidden, and line numbers
  * counted from the code. With `reserve`, the toggle's line is kept free until there is one. Its field
  * is the one that knows where the code is (`editor/code.ts`, D213); `tail` is the length of the fixed
- * text at the document's end.
+ * text at the document's end; the lines have numbers where `numbered` says so.
  */
 export function prefixExtension(
   initial: PrefixLayout,
   t: Translator,
   reserve: boolean,
-  fixed: { prelude: boolean; tail: number },
+  fixed: { prelude: boolean; tail: number; numbered: boolean },
 ): Extension {
   const shownPrelude = fixed.prelude;
   const hidden = (state: EditorState, layout: PrefixLayout, open: boolean) => {
@@ -346,12 +347,14 @@ export function prefixExtension(
       };
     }),
     prefixGuard(),
-    lineNumbers({
-      formatNumber: (n, state) => {
-        const first = state.doc.lineAt(readersCode(state).numberedFrom).number;
-        return n >= first ? String(n - first + 1) : "";
-      },
-    }),
+    fixed.numbered
+      ? lineNumbers({
+          formatNumber: (n, state) => {
+            const first = state.doc.lineAt(readersCode(state).numberedFrom).number;
+            return n >= first ? String(n - first + 1) : "";
+          },
+        })
+      : [],
     // The text after the code: the document's last lines, numbered on from the code's.
     fixed.tail > 0 ? tailExtension : [],
     // Select all selects the reader's code: a selection over the hidden lines
@@ -518,8 +521,11 @@ export interface EditorOptions {
    * the manifest's `terminator` before it as the package reads it. Neither is the reader's.
    */
   fixed?: { prelude?: boolean; after?: string; terminator?: string };
-  /** The package's highlighting: its highlighter and grammar name. */
-  highlighter: Highlighter;
+  /**
+   * The package's highlighting: its highlighter, and its grammar's name in `language`. None where the
+   * playground has the colours off (`disable`), and none was fetched.
+   */
+  highlighter?: Highlighter;
   language: string;
   /** How the language is typed: the manifest's `editor`, whole (D9). */
   syntax?: Manifest["editor"] | undefined;
@@ -564,6 +570,8 @@ export interface EditorOptions {
   keymap?: Keymap;
   /** Long lines wrap instead of scrolling (D170). An editor that always wraps them ignores it. */
   wrap?: boolean;
+  /** What the playground turned off (`disable`): an editor leaves out what it has of it. */
+  disabled?: ReadonlySet<EditorAid>;
   /** Why no language server answers now, for Ctrl/Cmd+I to say (default: `nothingYet`). */
   unavailable?: () => MessageKey;
   /**
@@ -589,7 +597,7 @@ export interface EditorDecorations {
 }
 
 /** What `disable` may name (docs/plan.md D69): the words of the attribute's row, `EDITOR_AIDS`. */
-export type { EditorAid } from "../data/attributes.ts";
+export type { EditorAid };
 
 /** Whether the last change of the text or the cursor was the reader's typing: a server that comes later asks (D178). */
 export const justTyped = StateField.define<boolean>({
@@ -717,7 +725,12 @@ export interface Editor extends EditorAdapter {
  * What a screen reader hears about the editor's keys: Tab indents, and does not trap (D61). Ctrl+I and
  * Ctrl+F are Vim's own with its bindings; on an Apple keyboard the editor's are with ⌘.
  */
-function keysDescription(run: boolean, keymap: Keymap, t: Translator): string {
+function keysDescription(
+  run: boolean,
+  keymap: Keymap,
+  t: Translator,
+  on: (aid: EditorAid) => boolean,
+): string {
   const apple = /Mac|iPhone|iPad/.test(navigator.platform);
   const mod = apple ? t("modCommand") : t("modControl");
   const vim = keymap === "vim";
@@ -725,8 +738,8 @@ function keysDescription(run: boolean, keymap: Keymap, t: Translator): string {
   return [
     t(vim ? "keysIndentVim" : "keysIndent"),
     ...(taken ? [] : [t("keysType", { mod })]),
-    t("keysProblems", { mod }),
-    ...(taken ? [] : [t("keysSearch", { mod })]),
+    ...(on("problems") ? [t("keysProblems", { mod })] : []),
+    ...(taken || !on("search") ? [] : [t("keysSearch", { mod })]),
     ...(run ? [t("keysRun", { mod })] : []),
   ].join(" ");
 }
@@ -734,10 +747,10 @@ function keysDescription(run: boolean, keymap: Keymap, t: Translator): string {
 /** The problem at the cursor, else the language server's hover there, as plain text for a screen reader. */
 async function hoverText(
   view: EditorView,
+  problems: string,
   unavailable: () => string,
   nothing: () => string,
 ): Promise<string> {
-  const problems = problemsAtCursor(view.state);
   if (problems) return problems;
   const read = view.state.facet(hoverReader);
   if (!read) return unavailable();
@@ -892,6 +905,7 @@ export function createEditor(options: EditorOptions): Editor {
   description.hidden = true;
   let t = options.text ?? createTranslator(resolveLanguage(options.host));
   let wanted: Keymap = options.keymap ?? "default";
+  const on = (aid: EditorAid) => !options.disabled?.has(aid);
   /** Changed by `setPrefix` alone; where the code is, the state says (`readersCode`). */
   let layout = prefixLayout(options.prefix);
   /**
@@ -904,7 +918,7 @@ export function createEditor(options: EditorOptions): Editor {
   const tail = tailText.length;
   const describe = () => {
     description.textContent = [
-      keysDescription(!!options.onKey, wanted, t),
+      keysDescription(!!options.onKey, wanted, t, on),
       ...(options.fixed?.prelude && layout.end > layout.setupEnd ? [`${t("fixedBefore")}.`] : []),
       ...(tail ? [`${t("fixedAfter")}.`] : []),
     ].join(" ");
@@ -930,8 +944,8 @@ export function createEditor(options: EditorOptions): Editor {
     const { from, to } = readersCode(state);
     return state.sliceDoc(from, to);
   };
-  /** The search's chunk did not load. */
-  let noSearch = false;
+  /** The search is turned off, or its chunk did not load. */
+  let noSearch = !on("search");
   const mark = historyMark();
   const own = ownEdits();
   const kept = keptPlace(options.host);
@@ -949,6 +963,7 @@ export function createEditor(options: EditorOptions): Editor {
           // The wish alone: whether there is a prelude is the layout's, which may change.
           prelude: options.fixed?.prelude === true,
           tail,
+          numbered: on("line-numbers"),
         }),
         // A control's key (`editor/keys.ts` says which keys a control may take), before the
         // editor's own keys and Vim's.
@@ -963,19 +978,20 @@ export function createEditor(options: EditorOptions): Editor {
         ),
         escapeTooltip,
         scrollingGutters,
-        highlightActiveLineGutter(),
-        highlightActiveLine(),
+        on("active-line") ? [highlightActiveLineGutter(), highlightActiveLine()] : [],
         drawSelection(),
         history(),
-        closeBrackets(),
+        on("closing-brackets") ? closeBrackets() : [],
         justTyped,
         syntaxExtension(options.syntax),
-        textmate(options.highlighter, options.language),
+        options.highlighter ? textmate(options.highlighter, options.language) : [],
         // What the list says too, unless a server is about to say more.
-        problemsExtension((state) =>
-          options.unavailable?.() === "hoverServerStarting"
-            ? t("hoverServerStarting")
-            : state.phrase("No problems"),
+        problemsExtension(
+          (state) =>
+            options.unavailable?.() === "hoverServerStarting"
+              ? t("hoverServerStarting")
+              : state.phrase("No problems"),
+          on("problems"),
         ),
         access.of(accessExtension(options.readOnly ?? false)),
         wrapping.of(wrapExtension(options.wrap ?? false)),
@@ -983,7 +999,7 @@ export function createEditor(options: EditorOptions): Editor {
         phrases.of(EditorState.phrases.of(editorPhrases(t))),
         field.of(fieldAttributes()),
         keymap.of([
-          ...closeBracketsKeymap,
+          ...(on("closing-brackets") ? closeBracketsKeymap : []),
           {
             // After completion's own Escape: the next Tab leaves the editor.
             key: "Escape",
@@ -999,6 +1015,7 @@ export function createEditor(options: EditorOptions): Editor {
             run: (view) => {
               void hoverText(
                 view,
+                on("problems") ? problemsAtCursor(view.state) : "",
                 () => t(options.unavailable?.() ?? "nothingYet"),
                 () => t("hoverNothing"),
               ).then((text) => view.dispatch({ effects: EditorView.announce.of(text) }));
@@ -1009,7 +1026,7 @@ export function createEditor(options: EditorOptions): Editor {
           {
             key: "Mod-f",
             run: (view) => {
-              // Without it the key is the browser's again, which searches the page.
+              // Without it the key is the browser's, which searches the page.
               if (noSearch) return false;
               void SEARCH.load().then(
                 (open) => open(view),

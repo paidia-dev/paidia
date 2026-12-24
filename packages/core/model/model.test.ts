@@ -1267,6 +1267,26 @@ describe("the tokens", () => {
     await vi.waitFor(() => expect(load).toHaveBeenCalled());
   });
 
+  it("with the colours off nothing asks for the highlighter, an editor included; on again, it comes (D228)", async () => {
+    const load = vi.spyOn(HIGHLIGHTER, "load");
+    onTestFinished(() => load.mockRestore());
+    const { model } = rig({
+      code: "let x",
+      shown: ["prelude"],
+      prelude: "let y",
+      disable: ["syntax-highlighting"],
+    });
+    const make = vi.fn(siteEditor().make);
+    await model.attach({} as HTMLElement, { editor: make });
+    expect(model.tokens()).toEqual([]);
+    expect(model.snapshot.fixed.prelude?.tokens).toEqual([]);
+    expect(make.mock.calls[0]?.[0]).not.toHaveProperty("highlighter");
+    expect(make.mock.calls[0]?.[0].disabled).toEqual(new Set(["syntax-highlighting"]));
+    expect(load).not.toHaveBeenCalled();
+    model.update({ disable: [] });
+    await vi.waitFor(() => expect(model.tokens()).toHaveLength(1));
+  });
+
   it("are made once a change, when they are read, and announced once when they can be", async () => {
     const { model } = rig({ code: "let x" });
     const settled = () => new Promise((done) => setTimeout(done));

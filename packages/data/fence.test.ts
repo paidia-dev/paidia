@@ -203,6 +203,10 @@ describe("fenceAttributes", () => {
     });
     // The static view's styles and its renderer read the words of the attribute as HTML does.
     expect(fenceAttributes(parseFence("disable=hover,folding"), allow)).toEqual({});
+    // The editor's own parts and the code's colours are the site's to turn off (D228).
+    for (const word of ["syntax-highlighting", '"hover line-numbers"', "search"])
+      expect(fenceAttributes(parseFence(`disable=${word}`), allow), word).toEqual({});
+    expect(wrongDefaults({ disable: "hover line-numbers" }, FENCE_DEFAULTS)).toBeUndefined();
     expect(fenceAttributes(parseFence("inputs=stdin,argv"))).toEqual({ inputs: "stdin argv" });
   });
 

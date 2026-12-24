@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, test } from "vitest";
+import { describe, expect, expectTypeOf, test, vi } from "vitest";
 import type {
   ATTRIBUTES,
   AttributeRow,
@@ -147,6 +147,20 @@ describe("renderStatic", () => {
       "outputs",
     );
   });
+});
+
+test("the colours that `disable` turns off are not in the page either (D228)", () => {
+  const highlight = vi.fn(() => [{ from: 0, to: 1, classes: "pg-t-keyword" }]);
+  const page = (disable: string) =>
+    renderStatic(
+      { language: "echo", code: "let", shown: ["after"], parts: { after: "let" } },
+      { highlight, attributes: { disable } },
+    );
+  expect(page("hover syntax-highlighting")).not.toContain("pg-t-keyword");
+  expect(highlight).not.toHaveBeenCalled();
+  // As the element reads the list: its words stand apart by white space.
+  for (const on of ["hover", "hover,syntax-highlighting"])
+    expect(page(on).match(/pg-t-keyword/g), on).toHaveLength(2);
 });
 
 describe("a diff fence", () => {

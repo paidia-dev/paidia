@@ -863,6 +863,10 @@
       --_gutter: 0px;
     }
   }
+  /* The line numbers are turned off (`disable`): the editor that follows has no place for them. */
+  .pg .pg-static.pg-gutterless {
+    --_gutter: 0px;
+  }
   .pg-numbered > .pg-line:not([hidden]) {
     display: block;
     margin-inline-start: var(--_gutter);

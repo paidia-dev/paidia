@@ -698,6 +698,7 @@ test("wrapped code breaks at the same places with scripts off, before the editor
     "wrap-basic",
     "wrap-cell",
     "wrap-unnumbered",
+    "wrap-gutterless",
     // A note wider than the box and a hidden line change neither (D182).
     "wrap-noted",
   ];

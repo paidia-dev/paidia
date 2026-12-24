@@ -1116,7 +1116,7 @@ const wrapCode = [
   `\ttab\tand ${"a tab ".repeat(20)}`,
   "last",
 ].join("\n");
-const wrapBlock = (id: string, more: StaticAttributes = {}) =>
+const wrapBlock = (id: string, more: StaticAttributes = {}, attributes = {}) =>
   renderStatic(
     {
       language: "echo",
@@ -1124,7 +1124,7 @@ const wrapBlock = (id: string, more: StaticAttributes = {}) =>
       markers: "{2} ins={3}",
       attributes: { id, tabs: "none", ...more },
     },
-    { base: "/" },
+    { base: "/", attributes },
   );
 /** The same code with a note after its first line and a hidden line after its second. */
 const wrapNoted = () => {
@@ -1152,6 +1152,7 @@ await writeFile(
     wrapBlock("wrap-basic", { wrap: true, editor: "basic" }),
     wrapBlock("wrap-cell", { wrap: true, "depends-on": "wrap-full" }),
     wrapBlock("wrap-unnumbered", { wrap: true }),
+    wrapBlock("wrap-gutterless", { wrap: true }, { disable: "line-numbers" }),
     wrapBlock("wrap-plain", { wrap: true, editor: "plain" }),
     await wrapNoted(),
     wrapBlock("scrolls"),

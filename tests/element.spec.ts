@@ -4,6 +4,7 @@
  * frame) shared by two playgrounds, outputs, and the second editor's
  * diagnostics once the first activated the language.
  */
+import { requestsOf } from "./rows.ts";
 import { FULL, openPage, serveFile, servePage, shareLink } from "./sites.ts";
 import { expect, test } from "@playwright/test";
 import {
@@ -1380,5 +1381,67 @@ test.describe("disable", () => {
     await page.keyboard.press("Home");
     await page.keyboard.press("Control+Shift+{");
     await expect(r.locator(".cm-foldPlaceholder")).toHaveCount(0);
+  });
+
+  test("the editor's own parts and the colours go by their words, and nothing of them is fetched (D228)", async ({
+    page,
+  }) => {
+    const scripts: string[] = [];
+    page.on("request", (r) => scripts.push(new URL(r.url()).pathname));
+    const words = "search closing-brackets active-line line-numbers problems syntax-highlighting";
+    await servePage(
+      page,
+      `${SITE}/disable-parts.html`,
+      pageOf(
+        "disable",
+        `<paidia-playground id="r" language="checker" base="/" scope="r" start="focus" disable="${words}"><pre><code>let foo = 1\nTODO later</code></pre></paidia-playground>`,
+      ),
+    );
+    await openPage(page, `${SITE}/disable-parts.html`);
+    const r = page.locator("#r");
+    const content = r.locator(".cm-content");
+    await content.click();
+    // The server runs, and what it says of the code is not drawn.
+    await expect(r.locator("button[part~=run]")).toBeEnabled();
+    await expect
+      .poll(() =>
+        r.evaluate(
+          (el) =>
+            (el as unknown as { playground: { state: { server: string } } }).playground.state
+              .server,
+        ),
+      )
+      .toBe("ready");
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type("(");
+    await expect(content).toHaveText(/TODO later\($/);
+    await page.waitForTimeout(500);
+    await expect(
+      r.locator(
+        ".cm-gutter, .cm-activeLine, .cm-lintRange, .cm-lintPoint, .cm-content [class*=pg-t-]",
+      ),
+    ).toHaveCount(0);
+    await page.evaluate(() =>
+      window.addEventListener("keydown", (e) => {
+        document.body.dataset["taken"] = String(e.defaultPrevented);
+      }),
+    );
+    // The browser's own search, and no word of either key to a screen reader.
+    await page.keyboard.press("ControlOrMeta+f");
+    await expect(page.locator("body")).toHaveAttribute("data-taken", "false");
+    const description = r.locator("[id^=pg-keys-]");
+    await expect(description).toContainText("Tab");
+    await expect(description).not.toContainText(/F8|search/i);
+    const never = requestsOf(
+      process.env["E2E_DIR"] ?? ".cache/e2e",
+      "highlighter",
+      "editor-search",
+    );
+    expect(scripts.filter((path) => never.includes(path))).toEqual([]);
+    // Colours alone, on again: the live attribute brings them with the parts.
+    await r.evaluate((el) => el.removeAttribute("disable"));
+    await expect(r.locator(".cm-content [class*=pg-t-]").first()).toBeVisible();
+    await expect(r.locator(".cm-lineNumbers")).toHaveCount(1);
+    await expect(r.locator(".cm-lintRange-warning")).toHaveCount(1);
   });
 });

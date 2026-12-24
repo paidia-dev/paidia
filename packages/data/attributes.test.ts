@@ -57,7 +57,15 @@ describe("what content may set", () => {
     const set = Object.fromEntries(
       Object.entries(ATTRIBUTES as AttributeTable).flatMap(([name, row]) =>
         row.content
-          ? [[name, { ...row.content, ...(row.values ? { values: row.values } : {}) }]]
+          ? [
+              [
+                name,
+                {
+                  ...row.content,
+                  ...(row.values ? { values: row.contentValues ?? row.values } : {}),
+                },
+              ],
+            ]
           : [],
       ),
     );

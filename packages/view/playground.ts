@@ -642,6 +642,7 @@ export function mountPlayground(
     staticCode.classList.toggle("pg-reserve", slice.reserve);
     staticCode.classList.toggle("pg-wraps", slice.wrap);
     staticCode.classList.toggle("pg-numbered", slice.numbered);
+    staticCode.classList.toggle("pg-gutterless", slice.gutterless);
     staticCode.classList.toggle("pg-edited", slice.edited);
     const { code, tokens } = slice;
     // One element per line, its line feed in it, so that a hidden line takes its feed with it.

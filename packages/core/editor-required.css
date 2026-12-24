@@ -12,6 +12,10 @@
 ::slotted(.pg-behind) {
   position: fixed;
 }
+/* Without line numbers (D228) the column is there only for what else may stand in it. */
+.cm-editor .cm-gutters:empty {
+  display: none;
+}
 .pg-sr {
   position: absolute;
   width: 1px;

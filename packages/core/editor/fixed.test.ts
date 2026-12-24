@@ -201,6 +201,7 @@ describe("a prelude that comes after the editor is made (D197)", () => {
       extensions: prefixExtension(prefixLayout({}), createTranslator("en"), false, {
         prelude: true,
         tail: 0,
+        numbered: true,
       }),
     });
   /** The prefix given in place, as `setPrefix` does. */

@@ -34,7 +34,7 @@ import type { Parts } from "./parts.ts";
 import { connect, startsApart, syncHeadless, turn } from "./session.ts";
 import { placeLanguage } from "./speech.ts";
 import { refresh, touched } from "./state.ts";
-import { HIGHLIGHTER, loadHighlight } from "./tokens.ts";
+import { HIGHLIGHTER, isColoured, loadHighlight } from "./tokens.ts";
 import type { EditorRung, LoadMode, PlaygroundState, StaticLines } from "./types.ts";
 
 /** The editor's rungs (D114, D120): the browser's own field, or CodeMirror; a chunk each. */
@@ -611,6 +611,7 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
   // The `plain` rung's field has no colours: its chunk alone, no highlighter (D120). A site's own
   // editor gets the highlighter at every rung.
   const plain = editorRung(me) === "plain" && !me.attach.adapter;
+  const coloured = !plain && isColoured(me);
   // The highlighter's chunk comes with the editor's; the grammar is fetched once the package is known.
   const [createEditor, keyPresser] = await Promise.all([
     me.attach.adapter ??
@@ -618,7 +619,7 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
         ? (EDITORS.plain.load() as Promise<unknown> as Promise<EditorFactory>)
         : EDITORS.codemirror.load()),
     KEYS.load(),
-    plain ? undefined : HIGHLIGHTER.load(),
+    coloured ? HIGHLIGHTER.load() : undefined,
     me.session.ready,
     me.document.loaded,
     // A site's own editor may take no part (`extend()`), so nothing is loaded for one ahead.
@@ -636,12 +637,12 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
   const rung = editorRung(me);
   const site = rung === "basic" || rung === "full" ? sitePart(me) : undefined;
   if (site) await loadPart(me, site);
-  const highlighter = plain
-    ? (undefined as never)
-    : await loadHighlight(me, (me.session.conn as Connection).package).catch((e) => {
+  const highlighter = coloured
+    ? await loadHighlight(me, (me.session.conn as Connection).package).catch((e) => {
         me.attach.editorMaking = undefined;
         throw asError(e);
-      });
+      })
+    : undefined;
   if (gone()) {
     me.attach.editorMaking = undefined;
     return;
@@ -649,6 +650,8 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
   // The rung went between the browser's field and CodeMirror while the chunks loaded: the editor
   // made is the other one, with the chunks of the rung as it is now.
   if (!me.attach.adapter && plain !== (editorRung(me) === "plain")) return makeEditor(me, host);
+  // So for the colours, turned on meanwhile.
+  if (!plain && !coloured && isColoured(me)) return makeEditor(me, host);
   const conn = me.session.conn as Connection;
   const l = conn.package;
   const options = me.options;
@@ -662,11 +665,12 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
     reserve: me.model.dependsOn.length > 0,
     // The parts the page fixes beside the code (D197).
     ...(options.shown?.length ? { fixed: fixedFor(me) } : {}),
-    highlighter,
+    ...(highlighter && isColoured(me) ? { highlighter } : {}),
     language: l.grammar,
     readOnly: readOnly(me),
     ...(options.keymap ? { keymap: options.keymap } : {}),
     ...(options.wrap === true ? { wrap: true } : {}),
+    ...(options.disable?.length ? { disabled: new Set(options.disable) } : {}),
     ...(options.label === undefined ? {} : { label: options.label }),
     name: l.manifest.name,
     syntax: l.manifest.editor,

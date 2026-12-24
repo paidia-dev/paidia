@@ -246,6 +246,9 @@
     @media print {
       --_gutter: 0px;
     }
+    paidia-playground[disable~="line-numbers"] > & {
+      --_gutter: 0px;
+    }
     > code {
       display: block;
       overflow-x: clip;

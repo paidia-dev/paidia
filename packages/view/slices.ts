@@ -76,6 +76,8 @@ export interface CodeSlice {
   readonly wrap: boolean;
   /** They wrap beside the place of CodeMirror's line numbers (D170). */
   readonly numbered: boolean;
+  /** That place is none: `disable` names the line numbers. */
+  readonly gutterless: boolean;
   /** An editor follows, on every rung but `none`: with a coarse pointer the code has its size. */
   readonly edited: boolean;
   /** Where it scrolls: the name the page gives the editor, and the language's, for its tab stop. */
@@ -100,10 +102,14 @@ export const codeSlice =
     const wrap = field || s.wrap;
     return {
       code: s.code,
-      tokens: kept !== undefined && kept.code === s.code ? kept.tokens : pg.tokens(),
+      tokens:
+        kept?.code === s.code && !s.disable.includes("syntax-highlighting")
+          ? kept.tokens
+          : pg.tokens(),
       reserve: pg.dependsOn.length > 0 || (!field && !!s.prelude && !s.fixed.prelude),
       wrap,
       numbered: wrap && !field,
+      gutterless: s.disable.includes("line-numbers"),
       edited: s.editorRung !== "none",
       label: wrap ? undefined : pg.label,
       language: wrap ? undefined : s.language?.name,
@@ -118,6 +124,7 @@ export interface FixedSlice {
   readonly after: FixedPart | undefined;
   readonly wrap: boolean;
   readonly numbered: boolean;
+  readonly gutterless: boolean;
   readonly edited: boolean;
 }
 
@@ -131,7 +138,14 @@ export const fixedSlice = (s: PlaygroundSnapshot): FixedSlice | undefined => {
   const field = s.editorRung === "none" || s.editorRung === "plain";
   if (!field && s.state.editorReady) return undefined;
   const wrap = field || s.wrap;
-  return { prelude, after, wrap, numbered: wrap && !field, edited: s.editorRung !== "none" };
+  return {
+    prelude,
+    after,
+    wrap,
+    numbered: wrap && !field,
+    gutterless: s.disable.includes("line-numbers"),
+    edited: s.editorRung !== "none",
+  };
 };
 
 /** An output, as the tabs need it. */

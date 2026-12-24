@@ -27,23 +27,6 @@ export type { Grammar, Translate };
 /** What the tokenizer carries from one line to the next. */
 type GrammarState = NonNullable<ReturnType<typeof getLastGrammarState>>;
 
-/** The classes a token can have: one role, and font styles. */
-export const ROLES = [
-  "keyword",
-  "string",
-  "string-expression",
-  "comment",
-  "constant",
-  "parameter",
-  "function",
-  "punctuation",
-  "link",
-  "inserted",
-  "deleted",
-  "changed",
-] as const;
-export type Role = (typeof ROLES)[number];
-
 export interface Token {
   /** Offsets within the line (or the code, for `tokenize`). */
   from: number;

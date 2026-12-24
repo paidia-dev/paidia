@@ -14,6 +14,7 @@ import { h, set } from "./dom.ts";
 export interface FixedFlags {
   readonly wrap: boolean;
   readonly numbered: boolean;
+  readonly gutterless: boolean;
   readonly edited: boolean;
 }
 
@@ -45,6 +46,7 @@ export function fixedBlock(which: "prelude" | "after"): FixedBlock {
       set(node, "tabindex", flags.wrap ? undefined : 0);
       node.classList.toggle("pg-wraps", flags.wrap);
       node.classList.toggle("pg-numbered", flags.numbered);
+      node.classList.toggle("pg-gutterless", flags.gutterless);
       node.classList.toggle("pg-edited", flags.edited);
       if (drawn === part) return;
       drawn = part;

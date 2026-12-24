@@ -38,6 +38,7 @@ import {
   ATTRIBUTES,
   type AttributeTable,
   contentNames,
+  readAttribute,
   SHOWN_PARTS,
   type ShownPart,
 } from "../data/attributes.ts";
@@ -286,17 +287,21 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
         end: note.character + (note.length ?? 0),
         type: "mark",
       });
-  const tokens = options.highlight
-    ? diff
-      ? diffTokens(code, input.language, options.highlight)
-      : options.highlight(input.language, code)
-    : undefined;
   // The site's own attributes: one of them wins over the content's of the same name.
   const site = Object.entries(options.attributes ?? {}).filter(
     ([name]) => NAME.test(name) && name !== "language",
   );
   const bySite = new Set(site.map(([name]) => name));
-  const tabs = bySite.has("tabs") ? options.attributes?.["tabs"] : given["tabs"];
+  const says = (name: string) => (bySite.has(name) ? options.attributes?.[name] : given[name]);
+  const tabs = says("tabs");
+  // Read as the element reads it, so the page has colours exactly where the playground will.
+  const off = readAttribute(ATTRIBUTES.disable, String(says("disable") ?? "")).value;
+  const colours = !(Array.isArray(off) && off.includes("syntax-highlighting"));
+  const highlight = colours ? options.highlight : undefined;
+  const tokens =
+    highlight && diff
+      ? diffTokens(code, input.language, highlight)
+      : highlight?.(input.language, code);
   let attrs = attribute("language", input.language);
   attrs += attribute("base", options.base);
   for (const name of STATIC_NAMES) {
@@ -353,7 +358,7 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
     // The prelude as the package sees it, its terminator on a line of its own: what the editor
     // draws.
     const text = part === "prelude" && options.terminator ? `${own}\n${options.terminator}` : own;
-    const tokens = options.highlight?.(input.language, text);
+    const tokens = highlight?.(input.language, text);
     return `<pre class="pg-static pg-fixed" data-part="${part}"><code>${codeHtml(`${text}\n`, { tokens, labels: labels(part) })}</code></pre>`;
   };
   /**

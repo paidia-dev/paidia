@@ -282,6 +282,11 @@ describe("the three pipelines", () => {
     expect(element({ tabs: "run.figures" })).toContain(' tabs="run.figures"');
     expect(element({ tabs: "run.figures" })).not.toContain('tabs="all"');
     expect(element({ toolbar: "default -reset" })).toContain(' toolbar="default -reset"');
+    // A list is the attribute's text: its words one space apart.
+    expect(element({ disable: "hover  line-numbers" })).toContain(' disable="hover line-numbers"');
+    const coloured = (props: object) =>
+      fences.component({ language: "echo", code: "echo x", ...props }).includes("pg-t-keyword");
+    expect([coloured({}), coloured({ disable: "syntax-highlighting" })]).toEqual([true, false]);
     // A list is written as the attribute's text, and a text as given.
     expect(element({ "depends-on": " a  b ", label: "A  b" })).toContain(
       ' depends-on="a b" label="A  b"',

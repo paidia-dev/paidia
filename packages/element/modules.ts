@@ -443,7 +443,7 @@ export const MODULES = {
       "CodeMirror: history, keys, brackets, line numbers, the folded hidden parts, colours, the problems a server or a run names and the keys that go to them; read-only in place",
     by: ['`editor="basic"` or `"full"` (the default) on `<paidia-playground>`'],
     loads: "edit",
-    needs: ["playground", "highlighter"],
+    needs: ["playground"],
     entry: "core/editor.ts",
     reach: "page",
   },
