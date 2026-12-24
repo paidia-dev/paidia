@@ -2319,7 +2319,7 @@ name ./conformance Produced.status	status: ProduceResult["status"];
 name ./conformance RemoteOptions	interface RemoteOptions { }
 name ./conformance RemoteOptions.WebSocket	WebSocket?: typeof WebSocket;
 name ./conformance RemoteOptions.engines	engines?: string;
-name ./conformance RemoteOptions.token	token?: () => Promise<string>;
+name ./conformance RemoteOptions.ticket	ticket?: () => Promise<string>;
 name ./conformance RemoteOptions.url	url: string;
 name ./conformance Role	type Role = "outputs" | "lsp";
 name ./conformance RpcError	class RpcError extends Error { }
@@ -3442,7 +3442,7 @@ name ./exercises Found.exercises.path	path: string;
 name ./exercises RemoteOptions	interface RemoteOptions { }
 name ./exercises RemoteOptions.WebSocket	WebSocket?: typeof WebSocket;
 name ./exercises RemoteOptions.engines	engines?: string;
-name ./exercises RemoteOptions.token	token?: () => Promise<string>;
+name ./exercises RemoteOptions.ticket	ticket?: () => Promise<string>;
 name ./exercises RemoteOptions.url	url: string;
 name ./exercises checkExercises	function checkExercises(dir: string, src: string, options?: ExerciseOptions): Promise<Finding[]>;
 name ./exercises discover	function discover(dir: string, extensions: string[]): Promise<Found>;
@@ -4083,7 +4083,7 @@ name ./testing TestServerOptions.base	base?: string;
 name ./testing TestServerOptions.dir	dir: string;
 name ./testing TestServerOptions.mode	mode?: Mode;
 name ./testing TestServerOptions.port	port?: number;
-name ./testing TestServerOptions.remote	remote?: Pick<RemoteOptions, "url" | "token">;
+name ./testing TestServerOptions.remote	remote?: Pick<RemoteOptions, "url" | "ticket">;
 name ./testing TestServerOptions.trustedTypes	trustedTypes?: readonly string[] | true;
 name ./testing openPage	function openPage(page: OpeningPage, url: string, until?: "load" | "commit"): Promise<void>;
 name ./testing playground	function playground(page: BrowserPage, selector?: string): PlaygroundHandle;

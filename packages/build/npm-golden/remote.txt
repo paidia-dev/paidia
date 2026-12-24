@@ -1,5 +1,7 @@
 LICENSE
 LICENSES/AGPL-3.0-or-later.txt
+LICENSES/Apache-2.0.txt
+LICENSES/MIT.txt
 README.md
 REUSE.toml
 address.js
@@ -7,6 +9,8 @@ admission.js
 bubblewrap.js
 cgroup.js
 cli.js
+commands.js
+configure.js
 control.js
 engines.js
 index.js
@@ -14,10 +18,16 @@ jail/landlock-exec.c
 jail/seccomp-gen.c
 limits.js
 listen.js
+log.js
 package.json
 public.js
 sandbox.js
-sandboxes.js
 server.js
 session.js
+settings.js
+shared/build/cli-table.js
+shared/headers/index.js
+shared/sandbox/network/policy.js
+shared/serve/index.js
+site.js
 testing.js

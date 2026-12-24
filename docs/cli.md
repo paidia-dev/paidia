@@ -4,9 +4,10 @@
 
 `paidia` is the command of the npm package `@paidia/core` (and of the dev shell): it checks a
 language package, builds and checks a playgrounds directory, prints the headers it needs, finishes
-the pages of a site that uses it, and runs a remote's engines.
+the pages of a site that uses it, and writes the engines of a remote, which `paidia-remote` of
+`@paidia/remote` runs (docs/remote.md).
 
-`paidia --version` prints the version. `paidia --help` lists the commands, `paidia remote --help` and `paidia worker --help` a group's, and `paidia <command> --help` says what one does and takes.
+`paidia --version` prints the version. `paidia --help` lists the commands, `paidia worker --help` a group's, and `paidia <command> --help` says what one does and takes.
 
 An unknown option, or a command line the command cannot take, prints the command's usage and exits
 2; a check that fails exits 1.
@@ -20,10 +21,7 @@ An unknown option, or a command line the command cannot take, prints the command
 | [`paidia frames`](#paidia-frames) | Copies the frame documents, for a page that serves them itself. |
 | [`paidia headers`](#paidia-headers) | Prints the headers a playgrounds directory needs, or what a page adds to its policy. |
 | [`paidia pages`](#paidia-pages) | Finishes the playgrounds of a built site's pages: makes them of the fences a generator left, answers their notes, computes their outputs, and runs each one, so that a broken one fails the build. |
-| [`paidia remote status`](#paidia-remote-status) | Asks a running remote whether it takes new sessions, and how many run. |
-| [`paidia remote drain`](#paidia-remote-drain) | Turns a running remote's maintenance on: new sessions are refused with 4503, the ones that run finish. |
-| [`paidia remote resume`](#paidia-remote-resume) | Turns a running remote's maintenance off. |
-| [`paidia serve`](#paidia-serve) | Serves a playgrounds directory with its headers, and a remote's engines beside it. |
+| [`paidia serve`](#paidia-serve) | Serves a playgrounds directory with its headers. |
 | [`paidia site`](#paidia-site) | Builds a playgrounds directory from built and npm language packages. |
 | [`paidia theme`](#paidia-theme) | Prints the CSS of a theme: a preset with tokens of your own. |
 | [`paidia verify`](#paidia-verify) | Checks a built site that holds a playgrounds directory, as its host serves it. |
@@ -46,8 +44,8 @@ checked only through a remote: --engines or --remote.
 |---|---|
 | `--update <examples-dir>` | Write the expected files the manifest names into &lt;examples-dir>, instead of comparing them. |
 | `--remote <url>` | Run every worker through the remote at &lt;url> (`ws://…`, docs/remote.md) instead of in this process. |
-| `--secret-file <file>` | With --remote: the remote's ticket secret, in hex, from which a ticket is signed for each connection. |
-| `--engines <dir>` | Start a remote on loopback over the engines directory &lt;dir> (`paidia engines`) and run every worker through it. Needs packages/remote, which @paidia/core does not include. |
+| `--ticket-secret-file <file>` | With --remote: the remote's ticket secret, in hex, from which a ticket is signed for each connection. |
+| `--engines <dir>` | Start a remote on loopback over the engines directory &lt;dir> (`paidia engines`) and run every worker through it. Needs `paidia-remote`, the program of @paidia/remote. |
 | `--modules` | Also print the modules of the elements a playground of the package loads, with their sizes (D124). |
 | `--json` | With --modules: print them as JSON. |
 | `--element <dir>` | With --modules: the elements' directory (default: this npm package's). |
@@ -109,8 +107,8 @@ exits 1.
 | `--output <id>` | The output that answers an exercise's tests (default: those that declare `tests`, else `check`). |
 | `--mode tests\|gaps` | `tests` (default): the template fails the tests and the solution passes them; `gaps`: both run clean, with no tests file. |
 | `--remote <url>` | Run every worker through the remote at &lt;url> (`ws://…`, docs/remote.md) instead of in this process. |
-| `--secret-file <file>` | With --remote: the remote's ticket secret, in hex, from which a ticket is signed for each connection. |
-| `--engines <dir>` | Start a remote on loopback over the engines directory &lt;dir> (`paidia engines`) and run every worker through it. Needs packages/remote, which @paidia/core does not include. |
+| `--ticket-secret-file <file>` | With --remote: the remote's ticket secret, in hex, from which a ticket is signed for each connection. |
+| `--engines <dir>` | Start a remote on loopback over the engines directory &lt;dir> (`paidia engines`) and run every worker through it. Needs `paidia-remote`, the program of @paidia/remote. |
 
 ## paidia frames
 
@@ -200,73 +198,22 @@ Each package's workers start once for all of it. The command fails after it read
 | `--allow <name>,…` | The options that the fences `fences` reads may give besides the default ones, such as `notes` or `toolbar` (docs/fences.md, "`allow` and `defaults`"). |
 | `--tabs <label>` | Join neighbouring playgrounds whose fences have the word `tab` into one group with a tab for each. &lt;label> says what the reader chooses, such as `Language`, and a choice holds in every group of the site that has the tab (docs/fences.md, "Tabs"). |
 | `--remote <url>` | Run the packages that the remote at &lt;url> holds (`ws://…`, docs/remote.md) through it, such as those with no browser variant, and the others in this process. |
-| `--secret-file <file>` | With --remote: the remote's ticket secret, in hex, from which a ticket is signed for each connection. |
-| `--engines <dir>` | Start a remote on loopback over the engines directory &lt;dir> (`paidia engines`), and run the packages it holds through it, the others in this process. Needs packages/remote, which @paidia/core does not include. |
+| `--ticket-secret-file <file>` | With --remote: the remote's ticket secret, in hex, from which a ticket is signed for each connection. |
+| `--engines <dir>` | Start a remote on loopback over the engines directory &lt;dir> (`paidia engines`), and run the packages it holds through it, the others in this process. Needs `paidia-remote`, the program of @paidia/remote. |
 | `--jobs <n>` | How many packages work at the same time (default: one less than the processor's cores, 1 to 4). The playgrounds of one package run one after the other. |
 | `--timeout <ms>` | How long a package's workers may take to start, and for each answer or step of a run, in milliseconds (default 60000). |
 | `--diagnostics-ms <ms>` | How long to wait for a package's diagnostics once its notes are answered, in milliseconds (default 3000). A package that publishes none by then has no error. One that says it is still checking the code is waited for until it is done, at most --timeout in all; if it is not done by then, the command fails. |
-
-## paidia remote status
-
-```sh
-paidia remote status [options]
-```
-
-Asks a running remote whether it takes new sessions, and how many run.
-
-Over the remote's control socket (D93): `--socket`, else `$PAIDIA_REMOTE_SOCKET`, else
-`/run/paidia-remote/control.sock`.
-
-| Option | Does |
-|---|---|
-| `--socket <path>` | The control socket. |
-
-## paidia remote drain
-
-```sh
-paidia remote drain [options]
-```
-
-Turns a running remote's maintenance on: new sessions are refused with 4503, the ones that run finish.
-
-Over the remote's control socket (D93): `--socket`, else `$PAIDIA_REMOTE_SOCKET`, else
-`/run/paidia-remote/control.sock`.
-
-| Option | Does |
-|---|---|
-| `--socket <path>` | The control socket. |
-
-## paidia remote resume
-
-```sh
-paidia remote resume [options]
-```
-
-Turns a running remote's maintenance off.
-
-Over the remote's control socket (D93): `--socket`, else `$PAIDIA_REMOTE_SOCKET`, else
-`/run/paidia-remote/control.sock`.
-
-| Option | Does |
-|---|---|
-| `--socket <path>` | The control socket. |
 
 ## paidia serve
 
 ```sh
 paidia serve <dir> [options]
-paidia serve [<dir>] --engines <dir>… --sandbox bubblewrap|unsafe-process [options]
 ```
 
-Serves a playgrounds directory with its headers, and a remote's engines beside it.
+Serves a playgrounds directory with its headers.
 
-The directory is served by packages/serve. --engines also runs the engine
-server of packages/remote over directories of engines (`paidia engines`), on the same port: the
-wire's upgrades and `GET /info` are its, everything else is the directory's. With no `<dir>` it is
-the engine server alone.
-
-packages/remote is AGPL-3.0-or-later and not in @paidia/core: from the npm packages, --engines
-fails; run paidia-remote of @paidia/remote instead, and check a package with --remote &lt;url>.
+For a look at the directory on your machine. To try engines beside a site, `paidia-remote --site
+<dir>` of @paidia/remote serves both (docs/remote.md).
 
 | Option | Does |
 |---|---|
@@ -274,21 +221,6 @@ fails; run paidia-remote of @paidia/remote instead, and check a package with --r
 | `--port <n>` | The port (default 8080). |
 | `--html-handling none\|cloudflare` | `cloudflare` serves `<name>.html` at `<name>` as Cloudflare does (default `none`). |
 | `--precompressed` | Serve a `<file>.br` beside a file to a client that takes brotli. |
-| `--engines <dir>…` | A directory of engines for the engine server (D71). |
-| `--origin <origin>…` | A page origin whose sessions the remote takes. |
-| `--listen <host:port>` | Where the whole server listens (default `127.0.0.1:<--port>`). |
-| `--sandbox bubblewrap\|unsafe-process` | How a worker is held: `bubblewrap` is the jail (docs/remote.md), which needs --seccomp, --landlock and a delegated cgroup; `unsafe-process` contains nothing and listens on loopback only. |
-| `--seccomp <file>` | The jail's seccomp filter (`packages.remote-seccomp`). |
-| `--landlock <file>` | The jail's Landlock launcher (default `$PAIDIA_LANDLOCK`); on a kernel without Landlock the remote says so once and jails run without it. |
-| `--mount <path>…` | Where a jail may mount its closure from (default the Nix store): absolute, no symlink; checked at start. |
-| `--bwrap <path>` | The bubblewrap program. |
-| `--cgroup <dir>` | The delegated cgroup the jails go in. |
-| `--trusted-proxy <cidr>…` | A proxy whose forwarded client address is believed. |
-| `--limits-file <file>` | The remote's limits, as JSON (docs/remote.md); an unknown key is refused. |
-| `--public-url <url>` | The URL pages use, when a proxy stands in front. |
-| `--secret-file <file>` | The ticket secret (hex, at least 32 bytes): tickets are then required. Without it, `unsafe-process` makes one at start and prints it once as `secret <hex>`. |
-| `--control <socket>` | Make the control socket (mode 0600) that `paidia remote` talks to. |
-| `--maintenance` | Start refusing new sessions (`paidia remote resume` ends it). |
 
 ## paidia site
 
@@ -403,7 +335,7 @@ directory gets an error, and the server goes on.
 
 | Option | Does |
 |---|---|
-| `--root <dir>` | The working directory (default `$PLAYGROUND_WORK`, else the current one). |
+| `--root <dir>` | The working directory (default `$PAIDIA_WORK`, else the current one). |
 
 ## paidia worker world
 

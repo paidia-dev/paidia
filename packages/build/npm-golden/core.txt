@@ -349,7 +349,6 @@ dist/build/page.js
 dist/build/pages.js
 dist/build/precompute-session.js
 dist/build/precompute.js
-dist/build/remote-control.js
 dist/build/runs.js
 dist/build/sandbox-record.js
 dist/build/site.js

@@ -28,7 +28,7 @@
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]{0,63}$"
         },
-        "token": {
+        "ticket": {
           "type": "string",
           "minLength": 1,
           "maxLength": 2048
@@ -100,7 +100,7 @@
             },
             "queued": {
               "type": "integer",
-              "minimum": 0
+              "minimum": 1
             }
           },
           "required": [
@@ -137,23 +137,23 @@
             "limits": {
               "type": "object",
               "properties": {
-                "up": {
+                "upBytes": {
                   "type": "integer",
                   "minimum": 1
                 },
-                "down": {
+                "downBytes": {
                   "type": "integer",
                   "minimum": 1
                 },
-                "idleMs": {
+                "wallSeconds": {
                   "type": "integer",
-                  "minimum": 0
+                  "minimum": 1
                 },
-                "sessionMs": {
+                "idleSeconds": {
                   "type": "integer",
-                  "minimum": 0
+                  "minimum": 1
                 },
-                "resumeMs": {
+                "resumeSeconds": {
                   "type": "integer",
                   "minimum": 0
                 },
@@ -167,11 +167,11 @@
                 }
               },
               "required": [
-                "up",
-                "down",
-                "idleMs",
-                "sessionMs",
-                "resumeMs"
+                "upBytes",
+                "downBytes",
+                "wallSeconds",
+                "idleSeconds",
+                "resumeSeconds"
               ],
               "additionalProperties": false
             },
@@ -313,14 +313,18 @@
                     "type": "integer",
                     "minimum": 1
                   },
-                  "busyMs": {
+                  "busySeconds": {
                     "type": "integer",
-                    "minimum": 1000
+                    "minimum": 1
                   },
                   "pids": {
                     "type": "integer",
                     "minimum": 8,
                     "maximum": 4194304
+                  },
+                  "diskMiB": {
+                    "type": "integer",
+                    "minimum": 1
                   }
                 },
                 "required": []

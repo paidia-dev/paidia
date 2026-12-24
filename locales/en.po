@@ -401,7 +401,7 @@ msgstr "Check code on {host}"
 msgid "remoteCheckCancel"
 msgstr "Not now"
 
-#. The server has no room yet: {host} is its address, {place} the number of runs ahead of this one plus one.
+#. The server has no room yet: {host} is its address, {place} this run's place in the line, 1 for the next one in.
 #, max-length:85, placeholders:"{host}":"{place}", python-brace-format
 msgid "remoteQueued"
 msgstr "Waiting for room on {host}: place {place}…"

@@ -267,7 +267,7 @@ name . Hello.paidia	paidia: 1 | 2;
 name . Hello.resume	resume?: {};
 name . Hello.resume.received	received: number;
 name . Hello.resume.session	session: string;
-name . Hello.token	token?: string;
+name . Hello.ticket	ticket?: string;
 name . Hello.worker	worker: string;
 name . HostFeature	type HostFeature = "canvas" | "checking" | "input";
 name . Id	type Id = number | string;
@@ -511,8 +511,9 @@ name . Limits.runLength	readonly runLength?: number;
 name . Limits.runLines	readonly runLines?: number;
 name . Limits.timeoutMs	readonly timeoutMs?: number;
 name . LimitsDecl	type LimitsDecl = Infer<typeof limitsSchema>;
-name . LimitsDecl.busyMs	busyMs?: number;
+name . LimitsDecl.busySeconds	busySeconds?: number;
 name . LimitsDecl.cpuSeconds	cpuSeconds?: number;
+name . LimitsDecl.diskMiB	diskMiB?: number;
 name . LimitsDecl.idleSeconds	idleSeconds?: number;
 name . LimitsDecl.memoryMiB	memoryMiB?: number;
 name . LimitsDecl.pids	pids?: number;
@@ -1778,8 +1779,9 @@ name . RemoteSpec.workers.closure	closure: string[];
 name . RemoteSpec.workers.command	command: string[];
 name . RemoteSpec.workers.env	env?: Record<string, string>;
 name . RemoteSpec.workers.limits	limits?: {};
-name . RemoteSpec.workers.limits.busyMs	busyMs?: number;
+name . RemoteSpec.workers.limits.busySeconds	busySeconds?: number;
 name . RemoteSpec.workers.limits.cpuSeconds	cpuSeconds?: number;
+name . RemoteSpec.workers.limits.diskMiB	diskMiB?: number;
 name . RemoteSpec.workers.limits.idleSeconds	idleSeconds?: number;
 name . RemoteSpec.workers.limits.memoryMiB	memoryMiB?: number;
 name . RemoteSpec.workers.limits.pids	pids?: number;
@@ -1789,8 +1791,9 @@ name . RemoteWorker.closure	closure: string[];
 name . RemoteWorker.command	command: string[];
 name . RemoteWorker.env	env?: Record<string, string>;
 name . RemoteWorker.limits	limits?: {};
-name . RemoteWorker.limits.busyMs	busyMs?: number;
+name . RemoteWorker.limits.busySeconds	busySeconds?: number;
 name . RemoteWorker.limits.cpuSeconds	cpuSeconds?: number;
+name . RemoteWorker.limits.diskMiB	diskMiB?: number;
 name . RemoteWorker.limits.idleSeconds	idleSeconds?: number;
 name . RemoteWorker.limits.memoryMiB	memoryMiB?: number;
 name . RemoteWorker.limits.pids	pids?: number;
@@ -1848,11 +1851,11 @@ name . TaggedText.tags.id	id: string;
 name . TaggedText.tags.to	to: number;
 name . TaggedText.text	text: string;
 name . Takes	type Takes = "argv" | "stdin";
-name . TokenClaims	interface TokenClaims { }
-name . TokenClaims.aud	aud: string;
-name . TokenClaims.exp	exp: number;
-name . TokenClaims.sub	sub?: string;
-name . TokenResult	type TokenResult = { ok: true; claims: TokenClaims; } | { ok: false; reason: "malformed" | "signature" | "expired" | "audience"; };
+name . TicketClaims	interface TicketClaims { }
+name . TicketClaims.aud	aud: string;
+name . TicketClaims.exp	exp: number;
+name . TicketClaims.sub	sub?: string;
+name . TicketResult	type TicketResult = { ok: true; claims: TicketClaims; } | { ok: false; reason: "malformed" | "signature" | "expired" | "audience"; };
 name . Tree	interface Tree { }
 name . Tree.children	children?: Tree[];
 name . Tree.kind	kind?: string;
@@ -1896,12 +1899,12 @@ name . Welcome	type Welcome = Infer<typeof welcomeSchema>;
 name . Welcome.features	features: string[];
 name . Welcome.limits	limits: {};
 name . Welcome.limits.cpuSeconds	cpuSeconds?: number;
-name . Welcome.limits.down	down: number;
-name . Welcome.limits.idleMs	idleMs: number;
+name . Welcome.limits.downBytes	downBytes: number;
+name . Welcome.limits.idleSeconds	idleSeconds: number;
 name . Welcome.limits.memoryMiB	memoryMiB?: number;
-name . Welcome.limits.resumeMs	resumeMs: number;
-name . Welcome.limits.sessionMs	sessionMs: number;
-name . Welcome.limits.up	up: number;
+name . Welcome.limits.resumeSeconds	resumeSeconds: number;
+name . Welcome.limits.upBytes	upBytes: number;
+name . Welcome.limits.wallSeconds	wallSeconds: number;
 name . Welcome.paidia	paidia: 1 | 2;
 name . Welcome.received	received: number;
 name . Welcome.resumed	resumed: boolean;
@@ -1965,12 +1968,12 @@ name . parseMessage	function parseMessage(text: unknown): Message | Error;
 name . partItems	const partItems: (parts: readonly OutputPart[] | undefined, items: readonly Item[]) => readonly Item[]
 name . remoteVersion	function remoteVersion(subprotocol: string | false | undefined): 1 | 2 | undefined;
 name . request	const request: (id: Id, method: string, params?: unknown) => RequestMessage
-name . signRemoteToken	function signRemoteToken(secret: Uint8Array, options: { ttlSeconds: number; audience: string; subject?: string; now?: number; }): Promise<string>;
+name . signRemoteTicket	function signRemoteTicket(secret: Uint8Array, options: { ttlSeconds: number; audience: string; subject?: string; now?: number; }): Promise<string>;
 name . success	const success: (id: Id, result: unknown) => ResponseMessage
 name . validate	function validate<T>(schema: Schema<T>, value: unknown): Result<T>;
 name . validateIndex	function validateIndex(value: unknown): DirectoryIndex;
 name . validateItems	function validateItems(value: unknown, path?: string): ItemsCheck;
-name . verifyRemoteToken	function verifyRemoteToken(secret: Uint8Array, token: string, options: { audience: string; now?: number; }): Promise<TokenResult>;
+name . verifyRemoteTicket	function verifyRemoteTicket(secret: Uint8Array, ticket: string, options: { audience: string; now?: number; }): Promise<TicketResult>;
 name ./schemas/action.v1.json *	no types
 name ./schemas/capabilities.v1.json *	no types
 name ./schemas/compiled-grammar.v1.json *	no types

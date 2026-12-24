@@ -468,7 +468,7 @@
     "flags": "max-length:14"
   },
   "remoteQueued": {
-    "note": "The server has no room yet: {host} is its address, {place} the number of runs ahead of this one plus one.",
+    "note": "The server has no room yet: {host} is its address, {place} this run's place in the line, 1 for the next one in.",
     "max": 85,
     "placeholders": ["host", "place"],
     "flags": "max-length:85, placeholders:\"{host}\":\"{place}\""
