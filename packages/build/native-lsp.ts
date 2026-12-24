@@ -11,9 +11,8 @@
  *
  *   worker lsp <package-dir> <worker> [--root <dir>] -- <server command…>
  *
- * Only these URI fields of LSP are rewritten: `uri`, `rootUri`, `targetUri`,
- * `scopeUri`, `oldUri`, `newUri`, and the keys of a workspace edit's `changes`;
- * never text that happens to contain the prefix. A name that would leave the
+ * Only the URI fields that `renameUris` lists are rewritten (`protocol/uris.ts`), never text
+ * that happens to contain the prefix. A name that would leave the
  * working directory is refused: a request that names one gets a JSON-RPC error
  * for its id (`InvalidParams`), a notification is dropped, and the server goes
  * on. A place outside it that the server names (a library's source) reaches the
@@ -40,7 +39,14 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { applyChanges, encodeFrame, ErrorCodes, FrameDecoder, METHODS } from "../protocol/index.ts";
+import {
+  applyChanges,
+  encodeFrame,
+  ErrorCodes,
+  FrameDecoder,
+  METHOD,
+  renameUris,
+} from "../protocol/index.ts";
 
 const HOST_SCHEME = "playground:///";
 /**
@@ -50,8 +56,6 @@ const HOST_SCHEME = "playground:///";
  */
 const OUTSIDE = "playground://outside/";
 const MAX_BYTES = 16 * 1024 * 1024;
-/** The members of an LSP message whose URI is rewritten. */
-const URI_FIELDS = new Set(["uri", "rootUri", "targetUri", "scopeUri", "oldUri", "newUri"]);
 
 /** A host's message that names a place outside the working directory; `id` is its request's. */
 export class OutsideName extends Error {
@@ -119,24 +123,6 @@ export function bridge(rootDir: string): Bridge {
       : OUTSIDE;
   };
 
-  /** `value` with each URI field passed through `map`. */
-  function rewrite(value: unknown, map: (uri: string) => string, key?: string): unknown {
-    if (Array.isArray(value)) return value.map((v) => rewrite(v, map));
-    if (typeof value !== "object" || value === null)
-      return typeof value === "string" && key !== undefined && URI_FIELDS.has(key)
-        ? map(value)
-        : value;
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value)) {
-      if (k === "changes" && typeof v === "object" && v !== null && !Array.isArray(v))
-        out[k] = Object.fromEntries(
-          Object.entries(v).map(([uri, edits]) => [map(uri), rewrite(edits, map)]),
-        );
-      else out[k] = rewrite(v, map, k);
-    }
-    return out;
-  }
-
   const save = async (message: { method?: string; params?: Record<string, unknown> }) => {
     const p = message.params as
       | {
@@ -170,13 +156,13 @@ export function bridge(rootDir: string): Bridge {
         method?: string;
         params?: Record<string, unknown>;
       };
-      if (message.method === METHODS.documentContext) return undefined;
+      if (message.method === METHOD.documentContext.name) return undefined;
       const id =
         typeof message.id === "string" || typeof message.id === "number" ? message.id : undefined;
       let out: typeof message;
       try {
         if (message.method?.startsWith("textDocument/did")) await save(message);
-        out = rewrite(message, toFile) as typeof message;
+        out = renameUris(message, toFile);
       } catch (error) {
         if (error instanceof Leaves) throw new OutsideName(id);
         throw error;
@@ -190,7 +176,7 @@ export function bridge(rootDir: string): Bridge {
       return JSON.stringify(out);
     },
     toHost(text) {
-      return JSON.stringify(rewrite(JSON.parse(text), toHostUri));
+      return JSON.stringify(renameUris(JSON.parse(text), toHostUri));
     },
   };
 }

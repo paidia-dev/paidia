@@ -96,17 +96,16 @@ export {
   type Variant,
   type WorkerDecl,
 } from "./manifest.ts";
-export {
-  type Admits,
-  type Deferred,
-  type KernelMethod,
-  type Limits,
-  METHODS,
-  type Method,
-  type PageNotification,
-  type PageRequest,
-  type Published,
-  type WorkerMethod,
+export type {
+  Admits,
+  Deferred,
+  KernelMethod,
+  Limits,
+  Method,
+  PageNotification,
+  PageRequest,
+  Published,
+  WorkerMethod,
 } from "./methods.ts";
 export { METHOD } from "./published.ts";
 export type { CompletionItem } from "./queries.ts";
@@ -184,7 +183,8 @@ export {
   type StepResult,
   type ViewRangeParams,
 } from "./steps.ts";
-export { applyChanges, offsetAt, type Position } from "./text.ts";
+export { applyChanges, offsetAt, type Position, positionAt, type TextUnit } from "./text.ts";
+export { renameUris } from "./uris.ts";
 export {
   formatIssues,
   type Infer,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { deferred, METHOD, METHODS, type Method, method } from "./methods.ts";
+import { deferred, METHOD, type Method, method } from "./methods.ts";
 import { is, object, type Schema, unknown } from "./schema.ts";
 
 /** A value the schema takes, as the line's host or a real worker sends it, and one it refuses. */
@@ -323,7 +323,9 @@ describe("the table of methods", () => {
   });
 
   it("keeps the names of the playground's methods, as literals", () => {
-    expect(METHODS).toEqual({
+    const names = Object.entries<Method>(METHOD).map(([key, { name }]) => [key, name]);
+    const own = names.filter(([, name]) => name?.startsWith("playground/"));
+    expect(Object.fromEntries(own)).toEqual({
       produce: "playground/produce",
       items: "playground/items",
       progress: "playground/progress",
@@ -340,23 +342,7 @@ describe("the table of methods", () => {
       documentContext: "playground/documentContext",
       checking: "playground/checking",
     });
-    expectTypeOf(METHODS).toEqualTypeOf<{
-      readonly produce: "playground/produce";
-      readonly items: "playground/items";
-      readonly progress: "playground/progress";
-      readonly input: "playground/input";
-      readonly canvas: "playground/canvas";
-      readonly canvasState: "playground/canvasState";
-      readonly canvasEvents: "playground/canvasEvents";
-      readonly action: "playground/action";
-      readonly release: "playground/release";
-      readonly reset: "playground/reset";
-      readonly step: "playground/step";
-      readonly inspect: "playground/inspect";
-      readonly viewRange: "playground/viewRange";
-      readonly documentContext: "playground/documentContext";
-      readonly checking: "playground/checking";
-    }>();
+    expectTypeOf(METHOD.produce.name).toEqualTypeOf<"playground/produce">();
   });
 
   it("cannot be changed by a page that imports it", () => {

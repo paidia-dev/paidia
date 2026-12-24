@@ -31,7 +31,6 @@ export {
   type KernelMethod,
   type Limits,
   METHOD,
-  METHODS,
   type Method,
   type PageNotification,
   type PageRequest,
@@ -44,6 +43,7 @@ export * from "./remote.ts";
 export * from "./roles.ts";
 export * from "./steps.ts";
 export * from "./text.ts";
+export * from "./uris.ts";
 export {
   formatIssues,
   type Infer,

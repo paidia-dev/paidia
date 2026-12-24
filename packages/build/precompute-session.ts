@@ -22,7 +22,7 @@
  */
 import type { PackageClient } from "../conformance/index.ts";
 import { SESSION_NAME } from "../data/attributes.ts";
-import { keepsSession, METHODS } from "../protocol/index.ts";
+import { keepsSession, METHOD } from "../protocol/index.ts";
 import {
   type Entry,
   type Hears,
@@ -334,7 +334,7 @@ export class Sessions {
       return { ran: all };
     } finally {
       // The worker forgets the session.
-      if (!spent) pkg.notify(METHODS.release, { refs: [], sessions: [session] });
+      if (!spent) pkg.notify(METHOD.release.name, { refs: [], sessions: [session] });
     }
   }
 }

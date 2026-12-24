@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ErrorCodes, type Item, METHODS } from "../protocol/index.ts";
+import { ErrorCodes, type Item, METHOD } from "../protocol/index.ts";
 import { type Endpoint, type Server, serve } from "../worker/index.ts";
 import { type Channel, pair } from "./channel.ts";
 import { Client, RpcError, Timeout } from "./rpc.ts";
@@ -86,8 +86,10 @@ describe("client and worker", () => {
     ).toEqual({ contents: { kind: "markdown", value: "length 3" } });
 
     const streamed: Item[] = [];
-    client.onNotification(METHODS.items, (p) => streamed.push(...(p as { items: Item[] }).items));
-    const result = await client.request(METHODS.produce, {
+    client.onNotification(METHOD.items.name, (p) =>
+      streamed.push(...(p as { items: Item[] }).items),
+    );
+    const result = await client.request(METHOD.produce.name, {
       output: "run",
       textDocument: { uri },
       trigger: "run",
@@ -100,7 +102,7 @@ describe("client and worker", () => {
     const client = new Client(start(toy));
     await client.request("initialize", {}).result;
     open(client, "loop");
-    const pending = client.request(METHODS.produce, {
+    const pending = client.request(METHOD.produce.name, {
       output: "run",
       textDocument: { uri },
       trigger: "run",
@@ -109,7 +111,7 @@ describe("client and worker", () => {
     await expect(pending.result).rejects.toMatchObject({ code: ErrorCodes.RequestCancelled });
     await expect(
       client.request(
-        METHODS.produce,
+        METHOD.produce.name,
         { output: "run", textDocument: { uri }, trigger: "run" },
         { timeoutMs: 20 },
       ).result,
@@ -161,7 +163,7 @@ describe("router", () => {
       }).result,
     ).toEqual({ contents: { kind: "markdown", value: "from lsp" } });
     expect(
-      await client.request(METHODS.produce, {
+      await client.request(METHOD.produce.name, {
         output: "run",
         textDocument: { uri },
         trigger: "run",

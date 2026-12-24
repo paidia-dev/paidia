@@ -70,7 +70,6 @@ import {
   manifestSchema,
   checkingParams,
   METHOD,
-  METHODS,
   NO_CONTEXT,
   type OutputDecl,
   CANVAS_KIND,
@@ -851,7 +850,7 @@ async function checkVariant(
       const uri = `playground:///conformance/${name}${manifest.extensions[0] ?? ""}`;
       const textDocument = { uri, version: ++version };
       checked.opened(uri, version);
-      client.notify(METHODS.documentContext, { ...beside, textDocument });
+      client.notify(METHOD.documentContext.name, { ...beside, textDocument });
       if (again)
         client.notify("textDocument/didChange", { textDocument, contentChanges: [{ text }] });
       else {
@@ -1087,15 +1086,15 @@ async function checkVariant(
 
     // 5. Outputs on every example.
     const streamed = new Map<string | number, Item[]>();
-    client.onNotification(METHODS.progress, (p) => {
+    client.onNotification(METHOD.progress.name, (p) => {
       const { request, step } = (p ?? {}) as { request?: unknown; step?: unknown };
       if ((typeof request !== "number" && typeof request !== "string") || typeof step !== "string")
-        malformed.push(`${METHODS.progress}: expected { request, step }`);
+        malformed.push(`${METHOD.progress.name}: expected { request, step }`);
     });
-    client.onNotification(METHODS.items, (p) => {
+    client.onNotification(METHOD.items.name, (p) => {
       const params = streamedItems(p);
       if (!params) {
-        malformed.push(`${METHODS.items}: expected { request, items }`);
+        malformed.push(`${METHOD.items.name}: expected { request, items }`);
         return;
       }
       const list = streamed.get(params.request) ?? [];
@@ -1137,7 +1136,7 @@ async function checkVariant(
     ) => {
       const pending = track(
         client.request<ProduceResult>(
-          METHODS.produce,
+          METHOD.produce.name,
           {
             output: output.id,
             textDocument: { uri, ...given.own },
@@ -1375,7 +1374,7 @@ async function checkVariant(
           );
           const check = at(`${output.id} forgets a session`);
           await client
-            .request(METHODS.reset, { session: "conformance" }, { timeoutMs: patience })
+            .request(METHOD.reset.name, { session: "conformance" }, { timeoutMs: patience })
             .result.then(
               (result) =>
                 note(check, result === null, result === null ? undefined : "answered a result"),
@@ -1387,7 +1386,7 @@ async function checkVariant(
             trigger,
             named("conformance"),
           );
-          client.notify(METHODS.release, {
+          client.notify(METHOD.release.name, {
             refs: [],
             sessions: ["conformance", "other", "constructor"],
           });
@@ -1411,7 +1410,7 @@ async function checkVariant(
       const runs = (name: string, text: string, timeoutMs = 250 + (output.timeoutMs ?? 5000)) =>
         track(
           client.request(
-            METHODS.produce,
+            METHOD.produce.name,
             {
               output: output.id,
               textDocument: { uri: open(name, text) },
@@ -1580,7 +1579,7 @@ async function checkOutputsAlone(
     );
     const client = new Client(router);
     const streamed = new Map<string | number, Item[]>();
-    client.onNotification(METHODS.items, (p) => {
+    client.onNotification(METHOD.items.name, (p) => {
       const params = streamedItems(p);
       if (!params) return;
       const list = streamed.get(params.request) ?? [];
@@ -1609,7 +1608,7 @@ async function checkOutputsAlone(
       const { doc, given, beside } = await exampleSent(dir, manifest, example);
       const stdin = await read(example.stdin);
       const uri = `playground:///conformance/outputs-alone${manifest.extensions[0] ?? ""}`;
-      client.notify(METHODS.documentContext, { ...beside, textDocument: { uri, version: 1 } });
+      client.notify(METHOD.documentContext.name, { ...beside, textDocument: { uri, version: 1 } });
       client.notify("textDocument/didOpen", {
         textDocument: {
           uri,
@@ -1622,7 +1621,7 @@ async function checkOutputsAlone(
       let ran = true;
       for (const output of manifest.outputs.filter((o) => o.triggers.includes("run"))) {
         const pending = client.request<ProduceResult>(
-          METHODS.produce,
+          METHOD.produce.name,
           {
             output: output.id,
             textDocument: { uri },

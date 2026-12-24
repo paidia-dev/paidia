@@ -3,7 +3,7 @@
  * The λ-calculus's server: LSP for the editor and a function for each output of `source.json`,
  * on `serve()` of `@paidia/worker`. build.ts bundles it into one classic worker script.
  */
-import type { Item, Range } from "@paidia/protocol";
+import { type Item, offsetAt, positionAt, type Range } from "@paidia/protocol";
 import { serve, traceItem } from "@paidia/worker";
 import {
   deBruijn,
@@ -22,26 +22,11 @@ import {
 const LIMIT = 1000;
 const SHOWN_STEPS = 50;
 
-/** LSP positions (line, UTF-16 column) for offsets, and back. */
-function lines(text: string) {
-  const starts = [0];
-  for (let i = 0; i < text.length; i++) if (text[i] === "\n") starts.push(i + 1);
-  return {
-    position(offset: number) {
-      let line = 0;
-      while (line + 1 < starts.length && (starts[line + 1] as number) <= offset) line++;
-      return { line, character: offset - (starts[line] as number) };
-    },
-    offset(p: { line: number; character: number }) {
-      return (starts[p.line] ?? text.length) + p.character;
-    },
-  };
-}
-
-const rangeOf = (text: string, span: Span): Range => {
-  const l = lines(text);
-  return { start: l.position(span.from), end: l.position(span.to) };
-};
+/** A span of the text as LSP's positions. */
+const rangeOf = (text: string, span: Span): Range => ({
+  start: positionAt(text, span.from),
+  end: positionAt(text, span.to),
+});
 
 function parsed(text: string): Program | ParseError {
   try {
@@ -164,7 +149,7 @@ serve({
   hover(document, position) {
     const program = parsed(document.text);
     if (program instanceof ParseError) return null;
-    const offset = lines(document.text).offset(position);
+    const offset = offsetAt(document.text, position);
     for (const t of [
       ...program.definitions.map((d) => d.term),
       ...(program.main ? [program.main] : []),
@@ -254,9 +239,8 @@ serve({
     tree({ document, range }) {
       const program = parsed(document.text);
       if (program instanceof ParseError) return failure(document.text, program);
-      const l = lines(document.text);
-      const from = range ? l.offset(range.start) : 0;
-      const to = range ? l.offset(range.end) : 0;
+      const from = range ? offsetAt(document.text, range.start) : 0;
+      const to = range ? offsetAt(document.text, range.end) : 0;
       const terms = [
         ...program.definitions.map((d) => d.term),
         ...(program.main ? [program.main] : []),

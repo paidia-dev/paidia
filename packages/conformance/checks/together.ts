@@ -37,7 +37,6 @@ import {
   type Item,
   type Manifest,
   METHOD,
-  METHODS,
   NO_CONTEXT,
   type OutputDecl,
   PAGE_KINDS,
@@ -337,7 +336,7 @@ async function startSession(
   let words = 0;
   const valid = (raw: readonly unknown[]) =>
     raw.map(checkItem).filter((item): item is Item => typeof item !== "string");
-  client.onNotification(METHODS.items, (params) => {
+  client.onNotification(METHOD.items.name, (params) => {
     words++;
     const said = streamedItems(params);
     const run = said && running.get(said.request);
@@ -345,7 +344,7 @@ async function startSession(
     run.began ??= words;
     run.items.push(...valid(said.items));
   });
-  client.onNotification(METHODS.progress, () => {
+  client.onNotification(METHOD.progress.name, () => {
     words++;
   });
   client.onRequest(METHOD.input.name, (params) => {
@@ -388,7 +387,7 @@ async function startSession(
   let opened = 0;
   const open = ({ text, beside }: Asked): string => {
     const uri = `playground:///conformance/together-${++opened}${manifest.extensions[0] ?? ""}`;
-    client.notify(METHODS.documentContext, { ...beside, textDocument: { uri, version: 1 } });
+    client.notify(METHOD.documentContext.name, { ...beside, textDocument: { uri, version: 1 } });
     const languageId = manifest.languageId ?? manifest.id;
     client.notify("textDocument/didOpen", {
       textDocument: { uri, languageId, version: 1, text },
@@ -430,8 +429,8 @@ async function startSession(
       const textDocument = { uri: uris[i] };
       const button = buttons.get(one);
       return button
-        ? send(one, METHODS.action, { output: one.params.output, textDocument, ...button })
-        : send(one, METHODS.produce, { ...one.params, textDocument });
+        ? send(one, METHOD.action.name, { output: one.params.output, textDocument, ...button })
+        : send(one, METHOD.produce.name, { ...one.params, textDocument });
     });
     const left = () => runs.filter((r) => r.shown === undefined);
     let heard = 0;

@@ -762,22 +762,3 @@ export type Published<T> = {
       : T[N][K];
   };
 };
-
-/** The names of the `playground/*` methods. */
-export const METHODS = Object.freeze({
-  produce: METHOD.produce.name,
-  items: METHOD.items.name,
-  progress: METHOD.progress.name,
-  input: METHOD.input.name,
-  canvas: METHOD.canvas.name,
-  canvasState: METHOD.canvasState.name,
-  canvasEvents: METHOD.canvasEvents.name,
-  action: METHOD.action.name,
-  release: METHOD.release.name,
-  reset: METHOD.reset.name,
-  step: METHOD.step.name,
-  inspect: METHOD.inspect.name,
-  viewRange: METHOD.viewRange.name,
-  documentContext: METHOD.documentContext.name,
-  checking: METHOD.checking.name,
-});

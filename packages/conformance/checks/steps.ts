@@ -28,7 +28,6 @@ import {
   inspectResult,
   type Manifest,
   METHOD,
-  METHODS,
   optionValues,
   PAGE_KINDS,
   type Position,
@@ -104,7 +103,7 @@ export async function checkSteps(
     const checking: unknown[] = [];
     client.onNotification(METHOD.checking.name, (p) => checking.push(p));
     const streamed = new Map<string | number, Item[]>();
-    client.onNotification(METHODS.items, (p) => {
+    client.onNotification(METHOD.items.name, (p) => {
       const params = streamedItems(p);
       if (!params) return;
       const list = streamed.get(params.request) ?? [];
@@ -159,7 +158,7 @@ export async function checkSteps(
       /** Opens an example, or puts it in place of the one open, with what goes with its text (D179). */
       const show = ({ doc: { text }, beside }: ExampleSent) => {
         const textDocument = { uri, version: ++version };
-        client.notify(METHODS.documentContext, { ...beside, textDocument });
+        client.notify(METHOD.documentContext.name, { ...beside, textDocument });
         if (version > 1)
           client.notify("textDocument/didChange", { textDocument, contentChanges: [{ text }] });
         else {
@@ -244,7 +243,7 @@ export async function checkSteps(
           place: Position | undefined,
         ) => {
           const pending = client.request<ProduceResult>(
-            METHODS.produce,
+            METHOD.produce.name,
             {
               output: output.id,
               textDocument: { uri },

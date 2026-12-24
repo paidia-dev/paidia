@@ -340,6 +340,12 @@ types from `@paidia/protocol`: npm packages, installed as
   file's text. A completion may bring the import its name needs, and put the cursor where the reader goes on: a
   function as `` { label: "print", insertText: "print($1)", insertTextFormat: 2 } ``
   (`docs/protocol.md` §4.1.1).
+- Positions are LSP's: a line, and a count of UTF-16 units in it. `offsetAt(text, position)` and
+  `positionAt(text, offset)` of `@paidia/protocol` go between them and offsets. For a compiler that counts
+  bytes, `positionAt(text, offset, { unit: "utf-8" })`.
+- A language server that exists already can run in the worker behind an adapter of yours. If it wants names of
+  its own for documents, `renameUris(message, rename)` of `@paidia/protocol` puts them in, and takes them out
+  of what it answers.
 - A produce function gets the `document` (its `text` is what to run), the `trigger`, `range`, `tests` and `args`,
   sends what the program prints with `print(stream, text)`, a file with `file(name, content)` and
   any other item with `emit(items)`, announces steps with `step(name)`, and sees a cancel on

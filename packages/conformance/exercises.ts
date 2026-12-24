@@ -41,7 +41,7 @@ import {
   type Item,
   type Manifest,
   manifestSchema,
-  METHODS,
+  METHOD,
   type OutputDecl,
   optionValues,
   PAGE_KINDS,
@@ -258,7 +258,7 @@ class Session {
     this.#router = router;
     this.#patience = patience;
     this.client = new Client(router);
-    this.client.onNotification(METHODS.items, (p) => {
+    this.client.onNotification(METHOD.items.name, (p) => {
       const { request, items } = p as { request?: string | number; items?: unknown[] };
       if (request === undefined) return;
       const list = this.#streamed.get(request) ?? [];
@@ -308,7 +308,7 @@ class Session {
   async produce(output: OutputDecl, document: ChainDocument, tests?: string): Promise<Answer> {
     const { text } = document;
     const uri = `playground:///exercises/${++this.#n}${this.#manifest.extensions[0] ?? ""}`;
-    this.client.notify(METHODS.documentContext, {
+    this.client.notify(METHOD.documentContext.name, {
       ...contextFor(document),
       textDocument: { uri, version: 1 },
     });
@@ -327,7 +327,7 @@ class Session {
         end: { line: lines.length - 1, character: (lines.at(-1) ?? "").length },
       };
       const pending = this.client.request<ProduceResult>(
-        METHODS.produce,
+        METHOD.produce.name,
         {
           output: output.id,
           textDocument: { uri },

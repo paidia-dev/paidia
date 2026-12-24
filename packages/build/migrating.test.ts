@@ -381,6 +381,9 @@ const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
   "sed -i 's/\\bVENDOR_KIND_MAX\\b/MAX_VENDOR_KIND_LENGTH/g'": [
     ["import { VENDOR_KIND, VENDOR_KIND_MAX }", "import { VENDOR_KIND, MAX_VENDOR_KIND_LENGTH }"],
   ],
+  "s/\\bMETHODS\\.\\([A-Za-z]*\\)/METHOD.\\1.name/g": [
+    ["client.notify(METHODS.release, {})", "client.notify(METHOD.release.name, {})"],
+  ],
   "s/::part(run):disabled/:state(running)::part(run)/g": [
     [
       "paidia-playground::part(run):disabled { opacity: 0.5; }",
