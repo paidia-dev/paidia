@@ -12,29 +12,30 @@
  *   site   a built site with its own policy in a meta element: no page CSP
  *          header
  *
- * The directory at `base` (default `/`) is the playgrounds directory; one at
- * `chat/paidia/` (a nested base, precompressed) is served too when there.
+ * The playgrounds directory is the one with `index.json` and `headers.json`: the directory served, or
+ * the only one inside it (a built site that holds it at `/paidia/`); `base` says which where there are
+ * several. With none the server does not start: a page's frames would have no policy, and fail for
+ * reasons that look like the package's. One at `chat/paidia/` (a nested base, precompressed) beside one
+ * at the root is served too.
  * `GET /__requests` returns the log and clears it. With `remote`, `GET /__remote` says where it
  * is (`{ url, ticket }`, the harness page reads it) and `GET /__ticket` gives a fresh ticket; the
  * log holds none of the three. Those two answer only a GET for the server's own host
  * (`127.0.0.1:<port>`) from its own pages or from no page: another site, or a name rebound to
  * loopback, gets no ticket.
  *
- * As a command (a Playwright `webServer`), the bin `paidia-test-server` of `@paidia/core`
- * (`serve-cli.ts`), or this file run by Node:
- *
- *   paidia-test-server <dir> <port> <full|none|site> [base]
- *
+ * As a command (a Playwright `webServer`) it is `paidia test-server <dir>` (`packages/build/cli.ts`).
  * It reads nothing but the directory it serves.
  */
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { join } from "node:path";
-import { mergeCsp, trustedTypesAdditions } from "../headers/index.ts";
+import { mergeCsp, trustedTypesAdditions, validateHeadersData } from "../headers/index.ts";
 import type { RemoteOptions } from "../conformance/remote-host.ts";
 import { serveDirectory, toNodeHandler } from "../serve/index.ts";
 
-export type Mode = "full" | "none" | "site";
+export const MODES = ["full", "none", "site"] as const;
+export type Mode = (typeof MODES)[number];
 
 export interface TestServerOptions {
   /** The built directory to serve. */
@@ -43,7 +44,7 @@ export interface TestServerOptions {
   port?: number;
   /** Default `full`. */
   mode?: Mode;
-  /** Where the playgrounds directory is mounted, when it is not the root. */
+  /** Where in `dir` the playgrounds directory is: `/paidia/`. Needed only where `dir` holds several. */
   base?: string;
   /**
    * Enforce Trusted Types on `full`'s pages (`paidia headers --trusted-types`, D122): the
@@ -79,8 +80,66 @@ const common = {
   "Referrer-Policy": "strict-origin-when-cross-origin",
 };
 
-export function startTestServer(options: TestServerOptions): Promise<TestServer> {
-  const { dir, port = 0, mode = "full", base = "/", trustedTypes, remote } = options;
+const isPlaygrounds = (dir: string) =>
+  existsSync(join(dir, "index.json")) && existsSync(join(dir, "headers.json"));
+
+/** Whether `path` is a directory. A link that leads nowhere, or to itself, is none. */
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The bases under which `dir` holds a playgrounds directory: `/`, or those of the nearest inside it. A
+ * link to a directory counts as one (a site's `paidia` that leads to a build's output); `above` holds
+ * the directories on the way, so that a link back to one of them ends the search there. A directory
+ * inside `dir` that may not be read is passed over.
+ */
+function basesIn(dir: string, base = "/", above: readonly string[] = []): string[] {
+  const here = realpathSync(join(dir, base));
+  if (above.includes(here)) return [];
+  if (isPlaygrounds(here)) return [base];
+  let names: string[];
+  try {
+    names = readdirSync(here);
+  } catch (error) {
+    if (base === "/") throw error;
+    return [];
+  }
+  return names
+    .filter((name) => name !== "node_modules" && isDirectory(join(here, name)))
+    .flatMap((name) => basesIn(dir, `${base}${name}/`, [...above, here]));
+}
+
+/** The base of the playgrounds directory in `dir`, as it was given or as it is found. */
+function baseIn(dir: string, given: string | undefined): string {
+  if (given !== undefined) {
+    if (isPlaygrounds(join(dir, given))) return given;
+    throw new Error(
+      `${dir} has no playgrounds directory at the base ${given}: ${join(dir, given)} lacks an index.json or a headers.json`,
+    );
+  }
+  const [found, ...more] = basesIn(dir);
+  if (found === undefined)
+    throw new Error(
+      `${dir} holds no playgrounds directory, one with an index.json and a headers.json: build one (paidia site), or serve the directory whose base it is under`,
+    );
+  if (more.length > 0)
+    throw new Error(
+      `${dir} holds several playgrounds directories: say which as the base (${[found, ...more].join(", ")})`,
+    );
+  return found;
+}
+
+/** Serves `options.dir`; rejects where it holds no playgrounds directory, or several and no `base`. */
+export async function startTestServer(options: TestServerOptions): Promise<TestServer> {
+  const { dir, port = 0, mode = "full", trustedTypes, remote } = options;
+  const base = baseIn(dir, options.base);
+  // Said here: a directory whose headers cannot be read would be served with none.
+  validateHeadersData(JSON.parse(await readFile(join(dir, base, "headers.json"), "utf8")));
   // The page connects to the remote: its origin, as `paidia headers --connect` adds it.
   const connected =
     remote === undefined
@@ -185,12 +244,3 @@ export function startTestServer(options: TestServerOptions): Promise<TestServer>
     });
   });
 }
-
-/** The command: `<dir> <port> <full|none|site> [base]`, each with its default. */
-export async function serveCommand(args: readonly string[]): Promise<void> {
-  const [dir = ".", portText = "4310", mode = "full", base = "/"] = args;
-  const server = await startTestServer({ dir, port: Number(portText), mode: mode as Mode, base });
-  console.log(`serving ${dir} on ${server.url} (${mode} headers)`);
-}
-
-if (import.meta.main) await serveCommand(process.argv.slice(2));

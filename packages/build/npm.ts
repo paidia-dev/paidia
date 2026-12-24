@@ -76,7 +76,8 @@ const manifest = {
   engines: { node: ">=22.18" },
   customElements: "./dist/element/custom-elements.json",
   sideEffects: SIDE_EFFECTS,
-  bin: { paidia: "./dist/build/cli.js", "paidia-test-server": "./dist/testing/serve-cli.js" },
+  // One command, so that `npx @paidia/core <command>` runs it.
+  bin: { paidia: "./dist/build/cli.js" },
   exports: coreExports(Object.keys(catalogues), themes),
   peerDependencies: {
     ...pick(shared),
@@ -196,7 +197,7 @@ through its import map), each with \`chunks.json\`, the hash of each file, \`cdn
 \`cdn/embed-frame.js\` and \`cdn/embed-page.js\`.
 A page uses one of the two. The \`paidia\` command (\`check\`, \`exercises\`, \`pages\`,
 \`compose\`, \`headers\`, \`frames\`, \`verify\`, \`serve\`, \`theme\`) is its bin, and
-\`paidia-test-server\` serves a built directory to a browser test.
+\`paidia test-server\` serves a built directory to a browser test.
 
 The protocol layer and the worker library are \`${names.protocol}\` and \`${names.worker}\`. How to
 use the package is in the repository's docs/sites.md, its exports and install in

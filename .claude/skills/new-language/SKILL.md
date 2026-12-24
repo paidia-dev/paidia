@@ -82,7 +82,7 @@ first. Working in another project? Copy this skill into its `.claude/skills/`.
 2. Run the check until it passes: `paidia check <out-dir>`, or `nix build .#checks.<system>.<name>`. It names
    each failure. `paidia` is the command of the
    npm package `@paidia/core`: in a project that has not installed it, run
-   `npx --package=@paidia/core paidia check <dir>`, never `npx paidia`, which asks the registry
+   `npx @paidia/core check <dir>`, never `npx paidia`, which asks the registry
    for a name this project does not hold.
 3. Fix what it reports; never weaken the check.
 

@@ -845,9 +845,12 @@ project: it reads nothing but the directory it serves. The directory is what `pa
 builds (or `paidia site`) plus a page with the element.
 
 ```ts
-// playwright.config.ts: serve the built directory, with the strict headers (or `none`, `site`)
-webServer: { command: "node_modules/.bin/paidia-test-server dist 4310 full", url: "http://127.0.0.1:4310/index.json" },
+// playwright.config.ts: serve the built directory, with strict headers (`--mode none` or `site`: others)
+webServer: { command: "npx paidia test-server dist --port 4310", url: "http://127.0.0.1:4310/index.json" },
 ```
+
+`dist` is a playgrounds directory with your page in it, or a whole site that holds one, at `/paidia/` say:
+the server finds it by its `index.json` and `headers.json`, and does not start if there is none.
 
 ```ts
 import { openPage, playground } from "@paidia/core/testing";

@@ -377,7 +377,7 @@ describe("what the docs tell a user to run (D150)", () => {
         /node_modules\/@paidia\/[a-z-]+\/dist/,
       );
     const guide = readFileSync(join(root, "docs", "guide.md"), "utf8");
-    expect(guide).toContain("paidia-test-server");
+    expect(guide).toContain("paidia test-server");
   });
 });
 

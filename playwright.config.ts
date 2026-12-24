@@ -51,41 +51,41 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `node packages/testing/serve.ts ${dir} ${PORTS.full} full`,
+      command: `node tests/test-server.ts ${dir} ${PORTS.full} full`,
       url: `${FULL}/index.json`,
       reuseExistingServer: reuse,
     },
     {
-      command: `node packages/testing/serve.ts ${dir} ${PORTS.none} none`,
+      command: `node tests/test-server.ts ${dir} ${PORTS.none} none`,
       url: `${NONE}/index.json`,
       reuseExistingServer: reuse,
     },
     // The `network` tests (D105): the directory built for a list, with headers and without,
     // and a second origin that allows every origin to read it.
     {
-      command: `node packages/testing/serve.ts ${networkDir} ${PORTS.networkFull} full`,
+      command: `node tests/test-server.ts ${networkDir} ${PORTS.networkFull} full`,
       url: `${NETWORK_FULL}/index.json`,
       reuseExistingServer: reuse,
     },
     {
-      command: `node packages/testing/serve.ts ${networkDir} ${PORTS.networkNone} none`,
+      command: `node tests/test-server.ts ${networkDir} ${PORTS.networkNone} none`,
       url: `${NETWORK_NONE}/index.json`,
       reuseExistingServer: reuse,
     },
     // The `renderers` tests (D109 row 12): the directory built for package renderers.
     {
-      command: `node packages/testing/serve.ts ${renderersDir} ${PORTS.renderersFull} full`,
+      command: `node tests/test-server.ts ${renderersDir} ${PORTS.renderersFull} full`,
       url: `${RENDERERS_FULL}/index.json`,
       reuseExistingServer: reuse,
     },
     {
-      command: `node packages/testing/serve.ts ${renderersDir} ${PORTS.renderersNone} none`,
+      command: `node tests/test-server.ts ${renderersDir} ${PORTS.renderersNone} none`,
       url: `${RENDERERS_NONE}/index.json`,
       reuseExistingServer: reuse,
     },
     // The `autorun` tests (D123): the directory built to refuse every mark.
     {
-      command: `node packages/testing/serve.ts ${autorunDir} ${PORTS.autorunFull} full`,
+      command: `node tests/test-server.ts ${autorunDir} ${PORTS.autorunFull} full`,
       url: `${AUTORUN_FULL}/index.json`,
       reuseExistingServer: reuse,
     },
@@ -97,7 +97,7 @@ export default defineConfig({
     ...(consumer
       ? [
           {
-            command: `node packages/testing/serve.ts ${consumer} ${PORTS.site} site /paidia/`,
+            command: `node tests/test-server.ts ${consumer} ${PORTS.site} site`,
             url: `${SITE}/paidia/index.json`,
             reuseExistingServer: reuse,
           },
@@ -107,7 +107,7 @@ export default defineConfig({
     ...(frameworks
       ? [
           {
-            command: `node packages/testing/serve.ts ${frameworks} ${PORTS.frameworks} site /paidia/`,
+            command: `node tests/test-server.ts ${frameworks} ${PORTS.frameworks} site`,
             url: `${FRAMEWORKS}/paidia/index.json`,
             reuseExistingServer: !process.env["CI"],
           },

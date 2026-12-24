@@ -37,7 +37,6 @@ const PACKAGES = join(import.meta.dirname, "..");
 /** The modules that no import names: the command, a worker's script, what the Svelte components import. */
 const BY_PATH = [
   "build/cli.ts",
-  "testing/serve-cli.ts",
   "conformance/node-worker.ts",
   "adapters/svelte/host.ts",
   "adapters/svelte/portals.ts",

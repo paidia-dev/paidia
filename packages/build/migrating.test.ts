@@ -80,6 +80,19 @@ function seds(): { command: string; args: string[] }[] {
   return out;
 }
 
+describe("the tables of docs/migrating.md", () => {
+  it("write a `|` inside a cell as `\\|`: every row has the cells of its table's head", () => {
+    const wrong: string[] = [];
+    let head: number | undefined;
+    for (const line of page.split("\n")) {
+      const cells = line.startsWith("|") ? line.split(/(?<!\\)\|/).length : undefined;
+      head = cells === undefined ? undefined : (head ?? cells);
+      if (cells !== head) wrong.push(line);
+    }
+    expect(wrong).toEqual([]);
+  });
+});
+
 const ready = (method: string) => [`el.${method}(x)`, `(await el.ready).${method}(x)`] as const;
 const scoped = (old: string, now: string) => [`import "${old}";`, `import "${now}";`] as const;
 
@@ -303,11 +316,15 @@ const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
   "sed -i -E 's/\\bhtmlFor=/for=/g; s/\\breadOnly=/readonly=/g'": [
     ['<PaidiaControl htmlFor="p" readOnly={true} />', '<PaidiaControl for="p" readonly={true} />'],
   ],
-  "sed -i 's#node node_modules/@paidia/core/dist/testing/serve\\.js#node_modules/.bin/paidia-test-server#'":
+  "sed -i -E 's#(node node_modules/@paidia/core/dist/testing/serve\\.js|(node_modules/\\.bin/)?paidia-test-server) ([^ \"]+) ([0-9]+) (full|none|site)#npx paidia test-server \\3 --port \\4 --mode \\5#'":
     [
       [
         'command: "node node_modules/@paidia/core/dist/testing/serve.js dist 4310 full",',
+        'command: "npx paidia test-server dist --port 4310 --mode full",',
+      ],
+      [
         'command: "node_modules/.bin/paidia-test-server dist 4310 full",',
+        'command: "npx paidia test-server dist --port 4310 --mode full",',
       ],
     ],
   "sed -i -E '/paidia\\/cdn\\//!s#(^|[^-./@[:alnum:]_])paidia/#\\1@paidia/core/#g'": [

@@ -1127,6 +1127,48 @@ const SITE = command({
   },
 });
 
+const TEST_SERVER = command({
+  name: "test-server",
+  summary: "Serves a built directory to browser tests, with strict headers.",
+  args: ["<dir>"],
+  details:
+    "For a Playwright `webServer` (docs/guide.md); from a test, `startTestServer()` of `@paidia/core/testing`\nis the same. <dir> is a playgrounds directory, or a built site that holds one: the server finds it by its\n`index.json` and `headers.json`, and does not start without.",
+  options: {
+    port: { type: "string", value: "<n>", description: "The port (default 4310)." },
+    mode: {
+      type: "string",
+      value: "full|none|site",
+      description:
+        "The headers beside the frames' own: `full` (default) is a strict policy for every page, `site` leaves the policy to the pages' own meta elements, `none` sends no header at all.",
+    },
+    base: {
+      type: "string",
+      value: "<base>",
+      description:
+        "Where in <dir> the playgrounds directory is, such as `/paidia/`: needed only where there are several.",
+    },
+  },
+  async run({ positionals, values }, io) {
+    const [dir] = positionals;
+    if (!dir) throw new UsageError("test-server needs a directory");
+    const { MODES, startTestServer } = await import("../testing/serve.ts");
+    const mode = MODES.find((m) => m === (values.mode ?? "full"));
+    if (mode === undefined)
+      throw new UsageError(`--mode takes ${MODES.join(", ")}, not ${values.mode}`);
+    const port = Number(values.port ?? 4310);
+    if (!Number.isInteger(port) || port < 0 || port > 65535)
+      throw new UsageError(`--port takes a number up to 65535, not ${values.port}`);
+    const { url } = await startTestServer({
+      dir,
+      port,
+      mode,
+      ...(values.base === undefined ? {} : { base: values.base }),
+    });
+    io.out(`serving ${dir} on ${url} (${mode} headers)`);
+    return 0;
+  },
+});
+
 const THEME = command({
   name: "theme",
   summary: "Prints the CSS of a theme: a preset with tokens of your own.",
@@ -1256,6 +1298,7 @@ export const COMMANDS: readonly Command[] = [
   PAGES,
   SERVE,
   SITE,
+  TEST_SERVER,
   THEME,
   VERIFY,
   ...WORKER_COMMANDS,

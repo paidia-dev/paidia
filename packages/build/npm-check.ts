@@ -642,6 +642,8 @@ if (import.meta.main) {
       for (const t of targets(value))
         if (!existsSync(join(dir, t))) fail(id, `export ${key}: no file ${t}`);
     }
+    // `npx <package>` runs a package's command only if it has one (D212).
+    if (Object.keys(manifest.bin ?? {}).length > 1) fail(id, "it has more than one bin");
     for (const [name, path] of Object.entries(manifest.bin ?? {}))
       if (!existsSync(join(dir, path))) fail(id, `bin ${name}: no file ${path}`);
     for (const key of kernelExports(manifest.exports ?? {}))

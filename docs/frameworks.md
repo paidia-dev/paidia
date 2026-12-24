@@ -197,7 +197,7 @@ a CDN's `cdn/mapped/`, each file checked by hash, through the page's import map)
 (pure data, no DOM: the fence notation, output snapshots, items as Markdown and HTML, the message
 catalogue and its checks; D132); `./i18n` (`registerLocale`, `registerMessages`,
 `createTranslator`) and `./locales/<language>` (a message catalogue to register); `./headers`;
-`./serve` (`serveDirectory`, a built directory with its headers); `./build` (`assembleSite`,
+`./serve` (`serveDirectory`, a built directory with its headers); `./build` (`packageLanguage`, `assembleSite`,
 `verifySite`, and for a site's own integration `copyInto`, `joinUrlPath`, `checkSandboxRecord`,
 `formatFindings`, `inlineScriptHashes`; `buildPages`, the playgrounds of a built site's pages finished) and `./exercises`; `./testing` (a server and a handle for browser
 tests, [guide.md](guide.md#browser-tests-of-your-package)) and `./testing/node` (under Node only:
@@ -207,7 +207,7 @@ checks on its workers); `./html-custom-data.json`, `./web-types.json` and `./cus
 
 `@paidia/core` also installs the `paidia` command as a bin. In a project that installed the
 package, `npx paidia …` runs it (or a script of `package.json`, as `paidia …`); with no such
-project, `npx --package=@paidia/core paidia …`. A bare `npx paidia` elsewhere asks the registry
+project, `npx @paidia/core …`. A bare `npx paidia` elsewhere asks the registry
 for a package named `paidia`, which is not this project's.
 
 ## Installing from the Nix store
