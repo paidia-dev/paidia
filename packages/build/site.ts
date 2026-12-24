@@ -20,6 +20,7 @@
  *   headers/_headers, nginx.conf, Caddyfile, htaccess   only when a base is given
  *   fixed-names.txt              the files whose name stays when their content changes, which a
  *                                deploy copies last (fixed-names.ts)
+ *   files.json                   every file but itself with its SHA-256 (built-files.ts)
  *
  * A file two packages or variants share is one blob, and a changed example
  * moves only its package's directory, not the engine's files.
@@ -55,7 +56,7 @@
  */
 import { createHash } from "node:crypto";
 import { chmod, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
-import { dirname, join, relative } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { brotliCompress, constants, gzip } from "node:zlib";
@@ -89,11 +90,17 @@ import {
 } from "../protocol/index.ts";
 import { writeFixedNames } from "./fixed-names.ts";
 import { listedTags } from "./listed-tags.ts";
-import { besidePackage, copy } from "./output.ts";
+import { filesIn, PLAYGROUNDS, writeFiles } from "./built-files.ts";
+import { besidePackage, copy, replaceOutput } from "./output.ts";
 import { titlesPath, writeTitles } from "./titles.ts";
 
 /** What a directory is made of, its sandbox apart. */
 export interface DirectoryOptions {
+  /**
+   * The directory to write: a new or empty one, or one that an earlier build wrote. That one is
+   * replaced as a whole once the new files are complete. A file in it that no build wrote, or that was
+   * changed since, is an error; a header file that `paidia headers` wrote there stays.
+   */
   out: string;
   /** Where the site will serve it: also renders `headers/` for that base. Without it, none. */
   base?: string;
@@ -163,19 +170,13 @@ const siblingsIn = (paths: readonly string[]): string[] => {
 const sha256 = (data: string | Uint8Array): string =>
   createHash("sha256").update(data).digest("hex");
 
-/** Every file under `dir`, as paths relative to it. */
-async function files(dir: string): Promise<string[]> {
-  const entries = await readdir(dir, { recursive: true, withFileTypes: true });
-  return entries.filter((e) => e.isFile()).map((e) => relative(dir, join(e.parentPath, e.name)));
-}
-
 /**
  * Writes `<file>.br` and `<file>.gz` beside each compressible file under `dir`, each where it is
  * smaller; the files that got one.
  */
 export async function precompress(dir: string): Promise<string[]> {
   const written: string[] = [];
-  const todo = (await files(dir)).filter((f) => COMPRESSIBLE.test(f));
+  const todo = (await filesIn(dir)).filter((f) => COMPRESSIBLE.test(f));
   // A package copied from the Nix store keeps its read-only directories.
   for (const parent of new Set(todo.map((f) => join(dir, f, "..")))) {
     const { mode } = await stat(parent);
@@ -577,13 +578,30 @@ async function addBuilt(
   return { added: index.packages, read };
 }
 
-/** Writes the directory; throws a `TypeError` for a switch's value that is none. */
+/**
+ * Writes the directory in place of an earlier build's; throws, with nothing changed, where `out` holds
+ * what no build wrote, and a `TypeError` for a switch's value that is none.
+ */
 export async function assembleSite(options: SiteOptions): Promise<void> {
-  await writeSite(options, checkSwitches(options));
+  const sandbox = checkSwitches(options);
+  const { frames, element, embedPage, messages, titles } = options;
+  const given = [frames, element, embedPage, messages, titles, ...options.packages];
+  const from = given.filter((path) => typeof path === "string");
+  await replaceOutput(from, options.out, PLAYGROUNDS, (out) =>
+    writeSite({ ...options, out }, sandbox),
+  );
 }
 
-/** The same with the switches' values checked: they are opaque here, so each step below is for all of them. */
+/** The same with the switches' values checked, into an empty directory. */
 async function writeSite(options: DirectoryOptions, sandbox: SwitchValues): Promise<void> {
+  await writeParts(options, sandbox);
+  if (options.precompress) await precompress(options.out);
+  if (options.headers !== false) await writeFixedNames(options.out);
+  await writeFiles(options.out);
+}
+
+/** All but the lists of the files. The switches' values are opaque here, so each step is for all of them. */
+async function writeParts(options: DirectoryOptions, sandbox: SwitchValues): Promise<void> {
   const { out } = options;
   await mkdir(join(out, "packages"), { recursive: true });
   await mkdir(join(out, "blobs"), { recursive: true });
@@ -665,10 +683,7 @@ async function writeSite(options: DirectoryOptions, sandbox: SwitchValues): Prom
   };
   await writeFile(join(out, "index.json"), `${JSON.stringify(index, null, 2)}\n`);
 
-  if (options.headers === false) {
-    if (options.precompress) await precompress(out);
-    return;
-  }
+  if (options.headers === false) return;
   const data = headersData({
     frames: {
       ...Object.fromEntries(
@@ -687,6 +702,4 @@ async function writeSite(options: DirectoryOptions, sandbox: SwitchValues): Prom
     for (const [file, host] of headerFiles())
       await writeFile(join(out, "headers", file), renderFor(host, data, { base }));
   }
-  if (options.precompress) await precompress(out);
-  await writeFixedNames(out);
 }

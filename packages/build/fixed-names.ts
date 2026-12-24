@@ -7,9 +7,10 @@
  * Each line is a path from the directory with a `/` before it (`/index.json`), as
  * `rsync --exclude-from` reads a list.
  */
-import { readdir, writeFile } from "node:fs/promises";
-import { join, relative, sep } from "node:path";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { SERVER_FILES } from "../headers/index.ts";
+import { FILES, filesIn } from "./built-files.ts";
 
 const FILE = "fixed-names.txt";
 
@@ -22,13 +23,10 @@ const HASHED = /^(?:(?:blobs|frame|packages)\/|element\/.*-[\w-]{8}\.js(?:\.(?:b
 /** Whether the file at this path of a built directory keeps its name when its content changes. */
 export const hasFixedName = (path: string): boolean => !HASHED.test(path);
 
-/** Writes the list for the files that `dir` holds, itself among them, and for `SERVER_FILES`. */
+/** Writes the list for the files that `dir` holds, itself and `files.json` among them, and for `SERVER_FILES`. */
 export async function writeFixedNames(dir: string): Promise<void> {
-  const entries = await readdir(dir, { recursive: true, withFileTypes: true });
-  const names = entries
-    .filter((entry) => entry.isFile())
-    .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join("/"));
-  const fixed = [...new Set([...names, FILE, ...Object.values(SERVER_FILES)])]
+  const names = await filesIn(dir);
+  const fixed = [...new Set([...names, FILE, FILES, ...Object.values(SERVER_FILES)])]
     .filter(hasFixedName)
     .sort();
   await writeFile(join(dir, FILE), fixed.map((name) => `/${name}\n`).join(""));

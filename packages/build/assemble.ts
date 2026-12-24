@@ -41,7 +41,7 @@ import {
   workerBuild,
 } from "../protocol/index.ts";
 import { type ManifestSource, names, readSource } from "../protocol/source.ts";
-import { besidePackage, copy, replaceOutput } from "./output.ts";
+import { besidePackage, copy, LANGUAGE_PACKAGE, replaceOutput } from "./output.ts";
 
 export type { ManifestSource };
 
@@ -402,7 +402,7 @@ export async function packageLanguage(
 ): Promise<Manifest> {
   const { source: given, ...rest } = options;
   const source = given === undefined ? await sourceIn(from) : readSource(given);
-  return replaceOutput(from, out, "package", async (dir) => {
+  return replaceOutput([from], out, LANGUAGE_PACKAGE, async (dir) => {
     // `assemble` writes beside and over the files, which `copy` lets it also where `from` is read-only.
     await copy(from, dir, (path) => {
       const name = relative(from, path);

@@ -1,13 +1,13 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { HOSTS } from "../headers/index.ts";
-import { type RemoteWorker, workerBuild } from "../protocol/index.ts";
+import { blobName, type Manifest, type RemoteWorker, workerBuild } from "../protocol/index.ts";
 import { assemble, type ManifestSource } from "./assemble.ts";
 import { parseCommand, usageOf } from "./cli-table.ts";
 import { COMMANDS, run } from "./cli.ts";
@@ -404,11 +404,90 @@ describe("the paidia command", () => {
     const b = capture();
     expect(await run(["verify", root, "--base", "/paidia/"], b.io)).toBe(1);
     expect(b.out.join("")).toContain("FAIL frame wasm");
+    // One JSON value on standard output, and nothing else.
+    const c = capture();
+    expect(await run(["verify", root, "--base", "/paidia/", "--json"], c.io)).toBe(1);
+    expect(JSON.parse(c.out.join("\n"))).toContainEqual(
+      expect.objectContaining({ check: expect.stringMatching(/^frame wasm/), ok: false }),
+    );
     // An option that would be read by nothing is refused.
     const alone = ["--origin", "https://example.org"];
     const twice = [...alone, "--remote", "wss://example.org/remote/", "--online", "https://x.test"];
     for (const options of [alone, twice])
       expect(await run(["verify", root, "--base", "/paidia/", ...options], b.io)).toBe(2);
+  });
+
+  it("verifies a playgrounds directory alone, with one line for its translations", async () => {
+    const element = await mkdtemp(join(tmpdir(), "cli-element-"));
+    await writeFile(join(element, "define.js"), "export const x = 1;");
+    const embedPage = join(element, "define.js");
+    const dir = await echoDirectory({ base: "/p/", element, embedPage, precompress: true });
+    const verify = async (...args: string[]) => {
+      const c = capture();
+      return { status: await run(["verify", ...args], c.io), said: c.out.join("\n") };
+    };
+    const well = await verify(dir);
+    expect(well).toMatchObject({ status: 0, said: expect.stringMatching(/checks passed$/) });
+    expect(well.said.match(/^.*(?:messages|translation).*$/gm)).toEqual([
+      expect.stringMatching(/^ok {3}messages: 27 translations, each sound$/),
+    ]);
+    // What no build wrote is a warning.
+    await writeFile(join(dir, "blobs", "old.js"), "");
+    expect(await verify(dir)).toMatchObject({
+      status: 0,
+      said: expect.stringMatching(/^warn files of no build: blobs\/old\.js: /m),
+    });
+    // A header file is `paidia headers`' to write again, and no fault.
+    await writeFile(join(dir, "headers", "nginx.conf"), "");
+    expect((await verify(dir)).status).toBe(0);
+    // Any other file that is changed or gone is a failure with its name.
+    const index = JSON.parse(await readFile(join(dir, "index.json"), "utf8"));
+    const at = index.packages[0].path;
+    const manifest = JSON.parse(await readFile(join(dir, at, "manifest.json"), "utf8")) as Manifest;
+    const [file] = manifest.workers.flatMap((w) => w.variants.flatMap((v) => v.files));
+    const blob = `blobs/${blobName(file?.hash ?? "", file?.path ?? "")}`;
+    const files = [
+      blob,
+      `${blob}.br`,
+      `${at}manifest.json`,
+      `${at}${manifest.grammar.path}`,
+      `${at}${manifest.examples[0]?.path}`,
+      index.messages.de.path,
+      "element/define.js",
+      "element/themes/nord.css",
+      "embed/page.js",
+      "headers.json",
+      "index.json",
+    ];
+    for (const path of files) {
+      const was = await readFile(join(dir, path));
+      for (const now of ["", undefined]) {
+        await (now === undefined ? rm(join(dir, path)) : writeFile(join(dir, path), now));
+        const { status, said } = await verify(dir);
+        expect({ path, status }).toEqual({ path, status: 1 });
+        expect(said).toMatch(new RegExp(`^FAIL .*${path.replaceAll(".", "\\.")}`, "m"));
+      }
+      await writeFile(join(dir, path), was);
+    }
+    await rm(join(dir, blob));
+    expect((await verify(dir)).said).toContain(
+      `FAIL files: missing: ${blob} (echo: ${file?.path})\n`,
+    );
+    await rm(join(dir, "element"), { recursive: true });
+    expect((await verify(dir)).said).toMatch(
+      /^FAIL files: missing: [^,]+, [^,]+, [^,]+ and \d+ more$/m,
+    );
+    await rm(join(dir, "files.json"));
+    expect(await verify(dir)).toMatchObject({
+      status: 1,
+      said: expect.stringContaining("FAIL files: files.json"),
+    });
+    // A site without its base, and an option that is about one.
+    expect(await verify(join(dir, "frame"))).toMatchObject({
+      status: 1,
+      said: expect.stringContaining("give its base"),
+    });
+    expect((await verify(dir, "--host", "none")).status).toBe(2);
   });
 
   it("checks exercises through a loopback remote, as check does", { timeout: 60_000 }, async () => {

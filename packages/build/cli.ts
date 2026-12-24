@@ -884,6 +884,7 @@ const PACKAGE = command({
       return 0;
     }
     const { directoryForNpm, npmName, writeLanguageNpm } = await import("./npm-language.ts");
+    const { NPM_PACKAGE } = await import("./built-files.ts");
     const { replaceOutput } = await import("./output.ts");
     const named = usage(() => npmName(values.npm as string));
     const { access, mkdtemp, rm } = await import("node:fs/promises");
@@ -902,7 +903,7 @@ const PACKAGE = command({
       const packageDir = temporary ? join(temporary, "package") : from;
       if (temporary) await packageLanguage(from, packageDir, options);
       const frames = values.frames ?? frameworkCdn();
-      await replaceOutput(from, out, "npm", (dir) =>
+      await replaceOutput([from], out, NPM_PACKAGE, (dir) =>
         writeLanguageNpm({ out: dir, packageDir, frames, ...named }),
       );
     } finally {
@@ -1019,7 +1020,7 @@ const SITE = command({
   summary: "Builds a playgrounds directory from built and npm language packages.",
   args: ["<out> <package>…"],
   details:
-    "A playgrounds directory (D68) from built package directories and from npm language packages (a\npackage's `cdn/` directory), with the framework's frame documents and elements. A switch's\nflag (or --sandbox) is the pages' `sandbox` setting (D105): the build makes frames for it,\nrecords it in `index.json` and writes `element/sandbox.js`, which a page loads in place of\n`define.js` to configure the same values.",
+    "A playgrounds directory (D68) from built package directories and from npm language packages (a\npackage's `cdn/` directory), with the framework's frame documents and elements. A switch's\nflag (or --sandbox) is the pages' `sandbox` setting (D105): the build makes frames for it,\nrecords it in `index.json` and writes `element/sandbox.js`, which a page loads in place of\n`define.js` to configure the same values.\n\n<out> is new or empty, or it holds an earlier build, and then all of that is replaced once the new one is\nwhole. A directory with a file that no build wrote, or that was changed since, is refused. A `.git`\nstays, and so does a header file that `paidia headers` wrote there (`_headers`, `.htaccess`,\n`headers/nginx.conf`, `headers/Caddyfile`), unless this build writes it.",
   options: {
     base: {
       type: "string",
@@ -1251,15 +1252,16 @@ const THEME = command({
 
 const VERIFY = command({
   name: "verify",
-  summary: "Checks a built site that holds a playgrounds directory, as its host serves it.",
-  args: ["<site-dir> --base <base>"],
+  summary: "Checks a playgrounds directory, or a built site that holds one, as its host serves it.",
+  args: ["<directory>", "<site-dir> --base <base>"],
   details:
-    "Reads the site's header file and applies it as the host does (packages/build/verify.ts,\ndocs/hosts.md). It fails on a frame with no policy or two, a frame document that is not the\nframework's, a page policy that does not allow the sources `headers.json` lists for pages or that\nlimits no frame (no `frame-src`, `child-src` or `default-src`, or one that allows any host), a\nmissing blob, and a rule the host would refuse. With --online it asks the live site instead of\nreading the header file, and also fails on a document that is not the directory's.",
+    "Without --base, <directory> is a playgrounds directory as `paidia site` or Nix built it, and it is\nchecked alone: that every file the build wrote is there and unchanged, by the hashes in `files.json`, and\nthat the packages, the frame documents and the translations are sound. A header file that\n`paidia headers` wrote there is not looked at, and a file that no build wrote is a warning.\n\nWith --base it reads a whole site as well: it takes the site's header file and applies it as the host does (packages/build/verify.ts,\ndocs/hosts.md). It fails on a frame with no policy or two, a frame document that is not the\nframework's, a page policy that does not allow the sources `headers.json` lists for pages or that\nlimits no frame (no `frame-src`, `child-src` or `default-src`, or one that allows any host), and a\nrule the host would refuse. With --online it asks the live site instead of reading the header file, and\nalso fails on a document that is not the directory's.",
   options: {
     base: {
       type: "string",
       value: "<base>",
-      description: "The URL path the site serves the directory under.",
+      description:
+        "The URL path the site serves the directory under. Every option but --json goes with it.",
     },
     host: {
       type: "string",
@@ -1286,10 +1288,18 @@ const VERIFY = command({
         "With --remote and without --online: the site's origin, whose `'self'` in a page's policy reaches a remote there.",
     },
     ...RENDER_OPTIONS,
+    json: {
+      type: "boolean",
+      description:
+        "Print the findings as one JSON array of `{ check, ok, warning?, message? }`, and nothing else on standard output.",
+    },
   },
   async run({ positionals, values }, io) {
     const [site] = positionals;
-    if (!site || !values.base) throw new UsageError("verify needs a site directory and --base");
+    if (!site) throw new UsageError("verify needs a playgrounds directory, or a site and --base");
+    const stray = Object.keys(values).find((option) => option !== "json");
+    if (values.base === undefined && stray !== undefined)
+      throw new UsageError(`--${stray} needs --base: it is about a site that holds the directory`);
     const { HOSTS } = await import("../headers/index.ts");
     const host = (values.host ?? "cloudflare") as Host;
     if (!HOSTS.includes(host)) throw new UsageError(`unknown host ${host}`);
@@ -1312,7 +1322,14 @@ const VERIFY = command({
     };
     const { verifySite } = await import("./verify.ts");
     const { report } = await import("../conformance/findings.ts");
-    const findings = await verifySite(site, { base: values.base, host, ...asked, ...render });
+    const findings = await verifySite(
+      site,
+      values.base === undefined ? {} : { base: values.base, host, ...asked, ...render },
+    );
+    if (values.json) {
+      io.out(JSON.stringify(findings, null, 2));
+      return findings.every((f) => f.ok) ? 0 : 1;
+    }
     io.out(report(findings));
     const failed = findings.filter((f) => !f.ok).length;
     io.out(

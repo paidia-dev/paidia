@@ -551,6 +551,18 @@ const written = refine(
 
 export type Manifest = Infer<typeof written>;
 
+/** The files a page itself fetches of a package, but for the examples, that the manifest gives a hash (D51, D84). */
+export function hashedFiles(manifest: Manifest): { path: string; hash: string }[] {
+  const { grammar, renderers = [], project, l10n = {} } = manifest;
+  return [
+    grammar,
+    ...(grammar.compiled ? [grammar.compiled] : []),
+    ...renderers.map(({ module, hash }) => ({ path: module, hash })),
+    ...(project?.files ?? []).map(({ source, hash }) => ({ path: source, hash })),
+    ...Object.values(l10n),
+  ].flatMap(({ path, hash }) => (hash === undefined ? [] : [{ path, hash }]));
+}
+
 /**
  * A manifest as a host reads it (D209): what every page and remote reads before using a package. It
  * may be older than the package, so what names a word it does not know is left out with only what

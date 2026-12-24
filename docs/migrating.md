@@ -330,7 +330,7 @@ works as before.
 
 | Before | Now | `sed` |
 |---|---|---|
-| `node packages/build/site.ts [--precompress] [--base <base>] [--messages <dir>] [--sandbox <json>] <out> <frames-dir> <element-dir> <package-dir>…` | `paidia site <out> <package-dir>… --frames <frames-dir> --element <element-dir>`, with the same options | none |
+| `node packages/build/site.ts [--precompress] [--base <base>] [--messages <dir>] [--sandbox <json>] <out> <frames-dir> <element-dir> <package-dir>…` | `paidia site <out> <package-dir>… --frames <frames-dir> --element <element-dir>`, with the same options but `--sandbox` ([D217](#the-directory-of-a-sites-build-and-its-checks-d217)) | none |
 | `node packages/build/verify.ts <site-dir> <base> [<host>]` | `paidia verify <site-dir> --base <base> [--host <host>]` | none |
 | `node packages/conformance/cli.ts <package-dir> [options.json]` | `paidia check <package-dir> [options.json]` | none |
 | `node packages/conformance/exercises.ts <package-dir> <dir>`, `node node_modules/@paidia/core/dist/conformance/exercises.js …` | `paidia exercises <package-dir> <dir>` (`node node_modules/@paidia/core/dist/build/cli.js exercises …` from the npm package) | none |
@@ -943,3 +943,12 @@ These hold for a handle of `embedFrame()`.
 | `destroy()` | `dispose()` | none: other handles have a `destroy()` of their own |
 | `EmbedError.code` was a `string` | it is an `EmbedErrorCode`: a `PlaygroundError`'s code, `closed`, `origin`, `version` or `error` | none |
 | the frame's height was the page's CSS | it follows what the frame shows; `autoHeight: false` leaves it to the CSS | none |
+
+## The directory of a site's build, and its checks (D217)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `paidia site <out>` and `assembleSite({ out })` wrote over what `<out>` held: the files of an earlier build stayed, and those of anything else | an earlier build's directory is replaced as a whole. One that holds a file no build wrote, or one changed since, is refused, and so is a directory built before there was `files.json`, the build's list of its files | none: put files of your own beside the directory, not in it, and remove a directory of an older version once |
+| `lib.checkPlaygrounds` had checks and messages of its own | it runs `paidia verify <directory>` | none |
+| `paidia verify` had a finding `blob <name>` for each file of `blobs/` that was missing or changed | the finding `files` names what is missing or changed anywhere in the directory, by `files.json` | none |
+| `paidia verify` had a finding `messages <tag>` and `titles of <id> <tag>` for each translation | one finding `messages` and one `titles` when all are well; one for each that fails | none |

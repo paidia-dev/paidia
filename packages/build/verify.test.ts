@@ -3,7 +3,7 @@ import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs
 import { createServer, type IncomingMessage, type RequestListener } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 import { createGzip } from "node:zlib";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
@@ -21,6 +21,7 @@ import { serveDirectory, toNodeHandler } from "../serve/index.ts";
 import { echoPackage, fakeFrames, HOST_READING } from "./fixtures.ts";
 import { readAt, readingsOf } from "./header-readings.ts";
 import { askSite } from "./online.ts";
+import { writeFiles } from "./built-files.ts";
 import { assembleSite } from "./site.ts";
 import { allows, parseHeadersFile, reaches, verifySite } from "./verify.ts";
 
@@ -53,6 +54,7 @@ async function site(
     root,
   };
   await change(parts);
+  await writeFiles(dir); // as if the build had written it so
   await writeFile(join(root, "_headers"), parts.headers);
   await mkdir(join(root, "page"), { recursive: true });
   await writeFile(join(root, "page", "index.html"), parts.page);
@@ -360,23 +362,29 @@ describe("verifySite", () => {
     }
   });
 
-  it("fails a missing blob, a changed blob and an index that is not valid", async () => {
-    // A worker's: the message catalogues are blobs too, with a check of their own.
-    const workerBlob = async (root: string) => {
-      const dir = join(root, "paidia");
-      const { messages } = JSON.parse(await readFile(join(dir, "index.json"), "utf8")) as {
-        messages: Record<string, { path: string }>;
-      };
-      const catalogues = Object.values(messages).map(({ path }) => basename(path));
-      const names = await readdir(join(dir, "blobs"));
-      return join(dir, "blobs", names.find((name) => !catalogues.includes(name)) as string);
-    };
-    const missing = await site();
-    await rm(await workerBlob(missing));
-    expect((await failures(missing)).some((f) => f.check.startsWith("blob "))).toBe(true);
-    const changed = await site();
-    await writeFile(await workerBlob(changed), "changed");
-    expect((await failures(changed)).some((f) => /sha256/.test(f.message ?? ""))).toBe(true);
+  it("fails a file that is not the one the index or the manifest names, and an index that is not valid", async () => {
+    // The build itself wrote it so: `files.json` agrees with the files.
+    const grammar = await site(async ({ dir }) => {
+      const [name] = (await readdir(join(dir, "packages"))) as [string];
+      const file = join(dir, "packages", name, "echo.tmLanguage.json");
+      await writeFile(file, `${await readFile(file, "utf8")}\n`);
+    });
+    const manifest = await site(async ({ dir }) => {
+      const [name] = (await readdir(join(dir, "packages"))) as [string];
+      const file = join(dir, "packages", name, "manifest.json");
+      await writeFile(file, `${await readFile(file, "utf8")}\n`);
+    });
+    for (const [root, file, by] of [
+      [grammar, "echo.tmLanguage.json", "the manifest of echo"],
+      [manifest, "manifest.json", "index.json"],
+    ] as const)
+      expect(await failures(root)).toEqual([
+        {
+          check: expect.stringMatching(new RegExp(`^file packages/echo\\..*/${file}$`)),
+          ok: false,
+          message: expect.stringMatching(new RegExp(`^its sha256 is not .*, which ${by} names`)),
+        },
+      ]);
     const broken = await site();
     await writeFile(join(broken, "paidia", "index.json"), '{"paidia":1}');
     expect((await failures(broken))[0]?.check).toBe("the directory at /paidia/");
@@ -389,6 +397,7 @@ describe("verifySite", () => {
     await writeFile(path, text.replace(/"aliases": \[[^\]]*\]/, '"aliases": ["other"]'));
     expect(await failures(root)).toMatchObject([
       { check: "package echo", message: expect.stringMatching(/\["other"\], its manifest's \[/) },
+      { check: "files", message: "changed since the build: index.json" },
     ]);
   });
 
@@ -1136,11 +1145,13 @@ describe("a host that sends no headers", () => {
     const html = await readFile(path, "utf8");
     await writeFile(path, html.replace("default-src 'none'", "default-src 'none'; connect-src *"));
     expect((await failures(root, none)).map((f) => f.check)).toEqual([
+      "files",
       "frame plain meta policy",
       "frame plain document",
     ]);
     await writeFile(path, html.replace(/<meta http-equiv[^>]*>/, ""));
     expect((await failures(root, none)).map((f) => f.check)).toEqual([
+      "files",
       "frame plain meta policy",
       "frame plain document",
     ]);

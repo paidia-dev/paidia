@@ -61,6 +61,7 @@ import {
   type DocumentContext,
   ErrorCodes,
   formatIssues,
+  hashedFiles,
   type Id,
   type Item,
   type KindData,
@@ -505,17 +506,7 @@ export async function checkPackage(dir: string, options: KitOptions = {}): Promi
     }
   }
   // The grammar, renderer modules, project sources and translations the page fetches itself, by their hashes (D51, D84).
-  const hashed = [
-    { path: manifest.grammar.path, hash: manifest.grammar.hash },
-    ...(manifest.grammar.compiled
-      ? [{ path: manifest.grammar.compiled.path, hash: manifest.grammar.compiled.hash }]
-      : []),
-    ...(manifest.renderers ?? []).map((r) => ({ path: r.module, hash: r.hash })),
-    ...(manifest.project?.files ?? []).map((f) => ({ path: f.source, hash: f.hash })),
-    ...Object.values(manifest.l10n ?? {}).map((l) => ({ path: l.path, hash: l.hash })),
-  ];
-  for (const { path, hash } of hashed) {
-    if (hash === undefined) continue;
+  for (const { path, hash } of hashedFiles(manifest)) {
     const bytes = await readFile(join(dir, path)).catch(() => undefined);
     if (bytes && createHash("sha256").update(bytes).digest("hex") !== hash) {
       filesOk = false;

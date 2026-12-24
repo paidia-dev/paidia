@@ -95,6 +95,7 @@ describe("paidia package", () => {
       expect((await pack(from, out, ...form)).status).toBe(0);
       expect((await pack(from, out, ...form)).status).toBe(0);
       await writeFile(join(out, "NOTES.md"), "");
+      if (form.length > 0) await writeFile(join(out, "cdn", "blobs", "mine.js"), "");
       const before = await readdir(out, { recursive: true });
       if (form.length === 0) {
         expect((await pack(from, out)).status).toBe(0);
@@ -102,7 +103,12 @@ describe("paidia package", () => {
           before.filter((file) => file !== "NOTES.md"),
         );
       } else {
-        await refused(/holds NOTES\.md beside an npm package/, from, out, ...form);
+        await refused(
+          /holds what no build wrote: NOTES\.md, cdn\/blobs\/mine\.js\. Move/,
+          from,
+          out,
+          ...form,
+        );
         expect(await readdir(out, { recursive: true })).toEqual(before);
       }
       expect(await readFile(join(out, ".git", "HEAD"), "utf8")).toBe("kept");

@@ -1,7 +1,9 @@
 /**
  * What a command writes into a directory of its caller's: a copy that the next build can write over
- * (`copy`), and the directory of `paidia package`, replaced only where the command wrote what it
- * holds, and never a repository in it (`replaceOutput`, docs/plan.md D212).
+ * (`copy`), and the directory of `paidia package` and `paidia site`, replaced only where the command
+ * wrote what it holds, and never a repository in it (`replaceOutput`, docs/plan.md D212). The forms of
+ * what `paidia site` and `paidia package --npm` write are in ./built-files.ts, as they need more than the
+ * builder of a language package holds.
  */
 import { chmod, cp, lstat, mkdir, readdir, readFile, realpath, rename, rm } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
@@ -53,7 +55,7 @@ const within = (inner: string, outer: string) =>
   inner === outer || inner.startsWith(outer.endsWith(sep) ? outer : `${outer}${sep}`);
 
 /** What `file` holds as JSON, if it is an object. */
-async function objectIn(file: string): Promise<Record<string, unknown> | undefined> {
+export async function objectIn(file: string): Promise<Record<string, unknown> | undefined> {
   try {
     const value: unknown = JSON.parse(await readFile(file, "utf8"));
     return isPlainObject(value) ? value : undefined;
@@ -75,74 +77,75 @@ const REPOSITORY = ".git";
  */
 export const besidePackage = (name: string) => name === BUILDING || name === REPOSITORY;
 
-/** What `paidia package` writes: a language package, or the npm package of one. */
-export type Form = "package" | "npm";
-
-/** What the npm form has at its top (`writeLanguageNpm`); a language package may have any file. */
-const NPM_FILES: readonly string[] = ["package.json", "README.md", "cdn"];
+/** What a command writes as a directory, and how it knows one that it wrote. */
+export interface Form {
+  /** What it is, for a message: `an npm package of a language`. */
+  name: string;
+  /** Whether the directory `out`, which holds `held`, was written as this form. */
+  wrote(out: string, held: readonly string[]): Promise<boolean>;
+  /**
+   * What of such a directory is not the build's: `foreign` names what is somebody's own, which no build
+   * may remove, as a message does (empty for nothing), and each path of `stay` is a file that is kept
+   * unless the new build writes it. Without this, every file is the build's.
+   */
+  others?(
+    out: string,
+    held: readonly string[],
+  ): Promise<{ foreign: string; stay?: readonly string[] }>;
+}
 
 /**
- * Why `paidia package` may not replace the files `held` of the directory `out`, or nothing if it
- * wrote them itself, in this form. A language package is known by its `manifest.json`, with no
- * `source.json` beside it; the name alone says too little, as a web app has a `manifest.json` too.
- * Every file beside it counts as the package's, which holds whatever its source held. An npm package
- * is known by its `package.json`, which ships `cdn/` alone, and a `cdn/index.json` that is a
- * playgrounds directory's; any other file beside them is somebody's.
+ * A language package: known by its `manifest.json`, with no `source.json` beside it; the name alone
+ * says too little, as a web app has a `manifest.json` too. It holds whatever its source held.
  */
-async function foreign(
-  out: string,
-  held: readonly string[],
-  form: Form,
-): Promise<string | undefined> {
-  if (form === "package") {
-    const manifest = held.includes("source.json")
-      ? undefined
-      : await objectIn(join(out, "manifest.json"));
-    return typeof manifest?.["manifest"] === "number" &&
+export const LANGUAGE_PACKAGE: Form = Object.freeze({
+  name: "language package",
+  async wrote(out: string, held: readonly string[]) {
+    if (held.includes("source.json")) return false;
+    const manifest = await objectIn(join(out, "manifest.json"));
+    return (
+      typeof manifest?.["manifest"] === "number" &&
       typeof manifest["id"] === "string" &&
       Array.isArray(manifest["workers"])
-      ? undefined
-      : "is not empty, and holds no language package to replace";
-  }
-  const files = (await objectIn(join(out, "package.json")))?.["files"];
-  const index = await objectIn(join(out, "cdn", "index.json"));
-  if (
-    !(Array.isArray(files) && files.length === 1 && files[0] === "cdn") ||
-    typeof index?.["paidia"] !== "number" ||
-    !Array.isArray(index["packages"])
-  )
-    return "is not empty, and holds no npm package of a language to replace";
-  const other = held.find((name) => !NPM_FILES.includes(name));
-  return other === undefined
-    ? undefined
-    : `holds ${other} beside an npm package, which this command did not write`;
-}
+    );
+  },
+});
 
 /**
  * Makes `out` hold what `write` puts into the directory it is given, in place of what an earlier
  * build left. `write` works in a directory inside `out`, and what `out` held goes only once `write`
  * is through: a build that fails leaves the package that was there, and one that was stopped while
  * `write` ran leaves nothing the next would refuse. A repository in `out` stays. Throws, with
- * nothing changed, where `out` holds anything that `paidia package` did not write in this form
- * (`foreign`), or is a file, or where `from` is part of `out`, or holds it.
+ * nothing changed, where `out` holds anything that no command wrote as this form (`Form`), or is a
+ * file, or where one of the directories or files `from` is part of `out`, or holds it.
  */
 export async function replaceOutput<T>(
-  from: string,
+  from: readonly string[],
   out: string,
   form: Form,
   write: (dir: string) => Promise<T>,
 ): Promise<T> {
-  const [source, target] = [await realOf(from), await realOf(out)];
-  if (within(source, target) || within(target, source))
-    throw new Error(`${out} and ${from} are one directory, or one is inside the other`);
+  const target = await realOf(out);
+  for (const one of from) {
+    const source = await realOf(one);
+    if (within(source, target) || within(target, source))
+      throw new Error(`${out} and ${one} are one directory, or one is inside the other`);
+  }
   const held: string[] | undefined = await readdir(out).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return undefined;
     if (error.code === "ENOTDIR") throw new Error(`${out} is a file: name a directory`);
     throw error;
   });
   const old = (held ?? []).filter((name) => !besidePackage(name));
-  const reason = old.length > 0 ? await foreign(out, old, form) : undefined;
-  if (reason !== undefined) throw new Error(`${out} ${reason}: name another directory`);
+  if (old.length > 0 && !(await form.wrote(out, old)))
+    throw new Error(
+      `${out} is not empty, and holds no ${form.name} to replace: name another directory`,
+    );
+  const { foreign = "", stay = [] } = (old.length > 0 && (await form.others?.(out, old))) || {};
+  if (foreign !== "")
+    throw new Error(
+      `${out} holds what no build wrote: ${foreign}. Move it away, or name another directory`,
+    );
   const building = join(out, BUILDING);
   await remove(building);
   await mkdir(building, { recursive: true });
@@ -152,6 +155,13 @@ export async function replaceOutput<T>(
   } catch (error) {
     await remove(held ? building : out);
     throw error;
+  }
+  for (const path of stay) {
+    if (await lstat(join(building, path)).catch(() => undefined)) continue;
+    await copy(join(out, path), join(building, path));
+    console.warn(
+      `note: ${join(out, path)} stays as it was: write it again with paidia headers, for the new files`,
+    );
   }
   for (const name of old) await remove(join(out, name));
   for (const name of await readdir(building))

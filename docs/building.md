@@ -29,7 +29,7 @@ In a flake built with flake-parts, import the module and choose languages:
 whatever the engine takes). `package` needs no registry.
 
 `packages.playgrounds` is then a directory to serve under any path, and `checks.playgrounds`
-checks it. It contains `index.json`, the files of every package as `blobs/<sha256>.<ext>`, the
+checks it (`lib.checkPlaygrounds pkgs directory` without flake-parts, the same as `paidia verify <directory>`). It contains `index.json`, the files of every package as `blobs/<sha256>.<ext>`, the
 sandbox frames (`frame/<policy>/`), the element and `headers.json`: the response headers as
 data, which hold no base, so one build serves anywhere. The headers for a host come from the
 `paidia` command, for where the directory is served:
@@ -62,7 +62,14 @@ documents and elements:
 
 ```sh
 paidia site dist/paidia --base /paidia/ <package>…
+paidia verify dist/paidia    # that every file the build wrote is there and unchanged
 ```
+
+`<out>` is new or empty, or an earlier build's, which the new one replaces as a whole once it is complete.
+The build lists what it wrote in `files.json`, each file with its hash. A directory that holds any other file, or one
+that you changed, is refused at any depth, so keep files of your own outside it. The header file that
+`paidia headers` wrote into it (`_headers`, `.htaccess`, `headers/nginx.conf` or `headers/Caddyfile`) stays, unless
+`--base` has the build write that file itself: run `paidia headers` again after each build.
 
 The directory holds every shipped message catalogue. `--precompress` writes the compressed files,
 `--messages <dir>` lays the site's own texts over them ([styling.md](styling.md#your-own-labels)),

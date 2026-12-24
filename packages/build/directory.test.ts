@@ -86,7 +86,8 @@ describe("a playgrounds directory", () => {
       (name) => !data.rules.some(({ pattern }) => patternMatches(pattern, name)),
     );
     // What a deploy and an operator read, no page.
-    const own = /^(?:headers\/.*|(?:headers\.json|fixed-names\.txt|index\.json)(?:\.(?:br|gz))?)$/;
+    const own =
+      /^(?:headers\/.*|(?:headers\.json|fixed-names\.txt|(?:files|index)\.json)(?:\.(?:br|gz))?)$/;
     expect(unruled.filter((name) => !own.test(name))).toEqual([]);
 
     const index = JSON.parse(await readFile(join(dir, "index.json"), "utf8")) as DirectoryIndex;

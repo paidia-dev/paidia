@@ -1,8 +1,8 @@
-import { chmod, cp, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { brotliDecompressSync, gunzipSync } from "node:zlib";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { headersAt, renderFor, rulesFor, validateHeadersData } from "../headers/index.ts";
 import { type Manifest, validateIndex } from "../protocol/index.ts";
@@ -62,20 +62,84 @@ describe("what is built from files nobody may write, as the Nix store's", () => 
     await chmod(dir, directory);
   };
 
-  it("is a site that is built again into the same directory", async () => {
+  it("is a site that a later build replaces, and no directory of somebody else's", async () => {
     const element = await mkdtemp(join(tmpdir(), "element-"));
     await mkdir(join(element, "chunks"));
     await writeFile(join(element, "chunks", "define.js"), "x\n");
     const parts = [await fakeFrames(), element, await echoPackage()] as const;
     const [frames, , echo] = parts;
     const out = await mkdtemp(join(tmpdir(), "site-"));
-    const options = { out, frames, element, packages: [echo], embedPage: join(echo, "server.js") };
+    const options = { frames, element, packages: [echo], embedPage: join(echo, "server.js") };
+    /** Every file of a directory with its content. */
+    const held = async (dir: string) => {
+      const names = (await readdir(dir, { recursive: true, withFileTypes: true }))
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name).slice(dir.length));
+      return Object.fromEntries(
+        await Promise.all(
+          names.sort().map(async (n) => {
+            const bytes = await readFile(dir + n);
+            return [n, createHash("sha256").update(bytes).digest("hex")];
+          }),
+        ),
+      );
+    };
     for (const part of parts) await modes(part, 0o555, 0o444);
     try {
-      await assembleSite(options);
-      const first = await readdir(out, { recursive: true });
-      await assembleSite(options);
-      expect(await readdir(out, { recursive: true })).toEqual(first);
+      // The first build has a package, the framed embed and compressed files that the second lacks.
+      await assembleSite({ ...options, out, precompress: true });
+      const second = await echoPackage((source) => {
+        source.id = "other";
+      });
+      const later = { frames, element, packages: [second] };
+      await assembleSite({ ...later, out });
+      const alone = await mkdtemp(join(tmpdir(), "alone-"));
+      await assembleSite({ ...later, out: alone });
+      expect(await held(out)).toEqual(await held(alone));
+
+      // A build that fails, or a directory with a file no build writes, changes nothing.
+      const before = await held(out);
+      const bad = { ...later, out, packages: [second, second] };
+      await expect(assembleSite(bad)).rejects.toThrow("two packages with the id other");
+      expect(await held(out)).toEqual(before);
+      const own = ["blobs/keep/notes.txt", "element/themes/mine.css", "headers/site.conf"];
+      for (const file of own) {
+        await mkdir(join(out, file, ".."), { recursive: true });
+        await writeFile(join(out, file), "mine");
+      }
+      await expect(assembleSite({ ...later, out })).rejects.toThrow(
+        `holds what no build wrote: ${own.join(", ")}. Move it away, or name another directory`,
+      );
+      expect(await held(out)).toMatchObject({
+        ...before,
+        "/headers/site.conf": expect.any(String),
+      });
+      for (const file of own) await rm(join(out, file));
+      const sheet = join(out, "element", "themes", "nord.css");
+      const [was, mine] = [await readFile(sheet), "/* mine */"];
+      await writeFile(sheet, mine);
+      await expect(assembleSite({ ...later, out })).rejects.toThrow("nord.css (changed)");
+      await writeFile(sheet, was);
+
+      // A header file that `paidia headers` wrote stays, unless the build writes it; a system's file goes.
+      const said = vi.spyOn(console, "warn").mockImplementation(() => {});
+      onTestFinished(() => said.mockRestore());
+      const written = ["_headers", ".htaccess", "headers/nginx.conf"];
+      for (const file of written) await writeFile(join(out, file), mine);
+      await writeFile(join(out, ".DS_Store"), "");
+      await assembleSite({ ...later, out });
+      const kept = written.map((file) => [`/${file}`, expect.any(String)]);
+      expect(await held(out)).toEqual({ ...before, ...Object.fromEntries(kept) });
+      expect(String(said.mock.calls)).toContain(".htaccess stays as it was");
+      await assembleSite({ ...later, out, base: "/p/" });
+      expect(await readFile(join(out, "headers", "nginx.conf"), "utf8")).toContain("/p/frame/");
+      expect(await readFile(join(out, "_headers"), "utf8")).toBe(mine);
+      await expect(assembleSite({ ...later, out: echo })).rejects.toThrow(
+        /is not empty, and holds no playgrounds directory to replace: name another directory/,
+      );
+      await expect(assembleSite({ ...later, out: join(second, "site") })).rejects.toThrow(
+        /one is inside the other/,
+      );
     } finally {
       for (const part of parts) await modes(part, 0o755, 0o644);
     }
@@ -257,16 +321,18 @@ describe("a site's own titles (D205)", () => {
 
     const verified = async () =>
       (await verifySite(dir, { base: "/", host: "none" }))
-        .filter(({ check }) => check.startsWith("titles of"))
-        .map(({ check, ok }) => [check, ok]);
-    expect((await verified()).sort()).toEqual([
-      ["titles of echo de", true],
-      ["titles of echo de-AT", true],
-      ["titles of echo fr", true],
+        .filter(({ check }) => /^(?:titles|files)/.test(check))
+        .map(({ check, message }) => `${check}: ${message}`);
+    expect(await verified()).toEqual([
+      expect.stringMatching(/^files: .* as the build wrote it$/),
+      "titles: 3 translations, each sound",
     ]);
     const { fr } = (await readIndex(dir)).packages[0]?.l10n ?? {};
     await writeFile(join(dir, fr?.path ?? ""), "{}");
-    expect(await verified()).toContainEqual(["titles of echo fr", false]);
+    expect(await verified()).toEqual([
+      `files: changed since the build: ${fr?.path}`,
+      "titles: 2 translations, each sound",
+    ]);
     await expect(echoDirectory({ packages: [dir] })).rejects.toThrow(
       /titles\/echo\/fr\.\w+\.json is not the file the index lists/,
     );

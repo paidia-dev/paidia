@@ -14,7 +14,8 @@ paidia headers dist/paidia --base /paidia/ --host cloudflare >> dist/_headers
 paidia verify dist --base /paidia/ --host cloudflare
 ```
 
-`--base` is the URL path that the directory is served under. The hosts:
+`--base` is the URL path that the directory is served under. Without `--base`, `paidia verify dist/paidia`
+checks the directory's own files alone. The hosts:
 
 | Host | `--host` | Where the headers go |
 |---|---|---|
@@ -344,7 +345,8 @@ minutes; the finding then names what was not read. An answer is read, as it is u
   another kind's policy;
 - a page whose policy lacks a source of [the line above](#the-pages-policy), or does not limit its
   frames;
-- a missing blob, or a path in `index.json` that leaves its directory;
+- a file of the playgrounds directory that is missing or changed since the build, by its list `files.json`;
+- a path in `index.json` that leaves its directory;
 - a rule the host would refuse: too many, too long, a reserved header name, or a pattern the host
   does not take (a second `*` on Cloudflare; on Netlify a `:name` that does not start its segment, or
   one with a `*` in the same segment);

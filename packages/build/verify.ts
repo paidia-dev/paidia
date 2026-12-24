@@ -1,5 +1,6 @@
 /**
- * Checks a site that holds a playgrounds directory, as its host will serve
+ * Checks a playgrounds directory alone (`verifySite(directory)`: the files, with no site around
+ * them), or a site that holds one, as its host will serve
  * it (docs/plan.md D68): `verifySite(siteDir, { base, host, online })`, `paidia
  * verify`, `lib.checkSite`. It reads the site's final header file and applies
  * it as the host does, with no server: by the matcher `paidia serve` uses
@@ -7,9 +8,11 @@
  *
  *   - `index.json`, `headers.json` and every manifest are valid; the index gives
  *     each package its manifest's id and aliases, and no two share one;
- *   - every worker file is in `blobs/` under its hash, and no file in the
- *     site is over 25 MiB (what Cloudflare Workers static assets take);
- *   - each message catalogue `index.json` lists is there under its hash and sound (D81);
+ *   - every file that the build wrote is there and unchanged, by its `files.json`
+ *     (./built-files.ts, D217), and has the hash that the index or a manifest names it with; a file
+ *     that no build wrote, in one of the directory's own, is a warning;
+ *   - no file in the site is over 25 MiB (what Cloudflare Workers static assets take);
+ *   - each message catalogue and each file of titles that `index.json` lists is sound (D81, D205);
  *   - each frame document exists, and is served, at its path with and without
  *     `.html` and on every host but `none`, with the header policy the build gives
  *     its kind: its own document's policy with `sandbox allow-scripts` and the
@@ -59,13 +62,15 @@
  * hold the site's build of each package that only a remote runs, and the pages' policies must let
  * them connect to it (D71).
  *
- * Each check is a function of the loaded site that returns findings, an entry of `CHECKS`.
+ * Each check is a function of the loaded site that returns findings, an entry of `CHECKS`; those of
+ * `DIRECTORY_CHECKS` read the directory's files alone.
  *
- * `paidia verify` (./cli.ts) runs it; so do `lib.checkSite` and the Astro integration.
+ * `paidia verify` (./cli.ts) runs it; so do `lib.checkPlaygrounds`, `lib.checkSite` and the Astro
+ * integration.
  */
 import { createHash } from "node:crypto";
-import { readdir, readFile, stat } from "node:fs/promises";
-import { basename, dirname, join, relative } from "node:path";
+import { readFile, stat } from "node:fs/promises";
+import { basename, dirname, join, posix } from "node:path";
 import type { Finding } from "../protocol/finding.ts";
 import type { FrameHeaders } from "../sandbox/node.ts";
 import { ISOLATION_HEADERS } from "../sandbox/threads/build.ts";
@@ -89,6 +94,7 @@ import {
   blobName,
   type DirectoryIndex,
   formatIssues,
+  hashedFiles,
   l10nFile,
   type Manifest,
   manifestSchema,
@@ -102,7 +108,8 @@ import { connectSrc } from "../sandbox/network/policy.ts";
 import { connectProblem } from "../sandbox/network/verify.ts";
 import { findingsOf, summaryOf } from "../sandbox/node.ts";
 import { MAX_FILE_BYTES } from "./assemble.ts";
-import { count } from "./count.ts";
+import { changesSince, FILES, filesIn } from "./built-files.ts";
+import { count, some } from "./count.ts";
 import { type Reading as FileReading, readAt, readingsOf } from "./header-readings.ts";
 import {
   askRemote,
@@ -118,8 +125,11 @@ import { aliasesDiffer, embedPageDocument, pieces } from "./site.ts";
 
 export interface VerifyOptions
   extends Pick<RenderOptions, "frameAncestors" | "xFrameOptions" | "embedAncestors" | "threads"> {
-  /** The URL path under which the site serves the playgrounds directory. */
-  base: string;
+  /**
+   * The URL path under which the site serves the playgrounds directory. Without it `siteDir` is the
+   * playgrounds directory itself, whose files alone are checked: no other option goes with that.
+   */
+  base?: string;
   /**
    * The directory's path in `siteDir`, when it is not `base` (a site served
    * under a prefix, as `/sub/`, keeps the directory at `paidia/`).
@@ -536,11 +546,6 @@ const policiesOf = ({ headers, metas }: ServedPage): string[] => [
 
 // ---- the checks ---------------------------------------------------------------
 
-async function walk(dir: string): Promise<string[]> {
-  const entries = await readdir(dir, { recursive: true, withFileTypes: true });
-  return entries.filter((e) => e.isFile()).map((e) => relative(dir, join(e.parentPath, e.name)));
-}
-
 /** Manifests valid; the index agrees with them; ids and aliases unique. */
 const packagesCheck: Check = ({ index, manifests }) => {
   const findings: Finding[] = [];
@@ -567,24 +572,92 @@ const packagesCheck: Check = ({ index, manifests }) => {
   return findings;
 };
 
-/** Every worker file in `blobs/` under its hash; no file in the site over the host's size limit. */
-const blobsCheck: Check = async ({ dir, site, index, manifests }) => {
+/** A file that `by` names with its SHA-256, by its path in the directory; `is` says what it is. */
+interface Pin {
+  path: string;
+  hash: string;
+  by: string;
+  is?: string;
+}
+
+/** Every file that the index or a package's manifest names with a hash. */
+function pinsOf({ index, manifests }: Files): Pin[] {
+  const by = "index.json";
+  return [
+    ...index.packages.flatMap(({ path, hash, l10n }) => [
+      ...(hash === undefined ? [] : [{ path: posix.join(path, "manifest.json"), hash, by }]),
+      ...Object.values(l10n ?? {}).map((titles) => ({ ...titles, by })),
+    ]),
+    ...Object.values(index.messages ?? {}).map((catalogue) => ({ ...catalogue, by })),
+    ...manifests.flatMap(({ path, manifest }) => [
+      ...pieces(manifest).map((piece) => ({
+        path: `${index.blobs}${blobName(piece.hash, piece.file)}`,
+        hash: piece.hash,
+        by: `the manifest of ${manifest.id}`,
+        is: `${manifest.id}: ${piece.path}`,
+      })),
+      ...hashedFiles(manifest).map((file) => ({
+        path: posix.join(path, file.path),
+        hash: file.hash,
+        by: `the manifest of ${manifest.id}`,
+      })),
+    ]),
+  ];
+}
+
+/**
+ * The directory's files are those of its build, by `files.json`, and each that the index or a manifest
+ * names has the hash it is named with. A file that no build wrote is looked for in the directories of
+ * the build alone: a site served at `/` has its pages beside them.
+ */
+const filesCheck: Check = async (loaded) => {
+  const since = await changesSince(loaded.dir);
+  if (since === undefined)
+    return [fail("files", `${FILES}, the build's list of them, is missing or cannot be read`)];
+  const { written, missing, changed, added } = since;
+  const pins = pinsOf(loaded);
+  const named = new Map(pins.map((pin) => [pin.path, pin]));
+  const list = (paths: readonly string[]) =>
+    some(
+      paths.map((path) => {
+        const is = named.get(path)?.is;
+        return is === undefined ? path : `${path} (${is})`;
+      }),
+    );
   const findings: Finding[] = [];
-  const seen = new Set<string>();
-  for (const { manifest } of manifests)
-    for (const piece of pieces(manifest)) {
-      const name = blobName(piece.hash, piece.file);
-      if (seen.has(name)) continue;
-      seen.add(name);
-      const file = join(dir, index.blobs, name);
-      const bytes = await readFile(file).catch(() => undefined);
-      if (!bytes) findings.push(fail(`blob ${name}`, `missing (${manifest.id}: ${piece.path})`));
-      else if (createHash("sha256").update(bytes).digest("hex") !== piece.hash)
-        findings.push(
-          fail(`blob ${name}`, `its sha256 is not ${piece.hash} (${manifest.id}: ${piece.path})`),
-        );
-    }
-  for (const file of await walk(site)) {
+  if (missing.length > 0) findings.push(fail("files", `missing: ${list(missing)}`));
+  if (changed.length > 0) findings.push(fail("files", `changed since the build: ${list(changed)}`));
+  const told = new Set([...missing, ...changed]);
+  for (const { path, hash, by } of named.values())
+    if (!told.has(path) && written.get(path) !== hash)
+      findings.push(
+        fail(
+          `file ${path}`,
+          written.has(path)
+            ? `its sha256 is not ${hash}, which ${by} names it with`
+            : `${by} names it, and the build did not write it`,
+        ),
+      );
+  if (findings.length === 0)
+    findings.push(
+      ok("files", `${count(written.size, "file")}, each there and as the build wrote it`),
+    );
+  const own = new Set([...written.keys()].map((path) => /^[^/]+\//.exec(path)?.[0]));
+  const strange = added.filter((path) => own.has(/^[^/]+\//.exec(path)?.[0] ?? ""));
+  if (strange.length > 0)
+    findings.push({
+      check: "files of no build",
+      ok: true,
+      warning: true,
+      message: `${some(strange)}: this build did not write them, and no page asks for them. Remove them`,
+    });
+  return findings;
+};
+
+/** No file in the site is over the host's size limit. */
+const sizesCheck: Check = async ({ site }) => {
+  const findings: Finding[] = [];
+  for (const file of await filesIn(site)) {
     const { size } = await stat(join(site, file));
     if (size > MAX_FILE_BYTES)
       findings.push(
@@ -594,11 +667,7 @@ const blobsCheck: Check = async ({ dir, site, index, manifests }) => {
         ),
       );
   }
-  if (findings.length === 0)
-    findings.push(
-      ok("blobs", `${count(seen.size, "file")}, each under its hash, none over 25 MiB`),
-    );
-  return findings;
+  return findings.length > 0 ? findings : [ok("sizes", "no file is over 25 MiB")];
 };
 
 /**
@@ -1195,7 +1264,7 @@ const renderedFileCheck: Check = async ({ dir, base, host, data, options }) => {
   // Apache obeys one in any directory, over the rules of ours, whether or not ours is in `dir`.
   const others =
     host === "apache"
-      ? (await walk(dir)).filter((path) => path !== name && basename(path) === name)
+      ? (await filesIn(dir)).filter((path) => path !== name && basename(path) === name)
       : [];
   if (others.length > 0)
     return others.map((path) =>
@@ -1380,54 +1449,61 @@ const isolatedPagesCheck: Check = (loaded) => {
   return findings;
 };
 
-/** Each message catalogue the index lists is there, has its hash, and is sound (D81). */
+/** The findings that fail, or one that says how many of `what` are well, where there are any. */
+const failuresOr = (check: string, what: string, findings: readonly Finding[]): Finding[] => {
+  const failed = findings.filter((finding) => !finding.ok);
+  return failed.length > 0 || findings.length === 0
+    ? failed
+    : [ok(check, `${count(findings.length, what)}, each sound`)];
+};
+
+/** The file at `path`, as text; undefined where it is not the one of this hash: `filesCheck` says so. */
+async function namedText(dir: string, { path, hash }: { path: string; hash: string }) {
+  const bytes = await readFile(join(dir, path)).catch(() => undefined);
+  const same = bytes !== undefined && createHash("sha256").update(bytes).digest("hex") === hash;
+  return same ? bytes.toString("utf8") : undefined;
+}
+
+/** Each message catalogue the index lists is sound (D81). */
 const messagesCheck: Check = async ({ dir, index }) => {
   const findings: Finding[] = [];
-  for (const [tag, entry] of Object.entries(index.messages ?? {})) {
+  const catalogues = Object.entries(index.messages ?? {});
+  for (const [tag, entry] of catalogues) {
     const check = `messages ${tag}`;
-    const text = await readFile(join(dir, entry.path), "utf8").catch(() => undefined);
-    if (text === undefined) findings.push(fail(check, `${entry.path} is missing`));
-    else if (createHash("sha256").update(text).digest("hex") !== entry.hash)
-      findings.push(fail(check, `${entry.path}: its sha256 is not ${entry.hash}`));
-    else {
-      const match = /^export default ([\s\S]*?);?\s*$/.exec(text);
-      const problems = checkCatalogue(JSON.parse(match?.[1] ?? "null") as Catalogue);
+    const text = await namedText(dir, entry);
+    if (text === undefined) continue;
+    const match = /^export default ([\s\S]*?);?\s*$/.exec(text);
+    const problems = checkCatalogue(JSON.parse(match?.[1] ?? "null") as Catalogue);
+    findings.push(problems.length > 0 ? fail(check, problems.join("; ")) : ok(check));
+  }
+  return failuresOr("messages", "translation", findings);
+};
+
+/** Each file of titles the index lists (D205) fits its package. */
+const titlesCheck: Check = async ({ dir, index, manifests }) => {
+  const findings: Finding[] = [];
+  for (const { id, path, l10n } of index.packages) {
+    const manifest = manifests.find((m) => m.path === path)?.manifest;
+    if (!l10n || !manifest) continue;
+    for (const [tag, entry] of Object.entries(l10n)) {
+      const check = `titles of ${id} ${tag}`;
+      const text = await namedText(dir, entry);
+      if (text === undefined) continue;
+      const titles = validate(l10nFile, JSON.parse(text));
+      const problems = titles.ok
+        ? strayTitles(manifest, titles.value)
+        : [formatIssues(titles.issues)];
       findings.push(problems.length > 0 ? fail(check, problems.join("; ")) : ok(check));
     }
   }
-  return findings;
+  return failuresOr("titles", "translation", findings);
 };
 
-/** Each file of titles the index lists (D205) is there, has its hash, and fits its package. */
-const titlesCheck: Check = async ({ dir, index }) => {
-  const findings: Finding[] = [];
-  for (const { id, path, l10n } of index.packages) {
-    if (!l10n) continue;
-    const manifest = JSON.parse(
-      await readFile(join(dir, path, "manifest.json"), "utf8").catch(() => "{}"),
-    ) as Partial<Manifest>;
-    for (const [tag, entry] of Object.entries(l10n)) {
-      const check = `titles of ${id} ${tag}`;
-      const text = await readFile(join(dir, entry.path), "utf8").catch(() => undefined);
-      if (text === undefined) findings.push(fail(check, `${entry.path} is missing`));
-      else if (createHash("sha256").update(text).digest("hex") !== entry.hash)
-        findings.push(fail(check, `${entry.path}: its sha256 is not ${entry.hash}`));
-      else {
-        const titles = validate(l10nFile, JSON.parse(text));
-        const problems = titles.ok
-          ? strayTitles({ outputs: [], ...manifest }, titles.value)
-          : [formatIssues(titles.issues)];
-        findings.push(problems.length > 0 ? fail(check, problems.join("; ")) : ok(check));
-      }
-    }
-  }
-  return findings;
-};
-
-/** The checks, in order. */
-export const CHECKS: readonly Check[] = [
+/** The checks that read the playgrounds directory alone, in order. */
+const DIRECTORY_CHECKS: readonly Check[] = [
   packagesCheck,
-  blobsCheck,
+  filesCheck,
+  sizesCheck,
   variantsCheck,
   messagesCheck,
   titlesCheck,
@@ -1435,6 +1511,11 @@ export const CHECKS: readonly Check[] = [
   frameDocumentsCheck,
   frameReleaseCheck,
   sandboxRecordCheck,
+];
+
+/** Every check, of the directory and of the site around it, in the order of the report. */
+export const CHECKS: readonly Check[] = [
+  ...DIRECTORY_CHECKS,
   headersFileCheck,
   frameHeadersCheck,
   renderedFileCheck,
@@ -1487,7 +1568,7 @@ async function* pagesOf({ site, dir, base, prefix, host }: Files) {
   const cleans = host === "cloudflare" || host === "netlify";
   /** Where a host with clean URLs serves a file. */
   const clean = (path: string) => path.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
-  for (const file of await walk(site)) {
+  for (const file of await filesIn(site)) {
     if (!file.endsWith(".html") || (base !== "/" && join(site, file).startsWith(dir))) continue;
     const html = await readFile(join(site, file), "utf8").catch((error) => {
       throw new Error(`${file} cannot be read: ${messageOf(error)}`);
@@ -1714,8 +1795,22 @@ async function servedByServer(files: Files, origin: string): Promise<Reading> {
   return { documents: read.documents.filter(inTime), pages: read.pages.filter(inTime), findings };
 }
 
-/** Loads the directory and runs every check. */
-export async function verifySite(siteDir: string, options: VerifyOptions): Promise<Finding[]> {
+/** A JSON file of the directory; an error that names the file where it is none. */
+async function jsonIn(dir: string, path: string): Promise<{ value: unknown; bytes: Buffer }> {
+  const bytes = await readFile(join(dir, path));
+  try {
+    return { value: JSON.parse(bytes.toString("utf8")), bytes };
+  } catch (error) {
+    throw new Error(`${path} is no JSON: ${messageOf(error)}`);
+  }
+}
+
+/** Loads the directory and runs every check, or without a `base` those of the directory alone. */
+export async function verifySite(siteDir: string, options: VerifyOptions = {}): Promise<Finding[]> {
+  const alone = options.base === undefined;
+  const [stray] = alone ? Object.entries(options).filter(([, value]) => value !== undefined) : [];
+  if (stray !== undefined)
+    throw new TypeError(`verifySite: ${stray[0]} is about a site: it needs base`);
   const host = options.host ?? "cloudflare";
   if (!HOSTS.includes(host)) throw new Error(`unknown host ${host}: ${HOSTS.join(", ")}`);
   const origin = options.online === undefined ? undefined : siteOrigin(options.online);
@@ -1725,23 +1820,32 @@ export async function verifySite(siteDir: string, options: VerifyOptions): Promi
     throw new TypeError(`verifySite: origin is not ${ORIGIN}`);
   if (options.remote !== undefined && remoteAddress(options.remote) === undefined)
     throw new TypeError(`verifySite: remote is not ${REMOTE_ADDRESS}`);
-  const base = normaliseBase(options.base);
+  const base = normaliseBase(options.base ?? "/");
   const directory = options.directory === undefined ? base : normaliseBase(options.directory);
   const dir = join(siteDir, directory);
   const prefix = base.endsWith(directory) ? base.slice(0, base.length - directory.length + 1) : "/";
   try {
-    const index = validateIndex(JSON.parse(await readFile(join(dir, "index.json"), "utf8")));
-    const data = validateHeadersData(JSON.parse(await readFile(join(dir, "headers.json"), "utf8")));
+    const index = validateIndex((await jsonIn(dir, "index.json")).value);
+    const data = validateHeadersData((await jsonIn(dir, "headers.json")).value);
     const manifests: LoadedSite["manifests"] = [];
     const problems: Finding[] = [];
     for (const entry of index.packages) {
-      const text = await readFile(join(dir, entry.path, "manifest.json")).catch(() => "null");
-      const result = validate(manifestSchema, JSON.parse(text.toString()));
-      const build = createHash("sha256").update(text).digest("hex");
+      const read = await jsonIn(dir, posix.join(entry.path, "manifest.json")).catch(messageOf);
+      if (typeof read === "string") {
+        problems.push(fail(`manifest ${entry.id}`, read));
+        continue;
+      }
+      const result = validate(manifestSchema, read.value);
+      const build = createHash("sha256").update(read.bytes).digest("hex");
       if (result.ok) manifests.push({ path: entry.path, manifest: result.value, build });
       else problems.push(fail(`manifest ${entry.id}`, formatIssues(result.issues)));
     }
     const files = { site: siteDir, dir, base, prefix, host, options, index, data, manifests };
+    if (alone) {
+      const loaded: LoadedSite = { ...files, documents: [], pages: [] };
+      const found = await Promise.all(DIRECTORY_CHECKS.map((check) => check(loaded)));
+      return [...problems, ...found.flat()];
+    }
     const { documents, pages, findings } =
       origin === undefined ? await servedByFiles(files) : await servedByServer(files, origin);
     findings.unshift(...problems);
@@ -1752,6 +1856,18 @@ export async function verifySite(siteDir: string, options: VerifyOptions): Promi
       ...(message === undefined ? {} : { message: withoutSecrets(message) }),
     }));
   } catch (error) {
-    return [fail(`the directory at ${base}`, withoutSecrets(messageOf(error)))];
+    if (alone && !(await stat(join(dir, "index.json")).catch(() => undefined)))
+      return [
+        fail(
+          `the directory ${siteDir}`,
+          "holds no index.json: it is no playgrounds directory. For a site that holds one, give its base, the URL path of the directory in it",
+        ),
+      ];
+    return [
+      fail(
+        alone ? `the directory ${siteDir}` : `the directory at ${base}`,
+        withoutSecrets(messageOf(error)),
+      ),
+    ];
   }
 }

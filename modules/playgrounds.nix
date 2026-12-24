@@ -24,9 +24,8 @@
 #       `define.js' to configure the same values, and `index.json' records
 #       them. They go to the build as one JSON object (D134).
 #   lib.checkPlaygrounds pkgs directory
-#       A derivation that fails unless the directory's index is version 2,
-#       lists a manifest for each package and a blob for each file, and no id
-#       or alias names two packages.
+#       A derivation that fails unless the directory is whole and unchanged
+#       (`paidia verify <directory>`).
 #   lib.checkSite pkgs { site, base, host ? "cloudflare" }
 #       A derivation that fails unless a site that holds the directory at
 #       `base' serves it as `host' would (`paidia verify`). `host'
@@ -120,27 +119,8 @@ let
 
   checkPlaygrounds =
     pkgs: directory:
-    pkgs.runCommand "check-playgrounds" { nativeBuildInputs = [ pkgs.jq ]; } ''
-      dir=${directory}
-      for f in index.json headers.json element/define.js; do
-        [ -s "$dir/$f" ] || { echo "missing $f" >&2; exit 1; }
-      done
-      jq -e '.paidia == 2 and .blobs == "blobs/"' "$dir/index.json" >/dev/null \
-        || { echo "index.json is not version 2 with blobs/" >&2; exit 1; }
-      [ "$(jq '.packages | length' "$dir/index.json")" -gt 0 ] || { echo "index.json lists no package" >&2; exit 1; }
-      for f in $(jq -r '.frames[]' "$dir/index.json"); do
-        [ -s "$dir/$f" ] || { echo "no frame document $f" >&2; exit 1; }
-      done
-      for path in $(jq -r '.packages[].path' "$dir/index.json"); do
-        [ -s "$dir/$path/manifest.json" ] || { echo "no manifest at $path" >&2; exit 1; }
-        # Each worker file and part is a blob named by its hash and its file's extension.
-        for piece in $(jq -r '[.workers[].variants[].files[] | (.parts // [.])[] | .hash] | unique[]' "$dir/$path/manifest.json"); do
-          ls "$dir"/blobs/"$piece"* >/dev/null 2>&1 || { echo "no blob $piece ($path)" >&2; exit 1; }
-        done
-      done
-      # Every id and alias names one package.
-      dupes=$(jq -r '[.packages[] | .id, .aliases[]] | group_by(.)[] | select(length > 1) | .[0]' "$dir/index.json")
-      [ -z "$dupes" ] || { echo "names of two packages: $dupes" >&2; exit 1; }
+    pkgs.runCommand "check-playgrounds" { nativeBuildInputs = [ pkgs.nodejs_24 ]; } ''
+      node ${tools}/packages/build/cli.ts verify ${directory}
       touch $out
     '';
 
