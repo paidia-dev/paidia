@@ -7,6 +7,7 @@
 import { diffText, type TextChange } from "../changes.ts";
 import type { CodeLines } from "../model/feature.ts";
 import type { StaticLines } from "../model/types.ts";
+import { tell } from "../tell.ts";
 
 /** A hidden run of lines: `from` is where its first line starts, `to` where its last ends (before the line break). */
 interface Span {
@@ -123,7 +124,7 @@ export function staticCodeLines(
   };
   const stop = shown.onDraw(() => {
     apply();
-    for (const listener of [...listeners]) listener();
+    tell(listeners);
   });
   return {
     elements: () => shown.elements(),

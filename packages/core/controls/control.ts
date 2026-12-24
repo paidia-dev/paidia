@@ -9,6 +9,7 @@
  * its `by`, D115), never one it made up.
  */
 import { freeze, own } from "../../protocol/freeze.ts";
+import { PlaygroundError } from "../../protocol/index.ts";
 import type { Shown } from "../../protocol/parts.ts";
 import {
   array,
@@ -23,6 +24,7 @@ import {
 } from "../../protocol/schema.ts";
 import { isMessageKey, type MessageKey, type RegisteredKey, type Translator } from "../i18n.ts";
 import type { Model, ModelSnapshot, PlaygroundModel } from "../facade.ts";
+import { because, report, tell } from "../tell.ts";
 import { CONTROLS, type ControlRow, type LazyControl } from "./builtin.ts";
 import { shownBy } from "./names.ts";
 
@@ -463,14 +465,7 @@ export function defineControl(control: Control): void {
   awaited.delete(name);
   if (key === undefined) return;
   keys = freeze([...keys, { name, key }]);
-  for (const listener of [...keyListeners]) {
-    try {
-      listener();
-    } catch (error) {
-      // As a DOM listener's: reported, and the control stays defined.
-      globalThis.reportError?.(error);
-    }
-  }
+  tell(keyListeners);
 }
 
 /** The definition by name, or undefined. */
@@ -500,16 +495,6 @@ function saidOf(pg: Model): Said {
     saids.set(pg, said);
   }
   return said;
-}
-
-function tell(listeners: ReadonlySet<() => void>): void {
-  for (const listener of [...listeners]) {
-    try {
-      listener();
-    } catch (error) {
-      globalThis.reportError?.(error);
-    }
-  }
 }
 
 /** The controls already warned about a key their `says` leaves out: one warning each. */
@@ -654,8 +639,10 @@ export function control(pg: Model, name: string, view: () => ViewFacts = () => (
       const s = snapshot();
       try {
         acknowledge(pg, definition, s.output, await definition.press?.(pg, event, s));
-      } catch {
-        // A refused or failed run is the output's status; a press has nothing more to say.
+      } catch (error) {
+        // A refused or failed run is the output's status: the press has nothing more to say of it.
+        if (!(error instanceof PlaygroundError))
+          report(because(`the control "${name}" failed`, error));
       }
     },
     subscribe(listener) {

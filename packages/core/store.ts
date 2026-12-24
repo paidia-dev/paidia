@@ -8,7 +8,8 @@
  *   names the keys that may have changed, and only those are compared.
  * - `subscribe` is one stable function; a listener is called with no argument,
  *   after a change, at most once per microtask (`touch()` notifies without a
- *   commit, for a change the snapshot does not carry).
+ *   commit, for a change the snapshot does not carry). One that throws is reported, and
+ *   the others hear.
  * - `select()` reads one part, identical while that part does not change: each `get()`
  *   picks it anew, so a `pick` that reads something else beside the snapshot (a prop, a
  *   signal) is right too, and a part that is the same object is not compared. Its
@@ -19,6 +20,8 @@
  * No DOM, no framework: `useSyncExternalStore`, a Vue ref, a Svelte store or a
  * Solid signal wrap `subscribe` and `get`.
  */
+
+import { tell } from "./tell.ts";
 
 /** A part of a snapshot, kept identical while it does not change. */
 export interface Selected<T> {
@@ -98,7 +101,7 @@ export function createStore<S extends { readonly version: number }>(
     queueMicrotask(() => {
       queued = false;
       if (disposed) return;
-      for (const listener of [...listeners]) listener();
+      tell(listeners);
     });
   };
 

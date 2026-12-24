@@ -279,12 +279,17 @@ const sameContext = (a: EditorContext, b: EditorContext): boolean =>
   [...a.disabled].every((f) => b.disabled.has(f));
 
 /**
- * What the console says of a part that did not load, or failed to make its extension, before the
- * error. A value CodeMirror does not recognize most often comes from a second copy of
- * `@codemirror/state` (D138): the text names that cause and what to do.
+ * Says on the console which feature's part did not load, or failed to make its extension (the site's own
+ * extensions with no feature's name). A value CodeMirror does not recognize most often comes from a second
+ * copy of `@codemirror/state` (D138): the text names that cause and what to do.
  */
-const PART_FAILED =
-  'An editor part failed; the editor goes on without it. When CodeMirror does not recognize an extension, the page has two copies of @codemirror/state: let the bundler give the site and Paidia one copy (docs/elements.md, "Extending").';
+function partFailed(me: Parts, part: EditorPart | undefined, error: unknown): void {
+  const name = part && me.hosts.editorParts.get(part);
+  console.error(
+    `An editor part${name === undefined ? "" : ` of the feature "${name}"`} failed; the editor goes on without it. When CodeMirror does not recognize an extension, the page has two copies of @codemirror/state: let the bundler give the site and Paidia one copy (docs/elements.md, "Extending").`,
+    error,
+  );
+}
 
 /** A part's CodeMirror module as the part holds it itself, never one on `Object.prototype`. */
 const codemirrorOf = (part: EditorPart) =>
@@ -297,7 +302,7 @@ function loadPart(me: Parts, part: EditorPart): Promise<PartExtension | undefine
     loading = Promise.resolve()
       .then(() => codemirrorOf(part)?.load())
       .catch((error: unknown) => {
-        console.error(PART_FAILED, error);
+        partFailed(me, part, error);
         return undefined;
       });
     me.attach.loaded.set(part, loading);
@@ -343,7 +348,7 @@ export function editorPartsChanged(me: Parts): void {
   const editor = me.attach.editor;
   const context = partContext(me);
   const site = context ? sitePart(me) : undefined;
-  const parts = site ? [site, ...me.hosts.editorParts] : [...me.hosts.editorParts];
+  const parts = site ? [site, ...me.hosts.editorParts.keys()] : [...me.hosts.editorParts.keys()];
   for (const [part, held] of me.attach.held)
     if (!context || !parts.includes(part)) {
       held.slot.remove();
@@ -367,7 +372,7 @@ export function editorPartsChanged(me: Parts): void {
       try {
         mine.slot.set(make(now));
       } catch (error) {
-        console.error(PART_FAILED, error);
+        partFailed(me, part, error);
       }
     });
   }
@@ -406,7 +411,7 @@ function linesNow(me: Parts): { lines: CodeLines; context: LinesContext } | unde
  * soon has it (D182).
  */
 function linesParts(me: Parts): EditorPart[] {
-  const parts = [...me.hosts.editorParts].filter((part) => linesOf(part));
+  const parts = [...me.hosts.editorParts.keys()].filter((part) => linesOf(part));
   const shown = staticShown(me);
   if (!shown)
     return editorRung(me) === "plain" && me.attach.editorPlain && me.attach.editor ? parts : [];
@@ -419,7 +424,7 @@ function linesParts(me: Parts): EditorPart[] {
 
 /** Loads what the features' `lines` parts draw with, if there are some: the module of the lines and each part's own (D182). */
 export async function linesReady(me: Parts): Promise<void> {
-  const parts = [...me.hosts.editorParts].filter((part) => linesOf(part));
+  const parts = [...me.hosts.editorParts.keys()].filter((part) => linesOf(part));
   if (parts.length > 0) await Promise.all([linesModule(me), ...parts.map((p) => loadLines(me, p))]);
 }
 
@@ -430,14 +435,14 @@ function linesModule(me: Parts): Promise<void> {
       me.attach.linesModule = module;
       linesPartsChanged(me);
     },
-    (error: unknown) => console.error(PART_FAILED, error),
+    (error: unknown) => partFailed(me, undefined, error),
   );
   return me.attach.linesLoading;
 }
 
 /** Loads what the features' parts draw with on the rung as it is: a new editor has it in its first frame (D182). */
 function partsReady(me: Parts): Promise<unknown> {
-  const parts = [...me.hosts.editorParts];
+  const parts = [...me.hosts.editorParts.keys()];
   return editorRung(me) === "plain"
     ? linesReady(me)
     : Promise.all(parts.map((part) => loadPart(me, part)));
@@ -495,7 +500,7 @@ function loadLines(me: Parts, part: EditorPart): Promise<LinesMaker | undefined>
     loading = Promise.resolve()
       .then(() => linesOf(part)?.load())
       .catch((error: unknown) => {
-        console.error(PART_FAILED, error);
+        partFailed(me, part, error);
         return undefined;
       });
     me.attach.loadedLines.set(part, loading);
@@ -504,11 +509,11 @@ function loadLines(me: Parts, part: EditorPart): Promise<LinesMaker | undefined>
 }
 
 /** Calls a part's disposer; one that throws is said, and the others still run. */
-function undo(held: LinesHeld): void {
+function undo(me: Parts, part: EditorPart, held: LinesHeld): void {
   try {
     held.dispose?.();
   } catch (error) {
-    console.error(PART_FAILED, error);
+    partFailed(me, part, error);
   }
 }
 
@@ -530,7 +535,7 @@ export function linesPartsChanged(me: Parts): void {
       !sameLines(held.context, now.context)
     ) {
       me.attach.linesHeld.delete(part);
-      undo(held);
+      undo(me, part, held);
     }
   if (!now) return;
   for (const part of parts) {
@@ -543,7 +548,7 @@ export function linesPartsChanged(me: Parts): void {
       try {
         mine.dispose = make(mine.lines, mine.context);
       } catch (error) {
-        console.error(PART_FAILED, error);
+        partFailed(me, part, error);
       }
     });
   }

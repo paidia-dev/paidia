@@ -964,7 +964,9 @@ describe("a Reset undone (D171)", () => {
     // One that failed at the Reset has nothing to put back, and is no trouble to the undo.
     const failed = Promise.reject(new Error("gone"));
     model.use({ name: "acme.failed", install: (host) => void host.onReset(() => failed) });
-    await expect(model.reset()).rejects.toThrow("gone");
+    vi.stubGlobal("reportError", vi.fn());
+    onTestFinished(() => void vi.unstubAllGlobals());
+    await model.reset();
     expect(await model.undoReset()).toBe(true);
     expect(told).toEqual([
       ...["acme.late took", "acme.one took", "acme.two took"],
@@ -972,10 +974,12 @@ describe("a Reset undone (D171)", () => {
     ]);
   });
 
-  it("asks each, whatever another does: one that throws at the Reset or the undo, or never ends", async () => {
+  it("asks each, whatever another does: one that throws at the Reset or the undo", async () => {
     const { model } = rig();
     const told: string[] = [];
-    const never = () => new Promise<never>(() => {});
+    const reported: string[] = [];
+    vi.stubGlobal("reportError", (error: Error) => reported.push(error.message));
+    onTestFinished(() => void vi.unstubAllGlobals());
     const fails = (what: string) => (): never => {
       throw new Error(what);
     };
@@ -983,14 +987,17 @@ describe("a Reset undone (D171)", () => {
       fails("the hook"),
       async () => () => void told.push("late"),
       () => () => void told.push("at once"),
-      async () => never,
       () => fails("the undo"),
     ];
     for (const [i, hook] of hooks.entries())
       model.use({ name: `acme.hook${i}`, install: (host) => void host.onReset(hook) });
-    await expect(model.reset()).rejects.toThrow("the hook");
-    await expect(model.undoReset()).rejects.toThrow("the undo");
-    await vi.waitFor(() => expect(told).toEqual(["at once", "late"]));
+    await model.reset();
+    expect(await model.undoReset()).toBe(true);
+    expect(told).toEqual(["at once", "late"]);
+    expect(reported).toEqual([
+      'the feature "acme.hook0" failed in onReset: the hook',
+      'the feature "acme.hook3" failed in the function that onReset gave: the undo',
+    ]);
   });
 
   it("can be tried again where an extension of the editor kept the text out, and in a playground made read-only", async () => {

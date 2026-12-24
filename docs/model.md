@@ -394,6 +394,14 @@ is the site's, as for any script of the page. A feature loads where its conditio
 `when: { option, manifest, placement }`, each a function of the same frozen facts a built-in
 feature reads (the options as plain data, the playground's attributes, the manifest, where it
 sits), and `createPlayground({ features: ["acme.mark"] })` loads the ones a script names.
+
+A feature that fails does not stop the playground. What one of its functions throws is reported as an uncaught
+error is (`window`'s `error` event, and the console) with the feature's name, and the playground goes on as if the
+function had given nothing. A `hold` that throws holds the start back, and a run does not start without what a
+`document.contribute` or a `run.beforeRun` that throws was to give. An `install` that throws leaves
+nothing behind: `use()` throws its error, and a feature that the page's options asked for is reported once. The same
+holds for a listener and for a control's press.
+
 A control of the site's own is `defineControl()` of
 `@paidia/core/controls`. The Markdown plugins' `allow` and `defaults` say which
 fence options content may use ([fences.md](fences.md)). `paidia site --modules` and `paidia check --modules`

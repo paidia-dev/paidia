@@ -36,6 +36,7 @@ import {
 import { settings } from "../kernel/index.ts";
 import { is, record, string, validate } from "../protocol/schema.ts";
 import { warnUnknownKeys } from "./message-keys.ts";
+import { tell } from "./tell.ts";
 export { resolveLanguage, watchLanguage } from "./page-language.ts";
 
 export type { Catalogue, MessageKey, MessageOverrides, Messages };
@@ -132,11 +133,7 @@ function register(
   const texts = s.layers[layer] as Map<string, Catalogue>;
   const key = localeKey(catalogue.$lang);
   texts.set(key, { ...texts.get(key), ...catalogue });
-  tell(s);
-}
-
-function tell(s: State): void {
-  for (const listener of [...s.listeners]) listener();
+  tell(s.listeners);
 }
 
 /**
@@ -236,7 +233,7 @@ export function registerMessages<
   }
   if (added) {
     s.words.set(namespace, words);
-    tell(s);
+    tell(s.listeners);
   }
   return words.keys as RegisteredMessages<N, keyof M & string>;
 }
@@ -576,5 +573,5 @@ export function clearLocales(): void {
   const s = state();
   for (const layer of s.layers) layer.clear();
   s.words.clear();
-  tell(s);
+  tell(s.listeners);
 }

@@ -126,7 +126,7 @@ describe("the editor's extension point", () => {
       readonly disabled: ReadonlySet<EditorAid>;
       readonly rung: "basic" | "full";
     }>();
-    expectTypeOf<HostsState["editorParts"]>().toEqualTypeOf<Set<EditorPart>>();
+    expectTypeOf<HostsState["editorParts"]>().toEqualTypeOf<Map<EditorPart, string>>();
     expectTypeOf<typeof editorPartsChanged>().toEqualTypeOf<(me: Parts) => void>();
   });
 

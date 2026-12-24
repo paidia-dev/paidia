@@ -110,8 +110,8 @@ describe("the site's features (D124, D137)", () => {
       "acme.named",
     ]);
     expect(said.toSorted()).toEqual([
-      "the feature acme.misnamed did not load:",
-      "the feature acme.throws: when() threw:",
+      `Error: the feature "acme.misnamed" was not installed: load() must give a Feature named "acme.misnamed" (as its default export or as \`feature\`)`,
+      'Error: the feature "acme.throws" failed in when: when',
     ]);
     // A site's feature, loaded by its row, gives its API by name.
     expect(await pg.feature("acme.ok" as never)).toEqual({ name: "acme.ok" });

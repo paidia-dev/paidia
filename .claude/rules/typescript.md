@@ -45,6 +45,8 @@ A change adds no new case.
   (`biome-plugins/import-in-load.grit`). Add no file to its exemptions in `biome.json` (D135).
 - **Types are true at run time:** no cast that makes a partial object look whole, no optional
   member that is always there, no member for one caller.
+- **What the page's own code throws stops nothing** (D229): in `core` and `view` call listeners with `tell()`, and what a
+  feature handed its host through the guard in `core/model/hosts.ts`.
 - **Errors at the call:** a wrong argument to a public function throws a `TypeError` there that
   names the argument.
 - **A public name is its own** (D159): no type named like one of the DOM library's, one type per name

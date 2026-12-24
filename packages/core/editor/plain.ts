@@ -37,6 +37,7 @@ import {
   watchLanguage,
 } from "../i18n.ts";
 import { adoptStyles, keepSlot, sheetOf } from "../styles.ts";
+import { tell } from "../tell.ts";
 import type { HiddenLines } from "./lines.ts";
 import CSS from "./plain.css?raw";
 
@@ -283,7 +284,7 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
       }),
     );
     align();
-    for (const listener of [...lineListeners]) listener();
+    tell(lineListeners);
   };
   /** The field shows the code as it is now, the selection kept (`code`: it in the code). */
   const show = (code = { from: toCode(field.selectionStart), to: toCode(field.selectionEnd) }) => {

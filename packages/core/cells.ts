@@ -11,6 +11,7 @@
 import { dependencyOrder } from "../data/chain.ts";
 import { PlaygroundError } from "../protocol/index.ts";
 import type { Model } from "./facade.ts";
+import { tell } from "./tell.ts";
 
 /** What a cell shows of the cells it builds on. */
 export interface Use {
@@ -70,7 +71,7 @@ export class Cells {
   }
 
   #changed(): void {
-    for (const listener of [...this.#listeners]) listener();
+    tell(this.#listeners);
   }
 }
 

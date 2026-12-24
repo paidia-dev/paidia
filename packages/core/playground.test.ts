@@ -3102,8 +3102,9 @@ describe("a site's features (D124)", () => {
     await settle();
     expect(installed).toEqual(["acme.yes"]);
     expect(errors).toHaveBeenCalledWith(
-      expect.stringContaining("acme.named"),
-      expect.objectContaining({ message: expect.stringMatching(/named "acme.named"/) }),
+      expect.objectContaining({
+        message: expect.stringMatching(/^the feature "acme.named" was not/),
+      }),
     );
     errors.mockRestore();
     // Without the attribute the first is not used either.

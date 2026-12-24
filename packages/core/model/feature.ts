@@ -12,6 +12,10 @@
  * built-in one by its row of the core's table (`../features/table.ts`). A site that bundles
  * `createModel` names the features it wants and its bundle holds those and no other.
  *
+ * Every function a feature hands its host is called through one guard (D229): what it throws is reported
+ * with the feature's name, and the playground goes on as if it had given nothing. Three go by their
+ * meaning, which their comments say: `document.contribute`, `run.beforeRun` and `hold`.
+ *
  * From 1.0.0 this interface is as stable as the rest of the API: a member is not removed or
  * changed in a minor release, and a member is added only in a minor one (semver). Each member
  * has a user: a built-in feature of `../features/`, a site's feature of the consumer sites, or it
@@ -379,7 +383,8 @@ export interface FeatureHost {
     /**
      * Parts of the document before the reader's: each run and each admission sees the composed
      * text, and the most foreign part decides the engine (D109, D115). `get` is asked whenever
-     * the document is composed; `invalidate()` says that what it gives changed. Used by `cells`,
+     * the document is composed; `invalidate()` says that what it gives changed. One that throws is as if
+     * it gave that as its `error`: no run starts without the part. Used by `cells`,
      * `notes` and a site's feature that adds a part (`tests/consumers/vite/src/ext/count.ts`).
      */
     contribute(get: () => DocumentContribution | undefined): Contribution;
@@ -431,8 +436,8 @@ export interface FeatureHost {
   };
   /**
    * A question before a start (a run, an item's action, an output that follows the code, the
-   * language server's start on a remote): `true` holds it back. It can only hold a start back;
-   * admission still decides. The site's counterpart of `CorePort.hold`, which `autorun` and `remote` use
+   * language server's start on a remote): `true` holds it back, and so does an error it throws. It can only
+   * hold a start back; admission still decides. The site's counterpart of `CorePort.hold`, which `autorun` and `remote` use
    * with who asks, as the kernel judged it.
    */
   hold(question: (start: StartQuestion) => boolean): Disposer;
@@ -509,7 +514,7 @@ export interface FeatureHost {
    * page's already.
    */
   onReset(hook: () => ResetUndo | Promise<ResetUndo>): Disposer;
-  /** Runs once when the model is disposed, before its connection closes. Used by `autorun`, `cells`, `follow`, `lsp`, `marks`, `notes`, `session`, `steps` and `storage`. */
+  /** Runs once when the model is disposed, before its connection closes, or after an `install` that throws. Used by `autorun`, `cells`, `follow`, `lsp`, `marks`, `notes`, `session`, `steps` and `storage`. */
   onDispose(run: () => void): void;
 }
 
@@ -519,6 +524,7 @@ export interface Feature<Api = unknown> {
   readonly name: string;
   /** Installed first, in order: a site's features or the core's (`cellsFeature`, …). */
   readonly needs?: readonly Feature[];
+  /** What throws here comes out of `use()`, and all that the host was given before is taken back (D229). */
   install(host: FeatureHost): Api;
 }
 

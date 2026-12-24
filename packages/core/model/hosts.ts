@@ -4,12 +4,16 @@
  * (`./core-port.ts`). Each member of the host registers on a set the model reads: a hook on
  * the set of its kind (`HostsState.hooks`), a part of the document a contribution, a code
  * listener a listener.
+ *
+ * Every function a feature hands its host is called through one guard (`guard`, D229): what it throws is
+ * reported with the feature's name, and the model goes on as if it had given nothing. An `install` that
+ * throws leaves nothing behind.
  */
 
 import type { StatesSource } from "../../data/states.ts";
 import type { AutorunFacts, By, Connection } from "../../kernel/index.ts";
 import { freeze, own } from "../../protocol/freeze.ts";
-import { METHOD, type Method, type WorkerMethod } from "../../protocol/index.ts";
+import { METHOD, type Method, PlaygroundError, type WorkerMethod } from "../../protocol/index.ts";
 import {
   type CanvasRun,
   type CanvasServing,
@@ -40,6 +44,7 @@ import type {
   FeatureApis,
   FeatureHost,
   ChangedOptions,
+  Disposer,
   ResetUndo,
   RunInputs,
   RunRequest,
@@ -53,6 +58,7 @@ import {
   type LoadableFeature,
 } from "../features/table.ts";
 import { checkFeatures } from "../options.ts";
+import { because, report, tell } from "../tell.ts";
 import { invalidate, scheduleLive, sessionName } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import {
@@ -79,6 +85,8 @@ export class HostsState {
   /** The rows whose condition threw or whose load failed: not asked again. */
   readonly failed = new Set<string>();
   readonly features = new Map<string, unknown>();
+  /** The features whose installation is under way, each needed by the one before it. */
+  readonly installing: string[] = [];
   readonly loading = new Map<string, Promise<unknown>>();
   readonly disposers: (() => void)[] = [];
   /** The model ran, was activated or attached: from then on it has each feature its options ask for (`begin`). */
@@ -104,8 +112,8 @@ export class HostsState {
     /** The playground was reset (`onReset`). */
     reset: new Set<() => ResetUndo | Promise<ResetUndo>>(),
   };
-  /** The features' parts of the editor (`host.editor.part`). */
-  readonly editorParts = new Set<EditorPart>();
+  /** The features' parts of the editor (`host.editor.part`), each with its feature's name. */
+  readonly editorParts = new Map<EditorPart, string>();
   /** The states the features declare (`host.state`), by name. */
   readonly states = new Map<string, () => boolean>();
   /** Who hears every event the model dispatches (`model.onEvent`). */
@@ -159,15 +167,96 @@ export function use<Api>(me: Parts, feature: Feature<Api>): Api {
     throw new TypeError(
       `A feature of a third party has a dot in its name, like "acme.grader": "${String(name)}"`,
     );
-  for (const need of needs ?? []) me.model.use(need);
-  const host = hostFor(me, name, builtIn);
-  // A built-in feature's API is frozen: no script of the page patches what another reads (D137).
-  const api = builtIn
-    ? Object.freeze((install as CoreFeature<Api>["install"]).call(feature, host, port(me)))
-    : install.call(feature, host);
-  me.hosts.features.set(name, api);
-  return api;
+  const { installing } = me.hosts;
+  if (installing.includes(name))
+    throw new TypeError(
+      `features that need each other: ${[...installing.slice(installing.indexOf(name)), name].map((n) => `"${n}"`).join(" needs ")}`,
+    );
+  installing.push(name);
+  // What it registers, so that an `install` that throws leaves the model as it was.
+  const registered: Disposer[] = [];
+  try {
+    for (const need of needs ?? []) me.model.use(need);
+    const host = hostFor(me, name, builtIn, registered);
+    // A built-in feature's API is frozen: no script of the page patches what another reads (D137).
+    const api = builtIn
+      ? Object.freeze(
+          (install as CoreFeature<Api>["install"]).call(feature, host, port(me, name, registered)),
+        )
+      : install.call(feature, host);
+    me.hosts.features.set(name, api);
+    return api;
+  } catch (error) {
+    tell(registered.reverse());
+    throw error;
+  } finally {
+    installing.pop();
+  }
 }
+
+/** What the feature `name` threw where nobody waits for it, reported with its name and what it was doing. */
+function failed(name: string, what: string, error: unknown): Error {
+  const failure = because(`the feature "${name}" ${what}`, error);
+  report(failure);
+  return failure;
+}
+
+/**
+ * A function that the feature `name` handed its host as `member`. What it throws is reported, with the
+ * feature's name, and the caller goes on as if it had given nothing.
+ */
+const guard =
+  <A extends readonly unknown[], R>(name: string, member: string, run: (...args: A) => R) =>
+  (...args: A): R | undefined => {
+    try {
+      return run(...args);
+    } catch (error) {
+      failed(name, `failed in ${member}`, error);
+      return undefined;
+    }
+  };
+
+/** `guard` for one whose promise is waited for: a rejection is what it threw too. */
+const guardAsync = <A extends readonly unknown[], R>(
+  name: string,
+  member: string,
+  run: (...args: A) => R | Promise<R>,
+): ((...args: A) => R | undefined | Promise<R | undefined>) => {
+  const begin = guard(name, member, run);
+  return (...args) => {
+    const given = begin(...args);
+    return given instanceof Promise
+      ? given.catch((error: unknown) => {
+          failed(name, `failed in ${member}`, error);
+          return undefined;
+        })
+      : given;
+  };
+};
+
+/**
+ * `guard` for a question, which the model asks again at every change: one that throws is reported once until
+ * it has answered again, and `instead` makes the answer of what was reported.
+ */
+const guardQuestion = <A extends readonly unknown[], R>(
+  name: string,
+  member: string,
+  ask: (...args: A) => R,
+  instead: (failure: Error) => R,
+): ((...args: A) => R) => {
+  let last: { said: string; failure: Error } | undefined;
+  return (...args) => {
+    try {
+      const answer = ask(...args);
+      last = undefined;
+      return answer;
+    } catch (error) {
+      const said = String(error);
+      if (last?.said !== said) last = { said, failure: failed(name, `failed in ${member}`, error) };
+      return instead(last.failure);
+    }
+  };
+};
 
 /**
  * The API of the feature `name`: at once if it is installed; a built-in one is loaded by its
@@ -208,8 +297,8 @@ export function feature<N extends keyof FeatureApis>(me: Parts, name: N): Promis
 /**
  * Loads each feature whose row's condition holds now (`features/table.ts`): asked when the model
  * is made, after `update()` and `edit()`, when the connection is made and when the engine is
- * ready. A row whose condition threw or whose load failed is not asked again; `feature(name)`
- * still tries it. Resolves when those are in.
+ * ready. A row whose condition threw, or whose feature did not load or install, is reported and not asked
+ * again; `feature(name)` still tries it. Resolves when those are in.
  */
 export async function loadWanted(me: Parts): Promise<void> {
   // The options changed (`update()`): the parts' `lines` follow `disable` on a rung with no editor
@@ -234,25 +323,35 @@ export async function loadWanted(me: Parts): Promise<void> {
     );
   };
   const loads: Promise<unknown>[] = [];
-  const { features, loading, failed } = me.hosts;
+  const { features, loading, failed: gone } = me.hosts;
   for (const row of me.hosts.rows.values()) {
-    if (features.has(row.name) || loading.has(row.name) || failed.has(row.name)) continue;
+    if (features.has(row.name) || loading.has(row.name) || gone.has(row.name)) continue;
     let wanted = false;
     try {
       wanted = asked(row.when);
     } catch (error) {
-      failed.add(row.name);
-      console.error(`the feature ${row.name}: when() threw:`, error);
+      gone.add(row.name);
+      failed(row.name, "failed in when", error);
     }
-    if (wanted)
-      loads.push(feature(me, row.name as keyof FeatureApis).catch(() => failed.add(row.name)));
+    if (wanted) loads.push(brought(me, row.name as keyof FeatureApis));
   }
   await Promise.all(loads);
 }
 
+/** Loads and installs a feature that nobody called for by name: one that fails is reported, once. */
+export async function brought(me: Parts, name: keyof FeatureApis): Promise<void> {
+  try {
+    await feature(me, name);
+  } catch (error) {
+    // A playground that went meanwhile takes no feature.
+    if (!me.disposed && !me.hosts.failed.has(name)) failed(name, "was not installed", error);
+    me.hosts.failed.add(name);
+  }
+}
+
 /**
  * Tells the features which options `update()` changed, at once; one that comes for the change, or was
- * on its way, as soon as it is in. Another's error keeps it from none, as with a DOM listener's.
+ * on its way, as soon as it is in.
  */
 export async function optionsChanged(me: Parts, changed: ChangedOptions): Promise<void> {
   const told = new Set<unknown>();
@@ -260,11 +359,7 @@ export async function optionsChanged(me: Parts, changed: ChangedOptions): Promis
     for (const hook of me.disposed ? [] : [...me.hosts.hooks.options]) {
       if (told.has(hook)) continue;
       told.add(hook);
-      try {
-        hook(new Set(changed));
-      } catch (error) {
-        globalThis.reportError?.(error);
-      }
+      hook(new Set(changed));
     }
   };
   const loads = loadWanted(me);
@@ -326,14 +421,7 @@ export function dispatch(me: Parts, event: CustomEvent): boolean {
 /** Hands an event the model made to `onEvent`'s listeners. */
 export function heard(me: Parts, event: Event): void {
   if (!made.delete(event) || !(event instanceof CustomEvent) || !forwarded(event.type)) return;
-  for (const listener of [...me.hosts.listeners]) {
-    try {
-      listener(event);
-    } catch (error) {
-      // As a DOM listener's: reported, and the others still hear the event.
-      globalThis.reportError?.(error);
-    }
-  }
+  tell(me.hosts.listeners, event);
 }
 
 /** A feature's part of the document changed: what follows the document follows it. */
@@ -366,6 +454,7 @@ const runRequest = (row: Method): boolean =>
  */
 function refuses<P, R>(
   me: Parts,
+  name: string,
   row: WorkerMethod<P, R>,
   may: (conn: Connection) => boolean,
 ): () => void {
@@ -379,7 +468,7 @@ function refuses<P, R>(
         throw new Error(`${row.name}: no run of this playground waits for it`);
       });
     } catch (error) {
-      globalThis.reportError?.(error);
+      failed(name, `cannot serve ${row.name}`, error);
     }
   };
   const unhook = hook(me.hosts.hooks.bind, bind);
@@ -409,11 +498,18 @@ function named(row: Method, params: unknown, conn: Connection): unknown {
   return { ...params, textDocument: { ...textDocument, uri: conn.uri } };
 }
 
-function hostFor(me: Parts, featureName: string, own: boolean): FeatureHost {
-  const off =
-    <T>(set: Set<T>, value: T) =>
-    () =>
-      void set.delete(value);
+/** The host of the feature `featureName`; `registered` gets what takes back each thing it registers. */
+function hostFor(
+  me: Parts,
+  featureName: string,
+  own: boolean,
+  registered: Disposer[],
+): FeatureHost {
+  const { hooks } = me.hosts;
+  const keep = (off: Disposer): Disposer => {
+    registered.push(off);
+    return off;
+  };
   return {
     model: me.model,
     options: () => featureOptions(me),
@@ -429,29 +525,47 @@ function hostFor(me: Parts, featureName: string, own: boolean): FeatureHost {
         negotiated: freeze(conn.negotiated),
       });
     },
-    slice: (initial, derive) => featureSlice(me, { name: featureName, own }, initial, derive),
+    slice: (initial, derive) =>
+      featureSlice(
+        me,
+        { name: featureName, own },
+        initial,
+        derive && guardQuestion(featureName, "slice", derive, () => ({})),
+        registered,
+      ),
     document: {
       contribute: (get) => {
+        // Without the part the document is another: a run refuses with what it threw.
+        const parts = guardQuestion(featureName, "document.contribute", get, (failure) => ({
+          error: asError(failure),
+        }));
         // A part placed after the engine may be foreign: the engine is placed again (D105).
-        me.document.contributions.add(get);
+        me.document.contributions.add(parts);
         documentMoved(me);
-        return {
-          invalidate: () => documentMoved(me),
-          remove: () => {
-            if (me.document.contributions.delete(get)) documentMoved(me);
-          },
-        };
+        const remove = keep(() => {
+          if (me.document.contributions.delete(parts)) documentMoved(me);
+        });
+        return { invalidate: () => documentMoved(me), remove };
       },
-      onCode: (listener) => {
-        me.document.codeListeners.add(listener);
-        return off(me.document.codeListeners, listener);
-      },
+      onCode: (listener) =>
+        keep(hook(me.document.codeListeners, guard(featureName, "document.onCode", listener))),
       composed: () => composedDocument(me),
     },
     run: {
-      beforeRun: (before) => hook(me.hosts.hooks.beforeRun, (kind) => before(kind)),
-      inputs: (give) =>
-        hook(me.hosts.hooks.inputs, (output, given, trigger) => give(output, given, trigger)),
+      // A run waits for this one and fails with it, so it is the run that says what it threw. A
+      // `PlaygroundError` is the feature's own word for the run.
+      beforeRun: (before) =>
+        keep(
+          hook(hooks.beforeRun, async (kind) => {
+            try {
+              await before(kind);
+            } catch (error) {
+              if (error instanceof PlaygroundError) throw error;
+              throw because(`the feature "${featureName}" failed in run.beforeRun`, error);
+            }
+          }),
+        ),
+      inputs: (give) => keep(hook(hooks.inputs, guard(featureName, "run.inputs", give))),
       serve: (row, handler) => {
         const its = row as RunRequest<unknown, unknown>;
         if (!runRequest(its))
@@ -464,11 +578,11 @@ function hostFor(me: Parts, featureName: string, own: boolean): FeatureHost {
           its,
           handler as (params: unknown, context: RunServeContext) => unknown,
         );
-        const stop = refuses(me, its, () => true);
-        return () => {
+        const stop = refuses(me, featureName, its, () => true);
+        return keep(() => {
           stop();
           me.hosts.runServed.delete(its);
-        };
+        });
       },
       session: () => sessionName(me),
     },
@@ -476,16 +590,19 @@ function hostFor(me: Parts, featureName: string, own: boolean): FeatureHost {
       invalidate: (ids) => invalidate(me, ids),
     },
     // A site's feature is told the kind of the start alone: the event or the kernel's token is no
-    // feature's to keep or pass on (D123); the core's own get it through `CorePort.hold`.
-    hold: (question) =>
-      hook(me.hosts.hooks.hold, ({ kind, check }) => question(Object.freeze({ kind, check }))),
+    // feature's to keep or pass on (D123); the core's own get it through `CorePort.hold`. One that throws
+    // holds the start back: it may have been about to.
+    hold: (question) => {
+      const ask = guardQuestion(featureName, "hold", question, () => true);
+      return keep(hook(hooks.hold, ({ kind, check }) => ask(Object.freeze({ kind, check }))));
+    },
     editor: {
       part: (part) => {
-        me.hosts.editorParts.add(part);
+        me.hosts.editorParts.set(part, featureName);
         editorPartsChanged(me);
-        return () => {
+        return keep(() => {
           if (me.hosts.editorParts.delete(part)) editorPartsChanged(me);
-        };
+        });
       },
     },
     engine: {
@@ -527,19 +644,19 @@ function hostFor(me: Parts, featureName: string, own: boolean): FeatureHost {
           } catch (error) {
             // One feature's row the model serves already is that feature's fault, not the start's.
             stop = undefined;
-            globalThis.reportError?.(error);
+            failed(featureName, `cannot serve ${row.name}`, error);
           }
         };
-        const unhook = hook(me.hosts.hooks.bind, serve);
+        const unhook = hook(hooks.bind, serve);
         if (me.session.conn) serve(me.session.conn);
-        return () => {
+        return keep(() => {
           unhook();
           stop?.();
           stop = undefined;
           me.hosts.served.delete(row);
-        };
+        });
       },
-      onReady: (ready) => hook(me.hosts.hooks.ready, () => ready()),
+      onReady: (ready) => keep(hook(hooks.ready, guardAsync(featureName, "engine.onReady", ready))),
     },
     emit: (name, detail, init = {}) =>
       emit(me, own, name, detail, ownKey(init, "cancelable") === true),
@@ -552,17 +669,39 @@ function hostFor(me: Parts, featureName: string, own: boolean): FeatureHost {
             : `a site's state is its vendor, two hyphens and a lower-case name, like "acme--graded": "${name}"`,
         );
       if (me.hosts.states.has(name)) throw new TypeError(`the state "${name}" is held already`);
-      me.hosts.states.set(name, holds);
+      const held = guardQuestion(featureName, "state", holds, () => false);
+      me.hosts.states.set(name, held);
       refresh(me, true);
-      return () => {
-        if (me.hosts.states.get(name) !== holds) return;
+      return keep(() => {
+        if (me.hosts.states.get(name) !== held) return;
         me.hosts.states.delete(name);
         refresh(me, true);
-      };
+      });
     },
-    onOptions: (listener) => hook(me.hosts.hooks.options, (changed) => listener(changed)),
-    onReset: (reset) => hook(me.hosts.hooks.reset, () => reset()),
-    onDispose: (run) => void me.hosts.disposers.push(run),
+    onOptions: (listener) => keep(hook(hooks.options, guard(featureName, "onOptions", listener))),
+    onReset: (reset) => {
+      const ask = guardAsync(featureName, "onReset", reset);
+      // What it gives puts back what it took away, and is its function too.
+      const undo = (given: ResetUndo) =>
+        typeof given === "function"
+          ? guardAsync(featureName, "the function that onReset gave", given)
+          : undefined;
+      return keep(
+        hook(hooks.reset, () => {
+          const given = ask();
+          return given instanceof Promise ? given.then(undo) : undo(given);
+        }),
+      );
+    },
+    // The feature's life ends here too if its `install` throws after this.
+    onDispose: (run) => {
+      const end = guard(featureName, "onDispose", run);
+      me.hosts.disposers.push(end);
+      registered.push(() => {
+        me.hosts.disposers.splice(me.hosts.disposers.indexOf(end), 1);
+        end();
+      });
+    },
   };
 }
 
@@ -589,12 +728,13 @@ function emit<K extends keyof PlaygroundEvents>(
 }
 
 /** The core's port (`./core-port.ts`): only a feature of the core's own table gets it. */
-function port(me: Parts): CorePort {
+function port(me: Parts, name: string, registered: Disposer[]): CorePort {
+  const keep = (off: Disposer): Disposer => {
+    registered.push(off);
+    return off;
+  };
   return {
-    source: (source) => {
-      me.document.sources.add(source);
-      return () => void me.document.sources.delete(source);
-    },
+    source: (source) => keep(hook(me.document.sources, source)),
     loadStored: (force, asked) => loadStored(me, force, asked),
     fallback: (text, asked) => fallbackText(me, text, asked),
     replace: (text, by) => replaceForReader(me, text, by),
@@ -602,6 +742,9 @@ function port(me: Parts): CorePort {
       if (me.hosts.remote)
         throw new TypeError("a feature asks for the remote already: one per model");
       me.hosts.remote = state;
+      registered.push(() => {
+        me.hosts.remote = undefined;
+      });
       refresh(me, true);
       return Object.freeze<RemoteLink>({
         now: () => remoteNow(me),
@@ -640,6 +783,9 @@ function port(me: Parts): CorePort {
       if (me.hosts.server)
         throw new TypeError("a feature holds the language server's session already: one per model");
       me.hosts.server = client;
+      registered.push(() => {
+        me.hosts.server = undefined;
+      });
       return Object.freeze({
         wanted: () => {
           const l = me.session.conn;
@@ -659,19 +805,31 @@ function port(me: Parts): CorePort {
     engineId: () => me.session.conn?.engineId,
     prepare: (stage) => preload(me, stage),
     onMove: (leave, arrive) => {
-      const offs = [hook(me.hosts.hooks.leave, leave), hook(me.hosts.hooks.bind, () => arrive())];
-      if (me.session.conn && !me.session.placing) arrive();
-      return () => {
-        for (const off of offs) off();
-      };
+      const come = guard(name, "onMove", arrive);
+      const offs = [
+        hook(me.hosts.hooks.leave, guard(name, "onMove", leave)),
+        hook(me.hosts.hooks.bind, () => come()),
+      ];
+      if (me.session.conn && !me.session.placing) come();
+      return keep(() => tell(offs));
     },
     told: () => me.session.told,
     published: () => me.hosts.published,
-    hold: (question) => hook(me.hosts.hooks.hold, (start) => question(start)),
+    hold: (question) =>
+      keep(
+        hook(
+          me.hosts.hooks.hold,
+          guardQuestion(name, "hold", question, () => true),
+        ),
+      ),
     canvas: (serve) => {
       if (me.hosts.canvas) throw new TypeError("a feature shows what a run draws: one per model");
       me.hosts.canvas = serve;
-      refuses(me, METHOD.canvas, (conn) => conn.canvas !== undefined);
+      const stop = refuses(me, name, METHOD.canvas, (conn) => conn.canvas !== undefined);
+      registered.push(() => {
+        stop();
+        me.hosts.canvas = undefined;
+      });
     },
   };
 }

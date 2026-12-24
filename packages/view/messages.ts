@@ -17,6 +17,7 @@ import {
   type Translator,
   watchLanguage,
 } from "../core/i18n.ts";
+import { tell } from "../core/tell.ts";
 
 export interface ViewMessages {
   /** The translator now; read it at each draw. */
@@ -53,7 +54,7 @@ export function createViewMessages(): ViewMessages {
       asked = { lang, source };
       void ensureLocale(lang, source).catch(() => {});
     }
-    for (const listener of [...listeners]) listener();
+    tell(listeners);
   };
   const offLocales = onLocales(remake);
 

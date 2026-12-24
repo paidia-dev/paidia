@@ -918,6 +918,14 @@ el.addEventListener("playground-items", ({ detail }) => {
 | `applyItems()` kept each `text/x-ansi` item | it joins the ones that only print, on the same stream | none: give an item an `id` to keep it apart |
 | `paidia check` compared the status of an example only where the example has `expected` | it compares every example's | none: an example whose Run answers `error` says so, `"status": "error"`. It has one `status` for all the outputs Run produces, so a program for which they answer differently cannot be an example |
 
+## What a feature or a listener throws (D229)
+
+| Before | Now | `sed` |
+|---|---|---|
+| an error of a feature's function came out of `pg.code = …`, `run()`, `reset()`, `undoReset()` or `dispose()` | it is reported with the feature's name (`window`'s `error` event), and the call goes on. A run still fails with what `run.beforeRun` throws and does not start without what `document.contribute` was to give | none: listen for `error` on the window in place of a `catch` around the call |
+| a second `use()` of a feature whose `install` threw said that something of it was there already | it installs anew, and throws the feature's own error if that fails again | none |
+| the console said `the feature acme.x did not load:`, or nothing if it loaded and its `install` threw | an uncaught error, `the feature "acme.x" was not installed: …` | none |
+
 ## Whose an edit in the editor is (D192)
 
 | Before | Now | `sed` |

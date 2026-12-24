@@ -11,6 +11,7 @@ import { settings } from "../kernel/index.ts";
 import { own } from "../protocol/freeze.ts";
 import { boolean, is, oneOf } from "../protocol/schema.ts";
 import type { Keymap } from "./editor.ts";
+import { tell } from "./tell.ts";
 
 /** What a reader may choose. */
 export interface Preferences {
@@ -66,7 +67,7 @@ export function prefer(change: Preferences): void {
   } catch {
     // A store that is full, or refuses: the choice holds on this page.
   }
-  for (const listener of [...listeners]) listener(change);
+  tell(listeners, change);
 }
 
 /** Calls `listener` with each later choice, until the function it returns is called. */

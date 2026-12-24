@@ -15,7 +15,7 @@ import type { PlaygroundError, PlaygroundErrorCode, Role } from "../../protocol/
 import { createStore, type Store, share } from "../store.ts";
 import { trackText } from "./document.ts";
 import { editorRung, readOnly } from "./editor-attach.ts";
-import type { Slice } from "./feature.ts";
+import type { Disposer, Slice } from "./feature.ts";
 import { dispatch, featureStates } from "./hosts.ts";
 import { snapshotOf, staleOuts } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
@@ -250,14 +250,25 @@ export function startSnapshot(me: Parts, empty: object = {}): void {
 
 /**
  * A feature's slice (`FeatureHost.slice`): a built-in feature's keys sit at the top of the
- * snapshot, a third party's under `ext[feature]`.
+ * snapshot, a third party's under `ext[feature]`. `registered` gets what takes the slice and its keys back.
  */
 export function featureSlice<T extends object>(
   me: Parts,
   feature: { readonly name: string; readonly own: boolean },
   initial: T,
   derive?: () => Partial<T>,
+  registered?: Disposer[],
 ): Slice<T> {
+  const before = me.state.store.get() as unknown as Record<string, unknown>;
+  registered?.push(() => {
+    me.state.features.splice(me.state.features.indexOf(slice), 1);
+    const ext: Record<string, unknown> = { ...me.state.store.get().ext };
+    delete ext[feature.name];
+    const keys = feature.own
+      ? Object.fromEntries(Object.keys(initial).map((key) => [key, before[key]]))
+      : { ext: before["ext"] === undefined && Object.keys(ext).length === 0 ? undefined : ext };
+    me.state.store.commit(keys as Partial<ModelSnapshot>);
+  });
   let stored: T = { ...initial };
   const slice: FeatureSlice = {
     version: 0,

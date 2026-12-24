@@ -33,7 +33,7 @@ import { besideKeys, composedDocument, documentContext, makeWhy, trust } from ".
 import { editorRung, needEditor } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
 import type { Disposer, Slice } from "./feature.ts";
-import { begin, installed, loadWanted } from "./hosts.ts";
+import { begin, brought, installed, loadWanted } from "./hosts.ts";
 import { endRuns, holds, produceDue } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { runOutputs } from "../runs.ts";
@@ -555,8 +555,7 @@ async function loadServer(me: Parts, l: Connection): Promise<void> {
     // The kernel holds an `initialize` that comes while a worker joins: a run's comes first (D178).
     await initialized(me, l);
   }
-  if (!me.hosts.features.has("lsp") && me.hosts.rows.has("lsp"))
-    await me.model.feature("lsp").catch(() => undefined);
+  if (!me.hosts.features.has("lsp") && me.hosts.rows.has("lsp")) await brought(me, "lsp");
 }
 
 /**

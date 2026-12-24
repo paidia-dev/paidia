@@ -46,6 +46,7 @@ import { positionOf } from "./code-range.ts";
 import { type Capabilities, capabilitiesOf, NO_CAPABILITIES } from "./queries/capabilities.ts";
 import * as shape from "./queries/shape.ts";
 import { indented } from "./queries/snippet.ts";
+import { tell } from "./tell.ts";
 
 export type {
   CodeAction,
@@ -459,7 +460,7 @@ export class LspSession {
     if (!this.#opened) return;
     this.#sent = text;
     this.#sentAt = Date.now();
-    for (const listener of [...this.#sentListeners]) listener(this.#version, text);
+    tell(this.#sentListeners, this.#version, text);
   }
 
   get capabilities(): Capabilities {
@@ -560,7 +561,7 @@ export class LspSession {
     this.#version = version;
     this.#sent = after;
     this.#sentAt = Date.now();
-    for (const listener of [...this.#sentListeners]) listener(this.#version, after);
+    tell(this.#sentListeners, this.#version, after);
   }
 
   /**
@@ -589,7 +590,7 @@ export class LspSession {
         : { ...d, range: { start: d.range.start, end } },
     );
     this.#diagnostics = { items: shown, version };
-    for (const listener of [...this.#diagnosticListeners]) listener(this.#diagnostics);
+    tell(this.#diagnosticListeners, this.#diagnostics);
   }
 
   /**

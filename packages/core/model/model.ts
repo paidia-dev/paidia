@@ -53,6 +53,7 @@ import { checkOptions, keep, same } from "../options.ts";
 import { onPreference, preferences } from "../preferences.ts";
 import type { Provenance } from "../storage.ts";
 import type { Selected } from "../store.ts";
+import { tell } from "../tell.ts";
 import {
   applyChanges,
   type BeforeReset,
@@ -502,13 +503,7 @@ export class ModelCore extends EventTarget implements Model {
     const replaced = this.code !== code;
     const before: BeforeReset = (!replaced && earlier) || { code, provenance, undos: [] };
     if (replaced || earlier) document.beforeReset = before;
-    const given = [...this.#m.hosts.hooks.reset].map((reset) => {
-      try {
-        return reset();
-      } catch (error) {
-        return Promise.reject(error);
-      }
-    });
+    const given = [...this.#m.hosts.hooks.reset].map((reset) => reset());
     before.undos.push(...given);
     // The code was the page's already, but not the reader's input.
     if (!replaced && this.code === original && given.some((undo) => typeof undo === "function"))
@@ -533,13 +528,11 @@ export class ModelCore extends EventTarget implements Model {
       }
     }
     if (this.code !== before.code) return false;
-    // The last taken away is the first put back, each by itself: one that throws, or whose feature
-    // still waits for something, holds up no other.
+    // The last taken away is the first put back, each by itself: one whose feature still waits for
+    // something holds up no other.
     const given = before.undos
       .reverse()
-      .map(async (undo) =>
-        typeof undo === "function" ? undo() : (await undo?.catch(() => undefined))?.(),
-      );
+      .map(async (undo) => (typeof undo === "function" ? undo() : (await undo)?.()));
     touched(this.#m);
     await Promise.all(given);
     return true;
@@ -675,6 +668,7 @@ export class ModelCore extends EventTarget implements Model {
     return installed(this.#m);
   }
 
+  /** Whatever an editor or a listener of the page's throws, all of it is done: the engine is let go. */
   dispose(): void {
     if (this.#m.disposed) return;
     this.#m.disposed = true;
@@ -687,22 +681,27 @@ export class ModelCore extends EventTarget implements Model {
     this.#m.document.beforeReset = undefined;
     this.#m.document.offCell?.call(this);
     this.#m.document.offCell = undefined;
-    stopRuns(this.#m, undefined, true);
-    this.#m.attach.stopWaiting?.call(this);
-    this.#m.session.offEngine?.call(this);
-    // The code stays what the reader typed: `onDispose` hooks read it after the editor is gone.
-    if (this.#m.attach.editor) {
-      this.#m.document.code = this.code;
-      editorIs(this.#m, undefined);
-    }
-    this.#m.attach.editor?.destroy();
-    this.#m.attach.editor = undefined;
-    for (const run of this.#m.hosts.disposers.splice(0).reverse()) run();
-    unnameAll(this.#m);
-    // After the editor and the session closed their document through it.
-    this.#m.session.conn?.close();
-    refresh(this.#m, true);
-    this.#m.state.store.dispose();
+    const { attach, document, hosts, session, state } = this.#m;
+    tell([
+      () => stopRuns(this.#m, undefined, true),
+      () => attach.stopWaiting?.call(this),
+      () => session.offEngine?.call(this),
+      // The code stays what the reader typed: `onDispose` hooks read it after the editor is gone.
+      () => {
+        if (attach.editor) document.code = this.code;
+      },
+      () => attach.editor && editorIs(this.#m, undefined),
+      () => attach.editor?.destroy(),
+      () => {
+        attach.editor = undefined;
+      },
+      () => tell(hosts.disposers.splice(0).reverse()),
+      () => unnameAll(this.#m),
+      // After the editor and the session closed their document through it.
+      () => session.conn?.close(),
+      () => refresh(this.#m, true),
+      () => state.store.dispose(),
+    ]);
   }
 
   declare [Symbol.dispose]: () => void;
