@@ -56,6 +56,11 @@ describe("several directories of packages (D88)", () => {
     // `1` is an alias of `one` in the first and of `x` in the second: the first's.
     expect((await packages.find("1"))?.id).toBe("one");
     expect(await packages.find("missing")).toBeUndefined();
+    await expect(packages.language("missing")).rejects.toMatchObject({
+      code: "package-not-found",
+      message:
+        'no playground package for "missing": there are one, dup, two (http://x.test/a/index.json)',
+    });
   });
 });
 

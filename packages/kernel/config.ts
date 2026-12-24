@@ -841,6 +841,24 @@ function checkFrozen(next: State, before: State): void {
     );
 }
 
+/** The directories that the console was told of. */
+const told = new Set<string>();
+
+/**
+ * A directory on another loopback host needs no pin while the page is on one itself. Said once, in the
+ * words a page on another host fails with: it works here, and would not start there.
+ */
+function passesHere(url: URL, page: URL, refusal: string): boolean {
+  if (!LOOPBACK.test(url.hostname) || !LOOPBACK.test(page.hostname)) return false;
+  if (!told.has(refusal)) {
+    told.add(refusal);
+    console.warn(
+      `paidia: this works only because the page and the directory are on this machine; on any other host the page fails with "integrity-required": ${refusal}`,
+    );
+  }
+  return true;
+}
+
 /**
  * A package source on another origin than the page needs an `integrity` pin (D109 row 19, D115):
  * a swapped package shows false output, reads its engine's other documents and, with `network`,
@@ -865,11 +883,8 @@ function checkIntegrity({ sources, base, integrity }: State): void {
       continue;
     }
     if (url.origin === page.origin) continue;
-    if (LOOPBACK.test(url.hostname) && LOOPBACK.test(page.hostname)) continue;
-    throw new PlaygroundError(
-      "integrity-required",
-      `the package source ${source.base} is on another origin and has no integrity pin: its index.json is not checked against a hash. Give the source an integrity (\`paidia site\` prints it)`,
-    );
+    const refusal = `the package source ${source.base} is on another origin and has no integrity pin: its index.json is not checked against a hash. Give the source an integrity (\`paidia site\` prints it)`;
+    if (!passesHere(url, page, refusal)) throw new PlaygroundError("integrity-required", refusal);
   }
 }
 
@@ -886,9 +901,9 @@ export function unpinnedDefault(): string | undefined {
   if (base !== undefined || integrity !== undefined || frameDocument === undefined || !here) return;
   const page = new URL(here);
   const url = new URL(defaultBase(), here);
-  if (url.origin === page.origin || (LOOPBACK.test(url.hostname) && LOOPBACK.test(page.hostname)))
-    return;
-  return `the elements' own directory ${directoryOf(url)} is on another origin and has no integrity pin, so the page reads no packages from it: name the languages' directories with data-sources or configure({ sources }), each with its integrity, or pin this one with configure({ integrity })`;
+  if (url.origin === page.origin) return;
+  const refusal = `the elements' own directory ${directoryOf(url)} is on another origin and has no integrity pin, so the page reads no packages from it: name the languages' directories with data-sources or configure({ sources }), each with its integrity, or pin this one with configure({ integrity })`;
+  return passesHere(url, page, refusal) ? undefined : refusal;
 }
 
 /** The directory `base` names, as the URL its `index.json` is resolved against. */

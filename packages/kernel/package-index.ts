@@ -399,7 +399,7 @@ export class IndexReader implements PackageIndex {
 
   async #language(name: string, read: Read): Promise<PackageEntry> {
     const id = await this.resolve(name);
-    if (id === undefined) throw this.#notFound(name);
+    if (id === undefined) throw await this.#notFound(name);
     const owner = (await this.#owner(name)) ?? this;
     if (owner !== this) return owner.language(name);
     let entry = read.entries.get(id);
@@ -411,10 +411,14 @@ export class IndexReader implements PackageIndex {
     return entry;
   }
 
-  #notFound(name: string): PlaygroundError {
-    return new PlaygroundError("package-not-found", `no playground package for "${name}"`, {
-      url: new URL("index.json", this.base).href,
-    });
+  async #notFound(name: string): Promise<PlaygroundError> {
+    const { href } = new URL("index.json", this.base);
+    const all = (await this.index()).map((entry) => entry.id).join(", ");
+    return new PlaygroundError(
+      "package-not-found",
+      `no playground package for "${name}": there are ${all || "none"} (${href})`,
+      { url: href },
+    );
   }
 
   /**
@@ -440,7 +444,7 @@ export class IndexReader implements PackageIndex {
     const index = await this.layout();
     const found = index.packages.find((p) => p.id === id);
     // A new pin or another list of sources since the name was found.
-    if (found === undefined) throw this.#notFound(id);
+    if (found === undefined) throw await this.#notFound(id);
     const base = new URL(found.path.endsWith("/") ? found.path : `${found.path}/`, this.base);
     const manifestUrl = new URL("manifest.json", base);
     const loaded = await this.#manifest(manifestUrl, found.hash, pin !== undefined);

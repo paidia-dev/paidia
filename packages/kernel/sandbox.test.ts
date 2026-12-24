@@ -90,3 +90,26 @@ it("a frame gets the lazy files of the worker it names alone, one at a time, als
   }
   expect(answers().map((m) => m.type)).toEqual(["no-file", "file", "file"]);
 });
+
+it("a page's policy that refuses the frame ends the start at once, and says what to add to it", async () => {
+  const page = new EventTarget();
+  vi.stubGlobal("addEventListener", page.addEventListener.bind(page));
+  vi.stubGlobal("removeEventListener", page.removeEventListener.bind(page));
+  vi.stubGlobal("location", { origin: "https://site.test", href: "https://site.test/a/" });
+  vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {} });
+  const element = { setAttribute() {}, addEventListener() {}, remove() {} };
+  vi.stubGlobal("document", { createElement: () => element });
+  const said = vi.spyOn(console, "error").mockImplementation(() => {});
+  const url = "https://site.test/paidia/frame/wasm/a.html";
+  const violation = Object.assign(new Event("securitypolicyviolation"), {
+    ...{ effectiveDirective: "frame-src", disposition: "enforce", blockedURI: url },
+  });
+  const parent = { append: () => page.dispatchEvent(violation) } as unknown as HTMLElement;
+  const message = `the sandbox frame ${url} did not open: this page's Content-Security-Policy refuses it: add 'self' to its frame-src`;
+  await expect(openFrame(url, { policy: "wasm", parent })).rejects.toMatchObject({
+    code: "frame-blocked",
+    message,
+  });
+  expect(said.mock.calls).toEqual([[message]]);
+  said.mockRestore();
+});

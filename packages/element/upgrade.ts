@@ -17,7 +17,8 @@
  * - never `src`, `integrity`, `remote`, `base`, `scope`, `storage`,
  *   `storage-key`, `share`, `load`, or any other attribute: the element's
  *   attributes are made here, from this list, and nothing is copied across;
- * - only a language the page's playgrounds know (the index of the base).
+ * - only a language the page's playgrounds know (the index of the base). The console names each
+ *   other one once: a misspelt name and a language with no package look the same on the page.
  */
 import {
   ATTRIBUTES,
@@ -278,6 +279,27 @@ export async function upgrade(
   return first;
 }
 
+/** The languages the console was told of: a page that is watched is looked at again and again. */
+const told = new Set<string>();
+
+/** Whether the directory at `base` has a package for `language`; said once in the console where it has none. */
+async function listed(language: string, base: string | URL): Promise<boolean> {
+  const packages = packageIndex(base);
+  const say = (why: string) => {
+    if (told.has(language)) return;
+    told.add(language);
+    console.info(`paidia: upgrade() leaves the "${language}" blocks as they are: ${why}`);
+  };
+  try {
+    if ((await packages.find(language)) !== undefined) return true;
+    const all = (await packages.index()).map((entry) => entry.id).join(", ");
+    say(`there are packages for ${all || "none"} (${packages.base.href}index.json)`);
+  } catch (error) {
+    say(error instanceof Error ? error.message : String(error));
+  }
+  return false;
+}
+
 /** One look at the root: wraps what is new. */
 async function pass(selector: string, options: UpgradeOptions): Promise<HTMLElement[]> {
   const root = options.root ?? document;
@@ -294,14 +316,7 @@ async function pass(selector: string, options: UpgradeOptions): Promise<HTMLElem
   }
   const checks = new Map<string, Promise<boolean>>();
   const known =
-    options.known ??
-    (async (language: string) => {
-      try {
-        return (await packageIndex(options.base ?? defaultBase()).find(language)) !== undefined;
-      } catch {
-        return false;
-      }
-    });
+    options.known ?? ((language: string) => listed(language, options.base ?? defaultBase()));
   const made: HTMLElement[] = [];
   for (const { pre, code, language } of blocks) {
     if (!checks.has(language)) checks.set(language, Promise.resolve(known(language)));

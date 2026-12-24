@@ -178,3 +178,47 @@ describe("allowedAttributes", () => {
     }
   });
 });
+
+describe("upgrade()", () => {
+  test("says once for each language that has no package, and what there is", async () => {
+    vi.resetModules();
+    class Pre {
+      parentElement = null;
+      readonly name: string;
+      constructor(name: string) {
+        this.name = name;
+      }
+      querySelector = () => ({ getAttribute: () => `language-${this.name}` });
+      getAttribute = () => null;
+    }
+    vi.stubGlobal("HTMLPreElement", Pre);
+    const packages = ["agda", "koka"].map((id) => ({
+      ...{ id, name: id, aliases: [], path: id, license: "MIT", outputs: [], variants: [] },
+    }));
+    const document = (kind: string) => `frame/${kind}/a.html`;
+    const frames = Object.fromEntries(
+      ["wasm", "eval", "plain", "render"].map((kind) => [kind, document(kind)]),
+    );
+    vi.stubGlobal("fetch", async () =>
+      Response.json({ paidia: 2, blobs: "blobs/", packages, frames }),
+    );
+    const said = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      const { upgrade } = await import("./upgrade.ts");
+      const root = { querySelectorAll: () => ["pyton", "bash", "pyton"].map((n) => new Pre(n)) };
+      const options = { root: root as unknown as ParentNode, base: "https://x.test/pg/" };
+      expect(await upgrade("pre", options)).toEqual([]);
+      await upgrade("pre", options);
+      expect(said.mock.calls.flat()).toEqual(
+        ["pyton", "bash"].map(
+          (name) =>
+            `paidia: upgrade() leaves the "${name}" blocks as they are: there are packages for agda, koka (https://x.test/pg/index.json)`,
+        ),
+      );
+    } finally {
+      said.mockRestore();
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
+  });
+});

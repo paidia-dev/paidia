@@ -423,7 +423,8 @@ describe("a package source on another origin (D105)", () => {
     );
   });
 
-  it("exempts a loopback source only when the page is on a loopback host", () => {
+  it("exempts a loopback source only when the page is on a loopback host, and says so once", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     for (const [origin, source, exempt] of [
       ["https://site.example", "http://localhost:9000/", false],
       ["http://localhost:4321", "http://localhost:9000/", true],
@@ -436,6 +437,13 @@ describe("a package source on another origin (D105)", () => {
       else expect(set).toThrow(expect.objectContaining({ code: "integrity-required" }));
       configure({ sources: [], base: "/paidia/" });
     }
+    // In the words of the refusal that the same page meets on another host.
+    const words = ["localhost", "127.0.0.1"].map(
+      (host) => `the package source http://${host}:9000/ is on another origin and has no integrity`,
+    );
+    expect(warn.mock.calls.flat()).toEqual(words.map((w) => expect.stringContaining(w)));
+    configure({ sources: ["http://127.0.0.1:9000/"] });
+    expect(warn).toHaveBeenCalledTimes(2);
   });
 });
 

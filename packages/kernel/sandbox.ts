@@ -15,14 +15,15 @@ import { own } from "../protocol/freeze.ts";
 import { is } from "../protocol/schema.ts";
 import { type Channel, Listeners } from "./channel.ts";
 import { diagnoseSandbox } from "./diagnosis.ts";
+import { type PolicyWatch, watchPolicy } from "./policy.ts";
 import { sink } from "./sink.ts";
 
 export interface Launched {
   channel: Channel;
   /** Resolves when the worker's entry ran; rejects if it could not start (the variant is unavailable). */
   ready: Promise<void>;
-  /** Called when the worker fails after it started. */
-  onFailed(handler: (message: string) => void): void;
+  /** Called when the worker fails after it started; `error` is a remote's, with what its close said. */
+  onFailed(handler: (message: string, error?: PlaygroundError) => void): void;
   /** What the worker tried to reach outside its files. */
   refused: readonly string[];
   /**
@@ -184,8 +185,10 @@ async function openFrameOnce(
 
   const port = await new Promise<MessagePort>((resolve, reject) => {
     let grace: ReturnType<typeof setTimeout> | undefined;
+    let policyWatch: PolicyWatch | undefined;
     let answered = false;
     const end = (error: Error) => {
+      policyWatch?.end();
       window.removeEventListener("message", onMessage);
       clearTimeout(timer);
       clearTimeout(grace);
@@ -219,6 +222,7 @@ async function openFrameOnce(
         end(failure);
         return;
       }
+      policyWatch?.end();
       window.removeEventListener("message", onMessage);
       clearTimeout(timer);
       clearTimeout(grace);
@@ -228,6 +232,17 @@ async function openFrameOnce(
       resolve(channel.port1);
     };
     window.addEventListener("message", onMessage);
+    // The page's own policy says at once that it refuses the address, and which directive did.
+    if (served)
+      policyWatch = watchPolicy("frame-src", new URL(url, globalThis.location?.href), (advice) => {
+        const failure = new PlaygroundError(
+          "frame-blocked",
+          `the sandbox frame ${url} did not open: ${advice}`,
+          { url },
+        );
+        console.error(failure.message);
+        end(failure);
+      });
     parent.append(iframe);
   });
 
