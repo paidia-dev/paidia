@@ -89,4 +89,61 @@ describe("the store", () => {
     expect(part.get()[0]).toBe(first[0]);
     expect(n).toBe(1);
   });
+
+  it("picks anew at each read: a `pick` may read more than the snapshot", () => {
+    const store = make();
+    let shown: "a" | "copy" = "a";
+    const part = store.select((s) => (shown === "a" ? s.a : s.a.map((x) => ({ ...x }))));
+    expect(part.get()).toBe(store.get().a);
+    shown = "copy";
+    // Equal to what it gave before, so the same object: a list made anew is no change.
+    expect(part.get()).toBe(store.get().a);
+    let n = 1;
+    const other = store.select((s) => s.a[n]);
+    expect(other.get()).toEqual({ n: 2 });
+    n = 0;
+    expect(other.get()).toEqual({ n: 1 });
+  });
+
+  it("tells each listener of a part that is not the one read last, whatever `pick` read before", async () => {
+    const store = createStore<{ version: number; a: boolean; b: boolean }>({ a: true, b: false });
+    let which: "a" | "b" = "a";
+    const part = store.select((s) => s[which]);
+    const told: string[] = [];
+    part.subscribe(() => told.push("one"));
+    const off = part.subscribe(() => told.push("two"));
+    which = "b";
+    expect(part.get()).toBe(false);
+    // The part becomes what it was for the other choice: news to who read `false`.
+    store.commit({ b: true });
+    await tick();
+    expect(told).toEqual(["one", "two"]);
+    expect(part.get()).toBe(true);
+    off();
+    // Read before the listeners are told: they hear of it all the same.
+    store.commit({ b: false });
+    expect(part.get()).toBe(false);
+    await tick();
+    expect(told).toEqual(["one", "two", "one"]);
+  });
+});
+
+describe("select", () => {
+  it("tells a function that is subscribed twice twice, and one end leaves the other", async () => {
+    const store = make();
+    const part = store.select((s) => s.b);
+    let told = 0;
+    const listener = () => {
+      told++;
+    };
+    const first = part.subscribe(listener);
+    part.subscribe(listener);
+    store.commit({ b: "y" });
+    await tick();
+    expect(told).toBe(2);
+    first();
+    store.commit({ b: "z" });
+    await tick();
+    expect(told).toBe(3);
+  });
 });

@@ -9,8 +9,12 @@
  * - `subscribe` is one stable function; a listener is called with no argument,
  *   after a change, at most once per microtask (`touch()` notifies without a
  *   commit, for a change the snapshot does not carry).
- * - `select()` reads one part, identical while that part does not change: it is
- *   picked again after a change, and a part that is the same object is not compared.
+ * - `select()` reads one part, identical while that part does not change: each `get()`
+ *   picks it anew, so a `pick` that reads something else beside the snapshot (a prop, a
+ *   signal) is right too, and a part that is the same object is not compared. Its
+ *   listeners are told of a part that is not the one they were told of last, or not the
+ *   one that `get()` gave last. They hear of changes after their subscription: who read the
+ *   part before it reads it again after.
  *
  * No DOM, no framework: `useSyncExternalStore`, a Vue ref, a Svelte store or a
  * Solid signal wrap `subscribe` and `get`.
@@ -18,7 +22,12 @@
 
 /** A part of a snapshot, kept identical while it does not change. */
 export interface Selected<T> {
+  /** The part now: what `pick` gives of the snapshot, or the object given before where the two are equal. */
   get(): T;
+  /**
+   * Tells a listener after a change of the snapshot that comes later than this call, if the part
+   * is not the one it was told of last, or not the one that `get()` gave last.
+   */
   subscribe(listener: () => void): () => void;
 }
 
@@ -117,28 +126,40 @@ export function createStore<S extends { readonly version: number }>(
     touch: schedule,
     subscribe,
     select<T>(pick: (snapshot: S) => T): Selected<T> {
-      let from = current;
-      let picked = pick(from);
+      let picked = pick(current);
       let value = picked;
       const get = (): T => {
-        if (from === current) return value;
-        from = current;
-        const next = pick(from);
+        const next = pick(current);
         // The same part of the snapshot: nothing to compare.
         if (!Object.is(next, picked)) value = share(value, next, true);
         picked = next;
         return value;
       };
+      // One listener of the store for all of the part's, so that each hears of the same change.
+      const told = new Set<() => void>();
+      let off: (() => void) | undefined;
+      let seen = value;
       return {
         get,
         subscribe(listener) {
-          let seen = get();
-          return subscribe(() => {
+          // A function given twice is two listeners, each with its own end.
+          const tell = () => listener();
+          told.add(tell);
+          if (!off) seen = get();
+          off ??= subscribe(() => {
+            const read = value;
             const now = get();
-            if (Object.is(now, seen)) return;
+            // What somebody read since the last telling may be the old part or this one already.
+            if (Object.is(now, read) && Object.is(now, seen)) return;
             seen = now;
-            listener();
+            for (const tell of [...told]) tell();
           });
+          return () => {
+            told.delete(tell);
+            if (told.size > 0) return;
+            off?.();
+            off = undefined;
+          };
         },
       };
     },
