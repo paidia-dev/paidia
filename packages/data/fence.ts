@@ -15,10 +15,10 @@
  * it is told `regex: true`, which no Markdown pipeline does (the fence's
  * author may be a stranger; a regular expression cannot be time-limited).
  *
- * Which attributes a fence may set at all is the attribute table's `content` column
- * (`data/attributes.ts`, D139); the checks of their values are here.
+ * Which attributes a fence may set at all, and to what, are the attribute table's columns
+ * (`data/attributes.ts`, D139); `contentValue` reads a value by them, for every notation of content.
  */
-import { ATTRIBUTES, type AttributeTable, contentNames } from "./attributes.ts";
+import { contentNames, contentRow, wordsOf } from "./attributes.ts";
 
 /** What a marker looks like: `mark` is the default. */
 export const MARK_TYPES = ["mark", "ins", "del"] as const;
@@ -484,7 +484,7 @@ export type AllowableFenceAttribute =
 /** The rows a fence sets at `level`, written `name=value`: not a flag, not `markers`. */
 const fenceNames = (level: "default" | "allow"): readonly string[] =>
   contentNames((c) => c.fence === level).filter(
-    (name) => name !== "markers" && (ATTRIBUTES as AttributeTable)[name]?.type !== "boolean",
+    (name) => name !== "markers" && contentRow(name)?.type !== "boolean",
   );
 
 /**
@@ -498,82 +498,30 @@ export const ALLOWABLE_FENCE_ATTRIBUTES = /* @__PURE__ */ contentNames(
   (c) => c.fence === "allow",
 ) as readonly AllowableFenceAttribute[];
 
-/** The words a row of the table takes (`values`). */
-const valuesOf = (name: string): readonly string[] =>
-  (ATTRIBUTES as AttributeTable)[name]?.values ?? [];
-
-const NAME = /^[A-Za-z][\w-]{0,63}$/;
-/** A session's name as the `session` option takes it (D98): the colon is the model's. */
-const SESSION = /^[A-Za-z0-9][\w.-]{0,63}$/;
+/** The marks of a text as a fence writes them: the lines and words it names, and no regular expression. */
+const plainMarks = (text: string): string => printMarkers(parseFence(text).markers);
 
 /**
- * The names of a `toolbar` that content gives, or undefined when it is refused: the built-in ones and
- * a site's own controls (`acme.submit`), at most 16. An unknown name draws nothing.
+ * What content may set the attribute `name` to, or undefined where it is refused: the one check of
+ * every notation (a fence, a block's `data-pg-*`, `upgrade()`, the static renderer), read from the
+ * attribute's row. A flag is on unless its value is `false`. A list is taken whole or refused, but for
+ * a flag with words (`inputs`), which keeps those it knows. Text loses its control characters. A row
+ * that says nothing of what it takes takes nothing, so a row that gains `content` alone opens nothing.
  */
-export function cleanToolbar(value: string): string | undefined {
-  const names = value.trim().split(/\s+/);
-  return names.length <= 16 && names.every((n) => /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/.test(n))
-    ? names.join(" ")
-    : undefined;
-}
-
-/**
- * The value an allowlisted attribute may take from Markdown, or undefined
- * when it is refused: `id` and `depends-on` are names (`depends-on` a list
- * of them), `tabs` a list of names, `editor`, `keymap` and `start` one of their row's `values`,
- * `inputs` empty or a list of its row's `values`, `disable` a list of its row's `values`,
- * `session` a session's name, the rest text without control characters. Never `remote`, `base`, `scope`,
- * `storage`, `storage-key`, `share`, `load`, or anything not in the list.
- */
-export function cleanFenceAttribute(name: string, raw: string): string | undefined {
+export function contentValue(name: string, raw: string): string | undefined {
+  const row = contentRow(name);
+  if (!row?.content) return undefined;
+  const { type, values, flag, takes, most = Number.POSITIVE_INFINITY } = row;
+  if (type === "boolean") return raw === "false" ? undefined : "";
   const value = raw.slice(0, FENCE_LIMITS.value);
-  switch (name) {
-    case "id":
-      return NAME.test(value) ? value : undefined;
-    case "depends-on": {
-      const ids = value.trim().split(/\s+/);
-      return ids.every((id) => NAME.test(id)) ? ids.join(" ") : undefined;
-    }
-    case "tabs": {
-      const ids = value.trim().split(/\s+/);
-      return ids.every((id) => /^[\w-]{1,64}$/.test(id)) ? ids.join(" ") : undefined;
-    }
-    case "editor":
-    case "keymap":
-    case "start":
-      return valuesOf(name).includes(value) ? value : undefined;
-    case "inputs": {
-      // Empty: every field the output declares; else a list of the kinds, those it knows.
-      if (value.trim() === "") return "";
-      const kinds = value.split(/[\s,]+/).filter((k) => valuesOf(name).includes(k));
-      return kinds.length > 0 ? [...new Set(kinds)].join(" ") : undefined;
-    }
-    case "toolbar":
-      return cleanToolbar(value);
-    case "live": {
-      const ids = value.trim().split(/\s+/);
-      return value.trim() !== "" &&
-        ids.length <= 16 &&
-        ids.every((id) => /^[a-z][a-z0-9-]{0,63}$/.test(id))
-        ? ids.join(" ")
-        : undefined;
-    }
-    case "disable": {
-      const names = value.trim().split(/\s+/);
-      return value.trim() !== "" && names.every((n) => valuesOf(name).includes(n))
-        ? names.join(" ")
-        : undefined;
-    }
-    case "session":
-      return SESSION.test(value) ? value : undefined;
-    case "argv":
-    case "title":
-    case "label":
-      // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it removes.
-      return value.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ").trim() || undefined;
-    default:
-      return undefined;
-  }
+  if (takes === "text") return value.replace(/\p{Cc}/gu, " ").trim() || undefined;
+  if (takes === "marks") return plainMarks(value) || undefined;
+  const fits = (word: string) => values?.includes(word) ?? takes?.test(word) ?? false;
+  if (type !== "words") return fits(value) ? value : undefined;
+  if (flag && value.trim() === "") return "";
+  const words = wordsOf(row, value);
+  const kept = flag ? [...new Set(words.filter(fits))] : words;
+  return kept.length > 0 && kept.length <= most && kept.every(fits) ? kept.join(" ") : undefined;
 }
 
 /**
@@ -587,7 +535,11 @@ export function fenceAttributes(
   const out: Partial<Record<FenceAttribute | AllowableFenceAttribute, string>> = {};
   for (const name of [...FENCE_ATTRIBUTES, ...allow]) {
     const raw = fence.attributes[name];
-    const value = raw === undefined ? undefined : cleanFenceAttribute(name, raw);
+    // A flag is a word of the fence, not a name with a value.
+    const value =
+      raw === undefined || contentRow(name)?.type === "boolean"
+        ? undefined
+        : contentValue(name, raw);
     if (value !== undefined) out[name] = value;
   }
   return out;

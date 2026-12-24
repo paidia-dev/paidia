@@ -53,7 +53,7 @@ import { splitDiff } from "../data/diff-fence.ts";
 import {
   ALLOWABLE_FENCE_ATTRIBUTES,
   type AllowableFenceAttribute,
-  cleanFenceAttribute,
+  contentValue,
   FENCE_ATTRIBUTES,
   type Fence,
   type FenceRole,
@@ -187,7 +187,7 @@ function checkedDefaults(given: unknown): {
       out[name] = value;
       continue;
     }
-    const cleaned = typeof value === "string" ? cleanFenceAttribute(name, value) : undefined;
+    const cleaned = typeof value === "string" ? contentValue(name, value) : undefined;
     if (cleaned === undefined)
       throw new TypeError(`defaults.${name}: ${JSON.stringify(value)} is not a value it may take`);
     out.attributes[name] = cleaned;
@@ -265,7 +265,7 @@ export type Languages = Map<string, Language>;
 interface Made {
   code: string;
   markers: readonly Marker[];
-  /** Cleaned (`cleanFenceAttribute`). */
+  /** Cleaned (`contentValue`). */
   attributes: Readonly<Record<string, string>>;
   flags: Readonly<Record<(typeof FLAGS)[number], boolean>>;
   /** The words for the build. */
@@ -554,11 +554,11 @@ export class Document {
       else {
         // A list of `inputs` keeps the kinds it knows: each is asked alone.
         const values = name === "inputs" ? value.split(/[\s,]+/) : [value];
-        const refused = values.find((one) => cleanFenceAttribute(name, one) === undefined);
+        const refused = values.find((one) => contentValue(name, one) === undefined);
         if (refused !== undefined) say(name, `does not take ${JSON.stringify(refused)}`);
       }
     }
-    const id = cleanFenceAttribute("id", fence.attributes["id"] ?? "");
+    const id = contentValue("id", fence.attributes["id"] ?? "");
     if (fence.playground && id !== undefined) {
       if (this.#ids.has(id)) say("id", `is ${JSON.stringify(id)} for an earlier playground too`);
       this.#ids.add(id);
@@ -755,7 +755,7 @@ export class Fences {
         if (!kinds.includes(value)) throw wrong(`storage is one of ${kinds.join(", ")}`);
         own[prop] = value as string;
       } else if (oneOf([...FENCE_ATTRIBUTES, ...ALLOWABLE_FENCE_ATTRIBUTES], prop) !== undefined) {
-        const cleaned = typeof value === "string" ? cleanFenceAttribute(prop, value) : undefined;
+        const cleaned = typeof value === "string" ? contentValue(prop, value) : undefined;
         if (cleaned === undefined) throw wrong(`${prop} does not take ${JSON.stringify(value)}`);
         attributes[prop] = cleaned;
       } else throw wrong(`${JSON.stringify(prop)} is no prop of it (docs/frameworks.md)`);

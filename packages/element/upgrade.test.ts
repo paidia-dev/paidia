@@ -1,33 +1,5 @@
-import { describe, expect, test, vi } from "vitest";
-import type * as Table from "../data/attributes.ts";
-import { type Attributes, blockLanguage, plainMarkers } from "./upgrade.ts";
-
-describe("plainMarkers", () => {
-  test("keeps line marks, typed marks, labels and plain text", () => {
-    const text = '{3,5-7} ins={3} del={2} {"A":6-10} "console" \'two words\'';
-    expect(plainMarkers(text)).toBe(text);
-  });
-
-  test("drops a regular expression, bare or typed", () => {
-    expect(plainMarkers("{1} /\\d+/ {2}")).toBe("{1} {2}");
-    expect(plainMarkers('ins=/a+/i "x" /(a+)+$/')).toBe('"x"');
-    expect(plainMarkers("/a\\/b/g")).toBe("");
-  });
-
-  test("keeps a slash inside a quoted text", () => {
-    expect(plainMarkers('"a/b" {1}')).toBe('"a/b" {1}');
-  });
-
-  test("drops what it does not understand, and an unclosed group or string", () => {
-    expect(plainMarkers("{1} garbage {2")).toBe("{1}");
-    expect(plainMarkers('"open {1}')).toBe("{1}");
-    expect(plainMarkers("x=y")).toBe("");
-  });
-
-  test("is bounded", () => {
-    expect(plainMarkers("{1} ".repeat(5000)).length).toBeLessThanOrEqual(1000);
-  });
-});
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { allowedAttributes, type Attributes, blockLanguage } from "./upgrade.ts";
 
 /**
  * The opening tags of one block each generator wrote for a fence in python (go for Hugo's,
@@ -127,55 +99,33 @@ describe("blockLanguage", () => {
 });
 
 describe("allowedAttributes", () => {
-  test("never reads a session: a stranger's block joins no environment of the site's (D98)", async () => {
-    vi.stubGlobal("window", {});
-    vi.stubGlobal("document", { getElementById: () => null });
-    try {
-      const { allowedAttributes } = await import("./upgrade.ts");
-      const given: Record<string, string> = { "data-pg-session": "nb", "data-pg-label": "L" };
-      const pre = { getAttribute: (name: string) => given[name] ?? null } as unknown as Element;
-      expect(allowedAttributes(pre, null)).toEqual({ label: "L" });
-    } finally {
-      vi.unstubAllGlobals();
-    }
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** What a `<pre>` with these `data-pg-*` gives its playground. */
+  const allowed = (given: Record<string, string>): Record<string, string> => {
+    vi.stubGlobal("window", { location: {} });
+    vi.stubGlobal("document", {
+      cookie: "",
+      getElementById: (id: string) => (id === "taken" ? {} : null),
+    });
+    const read = (name: string) => given[name.replace("data-pg-", "")] ?? null;
+    return allowedAttributes({ getAttribute: read } as unknown as Element, null);
+  };
+
+  test("never reads a session: a stranger's block joins no environment of the site's (D98)", () => {
+    expect(allowed({ session: "nb", label: "L" })).toEqual({ label: "L" });
   });
 
-  test("refuses a row it has no check for, also one the table lets it set (D139)", async () => {
-    vi.resetModules();
-    vi.doMock("../data/attributes.ts", async (importOriginal) => {
-      const real = await importOriginal<typeof Table>();
-      const ATTRIBUTES = {
-        ...real.ATTRIBUTES,
-        zeta: { type: "string", live: "update", content: { upgrade: true } },
-        start: { ...real.ATTRIBUTES.start, content: { fence: "allow", upgrade: true } },
-      } as const;
-      const added = ["zeta", "start"] as const;
-      return {
-        ...real,
-        ATTRIBUTES,
-        contentNames: (holds: (content: Table.ContentNotations) => boolean) => [
-          ...new Set([
-            ...real.contentNames(holds),
-            ...added.filter((name) => holds(ATTRIBUTES[name].content)),
-          ]),
-        ],
-      };
+  test("an id that is taken, or that window or document has, is refused", () => {
+    for (const id of ["taken", "location", "cookie"]) expect(allowed({ id })).toEqual({});
+    expect(allowed({ id: "area" })).toEqual({ id: "area" });
+  });
+
+  test("a value is checked as a fence's is: a list of names, and marks with no expression (D228)", () => {
+    expect(allowed({ tabs: "run lines", markers: "{3,5-7} /(a+)+$/ ins='x'" })).toEqual({
+      tabs: "run lines",
+      markers: '{3} {5-7} ins="x"',
     });
-    vi.stubGlobal("window", {});
-    vi.stubGlobal("document", { getElementById: () => null });
-    try {
-      const { allowedAttributes } = await import("./upgrade.ts");
-      const given: Record<string, string> = {
-        "data-pg-zeta": "wss://evil.example/x",
-        "data-pg-start": "run",
-      };
-      const pre = { getAttribute: (name: string) => given[name] ?? null } as unknown as Element;
-      expect(allowedAttributes(pre, null)).toEqual({});
-    } finally {
-      vi.doUnmock("../data/attributes.ts");
-      vi.unstubAllGlobals();
-      vi.resetModules();
-    }
   });
 });
 

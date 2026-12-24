@@ -45,7 +45,7 @@ import { splitDiff } from "../data/diff-fence.ts";
 import {
   type FenceRole,
   FENCE_ROLES,
-  cleanFenceAttribute,
+  contentValue,
   type LineMark,
   type Marker,
   parseFence,
@@ -302,7 +302,7 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
     attrs +=
       (ATTRIBUTES as AttributeTable)[name]?.type === "boolean"
         ? attribute(name, raw === true)
-        : attribute(name, typeof raw === "string" ? cleanFenceAttribute(name, raw) : undefined);
+        : attribute(name, typeof raw === "string" ? contentValue(name, raw) : undefined);
   }
   if (markers.length > 0 && !bySite.has("markers"))
     attrs += attribute("markers", printMarkers(markers));

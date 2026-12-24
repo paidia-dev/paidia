@@ -14,6 +14,7 @@ import {
   type AllowableFenceAttribute,
   type Fence,
   type FenceAttribute,
+  contentValue,
   fenceAttributes,
   fenceInfo,
   type Marker,
@@ -183,6 +184,34 @@ describe("fenceAttributes", () => {
     // A tab of a group is a name as any other; a part's is the site's to write (D174).
     expect(fenceAttributes(parseFence('tabs="result"'))).toEqual({ tabs: "result" });
     expect(fenceAttributes(parseFence('tabs="run.figures"'))).toEqual({});
+  });
+
+  test("a list's words are separated by white space, and only those of `inputs` by commas too", () => {
+    const allow = ["disable"] as const;
+    expect(fenceAttributes(parseFence('disable="hover folding"'), allow)).toEqual({
+      disable: "hover folding",
+    });
+    // The static view's styles and its renderer read the words of the attribute as HTML does.
+    expect(fenceAttributes(parseFence("disable=hover,folding"), allow)).toEqual({});
+    expect(fenceAttributes(parseFence("inputs=stdin,argv"))).toEqual({ inputs: "stdin argv" });
+  });
+
+  test("a row's facts are its own keys, whatever another script put on Object.prototype", () => {
+    const everywhere = { fence: "default", upgrade: true, static: true };
+    const put = { content: everywhere, takes: "text", flag: true, upgrade: true, most: 0 };
+    const names = () => contentNames((c) => c.upgrade === true);
+    const before = names();
+    Object.assign(Object.prototype, put);
+    try {
+      // The site's own rows stay the site's, and a row takes what it took.
+      for (const name of ["storage", "share", "base", "remote", "constructor"])
+        expect(contentValue(name, "local"), name).toBeUndefined();
+      expect(contentValue("id", "a b")).toBeUndefined();
+      expect(contentValue("depends-on", "a b")).toBe("a b");
+      expect(names()).toEqual(before);
+    } finally {
+      for (const key of Object.keys(put)) Reflect.deleteProperty(Object.prototype, key);
+    }
   });
 });
 

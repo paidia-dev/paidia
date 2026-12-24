@@ -7,6 +7,7 @@ import {
   type AttributeTable,
   CONTROL_ATTRIBUTES,
   contentNames,
+  contentRow,
   GLOBAL_CONTENT,
   type OptionOf,
   OUTPUT_ATTRIBUTES,
@@ -99,7 +100,16 @@ describe("what content may set", () => {
       session: { fence: "allow" },
       notes: { fence: "allow" },
     });
-    expect(GLOBAL_CONTENT).toEqual({ id: everywhere, title: everywhere });
+    expect(GLOBAL_CONTENT.id.content).toEqual(everywhere);
+    expect(GLOBAL_CONTENT.title.content).toEqual(everywhere);
+  });
+
+  test("each row that content may set says what content may write in it (D228)", () => {
+    // Without a rule it would take nothing: `contentValue` refuses what no row allows.
+    for (const name of contentNames(() => true)) {
+      const row = contentRow(name);
+      expect(row?.type === "boolean" || row?.values || row?.takes, name).toBeTruthy();
+    }
   });
 
   test("the table and the element's implementation set nothing of the site's settings", () => {

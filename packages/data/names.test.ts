@@ -27,7 +27,7 @@ it("has every exported type name in a document of docs/", () => {
 
 it("exports none of the framework's own helpers", () => {
   for (const name of [
-    "cleanFenceAttribute",
+    "contentValue",
     "textLines",
     "escapeText",
     "codeHtml",

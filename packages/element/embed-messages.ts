@@ -20,7 +20,7 @@
  * default.
  */
 import { EDITORS } from "../data/attributes.ts";
-import { cleanToolbar } from "../data/fence.ts";
+import { contentValue } from "../data/fence.ts";
 import { OUTPUT_STATUSES } from "../data/snapshot.ts";
 import { freeze } from "../protocol/freeze.ts";
 import {
@@ -66,7 +66,7 @@ const lang = string({
 /** The `editor` and the `toolbar` attribute, each by the check that a page's content passes (D139). */
 const editor = oneOf(EDITORS);
 const toolbar = refine(string({ maxLength: 1000 }), (value) =>
-  cleanToolbar(value) === undefined ? "not a list of controls' names" : undefined,
+  contentValue("toolbar", value) === undefined ? "not a list of controls' names" : undefined,
 );
 /** An output's id, as a manifest names it. */
 const outputId = string({ pattern: /^[a-z][a-z0-9-]{0,63}$/ });

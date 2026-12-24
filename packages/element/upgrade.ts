@@ -12,21 +12,16 @@
  *
  * - the code, the language the block's markup names (`blockLanguage`), and the
  *   `data-pg-*` of the attributes the attribute table lets it set (`content.upgrade` in
- *   `data/attributes.ts`, D139), each checked here: `markers` takes line and plain-text marks
- *   only, an `id` that names a property of `window` is refused;
+ *   `data/attributes.ts`, D139), each checked as a fence's is (`contentValue`); beyond that, an `id`
+ *   that is taken, or that names a property of `window` or `document`, is refused;
  * - never `src`, `integrity`, `remote`, `base`, `scope`, `storage`,
  *   `storage-key`, `share`, `load`, or any other attribute: the element's
  *   attributes are made here, from this list, and nothing is copied across;
  * - only a language the page's playgrounds know (the index of the base). The console names each
  *   other one once: a misspelt name and a language with no package look the same on the page.
  */
-import {
-  ATTRIBUTES,
-  type AttributeTable,
-  contentNames,
-  type GLOBAL_CONTENT,
-  type PlaygroundAttribute,
-} from "../data/attributes.ts";
+import { contentNames } from "../data/attributes.ts";
+import { contentValue } from "../data/fence.ts";
 import { packageIndex, defaultBase } from "../kernel/index.ts";
 
 export const DEFAULT_SELECTOR = "pre > code[class*='language-']";
@@ -76,157 +71,12 @@ export function blockLanguage(chain: readonly Attributes[]): string | undefined 
   return undefined;
 }
 
-/** A name the attribute table lets `upgrade()` set. */
-type Allowed =
-  | keyof typeof GLOBAL_CONTENT
-  | {
-      [K in PlaygroundAttribute]: (typeof ATTRIBUTES)[K] extends {
-        readonly content: { readonly upgrade: true };
-      }
-        ? K
-        : never;
-    }[PlaygroundAttribute];
-
-/** A name of `Allowed` whose row is a flag (`type: "boolean"`). */
-type Flag = {
-  [K in Allowed]: K extends PlaygroundAttribute
-    ? (typeof ATTRIBUTES)[K]["type"] extends "boolean"
-      ? K
-      : never
-    : never;
-}[Allowed];
-
 /** The `data-pg-*` names a block may set: the table's rows with `content.upgrade` (D139). */
-const ALLOWED = contentNames((c) => c.upgrade === true) as readonly Allowed[];
+const ALLOWED = contentNames((c) => c.upgrade === true);
 
-const rowOf = (name: string) => (ATTRIBUTES as AttributeTable)[name];
-const isFlag = (name: Allowed): name is Flag => rowOf(name)?.type === "boolean";
-
-const NAME = /^[A-Za-z][\w-]{0,63}$/;
-const MAX_ATTRIBUTE = 1000;
-
-/**
- * The marks of a `markers` string that are lines or plain text: `{3,5-7}`,
- * `ins={3}`, `del={2}`, `{"A":6-10}`, `"console"`. A `/regex/` (bare or after
- * `ins=`/`del=`) and anything not understood is dropped: a regular expression
- * runs on the page's main thread and cannot be time-limited (D80).
- */
-export function plainMarkers(value: string): string {
-  const out: string[] = [];
-  let i = 0;
-  const text = value.slice(0, MAX_ATTRIBUTE);
-  /** The end of a quoted string or regex starting at `i`, escapes included; -1 when not closed. */
-  const closing = (from: number, quote: string): number => {
-    for (let j = from + 1; j < text.length; j++) {
-      if (text[j] === "\\") j++;
-      else if (text[j] === quote) return j + 1;
-    }
-    return -1;
-  };
-  /** The end of a `{…}` group, quotes respected; -1 when not closed. */
-  const group = (from: number): number => {
-    for (let j = from + 1; j < text.length; j++) {
-      const c = text[j];
-      if (c === '"' || c === "'") {
-        const end = closing(j, c);
-        if (end < 0) return -1;
-        j = end - 1;
-      } else if (c === "}") return j + 1;
-    }
-    return -1;
-  };
-  /** The end of the value at `from` and whether it is kept. */
-  const value1 = (from: number): { end: number; keep: boolean } => {
-    const c = text[from];
-    if (c === "{") {
-      const end = group(from);
-      return { end, keep: end > 0 };
-    }
-    if (c === '"' || c === "'") {
-      const end = closing(from, c);
-      return { end, keep: end > 0 };
-    }
-    if (c === "/") {
-      let end = closing(from, "/");
-      if (end < 0) return { end: -1, keep: false };
-      while (end < text.length && /[a-z]/i.test(text[end] as string)) end++;
-      return { end, keep: false };
-    }
-    return { end: -1, keep: false };
-  };
-  while (i < text.length && out.length < 100) {
-    if (/\s/.test(text[i] as string)) {
-      i++;
-      continue;
-    }
-    const start = i;
-    // `ins=` and `del=` (and `mark=`) before the value.
-    const word = /^(mark|ins|del)=/.exec(text.slice(i));
-    if (word) i += word[0].length;
-    const { end, keep } = value1(i);
-    if (end < 0) {
-      // Not understood: skip to the next space.
-      while (i < text.length && !/\s/.test(text[i] as string)) i++;
-      continue;
-    }
-    if (keep) out.push(text.slice(start, end));
-    i = end;
-  }
-  return out.join(" ");
-}
-
-/**
- * What an attribute of the allowlist may hold; `undefined` drops it. A flag is there unless its
- * value is `false`. A row with `values` keeps only those words. A name not cased below is
- * refused: a row that gains `content.upgrade` sets nothing until its check is written here.
- */
-function clean(name: Allowed, raw: string): string | undefined {
-  if (isFlag(name)) return raw === "false" ? undefined : "";
-  const value = checked(name, raw.slice(0, MAX_ATTRIBUTE));
-  const row = rowOf(name);
-  if (value === undefined || row?.values === undefined) return value;
-  const words = row.type === "words" ? value.split(" ").filter(Boolean) : [value];
-  return words.every((word) => row.values?.includes(word)) ? value : undefined;
-}
-
-/** The check of each name that is not a flag. */
-function checked(name: Exclude<Allowed, Flag>, value: string): string | undefined {
-  switch (name) {
-    case "id":
-      // An id names a property of `window`: never one that is taken or built in.
-      return NAME.test(value) && !(value in window) && !(value in document) && !byId(value)
-        ? value
-        : undefined;
-    case "depends-on": {
-      const ids = value.trim().split(/\s+/);
-      return ids.every((id) => NAME.test(id)) ? ids.join(" ") : undefined;
-    }
-    case "tabs": {
-      const ids = value.trim().split(/\s+/);
-      return ids.every((id) => /^[\w-]{1,64}$/.test(id)) ? ids.join(" ") : undefined;
-    }
-    case "markers":
-      return plainMarkers(value) || undefined;
-    case "editor":
-      return value;
-    case "inputs": {
-      // Empty: every field the output declares; else the kinds it knows.
-      if (value.trim() === "") return "";
-      const known = rowOf(name)?.values ?? [];
-      const kinds = value.split(/[\s,]+/).filter((k) => known.includes(k));
-      return kinds.length > 0 ? [...new Set(kinds)].join(" ") : undefined;
-    }
-    case "argv":
-    case "title":
-    case "label":
-      return value.replace(/\p{Cc}/gu, " ").trim() || undefined;
-    default:
-      name satisfies never;
-      return undefined;
-  }
-}
-
-const byId = (id: string) => document.getElementById(id);
+/** Whether an `id` is free: an id names a property of `window`, so never one that is taken or built in. */
+const free = (id: string): boolean =>
+  !(id in window) && !(id in document) && !document.getElementById(id);
 
 /** The block's allowlisted `data-pg-*` values: the `<code>`'s win over the `<pre>`'s. */
 export function allowedAttributes(pre: Element, code: Element | null): Record<string, string> {
@@ -235,8 +85,8 @@ export function allowedAttributes(pre: Element, code: Element | null): Record<st
     for (const node of [pre, code]) {
       const raw = node?.getAttribute(`data-pg-${name}`);
       if (raw === null || raw === undefined) continue;
-      const value = clean(name, raw);
-      if (value === undefined) delete found[name];
+      const value = contentValue(name, raw);
+      if (value === undefined || (name === "id" && !free(value))) delete found[name];
       else found[name] = value;
     }
   return found;

@@ -9,16 +9,18 @@
  * its rows give (`element/playground.ts`).
  *
  * A row says how the attribute is read (`type`, `values`, `flag`), what a change of it is to do
- * (`live`), the property and the option it is (`property`, `option`), and which notation of page
- * content may set it (`content`). A row with no `content` is the site's alone.
+ * (`live`), the property and the option it is (`property`, `option`), which notation of page
+ * content may set it (`content`) and what content may write in it (`values`, `takes`, `most`). A row
+ * with no `content` is the site's alone.
  */
 
+import { own } from "../protocol/freeze.ts";
 import { PRELOADS } from "./preload.ts";
 
 /**
  * Which notation of page content may set an attribute, one fact each. Absent: that notation
- * never sets it. Each notation keeps its own checks of the value (`data/fence.ts`,
- * `element/upgrade.ts`): a row gives the name and the type, a check may be narrower.
+ * never sets it. What a value may be is the row's too, and the same for every notation
+ * (`contentValue` of `data/fence.ts`).
  */
 export interface ContentNotations {
   /**
@@ -55,14 +57,49 @@ export interface AttributeRow {
   readonly flag?: true;
   /** Which notation of page content may set it; absent: none, only the site. */
   readonly content?: ContentNotations;
+  /**
+   * What content may write where the row has no `values`: the pattern of the whole text or of each
+   * word (`type: "words"`), `text` for any text without its control characters, `marks` for lines and
+   * words to mark, with no regular expression. A row with none of the three, and no flag, takes
+   * nothing from content, whatever its `content` says.
+   */
+  readonly takes?: RegExp | "text" | "marks";
+  /** The most words content may write. */
+  readonly most?: number;
 }
 
+/** A row as far as content is concerned. */
+export type ContentRow = Pick<
+  AttributeRow,
+  "type" | "values" | "flag" | "content" | "takes" | "most"
+>;
+
+/**
+ * A table whose rows hold their own keys alone, as the table does: what another script of the page
+ * put on `Object.prototype` is no fact of a row, and names no row.
+ */
+const table = <T extends Readonly<Record<string, object>>>(rows: T): T =>
+  own(
+    Object.fromEntries(
+      Object.entries(rows).map(([name, row]) => [name, Object.freeze(own(row))]),
+    ),
+  ) as T;
+
 /** Every notation of content: what a fence, a block's `data-pg-*` or the static renderer gives. */
-const EVERYWHERE = { fence: "default", upgrade: true, static: true } as const;
+const EVERYWHERE = /* @__PURE__ */ own({ fence: "default", upgrade: true, static: true } as const);
 /** A flag of a fence and of the static renderer, never of an upgraded `<pre>`. */
-const FENCE_FLAG = { fence: "default", static: true } as const;
+const FENCE_FLAG = /* @__PURE__ */ own({ fence: "default", static: true } as const);
 /** What a fence may set only where the site's build allows it. */
-const ALLOW = { fence: "allow" } as const;
+const ALLOW = /* @__PURE__ */ own({ fence: "allow" } as const);
+
+/** An `id`, and a word that names one: letters, digits, `-` and `_`, at most 64, starting with a letter. */
+const NAME = /^[A-Za-z][\w-]{0,63}$/;
+/** An output's `id`, and a word that names one. */
+const OUTPUT = /^[a-z][a-z0-9-]{0,63}$/;
+/** A tab that content names: an output's or a group's `id`. An output's part is the site's to name (D174). */
+const TAB = /^[\w-]{1,64}$/;
+/** A control: a built-in one, or a site's own (`acme.submit`). */
+const CONTROL = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$/;
 
 /**
  * A session's name (docs/plan.md D98, D145): letters, digits, `.`, `_` and `-`, at most 64,
@@ -149,11 +186,11 @@ export type PlaygroundAttribute =
  * `<paidia-playground>`'s attributes. In order: what content may set (the order the static view
  * writes them in), what a site's build may let a fence set, then the site's own.
  */
-export const ATTRIBUTES = {
-  "depends-on": { type: "words", live: "update", content: EVERYWHERE },
-  argv: { type: "string", live: "update", content: EVERYWHERE },
-  label: { type: "string", live: "update", content: EVERYWHERE },
-  tabs: { type: "words", live: "view", content: EVERYWHERE },
+export const ATTRIBUTES = /* @__PURE__ */ table({
+  "depends-on": { type: "words", live: "update", content: EVERYWHERE, takes: NAME },
+  argv: { type: "string", live: "update", content: EVERYWHERE, takes: "text" },
+  label: { type: "string", live: "update", content: EVERYWHERE, takes: "text" },
+  tabs: { type: "words", live: "view", content: EVERYWHERE, takes: TAB },
   editor: {
     type: "string",
     live: "update",
@@ -178,15 +215,15 @@ export const ATTRIBUTES = {
   // text.
   shown: { type: "words", live: "update", values: SHOWN_PARTS },
   precompute: { type: "boolean", live: "view", content: FENCE_FLAG },
-  markers: { type: "string", live: "update", content: EVERYWHERE },
-  toolbar: { type: "words", live: "view", content: ALLOW },
+  markers: { type: "string", live: "update", content: EVERYWHERE, takes: "marks" },
+  toolbar: { type: "words", live: "view", content: ALLOW, takes: CONTROL, most: 16 },
   keymap: { type: "string", live: "update", values: ["default", "vim"], content: ALLOW },
-  live: { type: "words", live: "update", content: ALLOW },
+  live: { type: "words", live: "update", content: ALLOW, takes: OUTPUT, most: 16 },
   start: { type: "string", live: "update", values: ["run", "edit", "focus"], content: ALLOW },
   disable: { type: "words", live: "update", values: EDITOR_AIDS, content: ALLOW },
   // A block that names the site's session joins its environment: only where the build allows it,
   // never from an upgraded `<pre>` (the author, 2026-12-16, D98).
-  session: { type: "string", live: "update", content: ALLOW },
+  session: { type: "string", live: "update", content: ALLOW, takes: SESSION_NAME },
   // A block's notes may hide spans of what runs, add files beside it and text after it (D96): as
   // `session`, only where the build allows it, never from an upgraded `<pre>` or the static
   // renderer's input.
@@ -213,21 +250,21 @@ export const ATTRIBUTES = {
   "follow-delay": { type: "number", live: "update", property: "followDelayMs" },
   unstyled: { type: "boolean", live: "view" },
   load: { type: "string", live: "view", values: LOAD },
-} as const satisfies Readonly<Record<PlaygroundAttribute, AttributeRow>>;
+} as const satisfies Readonly<Record<PlaygroundAttribute, AttributeRow>>);
 
 /**
  * HTML's own attributes that content may also set on `<paidia-playground>`: not observed (a
  * change of `id` or `title` is read where it is used), so not rows; written first.
  */
-export const GLOBAL_CONTENT = {
-  id: EVERYWHERE,
-  title: EVERYWHERE,
-} as const satisfies Readonly<Record<string, ContentNotations>>;
+export const GLOBAL_CONTENT = /* @__PURE__ */ table({
+  id: { type: "string", content: EVERYWHERE, takes: NAME },
+  title: { type: "string", content: EVERYWHERE, takes: "text" },
+} as const satisfies Readonly<Record<string, ContentRow>>);
 
 const FOR = { type: "string", live: "view", property: "htmlFor" } as const;
 
 /** `<paidia-output>`'s attributes. */
-export const OUTPUT_ATTRIBUTES = {
+export const OUTPUT_ATTRIBUTES = /* @__PURE__ */ table({
   for: FOR,
   output: { type: "string", live: "view" },
   compare: { type: "string", live: "view" },
@@ -239,23 +276,23 @@ export const OUTPUT_ATTRIBUTES = {
   base: { type: "string", live: "view" },
   unstyled: { type: "boolean", live: "view" },
   load: { type: "string", live: "view", values: LOAD },
-} as const satisfies Readonly<Record<string, AttributeRow>>;
+} as const satisfies Readonly<Record<string, AttributeRow>>);
 
 /** `<paidia-control>`'s attributes. */
-export const CONTROL_ATTRIBUTES = {
+export const CONTROL_ATTRIBUTES = /* @__PURE__ */ table({
   for: FOR,
   name: { type: "string", live: "view" },
   output: { type: "string", live: "view" },
   unstyled: { type: "boolean", live: "view" },
   load: { type: "string", live: "view", values: LOAD },
-} as const satisfies Readonly<Record<string, AttributeRow>>;
+} as const satisfies Readonly<Record<string, AttributeRow>>);
 
 /** `<paidia-tabs>`'s attributes (D196). */
-export const TABS_ATTRIBUTES = {
+export const TABS_ATTRIBUTES = /* @__PURE__ */ table({
   label: { type: "string", live: "view" },
   sync: { type: "string", live: "view" },
   unstyled: { type: "boolean", live: "view" },
-} as const satisfies Readonly<Record<string, AttributeRow>>;
+} as const satisfies Readonly<Record<string, AttributeRow>>);
 
 /** An element's table: its attributes by name. */
 export type AttributeTable = Readonly<Record<string, AttributeRow>>;
@@ -321,15 +358,27 @@ function read(type: AttributeRow["type"], raw: string | null): AttributeValue<ty
 }
 
 /**
+ * The words of a list: separated by white space; those of a flag (`inputs=stdin,argv`, which a
+ * fence writes without quotes) by commas too.
+ */
+export const wordsOf = (row: Pick<AttributeRow, "flag">, text: string): string[] =>
+  text.split(row.flag ? /[\s,]+/ : /\s+/).filter(Boolean);
+
+/**
  * The names content may set where `holds` says of a row's `content`, in the order they are
  * written: HTML's own (`id`, `title`) first, then `<paidia-playground>`'s rows in table order.
  */
 export function contentNames(holds: (content: ContentNotations) => boolean): string[] {
-  const rows: [string, ContentNotations | undefined][] = [
+  const rows: [string, ContentRow][] = [
     ...Object.entries(GLOBAL_CONTENT),
-    ...Object.entries(ATTRIBUTES as AttributeTable).map(
-      ([name, row]): [string, ContentNotations | undefined] => [name, row.content],
-    ),
+    ...Object.entries(ATTRIBUTES as AttributeTable),
   ];
-  return rows.flatMap(([name, content]) => (content && holds(content) ? [name] : []));
+  return rows.flatMap(([name, { content }]) => (content && holds(content) ? [name] : []));
+}
+
+/** The row of a name that content may write: HTML's own, else the table's. */
+export function contentRow(name: string): ContentRow | undefined {
+  const own = (table: Readonly<Record<string, ContentRow>>) =>
+    Object.hasOwn(table, name) ? table[name] : undefined;
+  return own(GLOBAL_CONTENT) ?? own(ATTRIBUTES);
 }
