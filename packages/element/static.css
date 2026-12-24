@@ -607,13 +607,38 @@
       font-weight: 500;
     }
   }
-  /* The values a test compared, as the pane has them (`view-verdicts.css`). */
+  /* The results of tests, as the pane has them (`view-verdicts.css`). */
+  .pg-static-output .pg-item-verdicts {
+    padding: 0;
+    list-style: none;
+    li {
+      padding-block: var(--pg-space-1, var(--pgd-space-1));
+    }
+    .pg-verdict {
+      display: inline-block;
+      min-width: 1.5em;
+    }
+    :is(.pg-verdict-message, .pg-verdict-values) {
+      padding-inline-start: calc(1.5em + 1ch);
+    }
+  }
+  .pg-static-output .pg-verdict-message {
+    margin: var(--pg-space-1, var(--pgd-space-1)) 0 0;
+    font: inherit;
+    white-space: pre-wrap;
+    /* The page's direction places it, and its text reads in its own. */
+    bdi {
+      display: inline-block;
+      max-width: 100%;
+      vertical-align: top;
+      text-align: start;
+    }
+  }
   .pg-static-output .pg-verdict-values {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
     column-gap: var(--pg-space-2, var(--pgd-space-2));
     margin: var(--pg-space-1, var(--pgd-space-1)) 0 0;
-    padding-inline-start: 1.5em;
     /* Beside its word whichever way the page reads; the value itself left to right, as code is (D81). */
     dd {
       justify-self: start;

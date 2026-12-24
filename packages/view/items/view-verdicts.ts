@@ -30,7 +30,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
             h("span", { class: "pg-verdict", "aria-hidden": "true" }, v.ok ? "✓" : "✗"),
             h("span", { class: "pg-sr" }, v.ok ? t("passed") : t("failed")),
             ` ${v.name}`,
-            v.message ? h("pre", { class: "pg-verdict-message" }, v.message) : null,
+            v.message ? h("pre", { class: "pg-verdict-message" }, h("bdi", {}, v.message)) : null,
             v.expected === undefined && v.got === undefined
               ? null
               : h(

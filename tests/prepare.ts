@@ -754,6 +754,36 @@ await writeFile(
       { base: "/" },
     ),
     '<p id="after-long">after the long one</p>',
+    ...["ltr", "rtl"].flatMap((dir) => [
+      `<div dir="${dir}">`,
+      renderStatic(
+        {
+          language: "echo",
+          code: 'echo "tests"',
+          outputs: [
+            {
+              snapshot: 1,
+              output: "run",
+              language: "echo",
+              status: "ok",
+              items: [
+                {
+                  kind: "application/vnd.playground.verdicts+json",
+                  data: [
+                    { name: "adds", ok: true },
+                    { name: "sorts", ok: false, message: "not in order:\n  2, 1" },
+                    { name: "sums", ok: false, expected: "4", got: "0" },
+                  ],
+                },
+              ],
+            },
+          ],
+          attributes: { id: `tests-${dir}` },
+        },
+        { base: "/" },
+      ),
+      `</div><p id="after-tests-${dir}">after the tests</p>`,
+    ]),
     // Of a package that shows a group first: the group's copy, its sections (D174).
     await runPage(
       renderStatic(

@@ -401,6 +401,33 @@ test("a hostile fence and a hostile <pre> give the element only the names the pr
   });
 });
 
+/**
+ * A test's name and its message begin equally far from the start of what shows them, whichever way the page
+ * reads, and the message's second line keeps its two spaces.
+ */
+async function expectMessagePlaced(page: Page, dir: "ltr" | "rtl"): Promise<void> {
+  const row = page.locator(`#tests-${dir} .pg-item-verdicts:visible li`).nth(1);
+  const { apart, indent } = await row.evaluate((li, dir) => {
+    const box = (text: Node, from: number, to: number) => {
+      const range = document.createRange();
+      range.setStart(text, from);
+      range.setEnd(text, to);
+      return range.getBoundingClientRect();
+    };
+    const name = [...li.childNodes].find((n) => n.textContent === " sorts") as Text;
+    const message = li.querySelector("bdi")?.firstChild as Text;
+    const [word, line] = [box(name, 1, 6), box(message, 0, 13)];
+    const two = message.data.indexOf("2");
+    return {
+      apart: dir === "ltr" ? word.left - line.left : word.right - line.right,
+      // In characters: WebKit rounds the box of one, so the width is that of thirteen.
+      indent: (box(message, two, two + 1).left - line.left) / (line.width / 13),
+    };
+  }, dir);
+  expect(Math.abs(apart), dir).toBeLessThan(1);
+  expect(Math.abs(indent - 2), `${dir} ${indent}`).toBeLessThan(0.2);
+}
+
 test.describe("with scripts off, an output a build wrote", () => {
   test.use({ javaScriptEnabled: false });
 
@@ -421,12 +448,21 @@ test.describe("with scripts off, an output a build wrote", () => {
     expect(await inside(".pg-item-table")).toEqual([true, true]);
     await expect(copy.locator(".pg-item-table")).toHaveCSS("overflow-x", "auto");
   });
+
+  test("places a failed test's message below its name, each line where it was written", {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    await openPage(page, `${FULL}/static-outputs.html`);
+    for (const dir of ["ltr", "rtl"] as const) await expectMessagePlaced(page, dir);
+  });
 });
 
 test("an output a build wrote stays visible when the element mounts, and nothing moves (D86)", {
   tag: "@cross-browser",
 }, async ({ page, browserName }) => {
-  await watchPositions(page, ["after-built", "after-filled", "after-long", "after-grouped"]);
+  const watched = ["after-built", "after-filled", "after-long", "after-grouped"];
+  watched.push("after-tests-ltr", "after-tests-rtl");
+  await watchPositions(page, watched);
   await openPage(page, `${FULL}/static-outputs.html`);
   const element = page.locator("#built");
   // With scripts still to load, the copy is on the page after the code, marks included.
@@ -446,6 +482,11 @@ test("an output a build wrote stays visible when the element mounts, and nothing
   await expect(page.locator("#filled .pg-output")).toContainText("filled ahead");
   expect(seen["after-filled"], JSON.stringify(seen["after-filled"])).toHaveLength(1);
   expect(seen["after-long"], JSON.stringify(seen["after-long"])).toHaveLength(1);
+  for (const dir of ["ltr", "rtl"] as const) {
+    const after = seen[`after-tests-${dir}`];
+    expect(after, JSON.stringify(after)).toHaveLength(1);
+    await expectMessagePlaced(page, dir);
+  }
   // Of a group (D174) the copy is its sections, and so is the pane.
   const grouped = page.locator("#grouped");
   expect(await grouped.locator(":scope > .pg-static-output").count()).toBe(1);

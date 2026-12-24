@@ -14,18 +14,29 @@
     display: inline-block;
     min-width: 1.5em;
   }
-  .pg-verdict-message {
+  /* As far from the pane's start as the name, whichever way the page reads: the mark's box, and a space. */
+  .pg-item-verdicts :is(.pg-verdict-message, .pg-verdict-values) {
+    padding-inline-start: calc(1.5em + 1ch);
+  }
+  .pg-item-verdicts .pg-verdict-message {
     margin: var(--pg-space-1, var(--pgd-space-1)) 0 0;
-    padding-inline-start: 1.5em;
     font: inherit;
     white-space: pre-wrap;
+    /* The page's direction places it, and its text reads in its own. */
+    direction: inherit;
+    unicode-bidi: normal;
+    bdi {
+      display: inline-block;
+      max-width: 100%;
+      vertical-align: top;
+      text-align: start;
+    }
   }
   .pg-verdict-values {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
     column-gap: var(--pg-space-2, var(--pgd-space-2));
     margin: var(--pg-space-1, var(--pgd-space-1)) 0 0;
-    padding-inline-start: 1.5em;
     /* Beside its word whichever way the page reads; the value itself left to right, as code is (D81). */
     dd {
       justify-self: start;

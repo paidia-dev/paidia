@@ -338,7 +338,7 @@ function itemHtml(
       )
         .map(
           (v) =>
-            `<li class="${v.ok ? "pg-ok" : "pg-fail"}"><span class="pg-verdict" aria-hidden="true">${v.ok ? "✓" : "✗"}</span><span class="pg-sr">${escapeText(v.ok ? words.passed : words.failed)}</span> ${escapeText(v.name)}${v.message ? `<pre class="pg-verdict-message">${preText(escapeText(v.message))}</pre>` : ""}${verdictValues(v, words)}</li>`,
+            `<li class="${v.ok ? "pg-ok" : "pg-fail"}"><span class="pg-verdict" aria-hidden="true">${v.ok ? "✓" : "✗"}</span><span class="pg-sr">${escapeText(v.ok ? words.passed : words.failed)}</span> ${escapeText(v.name)}${v.message ? `<pre class="pg-verdict-message"><bdi>${escapeText(v.message)}</bdi></pre>` : ""}${verdictValues(v, words)}</li>`,
         )
         .join("")}</ul>`;
     case "application/vnd.playground.tree+json":

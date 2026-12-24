@@ -89,7 +89,7 @@ describe("itemsToHtml", () => {
       '<span class="pg-message">&lt;bad&gt;</span> <span class="pg-diagnostic-code">E&lt;1&gt;</span></li>',
     );
     expect(html).toContain('class="pg-ok"');
-    expect(html).toContain('<pre class="pg-verdict-message">m&lt;</pre>');
+    expect(html).toContain('<pre class="pg-verdict-message"><bdi>m&lt;</bdi></pre>');
     const bad = { name: "adds", ok: false, expected: "4", got: "<0>" };
     const kind = "application/vnd.playground.verdicts+json";
     expect(itemsToHtml([{ kind, data: [bad] }], { words: { expected: "Erwartet:" } })).toContain(
@@ -350,7 +350,7 @@ describe("itemsToHtml", () => {
         const tags = [...html.matchAll(/<\/?([a-z0-9]+)/g)].map((m) => m[1]);
         expect(
           tags.every((t) =>
-            ["pre", "span", "ul", "li", "details", "summary"].includes(t as string),
+            ["pre", "span", "bdi", "ul", "li", "details", "summary"].includes(t as string),
           ),
         ).toBe(true);
         // Each opening tag is a name and quoted attributes; none of their names is a handler or a

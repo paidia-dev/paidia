@@ -338,6 +338,7 @@ describe("itemsToHtml", () => {
     ]);
     expect(html).toContain('<pre class="pg-item pg-item-text">\n\nx</pre>');
     expect(html).toContain('<pre class="pg-item pg-item-ansi pg-stdout">\n\n</pre>');
-    expect(html).toContain('<pre class="pg-verdict-message">\n\nm</pre>');
+    // Not right after the tag, it stays.
+    expect(html).toContain('<pre class="pg-verdict-message"><bdi>\nm</bdi></pre>');
   });
 });
