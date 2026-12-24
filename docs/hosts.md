@@ -143,6 +143,8 @@ server {
   `brotli_static on;` in the `server` block to send the `.br`.
 - **A `location` of your own that has an `add_header`** inherits none from the `server` block: give it the
   page's policy again.
+- **What keeps readers out** (`deny`, `auth_basic`, `auth_request`) stands in the `server` block. Inside
+  `location /` it leaves the directory open to everybody: the rules have locations of their own for it.
 - `paidia headers --host nginx` refuses a header value with `$`, which nginx reads as a variable and
   cannot escape.
 
@@ -259,17 +261,22 @@ name begins with a dot, and `verify` fails a playgrounds directory that holds an
 A language package may hold a file whose name your server runs: the examples of PHP end in `.php`. The
 `.htaccess` begins with Apache's own file handler for the whole directory. So such a file is sent as the
 text it is, whatever handler your site gives its name (`SetHandler`, `AddHandler`) and by whatever
-address it is asked for, if the folder has several. Leave that block out where you copy the rules into the
+address it is asked for, if the folder has several. A symbolic link from elsewhere on the site to a folder
+inside the directory goes round the file: Apache reads the `.htaccess` files along the path it was asked for. Leave that block out where you copy the rules into the
 site's configuration: there it would switch PHP off for the whole site.
 
-A file in the directory cannot undo four things. Where your site has one, take the directory out of it:
+A file in the directory cannot undo everything that a site's configuration says. Where yours has one of these, take
+the directory out of it:
 
 | The site's configuration has | Add |
 |---|---|
 | `ProxyPassMatch` for such names, as older setups of PHP-FPM do | `ProxyPassMatch "/paidia/" !` before it |
-| `RewriteRule` with the flag `H=` for such names | `RewriteCond %{REQUEST_URI} !/paidia/` before it |
-| `SetHandler` in an `<If>` that is in a `<Location>` | `&& %{REQUEST_URI} !~ m#/paidia/#` to the condition of the `<If>` |
+| `RewriteRule` for such names with the flag `H=`, or with `[P]` to PHP-FPM, in the host, a `<Directory>` or the site's `.htaccess` | `RewriteCond %{REQUEST_URI} !/paidia/` before it |
+| `SetHandler` in an `<If>` that is in a `<Location>` or in another `<If>` | `&& %{REQUEST_URI} !~ m#/paidia/#` to the condition of the `<If>` |
 | server-side includes by `AddOutputFilter INCLUDES` | `Options -Includes` in a `<Directory "/srv/site/paidia">` |
+
+The first three go by the address. If the folder has another one without `/paidia/` in it (an `Alias`, a second host),
+they do not help there: write that address in them too.
 
 ## Hosts without headers (GitHub Pages)
 
