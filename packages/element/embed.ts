@@ -140,8 +140,11 @@ if (typeof document !== "undefined") {
     const { upgrade, lang, theme } = read.settings;
     for (const problem of read.problems) console.error(`embed.js: ${problem}`);
     loaded.configure(configureOf(read.settings));
-    for (const language of lang) await loaded.language(language);
-    if (theme) await loaded.theme(theme);
+    // Side by side, and all there before the first block is upgraded.
+    await Promise.all([
+      ...lang.map((tag) => loaded.language(tag)),
+      ...(theme ? [loaded.theme(theme)] : []),
+    ]);
     if (upgrade !== null) {
       // The upgrader is part of `index.js`; its chunk is checked like the others.
       const index = await loaded.entry<{
