@@ -9,6 +9,7 @@ import remarkRehype from "remark-rehype";
 import { evaluate as satteriEvaluate } from "satteri";
 import { unified } from "unified";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
+import { FENCE_DEFAULTS } from "../data/defaults.ts";
 import { escapeAttribute, escapeText } from "../data/items-html.ts";
 import { satteriPlaygrounds } from "../astro/satteri.ts";
 import { type ElementNode, isElement, parsePiece } from "../build/html.ts";
@@ -255,7 +256,8 @@ describe("the three pipelines", () => {
       [{ remote: "wss://a.example" }, '"remote" is no prop of it'],
       [{ base: "https://a.example/" }, '"base" is no prop of it'],
       [{ class: "x" }, '"class" is no prop of it'],
-      [{ id: "1a" }, 'id does not take "1a"'],
+      [{ id: "1a" }, 'id "1a" must be a text that fits /^[A-Za-z]'],
+      [{ editor: "big" }, 'editor "big" must be "none", "plain", "basic" or "full"'],
       [{ readonly: "true" }, "readonly is true or false"],
       [{ hints: "one" }, "hints is a list of texts"],
       [{ tests: ["a"] }, "tests is a text"],
@@ -267,6 +269,27 @@ describe("the three pipelines", () => {
       expect(() => fences.component({ ...code, ...props }), why).toThrow(
         expect.objectContaining({ name: "TypeError", message: expect.stringContaining(why) }),
       );
+  });
+
+  test("the Astro component's props are the site's own words: each takes what its attribute takes (D228)", async () => {
+    const dir = await playgroundsDir();
+    const fences = new Fences({ dir, base: "/paidia/", defaults: { inputs: true, tabs: "all" } });
+    const element = (props: object) =>
+      /<paidia-playground[^>]*>/.exec(
+        fences.component({ language: "echo", code: "x", ...props }),
+      )?.[0];
+    // Not held to what content may write: an output's part.
+    expect(element({ tabs: "run.figures" })).toContain(' tabs="run.figures"');
+    expect(element({ tabs: "run.figures" })).not.toContain('tabs="all"');
+    // A list is written as the attribute's text, and a text as given.
+    expect(element({ "depends-on": " a  b ", label: "A  b" })).toContain(
+      ' depends-on="a b" label="A  b"',
+    );
+    expect(element({ inputs: "false" })).not.toContain(" inputs");
+    expect(() => element({ tabs: "run figures!" })).toThrow(
+      'tabs "run figures!" must be a text of the words that the attribute `tabs` takes, not "figures!"',
+    );
+    expect(() => element({ label: 1 })).toThrow("label 1 must be a text");
   });
 
   test("each says which part fences no playground takes, with the document's path (D190)", async () => {
@@ -745,16 +768,66 @@ describe("allow and defaults", () => {
   });
 
   test("defaults reach every fence, and a fence overrides only where it may", async () => {
-    const defaults = { editor: "basic", live: "none", readonly: true };
+    const defaults = {
+      editor: " basic ",
+      live: "none",
+      readOnly: true,
+      wrap: true,
+      runTimeoutMs: 500,
+      inputs: true,
+      disable: "hover\tfolding",
+      // The site's own words: an output's part, which content may not name (D174).
+      tabs: "run.figures",
+    };
     const [one, two] = (await make(
       { defaults },
-      `${fence("editor=none live=all")}\n\n${fence("")}`,
+      `${fence("editor=none live=all readonly=false wrap=false inputs=false tabs=run")}\n\n${fence("")}`,
     )) as [string, string];
     expect(one).toContain('editor="none"');
     expect(one).toContain('live="none"');
-    expect(two).toContain('editor="basic"');
-    expect(two).toMatch(/ readonly[ >]/);
+    expect(one).toContain('tabs="run"');
+    // A flag that the fence says `false` of is off for it.
+    expect(one).not.toMatch(/ (readonly|wrap|inputs)[ =>]/);
     expect(one.match(/editor=/g)).toHaveLength(1);
+    for (const written of ['editor="basic"', 'tabs="run.figures"', 'disable="hover folding"'])
+      expect(two).toContain(written);
+    for (const flag of ["readonly", "wrap", "inputs"])
+      expect(two).toMatch(new RegExp(` ${flag}(="")?[ >]`));
+    expect(two).toContain('run-timeout="500"');
+  });
+
+  test("each default that the check takes is in the page, as the site wrote it (D228)", async () => {
+    for (const [key, [name, row]] of FENCE_DEFAULTS) {
+      const value =
+        row.type === "boolean"
+          ? true
+          : row.type === "number" || row.type === "duration-ms"
+            ? 500
+            : (row.values?.[0] ?? "a");
+      const [html] = await make({ defaults: { [key]: value } }, fence(""));
+      expect(html, key).toContain(value === true ? ` ${name}` : ` ${name}="${value}"`);
+    }
+  });
+
+  test("with precompute for all, a fence and a component say `false` for themselves", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    onTestFinished(() => warn.mockRestore());
+    const marked = async (precompute: boolean | "all") =>
+      (
+        await make(
+          { precompute },
+          ["", "precompute", "precompute=false", "untested"].map(fence).join("\n\n"),
+        )
+      ).map((html) => / precompute[ >]/.test(html));
+    expect(await marked("all")).toEqual([true, true, false, false]);
+    expect(await marked(true)).toEqual([false, true, false, false]);
+    expect(await marked(false)).toEqual([false, false, false, false]);
+    expect(ours(warn)).toEqual([]);
+    const fences = new Fences({ dir: await playgroundsDir(), base: "/paidia/", precompute: "all" });
+    const component = (props: object) =>
+      fences.component({ language: "echo", code: "x", ...props });
+    expect(component({})).toMatch(/ precompute[ >]/);
+    expect(component({ precompute: false })).not.toMatch(/ precompute[ >]/);
   });
 
   test("a name outside the closed lists is refused when the plugin is made", async () => {
@@ -762,9 +835,10 @@ describe("allow and defaults", () => {
     const made = (extra: object) => () =>
       remarkPlaygrounds({ dir, base: "/p/", ...extra } as never);
     expect(made({ allow: ["remote"] })).toThrow(/not an option/);
-    expect(made({ defaults: { remote: "x" } })).toThrow(/cannot be set/);
+    expect(made({ defaults: { remote: "x" } })).toThrow(/unknown key "remote"/);
     // A session for every fence would put each in the site's environment (D98).
-    expect(made({ defaults: { session: "nb" } })).toThrow(/cannot be set/);
-    expect(made({ defaults: { editor: "vim" } })).toThrow(/not a value/);
+    expect(made({ defaults: { session: "nb" } })).toThrow(/unknown key "session"/);
+    expect(made({ defaults: { editor: "vim" } })).toThrow(/editor "vim" must be/);
+    expect(made({ precompute: "each" })).toThrow(/precompute: true, false or "all"/);
   });
 });

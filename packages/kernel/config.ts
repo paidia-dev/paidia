@@ -14,7 +14,7 @@
  * along `site`, `notice`, `ask`; any other change is `sandbox-frozen`.
  */
 import type { Catalogue } from "../data/messages.ts";
-import { type Preload, PRELOADS } from "../data/preload.ts";
+import { type Defaults, PAGE_DEFAULTS, wrongDefaults } from "../data/defaults.ts";
 import { type VariantOption, variantOption } from "../data/variant.ts";
 import { PlaygroundError } from "../protocol/error.ts";
 import { freeze, own } from "../protocol/freeze.ts";
@@ -133,7 +133,7 @@ export const siteSettings: SiteSettings = Object.freeze({
 });
 
 /** The frame documents a page may ask for: the worker policies, and the renderer frame (D13). */
-export type { FrameKind };
+export type { Defaults, FrameKind };
 
 /**
  * Where frame documents come from (docs/plan.md D88): `"auto"` (the default), `"inline"`,
@@ -182,11 +182,11 @@ export interface ConfigureOptions {
    */
   sources?: (string | Source)[];
   /**
-   * What an element does when the page does not say (D118): `editor`, the rung of a playground
-   * with no `editor` attribute, and the rung the Edit control raises `none` to; `autorun`,
-   * the mark of every playground (D123); `preload`, what is made ready behind the page of a
-   * playground with no `preload` attribute (D175). Changeable after the first engine: these
-   * choose what a page draws and what it asks for early, never what may run.
+   * What a playground does where its own attributes do not say (D118, D228): each attribute that a site
+   * may say for all, by its property (`editor`, `toolbar`, `readOnly`, `runTimeoutMs`). The attribute wins
+   * over this, and this over the built-in value. A playground takes it when it loads: say it at once,
+   * in the script that loads the elements. It may change after the first engine: these choose what a page
+   * draws, keeps and asks for early, never where code runs or what it reaches.
    */
   defaults?: Defaults;
   /**
@@ -263,20 +263,6 @@ export type KernelSandbox = Sandbox & SwitchValues & Readonly<Required<SwitchOpt
 /** The switches' values and the consent as one frozen object, which inherits nothing. */
 const sandboxOf = (switches: SwitchValues, consent: Consent): KernelSandbox =>
   Object.freeze(own({ ...switches, consent })) as KernelSandbox;
-
-/** What an element does when the page does not say (`configure({ defaults })`, D118). */
-export interface Defaults {
-  /** The editor rung of a playground with no `editor` attribute (D114); `"full"` where unset. */
-  editor?: "none" | "plain" | "basic" | "full";
-  /** Mark every playground to run when it comes near (D123): the page's own text only, refused by `sandbox.autorun: "off"`. */
-  autorun?: boolean;
-  /**
-   * Make the language of every playground with no `preload` of its own ready behind the page (D175):
-   * `"files"` downloads it, `"engine"` also starts one, waiting (refused by `sandbox.autorun:
-   * "off"`). `"none"` where unset: every visitor pays for it, also one who never runs anything.
-   */
-  preload?: Preload;
-}
 
 /**
  * A remote the site operates (D93). Its URL comes from the site's own script only, and an
@@ -444,17 +430,8 @@ const func = <F extends (...args: never[]) => unknown>(expected: string): Schema
     typeof value === "function" ? undefined : `expected ${expected}`,
   ) as Schema<F>;
 
-const RUNGS = ["none", "plain", "basic", "full"] as const;
 const defaultsSchema = freeze(
-  closed({
-    editor: setting(
-      "editor",
-      oneOf(RUNGS),
-      (v) => `${v} must be "none", "plain", "basic" or "full"`,
-    ),
-    autorun: setting("autorun", boolean(), (v) => `${v} must be true or false`),
-    preload: setting("preload", oneOf(PRELOADS), (v) => `${v} must be "none", "files" or "engine"`),
-  }),
+  refine(record(unknown()), (given) => wrongDefaults(given, PAGE_DEFAULTS)) as Schema<Defaults>,
 );
 
 /** The hashes a browser checks by, with the whole digest of each and the options after it. */

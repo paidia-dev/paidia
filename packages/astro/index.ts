@@ -10,9 +10,8 @@
  *   The plugin joins the Markdown processor's own list: the unified
  *   processor's `remarkPlugins`, Sätteri's `mdastPlugins` (./satteri.ts); only
  *   where the processor has neither does it fall back to `markdown.remarkPlugins`.
- *   `script: false` reaches the plugin and `<Playground>`: neither writes the element's script tag, which
- *   otherwise stands before the first playground of a page. So does `tabGroups`:
- *   neighbouring fences with the word `tab` become one `<paidia-tabs>` (D196).
+ *   The plugin's options reach it and `<Playground>` whole, so `allow`, `defaults`, `tabGroups` and the
+ *   others mean here what they mean there (D228).
  * - Build: copies the playgrounds directory (`packages.playgrounds`) into
  *   the output at `base`, writable, renders its `headers.json` for the site's
  *   own base (`url`) and appends the rules to the output's `_headers` (created
@@ -29,12 +28,12 @@
  *   playground: a meta policy governs only what follows it, and Astro writes it last (D214).
  * - The playgrounds of the built pages (D195) are finished as `paidia pages` does it
  *   (packages/build/pages.ts), on the packages' workers under Node.js, each started once:
- *   - `notes: true` (D96): a fence's flag `notes` is read (the fences' `allow` names it), and
- *     each `<paidia-playground notes>` gets its answers; a note with no answer or an error the
- *     notes do not expect fails the build. Off by default: notes hide code a run evaluates.
+ *   - `notes: true`, or `"notes"` in `allow` (D96): a fence's flag `notes` is read, and each
+ *     `<paidia-playground notes>` gets its answers; a note with no answer or an error the notes do not
+ *     expect fails the build. Off by default: notes hide code a run evaluates.
  *   - `precompute` (D41): each `<paidia-playground precompute>` (a fence with `precompute` in its
- *     meta, every fence with `precompute: "all"`, or an element written so) gets its outputs;
- *     `precompute: false` skips the step;
+ *     meta, with `precompute: "all"` every fence that does not say `precompute=false` or `untested`,
+ *     or an element written so) gets its outputs; `precompute: false` skips the step;
  *   - every playground is run, as a reader's Run would, and one that fails, or does not show what
  *     its fence says, fails the build; `runs: false` skips the step;
  *   - a fence with the word `states` gets the states of its proof, as the step `states` of
@@ -82,23 +81,22 @@ import {
   type SandboxBuild,
   verifySite,
 } from "@paidia/core/build";
-import type { FenceTabs, MarkdownOptions } from "@paidia/core/fences";
+import type { MarkdownOptions } from "@paidia/core/fences";
 import { type Host, type RenderOptions, validateHeadersData } from "@paidia/core/headers";
 import { remarkPlaygrounds } from "@paidia/core/remark";
 import { serveDirectory, toNodeHandler } from "@paidia/core/serve";
 import { type AstroCsp, withPageSources } from "./csp.ts";
 import { satteriPlaygrounds } from "./satteri.ts";
 
-export interface Options {
-  /** The built playgrounds directory (`packages.playgrounds`). */
-  dir: string;
+/** What the integration takes besides the options of the Markdown plugins. */
+interface OwnOptions {
   /**
    * The sandbox the site expects (D105): `network`, `renderers`, `autorun`, `markup`, `threads`
    * and `canvas`, the values the directory was built for. A directory built for others fails the setup, and so does
    * any other key. Default: none.
    */
   sandbox?: SandboxBuild;
-  /** Where the site serves it (default `/paidia/`). */
+  /** Where the site serves the playgrounds directory (default `/paidia/`). */
   base?: string;
   /** Render the header rules for the site (default true): `_headers`, or the file of nginx, Caddy or Apache. Never for `host: "none"`. */
   headers?: boolean;
@@ -114,39 +112,13 @@ export interface Options {
   xFrameOptions?: "keep" | "detach";
   /** Verify the built site as `host` serves it (default true); `"warn"` reports without failing. */
   verify?: boolean | "warn";
-  /**
-   * Outputs computed at build time: for marked playgrounds (`true`, the
-   * default), for every fence (`"all"`), or not at all (`false`).
-   */
-  precompute?: boolean | "all";
-  /**
-   * Read a fence's notes and answer them at build time (default false; docs/fences.md "Notes",
-   * D96).
-   */
+  /** Short for `"notes"` in `allow` (default false; docs/fences.md "Notes", D96). */
   notes?: boolean;
   /**
    * Run every playground of the built pages, and fail the build where one ends with an error or
    * does not show what its fence says (default true; docs/fences.md "Words for the build", D195).
    */
   runs?: boolean;
-  /**
-   * Write the element's script tag before a page's first playground, a fence or a `<Playground>`
-   * (default true). `false`
-   * for a site whose own bundle loads the elements (packages/markdown/fences.ts, docs/fences.md).
-   */
-  script?: boolean;
-  /**
-   * Join neighbouring playground fences with the word `tab` into one group (`<paidia-tabs>`, D196):
-   * `true`, or the `label` and the `sync` of the site's groups (docs/fences.md "Tabs"). Default false.
-   */
-  tabGroups?: boolean | FenceTabs;
-  /**
-   * Where a fence says something that nothing takes: say it with its file (`"warn"`, the default), fail
-   * the build (`"error"`), or nothing (`"off"`; docs/fences.md "Mistakes").
-   */
-  mistakes?: "warn" | "error" | "off";
-  /** The words and names that other tools of the site read from a fence, such as `showLineNumbers`. */
-  otherWords?: readonly string[];
   /**
    * The inline scripts of the site's pages that Astro's CSP does not hash, such as the hydration
    * script of `@astrojs/solid-js`: each the script's text (what is between its tags), or its
@@ -156,6 +128,12 @@ export interface Options {
    */
   inlineScripts?: readonly string[];
 }
+
+/**
+ * The integration's options: those of the Markdown plugins (`dir`, `allow`, `defaults`, `precompute`,
+ * `script`, `tabGroups`, `mistakes`, `otherWords`; docs/fences.md), and its own.
+ */
+export interface Options extends Omit<MarkdownOptions, "base">, OwnOptions {}
 
 interface SetupContext {
   config: {
@@ -237,6 +215,22 @@ const answering = (handle: Handler) => ({
 });
 
 export default function paidia(options: Options) {
+  // What is not the integration's own is the fences', handed on whole: an option they gain reaches them.
+  const {
+    sandbox: _sandbox,
+    base: _base,
+    headers: _headers,
+    host: _host,
+    frameAncestors: _frameAncestors,
+    xFrameOptions: _xFrameOptions,
+    verify: _verify,
+    notes: _notes,
+    runs: _runs,
+    inlineScripts: _inlineScripts,
+    ...forFences
+  } = options;
+  /** A fence's notes are read, and answered in the build. */
+  const notes = options.notes === true || options.allow?.includes("notes") === true;
   const base = joinUrlPath(options.base ?? "/paidia/");
   const hashes =
     options.inlineScripts === undefined
@@ -263,14 +257,9 @@ export default function paidia(options: Options) {
         // The directory and the site must hold the same sandbox, or the page would refuse its frames.
         checkSandboxRecord(options.dir, options.sandbox);
         const plugin: MarkdownOptions = {
-          dir: options.dir,
+          ...forFences,
           base: url,
-          precomputeAll: options.precompute === "all",
-          ...(options.script === false ? { script: false } : {}),
-          ...(options.notes === true ? { allow: ["notes" as const] } : {}),
-          ...(options.tabGroups === undefined ? {} : { tabGroups: options.tabGroups }),
-          ...(options.mistakes === undefined ? {} : { mistakes: options.mistakes }),
-          ...(options.otherWords === undefined ? {} : { otherWords: options.otherWords }),
+          ...(notes ? { allow: [...new Set([...(forFences.allow ?? []), "notes" as const])] } : {}),
         };
         updateConfig({ vite: { plugins: [configModule(plugin)] } } as never);
         const index = createHash("sha256").update(readFileSync(join(options.dir, "index.json")));
@@ -318,7 +307,7 @@ export default function paidia(options: Options) {
       "astro:build:done": async ({ dir, logger }: BuildDoneContext) => {
         const site = fileURLToPath(dir);
         const only: PagesStep[] = [
-          ...(options.notes === true ? ["notes" as const] : []),
+          ...(notes ? ["notes" as const] : []),
           ...(options.precompute === false ? [] : ["outputs" as const]),
           ...(options.runs === false ? [] : ["runs" as const]),
           // A fence's word `states` (D199) is the page's own asking: nothing runs without it.

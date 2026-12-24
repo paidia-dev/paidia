@@ -13,16 +13,18 @@
  * - the code, the language the block's markup names (`blockLanguage`), and the
  *   `data-pg-*` of the attributes the attribute table lets it set (`content.upgrade` in
  *   `data/attributes.ts`, D139), each checked as a fence's is (`contentValue`); beyond that, an `id`
- *   that is taken, or that names a property of `window` or `document`, is refused;
+ *   that is taken, or that names a property of `window` or `document`, is refused, and a flag that
+ *   says `false` is written where the site says it for all (`configure({ defaults })`, D228);
  * - never `src`, `integrity`, `remote`, `base`, `scope`, `storage`,
  *   `storage-key`, `share`, `load`, or any other attribute: the element's
  *   attributes are made here, from this list, and nothing is copied across;
  * - only a language the page's playgrounds know (the index of the base). The console names each
  *   other one once: a misspelt name and a language with no package look the same on the page.
  */
-import { contentNames } from "../data/attributes.ts";
-import { contentValue } from "../data/fence.ts";
+import { ATTRIBUTES, type AttributeTable, contentNames } from "../data/attributes.ts";
+import { contentOff, contentValue } from "../data/fence.ts";
 import { packageIndex, defaultBase } from "../kernel/index.ts";
+import { flagOff } from "./read.ts";
 
 export const DEFAULT_SELECTOR = "pre > code[class*='language-']";
 
@@ -86,7 +88,10 @@ export function allowedAttributes(pre: Element, code: Element | null): Record<st
       const raw = node?.getAttribute(`data-pg-${name}`);
       if (raw === null || raw === undefined) continue;
       const value = contentValue(name, raw);
-      if (value === undefined || (name === "id" && !free(value))) delete found[name];
+      // `data-pg-wrap="false"`: written only where the site says the flag for all, which it turns off.
+      const off = contentOff(name, raw) && flagOff(name, (ATTRIBUTES as AttributeTable)[name]);
+      if (off) found[name] = off;
+      else if (value === undefined || (name === "id" && !free(value))) delete found[name];
       else found[name] = value;
     }
   return found;

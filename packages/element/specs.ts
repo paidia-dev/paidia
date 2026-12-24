@@ -64,7 +64,7 @@ import {
   textsOf,
 } from "./early.ts";
 import { type HeldTable, plainCopy } from "./held.ts";
-import { attributeValue } from "./read.ts";
+import { attributeValue, siteDefault } from "./read.ts";
 import type { Check, ShellSpec, TypedSpec } from "./shell.ts";
 
 /** A method of the model the element forwards with nothing to return: it runs once the model is there. */
@@ -345,7 +345,13 @@ export const paidiaPlayground: ShellSpec = {
   form: { value: codeOf },
   seen: noteParsed,
   keepsPress: "command",
-  called: (host) => sharedPart(host.id) !== undefined && attributeValue(host, ATTRIBUTES, "share"),
+  // What the site says of links for all counts here whoever else has the `id`, which is known once the page's
+  // playgrounds are there: the element asks for that before it opens the link (D228).
+  called: (host) =>
+    sharedPart(host.id) !== undefined &&
+    (host.hasAttribute("share")
+      ? attributeValue(host, ATTRIBUTES, "share")
+      : siteDefault("share", ATTRIBUTES.share) === true),
   named: "label",
   load: () => import("./playground.ts").then((m) => m.create),
   // A cell's document holds the cells it builds on (D92).

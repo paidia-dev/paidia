@@ -1408,7 +1408,8 @@ selector, in a \`<paidia-playground>\`. A block gives the element its text, its 
 Zola, mdBook and Pandoc, docs/sites.md) and these \`data-pg-*\` attributes only: \`id\`, \`depends-on\`, \`markers\` (lines and plain text; a
 \`/regex/\` is dropped), \`argv\`, \`title\`, \`label\`, \`tabs\`, \`editor\` (\`none\`, \`plain\`, \`basic\`, \`full\`), \`inputs\`, \`readonly\`, \`autorun\` and \`wrap\` (flags). It never gives
 \`remote\`, \`base\`, \`scope\`, \`storage\`, \`storage-key\`, \`share\` or \`load\`, and only a language the
-base's index lists is upgraded. This wrap is the only change an element makes to the page's nodes.
+base's index lists is upgraded. What the site says for every playground (\`configure({ defaults })\`) holds for
+these too, and a flag that says \`false\` (\`data-pg-wrap="false"\`) turns it off for one block. This wrap is the only change an element makes to the page's nodes.
 With \`{ observe: true, signal }\` it also upgrades blocks that arrive later, one pass per frame, until
 the signal aborts; \`data-upgrade\` observes.
 
@@ -1607,8 +1608,11 @@ editor has a completion of its own only while a language server answers (\`full\
 by language; their \`t\`, and \`ctx.translator()\` and \`context.translator()\` of a view, say them in the page's language
 ([styling.md](styling.md#strings-and-languages)).
 
-**Markdown:** which fence options content may use, and the defaults for all, are the plugins'
-\`allow\` and \`defaults\` ([fences.md](fences.md)).
+**Defaults:** \`configure({ defaults })\` says an attribute for every playground of the page
+([sites.md](sites.md#defaults-for-every-playground)); the Markdown plugins' \`defaults\` write it into the page, and
+their \`allow\` says which fence options content may use ([fences.md](fences.md)). A property that reflects its
+attribute reads what the attribute says, not the site's default: \`wrap\` is \`false\` and \`toolbar\` is \`""\` on
+a playground that says neither. \`storage\` and \`live\` read what holds.
 
 **Reports:** \`paidia site\` and \`paidia check\` with \`--modules\` (and \`--json\`) print the modules
 a playground of each package loads and their sizes.

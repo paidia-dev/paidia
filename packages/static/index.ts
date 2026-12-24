@@ -135,7 +135,10 @@ export interface StaticOptions extends ItemsHtmlOptions {
   highlight?: (language: string, code: string) => readonly CodeToken[] | undefined;
   /** Where the packages are served from: the element's `base`. */
   base?: string;
-  /** The site's own attributes of the element, written as given (names `[a-z][a-z0-9-]*`); one wins over the content's of the same name. */
+  /**
+   * The site's own attributes of the element, written as given (names `[a-z][a-z0-9-]*`). One wins over the
+   * content's of the same name, and stands in its place; the others follow in the order given.
+   */
   attributes?: Readonly<Record<string, string | boolean>>;
   /**
    * What a language's package declares of its outputs (its manifest), so that the copy of `outputs`
@@ -297,17 +300,19 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
   let attrs = attribute("language", input.language);
   attrs += attribute("base", options.base);
   for (const name of STATIC_NAMES) {
-    if (bySite.has(name)) continue;
     const raw = given[name];
-    attrs +=
-      (ATTRIBUTES as AttributeTable)[name]?.type === "boolean"
+    // The site's word stands in the place of content's, so both write one element.
+    attrs += bySite.has(name)
+      ? attribute(name, options.attributes?.[name])
+      : (ATTRIBUTES as AttributeTable)[name]?.type === "boolean"
         ? attribute(name, raw === true)
         : attribute(name, typeof raw === "string" ? contentValue(name, raw) : undefined);
   }
   if (markers.length > 0 && !bySite.has("markers"))
     attrs += attribute("markers", printMarkers(markers));
   if (notation && !bySite.has("notes")) attrs += attribute("notes", true);
-  for (const [name, value] of site) attrs += attribute(name, value);
+  for (const [name, value] of site)
+    if (!STATIC_NAMES.includes(name)) attrs += attribute(name, value);
 
   const parts: NonNullable<StaticInput["parts"]> = { ...input.parts };
   if (notation?.setup !== undefined)

@@ -388,6 +388,8 @@ host's headers in either.
    own bundle imports `@paidia/core/element/define`, since beside the tag that copy fails with
    `two-copies`. A wrapper beside the tag works: it uses the tag's elements
    ([sites.md](sites.md)).
+   The integration takes the plugins' options as they are (`allow`, `defaults`, `mistakes`, `otherWords`, …;
+   [fences.md](fences.md#allow-and-defaults)).
 2. Add `precompute` to a fence (` ```my-language playground precompute `), or `precompute: "all"` to
    the integration's options, and its outputs are computed when the site builds: readers see
    them before any engine downloads, in a static copy of each output (as `@paidia/core/static` writes
@@ -400,7 +402,7 @@ host's headers in either.
 3. With `tabGroups: true` in the integration's options, or `tabGroups: { label: "Language", sync: "language" }`,
    neighbouring fences with the word `tab` (` ```my-language playground tab `) are one group under a row of
    tabs ([fences.md](fences.md#tabs)).
-4. With `notes: true` in the integration's options, a fence's flag `notes` is read and its
+4. With `notes: true` in the integration's options (short for `allow: ["notes"]`), a fence's flag `notes` is read and its
    notes (a hover, completions, hidden lines, files beside the code) are answered by the package's
    workers when the site builds ([fences.md](fences.md#notes)).
 5. Every playground of the built pages is run once when the site builds, as a reader's Run would, and one
@@ -452,13 +454,17 @@ import Playground from "@paidia/astro/Playground.astro";
 | `hints` | a list of texts, a hint each |
 | `shown` | a list of `"prelude"` and `"after"`, the parts that stand beside the code |
 | `markers` | the marks as a fence writes them: `{2} "name"` |
-| `id`, `title`, `label`, `argv`, `depends-on`, `tabs`, `editor`, `inputs`, `toolbar`, `keymap`, `live`, `start`, `disable`, `session` | the options of a fence ([fences.md](fences.md#what-reaches-the-element)); the integration's options hold none back, since the page is your own |
+| `id`, `title`, `label`, `argv`, `depends-on`, `tabs`, `editor`, `inputs`, `toolbar`, `keymap`, `live`, `start`, `disable`, `session` | the options of a fence ([fences.md](fences.md#what-reaches-the-element)). The integration's options hold none back, since the page is your own, and each takes what the element's attribute takes ([elements.md](elements.md#attributes)), whatever a fence may write: `tabs="run.figures"` |
 | `readonly`, `autorun`, `wrap`, `diff`, `bands`, `precompute`, `notes`, `fails`, `untested`, `states` | true or false, as the word in a fence |
 | `share`, `storage` | a button for a link to the reader's code, and where edits are kept ([playgrounds.md](playgrounds.md)): no fence sets these |
 | `outputs` | snapshots computed in advance |
 
 Any other prop, and a value it does not take, is an error in the build.
 
+The integration's `defaults` hold for this component too, where a prop does not say (`wrap={false}` and
+`inputs="false"` say so), and so does its `precompute: "all"` (`precompute={false}`).
+
 The props are your site's own code, so nothing holds one back. Write each out, and do not spread a
 stranger's data into them (`<Playground {...entry.data} />`): that data could then choose `storage`, `share`,
-`start` and `session`, which a fence gets only where your `allow` names it, or never.
+`start` and `session`, which a fence gets only where your `allow` names it, or never. If a prop has to hold such data,
+check it yourself first: `title`, `label` and `argv` are not shortened or cleaned here, as a fence's are.

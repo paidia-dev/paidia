@@ -15,8 +15,8 @@
  * script: `define.js`, or `sandbox.js` when the directory was built for a `sandbox`
  * (D105), which loads `define.js` and configures the page the same way; none with
  * `script: false`, for a page that loads the elements itself. A block for a language the playgrounds do not have is left as it
- * is. `precompute` in the meta (or the option `precomputeAll`) marks the
- * element for outputs computed at build time (D41). A fence marked
+ * is. `precompute` in the meta (or the option `precompute: "all"`, where the meta does not say
+ * `precompute=false`) marks the element for outputs computed at build time (D41). A fence marked
  * `prelude`, `setup`, `tests` or `stdin` instead of `playground` is removed
  * and given to the next playground of its language, as a child template
  * (D49). So are an exercise's `hint`s and its `solution` (D172); these two are
@@ -48,11 +48,19 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { defaultJavaScriptRegexConstructor } from "@shikijs/engine-javascript";
 import { type Grammar, Highlighter } from "../core/highlight.ts";
-import { ATTRIBUTES, type ShownPart } from "../data/attributes.ts";
+import { ATTRIBUTES, contentRow, type ShownPart } from "../data/attributes.ts";
+import {
+  defaultText,
+  FENCE_DEFAULTS,
+  type FenceDefaults,
+  type SiteRow,
+  wrongDefaults,
+} from "../data/defaults.ts";
 import { splitDiff } from "../data/diff-fence.ts";
 import {
   ALLOWABLE_FENCE_ATTRIBUTES,
   type AllowableFenceAttribute,
+  contentOff,
   contentValue,
   FENCE_ATTRIBUTES,
   type Fence,
@@ -67,6 +75,7 @@ import {
 } from "../data/fence.ts";
 import { renderStatic, type StaticInput } from "../static/index.ts";
 
+export type { FenceDefaults };
 export { type MdxNode, mdxNodes } from "./mdx.ts";
 
 export interface MarkdownOptions {
@@ -74,8 +83,13 @@ export interface MarkdownOptions {
   dir: string;
   /** Where the site serves it: `/paidia/`. */
   base: string;
-  /** Mark every playground for outputs computed at build time, not only `precompute` blocks. */
-  precomputeAll?: boolean;
+  /**
+   * Outputs computed at build time: of the fences with the word `precompute` (`true`, the default), of
+   * every fence (`"all"`, but one that says `precompute=false` or `untested`), or of none (`false`: the word
+   * is as absent). A build reads the mark that a fence gets (`paidia pages`, the Astro integration); the
+   * page does not.
+   */
+  precompute?: boolean | "all";
   /**
    * Write the element's script before a document's first playground (default true). `false` for
    * a page whose own bundle imports `@paidia/core/element/define`: beside the tag that copy fails with
@@ -93,9 +107,9 @@ export interface MarkdownOptions {
    */
   allow?: readonly AllowableFenceAttribute[];
   /**
-   * Options for every fence, the site's own, before the content's: they are written as given
-   * (checked here, at build time) and a fence overrides them only where it may (the default list
-   * and `allow`). Never `id`, `base`, `remote`, `scope`, `storage` or `share`.
+   * What each playground is given where its fence does not say (docs/fences.md): the keys of
+   * `configure({ defaults })` but `share` and `storage`, written as attributes. A fence overrides them
+   * only where it may (the default list and `allow`). Anything else is a `TypeError`.
    */
   defaults?: FenceDefaults;
   /**
@@ -126,30 +140,16 @@ export interface FenceTabs {
   sync?: string;
 }
 
-/** The options `defaults` may set for every fence: the site's choices, checked when the plugin is made. */
-export interface FenceDefaults {
-  editor?: "none" | "plain" | "basic" | "full";
-  tabs?: string;
-  toolbar?: string;
-  keymap?: "default" | "vim";
-  live?: string;
-  start?: "run" | "edit" | "focus";
-  disable?: string;
-  readonly?: boolean;
-  autorun?: boolean;
-}
-
-const DEFAULT_NAMES = [
-  "editor",
-  "tabs",
-  "toolbar",
-  "keymap",
-  "live",
-  "start",
-  "disable",
-  "readonly",
-  "autorun",
-] as const;
+/**
+ * The flags that a site may say for every fence, and that one fence may say `false` of: `wrap`, `inputs`, and
+ * `precompute`, which the build's `precompute: "all"` says for all.
+ */
+const OFFABLE: readonly string[] = [
+  ...[...FENCE_DEFAULTS.values()].flatMap(([name, row]) =>
+    row.content?.fence && (row.type === "boolean" || row.flag) ? [name] : [],
+  ),
+  "precompute",
+];
 
 /** `allow`, checked: names from the closed list, once each. */
 function checkedAllow(given: unknown): readonly AllowableFenceAttribute[] {
@@ -166,33 +166,27 @@ function checkedAllow(given: unknown): readonly AllowableFenceAttribute[] {
   return [...new Set(given as AllowableFenceAttribute[])];
 }
 
-/** `defaults`, checked: attributes cleaned as a fence's are, flags booleans; anything else is a `TypeError`. */
-function checkedDefaults(given: unknown): {
-  attributes: Record<string, string>;
-  readonly: boolean;
-  autorun: boolean;
-} {
-  const out = { attributes: {} as Record<string, string>, readonly: false, autorun: false };
-  if (given === undefined) return out;
+/** `defaults`, checked: as the attributes they are. A flag that is `false` is as absent. */
+function checkedDefaults(given: unknown): Readonly<Record<string, string>> {
+  if (given === undefined) return {};
   if (typeof given !== "object" || given === null || Array.isArray(given))
     throw new TypeError(`defaults: an object, got ${JSON.stringify(given)}`);
-  for (const [name, value] of Object.entries(given)) {
-    if (value === undefined) continue;
-    if (!(DEFAULT_NAMES as readonly string[]).includes(name))
-      throw new TypeError(
-        `defaults: ${JSON.stringify(name)} cannot be set for every fence (${DEFAULT_NAMES.join(", ")})`,
-      );
-    if (name === "readonly" || name === "autorun") {
-      if (typeof value !== "boolean") throw new TypeError(`defaults.${name} is true or false`);
-      out[name] = value;
-      continue;
-    }
-    const cleaned = typeof value === "string" ? contentValue(name, value) : undefined;
-    if (cleaned === undefined)
-      throw new TypeError(`defaults.${name}: ${JSON.stringify(value)} is not a value it may take`);
-    out.attributes[name] = cleaned;
+  const own = given as Readonly<Record<string, unknown>>;
+  const wrong = wrongDefaults(own, FENCE_DEFAULTS);
+  if (wrong !== undefined) throw new TypeError(`defaults: ${wrong}`);
+  const out: Record<string, string> = {};
+  for (const [key, [name, row]] of FENCE_DEFAULTS) {
+    const value = own[key];
+    if (value !== undefined && value !== false) out[name] = defaultText(row, value);
   }
   return out;
+}
+
+/** `precompute`, checked. */
+function checkedPrecompute(given: unknown): boolean | "all" {
+  if (given === undefined) return true;
+  if (typeof given === "boolean" || given === "all") return given;
+  throw new TypeError(`precompute: true, false or "all", got ${JSON.stringify(given)}`);
 }
 
 /** `mistakes`, checked. */
@@ -265,14 +259,16 @@ export type Languages = Map<string, Language>;
 interface Made {
   code: string;
   markers: readonly Marker[];
-  /** Cleaned (`contentValue`). */
+  /** What content says, cleaned (`contentValue`). */
   attributes: Readonly<Record<string, string>>;
   flags: Readonly<Record<(typeof FLAGS)[number], boolean>>;
+  /** The flags it says `false` of (`wrap=false`, `inputs=false`): the site's default does not hold for it. */
+  off: readonly string[];
   /** The words for the build. */
   build: readonly string[];
   parts: Pick<StaticInput, "parts" | "shown" | "hints" | "solution">;
   outputs?: readonly unknown[];
-  /** Attributes that no content gives. */
+  /** What the site's own markup says of this one, checked as its `defaults` are: no content gives it. */
   own: Readonly<Record<string, string | boolean>>;
 }
 
@@ -364,7 +360,7 @@ export function blockExtra(
   return {
     attributes,
     ...(markers === undefined ? {} : { markers }),
-    wrap: wrap !== undefined && wrap !== "false",
+    ...(wrap === undefined ? {} : { wrap: wrap !== "false" }),
   };
 }
 
@@ -452,6 +448,14 @@ export class Document {
     const code = block.value ?? "";
     const { allowed, tabGroups } = this.#fences;
     const given = fenceAttributes(fence, allowed);
+    // The meta's own word wins over the block's `data-pg-wrap`, also where it says `false`.
+    const wrap =
+      fence.wrap || (extra.wrap === true && !contentOff("wrap", fence.attributes["wrap"]));
+    const off = OFFABLE.filter(
+      (name) =>
+        contentOff(name, fence.attributes[name]) ||
+        (name === "wrap" && !wrap && extra.wrap === false),
+    );
     const waiting = this.#pending.get(language.id);
     this.#pending.delete(language.id);
     const inGroup =
@@ -465,13 +469,14 @@ export class Document {
       flags: {
         readonly: fence.readonly,
         autorun: fence.autorun,
-        wrap: fence.wrap || extra.wrap === true,
+        wrap,
         diff: fence.diff,
         bands: fence.bands,
         precompute: fence.precompute,
         // The code's notes only where the build allows them: they hide code a run evaluates (D96).
         notes: fence.notes && allowed.includes("notes"),
       },
+      off,
       build: BUILD_WORDS.filter((word) => fence.flags.includes(word)),
       parts: waiting ?? {},
       // The tab's name where the fence gives none, and what the page says without scripts and on paper.
@@ -547,6 +552,8 @@ export class Document {
       } else say(flag, "is no word of a fence");
     }
     for (const [name, value] of Object.entries(fence.attributes)) {
+      // `wrap=false` says what holds without a default of the site, and turns one off.
+      if (fence.playground && contentOff(name, value)) continue;
       if (!known(name, FENCE_ATTRIBUTES) && !known(name, ALLOWABLE_FENCE_ATTRIBUTES))
         say(name, "is no option of a fence");
       else if (!fence.playground) say(name, noPart);
@@ -637,8 +644,10 @@ export class Fences {
   readonly script: "define.js" | "sandbox.js";
   /** The options content may use besides the default list (`allow`). */
   readonly allowed: readonly AllowableFenceAttribute[];
-  /** The site's options for every fence (`defaults`). */
+  /** The attributes of every playground whose fence does not say (`defaults`). */
   readonly defaults: ReturnType<typeof checkedDefaults>;
+  /** Whose outputs the build computes (`precompute`). */
+  readonly precompute: ReturnType<typeof checkedPrecompute>;
   /** The attributes of each group of fences; undefined where the build joins none (`tabGroups`). */
   readonly tabGroups: ReturnType<typeof checkedTabs>;
 
@@ -650,6 +659,7 @@ export class Fences {
     this.otherWords = checkedWords(options.otherWords);
     this.allowed = checkedAllow(options.allow);
     this.defaults = checkedDefaults(options.defaults);
+    this.precompute = checkedPrecompute(options.precompute);
     this.tabGroups = checkedTabs(options.tabGroups);
     this.options = options;
     this.languages = load(options.dir);
@@ -664,18 +674,31 @@ export class Fences {
     return new Document(this, script);
   }
 
-  /** The element's HTML, for a fence and for `<Playground>` alike: the site's `defaults`, then what `made` has. */
+  /**
+   * The element's HTML, for a fence and for `<Playground>` alike: what `made` has, and where it does not
+   * say, the site's `defaults`. What the site says, for all or of this one (`own`), is written as the site
+   * gave it, and is not held to what content may write (D228).
+   */
   element(language: Language, made: Made): string {
-    const { base, defaults, options } = this;
-    const { code, markers, attributes, flags, build, parts, outputs, own } = made;
-    const merged: Record<string, string> = {
-      ...defaults.attributes,
-      ...attributes,
-      ...language.tabs,
-    };
+    const { base, defaults, precompute } = this;
+    const { code, markers, attributes, flags, off, build, parts, outputs, own } = made;
+    // A package with no outputs has no tabs, whoever asks for them.
+    const site: Record<string, string | boolean> = { ...own, ...language.tabs };
+    const isFlag = (name: string) => (FLAGS as readonly string[]).includes(name);
+    const holds = (name: string) =>
+      !off.includes(name) &&
+      attributes[name] === undefined &&
+      site[name] === undefined &&
+      defaults[name] !== undefined;
+    // The flags are the static renderer's own: what the fence says, else what the site does.
+    const flag = (name: "readonly" | "autorun" | "wrap") => flags[name] || holds(name);
+    const fromSite = Object.fromEntries(
+      Object.entries(defaults).filter(([name]) => !isFlag(name) && holds(name)),
+    );
+    // What the static renderer takes as content's; an option that a site's `allow` names is beside it.
     const known = (name: string) => (FENCE_ATTRIBUTES as readonly string[]).includes(name);
-    const here = Object.fromEntries(Object.entries(merged).filter(([name]) => known(name)));
-    const more = Object.fromEntries(Object.entries(merged).filter(([name]) => !known(name)));
+    const here = Object.fromEntries(Object.entries(attributes).filter(([name]) => known(name)));
+    const more = Object.fromEntries(Object.entries(attributes).filter(([name]) => !known(name)));
     if (flags.notes && !language.comment)
       throw new Error(
         `paidia: a ${language.id} playground has notes, and its package names no line comment (editor.comments.line) to read them in`,
@@ -688,13 +711,15 @@ export class Fences {
         ...(outputs === undefined ? {} : { outputs }),
         attributes: {
           ...here,
-          readonly: flags.readonly || defaults.readonly,
-          autorun: flags.autorun || defaults.autorun,
-          wrap: flags.wrap,
+          readonly: flag("readonly"),
+          autorun: flag("autorun"),
+          wrap: flag("wrap"),
           diff: flags.diff,
           bands: flags.bands,
           precompute:
-            flags.precompute || (options.precomputeAll === true && !build.includes("untested")),
+            precompute === "all"
+              ? flags.precompute || !(build.includes("untested") || off.includes("precompute"))
+              : precompute && flags.precompute,
         },
         ...parts,
       },
@@ -702,8 +727,9 @@ export class Fences {
         base,
         highlight: (_, text) => language.highlighter.tokenize(language.grammar, text),
         attributes: {
+          ...fromSite,
           ...more,
-          ...own,
+          ...site,
           ...(build.length > 0 ? { "data-build": build.join(" ") } : {}),
         },
         ...(flags.notes && language.comment ? { notes: { comment: language.comment } } : {}),
@@ -714,8 +740,10 @@ export class Fences {
 
   /**
    * The element for the props of `<Playground>` (the Astro component): what a fence with its parts says,
-   * and more, since the site's own page writes it (`allow` holds content back, not the site). A prop it
-   * does not know, or a value it would drop, is a `TypeError`: the site's own mistake.
+   * and more, since the site's own page writes it. `allow` holds content back, not the site, and so does
+   * what content may write in an option: a prop takes what the attribute takes from the site, as a key of
+   * `defaults` does (D228). A prop it does not know, or a value that the attribute does not take, is a
+   * `TypeError`: the site's own mistake.
    */
   component(props: Readonly<Record<string, unknown>>): string {
     const { language: name, code, markers = "", outputs, shown = [], hints = [], ...rest } = props;
@@ -735,7 +763,7 @@ export class Fences {
       throw wrong('shown is a list of "prelude" and "after"');
     const texts: Partial<Record<(typeof PART_PROPS)[number], string>> = {};
     const flags: Record<string, boolean> = {};
-    const attributes: Record<string, string> = {};
+    const off: string[] = [];
     const own: Record<string, string | boolean> = {};
     const oneOf = <T extends string>(list: readonly T[], prop: string): T | undefined =>
       list.find((one) => one === prop);
@@ -750,14 +778,23 @@ export class Fences {
         if (typeof value !== "boolean") throw wrong(`${prop} is true or false`);
         if (prop === "share") own[prop] = value;
         else flags[prop] = value;
+        // `wrap={false}` turns off what the site's `defaults` say for all.
+        if (!value) off.push(prop);
       } else if (prop === "storage") {
         const kinds: readonly unknown[] = ATTRIBUTES.storage.values;
         if (!kinds.includes(value)) throw wrong(`storage is one of ${kinds.join(", ")}`);
         own[prop] = value as string;
-      } else if (oneOf([...FENCE_ATTRIBUTES, ...ALLOWABLE_FENCE_ATTRIBUTES], prop) !== undefined) {
-        const cleaned = typeof value === "string" ? contentValue(prop, value) : undefined;
-        if (cleaned === undefined) throw wrong(`${prop} does not take ${JSON.stringify(value)}`);
-        attributes[prop] = cleaned;
+      } else if (TEXT_PROPS.has(prop)) {
+        const [, row] = TEXT_PROPS.get(prop) as readonly [string, SiteRow];
+        // `inputs="false"`: none, also where the site's `defaults` ask for them.
+        if (typeof value === "string" && contentOff(prop, value)) off.push(prop);
+        else {
+          // `inputs=""` is the attribute alone: every field.
+          const said = row.flag && value === "" ? true : value;
+          const must = wrongDefaults({ [prop]: said }, TEXT_PROPS);
+          if (must !== undefined) throw wrong(must);
+          own[prop] = defaultText(row, said);
+        }
       } else throw wrong(`${JSON.stringify(prop)} is no prop of it (docs/frameworks.md)`);
     }
     const { afterCode, solution, ...parts } = texts;
@@ -767,7 +804,7 @@ export class Fences {
     return this.element(language, {
       code,
       markers: marks.markers,
-      attributes,
+      attributes: {},
       flags: {
         readonly: flag("readonly"),
         autorun: flag("autorun"),
@@ -777,6 +814,7 @@ export class Fences {
         precompute: flag("precompute"),
         notes: flag("notes"),
       },
+      off,
       build: BUILD_WORDS.filter(flag),
       parts: {
         parts: { ...parts, ...(afterCode === undefined ? {} : { after: afterCode }) },
@@ -802,6 +840,13 @@ const PART_PROPS = [
 ] as const;
 /** The props that are true or false: a fence's flags, the words for the build, and `share`. */
 const FLAG_PROPS = [...FLAGS, ...BUILD_WORDS, "share"] as const;
+/** The props that are an attribute's text, each with its row: what a fence gives as `name=value`, allowed or not. */
+const TEXT_PROPS: ReadonlyMap<string, readonly [string, SiteRow]> = new Map(
+  [...FENCE_ATTRIBUTES, ...ALLOWABLE_FENCE_ATTRIBUTES].flatMap((name) => {
+    const row = contentRow(name);
+    return row && row.type !== "boolean" ? [[name, [name, row]] as const] : [];
+  }),
+);
 const isTexts = (given: unknown): given is readonly string[] =>
   Array.isArray(given) && given.every((text) => typeof text === "string");
 
@@ -812,7 +857,7 @@ export function fencesFor(options: MarkdownOptions): Fences {
   const key = JSON.stringify([
     options.dir,
     options.base,
-    options.precomputeAll === true,
+    options.precompute ?? true,
     options.script !== false,
     options.allow ?? [],
     options.defaults ?? {},

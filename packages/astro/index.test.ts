@@ -460,15 +460,26 @@ describe("the build hook", () => {
     expect(await given({})).toBeUndefined();
   });
 
-  it("with notes, allows a fence's notes and answers them (D96)", async () => {
+  it("hands the fences' options on whole (D228), and with notes allows a fence's notes and answers them (D96)", async () => {
     const dir = await echoDirectory();
     const remarkPlugins: unknown[] = [];
-    const hooks = paidia({ dir, notes: true, precompute: false, verify: false }).hooks;
+    const fences = {
+      allow: ["toolbar"],
+      defaults: { editor: "basic" },
+      precompute: false,
+    } as const;
+    const hooks = paidia({ dir, notes: true, verify: false, ...fences }).hooks;
     await hooks["astro:config:setup"]({
       config: { markdown: { processor: { name: "unified", options: { remarkPlugins } } } },
       updateConfig: () => {},
     } as never);
-    expect((remarkPlugins[0] as [unknown, { allow?: string[] }])[1].allow).toEqual(["notes"]);
+    expect((remarkPlugins[0] as [unknown, object])[1]).toEqual({
+      ...fences,
+      dir,
+      base: "/paidia/",
+      allow: ["toolbar", "notes"],
+      index: expect.any(String),
+    });
     const site = await mkdtemp(join(tmpdir(), "pg-site-"));
     const page = renderStatic(
       { language: "echo", code: "abc\n// ^?" },

@@ -202,6 +202,25 @@ test("a share link brings its playground into the window, once, and leaves the f
   });
 });
 
+test("a share link opens where the site says `share` for all, and in neither of two with one id (D228)", async ({
+  page,
+}) => {
+  const script = `import { configure } from "/element/define.js"; configure({ defaults: { share: true } });`;
+  await serveFile(page, `${FULL}/share-all.js`, "text/javascript", script);
+  const all = `<script type="module" src="/share-all.js"></script><div class="gap"></div>`;
+  const no = playground("no", 'share="false"');
+  const [far, twin] = [playground("far"), playground("twin")];
+  const names = ["no", "far", "twin"].map((id) => shareLink(id, 'echo "from the link"'));
+  await open(page, `${all}${no}${far}${twin}${twin}`, `#${names.join("&")}`);
+  await expect(page.locator("#far .cm-content")).toContainText("from the link");
+  await expect(page.locator("#far")).toBeInViewport();
+  for (const one of [page.locator("#twin").first(), page.locator("#twin").last()]) {
+    await expect(one.locator(".cm-content")).toContainText("twin");
+    await expect(one.locator(".cm-content")).not.toContainText("from the link");
+  }
+  await expect(page.locator("#no .cm-content")).toContainText('echo "no"');
+});
+
 test("an empty view in a rounded clip inside a flex item still loads when near", {
   tag: "@cross-browser",
 }, async ({ page }) => {

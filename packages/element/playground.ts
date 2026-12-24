@@ -22,7 +22,7 @@ import {
 import { foreignTexts } from "../core/foreign-texts.ts";
 import { forwarded, type PlaygroundEvents } from "../core/model/events.ts";
 import { refreshStyles } from "../core/styles.ts";
-import { PRESS_MS, settings } from "../kernel/index.ts";
+import { PRESS_MS } from "../kernel/index.ts";
 import {
   ATTRIBUTES,
   type AttributeValue,
@@ -226,7 +226,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     argv: (value) => value || undefined,
     label: (value) => value || undefined,
     tabs: () => {},
-    editor: (value) => value ?? settings().defaults.editor,
+    editor: (value) => value,
     // The fields the page asked for (D91): none listed is every one the output declares, a list
     // names the kinds.
     inputs: (list) => (list?.length === 0 ? true : list),
@@ -234,7 +234,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     // The page's mark, or the site's default for every playground (D123); only one model of an
     // element carries it, so that a remade or reconnected playground never runs again.
     autorun: (on) =>
-      this.#autoran || !(on || settings().defaults.autorun === true)
+      this.#autoran || !on
         ? undefined
         : {
             near: this.#host,

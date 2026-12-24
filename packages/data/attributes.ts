@@ -10,8 +10,8 @@
  *
  * A row says how the attribute is read (`type`, `values`, `flag`), what a change of it is to do
  * (`live`), the property and the option it is (`property`, `option`), which notation of page
- * content may set it (`content`) and what content may write in it (`values`, `takes`, `most`). A row
- * with no `content` is the site's alone.
+ * content may set it (`content`), what content may write in it (`values`, `takes`, `most`), and whether the
+ * site may say it for every playground (`site`). A row with no `content` is the site's alone.
  */
 
 import { own } from "../protocol/freeze.ts";
@@ -34,6 +34,15 @@ export interface ContentNotations {
   readonly static?: true;
 }
 
+/**
+ * Whether a site may say an attribute for every playground: `all`, in `configure({ defaults })` and in the
+ * Markdown plugins' `defaults`; `page`, in `configure()` alone, since a page's own script says what a link
+ * may carry and where a reader's edits are kept. The others have no default: `one` belongs to one
+ * playground (its name, its text, the marks and the parts of its code), and `setting` names a place or an
+ * engine, or has a setting of its own (`precompute` of the build, `setDefaultStyles()`).
+ */
+export type SiteDefault = "all" | "page" | "one" | "setting";
+
 export interface AttributeRow {
   /** How the value is read: `readAttribute`. `words` are separated by white space. */
   readonly type: "string" | "boolean" | "number" | "words" | "duration-ms";
@@ -55,6 +64,8 @@ export interface AttributeRow {
    * an empty text for none, as HTML's `hidden` does.
    */
   readonly flag?: true;
+  /** Whether the site may say it for every playground (`data/defaults.ts`, D228). */
+  readonly site?: SiteDefault;
   /** What the attribute alone says, and what `false` says, of a row with one word: JSX writes both. */
   readonly bare?: { readonly on: string; readonly off: string };
   /** Which notation of page content may set it; absent: none, only the site. */
@@ -66,6 +77,8 @@ export interface AttributeRow {
    * nothing from content, whatever its `content` says.
    */
   readonly takes?: RegExp | "text" | "marks";
+  /** What content may write, where that is less than `takes`, which the site's defaults keep. */
+  readonly contentTakes?: RegExp;
   /** The most words content may write. */
   readonly most?: number;
 }
@@ -73,7 +86,7 @@ export interface AttributeRow {
 /** A row as far as content is concerned. */
 export type ContentRow = Pick<
   AttributeRow,
-  "type" | "values" | "flag" | "content" | "takes" | "most"
+  "type" | "values" | "flag" | "content" | "takes" | "contentTakes" | "most"
 >;
 
 /**
@@ -96,8 +109,10 @@ const ALLOW = /* @__PURE__ */ own({ fence: "allow" } as const);
 const NAME = /^[A-Za-z][\w-]{0,63}$/;
 /** An output's `id`, and a word that names one. */
 const OUTPUT = /^[a-z][a-z0-9-]{0,63}$/;
-/** A tab that content names: an output's or a group's `id`. An output's part is the site's to name (D174). */
-const TAB = /^[\w-]{1,64}$/;
+/** A tab: an output's or a group's `id`, or that of an output's part, `run.figures`. */
+const TAB = /^[\w-]{1,64}(?:\.[a-z][a-z0-9-]{0,63})?$/;
+/** A tab that content names: an output's part is the site's to name (D174). */
+const CONTENT_TAB = /^[\w-]{1,64}$/;
 /** A control: a built-in one, or a site's own (`acme.submit`). */
 const CONTROL = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$/;
 
@@ -189,15 +204,23 @@ export type PlaygroundAttribute =
  * writes them in), what a site's build may let a fence set, then the site's own.
  */
 export const ATTRIBUTES = /* @__PURE__ */ table({
-  "depends-on": { type: "words", live: "update", content: EVERYWHERE, takes: NAME },
-  argv: { type: "string", live: "update", content: EVERYWHERE, takes: "text" },
-  label: { type: "string", live: "update", content: EVERYWHERE, takes: "text" },
-  tabs: { type: "words", live: "view", content: EVERYWHERE, takes: TAB },
+  "depends-on": { type: "words", live: "update", content: EVERYWHERE, takes: NAME, site: "one" },
+  argv: { type: "string", live: "update", content: EVERYWHERE, takes: "text", site: "one" },
+  label: { type: "string", live: "update", content: EVERYWHERE, takes: "text", site: "one" },
+  tabs: {
+    type: "words",
+    live: "view",
+    content: EVERYWHERE,
+    takes: TAB,
+    contentTakes: CONTENT_TAB,
+    site: "all",
+  },
   editor: {
     type: "string",
     live: "update",
     values: EDITORS,
     content: EVERYWHERE,
+    site: "all",
   },
   inputs: {
     type: "words",
@@ -205,38 +228,57 @@ export const ATTRIBUTES = /* @__PURE__ */ table({
     values: ["stdin", "argv", "options"],
     flag: true,
     content: EVERYWHERE,
+    site: "all",
   },
-  readonly: { type: "boolean", live: "update", property: "readOnly", content: EVERYWHERE },
-  autorun: { type: "boolean", live: "remake", content: EVERYWHERE },
+  readonly: {
+    type: "boolean",
+    live: "update",
+    property: "readOnly",
+    content: EVERYWHERE,
+    site: "all",
+  },
+  autorun: { type: "boolean", live: "remake", content: EVERYWHERE, site: "all" },
   // The layout of the block's own code (D170): it fetches nothing and runs nothing.
-  wrap: { type: "boolean", live: "update", content: EVERYWHERE },
-  diff: { type: "boolean", live: "remake", content: FENCE_FLAG },
-  bands: { type: "boolean", live: "update", content: FENCE_FLAG },
+  wrap: { type: "boolean", live: "update", content: EVERYWHERE, site: "all" },
+  diff: { type: "boolean", live: "remake", content: FENCE_FLAG, site: "one" },
+  bands: { type: "boolean", live: "update", content: FENCE_FLAG, site: "one" },
   // Which hidden parts stand unfolded and read-only beside the code (D197). A site's attribute: the
   // page's content says it with the flag `data-shown` on the part's template, which only shows
   // text.
-  shown: { type: "words", live: "update", values: SHOWN_PARTS },
-  precompute: { type: "boolean", live: "view", content: FENCE_FLAG },
-  markers: { type: "string", live: "update", content: EVERYWHERE, takes: "marks" },
-  toolbar: { type: "words", live: "view", content: ALLOW, takes: CONTROL, most: 16 },
-  keymap: { type: "string", live: "update", values: ["default", "vim"], content: ALLOW },
-  live: { type: "words", live: "update", content: ALLOW, takes: OUTPUT, most: 16 },
-  start: { type: "string", live: "update", values: ["run", "edit", "focus"], content: ALLOW },
-  disable: { type: "words", live: "update", values: EDITOR_AIDS, content: ALLOW },
+  shown: { type: "words", live: "update", values: SHOWN_PARTS, site: "one" },
+  precompute: { type: "boolean", live: "view", content: FENCE_FLAG, site: "setting" },
+  markers: { type: "string", live: "update", content: EVERYWHERE, takes: "marks", site: "one" },
+  toolbar: { type: "words", live: "view", content: ALLOW, takes: CONTROL, most: 16, site: "all" },
+  keymap: {
+    type: "string",
+    live: "update",
+    values: ["default", "vim"],
+    content: ALLOW,
+    site: "all",
+  },
+  live: { type: "words", live: "update", content: ALLOW, takes: OUTPUT, most: 16, site: "all" },
+  start: {
+    type: "string",
+    live: "update",
+    values: ["run", "edit", "focus"],
+    content: ALLOW,
+    site: "all",
+  },
+  disable: { type: "words", live: "update", values: EDITOR_AIDS, content: ALLOW, site: "all" },
   // A block that names the site's session joins its environment: only where the build allows it,
   // never from an upgraded `<pre>` (the author, 2026-12-16, D98).
-  session: { type: "string", live: "update", content: ALLOW, takes: SESSION_NAME },
+  session: { type: "string", live: "update", content: ALLOW, takes: SESSION_NAME, site: "one" },
   // A block's notes may hide spans of what runs, add files beside it and text after it (D96): as
   // `session`, only where the build allows it, never from an upgraded `<pre>` or the static
   // renderer's input.
-  notes: { type: "boolean", live: "update", content: ALLOW },
-  name: { type: "string", live: "view" },
-  language: { type: "string", live: "remake" },
-  base: { type: "string", live: "remake" },
-  scope: { type: "string", live: "remake" },
-  remote: { type: "string", live: "remake" },
+  notes: { type: "boolean", live: "update", content: ALLOW, site: "one" },
+  name: { type: "string", live: "view", site: "one" },
+  language: { type: "string", live: "remake", site: "one" },
+  base: { type: "string", live: "remake", site: "setting" },
+  scope: { type: "string", live: "remake", site: "setting" },
+  remote: { type: "string", live: "remake", site: "setting" },
   // Which of the language's variants may run (`data/variant.ts`, D160): the site's choice alone.
-  variant: { type: "string", live: "remake" },
+  variant: { type: "string", live: "remake", site: "setting" },
   // What is made ready ahead of the reader (`data/preload.ts`, D175): it spends every visitor's
   // data and memory, so the site's choice alone. No `content`, whatever a build allows a fence.
   preload: {
@@ -244,20 +286,24 @@ export const ATTRIBUTES = /* @__PURE__ */ table({
     live: "update",
     values: PRELOADS,
     bare: { on: "files", off: "none" },
+    site: "all",
   },
-  chrome: { type: "string", live: "view", values: CHROME },
-  share: { type: "boolean", live: "update" },
+  chrome: { type: "string", live: "view", values: CHROME, site: "all" },
+  share: { type: "boolean", live: "update", site: "page" },
   storage: {
     type: "string",
     live: "update",
     values: ["none", "local", "session", "indexeddb"],
+    site: "page",
   },
-  "storage-key": { type: "string", live: "update" },
-  "run-timeout": { type: "duration-ms", live: "update", property: "runTimeoutMs" },
-  "follow-delay": { type: "number", live: "update", property: "followDelayMs" },
-  unstyled: { type: "boolean", live: "view" },
-  load: { type: "string", live: "view", values: LOAD },
-} as const satisfies Readonly<Record<PlaygroundAttribute, AttributeRow>>);
+  "storage-key": { type: "string", live: "update", site: "one" },
+  "run-timeout": { type: "duration-ms", live: "update", property: "runTimeoutMs", site: "all" },
+  "follow-delay": { type: "number", live: "update", property: "followDelayMs", site: "all" },
+  unstyled: { type: "boolean", live: "view", site: "setting" },
+  load: { type: "string", live: "view", values: LOAD, site: "all" },
+} as const satisfies Readonly<
+  Record<PlaygroundAttribute, AttributeRow & { readonly site: SiteDefault }>
+>);
 
 /**
  * HTML's own attributes that content may also set on `<paidia-playground>`: not observed (a
@@ -367,10 +413,13 @@ const quoted = (words: readonly string[]): string =>
  * absent, as an empty one does. Each key is the reading's own: one it lacks is `undefined`, whatever
  * another script put on `Object.prototype`.
  */
-export const readAttribute = (row: AttributeRow, raw: string): Reading =>
+export const readAttribute = (row: ReadRow, raw: string): Reading =>
   own({ value: undefined, off: undefined, wrong: undefined, ...read(row, raw) });
 
-function read(row: AttributeRow, raw: string): Reading {
+/** A row as far as reading a text is concerned. */
+type ReadRow = Pick<AttributeRow, "type" | "values" | "flag" | "bare">;
+
+function read(row: ReadRow, raw: string): Reading {
   const { type, values, flag, bare } = row;
   if (type === "boolean") return { value: raw !== "false" };
   const text = raw.trim();

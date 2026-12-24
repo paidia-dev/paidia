@@ -18,7 +18,7 @@
  * Which attributes a fence may set at all, and to what, are the attribute table's columns
  * (`data/attributes.ts`, D139); `contentValue` reads a value by them, for every notation of content.
  */
-import { contentNames, contentRow, wordsOf } from "./attributes.ts";
+import { contentNames, contentRow, readAttribute, wordsOf } from "./attributes.ts";
 
 /** What a marker looks like: `mark` is the default. */
 export const MARK_TYPES = ["mark", "ins", "del"] as const;
@@ -511,7 +511,8 @@ const plainMarks = (text: string): string => printMarkers(parseFence(text).marke
 export function contentValue(name: string, raw: string): string | undefined {
   const row = contentRow(name);
   if (!row?.content) return undefined;
-  const { type, values, flag, takes, most = Number.POSITIVE_INFINITY } = row;
+  const { type, values, flag, most = Number.POSITIVE_INFINITY } = row;
+  const takes = row.contentTakes ?? row.takes;
   if (type === "boolean") return raw === "false" ? undefined : "";
   const value = raw.slice(0, FENCE_LIMITS.value);
   if (takes === "text") return value.replace(/\p{Cc}/gu, " ").trim() || undefined;
@@ -522,6 +523,18 @@ export function contentValue(name: string, raw: string): string | undefined {
   const words = wordsOf(row, value);
   const kept = flag ? [...new Set(words.filter(fits))] : words;
   return kept.length > 0 && kept.length <= most && kept.every(fits) ? kept.join(" ") : undefined;
+}
+
+/**
+ * Whether content says of the flag `name` that it is off (`wrap=false`, `inputs=false`), as the element
+ * reads it. It sets nothing then, and what the site says for all does not hold for this playground
+ * (D228).
+ */
+export function contentOff(name: string, raw: string | undefined): boolean {
+  const row = contentRow(name);
+  if (!row?.content || raw === undefined) return false;
+  const { value, off } = readAttribute(row, raw);
+  return row.type === "boolean" ? value === false : off === true;
 }
 
 /**

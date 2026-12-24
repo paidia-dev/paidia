@@ -262,7 +262,7 @@ stops typing. While the document is foreign, no span is hidden.
 
 The answers come from the language's own workers, under Node, after the site is built: the step
 `notes` of `paidia pages <site> <playgrounds>` ([building.md](building.md#a-built-sites-pages)), or
-the Astro integration's `notes: true`, which also allows the flag in its fences. For each `<paidia-playground notes>` it asks the language
+the Astro integration's `notes: true`, which is `"notes"` in its `allow`. For each `<paidia-playground notes>` it asks the language
 server for each hover and completion in the document a run sees (setup, prelude, code, the text
 after), awaits its diagnostics, and writes the answers into `<template data-notes>` and as a box
 after the note's line in the static view: `<small class="pg-note">`, empty, its text in
@@ -348,8 +348,8 @@ an empty line after it, where your Markdown lets HTML through.
 
 ## `allow` and `defaults`
 
-The remark, rehype and markdown-it plugins take two more options; the Astro
-integration passes neither (its `notes: true` gives `allow: ["notes"]`). Both are the site's build; no fence can set them.
+Two more options of every plugin and of the Astro integration. Both are the site's build; no fence can set
+them.
 
 ```ts
 .use(remarkPlaygrounds, {
@@ -374,11 +374,18 @@ integration passes neither (its `notes: true` gives `allow: ["notes"]`). Both ar
   fence's code in the environment of the site's own cells, and `notes` hides code a run evaluates,
   so they stay out unless `allow` names them: name them for Markdown you write, not for Markdown
   strangers write. `upgrade()` never reads a session or notes.
-- `defaults` takes the names of the table but `session` and `notes`, and `editor`, `tabs`, `readonly` and
-  `autorun`, with the same cleaning as a fence's. A fence overrides a default only where it may
-  give that option.
+- `defaults` takes the keys of `configure({ defaults })` but `share` and `storage`, spelled as there
+  (`readOnly`, `runTimeoutMs`; [sites.md](sites.md#defaults-for-every-playground)), and writes each as the
+  playground's attribute, so the static view has it too. They are the site's own words, and may say what a fence
+  may not (`tabs: "run.figures"`). A fence overrides a default only where it may give that option; `wrap=false`,
+  `readonly=false`, `autorun=false` and `inputs=false` turn off what the build has on. A default that only
+  `configure()` says in the page is not known to the build, and a fence's `false` does not reach it.
 - In a fence, a name outside both lists, or a value outside its vocabulary, is dropped. In `allow`
   or `defaults`, either is a `TypeError` when the plugin is made.
+
+`precompute: "all"` has the outputs of every playground computed in the build, not only of the fences with the
+word, and `precompute: false` of none ([building.md](building.md#a-built-sites-pages)). With `"all"`, a fence
+that says `precompute=false` is left out, and so is one with the word `untested`.
 
 ## What a plugin writes
 

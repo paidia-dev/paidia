@@ -4,7 +4,7 @@
  * frame) shared by two playgrounds, outputs, and the second editor's
  * diagnostics once the first activated the language.
  */
-import { FULL, openPage, servePage, shareLink } from "./sites.ts";
+import { FULL, openPage, serveFile, servePage, shareLink } from "./sites.ts";
 import { expect, test } from "@playwright/test";
 import {
   ATTRIBUTES,
@@ -520,6 +520,77 @@ test("keymap=vim loads Vim's bindings, and switching back restores the default",
   await page.keyboard.type("x");
   await expect(content).toContainText("x");
   expect(violations, violations.join("\n")).toEqual([]);
+});
+
+test("what the site says for every playground holds where a playground's own attribute does not say (D228)", async ({
+  page,
+}) => {
+  const defaults = {
+    editor: "basic",
+    wrap: true,
+    toolbar: "run copy",
+    load: "eager",
+    storage: "session",
+  };
+  await serveFile(
+    page,
+    `${SITE}/defaults.js`,
+    "text/javascript",
+    `import { configure } from "/element/define.js"; configure(${JSON.stringify({ defaults })});`,
+  );
+  const one = (id: string, attributes = "") =>
+    `<div class="spacer"></div><paidia-playground id="${id}" language="echo" base="/" ${attributes}><pre><code>echo "${id}"</code></pre></paidia-playground>`;
+  await servePage(
+    page,
+    `${SITE}/defaults.html`,
+    pageOf(
+      "Defaults",
+      one("a") +
+        one("b", 'editor="none" wrap="false" toolbar="run"') +
+        one("twin") +
+        one("twin") +
+        one("").replace(' id=""', ""),
+    )
+      .replace("/element/define.js", "/defaults.js")
+      .replace("</head>", '<link rel="stylesheet" href="/autorun.css"></head>'),
+  );
+  await openPage(page, `${SITE}/defaults.html`);
+  const [a, b] = [page.locator("#a"), page.locator("#b")];
+  // `load`: its code is there, far below the window; its editor comes with the reader.
+  await expect(a.locator(".pg-copy")).toHaveCount(1);
+  await a.scrollIntoViewIfNeeded();
+  await expect(a.locator(".cm-lineWrapping")).toHaveCount(1);
+  await expect(b.locator(".pg-run")).toBeVisible();
+  await expect(b.locator(".pg-copy, .cm-content")).toHaveCount(0);
+  const props = () =>
+    a.evaluate((el) => {
+      const pg = el as HTMLElement & { wrap: boolean };
+      pg.wrap = false;
+      return el.getAttribute("wrap");
+    });
+  // A flag the site has on is turned off for one playground, from its script too.
+  expect(await props()).toBe("false");
+  await expect(a.locator(".cm-lineWrapping")).toHaveCount(0);
+  // The edits are kept under the id: a playground with none, or with another's, keeps none for all.
+  const kept = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("paidia-playground")].map(
+        (el) => (el as HTMLElement & { storage: string }).storage,
+      ),
+    );
+  await expect.poll(kept).toEqual(["session", "session", "none", "none", "none"]);
+  // One that a script adds later under an id in use keeps none, and the one that has the id goes on.
+  await page.evaluate(() => {
+    const late = document.createElement("paidia-playground");
+    late.id = "a";
+    late.setAttribute("language", "echo");
+    late.setAttribute("base", "/");
+    late.append(document.createElement("pre"));
+    late.firstElementChild?.append(document.createElement("code"));
+    document.body.append(late);
+  });
+  await expect(page.locator("paidia-playground").last().locator(".pg-copy")).toHaveCount(1);
+  await expect.poll(kept).toEqual(["session", "session", "none", "none", "none", "none"]);
 });
 
 test("the reader's settings hold for every playground of the page and after a reload (D191)", async ({

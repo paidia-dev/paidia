@@ -98,7 +98,9 @@ The `share` control in `toolbar="run stop reset share"` gives the reader that li
 8000 characters is not given ("Link too long"), since mail and chat programs cut it. It carries the
 code, the standard input and the options the reader chose, not the arguments or the files beside the code.
 The element's `id` names it for both: its link is `#pg.<id>=…`, and its edits are kept under the
-page's address and `#<id>`. Give each an `id` where a page has more than one. `storage-key` is for a
+page's address and `#<id>`. Give each an `id` where a page has more than one: `configure({ defaults: { storage,
+share } })`, for every playground, holds only for those that have one of their own
+([sites.md](sites.md#defaults-for-every-playground)). `storage-key` is for a
 site that has to keep the keys it has. A share link or a stored program never replaces the code of a read-only playground (`readonly`, or `editor="none"`,
 which implies it).
 

@@ -10,9 +10,11 @@
  * Needs the integration (`@paidia/astro`), which tells it what a fence of the site is given: where the
  * playgrounds directory is, and whether the page loads the elements itself. The props are what a fence
  * says with the part fences before it (docs/fences.md), under the names of the wrappers (`tests`,
- * `hints`, `afterCode`), and `share` and `storage`, which only a site's own code may set. The same
- * exercise gives the same HTML as fences and here (`Fences.component`). Another prop, or a value it does
- * not take, is an error. `outputs` are snapshots computed in advance.
+ * `hints`, `afterCode`), and `share` and `storage`, which only a site's own code may set. An option
+ * takes what the element's attribute takes (`tabs="run.figures"`), whatever a fence may write: the page
+ * is the site's own (D228). The same exercise gives the same HTML as fences and here
+ * (`Fences.component`). Another prop, or a value it does not take, is an error. `outputs` are snapshots
+ * computed in advance.
  */
 import config, { firstOn } from "virtual:paidia";
 import { fencesFor } from "@paidia/core/fences";

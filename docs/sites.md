@@ -196,6 +196,43 @@ example in several languages or versions
 Editors: `@paidia/core/html-custom-data.json` (VS Code: `"html.customData"`),
 `@paidia/core/web-types.json` (JetBrains) and `@paidia/core/custom-elements.json`.
 
+## Defaults for every playground
+
+```js
+import { configure } from "/paidia/element/define.js";
+configure({ defaults: { editor: "basic", toolbar: "run copy", wrap: true, runTimeoutMs: 20_000 } });
+```
+
+- A key is an attribute's property ([elements.md](elements.md)), and a value is what the attribute says:
+  `true` or `false` for a flag, a number, else its text. `editor`, `tabs`, `toolbar`, `inputs`, `readOnly`, `autorun`,
+  `wrap`, `keymap`, `live`, `start`, `disable`, `preload`, `chrome`, `runTimeoutMs`, `followDelayMs`, `load`, `share` and
+  `storage` have one. An unknown key, or a value it does not take, is a `TypeError` that lists what there is.
+- **Order:** the playground's own attribute, then the site's default, then the built-in value. `wrap="false"` turns a
+  flag off for one playground (`inputs="false"` the fields), and so does `element.wrap = false`. A block of
+  `upgrade()` says it with `data-pg-wrap="false"`.
+- **`share` and `storage`** hold for a playground with an `id` of its own, and `storage` also for one with a
+  `storage-key`: its edits are kept under that name, and its link is read by it. A playground with no `id`, and each
+  of those in the page that have the same one, is passed over, and the console says so once. One that a script adds
+  later under an `id` that is in use is passed over too, and the one that has the `id` goes on as it is. So a default
+  never gives two playgrounds that are in a page together one place for their edits, whoever wrote them. Edits are
+  kept by the page's address and the `id`, though: a playground that comes later under that `id`, with a `storage` of
+  its own on this visit or by the default on the next, reads them. Where strangers write content for a page, give a
+  playground that a script adds a `storage-key`, which content cannot set.
+- What belongs to one playground has no default: its `id`, `name`, `label`, `argv`, `session`, `storage-key`, what it
+  depends on, its marks and its parts. `base`, `remotes`, `variants` and `sandbox` are settings of
+  `configure()` themselves.
+- A default gives a program from elsewhere nothing: one from a link still waits for the reader's press
+  ([sandbox.md](sandbox.md#programs-from-elsewhere)). It is what the site wishes, not a lock: a fence or a block
+  of the page's content may say `false` to `readOnly`, `autorun`, `wrap` and `inputs` for itself.
+- Say it at once, in the script that loads the elements, as above. A playground reads a default when it reads the
+  attribute: one that has loaded already takes a later default at its next change, or never.
+- **A static page has its defaults from the build.** The static view is drawn before any script, so it does
+  not know what `configure()` says: with `editor`, `chrome`, `tabs`, `inputs`, `wrap`, `disable` (the colours, the
+  line numbers) or a `toolbar` that names `hint` or `solution`, the playground may then change its size or its
+  colours when it loads. The Markdown plugins' and the Astro integration's `defaults` take the same keys, but
+  `share` and `storage`, and write them as attributes ([fences.md](fences.md#allow-and-defaults)). A fence's
+  `wrap=false` turns off the build's default, not one that only `configure()` says: the build cannot know it.
+
 ## Buttons, controls and commands
 
 A button of your own is a `<paidia-control>`:

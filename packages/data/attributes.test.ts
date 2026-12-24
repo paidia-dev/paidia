@@ -113,20 +113,23 @@ describe("what content may set", () => {
     }
   });
 
-  test("the table and the element's implementation set nothing of the site's settings", () => {
+  test("the table and the element's implementation set nothing of the site's settings, which one module reads", () => {
     // Content reaches the element through the table; `configure` and the registries are the site's.
-    const imports = (file: string) =>
+    const fromKernel = (file: string) =>
       [
         ...readFileSync(join(packages, file), "utf8").matchAll(
           /import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+"([^"]+)"/g,
         ),
-      ].filter(([, , from]) => /kernel/.test(from as string));
-    expect(imports("data/attributes.ts")).toEqual([]);
-    const fromKernel = imports("element/playground.ts").flatMap(([, names]) =>
-      (names as string).split(",").map((n) => n.trim().replace(/^type\s+/, "")),
-    );
-    // The first is a number: how long an event is the reader's press.
-    expect(fromKernel.filter((n) => n !== "")).toEqual(["PRESS_MS", "settings"]);
+      ]
+        .filter(([, , from]) => /kernel/.test(from as string))
+        .flatMap(([, names]) =>
+          (names as string).split(",").map((n) => n.trim().replace(/^type\s+/, "")),
+        )
+        .filter((n) => n !== "");
+    expect(fromKernel("data/attributes.ts")).toEqual([]);
+    // A number: how long an event is the reader's press.
+    expect(fromKernel("element/playground.ts")).toEqual(["PRESS_MS"]);
+    expect(fromKernel("element/read.ts")).toEqual(["settings"]);
   });
 
   test("names come in the order the static view writes them, HTML's own first", () => {
@@ -151,8 +154,7 @@ describe("what content may set", () => {
 });
 
 test("an attribute is read against its row, and named by its property and option (D228)", () => {
-  const read = (type: AttributeRow["type"], raw: string) =>
-    readAttribute({ type, live: "view" }, raw);
+  const read = (type: AttributeRow["type"], raw: string) => readAttribute({ type }, raw);
   expect(read("boolean", "")).toEqual({ value: true });
   expect(read("boolean", "false")).toEqual({ value: false });
   expect(read("words", "  a b\tc ")).toEqual({ value: ["a", "b", "c"] });

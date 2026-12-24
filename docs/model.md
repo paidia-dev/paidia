@@ -420,6 +420,6 @@ nothing behind: `use()` throws its error, and a feature that the page's options 
 holds for a listener and for a control's press.
 
 A control of the site's own is `defineControl()` of
-`@paidia/core/controls`. The Markdown plugins' `allow` and `defaults` say which
+`@paidia/core/controls`. The Markdown plugins' `allow` says which
 fence options content may use ([fences.md](fences.md)). `paidia site --modules` and `paidia check --modules`
 print the modules a playground loads and their sizes.

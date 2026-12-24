@@ -121,6 +121,21 @@ describe("allowedAttributes", () => {
     expect(allowed({ id: "area" })).toEqual({ id: "area" });
   });
 
+  test("a flag that says false is written where the site says the flag for all, and nowhere else (D228)", async () => {
+    const off = { wrap: "false", inputs: "false", readonly: "false", autorun: "false" };
+    expect(allowed(off)).toEqual({});
+    vi.unstubAllGlobals();
+    vi.resetModules();
+    const { configure } = await import("../kernel/index.ts");
+    const upgrade = await import("./upgrade.ts");
+    configure({ defaults: { wrap: true, inputs: "stdin", readOnly: false } });
+    const read = (name: string) => off[name.replace("data-pg-", "") as keyof typeof off] ?? null;
+    expect(upgrade.allowedAttributes({ getAttribute: read } as unknown as Element, null)).toEqual({
+      wrap: "false",
+      inputs: "false",
+    });
+  });
+
   test("a value is checked as a fence's is: a list of names, and marks with no expression (D228)", () => {
     expect(allowed({ tabs: "run lines", markers: "{3,5-7} /(a+)+$/ ins='x'" })).toEqual({
       tabs: "run lines",

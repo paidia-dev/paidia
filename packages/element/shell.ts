@@ -45,9 +45,9 @@ import {
   type PropertyOf,
   readAttribute,
 } from "../data/attributes.ts";
-import { startReader } from "../kernel/index.ts";
+import { onConfigure, startReader } from "../kernel/index.ts";
 import { Held, type HeldRow, type HeldTable } from "./held.ts";
-import { attributeValue } from "./read.ts";
+import { attributeValue, flagOff, inDocument } from "./read.ts";
 
 /**
  * What a change of each attribute of a table does: one function per row, named by the row's
@@ -366,8 +366,8 @@ function onceAhead(host: HTMLElement, wants: (host: HTMLElement) => boolean, the
  * A reflected property's value: a `boolean` row is whether the attribute is there and not `false`, a
  * `number` or `duration-ms` row its number (`undefined` when absent or not a number it takes),
  * a `string` or `words` row its text, `""` when absent (as HTML reflects a string). A row that is a
- * flag too reads `false` when absent and `true` with no word (as HTML's `hidden`), so what is read
- * can be written back; an empty text written to it is none (the setter, below).
+ * flag too reads `false` when absent or `false`, and `true` with no word (as HTML's `hidden`), so what is
+ * read can be written back; an empty text written to it is none (the setter, below).
  */
 export function reflectedValue(
   { type, flag }: Pick<AttributeRow, "type"> & { readonly flag?: boolean | undefined },
@@ -378,8 +378,8 @@ export function reflectedValue(
       ? type === "boolean"
         ? false
         : undefined
-      : (readAttribute({ type, live: "view" }, raw).value as boolean | number | undefined);
-  if (flag) return raw !== null && (raw.trim() === "" || raw);
+      : (readAttribute({ type }, raw).value as boolean | number | undefined);
+  if (flag) return raw !== null && raw !== "false" && (raw.trim() === "" || raw);
   return raw ?? "";
 }
 
@@ -481,16 +481,21 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
     #wait(): void {
       this.#stopWaiting?.();
       this.#stopWaiting = undefined;
-      const when =
+      const named = () =>
         "load" in spec.table
           ? ((attributeValue(this, spec.table, "load") as LoadWhen | undefined) ?? "visible")
           : "visible";
+      const when = named();
       const load = () => void this.#load();
       if (when === "eager" || spec.called?.(this)) {
         load();
         return;
       }
-      const stops = [onceWanted(this, when, load)];
+      // The site says its defaults after `define.js` made the elements that were there.
+      const again = () => {
+        if (named() !== when || spec.called?.(this)) this.#wait();
+      };
+      const stops = [onceWanted(this, when, load), onConfigure(again)];
       if (when === "visible" && spec.ahead) stops.push(onceAhead(this, spec.ahead, load));
       this.#stopWaiting = () => {
         for (const stop of stops) stop();
@@ -528,6 +533,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
     connectedCallback(): void {
       // The kernel must see a press that is kept as it is dispatched (D153).
       if (spec.keepsPress) hearReader();
+      inDocument(this, true);
       if (!this.#impl) spec.seen?.(this);
       this.#nameGroup();
       this.#formValue();
@@ -574,6 +580,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
     }
 
     disconnectedCallback(): void {
+      inDocument(this, false);
       this.#stopWaiting?.();
       this.#stopWaiting = undefined;
       this.#impl?.disconnected();
@@ -617,20 +624,26 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
               (typeof value !== "number" || !Number.isFinite(value))
             )
               throw new TypeError(`<${spec.tag}>.${name}: expected a finite number`);
+            /** Sets the attribute, or takes it away. */
+            const put = (text: string | undefined) =>
+              text === undefined
+                ? this.removeAttribute(attribute)
+                : this.setAttribute(attribute, text);
+            const off = () => put(flagOff(attribute, spec.table[attribute]));
             if (type === "boolean") {
               const is = reflectedValue({ type }, this.getAttribute(attribute));
-              if (value && !is) this.setAttribute(attribute, "");
-              else if (!value) this.removeAttribute(attribute);
+              if (!value) off();
+              else if (!is) put("");
             }
             // A flag: `true` is the attribute alone, whatever it said before.
-            else if (flag && value === true) this.setAttribute(attribute, "");
+            else if (flag && value === true) put("");
+            else if (flag && value === false) off();
             else {
               const text: unknown = Array.isArray(value) ? value.join(" ") : value;
-              // None; for a flag also `false`, an empty text and an empty list, as HTML's `hidden`
-              // takes them: a framework writes `""` to the property of a prop that is gone.
-              if (text === null || text === undefined || (flag && (text === false || text === "")))
-                this.removeAttribute(attribute);
-              else this.setAttribute(attribute, String(text));
+              // None; for a flag also an empty text and an empty list, as HTML's `hidden` takes them: a
+              // framework writes `""` to the property of a prop that is gone.
+              const none = text === null || text === undefined || (flag && text === "");
+              put(none ? undefined : String(text));
             }
           },
         });

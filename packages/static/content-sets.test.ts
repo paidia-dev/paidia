@@ -354,7 +354,7 @@ describe("what content may set", () => {
       .sort();
     golden(
       "astro.txt",
-      `# the Astro component's props (each but language, code, markers and outputs goes to renderStatic's input.attributes)\n${lines.join("\n")}\n`,
+      `# the Astro component's props (each but language, code, markers and outputs is checked as a site's default is, and written as the site's own attribute)\n${lines.join("\n")}\n`,
     );
   });
 });
