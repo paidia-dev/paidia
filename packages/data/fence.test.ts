@@ -182,9 +182,10 @@ describe("fenceAttributes", () => {
     expect(fenceAttributes(parseFence('id="1a"'))).toEqual({});
     expect(fenceAttributes(parseFence('depends-on="a b!"'))).toEqual({});
     expect(fenceAttributes(parseFence('tabs="a/b"'))).toEqual({});
-    // A tab of a group is a name as any other; a part's is the site's to write (D174).
-    expect(fenceAttributes(parseFence('tabs="result"'))).toEqual({ tabs: "result" });
-    expect(fenceAttributes(parseFence('tabs="run.figures"'))).toEqual({});
+    // A tab is an output's or a group's id, or an output's part (D174).
+    const tabs = (value: string) => fenceAttributes(parseFence(`tabs="${value}"`)).tabs;
+    expect(tabs("result run.figures")).toBe("result run.figures");
+    for (const no of [".figures", "run.", "run.a.b", "run.-x"]) expect(tabs(no)).toBeUndefined();
   });
 
   test("a toolbar from content names controls, and leaves none out: that is the site's (D228)", () => {

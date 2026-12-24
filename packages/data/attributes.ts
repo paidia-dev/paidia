@@ -113,8 +113,6 @@ const NAME = /^[A-Za-z][\w-]{0,63}$/;
 const OUTPUT = /^[a-z][a-z0-9-]{0,63}$/;
 /** A tab: an output's or a group's `id`, or that of an output's part, `run.figures`. */
 const TAB = /^[\w-]{1,64}(?:\.[a-z][a-z0-9-]{0,63})?$/;
-/** A tab that content names: an output's part is the site's to name (D174). */
-const CONTENT_TAB = /^[\w-]{1,64}$/;
 /** A word of `toolbar`: a control, built-in or a site's own (`acme.submit`), or `-name`, which leaves it out. */
 const CONTROL = /^-?[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$/;
 /** A word of `toolbar` that content writes: a control's name. To leave one out is the site's (D228). */
@@ -229,7 +227,6 @@ export const ATTRIBUTES = /* @__PURE__ */ table({
     live: "view",
     content: EVERYWHERE,
     takes: TAB,
-    contentTakes: CONTENT_TAB,
     site: "all",
   },
   editor: {

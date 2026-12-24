@@ -782,7 +782,7 @@ describe("allow and defaults", () => {
       runTimeoutMs: 500,
       inputs: true,
       disable: "hover\tfolding",
-      // The site's own words: an output's part, which content may not name (D174).
+      // An output's part (D174).
       tabs: "run.figures",
     };
     const [one, two] = (await make(

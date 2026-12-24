@@ -60,7 +60,7 @@ a text over 1 MiB gets no regex; at most 2000 word marks are resolved.
 A fence may be written by a stranger, so the plugins pass on very little:
 
 - `id`, `depends-on`, `argv`, `inputs`, `title`, `label`, `tabs`, `editor`, cleaned (`id` is a plain name;
-  `depends-on` and `tabs` are lists of names; `editor` is `none`, `plain`, `basic` or `full`; `inputs`
+  `depends-on` and `tabs` are lists of names, `tabs` also of an output's parts (`run.figures`); `editor` is `none`, `plain`, `basic` or `full`; `inputs`
   is the bare word `inputs` (every field the output declares) or a list of `stdin`, `argv` and
   `options`, and shows the input fields; text loses control characters). `depends-on`
   makes a cell build on earlier ones: ` ```python playground id=defs ` and
@@ -376,8 +376,8 @@ them.
   strangers write. `upgrade()` never reads a session or notes.
 - `defaults` takes the keys of `configure({ defaults })` but `share` and `storage`, spelled as there
   (`readOnly`, `runTimeoutMs`; [sites.md](sites.md#defaults-for-every-playground)), and writes each as the
-  playground's attribute, so the static view has it too. They are the site's own words, and may say what a fence
-  may not (`tabs: "run.figures"`). A fence overrides a default only where it may give that option; `wrap=false`,
+  playground's attribute, so the static view has it too. They are the site's own words, and are not held to what a fence
+  may write. A fence overrides a default only where it may give that option; `wrap=false`,
   `readonly=false`, `autorun=false` and `inputs=false` turn off what the build has on. A default that only
   `configure()` says in the page is not known to the build, and a fence's `false` does not reach it.
 - In a fence, a name outside both lists, or a value outside its vocabulary, is dropped. In `allow`

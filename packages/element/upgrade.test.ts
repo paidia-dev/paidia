@@ -137,8 +137,8 @@ describe("allowedAttributes", () => {
   });
 
   test("a value is checked as a fence's is: a list of names, and marks with no expression (D228)", () => {
-    expect(allowed({ tabs: "run lines", markers: "{3,5-7} /(a+)+$/ ins='x'" })).toEqual({
-      tabs: "run lines",
+    expect(allowed({ tabs: "run.figures lines", markers: "{3,5-7} /(a+)+$/ ins='x'" })).toEqual({
+      tabs: "run.figures lines",
       markers: '{3} {5-7} ins="x"',
     });
   });
