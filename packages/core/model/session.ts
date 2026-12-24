@@ -279,7 +279,8 @@ function dropConnection(me: Parts): void {
 
 function engineChanged(me: Parts, conn: Connection, s: EngineState): void {
   if (me.disposed) return;
-  if (s.kind === "restarting") me.session.engineError = asError(new Error(s.reason));
+  if (s.kind === "restarting")
+    me.session.engineError = new PlaygroundError("engine-restarted", s.reason);
   if (s.kind === "failed") me.session.engineError = asError(conn.failure ?? new Error(s.reason));
   // Ready without a worker that the remote refused (D125): that is the error, until it runs.
   if (s.kind === "ready" && conn.failure !== undefined)

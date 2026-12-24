@@ -1043,6 +1043,8 @@ async function produce(
       return signal.reason === SUPERSEDED ? finish("cancelled") : ended("cancelled");
     if (error instanceof PlaygroundError && error.code === "timeout")
       return ended("timeout", error);
+    // The engine was closed under it: somebody ended it on purpose (`release()`, a page that left).
+    if (error instanceof PlaygroundError && error.code === "cancelled") return ended("cancelled");
     if (error instanceof PlaygroundError && error.code === "output-too-long")
       return ended("failed", error);
     return finish("failed", error);

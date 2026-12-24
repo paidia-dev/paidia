@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  ErrorCodes,
   fileKey,
   type Manifest,
   type Message,
@@ -20,7 +21,7 @@ import { EngineHandle } from "./engine/handle.ts";
 import { open } from "./connection.ts";
 import { readerToken } from "./node.ts";
 import type * as Reader from "./reader.ts";
-import { Timeout } from "./rpc.ts";
+import { RpcError, Timeout } from "./rpc.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
 /** What each registry was asked for: base, scope, remote and variants. */
@@ -350,6 +351,20 @@ describe("a connection (D111)", () => {
       output: "run",
       step: "compile",
       ms: 5,
+    });
+  });
+
+  it("makes a worker's error answer to a run worker-failed, in its words (D226)", async () => {
+    const { conn, engine } = await connection();
+    const answer = new RpcError(ErrorCodes.InternalError, "division by zero");
+    engine.handler = async () => {
+      throw answer;
+    };
+    await expect(conn.call(METHOD.produce, produce, asks(reader))).rejects.toMatchObject({
+      code: "worker-failed",
+      message: "division by zero",
+      output: "run",
+      cause: answer,
     });
   });
 

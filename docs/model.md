@@ -101,6 +101,17 @@ elements show their reader a sentence of the catalogue instead, chosen by `code`
 `failureText()` of `@paidia/core/controls` give it to a page of your own), and write the message to the console, once.
 Only the message of a program's own worker (`worker-failed`) is shown as it is.
 
+`worker-failed` is what a package's worker said, as it would not start, as it crashed or in its error answer to
+a run, and nothing else. What the engine itself reports has the code of what happened:
+
+| `code` | What happened |
+|---|---|
+| `timeout` | a start, an answer of the language server or an output took longer than its limit; `ms` is the limit. Only the run whose limit it was ends with it |
+| `engine-restarted` | the workers restart, and `state.error` says why until they run; a run under them that was not sent again ends with it: run it again |
+| `cancelled` | the engine was closed under the run; its status is `cancelled` |
+| `remote-failed`, `remote-refused` | the site's remote closed the worker, was not reached or refused it; `closeCode` and `retrySeconds` say more |
+| `protocol` | something does not fit the protocol: an output the package does not have, an input the output does not declare, a worker's answer that is not what its method gives. An error that came with no code has this one too |
+
 `network` is a file that did not come, most often since the reader is offline; `integrity` one that
 came and is not the file the directory lists. Where your page's own policy refused it, the message says what to
 add to which directive.

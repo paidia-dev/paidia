@@ -9,15 +9,15 @@ import { readerToken } from "../kernel/node.ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { toStorable } from "../data/snapshot.ts";
 import type { Item, Manifest, OutputDecl } from "../protocol/index.ts";
-import { MAX_MESSAGE_LENGTH, PlaygroundError } from "../protocol/index.ts";
+import { ErrorCodes, MAX_MESSAGE_LENGTH, PlaygroundError } from "../protocol/index.ts";
 import { Cells } from "./cells.ts";
-import { control, loadControl } from "./controls/index.ts";
+import { control, failureText, loadControl } from "./controls/index.ts";
 import { createTranslator } from "./i18n.ts";
 import type { EngineState } from "../kernel/engine.ts";
 import type * as Reader from "../kernel/reader.ts";
 import { createPlayground, type PlaygroundModel, type PlaygroundOptions } from "./facade.ts";
 import { configure } from "../kernel/config.ts";
-import { Timeout } from "../kernel/rpc.ts";
+import { RpcError, Timeout } from "../kernel/rpc.ts";
 import { askedBy } from "./runs.ts";
 import type { Program, ProgramStorage } from "./storage.ts";
 import type { EditorAdapter, EditorOptions } from "./editor.ts";
@@ -504,13 +504,24 @@ describe("the model: running", () => {
       status: "timeout",
       error: { code: "timeout", step: "compile", ms: 5000 },
     });
+    // The worker's own error answer is its words, the one message a reader is shown (D226).
     engine.handler = async () => {
-      throw new Error("boom");
+      throw new RpcError(ErrorCodes.InternalError, "boom");
     };
     expect((await pg.run("run")).outputs["run"]).toMatchObject({
       status: "failed",
       error: { code: "worker-failed", message: "boom" },
     });
+    // An error with no code is nobody's words: the general sentence, and the text on the console.
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    engine.handler = async () => {
+      throw new Error("cannot read properties of undefined");
+    };
+    const { outputs } = await pg.run("run");
+    expect(outputs["run"]).toMatchObject({ status: "failed", error: { code: "protocol" } });
+    expect(failureText(outputs["run"] as never, createTranslator("en"))).toBe("Could not run.");
+    expect(said.mock.calls).toEqual([["cannot read properties of undefined"]]);
+    said.mockRestore();
     expect(pg.state.running).toEqual([]);
   });
 
@@ -621,6 +632,14 @@ describe("the model: running", () => {
     expect(pg.state.engine).toBe("ready");
     pg.release();
     expect(pg.state.engine).toBe("idle");
+  });
+
+  it("a run whose engine was closed under it was stopped, and has no error", async () => {
+    const { pg, engine } = rig();
+    engine.handler = () =>
+      Promise.reject(new PlaygroundError("cancelled", "the connection closed"));
+    const { outputs } = await pg.run("run");
+    expect([outputs["run"]?.status, outputs["run"]?.error]).toEqual(["cancelled", undefined]);
   });
 
   it("starts the engine only for activate(), a run, or an action", async () => {

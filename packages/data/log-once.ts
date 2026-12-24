@@ -5,8 +5,9 @@
  */
 const logged = new WeakSet<Error>();
 
-export function logOnce(error: Error): void {
+/** Writes `text` for `error` (default: its message), unless something was written for it before. */
+export function logOnce(error: Error, text = error.message): void {
   if (logged.has(error)) return;
   logged.add(error);
-  console.error(error.message);
+  console.error(text);
 }

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SkippedVariant } from "../../data/snapshot.ts";
 import type { EngineState } from "../../kernel/engine.ts";
 import { readerToken } from "../../kernel/node.ts";
-import type { Manifest } from "../../protocol/index.ts";
+import { type Manifest, PlaygroundError } from "../../protocol/index.ts";
 import type { EditorAdapter } from "../editor.ts";
 import { createPlayground } from "../facade.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
@@ -142,13 +142,14 @@ describe("the engine's error", () => {
     models.push(model);
     await model.run("run");
     const error = () => model.snapshot.state.error;
+    // A restart has its own code, whatever caused it: the reason is the kernel's sentence (D226).
     engine.set({ kind: "restarting", reason: "a worker failed: out of memory" });
-    expect(error()).toMatchObject({ code: "worker-failed" });
+    expect(error()).toMatchObject({ code: "engine-restarted" });
     engine.set({ kind: "ready", variant: 0 });
     expect(error()).toBeUndefined();
-    engine.failure = new Error("a worker failed: out of memory");
+    engine.failure = new PlaygroundError("worker-failed", "a worker failed: out of memory");
     engine.set({ kind: "failed", reason: "a worker failed: out of memory" });
-    expect(error()).toMatchObject({ code: "worker-failed" });
+    expect(error()).toBe(engine.failure);
     engine.failure = undefined;
     engine.set({ kind: "ready", variant: 0 });
     expect(error()).toBeUndefined();

@@ -69,6 +69,7 @@ import { naming } from "./negotiation.ts";
 import type { CanvasOver } from "./router.ts";
 import type { GivenCanvas } from "../sandbox/switch.ts";
 import {
+  asRunError,
   asTimeout,
   type Disposer,
   type MethodHandler,
@@ -879,7 +880,8 @@ function connect(
         ...(row.admits === "none" ? {} : { admit: judge }),
       });
     } catch (error) {
-      throw asTimeout(error, (sent as { output?: string } | undefined)?.output);
+      const { output } = (sent ?? {}) as { output?: string };
+      throw row.admits === "run" ? asRunError(error, output) : asTimeout(error, output);
     }
   };
 

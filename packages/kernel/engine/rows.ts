@@ -44,6 +44,17 @@ export function asTimeout(error: unknown, output: string | undefined): unknown {
 }
 
 /**
+ * A run's error as the page's (D226): a limit that was over as `asTimeout` has it, and the worker's own
+ * error answer as `worker-failed`, in its words. That is the one code whose message a reader is shown;
+ * nothing else gets it. A language client keeps a worker's answer as it is: it reads the code.
+ */
+export function asRunError(error: unknown, output: string | undefined): unknown {
+  if (!(error instanceof RpcError)) return asTimeout(error, output);
+  const details = output === undefined ? {} : { output };
+  return new PlaygroundError("worker-failed", error.message, details, { cause: error });
+}
+
+/**
  * The reason to abort a run that nobody waits for any more, where another takes its place: its
  * worker has the rest of the run's time. Any other reason ends the run on purpose (D180).
  */

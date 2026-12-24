@@ -1047,10 +1047,13 @@ export class Peer {
     return judge(schema, read);
   }
 
-  /** A request's answer: what fits the row, or what is wrong with it. */
+  /**
+   * A request's answer: what fits the row, or what is wrong with it, as `protocol`. That sentence is
+   * the kernel's, so it is no `worker-failed`, whose message a reader is shown (D226).
+   */
   #result(row: Method, value: unknown, from?: Speaker): { value: unknown } | Error {
     if ((row.result as Schema<unknown> | undefined) === deferred) return { value: defer(value) };
     const read = this.#read(row, row.result as Schema<unknown>, value, from);
-    return read.ok ? read : new Error(misfit(row, value, read.issues));
+    return read.ok ? read : new PlaygroundError("protocol", misfit(row, value, read.issues));
   }
 }

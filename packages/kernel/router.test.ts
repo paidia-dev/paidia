@@ -512,9 +512,13 @@ describe("listeners", () => {
         const { id } = JSON.parse(m) as { id: string };
         lsp.send(JSON.stringify(success(id, { capabilities: 5 })));
       });
-      await expect(router.join(joining, {}, 1000)).rejects.toThrow(
-        /lsp refused initialize: .*the worker answered with \{"capabilities":5\}/,
-      );
+      // In the kernel's words, so under no code whose message a reader is shown (D226).
+      await expect(router.join(joining, {}, 1000)).rejects.toMatchObject({
+        code: "protocol",
+        message: expect.stringMatching(
+          /^lsp: initialize: the worker answered with \{"capabilities":5\}/,
+        ),
+      });
     });
 
     it("can be dropped when it fails to join", async () => {

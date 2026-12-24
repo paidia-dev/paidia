@@ -23,6 +23,7 @@ import {
   NO_CONTEXT,
   METHOD,
   type Method,
+  PlaygroundError,
   ROLES,
 } from "../protocol/index.ts";
 
@@ -67,7 +68,8 @@ function byRows(engine: Told) {
     return own;
   };
   engine.onState((state) => {
-    if (state.kind === "idle") made?.stop(new Error("the connection closed"));
+    if (state.kind === "idle")
+      made?.stop(new PlaygroundError("cancelled", "the connection closed"));
   });
   return {
     call: async (row: Method, params: unknown, options: Asking = {}): Promise<unknown> => {

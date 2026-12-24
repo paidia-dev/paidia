@@ -364,7 +364,7 @@ export class EngineHandle {
   async #started(): Promise<Engine> {
     const closes = this.#closes;
     const engine = this.#engine ?? (await this.#make());
-    if (closes !== this.#closes) throw new Error("the connection closed");
+    if (closes !== this.#closes) throw new PlaygroundError("cancelled", "the connection closed");
     return engine;
   }
 

@@ -20,6 +20,11 @@
  *   not restarted: the engine is `failed`, and the next run or activation starts it again. A restart
  *   that the reader's Stop caused is no fault (D180), nor one that holds back the text which the
  *   worker did not come out of (D208, `stuck.ts`): it does not happen again by itself.
+ * - **A fault has its own code** (D226). A run that its workers stopped under ends with what a remote
+ *   or a worker said as it ended: the remote's error, or the worker's words (`worker-failed`, the one
+ *   code whose message a reader is shown as a program's words). What the kernel itself says has the
+ *   code of what happened: `timeout` for whose limit was over, `engine-restarted` for a run that
+ *   another's limit ended, `cancelled`.
  * - **What a start holds to.** `startWorkers` freezes the page's sandbox settings (D105), and
  *   places no worker on a remote unless `allowed()` says so, whoever asks (D93).
  */
@@ -47,15 +52,16 @@ import {
 } from "../../protocol/index.ts";
 import { featuresNamed } from "../../protocol/outputs.ts";
 import { Listeners, textOf } from "../channel.ts";
+import { logOnce } from "../../data/log-once.ts";
 import { freezeSandbox } from "../config.ts";
 import type { EngineRemote } from "../engine.ts";
 import type { Speaker } from "../peer.ts";
 import { AgainState, askAgain, noneAgain } from "./again.ts";
-import { RpcError } from "./rows.ts";
+import { asTimeout, RpcError } from "./rows.ts";
 import { type RoutedWorker, Router } from "../router.ts";
 import type { Launched, Launcher } from "../sandbox.ts";
 import { fallbackFields, fetchFiles } from "./files.ts";
-import { Generation, Restarted, until } from "./generation.ts";
+import { Generation, Restarted, Stopped, until } from "./generation.ts";
 import { lazyFiles } from "./lazy.ts";
 import { type EngineParts, setState } from "./parts.ts";
 import { detectUnmet, needsNewer, reasonOf, runsIsolated } from "./judge.ts";
@@ -307,11 +313,12 @@ async function tryEach(
           me.placement.away = takenByRemote(me.engine.manifest, me.options.remote);
         return failStart(me, error);
       }
-      // Unavailable here: the next variant, for the rest of the page's life.
+      // Unavailable here: the next variant, for the rest of the page's life. A worker that would not
+      // start said why in its own words (`unstarted`); anything else that has no code is not a worker's.
       const unavailable =
         error instanceof PlaygroundError
           ? error
-          : new PlaygroundError("worker-failed", reason, {}, { cause: error });
+          : new PlaygroundError("protocol", reason, {}, { cause: error });
       me.files.fallbackInfo = { kind: "refused", error: unavailable };
       me.files.skipped.push(
         { index: me.files.variant, kind: "refused", error: unavailable },
@@ -481,7 +488,9 @@ async function startWorkers(
   });
   const refused = wanted.filter((_, k) => readies[k]?.status === "rejected");
   if (refused.length > 0) {
-    const errors = refused.map((i) => (readies[wanted.indexOf(i)] as PromiseRejectedResult).reason);
+    const errors = refused.map((i) =>
+      unstarted((readies[wanted.indexOf(i)] as PromiseRejectedResult).reason),
+    );
     // The remote refused its own workers alone: those that run here are kept for the next try of
     // this start, which starts no worker twice (D147).
     const remoteOnly = refused.every((i, n) => placement[i] && isRemoteError(errors[n]));
@@ -493,9 +502,11 @@ async function startWorkers(
     const failed = new Promise<never>((_, reject) => {
       for (const [k, l] of launched.entries())
         l.onFailed((message, error) => {
-          const reason = `a worker failed: ${message}`;
-          if (mine.running.has(wanted[k] as number)) workerFailed(me, mine, reason, error);
-          else reject(new Error(reason));
+          // A remote's error says what its close said; a worker here has its own words (`worker-failed`).
+          const fault =
+            error ?? new PlaygroundError("worker-failed", `a worker failed: ${message}`);
+          if (mine.running.has(wanted[k] as number)) workerFailed(me, mine, fault);
+          else reject(fault);
         });
     });
     failed.catch(() => {});
@@ -518,7 +529,17 @@ async function startWorkers(
 }
 
 /**
- * `ready`, or a `worker-failed` once `WORKER_START_MS` passed without it: a worker that never says
+ * Why a worker did not start: what its launcher says by a code (a remote's refusal, a limit), else the
+ * worker's own words as it would not start, which are `worker-failed` as a crash's are (D226).
+ */
+function unstarted(error: unknown): PlaygroundError {
+  if (error instanceof PlaygroundError) return error;
+  const words = error instanceof Error ? error.message : String(error);
+  return new PlaygroundError("worker-failed", words, {}, { cause: error });
+}
+
+/**
+ * `ready`, or a `timeout` once `WORKER_START_MS` passed without it: a worker that never says
  * it started does not hold its role's start for good.
  */
 function inTime(mine: Generation, ready: Promise<void>, id: string): Promise<void> {
@@ -528,7 +549,7 @@ function inTime(mine: Generation, ready: Promise<void>, id: string): Promise<voi
       () =>
         reject(
           new PlaygroundError(
-            "worker-failed",
+            "timeout",
             `the worker ${id} did not start within ${WORKER_START_MS / 1000} s`,
             { ms: WORKER_START_MS },
           ),
@@ -629,16 +650,22 @@ function receive(me: EngineParts, message: Message, from?: Speaker, length?: num
  * listener that closes the engine, or starts it anew, at `restarting` ends this restart there.
  * The frame is kept, with what it compiled (D161), unless the last start in it never got ready: a
  * frame whose process died answers nothing, and an isolated one has a process of its own (D160).
- * `again`: one run's end caused it (`Restarted`).
+ * `again`: one run's end caused it (`Restarted`). `said`: what a remote or a worker said as it ended,
+ * if that caused it; a run that it ends is told that.
  * Never rejects: a failure is the state `failed`.
  */
-export async function restartEngine(me: EngineParts, reason: string, again = false): Promise<void> {
+export async function restartEngine(
+  me: EngineParts,
+  reason: string,
+  again = false,
+  said?: PlaygroundError,
+): Promise<void> {
   const before = me.workers.generation;
   noteUptime(me);
   const ran = me.state.kind === "ready";
   setState(me, { kind: "restarting", reason });
   if (me.workers.generation !== before) return;
-  const done = restartWorkers(me, new Restarted(reason, again), !ran);
+  const done = restartWorkers(me, new Restarted(reason, again, said), !ran);
   me.workers.restarting = done;
   await done;
   if (me.workers.restarting === done) me.workers.restarting = undefined;
@@ -652,48 +679,60 @@ function noteUptime(me: EngineParts): void {
     me.workers.failures = 0;
 }
 
-/** A worker of `mine` that ran failed (D147): a fault of the workers, also during a restart's replay. */
-function workerFailed(me: EngineParts, mine: Generation, reason: string, error?: unknown): void {
+/** A worker of `mine` that ran failed with `fault` (D147): a fault of the workers, also during a restart's replay. */
+function workerFailed(me: EngineParts, mine: Generation, fault: PlaygroundError): void {
   // A worker of a generation that ended is no news: a restart or `close()` stopped it.
   if (me.workers.generation !== mine) return;
-  askAgain(me, error, (taken) => void reconnect(me, taken));
-  workersFaulted(me, reason);
+  askAgain(me, fault, (taken) => void reconnect(me, taken));
+  workersFaulted(me, fault, "worker");
 }
 
 /**
- * The workers that run failed, or left a request unanswered past its watchdog (D147). They restart
- * at once, unless this is the `FAILURES_BEFORE_PAUSE`th fault since they last ran `STAYED_UP_MS`
- * after getting ready: then they stop, the engine is `failed` with the reason, and the next run
- * or activation starts them again with the count at zero. One that waited behind the run whose end
- * caused it (`again`) is such a next run.
+ * The workers that run failed with `fault` (D147). They restart at once, unless this is the
+ * `FAILURES_BEFORE_PAUSE`th fault since they last ran `STAYED_UP_MS` after getting ready: then they
+ * stop, the engine is `failed` with the fault, and the next run or activation starts them again
+ * with the count at zero. That the restarts ended is told to the console.
+ *
+ * `by` says whose fault it is, and so what each run that it ends is told (D226):
+ * - `worker`: a worker said it as it crashed, or its remote as it closed. The runs end with the fault,
+ *   in its own code and words: a worker's are shown to a reader as a program's.
+ * - `limit`: a request of the language server was left unanswered past its watchdog. The limit was that
+ *   request's, so the runs end with `engine-restarted`.
+ * - `run`: one run did not end at its limit, or printed on. That run has its own error; one that waited
+ *   behind it is sent again, and is the next run where the restarts are paused.
  */
-export function workersFaulted(me: EngineParts, reason: string, again = false): void {
+export function workersFaulted(
+  me: EngineParts,
+  fault: PlaygroundError,
+  by: "worker" | "limit" | "run",
+): void {
   noteUptime(me);
+  const again = by === "run";
+  const said = by === "worker" ? fault : undefined;
   const failures = ++me.workers.failures;
   if (failures < FAILURES_BEFORE_PAUSE) {
-    void restartEngine(me, reason, again);
+    void restartEngine(me, fault.message, again, said);
     return;
   }
   noneAgain(me);
   me.workers.failures = 0;
-  const error = new PlaygroundError(
-    "worker-failed",
-    `${reason}; it failed ${failures} times without running ${STAYED_UP_MS / 1000} s between and is not restarted until the next run`,
+  logOnce(
+    fault,
+    `${fault.message}; it failed ${failures} times without running ${STAYED_UP_MS / 1000} s between and is not restarted until the next run`,
   );
-  stopWorkers(me, again ? new Restarted(error.message, true) : error);
-  me.failure = error;
-  setState(me, { kind: "failed", reason: error.message });
+  stopWorkers(me, again ? new Restarted(fault.message, true) : fault, said);
+  me.failure = fault;
+  setState(me, { kind: "failed", reason: fault.message });
 }
 
 /**
  * Ends the generation that runs with `reason`, and each request that waits on its workers, the
- * clients' on `channel` too. The next generation is returned, with no worker yet.
+ * clients' on `channel` too: a run with `said`, if a remote or a worker said that as it ended. The
+ * next generation is returned, with no worker yet.
  */
-function stopWorkers(me: EngineParts, reason: Error): Generation {
+function stopWorkers(me: EngineParts, reason: Error, said?: PlaygroundError): Generation {
   const mine = nextGeneration(me, reason);
-  me.peer.stop(
-    reason instanceof Restarted ? reason : new RpcError(ErrorCodes.ContentModified, reason.message),
-  );
+  me.peer.stop(reason instanceof Stopped ? reason : new Stopped(reason.message, said));
   for (const id of me.runs.pending)
     me.workers.listeners.emit(
       JSON.stringify(failure(id, ErrorCodes.ContentModified, reason.message)),
@@ -745,9 +784,11 @@ async function restartWorkers(me: EngineParts, reason: Restarted, reopen: boolea
     // Its generation ended meanwhile (a close, a stop, another restart): nothing of it is left.
     if (mine.signal.aborted) return;
     mine.replaying = false;
-    me.failure = error;
-    askAgain(me, error, (taken) => void reconnect(me, taken));
-    const why = error instanceof Error ? error : new Error(String(error));
+    // A limit that was over is the page's `timeout`, as for a request of its own.
+    const failed = asTimeout(error, undefined);
+    me.failure = failed;
+    askAgain(me, failed, (taken) => void reconnect(me, taken));
+    const why = failed instanceof Error ? failed : new Error(String(failed));
     mine.end(why);
     setState(me, { kind: "failed", reason: why.message });
   }
@@ -807,7 +848,8 @@ export function closeEngine(me: EngineParts): void {
   me.runs.over();
   noneAgain(me);
   me.workers.again.spent = false;
-  const reason = new Error("the connection closed");
+  // Whoever closes the engine ends its runs on purpose.
+  const reason = new PlaygroundError("cancelled", "the connection closed");
   nextGeneration(me, reason);
   me.workers.ran.clear();
   me.placement.refusals.clear();

@@ -71,10 +71,11 @@ async function open(
   consent = "ask",
   path = "remote.html",
   url = server.url,
+  ticket = () => server.ticket(),
 ): Promise<string[]> {
   const sockets: string[] = [];
   page.on("websocket", (ws) => sockets.push(ws.url()));
-  await page.exposeFunction("__remoteTicket", () => server.ticket());
+  await page.exposeFunction("__remoteTicket", ticket);
   await page.addInitScript(
     ([url, consent]) => {
       (window as unknown as { __remoteTest: { url: string; consent: string } }).__remoteTest = {
@@ -524,6 +525,38 @@ test("a remote in maintenance is refused, and the playground runs in the browser
   await a.locator(".pg-remote-send").click();
   await expect(a.locator(".pg-output")).toHaveAttribute("data-status", "ok");
   expect(sockets).toHaveLength(1);
+});
+
+test("a remote that goes away under a run is a sentence in the reader's language, with no address and no word of the kernel's", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  // A remote of the test's own: it ends under the run of a program that waits there for a line.
+  const own = await startEngineServer({ engines: [engines], origins: [NONE] });
+  const said: string[] = [];
+  page.on("console", (m) => said.push(m.text()));
+  try {
+    await open(page, "ask", "remote-autorun.html", own.url, () => own.ticket());
+    const line = page.locator("#line");
+    await line.evaluate((e) => e.setAttribute("lang", "de"));
+    await line.scrollIntoViewIfNeeded();
+    const ask = line.locator(".pg-ask");
+    await expect(line.locator(".pg-output", { hasText: "end of input" }).or(ask)).toBeVisible();
+    await line.locator(".pg-run").click();
+    await line.locator(".pg-remote .pg-remote-send").click();
+    await expect(ask.locator(".pg-ask-line")).toBeFocused();
+    await own.close();
+    const sentence =
+      "Der Server der Website ist derzeit nicht nutzbar. Versuchen Sie es später erneut.";
+    await expect(line.locator(".pg-output .pg-status")).toHaveText(sentence);
+    await expect(line.locator('span.pg-sr[role="status"]')).toHaveText(sentence);
+    await expect(line.locator(".pg-output")).not.toContainText(
+      /127\.0\.0\.1|worker|remote|closed/i,
+    );
+    // What happened is the developer's to read, on the console.
+    expect(said.filter((text) => /^the remote 127\.0\.0\.1:\d+ /.test(text))).not.toEqual([]);
+  } finally {
+    await own.close();
+  }
 });
 
 test("a remote that the page's policy refuses is given up at once, and the console names the source to add", {

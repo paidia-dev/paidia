@@ -685,8 +685,10 @@ A worker that fails once it runs (an error or a rejection that nothing handles, 
 ends) is restarted at once, also during a replay; so are workers that leave a request past its limit (an editor
 request after 60 s, an output that does not end at its limit) or print too much (§4.5). When
 that happens three times with no two minutes of running between, the host does not restart them: it
-stops them and says the failure (`worker-failed`), and the next run or activation starts them
-again. Until the replay is done, nothing else reaches the new workers: a
+stops them and says the failure, with the code of the last fault (`worker-failed` with a worker's own
+words, `timeout` for a limit, a remote's own code for a worker it closed), and the next run or activation starts them
+again. A run that such a restart ends is told what its worker or the remote said; one that the limit of another
+request ended is told `engine-restarted`, not that it was too slow. Until the replay is done, nothing else reaches the new workers: a
 request the page asks meanwhile waits for it within its own limit, and fails with
 `ContentModified` (-32801) if its document changed meanwhile. The replayed `initialize` has the
 limit the page gave the first, else 120 s (D147).

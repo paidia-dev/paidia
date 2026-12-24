@@ -39,12 +39,14 @@ keeps the documents and the handlers.
 3. **`loading`:** the files come and are checked. **`starting`:** a frame opens, says its policy, and is
    given the files. **`ready`:** each worker has said that it runs.
 4. **A role that comes later** (the language server) joins the running workers; the state stays `ready`.
-5. **A fault or a limit** ends the generation, and every wait with it: a run whose worker crashed fails, and
-   nothing sends it again. The state is `restarting`, and a new generation gets `initialize` and the open
+5. **A fault or a limit** ends the generation, and every wait with it: a run whose worker crashed fails
+   with what the worker said (`worker-failed`), one whose remote went away with the remote's error, one that
+   another request's limit ended with `engine-restarted`, and nothing sends it again. The state is `restarting`, and a new generation gets `initialize` and the open
    documents. After three faults with less than two minutes of running between them the state is
    `failed`, until the next run asks. A run that the reader stopped ends the generation too, and is no fault.
-6. **A remote that takes a worker away for now** (a deploy, no room) is asked for it once more by the
-   page, after the time it named last. That is a restart as in step 5, which runs nothing (D226).
+6. **A remote that takes a worker away for now** (a deploy, no room) is asked for it by the restart of
+   step 5, at once. A worker that this did not bring back and that runs only there is asked for once more
+   by the page, after the time the remote named last. That attempt runs nothing (D226).
 7. **`idle`** again when the page closes it. What was kept for the engine goes with it.
 
 What a package's preload fetched or started before step 1 is not seen outside until then.

@@ -21,6 +21,7 @@ import {
   type Activity,
   control as boundControl,
   controlNamed,
+  failureText,
   isBuiltIn,
   loadControl,
   onAcknowledgement,
@@ -461,7 +462,10 @@ export function mountPlayground(
     if (statuses.includes("timeout")) return tr("srTimedOut");
     if (outputs.some((o) => o.error?.code === "output-too-long")) return tr("outputTooLong");
     if (outputs.some((o) => o.error?.code === "engine-restarted")) return tr("engineRestarted");
-    if (statuses.includes("failed")) return tr("couldNotRun");
+    // What the reader can do about it, as the pane says it; a program's own words are read there (D226).
+    const broken = outputs.find((o) => o.status === "failed");
+    if (broken)
+      return failureText({ status: "failed", error: { ...broken.error, message: "" } }, tr) ?? "";
     if (tests && pg.tests) {
       const { checks } = pg.snapshot;
       // No answer is known after an edit or a Stop. A program that did not compile has no count to say.

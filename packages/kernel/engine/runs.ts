@@ -6,7 +6,8 @@
  *   unanswered for `languageTimeoutMs` (60 s) restarts them: a check that
  *   never ends (a macro, a splice, a slow document) would otherwise hold the
  *   editor until the page reloads. While the worker waits for a file of its own, the time stands
- *   still (D189).
+ *   still (D189). The limit was that request's: a run it ends was not too slow, and ends with
+ *   `engine-restarted`; the console says which request it was (D226).
  * - **Outputs.** `produce` and `action` stream items, time out (cancel, wait
  *   250 ms, restart), and fail with `Timeout` when they do. One that prints past its bound (D133)
  *   is cancelled and fails with `output-too-long`; its worker has `STOP_MS` to end it, and if it
@@ -27,6 +28,7 @@
  *   document's is sent again, also when it was its own limit that was over.
  */
 
+import { logOnce } from "../../data/log-once.ts";
 import { own } from "../../protocol/freeze.ts";
 import {
   checkRunInputs,
@@ -47,7 +49,7 @@ import {
 import type { Asking } from "../engine.ts";
 import { Clock, type Sending, type Sent } from "../peer.ts";
 import { RpcError, rowOf, Timeout } from "./rows.ts";
-import { Restarted, until } from "./generation.ts";
+import { Restarted, Stopped, until } from "./generation.ts";
 import type { EngineParts } from "./parts.ts";
 import { behind, blame, CHECK_MS, give } from "./stuck.ts";
 import { closeLauncher, NOT_RUNNING, restartEngine, serves, workersFaulted } from "./workers.ts";
@@ -84,9 +86,11 @@ export function watchRequest(me: EngineParts, id: Id, method: string): void {
       me.runs.watch.delete(id);
       if (me.state.kind !== "ready") return;
       const reason = `the language server did not answer ${method} within ${ms / 1000} s`;
-      if (blame(me, id) !== undefined) void restartEngine(me, reason, true);
-      // A fault of the workers, counted as a crash is (D147).
-      else workersFaulted(me, reason);
+      if (blame(me, id) !== undefined) return void restartEngine(me, reason, true);
+      // A fault of the workers, counted as a crash is (D147). No run reads it: the console has it.
+      const fault = new PlaygroundError("timeout", reason, { ms });
+      workersFaulted(me, fault, "limit");
+      logOnce(fault);
     },
     () => me.peer.waits(role),
   );
@@ -197,8 +201,12 @@ async function onceRunning<T>(
   do await until(signal, me.engine.activate(rolesOf(row)));
   while (me.workers.restarting);
   if (me.state.kind !== "ready" || !me.workers.generation.router) {
-    const why = me.state.kind === "failed" ? `: ${me.state.reason}` : "";
-    throw new Error(`the workers are not running${why}`);
+    // They failed meanwhile, with what the engine says, or were stopped.
+    if (me.state.kind === "failed" && me.failure !== undefined) throw me.failure;
+    throw new PlaygroundError(
+      "engine-restarted",
+      `${row.name}: the workers stopped before it was sent: run it again`,
+    );
   }
   admit?.();
   return send();
@@ -211,7 +219,12 @@ export async function runRequest<P extends { output: string }>(
   options: Sending & Asking,
 ): Promise<ProduceResult> {
   const output = me.engine.manifest.outputs.find((o) => o.id === params.output);
-  if (!output) throw new Error(`no output ${params.output}`);
+  if (!output)
+    throw new PlaygroundError(
+      "protocol",
+      `${me.engine.manifest.name} has no output ${JSON.stringify(params.output)}`,
+      { output: params.output },
+    );
   let trigger: Trigger = "demand";
   if ((row as Method) === METHOD.produce) {
     const run = params as P & ProduceParams;
@@ -266,7 +279,12 @@ export async function runRequest<P extends { output: string }>(
       behindText = text !== undefined && text !== uri;
       if (stopped) void restartEngine(me, "a run did not end when it was stopped", true);
       else if (text !== undefined) void restartEngine(me, "a check did not end", true);
-      else workersFaulted(me, tooLong ? "an output was too long" : "an output timed out", true);
+      else
+        workersFaulted(
+          me,
+          tooLong ? why : new PlaygroundError("timeout", "an output timed out", { ms: timeoutMs }),
+          "run",
+        );
     },
   };
   const restarted = () =>
@@ -306,6 +324,9 @@ export async function runRequest<P extends { output: string }>(
         if (repeats && !sent.taken) continue;
         throw restarted();
       }
+      // The workers stopped under it: with what a remote or a worker said as it ended, or by a restart
+      // that somebody asked for or another request's limit caused. A sentence of the kernel is no worker's (D226).
+      if (error instanceof Stopped) throw error.said ?? restarted();
       if (!(error instanceof Timeout) || step === undefined) throw error;
       throw new Timeout(`${step} took longer than ${timeoutMs} ms`, step, timeoutMs);
     }

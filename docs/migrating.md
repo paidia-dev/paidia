@@ -60,6 +60,7 @@
 | `playgroundStatus()`, `playgroundFailure()` and `failureText()` gave the text of the error, and so did the elements: a test that looks for it on the page | a sentence of the catalogue (`networkFailed`, `remoteFailed`, `remoteAgain`, `packageNotLoaded`, `engineFailed`, `serverFailed`, `couldNotRun`); the text is `state.error.message`, and on the console. A worker's own message is shown as before | none |
 | a catalogue of your own, or `messages`, without `networkFailed`, `remoteFailed` and `remoteAgain` | those three are English until it has them | none |
 | a failed remote with `temporary` on its error | gone: `closeCode` and `retrySeconds` say it, and `state.remote.again` that the page asks again | none |
+| `error.code === "worker-failed"` for what the engine itself said: a start that took too long, a remote that closed under a run, a restart (also in `state.error` while the workers restart), an engine that was closed, a worker's answer that does not fit its method, an error that came with no code | the code of what happened: `timeout`, `remote-failed` or `remote-refused`, `engine-restarted`, `cancelled` (the run's status is then `cancelled`, not `failed`), `protocol`. `worker-failed` is only what a worker said | none |
 
 ## Run and the outputs that need a place in the code (D157)
 

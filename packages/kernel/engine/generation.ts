@@ -8,21 +8,38 @@
  * was overtaken reaches no worker that came after it.
  */
 
-import { ErrorCodes } from "../../protocol/index.ts";
+import { ErrorCodes, type PlaygroundError } from "../../protocol/index.ts";
 import type { Router } from "../router.ts";
 import type { Launched } from "../sandbox.ts";
 import { RpcError } from "./rows.ts";
 
 /**
+ * The workers stopped under a request that waited for them. A language client reads it as LSP's
+ * `ContentModified`; a run ends with `said`, or with `engine-restarted` where nobody said anything (D226).
+ */
+export class Stopped extends RpcError {
+  /**
+   * What a remote said as it closed its worker, or a worker as it crashed, where that stopped them.
+   * None where a limit did: that was one request's, and no other was too slow for it.
+   */
+  readonly said: PlaygroundError | undefined;
+
+  constructor(reason: string, said?: PlaygroundError) {
+    super(ErrorCodes.ContentModified, reason);
+    this.said = said;
+  }
+}
+
+/**
  * Why a restart ends a generation, and each request that waits for its workers. A start that hears
  * it begins again among the new workers.
  */
-export class Restarted extends RpcError {
+export class Restarted extends Stopped {
   /** One run's end caused it: the runs its worker had not taken up are sent again (D180). */
   readonly again: boolean;
 
-  constructor(reason: string, again: boolean) {
-    super(ErrorCodes.ContentModified, reason);
+  constructor(reason: string, again: boolean, said?: PlaygroundError) {
+    super(reason, said);
     this.again = again;
   }
 }

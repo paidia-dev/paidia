@@ -193,6 +193,8 @@ describe("the toolbar's activity", () => {
     expect(failed("worker-failed")).toBe(`Could not run: ${error.message}`);
     expect(failed("integrity")).toBe("Could not run.");
     expect(failed("network")).toBe("The download failed. Check your connection and try again.");
+    // A remote that went away under the run: its error, not a worker's words.
+    expect(failed("remote-failed")).toBe("The site's server cannot be used now. Try again later.");
     // Another run's end restarted the engine: the reader's words, not the error's (D180).
     const restarted = { code: "engine-restarted", message: "the engine was restarted" };
     expect(outputActivity(fake({ status: "failed", error: restarted }), "run", 0, t).text).toBe(

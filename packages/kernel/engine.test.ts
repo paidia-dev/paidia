@@ -740,6 +740,55 @@ describe("engine", () => {
     engine.close();
   });
 
+  it("ends a run under a language request's limit as restarted, not as too slow (D226)", async () => {
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    const never = () => new Promise<never>(() => {});
+    const server = (): Server => ({ name: "toy", hover: never, produce: { run: never } });
+    const engine = new Engine({
+      manifest: manifest(),
+      base,
+      launch: launcher(server).launch,
+      fetch: fetchFiles,
+      missing: () => [],
+      languageTimeoutMs: 50,
+    });
+    await engine.activate();
+    await engine.initialize({ capabilities: {} });
+    engine.sync(METHOD.didOpen, {
+      textDocument: { uri, languageId: "toy", version: 1, text: "x" },
+    });
+    const hover = engine.call(METHOD.hover, start).catch((error: unknown) => error);
+    // The run has 100 ms of its own, and its worker went after 50: the limit was the hover's.
+    const ran = engine.produce({ output: "run", textDocument: { uri }, trigger: "run" });
+    await expect(ran).rejects.toMatchObject({ code: "engine-restarted", output: "run" });
+    expect(await hover).toMatchObject({ code: ErrorCodes.ContentModified });
+    expect(said.mock.calls).toEqual([
+      ["the language server did not answer textDocument/hover within 0.05 s"],
+    ]);
+    engine.close();
+    said.mockRestore();
+  });
+
+  it("says protocol of an answer that does not fit its method: the sentence is no worker's (D226)", async () => {
+    const { engine } = spoken(({ id, method }, say) => {
+      if (method === "initialize") say({ id, result: { capabilities: {} } });
+      if (method === "playground/produce") say({ id, result: { status: "fine" } });
+    });
+    await engine.activate();
+    await engine.initialize({ capabilities: {} });
+    engine.sync(METHOD.didOpen, {
+      textDocument: { uri, languageId: "toy", version: 1, text: "x" },
+    });
+    const ran = engine.produce({ output: "run", textDocument: { uri }, trigger: "run" });
+    await expect(ran).rejects.toMatchObject({
+      code: "protocol",
+      message: expect.stringMatching(
+        /^playground\/produce: the worker answered with \{"status":"fine"\}/,
+      ),
+    });
+    engine.close();
+  });
+
   it("holds a run while the workers restart, and retries a restart that failed", async () => {
     const server = (): Server => ({
       name: "toy",
@@ -792,8 +841,11 @@ describe("engine", () => {
     await engine.activate();
     await engine.restart("a worker failed");
     expect(engine.state.kind).toBe("failed");
-    // Start 3 fails as the restart did: the activation says so at once. Start 4 does not.
-    await expect(engine.activate()).rejects.toThrow("no gc here");
+    // Start 3 fails as the restart did: the activation says so at once, in the worker's own words. Start 4 does not.
+    await expect(engine.activate()).rejects.toMatchObject({
+      code: "worker-failed",
+      message: "no gc here",
+    });
     expect(engine.state).toEqual({ kind: "failed", reason: "no gc here" });
     await engine.activate();
     expect(engine.state.kind).toBe("ready");
@@ -812,7 +864,7 @@ describe("engine", () => {
         await vi.advanceTimersByTimeAsync(WORKER_START_MS);
       }
       await expect(activation).rejects.toMatchObject({
-        code: "worker-failed",
+        code: "timeout",
         ms: WORKER_START_MS,
       });
       expect(engine.state).toEqual({
@@ -1913,12 +1965,12 @@ describe("workers by role (D113)", () => {
       });
       const asked = engine.produce(run).then(
         ({ status }) => status,
-        (error: Error) => error.message,
+        (error: PlaygroundError) => error.code,
       );
       for (let hop = 0; hop < hops; hop++) await Promise.resolve();
-      await engine.restart("a worker failed");
+      await engine.restart("the page asked for it");
       // One that was sent before hears of the restart; any other waits for the new worker.
-      expect(await asked).toMatch(/^(ok|a worker failed)$/);
+      expect(await asked).toMatch(/^(ok|engine-restarted)$/);
     }
   });
 
@@ -2045,14 +2097,14 @@ describe("a role placed on a remote (D125)", () => {
       fails?: Error | undefined;
       /** Each worker on the remote says that it started, or that it did not, once this settles. */
       ready?: Promise<void> | undefined;
+      /** A run in the browser does not end. */
+      hangs?: boolean;
       broken?: string[];
       native?: boolean;
     } = {},
   ) {
-    const here = launcher(
-      () => ({ name: "toy", produce: { run: async () => "ok" as const } }),
-      over.broken,
-    );
+    const run = () => (over.hangs ? new Promise<"ok">(() => {}) : Promise.resolve("ok" as const));
+    const here = launcher(() => ({ name: "toy", produce: { run } }), over.broken);
     const away: string[] = [];
     const state = { agreed: false };
     /** Ends the worker that started last on the remote, as a close of its socket does. */
@@ -2465,6 +2517,36 @@ describe("a role placed on a remote (D125)", () => {
       expect(away).toHaveLength(asked);
     });
 
+    it("ends the runs it went away under with its own error, also at the fault that pauses the restarts", async () => {
+      const { engine, over, drop } = await running(["outputs", "lsp"]);
+      const said = vi.spyOn(console, "error").mockImplementation(() => {});
+      await engine.initialize({ capabilities: {} });
+      engine.sync(METHOD.didOpen, {
+        textDocument: { uri, languageId: "toy", version: 1, text: "" },
+      });
+      over.hangs = true;
+      let gone = closed(4512, 5);
+      for (let fault = 1; fault <= FAILURES_BEFORE_PAUSE; fault++) {
+        gone = closed(4512, 5);
+        const ran = engine.produce({ output: "run", textDocument: { uri }, trigger: "run" });
+        const over = expect(ran).rejects.toBe(gone);
+        await vi.advanceTimersByTimeAsync(0);
+        drop(gone);
+        await over;
+        await vi.advanceTimersByTimeAsync(0);
+      }
+      // The error is the remote's, in its words: that the restarts ended is for the console.
+      expect([engine.state.kind, engine.failure]).toEqual(["failed", gone]);
+      expect(said.mock.calls).toEqual([
+        [
+          expect.stringMatching(
+            /^closed 4512; it failed 3 times .* not restarted until the next run$/,
+          ),
+        ],
+      ]);
+      said.mockRestore();
+    });
+
     it("is asked nothing without the reader's agreement, nor for an engine that ended", async () => {
       for (const gone of ["agreement", "engine"]) {
         const { engine, away, over, drop, state } = await running(["outputs", "lsp"]);
@@ -2697,7 +2779,11 @@ describe("a run that is stopped, and those behind it (D180)", () => {
     const { engine, sent, fail } = await inTurn();
     const { over } = await looping(engine);
     const other = engine.call(METHOD.produce, params(uri), {});
-    const failed = expect(other).rejects.toThrow(/out of memory/);
+    // What the worker said, as a worker's words: nothing of the kernel's beside it (D226).
+    const failed = expect(other).rejects.toMatchObject({
+      code: "worker-failed",
+      message: "a worker failed: out of memory",
+    });
     await vi.advanceTimersByTimeAsync(100);
     fail("out of memory");
     await vi.advanceTimersByTimeAsync(STOP_MS);

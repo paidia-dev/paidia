@@ -40,6 +40,7 @@ import {
   type Method,
   type NotificationMessage,
   notification,
+  PlaygroundError,
   parseMessage,
   type RequestMessage,
   type ResponseMessage,
@@ -175,18 +176,29 @@ export class Router implements Channel {
     if (params !== undefined) {
       const id = this.#nextId++;
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const answer = await new Promise<ResponseMessage>((resolve, reject) => {
+      const said = await new Promise<ResponseMessage>((resolve, reject) => {
         timer = setTimeout(() => {
           this.#direct.delete(id);
           reject(
-            new Error(`the worker ${worker.id} did not answer initialize within ${timeoutMs} ms`),
+            new PlaygroundError(
+              "timeout",
+              `the worker ${worker.id} did not answer initialize within ${timeoutMs} ms`,
+              { ms: timeoutMs },
+            ),
           );
         }, timeoutMs);
         this.#direct.set(id, { worker, resolve });
         this.sendTo([worker], request(id, METHOD.initialize.name, params));
       }).finally(() => clearTimeout(timer));
-      if (answer.error)
-        throw new Error(`the worker ${worker.id} refused initialize: ${answer.error.message}`);
+      // The worker's own words.
+      if (said.error)
+        throw new PlaygroundError(
+          "worker-failed",
+          `the worker ${worker.id} refused initialize: ${said.error.message}`,
+        );
+      // An answer that does not fit is told in the kernel's words, which are no worker's (D226).
+      const { error } = this.#judged(worker, said);
+      if (error) throw new PlaygroundError("protocol", error.message);
       if (this.#initializedSeen) {
         this.#notified.add(worker.id);
         this.sendTo([worker], notification(METHOD.initialized.name, {}));
@@ -389,7 +401,7 @@ export class Router implements Channel {
       if (direct) {
         if (direct.worker !== worker) return;
         this.#direct.delete(id);
-        direct.resolve(this.#judged(worker, message));
+        direct.resolve(message);
         return;
       }
       const collect = this.#collecting.get(id);
