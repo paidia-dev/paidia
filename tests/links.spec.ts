@@ -342,6 +342,9 @@ test("a code is a link only where its words leave the host in sight, and it open
     ["E6 (docs.links.test)\n\n", "https://evil.test/", "E6 (docs.links.test)"],
     ["\u202eE7", page_, "\u202eE7"],
   ];
+  // A run's problem has the server's tags too (D227): the code it calls deprecated is struck out.
+  await runText(el, `\n!${JSON.stringify({ severity: 4, tags: [2] })}`);
+  await expect(el.locator(".cm-content .pg-deprecated")).toHaveText(/^!\{/);
   const lines = told.map(
     ([code, href]) => `!${JSON.stringify({ code, codeDescription: { href } })}`,
   );

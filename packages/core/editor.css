@@ -446,6 +446,14 @@
 .cm-editor .cm-lintRange-hint {
   text-decoration-color: var(--pg-info, var(--pgd-info));
 }
+/* What a problem's tags say of the code (D227): faint where it is unnecessary, struck out where deprecated. */
+.cm-editor .pg-unnecessary,
+.cm-editor .pg-unnecessary span {
+  color: var(--pg-muted, var(--pgd-muted));
+}
+.cm-editor .pg-deprecated {
+  text-decoration: line-through;
+}
 /* The code of the problem chosen in the list. */
 .cm-editor .cm-lintRange-active {
   background: var(--pg-selection, var(--pgd-selection));

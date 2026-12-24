@@ -14,7 +14,6 @@ import {
   ViewPlugin,
   type ViewUpdate,
 } from "@codemirror/view";
-import { render } from "../queries/markup.ts";
 import type { SignatureAnswer } from "../queries/shape.ts";
 import { positionAt } from "./code.ts";
 import { linkOf, type SessionLink } from "./link.ts";
@@ -97,8 +96,7 @@ const shownField = StateField.define<Shown | null>({
 async function documented(link: SessionLink, shown: Shown): Promise<Shown> {
   const said = shown.answer.signatures[shown.index]?.documentation;
   if (!said) return shown;
-  const { nodes } = await render([said], link.session.foreignMarkup());
-  return { ...shown, documentation: nodes };
+  return { ...shown, documentation: await link.documentation([said]) };
 }
 
 /** Which signature of `answer` to show: the one the reader went to, while the server names it, else the server's. */

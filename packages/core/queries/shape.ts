@@ -12,6 +12,7 @@
 import { own } from "../../protocol/freeze.ts";
 import type { Diagnostic, Position, Range } from "../../protocol/index.ts";
 import {
+  array,
   is,
   literal,
   map,
@@ -486,6 +487,8 @@ export interface DiagnosticAnswer {
   /** The page that describes the code: an `http(s)` URL. */
   codeDescription?: { href: string };
   source?: string;
+  /** LSP's `DiagnosticTag`s. */
+  tags?: number[];
   message: string;
 }
 
@@ -502,6 +505,7 @@ export const diagnostics = each<DiagnosticAnswer>(
       code: fits(union([string(), number({ integer: true })])),
       codeDescription: fields({ href: webUrl }),
       source: (value: unknown) => words(value)?.slice(0, 100),
+      tags: fits(array(number({ integer: true }), { maxItems: 8 })),
     },
   ),
 );

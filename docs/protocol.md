@@ -1243,6 +1243,10 @@ fragment, and the code at most 64 characters on one line, none of them a control
 character; it shows the link's host. The code of a package or a program the site did not write is
 text. A `codeDescription` of any other shape is left aside, never the diagnostic.
 
+**A diagnostic's tags (D227).** In both places LSP's `tags` say what the code is: `1` unnecessary, which the
+editor draws faint, and `2` deprecated, which it strikes out. A hint (`severity` 4) with one of them has no line below
+it too. Any other number is ignored.
+
 **Images of pixels (D168).** `base64` is the image file: the standard alphabet with its padding, no
 line breaks, at most 12,582,912 characters (`MAX_IMAGE_DATA_LENGTH`), which is 9 MiB of image; a
 run holds about two that long (§4.5). It begins with the signature of the item's kind. A host decodes
@@ -1547,6 +1551,7 @@ none. Each later addition adds its row.
 | tests | `outputs[].tests?: true` (§5.1); `produce.tests` (§5.2) | declared | ignores it: Run produces the output with the others, and a page hears of no result | declares none: no Check, and no result |
 | a jail's process count | `remote.json` `workers[].limits.pids?` (§8.2) | declared | gives the jail its default count | states none: the jail gets the remote's default |
 | a page for a diagnostic's code | `codeDescription?: { href }` of a diagnostic, in `publishDiagnostics` and the diagnostics kind (§5.3) | LSP's capability `publishDiagnostics.codeDescriptionSupport`; in the kind, declared | shows the diagnostic without it | sends none |
+| what a diagnostic says of its code | `tags?` of a diagnostic, in `publishDiagnostics` and the diagnostics kind (§5.3) | LSP's capability `publishDiagnostics.tagSupport`; in the kind, declared | underlines the code alone | sends none |
 | images of pixels | the kinds `image/png`, `image/jpeg` and `image/webp` (§5.3) | the kinds by `kinds` (§4.1) | lists none of them, so is sent none | sends none |
 | formulas | the kind `application/mathml+xml` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | files for the reader | the kind `application/vnd.playground.file+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |

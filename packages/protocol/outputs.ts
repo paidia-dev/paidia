@@ -75,6 +75,8 @@ export const diagnostic = object({
    */
   codeDescription: optional(unknown()),
   source: optional(string()),
+  /** LSP's `DiagnosticTag`s: 1 unnecessary, drawn faint; 2 deprecated, struck out. Any other says nothing. */
+  tags: optional(array(number({ integer: true }))),
   message: string(),
 });
 export type Diagnostic = Infer<typeof diagnostic>;

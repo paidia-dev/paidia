@@ -104,6 +104,28 @@ describe("the editor's problems", () => {
     }
   });
 
+  it("draw what their tags say, a hint by it alone, whoever of two that are the same says it", () => {
+    const classes = (...given: ReturnType<typeof problem>[][]) => {
+      const { state } = empty.update({
+        effects: given.map((problems, i) => giveProblems.of({ by: `${i}`, problems })),
+      });
+      const found: string[] = [];
+      for (const set of state.facet(EditorView.decorations))
+        (set as DecorationSet).between(0, state.doc.length, (_from, _to, { spec }) => {
+          found.push(spec.class);
+        });
+      return found.sort();
+    };
+    const line = (name: string) => `cm-lintRange cm-lintRange-${name}`;
+    expect(classes([problem("p", 0, 3, { severity: 4, tags: [1, 9] })])).toEqual([
+      "pg-unnecessary",
+    ]);
+    expect(classes([problem("p", 0, 3, { severity: 4, tags: [9] })])).toEqual([line("hint")]);
+    expect(
+      classes([problem("p", 0, 3, { code: "E1" })], [problem("p", 0, 3, { tags: [2] })]),
+    ).toEqual([line("error"), "pg-deprecated"]);
+  });
+
   it("keep the one chosen in the list: the same words, nearest to where it was", () => {
     const list = [problem("a", 0, 3), problem("b", 4, 7), problem("a", 8, 13)];
     const chosen = (message: string, from: number) =>

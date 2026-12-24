@@ -10,13 +10,18 @@ import { ChangeSet, type EditorState, Facet, MapMode, type Text } from "@codemir
 import { type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import type { Position } from "../../protocol/index.ts";
 import { diffText, type TextChange } from "../changes.ts";
+import { paintCode } from "../editor.ts";
 import type { LspSession } from "../lsp-session.ts";
-import type { TextEdit } from "../queries/shape.ts";
+import { render } from "../queries/markup.ts";
+import type { Markup, TextEdit } from "../queries/shape.ts";
 import { offsetOf, readersCode } from "./code.ts";
 import { giveProblems, type Problem, problemOf, SERVER } from "./problems.ts";
 
 /** How many past versions are kept to place answers. */
 const KEPT = 16;
+
+/** The longest code in the server's words that is coloured: it is done in one go, on the reader's thread. */
+const MAX_PAINTED = 10_000;
 
 /** The session an editor is a client of. */
 export const sessionOf = Facet.define<LspSession, LspSession | undefined>({
@@ -120,6 +125,22 @@ export class SessionLink {
       placed.push({ from: at, to: at + to - from, insert });
     }
     return placed;
+  }
+
+  /**
+   * The server's words as nodes to show: a fence in the document's own language has its colours, unless
+   * the words may be foreign (D115, D227).
+   */
+  async documentation(parts: readonly Markup[]): Promise<DocumentFragment | null> {
+    const paint = this.view.state.facet(paintCode);
+    const own = (label: string) => {
+      const [name = ""] = label.toLowerCase().split(/[\s,{]/);
+      return this.session.fenceLabels.some((l) => l.toLowerCase() === name);
+    };
+    const { nodes } = await render(parts, this.session.foreignMarkup(), (label, code) =>
+      paint && code.length <= MAX_PAINTED && own(label) ? paint(code) : undefined,
+    );
+    return nodes;
   }
 
   /** Sends what is pending; the version a query asked now is answered for. */

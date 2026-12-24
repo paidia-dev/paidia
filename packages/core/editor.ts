@@ -421,6 +421,11 @@ export const TOKEN_COLOURS: Extension = /* @__PURE__ */ syntaxHighlighting(
   ),
 );
 
+/** Code in the editor's language as nodes with its colours, for what stands beside the code (D227). */
+export const paintCode = Facet.define<(code: string) => Node, ((code: string) => Node) | undefined>(
+  { combine: (values) => values[0] },
+);
+
 /** A CodeMirror language from a TextMate grammar (docs/plan.md D9). */
 export function textmate(highlighter: Highlighter, language: string): Extension {
   const parser: StreamParser<LineState> = {
@@ -443,7 +448,11 @@ export function textmate(highlighter: Highlighter, language: string): Extension 
     },
     tokenTable: TAGS,
   };
-  return [StreamLanguage.define(parser), TOKEN_COLOURS];
+  return [
+    StreamLanguage.define(parser),
+    TOKEN_COLOURS,
+    paintCode.of((code) => highlighter.spans(language, code)),
+  ];
 }
 
 /**

@@ -23,7 +23,6 @@ import { EditorView, ViewPlugin } from "@codemirror/view";
 import type { Position, Range } from "../../protocol/index.ts";
 import { checkChanges, type TextChange } from "../changes.ts";
 import { justTyped } from "../editor.ts";
-import { render } from "../queries/markup.ts";
 import type { CompletionItem } from "../queries/shape.ts";
 import type { Place } from "../queries/snippet.ts";
 import { positionAt, readersCode } from "./code.ts";
@@ -153,7 +152,7 @@ function toCompletion(
           info: async () => {
             const { documentation } = await whole();
             if (!documentation) return null;
-            const { nodes } = await render([documentation], session.foreignMarkup());
+            const nodes = await link.documentation([documentation]);
             const dom = document.createElement("div");
             dom.className = "cm-lsp-documentation";
             if (nodes) dom.append(nodes);

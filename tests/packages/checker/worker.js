@@ -1,5 +1,5 @@
 // A check-only language for the browser tests: diagnostics, no outputs. Any
-// line with "TODO" is flagged, and offers a fix. A word of lowercase letters is a name:
+// line with "TODO" is flagged, and offers a fix; "UNUSED" and "OLD" have the tags for it. A word of lowercase letters is a name:
 // `let name` writes it, any other use reads it. A line that ends with "{" folds to its "}".
 // The server also formats (trailing spaces go; a document with the word "whole" is written anew), renames
 // and lists references. A call has two
@@ -27,9 +27,14 @@ function lines(uri) {
 function check(uri) {
   var out = [];
   lines(uri).forEach(function (line, i) {
-    var at = line.indexOf("TODO");
-    if (at >= 0)
-      out.push({ range: { start: { line: i, character: at }, end: { line: i, character: at + 4 } }, severity: 2, message: "unfinished" });
+    function flag(word, told) {
+      var at = line.indexOf(word);
+      if (at >= 0)
+        out.push(Object.assign({ range: { start: { line: i, character: at }, end: { line: i, character: at + word.length } } }, told));
+    }
+    flag("TODO", { severity: 2, message: "unfinished" });
+    flag("UNUSED", { severity: 4, message: "never read", tags: [1] });
+    flag("OLD", { severity: 4, message: "use new", tags: [2] });
   });
   send({ jsonrpc: "2.0", method: "textDocument/publishDiagnostics", params: { uri: uri, diagnostics: out } });
 }
@@ -141,7 +146,7 @@ addEventListener("message", function (event) {
   if (m.method === "completionItem/resolve") {
     if (m.params.label !== "later") return respond(m, m.params);
     var start = { line: 0, character: 0 };
-    m.params.documentation = "Not now.";
+    m.params.documentation = { kind: "markdown", value: "Not now.\n\n```checker\nTODO later\n```\n\n```\nTODO\n```" };
     m.params.additionalTextEdits = [{ range: { start: start, end: start }, newText: "use std\n" }];
     return respond(m, m.params);
   }

@@ -143,7 +143,10 @@ export const lsp = /* @__PURE__ */ coreFeature({
         session = opened;
         opened.applier = (edits) => applyServerEdits(opened, edits);
         opened.foreignMarkup = () => link.foreign();
-        opened.indentUnit = host.package()?.manifest.editor?.indentUnit;
+        const manifest = host.package()?.manifest;
+        opened.indentUnit = manifest?.editor?.indentUnit;
+        if (manifest)
+          opened.fenceLabels = [engine.languageId, manifest.id, ...(manifest.aliases ?? [])];
         give(opened);
         offSession = opened.onDiagnostics(() => sessionDiagnostics());
         link.state("ready");

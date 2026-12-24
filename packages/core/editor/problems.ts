@@ -3,7 +3,7 @@
  * what the language server says (`link.ts`) and what a run's diagnostics items say (the `marks`
  * feature's part). A problem two of them give is one. Each is underlined, and its text is a tooltip
  * under the pointer: the message, its code (a link where the server names a page for it) and its
- * source.
+ * source. Code that a problem's tags call unnecessary is faint, and deprecated code is struck out (D227).
  *
  * - **F8** goes to the next problem of the reader's code and **Shift+F8** to the one before, round
  *   the end: it is selected, its tooltip opens, and a screen reader hears it.
@@ -115,7 +115,9 @@ function merged(given: Kept["given"]): Problem[] {
     const { from, to, severity, message } = problem;
     const key = JSON.stringify([from, to, severity, message]);
     const had = each.get(key);
-    if (!had || told(problem) > told(had)) each.set(key, problem);
+    const kept = !had || told(problem) > told(had) ? problem : had;
+    const tags = kept.tags ?? had?.tags ?? problem.tags;
+    each.set(key, tags && tags !== kept.tags ? { ...kept, tags } : kept);
   }
   return [...each.values()].sort((a, b) => a.from - b.from || a.to - b.to);
 }
@@ -137,14 +139,21 @@ class Point extends WidgetType {
   }
 }
 
+/** The class of the code a tag is about (LSP's `DiagnosticTag`); a tag without one draws nothing. */
+const TAGGED: Readonly<Record<number, string>> = { 1: "pg-unnecessary", 2: "pg-deprecated" };
+
 function drawn(doc: Text, problems: readonly Problem[]): DecorationSet {
   return Decoration.set(
-    problems.map((problem) => {
-      const { from, to } = problem;
+    problems.flatMap((problem) => {
+      const { from, to, severity, tags = [] } = problem;
       const name = severityName(problem);
-      return /^\n*$/.test(doc.sliceString(from, Math.min(to, from + 9)))
-        ? Decoration.widget({ widget: new Point(name), side: 1 }).range(from)
-        : Decoration.mark({ class: `cm-lintRange cm-lintRange-${name}` }).range(from, to);
+      if (/^\n*$/.test(doc.sliceString(from, Math.min(to, from + 9))))
+        return [Decoration.widget({ widget: new Point(name), side: 1 }).range(from)];
+      const classes = tags.flatMap((tag) => TAGGED[tag] ?? []);
+      // A hint whose tag is drawn needs no line below it too.
+      if (severity !== 4 || classes.length === 0) classes.push(`cm-lintRange cm-lintRange-${name}`);
+      // Each a mark of its own: the lines of two lie over each other, those of one do not.
+      return classes.map((c) => Decoration.mark({ class: c }).range(from, to));
     }),
     true,
   );

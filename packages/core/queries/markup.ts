@@ -4,9 +4,11 @@
  * nodes by the kernel's one HTML sink (`htmlSink`), both loaded on first use; when one does not
  * load, the nodes are the words as text. With no DOM (Node, a worker) there are no nodes. Without
  * the sink the HTML is the escaped words, which is also safe.
+ * A fence of code can be coloured in the nodes: with nodes again, after the sink has cleaned them (D227).
  * With `sandbox.markup: "text"` the switch's page chunk shows the Markdown as the text it is and
  * `marked` is never loaded (D122).
  */
+import type { Tokens } from "marked";
 import { htmlSink, markupText } from "../../kernel/index.ts";
 import type { Markup } from "./shape.ts";
 
@@ -51,11 +53,29 @@ export interface Rendered {
   html: string;
 }
 
+/** The nodes to show for the code of a fence with the info string `label`; none leaves it as it is. */
+export type Paint = (label: string, code: string) => Node | undefined;
+
+/** Puts what `paint` makes of a fence in the nodes: found by its text, as the sink keeps no class. */
+function painted(nodes: DocumentFragment, fences: ReadonlyMap<string, string>, paint: Paint): void {
+  for (const element of nodes.querySelectorAll("pre > code")) {
+    const code = (element.textContent ?? "").replace(/\n$/, "");
+    const label = fences.get(code);
+    const made = label === undefined ? undefined : paint(label, code);
+    if (made) element.replaceChildren(made);
+  }
+}
+
 /**
  * The text a reader gets, and the same as safe nodes and HTML. `foreign`: the server belongs to a
- * foreign package or answers about a foreign document, so its words are text (D115).
+ * foreign package or answers about a foreign document, so its words are text (D115). `paint` is asked
+ * for each fence, for the nodes alone.
  */
-export async function render(parts: readonly Markup[], foreign = false): Promise<Rendered> {
+export async function render(
+  parts: readonly Markup[],
+  foreign = false,
+  paint?: Paint,
+): Promise<Rendered> {
   const text = typeof document !== "undefined" && (await markupText());
   if (text) return text(parts);
   if (typeof document === "undefined") return asText(parts, null);
@@ -67,15 +87,24 @@ export async function render(parts: readonly Markup[], foreign = false): Promise
   });
   if (!loaded) return asText(parts, textNodes(parts));
   const [marked, { toNodes, htmlOf }] = loaded;
+  const fences = new Map<string, string>();
   const nodes = toNodes(
     parts
       .map((p) =>
         p.kind === "plaintext"
           ? escapeHtml(p.value).replace(/\n/g, "<br>")
-          : marked.parse(p.value, { async: false }),
+          : marked.parse(p.value, {
+              async: false,
+              walkTokens: (token) => {
+                const { type, lang, text } = token as Tokens.Code;
+                if (type === "code" && lang) fences.set(text, lang);
+              },
+            }),
       )
       .join("\n"),
     { foreign },
   );
-  return { text: withoutFences(nodes.textContent ?? ""), nodes, html: htmlOf(nodes) };
+  const rendered = { text: withoutFences(nodes.textContent ?? ""), nodes, html: htmlOf(nodes) };
+  if (paint && !foreign) painted(nodes, fences, paint);
+  return rendered;
 }

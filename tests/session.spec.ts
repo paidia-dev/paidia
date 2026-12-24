@@ -185,6 +185,17 @@ test("the server's format, highlights, folding, references, rename and code acti
   await page.keyboard.press("Escape");
   await expect(r.locator(".pg-list")).toHaveCount(0);
 
+  // The server's tags: unused code is faint, deprecated code struck out, and a hint has no line below it too.
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("\nUNUSED OLD");
+  await expect(r.locator(".pg-unnecessary")).toHaveText("UNUSED");
+  await expect(r.locator(".pg-deprecated")).toHaveText("OLD");
+  await expect(r.locator(".pg-deprecated")).toHaveCSS("text-decoration-line", "line-through");
+  await expect(r.locator(".cm-lintRange-hint")).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+Home");
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+
   // Rename: F2 asks for the new name, starting from the name; every place changes at once, one undo.
   await page.keyboard.press("F2");
   const input = r.locator(".pg-rename-input");
@@ -252,7 +263,11 @@ test("a completion brings its import, and a definition is gone to in the code an
   await page.keyboard.press("ControlOrMeta+End");
   // The server has nothing for the first two letters.
   await page.keyboard.type("\nlat");
-  await expect(r.locator(".cm-completionInfo")).toHaveText("Not now.");
+  const words = r.locator(".cm-completionInfo .cm-lsp-documentation");
+  await expect(words.locator("p")).toHaveText("Not now.");
+  // Code in the playground's own language has its colours, other code has none (D227).
+  await expect(words.locator("pre")).toHaveText(["TODO later", "TODO"]);
+  await expect(words.locator(".pg-t-keyword")).toHaveText(["TODO"]);
   await page.waitForTimeout(200); // the list ignores Enter for a moment after it opens
   await page.keyboard.press("Enter");
   await expect.poll(value).toMatch(/^use std\nlet foo = 1 .*\nlater$/s);

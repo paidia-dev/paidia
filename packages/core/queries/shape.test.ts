@@ -500,6 +500,17 @@ const answers: Record<string, [what: string, read: unknown, expected: unknown][]
         ...["b", "c", "d", "e"].map((message) => ({ range: R, message })),
       ],
     ],
+    [
+      "the tags, whatever numbers they are; else the diagnostic without them",
+      shape.diagnostics([
+        { range: R, message: "a", tags: [1, 2, 9] },
+        { range: R, message: "b", tags: ["1"] },
+      ]),
+      [
+        { range: R, message: "a", tags: [1, 2, 9] },
+        { range: R, message: "b" },
+      ],
+    ],
     ["no list", shape.diagnostics({}), []],
   ],
 };
@@ -548,6 +559,7 @@ describe("the protocol's types", () => {
       code: "E1",
       codeDescription: { href: "https://doc.test/E1" },
       source: "toy",
+      tags: [1],
       message: "no",
     };
     expect(asked(diagnostic, (one) => shape.diagnostics([one]))).toEqual(

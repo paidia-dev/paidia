@@ -84,6 +84,7 @@ function clientCapabilities(): Obj {
       publishDiagnostics: {
         versionSupport: true,
         codeDescriptionSupport: true,
+        tagSupport: { valueSet: [1, 2] },
         relatedInformation: false,
       },
       hover: { dynamicRegistration: false, contentFormat: markdown },
@@ -375,6 +376,8 @@ export class LspSession {
   #opened = false;
   /** Whether the server's Markdown is text: a foreign package, or a foreign document (D115). The model sets it. */
   foreignMarkup: () => boolean = () => false;
+  /** What a fence of the server's Markdown calls the document's own language. The model sets it. */
+  fenceLabels: readonly string[];
   /**
    * One step of indentation, two spaces by default: a tab of a completion's further lines, and what a
    * formatter is told. The model sets it.
@@ -431,6 +434,7 @@ export class LspSession {
     this.#link = link;
     this.uri = uri;
     this.languageId = languageId;
+    this.fenceLabels = [languageId];
     this.#text = text;
     this.#sent = held?.text ?? text;
     this.#serves = [

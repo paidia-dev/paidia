@@ -27,7 +27,7 @@ export const hoverExtension = hoverTooltip(async (view, pos) => {
   const version = link.sync();
   const answer = await link.session.hover(positionAt(view.state.doc, pos)).catch(() => null);
   if (!answer) return null;
-  const { nodes } = await render(answer.contents, link.session.foreignMarkup());
+  const nodes = await link.documentation(answer.contents);
   const from = answer.range ? link.place(version, answer.range.start, 1) : null;
   const to = answer.range ? link.place(version, answer.range.end, -1) : null;
   return {
