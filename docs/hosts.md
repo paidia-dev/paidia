@@ -87,11 +87,10 @@ Every rule that matches a path counts, and each host combines them in its own wa
   policy joins the frames'. `verify` fails it: serve the playgrounds under a path of ASCII letters.
 - **A site's policy belongs in a rule for paths** (`/*`), not in one that names a host
   (`https://example.org/*`): on Workers that one runs after the frames' rules.
-- **On Netlify nothing takes a header off a path.** The frames' own policy takes the place of the site's, but
-  a site's `Cross-Origin-Embedder-Policy`, `Document-Isolation-Policy` or `X-Frame-Options` stays on the
-  frames. `verify` fails a frame with one of the first two: set them by rules that do not match the
-  playgrounds, or put a rule for `/paidia/frame/*` with `Cross-Origin-Embedder-Policy: unsafe-none`
-  before the rendered rules (with the framed embed's page, one for `/paidia/embed/*` too).
+- **On Netlify nothing takes a header off a path**; a later rule's value takes the place of the site's. So the
+  rendered rules send the frames `Cross-Origin-Embedder-Policy: unsafe-none` and
+  `Document-Isolation-Policy: none`, which say what a browser does without the two headers. `X-Frame-Options` has no
+  such value: the site's stays on the frames, with `--x-frame-options detach` too.
   Netlify's page on headers does not say how rules combine (its open-source parser and `netlify dev`
   do), so run `paidia verify --host netlify --online <origin>` after a deploy ([below](#the-live-site)).
 
@@ -426,7 +425,8 @@ server does not.
 
 The rendered rules also take the site's `Cross-Origin-Embedder-Policy` and
 `Document-Isolation-Policy` off the frame documents and off the framed embed's page (`embed/`),
-which with either would load no frame. `verify` fails a frame or that page served with one of them.
+which with either would load no frame. In `_headers` they also set both to the value that isolates nothing, for
+Netlify. `verify` fails a frame or that page that one of them isolates.
 The rules cannot take away what is added after them: by an edge function or a proxy in front, nginx's
 `add_header_inherit merge`, or a deferred `header` in a Caddy `route` around the snippet (`verify
 --online` finds it). Leave the directory's `frame/` and `embed/` out of each, or `frame/threads/` may

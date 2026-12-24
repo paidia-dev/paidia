@@ -59,7 +59,8 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   still `sandbox="allow-scripts"`, opaque, with the default's policy; foreign code never does. On a
   page whose `crossOriginIsolated` is true the kernel opens no other frame, served or inline, for workers
   or a renderer (`frameSource`, `kernel/frames.ts`; D109 row 25). Every frame's rule also detaches the
-  site's `Cross-Origin-Embedder-Policy` and `Document-Isolation-Policy`, and `verify` fails a frame
+  site's `Cross-Origin-Embedder-Policy` and `Document-Isolation-Policy` (in `_headers` it sets their neutral
+  values too, D218: code that asks reads the value, not whether the header is there), and `verify` fails a frame
   served with the site's. A package
   has a variant without threads, or runs nowhere in browsers that isolate no frame.
 - **The interrupt word carries nothing but the interrupt (D165).** Only a worker of an isolated frame

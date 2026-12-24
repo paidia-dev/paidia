@@ -119,6 +119,10 @@ describe("headers", () => {
     expect(headersAt("/blobs/a", [sites, ...all])).toMatchObject(isolating);
     for (const name of Object.keys(isolating)) {
       expect(toHeadersFile(all).split(`  ! ${name}\n`)).toHaveLength(5);
+      // For the host that takes no header off a path (docs/plan.md D218).
+      expect(
+        toHeadersFile(all).match(new RegExp(`^  ${name}: (?:unsafe-)?none$`, "gm")),
+      ).toHaveLength(4);
       expect(toCaddy(all)).toContain(`\nheader @paidia0 -${name}\n`);
       // A location that sets a header inherits none.
       expect(toNginx(all)).not.toContain(name);

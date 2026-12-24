@@ -1434,20 +1434,12 @@ describe("a host's reading of _headers", () => {
     const frame = "frame wasm at /paidia/frame/wasm/";
     for (const host of ["cloudflare", "netlify"] as const)
       expect(await checked(host, (rendered) => `${SITE}${rendered}`), host).toEqual([]);
-    expect(await checked("cloudflare", (rendered) => `${SITE}${COEP}${rendered}`)).toEqual([
-      expect.stringMatching(/^page \/page\/: is sent Cross-Origin-Embedder-Policy/),
-    ]);
-    // Netlify leaves the site's header on every frame, since no line of the file takes it away.
-    expect(await checked("netlify", (rendered) => `${SITE}${COEP}${rendered}`)).toContainEqual(
-      expect.stringMatching(`^${frame}.*: is served with a Cross-Origin-Embedder-Policy`),
-    );
-    const off = COEP.replace("require-corp", "unsafe-none");
-    const taken = `/paidia/frame/*\n${off}/paidia/embed/*\n${off}`;
-    expect(
-      (await checked("netlify", (rendered) => `${SITE}${COEP}${taken}${rendered}`)).filter(
-        (finding) => !finding.startsWith("page "),
-      ),
-    ).toEqual([]);
+    // Netlify takes no header off a path: there the rules' own neutral value replaces the site's.
+    const DIP = "  Document-Isolation-Policy: isolate-and-require-corp\n";
+    for (const host of ["cloudflare", "netlify"] as const)
+      expect(await checked(host, (rendered) => `${SITE}${COEP}${DIP}${rendered}`), host).toEqual([
+        expect.stringMatching(/^page \/page\/: is sent Cross-Origin-Embedder-Policy/),
+      ]);
     // The rules before the site's: right on Workers alone.
     const before = await checked("cloudflare", (rendered) => `${rendered}${SITE}`);
     expect(before).toContainEqual(

@@ -214,7 +214,13 @@ export function normaliseBase(base: string): string {
  * where the site's `require-corp` joined to it would be no valid policy. So does the framed embed's
  * page, which with either would load none of the frames its code runs in.
  */
-const ISOLATING = ["Cross-Origin-Embedder-Policy", "Document-Isolation-Policy"];
+const ISOLATING = ["Cross-Origin-Embedder-Policy", "Document-Isolation-Policy"] as const;
+
+/** The value of each that says what a browser does without it (docs/plan.md D218). */
+const NEUTRAL = {
+  "Cross-Origin-Embedder-Policy": "unsafe-none",
+  "Document-Isolation-Policy": "none",
+} satisfies Record<(typeof ISOLATING)[number], string>;
 
 /**
  * The rules of a playgrounds directory, relative to it. Options that would write what
@@ -741,13 +747,16 @@ export function mergeCsp(policy: string, additions: Record<string, string[]>): s
  * Cloudflare's and Netlify's `_headers`: a pattern, then its headers indented.
  * Both hosts match it against the path they serve, which for an HTML file
  * is the path without `.html`; the frames' patterns end in `*`, so both forms
- * match.
+ * match. Netlify has no detach, a line with `!`: there only another value takes the place of the
+ * site's. So a rule that detaches a header that isolates a document sets the neutral value after it.
  */
 export function toHeadersFile(list: Rule[]): string {
   const lines: string[] = [];
   for (const rule of list) {
     lines.push(rule.pattern);
     for (const name of rule.detach) lines.push(`  ! ${name}`);
+    for (const [name, value] of Object.entries(NEUTRAL))
+      if (rule.detach.includes(name) && !(name in rule.set)) lines.push(`  ${name}: ${value}`);
     for (const [name, value] of Object.entries(rule.set)) lines.push(`  ${name}: ${value}`);
   }
   for (const line of lines)

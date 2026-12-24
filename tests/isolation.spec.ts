@@ -30,6 +30,8 @@ let site: TestServer;
 let bare: TestServer;
 /** The same directory on a site that isolates its pages whole: COOP and COEP on every path. */
 let whole: TestServer;
+/** The same on Netlify, which takes no header off a path; `/open.html` alone is not isolated. */
+let netlify: TestServer;
 
 test.beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "e2e-isolation-"));
@@ -66,6 +68,7 @@ test.beforeAll(async () => {
     ].join("\n");
   await writeFile(join(out, "threads.html"), page("t", "threads"));
   await writeFile(join(out, "escape.html"), page("x", "escape"));
+  await writeFile(join(out, "open.html"), page("x", "escape"));
   // The same page with inline frames, as with the elements on a CDN.
   const inline = page("x", "escape").replace("/element/define.js", "/inline.js");
   await writeFile(join(out, "inline.html"), inline);
@@ -82,12 +85,14 @@ await import("/element/define.js");
   site = await startTestServer({ dir: out });
   bare = await startTestServer({ dir: out, mode: "none" });
   whole = await serveIsolated(out);
+  netlify = await serveIsolated(out, "netlify");
 });
 
 test.afterAll(async () => {
   await site?.close();
   await bare?.close();
   await whole?.close();
+  await netlify?.close();
   if (dir) await rm(dir, { recursive: true, force: true });
 });
 
@@ -168,25 +173,46 @@ test("a host that sends no headers runs the next variant, and the reason says so
 }, async ({ page }) => {
   await openPage(page, `${bare.url}/threads.html`);
   expect(await run(page, "#t", SINGLE)).toMatchObject(
-    passedOver(/the host sends no Document-Isolation-Policy header/),
+    passedOver(/the host sends no Document-Isolation-Policy header that isolates/),
   );
 });
 
-test("on a page its site isolates whole, every browser runs the threads", {
-  tag: "@cross-browser",
-}, async ({ page }) => {
-  await openPage(page, `${whole.url}/threads.html`);
-  expect(await page.evaluate(() => self.crossOriginIsolated)).toBe(true);
-  expect(await run(page, "#t", THREADED)).toMatchObject({ index: 0 });
-});
-
-for (const form of ["escape", "inline"] as const)
-  test(`foreign code does not run on a page isolated whole, and the message says why: ${form}.html`, {
+for (const host of ["a host", "Netlify"] as const)
+  test(`on a page its site isolates whole on ${host}, every browser runs the threads`, {
     tag: "@cross-browser",
   }, async ({ page }) => {
-    const at = `${whole.url}/${form}.html`;
+    await openPage(page, `${(host === "Netlify" ? netlify : whole).url}/threads.html`);
+    expect(await page.evaluate(() => self.crossOriginIsolated)).toBe(true);
+    expect(await run(page, "#t", THREADED)).toMatchObject({ index: 0 });
+  });
+
+test("on Netlify a page left out of the site's isolation gives a frame no shared memory", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const at = `${netlify.url}/open.html`;
+  await openPage(page, at);
+  expect(await page.evaluate(() => self.crossOriginIsolated)).toBe(false);
+  // Foreign code runs in the default's frame, which the site's rule for every path covers too.
+  const origins = `site=${netlify.url} listed=${LISTED} unlisted=${UNLISTED}`;
+  const link = await sharePayload(page, "escape", origins);
+  await page.goto("about:blank");
+  await openPage(page, `${at}#pg.x=${link}`);
+  await expect(page.locator("#x .cm-content")).toContainText("site=");
+  checkAttempts(await escapeRows(page, "#x"), escapeTable("frame"));
+});
+
+for (const [host, form] of [
+  ["a host", "escape"],
+  ["a host", "inline"],
+  ["Netlify", "escape"],
+] as const)
+  test(`foreign code does not run on a page isolated whole, and the message says why: ${form}.html on ${host}`, {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    const { url } = host === "Netlify" ? netlify : whole;
+    const at = `${url}/${form}.html`;
     await openPage(page, at);
-    const link = await sharePayload(page, "escape", `site=${whole.url}`);
+    const link = await sharePayload(page, "escape", `site=${url}`);
     await page.goto("about:blank");
     await openPage(page, `${at}#pg.x=${link}`);
     await expect(page.locator("#x .cm-content")).toContainText("site=");

@@ -425,7 +425,9 @@ in
                 path=''${pattern/\*/x}
                 mkdir -p "www$(dirname "$path")" && echo x > "www$path"
                 awk -v p="$pattern" '/^\// { on = $0 == p; next } on { print substr($0, 3) }' $golden/_headers > rule
-                grep -v '^!' rule | sort > want
+                # The neutral values stand in for a detach on Netlify; these servers send neither.
+                grep -vx -e '!.*' -e 'Cross-Origin-Embedder-Policy: unsafe-none' -e 'Document-Isolation-Policy: none' \
+                  rule | sort > want
                 sed 's/^! //; s/:.*//; s/$/: /' rule | sort -u > names
                 for port in 8083 8084 8086; do
                   curl -sSf -I "http://127.0.0.1:$port$path" | tr -d '\r' | grep -iFf names | sort > sent

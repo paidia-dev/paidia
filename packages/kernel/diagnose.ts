@@ -50,7 +50,12 @@ export async function diagnoseSandbox(url: string): Promise<PlaygroundError> {
       `the sandbox frame ${url} comes with Content-Security-Policy frame-ancestors 'none', which forbids the page; expected 'self'`,
       where,
     );
-  if (globalThis.crossOriginIsolated && !response.headers.has("cross-origin-embedder-policy"))
+  // By its value: `unsafe-none`, which some hosts must send, is as no header.
+  const embedder = response.headers.get("cross-origin-embedder-policy") ?? "";
+  if (
+    globalThis.crossOriginIsolated &&
+    !/^\s*(?:require-corp|credentialless)\s*(?:;|$)/.test(embedder)
+  )
     // `frameSource` says it at more length; importing it from there would cost every page a chunk.
     return new PlaygroundError(
       "frame-blocked",

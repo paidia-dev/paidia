@@ -569,7 +569,9 @@ describe("a package with a variant that needs threads (D160)", () => {
     }
     // Nor may a default frame keep the site's.
     for (const name of [COEP, ISOLATING]) {
-      await serve("auto", `/*\n  ${name}: x\n`, (text) => text.replaceAll(`  ! ${name}\n`, ""));
+      await serve("auto", `/*\n  ${name}: x\n`, (text) =>
+        text.replace(new RegExp(`^  (?:! ${name}|${name}: (?:unsafe-)?none)\n`, "gm"), ""),
+      );
       expect(await failed(), name).toContainEqual(
         expect.stringMatching(new RegExp(`${name} other than its own: x, where it has none$`)),
       );

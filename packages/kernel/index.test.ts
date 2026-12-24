@@ -79,15 +79,22 @@ describe("the kernel's browser entry (D111)", () => {
 
   it("says that a page isolated whole does not load a frame of the default's", async () => {
     const policy = "sandbox allow-scripts; frame-ancestors 'self'";
-    vi.stubGlobal(
-      "fetch",
-      async () => new Response("", { headers: { "Content-Security-Policy": policy } }),
-    );
     vi.stubGlobal("crossOriginIsolated", true);
-    const error = await kernel.diagnoseSandbox("https://site.example/frame/wasm/a.html");
+    const found = async (embedder: Record<string, string>) => {
+      const headers = { "Content-Security-Policy": policy, ...embedder };
+      vi.stubGlobal("fetch", async () => new Response("", { headers }));
+      return kernel.diagnoseSandbox("https://site.example/frame/wasm/a.html");
+    };
+    const name = "Cross-Origin-Embedder-Policy";
+    // A host that takes no header off a path sends the value of a browser without it (D218).
+    const errors = [await found({}), await found({ [name]: "unsafe-none" })];
+    const isolated = await found({ [name]: "require-corp" });
     vi.unstubAllGlobals();
-    expect(error.code).toBe("frame-blocked");
-    expect(error.message).toMatch(/cross-origin isolated: isolate only the pages/);
+    for (const error of errors) {
+      expect(error.code).toBe("frame-blocked");
+      expect(error.message).toMatch(/cross-origin isolated: isolate only the pages/);
+    }
+    expect(isolated.code).toBe("frame-silent");
   });
 
   it("says that an output is not drawn when its frame has no document", async () => {

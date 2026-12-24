@@ -73,8 +73,9 @@ async function reason(url: string): Promise<string> {
     (response) => response.headers,
     () => undefined,
   );
-  if (headers && !headers.has("Document-Isolation-Policy"))
-    return "the host sends no Document-Isolation-Policy header with the frame documents (docs/hosts.md)";
+  // By its value: `none` is as no header.
+  if (headers && !/^\s*isolate-and-/.test(headers.get("Document-Isolation-Policy") ?? ""))
+    return "the host sends no Document-Isolation-Policy header that isolates the frame documents (docs/hosts.md)";
   if (!isSecureContext) return "the page is not served over https";
   return "this browser isolates no frame by Document-Isolation-Policy, and the page is not cross-origin isolated, or the frame's workers failed";
 }

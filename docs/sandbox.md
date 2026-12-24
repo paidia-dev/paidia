@@ -39,7 +39,8 @@ With nothing set, a program runs like this, in Chromium, Firefox and WebKit:
 - **With no shared memory.** No frame, served or inline, shares memory or has the precise clock that
   comes with it, but the ones made for threads ("Threads"). On a page that your site isolates whole the
   elements open no other frame, and the rendered headers take the site's
-  `Cross-Origin-Embedder-Policy` and `Document-Isolation-Policy` off every frame document.
+  `Cross-Origin-Embedder-Policy` and `Document-Isolation-Policy` off every frame document, or replace them
+  with `unsafe-none` and `none` on a host that takes none off.
 - **Page-side code from a CDN checked by hash.** Through `embed.js` or `defineFrom()`, every
   module runs only with its SHA-384 from the pinned table, and modules import each other through
   the page's import map, never relative to the address a response came from: whatever a CDN
