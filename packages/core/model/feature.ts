@@ -3,8 +3,8 @@
  * server's session and queries, storage, share links, cells, marks, examples, the remote's
  * state) is a feature. A feature is page code: it does what the site's own script can do. It
  * reaches the model through one host, `FeatureHost`, grouped by concern, the same for the
- * framework's own features and a site's. What the kernel reserves (a start, a document sync,
- * `initialize`, admission, the remote's consent, `autorun()`, and the code's provenance) is not
+ * framework's own features and a site's. What the framework keeps to itself (a start, a document sync,
+ * the code's provenance and the rest that `docs/architecture.md` lists with its reasons) is not
  * on it: a feature of the core's own table that needs one gets a second argument
  * (`./core-port.ts`).
  *
@@ -392,6 +392,13 @@ export interface FeatureHost {
     onCode(listener: (change: CodeChange) => void): Disposer;
     /** The document as it is now. Used by `cells`, `lsp`, `session` and `steps`. */
     composed(): ComposedDocument;
+    /**
+     * The version of the document the worker heard last, whoever told it (the language server's session or
+     * the model); none while it holds none. What the worker says of another version (`textDocument.version` of a
+     * notification) is of a text the reader no longer has. Used by `steps` and a site's feature that
+     * checks (`tests/consumers/vite/src/ext/count.ts`).
+     */
+    told(): number | undefined;
   };
   /** What a run starts with. */
   readonly run: {

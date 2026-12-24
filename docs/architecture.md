@@ -138,12 +138,27 @@ The kernel decides what reaches a worker. Seven rules hold, each with its test:
 7. **One bound, one parse.** A message is bounded and parsed once, in the router
    (`kernel/router.ts`); strings stay at the frame and the socket.
 
-**What the kernel reserves.** A site's feature can do what a built-in one does, except: start
-an engine, sync a document, `initialize`, admission, the remote's consent (`allowRemote`) and
-`autorun()`. These stay in the model's core modules. A feature of the core's own table gets
-them as `CorePort`, the second argument of its `install` (`core/model/core-port.ts`); no package
-entry exports its type, and a new member is read a second time for security. A feature's
-`host.engine.call` makes the `Why` itself and refuses a row that admits a run: a feature runs an
+**What a site's feature is not given.** It can do what a built-in one does, but for the members of `CorePort`,
+the second argument of a built-in feature's `install` (`core/model/core-port.ts`), which no package entry
+exports. A new member there is read a second time for security.
+
+| Member | Why it is not a site's |
+|---|---|
+| `server`, `sync` | They start the language server and send it the document: admission is the kernel's |
+| `remote` | It takes the reader's consent to send code to the remote |
+| `autorun` | It runs with no press |
+| `hold` | It gets the press itself; a site's `host.hold` gets what kind of start it is |
+| `canvas` | It gets the run's canvas from the kernel |
+| `source`, `loadStored`, `fallback`, `replace` | They say who wrote the code, on which admission decides |
+| `published` | The states that a build wrote for the page's code. Only `steps` reads them; `Model.publish()` gives them |
+| `engineId` | Which engine it is, to tell whether two playgrounds share one. Only `session` needs it, and a number that a restart does not change says less than it seems to |
+| `onMove` | Before and after the playground goes to another engine. Only `session` has something to say to the engine it leaves; a site's feature hears of a start with `host.engine.onReady()` |
+| `prepare` | `model.preload()` with when to ask again, for the page's own queue |
+
+None of the last four is a matter of security. Each can become public once a site needs it, while a
+public member is a promise from 1.0.0 on.
+
+A feature's `host.engine.call` makes the `Why` itself and refuses a row that admits a run: a feature runs an
 output through `host.model.run()` (D115, D137, D150).
 
 `configure()` takes a closed list of keys (`kernel/config.ts`) and throws a `TypeError` for

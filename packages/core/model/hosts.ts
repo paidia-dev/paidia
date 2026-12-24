@@ -551,6 +551,7 @@ function hostFor(
       onCode: (listener) =>
         keep(hook(me.document.codeListeners, guard(featureName, "document.onCode", listener))),
       composed: () => composedDocument(me),
+      told: () => me.session.told,
     },
     run: {
       // A run waits for this one and fails with it, so it is the run that says what it threw. A
@@ -814,7 +815,6 @@ function port(me: Parts, name: string, registered: Disposer[]): CorePort {
       if (me.session.conn && !me.session.placing) come();
       return keep(() => tell(offs));
     },
-    told: () => me.session.told,
     published: () => me.hosts.published,
     hold: (question) =>
       keep(

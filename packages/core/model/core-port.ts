@@ -1,5 +1,5 @@
 /**
- * What the kernel reserves, for the features of the core's own table (docs/plan.md D137). A
+ * What a site's feature is not given, for the features of the core's own table (docs/plan.md D137). A
  * feature reaches the model through `FeatureHost` (`./feature.ts`), the same for the framework's
  * features and a site's. A few acts are not on it: a start, a document sync, `initialize`,
  * admission, the remote's consent, `autorun()`, and setting who wrote the code, on which the
@@ -8,7 +8,8 @@
  * receives it, and no package entry exports its type.
  *
  * Each member is a named function of the model's own modules; none hands out the connection. A
- * new member is a change of its own, read a second time for security.
+ * new member is a change of its own, read a second time for security, and has its reason in the list of
+ * `docs/architecture.md` ("What a site's feature is not given"), which a test holds equal to this.
  */
 
 import type { PreloadStage } from "../../data/preload.ts";
@@ -256,12 +257,6 @@ export interface CorePort {
    * site's remote may not have yet stays unsent. Nothing while no engine is ready.
    */
   sync(by: By): Promise<void>;
-  /**
-   * The version of the document the worker last heard, whoever told it (the language server's
-   * session or the model); none while it holds none. A notification for another version
-   * (`playground/checking`) is of text the reader no longer has.
-   */
-  told(): number | undefined;
   /**
    * The states a build published for this playground (`Model.publish`, D199) and the code the page
    * gave it, which they are true of; none if it has none.

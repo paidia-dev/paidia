@@ -81,7 +81,7 @@ export class SessionState {
   headless: HeldDocument | undefined;
   /**
    * The version of the document the worker last heard, from the session or the model
-   * (`CorePort.told`); none before it is opened and after it is closed.
+   * (`FeatureHost.document.told`); none before it is opened and after it is closed.
    */
   told: number | undefined;
   /** What went with that version (D179), as JSON: the files, and where the code is. */

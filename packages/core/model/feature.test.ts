@@ -1361,6 +1361,7 @@ const USERS: Readonly<
   "document.contribute": { features: ["cells"], site: true },
   "document.onCode": { features: ["stored"] },
   "document.composed": { features: ["cells", "lsp", "session"] },
+  "document.told": { features: ["steps"], site: true },
   "run.beforeRun": { features: ["session"] },
   "run.inputs": { features: ["argv", "input", "session"] },
   "run.serve": { features: ["input-live"] },
@@ -1377,6 +1378,21 @@ const USERS: Readonly<
   onReset: { features: ["input", "session", "stored"] },
   onDispose: { features: ["autorun", "cells", "lsp", "marks", "session", "stored"] },
 };
+
+it("the document's list of what a site's feature is not given is the core port's members (D229)", () => {
+  let port: readonly string[] = [];
+  const install = (_host: FeatureHost, core: CorePort) => {
+    port = Object.keys(core);
+  };
+  modelOf().use(coreFeature({ name: "corelist", install }));
+  const text = readFileSync(join(import.meta.dirname, "../../../docs/architecture.md"), "utf8");
+  const list = text.split("**What a site's feature is not given.**")[1]?.split("\n## ")[0] ?? "";
+  // The first cell of each row, its names in code.
+  const named = [...list.matchAll(/^\| (`[^|]+) \|/gm)].flatMap(([, cell = ""]) =>
+    [...cell.matchAll(/`(\w+)`/g)].map(([, name]) => name),
+  );
+  expect(named.toSorted()).toEqual(port.toSorted());
+});
 
 describe("the members of FeatureHost (D117)", () => {
   const core = join(import.meta.dirname, "..");

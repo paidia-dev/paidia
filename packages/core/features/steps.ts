@@ -319,7 +319,8 @@ export const steps = coreFeature({
     // What the worker still checks, in the reader's code: hidden text is not the reader's to see.
     // Ranges in a version the worker no longer holds, or not yet told, are of other text: dropped.
     host.engine.on(METHOD.checking, ({ textDocument, ranges }) => {
-      if (textDocument.version !== undefined && textDocument.version !== core.told()) return;
+      if (textDocument.version !== undefined && textDocument.version !== host.document.told())
+        return;
       const layout = layoutOf(host);
       const end = codeEnd(layout);
       const checking = toCodeRanges(

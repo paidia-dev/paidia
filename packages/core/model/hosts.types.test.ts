@@ -472,7 +472,6 @@ describe("the core's own features", () => {
       autorun(original: string): Promise<AutorunGate | undefined>;
       server(client: ServerClient): ServerLink;
       sync(by: By): Promise<void>;
-      told(): number | undefined;
       published(): { source: StatesSource; code: string } | undefined;
       engineId(): number | undefined;
       prepare(stage: PreloadStage): Promise<Prepared>;

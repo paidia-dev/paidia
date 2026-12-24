@@ -183,6 +183,10 @@ package index (`packages`) and `foreign`, a `SiteItemCtx`: `language` (the packa
 `translator`, `linker`, `output`, the item's actions (`act`) and `feature(name)`, so a view of its
 own tags kind calls `ctx.feature("steps")?.inspect(ctx.output, item.id, tag)`.
 
+A feature that hears the worker (`host.engine.on(METHOD.checking, …)`) compares the version it is told with
+`host.document.told()`, the one the worker heard last: another one is of a text that is gone. A method has one
+handler: the language server's diagnostics are the client's, and a feature reads them in `snapshot.diagnostics`.
+
 An exercise's hints and solution are in `snapshot.hints`: the hints that are open (`shown`), how
 many are left (`left`), and `solution`: its `text`, whether it is open (`shown`) and whether it is the
 code now (`used`). `feature("hints")` opens them: `next()` and `showSolution(shown)`. `useSolution()`
