@@ -199,7 +199,8 @@ keys and marks keep their precedence: a keymap that takes one of
 makes by itself makes the code foreign unless it names a `userEvent`
 ([sandbox.md](sandbox.md#programs-from-elsewhere)). A bundler must give the
 site and Paidia one copy of `@codemirror/state` and `@codemirror/view`; a failed load leaves the
-editor without them.
+editor without them. A completion source of yours needs CodeMirror's `autocompletion()` beside it: the
+editor has a completion of its own only while a language server answers (`full`).
 
 **Words:** `registerMessages` of `@paidia/core/i18n` takes the texts of your controls, features and views,
 by language; their `t`, and `ctx.translator()` and `context.translator()` of a view, say them in the page's language

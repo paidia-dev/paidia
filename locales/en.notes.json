@@ -1037,6 +1037,12 @@
     "placeholders": [],
     "flags": "max-length:40"
   },
+  "phraseRefused": {
+    "note": "Said at the cursor when the language server's answer to a format or a rename would change the page's fixed or hidden code around the reader's own: the whole answer is left out.",
+    "max": 100,
+    "placeholders": [],
+    "flags": "max-length:100"
+  },
   "phraseError": {
     "note": "Said when the cursor goes to an error in the code: {text} is the compiler's own text (screen readers).",
     "max": 40,

@@ -37,6 +37,7 @@
     "active": [
       "/blobs/*.js",
       "/blobs/*.txt",
+      "/element/core.diff-*.js",
       "/element/core.queries.markup-*.js",
       "/element/editor-lsp-*.js",
       "/element/kernel.diagnosis-*.js",

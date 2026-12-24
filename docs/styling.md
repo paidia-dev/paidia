@@ -978,6 +978,7 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `phraseNoReferences` | `No references found` | The editor's own phrase: said when the name at the cursor is used nowhere else. |
 | `phraseCodeActions` | `Code actions` | The editor's own phrase: the name of the list of fixes and refactorings the language server offers (screen readers). |
 | `phraseNoCodeActions` | `No code actions here` | The editor's own phrase: said when the language server offers no fix at the cursor. |
+| `phraseRefused` | `Nothing changed: this would also change code you cannot edit` | Said at the cursor when the language server's answer to a format or a rename would change the page's fixed or hidden code around the reader's own: the whole answer is left out. |
 | `phraseError` | `Error: {text}` | Said when the cursor goes to an error in the code: {text} is the compiler's own text (screen readers). |
 | `phraseWarning` | `Warning: {text}` | Said when the cursor goes to a warning in the code: {text} is the compiler's own text (screen readers). |
 | `phraseInformation` | `Information: {text}` | Said when the cursor goes to a piece of information about the code: {text} is the compiler's own text (screen readers). |

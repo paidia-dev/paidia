@@ -466,19 +466,18 @@ name . EditorAdapter.history.undo	undo(): void;
 name . EditorAdapter.history.undoable	readonly undoable: boolean;
 name . EditorAdapter.insert	insert(text: string, at: "end" | "cursor"): boolean;
 name . EditorAdapter.markHistory	markHistory?(): void;
-name . EditorAdapter.prefixLines	readonly prefixLines: number;
+name . EditorAdapter.readersCode	readersCode?(state: EditorState): ReadersCode;
 name . EditorAdapter.selection	selection(): { from: number; to: number; };
-name . EditorAdapter.setKeymap	setKeymap(keymap: Keymap): Promise<void>;
-name . EditorAdapter.setPrefix	setPrefix(prefix: Prefix): void;
+name . EditorAdapter.setKeymap	setKeymap?(keymap: Keymap): Promise<void>;
+name . EditorAdapter.setPrefix	setPrefix?(prefix: Prefix): void;
 name . EditorAdapter.setReadOnly	setReadOnly(readOnly: boolean): void;
 name . EditorAdapter.setText	setText(text: string): void;
-name . EditorAdapter.setTranslator	setTranslator(t: Translator): void;
 name . EditorAdapter.setWrap	setWrap?(wrap: boolean): void;
 name . EditorAdapter.text	text(): string;
 name . EditorAid	type EditorAid = "code-actions" | "completion" | "definition" | "folding" | "format" | "highlight" | "hover" | "inlay-hints" | "references" | "rename" | "semantic-tokens" | "signature-help";
 name . EditorContext	interface EditorContext { }
-name . EditorContext.codeStart	readonly codeStart: number;
 name . EditorContext.disabled	readonly disabled: ReadonlySet<EditorAid>;
+name . EditorContext.readersCode	readonly readersCode: (state: EditorState) => ReadersCode;
 name . EditorContext.rung	readonly rung: "basic" | "full";
 name . EditorExtensionsSource	type EditorExtensionsSource = readonly unknown[] | (() => Promise<unknown>);
 name . EditorFactory	type EditorFactory = (options: EditorOptions) => EditorAdapter;
@@ -494,11 +493,10 @@ name . EditorOptions.keymap	keymap?: Keymap;
 name . EditorOptions.label	label?: string;
 name . EditorOptions.language	language: string;
 name . EditorOptions.name	name?: string;
-name . EditorOptions.onChange	onChange?: (text: string, remote: boolean) => void;
+name . EditorOptions.onChange	onChange?: (now: { readonly text: string; readonly remote: boolean; }) => void;
 name . EditorOptions.onFocus	onFocus?: () => void;
 name . EditorOptions.onKey	onKey?: (event: KeyboardEvent) => boolean;
-name . EditorOptions.onLocalChange	onLocalChange?: (changes: TextChange[], text: string, typed: boolean, history?: boolean) => void;
-name . EditorOptions.onPrefix	onPrefix?: (codeStart: number) => void;
+name . EditorOptions.onLocalChange	onLocalChange?: (change: { readonly changes: readonly TextChange[]; readonly text: string; readonly typed: boolean; readonly history?: boolean; }) => void;
 name . EditorOptions.prefix	prefix?: Prefix;
 name . EditorOptions.readOnly	readOnly?: boolean;
 name . EditorOptions.reserve	reserve?: boolean;
@@ -1850,6 +1848,10 @@ name . Published	type Published<T> = { readonly [N in keyof T]: { readonly [K in
 name . RangeInput	type RangeInput = ({ from: number; to: number; } | { start: Position; end: Position; }) & { part?: HiddenPart; };
 name . ReaderToken	interface ReaderToken { }
 name . ReaderToken.reader	readonly reader: true;
+name . ReadersCode	interface ReadersCode { }
+name . ReadersCode.from	readonly from: number;
+name . ReadersCode.numberedFrom	readonly numberedFrom: number;
+name . ReadersCode.to	readonly to: number;
 name . RemoteApi	interface RemoteApi { }
 name . RemoteApi.nameRemoteHost	nameRemoteHost(element: Element, options?: { question?: boolean; }): () => void;
 name . RemoteConfig	interface RemoteConfig { }
@@ -2611,6 +2613,7 @@ name ./data Messages.phraseOnLine	phraseOnLine: string;
 name ./data Messages.phrasePrevious	phrasePrevious: string;
 name ./data Messages.phraseProblems	phraseProblems: string;
 name ./data Messages.phraseReferences	phraseReferences: string;
+name ./data Messages.phraseRefused	phraseRefused: string;
 name ./data Messages.phraseRegexp	phraseRegexp: string;
 name ./data Messages.phraseRenameTo	phraseRenameTo: string;
 name ./data Messages.phraseReplace	phraseReplace: string;
@@ -3624,6 +3627,7 @@ name ./i18n Messages.phraseOnLine	phraseOnLine: string;
 name ./i18n Messages.phrasePrevious	phrasePrevious: string;
 name ./i18n Messages.phraseProblems	phraseProblems: string;
 name ./i18n Messages.phraseReferences	phraseReferences: string;
+name ./i18n Messages.phraseRefused	phraseRefused: string;
 name ./i18n Messages.phraseRegexp	phraseRegexp: string;
 name ./i18n Messages.phraseRenameTo	phraseRenameTo: string;
 name ./i18n Messages.phraseReplace	phraseReplace: string;

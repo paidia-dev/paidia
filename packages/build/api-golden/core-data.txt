@@ -171,6 +171,7 @@ catalogue phraseOnLine	key
 catalogue phrasePrevious	key
 catalogue phraseProblems	key
 catalogue phraseReferences	key
+catalogue phraseRefused	key
 catalogue phraseRegexp	key
 catalogue phraseRenameTo	key
 catalogue phraseReplace	key

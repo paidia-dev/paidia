@@ -218,6 +218,7 @@ name . Messages.phraseOnLine	phraseOnLine: string;
 name . Messages.phrasePrevious	phrasePrevious: string;
 name . Messages.phraseProblems	phraseProblems: string;
 name . Messages.phraseReferences	phraseReferences: string;
+name . Messages.phraseRefused	phraseRefused: string;
 name . Messages.phraseRegexp	phraseRegexp: string;
 name . Messages.phraseRenameTo	phraseRenameTo: string;
 name . Messages.phraseReplace	phraseReplace: string;

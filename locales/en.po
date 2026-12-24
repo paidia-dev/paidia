@@ -870,6 +870,11 @@ msgstr "Code actions"
 msgid "phraseNoCodeActions"
 msgstr "No code actions here"
 
+#. Said at the cursor when the language server's answer to a format or a rename would change the page's fixed or hidden code around the reader's own: the whole answer is left out.
+#, max-length:100
+msgid "phraseRefused"
+msgstr "Nothing changed: this would also change code you cannot edit"
+
 #. Said when the cursor goes to an error in the code: {text} is the compiler's own text (screen readers).
 #, max-length:40, placeholders:"{text}", python-brace-format
 msgid "phraseError"

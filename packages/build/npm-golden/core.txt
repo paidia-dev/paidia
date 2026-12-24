@@ -415,6 +415,7 @@ dist/core/editor.css.js
 dist/core/editor.js
 dist/core/editor/actions.js
 dist/core/editor/capable.js
+dist/core/editor/code.js
 dist/core/editor/completion.js
 dist/core/editor/definition.js
 dist/core/editor/extend.js
@@ -423,7 +424,6 @@ dist/core/editor/folding.js
 dist/core/editor/highlights.js
 dist/core/editor/history.js
 dist/core/editor/hover.js
-dist/core/editor/index.js
 dist/core/editor/keys.js
 dist/core/editor/library.js
 dist/core/editor/lines.js

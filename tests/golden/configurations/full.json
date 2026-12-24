@@ -34,6 +34,7 @@
     "active": [
       "/blobs/*.js",
       "/blobs/*.txt",
+      "/element/core.diff-*.js",
       "/element/core.queries.markup-*.js",
       "/element/editor-lsp-*.js",
       "/element/kernel.diagnosis-*.js",
@@ -88,6 +89,7 @@
     ],
     "edit": [
       "/blobs/*.js",
+      "/element/core.diff-*.js",
       "/element/core.queries.markup-*.js",
       "/element/editor-lsp-*.js",
       "/element/lsp-*.js",
@@ -127,6 +129,7 @@
     ],
     "active": [
       "/blobs/*.js",
+      "/element/core.diff-*.js",
       "/element/core.queries.markup-*.js",
       "/element/editor-lsp-*.js",
       "/element/host-*.js",
@@ -175,6 +178,7 @@
     "active": [
       "/blobs/*.js",
       "/blobs/*.wasm",
+      "/element/core.diff-*.js",
       "/element/core.queries.markup-*.js",
       "/element/editor-lsp-*.js",
       "/element/host-*.js",
