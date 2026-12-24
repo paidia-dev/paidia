@@ -821,8 +821,17 @@ describe("limits", () => {
     await small.close();
   });
 
-  it("closes a frame over the size with 1009", async () => {
-    const small = await startEngineServer({ engines: [engines], constants: { upBytes: 1024 } });
+  it("closes a frame over the size with 1009, and the log says so, also before a hello", async () => {
+    const lines: LogEvent[] = [];
+    const small = await startEngineServer({
+      engines: [engines],
+      constants: { upBytes: 1024 },
+      log: (line) => lines.push(line),
+    });
+    const early = new Client(small.url);
+    await early.opened();
+    early.send("x".repeat(2048));
+    expect((await early.closed).code).toBe(1009);
     const client = new Client(small.url);
     await client.opened();
     client.send(
@@ -838,6 +847,10 @@ describe("limits", () => {
     client.send("x".repeat(2048));
     expect((await client.closed).code).toBe(1009);
     await small.close();
+    expect(lines.filter((line) => "code" in line)).toMatchObject([
+      { event: "refused", code: 1009, reason: "protocol" },
+      { event: "session", code: 1009, reason: "" },
+    ]);
   });
 });
 

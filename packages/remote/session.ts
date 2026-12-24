@@ -37,6 +37,13 @@ const MiB = 1024 * 1024;
 const BACKPRESSURE_POLL_MS = 20;
 const STDERR_CAP = 4096;
 const ERROR_CAP = 1024;
+/** The close code `ws` sends for a frame it refuses, by the error's code; 1002 for every other. */
+const REFUSED_FRAMES: Record<string, number> = {
+  WS_ERR_UNSUPPORTED_MESSAGE_LENGTH: CloseCodes.tooBig,
+  WS_ERR_UNSUPPORTED_DATA_PAYLOAD_LENGTH: CloseCodes.tooBig,
+  WS_ERR_INVALID_UTF8: 1007,
+  WS_ERR_TOO_MANY_BUFFERED_PARTS: 1008,
+};
 /** Exit status of a hosted worker that has no variant this Node.js can run (`worker world`). */
 const EXIT_NO_RUNTIME = 3;
 /** The close code of a server that failed over a message (RFC 6455 §7.4.1). */
@@ -127,7 +134,7 @@ export class Session implements SessionHandle {
     this.version = remoteVersion(ws.protocol) ?? 1;
     remote.open.add(this);
     ws.on("close", (code, reason) => this.#onClose(code, reason.toString("utf8")));
-    ws.on("error", () => {});
+    ws.on("error", (error: Error & { code?: string }) => this.#onError(error.code));
     ws.on("message", (data, isBinary) => this.#onMessage(data, isBinary));
     ws.on("pong", () => {
       this.#missed = 0;
@@ -252,6 +259,17 @@ export class Session implements SessionHandle {
     if (this.#jail.stdin.writableLength > 4 * MiB)
       return this.#close(CloseCodes.clientLimit, "rate", 5);
     this.#jail.stdin.write(read.pass);
+  }
+
+  /**
+   * `ws` refused a frame of the page and has sent the close itself, with the code alone: one over
+   * the size (1009), or one that is no WebSocket frame. The log says what the page was told, and a
+   * connection that had no place yet has its line like any that is turned away.
+   */
+  #onError(error: string | undefined): undefined {
+    if (this.#isClosed() || !error?.startsWith("WS_ERR_")) return;
+    this.#closeCode = REFUSED_FRAMES[error] ?? 1002;
+    this.#wrong(this.#closeCode);
   }
 
   /** A frame that the protocol does not have here. */

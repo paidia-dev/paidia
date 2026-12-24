@@ -36,7 +36,10 @@ export interface StartEvent {
 export interface RefusedEvent {
   event: "refused";
   time: string;
-  /** What the page was told (docs/protocol.md §8.1). */
+  /**
+   * What the page was told (docs/protocol.md §8.1). A frame that the WebSocket itself refuses, one
+   * over the size, is told the code alone and is `protocol` here.
+   */
   code: number;
   reason: CloseWord;
   /** The page's origin, where that is the reason, cut to 256 characters. */
