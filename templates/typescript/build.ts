@@ -4,9 +4,9 @@
  * (Chromium starts no module worker from the sandbox frame's blob: URL),
  * and copies the grammar, the examples and source.json beside it.
  *
- *   node templates/typescript/build.ts <out>
+ *   node build.ts <out>
  */
-import { cp, mkdir } from "node:fs/promises";
+import { cp, mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { build } from "vite";
 
@@ -20,7 +20,7 @@ await mkdir(out, { recursive: true });
 await build({
   configFile: false,
   logLevel: "warn",
-  // Module paths in the bundle stay under node_modules, never the store path it links to (D74).
+  // Module paths in the bundle stay under node_modules, also where that links elsewhere (Nix, pnpm).
   resolve: { preserveSymlinks: true },
   build: {
     outDir: out,
@@ -35,5 +35,8 @@ await build({
     },
   },
 });
-for (const file of ["lambda-template.tmLanguage.json", "source.json", "examples"])
+for (const file of ["lambda-template.tmLanguage.json", "source.json", "examples"]) {
+  // The copy of an earlier build goes first: an example that was renamed since is not kept.
+  await rm(join(out, file), { recursive: true, force: true });
   await cp(join(here, file), join(out, file), { recursive: true });
+}

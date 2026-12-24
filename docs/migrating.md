@@ -845,6 +845,7 @@ These hold for whoever runs a remote (`@paidia/remote`, `services.paidia-remote`
 | `assemble(dir, source)` of `@paidia/core/build`, in place | `packageLanguage(from, out)`, which reads `source.json` in `from`; `{ source }` gives another | none |
 | its option `compile: false`; `--no-compile` | `compileGrammar: false`; `--no-compile-grammar` | none |
 | `lib.mkLanguage` compiled the grammar only when given `nodeModules` | it does by default, with this flake's; `compileGrammar = false` turns it off | none: `nodeModules = inputs.paidia.packages.${system}.node-modules` may go, and so may an `id` that `source` has |
+| `packages.lambda-template-rust-wasm`, `-worker`; `modules/templates/lambda-template-rust.nix` as the build to copy | the template builds by itself: its `flake.nix` and `build.ts` (`nix flake init -t github:paidia-dev/paidia#rust`) | none |
 | `lib.mkLanguageNpm` named a package `@paidia/lang-<id>` without a `name`, in a scope that is not its author's | `name` is required | none: give one in your scope |
 | the bin `paidia-test-server <dir> <port> <mode> [base]` | `paidia test-server <dir> --port <port> --mode <mode> --base <base>`: `@paidia/core` has one command, so `npx @paidia/core <command>` runs it | the line for `serve.js` under "The next API (D78)" does both |
 | `startTestServer({ dir })` of a site whose playgrounds are at `/paidia/` served them with no headers | it finds them by `index.json` and `headers.json`; with none, or with several and no `base`, it rejects | none: a `base` that is right may go |

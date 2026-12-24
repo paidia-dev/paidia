@@ -26,9 +26,12 @@
 #       was (and its place in a binary cache). Anything else that imports the
 #       framework (the conformance kit, a site) uses `npmOverrides', which
 #       installs them too, for the core's own imports.
-#   lib.mkNodeModules pkgs { npmRoot; }
-#       node_modules for a site, built with those: `npmRoot' holds the
-#       site's package.json and package-lock.json.
+#   lib.mkNodeModules pkgs { npmRoot; core ? true; }
+#       node_modules for a site or a language, built with those: `npmRoot' holds
+#       its package.json and package-lock.json. `core = false' installs
+#       `@paidia/protocol' and `/worker' alone of the framework, as
+#       `npmWorkerOverrides' does, from a lock that also names
+#       `@paidia/core' (for its command, `paidia').
 {
   inputs,
   lib,
@@ -60,23 +63,53 @@ let
 
   mkNodeModules =
     pkgs:
-    { npmRoot }:
+    {
+      npmRoot,
+      core ? true,
+    }:
     let
-      overrides = npmOverrides pkgs;
+      overrides = (if core then npmOverrides else npmWorkerOverrides) pkgs;
+      file = name: lib.importJSON (npmRoot + "/${name}");
+      # The packages of the framework that `core = false' leaves out. npm leaves out what only they need.
+      leftOut =
+        name: lib.hasPrefix "@paidia/" name && !overrides.packageSourceOverrides ? "node_modules/${name}";
+      without =
+        manifest:
+        manifest
+        // lib.mapAttrs (_: lib.filterAttrs (name: _: !leftOut name)) (
+          lib.intersectAttrs {
+            dependencies = null;
+            devDependencies = null;
+          } manifest
+        );
+      lock = file "package-lock.json";
+      npm =
+        if core then
+          { inherit npmRoot; }
+        else
+          {
+            package = without (file "package.json");
+            packageLock = lock // {
+              packages =
+                lib.filterAttrs (path: _: !leftOut (lib.removePrefix "node_modules/" path)) lock.packages
+                // {
+                  "" = without lock.packages."";
+                };
+            };
+          };
     in
     # buildNodeModules takes no packageSourceOverrides: its npmDeps is
     # replaced by an importNpmLock that has them.
-    pkgs.importNpmLock.buildNodeModules {
-      inherit npmRoot;
-      nodejs = pkgs.nodejs_24;
-      derivationArgs = {
-        npmDeps = pkgs.importNpmLock {
-          inherit npmRoot;
-          inherit (overrides) packageSourceOverrides;
+    pkgs.importNpmLock.buildNodeModules (
+      npm
+      // {
+        nodejs = pkgs.nodejs_24;
+        derivationArgs = {
+          npmDeps = pkgs.importNpmLock (npm // { inherit (overrides) packageSourceOverrides; });
+          inherit (overrides) env;
         };
-        inherit (overrides) env;
-      };
-    };
+      }
+    );
 
   mkLanguageModule =
     { id, package }:

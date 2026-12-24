@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: 0BSD
 /**
- * The λ-calculus's server: LSP for the editor and a function for each output of the
- * manifest, on
- * `packages/worker`'s `serve()`. Bundled into one classic worker script by
- * build.ts. A language of your own starts from a copy of this directory;
- * outside this repository it imports `@paidia/worker` and
- * `@paidia/protocol` (npm packages) in place of these paths.
+ * The λ-calculus's server: LSP for the editor and a function for each output of `source.json`,
+ * on `serve()` of `@paidia/worker`. build.ts bundles it into one classic worker script.
  */
-import type { Item, Range } from "../../../packages/protocol/index.ts";
-import { serve, traceItem } from "../../../packages/worker/index.ts";
+import type { Item, Range } from "@paidia/protocol";
+import { serve, traceItem } from "@paidia/worker";
 import {
   deBruijn,
   expand,
@@ -89,7 +85,7 @@ function verdict(line: string, { definitions }: Program) {
     return main && normalForm({ definitions, main });
   });
   const ok = left !== undefined && right !== undefined && deBruijn(left) === deBruijn(right);
-  // The page names the two values in the reader's language (docs/protocol.md §5.3).
+  // The page names the two values in the reader's language (protocol §5.3).
   const why =
     left && right
       ? { expected: show(right), got: show(left) }
@@ -230,7 +226,7 @@ serve({
     },
 
     // The same reduction as `steps`, as one item: a slider goes through the terms, and the code's
-    // term is marked while each is shown (docs/protocol.md §5.3, "A trace").
+    // term is marked while each is shown (protocol §5.3, "A trace").
     trace({ document }) {
       const program = parsed(document.text);
       if (program instanceof ParseError) return failure(document.text, program);
@@ -284,7 +280,7 @@ serve({
       };
     },
 
-    // Check runs it, on a page with tests: an exercise (docs/protocol.md §5.1).
+    // Check runs it, on a page with tests: an exercise (protocol §5.1).
     check({ document, tests = "" }) {
       const program = parsed(document.text);
       if (program instanceof ParseError) return failure(document.text, program);

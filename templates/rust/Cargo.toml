@@ -9,14 +9,15 @@ publish = false
 [lib]
 crate-type = ["cdylib", "rlib"]
 
-# The same crate as a command-line tool, for the native template (templates/native).
+# The same crate as a command-line tool, `lambda check|run <file>`: what Paidia's native template runs.
+# A copy that needs none leaves it out, with src/bin/.
 [[bin]]
 name = "lambda"
 path = "src/bin/lambda.rs"
 
 [dependencies]
 serde_json = "1"
-# The version of nixpkgs' wasm-bindgen-cli, which writes the glue.
+# The version of the `wasm-bindgen` command, which writes the glue (build.ts).
 wasm-bindgen = "=0.2.130"
 
 [profile.release]

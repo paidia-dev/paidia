@@ -6,11 +6,18 @@ button, and any other outputs, in any page that uses these playgrounds. The prot
 
 Three complete examples, two of them the same λ-calculus with five outputs (the TypeScript one has a sixth, for an exercise's tests). Copy one to start:
 
-| Template | Server | Build |
+| Template | Server | Builds with |
 |---|---|---|
-| `templates/typescript/` | about 500 lines of TypeScript on `serve()` | `modules/templates/lambda-template.nix` |
-| `templates/rust/` | about 900 lines of Rust and 20 of JavaScript, JSON-RPC by hand, with `cargo test` | `modules/templates/lambda-template-rust.nix` |
-| `templates/native/` | no server of your own: the λ-calculus as a native command-line tool, run on a remote (§7) | `modules/templates/native-template.nix` |
+| `templates/typescript/` | about 500 lines of TypeScript on `serve()` | npm, or Nix |
+| `templates/rust/` | about 900 lines of Rust and 20 of JavaScript, JSON-RPC by hand, with `cargo test` | npm and cargo, or Nix |
+| `templates/native/` | no server of your own: the λ-calculus as a native command-line tool, run on a remote (§7) | Nix |
+
+Each is a project of its own, which builds wherever you put it: its `README.md` has the commands and says what
+each file holds. Copy the directory, or in an empty one of yours:
+
+```sh
+nix flake init -t github:paidia-dev/paidia#typescript   # or #rust, #native
+```
 
 The templates are 0BSD: a copy owes nothing, not even a notice. Set the copy's `license` (in
 `source.json`) to its own. A copy that imports `@paidia/worker` or
@@ -319,8 +326,7 @@ that fails the build.
 the protocol's limits (the `MAX_*` of `@paidia/protocol`) and ends a run that breaks one with an
 error that names the bound. Import it from `@paidia/worker`, and the protocol's
 types from `@paidia/protocol`: npm packages, installed as
-[frameworks.md](frameworks.md#installing-from-the-nix-store) says. In this repository they are `packages/worker` and `packages/protocol`, which the
-templates import by path.
+[frameworks.md](frameworks.md#installing-from-the-nix-store) says.
 
 - `diagnose`, `hover` and `completion` answer the editor; `produce` has one function per
   output; `action` and `release` serve items with `ref` and `actions`; `reset` and `release`
@@ -449,13 +455,13 @@ allowed. The kit's `wordCompletion` option checks it (below).
 ## 5. Build it and check it
 
 Build the workers as your project builds anything: `templates/typescript/build.ts` bundles
-the server into one classic script with Vite; `modules/templates/lambda-template-rust.nix`
-builds the Rust template with crane and rust-overlay (inputs your flake then needs too).
+the server into one classic script with Vite, and `templates/rust/build.ts` runs cargo and wasm-bindgen
+and collects the licences of the crates.
 Put the scripts, the grammar, the examples and `source.json` in one directory, `build/` say. Then:
 
 ```sh
 paidia package build dist   # dist/ is the package: the files and manifest.json
-paidia check dist options.json
+paidia check dist kit.json
 ```
 
 `paidia` is the command of the npm package `@paidia/core`
@@ -465,7 +471,7 @@ before it reads a file and names what is wrong: with
 you type. `dist/` is new or empty, or it holds a package, and then `package` replaces everything in it once
 the new package is whole: a build that fails leaves the old one. Any other directory it refuses. A `.git` in
 `dist/` stays, for those who keep the package in a repository.
-`options.json` holds the kit's options (below).
+`kit.json` holds the kit's options (below).
 
 ### With Nix
 
@@ -474,7 +480,7 @@ the new package is whole: a build that fails leaves the old one. Any other direc
 build, whose module comments name the store path that `node_modules` links to, and pass
 `lib.rustRemapFlags { toolchain, cargoVendorDir }` as `CARGO_BUILD_RUSTFLAGS` in a Rust build,
 whose panic locations name the toolchain and the vendored crates (D74).
-In your project's flake, with this repository as an input `paidia`:
+In your project's flake, with this repository as an input `paidia` (a template's `flake.nix` is this in full):
 
 ```nix
 packages.my-language = inputs.paidia.lib.mkLanguage pkgs {
@@ -762,8 +768,9 @@ tarball of `packages.npm-core`, and each other `node_modules/@paidia/<name>` the
 that of `packages.npm-<name>` (D82, D148), the files of `packages.npm-tarballs`. The install
 unpacks each into `node_modules` (a link into the store would find no `node_modules` for the
 package's own imports); `env` is empty, to pass on as `derivationArgs.env`.
-`lib.npmWorkerOverrides pkgs` installs those two alone: build the `node_modules` that bundles a
-language's workers with it and a framework change to the UI leaves the language's derivation,
+`lib.npmWorkerOverrides pkgs` installs `@paidia/protocol` and `@paidia/worker` alone, and so does
+`lib.mkNodeModules pkgs { npmRoot; core = false; }`, from a lock that may name `@paidia/core` too: build the
+`node_modules` that bundles a language's workers with it and a framework change to the UI leaves the language's derivation,
 and its binary-cache entry, as it was (docs/plan.md D77, D82).
 `lib.checkLanguageInputs pkgs [ package… ]` is the check that a package reaches no other framework
 file. To refresh the lock, link each package the site names to `.paidia-<name>`
@@ -780,7 +787,7 @@ ignore lists of the site's linters, formatters and version control (Biome: `"!!.
 Some toolchains cannot run in a browser or are too big to download: a prover with its libraries,
 a native compiler. A site that operates a remote (`docs/remote.md`) can run such a package's
 workers there. The page's code, the wire and the outputs are the same; the worker is a process in
-a jail. `templates/native/` is the example: the λ-calculus as a command-line tool (`lambda check`, `lambda run`), the Rust template's crate built for the host. It stands for a compiler a site cannot port.
+a jail. `templates/native/` is the example: the λ-calculus as a command-line tool (`lambda check`, `lambda run`), the Rust template's crate built for the host. It stands for a compiler a site cannot port, and its `flake.nix` is what follows in full.
 
 A **native package** has no browser variant. Its worker declares `remote` and is started by a
 command its entry names: `passthru.native` of the package, a file beside it, which `paidia

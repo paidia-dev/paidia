@@ -31,7 +31,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # The Rust template's toolchain (modules/templates/lambda-template-rust.nix):
+    # The Rust template's toolchain (templates/rust/flake.nix):
     # rust-overlay gives a pinned stable compiler with the wasm32 target (nixpkgs'
     # rustc has none at a fixed version). crane builds a Cargo workspace in two
     # steps, the locked dependencies and then the crate, so that an edit to the

@@ -155,7 +155,7 @@ where a row names no other.
 | `locales/` | the translators' files and the 27 shipped catalogues; a locale ships once an agent other than its translator checked it (D103) |
 | `schemas/` | JSON Schemas printed from `packages/protocol` |
 | `tests/` | the Playwright specs, their pages and packages, the golden files (`golden/`), and the sites that install the npm packages (`consumer/`, `consumers/`) |
-| `templates/` | the λ-calculus as three complete packages to copy: `typescript/`, `rust/` and `native/` (D32, D99). 0BSD |
+| `templates/` | the λ-calculus as three projects to copy, each with a flake of its own, which this repository builds too: `typescript/`, `rust/` and `native/` (D32, D99, D212). 0BSD |
 | `docs/` | the documents for people, a page per reader (README's table). Printed: `plan.md`, `elements.md`, `modules.md`, `sizes.md`, `cli.md` |
 | `docs/decisions/` | a file per decision, and `background.md`, the first plan's other parts (D144) |
 | `changes/` | a fragment per visible change, for the release notes (D82) |
@@ -179,6 +179,7 @@ own commands: `tests`, `lint`, `check`, `e2e`, `embed`, `configurations`, `mutat
 | `node packages/core/locales-gen.ts --write` | regenerate `locales/en.json`, `en.notes.json`, `en.po` after a message key or note changes (a test holds them equal; `strings-gen.ts --write` does the table in `docs/styling.md`) |
 | `node packages/themes/generate.ts --write` | regenerate `packages/themes/css/` after a token or preset change (a test holds them equal; `node packages/core/tokens-gen.ts --write` does the defaults in the view's, the editor's and the static view's sheets, the token roles' colours in `core/editor.css` and `element/static.css`, and the table in `docs/styling.md`) |
 | `node packages/protocol/write-schemas.ts` | regenerate `schemas/` after a protocol change (a method's schemas are its row's; `methods.v1.json` holds those with no file of their own) |
+| `node packages/build/template-locks.ts <tarballs>` | after `nix build .#npm-tarballs`: move the templates' `@paidia/*` to the repository's version, and write their npm locks (D212); after a new version or a changed dependency of a published package |
 | `node packages/adapters/gen/write.ts --write` | regenerate what is printed from `packages/element/api.ts` and `modules.ts` (docs, manifests, wrappers, types), from the first lines of `docs/decisions/` (`docs/plan.md`), from the rows of `packages/protocol/methods.ts` (the tables of methods and the members of a run in `docs/protocol.md`) and from `COMMANDS` in `packages/build/cli.ts` (`docs/cli.md`), after changing one |
 | `node packages/element/sizes.ts <element-dir> [--write\|--check <graph>]` | the size report, with each change against `docs/sizes.md`; `<graph>` is what `build.ts <element-dir> <graph>` writes; the file's header has the rest (D131, D135) |
 | `paidia <command>` | the framework's command: `check`, `exercises`, `site`, `pages`, `headers`, `verify`, `serve`, `engines`, `theme` and the rest. `paidia --help` lists them, `paidia worker --help` a group's, `paidia <command> --help` describes one, `paidia --version` prints the version, and `docs/cli.md` is the same reference, printed from `COMMANDS` in `packages/build/cli.ts` (a command or an option is a row there, D142) |

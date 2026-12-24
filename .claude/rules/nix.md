@@ -20,7 +20,7 @@ The dendritic pattern: flake-parts, one module per concern, in two parts.
   `nixosModules.default`, the frame, the element, the npm package, `node-modules.nix`). A module that names another
   input goes in `modules/templates/` (the templates' packages) or `modules/dev/` (dev shell,
   formatter, checks). `packages`, `checks`, `devShells`, `apps` and `formatter` come from the
-  partition; `lib` and `flakeModules` from the root. The root module `playgrounds.nix` reads
+  partition; `lib`, `flakeModules` and `templates` from the root. The root module `playgrounds.nix` reads
   engines from the per-system registry `paidia.engines`, never from a flake output.
 - **One concern per file.** Every `.nix` file under those directories is a flake-parts
   module, found by the lister in `flake.nix`. A path segment starting with `_` is skipped: a

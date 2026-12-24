@@ -1,0 +1,6 @@
+{
+  "invalid": { "text": "\\x x" },
+  "diagnostic": { "text": "\\x x" },
+  "hover": { "text": "(\\x. x) y", "line": 0, "character": 8, "contains": "y" },
+  "completion": { "text": "id = \\x. x;\nid", "line": 1, "character": 0, "label": "id" }
+}

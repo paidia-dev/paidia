@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 //! The λ-calculus's server: LSP for the editor and five outputs, by hand
-//! (docs/protocol.md §3–§5). `Server::handle` takes one JSON-RPC message
+//! (protocol §3–§5). `Server::handle` takes one JSON-RPC message
 //! and returns the messages to send, in order: no I/O, so `cargo test`
 //! drives it as the host would.
 //!
@@ -275,7 +275,7 @@ impl Server {
 
     fn produce(&self, params: &Value, id: &Value, out: &mut Vec<String>) -> Answer {
         let document = self.document(params)?;
-        // The text that comes with the run, or the open document's (docs/protocol.md §5.2).
+        // The text that comes with the run, or the open document's (protocol §5.2).
         let text = params["textDocument"]["text"].as_str().unwrap_or(&document.text);
         let lines = Lines::new(text);
         let program = match lambda::parse(text) {

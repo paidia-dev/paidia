@@ -33,7 +33,7 @@ on this repository, read AGENTS.md.
 ## Protocol
 
 - [docs/guide.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/guide.md): adding a language, step by step
-- [templates/typescript](https://github.com/paidia-dev/paidia/tree/main/templates/typescript): a complete language package to copy
+- [templates/typescript](https://github.com/paidia-dev/paidia/tree/main/templates/typescript): a complete language package to copy, a project of its own that builds with npm or Nix
 - [.claude/skills/new-language/SKILL.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/.claude/skills/new-language/SKILL.md): the same as a procedure for coding agents
 
 - [docs/protocol.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/protocol.md): the language-package protocol, version 1: manifest, workers, the connection, outputs, items, grammar

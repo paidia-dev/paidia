@@ -1,12 +1,25 @@
 # Native template
 
-The λ-calculus of the other two templates, as a command-line tool run natively on a remote the site
-operates, in its jail (`paidia worker exec`): `lambda check main.lam` is the checker and `lambda run
-main.lam` the runner, built from the Rust template's crate (`templates/rust/src/bin/lambda.rs`). It
-prints errors as `file:line:col: error: message`, as a compiler does. Copy this directory and
-`modules/templates/native-template.nix` to wrap a tool of your own (`docs/guide.md` §7).
+The λ-calculus as a language package for [Paidia](https://github.com/paidia-dev/paidia) that a command-line tool runs, on a
+server the site operates, in its jail (`paidia worker exec`): for a compiler that cannot run in a browser. `lambda
+check main.lam` is the checker and `lambda run main.lam` the runner; it prints errors as `file:line:col: error:
+message`, as a compiler does. Copy this directory to wrap a tool of your own: it is a project of its own. The
+[guide](https://github.com/paidia-dev/paidia/blob/main/docs/guide.md#7-a-toolchain-that-runs-on-a-remote) has the route.
 
-To use your own compiler, replace the commands of the two steps (`build`, `run`) and the `closure` in
-`modules/templates/native-template.nix`; keep the manifest's worker and outputs.
+| File | What to put there |
+|---|---|
+| `flake.nix` | your tool (`tool`), the commands of the two steps (`build`, `run`) and what they may read (`closure`) |
+| `source.json` | your language's name, file extensions and examples; keep the worker and the outputs |
+| `native-template.tmLanguage.json`, `examples/` | its grammar and its programs, each with the output expected |
+
+## Build it
+
+It needs Nix, which finds the files that the tool reads, and so what its jail may:
+
+```sh
+nix build             # result/, the language package
+nix build .#engines   # result/, what the remote is given ([remote.md](https://github.com/paidia-dev/paidia/blob/main/docs/remote.md))
+nix flake check       # the conformance kit, through a remote on this machine
+```
 
 Licence: 0BSD. A copy owes nothing, not even a notice; set `license` in `source.json` to your own.

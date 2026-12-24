@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 //! `lambda`, the λ-calculus as a command-line tool: what a site wraps when it
 //! has a compiler it cannot port to a browser. The native template
-//! (`templates/native`) runs it on a remote with `paidia worker exec`.
+//! (Paidia's native template) runs it on a remote with `paidia worker exec`.
 //!
 //! ```text
 //! lambda check main.lam            # prints diagnostics, exits 1 on an error

@@ -202,7 +202,7 @@ directory with an `index.json`, the frame documents and the files by hash
 - **Nix.** The flake (`flake.nix`, `modules/`) builds every package, the npm packages, the
   templates and the checks. The files directly in `modules/` need only nixpkgs and flake-parts;
   `modules/dev/` and `modules/templates/` are the partition with inputs of its own
-  (`nix/inputs/`, D70).
+  (`nix/inputs/`, D70). A template is built from its own `flake.nix`, as a copy of it is (D212).
 - **`check`** runs every flake check: lint and types, the unit tests, the browser tests in
   three browsers side by side (D146), the sandbox's goldens, the licences, the sizes report, and
   `doc-paths`, which fails for a path or a link in the documents that leads nowhere (D144).

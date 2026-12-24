@@ -54,7 +54,7 @@
 # (remote-vm.nix, needs kvm), playgrounds, playgrounds-nested, flake-module,
 # flake-module-names and flake-module-merge (playgrounds.nix),
 # echo-conformance (language-lib.nix), and the templates' own
-# (modules/templates/<id>.nix). The languages' checks, D1's among them (no
+# (modules/templates/templates.nix). The languages' checks, D1's among them (no
 # language name in the core, the frame or the remote), are in the languages
 # repository (docs/plan.md D72).
 { config, ... }:
@@ -119,10 +119,10 @@ in
         ../../tests
         # The change fragments, which a test parses with the release notes' parser (D102).
         ../../changes
-        # The templates' grammars, which the highlighter's token-equality test reads (D112).
-        (lib.fileset.fileFilter (f: lib.hasSuffix ".tmLanguage.json" f.name) ../../templates)
-        # A package that runs on a remote only, for the exercise harness's test (D99).
-        ../../templates/native
+        # The templates: the grammars, which the highlighter's token-equality test reads (D112), the
+        # one that runs on a remote only, for the exercise harness's test (D99), and the versions in
+        # their npm locks (D212).
+        ../../templates
         # The lint rules, which a test runs on files of its own (D132).
         ../../biome-plugins
         ../../biome.json

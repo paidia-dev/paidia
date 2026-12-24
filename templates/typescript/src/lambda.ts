@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 /**
  * The untyped λ-calculus: parsing with positions, normal-order reduction,
- * de Bruijn form. The language of the TypeScript template (docs/guide.md).
+ * de Bruijn form. Your language takes its place.
  *
  *   id = \x. x;
  *   two = \f. \x. f (f x);

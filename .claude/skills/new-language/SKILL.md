@@ -36,20 +36,20 @@ first. Working in another project? Copy this skill into its `.claude/skills/`.
 
 ## 2. Start from the template
 
-1. Copy a template (the λ-calculus) into the project as `playground/`:
+1. Copy a template (the λ-calculus) into the project as `playground/`: the directory, or in an empty one
+   `nix flake init -t github:paidia-dev/paidia#typescript` (`#rust`, `#native`). Each is a project of its own, and
+   its `README.md` has the commands that build and check it. Run them before you change anything.
    - `templates/typescript/` for a server in TypeScript. Replace `src/lambda.ts` with calls
      into your compiler; keep `src/server.ts`'s shape:
-     `serve({ diagnose, hover, completion, produce })`. Outside this repository,
-     import `@paidia/worker` and `@paidia/protocol` from their npm packages in place of
-     the template's paths (`docs/guide.md` §2).
+     `serve({ diagnose, hover, completion, produce })`.
    - The templates are 0BSD: set the copy's `license` to its own. `@paidia/worker` and
      `@paidia/protocol` are MIT OR Apache-2.0.
    - `templates/rust/` for a server in Rust, and the pattern for any language that compiles
      to WebAssembly. Replace `src/lambda.rs`; keep `src/server.rs` (JSON-RPC by hand) and
-     `glue.js`. Copy `modules/templates/lambda-template-rust.nix` for the build.
+     `glue.js`; `build.ts` and `flake.nix` are the build.
    - `templates/native/` for a toolchain that cannot run in a browser: its compiler or
-     interpreter runs on a remote the site operates (`worker exec`; `docs/guide.md` §7). Copy
-     `modules/templates/native-template.nix` and change the steps and the closure.
+     interpreter runs on a remote the site operates (`worker exec`; `docs/guide.md` §7). Change
+     the tool, the steps and the closure in its `flake.nix`.
    - `languages/logic/` in `paidia-dev/languages` is a larger example of the first: a
      server in TypeScript on an existing library built to WebAssembly (deduxit), with sessions
      behind `ref` and `actions`, and one build for five packages that differ by `config.json`.
@@ -77,7 +77,7 @@ first. Working in another project? Copy this skill into its `.claude/skills/`.
 
 ## 4. Build and check
 
-1. Build the package with `paidia package <build-dir> <out-dir>`, or in a flake with `lib.mkLanguage` and
+1. Build the package with the template's commands. In a build of your own: `paidia package <build-dir> <out-dir>`, or in a flake with `lib.mkLanguage` and
    `lib.checkLanguage` (`docs/guide.md` §5).
 2. Run the check until it passes: `paidia check <out-dir>`, or `nix build .#checks.<system>.<name>`. It names
    each failure. `paidia` is the command of the

@@ -1,4 +1,5 @@
 {
+  "$schema": "https://paidia-dev.github.io/schemas/source.v1.json",
   "id": "lambda-template",
   "name": "λ-calculus",
   "version": "1.0.0",
