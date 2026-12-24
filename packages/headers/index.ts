@@ -842,34 +842,66 @@ export function toNginx(list: Rule[]): string {
 }
 
 /**
+ * The paths of the directory whose rules have these patterns: the folder they share, or where that is the
+ * site's root, the patterns themselves, since the site's own files lie there too. Decoded: Caddy
+ * matches a path with a `%` against the address as it is spelled, and any other spelling of the folder
+ * would reach the site's handlers.
+ */
+function caddyFiles(patterns: readonly string[]): string[] {
+  const [first, ...others] = patterns.map((pattern) => pattern.split("/").slice(0, -1));
+  if (first === undefined) return [];
+  const end = first.findIndex((name, i) => others.some((folders) => folders[i] !== name));
+  const shared = `${first.slice(0, end < 0 ? undefined : end).join("/")}/`;
+  return (shared === "/" ? patterns : [`${shared}*`]).map((pattern) => {
+    if (!pattern.includes("%")) return pattern;
+    const path = decodedPath("Caddy", pattern);
+    if (/["\\{}%*]/.test(path.replace(/\*$/, "")))
+      throw new Error(
+        `Caddy cannot match ${pattern}: a quote, a backslash or one of { } % * has a meaning in its paths`,
+      );
+    return quoted(path);
+  });
+}
+
+/**
  * Caddy: a named matcher and a `header` block per rule. Each header is set
  * deferred (`>Name`), after every other handler, so these win over a site's
  * own `header /*` whichever comes first and send one value. A `-Name` in the
  * same block would delete the value just set: Caddy runs deletions after sets.
- * A precompressed rule adds a `file_server` with `precompressed br gzip` on the
- * same matcher. Caddy orders a directive with a matcher before the site's
- * own `file_server` without one, so it serves these paths.
+ *
+ * The last rule serves the directory's files (docs/plan.md D218). Caddy runs a `handle` before `abort`,
+ * `error`, `respond`, `route`, `reverse_proxy`, `php_fastcgi` and `file_server`, wherever the site writes
+ * them, and nothing after it: a site's `php_fastcgi` or `reverse_proxy` by a file's ending would run a
+ * package's file of that name on the server, where a page only reads it. It runs before what keeps a
+ * site's readers out too, but for a login in the site block. Such a site, and one whose directory lies
+ * elsewhere, writes a `handle` with this rule's path before the import (docs/hosts.md): of several Caddy asks
+ * the one with the longer path first, and of two with one path the one written first. The files are those
+ * of the site's `root`. With a precompressed rule it sends the `.br` or `.gz` beside a file.
  */
 export function toCaddy(list: Rule[]): string {
-  return list
-    .map((rule, i) => {
-      const lines = Object.entries(rule.set).map(
-        ([name, value]) => `\t>${name} ${caddyValue(rule, name, value)}`,
-      );
-      // Caddy replaces what a rule sets, so only a name it does not set is detached. It runs a
-      // deletion as the response is written, after the site's own `header`, unless that is deferred
-      // in a `route` around this snippet.
-      const detached = rule.detach
-        .filter((name) => !(name in rule.set))
-        .map((name) => `\nheader @paidia${i} -${name}`)
-        .join("");
-      const serve = rule.precompressed
-        ? `\nfile_server @paidia${i} {\n\tprecompressed br gzip\n}`
-        : "";
-      return `@paidia${i} path ${rule.pattern}\nheader @paidia${i} {\n${lines.join("\n")}\n}${detached}${serve}`;
-    })
-    .join("\n\n")
-    .concat("\n");
+  const files = list.some((rule) => rule.precompressed)
+    ? "\tfile_server {\n\t\tprecompressed br gzip\n\t}"
+    : "\tfile_server";
+  const paths = caddyFiles(list.map((rule) => rule.pattern));
+  const [path = ""] = paths;
+  const serve =
+    paths.length > 1
+      ? `@paidia path ${paths.join(" ")}\nhandle @paidia {\n${files}\n}`
+      : `handle ${path} {\n${files}\n}`;
+  const rules = list.map((rule, i) => {
+    const lines = Object.entries(rule.set).map(
+      ([name, value]) => `\t>${name} ${caddyValue(rule, name, value)}`,
+    );
+    // Caddy replaces what a rule sets, so only a name it does not set is detached. It runs a
+    // deletion as the response is written, after the site's own `header`, unless that is deferred
+    // and this snippet stands in a `route` or a `handle`.
+    const detached = rule.detach
+      .filter((name) => !(name in rule.set))
+      .map((name) => `\nheader @paidia${i} -${name}`)
+      .join("");
+    return `@paidia${i} path ${rule.pattern}\nheader @paidia${i} {\n${lines.join("\n")}\n}${detached}`;
+  });
+  return `${[...rules, ...(paths.length > 0 ? [serve] : [])].join("\n\n")}\n`;
 }
 
 /**

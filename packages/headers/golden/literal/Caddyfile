@@ -6,3 +6,7 @@ header @paidia0 {
 	>X-Semi "a; b, c # d"
 	>X-Percent "100% %t"
 }
+
+handle "/café/lit/*" {
+	file_server
+}

@@ -169,13 +169,65 @@ behind `reverse_proxy` set it. In a directory built with `--precompress` the rul
 `.gz` beside each file. `paidia headers --host caddy` refuses a header value with `{` or `}` (a
 placeholder, which no escape keeps out of a value) or with a backslash before a quote or at its end.
 
-**A site that runs PHP** passes every path that ends in `.php` to it, and the examples of the PHP
-language package are such files: your server would run them. Leave the directory out:
+**The last rule sends the directory's files and runs none.** A language package may hold a file whose name your
+server runs: the examples of PHP end in `.php`. The rule is a `handle` for `/paidia/*`. Caddy asks it before a
+`handle` with a shorter path or without a matcher, and before `handle_path`, `route`, `abort`, `error`, `respond`,
+`reverse_proxy`, `php_fastcgi` and `file_server`, wherever the site block has them. It takes the files from the
+folder that the site's `root` names, and a file that is not there is a 404.
+
+**So it also answers before most of what keeps readers out.** `basic_auth` and `forward_auth` in the site block
+itself come before it and hold. The lines named above do not, nor does a login inside one of them, such as a
+`handle` or a `route`: everybody gets `/paidia/` until the site block has a `handle` of its own for the folder,
+before the `import`:
 
 ```caddyfile
-@site not path /paidia/*
-php_fastcgi @site unix//run/php/php-fpm.sock
+@denied not remote_ip 10.0.0.0/8
+handle /paidia/* {
+	abort @denied
+	file_server
+}
+import /srv/site/paidia/headers/Caddyfile
 ```
+
+- **Its path is the rule's**, copied as the last lines of the rendered file have it: a base with a `%` stands
+  there decoded and in quotes. Of two with one path Caddy asks the one written first, so yours answers in the
+  rule's place, and the rules' headers stay. After the `import`, with a shorter path (`/paidia*`, `/*`) or
+  without a matcher, yours is not asked. Where the directory is the site's root, the rule's matcher names several
+  paths: give yours the same.
+- **It holds what keeps readers out, then `file_server`:** the site's `abort`, `respond` or `error` with its
+  matcher, or its login. It must run no file.
+- **In a directory built with `--precompress`**, `file_server` gets a block with the line `precompressed br gzip`.
+- **Then ask as a reader who is kept out:** `curl -I https://example.org/paidia/index.json` must not answer 200.
+
+**A directory that is not the folder `paidia/` under the site's `root`** needs such a `handle` too, or its files
+are a 404:
+
+```caddyfile
+handle /paidia/* {
+	route {
+		# First what keeps readers out, if anything does.
+		uri strip_prefix /paidia
+		root * /srv/playgrounds
+		file_server
+	}
+}
+import /srv/playgrounds/headers/Caddyfile
+```
+
+For a directory on another server, `reverse_proxy` with that server's address stands in place of `root` and
+`file_server`, and of `uri` too if that server has it under `/paidia/`. The `route` keeps the lines in the
+order written. Without it Caddy takes `/paidia` off the address first, and a matcher, a login or a login server
+that goes by `/paidia/` lets everybody in.
+
+Other lines of a site that do not fit the rule:
+
+| The site's configuration has | Change |
+|---|---|
+| the `import` inside a `route` or a `handle` | the `import` in the site block itself. In a `route`, a `php_fastcgi` written before it runs a package's file; in either, a `header` of the site that also removes a header takes the place of the frames' policy |
+| `templates`, which runs what stands in `{{ }}` in any text or HTML file, the directory's too | `@site not path /paidia/*`, then `templates @site` |
+| a `handle` of its own for such names (`*.php`) | add `not path /paidia/*` to its matcher |
+| `root` only in the block of its `file_server` | `root * /srv/site` in the site block |
+| `respond`, `error` or `hide` that keep a file of this directory from readers | `handle /paidia/<file> { error 404 }`, on lines of its own |
 
 ## Apache
 
@@ -428,8 +480,8 @@ The rendered rules also take the site's `Cross-Origin-Embedder-Policy` and
 which with either would load no frame. In `_headers` they also set both to the value that isolates nothing, for
 Netlify. `verify` fails a frame or that page that one of them isolates.
 The rules cannot take away what is added after them: by an edge function or a proxy in front, nginx's
-`add_header_inherit merge`, or a deferred `header` in a Caddy `route` around the snippet (`verify
---online` finds it). Leave the directory's `frame/` and `embed/` out of each, or `frame/threads/` may
+`add_header_inherit merge`, or a deferred `header` of a Caddy site whose `import` stands in a `route` or a
+`handle` (`verify --online` finds it). Leave the directory's `frame/` and `embed/` out of each, or `frame/threads/` may
 get a header twice and not load.
 
 ## A remote behind the proxy

@@ -44,7 +44,10 @@
 #               served beside a site's own headers: at a path of each rule the rule's
 #               headers, once, and none of the site's that the rule takes away (D190); and by
 #               each on a site that runs PHP, a package's `.php' file as the file it is, by Apache at
-#               a second address of the folder too
+#               a second address of the folder too, by Caddy however its address is spelled; and by
+#               Caddy with the guide's lines, no file to a reader that the site keeps out, on a site
+#               whose parts are `handle's and whose matcher has a path, and the files of a directory
+#               that lies elsewhere (D218)
 #   workflows   actionlint (with shellcheck) and zizmor (offline, the pedantic persona) over
 #               .github/workflows/: no finding, or one suppressed in place with its reason (D102)
 #
@@ -334,9 +337,10 @@ in
               cp $golden/nginx.conf $golden/Caddyfile site/paidia/headers/
               fence nginx 1 2 site-block.conf
               fence nginx 2 2 proxy.conf
-              fence caddyfile 1 3 site-block.caddy
-              fence caddyfile 2 3 php.caddy
-              fence caddyfile 3 3 proxy.caddy
+              fence caddyfile 1 4 site-block.caddy
+              fence caddyfile 2 4 closed.caddy
+              fence caddyfile 3 4 elsewhere.caddy
+              fence caddyfile 4 4 proxy.caddy
               fence apache 1 1 site-block.httpd
               # The steps of "Deploying", for a first and a second version: at the reload the new rules
               # and hashed files are live, and no index that needs them before.
@@ -366,7 +370,7 @@ in
               { cat site.nginx site-block.conf; echo '}'; } > nginx.conf
               nginx -t -p "$PWD/nginx" -c "$PWD/nginx.conf"
               caddy validate --config site-block.caddy --adapter caddyfile
-              for part in proxy.caddy php.caddy $golden/Caddyfile $golden/Caddyfile-precompressed; do
+              for part in proxy.caddy $golden/Caddyfile $golden/Caddyfile-precompressed; do
                 { echo ':8080 {'; cat "$part"; echo '}'; } > Caddyfile
                 caddy validate --config Caddyfile --adapter caddyfile
               done
@@ -377,7 +381,7 @@ in
               printf 'add_header %s always;\n' "Content-Security-Policy \"default-src 'self'\"" \
                 'Cross-Origin-Resource-Policy same-site' 'Cross-Origin-Embedder-Policy require-corp' \
                 'Document-Isolation-Policy isolate-and-require-corp' 'Cache-Control no-store' > site.conf
-              # As a site sets up PHP, with no PHP behind it (Caddy: php.caddy; Apache: below).
+              # As a site sets up PHP, with no PHP behind it (Caddy and Apache: below).
               echo 'location ~ \.php$ { return 503; }' >> site.conf
               printf 'header {\n\t%s\n\t%s\n\t%s\n\t%s\n\t%s\n}\n' "Content-Security-Policy \"default-src 'self'\"" \
                 'Cross-Origin-Resource-Policy same-site' 'Cross-Origin-Embedder-Policy require-corp' \
@@ -386,8 +390,26 @@ in
                 "$PWD" "$PWD" "$PWD" "$PWD" "$PWD" "$PWD" "$PWD" "$lit" "$PWD" "$PWD" "$golden" > literal.conf
               nginx -T -p "$PWD/nginx" -c "$PWD/literal.conf" > /dev/null
               nginx -p "$PWD/nginx" -c "$PWD/literal.conf" & nginx=$!
-              printf '{\n\tadmin off\n\tauto_https off\n}\nhttp://127.0.0.1:8082 {\n\troot * %s/www\n\timport %s/Caddyfile\n\tfile_server\n}\nhttp://127.0.0.1:8084 {\n\troot * %s/www\n\timport %s/site.caddy\n\timport %s/Caddyfile\n\timport %s/php.caddy\n\tfile_server\n}\n' \
-                "$PWD" "$lit" "$PWD" "$PWD" "$golden" "$PWD" > Literal.caddy
+              printf '{\n\tadmin off\n\tauto_https off\n}\nhttp://127.0.0.1:8082 {\n\troot * %s/www\n\timport %s/Caddyfile\n\tfile_server\n}\nhttp://127.0.0.1:8084 {\n\troot * %s/www\n\timport %s/site.caddy\n\tphp_fastcgi 127.0.0.1:9\n\timport %s/Caddyfile\n\tfile_server\n}\n' \
+                "$PWD" "$lit" "$PWD" "$PWD" "$golden" > Literal.caddy
+              # The guide's lines for a site that keeps readers out (8087 this reader, 8088 not), and for a
+              # directory that is not under the site's root (8089), also of a site that keeps this reader out
+              # by the folder's path (8090). The first two sites have what Caddy asks after the rule: a
+              # matcher with a shorter path, and a `handle' for each part, the last for all paths.
+              sed 's,^@denied \(.*\)$,@denied {\n\tpath /*\n\t\1\n},' closed.caddy > closed-path.caddy
+              ! cmp -s closed.caddy closed-path.caddy
+              sed 's,10\.0\.0\.0/8,127.0.0.0/8,' closed-path.caddy > open.caddy
+              ! cmp -s closed-path.caddy open.caddy
+              mkdir www/public && echo x > www/public/x
+              sed "s,/srv/playgrounds/headers/Caddyfile,$golden/Caddyfile,; s,/srv/playgrounds,$PWD/www/paidia," \
+                elsewhere.caddy > elsewhere-here.caddy
+              grep -q "$PWD/www/paidia" elsewhere-here.caddy
+              sed 's,# First what keeps readers out.*,abort /paidia/*,' elsewhere-here.caddy > elsewhere-closed.caddy
+              ! cmp -s elsewhere-here.caddy elsewhere-closed.caddy
+              printf 'http://127.0.0.1:%s {\n\troot * %s\n\thandle /public/* {\n\t\tfile_server\n\t}\n\thandle {\n\t\trespond 403\n\t}\n\timport %s\n}\n' \
+                8087 "$PWD/www" "$PWD/closed-path.caddy" 8088 "$PWD/www" "$PWD/open.caddy" >> Literal.caddy
+              printf 'http://127.0.0.1:%s {\n\troot * %s\n\timport %s\n\tfile_server\n}\n' \
+                8089 "$PWD/t" "$PWD/elsewhere-here.caddy" 8090 "$PWD/t" "$PWD/elsewhere-closed.caddy" >> Literal.caddy
               caddy adapt --config Literal.caddy --adapter caddyfile > /dev/null
               caddy run --config Literal.caddy --adapter caddyfile 2> caddy.log & caddy=$!
               # Apache reads the files as each directory's .htaccess, under the block of docs/hosts.md
@@ -436,8 +458,8 @@ in
               done < patterns
               [ -s patterns ]
               # A site that runs PHP hands its own file to PHP, and sends a package's file of such a
-              # name as it is: nginx by the rules, Apache by its .htaccess, also at the folder's second
-              # address, Caddy by the lines of docs/hosts.md.
+              # name as it is: nginx and Caddy by the rules, Apache by its .htaccess, also at the folder's
+              # second address.
               echo '<?php echo "ran";' > www/site.php
               for at in 8083 8084 8086 8086/~me; do
                 curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:$at/site.php" | grep -qx '50[23]'
@@ -446,6 +468,25 @@ in
                   curl -sS "http://127.0.0.1:$at$path" | cmp - www/site.php ||
                     { echo "$at does not send $path as the file it is" >&2; fail=1; }
                 done
+              done
+              # However the address is spelled, Caddy's rule matches it.
+              for path in /paidia%2fblobs/0123.php /%70aidia/blobs/0123%2ephp //paidia/blobs/0123.php \
+                /x/%2e%2e/paidia/blobs/0123.php /index.php/../paidia/blobs/0123.php; do
+                curl -sS --path-as-is "http://127.0.0.1:8084$path" | cmp - www/site.php ||
+                  { echo "Caddy does not send $path as the file it is" >&2; fail=1; }
+              done
+              for port in 8087 8090; do
+                code=0
+                curl -s -o /dev/null http://127.0.0.1:$port/paidia/blobs/0123.php || code=$?
+                [ "$code" = 52 ] ||
+                  { echo "port $port: Caddy sends the directory to a reader that the site keeps out" >&2; fail=1; }
+              done
+              curl -sS http://127.0.0.1:8087/public/x | cmp - www/public/x ||
+                { echo "Caddy with the guide's lines closes a part that the site leaves open" >&2; fail=1; }
+              for port in 8088 8089; do
+                curl -sS -D sent http://127.0.0.1:$port/paidia/blobs/0123.php | cmp - www/site.php &&
+                  grep -qi '^X-Content-Type-Options: nosniff' sent ||
+                  { echo "port $port does not send the directory's file with its rule's headers" >&2; fail=1; }
               done
               kill $nginx $caddy $httpd
               for port in 8081 8082 8085; do

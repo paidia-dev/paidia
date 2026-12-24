@@ -218,6 +218,13 @@ describe("headers", () => {
     golden("Caddyfile-precompressed", toCaddy(nested));
   });
 
+  it("leave the site's own files to it where the directory is the site's root", () => {
+    const rules = rulesFor(data, { base: "/" });
+    expect(toCaddy(rules)).toContain(
+      `\n@paidia path ${rules.map((r) => r.pattern).join(" ")}\nhandle @paidia {\n\tfile_server\n}\n`,
+    );
+  });
+
   it("write X-Frame-Options detaches where a host can", () => {
     const rendered = rulesFor(data, { base: "/p/", xFrameOptions: "detach" });
     expect(toHeadersFile(rendered)).toContain("  ! X-Frame-Options");

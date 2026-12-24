@@ -8,9 +8,6 @@ header @paidia0 {
 }
 header @paidia0 -Cross-Origin-Embedder-Policy
 header @paidia0 -Document-Isolation-Policy
-file_server @paidia0 {
-	precompressed br gzip
-}
 
 @paidia1 path /chat/paidia/frame/eval/*
 header @paidia1 {
@@ -22,18 +19,12 @@ header @paidia1 {
 }
 header @paidia1 -Cross-Origin-Embedder-Policy
 header @paidia1 -Document-Isolation-Policy
-file_server @paidia1 {
-	precompressed br gzip
-}
 
 @paidia2 path /chat/paidia/blobs/*
 header @paidia2 {
 	>X-Content-Type-Options "nosniff"
 	>Cross-Origin-Resource-Policy "same-origin"
 	>Cache-Control "public, max-age=31536000, immutable"
-}
-file_server @paidia2 {
-	precompressed br gzip
 }
 
 @paidia3 path /chat/paidia/packages/*
@@ -42,18 +33,12 @@ header @paidia3 {
 	>Cross-Origin-Resource-Policy "same-origin"
 	>Cache-Control "public, max-age=31536000, immutable"
 }
-file_server @paidia3 {
-	precompressed br gzip
-}
 
 @paidia4 path /chat/paidia/index.json
 header @paidia4 {
 	>X-Content-Type-Options "nosniff"
 	>Cross-Origin-Resource-Policy "same-origin"
 	>Cache-Control "public, max-age=0, must-revalidate"
-}
-file_server @paidia4 {
-	precompressed br gzip
 }
 
 @paidia5 path /chat/paidia/element/*
@@ -62,9 +47,6 @@ header @paidia5 {
 	>Cross-Origin-Resource-Policy "same-origin"
 	>Cache-Control "public, max-age=0, must-revalidate"
 }
-file_server @paidia5 {
-	precompressed br gzip
-}
 
 @paidia6 path /chat/paidia/chunks/*
 header @paidia6 {
@@ -72,6 +54,9 @@ header @paidia6 {
 	>Cross-Origin-Resource-Policy "same-origin"
 	>Cache-Control "public, max-age=31536000, immutable"
 }
-file_server @paidia6 {
-	precompressed br gzip
+
+handle /chat/paidia/* {
+	file_server {
+		precompressed br gzip
+	}
 }
