@@ -603,7 +603,37 @@ test("a page that produces HTML: its markup stays, a move keeps the editor, its 
     await expect.poll(value).toBe('echo "g"');
   });
 
-  await test.step("the page's text is live: a new text replaces, the same text keeps, an echo is ignored", async () => {
+  await test.step("`playground-bind` names the model at a change of the language and when it leaves and comes back", async () => {
+    // Of itself alone: a control in it names its own, and the event bubbles.
+    const told = await g.evaluate(async (e) => {
+      type Bind = CustomEvent<{ playground: { language?: string } | undefined }>;
+      const el = e as El & { playground: unknown };
+      const log: (boolean | undefined)[] = [];
+      const heard = (event: Event) => {
+        const { playground } = (event as Bind).detail;
+        if (event.target === e) log.push(playground && playground === el.playground);
+      };
+      e.addEventListener("playground-bind", heard);
+      const settled = () => new Promise((resolve) => setTimeout(resolve, 100));
+      const first = el.playground;
+      e.setAttribute("scope", "own");
+      await settled();
+      log.push(el.playground === first);
+      const parent = e.parentNode as Node;
+      e.remove();
+      await settled();
+      parent.appendChild(e);
+      await settled();
+      e.removeAttribute("scope");
+      await settled();
+      e.removeEventListener("playground-bind", heard);
+      return log;
+    });
+    expect(told).toEqual([true, false, undefined, true, true]);
+    await expect(content).toContainText('echo "g"');
+  });
+
+  await test.step("the page's text is live: a new text replaces, the same text keeps, and every write of `value` counts", async () => {
     await g.evaluate((e) => {
       const code = e.querySelector("code") as Element;
       code.textContent = 'echo "new"';
@@ -617,17 +647,19 @@ test("a page that produces HTML: its markup stays, a move keeps the editor, its 
     });
     await page.waitForTimeout(200);
     expect(await value()).toBe('echo "new"1');
-    // The element reported 'echo "new"1'; a framework writes it back late, after more typing.
-    await g.evaluate((e) => {
-      const el = e as El;
-      (window as unknown as { echoed: string }).echoed = el.value;
-    });
+    // A page's own undo: it writes a text that the element told of while the reader typed.
     await page.keyboard.type("2");
-    await g.evaluate((e) => {
-      (e as El).value = (window as unknown as { echoed: string }).echoed;
-    });
-    await page.waitForTimeout(200);
     expect(await value()).toBe('echo "new"12');
+    expect(
+      await g.evaluate((e) => {
+        const el = e as El;
+        el.value = 'echo "new"1';
+        return el.value;
+      }),
+    ).toBe('echo "new"1');
+    await expect(content).toContainText('echo "new"1');
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type("2");
   });
 
   await test.step("input and change carry the current value; the form submits it; reset restores the page's text", async () => {

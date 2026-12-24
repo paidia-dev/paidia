@@ -11,6 +11,7 @@ import type * as Define from "./define.ts";
 import type * as Entry from "./index.ts";
 import type {
   PaidiaControlElement,
+  PaidiaControlEventMap,
   PaidiaOutputElement,
   PaidiaOutputEventMap,
   PaidiaPlaygroundElement,
@@ -94,13 +95,12 @@ describe("the elements' documented API", () => {
     expectTypeOf<{ [K in keyof Model]: Same<Mine[K], Details<Model>[K]> }>().toEqualTypeOf<
       AllTrue<Model>
     >();
-    // A view hears its model, or `null`, never an element.
-    expectTypeOf<
-      Same<
-        PaidiaOutputEventMap["playground-bind"]["detail"],
-        { playground: PlaygroundModel | null }
-      >
-    >().toEqualTypeOf<true>();
+    // A model, never an element, and one word for none in all three.
+    type Bound<M extends { "playground-bind": CustomEvent }> = M["playground-bind"]["detail"];
+    type Bind = { playground: PlaygroundModel | undefined };
+    expectTypeOf<Bound<PaidiaPlaygroundEventMap>>().toEqualTypeOf<Bind>();
+    expectTypeOf<Bound<PaidiaOutputEventMap>>().toEqualTypeOf<Bind>();
+    expectTypeOf<Bound<PaidiaControlEventMap>>().toEqualTypeOf<Bind>();
   });
 
   test("each property of an attribute is documented as its row's type reads", () => {

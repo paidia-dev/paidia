@@ -178,9 +178,6 @@ export function commandControl(command: unknown): string | undefined {
   return isBuiltIn(name) || controlNamed(name)?.command === true ? name : undefined;
 }
 
-/** How many texts the element reported a site may still send back: an echo of one is ignored (D118). */
-const ECHO_WINDOW = 32;
-
 class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   readonly #host: HTMLElement;
   readonly #states: Set<string> | undefined;
@@ -190,6 +187,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   /** The view fills the window (D173). */
   #expanded = false;
   #model: PlaygroundModel | undefined;
+  /** The model `playground-bind` last named. */
+  #told: PlaygroundModel | undefined;
   /** The `remake` rows' attributes the model was made with. */
   #made = "";
   #view: PlaygroundView | undefined;
@@ -226,8 +225,6 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   /** The page's text as the light DOM last said it: a change of it is the site's new text. */
   #pageText = "";
   #watcher: MutationObserver | undefined;
-  /** The texts reported since the site last wrote: an echo of one is ignored. */
-  #reported: string[] = [];
   /** What the form was last given (`#setForm`). */
   #form: { value: string; state: string | null } | undefined;
   /** The reader changed the code since the element last fired `change`. */
@@ -571,7 +568,6 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     if (options.autorun) this.#autoran = true;
     this.#made = this.#identity();
     this.#pageText = this.#pageCode();
-    this.#reported = [];
     // Every event the model makes, the framework's and a site feature's, reaches the page
     // from the element (D137). The change of the code is the form control's first (D118).
     const offEvents = model.onEvent((event) => {
@@ -599,8 +595,6 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
    * it, as `{ changes, code, by }`, and `input` follows the reader's edit.
    */
   #changed({ changes, code, by }: PlaygroundEvents["playground-change"]): void {
-    this.#reported.push(code);
-    if (this.#reported.length > ECHO_WINDOW) this.#reported.shift();
     this.#setForm(code);
     // The page gets its own copy: the model's detail is frozen (D137).
     fire(this.#host, "playground-change", {
@@ -695,15 +689,11 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   }
 
   /**
-   * The site wrote the code (`value`, or its light DOM changed). A text the element reported since
-   * the site's last write is an echo, also a late one, and is ignored; any other text replaces the
-   * code as the site's own and starts the window again. The window holds the last
-   * `ECHO_WINDOW` reports: a site that echoes a text older than that replaces what the reader has
-   * typed since, and an echo that arrives while the reader typed the same text again is kept.
+   * The site wrote the code (`value`, or its light DOM changed): it replaces what is there, as a
+   * write of a field's `value` does. A text that a framework gives back late is the wrapper's to
+   * tell apart (D219).
    */
   #siteWrote(text: string): void {
-    if (this.#reported.includes(text)) return;
-    this.#reported = [];
     const model = this.#model;
     if (model) {
       if (model.code !== text) model.code = text;
@@ -791,9 +781,17 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       this.#drop();
       this.#make();
       if (!this.#host.isConnected) return;
+      this.#tell(this.#model);
       if (mounted) this.#mount();
       else this.#show();
     });
+  }
+
+  /** `playground-bind`, when the model the page can use is another than the one last named. */
+  #tell(model: PlaygroundModel | undefined): void {
+    if (model === this.#told) return;
+    this.#told = model;
+    fire(this.#host, "playground-bind", { playground: model });
   }
 
   #drop(): void {
@@ -941,6 +939,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       return;
     }
     if (!this.#model) this.#make();
+    this.#tell(this.#model);
     this.#show();
   }
 
@@ -966,6 +965,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     announce(this.#host, undefined);
     this.#host.shadowRoot?.replaceChildren();
     this.#sync(model);
+    this.#tell(undefined);
     this.#timer = setTimeout(() => {
       if (!this.#host.isConnected) this.#drop();
     }, GRACE_MS);
@@ -977,7 +977,6 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   }
 
   formReset(): void {
-    this.#reported = [];
     this.#dirty = false;
     const text = this.#pageCode();
     this.#code = text;

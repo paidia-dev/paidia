@@ -919,8 +919,9 @@ property and listen to an event can use them. Load the script (above) in the pag
 | Elm | 0.19, 2026-12-06 | `Html.node "paidia-playground" [ Html.Attributes.attribute "language" "python" ] []`; the event: `Html.Events.on "playground-change" decoder` |
 
 Blazor, Leptos and Yew re-render from their own tree: write the code as the element's text once
-and bind later changes through the `value` property, which the element's echo rule makes safe
-(a write of the text the element just reported is ignored).
+and bind later changes through the `value` property. A write of the text that is there changes nothing. A
+front end that writes back what the event told it, and later than the event (Blazor on a server), writes
+only a text that the event did not tell: an earlier one takes away what the reader typed since.
 
 Dioxus, Yew and Elm are listed with the syntax of their current docs; their event hooks have no
 typed support for these events, so a listener on the element is the portable way.

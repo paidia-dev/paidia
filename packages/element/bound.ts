@@ -47,7 +47,7 @@ export abstract class BoundView {
   protected announce(model: PlaygroundModel | undefined): void {
     if (model === this.#announced) return;
     this.#announced = model;
-    fire(this.host, "playground-bind", { playground: model ?? null });
+    fire(this.host, "playground-bind", { playground: model });
   }
 
   /** The `playground` property or an attribute changed what the view shows: bound again on the page. */
