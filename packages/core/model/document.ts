@@ -298,6 +298,7 @@ function replaceCode(
     }
   } finally {
     me.document.nextBy = undefined;
+    me.document.made = undefined;
   }
 }
 
@@ -617,18 +618,23 @@ export function applyChanges(
     readerWrote(me);
     me.session.conn?.admission.dropCarry();
     me.document.nextBy = "made";
-    if (me.attach.editor) me.attach.editor.applyLocal(changes);
-    else {
-      // What the editor's change would do, but the live outputs, which follow the editor alone:
-      // the event, the document and its time, the code's listeners, the snapshot, and the
-      // language server, which the editor's session would tell.
-      const code = applyTextChanges(me.document.code, changes);
-      localChange(me, changes, code, "reader");
-      codeChanged(me, code, false);
-      touched(me);
-      void syncHeadless(me).catch(() => {});
+    // Whatever the editor throws (an extension's rule refused the edit), the next report is not this call's.
+    try {
+      if (me.attach.editor) me.attach.editor.applyLocal(changes);
+      else {
+        // What the editor's change would do, but the live outputs, which follow the editor alone:
+        // the event, the document and its time, the code's listeners, the snapshot, and the
+        // language server, which the editor's session would tell.
+        const code = applyTextChanges(me.document.code, changes);
+        localChange(me, changes, code, "reader");
+        codeChanged(me, code, false);
+        touched(me);
+        void syncHeadless(me).catch(() => {});
+      }
+    } finally {
+      me.document.nextBy = undefined;
+      me.document.made = undefined;
     }
-    me.document.nextBy = undefined;
     return;
   }
   me.document.hostOwned = true;
@@ -636,8 +642,11 @@ export function applyChanges(
   if (changes.length > 0) othersWrote(me, next);
   // Told with the change, whether an editor reports it or not (`CodeChange.changes`).
   me.document.made = { changes, code: next };
-  setCode(me, "foreign", next, (editor) => editor.applyRemote(changes));
-  me.document.made = undefined;
+  try {
+    setCode(me, "foreign", next, (editor) => editor.applyRemote(changes));
+  } finally {
+    me.document.made = undefined;
+  }
 }
 
 export async function insertText(

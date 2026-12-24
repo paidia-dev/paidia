@@ -480,6 +480,43 @@ describe("a change applied for the reader with no editor", () => {
 });
 
 describe("a change of the code", () => {
+  it("is the reader's as they type on after an edit that the editor refused (D229)", async () => {
+    const { model } = rig();
+    const page = siteEditor();
+    let refuses = false;
+    await model.attach({} as HTMLElement, {
+      editor: (given) => {
+        const made = page.make(given);
+        const refused = (apply: (changes: readonly TextChange[]) => void) => {
+          return (changes: readonly TextChange[]) => {
+            apply(changes);
+            if (refuses) throw new Error("not here");
+          };
+        };
+        return Object.assign(made, {
+          applyLocal: refused(made.applyLocal),
+          applyRemote: refused(made.applyRemote),
+        });
+      },
+    });
+    const told: string[] = [];
+    model.addEventListener("playground-change", ({ detail }) => told.push(detail.by));
+    const insert = { from: 0, to: 0, insert: "x" };
+    page.type("b");
+    for (const provenance of ["reader", "foreign"] as const) {
+      refuses = true;
+      expect(() => model.applyChanges([insert], { provenance })).toThrow("not here");
+      refuses = false;
+      // The site's text becomes theirs with the next key, which the refused call has no part in.
+      model.code = "s";
+      expect(model.provenance).toBe("site");
+      page.type("c");
+      expect(model.provenance).toBe("reader");
+      page.type("d");
+    }
+    expect(told).toEqual(Array.from({ length: 6 }, () => "reader"));
+  });
+
   it("reaches the code's listeners once, by the same one with an editor or without", async () => {
     const heard = async (editor: boolean) => {
       const { model } = rig({ code: "a" });
