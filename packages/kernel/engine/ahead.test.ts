@@ -112,6 +112,32 @@ describe("files fetched ahead of a start (D175)", () => {
     expect(a.take(hex("toy-0"))).toBeUndefined();
   });
 
+  it("says how much is here of a piece that a start takes on its way", async () => {
+    let more = (_: string): void => {};
+    let end = (): void => {};
+    const get = async () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(out) {
+            more = (text) => out.enqueue(new TextEncoder().encode(text));
+            end = () => out.close();
+          },
+        }),
+      );
+    const a = ahead("toy", get);
+    void a.fetch(0, [0]);
+    await new Promise((r) => setTimeout(r));
+    more("toy-");
+    await new Promise((r) => setTimeout(r));
+    const came: number[] = [];
+    const piece = a.take(hex("toy-run"), (bytes) => came.push(bytes));
+    more("run");
+    end();
+    expect(await (await piece)?.text()).toBe("toy-run");
+    expect(came).toEqual([4, 7]);
+    a.stop();
+  });
+
   it("asks the browser for a low priority, one piece after the other", async () => {
     const asked: unknown[] = [];
     let going = 0;

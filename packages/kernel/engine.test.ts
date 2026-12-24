@@ -229,7 +229,6 @@ describe("engine", () => {
     expect(engine.state).toMatchObject({
       kind: "ready",
       variant: 1,
-      fallback: "no gc here",
       fallbackInfo: { kind: "refused", error: { code: "worker-failed" } },
     });
     expect(log).toEqual([
@@ -255,6 +254,50 @@ describe("engine", () => {
     });
     await expect(engine.activate()).rejects.toThrow(/sha256 differs/);
     expect(engine.state.kind).toBe("failed");
+  });
+
+  it("says how much of a large file came while it comes, and uses it once all of it is checked", async () => {
+    vi.useFakeTimers();
+    try {
+      const code = "0123456789".repeat(20);
+      const m = manifest();
+      const file = m.workers[0]?.variants[0]?.files[0];
+      // The host compresses it: a page is told how much of the unpacked file came, and no more.
+      if (file) Object.assign(file, { hash: hex(code), bytes: code.length, compressed: 50 });
+      const { launch } = launcher(() => ({ name: "toy" }));
+      const slow = () =>
+        new ReadableStream<Uint8Array>({
+          async start(out) {
+            for (let at = 0; at < code.length; at += 10) {
+              await new Promise((r) => setTimeout(r, 500));
+              out.enqueue(new TextEncoder().encode(code.slice(at, at + 10)));
+            }
+            out.close();
+          },
+        });
+      const engine = new Engine({
+        manifest: m,
+        base,
+        launch,
+        missing: () => [],
+        fetch: async () => new Response(slow()),
+      });
+      const said: number[] = [];
+      engine.onState((s) => {
+        if (s.kind === "loading") said.push(s.loaded / s.total);
+      });
+      const active = engine.activate();
+      await vi.advanceTimersByTimeAsync(9_000);
+      expect(engine.state.kind).toBe("loading");
+      await vi.advanceTimersByTimeAsync(2_000);
+      await active;
+      expect(new Set(said).size).toBeGreaterThanOrEqual(10);
+      expect(said).toEqual([...said].sort((a, b) => a - b));
+      expect(said.at(0)).toBe(0);
+      expect(said.at(-1)).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   describe("a file in parts", () => {
@@ -1265,7 +1308,6 @@ describe("engine: workers on the remote (D93)", () => {
     await engine.activate();
     expect(engine.state).toMatchObject({
       kind: "ready",
-      fallback: "the remote run.example.org is in maintenance",
       fallbackInfo: { kind: "refused", error: { code: "remote-refused" } },
     });
     expect(engine.remoteWorkers).toEqual([]);
@@ -2200,7 +2242,6 @@ describe("a role placed on a remote (D125)", () => {
     expect(kinds).toEqual(["restarting", "loading", "starting", "ready"]);
     expect(engine.state).toMatchObject({
       kind: "ready",
-      fallback: "full",
       fallbackInfo: { kind: "refused", error: refusal },
     });
     expect(started()).toEqual(["start out out.js out.js", "start lsp lsp.js lsp.js"]);

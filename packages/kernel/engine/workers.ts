@@ -285,7 +285,6 @@ async function tryEach(
         if (only.length > 0) refused = { workers: only, error };
         if (here.some((i) => placement[i])) {
           for (const i of here) me.placement.away[i] = false;
-          me.files.fallback = reason;
           me.files.fallbackInfo = { kind: "refused", error };
         }
         continue;
@@ -313,7 +312,6 @@ async function tryEach(
         error instanceof PlaygroundError
           ? error
           : new PlaygroundError("worker-failed", reason, {}, { cause: error });
-      me.files.fallback = reason;
       me.files.fallbackInfo = { kind: "refused", error: unavailable };
       me.files.skipped.push(
         { index: me.files.variant, kind: "refused", error: unavailable },

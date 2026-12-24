@@ -108,7 +108,6 @@ export type EngineState =
   | {
       kind: "ready";
       variant: number;
-      fallback?: string;
       fallbackInfo?: Fallback;
       skipped?: readonly SkippedVariant[];
     }

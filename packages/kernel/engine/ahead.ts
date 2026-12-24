@@ -15,7 +15,7 @@
  */
 
 import { type FileEntry, variantsAt } from "../../protocol/index.ts";
-import { fetchPiece, type PackageFiles, type Piece, piecesOf } from "./pieces.ts";
+import { type Came, fetchPiece, type PackageFiles, type Piece, piecesOf } from "./pieces.ts";
 import { startsOver } from "./starts.ts";
 
 /** What came of making a package ready. */
@@ -68,11 +68,18 @@ export async function mayGoOn(): Promise<void> {
   } while (isHidden());
 }
 
+/** A piece that is kept or on its way: how much of it came, and who hears that. */
+interface Kept {
+  readonly bytes: number;
+  readonly blob: Promise<Blob | undefined>;
+  readonly way: { came: number; heard?: Came };
+}
+
 const lowly = (url: URL): Promise<Response> => fetch(url, { priority: "low" });
 
 export class Ahead {
   readonly #from: PackageFiles;
-  readonly #kept = new Map<string, { bytes: number; blob: Promise<Blob | undefined> }>();
+  readonly #kept = new Map<string, Kept>();
   /** The pieces that came: a start that took one has it still. */
   readonly #came = new Set<string>();
   /** Nothing more is fetched here (`stop`). */
@@ -99,10 +106,15 @@ export class Ahead {
     return [...this.#pieces(index, wanted).keys()].every((hash) => this.#came.has(hash));
   }
 
-  /** The piece with this hash, if it is kept or on its way: it is the caller's from here on. */
-  take(hash: string): Promise<Blob | undefined> | undefined {
+  /**
+   * The piece with this hash, if it is kept or on its way: it is the caller's from here on. `heard` is told
+   * how much of it is here, now and as more comes.
+   */
+  take(hash: string, heard: Came = () => {}): Promise<Blob | undefined> | undefined {
     const kept = this.#kept.get(hash);
     if (!kept) return undefined;
+    kept.way.heard = heard;
+    heard(kept.way.came);
     this.#forget(hash, kept.bytes);
     void kept.blob.then((blob) => blob && this.#came.add(hash));
     return kept.blob;
@@ -170,11 +182,16 @@ export class Ahead {
         await mayGoOn();
         if (this.#over) return NOT;
         const get = this.#from.fetch ?? lowly;
-        const blob = fetchPiece(this.#from, get, file, piece, (r) => r.blob()).catch(
+        const way: Kept["way"] = { came: 0 };
+        const came = (bytes: number): void => {
+          way.came = bytes;
+          way.heard?.(bytes);
+        };
+        const blob = fetchPiece(this.#from, get, file, piece, (r) => r.blob(), came).catch(
           () => undefined,
         );
         coming -= piece.bytes;
-        this.#kept.set(hash, { bytes: piece.bytes, blob });
+        this.#kept.set(hash, { bytes: piece.bytes, blob, way });
         if ((await blob) !== undefined) {
           if (this.#kept.has(hash)) this.#came.add(hash);
           continue;

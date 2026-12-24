@@ -6,6 +6,9 @@
  * - **Once each.** A piece two files share, and a file two workers list, are fetched once, by hash.
  * - **Ahead of a start** (D175). What the page fetched before the first start is taken from there
  *   (`./ahead.ts`), the piece on its way included; the start fetches the rest.
+ * - **The progress moves while bytes come** (D226), not when a whole file is there: a package may be one
+ *   large file. It is counted in the bytes that travel (`compressed`), by the share of each piece that
+ *   is unpacked, for a page is told nothing else of a compressed answer.
  * - **A lazy file, when its worker asks** (D189). No start fetches it; `./lazy.ts` brings it by the same
  *   way, so it is fetched once for the engine's workers and every restart.
  */
@@ -31,10 +34,12 @@ const TYPES: Record<string, string> = {
 
 const extensionOf = (path: string): string => path.slice(path.lastIndexOf(".") + 1);
 
+/** How often the progress is told while a piece comes, in ms. */
+const TELL_MS = 100;
+
 /** Which variant runs, and the files fetched so far. */
 export class FilesState {
   variant!: number;
-  fallback: string | undefined;
   /** Why the first variant is not the one in use, as data (D69). */
   fallbackInfo: Fallback | undefined;
   /** Each variant better than the one in use that was passed over, and why (D160). */
@@ -56,12 +61,10 @@ export class FilesState {
 
 /** What a ready state says of the variant beside its index: why it is not the first, and what was passed over. */
 export function fallbackFields(me: EngineParts): {
-  fallback?: string;
   fallbackInfo?: Fallback;
   skipped?: readonly SkippedVariant[];
 } {
   return {
-    ...(me.files.fallback ? { fallback: me.files.fallback } : {}),
     ...(me.files.fallbackInfo ? { fallbackInfo: me.files.fallbackInfo } : {}),
     ...(me.files.skipped.length > 0 ? { skipped: Object.freeze([...me.files.skipped]) } : {}),
   };
@@ -124,23 +127,41 @@ export function bring(
   const { arriving, progress } = me.files;
   for (const size of sizes.values()) progress.total += size;
   for (const k of todo.keys()) arriving.add(k);
-  const tell = () => setState(me, { kind: "loading", ...progress });
+  let told = 0;
+  const tell = () => {
+    told = performance.now();
+    setState(me, { kind: "loading", ...progress });
+  };
   const moved = () => {
+    told = performance.now();
     for (const h of [...me.files.listeners]) h();
   };
+  const step = () => (me.state.kind === "loading" ? tell() : moved());
   if (report && files.some((f) => arriving.has(keyOf(f)))) tell();
   else if (todo.size > 0) moved();
   const piece = (file: FileEntry, part: Piece): Promise<ArrayBuffer | Blob> => {
     let pending = pieces.get(part.hash);
     if (!pending) {
+      /** What `progress` has of this piece: never less than before, though it be asked for again. */
+      let counted = 0;
+      const count = (share: number): void => {
+        const now = Math.floor(part.compressed * Math.min(1, share));
+        progress.loaded += Math.max(0, now - counted);
+        counted = Math.max(counted, now);
+      };
+      const came = (bytes: number): void => {
+        // The end is told once the piece is checked.
+        if (bytes >= part.bytes) return;
+        count(bytes / part.bytes);
+        if (performance.now() - told >= TELL_MS) step();
+      };
       pending = (async () => {
-        const kept = me.files.ahead?.take(part.hash);
+        const kept = me.files.ahead?.take(part.hash, came);
         const data =
           (kept && (await kept)) ??
-          (await fetchPiece(me.options, doFetch, file, part, (r) => r.arrayBuffer()));
-        progress.loaded += part.compressed;
-        if (me.state.kind === "loading") tell();
-        else moved();
+          (await fetchPiece(me.options, doFetch, file, part, (r) => r.arrayBuffer(), came));
+        count(1);
+        step();
         return data;
       })();
       pieces.set(part.hash, pending);
