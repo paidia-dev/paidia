@@ -71,9 +71,9 @@ cdn/element/input-line-HASH.js
 cdn/element/input-live-HASH.js
 cdn/element/items-view-HASH.js
 cdn/element/items.js
-cdn/element/kernel.catalog-HASH.js
 cdn/element/kernel.config-HASH.js
 cdn/element/kernel.diagnosis-HASH.js
+cdn/element/kernel.package-index-HASH.js
 cdn/element/kernel.sink-HASH.js
 cdn/element/keys-HASH.js
 cdn/element/launch-remote-HASH.js
@@ -238,9 +238,9 @@ cdn/mapped/input-line-HASH.js
 cdn/mapped/input-live-HASH.js
 cdn/mapped/items-view-HASH.js
 cdn/mapped/items.js
-cdn/mapped/kernel.catalog-HASH.js
 cdn/mapped/kernel.config-HASH.js
 cdn/mapped/kernel.diagnosis-HASH.js
+cdn/mapped/kernel.package-index-HASH.js
 cdn/mapped/kernel.sink-HASH.js
 cdn/mapped/keys-HASH.js
 cdn/mapped/launch-remote-HASH.js
@@ -596,7 +596,6 @@ dist/frame/world.js
 dist/headers/index.js
 dist/kernel/admit.js
 dist/kernel/canvas-host.js
-dist/kernel/catalog.js
 dist/kernel/catalogue-check.js
 dist/kernel/channel.js
 dist/kernel/config.js
@@ -631,6 +630,7 @@ dist/kernel/launch-remote.js
 dist/kernel/line.js
 dist/kernel/negotiation.js
 dist/kernel/node.js
+dist/kernel/package-index.js
 dist/kernel/peer.js
 dist/kernel/probes.js
 dist/kernel/reader.js

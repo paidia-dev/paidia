@@ -136,8 +136,8 @@ function useHost(
         if (typeof handler !== "function") return;
         const detail = (event as CustomEvent).detail;
         if (type === "playground-change") {
-          // The page's own write is not an edit to report.
-          if (detail?.by !== "host") handler(detail.value, detail);
+          // Only the reader's edits: not the site's own writes, nor text from elsewhere (D192).
+          if (detail?.by === "reader") handler(detail.code, detail);
         } else handler(detail, event);
       };
       el.addEventListener(type, listener);
@@ -209,7 +209,7 @@ export interface PlaygroundProps extends HostProps {
   preload?: string;
   /** `none` is the editor alone, with no toolbar, tabs or outputs. */
   chrome?: string;
-  /** Long lines of the code wrap instead of scrolling, in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor="none"` and `"plain"` always wrap. Live: the editor keeps its selection and undo history (docs/plan.md D170). A fence's word `wrap` and a block's `data-pg-wrap` set it too. What the reader chose with the control `wrap` stands over it (D191). */
+  /** Long lines of the code wrap instead of scrolling, in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor="none"` and `"plain"` always wrap. Live: the editor keeps its selection and undo history (docs/plan.md D170). A fence's word `wrap` and a block's `data-pg-wrap` set it too. At the start, what the reader chose with the control `wrap` before stands over it; after that the later of the two holds (D191). */
   wrap?: boolean;
   /** The outputs the tabs show: `all` (default), `none`, or ids separated by spaces, of outputs, of their parts (`run.figures`) and of the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows (docs/plan.md D174). */
   tabs?: string;
@@ -221,7 +221,7 @@ export interface PlaygroundProps extends HostProps {
   readOnly?: boolean;
   /** How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `plain` is the browser's own text field (no colours while typing, no language server; a chunk of about 3 kB), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114). */
   editor?: string;
-  /** `vim` for Vim's key bindings; otherwise the default. What the reader chose with the control `keymap` stands over it (D191). */
+  /** `vim` for Vim's key bindings; otherwise the default. At the start, what the reader chose with the control `keymap` before stands over it; after that the later of the two holds (D191). */
   keymap?: string;
   /** `edit` or `focus` starts the language and its server on the reader's first edit or focus, without waiting for Run. */
   start?: string;
@@ -248,9 +248,9 @@ export interface PlaygroundProps extends HostProps {
   /** The key edits are kept under, for a site that has to keep the keys it has. By default the page's path and query, then `#<id>` where the element has an `id`. */
   storageKey?: string;
   /** A ceiling for a whole run, in milliseconds. It can stop a run sooner than the package's own limit for the output (its `timeoutMs`), and never gives it longer. It counts from the press of Run, also while the run waits for another playground's. */
-  runTimeout?: number;
+  runTimeoutMs?: number;
   /** Milliseconds the cursor rests in the editor (`basic`, `full`) before an output with `follow: "cursor"` is produced again: 250 by default, 0 at once. While the reader steps (D95), it is produced at the step position at once. On a foreign document the reader presses Run first. Live. Not read from content. */
-  followDelay?: number;
+  followDelayMs?: number;
   /** Outputs computed at build time are in a `<template data-outputs>`. Only the build reads it: a change on the page does nothing. */
   precompute?: boolean;
   /** Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), in the browser or on the site's remote (which gets this text alone, without the reader's question), one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: "off" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123). Set later, it marks the new playground only if no playground of this element had the mark; removed before the run, it withdraws the mark. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
@@ -384,7 +384,7 @@ export interface PlaygroundProps extends HostProps {
   /** Slot `wrap-label`. Replaces Wrap lines' label. */
   wrapLabel?: ComponentChildren;
   /** The code changed: the new text, then the event's detail. Called for every change but the wrapper's own writes (`value`). */
-  onChange?: (value: string, detail: { changes: TextChange[]; value: string; by: "reader" | "host" }) => void;
+  onChange?: (value: string, detail: { changes: readonly TextChange[]; code: string; by: "site" | "reader" | "foreign" }) => void;
   /** The engine, server or editor changed state. */
   onState?: (detail: PlaygroundState, event: CustomEvent<PlaygroundState>) => void;
   /** An output's items changed. The last one of a Check says in `checks` what the page's tests came to (docs/plan.md D193): the reader's browser says it, so it proves nothing to a server. */
@@ -429,8 +429,8 @@ const playgroundSpec = {
     share: "share",
     storage: "storage",
     storageKey: "storage-key",
-    runTimeout: "run-timeout",
-    followDelay: "follow-delay",
+    runTimeoutMs: "run-timeout",
+    followDelayMs: "follow-delay",
     precompute: "precompute",
     autorun: "autorun",
     markers: "markers",

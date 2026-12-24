@@ -328,11 +328,11 @@ element paidia-control css-property --pg-ins
 element paidia-control css-property --pg-line-height	
 element paidia-control css-property --pg-linked	
 element paidia-control css-property --pg-mark	
-element paidia-control css-property --pg-marked	
 element paidia-control css-property --pg-muted	
 element paidia-control css-property --pg-ok	
 element paidia-control css-property --pg-orange	
 element paidia-control css-property --pg-pad	
+element paidia-control css-property --pg-pointed	
 element paidia-control css-property --pg-purple	
 element paidia-control css-property --pg-radius	
 element paidia-control css-property --pg-radius-control	
@@ -369,13 +369,13 @@ element paidia-control css-property --pg-tooltip-font
 element paidia-control css-property --pg-tooltip-radius	
 element paidia-control css-property --pg-warning	
 element paidia-control css-property --pg-yellow	
-element paidia-control event playground-bind	{ playground: Playground | null }
+element paidia-control event playground-bind	{ playground: PlaygroundModel | null }
 element paidia-control member htmlFor	field string
 element paidia-control member load	field string
 element paidia-control member messages	field MessageOverrides | undefined
 element paidia-control member name	field string
 element paidia-control member output	field string
-element paidia-control member playground	field Playground | undefined
+element paidia-control member playground	field PlaygroundModel | undefined
 element paidia-control member unstyled	field boolean
 element paidia-control part code-actions	
 element paidia-control part code-actions-label	
@@ -490,11 +490,11 @@ element paidia-output css-property --pg-ins
 element paidia-output css-property --pg-line-height	
 element paidia-output css-property --pg-linked	
 element paidia-output css-property --pg-mark	
-element paidia-output css-property --pg-marked	
 element paidia-output css-property --pg-muted	
 element paidia-output css-property --pg-ok	
 element paidia-output css-property --pg-orange	
 element paidia-output css-property --pg-pad	
+element paidia-output css-property --pg-pointed	
 element paidia-output css-property --pg-purple	
 element paidia-output css-property --pg-radius	
 element paidia-output css-property --pg-radius-control	
@@ -531,7 +531,7 @@ element paidia-output css-property --pg-tooltip-font
 element paidia-output css-property --pg-tooltip-radius	
 element paidia-output css-property --pg-warning	
 element paidia-output css-property --pg-yellow	
-element paidia-output event playground-bind	{ playground: Playground | null }
+element paidia-output event playground-bind	{ playground: PlaygroundModel | null }
 element paidia-output event playground-render	{ width: number; height: number }
 element paidia-output member base	field string
 element paidia-output member chrome	field string
@@ -544,7 +544,7 @@ element paidia-output member layout	field string
 element paidia-output member load	field string
 element paidia-output member messages	field MessageOverrides | undefined
 element paidia-output member output	field string
-element paidia-output member playground	field Playground | undefined
+element paidia-output member playground	field PlaygroundModel | undefined
 element paidia-output member snapshot	field OutputSnapshot
 element paidia-output member unstyled	field boolean
 element paidia-output part action	
@@ -607,12 +607,12 @@ element paidia-output slot run-icon
 element paidia-output slot run-label	
 element paidia-output slot stop-icon	
 element paidia-output slot stop-label	
-element paidia-output state bound	
 element paidia-output state cancelled	
 element paidia-output state empty	
 element paidia-output state error	
 element paidia-output state failed	
 element paidia-output state idle	
+element paidia-output state mounted	
 element paidia-output state ok	
 element paidia-output state running	
 element paidia-output state seeded	
@@ -720,11 +720,11 @@ element paidia-playground css-property --pg-ins
 element paidia-playground css-property --pg-line-height	
 element paidia-playground css-property --pg-linked	
 element paidia-playground css-property --pg-mark	
-element paidia-playground css-property --pg-marked	
 element paidia-playground css-property --pg-muted	
 element paidia-playground css-property --pg-ok	
 element paidia-playground css-property --pg-orange	
 element paidia-playground css-property --pg-pad	
+element paidia-playground css-property --pg-pointed	
 element paidia-playground css-property --pg-purple	
 element paidia-playground css-property --pg-radius	
 element paidia-playground css-property --pg-radius-control	
@@ -764,7 +764,7 @@ element paidia-playground css-property --pg-yellow
 element paidia-playground event change	
 element paidia-playground event input	
 element paidia-playground event playground-ask	AskDetail
-element paidia-playground event playground-change	{ changes: Change[]; value: string; by: "reader" | "host" }
+element paidia-playground event playground-change	{ changes: readonly Change[]; code: string; by: "site" | "reader" | "foreign" }
 element paidia-playground event playground-diagnostics	{ diagnostics: Diagnostic[] }
 element paidia-playground event playground-items	ItemsDetail
 element paidia-playground event playground-link	{ ranges: CodeRange[] | null; origin: "hover" | "mark" }
@@ -784,7 +784,7 @@ element paidia-playground member editorExtensions	field readonly unknown[] | (()
 element paidia-playground member examples	field readonly Example[]
 element paidia-playground member files	field readonly SiblingFile[] | undefined
 element paidia-playground member focus	method
-element paidia-playground member followDelay	field number | undefined
+element paidia-playground member followDelayMs	field number | undefined
 element paidia-playground member form	field HTMLFormElement | null
 element paidia-playground member hints	field readonly string[] | undefined
 element paidia-playground member keymap	field string
@@ -798,16 +798,17 @@ element paidia-playground member messages	field MessageOverrides | undefined
 element paidia-playground member name	field string
 element paidia-playground member noteList	field readonly Note[] | undefined
 element paidia-playground member notes	field boolean
-element paidia-playground member playground	field Playground | undefined
+element paidia-playground member playground	field PlaygroundModel | undefined
 element paidia-playground member precompute	field boolean
 element paidia-playground member preload	field string
 element paidia-playground member prelude	field string | undefined
 element paidia-playground member readOnly	field boolean
-element paidia-playground member ready	field Promise<Playground>
+element paidia-playground member ready	field Promise<PlaygroundModel>
+element paidia-playground member release	method
 element paidia-playground member remote	field string
 element paidia-playground member reset	method
 element paidia-playground member run	method
-element paidia-playground member runTimeout	field number | undefined
+element paidia-playground member runTimeoutMs	field number | undefined
 element paidia-playground member scope	field string
 element paidia-playground member session	field string
 element paidia-playground member setup	field string | undefined
@@ -1094,11 +1095,11 @@ element paidia-tabs css-property --pg-ins
 element paidia-tabs css-property --pg-line-height	
 element paidia-tabs css-property --pg-linked	
 element paidia-tabs css-property --pg-mark	
-element paidia-tabs css-property --pg-marked	
 element paidia-tabs css-property --pg-muted	
 element paidia-tabs css-property --pg-ok	
 element paidia-tabs css-property --pg-orange	
 element paidia-tabs css-property --pg-pad	
+element paidia-tabs css-property --pg-pointed	
 element paidia-tabs css-property --pg-purple	
 element paidia-tabs css-property --pg-radius	
 element paidia-tabs css-property --pg-radius-control	

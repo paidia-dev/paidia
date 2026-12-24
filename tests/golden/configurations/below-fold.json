@@ -15,7 +15,7 @@
       "/element/element.common-*.js",
       "/element/follow-*.js",
       "/element/highlight-*.js",
-      "/element/kernel.catalog-*.js",
+      "/element/kernel.package-index-*.js",
       "/element/keys-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",

@@ -33,7 +33,7 @@ name . Options.precompute	precompute?: boolean | "all";
 name . Options.runs	runs?: boolean;
 name . Options.sandbox	sandbox?: SandboxBuild;
 name . Options.script	script?: boolean;
-name . Options.tabs	tabs?: boolean | FenceTabs;
+name . Options.tabGroups	tabGroups?: boolean | FenceTabs;
 name . Options.verify	verify?: boolean | "warn";
 name . Options.xFrameOptions	xFrameOptions?: "keep" | "detach";
 name . default	function paidia(options: Options): { name: string; hooks: { "astro:config:setup": ({ config, updateConfig }: SetupContext) => Promise<void>; "astro:server:setup": ({ server }: ServerContext) => void; "astro:build:done": ({ dir, logger }: BuildDoneContext) => Promise<void>; }; };

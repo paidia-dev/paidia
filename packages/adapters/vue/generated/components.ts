@@ -87,10 +87,10 @@ function useHost(
       const listener = (event: Event) => {
         const detail = (event as CustomEvent).detail;
         if (name === "change") {
-          // The page's own write is not an edit to report.
-          if (detail?.by === "host") return;
-          emit("update:modelValue", detail.value);
-          emit("change", detail.value, detail);
+          // Only the reader's edits: not the site's own writes, nor text from elsewhere (D192).
+          if (detail?.by !== "reader") return;
+          emit("update:modelValue", detail.code);
+          emit("change", detail.code, detail);
         } else emit(name, detail, event);
       };
       el.addEventListener(type, listener);
@@ -169,7 +169,7 @@ const playgroundProps = {
     preload: String,
     /** `none` is the editor alone, with no toolbar, tabs or outputs. */
     chrome: String,
-    /** Long lines of the code wrap instead of scrolling, in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor="none"` and `"plain"` always wrap. Live: the editor keeps its selection and undo history (docs/plan.md D170). A fence's word `wrap` and a block's `data-pg-wrap` set it too. What the reader chose with the control `wrap` stands over it (D191). */
+    /** Long lines of the code wrap instead of scrolling, in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor="none"` and `"plain"` always wrap. Live: the editor keeps its selection and undo history (docs/plan.md D170). A fence's word `wrap` and a block's `data-pg-wrap` set it too. At the start, what the reader chose with the control `wrap` before stands over it; after that the later of the two holds (D191). */
     wrap: { type: Boolean, default: undefined },
     /** The outputs the tabs show: `all` (default), `none`, or ids separated by spaces, of outputs, of their parts (`run.figures`) and of the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows (docs/plan.md D174). */
     tabs: String,
@@ -181,7 +181,7 @@ const playgroundProps = {
     readonly: { type: Boolean, default: undefined },
     /** How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `plain` is the browser's own text field (no colours while typing, no language server; a chunk of about 3 kB), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114). */
     editor: String,
-    /** `vim` for Vim's key bindings; otherwise the default. What the reader chose with the control `keymap` stands over it (D191). */
+    /** `vim` for Vim's key bindings; otherwise the default. At the start, what the reader chose with the control `keymap` before stands over it; after that the later of the two holds (D191). */
     keymap: String,
     /** `edit` or `focus` starts the language and its server on the reader's first edit or focus, without waiting for Run. */
     start: String,
@@ -325,7 +325,7 @@ export const Playground = defineComponent({
   inheritAttrs: false,
   props: playgroundProps,
   emits: {
-    "change": (_value: string, _detail: { changes: TextChange[]; value: string; by: "reader" | "host" }) => true,
+    "change": (_value: string, _detail: { changes: readonly TextChange[]; code: string; by: "site" | "reader" | "foreign" }) => true,
     "update:modelValue": (_value: string) => true,
     "state": (_detail: PlaygroundState, _event: CustomEvent<PlaygroundState>) => true,
     "items": (_detail: ItemsDetail, _event: CustomEvent<ItemsDetail>) => true,

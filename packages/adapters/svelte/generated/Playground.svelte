@@ -144,11 +144,11 @@
     const off = listen(el, {
       "playground-change": (event) => {
         const detail = event.detail;
-        // The page's own write is not an edit to report.
-        if (detail?.by === "host") return;
-        applied = detail.value;
-        value = detail.value;
-        onchange?.(detail.value, detail);
+        // Only the reader's edits: not the site's own writes, nor text from elsewhere (D192).
+        if (detail?.by !== "reader") return;
+        applied = detail.code;
+        value = detail.code;
+        onchange?.(detail.code, detail);
       },
       "playground-state": (event) => onstate?.(event.detail, event),
       "playground-items": (event) => onitems?.(event.detail, event),

@@ -59,7 +59,7 @@ name . PaidiaPlaygroundElement.editorExtensions	editorExtensions: readonly unkno
 name . PaidiaPlaygroundElement.examples	examples: readonly ExampleItem[];
 name . PaidiaPlaygroundElement.files	files: readonly SiblingFile[] | undefined;
 name . PaidiaPlaygroundElement.focus	focus(options?: FocusOptions): void;
-name . PaidiaPlaygroundElement.followDelay	followDelay: number | undefined;
+name . PaidiaPlaygroundElement.followDelayMs	followDelayMs: number | undefined;
 name . PaidiaPlaygroundElement.form	readonly form: HTMLFormElement | null;
 name . PaidiaPlaygroundElement.hints	hints: readonly string[] | undefined;
 name . PaidiaPlaygroundElement.keymap	keymap: string;
@@ -79,11 +79,12 @@ name . PaidiaPlaygroundElement.preload	preload: string;
 name . PaidiaPlaygroundElement.prelude	prelude: string | undefined;
 name . PaidiaPlaygroundElement.readOnly	readOnly: boolean;
 name . PaidiaPlaygroundElement.ready	readonly ready: Promise<PlaygroundModel>;
+name . PaidiaPlaygroundElement.release	release(): void;
 name . PaidiaPlaygroundElement.remote	remote: string;
 name . PaidiaPlaygroundElement.removeEventListener	removeEventListener<K extends keyof PaidiaPlaygroundEventMap>(type: K, listener: (this: PaidiaPlaygroundElement, event: PaidiaPlaygroundEventMap[K]) => unknown, options?: boolean | EventListenerOptions): void; ; removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
 name . PaidiaPlaygroundElement.reset	reset(): Promise<void>;
 name . PaidiaPlaygroundElement.run	run(output?: string | readonly string[], options?: RunOptions): Promise<RunResult>;
-name . PaidiaPlaygroundElement.runTimeout	runTimeout: number | undefined;
+name . PaidiaPlaygroundElement.runTimeoutMs	runTimeoutMs: number | undefined;
 name . PaidiaPlaygroundElement.scope	scope: string;
 name . PaidiaPlaygroundElement.session	session: string;
 name . PaidiaPlaygroundElement.setup	setup: string | undefined;
@@ -92,7 +93,7 @@ name . PaidiaPlaygroundElement.shown	shown: string;
 name . PaidiaPlaygroundElement.solution	solution: string | undefined;
 name . PaidiaPlaygroundElement.start	start: string;
 name . PaidiaPlaygroundElement.stdin	stdin: string | undefined;
-name . PaidiaPlaygroundElement.stop	stop(): void;
+name . PaidiaPlaygroundElement.stop	stop(output?: string): void;
 name . PaidiaPlaygroundElement.storage	storage: StorageOption;
 name . PaidiaPlaygroundElement.storageKey	storageKey: string;
 name . PaidiaPlaygroundElement.tabs	tabs: string;
@@ -105,9 +106,9 @@ name . PaidiaPlaygroundElement.wrap	wrap: boolean;
 name . PaidiaPlaygroundEventMap	interface PaidiaPlaygroundEventMap extends Omit<PlaygroundEventMap, "playground-change" | "playground-state" | "playground-items" | "playground-diagnostics" | "playground-link" | "playground-ask"> { }
 name . PaidiaPlaygroundEventMap."playground-ask"	"playground-ask": CustomEvent<AskDetail>;
 name . PaidiaPlaygroundEventMap."playground-change"	"playground-change": CustomEvent<{}>;
-name . PaidiaPlaygroundEventMap."playground-change".by	by: "reader" | "host";
-name . PaidiaPlaygroundEventMap."playground-change".changes	changes: TextChange[];
-name . PaidiaPlaygroundEventMap."playground-change".value	value: string;
+name . PaidiaPlaygroundEventMap."playground-change".by	by: "site" | "reader" | "foreign";
+name . PaidiaPlaygroundEventMap."playground-change".changes	changes: readonly TextChange[];
+name . PaidiaPlaygroundEventMap."playground-change".code	code: string;
 name . PaidiaPlaygroundEventMap."playground-diagnostics"	"playground-diagnostics": CustomEvent<{}>;
 name . PaidiaPlaygroundEventMap."playground-diagnostics".diagnostics	diagnostics: Diagnostic[];
 name . PaidiaPlaygroundEventMap."playground-items"	"playground-items": CustomEvent<ItemsDetail>;
@@ -137,9 +138,9 @@ name . Playground.diagnostics.diagnostics	diagnostics: Diagnostic[];
 name . Playground.diff	readonly diff: import("@angular/core").InputSignalWithTransform<boolean, unknown>;
 name . Playground.disable	readonly disable: import("@angular/core").InputSignal<string | undefined>;
 name . Playground.edited	readonly edited: import("@angular/core").OutputEmitterRef<{}>;
-name . Playground.edited.by	by: "reader" | "host";
-name . Playground.edited.changes	changes: TextChange[];
-name . Playground.edited.value	value: string;
+name . Playground.edited.by	by: "site" | "reader" | "foreign";
+name . Playground.edited.changes	changes: readonly TextChange[];
+name . Playground.edited.code	code: string;
 name . Playground.editor	readonly editor: import("@angular/core").InputSignal<string | undefined>;
 name . Playground.editorExtensions	readonly editorExtensions: import("@angular/core").InputSignal<readonly unknown[] | (() => Promise<unknown>) | undefined>;
 name . Playground.element	readonly element: PaidiaPlaygroundElement;
@@ -205,9 +206,9 @@ name . PlaygroundControl.playground	readonly playground: import("@angular/core")
 name . PlaygroundControl.unstyled	readonly unstyled: import("@angular/core").InputSignalWithTransform<boolean, unknown>;
 name . PlaygroundControl.ɵcmp	static ɵcmp: i0.ɵɵComponentDeclaration<PlaygroundControl, "paidia-control", [ "paidiaPlaygroundControl" ], { "htmlFor": { "alias": "for"; "required": false; "isSignal": true; }; "name": { "alias": "name"; "required": false; "isSignal": true; }; "output": { "alias": "output"; "required": false; "isSignal": true; }; "unstyled": { "alias": "unstyled"; "required": false; "isSignal": true; }; "load": { "alias": "load"; "required": false; "isSignal": true; }; "playground": { "alias": "playground"; "required": false; "isSignal": true; }; "messages": { "alias": "messages"; "required": false; "isSignal": true; }; }, { "bind": "bind"; }, never, [ "*" ], true, never>;
 name . PlaygroundControl.ɵfac	static ɵfac: i0.ɵɵFactoryDeclaration<PlaygroundControl, never>;
-name . PlaygroundModel	interface Playground extends PlaygroundCore { }
+name . PlaygroundModel	interface PlaygroundModel extends Model { }
 name . PlaygroundModel.getSnapshot	readonly getSnapshot: () => PlaygroundSnapshot;
-name . PlaygroundModel.select	select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selection<T>;
+name . PlaygroundModel.select	select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selected<T>;
 name . PlaygroundModel.snapshot	readonly snapshot: PlaygroundSnapshot;
 name . PlaygroundOutput	class PlaygroundOutput { }
 name . PlaygroundOutput.base	readonly base: import("@angular/core").InputSignal<string | undefined>;
@@ -233,7 +234,7 @@ name . PlaygroundOutput.snapshot	readonly snapshot: import("@angular/core").Inpu
 name . PlaygroundOutput.unstyled	readonly unstyled: import("@angular/core").InputSignalWithTransform<boolean, unknown>;
 name . PlaygroundOutput.ɵcmp	static ɵcmp: i0.ɵɵComponentDeclaration<PlaygroundOutput, "paidia-output", [ "paidiaPlaygroundOutput" ], { "htmlFor": { "alias": "for"; "required": false; "isSignal": true; }; "output": { "alias": "output"; "required": false; "isSignal": true; }; "compare": { "alias": "compare"; "required": false; "isSignal": true; }; "layout": { "alias": "layout"; "required": false; "isSignal": true; }; "controls": { "alias": "controls"; "required": false; "isSignal": true; }; "chrome": { "alias": "chrome"; "required": false; "isSignal": true; }; "language": { "alias": "language"; "required": false; "isSignal": true; }; "base": { "alias": "base"; "required": false; "isSignal": true; }; "unstyled": { "alias": "unstyled"; "required": false; "isSignal": true; }; "load": { "alias": "load"; "required": false; "isSignal": true; }; "playground": { "alias": "playground"; "required": false; "isSignal": true; }; "messages": { "alias": "messages"; "required": false; "isSignal": true; }; "snapshot": { "alias": "snapshot"; "required": false; "isSignal": true; }; "items": { "alias": "items"; "required": false; "isSignal": true; }; }, { "bind": "bind"; "render": "render"; }, never, [ "*" ], true, never>;
 name . PlaygroundOutput.ɵfac	static ɵfac: i0.ɵɵFactoryDeclaration<PlaygroundOutput, never>;
-name . PlaygroundSnapshot	type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys & NotesKeys & HintsKeys & ChecksKeys & StepsKeys;
+name . PlaygroundSnapshot	type PlaygroundSnapshot = CoreKeys & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys & NotesKeys & HintsKeys & ChecksKeys & StepsKeys;
 name . PlaygroundSource	type PlaygroundSource<M extends Selectable<unknown> = PlaygroundModel> = M | PaidiaPlaygroundElement | ElementRef<PaidiaPlaygroundElement> | null | undefined;
 name . PlaygroundTabs	class PlaygroundTabs { }
 name . PlaygroundTabs.element	readonly element: PaidiaTabsElement;

@@ -201,13 +201,13 @@ Each package's workers start once for all of it. The command fails after it read
 | `--states` | Write the proof states of every playground whose package checks in steps, not only of those whose fence says `states` (docs/playgrounds.md, "Proof states"). A site with many proofs of its own has them all. |
 | `--base <url>` | Where the site serves the playgrounds directory, for the playgrounds that `fences` makes (default `/paidia/`). |
 | `--allow <name>,…` | The options that the fences `fences` reads may give besides the default ones, such as `notes` or `toolbar` (docs/fences.md, "`allow` and `defaults`"). |
-| `--tabs <label>` | Join neighbouring playgrounds whose fences have the word `tab` into one group with a tab for each. &lt;label> says what the reader chooses, such as `Language`, and a choice holds in every group of the site that has the tab (docs/fences.md, "Tabs"). |
+| `--tab-groups <label>` | Join neighbouring playgrounds whose fences have the word `tab` into one group with a tab for each. &lt;label> says what the reader chooses, such as `Language`, and a choice holds in every group of the site that has the tab (docs/fences.md, "Tabs"). |
 | `--remote <url>` | Run the packages that the remote at &lt;url> holds (`ws://…`, docs/remote.md) through it, such as those with no browser variant, and the others in this process. |
 | `--ticket-secret-file <file>` | With --remote: the remote's ticket secret, in hex, from which a ticket is signed for each connection. |
 | `--engines <dir>` | Start a remote on loopback over the engines directory &lt;dir> (`paidia engines`), and run the packages it holds through it, the others in this process. Needs `paidia-remote`, the program of @paidia/remote. |
 | `--jobs <n>` | How many packages work at the same time (default: one less than the processor's cores, 1 to 4). The playgrounds of one package run one after the other. |
-| `--timeout <ms>` | How long a package's workers may take to start, and for each answer or step of a run, in milliseconds (default 60000). |
-| `--diagnostics-ms <ms>` | How long to wait for a package's diagnostics once its notes are answered, in milliseconds (default 3000). A package that publishes none by then has no error. One that says it is still checking the code is waited for until it is done, at most --timeout in all; if it is not done by then, the command fails. |
+| `--timeout-ms <ms>` | How long a package's workers may take to start, and for each answer or step of a run, in milliseconds (default 60000). |
+| `--diagnostics-ms <ms>` | How long to wait for a package's diagnostics once its notes are answered, in milliseconds (default 3000). A package that publishes none by then has no error. One that says it is still checking the code is waited for until it is done, at most --timeout-ms in all; if it is not done by then, the command fails. |
 
 ## paidia serve
 

@@ -118,7 +118,7 @@ export class Playground implements FormValueControl<string> {
   /** `none` is the editor alone, with no toolbar, tabs or outputs. */
   readonly chrome = input<string>();
 
-  /** Long lines of the code wrap instead of scrolling, in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor="none"` and `"plain"` always wrap. Live: the editor keeps its selection and undo history (docs/plan.md D170). A fence's word `wrap` and a block's `data-pg-wrap` set it too. What the reader chose with the control `wrap` stands over it (D191). */
+  /** Long lines of the code wrap instead of scrolling, in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor="none"` and `"plain"` always wrap. Live: the editor keeps its selection and undo history (docs/plan.md D170). A fence's word `wrap` and a block's `data-pg-wrap` set it too. At the start, what the reader chose with the control `wrap` before stands over it; after that the later of the two holds (D191). */
   readonly wrap = input<boolean, unknown>(false, { transform: booleanAttribute });
 
   /** The outputs the tabs show: `all` (default), `none`, or ids separated by spaces, of outputs, of their parts (`run.figures`) and of the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows (docs/plan.md D174). */
@@ -136,7 +136,7 @@ export class Playground implements FormValueControl<string> {
   /** How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `plain` is the browser's own text field (no colours while typing, no language server; a chunk of about 3 kB), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114). */
   readonly editor = input<string>();
 
-  /** `vim` for Vim's key bindings; otherwise the default. What the reader chose with the control `keymap` stands over it (D191). */
+  /** `vim` for Vim's key bindings; otherwise the default. At the start, what the reader chose with the control `keymap` before stands over it; after that the later of the two holds (D191). */
   readonly keymap = input<string>();
 
   /** `edit` or `focus` starts the language and its server on the reader's first edit or focus, without waiting for Run. */
@@ -242,7 +242,7 @@ export class Playground implements FormValueControl<string> {
   readonly editorExtensions = input<readonly unknown[] | (() => Promise<unknown>) | undefined>();
 
   /** The code changed: the event's detail (`value`, `changes`, `by`). Emitted for every change but the wrapper's own writes (`value`); `valueChange` carries the text. */
-  readonly edited = output<{ changes: TextChange[]; value: string; by: "reader" | "host" }>();
+  readonly edited = output<{ changes: readonly TextChange[]; code: string; by: "site" | "reader" | "foreign" }>();
 
   /** The engine, server or editor changed state. */
   readonly state = output<PlaygroundState>();
@@ -326,11 +326,11 @@ export class Playground implements FormValueControl<string> {
 
   /** The element's `playground-change`: the model first, then the output. */
   protected changed(event: Event): void {
-    const detail = (event as CustomEvent<{ changes: TextChange[]; value: string; by: "reader" | "host" }>).detail;
-    // The page's own write is not an edit to report.
-    if (detail.by === "host") return;
-    this.applied = detail.value;
-    this.value.set(detail.value);
+    const detail = (event as CustomEvent<{ changes: readonly TextChange[]; code: string; by: "site" | "reader" | "foreign" }>).detail;
+    // Only the reader's edits: not the site's own writes, nor text from elsewhere (D192).
+    if (detail.by !== "reader") return;
+    this.applied = detail.code;
+    this.value.set(detail.code);
     this.edited.emit(detail);
   }
 

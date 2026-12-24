@@ -76,7 +76,7 @@
             },
             {
               "name": "wrap",
-              "description": "Long lines of the code wrap instead of scrolling, in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor=\"none\"` and `\"plain\"` always wrap. Live: the editor keeps its selection and undo history (docs/plan.md D170). A fence's word `wrap` and a block's `data-pg-wrap` set it too. What the reader chose with the control `wrap` stands over it (D191).",
+              "description": "Long lines of the code wrap instead of scrolling, in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor=\"none\"` and `\"plain\"` always wrap. Live: the editor keeps its selection and undo history (docs/plan.md D170). A fence's word `wrap` and a block's `data-pg-wrap` set it too. At the start, what the reader chose with the control `wrap` before stands over it; after that the later of the two holds (D191).",
               "value": {
                 "kind": "no-value"
               }
@@ -122,7 +122,7 @@
             },
             {
               "name": "keymap",
-              "description": "`vim` for Vim's key bindings; otherwise the default. What the reader chose with the control `keymap` stands over it (D191).",
+              "description": "`vim` for Vim's key bindings; otherwise the default. At the start, what the reader chose with the control `keymap` before stands over it; after that the later of the two holds (D191).",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -294,7 +294,7 @@
             "properties": [
               {
                 "name": "value",
-                "description": "The program: what a form submits, as a `<textarea>`'s `value`, each line break `\\n`. Setting it from the page replaces the code (the site's text, `by: host`); the reader's edits are not overwritten by the same text again, and a write of a text the element just reported is ignored.",
+                "description": "The program: what a form submits, as a `<textarea>`'s `value`, each line break `\\n`. Setting it from the page replaces the code (the site's text); the reader's edits are not overwritten by the same text again, and a write of a text the element just reported is ignored.",
                 "type": "string"
               },
               {
@@ -374,7 +374,7 @@
               },
               {
                 "name": "storage",
-                "description": "As the attribute (a word it does not take reads `none`), or a `Storage` of the site's own.",
+                "description": "As the attribute (a word it does not take reads `none`), or a `ProgramStorage` of the site's own.",
                 "type": "StorageOption"
               },
               {
@@ -390,12 +390,12 @@
               {
                 "name": "playground",
                 "description": "The model; undefined until the element has made it. Everything the element does not name is the model's: its `state`, `snapshot` (outputs, diagnostics, marks), `output(id)`, `applyChanges`, and its features (`feature(\"marks\")`, `\"lsp\"`, `\"share\"`, `\"storage\"`, `\"examples\"`).",
-                "type": "Playground | undefined"
+                "type": "PlaygroundModel | undefined"
               },
               {
                 "name": "ready",
                 "description": "Resolves with the model once the element has made it, loading the element's code at once: `(await element.ready).feature(\"marks\")`. The model's own `ready` waits for its package. A change of a `remake` attribute makes a new model: read `ready` or `playground` again.",
-                "type": "Promise<Playground>"
+                "type": "Promise<PlaygroundModel>"
               },
               {
                 "name": "language",
@@ -484,7 +484,7 @@
               },
               {
                 "name": "notes",
-                "description": "As the `notes` attribute.",
+                "description": "As the `notes` attribute: whether the page's notes count. A list of notes goes in `noteList`; here it counts as true, with a warning.",
                 "type": "boolean"
               },
               {
@@ -513,13 +513,13 @@
                 "type": "string"
               },
               {
-                "name": "runTimeout",
-                "description": "As the `run-timeout` attribute, a ceiling that never extends the package's `timeoutMs`: undefined when absent or not a number above zero.",
+                "name": "runTimeoutMs",
+                "description": "As the `run-timeout` attribute, in milliseconds: a ceiling that never extends the package's `timeoutMs`: undefined when absent or not a number above zero.",
                 "type": "number | undefined"
               },
               {
-                "name": "followDelay",
-                "description": "As the `follow-delay` attribute: undefined when absent or not a number; below 0 counts as 0.",
+                "name": "followDelayMs",
+                "description": "As the `follow-delay` attribute, in milliseconds: undefined when absent or not a number; below 0 counts as 0.",
                 "type": "number | undefined"
               },
               {
@@ -556,7 +556,7 @@
             "events": [
               {
                 "name": "playground-change",
-                "description": "The code changed; `by` is who changed it. A press of Reset, of Undo reset or of the solution's button is the reader's change; `reset()` from your script, a form's reset and an edit of a CodeMirror extension that does not show it is the reader's (docs/sandbox.md) are `host`."
+                "description": "The code changed; `by` is who changed it. A press of Reset, of Undo reset or of the solution's button is the reader's change; `reset()` from your script, a form's reset and `insertText()` are `site`; an edit of a CodeMirror extension that does not show it is the reader's (docs/sandbox.md) is `foreign`."
               },
               {
                 "name": "input",
@@ -638,7 +638,7 @@
               {
                 "name": "playground",
                 "description": "The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide.",
-                "type": "Playground | undefined"
+                "type": "PlaygroundModel | undefined"
               },
               {
                 "name": "messages",
@@ -767,7 +767,7 @@
               {
                 "name": "playground",
                 "description": "The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide.",
-                "type": "Playground | undefined"
+                "type": "PlaygroundModel | undefined"
               },
               {
                 "name": "messages",

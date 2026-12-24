@@ -14,7 +14,7 @@ name . AttributeColumns.type	readonly type: "string" | "boolean" | "number" | "w
 name . AttributeColumns.values	readonly values?: readonly string[];
 name . Attributes	type Attributes = { readonly [K in PlaygroundAttribute]: AttributeColumns; };
 name . Catalogue	type Catalogue = Translation<keyof Messages> & { $lang: string; "@name"?: string; "@dir"?: "ltr" | "rtl"; };
-name . ChainDocument	interface ChainDocument extends ComposedDocument { }
+name . ChainDocument	interface ChainDocument extends ComposedText { }
 name . ChainDocument.codeEnd	codeEnd: number;
 name . ChainDocument.usesEnd	usesEnd: number;
 name . ChainDocument.usesLines	usesLines: number;
@@ -35,10 +35,10 @@ name . CodeToken	interface CodeToken { }
 name . CodeToken.classes	classes: string;
 name . CodeToken.from	from: number;
 name . CodeToken.to	to: number;
-name . ComposedDocument	interface ComposedDocument { }
-name . ComposedDocument.codeStart	codeStart: number;
-name . ComposedDocument.firstLine	firstLine: number;
-name . ComposedDocument.text	text: string;
+name . ComposedText	interface ComposedText { }
+name . ComposedText.codeStart	codeStart: number;
+name . ComposedText.firstLine	firstLine: number;
+name . ComposedText.text	text: string;
 name . ContentNotations	interface ContentNotations { }
 name . ContentNotations.fence	readonly fence?: "default" | "allow";
 name . ContentNotations.static	readonly static?: true;
@@ -362,7 +362,7 @@ name . RunInfo	interface RunInfo { }
 name . RunInfo.action	action?: {};
 name . RunInfo.action.id	id: string;
 name . RunInfo.action.item	item: string;
-name . RunInfo.by	by: "reader" | "host" | "auto";
+name . RunInfo.by	by: "reader" | "site" | "auto";
 name . RunInfo.id	id: string;
 name . RunInfo.trigger	trigger: "run" | "change" | "demand";
 name . RunResult	interface RunResult { }
@@ -387,7 +387,7 @@ name . WordMark.type	type: MarkType;
 name . catalogueWarnings	function catalogueWarnings(catalogue: Catalogue): string[];
 name . checkCatalogue	function checkCatalogue(catalogue: Texts & { readonly $lang: string; }, options?: { maxLength?: Readonly<Record<string, number>>; source?: Texts; }): string[];
 name . composeChain	function composeChain(parts: readonly ChainPart[], manifest?: DocumentRules): ChainDocument;
-name . composeDocument	function composeDocument(parts: DocumentParts, manifest?: DocumentRules): ComposedDocument;
+name . composeDocument	function composeDocument(parts: DocumentParts, manifest?: DocumentRules): ComposedText;
 name . documentHash	function documentHash(text: string): string;
 name . english	const english: Readonly<Messages>
 name . fenceAttributes	function fenceAttributes(fence: Fence, allow?: readonly AllowableFenceAttribute[]): Partial<Record<FenceAttribute | AllowableFenceAttribute, string>>;

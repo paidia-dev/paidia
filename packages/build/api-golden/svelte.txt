@@ -60,7 +60,7 @@ name . PaidiaPlaygroundElement.editorExtensions	editorExtensions: readonly unkno
 name . PaidiaPlaygroundElement.examples	examples: readonly ExampleItem[];
 name . PaidiaPlaygroundElement.files	files: readonly SiblingFile[] | undefined;
 name . PaidiaPlaygroundElement.focus	focus(options?: FocusOptions): void;
-name . PaidiaPlaygroundElement.followDelay	followDelay: number | undefined;
+name . PaidiaPlaygroundElement.followDelayMs	followDelayMs: number | undefined;
 name . PaidiaPlaygroundElement.form	readonly form: HTMLFormElement | null;
 name . PaidiaPlaygroundElement.hints	hints: readonly string[] | undefined;
 name . PaidiaPlaygroundElement.keymap	keymap: string;
@@ -80,11 +80,12 @@ name . PaidiaPlaygroundElement.preload	preload: string;
 name . PaidiaPlaygroundElement.prelude	prelude: string | undefined;
 name . PaidiaPlaygroundElement.readOnly	readOnly: boolean;
 name . PaidiaPlaygroundElement.ready	readonly ready: Promise<PlaygroundModel>;
+name . PaidiaPlaygroundElement.release	release(): void;
 name . PaidiaPlaygroundElement.remote	remote: string;
 name . PaidiaPlaygroundElement.removeEventListener	removeEventListener<K extends keyof PaidiaPlaygroundEventMap>(type: K, listener: (this: PaidiaPlaygroundElement, event: PaidiaPlaygroundEventMap[K]) => unknown, options?: boolean | EventListenerOptions): void; ; removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
 name . PaidiaPlaygroundElement.reset	reset(): Promise<void>;
 name . PaidiaPlaygroundElement.run	run(output?: string | readonly string[], options?: RunOptions): Promise<RunResult>;
-name . PaidiaPlaygroundElement.runTimeout	runTimeout: number | undefined;
+name . PaidiaPlaygroundElement.runTimeoutMs	runTimeoutMs: number | undefined;
 name . PaidiaPlaygroundElement.scope	scope: string;
 name . PaidiaPlaygroundElement.session	session: string;
 name . PaidiaPlaygroundElement.setup	setup: string | undefined;
@@ -93,7 +94,7 @@ name . PaidiaPlaygroundElement.shown	shown: string;
 name . PaidiaPlaygroundElement.solution	solution: string | undefined;
 name . PaidiaPlaygroundElement.start	start: string;
 name . PaidiaPlaygroundElement.stdin	stdin: string | undefined;
-name . PaidiaPlaygroundElement.stop	stop(): void;
+name . PaidiaPlaygroundElement.stop	stop(output?: string): void;
 name . PaidiaPlaygroundElement.storage	storage: StorageOption;
 name . PaidiaPlaygroundElement.storageKey	storageKey: string;
 name . PaidiaPlaygroundElement.tabs	tabs: string;
@@ -106,9 +107,9 @@ name . PaidiaPlaygroundElement.wrap	wrap: boolean;
 name . PaidiaPlaygroundEventMap	interface PaidiaPlaygroundEventMap extends Omit<PlaygroundEventMap, "playground-change" | "playground-state" | "playground-items" | "playground-diagnostics" | "playground-link" | "playground-ask"> { }
 name . PaidiaPlaygroundEventMap."playground-ask"	"playground-ask": CustomEvent<AskDetail>;
 name . PaidiaPlaygroundEventMap."playground-change"	"playground-change": CustomEvent<{}>;
-name . PaidiaPlaygroundEventMap."playground-change".by	by: "reader" | "host";
-name . PaidiaPlaygroundEventMap."playground-change".changes	changes: TextChange[];
-name . PaidiaPlaygroundEventMap."playground-change".value	value: string;
+name . PaidiaPlaygroundEventMap."playground-change".by	by: "site" | "reader" | "foreign";
+name . PaidiaPlaygroundEventMap."playground-change".changes	changes: readonly TextChange[];
+name . PaidiaPlaygroundEventMap."playground-change".code	code: string;
 name . PaidiaPlaygroundEventMap."playground-diagnostics"	"playground-diagnostics": CustomEvent<{}>;
 name . PaidiaPlaygroundEventMap."playground-diagnostics".diagnostics	diagnostics: Diagnostic[];
 name . PaidiaPlaygroundEventMap."playground-items"	"playground-items": CustomEvent<ItemsDetail>;
@@ -138,9 +139,9 @@ name . PlaygroundControlProps.playground	playground?: PlaygroundModel | Element 
 name . PlaygroundControlProps.runIcon	runIcon?: Snippet;
 name . PlaygroundControlProps.runLabel	runLabel?: Snippet;
 name . PlaygroundControlProps.unstyled	unstyled?: boolean;
-name . PlaygroundModel	interface Playground extends PlaygroundCore { }
+name . PlaygroundModel	interface PlaygroundModel extends Model { }
 name . PlaygroundModel.getSnapshot	readonly getSnapshot: () => PlaygroundSnapshot;
-name . PlaygroundModel.select	select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selection<T>;
+name . PlaygroundModel.select	select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selected<T>;
 name . PlaygroundModel.snapshot	readonly snapshot: PlaygroundSnapshot;
 name . PlaygroundOutput	const PlaygroundOutput: Component<PlaygroundOutputProps, {}, "element">
 name . PlaygroundOutputProps	interface PlaygroundOutputProps extends Omit<HTMLAttributes<PaidiaOutputElement>, "style" | "children" | "onchange"> { }
@@ -215,7 +216,7 @@ name . PlaygroundProps.name	name?: string;
 name . PlaygroundProps.noteList	noteList?: readonly Note[] | undefined;
 name . PlaygroundProps.notes	notes?: boolean;
 name . PlaygroundProps.onask	onask?: (detail: AskDetail, event: CustomEvent<AskDetail>) => void;
-name . PlaygroundProps.onchange	onchange?: (value: string, detail: { changes: TextChange[]; value: string; by: "reader" | "host"; }) => void;
+name . PlaygroundProps.onchange	onchange?: (value: string, detail: { changes: readonly TextChange[]; code: string; by: "site" | "reader" | "foreign"; }) => void;
 name . PlaygroundProps.ondiagnostics	ondiagnostics?: (detail: { diagnostics: Diagnostic[]; }, event: CustomEvent<{ diagnostics: Diagnostic[]; }>) => void;
 name . PlaygroundProps.onitems	onitems?: (detail: ItemsDetail, event: CustomEvent<ItemsDetail>) => void;
 name . PlaygroundProps.onlink	onlink?: (detail: { ranges: CodeRange[] | null; origin: "hover" | "mark"; }, event: CustomEvent<{ ranges: CodeRange[] | null; origin: "hover" | "mark"; }>) => void;
@@ -272,7 +273,7 @@ name . PlaygroundProps.variant	variant?: string;
 name . PlaygroundProps.wrap	wrap?: boolean;
 name . PlaygroundProps.wrapIcon	wrapIcon?: Snippet;
 name . PlaygroundProps.wrapLabel	wrapLabel?: Snippet;
-name . PlaygroundSnapshot	type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys & NotesKeys & HintsKeys & ChecksKeys & StepsKeys;
+name . PlaygroundSnapshot	type PlaygroundSnapshot = CoreKeys & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys & NotesKeys & HintsKeys & ChecksKeys & StepsKeys;
 name . PlaygroundTabs	const PlaygroundTabs: Component<PlaygroundTabsProps, {}, "element">
 name . PlaygroundTabsProps	interface PlaygroundTabsProps extends Omit<HTMLAttributes<PaidiaTabsElement>, "style" | "children" | "onchange"> { }
 name . PlaygroundTabsProps.[]	[data: `data-${string}`]: unknown;
@@ -293,5 +294,5 @@ name . itemView	function itemView<Data, Ctx = SiteItemCtx>(component: Component<
 name . playgroundState	function playgroundState<S = PlaygroundSnapshot>(playground: () => Selectable<S> | null | undefined): { readonly current: S | undefined; }; ; function playgroundState<T, S = PlaygroundSnapshot>(playground: () => Selectable<S> | null | undefined, pick: (snapshot: S) => T): { readonly current: T | undefined; };
 name ./types svelte/elements.SvelteHTMLElements."paidia-control"	"paidia-control": HTMLAttributes<PaidiaControlElement> & PaidiaControlAttributes & { "onplayground-bind"?: (event: CustomEvent<{ playground: PlaygroundModel | null; }>) => void; };
 name ./types svelte/elements.SvelteHTMLElements."paidia-output"	"paidia-output": HTMLAttributes<PaidiaOutputElement> & PaidiaOutputAttributes & { "onplayground-bind"?: (event: CustomEvent<{ playground: PlaygroundModel | null; }>) => void; } & { "onplayground-render"?: (event: CustomEvent<{ width: number; height: number; }>) => void; };
-name ./types svelte/elements.SvelteHTMLElements."paidia-playground"	"paidia-playground": HTMLAttributes<PaidiaPlaygroundElement> & PaidiaPlaygroundAttributes & { "onplayground-change"?: (event: CustomEvent<{ changes: TextChange[]; value: string; by: "reader" | "host"; }>) => void; } & { "onplayground-state"?: (event: CustomEvent<PlaygroundState>) => void; } & { "onplayground-items"?: (event: CustomEvent<ItemsDetail>) => void; } & { "onplayground-diagnostics"?: (event: CustomEvent<{ diagnostics: Diagnostic[]; }>) => void; } & { "onplayground-link"?: (event: CustomEvent<{ ranges: CodeRange[] | null; origin: "hover" | "mark"; }>) => void; } & { "onplayground-ask"?: (event: CustomEvent<AskDetail>) => void; };
+name ./types svelte/elements.SvelteHTMLElements."paidia-playground"	"paidia-playground": HTMLAttributes<PaidiaPlaygroundElement> & PaidiaPlaygroundAttributes & { "onplayground-change"?: (event: CustomEvent<{ changes: readonly TextChange[]; code: string; by: "site" | "reader" | "foreign"; }>) => void; } & { "onplayground-state"?: (event: CustomEvent<PlaygroundState>) => void; } & { "onplayground-items"?: (event: CustomEvent<ItemsDetail>) => void; } & { "onplayground-diagnostics"?: (event: CustomEvent<{ diagnostics: Diagnostic[]; }>) => void; } & { "onplayground-link"?: (event: CustomEvent<{ ranges: CodeRange[] | null; origin: "hover" | "mark"; }>) => void; } & { "onplayground-ask"?: (event: CustomEvent<AskDetail>) => void; };
 name ./types svelte/elements.SvelteHTMLElements."paidia-tabs"	"paidia-tabs": HTMLAttributes<PaidiaTabsElement> & PaidiaTabsAttributes;

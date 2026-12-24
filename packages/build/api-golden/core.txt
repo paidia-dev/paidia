@@ -80,7 +80,7 @@ internal AutorunEntry.near	readonly near: Element;
 internal AutorunEntry.start	start(by: By): Promise<unknown>;
 internal AutorunFacts	interface AutorunFacts { }
 internal AutorunFacts.original	readonly original: string;
-internal AutorunFacts.provenances	readonly provenances: readonly string[];
+internal AutorunFacts.provenances	readonly provenances: readonly ("site" | "reader" | "foreign")[];
 internal AutorunFacts.text	readonly text: string;
 internal CallResult	type CallResult<T extends CallType> = Infer<Table[T]["result"]>;
 internal CallType	type CallType = { [K in EmbedType]: Table[K] extends { result: Schema<unknown>; } ? K : never; }[EmbedType];
@@ -182,7 +182,6 @@ internal Hook	type Hook = keyof PageHooks;
 internal ImageKind	type ImageKind = "image/png" | "image/jpeg" | "image/webp";
 internal ItemCtx	interface ItemCtx { }
 internal ItemCtx.act	readonly act: ((action: string, args?: unknown, event?: Event) => void) | undefined;
-internal ItemCtx.catalog	readonly catalog: CatalogView;
 internal ItemCtx.entry	readonly entry: (first: Item, among: () => readonly Item[], linker: () => Linker | undefined, drawn: () => void) => Entry<Item>;
 internal ItemCtx.feature	readonly feature: <K extends keyof FeatureApis>(name: K) => FeatureApis[K] | undefined;
 internal ItemCtx.foreign	readonly foreign: boolean;
@@ -190,9 +189,10 @@ internal ItemCtx.items	readonly items: readonly Item[];
 internal ItemCtx.language	readonly language: string | undefined;
 internal ItemCtx.linker	readonly linker: Linker | undefined;
 internal ItemCtx.output	readonly output: string | undefined;
+internal ItemCtx.packages	readonly packages: PackageIndex;
 internal ItemCtx.stale	readonly stale: boolean;
 internal ItemCtx.title	readonly title: string | undefined;
-internal ItemCtx.translator	readonly translator: Translator;
+internal ItemCtx.translator	translator(): Translator;
 internal ItemView	interface ItemView { }
 internal ItemView.destroy	destroy(): void;
 internal ItemView.update	update(item: Item): void;
@@ -328,7 +328,7 @@ name . AutorunToken.autorun	readonly autorun: true;
 name . Band	interface Band { }
 name . Band.n	readonly n: number;
 name . Band.range	readonly range: Range;
-name . By	type By = Event | { readonly nativeEvent: Event; } | "host" | ReaderToken | AutorunToken;
+name . By	type By = Event | { readonly nativeEvent: Event; } | "site" | ReaderToken | AutorunToken;
 name . CanvasApi	interface CanvasApi { }
 name . CanvasApi.take	take(output: string, item: string | undefined): TakenCanvas | undefined;
 name . CanvasOption	interface CanvasOption { }
@@ -347,29 +347,6 @@ name . Capabilities.references	references: boolean;
 name . Capabilities.rename	rename: boolean;
 name . Capabilities.semanticTokens	semanticTokens: boolean;
 name . Capabilities.signatureHelp	signatureHelp: boolean;
-name . Catalog	class Catalog { }
-name . Catalog.#private	#private;
-name . Catalog.base	get base(): URL;
-name . Catalog.find	find(name: string): Promise<IndexPackage | undefined>;
-name . Catalog.idOf	idOf(name: string): string;
-name . Catalog.index	index(): Promise<IndexPackage[]>;
-name . Catalog.language	language(name: string): Promise<CatalogEntry>;
-name . Catalog.layout	layout(): Promise<DirectoryIndex>;
-name . Catalog.messages	messages(tag: string): Promise<Catalogue | undefined>;
-name . Catalog.new()	constructor(base: string | URL);
-name . Catalog.renderer	renderer(language: CatalogEntry, kind: string): Promise<Blob | undefined>;
-name . Catalog.rendererFrameSource	rendererFrameSource(): Promise<FrameSource>;
-name . Catalog.resolve	resolve(name: string): Promise<string | undefined>;
-name . CatalogEntry	interface CatalogEntry { }
-name . CatalogEntry.base	base: URL;
-name . CatalogEntry.build	build: string | undefined;
-name . CatalogEntry.grammar	grammar: string;
-name . CatalogEntry.grammarSource	grammarSource: () => Promise<GrammarSource>;
-name . CatalogEntry.index	index: DirectoryIndex;
-name . CatalogEntry.manifest	manifest: Manifest;
-name . CatalogEntry.provenance	provenance: "site" | "foreign";
-name . CatalogEntry.root	root: URL;
-name . CatalogView	type CatalogView = Pick<Catalog, "language" | "renderer" | "rendererFrameSource" | "messages">;
 name . Catalogue	type Catalogue = Translation<keyof Messages> & { $lang: string; "@name"?: string; "@dir"?: "ltr" | "rtl"; };
 name . Cell	interface Cell { }
 name . Cell.[CELL]	readonly [CELL]: Cell;
@@ -401,7 +378,7 @@ name . CodeAction.isPreferred	isPreferred?: boolean;
 name . CodeAction.kind	kind?: string;
 name . CodeAction.title	title: string;
 name . CodeChange	interface CodeChange { }
-name . CodeChange.by	readonly by: "reader" | "host" | "remote";
+name . CodeChange.by	readonly by: "site" | "reader" | "foreign";
 name . CodeChange.changes	readonly changes?: readonly TextChange[];
 name . CodeChange.code	readonly code: string;
 name . CodeChange.from	readonly from: "editor" | "model";
@@ -462,7 +439,31 @@ name . Consent	type Consent = "ask" | "notice" | "site";
 name . Contribution	interface Contribution { }
 name . Contribution.invalidate	invalidate(): void;
 name . Contribution.remove	remove(): void;
-name . CoreSnapshot	type CoreSnapshot = PlaygroundCoreSnapshot;
+name . CoreKeys	interface CoreKeys { }
+name . CoreKeys.canUndoReset	readonly canUndoReset: boolean;
+name . CoreKeys.code	readonly code: string;
+name . CoreKeys.disable	readonly disable: readonly EditorAid[];
+name . CoreKeys.editorRung	readonly editorRung: EditorRung;
+name . CoreKeys.examples	readonly examples: number;
+name . CoreKeys.ext	readonly ext?: { readonly [K in keyof FeatureSlices]?: Readonly<FeatureSlices[K]>; };
+name . CoreKeys.fixed	readonly fixed: FixedParts;
+name . CoreKeys.history	readonly history: { readonly undo: boolean; readonly redo: boolean; } | undefined;
+name . CoreKeys.keymap	readonly keymap: Keymap | undefined;
+name . CoreKeys.language	readonly language: LanguageInfo | undefined;
+name . CoreKeys.outputs	readonly outputs: Readonly<Record<string, OutputSnapshot>>;
+name . CoreKeys.prelude	readonly prelude: string | undefined;
+name . CoreKeys.progress	readonly progress: Readonly<Record<string, RunProgress>>;
+name . CoreKeys.provenance	readonly provenance: Provenance;
+name . CoreKeys.readOnly	readonly readOnly: boolean;
+name . CoreKeys.selection	readonly selection: CodeRange;
+name . CoreKeys.setup	readonly setup: string | undefined;
+name . CoreKeys.share	readonly share: boolean;
+name . CoreKeys.state	readonly state: PlaygroundState;
+name . CoreKeys.states	readonly states: readonly string[];
+name . CoreKeys.tests	readonly tests: string | undefined;
+name . CoreKeys.variant	readonly variant?: VariantState | undefined;
+name . CoreKeys.version	readonly version: number;
+name . CoreKeys.wrap	readonly wrap: boolean;
 name . Defaults	interface Defaults { }
 name . Defaults.autorun	autorun?: boolean;
 name . Defaults.editor	editor?: "none" | "plain" | "basic" | "full";
@@ -526,13 +527,13 @@ name . EditorAdapter.setText	setText(text: string): void;
 name . EditorAdapter.setTranslator	setTranslator(t: Translator): void;
 name . EditorAdapter.setWrap	setWrap?(wrap: boolean): void;
 name . EditorAdapter.text	text(): string;
+name . EditorAid	type EditorAid = "code-actions" | "completion" | "definition" | "folding" | "format" | "highlight" | "hover" | "inlay-hints" | "references" | "rename" | "semantic-tokens" | "signature-help";
 name . EditorContext	interface EditorContext { }
 name . EditorContext.codeStart	readonly codeStart: number;
-name . EditorContext.disabled	readonly disabled: ReadonlySet<EditorFeature>;
+name . EditorContext.disabled	readonly disabled: ReadonlySet<EditorAid>;
 name . EditorContext.rung	readonly rung: "basic" | "full";
 name . EditorExtensionsSource	type EditorExtensionsSource = readonly unknown[] | (() => Promise<unknown>);
 name . EditorFactory	type EditorFactory = (options: EditorOptions) => EditorAdapter;
-name . EditorFeature	type EditorFeature = "code-actions" | "completion" | "definition" | "folding" | "format" | "highlight" | "hover" | "inlay-hints" | "references" | "rename" | "semantic-tokens" | "signature-help";
 name . EditorOptions	interface EditorOptions { }
 name . EditorOptions.doc	doc: string;
 name . EditorOptions.fixed	fixed?: {};
@@ -613,7 +614,7 @@ name . FeatureHost.editor.part	part(part: EditorPart): Disposer;
 name . FeatureHost.emit	emit<K extends keyof PlaygroundEvents>(name: K, detail: PlaygroundEvents[K], init?: { readonly cancelable?: boolean; }): boolean;
 name . FeatureHost.engine	readonly engine: {};
 name . FeatureHost.engine.call	call<P, R>(row: PageRequest<P, R, "none" | "check">, params: FeatureParams<NoInfer<P>>, options?: EngineCallOptions): Promise<R>;
-name . FeatureHost.engine.on	on<P, R>(row: WorkerMethod<P, R> & { readonly during?: undefined; }, handler: NoInfer<Handler<P, R>>): Disposer;
+name . FeatureHost.engine.on	on<P, R>(row: WorkerMethod<P, R> & { readonly during?: undefined; }, handler: NoInfer<MethodHandler<P, R>>): Disposer;
 name . FeatureHost.engine.onReady	onReady(hook: () => void | Promise<void>): Disposer;
 name . FeatureHost.engine.tell	tell<P>(row: PageNotification<P>, params: FeatureParams<NoInfer<P>>): void;
 name . FeatureHost.hold	hold(question: (start: StartQuestion) => boolean): Disposer;
@@ -625,7 +626,7 @@ name . FeatureHost.outputs	readonly outputs: {};
 name . FeatureHost.outputs.invalidate	invalidate(ids: Iterable<string>): void;
 name . FeatureHost.package	package(): PackageInfo | undefined;
 name . FeatureHost.run	readonly run: {};
-name . FeatureHost.run.beforeRun	beforeRun(hook: (kind: "reader" | "host" | "auto") => void | Promise<void>): Disposer;
+name . FeatureHost.run.beforeRun	beforeRun(hook: (kind: "reader" | "site" | "auto") => void | Promise<void>): Disposer;
 name . FeatureHost.run.inputs	inputs(hook: (output: string, given: RunInputs, trigger: Trigger) => RunInputs): Disposer;
 name . FeatureHost.run.serve	serve<P, R>(row: RunRequest<P, R>, handler: (params: P, context: RunServeContext) => NoInfer<R> | Promise<NoInfer<R>>): Disposer;
 name . FeatureHost.run.session	session(): string | undefined;
@@ -660,7 +661,6 @@ name . FramesOption	type FramesOption = "auto" | "inline" | (string & {});
 name . GrammarSource	interface GrammarSource { }
 name . GrammarSource.compiledForm	compiledForm?: unknown;
 name . GrammarSource.grammar	grammar: Grammar;
-name . Handler	type Handler<P, R> = (params: P, context: HandlerContext) => R | Promise<R>;
 name . HandlerContext	interface HandlerContext { }
 name . HandlerContext.signal	readonly signal: AbortSignal;
 name . HintsApi	interface HintsApi { }
@@ -731,7 +731,7 @@ name . LineDiff.deleted	readonly deleted: number;
 name . LineDiff.inserted	readonly inserted: number;
 name . LineDiff.lines	readonly lines: readonly DiffLine[];
 name . LinesContext	interface LinesContext { }
-name . LinesContext.disabled	readonly disabled: ReadonlySet<EditorFeature>;
+name . LinesContext.disabled	readonly disabled: ReadonlySet<EditorAid>;
 name . LinesContext.rung	readonly rung: "plain" | "none";
 name . Live	type Live = "shown" | "all" | "none" | readonly string[];
 name . LoadMode	type LoadMode = "visible" | "idle" | "click" | "eager";
@@ -1671,100 +1671,69 @@ name . MarksKeys.linked	readonly linked: readonly CodeRange[];
 name . MarksKeys.marked	readonly marked: readonly CodeRange[];
 name . MarkupOption	interface MarkupOption { }
 name . MarkupOption.markup	markup?: "html" | "text";
-name . Model	class Model extends EventTarget { }
-name . Model.#private	#private;
-name . Model.[CELL]	get [CELL](): Cell;
+name . MethodHandler	type MethodHandler<P, R> = (params: P, context: HandlerContext) => R | Promise<R>;
+name . Model	interface Model extends EventTarget { }
+name . Model.[Symbol.dispose]	[Symbol.dispose](): void;
 name . Model.act	act(output: string, item: string, action: string, args?: unknown, options?: { by?: By; }): Promise<RunResult>;
 name . Model.activate	activate(options?: { by?: By; }): Promise<void>;
-name . Model.applyChanges	applyChanges(changes: readonly TextChange[], options?: { as?: "host" | "reader"; }): void;
+name . Model.addEventListener	addEventListener<K extends keyof PlaygroundEventMap>(type: K, listener: (event: PlaygroundEventMap[K]) => void, options?: boolean | AddEventListenerOptions): void; ; addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+name . Model.applyChanges	applyChanges(changes: readonly TextChange[], options?: { provenance?: "reader" | "foreign"; }): void;
 name . Model.attach	attach(host: HTMLElement, options?: { defer?: boolean; editor?: EditorFactory; lines?: StaticLines; page?: Node; }): Promise<void>;
-name . Model.cancel	cancel(output?: string): void;
-name . Model.catalog	get catalog(): CatalogView;
-name . Model.code	get code(): string; ; set code(value: string);
-name . Model.dependsOn	get dependsOn(): readonly (PlaygroundCore | string)[]; ; set dependsOn(value: readonly (PlaygroundCore | string)[]);
+name . Model.code	code: string;
+name . Model.dependsOn	dependsOn: readonly (Model | string)[];
 name . Model.detach	detach(): void;
-name . Model.dispatchEvent	dispatchEvent(event: Event): boolean;
 name . Model.dispose	dispose(): void;
 name . Model.edit	edit(options?: { editor?: EditorRung; }): void;
-name . Model.editor	get editor(): EditorAdapter | undefined;
-name . Model.editorRung	get editorRung(): EditorRung;
+name . Model.editor	readonly editor: EditorAdapter | undefined;
+name . Model.editorRung	readonly editorRung: EditorRung;
 name . Model.feature	feature<N extends keyof FeatureApis>(name: N): Promise<FeatureApis[N]>;
-name . Model.firstLine	get firstLine(): number;
+name . Model.firstLine	readonly firstLine: number;
 name . Model.focus	focus(options?: FocusOptions & { at?: "start" | "end"; }): void;
-name . Model.foreign	get foreign(): boolean;
-name . Model.getSnapshot	readonly getSnapshot: () => CoreSnapshot;
-name . Model.id	get id(): string | undefined;
+name . Model.foreign	readonly foreign: boolean;
+name . Model.getSnapshot	readonly getSnapshot: () => ModelSnapshot;
+name . Model.id	readonly id: string | undefined;
 name . Model.insertText	insertText(text: string, options?: { at?: "cursor" | "end"; }): Promise<boolean>;
 name . Model.installed	installed<N extends keyof FeatureApis>(name: N): FeatureApis[N] | undefined;
-name . Model.isLive	isLive(snapshot: string | OutputSnapshot | ItemsDetail): boolean;
+name . Model.isCurrent	isCurrent(snapshot: string | OutputSnapshot | ItemsDetail): boolean;
 name . Model.isStale	isStale(snapshot: OutputSnapshot | ItemsDetail): boolean;
-name . Model.label	get label(): string | undefined;
-name . Model.language	get language(): LanguageInfo | undefined;
-name . Model.languageId	get languageId(): string | undefined;
-name . Model.live	get live(): Live; ; set live(value: Live);
-name . Model.load	get load(): LoadMode;
-name . Model.loadText	loadText(text: string, options?: { provenance?: "page" | "foreign"; }): void;
-name . Model.new()	constructor(given: PlaygroundOptions);
-name . Model.onEvent	onEvent(listener: PlaygroundEventListener): Disposer; ; onEvent(listener: PlaygroundEventDetailListener): Disposer; ; onEvent(listener: PlaygroundEventForwarder): Disposer;
+name . Model.label	readonly label: string | undefined;
+name . Model.language	readonly language: LanguageInfo | undefined;
+name . Model.live	live: Live;
+name . Model.load	readonly load: LoadMode;
+name . Model.loadText	loadText(text: string, options?: { provenance?: "site" | "foreign"; }): void;
+name . Model.onEvent	onEvent(listener: (event: CustomEvent) => void): Disposer;
 name . Model.output	output(id: string): OutputSnapshot;
-name . Model.outputs	get outputs(): readonly OutputDecl[];
-name . Model.phase	get phase(): Phase;
+name . Model.outputs	readonly outputs: readonly OutputDecl[];
+name . Model.packages	readonly packages: PackageIndex;
 name . Model.preload	preload(stage: PreloadStage): Promise<boolean>;
-name . Model.prelude	get prelude(): string | undefined; ; set prelude(value: string | undefined);
-name . Model.progressOf	progressOf(id: string): RunProgress;
-name . Model.provenance	get provenance(): Provenance;
+name . Model.prelude	prelude: string | undefined;
+name . Model.progressOf	progressOf(output: string): RunProgress;
+name . Model.provenance	readonly provenance: Provenance;
 name . Model.publish	publish(source: StatesSource): void;
-name . Model.readOnly	get readOnly(): boolean;
-name . Model.ready	get ready(): Promise<void>;
+name . Model.readOnly	readonly readOnly: boolean;
+name . Model.ready	readonly ready: Promise<void>;
 name . Model.redo	redo(): boolean;
+name . Model.release	release(): void;
 name . Model.reset	reset(options?: { by?: By; }): Promise<void>;
 name . Model.run	run(outputs?: string | readonly string[], options?: RunOptions): Run;
-name . Model.seed	seed(given: OutputSnapshot | readonly OutputSnapshot[]): void;
-name . Model.select	select<T>(pick: (snapshot: CoreSnapshot) => T): Selection<T>;
-name . Model.selection	get selection(): CodeRange;
-name . Model.session	get session(): string | undefined;
+name . Model.seed	seed(snapshots: OutputSnapshot | readonly OutputSnapshot[]): void;
+name . Model.select	select<T>(pick: (snapshot: ModelSnapshot) => T): Selected<T>;
+name . Model.selection	readonly selection: CodeRange;
 name . Model.setKeymap	setKeymap(keymap: Keymap): void;
-name . Model.setup	get setup(): string | undefined; ; set setup(value: string | undefined);
-name . Model.shown	shown(output: string): () => void;
-name . Model.snapshot	get snapshot(): CoreSnapshot;
-name . Model.state	get state(): PlaygroundState;
-name . Model.stop	stop(): void;
-name . Model.subscribe	readonly subscribe: (listener: () => void) => (() => void);
-name . Model.tests	get tests(): string | undefined; ; set tests(value: string | undefined);
+name . Model.setup	setup: string | undefined;
+name . Model.showing	showing(output: string): () => void;
+name . Model.snapshot	readonly snapshot: ModelSnapshot;
+name . Model.state	readonly state: PlaygroundState;
+name . Model.stop	stop(output?: string): void;
+name . Model.subscribe	readonly subscribe: (listener: () => void) => () => void;
+name . Model.tests	tests: string | undefined;
 name . Model.toCodeRange	toCodeRange(range: Range, options?: { firstLine?: number; }): CodeRange;
 name . Model.tokens	tokens(): readonly Token[];
 name . Model.undo	undo(): boolean;
 name . Model.undoReset	undoReset(options?: { by?: By; }): Promise<boolean>;
-name . Model.update	update(given: PlaygroundUpdate): void;
+name . Model.update	update(changes: PlaygroundUpdate): void;
 name . Model.use	use<Api>(feature: Feature<Api>): Api;
-name . Model.whenInstalled	whenInstalled(): Promise<void>;
-name . Model.workerFeatures	get workerFeatures(): readonly string[];
-name . ModelSnapshot	interface ModelSnapshot { }
-name . ModelSnapshot.canUndoReset	readonly canUndoReset: boolean;
-name . ModelSnapshot.code	readonly code: string;
-name . ModelSnapshot.disable	readonly disable: readonly EditorFeature[];
-name . ModelSnapshot.editorRung	readonly editorRung: EditorRung;
-name . ModelSnapshot.examples	readonly examples: number;
-name . ModelSnapshot.ext	readonly ext?: { readonly [K in keyof FeatureSlices]?: Readonly<FeatureSlices[K]>; };
-name . ModelSnapshot.fixed	readonly fixed: FixedParts;
-name . ModelSnapshot.history	readonly history: { readonly undo: boolean; readonly redo: boolean; } | undefined;
-name . ModelSnapshot.keymap	readonly keymap: Keymap | undefined;
-name . ModelSnapshot.language	readonly language: LanguageInfo | undefined;
-name . ModelSnapshot.outputs	readonly outputs: Readonly<Record<string, OutputSnapshot>>;
-name . ModelSnapshot.phase	readonly phase: Phase;
-name . ModelSnapshot.prelude	readonly prelude: string | undefined;
-name . ModelSnapshot.progress	readonly progress: Readonly<Record<string, RunProgress>>;
-name . ModelSnapshot.provenance	readonly provenance: Provenance;
-name . ModelSnapshot.readOnly	readonly readOnly: boolean;
-name . ModelSnapshot.selection	readonly selection: CodeRange;
-name . ModelSnapshot.setup	readonly setup: string | undefined;
-name . ModelSnapshot.share	readonly share: boolean;
-name . ModelSnapshot.state	readonly state: PlaygroundState;
-name . ModelSnapshot.states	readonly states: readonly string[];
-name . ModelSnapshot.tests	readonly tests: string | undefined;
-name . ModelSnapshot.variant	readonly variant?: VariantState | undefined;
-name . ModelSnapshot.version	readonly version: number;
-name . ModelSnapshot.wrap	readonly wrap: boolean;
+name . ModelSnapshot	type ModelSnapshot = CoreKeys & Partial<Omit<PlaygroundSnapshot, keyof CoreKeys>>;
 name . NetworkOption	interface NetworkOption { }
 name . NetworkOption.network	network?: readonly string[];
 name . NotesApi	interface NotesApi { }
@@ -1772,6 +1741,23 @@ name . NotesApi.list	list(): readonly Note[];
 name . NotesApi.refresh	refresh(): Promise<void>;
 name . NotesKeys	interface NotesKeys { }
 name . NotesKeys.files	readonly files: readonly Readonly<SiblingFile>[] | undefined;
+name . PackageEntry	interface PackageEntry { }
+name . PackageEntry.base	base: URL;
+name . PackageEntry.build	build: string | undefined;
+name . PackageEntry.grammar	grammar: string;
+name . PackageEntry.grammarSource	grammarSource: () => Promise<GrammarSource>;
+name . PackageEntry.index	index: DirectoryIndex;
+name . PackageEntry.manifest	manifest: Manifest;
+name . PackageEntry.provenance	provenance: "site" | "foreign";
+name . PackageEntry.root	root: URL;
+name . PackageIndex	interface PackageIndex { }
+name . PackageIndex.base	readonly base: URL;
+name . PackageIndex.find	find(name: string): Promise<IndexPackage | undefined>;
+name . PackageIndex.index	index(): Promise<IndexPackage[]>;
+name . PackageIndex.language	language(name: string): Promise<PackageEntry>;
+name . PackageIndex.messages	messages(tag: string): Promise<Catalogue | undefined>;
+name . PackageIndex.renderer	renderer(language: PackageEntry, kind: string): Promise<Blob | undefined>;
+name . PackageIndex.rendererFrameSource	rendererFrameSource(): Promise<FrameSource>;
 name . PackageInfo	interface PackageInfo { }
 name . PackageInfo.base	readonly base: URL;
 name . PackageInfo.manifest	readonly manifest: Manifest;
@@ -1779,75 +1765,10 @@ name . PackageInfo.negotiated	readonly negotiated: Readonly<{}>;
 name . PackageInfo.negotiated.host	host: readonly string[];
 name . PackageInfo.negotiated.worker	worker: readonly string[];
 name . PackageInfo.variant	readonly variant: number;
-name . Phase	type Phase = "static" | "mounted" | "active" | "running" | "ended";
 name . Placement	interface Placement { }
 name . Placement.lacks	readonly lacks: readonly string[];
 name . Placement.remote	readonly remote: boolean;
 name . Placement.variant	readonly variant: number;
-name . Playground	interface Playground extends PlaygroundCore { }
-name . Playground.getSnapshot	readonly getSnapshot: () => PlaygroundSnapshot;
-name . Playground.select	select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selection<T>;
-name . Playground.snapshot	readonly snapshot: PlaygroundSnapshot;
-name . PlaygroundCore	interface PlaygroundCore extends EventTarget { }
-name . PlaygroundCore.act	act(output: string, item: string, action: string, args?: unknown, options?: { by?: By; }): Promise<RunResult>;
-name . PlaygroundCore.activate	activate(options?: { by?: By; }): Promise<void>;
-name . PlaygroundCore.addEventListener	addEventListener<K extends keyof PlaygroundEventMap>(type: K, listener: (event: PlaygroundEventMap[K]) => void, options?: boolean | AddEventListenerOptions): void; ; addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
-name . PlaygroundCore.applyChanges	applyChanges(changes: readonly TextChange[], options?: { as?: "host" | "reader"; }): void;
-name . PlaygroundCore.attach	attach(host: HTMLElement, options?: { defer?: boolean; editor?: EditorFactory; lines?: StaticLines; page?: Node; }): Promise<void>;
-name . PlaygroundCore.cancel	cancel(output?: string): void;
-name . PlaygroundCore.catalog	readonly catalog: CatalogView;
-name . PlaygroundCore.code	code: string;
-name . PlaygroundCore.dependsOn	dependsOn: readonly (PlaygroundCore | string)[];
-name . PlaygroundCore.detach	detach(): void;
-name . PlaygroundCore.dispose	dispose(): void;
-name . PlaygroundCore.edit	edit(options?: { editor?: EditorRung; }): void;
-name . PlaygroundCore.editorRung	readonly editorRung: EditorRung;
-name . PlaygroundCore.feature	feature<N extends keyof FeatureApis>(name: N): Promise<FeatureApis[N]>;
-name . PlaygroundCore.firstLine	readonly firstLine: number;
-name . PlaygroundCore.focus	focus(options?: FocusOptions & { at?: "start" | "end"; }): void;
-name . PlaygroundCore.foreign	readonly foreign: boolean;
-name . PlaygroundCore.getSnapshot	readonly getSnapshot: () => PlaygroundCoreSnapshot;
-name . PlaygroundCore.id	readonly id: string | undefined;
-name . PlaygroundCore.insertText	insertText(text: string, options?: { at?: "cursor" | "end"; }): Promise<boolean>;
-name . PlaygroundCore.isLive	isLive(snapshot: string | OutputSnapshot | ItemsDetail): boolean;
-name . PlaygroundCore.isStale	isStale(snapshot: OutputSnapshot | ItemsDetail): boolean;
-name . PlaygroundCore.label	readonly label: string | undefined;
-name . PlaygroundCore.language	readonly language: LanguageInfo | undefined;
-name . PlaygroundCore.live	live: Live;
-name . PlaygroundCore.load	readonly load: LoadMode;
-name . PlaygroundCore.loadText	loadText(text: string, options?: { provenance?: "page" | "foreign"; }): void;
-name . PlaygroundCore.onEvent	onEvent(listener: PlaygroundEventListener): Disposer; ; onEvent(listener: PlaygroundEventDetailListener): Disposer; ; onEvent(listener: PlaygroundEventForwarder): Disposer;
-name . PlaygroundCore.output	output(id: string): OutputSnapshot;
-name . PlaygroundCore.outputs	readonly outputs: readonly OutputDecl[];
-name . PlaygroundCore.phase	readonly phase: Phase;
-name . PlaygroundCore.preload	preload(stage: PreloadStage): Promise<boolean>;
-name . PlaygroundCore.prelude	prelude: string | undefined;
-name . PlaygroundCore.progressOf	progressOf(output: string): RunProgress;
-name . PlaygroundCore.provenance	readonly provenance: Provenance;
-name . PlaygroundCore.publish	publish(source: StatesSource): void;
-name . PlaygroundCore.readOnly	readonly readOnly: boolean;
-name . PlaygroundCore.ready	readonly ready: Promise<void>;
-name . PlaygroundCore.redo	redo(): boolean;
-name . PlaygroundCore.reset	reset(options?: { by?: By; }): Promise<void>;
-name . PlaygroundCore.run	run(outputs?: string | readonly string[], options?: RunOptions): Run;
-name . PlaygroundCore.seed	seed(snapshots: OutputSnapshot | readonly OutputSnapshot[]): void;
-name . PlaygroundCore.select	select<T>(pick: (snapshot: PlaygroundCoreSnapshot) => T): Selection<T>;
-name . PlaygroundCore.selection	readonly selection: CodeRange;
-name . PlaygroundCore.setKeymap	setKeymap(keymap: Keymap): void;
-name . PlaygroundCore.setup	setup: string | undefined;
-name . PlaygroundCore.shown	shown(output: string): () => void;
-name . PlaygroundCore.snapshot	readonly snapshot: PlaygroundCoreSnapshot;
-name . PlaygroundCore.state	readonly state: PlaygroundState;
-name . PlaygroundCore.stop	stop(): void;
-name . PlaygroundCore.subscribe	readonly subscribe: (listener: () => void) => () => void;
-name . PlaygroundCore.tests	tests: string | undefined;
-name . PlaygroundCore.toCodeRange	toCodeRange(range: Range, options?: { firstLine?: number; }): CodeRange;
-name . PlaygroundCore.tokens	tokens(): readonly Token[];
-name . PlaygroundCore.undo	undo(): boolean;
-name . PlaygroundCore.undoReset	undoReset(options?: { by?: By; }): Promise<boolean>;
-name . PlaygroundCore.update	update(changes: PlaygroundUpdate): void;
-name . PlaygroundCore.workerFeatures	readonly workerFeatures: readonly string[];
-name . PlaygroundCoreSnapshot	type PlaygroundCoreSnapshot = ModelSnapshot & Partial<Omit<PlaygroundSnapshot, keyof ModelSnapshot>>;
 name . PlaygroundError	class PlaygroundError extends Error { }
 name . PlaygroundError.code	readonly code: PlaygroundErrorCode;
 name . PlaygroundError.ms	readonly ms?: number;
@@ -1858,17 +1779,11 @@ name . PlaygroundError.requires	readonly requires?: string[];
 name . PlaygroundError.step	readonly step?: string;
 name . PlaygroundError.toJSON	toJSON(): { code: PlaygroundErrorCode; message: string; } & PlaygroundErrorDetails;
 name . PlaygroundError.url	readonly url?: string;
-name . PlaygroundEventArgs	type PlaygroundEventArgs<Tail extends unknown[]> = { [K in keyof PlaygroundEvents]: [ name: K, detail: PlaygroundEvents[K], ...tail: Tail ]; }[keyof PlaygroundEvents];
-name . PlaygroundEventDetailListener	type PlaygroundEventDetailListener = (...event: PlaygroundEventArgs<[ ]>) => unknown;
-name . PlaygroundEventForwarder	type PlaygroundEventForwarder = <K extends keyof PlaygroundEvents>(name: K, detail: PlaygroundEvents[K], init: PlaygroundEventInit) => unknown;
-name . PlaygroundEventInit	interface PlaygroundEventInit { }
-name . PlaygroundEventInit.cancelable	readonly cancelable: boolean;
-name . PlaygroundEventListener	type PlaygroundEventListener = (...event: PlaygroundEventArgs<[ init: PlaygroundEventInit ]>) => unknown;
 name . PlaygroundEventMap	type PlaygroundEventMap = { [K in keyof PlaygroundEvents]: CustomEvent<PlaygroundEvents[K]>; };
 name . PlaygroundEvents	interface PlaygroundEvents { } ; interface PlaygroundEvents { }
 name . PlaygroundEvents."playground-ask"	"playground-ask": AskDetail;
 name . PlaygroundEvents."playground-change"	"playground-change": Readonly<{}>;
-name . PlaygroundEvents."playground-change".by	by: "reader" | "host";
+name . PlaygroundEvents."playground-change".by	by: "site" | "reader" | "foreign";
 name . PlaygroundEvents."playground-change".changes	changes: readonly Readonly<TextChange>[];
 name . PlaygroundEvents."playground-change".code	code: string;
 name . PlaygroundEvents."playground-diagnostics"	"playground-diagnostics": {};
@@ -1880,8 +1795,12 @@ name . PlaygroundEvents."playground-link"	"playground-link": {};
 name . PlaygroundEvents."playground-link".origin	origin: "hover" | "mark";
 name . PlaygroundEvents."playground-link".ranges	ranges: CodeRange[] | null;
 name . PlaygroundEvents."playground-state"	"playground-state": PlaygroundState;
+name . PlaygroundModel	interface PlaygroundModel extends Model { }
+name . PlaygroundModel.getSnapshot	readonly getSnapshot: () => PlaygroundSnapshot;
+name . PlaygroundModel.select	select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selected<T>;
+name . PlaygroundModel.snapshot	readonly snapshot: PlaygroundSnapshot;
 name . PlaygroundOptions	interface PlaygroundOptions { }
-name . PlaygroundOptions.after	after?: string;
+name . PlaygroundOptions.afterCode	afterCode?: string;
 name . PlaygroundOptions.argv	argv?: string;
 name . PlaygroundOptions.autorun	autorun?: {};
 name . PlaygroundOptions.autorun.code	readonly code: string;
@@ -1890,8 +1809,8 @@ name . PlaygroundOptions.bands	bands?: boolean | undefined;
 name . PlaygroundOptions.base	base?: string;
 name . PlaygroundOptions.cells	cells?: Cells;
 name . PlaygroundOptions.code	code?: string;
-name . PlaygroundOptions.dependsOn	dependsOn?: readonly (PlaygroundCore | string)[];
-name . PlaygroundOptions.disable	disable?: readonly EditorFeature[];
+name . PlaygroundOptions.dependsOn	dependsOn?: readonly (Model | string)[];
+name . PlaygroundOptions.disable	disable?: readonly EditorAid[];
 name . PlaygroundOptions.editor	editor?: EditorRung;
 name . PlaygroundOptions.editorExtensions	editorExtensions?: EditorExtensionsSource;
 name . PlaygroundOptions.element	element?: {};
@@ -1899,7 +1818,7 @@ name . PlaygroundOptions.element.getAttribute	getAttribute(name: string): string
 name . PlaygroundOptions.element.getAttributeNames	getAttributeNames(): string[];
 name . PlaygroundOptions.features	features?: readonly string[];
 name . PlaygroundOptions.files	files?: readonly SiblingFile[];
-name . PlaygroundOptions.followDelay	followDelay?: number;
+name . PlaygroundOptions.followDelayMs	followDelayMs?: number;
 name . PlaygroundOptions.hints	hints?: readonly string[];
 name . PlaygroundOptions.id	id?: string;
 name . PlaygroundOptions.inputs	inputs?: boolean | readonly InputKind[];
@@ -1916,7 +1835,7 @@ name . PlaygroundOptions.prelude	prelude?: string;
 name . PlaygroundOptions.readOnly	readOnly?: boolean;
 name . PlaygroundOptions.remote	remote?: string;
 name . PlaygroundOptions.removed	removed?: readonly RemovedLine[] | undefined;
-name . PlaygroundOptions.runTimeout	runTimeout?: number;
+name . PlaygroundOptions.runTimeoutMs	runTimeoutMs?: number;
 name . PlaygroundOptions.scope	scope?: string;
 name . PlaygroundOptions.session	session?: string;
 name . PlaygroundOptions.setup	setup?: string;
@@ -1930,25 +1849,24 @@ name . PlaygroundOptions.storageKey	storageKey?: string;
 name . PlaygroundOptions.tests	tests?: string;
 name . PlaygroundOptions.variant	variant?: VariantOption;
 name . PlaygroundOptions.wrap	wrap?: boolean;
-name . PlaygroundSnapshot	type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys & NotesKeys & HintsKeys & ChecksKeys & StepsKeys;
+name . PlaygroundSnapshot	type PlaygroundSnapshot = CoreKeys & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys & NotesKeys & HintsKeys & ChecksKeys & StepsKeys;
 name . PlaygroundState	interface PlaygroundState { }
+name . PlaygroundState.download	download?: {};
+name . PlaygroundState.download.loaded	loaded: number;
+name . PlaygroundState.download.total	total: number;
 name . PlaygroundState.due	due?: readonly string[];
-name . PlaygroundState.editor	editor: "none" | "ready";
+name . PlaygroundState.editorReady	editorReady: boolean;
 name . PlaygroundState.engine	engine: "idle" | "loading" | "starting" | "ready" | "restarting" | "failed";
 name . PlaygroundState.error	error?: PlaygroundError;
+name . PlaygroundState.fallback	fallback?: Fallback;
 name . PlaygroundState.package	package: "loading" | "loaded" | "failed";
-name . PlaygroundState.progress	progress?: {};
-name . PlaygroundState.progress.loaded	loaded: number;
-name . PlaygroundState.progress.total	total: number;
 name . PlaygroundState.remote	remote?: RemoteState;
 name . PlaygroundState.running	running: readonly string[];
+name . PlaygroundState.runtime	runtime?: "wasm" | "js";
 name . PlaygroundState.server	server: "none" | "off" | "starting" | "ready" | "failed";
 name . PlaygroundState.stale	stale: readonly string[];
 name . PlaygroundState.stuck	stuck?: true;
-name . PlaygroundState.variant	variant?: {};
-name . PlaygroundState.variant.fallback	fallback?: Fallback;
-name . PlaygroundState.variant.runtime	runtime: "wasm" | "js";
-name . PlaygroundUpdate	type PlaygroundUpdate = { [K in "start" | "label" | "locale" | "share" | "storage" | "storageKey" | "runTimeout" | "readOnly" | "editor" | "disable" | "shown" | "keymap" | "wrap" | "live" | "preload" | "markers" | "bands" | "removed" | "argv" | "inputs" | "stdin" | "notes" | "after" | "files" | "hints" | "solution" | "followDelay" | "session"]?: PlaygroundOptions[K] | undefined; };
+name . PlaygroundUpdate	type PlaygroundUpdate = { [K in "start" | "label" | "locale" | "share" | "storage" | "storageKey" | "runTimeoutMs" | "readOnly" | "editor" | "disable" | "shown" | "keymap" | "wrap" | "live" | "preload" | "markers" | "bands" | "removed" | "argv" | "inputs" | "stdin" | "notes" | "afterCode" | "files" | "hints" | "solution" | "followDelayMs" | "session"]?: PlaygroundOptions[K] | undefined; };
 name . Position	interface Position { }
 name . Position.character	character: number;
 name . Position.line	line: number;
@@ -1973,7 +1891,13 @@ name . Program.provenance	provenance?: "reader" | "foreign";
 name . ProgramInput	type ProgramInput = Record<string, {}>;
 name . ProgramInput.options	options?: Record<string, string>;
 name . ProgramInput.stdin	stdin?: string;
-name . Provenance	type Provenance = "page" | "reader" | "foreign";
+name . ProgramStorage	interface ProgramStorage { }
+name . ProgramStorage.delete	delete(key: string): Promise<void>;
+name . ProgramStorage.list	list(query?: { prefix?: string; cursor?: string; }): Promise<{ entries: StorageEntry[]; cursor?: string; }>;
+name . ProgramStorage.load	load(key: string): Promise<(Program & { version?: string; }) | undefined>;
+name . ProgramStorage.save	save(key: string | undefined, program: Program, expected?: string): Promise<StorageEntry>;
+name . ProgramStorage.share	share?(key: string): Promise<URL>;
+name . Provenance	type Provenance = "site" | "reader" | "foreign";
 name . Published	type Published<T> = { readonly [N in keyof T]: { readonly [K in keyof T[N]]: K extends "admits" ? T[N][K] extends "run" ? "run" : T[N] extends { readonly kind: "notification"; } ? T[N][K] : "none" | "check" : T[N][K]; }; };
 name . RangeInput	type RangeInput = ({ from: number; to: number; } | { start: Position; end: Position; }) & { part?: HiddenPart; };
 name . ReaderToken	interface ReaderToken { }
@@ -2010,22 +1934,22 @@ name . RunOptions.options	options?: Readonly<Record<string, string>>;
 name . RunOptions.range	range?: RangeInput;
 name . RunOptions.signal	signal?: AbortSignal;
 name . RunOptions.stdin	stdin?: string;
-name . RunOptions.timeout	timeout?: number;
+name . RunOptions.timeoutMs	timeoutMs?: number;
 name . RunProgress	interface RunProgress { }
 name . RunProgress.by	by?: RunInfo["by"];
 name . RunProgress.since	since?: number;
 name . RunProgress.step	step?: string;
 name . RunRequest	type RunRequest<P, R> = WorkerMethod<P, R> & { readonly kind: "request"; readonly during: readonly [ "playground/produce", ...string[] ]; readonly feature: { readonly side: "host"; readonly name: string; }; readonly hands?: never; };
 name . RunServeContext	interface RunServeContext { }
-name . RunServeContext.kind	readonly kind: "reader" | "host" | "auto";
+name . RunServeContext.kind	readonly kind: "reader" | "site" | "auto";
 name . RunServeContext.output	readonly output: string;
 name . RunServeContext.run	readonly run: string;
 name . RunServeContext.signal	readonly signal: AbortSignal;
 name . SandboxOptions	interface SandboxOptions extends SwitchOptions { }
 name . SandboxOptions.consent	consent?: Consent;
-name . Selection	interface Selection<T> { }
-name . Selection.get	get(): T;
-name . Selection.subscribe	subscribe(listener: () => void): () => void;
+name . Selected	interface Selected<T> { }
+name . Selected.get	get(): T;
+name . Selected.subscribe	subscribe(listener: () => void): () => void;
 name . SessionApi	interface SessionApi { }
 name . SessionApi.ran	ran(cell: Cell): boolean;
 name . SessionApi.reset	reset(options?: { readonly rerun?: boolean; readonly by?: By; }): Promise<void>;
@@ -2069,7 +1993,7 @@ name . Source.base	base: string;
 name . Source.integrity	integrity?: string;
 name . StartQuestion	interface StartQuestion { }
 name . StartQuestion.check	readonly check: boolean;
-name . StartQuestion.kind	readonly kind: "reader" | "host" | "auto";
+name . StartQuestion.kind	readonly kind: "reader" | "site" | "auto";
 name . StatesSource	interface StatesSource { }
 name . StatesSource.documentHash	documentHash: string;
 name . StatesSource.src	src: string;
@@ -2086,12 +2010,6 @@ name . StepsApi.viewRange	viewRange(range: RangeInput): void;
 name . StepsKeys	interface StepsKeys { }
 name . StepsKeys.checked	readonly checked?: CodeRange | undefined;
 name . StepsKeys.checking	readonly checking?: readonly CodeRange[];
-name . Storage	interface Storage { }
-name . Storage.delete	delete(key: string): Promise<void>;
-name . Storage.list	list(query?: { prefix?: string; cursor?: string; }): Promise<{ entries: StorageEntry[]; cursor?: string; }>;
-name . Storage.load	load(key: string): Promise<(Program & { version?: string; }) | undefined>;
-name . Storage.save	save(key: string | undefined, program: Program, expected?: string): Promise<StorageEntry>;
-name . Storage.share	share?(key: string): Promise<URL>;
 name . StorageApi	interface StorageApi { }
 name . StorageApi.clearStored	clearStored(): Promise<void>;
 name . StorageApi.flush	flush(): Promise<void>;
@@ -2103,7 +2021,7 @@ name . StorageEntry.key	key: string;
 name . StorageEntry.meta	meta?: Record<string, unknown>;
 name . StorageEntry.updated	updated: string;
 name . StorageEntry.version	version?: string;
-name . StorageOption	type StorageOption = "none" | "local" | "session" | "indexeddb" | Storage;
+name . StorageOption	type StorageOption = "none" | "local" | "session" | "indexeddb" | ProgramStorage;
 name . SwitchOptions	interface SwitchOptions extends NetworkOption, RenderersOption, AutorunOption, MarkupOption, ThreadsOption, CanvasOption { }
 name . TakenCanvas	interface TakenCanvas { }
 name . TakenCanvas.asked	readonly asked: {};
@@ -2146,14 +2064,13 @@ name . WebStore	type WebStore = Pick<globalThis.Storage, "getItem" | "setItem" |
 name . addStyleSheet	function addStyleSheet(sheet: CSSStyleSheet | string): () => void;
 name . argvFeature	const argv: Feature<ArgvApi>
 name . autorunFeature	const autorun: Feature<AutorunApi>
-name . browserStorage	function browserStorage(name?: string): Storage;
+name . browserStorage	function browserStorage(name?: string): ProgramStorage;
 name . canvasFeature	const canvas: Feature<CanvasApi>
-name . catalog	function catalog(base?: string | URL): Catalog;
 name . cellsFeature	const cells: Feature<CellsApi>
 name . checksFeature	const checks: Feature<ChecksApi>
 name . configure	function configure(given: ConfigureOptions): void;
 name . createModel	function createModel(options: PlaygroundOptions): Model;
-name . createPlayground	function createPlayground(options: PlaygroundOptions): Playground;
+name . createPlayground	function createPlayground(options: PlaygroundOptions): PlaygroundModel;
 name . decodeProgram	function decodeProgram(value: string): Promise<Program | undefined>;
 name . defaultBase	function defaultBase(): string;
 name . degradationsFeature	const degradations: Feature<DegradationsApi>
@@ -2163,13 +2080,14 @@ name . encodeProgram	function encodeProgram(program: Program): Promise<string>;
 name . examplesFeature	const examples: Feature<ExamplesApi>
 name . followFeature	const follow: Feature<FollowApi>
 name . hintsFeature	const hints: Feature<HintsApi>
-name . httpStorage	function httpStorage(base: string | URL, options?: { headers?: () => Record<string, string>; fetch?: typeof fetch; }): Storage;
+name . httpStorage	function httpStorage(base: string | URL, options?: { headers?: () => Record<string, string>; fetch?: typeof fetch; }): ProgramStorage;
 name . inputFeature	const input: Feature<InputApi>
 name . inputLiveFeature	const inputLive: Feature<InputLiveApi>
 name . lspFeature	const lsp: Feature<LspApi>
 name . marksFeature	const marks: Feature<MarksApi>
-name . noStorage	function noStorage(): Storage;
+name . noStorage	function noStorage(): ProgramStorage;
 name . notesFeature	const notes: Feature<NotesApi>
+name . packageIndex	function packageIndex(base?: string | URL): PackageIndex;
 name . preloadFeature	const preload: Feature<PreloadApi>
 name . remoteFeature	const remote: Feature<RemoteApi>
 name . sessionFeature	const session: Feature<SessionApi>
@@ -2178,26 +2096,26 @@ name . shareFeature	const share: Feature<ShareApi>
 name . splitArgv	function splitArgv(line: string): string[];
 name . stepsFeature	const steps: Feature<StepsApi>
 name . storageFeature	const storage: Feature<StorageApi>
-name . webStorage	function webStorage(options?: WebStorageOptions): Storage;
-name ./build Check	type Check = (loaded: Loaded) => Promise<Finding[]> | Finding[];
+name . webStorage	function webStorage(options?: WebStorageOptions): ProgramStorage;
+name ./build Check	type Check = (loaded: LoadedSite) => Promise<Finding[]> | Finding[];
 name ./build ImportMap	interface ImportMap { }
 name ./build ImportMap.element	element: string;
 name ./build ImportMap.hash	hash: string;
 name ./build ImportMap.text	text: string;
-name ./build Loaded	interface Loaded { }
-name ./build Loaded.base	base: string;
-name ./build Loaded.data	data: HeadersData;
-name ./build Loaded.dir	dir: string;
-name ./build Loaded.documents	documents: readonly ServedDocument[];
-name ./build Loaded.host	host: Host;
-name ./build Loaded.index	index: DirectoryIndex;
-name ./build Loaded.manifests	manifests: {}[];
-name ./build Loaded.manifests.manifest	manifest: Manifest;
-name ./build Loaded.manifests.path	path: string;
-name ./build Loaded.options	options: VerifyOptions;
-name ./build Loaded.pages	pages: readonly ServedPage[];
-name ./build Loaded.prefix	prefix: string;
-name ./build Loaded.site	site: string;
+name ./build LoadedSite	interface LoadedSite { }
+name ./build LoadedSite.base	base: string;
+name ./build LoadedSite.data	data: HeadersData;
+name ./build LoadedSite.dir	dir: string;
+name ./build LoadedSite.documents	documents: readonly ServedDocument[];
+name ./build LoadedSite.host	host: Host;
+name ./build LoadedSite.index	index: DirectoryIndex;
+name ./build LoadedSite.manifests	manifests: {}[];
+name ./build LoadedSite.manifests.manifest	manifest: Manifest;
+name ./build LoadedSite.manifests.path	path: string;
+name ./build LoadedSite.options	options: VerifyOptions;
+name ./build LoadedSite.pages	pages: readonly ServedPage[];
+name ./build LoadedSite.prefix	prefix: string;
+name ./build LoadedSite.site	site: string;
 name ./build ManifestSource	type ManifestSource = Omit<Manifest, "manifest" | "workers"> & { workers: SourceWorker[]; };
 name ./build PagesOptions	interface PagesOptions { }
 name ./build PagesOptions.diagnosticsMs	diagnosticsMs?: number;
@@ -2296,7 +2214,7 @@ name ./conformance KitOptions.wordCompletion.label	label: string;
 name ./conformance KitOptions.wordCompletion.line	line: number;
 name ./conformance KitOptions.wordCompletion.text	text: string;
 name ./conformance PackageClient	interface PackageClient { }
-name ./conformance PackageClient.action	action(params: ActionParams, options?: RunOptions): Promise<Produced>;
+name ./conformance PackageClient.action	action(params: ActionParams, options?: ProduceOptions): Promise<Produced>;
 name ./conformance PackageClient.close	close(): Promise<void>;
 name ./conformance PackageClient.diagnostics	diagnostics(uri: string, options?: { timeoutMs?: number; }): Promise<Diagnostic[]>;
 name ./conformance PackageClient.initialized	readonly initialized: Infer<typeof METHOD.initialize.result>;
@@ -2305,7 +2223,7 @@ name ./conformance PackageClient.manifest	readonly manifest: Manifest;
 name ./conformance PackageClient.notify	notify(method: string, params?: unknown): void;
 name ./conformance PackageClient.onNotification	onNotification(method: string, handler: (params: unknown) => void): () => void;
 name ./conformance PackageClient.open	open(text: string, options?: { uri?: string; context?: DocumentContext; }): string;
-name ./conformance PackageClient.produce	produce(params: ProduceParams, options?: RunOptions): Promise<Produced>;
+name ./conformance PackageClient.produce	produce(params: ProduceParams, options?: ProduceOptions): Promise<Produced>;
 name ./conformance PackageClient.request	request(method: string, params?: unknown, options?: { timeoutMs?: number; }): Promise<unknown>;
 name ./conformance PackageClient.restarts	readonly restarts: number;
 name ./conformance PackageClient.unchecked	unchecked(uri: string): boolean;
@@ -2313,6 +2231,11 @@ name ./conformance PackageClient.variant	readonly variant: number;
 name ./conformance Position	interface Position { }
 name ./conformance Position.character	character: number;
 name ./conformance Position.line	line: number;
+name ./conformance ProduceOptions	interface ProduceOptions { }
+name ./conformance ProduceOptions.onItems	onItems?: (items: Item[]) => void;
+name ./conformance ProduceOptions.onStep	onStep?: (step: string) => void;
+name ./conformance ProduceOptions.signal	signal?: AbortSignal;
+name ./conformance ProduceOptions.timeoutMs	timeoutMs?: number;
 name ./conformance Produced	interface Produced { }
 name ./conformance Produced.items	items: Item[];
 name ./conformance Produced.status	status: ProduceResult["status"];
@@ -2326,11 +2249,6 @@ name ./conformance RpcError	class RpcError extends Error { }
 name ./conformance RpcError.code	readonly code: number;
 name ./conformance RpcError.data	readonly data: unknown;
 name ./conformance RpcError.new()	constructor(code: number, message: string, data?: unknown);
-name ./conformance RunOptions	interface RunOptions { }
-name ./conformance RunOptions.onItems	onItems?: (items: Item[]) => void;
-name ./conformance RunOptions.onStep	onStep?: (step: string) => void;
-name ./conformance RunOptions.signal	signal?: AbortSignal;
-name ./conformance RunOptions.timeoutMs	timeoutMs?: number;
 name ./conformance StartFeatures	interface StartFeatures { }
 name ./conformance StartFeatures.checking	checking?: boolean;
 name ./conformance StartFeatures.input	input?: readonly string[];
@@ -2365,17 +2283,12 @@ name ./controls Control.key	readonly key?: string;
 name ./controls Control.messages	readonly messages?: readonly MessageKey[];
 name ./controls Control.name	readonly name: string;
 name ./controls Control.needs	readonly needs?: readonly string[];
-name ./controls Control.press	press?(pg: PlaygroundCore, event: Event | undefined, snapshot: ControlSnapshot): void | PressResult | Promise<void> | Promise<PressResult | undefined>;
+name ./controls Control.press	press?(pg: Model, event: Event | undefined, snapshot: ControlSnapshot): void | PressResult | Promise<void> | Promise<PressResult | undefined>;
 name ./controls Control.says	readonly says?: readonly (MessageKey | RegisteredKey)[];
 name ./controls Control.starts	readonly starts?: true;
 name ./controls Control.state	state(snapshot: ControlSnapshot, t: Translator): ControlState;
 name ./controls Control.view	readonly view?: (host: HTMLElement, control: BoundControl, context: ControlViewContext) => ControlViewHandle;
-name ./controls ControlLanguage	interface ControlLanguage { }
-name ./controls ControlLanguage.download	readonly download: number;
-name ./controls ControlLanguage.foreign	readonly foreign: boolean;
-name ./controls ControlLanguage.name	readonly name: string;
-name ./controls ControlLanguage.outputs	readonly outputs: readonly { readonly id: string; readonly triggers: readonly string[]; readonly tests?: true | undefined; }[];
-name ./controls ControlSnapshot	type ControlSnapshot = Pick<PlaygroundSnapshot, "phase" | "state" | "outputs" | "progress" | "usesError" | "readOnly" | "keymap" | "examples"> & { readonly wrap?: boolean | undefined; readonly history?: PlaygroundSnapshot["history"]; readonly editorRung?: PlaygroundSnapshot["editorRung"] | undefined; readonly capabilities?: PlaygroundSnapshot["capabilities"] | undefined; readonly share?: boolean | undefined; readonly canUndoReset?: boolean | undefined; readonly hints?: PlaygroundSnapshot["hints"]; readonly tests?: PlaygroundSnapshot["tests"]; readonly disable?: PlaygroundSnapshot["disable"] | undefined; readonly language: ControlLanguage | undefined; readonly pinned?: readonly string[] | undefined; readonly steps?: boolean | undefined; readonly session?: PlaygroundSnapshot["session"]; readonly output?: string | undefined; readonly shown?: readonly Shown[] | undefined; readonly title?: string | undefined; readonly acknowledged?: MessageKey | RegisteredKey | undefined; readonly notice?: boolean | undefined; readonly expanded?: boolean | undefined; };
+name ./controls ControlSnapshot	type ControlSnapshot = Omit<ModelSnapshot, "pinned"> & { readonly pinned?: readonly string[] | undefined; readonly steps?: boolean | undefined; readonly output?: string | undefined; readonly shown?: readonly Shown[] | undefined; readonly title?: string | undefined; readonly acknowledged?: MessageKey | RegisteredKey | undefined; readonly notice?: boolean | undefined; readonly expanded?: boolean | undefined; };
 name ./controls ControlState	interface ControlState { }
 name ./controls ControlState.act	act?: "run" | "activate";
 name ./controls ControlState.busy	busy?: boolean;
@@ -2386,7 +2299,7 @@ name ./controls ControlState.label	label: string;
 name ./controls ControlState.pressed	pressed?: boolean;
 name ./controls ControlState.words	words?: string;
 name ./controls ControlViewContext	interface ControlViewContext { }
-name ./controls ControlViewContext.pg	readonly pg: Playground;
+name ./controls ControlViewContext.pg	readonly pg: PlaygroundModel;
 name ./controls ControlViewContext.translator	translator(): Translator;
 name ./controls ControlViewHandle	interface ControlViewHandle { }
 name ./controls ControlViewHandle.destroy	destroy(): void;
@@ -2394,12 +2307,12 @@ name ./controls ControlViewHandle.update	update(): void;
 name ./controls Hold	interface Hold { }
 name ./controls Hold.dispose	dispose(): void;
 name ./controls Hold.set	set(activity: Activity): void;
-name ./controls INDICATOR_DELAY	const INDICATOR_DELAY = 500
-name ./controls INDICATOR_MINIMUM	const INDICATOR_MINIMUM = 600
+name ./controls INDICATOR_DELAY_MS	const INDICATOR_DELAY_MS = 500
+name ./controls INDICATOR_MINIMUM_MS	const INDICATOR_MINIMUM_MS = 600
 name ./controls KeyedControl	interface KeyedControl { }
 name ./controls KeyedControl.key	readonly key: string;
 name ./controls KeyedControl.name	readonly name: string;
-name ./controls KeyedControl.when	readonly when?: (pg: PlaygroundCore) => boolean;
+name ./controls KeyedControl.when	readonly when?: (pg: Model) => boolean;
 name ./controls NO_ACTIVITY	const NO_ACTIVITY: Activity
 name ./controls PressResult	interface PressResult { }
 name ./controls PressResult.said	readonly said: MessageKey | RegisteredKey;
@@ -2409,12 +2322,12 @@ name ./controls ViewFacts.notice	readonly notice?: boolean | undefined;
 name ./controls ViewFacts.output	readonly output?: string | undefined;
 name ./controls ViewFacts.readOnly	readonly readOnly?: boolean | undefined;
 name ./controls ViewFacts.title	readonly title?: string | undefined;
-name ./controls acknowledgement	function acknowledgement(pg: PlaygroundCore): Acknowledgement | undefined;
-name ./controls control	function control(pg: PlaygroundCore, name: string, view?: () => ViewFacts): BoundControl;
+name ./controls acknowledgement	function acknowledgement(pg: Model): Acknowledgement | undefined;
+name ./controls control	function control(pg: Model, name: string, view?: () => ViewFacts): BoundControl;
 name ./controls controlNamed	function controlNamed(name: string): Control | undefined;
 name ./controls controlNames	function controlNames(): string[];
-name ./controls controlSnapshot	function controlSnapshot(pg: PlaygroundCore, view?: ViewFacts): ControlSnapshot;
-name ./controls createHold	function createHold(show: (activity: Activity) => void, { delay, minimum }?: { delay?: number | undefined; minimum?: number | undefined; }): Hold;
+name ./controls controlSnapshot	function controlSnapshot(pg: Model, view?: ViewFacts): ControlSnapshot;
+name ./controls createHold	function createHold(show: (activity: Activity) => void, { delayMs, minimumMs }?: { delayMs?: number | undefined; minimumMs?: number | undefined; }): Hold;
 name ./controls defineControl	function defineControl(control: Control): void;
 name ./controls failureText	function failureText(snapshot: { status: string; error?: { code?: string; message: string; step?: string; ms?: number; }; }, t?: Translator): string | undefined;
 name ./controls formatBytes	function formatBytes(bytes: number, t?: Translator): string;
@@ -2424,14 +2337,14 @@ name ./controls isReaderPress	function isReaderPress(by: unknown): boolean;
 name ./controls keyOf	function keyOf(name: string): string | undefined;
 name ./controls keyed	function keyed(): readonly KeyedControl[];
 name ./controls loadControl	function loadControl(name: string): Promise<Control | undefined>;
-name ./controls onAcknowledgement	function onAcknowledgement(pg: PlaygroundCore, listener: () => void): () => void;
+name ./controls onAcknowledgement	function onAcknowledgement(pg: Model, listener: () => void): () => void;
 name ./controls onKeyed	function onKeyed(listener: () => void): () => void;
-name ./controls outputActivity	function outputActivity(pg: Playground, output: string, now?: number, t?: Translator): Activity;
-name ./controls playgroundActivity	function playgroundActivity(pg: Playground, now?: number, t?: Translator): Activity;
-name ./controls playgroundFailure	function playgroundFailure(pg: Playground, t?: Translator): string | undefined;
-name ./controls playgroundStatus	function playgroundStatus(pg: Playground, t?: Translator): string;
-name ./controls pressControl	function pressControl(pg: PlaygroundCore, name: string, event: Event, facts?: ViewFacts): Promise<void>;
-name ./controls runningStatus	function runningStatus(pg: Playground, output: string, now: number, t?: Translator): string;
+name ./controls outputActivity	function outputActivity(pg: PlaygroundModel, output: string, now?: number, t?: Translator): Activity;
+name ./controls playgroundActivity	function playgroundActivity(pg: PlaygroundModel, now?: number, t?: Translator): Activity;
+name ./controls playgroundFailure	function playgroundFailure(pg: PlaygroundModel, t?: Translator): string | undefined;
+name ./controls playgroundStatus	function playgroundStatus(pg: PlaygroundModel, t?: Translator): string;
+name ./controls pressControl	function pressControl(pg: Model, name: string, event: Event, facts?: ViewFacts): Promise<void>;
+name ./controls runningStatus	function runningStatus(pg: PlaygroundModel, output: string, now: number, t?: Translator): string;
 name ./custom-elements.json *	no types
 name ./data ALLOWABLE_FENCE_ATTRIBUTES	const ALLOWABLE_FENCE_ATTRIBUTES: readonly AllowableFenceAttribute[]
 name ./data ATTRIBUTES	const ATTRIBUTES: Attributes
@@ -2442,7 +2355,7 @@ name ./data AttributeColumns.type	readonly type: "string" | "boolean" | "number"
 name ./data AttributeColumns.values	readonly values?: readonly string[];
 name ./data Attributes	type Attributes = { readonly [K in PlaygroundAttribute]: AttributeColumns; };
 name ./data Catalogue	type Catalogue = Translation<keyof Messages> & { $lang: string; "@name"?: string; "@dir"?: "ltr" | "rtl"; };
-name ./data ChainDocument	interface ChainDocument extends ComposedDocument { }
+name ./data ChainDocument	interface ChainDocument extends ComposedText { }
 name ./data ChainDocument.codeEnd	codeEnd: number;
 name ./data ChainDocument.usesEnd	usesEnd: number;
 name ./data ChainDocument.usesLines	usesLines: number;
@@ -2463,10 +2376,10 @@ name ./data CodeToken	interface CodeToken { }
 name ./data CodeToken.classes	classes: string;
 name ./data CodeToken.from	from: number;
 name ./data CodeToken.to	to: number;
-name ./data ComposedDocument	interface ComposedDocument { }
-name ./data ComposedDocument.codeStart	codeStart: number;
-name ./data ComposedDocument.firstLine	firstLine: number;
-name ./data ComposedDocument.text	text: string;
+name ./data ComposedText	interface ComposedText { }
+name ./data ComposedText.codeStart	codeStart: number;
+name ./data ComposedText.firstLine	firstLine: number;
+name ./data ComposedText.text	text: string;
 name ./data ContentNotations	interface ContentNotations { }
 name ./data ContentNotations.fence	readonly fence?: "default" | "allow";
 name ./data ContentNotations.static	readonly static?: true;
@@ -2790,7 +2703,7 @@ name ./data RunInfo	interface RunInfo { }
 name ./data RunInfo.action	action?: {};
 name ./data RunInfo.action.id	id: string;
 name ./data RunInfo.action.item	item: string;
-name ./data RunInfo.by	by: "reader" | "host" | "auto";
+name ./data RunInfo.by	by: "reader" | "site" | "auto";
 name ./data RunInfo.id	id: string;
 name ./data RunInfo.trigger	trigger: "run" | "change" | "demand";
 name ./data RunResult	interface RunResult { }
@@ -2815,7 +2728,7 @@ name ./data WordMark.type	type: MarkType;
 name ./data catalogueWarnings	function catalogueWarnings(catalogue: Catalogue): string[];
 name ./data checkCatalogue	function checkCatalogue(catalogue: Texts & { readonly $lang: string; }, options?: { maxLength?: Readonly<Record<string, number>>; source?: Texts; }): string[];
 name ./data composeChain	function composeChain(parts: readonly ChainPart[], manifest?: DocumentRules): ChainDocument;
-name ./data composeDocument	function composeDocument(parts: DocumentParts, manifest?: DocumentRules): ComposedDocument;
+name ./data composeDocument	function composeDocument(parts: DocumentParts, manifest?: DocumentRules): ComposedText;
 name ./data documentHash	function documentHash(text: string): string;
 name ./data english	const english: Readonly<Messages>
 name ./data fenceAttributes	function fenceAttributes(fence: Fence, allow?: readonly AllowableFenceAttribute[]): Partial<Record<FenceAttribute | AllowableFenceAttribute, string>>;
@@ -2866,7 +2779,7 @@ name ./element ConfigureOptions.titles	titles?: Record<string, Record<string, L1
 name ./element ConfigureOptions.variants	variants?: Record<string, VariantOption>;
 name ./element Consent	type Consent = "ask" | "notice" | "site";
 name ./element ControlViewContext	interface ControlViewContext { }
-name ./element ControlViewContext.pg	readonly pg: Playground;
+name ./element ControlViewContext.pg	readonly pg: PlaygroundModel;
 name ./element ControlViewContext.translator	translator(): Translator;
 name ./element Defaults	interface Defaults { }
 name ./element Defaults.autorun	autorun?: boolean;
@@ -3069,7 +2982,7 @@ name ./element PaidiaPlaygroundElement.editorExtensions	editorExtensions: readon
 name ./element PaidiaPlaygroundElement.examples	examples: readonly ExampleItem[];
 name ./element PaidiaPlaygroundElement.files	files: readonly SiblingFile[] | undefined;
 name ./element PaidiaPlaygroundElement.focus	focus(options?: FocusOptions): void;
-name ./element PaidiaPlaygroundElement.followDelay	followDelay: number | undefined;
+name ./element PaidiaPlaygroundElement.followDelayMs	followDelayMs: number | undefined;
 name ./element PaidiaPlaygroundElement.form	readonly form: HTMLFormElement | null;
 name ./element PaidiaPlaygroundElement.hints	hints: readonly string[] | undefined;
 name ./element PaidiaPlaygroundElement.keymap	keymap: string;
@@ -3089,11 +3002,12 @@ name ./element PaidiaPlaygroundElement.preload	preload: string;
 name ./element PaidiaPlaygroundElement.prelude	prelude: string | undefined;
 name ./element PaidiaPlaygroundElement.readOnly	readOnly: boolean;
 name ./element PaidiaPlaygroundElement.ready	readonly ready: Promise<PlaygroundModel>;
+name ./element PaidiaPlaygroundElement.release	release(): void;
 name ./element PaidiaPlaygroundElement.remote	remote: string;
 name ./element PaidiaPlaygroundElement.removeEventListener	removeEventListener<K extends keyof PaidiaPlaygroundEventMap>(type: K, listener: (this: PaidiaPlaygroundElement, event: PaidiaPlaygroundEventMap[K]) => unknown, options?: boolean | EventListenerOptions): void; ; removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
 name ./element PaidiaPlaygroundElement.reset	reset(): Promise<void>;
 name ./element PaidiaPlaygroundElement.run	run(output?: string | readonly string[], options?: RunOptions): Promise<RunResult>;
-name ./element PaidiaPlaygroundElement.runTimeout	runTimeout: number | undefined;
+name ./element PaidiaPlaygroundElement.runTimeoutMs	runTimeoutMs: number | undefined;
 name ./element PaidiaPlaygroundElement.scope	scope: string;
 name ./element PaidiaPlaygroundElement.session	session: string;
 name ./element PaidiaPlaygroundElement.setup	setup: string | undefined;
@@ -3102,7 +3016,7 @@ name ./element PaidiaPlaygroundElement.shown	shown: string;
 name ./element PaidiaPlaygroundElement.solution	solution: string | undefined;
 name ./element PaidiaPlaygroundElement.start	start: string;
 name ./element PaidiaPlaygroundElement.stdin	stdin: string | undefined;
-name ./element PaidiaPlaygroundElement.stop	stop(): void;
+name ./element PaidiaPlaygroundElement.stop	stop(output?: string): void;
 name ./element PaidiaPlaygroundElement.storage	storage: StorageOption;
 name ./element PaidiaPlaygroundElement.storageKey	storageKey: string;
 name ./element PaidiaPlaygroundElement.tabs	tabs: string;
@@ -3115,9 +3029,9 @@ name ./element PaidiaPlaygroundElement.wrap	wrap: boolean;
 name ./element PaidiaPlaygroundEventMap	interface PaidiaPlaygroundEventMap extends Omit<PlaygroundEventMap, "playground-change" | "playground-state" | "playground-items" | "playground-diagnostics" | "playground-link" | "playground-ask"> { }
 name ./element PaidiaPlaygroundEventMap."playground-ask"	"playground-ask": CustomEvent<AskDetail>;
 name ./element PaidiaPlaygroundEventMap."playground-change"	"playground-change": CustomEvent<{}>;
-name ./element PaidiaPlaygroundEventMap."playground-change".by	by: "reader" | "host";
-name ./element PaidiaPlaygroundEventMap."playground-change".changes	changes: TextChange[];
-name ./element PaidiaPlaygroundEventMap."playground-change".value	value: string;
+name ./element PaidiaPlaygroundEventMap."playground-change".by	by: "site" | "reader" | "foreign";
+name ./element PaidiaPlaygroundEventMap."playground-change".changes	changes: readonly TextChange[];
+name ./element PaidiaPlaygroundEventMap."playground-change".code	code: string;
 name ./element PaidiaPlaygroundEventMap."playground-diagnostics"	"playground-diagnostics": CustomEvent<{}>;
 name ./element PaidiaPlaygroundEventMap."playground-diagnostics".diagnostics	diagnostics: Diagnostic[];
 name ./element PaidiaPlaygroundEventMap."playground-items"	"playground-items": CustomEvent<ItemsDetail>;
@@ -3125,7 +3039,7 @@ name ./element PaidiaPlaygroundEventMap."playground-link"	"playground-link": Cus
 name ./element PaidiaPlaygroundEventMap."playground-link".origin	origin: "hover" | "mark";
 name ./element PaidiaPlaygroundEventMap."playground-link".ranges	ranges: CodeRange[] | null;
 name ./element PaidiaPlaygroundEventMap."playground-state"	"playground-state": CustomEvent<PlaygroundState>;
-name ./element PaidiaPlaygroundProperties	type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "stdin" | "hints" | "solution" | "afterCode" | "files" | "noteList" | "examples" | "live" | "storage" | "messages" | "editorExtensions" | "language" | "base" | "scope" | "remote" | "preload" | "chrome" | "tabs" | "toolbar" | "keymap" | "wrap" | "start" | "label" | "dependsOn" | "disable" | "shown" | "session" | "notes" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeout" | "followDelay" | "unstyled" | "autorun" | "markers" | "bands" | "diff" | "load">> & { variant?: string | readonly number[] | null | undefined; };
+name ./element PaidiaPlaygroundProperties	type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "stdin" | "hints" | "solution" | "afterCode" | "files" | "noteList" | "examples" | "live" | "storage" | "messages" | "editorExtensions" | "language" | "base" | "scope" | "remote" | "preload" | "chrome" | "tabs" | "toolbar" | "keymap" | "wrap" | "start" | "label" | "dependsOn" | "disable" | "shown" | "session" | "notes" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeoutMs" | "followDelayMs" | "unstyled" | "autorun" | "markers" | "bands" | "diff" | "load">> & { variant?: string | readonly number[] | null | undefined; };
 name ./element PaidiaTabs	const PaidiaTabs: ElementClass<PaidiaTabsElement>
 name ./element PaidiaTabsAttributes	interface PaidiaTabsAttributes { }
 name ./element PaidiaTabsAttributes."label"	"label"?: string;
@@ -3143,28 +3057,27 @@ name ./element Placement.lacks	readonly lacks: readonly string[];
 name ./element Placement.remote	readonly remote: boolean;
 name ./element Placement.variant	readonly variant: number;
 name ./element PlaygroundEventMap	type PlaygroundEventMap = { [K in keyof PlaygroundEvents]: CustomEvent<PlaygroundEvents[K]>; };
-name ./element PlaygroundModel	interface Playground extends PlaygroundCore { }
+name ./element PlaygroundModel	interface PlaygroundModel extends Model { }
 name ./element PlaygroundModel.getSnapshot	readonly getSnapshot: () => PlaygroundSnapshot;
-name ./element PlaygroundModel.select	select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selection<T>;
+name ./element PlaygroundModel.select	select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selected<T>;
 name ./element PlaygroundModel.snapshot	readonly snapshot: PlaygroundSnapshot;
-name ./element PlaygroundSnapshot	type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys & NotesKeys & HintsKeys & ChecksKeys & StepsKeys;
+name ./element PlaygroundSnapshot	type PlaygroundSnapshot = CoreKeys & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys & NotesKeys & HintsKeys & ChecksKeys & StepsKeys;
 name ./element PlaygroundState	interface PlaygroundState { }
+name ./element PlaygroundState.download	download?: {};
+name ./element PlaygroundState.download.loaded	loaded: number;
+name ./element PlaygroundState.download.total	total: number;
 name ./element PlaygroundState.due	due?: readonly string[];
-name ./element PlaygroundState.editor	editor: "none" | "ready";
+name ./element PlaygroundState.editorReady	editorReady: boolean;
 name ./element PlaygroundState.engine	engine: "idle" | "loading" | "starting" | "ready" | "restarting" | "failed";
 name ./element PlaygroundState.error	error?: PlaygroundError;
+name ./element PlaygroundState.fallback	fallback?: Fallback;
 name ./element PlaygroundState.package	package: "loading" | "loaded" | "failed";
-name ./element PlaygroundState.progress	progress?: {};
-name ./element PlaygroundState.progress.loaded	loaded: number;
-name ./element PlaygroundState.progress.total	total: number;
 name ./element PlaygroundState.remote	remote?: RemoteState;
 name ./element PlaygroundState.running	running: readonly string[];
+name ./element PlaygroundState.runtime	runtime?: "wasm" | "js";
 name ./element PlaygroundState.server	server: "none" | "off" | "starting" | "ready" | "failed";
 name ./element PlaygroundState.stale	stale: readonly string[];
 name ./element PlaygroundState.stuck	stuck?: true;
-name ./element PlaygroundState.variant	variant?: {};
-name ./element PlaygroundState.variant.fallback	fallback?: Fallback;
-name ./element PlaygroundState.variant.runtime	runtime: "wasm" | "js";
 name ./element RemoteConfig	interface RemoteConfig { }
 name ./element RemoteConfig.limits	limits?: PageLimits;
 name ./element RemoteConfig.prefer	prefer?: "local" | "remote";
@@ -3179,7 +3092,7 @@ name ./element RunOptions.options	options?: Readonly<Record<string, string>>;
 name ./element RunOptions.range	range?: RangeInput;
 name ./element RunOptions.signal	signal?: AbortSignal;
 name ./element RunOptions.stdin	stdin?: string;
-name ./element RunOptions.timeout	timeout?: number;
+name ./element RunOptions.timeoutMs	timeoutMs?: number;
 name ./element RunResult	interface RunResult { }
 name ./element RunResult.outputs	outputs: Record<string, OutputSnapshot>;
 name ./element RunResult.run	run: RunInfo;
@@ -3202,8 +3115,11 @@ name ./element SiteItemViewHandle.update	update(item: SiteItem<T>): void;
 name ./element Source	interface Source { }
 name ./element Source.base	base: string;
 name ./element Source.integrity	integrity?: string;
-name ./element StorageOption	type StorageOption = "none" | "local" | "session" | "indexeddb" | Storage;
-name ./element TextChange	type TextChange = Parameters<PlaygroundModel["applyChanges"]>[0][number];
+name ./element StorageOption	type StorageOption = "none" | "local" | "session" | "indexeddb" | ProgramStorage;
+name ./element TextChange	interface TextChange { }
+name ./element TextChange.from	from: number;
+name ./element TextChange.insert	insert: string;
+name ./element TextChange.to	to: number;
 name ./element UpgradeOptions	interface UpgradeOptions { }
 name ./element UpgradeOptions.base	base?: string | URL;
 name ./element UpgradeOptions.known	known?: (language: string) => boolean | Promise<boolean>;
@@ -3312,7 +3228,7 @@ name ./element/define PaidiaPlaygroundElement.editorExtensions	editorExtensions:
 name ./element/define PaidiaPlaygroundElement.examples	examples: readonly ExampleItem[];
 name ./element/define PaidiaPlaygroundElement.files	files: readonly SiblingFile[] | undefined;
 name ./element/define PaidiaPlaygroundElement.focus	focus(options?: FocusOptions): void;
-name ./element/define PaidiaPlaygroundElement.followDelay	followDelay: number | undefined;
+name ./element/define PaidiaPlaygroundElement.followDelayMs	followDelayMs: number | undefined;
 name ./element/define PaidiaPlaygroundElement.form	readonly form: HTMLFormElement | null;
 name ./element/define PaidiaPlaygroundElement.hints	hints: readonly string[] | undefined;
 name ./element/define PaidiaPlaygroundElement.keymap	keymap: string;
@@ -3332,11 +3248,12 @@ name ./element/define PaidiaPlaygroundElement.preload	preload: string;
 name ./element/define PaidiaPlaygroundElement.prelude	prelude: string | undefined;
 name ./element/define PaidiaPlaygroundElement.readOnly	readOnly: boolean;
 name ./element/define PaidiaPlaygroundElement.ready	readonly ready: Promise<PlaygroundModel>;
+name ./element/define PaidiaPlaygroundElement.release	release(): void;
 name ./element/define PaidiaPlaygroundElement.remote	remote: string;
 name ./element/define PaidiaPlaygroundElement.removeEventListener	removeEventListener<K extends keyof PaidiaPlaygroundEventMap>(type: K, listener: (this: PaidiaPlaygroundElement, event: PaidiaPlaygroundEventMap[K]) => unknown, options?: boolean | EventListenerOptions): void; ; removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
 name ./element/define PaidiaPlaygroundElement.reset	reset(): Promise<void>;
 name ./element/define PaidiaPlaygroundElement.run	run(output?: string | readonly string[], options?: RunOptions): Promise<RunResult>;
-name ./element/define PaidiaPlaygroundElement.runTimeout	runTimeout: number | undefined;
+name ./element/define PaidiaPlaygroundElement.runTimeoutMs	runTimeoutMs: number | undefined;
 name ./element/define PaidiaPlaygroundElement.scope	scope: string;
 name ./element/define PaidiaPlaygroundElement.session	session: string;
 name ./element/define PaidiaPlaygroundElement.setup	setup: string | undefined;
@@ -3345,7 +3262,7 @@ name ./element/define PaidiaPlaygroundElement.shown	shown: string;
 name ./element/define PaidiaPlaygroundElement.solution	solution: string | undefined;
 name ./element/define PaidiaPlaygroundElement.start	start: string;
 name ./element/define PaidiaPlaygroundElement.stdin	stdin: string | undefined;
-name ./element/define PaidiaPlaygroundElement.stop	stop(): void;
+name ./element/define PaidiaPlaygroundElement.stop	stop(output?: string): void;
 name ./element/define PaidiaPlaygroundElement.storage	storage: StorageOption;
 name ./element/define PaidiaPlaygroundElement.storageKey	storageKey: string;
 name ./element/define PaidiaPlaygroundElement.tabs	tabs: string;
@@ -3358,9 +3275,9 @@ name ./element/define PaidiaPlaygroundElement.wrap	wrap: boolean;
 name ./element/define PaidiaPlaygroundEventMap	interface PaidiaPlaygroundEventMap extends Omit<PlaygroundEventMap, "playground-change" | "playground-state" | "playground-items" | "playground-diagnostics" | "playground-link" | "playground-ask"> { }
 name ./element/define PaidiaPlaygroundEventMap."playground-ask"	"playground-ask": CustomEvent<AskDetail>;
 name ./element/define PaidiaPlaygroundEventMap."playground-change"	"playground-change": CustomEvent<{}>;
-name ./element/define PaidiaPlaygroundEventMap."playground-change".by	by: "reader" | "host";
-name ./element/define PaidiaPlaygroundEventMap."playground-change".changes	changes: TextChange[];
-name ./element/define PaidiaPlaygroundEventMap."playground-change".value	value: string;
+name ./element/define PaidiaPlaygroundEventMap."playground-change".by	by: "site" | "reader" | "foreign";
+name ./element/define PaidiaPlaygroundEventMap."playground-change".changes	changes: readonly TextChange[];
+name ./element/define PaidiaPlaygroundEventMap."playground-change".code	code: string;
 name ./element/define PaidiaPlaygroundEventMap."playground-diagnostics"	"playground-diagnostics": CustomEvent<{}>;
 name ./element/define PaidiaPlaygroundEventMap."playground-diagnostics".diagnostics	diagnostics: Diagnostic[];
 name ./element/define PaidiaPlaygroundEventMap."playground-items"	"playground-items": CustomEvent<ItemsDetail>;
@@ -3808,7 +3725,7 @@ name ./items RunInfo	interface RunInfo { }
 name ./items RunInfo.action	action?: {};
 name ./items RunInfo.action.id	id: string;
 name ./items RunInfo.action.item	item: string;
-name ./items RunInfo.by	by: "reader" | "host" | "auto";
+name ./items RunInfo.by	by: "reader" | "site" | "auto";
 name ./items RunInfo.id	id: string;
 name ./items RunInfo.trigger	trigger: "run" | "change" | "demand";
 name ./items Schema	interface Schema<T> { }
@@ -3914,7 +3831,7 @@ name ./markdown-it MarkdownOptions.defaults	defaults?: FenceDefaults;
 name ./markdown-it MarkdownOptions.dir	dir: string;
 name ./markdown-it MarkdownOptions.precomputeAll	precomputeAll?: boolean;
 name ./markdown-it MarkdownOptions.script	script?: boolean;
-name ./markdown-it MarkdownOptions.tabs	tabs?: boolean | FenceTabs;
+name ./markdown-it MarkdownOptions.tabGroups	tabGroups?: boolean | FenceTabs;
 name ./markdown-it default	function playgroundsPlugin(md: MarkdownIt, options: MarkdownOptions): void;
 name ./markdown-it playgroundsPlugin	function playgroundsPlugin(md: MarkdownIt, options: MarkdownOptions): void;
 name ./rehype FenceDefaults	interface FenceDefaults { }
@@ -3937,7 +3854,7 @@ name ./rehype MarkdownOptions.defaults	defaults?: FenceDefaults;
 name ./rehype MarkdownOptions.dir	dir: string;
 name ./rehype MarkdownOptions.precomputeAll	precomputeAll?: boolean;
 name ./rehype MarkdownOptions.script	script?: boolean;
-name ./rehype MarkdownOptions.tabs	tabs?: boolean | FenceTabs;
+name ./rehype MarkdownOptions.tabGroups	tabGroups?: boolean | FenceTabs;
 name ./rehype default	function rehypePlaygrounds(options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;
 name ./rehype rehypePlaygrounds	function rehypePlaygrounds(options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;
 name ./remark FenceDefaults	interface FenceDefaults { }
@@ -3960,7 +3877,7 @@ name ./remark MarkdownOptions.defaults	defaults?: FenceDefaults;
 name ./remark MarkdownOptions.dir	dir: string;
 name ./remark MarkdownOptions.precomputeAll	precomputeAll?: boolean;
 name ./remark MarkdownOptions.script	script?: boolean;
-name ./remark MarkdownOptions.tabs	tabs?: boolean | FenceTabs;
+name ./remark MarkdownOptions.tabGroups	tabGroups?: boolean | FenceTabs;
 name ./remark default	function remarkPlaygrounds(options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;
 name ./remark remarkPlaygrounds	function remarkPlaygrounds(options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;
 name ./serve Handler	type Handler = (request: Request) => Promise<Response | undefined>;
@@ -3999,7 +3916,7 @@ name ./shared SharedText.toString	toString(): string;
 name ./shared SharedText.unobserve	unobserve(listener: (event: SharedTextEvent) => void): void;
 name ./shared SharedTextEvent	interface SharedTextEvent { }
 name ./shared SharedTextEvent.delta	readonly delta: readonly { readonly insert?: unknown; readonly delete?: number | undefined; readonly retain?: number | undefined; }[];
-name ./shared bindShared	function bindShared(playground: PlaygroundCore, parts: SharedParts): Disposer;
+name ./shared bindShared	function bindShared(playground: Model, parts: SharedParts): Disposer;
 name ./static Declarations	type Declarations = Partial<Pick<Manifest, "name" | "description" | "groups" | "examples">> & Pick<Manifest, "outputs">;
 name ./static L10nFile	type L10nFile = Infer<typeof l10nFile>;
 name ./static L10nFile.description	description?: string;
@@ -4072,10 +3989,10 @@ name ./testing PlaygroundHandle.events	events(type: string): Promise<unknown[]>;
 name ./testing PlaygroundHandle.get	get(property: string): Promise<unknown>;
 name ./testing PlaygroundHandle.listen	listen(type: string): Promise<void>;
 name ./testing PlaygroundHandle.output	output(id: string): Promise<OutputSnapshot>;
-name ./testing PlaygroundHandle.ready	ready(options?: { timeout?: number; }): Promise<void>;
+name ./testing PlaygroundHandle.ready	ready(options?: { timeoutMs?: number; }): Promise<void>;
 name ./testing PlaygroundHandle.run	run(output?: string, options?: { args?: unknown; }): Promise<OutputSnapshot>;
 name ./testing PlaygroundHandle.setCode	setCode(code: string): Promise<void>;
-name ./testing PlaygroundHandle.settled	settled(id: string, options?: { timeout?: number; }): Promise<OutputSnapshot>;
+name ./testing PlaygroundHandle.settled	settled(id: string, options?: { timeoutMs?: number; }): Promise<OutputSnapshot>;
 name ./testing PlaygroundHandle.state	state(): Promise<PlaygroundState>;
 name ./testing TestServer	interface TestServer { }
 name ./testing TestServer.close	close(): Promise<void>;

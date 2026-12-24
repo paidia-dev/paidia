@@ -87,7 +87,7 @@
           "name": "wrap",
           "description": {
             "kind": "markdown",
-            "value": "Long lines of the code wrap instead of scrolling, in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor=\"none\"` and `\"plain\"` always wrap. Live: the editor keeps its selection and undo history (docs/plan.md D170). A fence's word `wrap` and a block's `data-pg-wrap` set it too. What the reader chose with the control `wrap` stands over it (D191)."
+            "value": "Long lines of the code wrap instead of scrolling, in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor=\"none\"` and `\"plain\"` always wrap. Live: the editor keeps its selection and undo history (docs/plan.md D170). A fence's word `wrap` and a block's `data-pg-wrap` set it too. At the start, what the reader chose with the control `wrap` before stands over it; after that the later of the two holds (D191)."
           }
         },
         {
@@ -162,7 +162,7 @@
           "name": "keymap",
           "description": {
             "kind": "markdown",
-            "value": "`vim` for Vim's key bindings; otherwise the default. What the reader chose with the control `keymap` stands over it (D191)."
+            "value": "`vim` for Vim's key bindings; otherwise the default. At the start, what the reader chose with the control `keymap` before stands over it; after that the later of the two holds (D191)."
           },
           "values": [
             {
