@@ -32,12 +32,7 @@ import {
   watchLanguage,
 } from "./i18n.ts";
 import { editorPhrases } from "./editor/phrases.ts";
-import {
-  autocompletion,
-  closeBrackets,
-  closeBracketsKeymap,
-  completionKeymap,
-} from "@codemirror/autocomplete";
+import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import {
   defaultKeymap,
   history,
@@ -963,7 +958,6 @@ export function createEditor(options: EditorOptions): Editor {
         history(),
         bracketMatching(),
         closeBrackets(),
-        autocompletion(),
         justTyped,
         syntaxExtension(options.syntax),
         textmate(options.highlighter, options.language),
@@ -980,7 +974,6 @@ export function createEditor(options: EditorOptions): Editor {
         field.of(fieldAttributes()),
         keymap.of([
           ...closeBracketsKeymap,
-          ...completionKeymap,
           {
             // After completion's own Escape: the next Tab leaves the editor.
             key: "Escape",

@@ -9,6 +9,7 @@
  * and the name goes in without them. Where the reader goes on in the name's text is `places.ts` (D207).
  */
 import {
+  autocompletion,
   closeCompletion,
   type Completion,
   type CompletionContext,
@@ -238,10 +239,12 @@ const unseen = Prec.highest(
 const source = sessionCompletion();
 
 /**
- * The extension: the source as language data, so the editor's own `autocompletion()` calls it.
- * One function for all: CodeMirror tells a source's results apart by its identity.
+ * The extension: CodeMirror's completion with its keys, which the editor has with a server alone
+ * (D213), and the source as language data. One function for all: CodeMirror tells a source's
+ * results apart by its identity.
  */
 export const completionExtension: Extension = [
+  autocompletion(),
   EditorState.languageData.of(() => [{ autocomplete: source }]),
   late,
   unseen,

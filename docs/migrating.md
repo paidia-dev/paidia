@@ -207,6 +207,12 @@ These hold for the `editor` of a manifest.
 | `setKeymap()` and `setPrefix()` had to be there in an `EditorAdapter` | they are optional: drop empty ones | none |
 | `EditorAdapter.setTranslator()` | gone from there: the model never called it. The built-in `Editor` has it | none: drop it |
 
+## Completion in the editor without a language server (D213)
+
+| Before | Now | `sed` |
+|---|---|---|
+| a site's CodeMirror extension that gave a completion source (`EditorState.languageData.of(() => [{ autocomplete: source }])`) worked by itself | the editor has CodeMirror's completion only while a language server answers | none: put `autocompletion()` of `@codemirror/autocomplete` beside the source |
+
 ## Words of a later version (D209)
 
 | Before | Now | `sed` |
