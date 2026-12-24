@@ -377,15 +377,21 @@ let
               description = "What the module made of `languages`, by name.";
             };
           };
+          # What is defined depends on the languages' names alone, never on their values: an entry's
+          # `package` may be one of this flake's own `config.packages`, whose names these are part of.
           config = lib.mkMerge [
-            (lib.mkIf (languagePackages != { }) {
+            (lib.mkIf (cfg.languages != { }) {
               packages.playgrounds = mkPlaygrounds pkgs {
-                packages = lib.attrValues languagePackages;
+                packages =
+                  if languagePackages == { } then
+                    throw "paidia.languages: every language is switched off (${lib.concatStringsSep ", " (lib.attrNames cfg.languages)}), and a playgrounds directory needs one: enable one, or remove the entries"
+                  else
+                    lib.attrValues languagePackages;
                 inherit (cfg) base precompress sandbox;
               };
               checks.playgrounds = checkPlaygrounds pkgs config.packages.playgrounds;
             })
-            (lib.mkIf (languagePackages != { } && cfg.site != null) {
+            (lib.mkIf (cfg.languages != { } && cfg.site != null) {
               checks.playgrounds-site = checkSite pkgs {
                 inherit (cfg) site host;
                 base = if cfg.base == null then "/paidia/" else cfg.base;

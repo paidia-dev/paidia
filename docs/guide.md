@@ -612,6 +612,15 @@ perSystem = { inputs', ... }: {
 };
 ```
 
+The flake that builds the language can also show it, in the same `perSystem`:
+
+```nix
+perSystem = { config, pkgs, ... }: {
+  packages.my-language = inputs.paidia.lib.mkLanguage pkgs { /* section 2 */ };
+  paidia.languages.my-language.package = config.packages.my-language;
+};
+```
+
 On a page:
 
 ```html

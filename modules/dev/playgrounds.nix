@@ -20,6 +20,8 @@
 #                           gets the same packages, locks only nixpkgs and
 #                           flake-parts (the root's two inputs), and `engine',
 #                           `id' and `aliases' name languages
+#   checks.flake-module-own-language   a flake that builds a language and shows it, in one
+#                           `perSystem'
 #   checks.flake-module-merge   two modules' engine arguments merge
 #   checks.rename-package   a renamed package keeps its files (copies) and its
 #                           `languageId', and has the new id and aliases
@@ -240,6 +242,34 @@ in
         assert lib.assertMsg (made.shout.name == "playground-shout") "shout: ${made.shout.name}";
         assert lib.assertMsg (made.theirs.name == "playground-theirs") "theirs: ${made.theirs.name}";
         pkgs.runCommand "check-flake-module-names" { } "touch $out";
+
+      # A language built in the flake that shows it: `package' is one of the flake's own
+      # `config.packages', whose names the module adds to. With every language switched off, building
+      # the directory is an error, and the flake's other packages stay as they are.
+      checks.flake-module-own-language =
+        let
+          site =
+            language:
+            (consumer [
+              {
+                perSystem =
+                  { config, ... }:
+                  {
+                    packages.tally = echo;
+                    paidia.languages.tally = {
+                      package = config.packages.tally;
+                    }
+                    // language;
+                  };
+              }
+            ]).allSystems.${system}.packages;
+          builds = packages: (builtins.tryEval packages.playgrounds.drvPath).success;
+          off = site { enable = false; };
+        in
+        assert lib.assertMsg (builds (site { })) "a flake's own language is not in its playgrounds";
+        assert lib.assertMsg (off.tally == echo) "a language switched off takes its package along";
+        assert lib.assertMsg (!builds off) "a directory of no language was built";
+        pkgs.runCommand "check-flake-module-own-language" { } "touch $out";
 
       # A language the registry does not know is an error that names the engine.
       checks.flake-module-unknown =
