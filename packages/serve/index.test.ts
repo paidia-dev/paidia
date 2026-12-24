@@ -344,6 +344,43 @@ describe("serveDirectory", () => {
     expect(await answerTo("/p/index.json")).toEqual([200, cached]);
     expect(await answerTo("/")).toEqual([418, undefined]);
   });
+
+  it("answers over HTTP/2 without the headers of the connection an answer came from", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => logged.mockRestore());
+    const upstream = createServer((_, response) => {
+      response.writeHead(200, { Connection: "keep-alive, X-Hop", "X-Hop": "1", "X-Kept": "1" });
+      response.end("theirs");
+    });
+    await new Promise<void>((done) => upstream.listen(0, "127.0.0.1", done));
+    const from = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
+    const handle = toNodeHandler(async (request) => {
+      const { pathname } = new URL(request.url);
+      return pathname === "/none" ? Response.error() : fetch(from + pathname);
+    });
+    const server = createHttp2Server((request, response) => {
+      // What the server's own code set before may be as wrong: that request fails, and no other.
+      if (request.url === "/wrong") response.setHeader("Keep-Alive", "timeout=5");
+      handle(request as never, response as never);
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const client = connectHttp2(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+    onTestFinished(() => {
+      client.destroy();
+      server.close();
+      upstream.closeAllConnections();
+      upstream.close();
+    });
+    const wrong = client.request({ ":path": "/wrong" }).on("error", () => {});
+    await once(wrong.resume(), "close");
+    const [headers] = await once(client.request({ ":path": "/" }).resume(), "response");
+    expect(headers).toMatchObject({ ":status": 200, "x-kept": "1" });
+    expect(Object.keys(headers)).not.toEqual(expect.arrayContaining(["keep-alive"]));
+    expect(headers["x-hop"]).toBeUndefined();
+    // An answer that is none has no status, which HTTP/1.1 refuses: here too it is a failure.
+    const [none] = await once(client.request({ ":path": "/none" }).resume(), "response");
+    expect(none[":status"]).toBe(500);
+  });
 });
 
 describe("a directory's header rules", () => {

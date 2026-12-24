@@ -253,9 +253,29 @@ function requestOf({ method, headers: given }: IncomingMessage, target: string):
   return new Request(`http://localhost${target}`, { method: method ?? "GET", headers });
 }
 
+/** The headers of one connection, which HTTP/2 must not carry (RFC 9113, 8.2.2): Node.js throws on them. */
+const OF_CONNECTION = [
+  "connection",
+  "http2-settings",
+  "keep-alive",
+  "proxy-connection",
+  "te",
+  "transfer-encoding",
+  "upgrade",
+];
+
+/** An answer's headers as its protocol may send them: the answer of a `fetch()` has those of its connection. */
+function sendable(headers: Headers, http2: boolean): [string, string][] {
+  if (!http2) return [...headers];
+  const named = (headers.get("connection") ?? "").toLowerCase().split(",");
+  const left = new Set([...OF_CONNECTION, ...named.map((name) => name.trim())]);
+  return [...headers].filter(([name]) => !left.has(name));
+}
+
 /**
  * Adapts a handler to Node's `http`: an answer is sent, `next` (or a 404) when it has none. A request
- * over HTTP/2, as Vite's development server passes it on, is answered alike. One that is no URL gets
+ * over HTTP/2, as Vite's development server passes it on, is answered alike, without the headers that
+ * belong to one connection. One that is no URL gets
  * 400. A failure gets 500, with nothing of its cause, which goes to the standard error: `next` is not
  * asked, since what it sends would lack the directory's headers. An answer whose body fails is cut short,
  * and the cause goes there too. An answer's body is closed when the reader leaves, before its first byte
@@ -273,6 +293,7 @@ export function toNodeHandler(
     // Over HTTP/2 the stream is closed a moment before its answer says so.
     const gone = () => left.signal.aborted || stream?.destroyed === true;
     let brokeOff = false;
+    const given = new Set(outgoing.getHeaderNames());
     const say = (status: number, text: string) => {
       outgoing.writeHead(status, { "Content-Type": "text/plain" });
       outgoing.end(text);
@@ -284,6 +305,8 @@ export function toNodeHandler(
         ? undefined
         : await handler(requestOf(incoming, target));
       if (found === undefined) return next ? next() : say(404, "not found");
+      // It has no status, which HTTP/1.1 refuses and HTTP/2 would send as 200.
+      if (found.type === "error") throw new TypeError("the handler answered Response.error()");
       const body = found.body ? Readable.fromWeb(found.body as never) : undefined;
       // `pipeline` closes the answer of a body that fails, so afterwards it looks as if the reader left.
       body?.once("error", () => {
@@ -291,7 +314,7 @@ export function toNodeHandler(
       });
       try {
         // Several values of one header go out as several lines (Vary, Set-Cookie).
-        outgoing.writeHead(found.status, [...found.headers].flat());
+        outgoing.writeHead(found.status, [...sendable(found.headers, stream !== undefined)].flat());
         if (body) await pipeline(body, outgoing, { signal: left.signal });
         else outgoing.end();
       } finally {
@@ -304,8 +327,16 @@ export function toNodeHandler(
       // called does not say it: a handler gets a reset from a server of its own too.
       if (gone() && !brokeOff) return;
       console.error(`${incoming.method} ${JSON.stringify(incoming.url)}:`, error);
-      if (outgoing.headersSent) outgoing.destroy();
-      else say(500, "the server failed");
+      try {
+        if (outgoing.headersSent) return void outgoing.destroy();
+        // Those of the answer that failed, which may be why it did.
+        for (const name of outgoing.getHeaderNames())
+          if (!given.has(name)) outgoing.removeHeader(name);
+        say(500, "the server failed");
+      } catch {
+        // Not even that can be sent, as where the server's own code set a header that HTTP/2 refuses.
+        outgoing.destroy();
+      }
     });
   };
 }
