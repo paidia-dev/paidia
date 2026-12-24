@@ -920,6 +920,26 @@ describe("the model: stale, live and the table of what runs when", () => {
     expect(pg.output("lines").items).toEqual([]);
   });
 
+  it("shows a result that was taken back neither under a failed run nor after Reset (D225, D229)", async () => {
+    const { pg, engine } = rig();
+    await pg.ready;
+    const items: Item[] = [{ kind: "text/plain", data: "the page's" }];
+    const built = { snapshot: 1, output: "run", language: "toy", status: "ok", items } as const;
+    const takeBack = pg.seed({ ...built, code: "let x = 1" });
+    await settle();
+    engine.handler = async () => {
+      throw new PlaygroundError("network", "offline");
+    };
+    await pg.run("run");
+    expect(pg.output("run")).toMatchObject({ status: "failed", earlier: true, items });
+    takeBack();
+    const { earlier, ...left } = pg.output("run");
+    expect(left).toMatchObject({ status: "failed", error: { message: "offline" }, items: [] });
+    expect(earlier).toBeUndefined();
+    await pg.reset();
+    expect(pg.output("run")).toMatchObject({ status: "idle", items: [] });
+  });
+
   it("takes a new text of the page with `update({ code })`, which Reset brings back (D225)", async () => {
     const { pg } = rig();
     await pg.ready;
@@ -1024,9 +1044,10 @@ describe("the model: stale, live and the table of what runs when", () => {
       data: { stream: "stdout", text },
     });
     const shown: string[] = [];
-    pg.addEventListener("playground-items", (e) =>
-      shown.push(e.detail.items.map((i) => (i.data as { text: string }).text).join("|")),
-    );
+    pg.addEventListener("playground-items", () => {
+      const { items } = pg.output("lines");
+      shown.push(items.map((i) => (i.data as { text: string }).text).join("|"));
+    });
     const prints = (run: string) => {
       engine.handler = async (_p, emit) => {
         // Nothing to show yet: what is shown stays.
@@ -1073,9 +1094,10 @@ describe("the model: stale, live and the table of what runs when", () => {
       data: { stream: "stdout", text },
     });
     const shown: string[] = [];
-    pg.addEventListener("playground-items", (e) => {
-      const text = e.detail.items.map((i) => (i.data as { text: string }).text).join("|");
-      shown.push(`${text}${e.detail.foreign ? " (foreign)" : ""}`);
+    pg.addEventListener("playground-items", () => {
+      const { items, foreign } = pg.output("lines");
+      const text = items.map((i) => (i.data as { text: string }).text).join("|");
+      shown.push(`${text}${foreign ? " (foreign)" : ""}`);
     });
     const runs = async (name: string) => {
       engine.handler = async (_p, emit) => {
@@ -1108,6 +1130,47 @@ describe("the model: stale, live and the table of what runs when", () => {
     pg.code = "mine";
     expect(await stopped()).toEqual(["evil1 evil2 (foreign)", "evil1 evil2 (foreign)"]);
     expect(await runs("mine")).toEqual(["evil1 evil2 (foreign)", "mine1 ", "mine1 mine2"]);
+  });
+
+  it("keeps an earlier result, as that, until a run has one of its own, and shows the page's again after Reset (D229)", async () => {
+    const { pg, engine } = rig();
+    const text = (words: string): Item => ({ kind: "text/plain", data: words });
+    const built = { snapshot: 1, output: "run", language: "toy", status: "ok" } as const;
+    pg.seed({ ...built, items: [text("the page's")], code: "let x = 1" });
+    // What the site puts back of the reader's is no result of the page's code.
+    pg.seed({ ...built, items: [text("the reader's")], code: "let x = 2" });
+    await pg.ready;
+    const told: unknown[] = [];
+    pg.addEventListener("playground-items", ({ detail }) => {
+      const { items, earlier } = pg.output("run");
+      told.push([detail.status, detail.items.length, items[0]?.data, earlier === true]);
+    });
+    pg.code = "let x = 3";
+    engine.handler = async () => {
+      throw new PlaygroundError("network", "offline");
+    };
+    const { outputs } = await pg.run("run");
+    expect(outputs["run"]).toMatchObject({ status: "failed", items: [], code: "let x = 3" });
+    expect(outputs["run"]).not.toHaveProperty("earlier");
+    expect(told.splice(0)).toEqual([
+      ["running", 0, "the reader's", true],
+      ["failed", 0, "the reader's", true],
+    ]);
+    // Its text is that of what shows, so it is out of date, and its buttons do nothing.
+    expect(pg.output("run")).toMatchObject({ code: "let x = 2", error: { message: "offline" } });
+    expect([pg.state.stale, pg.isCurrent("run")]).toEqual([["run"], false]);
+    // A run that ends with nothing has that as its result.
+    engine.handler = async () => ({ status: "ok" });
+    await pg.run("run");
+    expect(told.splice(0)).toEqual([
+      ["running", 0, "the reader's", true],
+      ["ok", 0, undefined, false],
+    ]);
+    await pg.reset();
+    expect(pg.output("run")).toMatchObject({ items: [text("the page's")], status: "ok" });
+    expect(pg.state.stale).toEqual([]);
+    await pg.undoReset();
+    expect(pg.state.stale).toEqual(["run"]);
   });
 
   it("shows of a worker's change run what precompute stores: what it streamed, an answer too long for one message with it (D177)", async () => {
@@ -1210,6 +1273,49 @@ describe("the model: stale, live and the table of what runs when", () => {
     expect(pg.output("tree").items).toHaveLength(1);
     await pg.run("tree");
     expect(pg.state.stale).toEqual([]);
+  });
+
+  it("asks an output that follows the cursor at each new place, whatever became of the run before (D229)", async () => {
+    const goals = { id: "goals", title: "Goals", triggers: ["demand"], needs: "position" };
+    const { pg, engine } = rig(
+      {},
+      manifest({ outputs: [{ ...goals, follow: "cursor" }] as OutputDecl[] }),
+    );
+    const at = (p: Produced) => (p.range as { start: { character: number } } | undefined)?.start;
+    // A prover that takes its time: the test says when it answers.
+    const answers: (() => void)[] = [];
+    engine.handler = (p, _emit, signal) =>
+      new Promise((resolve, reject) => {
+        const items = [{ kind: "text/plain", data: `at ${at(p)?.character}` }];
+        answers.push(() => resolve({ status: "ok", items }));
+        signal?.addEventListener("abort", () => reject(new DOMException("", "AbortError")));
+      });
+    /** Waits until the prover has been asked `n` times. */
+    const asked = (n: number) => vi.waitFor(() => expect(answers).toHaveLength(n));
+    const shows = (data: string) =>
+      vi.waitFor(() =>
+        expect(pg.output("goals")).toMatchObject({ status: "ok", items: [{ data }] }),
+      );
+    void pg.run("goals");
+    await asked(1);
+    answers[0]?.();
+    await shows("at undefined");
+    const follow = await pg.feature("follow");
+    follow.hold(1);
+    await asked(2);
+    answers[1]?.();
+    await shows("at 1");
+    // The cursor moves on while the answer is under way, and again after a run that gave nothing.
+    follow.hold(2);
+    await asked(3);
+    follow.hold(3);
+    await asked(4);
+    follow.hold(4);
+    await asked(5);
+    answers[4]?.();
+    await shows("at 4");
+    expect(engine.produced.map((p) => at(p)?.character)).toEqual([undefined, 1, 2, 3, 4]);
+    expect(pg.output("goals")).not.toHaveProperty("earlier");
   });
 });
 
@@ -2481,6 +2587,59 @@ describe("the model: a Run", () => {
     await settle();
     expect(engine.produced.map((p) => p.output)).toEqual(["run"]);
     expect(pg.output("run").status).toBe("cancelled");
+  });
+
+  it("gives of a run its own alone, however it ends: not begun, replaced, or reset (D229)", async () => {
+    const { pg, engine } = rig();
+    const text = (data: string): Item => ({ kind: "text/plain", data });
+    const built = { snapshot: 1, output: "run", language: "toy", status: "ok" } as const;
+    pg.seed({ ...built, items: [text("the page's")], code: "let x = 1" });
+    engine.handler = async (p) => ({ status: "ok", items: [text(`old ${p.output}`)] });
+    await pg.run(["run", "tree"]);
+    const finals: unknown[] = [];
+    pg.addEventListener("playground-items", ({ detail }) => {
+      if (detail.final) finals.push([detail.status, ...detail.items.map((i) => i.data)]);
+    });
+    // It prints, and waits; what it prints once it is told to end comes too late.
+    engine.handler = (_p, emit, signal) =>
+      new Promise((_r, reject) => {
+        emit([text("mine")]);
+        signal?.addEventListener("abort", () => {
+          queueMicrotask(() => emit([text("late")]));
+          reject(new DOMException("", "AbortError"));
+        });
+      });
+    // Stopped while its first output ran: the second was not begun, and gave nothing.
+    const stopped = pg.run(["run", "tree"]);
+    await settle();
+    pg.stop();
+    expect((await stopped).outputs).toMatchObject({
+      run: { status: "cancelled", items: [text("mine"), text("late")] },
+      tree: { status: "cancelled", items: [] },
+    });
+    // A later run took its place: it ends there, with what it gave until then.
+    const replaced = pg.run("run");
+    await settle();
+    const later = pg.run("run");
+    await settle();
+    expect((await replaced).outputs["run"]).toMatchObject({
+      status: "cancelled",
+      items: [text("mine")],
+    });
+    // A Reset: the page's result is no part of what the run gave, and what comes late none of the page's.
+    await pg.reset();
+    expect((await later).outputs["run"]).toMatchObject({
+      status: "cancelled",
+      items: [text("mine")],
+    });
+    await settle();
+    expect(pg.output("run")).toMatchObject({ status: "ok", items: [text("the page's")] });
+    expect(pg.state.running).toEqual([]);
+    expect(finals).toEqual([
+      ["cancelled", "mine", "late"],
+      ["cancelled", "mine"],
+      ["cancelled", "mine"],
+    ]);
   });
 
   it("honours the caller's own signal as well", async () => {

@@ -32,6 +32,51 @@ test("a precomputed playground shows its outputs before anything runs", async ({
   expect(await page.locator("iframe").count()).toBe(1);
 });
 
+test("the page's result stays, as an earlier run's, until a run has one, and is back after Reset (D229)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const waiting: (() => void)[] = [];
+  let offline = true;
+  await page.route("**/blobs/**", async (route) => {
+    if (!offline) return route.continue();
+    await new Promise<void>((go) => waiting.push(go));
+    await route.abort();
+  });
+  await openPage(page, `${FULL}/precomputed.html`);
+  const el = page.locator("#pre");
+  const output = el.locator(".pg-output");
+  const item = output.locator(".pg-stdout");
+  const line = output.locator(".pg-dated");
+  const type = async (text: string) => {
+    await el.locator(".cm-content").click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type(text);
+  };
+  await type(" now");
+  // The engine's download: the result is there, and is said to be an earlier one.
+  await el.locator(".pg-run").click();
+  await expect(line).toContainText("This output is from an earlier run.");
+  await expect(item).toHaveText('echo "ahead"');
+  // The reader has no network: it is still there, under why there is no new one.
+  await expect.poll(() => waiting.length).toBeGreaterThan(0);
+  for (const go of waiting) go();
+  await expect(output.locator(".pg-status-failed")).toBeVisible();
+  offline = false;
+  await expect(line).toHaveText("This output is from an earlier run.");
+  await expect(item).toHaveText('echo "ahead"');
+  await el.locator(".pg-reset").click();
+  await expect(output.locator(".pg-status-failed")).toHaveCount(0);
+  await expect(line).toHaveText("");
+  await expect(item).toHaveText('echo "ahead"');
+  // After an edit and a run of the reader's, too.
+  await type(" then");
+  await el.locator(".pg-run").click();
+  await expect(item).toHaveText('echo "ahead" then');
+  await expect(line).toHaveText("");
+  await el.locator(".pg-reset").click();
+  await expect(item).toHaveText('echo "ahead"');
+});
+
 test("a precomputed image shows before the element, and nothing moves when it mounts (D168)", {
   tag: "@cross-browser",
 }, async ({ browser, page }) => {

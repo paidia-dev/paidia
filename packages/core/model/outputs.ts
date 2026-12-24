@@ -66,34 +66,53 @@ export class OutputsState {
   readonly outs = new Map<string, OutState>();
   /** The outputs that changed since the snapshot was built last (`outputMoved`). */
   readonly moved = new Set<string>();
-  readonly controllers = new Map<string, AbortController>();
+  /** The run of each output that is under way. */
+  readonly going = new Map<string, Going>();
   readonly follows = new Map<string, number>();
   /** The wait between a change of the code and the live outputs it brings up to date. */
   changeTimer: ReturnType<typeof setTimeout> | undefined;
   /** The outputs that run on Run and wait for the reader's pause (`followTyping`), and the wait. */
   readonly due = new Set<string>();
   typingTimer: ReturnType<typeof setTimeout> | undefined;
-  running = new Set<string>();
   /** What each run in progress has still to come to. */
   readonly coming = new Set<ReadonlySet<string>>();
   serial = 0;
   /** How often `stop()` was called for an output, or for all (undefined): a run skips what was cancelled before it started. */
   readonly cancels = new Map<string | undefined, number>();
   readonly autoTried = new Map<string, string>();
+  /** The result the page gave each output for its own code (`seed()`), which Reset shows again (D229). */
+  readonly page = new Map<string, OutState>();
+}
+
+/** A run of an output that is under way. */
+interface Going {
+  /** Ends it for its worker (Stop, `cancel()`, a text that is gone): it is over once the kernel says so. */
+  readonly controller: AbortController;
+  /**
+   * Ends it here and now, given up for `reason`: something else takes the output, a later run or a Reset.
+   * Its last event and its result are what it gave until then (D229), and what its worker still sends is
+   * dropped.
+   */
+  leave(reason: unknown): void;
 }
 
 /** Which outputs stay current: the `live` option, `shown` without it. */
 export const liveNow = (me: Parts): Live => me.options.live ?? "shown";
 
-/** What a model keeps per output. */
-interface OutState {
+/** The text a run is of. */
+type RunText = Pick<OutputSnapshot, "code" | "firstLine" | "documentHash">;
+
+/** What a model keeps per output; its own text is that of the items. */
+interface OutState extends RunText {
   items: Item[];
   status: OutputStatus;
   error?: { code: string; message: string; step?: string; ms?: number };
   run?: RunInfo;
-  code?: string;
-  firstLine?: number;
-  documentHash?: string;
+  /**
+   * The text of the last run, while the items are still an earlier one's: it has shown nothing yet, or
+   * ended without a result (D229).
+   */
+  next?: RunText;
   /**
    * The document whose run was stopped or passed a bound, by its hash: the output does not follow
    * the code there (D180).
@@ -136,8 +155,8 @@ export function stopRuns(me: Parts, output?: string, left = false): void {
  * engine, so a run that only followed the code is given up, and costs no other playground a restart.
  */
 export function endRuns(me: Parts, output?: string, left = false): void {
-  const { controllers, outs } = me.outputs;
-  for (const [id, controller] of [...controllers])
+  const { going, outs } = me.outputs;
+  for (const [id, { controller }] of [...going])
     if (output === undefined || id === output)
       controller.abort(left && outs.get(id)?.run?.by === "auto" ? SUPERSEDED : stopped());
 }
@@ -335,7 +354,7 @@ function followsTyping(me: Parts, o: OutputDecl): boolean {
     ownTrigger(o) === "run" &&
     !o.triggers.includes("change") &&
     out?.pressed === true &&
-    (staleness(me, out) || out.status === "cancelled") &&
+    (behind(me, out) || out.status === "cancelled") &&
     !(keepsSession(o) && me.options.session !== undefined) &&
     !me.model.foreign &&
     !wasStopped(me, o.id)
@@ -355,12 +374,12 @@ function typedOutputs(me: Parts): OutputDecl[] {
  * does not run at each rest of the fingers.
  */
 function followTyping(me: Parts): void {
-  const { outs, due, running, controllers } = me.outputs;
+  const { outs, due, going } = me.outputs;
   clearTimeout(me.outputs.typingTimer);
   due.clear();
   let took = 0;
   for (const { id } of typedOutputs(me)) {
-    if (running.has(id)) controllers.get(id)?.abort(SUPERSEDED);
+    going.get(id)?.controller.abort(SUPERSEDED);
     const out = outs.get(id);
     const now = out?.sentAt === undefined ? 0 : performance.now() - out.sentAt;
     took = Math.max(took, out?.took ?? 0, now);
@@ -427,13 +446,13 @@ export function produceDue(me: Parts): void {
   if (!l || me.disposed || l.state.kind !== "ready") return;
   for (const o of l.package.manifest.outputs) {
     if (!o.triggers.includes("change") && !o.triggers.includes("demand")) continue;
-    if (!isLiveOutput(me, o.id) || me.outputs.running.has(o.id) || wasStopped(me, o.id)) continue;
+    if (!isLiveOutput(me, o.id) || me.outputs.going.has(o.id) || wasStopped(me, o.id)) continue;
     if ([...me.outputs.coming].some((ids) => ids.has(o.id))) continue;
-    if (me.outputs.autoTried.get(o.id) === composedDocument(me).hash && !isStaleOut(me, o.id))
-      continue;
     const out = me.outputs.outs.get(o.id);
     const empty = !out || (out.items.length === 0 && out.status === "idle");
-    if (!empty && !isStaleOut(me, o.id)) continue;
+    const old = !empty && behind(me, out);
+    if (me.outputs.autoTried.get(o.id) === composedDocument(me).hash && !old) continue;
+    if (!empty && !old) continue;
     me.outputs.autoTried.set(o.id, composedDocument(me).hash);
     void produce(me, o.id, "auto", o.triggers.includes("change") ? "change" : "demand").catch(
       () => {},
@@ -443,7 +462,7 @@ export function produceDue(me: Parts): void {
 
 function staleness(
   me: Parts,
-  out: OutState | undefined,
+  out: RunText | undefined,
   hash = () => composedDocument(me).hash,
 ): boolean {
   if (!out) return false;
@@ -451,7 +470,10 @@ function staleness(
   return out.code !== undefined && out.code !== me.model.code;
 }
 
-function isStaleOut(me: Parts, id: string, hash?: () => string): boolean {
+/** Whether the output's last run was of other text, whichever run's items it shows. */
+const behind = (me: Parts, out: OutState): boolean => staleness(me, out.next ?? out);
+
+function isStaleOut(me: Parts, id: string, hash: () => string): boolean {
   const o = me.outputs.outs.get(id);
   if (!o || (o.items.length === 0 && o.status === "idle")) return false;
   return staleness(me, o, hash);
@@ -479,18 +501,39 @@ export function invalidate(me: Parts, ids: Iterable<string>): void {
     const out = me.outputs.outs.get(id);
     if (!out) continue;
     out.documentHash = GONE;
+    if (out.next) out.next = { ...out.next, documentHash: GONE };
     outputMoved(me, id);
   }
 }
 
-/** Every output is empty again, as before its first run. */
+/** Every output is empty again, as before its first run: one that runs is given up, and ends here. */
 export function clearOutputs(me: Parts): void {
+  for (const run of [...me.outputs.going.values()]) run.leave(SUPERSEDED);
   for (const id of me.outputs.outs.keys()) me.outputs.moved.add(id);
   me.outputs.outs.clear();
   me.outputs.due.clear();
   me.outputs.autoTried.clear();
 }
 
+/** Whether a result is of the page's own code. One that says nothing of its text is, unless it is foreign. */
+function isPages(me: Parts, out: OutState | undefined): out is OutState {
+  if (!out) return false;
+  const { original } = me.document;
+  if (out.documentHash !== undefined)
+    return out.documentHash === composedDocument(me, original).hash;
+  return out.code === undefined ? out.foreign !== true : out.code === original;
+}
+
+/** After a Reset, once the code is the page's again: each output shows the result the page gave for it (D229). */
+export function pageOutputs(me: Parts): void {
+  for (const [id, out] of me.outputs.page) {
+    if (!isPages(me, out)) continue;
+    me.outputs.outs.set(id, { ...out });
+    outputMoved(me, id);
+  }
+}
+
+/** What an output shows. */
 export function snapshotOf(me: Parts, id: string): OutputSnapshot {
   const o = me.outputs.outs.get(id);
   return {
@@ -503,10 +546,42 @@ export function snapshotOf(me: Parts, id: string): OutputSnapshot {
     ...(o?.firstLine === undefined ? {} : { firstLine: o.firstLine }),
     ...(o?.documentHash === undefined ? {} : { documentHash: o.documentHash }),
     ...(o?.foreign ? { foreign: true } : {}),
+    ...(o?.next ? { earlier: true } : {}),
     ...(o?.error === undefined ? {} : { error: o.error }),
     ...(o?.ms === undefined || o.status === "running" ? {} : { ms: o.ms }),
   };
 }
+
+/**
+ * What the output's last run gave, for its events and its result: nothing of an earlier run that still
+ * shows. Asked while the output is that run's, so nothing of a later one either (`Going.leave`).
+ */
+function givenOf(me: Parts, id: string): OutputSnapshot {
+  const next = me.outputs.outs.get(id)?.next;
+  const shown = snapshotOf(me, id);
+  if (!next) return shown;
+  const { foreign: _, earlier: __, ...rest } = shown;
+  return { ...rest, ...next, items: [] };
+}
+
+/** What a run gave an output that it did not come to, or was not let start: nothing, as stopped (D229). */
+const nothing = (me: Parts, id: string): OutputSnapshot => ({
+  snapshot: 1,
+  output: id,
+  language: me.session.conn?.package.manifest.id ?? me.options.language,
+  items: [],
+  status: "cancelled",
+});
+
+/** Whether the output's last run was this playground's own, of the text as it is. */
+const ranHere = (me: Parts, o: OutState | undefined): o is OutState & { run: RunInfo } =>
+  !!o?.run && !behind(me, o);
+
+/**
+ * Whether the output has such a run, whatever it shows: what produces an output again by itself asks this,
+ * since an earlier run's result stays until the last one has its own (`CorePort.ran`, D229).
+ */
+export const ran = (me: Parts, id: string): boolean => ranHere(me, me.outputs.outs.get(id));
 
 export function isStale(me: Parts, snapshot: OutputSnapshot | ItemsDetail): boolean {
   if (snapshot.items.length === 0 && snapshot.status === "idle") return false;
@@ -515,14 +590,16 @@ export function isStale(me: Parts, snapshot: OutputSnapshot | ItemsDetail): bool
   return snapshot.code !== undefined && snapshot.code !== me.model.code;
 }
 
+/**
+ * Whether something is what the output's last run gave, and that run this playground's own, of the text as
+ * it is: what the output shows, by its id, or a run's snapshot.
+ */
 export function isCurrent(me: Parts, snapshot: string | OutputSnapshot | ItemsDetail): boolean {
-  if (typeof snapshot === "string") {
-    const o = me.outputs.outs.get(snapshot);
-    return !!o?.run && !o.seeded && !staleness(me, o);
-  }
-  if (!("run" in snapshot) || !snapshot.run) return false;
-  const o = me.outputs.outs.get(snapshot.output);
-  return !!o && !o.seeded && o.run?.id === snapshot.run.id && !staleness(me, o);
+  const o = me.outputs.outs.get(typeof snapshot === "string" ? snapshot : snapshot.output);
+  if (!ranHere(me, o)) return false;
+  return typeof snapshot === "string"
+    ? !o.next
+    : "run" in snapshot && snapshot.run?.id === o.run.id;
 }
 
 function emit(me: Parts, id: string, final: boolean): void {
@@ -532,7 +609,7 @@ function emit(me: Parts, id: string, final: boolean): void {
   const answers = final && me.model.outputs.some((decl) => decl.id === id && decl.tests);
   const checks = answers ? me.state.store.get().checks : undefined;
   fire(me, "playground-items", {
-    ...snapshotOf(me, id),
+    ...givenOf(me, id),
     run: o.run,
     final,
     ...(checks ? { checks } : {}),
@@ -542,7 +619,7 @@ function emit(me: Parts, id: string, final: boolean): void {
 /**
  * Shows items for an output: `replace` them, or apply them as ops. `foreign` says it of the run
  * that gave them; an output that keeps an earlier foreign run's items stays foreign. Items that
- * replace seeded ones are of this session.
+ * replace seeded ones are of this session, and those that replace an earlier run's are of the last one's text.
  */
 function show(me: Parts, id: string, next: Item[], replace: boolean, foreign = false): void {
   const o = me.outputs.outs.get(id) as OutState;
@@ -551,7 +628,11 @@ function show(me: Parts, id: string, next: Item[], replace: boolean, foreign = f
   // What came and went within `next` was never shown, and the worker keeps it all the same.
   const refs = releasedRefs([...(o.seeded ? [] : before), ...next], after);
   if (refs.length > 0) me.session.conn?.tell(METHOD.release, { refs });
-  if (replace) o.seeded = false;
+  if (replace) {
+    o.seeded = false;
+    if (o.next) Object.assign(o, o.next);
+    delete o.next;
+  }
   o.foreign = after.length > 0 && (foreign || (!replace && o.foreign === true));
   // Each says it itself too, for a page that hands them on without their snapshot (D225).
   o.items = o.foreign ? markForeign(after) : after;
@@ -570,8 +651,16 @@ function unread(value: unknown, some: boolean, errors: readonly ItemIssue[]): vo
   );
 }
 
-/** Shows `given`; the function it returns takes back what of it is still shown. */
-export function seed(me: Parts, given: OutputSnapshot | readonly OutputSnapshot[]): () => void {
+/**
+ * Shows what `given` holds until a run replaces it; the function it returns takes back what of it is still
+ * shown. `pages`: one of them may be the page's result, which a Reset shows again; not what stands at a place
+ * of the page's text (`CorePort.seedAt`).
+ */
+export function seed(
+  me: Parts,
+  given: OutputSnapshot | readonly OutputSnapshot[],
+  pages = true,
+): () => void {
   const list = Array.isArray(given) ? given : [given];
   const call = {};
   let gone = false;
@@ -598,18 +687,26 @@ export function seed(me: Parts, given: OutputSnapshot | readonly OutputSnapshot[
           }
           id = renamed.id;
         }
-        if (me.outputs.running.has(id)) continue;
-        const items = applyItems([], snapshot.items);
-        me.outputs.outs.set(id, {
-          items: snapshot.foreign ? markForeign(items) : items,
-          status: snapshot.status === "running" ? "idle" : snapshot.status,
-          ...(snapshot.error ? { error: snapshot.error } : {}),
+        if (me.outputs.going.has(id)) continue;
+        const text: RunText = {
           ...(snapshot.code === undefined ? {} : { code: snapshot.code }),
           ...(snapshot.firstLine === undefined ? {} : { firstLine: snapshot.firstLine }),
           ...(snapshot.documentHash === undefined ? {} : { documentHash: snapshot.documentHash }),
+        };
+        const items = applyItems([], snapshot.items);
+        const out: OutState = {
+          items: snapshot.foreign ? markForeign(items) : items,
+          status: snapshot.status === "running" ? "idle" : snapshot.status,
+          ...(snapshot.error ? { error: snapshot.error } : {}),
+          ...text,
           ...(snapshot.foreign ? { foreign: true } : {}),
+          ...(snapshot.earlier ? { next: text } : {}),
           seeded: call,
-        });
+        };
+        me.outputs.outs.set(id, out);
+        // The first one stands: a later one may be a step of the page's, or a result the reader stored.
+        if (pages && isPages(me, out) && !isPages(me, me.outputs.page.get(id)))
+          me.outputs.page.set(id, { ...out });
         me.outputs.moved.add(id);
       }
       touched(me);
@@ -618,16 +715,13 @@ export function seed(me: Parts, given: OutputSnapshot | readonly OutputSnapshot[
   );
   return () => {
     gone = true;
+    for (const [id, out] of me.outputs.page) if (out.seeded === call) me.outputs.page.delete(id);
     for (const [id, out] of me.outputs.outs) {
       if (out.seeded !== call) continue;
-      if (me.outputs.running.has(id)) {
-        // The run goes on, and shows what it gives.
-        show(me, id, [], true);
-        outputMoved(me, id);
-      } else {
-        me.outputs.outs.delete(id);
-        outputMoved(me, id);
-      }
+      // A run since then that has shown nothing, or ended without a result: it stays, and what it kept goes.
+      if (out.run) show(me, id, [], true);
+      else me.outputs.outs.delete(id);
+      outputMoved(me, id);
     }
   };
 }
@@ -726,7 +820,7 @@ async function runMany(
     for (const id of ids) {
       coming.delete(id);
       if (over(id) || options.signal?.aborted) {
-        result.outputs[id] = { ...snapshotOf(me, id), status: "cancelled" };
+        result.outputs[id] = nothing(me, id);
         continue;
       }
       result.outputs[id] = await produce(me, id, by, undefined, { options, run, ceiling });
@@ -760,18 +854,25 @@ function refused(
     const id = o.id;
     if (!(named ? named.includes(id) : runs.includes(o))) continue;
     // A run in progress keeps its own status.
-    if (me.outputs.running.has(id)) continue;
+    if (me.outputs.going.has(id)) continue;
     const state: OutState = me.outputs.outs.get(id) ?? { items: [], status: "idle", seeded: false };
     me.outputs.outs.set(id, state);
     state.run = run;
     state.status = "failed";
     state.error = errorOf(error);
     delete state.step;
-    // As a run that fails: what an earlier run showed goes.
-    show(me, id, [], true);
+    // As a run that could not start: what an earlier run showed stays, as that (D229).
+    if (state.items.length > 0) state.next = textNow(me);
+    else show(me, id, [], true);
     outputMoved(me, id);
     emit(me, id, true);
   }
+}
+
+/** The text a run that starts now is of. */
+function textNow(me: Parts): Required<RunText> {
+  const { hash, firstLine } = composedDocument(me);
+  return { code: me.model.code, firstLine, documentHash: hash };
 }
 
 function ownTrigger(o: OutputDecl): "run" | "change" | "demand" {
@@ -779,8 +880,8 @@ function ownTrigger(o: OutputDecl): "run" | "change" | "demand" {
 }
 
 /**
- * Produces one output and settles with its snapshot, after the final event.
- * An older run of the same output is cancelled and resolves `cancelled`.
+ * Produces one output and settles with what the run gave, after its final event. A run of the same
+ * output that is under way ends first, as `cancelled`.
  */
 async function produce(
   me: Parts,
@@ -804,7 +905,7 @@ async function produce(
   // It waits no longer, whatever comes of it (D193).
   if (me.outputs.due.delete(id)) refresh(me);
   // An output that follows the code never starts a remote by itself (D93): it waits for the reader's Run.
-  if (by === "auto" && holds(me, l, "auto", "auto")) return snapshotOf(me, id);
+  if (by === "auto" && holds(me, l, "auto", "auto")) return nothing(me, id);
   const kind = trigger ?? ownTrigger(decl);
   // The cells it builds on must join into one document (D92).
   const joined = contributed(me).error;
@@ -818,9 +919,8 @@ async function produce(
   if (extra.action && !info.action) info.action = { id: extra.action.id, item: extra.action.item };
   const options = own(extra.options ?? {});
   // The reader who presses Run again waits no longer for the older run than after Stop (D180).
-  me.outputs.controllers.get(id)?.abort(info.by === "reader" ? stopped() : SUPERSEDED);
+  me.outputs.going.get(id)?.leave(info.by === "reader" ? stopped() : SUPERSEDED);
   const controller = new AbortController();
-  me.outputs.controllers.set(id, controller);
   // What ends this output: a later run or `cancel()`, the caller's signal, the run's ceiling.
   // Joined, not forwarded by a listener, so a signal that outlives the run holds nothing of it.
   const signal = AbortSignal.any(
@@ -847,31 +947,29 @@ async function produce(
   delete state.stopped;
   if (fresh) delete state.ms;
   state.startedAt = Date.now();
-  state.code = me.model.code;
-  state.firstLine = doc.firstLine;
-  state.documentHash = doc.hash;
-  // A run that follows the code keeps what is shown until it has items: its first take its place.
-  const over = fresh && (kind === "change" || typed);
-  if (fresh && !over) show(me, id, [], true);
-  me.outputs.running.add(id);
-  // An output that follows the code, and an autorun, are nobody's act: the Reset can still be undone.
-  if (by !== "auto" && !isAutorun(by)) resetStands(me);
-  outputMoved(me, id);
-  emit(me, id, false);
+  // What an earlier run showed stays until this one has items, or ends with none of its own: its
+  // first take the place (D229). An item's action adds to what is there.
+  const text = { code: me.model.code, firstLine: doc.firstLine, documentHash: doc.hash };
+  const over = fresh && state.items.length > 0;
+  if (over) state.next = text;
+  else {
+    Object.assign(state, text);
+    if (fresh) show(me, id, [], true);
+  }
 
   // What the run printed and no event has told: one tells all that a turn brings, since each
   // carries the whole output, and a loop prints thousands of messages (D133).
   let printed: Item[] = [];
   /** Whether foreign code gives this run's items: said by the engine it goes to. */
   let foreign = false;
-  /** Whether the next items take the place of the last run's: until then this one shows none. */
+  /** Whether the next items take the place of an earlier run's: until then this one shows none. */
   let first = over;
   const tell = () => {
     if (printed.length === 0) return;
     const items = printed;
     printed = [];
-    if (me.outputs.controllers.get(id) !== controller) return;
-    // Nothing to show yet: what the last run showed stays.
+    if (me.outputs.going.get(id) !== mine) return;
+    // Nothing to show yet: what an earlier run showed stays.
     if (first && items.every((item) => item.op === "clear")) return;
     show(me, id, items, first, foreign);
     first = false;
@@ -879,10 +977,15 @@ async function produce(
     emit(me, id, false);
   };
 
-  const finish = (status: OutputStatus, error?: unknown): OutputSnapshot => {
+  /** What the run gave, once it is over. */
+  let gave: OutputSnapshot | undefined;
+  /** Ends the run, once. `stays`: it did not end by itself, so its text does not start again by itself. */
+  const finish = (status: OutputStatus, error?: unknown, stays = false): OutputSnapshot => {
+    // What it printed and no event has told is its own still. A listener of that may end the run.
     tell();
-    if (me.outputs.controllers.get(id) === controller) me.outputs.controllers.delete(id);
-    me.outputs.running.delete(id);
+    if (gave) return gave;
+    me.outputs.going.delete(id);
+    if (stays) state.stopped = doc.hash;
     state.status = status;
     delete state.step;
     if (error !== undefined) state.error = errorOf(error);
@@ -896,14 +999,33 @@ async function produce(
     // The code changed while the engine started, say: the next run waits for the reader's pause.
     if (bySelf && followsTyping(me, decl)) followTyping(me);
     outputMoved(me, id);
+    // Before its listeners hear, who may do anything to the output.
+    gave = givenOf(me, id);
     emit(me, id, true);
-    return snapshotOf(me, id);
+    return gave;
   };
-  /** Ends a run that did not end by itself: its text does not start again by itself. */
-  const ended = (status: OutputStatus, error?: unknown): OutputSnapshot => {
-    state.stopped = doc.hash;
-    return finish(status, error);
+  /** Ends a run that did not end by itself. */
+  const ended = (status: OutputStatus, error?: unknown) => finish(status, error, true);
+  /** Ends a run whose signal says that it is over, as the signal says why. */
+  const aborted = (): OutputSnapshot => {
+    const { reason } = signal;
+    if (reason instanceof PlaygroundError && reason.code === "timeout")
+      return ended("timeout", reason);
+    return reason === SUPERSEDED ? finish("cancelled") : ended("cancelled");
   };
+  const mine: Going = {
+    controller,
+    leave: (reason) => {
+      controller.abort(reason);
+      aborted();
+    },
+  };
+  me.outputs.going.set(id, mine);
+  // An output that follows the code, and an autorun, are nobody's act: the Reset can still be undone.
+  if (by !== "auto" && !isAutorun(by)) resetStands(me);
+  outputMoved(me, id);
+  emit(me, id, false);
+
   const limit = options.timeoutMs ?? undefined;
   /** What the run draws on, where a feature shows it (D203). */
   let drawing: CanvasServing | undefined;
@@ -949,6 +1071,7 @@ async function produce(
     const during = [
       serve(METHOD.items, ({ items }) => print(items)),
       serve(METHOD.progress, ({ step }) => {
+        if (me.outputs.going.get(id) !== mine) return;
         state.step = step;
         touched(me);
       }),
@@ -985,7 +1108,7 @@ async function produce(
     const sent = runDocument(me, session !== undefined);
     const admitted = admittedWith(me, sent);
     const firstLine = (sent ?? doc).firstLine;
-    state.firstLine = firstLine;
+    (state.next ?? state).firstLine = firstLine;
     const whole = decl.needs ? needsRange(me, options.range, selection, decl) : undefined;
     // The range is counted in the text the run sends: the lines left out come off.
     const left = doc.firstLine - firstLine;
@@ -1045,6 +1168,8 @@ async function produce(
     tell();
     drawing?.end();
     tell();
+    // A listener of the last words may have ended the run: what shows is another's now.
+    if (gave) return gave;
     show(me, id, result.items ?? [], first, foreign);
     return finish(result.status);
   };
@@ -1052,10 +1177,8 @@ async function produce(
     return await run();
   } catch (error) {
     drawing?.end();
-    if (me.outputs.controllers.get(id) !== controller) {
-      // A later run took its place: it owns the output now.
-      return { ...snapshotOf(me, id), status: "cancelled" };
-    }
+    // A later run or a Reset took the output: the run ended there.
+    if (gave) return gave;
     // An autorun the kernel refused (its text, a part or the remote changed since the switch
     // weighed it), or a run that came by itself (a stranger's text that the reader admitted for a
     // check alone, D157), draws nothing: the output is as it was, and the ordinary Run stays (D123).
@@ -1064,22 +1187,16 @@ async function produce(
       error instanceof PlaygroundError &&
       /^(foreign-code|remote-consent)$/.test(error.code)
     ) {
-      me.outputs.controllers.delete(id);
-      me.outputs.running.delete(id);
+      me.outputs.going.delete(id);
       me.outputs.outs.set(id, before);
       outputMoved(me, id);
-      // The run's listeners heard it start: it ends for them, with the output as it was.
-      fire(me, "playground-items", {
-        ...snapshotOf(me, id),
-        run: info,
-        final: true,
-      } satisfies ItemsDetail);
-      return snapshotOf(me, id);
+      // The run's listeners heard it start: it ends for them with nothing, and the output is as it was.
+      gave = { ...nothing(me, id), ...text };
+      fire(me, "playground-items", { ...gave, run: info, final: true } satisfies ItemsDetail);
+      return gave;
     }
-    if (signal.reason instanceof PlaygroundError && signal.reason.code === "timeout")
-      return ended("timeout", signal.reason);
-    if (signal.aborted || (error instanceof DOMException && error.name === "AbortError"))
-      return signal.reason === SUPERSEDED ? finish("cancelled") : ended("cancelled");
+    if (signal.aborted) return aborted();
+    if (error instanceof DOMException && error.name === "AbortError") return ended("cancelled");
     if (error instanceof PlaygroundError && error.code === "timeout")
       return ended("timeout", error);
     // The engine was closed under it: somebody ended it on purpose (`release()`, a page that left).
@@ -1147,8 +1264,7 @@ export async function act(me: Parts, given: ActOptions): Promise<RunResult> {
   if (me.disposed) throw disposedError();
   const asked = forAct(given);
   const { output, item, action, args, by = "site" } = asked;
-  const o = me.outputs.outs.get(output);
-  if (!o || o.seeded || !o.run || staleness(me, o))
+  if (!isCurrent(me, output))
     throw new PlaygroundError(
       "cancelled",
       `the output "${output}" is not live: its buttons belong to another run or to older code`,

@@ -59,7 +59,7 @@ import {
 } from "../features/table.ts";
 import { checkFeatures } from "../options.ts";
 import { because, report, tell } from "../tell.ts";
-import { invalidate, scheduleLive, sessionName } from "./outputs.ts";
+import { invalidate, ran, scheduleLive, seed, sessionName } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import {
   asksServer,
@@ -816,6 +816,8 @@ function port(me: Parts, name: string, registered: Disposer[]): CorePort {
       return keep(() => tell(offs));
     },
     published: () => me.hosts.published,
+    seedAt: (snapshots) => seed(me, snapshots, false),
+    ran: (output) => ran(me, output),
     hold: (question) =>
       keep(
         hook(

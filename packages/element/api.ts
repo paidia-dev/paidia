@@ -916,7 +916,7 @@ export const API: ElementApi[] = [
       m(
         "outdated",
         "",
-        "A note above an output that may be out of date: the code has changed since, or its session has ended (docs/plan.md D185).",
+        "A note above an output that may be out of date, as the code has changed since or its session has ended (docs/plan.md D185), or that is an earlier run's, as the last one has shown nothing yet or could not run (D229).",
       ),
       m(
         "running",
@@ -1168,7 +1168,11 @@ export const API: ElementApi[] = [
       m("mounted", "", "It has a model, and shows what it says."),
       ...OUTPUT_STATUSES.map((status) => m(status, "", OUTPUT_STATUS_DOC[status])),
       m("stale", "", "It shows an earlier version of the code."),
-      m("seeded", "", "No run of its playground made what it shows: its buttons do nothing."),
+      m(
+        "seeded",
+        "",
+        "What it shows is not what the last run of its playground gave on the code as it is, so its buttons do nothing: a result it was given, one of older code, or an earlier run's while the last has none.",
+      ),
       m(
         "empty",
         "",
@@ -1209,7 +1213,7 @@ export const API: ElementApi[] = [
       m(
         "outdated",
         "",
-        "A note above an output that may be out of date: the code has changed since, or its session has ended (docs/plan.md D185).",
+        "A note above an output that may be out of date, as the code has changed since or its session has ended (docs/plan.md D185), or that is an earlier run's, as the last one has shown nothing yet or could not run (D229).",
       ),
       m(
         "running",

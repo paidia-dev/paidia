@@ -70,7 +70,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
   line, Firefox the new line alone, WebKit nothing. The end of the run is said apart in all three.
 - **An outdated output**, one of a run before the reader's last edit, say, has a line above it that says it
   may be out of date (T47). A screen reader reads the line there and is not told when it comes. The same
-  line says what a run does that takes over 3 seconds (T16).
+  line says that an output is an earlier run's, and what a run does that takes over 3 seconds (T16).
 - **A package's pictures and renderers, and a web page that a program makes,** are as accessible as their author made them. Look at the
   outputs of the languages you use.
 - **What a compiler or a program prints** does not say its language: the playground cannot know it. On a

@@ -33,6 +33,7 @@ import {
   hasRun,
   type Pane,
   paneLine,
+  saysEarlier,
   type PaneOptions,
   paneScroll,
   type Said,
@@ -213,11 +214,21 @@ function sectioned(options: ArrangedOptions, shown: readonly Shown[]): Pane {
     const status = (one: Shown) => pg.output(one.output).status;
     const parts = <T extends HTMLElement>(selector: string) =>
       sections.flatMap(({ its }) => [...its.root.querySelectorAll<T>(`:scope > ${selector}`)]);
+    // The page's own copy of the whole, as a pane shows its own (`pane.ts`, D86): until a run here gave
+    // an output a result, or the sections' items can be drawn.
+    const none = shown.every((one) => pg.output(one.output).items.length === 0);
+    const ran = shown.some((one) => hasRun(pg, one.output));
+    if (ran || (!none && !viewsWait(root))) replaced = true;
+    const before = !ran && (none || !replaced);
+    const copied = before && slot.assignedNodes().length > 0;
+    slot.hidden = !before;
     const said = parts(":is(.pg-sr, .pg-status, .pg-note-line)");
     const theirs = parts(".pg-dated");
     for (const its of theirs) its.hidden = true;
     const shared = said.filter(
       (line) =>
+        // The sections are not there beside the copy, so what they say is said for all.
+        copied ||
         line.className === "pg-sr" ||
         said.some((other) => other !== line && other.textContent === line.textContent),
     );
@@ -237,22 +248,22 @@ function sectioned(options: ArrangedOptions, shown: readonly Shown[]): Pane {
     );
     const idle = sections.every(({ one }) => status(one) === "idle");
     const nothing = idle && showing.flat().every((child) => child === waits[0]);
-    // The page's own copy of the whole, as a pane shows its own (`pane.ts`, D86): until an output
-    // runs, or the sections' items can be drawn.
-    const ran = shown.some((one) => hasRun(pg, one.output));
-    if (ran || (!nothing && !viewsWait(root))) replaced = true;
-    const before = !ran && (nothing || !replaced);
-    const copied = before && slot.assignedNodes().length > 0;
-    slot.hidden = !before;
     // One line and one place for all, which the page's copy has too.
     if (copied || theirs.length > 0) {
       // What goes on is said before what may be out of date.
       const says = (part: Said["part"]) =>
         theirs.find((its) => its.getAttribute("part") === part && its.textContent !== "");
-      const [part, its] = says("running")
-        ? (["running", says("running")] as const)
-        : (["outdated", says("outdated")] as const);
-      line.draw(its && { part, words: its.textContent });
+      const running = says("running");
+      const words = (running ?? says("outdated"))?.textContent ?? "";
+      // The sections do not know of the copy, nor one of what another shows (D229).
+      const earlier = translator()("earlier");
+      const old =
+        !words.includes(earlier) &&
+        shown.some(
+          ({ output }) => (copied || pg.output(output).earlier) && saysEarlier(pg, output),
+        );
+      const all = old ? (running ? `${earlier} ${words}` : earlier) : words;
+      line.draw(all ? { part: running ? "running" : "outdated", words: all } : undefined);
       if (!line.node.parentNode) root.insertBefore(line.node, slot);
     } else line.node.remove();
     sections.forEach(({ node, title, one }, index) => {

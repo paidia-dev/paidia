@@ -133,6 +133,7 @@ export const english: Readonly<Messages> = Object.freeze({
   pressCheck: "Press Check.",
   nothingToShow: "Nothing to show.",
   outdated: "This output may be out of date.",
+  earlier: "This output is from an earlier run.",
   finishedIn: "Finished in {time}",
   errorStream: "Error output:",
   layingOutGraph: "Laying out the graph…",

@@ -50,7 +50,12 @@ interface Model {
   feature(name: "steps"): Promise<{
     inspect(output: string, item: string, tag: string): Promise<{ html: string } | null>;
   }>;
-  output(id: string): { status: string; error?: { message: string }; items: { data: unknown }[] };
+  output(id: string): {
+    status: string;
+    error?: { message: string };
+    foreign?: boolean;
+    items: { data: unknown }[];
+  };
 }
 
 interface El extends HTMLElement {
@@ -294,7 +299,11 @@ test("a tag's detail about foreign code is words only: no link, picture or HTML 
     (document.getElementById("a") as El).playground.loadText("fine", { provenance: "foreign" }),
   );
   await page.locator("#a .pg-run").click();
-  await expect(page.locator("#a").getByText(/^run \d+$/)).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => (document.getElementById("a") as El).playground.output("run").foreign),
+    )
+    .toBe(true);
   const foreign = await detail();
   expect(foreign).toContain("forged");
   expect(foreign).not.toMatch(/<a|<img|href|src=/);

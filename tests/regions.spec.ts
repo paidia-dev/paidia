@@ -195,7 +195,7 @@ test("the site's view draws items the page gives where its script says they are 
   await openPage(page, `${FULL}/site-view-test.html`);
   type Output = HTMLElement & { items: object[]; snapshot: object; provenance: unknown };
   type Model = {
-    output(id: string): { items: object[]; foreign?: boolean };
+    output(id: string): { items: object[]; status: string; code?: string; foreign?: boolean };
     loadText(text: string, options?: { provenance: "foreign" }): void;
     seed(snapshot: object): void;
   };
@@ -269,12 +269,21 @@ test("the site's view draws items the page gives where its script says they are 
     });
     expect(thrown).toBe("TypeError");
   });
-  const press = async () => {
+  const press = async (code: string) => {
     await page.locator("#p .pg-run").click();
+    // The result of this very code: until it is there, the output keeps the run's before (D229).
+    const made = () =>
+      page.locator("#p").evaluate(async (el) => {
+        const { code, status } = (await (el as unknown as { ready: Promise<Model> }).ready).output(
+          "rich",
+        );
+        return [code, status];
+      });
+    await expect.poll(made).toEqual([code, "ok"]);
     await expect(page.locator("#p .pg-item-unknown, #p .site-shout")).toHaveCount(1);
   };
   await test.step("a run of the site's own code: as said", async () => {
-    await press();
+    await press('echo "p"');
     await give({ run: "items" });
     await drawn("built-in");
     await give({ run: "items", say: "site" });
@@ -286,7 +295,7 @@ test("the site's view draws items the page gives where its script says they are 
       pg.loadText('echo "foreign"', { provenance: "foreign" });
     });
     await expect(page.locator("#p .cm-content")).toContainText("foreign");
-    await press();
+    await press('echo "foreign"');
     await expect(page.locator("#p .pg-item-unknown")).toHaveCount(1);
     for (const run of ["items", "copy", "snapshot"] as const) {
       await give({ text: "between", say: "site" });

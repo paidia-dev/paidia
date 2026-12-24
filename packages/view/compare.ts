@@ -141,8 +141,9 @@ export function createCompare(options: CompareOptions): Pane {
     regions.draw();
     set(root, "class", `pg-output pg-compare-pane${options.chrome === "none" ? " pg-bare" : ""}`);
     const [wholeNow, wholeBase] = sides();
+    // An earlier run's result, while the last run has none, is not what the reader asks about (D229).
     const ready = (s: OutputSnapshot | undefined) =>
-      !!s && (s.items.length > 0 || s.status === "ok");
+      !!s && (s.items.length > 0 || s.status === "ok") && (!s.earlier || s !== latest(s.output));
     if (!wholeNow || !wholeBase || !ready(wholeNow) || !ready(wholeBase)) {
       drawnFor = undefined;
       asked++;

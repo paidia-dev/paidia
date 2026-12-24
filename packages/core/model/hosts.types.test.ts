@@ -6,6 +6,7 @@
 import type { EditorState, Extension } from "@codemirror/state";
 import { describe, expectTypeOf, it } from "vitest";
 import type { PreloadStage } from "../../data/preload.ts";
+import type { OutputSnapshot } from "../../data/snapshot.ts";
 import type { StatesSource } from "../../data/states.ts";
 import type { By, EngineState, Prepared } from "../../kernel/index.ts";
 import {
@@ -473,6 +474,8 @@ describe("the core's own features", () => {
       server(client: ServerClient): ServerLink;
       sync(by: By): Promise<void>;
       published(): { source: StatesSource; code: string } | undefined;
+      seedAt(snapshots: readonly OutputSnapshot[]): void;
+      ran(output: string): boolean;
       engineId(): number | undefined;
       prepare(stage: PreloadStage): Promise<Prepared>;
       onMove(leave: () => void, arrive: () => void): Disposer;

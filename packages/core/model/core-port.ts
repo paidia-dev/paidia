@@ -13,6 +13,7 @@
  */
 
 import type { PreloadStage } from "../../data/preload.ts";
+import type { OutputSnapshot } from "../../data/snapshot.ts";
 import type { StatesSource } from "../../data/states.ts";
 import type { By, EngineState, GivenCanvas, Prepared, RemoteFacts } from "../../kernel/index.ts";
 import type {
@@ -262,6 +263,17 @@ export interface CorePort {
    * gave it, which they are true of; none if it has none.
    */
   published(): { source: StatesSource; code: string } | undefined;
+  /**
+   * Shows the outputs as they stand at a step of the published states, as `seed()` shows a result. It is
+   * none of the page's code as a whole, so a Reset does not bring it back (D229).
+   */
+  seedAt(snapshots: readonly OutputSnapshot[]): void;
+  /**
+   * Whether an output's last run was this playground's own, of the text as it is, whatever the output
+   * shows: an earlier run's result stays until the last one has its own (D229). What produces an output
+   * again by itself asks this; `isCurrent()` asks it of what is shown.
+   */
+  ran(output: string): boolean;
   /**
    * Which engine the playground is on, a number (`Connection.engineId`): two that share one have
    * the same, whatever scope, remote or choice of variants keeps others apart. None before its

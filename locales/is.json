@@ -107,6 +107,7 @@
   "pressCheck": "Ýttu á Yfirfara.",
   "nothingToShow": "Ekkert til að sýna.",
   "outdated": "Þetta úttak gæti verið úrelt.",
+  "earlier": "Þetta úttak er úr fyrri keyrslu.",
   "finishedIn": "Lokið á {time}",
   "errorStream": "Villuúttak:",
   "layingOutGraph": "Raðar upp grafinu…",

@@ -107,6 +107,7 @@
   "pressCheck": "請按「檢查」。",
   "nothingToShow": "沒有可顯示的內容。",
   "outdated": "此輸出可能已過時。",
+  "earlier": "此輸出來自先前的執行。",
   "finishedIn": "耗時 {time}",
   "errorStream": "錯誤輸出：",
   "layingOutGraph": "正在計算圖形的版面配置…",

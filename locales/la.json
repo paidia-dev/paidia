@@ -107,6 +107,7 @@
   "pressCheck": "Preme Proba.",
   "nothingToShow": "Nihil ostendendum.",
   "outdated": "Hic exitus fortasse iam non recens est.",
+  "earlier": "Hic exitus ex exsecutione priore est.",
   "finishedIn": "Finitum: {time}",
   "errorStream": "Exitus errorum:",
   "layingOutGraph": "Graphum disponitur…",

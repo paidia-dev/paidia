@@ -107,6 +107,7 @@
   "pressCheck": "Tryck på Kontrollera.",
   "nothingToShow": "Inget att visa.",
   "outdated": "Den här utdatan kan vara inaktuell.",
+  "earlier": "Den här utdatan är från en tidigare körning.",
   "finishedIn": "Klart på {time}",
   "errorStream": "Felutdata:",
   "layingOutGraph": "Beräknar grafens layout…",

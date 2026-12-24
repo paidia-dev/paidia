@@ -107,6 +107,7 @@
   "pressCheck": "Tekan Periksa.",
   "nothingToShow": "Tidak ada yang bisa ditampilkan.",
   "outdated": "Output ini mungkin tidak lagi mutakhir.",
+  "earlier": "Output ini berasal dari eksekusi sebelumnya.",
   "finishedIn": "Selesai dalam {time}",
   "errorStream": "Output kesalahan:",
   "layingOutGraph": "Menata graf…",

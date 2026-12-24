@@ -12,11 +12,12 @@
  * a run left empty says that there is nothing to show, until something comes.
  * Stale items stay until replaced, under words that say so, unless they are replaced by themselves
  * (D185); a run that goes on for 3 seconds says in the same place what it does (D188). A failure is
- * words in the pane. The page's own copy of
- * the output (`<div slot="output-<id>">`, what a build writes beside the code, D86) shows in the
- * empty pane, so what a reader saw before the element mounted stays until items replace it, and the
- * views those items need have loaded: nothing moves. An output that ran in the page shows its copy
- * no more (D168).
+ * words in the pane. What an earlier run showed stays until a run has a result of its own, also under
+ * the failure of one that has none, and the same line says that it is an earlier one (D229). The page's
+ * own copy of the output (`<div slot="output-<id>">`, what a build writes beside the code, D86) shows in
+ * the empty pane, so what a reader saw before the element mounted stays until items replace it, and the
+ * views those items need have loaded: nothing moves. Once a run here gave a result, the copy shows no
+ * more (D168) until a Reset.
  *
  * A pane has a greatest height (`--pg-output-max-height`, D224): a longer output scrolls in it, and it is
  * a stop of the Tab key while it does. As a program asks for a line, the end of what it put out last is in
@@ -75,7 +76,10 @@ export interface Pane {
   destroy(): void;
 }
 
-/** The outputs that ran in the page, by playground: a pane is made anew each time its tab is selected. */
+/**
+ * The outputs that a run in the page gave a result, by playground: a pane is made anew each time its tab
+ * is selected.
+ */
 const ranIn = new WeakMap<PlaygroundModel, Set<string>>();
 export const hasRun = (pg: PlaygroundModel, output: string): boolean =>
   ranIn.get(pg)?.has(output) === true;
@@ -83,7 +87,22 @@ export const hasRun = (pg: PlaygroundModel, output: string): boolean =>
 /** How long a run goes on before its pane says so in words, in ms (docs/plan.md D188). */
 const LONG_RUN = 3000;
 
-/** What a pane's line says: that the items may be out of date, or what a run that goes on does. */
+/** How long a run goes on before what an earlier one showed is said to be that, in ms (D229). */
+const SOON = 1000;
+
+/**
+ * Whether it is to be said that what an output shows is an earlier run's: once the last run ended
+ * without a result, and while one goes on. In its first second there are no words, which would only
+ * flash, unless the engine is still to come; and none for a run that only follows the code.
+ */
+export function saysEarlier(pg: PlaygroundModel, output: string): boolean {
+  const { status } = pg.output(output);
+  if (status !== "running") return status !== "idle" && status !== "ok" && status !== "error";
+  const { since = Number.POSITIVE_INFINITY, by } = pg.progressOf(output);
+  return by !== "auto" && (pg.state.engine !== "ready" || Date.now() - since >= SOON);
+}
+
+/** What a pane's line says: that the items may be out of date or are an earlier run's, or what a run does. */
 export interface Said {
   readonly part: "outdated" | "running";
   readonly words: string;
@@ -292,10 +311,18 @@ export function createPane(options: PaneOptions): Pane {
       options.redrawn?.();
     },
   };
+  /**
+   * How often a run that somebody asked for took the place of an earlier one here: its items get views of
+   * their own, as after an empty pane, so a page the program made starts anew. One that follows the
+   * code is drawn into the views that are there.
+   */
+  let round = 0;
+  let renew = false;
   const items = keyedList<Item>(
     root,
     itemsEnd,
-    (item, index) => item.id ?? `#${index}`,
+    // A stranger's item never goes to the view that was made for the page's own (D115), nor the other way.
+    (item, index) => `${round} ${foreign()} ${item.id ?? `#${index}`}`,
     (item) => createItemEntry(env, item),
   );
   root.append(slot, itemsStart, itemsEnd);
@@ -306,13 +333,10 @@ export function createPane(options: PaneOptions): Pane {
   const regions = startRegions(root, options);
 
   let empty = false;
-  /** The output has nothing yet and no run fills it. */
-  const bare = ({ items: all, status: now }: OutputSnapshot) =>
-    all.length === 0 && now !== "running";
 
-  /** Shows the items, or, before a run, the page's copy: in an empty pane, and until the items can be drawn whole. */
+  /** Shows the items, or, before a run's result, the page's copy: in an empty pane, and until the items can be drawn whole. */
   function showItems(): void {
-    const none = bare(pg.output(output));
+    const none = pg.output(output).items.length === 0;
     if (ran.has(output) || (!none && !viewsWait(root))) replaced = true;
     const held = slotted && !none && !replaced;
     slot.hidden = none ? ran.has(output) : !held;
@@ -324,16 +348,21 @@ export function createPane(options: PaneOptions): Pane {
   let clock: ReturnType<typeof setInterval> | undefined;
   /** The items may be out of date, and no run is about to replace them. */
   let old = false;
+  /** What shows, the items or the page's copy, is not the last run's. */
+  let earlier = false;
   /** Draws the line above the items. */
   function say(): void {
     const t = options.translator();
     const { since = Number.POSITIVE_INFINITY } = pg.progressOf(output);
     const now = Date.now();
+    const before = earlier && saysEarlier(pg, output) ? t("earlier") : "";
     if (clock && now - since >= LONG_RUN) {
       // While the engine comes, what it does; the words of the toolbar's indicator (D106).
       const comes = pg.state.engine === "ready" ? "" : playgroundStatus(pg, t);
-      line.draw({ part: "running", words: comes || runningStatus(pg, output, now, t) });
-    } else line.draw(old ? { part: "outdated", words: t("outdated") } : undefined);
+      const does = comes || runningStatus(pg, output, now, t);
+      line.draw({ part: "running", words: before ? `${before} ${does}` : does });
+    } else if (before) line.draw({ part: "outdated", words: before });
+    else line.draw(old ? { part: "outdated", words: t("outdated") } : undefined);
   }
 
   function update(): void {
@@ -345,14 +374,20 @@ export function createPane(options: PaneOptions): Pane {
     const running = snapshot.status === "running";
     const stale = pg.state.stale.includes(output);
     its = options.items?.(snapshot.items) ?? snapshot.items;
-    const none = bare(snapshot);
+    const none = snapshot.items.length === 0;
     const idle = snapshot.status === "idle";
     const triggers = decl?.triggers ?? [];
     // What only the reader's typing ran again is not read out: a press says what came of it (D193).
-    const typed = triggers.join() === "run" && pg.progressOf(output).by === "auto";
+    const itself = pg.progressOf(output).by === "auto";
+    const typed = triggers.join() === "run" && itself;
     set(root, "aria-live", typed ? "off" : "polite");
-    // Seen running, or run while no pane showed it.
-    if (running || (none ? !idle : pg.isCurrent(output))) ran.add(output);
+    // Whether a run gave what there is, nothing too; an idle output with nothing had none, or a Reset since.
+    const { status: now, earlier: before } = snapshot;
+    const gave = none
+      ? now === "ok" || now === "error"
+      : (running && !before) || pg.isCurrent(output);
+    if (gave) ran.add(output);
+    else if (none && idle) ran.delete(output);
     regions.draw();
     set(
       root,
@@ -370,7 +405,8 @@ export function createPane(options: PaneOptions): Pane {
     if (message) {
       set(status, "class", `pg-status pg-status-${snapshot.status}`);
       setText(status, message);
-      if (!status.parentNode) root.insertBefore(status, slot);
+      // What an earlier run showed stays under the failure, with the line that says what it is (D229).
+      if (!status.parentNode) root.insertBefore(status, line.node.parentNode ? line.node : slot);
     } else status.remove();
     // This browser runs a variant that lacks features the package declares: said here, with the
     // output the run fills, and below the code (D94).
@@ -400,11 +436,19 @@ export function createPane(options: PaneOptions): Pane {
       clock = undefined;
     }
     // An output that follows the code is produced again by itself while the engine is there.
-    const follows = due || (triggers.includes("change") && pg.state.engine === "ready");
+    const follows =
+      due || (running && itself) || (triggers.includes("change") && pg.state.engine === "ready");
     old = stale && its.length > 0 && !follows;
+    const copied = slotted && !ran.has(output);
+    earlier = none ? copied : before === true && its.length > 0;
+    if (before) renew ||= !itself;
+    else if (renew) {
+      renew = false;
+      round++;
+    }
     // A bare pane that the last run left empty has no place for the line: a run would move what follows.
     const place = running && !(empty && options.chrome === "none");
-    if (its.length > 0 || (slotted && !ran.has(output)) || place) {
+    if (its.length > 0 || copied || place) {
       say();
       if (!line.node.parentNode) root.insertBefore(line.node, slot);
     } else line.node.remove();

@@ -919,6 +919,7 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `pressCheck` | `Press Check.` | Shown in the place of an exercise's test results while Check has not run them yet: it names the button of `check`. |
 | `nothingToShow` | `Nothing to show.` | Shown in the place of a program's result when a run gave none: the program printed nothing, or a part of its result, such as its figures or its error messages, is empty. It is no failure. |
 | `outdated` | `This output may be out of date.` | Note above what an output shows, once the code, or what earlier runs defined, is no longer what it came from. |
+| `earlier` | `This output is from an earlier run.` | Note above what an output shows, while a new run has shown nothing yet, or under the error of one that could not run: what is below came from a run before it. While the run goes on, what it does may follow as a sentence of its own. |
 | `finishedIn` | `Finished in {time}` | Below what a program printed: how long its run took, which is over, on a site that shows it. `{time}` is a duration, such as "38 ms", "1.2 s" or "1 min 5 s". |
 | `errorStream` | `Error output:` | Said by a screen reader before what a program wrote to its error stream (stderr), which the page shows with a line beside it. |
 | `layingOutGraph` | `Laying out the graph…` | Shown while a graph is laid out. |

@@ -11,11 +11,14 @@
  *   position while the reader steps.
  * - Each request supersedes the last, and the feature's end cancels the one running. A run is the
  *   site's call: on a foreign document the kernel refuses it until the reader presses Run (D115).
+ * - **From the first run on.** An output is asked again once a run of this playground's was its last, on
+ *   the code as it is (`CorePort.ran`): a seeded one is not, and one whose run is under way, was given up or
+ *   failed is, though it still shows the result before (D229).
  *
  * The table loads it for a package with an output that follows the cursor.
  */
 import { SUPERSEDED } from "../../kernel/index.ts";
-import { coreFeature } from "../model/core-port.ts";
+import { type CorePort, coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 
 /** What `feature("follow")` gives. */
@@ -45,7 +48,7 @@ export interface Follower extends FollowApi {
 const PART = { load: () => import("./follow.editor.ts").then((m) => m.followPart) };
 
 /** Makes the follower of `host`; it stops with the feature. */
-export function follower(host: FeatureHost): Follower {
+export function follower(host: FeatureHost, core: Pick<CorePort, "ran">): Follower {
   const model = host.model;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let asking: AbortController | undefined;
@@ -59,7 +62,7 @@ export function follower(host: FeatureHost): Follower {
     const controller = new AbortController();
     asking = controller;
     for (const o of model.outputs) {
-      if (o.follow !== "cursor" || !model.isCurrent(o.id)) continue;
+      if (o.follow !== "cursor" || !core.ran(o.id)) continue;
       void model
         .run(o.id, {
           ...(at === undefined ? {} : { range: { from: at, to: at } }),
@@ -96,13 +99,12 @@ export function follower(host: FeatureHost): Follower {
 
 export const follow = coreFeature({
   name: "follow",
-  install: (host: FeatureHost): FollowApi => {
-    const made = follower(host);
+  install: (host: FeatureHost, core: CorePort): FollowApi => {
+    const made = follower(host, core);
     const model = host.model;
-    // An output is produced again only while a run of it is live (`isCurrent`; a seeded one is
-    // not): the cursor matters from the first run on. Picked again at each change of the model.
+    // The cursor matters from the first run on. Picked again at each change of the model.
     const ran = model.select(() =>
-      model.outputs.some((o) => o.follow === "cursor" && model.isCurrent(o.id)),
+      model.outputs.some((o) => o.follow === "cursor" && core.ran(o.id)),
     );
     const attach = () => {
       if (!ran.get()) return;

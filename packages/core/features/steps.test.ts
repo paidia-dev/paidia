@@ -450,6 +450,9 @@ describe("the steps feature", () => {
       api.leave();
       expect(keys(model).checked).toBeUndefined();
       expect(model.snapshot.state.engine).toBe("idle");
+      // The goals at a step are no result of the page's code as a whole: a Reset shows none of them (D229).
+      await model.reset();
+      expect(shown(model)).toBeUndefined();
     }, 30000);
 
     it("leaves a text that was edited to the engine, which answers as for any text", async () => {

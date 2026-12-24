@@ -992,8 +992,8 @@ params: { request: number | string; items: Item[] }   // request: the produce's 
 
 Stream items while the request runs, then answer it. Any items in the answer come after the
 streamed ones, on every trigger: a run's items are one list, and an answer never repeats what was
-streamed. What the last run showed goes when a run starts; on `change` it stays until the first items
-of this one, streamed or answered, and an answer to a run that has none leaves the output empty.
+streamed. What an earlier run showed stays until the first items of this one, streamed or answered, and
+an answer to a run that has none leaves the output empty.
 
 **`playground/progress`** (notification, worker → host)
 

@@ -6,8 +6,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SUPERSEDED } from "../../kernel/index.ts";
 import type { Manifest } from "../../protocol/index.ts";
+import type { CoreFeature, CorePort } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
-import { FOLLOW_DELAY, follow, follower } from "./follow.ts";
+import { FOLLOW_DELAY, type FollowApi, follow, follower } from "./follow.ts";
 import { FEATURES } from "./table.ts";
 
 beforeEach(() => {
@@ -17,7 +18,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** A stand-in of the feature's host: outputs, which are live, the runs asked, the options. */
+/** A stand-in of the feature's host and port: outputs, which of them ran, the runs asked, the options. */
 function fakeHost(options: { followDelayMs?: number } = {}) {
   const disposers: (() => void)[] = [];
   const runs: { output: string; range?: unknown; signal: AbortSignal }[] = [];
@@ -29,7 +30,6 @@ function fakeHost(options: { followDelayMs?: number } = {}) {
         { id: "run", follow: undefined },
         { id: "shown", follow: "cursor" },
       ],
-      isCurrent: (id: string) => id !== "shown",
       run: (output: string, o: { range?: unknown; signal: AbortSignal }) => {
         runs.push({ output, ...o });
         return Promise.resolve();
@@ -40,6 +40,7 @@ function fakeHost(options: { followDelayMs?: number } = {}) {
   } as unknown as FeatureHost;
   return {
     host,
+    core: { ran: (id: string) => id !== "shown" } as CorePort,
     runs,
     opts,
     dispose: () => {
@@ -68,8 +69,8 @@ describe("the follow feature", () => {
     let live = false;
     const listeners = new Set<() => void>();
     const parts: unknown[] = [];
+    fake.core.ran = (id) => id === "graph" && live;
     Object.assign(fake.host.model, {
-      isCurrent: (id: string) => id === "graph" && live,
       select: <T>(pick: (s: unknown) => T) => ({
         get: () => pick({}),
         subscribe: (listener: () => void) => {
@@ -82,7 +83,7 @@ describe("the follow feature", () => {
     const tell = () => {
       for (const listener of [...listeners]) listener();
     };
-    follow.install(fake.host);
+    (follow as CoreFeature<FollowApi>).install(fake.host, fake.core);
     tell();
     expect(parts).toEqual([]);
     // Seeded: the snapshot says `ok`, but the model's run is not live.
@@ -98,7 +99,7 @@ describe("the follow feature", () => {
 
   it("produces the live outputs that follow the cursor once it rests, each request superseding the last", () => {
     const fake = fakeHost();
-    const follow = follower(fake.host);
+    const follow = follower(fake.host, fake.core);
     follow.moved();
     vi.advanceTimersByTime(FOLLOW_DELAY - 1);
     follow.moved();
@@ -117,7 +118,7 @@ describe("the follow feature", () => {
 
   it("holds a place at once, which the cursor does not move until it is released", () => {
     const fake = fakeHost();
-    const follow = follower(fake.host);
+    const follow = follower(fake.host, fake.core);
     follow.hold(9);
     expect(asked(fake.runs)).toEqual([["graph", { from: 9, to: 9 }]]);
     // The same place again asks nothing; the cursor moves nothing while it is held.
@@ -139,7 +140,7 @@ describe("the follow feature", () => {
 
   it("waits `followDelayMs` as the options say now; 0 at once", () => {
     const fake = fakeHost({ followDelayMs: 40 });
-    const follow = follower(fake.host);
+    const follow = follower(fake.host, fake.core);
     follow.moved();
     vi.advanceTimersByTime(40);
     expect(fake.runs).toHaveLength(1);

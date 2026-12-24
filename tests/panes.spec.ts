@@ -767,7 +767,9 @@ test("every pane says itself that its run failed or was stopped, and one a run l
   await expect(page.locator("#problems .pg-output")).toHaveAttribute("data-status", "running");
   expect(await empty()).toEqual(["figures", "problems"]);
   await page.locator("#p .pg-stop").click();
-  await expect(panes).toHaveText(Array(4).fill("Stopped."));
+  // What the run before gave stays below, where it gave something (D229).
+  const before = "Stopped.This output is from an earlier run.hello";
+  await expect(panes).toHaveText(["Stopped.", before, "Stopped.", before]);
   expect(await empty()).toEqual([]);
   // The verdict, the other output that Run makes, was done before: the program did not finish.
   await expect(page.locator("#p .pg-sr[role=status]")).toHaveText("");
@@ -896,7 +898,11 @@ test("a group is one pane with one Run, a named section for each output", {
   await edit("fail no paper");
   await group.locator(".pg-run").click();
   await expect(group.locator(".pg-status:visible")).toHaveText(["Could not run: no paper"]);
-  await expect(group.locator(".pg-section:visible")).toHaveCount(0);
+  // So is what is said of the results below it, which are of the run before (D229).
+  await expect(group.locator('[part="outdated"]:visible')).toHaveText([
+    "This output is from an earlier run.",
+  ]);
+  await expect(group.locator(".pg-section-title:visible")).toHaveText(["Verdict", "Tree"]);
   expect(await isIn(group, "failed")).toBe(true);
   expect(await isIn(group, "empty")).toBe(false);
 });

@@ -107,6 +107,7 @@
   "pressCheck": "검사를 누르세요.",
   "nothingToShow": "표시할 내용이 없습니다.",
   "outdated": "이 출력은 최신이 아닐 수 있습니다.",
+  "earlier": "이 출력은 이전 실행의 결과입니다.",
   "finishedIn": "{time} 만에 완료",
   "errorStream": "오류 출력:",
   "layingOutGraph": "그래프 배치 중…",

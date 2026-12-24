@@ -107,6 +107,7 @@
   "pressCheck": "Prima Verificar.",
   "nothingToShow": "Nada para mostrar.",
   "outdated": "Esta saída pode estar desatualizada.",
+  "earlier": "Esta saída é de uma execução anterior.",
   "finishedIn": "Terminado em {time}",
   "errorStream": "Saída de erro:",
   "layingOutGraph": "A calcular a disposição do grafo…",

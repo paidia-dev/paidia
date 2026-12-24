@@ -107,6 +107,7 @@
   "pressCheck": "اضغط «تحقّق».",
   "nothingToShow": "لا شيء للعرض.",
   "outdated": "قد يكون هذا المخرج قديمًا.",
+  "earlier": "هذا المخرج من تشغيل سابق.",
   "finishedIn": "انتهى خلال {time}",
   "errorStream": "مخرجات الخطأ:",
   "layingOutGraph": "جارٍ ترتيب الرسم البياني…",

@@ -190,7 +190,7 @@ describe("the autorun's run, over a real worker", () => {
     expect(typed.model.snapshot.canUndoReset).toBe(true);
 
     const edited = await echoMarked("autorun-file", "reader");
-    // What listens to the run hears it start, and end with the output as it was.
+    // What listens to the run hears it start, and end with nothing (D229); the output is as it was.
     const heard: unknown[] = [];
     edited.model.addEventListener("playground-items", (e) => {
       const { final, status } = (e as CustomEvent<{ final: boolean; status: string }>).detail;
@@ -201,7 +201,7 @@ describe("the autorun's run, over a real worker", () => {
     expect(edited.model.output("run").error).toBeUndefined();
     expect(heard).toEqual([
       { final: false, status: "running" },
-      { final: true, status: "idle" },
+      { final: true, status: "cancelled" },
     ]);
   }, 30000);
 });

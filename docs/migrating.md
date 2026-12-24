@@ -930,6 +930,9 @@ el.addEventListener("playground-items", ({ detail }) => {
 | `reset()`, `undoReset()` and the hints' `useSolution()` read every word in `by` as the site's own call | a `TypeError` for any but `"site"`, as in `run()` | none: pass the event, or nothing |
 | `el.stop(null)` threw while the playground was made, and it was never drawn; `run(output, null)` counted as no options | `null` is no argument: a `TypeError` at the call, of the element and of the model | none: leave the argument out |
 | after `dispose()` a call failed with whatever was missing first (a `TypeError`, an `Error`), and `ready` resolved | a `PlaygroundError`, `cancelled`: "the playground was disposed" | none |
+| a run emptied the output when it started, and one that failed left it empty | what an earlier run showed stays until the run has something of its own; `output(id)` has `earlier: true` then, and `::part(outdated)` says so. The run's events and result are as before | none: a check that waits for an output's text waits for the run's `status` too |
+| on `change`, and with `live`, `playground-items` held the last run's items until the new one's first | it holds the run's own alone | none: `output(id)` is what shows |
+| a run that a later run of its output replaced had no last `playground-items`, and its result held what the output showed by then; an output the run did not come to had what an earlier run gave | the run ends with a last event (`final`, `cancelled`) before the later one begins, and its result holds what it gave alone | none |
 | a `run()` that rejected and that nobody awaited was silent | an unhandled rejection of the page | none: await it, or `.catch()` where the refusal does not matter |
 
 ## Whose an edit in the editor is (D192)

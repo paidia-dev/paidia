@@ -107,6 +107,7 @@
   "pressCheck": "「チェック」を押してください。",
   "nothingToShow": "表示するものはありません。",
   "outdated": "この出力は最新でない可能性があります。",
+  "earlier": "この出力は以前の実行によるものです。",
   "finishedIn": "{time} で完了",
   "errorStream": "エラー出力:",
   "layingOutGraph": "グラフをレイアウト中…",

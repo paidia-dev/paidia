@@ -107,6 +107,7 @@
   "pressCheck": "Hãy bấm Kiểm tra.",
   "nothingToShow": "Không có gì để hiển thị.",
   "outdated": "Đầu ra này có thể đã lỗi thời.",
+  "earlier": "Đầu ra này là của một lần chạy trước.",
   "finishedIn": "Đã xong trong {time}",
   "errorStream": "Đầu ra lỗi:",
   "layingOutGraph": "Đang bố trí đồ thị…",

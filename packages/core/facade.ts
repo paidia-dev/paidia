@@ -197,16 +197,17 @@ export interface Model extends EventTarget {
   redo(): boolean;
   /** Always answers: status `idle` before anything ran. */
   output(id: string): OutputSnapshot;
-  /** Whether `snapshot` is what the playground's own latest run gave, on the code as it is. An output's id asks it of that output. */
+  /**
+   * Whether `snapshot` is what the playground's own latest run gave, on the code as it is. An output's id asks
+   * it of what that output shows: not while that is an earlier run's (`earlier`).
+   */
   isCurrent(snapshot: string | OutputSnapshot | ItemsDetail): boolean;
   isStale(snapshot: OutputSnapshot | ItemsDetail): boolean;
   /**
-   * Shows outputs that a build or an earlier visit kept, until a run replaces them. What it cannot take (a
-   * snapshot of another shape, an output the package lacks) it leaves out and tells the console.
-   */
-  /**
-   * Shows results from before, as a store or a build kept them. The function it returns takes back those of
-   * them that no run and no later `seed()` has replaced.
+   * Shows results from before, as a store or a build kept them, until a run replaces them. What it cannot take
+   * (a snapshot of another shape, an output the package lacks) it leaves out and tells the console. The function
+   * it returns takes back those of them that no run and no later `seed()` has replaced; a Reset does not show
+   * them again either.
    */
   seed(snapshots: OutputSnapshot | readonly OutputSnapshot[]): () => void;
   /**

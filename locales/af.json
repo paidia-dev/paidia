@@ -107,6 +107,7 @@
   "pressCheck": "Druk Kontroleer.",
   "nothingToShow": "Niks om te wys nie.",
   "outdated": "Hierdie afvoer is dalk verouderd.",
+  "earlier": "Hierdie afvoer is van 'n vorige lopie.",
   "finishedIn": "Klaar ná {time}",
   "errorStream": "Foutafvoer:",
   "layingOutGraph": "Lê die grafiek uit…",

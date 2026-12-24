@@ -107,6 +107,7 @@
   "pressCheck": "请按“检查”。",
   "nothingToShow": "没有可显示的内容。",
   "outdated": "此输出可能已过时。",
+  "earlier": "此输出来自之前的运行。",
   "finishedIn": "用时 {time}",
   "errorStream": "错误输出：",
   "layingOutGraph": "正在计算图的布局…",

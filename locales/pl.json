@@ -107,6 +107,7 @@
   "pressCheck": "Naciśnij Sprawdź.",
   "nothingToShow": "Nie ma nic do pokazania.",
   "outdated": "Ten wynik może być nieaktualny.",
+  "earlier": "Ten wynik pochodzi z wcześniejszego uruchomienia.",
   "finishedIn": "Czas wykonania: {time}",
   "errorStream": "Wyjście błędów:",
   "layingOutGraph": "Rozmieszczanie grafu…",

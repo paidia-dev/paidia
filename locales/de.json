@@ -107,6 +107,7 @@
   "pressCheck": "Drücken Sie „Prüfen“.",
   "nothingToShow": "Nichts anzuzeigen.",
   "outdated": "Diese Ausgabe ist möglicherweise veraltet.",
+  "earlier": "Diese Ausgabe stammt aus einer früheren Ausführung.",
   "finishedIn": "Fertig nach {time}",
   "errorStream": "Fehlerausgabe:",
   "layingOutGraph": "Graph wird angeordnet…",

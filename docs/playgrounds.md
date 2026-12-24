@@ -102,8 +102,12 @@ page's address and `#<id>`. Give each an `id` where a page has more than one. `s
 site that has to keep the keys it has. A share link or a stored program never replaces the code of a read-only playground (`readonly`, or `editor="none"`,
 which implies it).
 
+**An earlier result stays** when the reader presses Run, until the run has something to show: a result that the
+build computed (`precompute`) is there during the first download, and under the error when the reader is
+offline. The words "This output is from an earlier run." above it say what it is.
+
 **Reset** puts the page's code back, empties the input fields and the outputs, and forgets what
-`storage` kept. While that can be undone the button says "Undo", with the name "Undo reset": it brings
+`storage` kept. An output whose result came with the page shows that again. While that can be undone the button says "Undo", with the name "Undo reset": it brings
 back the reader's code, their input and the stored entry, and runs nothing. It is Reset again once the
 reader edits, a run starts or the page sets the code. For half a second after a press the button takes
 no other, so a double click is one press. A button of your own with `command="--reset"` always resets;

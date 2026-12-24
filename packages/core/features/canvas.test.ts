@@ -7,7 +7,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Engine, EngineState } from "../../kernel/engine.ts";
 import type { Serving } from "../../kernel/engine/rows.ts";
 import { configure } from "../../kernel/config.ts";
-import { CANVAS_KIND, type CanvasParams, type Manifest, METHOD } from "../../protocol/index.ts";
+import {
+  CANVAS_KIND,
+  type CanvasParams,
+  type Item,
+  type Manifest,
+  METHOD,
+} from "../../protocol/index.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
 import { createModel } from "../model/model.ts";
 import { canvas } from "./canvas.ts";
@@ -55,7 +61,7 @@ const wanted: CanvasParams = { request: "p1", width: 40, height: 30, alt: "A clo
 /** A model whose engine's one run the test answers. */
 function drawing() {
   let next: typeof run | undefined;
-  let run!: { during: readonly Serving[]; signal: AbortSignal; end(): void };
+  let run!: { during: readonly Serving[]; signal: AbortSignal; end(items?: Item[]): void };
   const engine = {
     state: { kind: "ready" } as EngineState,
     remoteWorkers: [],
@@ -78,7 +84,7 @@ function drawing() {
       new Promise((resolve, reject) => {
         const { signal } = options;
         signal.addEventListener("abort", () => reject(signal.reason));
-        const end = () => resolve({ status: "ok", items: [] });
+        const end = (items: Item[] = []) => resolve({ status: "ok", items });
         next = { during: options.during ?? [], signal, end };
       }),
   });
@@ -93,7 +99,7 @@ function drawing() {
     api,
     engine,
     tell,
-    end: () => run.end(),
+    end: (items?: Item[]) => run.end(items),
     /** The program's request, as the peer hands it on. */
     ask: (params = wanted) => {
       const { handler } = run.during.find(({ row }) => row === METHOD.canvas) as Serving;
@@ -189,6 +195,26 @@ describe("the canvas feature (D203)", () => {
     second.taken?.leave();
     await second.done;
     expect(second.taken?.over).toBe("whole");
+    model.dispose();
+  });
+
+  it("adds nothing to the page's result where its last words make the page reset (D229)", async () => {
+    const { model, api, end, ask, say, begun, item } = drawing();
+    const page: Item = { kind: "text/plain", data: "the page's" };
+    model.seed({ snapshot: 1, output: "draw", language: "toy", status: "ok", items: [page] });
+    await vi.waitFor(() => expect(item()).toEqual(page));
+    const done = model.run("draw");
+    await begun();
+    void ask().catch(() => {});
+    await vi.waitFor(() => expect(item()?.kind).toBe(CANVAS_KIND));
+    api.take("draw", item()?.id)?.give(given(), seen);
+    model.addEventListener("playground-items", ({ detail }) => {
+      if (!detail.final && JSON.stringify(detail.items).includes("Bye.")) void model.reset();
+    });
+    say("Bye.");
+    end([{ kind: "text/plain", data: "exit 0" }]);
+    expect((await done).outputs["draw"]?.status).toBe("cancelled");
+    expect(model.output("draw").items).toEqual([page]);
     model.dispose();
   });
 });

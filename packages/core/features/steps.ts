@@ -189,15 +189,17 @@ export const steps = coreFeature({
       for (const o of model.outputs) {
         if (o.follow !== "cursor") continue;
         const shown = model.output(o.id);
-        model.seed({
-          snapshot: 1,
-          output: o.id,
-          language,
-          items: [...shown.items],
-          status: "failed",
-          error: { code, message },
-          ...(shown.documentHash === undefined ? {} : { documentHash: shown.documentHash }),
-        });
+        core.seedAt([
+          {
+            snapshot: 1,
+            output: o.id,
+            language,
+            items: [...shown.items],
+            status: "failed",
+            error: { code, message },
+            ...(shown.documentHash === undefined ? {} : { documentHash: shown.documentHash }),
+          },
+        ]);
       }
     };
 
@@ -265,7 +267,8 @@ export const steps = coreFeature({
         if (i === undefined) return;
         show(states.steps[i]?.at, false);
         seeded = true;
-        model.seed(snapshotsAt(states, i));
+        // As a step shows them: no result of the whole text, which a Reset would bring back (D229).
+        core.seedAt(snapshotsAt(states, i));
         return;
       }
       // The engine started, and the worker told the document as the press admits it, so that the
@@ -310,7 +313,7 @@ export const steps = coreFeature({
       if (seeded && at !== undefined) {
         seeded = false;
         for (const o of model.outputs) {
-          if (o.follow !== "cursor" || model.isCurrent(o.id)) continue;
+          if (o.follow !== "cursor" || core.ran(o.id)) continue;
           void model.run(o.id, { range: { from: at, to: at }, by }).catch(() => {});
         }
       }

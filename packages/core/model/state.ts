@@ -94,7 +94,7 @@ function computeState(me: Parts): PlaygroundState {
   const its =
     server === "starting" ||
     (server === "ready" && waits("lsp")) ||
-    (me.outputs.running.size > 0 && waits("outputs"));
+    (me.outputs.going.size > 0 && waits("outputs"));
   const files = engine?.kind === "loading" ? engine : engine?.kind === "ready" && its && arriving;
   const download = files ? { loaded: files.loaded, total: files.total } : undefined;
   const runs =
@@ -111,7 +111,7 @@ function computeState(me: Parts): PlaygroundState {
     server,
     ...(download ? { download } : {}),
     ...runs,
-    running: [...me.outputs.running],
+    running: [...me.outputs.going.keys()],
     stale: staleOuts(me),
     ...(me.outputs.due.size > 0 ? { due: [...me.outputs.due] } : {}),
     ...(engine && l?.stuck ? { stuck: true } : {}),
@@ -234,7 +234,7 @@ function outputKeys(me: Parts): Pick<ModelSnapshot, "outputs" | "progress"> {
   const progress: Record<string, RunProgress> = {};
   for (const id of ids) {
     outputs[id] = (me.outputs.moved.has(id) ? undefined : last?.[id]) ?? snapshotOf(me, id);
-    if (me.outputs.running.has(id)) progress[id] = me.model.progressOf(id);
+    if (me.outputs.going.has(id)) progress[id] = me.model.progressOf(id);
   }
   me.outputs.moved.clear();
   return { outputs, progress };

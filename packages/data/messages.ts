@@ -242,6 +242,8 @@ export interface Messages {
   nothingToShow: string;
   /** Note above what an output shows, once the code, or what earlier runs defined, is no longer what it came from. @max 60 */
   outdated: string;
+  /** Note above what an output shows, while a new run has shown nothing yet, or under the error of one that could not run: what is below came from a run before it. While the run goes on, what it does may follow as a sentence of its own. @max 60 */
+  earlier: string;
   /** Below what a program printed: how long its run took, which is over, on a site that shows it. `{time}` is a duration, such as "38 ms", "1.2 s" or "1 min 5 s". @max 60 */
   finishedIn: string;
   /** Said by a screen reader before what a program wrote to its error stream (stderr), which the page shows with a line beside it. @max 30 */

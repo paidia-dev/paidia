@@ -78,6 +78,12 @@ export interface OutputSnapshot {
    * holds now: drawn and stored, they stay foreign.
    */
   foreign?: boolean;
+  /**
+   * The items, with `code`, `firstLine` and `documentHash`, are an earlier run's than the one `status`
+   * and `error` tell of, which has shown nothing yet or could not run (D229). Never in what a run gave:
+   * its events and its result hold its own items alone, and an item's button the items it adds to.
+   */
+  earlier?: boolean;
   error?: { code: string; message: string; step?: string; ms?: number };
   /**
    * How long the run that gave the items took, in whole ms (D191): from its turn to its worker's
@@ -142,6 +148,7 @@ export function toStorable(detail: OutputSnapshot | ItemsDetail): OutputSnapshot
     ...(detail.firstLine === undefined ? {} : { firstLine: detail.firstLine }),
     ...(detail.documentHash === undefined ? {} : { documentHash: detail.documentHash }),
     ...(foreign === undefined ? {} : { foreign }),
+    ...(detail.earlier === undefined ? {} : { earlier: detail.earlier }),
     ...(detail.error === undefined ? {} : { error: detail.error }),
   };
 }
@@ -158,6 +165,7 @@ const envelope = object({
   firstLine: optional(number({ integer: true, minimum: 0 })),
   documentHash: optional(string({ maxLength: 128 })),
   foreign: optional(boolean()),
+  earlier: optional(boolean()),
   error: optional(
     object({
       code: string({ maxLength: 64 }),

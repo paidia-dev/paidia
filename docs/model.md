@@ -206,7 +206,14 @@ run's `by` is `auto`. `await pg.run()` of your own does not begin it: only a cal
 `undoReset()`, `useSolution()` and `undoSolution()` take `{ by }`, the event that caused the call, as
 `run()` does: with the reader's press the change is told as theirs. A feature that forgets something
 on a reset (`host.onReset`) returns a function that puts it back, and nothing where there was nothing
-to forget: a function says that the Reset can be undone.
+to forget: a function says that the Reset can be undone. An output shows the result that `seed()` was given for the
+page's own code again.
+
+What an earlier run showed stays until a run has something of its own. `output(id)` says so with `earlier: true`:
+its items, `code` and `documentHash` are the earlier run's, its `status` and `error` the last one's, and
+`isCurrent(id)` is false. The events of a run and its result hold what that run gave alone; those of an item's
+button hold the items it adds to as well. A run that a later run
+of its output or a Reset replaces ends there: its last event (`final`) and its result say `cancelled`.
 
 A feature that keeps something it made from an option follows a change with
 `host.onOptions((changed) => { if (changed.has("solution")) … })`: `changed` names the options that an `update()`

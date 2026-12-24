@@ -438,7 +438,11 @@ function afterText(parts: readonly AfterPart[]): string | undefined {
 }
 
 /** The parts in order, the reader's own last with the text after it, as the composition reads them. */
-function composable(me: Parts, parts: Contributions = contributed(me)): ChainPart[] {
+function composable(
+  me: Parts,
+  parts: Contributions = contributed(me),
+  code = me.document.code,
+): ChainPart[] {
   return [
     ...parts.before.map((p) => ({
       setup: p.setup,
@@ -449,7 +453,7 @@ function composable(me: Parts, parts: Contributions = contributed(me)): ChainPar
     {
       setup: me.options.setup,
       prelude: me.options.prelude,
-      code: me.document.code,
+      code,
       after: afterText(parts.after),
     },
   ];
@@ -520,14 +524,19 @@ export function documentContext(me: Parts, text: string): DocumentContext {
   };
 }
 
-export function composedDocument(me: Parts): ComposedDocument {
+/** The document as it is, or with another text as the reader's `code`. */
+export function composedDocument(me: Parts, code?: string): ComposedDocument {
   const parts = contributed(me);
   const manifest = me.session.conn?.package.manifest;
-  const composed = composeChain(composable(me, parts), manifest);
+  const composed = composeChain(composable(me, parts, code), manifest);
   // What a part for reading says is no change of what runs: it is not in the hash (D201).
   const run = parts.before.some((part) => part.reading === true)
     ? composeChain(
-        composable(me, { ...parts, before: parts.before.filter((part) => part.reading !== true) }),
+        composable(
+          me,
+          { ...parts, before: parts.before.filter((part) => part.reading !== true) },
+          code,
+        ),
         manifest,
       )
     : composed;

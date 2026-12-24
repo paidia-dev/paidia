@@ -174,10 +174,20 @@ test("where the site asks, the last line of a pane says how long the run took, a
   expect(last()?.getAttribute("part")).toBeNull();
 });
 
-test("an output that ran shows the page's copy no more: an empty run, another tab, a reset", () => {
+test("the page's copy stays, as an earlier run's, until a run gives a result, and is back after a Reset (D168, D229)", () => {
+  vi.useFakeTimers();
   const { open, show } = rig();
   const first = open();
   expect(first()).toEqual({ copy: true, words: "" });
+  show([], "running");
+  expect(first()).toEqual({ copy: true, words: "srRunning" });
+  // A run of less than a second ends before any words of this.
+  vi.advanceTimersByTime(1000);
+  expect(first()).toEqual({ copy: true, words: "earliersrRunning" });
+  vi.advanceTimersByTime(2000);
+  expect(first()).toEqual({ copy: true, words: "earlier progresssrRunning" });
+  show([], "failed");
+  expect(first()).toEqual({ copy: true, words: "couldNotRunearlier" });
   show([], "running");
   show([]);
   // It says that nothing came, and still does while the next run goes on.
@@ -187,10 +197,11 @@ test("an output that ran shows the page's copy no more: an empty run, another ta
   show([image("a")]);
   expect(first().words).toBe("");
   show([]);
+  // Another tab, and back.
   const second = open();
   expect(second()).toEqual({ copy: false, words: "nothingToShow" });
   show([], "idle");
-  expect(second()).toEqual({ copy: false, words: "pressRun" });
+  expect(second()).toEqual({ copy: true, words: "" });
 });
 
 test("a run that goes on for 3 s says so above its items, in a line that was there (D188)", () => {

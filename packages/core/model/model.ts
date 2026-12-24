@@ -99,6 +99,7 @@ import {
 import {
   act,
   clearOutputs,
+  pageOutputs,
   invalidate,
   showing,
   isCurrent,
@@ -496,6 +497,7 @@ export class ModelCore extends EventTarget implements Model {
     const { original, provenance, beforeReset: earlier } = document;
     const code = this.code;
     resetCode(this.#m, by);
+    pageOutputs(this.#m);
     // What this Reset replaced can be put back at once (D171). One that changed nothing leaves an
     // earlier one's as it was.
     const replaced = this.code !== code;

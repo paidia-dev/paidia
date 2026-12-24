@@ -107,6 +107,7 @@
   "pressCheck": "Druk op Controleren.",
   "nothingToShow": "Niets om te tonen.",
   "outdated": "Deze uitvoer is mogelijk verouderd.",
+  "earlier": "Deze uitvoer is van een eerdere uitvoering.",
   "finishedIn": "Klaar na {time}",
   "errorStream": "Foutuitvoer:",
   "layingOutGraph": "Graaf indelen…",
