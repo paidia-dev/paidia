@@ -7,7 +7,8 @@
  * another (C).
  *
  * - the client pins the page, and calls, events and the frame's attributes are as documented;
- * - the parent's `run()` is refused until the reader pressed Run in the frame;
+ * - the parent's `run()` is refused until the reader pressed Run in the frame, with no code in the
+ *   address too;
  * - Copy works in the frame, and the program's own frame may not write to the clipboard;
  * - a message from another window, one from the parent's window with another origin after the
  *   first, and each wrong shape: nothing happens, on either side;
@@ -146,7 +147,8 @@ async function attacker(page: Page): Promise<string[]> {
 
 interface Options {
   language?: string;
-  code?: string;
+  /** The program (default `echo "hi"`); `undefined`: the address has none. */
+  code?: string | undefined;
   toolbar?: string;
   autoHeight?: boolean;
   maxHeight?: number;
@@ -279,6 +281,17 @@ test("the parent's run() of foreign code is refused until the reader pressed Run
   // New foreign code is refused again.
   await call(page, "setCode", 'echo "other"');
   expect(await call(page, "run")).toEqual({ error: "foreign-code" });
+  // With no code in the address, neither the empty text nor what the reader types is the parent's to run.
+  const empty = await framed(page, { code: undefined });
+  await ready(page);
+  expect(await call(page, "run")).toEqual({ error: "foreign-code" });
+  await empty.locator("paidia-playground .cm-content").click();
+  await page.keyboard.type("typed");
+  expect(await call(page, "getCode")).toBe("typed");
+  expect(await call(page, "run")).toEqual({ error: "foreign-code" });
+  await empty.locator("paidia-playground .pg-run").click();
+  await expect(empty.locator("paidia-playground .pg-output")).toContainText("hello, typed");
+  expect(await call(page, "run")).toEqual({ outputs: { run: { status: "ok" } } });
 });
 
 test("Copy, in a toolbar that names it, copies from the frame @cross-browser", async ({

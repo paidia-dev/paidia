@@ -7,9 +7,11 @@
  * (`embed-messages.ts`). A key of the fragment that it does not know is left out, with one console
  * warning for all of them; a known one with a wrong value shows a sentence that names it.
  *
- * - The code is foreign: it came from the framing page. It runs on the reader's press of Run;
+ * - The code is foreign: it came from the framing page. So is the document of an address with no
+ *   code, or the parent could run what the reader types in it. It runs on the reader's press of Run;
  *   the parent's `run()` is the site's call (`by: "site"`), which the kernel refuses with
- *   `foreign-code` until the reader has pressed Run on that text (D109).
+ *   `foreign-code` until the reader has pressed Run on that text (D109); what they type
+ *   after it carries that press (D115).
  * - It configures nothing: no remote (`remote="off"`), no base, no sandbox setting. The page
  *   runs at the default, whatever its fragment or a message says.
  * - It reads a message only when its `source` is `window.parent`, and after the first that reads
@@ -151,6 +153,7 @@ export function refusal({ key, problem }: Extract<FragmentReading, { ok: false }
 /**
  * The built-in controls that an address may place. The others need what this page has not (tests,
  * hints, a session, a share link), and Reset would go back to the page's own text, which is empty.
+ * `docs/framed-embed.md` lists them too.
  */
 export const PLACED: readonly string[] = [
   "run",
@@ -215,9 +218,9 @@ function start(): void {
   element.setAttribute("load", "eager");
   document.body.append(element);
   const model = element.ready;
-  // The fragment's code, foreign, before any call is answered.
+  // The document is foreign, with the fragment's code or with none, before any call is answered.
   const loaded = model.then((playground) => {
-    if (code !== undefined) playground.loadText(code, { provenance: "foreign" });
+    playground.loadText(code ?? "", { provenance: "foreign" });
   });
 
   const parent = window.parent;

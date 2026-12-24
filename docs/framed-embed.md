@@ -25,7 +25,7 @@ decision is D101.
 
 | | `embed.js` ([sites.md](sites.md#from-a-cdn-with-no-build)) | the framed embed |
 |---|---|---|
-| Runs on the page | the elements, from a CDN, every file pinned by hash | nothing, or `embed-frame.js` (7 KB compressed) |
+| Runs on the page | the elements, from a CDN, every file pinned by hash | nothing, or `embed-frame.js` (8 KB compressed) |
 | The page's policy | the CDN's origin in `script-src`, the import map | `frame-src` for the playgrounds' host |
 | The playground | part of the page: its sheets, its theme, its form | a document of its own in an iframe, in the default look; the page gives the iframe its size, or the client its height |
 | Its code | the page's own, or foreign when the page says so | always foreign: it runs when the reader presses Run |
@@ -161,8 +161,8 @@ It can:
 - hear the reader's edits, the end of each run and the height of what the frame shows. A program it
   wrote can tell it more through that height, by how many lines it prints: what the reader typed as
   the program's input, say;
-- call `run()`, which runs only code the reader has already run: new code from `setCode` or the
-  fragment waits for the reader's press;
+- call `run()`, once the reader has pressed Run on its code: from then on it also runs what the
+  reader types into that code. New code from `setCode` or the fragment waits for the next press;
 - size and place the frame, and remove it.
 
 It can also cover the frame: what the reader sees over or around it is the framing page's. A decoy
@@ -172,7 +172,7 @@ origin, which the framing page could run in a sandbox of its own anyway.
 
 It cannot:
 
-- run code the reader has not run, or start a run without the reader's press on that text;
+- run a text of its own before the reader has pressed Run on it;
 - name a remote, a base, a sandbox setting or a package the directory does not hold (the page's
   address has no key for them, and a key it does not know has no effect);
 - reach the playgrounds' origin: the frame has no `sandbox` attribute, but it is a document of
