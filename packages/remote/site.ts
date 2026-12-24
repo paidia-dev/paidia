@@ -88,7 +88,7 @@ export async function siteHandler(
     throw new Error(`${directory}: no index.html: --site is a built site's directory`);
   const handlers = [
     ...(await playgroundsIn(directory)).map((base) =>
-      serveDirectory(join(directory, base), { base, precompressed: true }),
+      serveDirectory(join(directory, base), { base }),
     ),
     serveDirectory(directory, { headers: false }),
   ].map(toNodeHandler);

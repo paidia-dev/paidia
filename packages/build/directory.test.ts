@@ -14,6 +14,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { gzipSync } from "node:zlib";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { MODULES } from "../element/modules.ts";
 import { headersAt, patternMatches, SERVER_FILES, validateHeadersData } from "../headers/index.ts";
@@ -198,6 +199,26 @@ describe("a playgrounds directory", () => {
       (await readdir(join(dir, "packages"), { recursive: true })).sort();
     expect(await inPackages(await echoDirectory({ packages: [plain] }))).toEqual(
       await inPackages(plain),
+    );
+
+    // A server sends a compressed file in place of the one beside it: the package's own must hold that one.
+    await expect(echoDirectory({ packages: [pkg], precompress: true })).rejects.toThrow(
+      /table\.json\.gz is not packages\/echo\.\w+\/table\.json compressed/,
+    );
+    // A browser unpacks the first part of a gzip file, and no second one.
+    const half = gzipSync("table.json".repeat(50));
+    await writeFile(join(pkg, "table.json.gz"), Buffer.concat([half, half]));
+    await expect(echoDirectory({ packages: [pkg], precompress: true })).rejects.toThrow(
+      /table\.json\.gz is not /,
+    );
+    // Then it stays as it is. No name tells which file the build wrote.
+    const packed = gzipSync("table.json".repeat(100), { level: 1 });
+    await writeFile(join(pkg, "table.json.gz"), packed);
+    const mixed = await echoDirectory({ packages: [pkg], precompress: true });
+    const own = (await inPackages(mixed)).find((path) => path.endsWith("/table.json.gz"));
+    expect(await readFile(join(mixed, "packages", own ?? ""))).toEqual(packed);
+    await expect(echoDirectory({ packages: [mixed] })).rejects.toThrow(
+      /as it is built without --precompress/,
     );
 
     await rm(join(pkg, "table.json.gz"));

@@ -61,7 +61,7 @@ import { chmod, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promis
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { brotliCompress, constants, gzip } from "node:zlib";
+import { brotliCompress, brotliDecompress, constants, gzip } from "node:zlib";
 import {
   headerFiles,
   headersData,
@@ -163,6 +163,25 @@ export interface SiteOptions extends DirectoryOptions, SwitchOptions {}
 const COMPRESSIBLE = /\.(js|mjs|json|wasm|html|css|svg|txt|map)(\.part\d+)?$/i;
 
 const [brotli, gzipped] = [promisify(brotliCompress), promisify(gzip)];
+const unbrotli = promisify(brotliDecompress);
+
+/**
+ * A gzip file unpacked as a browser unpacks an answer, to `limit` bytes at most. A file may hold several
+ * compressed parts: a browser shows the first alone, and `gunzip` of `node:zlib` joins them all. The
+ * platform's stream fails for a second part, and for anything else after the first.
+ */
+async function gunzipped(packed: Uint8Array<ArrayBuffer>, limit: number): Promise<Buffer> {
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for await (const part of new Blob([packed])
+    .stream()
+    .pipeThrough(new DecompressionStream("gzip"))) {
+    size += part.byteLength;
+    if (size > limit) throw new RangeError("longer than the file beside it");
+    parts.push(part);
+  }
+  return Buffer.concat(parts);
+}
 
 /** The files among `paths` that `precompress` may have written beside another of them. */
 const siblingsIn = (paths: readonly string[]): string[] => {
@@ -177,12 +196,45 @@ const sha256 = (data: string | Uint8Array): string =>
   createHash("sha256").update(data).digest("hex");
 
 /**
+ * The files under `dir` that lie compressed beside the file they are named after: a package's own. A
+ * server sends such a file in place of its neighbour to a browser that takes the encoding, so it fails
+ * for one that does not hold the neighbour's content.
+ */
+async function ownCompressed(dir: string, all: readonly string[]): Promise<Set<string>> {
+  const there = new Set(all);
+  const own = new Set<string>();
+  for (const path of all) {
+    const [, file, encoding] = /^(.*)\.(br|gz)$/.exec(path) ?? [];
+    if (file === undefined || !there.has(file)) continue;
+    const bytes = await readFile(join(dir, file));
+    // No more than the neighbour holds: a small file may unpack to any size.
+    const [packed, limit] = [await readFile(join(dir, path)), bytes.byteLength + 1];
+    const same = await (encoding === "br"
+      ? unbrotli(packed, { maxOutputLength: limit })
+      : gunzipped(packed, limit)
+    ).then(
+      (unpacked) => unpacked.equals(bytes),
+      () => false,
+    );
+    if (!same)
+      throw new Error(
+        `${path} is not ${file} compressed: with --precompress a server sends it to a browser in place of that file. Give it another name in the package, or build without --precompress`,
+      );
+    own.add(path);
+  }
+  return own;
+}
+
+/**
  * Writes `<file>.br` and `<file>.gz` beside each compressible file under `dir`, each where it is
- * smaller; the files that got one.
+ * smaller; the files that got one. A package's own file of such a name stays, since its directory is
+ * named by its content, and must be that file compressed.
  */
 export async function precompress(dir: string): Promise<string[]> {
   const written: string[] = [];
-  const todo = (await filesIn(dir)).filter((f) => COMPRESSIBLE.test(f));
+  const all = await filesIn(dir);
+  const own = await ownCompressed(dir, all);
+  const todo = all.filter((f) => COMPRESSIBLE.test(f));
   // A package copied from the Nix store keeps its read-only directories.
   for (const parent of new Set(todo.map((f) => join(dir, f, "..")))) {
     const { mode } = await stat(parent);
@@ -203,7 +255,9 @@ export async function precompress(dir: string): Promise<string[]> {
       }),
       gz: await gzipped(bytes, { level: 9, memLevel: 9 }),
     };
-    const smaller = Object.entries(siblings).filter(([, s]) => s.byteLength < bytes.byteLength);
+    const smaller = Object.entries(siblings).filter(
+      ([extension, s]) => s.byteLength < bytes.byteLength && !own.has(`${file}.${extension}`),
+    );
     for (const [extension, sibling] of smaller)
       await writeFile(join(dir, `${file}.${extension}`), sibling);
     if (smaller.length > 0) written.push(file);
@@ -570,7 +624,11 @@ async function addBuilt(
     }
     if (entry.id !== manifest.id || path !== place)
       throw new Error(
-        `${root}/index.json: ${entry.id} at ${path} is not ${manifest.id} at ${place}, as its manifest and its files name it`,
+        `${root}/index.json: ${entry.id} at ${path} is not ${manifest.id} at ${place}, as its manifest and its files name it${
+          siblings.length > 0
+            ? ` (without ${siblings[0]} and the like, which --precompress writes: if the package has such a file of its own, give the directory as it is built without --precompress)`
+            : ""
+        }`,
       );
     const differ = aliasesDiffer(entry, manifest);
     if (differ) throw new Error(`${root}/${path}: ${differ}`);
