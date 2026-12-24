@@ -67,16 +67,23 @@ export const diagnostic = object({
   range,
   /** LSP's `DiagnosticSeverity`: 1 an error, 2 a warning, 3 information, 4 a hint. */
   severity: optional(union([literal(1), literal(2), literal(3), literal(4)])),
-  code: optional(union([string({ maxLength: 100 }), number({ integer: true })])),
+  /** Of any length, as `source` is: the page shows them as text, and a run's limit counts them. */
+  code: optional(union([string(), number({ integer: true })])),
   /**
    * The page that describes `code`: LSP's `{ href }`, an `http(s)` URL. Whatever else it holds makes
    * no link and refuses no diagnostic (docs/plan.md D169).
    */
   codeDescription: optional(unknown()),
-  source: optional(string({ maxLength: 100 })),
+  source: optional(string()),
   message: string(),
 });
 export type Diagnostic = Infer<typeof diagnostic>;
+
+/**
+ * The `code` of the one diagnostic that stands for a check that failed (docs/protocol.md §4.4, D215): the
+ * checker broke, and says nothing of the code. The conformance kit fails on it.
+ */
+export const CHECKER_FAILED = "checker-failed";
 
 export const outputId = string({ pattern: /^[a-z][a-z0-9-]{0,63}$/ });
 

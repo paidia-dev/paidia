@@ -931,6 +931,7 @@ These hold for whoever runs a remote (`@paidia/remote`, `services.paidia-remote`
 | `requests` could answer `completionItem/resolve`, `codeAction/resolve` or `textDocument/prepareRename` alone | a `TypeError`: each needs the handler of the question it goes on from (a completion, a code action, a rename) | none |
 | the type `Diagnostic` of `@paidia/protocol` had a `severity` that was any `number` | `1 \| 2 \| 3 \| 4`, as that of `@paidia/worker` had it; the two are one type | none: a severity that is computed gets that type |
 | `METHODS` of `@paidia/protocol`: the methods' names | gone: `METHOD.<key>.name`, of the table itself | `s/\bMETHODS\.\([A-Za-z]*\)/METHOD.\1.name/g`, and the import |
+| `serve()` answered a run that met the bound on output with the error -32603 (`InternalError`) | -32010 (`ErrorCodes.OutputTooLong`) | none |
 
 ## The framed embed's client (D101)
 

@@ -24,7 +24,9 @@ import type {
 } from "../protocol/public.ts";
 import {
   applyChanges,
+  CHECKER_FAILED,
   type DocumentContext,
+  diagnostic,
   encodeFrame,
   ErrorCodes,
   FrameDecoder,
@@ -59,6 +61,7 @@ import {
 import { member } from "../protocol/freeze.ts";
 import type { METHOD as PUBLISHED } from "../protocol/public.ts";
 import { type Answered, type Asked, QUERIES, type Query } from "../protocol/queries.ts";
+import { array } from "../protocol/schema.ts";
 import { type Canvas, type CanvasOptions, canvasOf } from "./canvas.ts";
 import { fileItem } from "./file.ts";
 import { printer, type Stream } from "./print.ts";
@@ -312,7 +315,12 @@ export interface Server {
    * that, and wins.
    */
   capabilities?: Record<string, unknown>;
-  /** Diagnostics of a document, published after each open and change. */
+  /**
+   * Diagnostics of a document, published after each open and change. An error it throws goes to the
+   * console, and the document gets one diagnostic that says the checker failed; so it is with a list
+   * that does not fit the protocol. A check that was cancelled (`RpcError` with `RequestCancelled`,
+   * an `AbortError`) publishes nothing.
+   */
   diagnose?(document: TextDocument): Diagnostic[] | Promise<Diagnostic[]>;
   hover?(document: TextDocument, position: Position): string | null | Promise<string | null>;
   completion?(
@@ -413,6 +421,12 @@ export function stdioEndpoint(): Endpoint {
 }
 
 class Cancelled extends Error {}
+
+/** Whether work ended because it was cancelled: by the host, a runtime's interrupt or an `AbortSignal`. */
+const isCancel = (error: unknown): boolean =>
+  error instanceof Cancelled ||
+  (error instanceof RpcError && error.code === ErrorCodes.RequestCancelled) ||
+  (error instanceof Error && error.name === "AbortError");
 
 /** The protocol's methods by name: a message is handled by its row (docs/plan.md D133). */
 const ROWS: ReadonlyMap<string, Method> = /* @__PURE__ */ new Map(
@@ -528,6 +542,9 @@ interface Handling {
 
 /** The most faults of one message that an error names: a list may have one in each entry. */
 const MAX_FAULTS = 3;
+
+/** What `diagnose` gives. */
+const DIAGNOSTICS = /* @__PURE__ */ array(diagnostic);
 
 /**
  * What is wrong with what the worker says by its method's row, as the host judges it
@@ -725,7 +742,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
   };
   /** The error of a run that sent more than it may. */
   const tooLong = () =>
-    new RpcError(ErrorCodes.InternalError, `${METHOD.items.name}: more than one run may send`);
+    new RpcError(ErrorCodes.OutputTooLong, `${METHOD.items.name}: more than one run may send`);
 
   /**
    * Sends a run's items (`ctx.emit`, and an answer's too long for its message): checked by the row
@@ -870,10 +887,11 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
   const inputOf = (run: Run, stdin: string | undefined) => {
     const given = stdin ? stdin.split(/\r?\n/) : undefined;
     if (given?.at(-1) === "") given.pop();
+    let next = 0;
     let waiting = false;
     return async (prompt?: string): Promise<string | null> => {
       if (run.signal.aborted) throw new Cancelled();
-      if (given || !host.features.includes("input")) return given?.shift() ?? null;
+      if (given || !host.features.includes("input")) return given?.[next++] ?? null;
       if (waiting) throw new Error("input: one request at a time");
       waiting = true;
       try {
@@ -911,19 +929,34 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     return canvas;
   };
 
-  const publish = async (document: TextDocument) => {
+  /** Checks a document, and says what was found. It never rejects: nobody waits for it. */
+  const publish = async (document: TextDocument): Promise<void> => {
     const diagnose = server.diagnose?.bind(server);
     if (!diagnose) return;
-    const diagnostics = await begin(document, () => diagnose(document));
-    // A newer version arrived meanwhile: its own diagnostics follow.
-    if (documents.get(document.uri) !== document) return;
-    send(
-      notification(METHOD.diagnostics.name, {
-        uri: document.uri,
-        version: document.version,
-        diagnostics,
-      }),
-    );
+    const { uri, version, text, firstLine, codeStart } = document;
+    const say = (diagnostics: readonly Diagnostic[]) => {
+      // A newer version arrived meanwhile: its own diagnostics follow.
+      if (documents.get(uri) !== document) return;
+      send(notification(METHOD.diagnostics.name, { uri, version, diagnostics }));
+    };
+    try {
+      const found = await begin(document, () => diagnose(document));
+      // Held to the protocol as an answer is: the page drops what does not fit, and says nothing.
+      const read = validate(DIAGNOSTICS, found);
+      if (!read.ok)
+        throw new Error(
+          `the diagnostics do not fit the protocol: ${formatIssues(read.issues, MAX_FAULTS)}`,
+        );
+      say(found);
+    } catch (error) {
+      if (isCancel(error)) return;
+      console.error(`${server.name}: diagnose failed:`, error);
+      const message = `The checker failed: ${error instanceof Error ? error.message : error}`;
+      const [line = ""] = text.slice(codeStart).split("\n", 1);
+      const start = { line: firstLine, character: 0 };
+      const range = { start, end: { line: firstLine, character: line.length } };
+      say([{ range, severity: 1, code: CHECKER_FAILED, source: server.name, message }]);
+    }
   };
 
   const uriOf = (params: unknown): unknown =>
@@ -1072,7 +1105,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
   on(METHOD.didOpen, true, ({ textDocument: { uri, languageId, version, text } }) => {
     const document = documentOf({ uri, languageId, version, text });
     documents.set(uri, document);
-    void publish(document).catch(() => {});
+    void publish(document);
   });
   on(METHOD.didChange, true, ({ textDocument, contentChanges }) => {
     const old = documents.get(textDocument.uri);
@@ -1084,7 +1117,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
       text: applyChanges(old.text, contentChanges as Parameters<typeof applyChanges>[1]),
     });
     documents.set(old.uri, document);
-    void publish(document).catch(() => {});
+    void publish(document);
   });
   on(METHOD.didClose, true, ({ textDocument }) => {
     documents.delete(textDocument.uri);

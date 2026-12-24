@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { Worker } from "node:worker_threads";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type Item, METHOD } from "../protocol/index.ts";
+import { ErrorCodes, type Item, METHOD } from "../protocol/index.ts";
 import { type ProduceContext, serve } from "./index.ts";
 
 const uri = "playground:///a.toy";
@@ -30,7 +30,9 @@ const said = (m: Message): string => {
   };
   if (items?.length === 0) return "begins";
   if (items) return items.map(({ data }) => `${data.stream}:${data.text}`).join("|");
-  return m.method ?? (m["error"] ? "error" : "answer");
+  const { code } = (m["error"] ?? {}) as { code?: number };
+  if (code === ErrorCodes.OutputTooLong) return "too long";
+  return m.method ?? (code === undefined ? "answer" : "error");
 };
 
 /** Whether a message is the run's, not the answer to `initialize`. */
@@ -188,7 +190,7 @@ describe("print", () => {
       });
       await vi.advanceTimersByTimeAsync(100);
       expect(long.said()).toHaveLength(3);
-      expect(long.said().at(-1)).toBe("error");
+      expect(long.said().at(-1)).toBe("too long");
     }
   });
 

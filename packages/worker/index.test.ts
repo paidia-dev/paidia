@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import {
+  CHECKER_FAILED,
   MAX_CHECKING_RANGES,
   MAX_FILE_DATA_LENGTH,
   MAX_GOALS,
@@ -11,6 +12,7 @@ import {
 import { type Item, parseAnsi } from "../protocol/public.ts";
 import {
   type CompletionItem,
+  type Diagnostic,
   type TextDocument,
   type ProduceContext,
   RpcError,
@@ -829,6 +831,20 @@ describe("input during a run (D97)", () => {
     });
   });
 
+  it("reads many lines in a time that grows with their number", async () => {
+    const { out, send } = reader([]);
+    const params = {
+      output: "run",
+      textDocument: { uri },
+      trigger: "run",
+      stdin: "x\n".repeat(2e5),
+    };
+    const start = performance.now();
+    send({ id: 2, method: "playground/produce", params });
+    await vi.waitFor(() => expect(out.find((m) => m["id"] === 2)).toHaveProperty("result"));
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
   it("ends a wait at Stop", async () => {
     const stopped = reader(["input"]);
     stopped.send({
@@ -840,6 +856,80 @@ describe("input during a run (D97)", () => {
     stopped.send({ method: "$/cancelRequest", params: { id: 2 } });
     await stopped.tick();
     expect(stopped.out.find((m) => m["id"] === 2)).toMatchObject({ error: { code: -32800 } });
+  });
+});
+
+describe("diagnose", () => {
+  afterEach(() => void vi.restoreAllMocks());
+
+  it("says that the checker failed, to the page and the console, and nothing of a cancelled check", async () => {
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    const out: Record<string, unknown>[] = [];
+    let receive: (text: string) => void = () => {};
+    const start = { line: 1, character: 0 };
+    const long: Diagnostic = {
+      range: { start, end: start },
+      message: "no",
+      code: "E".repeat(200),
+      source: "s".repeat(200),
+    };
+    const errors: Record<string, unknown> = {
+      broken: new Error("no such rule"),
+      stopped: new RpcError(-32800, "stopped"),
+      aborted: AbortSignal.abort().reason,
+    };
+    serve(
+      {
+        name: "toy",
+        diagnose: ({ text }) => {
+          const [, word = ""] = text.split("\n");
+          if (word === "unfit") return [{ message: "nowhere" } as never];
+          if (word === "long") return [long];
+          throw errors[word];
+        },
+      },
+      {
+        post: (m) => void out.push(JSON.parse(m) as Record<string, unknown>),
+        listen: (h) => {
+          receive = h;
+        },
+      },
+    );
+    const tell = (method: string, params: object) =>
+      receive(JSON.stringify({ jsonrpc: "2.0", method, params }));
+    const beside = { firstLine: 1, codeStart: 4, afterLength: 0, files: [] };
+    tell("playground/documentContext", { textDocument: { uri, version: 1 }, ...beside });
+    const document = { uri, languageId: "toy", version: 1 };
+    tell("textDocument/didOpen", { textDocument: { ...document, text: "pre\nbroken\nmore" } });
+    for (const [version, text] of [
+      [2, "pre\nstopped"],
+      [3, "pre\naborted"],
+      [4, "pre\nunfit"],
+      [5, "pre\nlong"],
+    ] as const) {
+      await new Promise((r) => setTimeout(r, 0));
+      const contentChanges = [{ text }];
+      tell("textDocument/didChange", { textDocument: { uri, version }, contentChanges });
+    }
+    await new Promise((r) => setTimeout(r, 0));
+    const failed = (version: number, length: number, why: string) => {
+      const range = { start: { line: 1, character: 0 }, end: { line: 1, character: length } };
+      const message = `The checker failed: ${why}`;
+      const diagnostics = [{ range, severity: 1, code: CHECKER_FAILED, source: "toy", message }];
+      return { uri, version, diagnostics };
+    };
+    // A list that does not fit the protocol is a check that broke, too.
+    const unfit = "the diagnostics do not fit the protocol: [0].range: missing";
+    expect(out.map((m) => m["params"])).toEqual([
+      failed(1, 6, "no such rule"),
+      failed(4, 5, unfit),
+      // What the page shows is no fault: a code and a source of any length.
+      { uri, version: 5, diagnostics: [long] },
+    ]);
+    expect(said.mock.calls).toEqual([
+      ["toy: diagnose failed:", errors["broken"]],
+      ["toy: diagnose failed:", new Error(unfit)],
+    ]);
   });
 });
 

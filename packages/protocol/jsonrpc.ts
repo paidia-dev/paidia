@@ -57,6 +57,8 @@ export const ErrorCodes = Object.freeze({
   MethodNotFound: -32601,
   InvalidParams: -32602,
   InternalError: -32603,
+  /** The run printed more than one may (docs/protocol.md §4.5), and its worker ended it. */
+  OutputTooLong: -32010,
   /** LSP: the server has not been initialised. */
   ServerNotInitialized: -32002,
   /** LSP: the request was cancelled by `$/cancelRequest`. */

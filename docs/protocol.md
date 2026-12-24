@@ -664,10 +664,13 @@ text, once the text or what goes with it (`playground/documentContext`) changes,
 Where the text changed before the restart, the worker is told the new one at once.
 Such a restart is no failure of the worker (below). For the host to find the right text:
 
-- **publish the diagnostics of each version** of a document, an empty list too, with its `version`;
+- **publish the diagnostics of each version** of a document, an empty list too, with its `version`. Where the
+  check itself broke, an empty list would say that the code is fine: publish one diagnostic with the `code`
+  `checker-failed`, on the first line of the reader's code, that says why;
 - **say that a run begins** (above).
 
-`serve()` does both. Better than any restart is a limit of your own on what a check computes: you can say
+`serve()` does both: an error that `diagnose` throws goes to the console and into that diagnostic, a list of it that
+does not fit the protocol too, and a check that was cancelled says nothing. The conformance kit fails on it. Better than any restart is a limit of your own on what a check computes: you can say
 where it stopped, and nobody waits 30 s.
 
 A worker that computes without yielding cannot see a cancel, and that is fine: the restart
@@ -727,7 +730,7 @@ and judges each message a worker sends before it uses it.
 | a notification the host does not have, or whose parameters do not fit | drops it |
 | `playground/items` or `playground/progress` with a `request` that does not run: settled, cancelled, sent to another worker, or never sent | drops it (a cancelled run's items still count toward the bound below; one whose `request` is no number is also reported: every id a worker is sent is an integer) |
 | more than 1000 `playground/items` a second for one run | holds the rest and hands them on together in the next second, or before the run's answer; past 16 MiB held, ends the run as too much output does |
-| more than 20,000 items, 524,288 lines (the line breaks in the texts of `text/plain` and `text/x-ansi` items), or 33,554,432 characters of JSON (twice `MAX_MESSAGE_LENGTH`), for one `produce` or `action`, its answer included | fails the run (`output-too-long`; a cancelled one stays cancelled): what it showed stays, and the message that went past the bound is not shown. Unless it was the answer, the worker has a second to end the run (§4.4) |
+| more than 20,000 items, 524,288 lines (the line breaks in the texts of `text/plain` and `text/x-ansi` items), or 33,554,432 characters of JSON (twice `MAX_MESSAGE_LENGTH`), for one `produce` or `action`, its answer included | fails the run (`output-too-long`; a cancelled one stays cancelled): what it showed stays, and the message that went past the bound is not shown. Unless it was the answer, the worker has a second to end the run (§4.4). A worker that counts for itself ends it with the error -32010 (`OutputTooLong`), as `serve()` does |
 | more than 100 `playground/progress` a second for one run, or 30 `textDocument/publishDiagnostics` for one document | keeps the newest for the next second and drops the rest |
 | more than 5000 messages in a second that hold no item of a run (a `playground/items` with none counts too, but for a run's first), or values that are no string; a long one counts again for each 16 KiB | stops the worker, as one that failed (§4.4) |
 | more requests of one method waiting at once than it may have: 16 of each of a language server's own, 4 `workspace/applyEdit`, 1 `playground/input`, 1 `playground/canvas` | answers `InvalidRequest` (-32600) |

@@ -330,7 +330,8 @@ types from `@paidia/protocol`: npm packages, installed as
 
 - `diagnose`, `hover` and `completion` answer the editor; `produce` has one function per
   output; `action` and `release` serve items with `ref` and `actions`; `reset` and `release`
-  forget sessions (above).
+  forget sessions (above). An error that `diagnose` throws, or a list of it that does not fit the
+  protocol, is shown as one diagnostic, "The checker failed", and the kit fails on it.
 - What else the editor asks (inlay hints, signature help, definition, semantic tokens) goes in
   `requests`, by LSP's method: `"textDocument/definition": (params, signal, document) => …`, the
   document as the other functions get it. Parameters and answer are typed, and checked by the table of
@@ -576,7 +577,7 @@ and its statuses (`server:js#1: as server:js`).
 | `documentContext` | `text`, `files` (`{ name, text }[]`), `setup?`, `prelude?` | `text` uses the files, after the hidden parts. The kit tells it three times, the text unchanged: with another file in place of these the server reports an error, with them none, with no file one again, and none in a hidden line. For a language that can use a file; without the option the kit says that it skipped the check |
 | `input` | a list of lines | each `playground/input` names a running produce and fits the row; the kit names the host feature `input` and answers the lines in turn, then the end of input. Without it a worker reads `stdin`. |
 | `waits` | `text` | the program prints, waits (a timer, an `await`) and prints again, and two of it at the same time each give what one gives alone. For a language that can wait and has no example that does |
-| `endless` | `text` | the program prints and has no end. The kit stops it once it printed; the first example must then run in the same worker. A worker that computes on is no failure: the kit says that a host restarts it |
+| `endless` | `text` | the program prints and has no end. The kit stops it once it printed; the first example must then run in the same worker, also after a program so fast that it met the bound on output (§2) first. A worker that computes on is no failure: the kit says that a host restarts it |
 
 An example in the manifest takes `expected` (a file with all that Run prints, or `{ <output id>: path }`,
 a file for each output, of any trigger; each as `itemsToText` prints it, protocol §5.3), `status`, the hidden parts `setup`, `prelude` and `tests`, the files
@@ -590,7 +591,8 @@ the status with `status` (`ok` if absent) for every example, also one with no ex
 
 `paidia check <package-dir> --update <examples-dir>` writes the `expected` files it would compare
 into `<examples-dir>`, named relative to their example's
-directory, instead of comparing them. Review the diff, then commit. In a flake, run it from an app
+directory, instead of comparing them. Review the diff, then commit. A new example starts so: until its file is
+there, the check `expected files` fails and names this command, and everything else is checked. In a flake, run it from an app
 (`nix run .#<id>-expected`), never as a check.
 
 ### A language's own checks

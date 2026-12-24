@@ -111,6 +111,7 @@ export { METHOD } from "./published.ts";
 export type { CompletionItem } from "./queries.ts";
 export {
   type ActionParams,
+  CHECKER_FAILED,
   type ClientCapability,
   checkItem,
   type Diagnostic,
