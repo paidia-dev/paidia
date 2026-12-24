@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, test } from "vitest";
-import { lint, root } from "./lint.ts";
+import { lint, root, skipped } from "./lint.ts";
 
 const packages = readdirSync(join(root, "packages"));
 
@@ -242,6 +242,7 @@ const line = (row: string) => (row.includes(" ") ? row : `import ${JSON.stringif
 const refused = new Map<string, Set<string>>();
 
 beforeAll(() => {
+  if (skipped) return;
   const texts = Object.entries(files).map(([file, { passes, refused: no }]) => {
     const code = [...passes, ...no].map(line);
     const text = file.endsWith(".astro") ? ["---", ...code, "---"] : ["", ...code];
@@ -254,7 +255,7 @@ beforeAll(() => {
   }
 });
 
-describe("what an import of packages/ may name", () => {
+describe.skipIf(skipped)(`what an import of packages/ may name${skipped}`, () => {
   test.each(Object.entries(files))("%s", (file, { passes, refused: no }) => {
     const found = refused.get(file) ?? new Set<string>();
     expect(passes.filter((row) => found.has(row))).toEqual([]);

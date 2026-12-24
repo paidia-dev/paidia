@@ -7,7 +7,7 @@ commit it, and the licence it takes. How the code is built is in
 
 ## The dev shell
 
-Needs Nix with flakes. `direnv allow` (or `nix develop`) enters the dev shell; `menu` lists the
+Needs Nix with flakes; [without it](#without-nix) most of the work can be done too. `direnv allow` (or `nix develop`) enters the dev shell; `menu` lists the
 commands.
 
 ```bash
@@ -40,6 +40,31 @@ language's workers are built in a `node_modules` that holds only `@paidia/protoc
 reaches further, and `checks.language-inputs` runs it on two of the three templates (D77). The
 third, `templates/native/`, runs on a remote only, and its derivation also names the worker
 files the remote starts (D99).
+
+### Without Nix
+
+Enough for a change to the TypeScript, a style sheet or a document. It needs Node.js 24 or later and Git:
+
+```bash
+npm ci --package-lock-only=false        # as package-lock.json says; no package's install script runs
+npm test                                # the unit tests; npm test -- <file> for one
+npm run typecheck                       # TypeScript, over everything
+node_modules/.bin/playwright install chromium
+node tests/prepare.ts .cache/e2e        # what the browser tests open; again after each change
+npm run e2e -- --project=chromium tests/element.spec.ts
+```
+
+`npm install <package>` still writes the lock alone, and `.npmrc` keeps its rules: no install scripts, and no
+version younger than two weeks. Keep both.
+
+Lint and format need [Biome](https://biomejs.dev), a program and not a package here: `biome lint` and
+`biome format`. The dev shell has the one of nixpkgs; a recent release says nearly the same.
+
+A test that lacks something of the dev shell is skipped, and says what: those of the lint rules want
+`biome`, those of the remote's server and two of the release workflow the dev shell's Node.js, and some browser tests a site that Nix builds
+(`E2E_CONSUMER`, `E2E_FRAMEWORKS`, `PLAYGROUND_PACKAGES`). Only the gate, `check`, runs them, and with them Firefox
+and WebKit, the npm packages, the licences, the Nix library, the templates and the jail of a remote. Say in
+your change that you did not run it; it is run before a change is taken.
 
 ### A site with engines on a remote
 

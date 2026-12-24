@@ -8,6 +8,15 @@ import { dirname, join } from "node:path";
 /** The repository. */
 export const root = join(import.meta.dirname, "..");
 
+/**
+ * Why the rules' tests are skipped, where they are: Biome is in the dev shell and no npm package. The
+ * gate skips nothing: there a missing Biome fails.
+ */
+export const skipped =
+  spawnSync("biome", ["--version"]).error && !process.env["NIX_BUILD_TOP"]
+    ? " (skipped: no `biome` on the PATH, which the dev shell has)"
+    : "";
+
 export interface Finding {
   readonly path: string;
   readonly line: number;

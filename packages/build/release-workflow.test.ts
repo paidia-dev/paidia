@@ -66,6 +66,12 @@ function onPath(name: string): string {
   throw new Error(`${name} is not on PATH`);
 }
 
+// The workflow runs the dev shell's Node.js and npm, so only there is something to compare.
+const skipped =
+  process.execPath.startsWith("/nix/store/") || process.env["NIX_BUILD_TOP"]
+    ? ""
+    : " (skipped: this Node.js is not the dev shell's)";
+
 describe("the job that holds the OIDC token", () => {
   it("is the publish job alone", () => {
     expect(tokenJobs.map(([id]) => id)).toEqual(["publish"]);
@@ -101,81 +107,87 @@ describe("the job that holds the OIDC token", () => {
     }
   });
 
-  it("runs the Node.js and npm the dev shell has, by absolute path", () => {
-    const stage = step(jobs(workflow).get("publish") ?? "", "Stage each package");
-    const node = stage.match(/^\s+NODE_STORE: (\/nix\/store\/\S+)$/m)?.[1];
-    const npm = stage.match(/^\s+NPM_STORE: (\/nix\/store\/\S+)$/m)?.[1];
-    expect(node).toMatch(/^\/nix\/store\/[0-9a-z]{32}-nodejs-slim-[0-9.]+$/);
-    expect(npm).toMatch(/^\/nix\/store\/[0-9a-z]{32}-nodejs-slim-[0-9.]+-npm$/);
-    // The test runs on the dev shell's Node.js and npm (`tests`, the flake's `unit` check).
-    expect(node).toBe(storePathOf(process.execPath));
-    expect(npm).toBe(storePathOf(onPath("npm")));
-    const run = script(stage);
-    expect(run).toContain(
-      '"$NODE_STORE/bin/node" "$NPM_STORE/lib/node_modules/npm/bin/npm-cli.js"',
-    );
-    expect(run).not.toMatch(/export PATH|PATH=/);
-  });
-
-  it("runs npm as the job sets it up, with no setting of the environment or a file", () => {
-    const lines = script(step(jobs(workflow).get("publish") ?? "", "Stage each package")).split(
-      "\n",
-    );
-    // What the job runs between fetching the store paths and its first call of npm.
-    const from = lines.findIndex((l) => l.includes("nix-store --realise"));
-    const to = lines.findIndex((l) => l.startsWith("have=$(npm --version)"));
-    expect(from).toBeGreaterThanOrEqual(0);
-    expect(to).toBeGreaterThan(from);
-    const setup = lines.slice(from + 1, to).join("\n");
-    const dir = mkdtempSync(join(tmpdir(), "release-npm-"));
-    // A `.npmrc` in the home directory, in the working directory (a checkout) and in a project
-    // above the job's stage directory; each sets what npm's default would be.
-    const home = join(dir, "home");
-    const temp = join(dir, "temp");
-    const work = join(dir, "work");
-    for (const d of [home, temp, work]) mkdirSync(d);
-    for (const d of [dir, work]) writeFileSync(join(d, "package.json"), "{}\n");
-    writeFileSync(join(home, ".npmrc"), "init-license=from-home\n");
-    writeFileSync(join(work, ".npmrc"), "init-license=from-cwd\n");
-    writeFileSync(join(dir, ".npmrc"), "init-license=from-project\n");
-    // A setting whose variable bash cannot unset: its name holds `/` and `:`.
-    const scoped = "//example.invalid/:always-auth";
-    // To a file: npm exits before a pipe takes the error it prints while it reads its configuration.
-    const stderr = openSync(join(dir, "stderr"), "w");
-    try {
-      const ran = spawnSync(
-        "bash",
-        [
-          "-e",
-          "-c",
-          `${setup}\nnpm --version\nnpm stage --help > /dev/null\nnpm config get init-license\nnpm config get ${scoped}`,
-        ],
-        {
-          cwd: work,
-          encoding: "utf8",
-          stdio: ["ignore", "pipe", stderr],
-          env: {
-            PATH: process.env["PATH"] ?? "",
-            HOME: home,
-            RUNNER_TEMP: temp,
-            CI: "true",
-            npm_config_init_license: "from-env",
-            NPM_CONFIG_INIT_LICENSE: "from-ENV",
-            "npm_config_init-license": "from-dash",
-            [`npm_config_${scoped}`]: "from-slash",
-            NODE_STORE: storePathOf(process.execPath),
-            NPM_STORE: storePathOf(onPath("npm")),
-          },
-        },
+  it.skipIf(skipped)(
+    `runs the Node.js and npm the dev shell has, by absolute path${skipped}`,
+    () => {
+      const stage = step(jobs(workflow).get("publish") ?? "", "Stage each package");
+      const node = stage.match(/^\s+NODE_STORE: (\/nix\/store\/\S+)$/m)?.[1];
+      const npm = stage.match(/^\s+NPM_STORE: (\/nix\/store\/\S+)$/m)?.[1];
+      expect(node).toMatch(/^\/nix\/store\/[0-9a-z]{32}-nodejs-slim-[0-9.]+$/);
+      expect(npm).toMatch(/^\/nix\/store\/[0-9a-z]{32}-nodejs-slim-[0-9.]+-npm$/);
+      // The test runs on the dev shell's Node.js and npm (`tests`, the flake's `unit` check).
+      expect(node).toBe(storePathOf(process.execPath));
+      expect(npm).toBe(storePathOf(onPath("npm")));
+      const run = script(stage);
+      expect(run).toContain(
+        '"$NODE_STORE/bin/node" "$NPM_STORE/lib/node_modules/npm/bin/npm-cli.js"',
       );
-      expect(readFileSync(join(dir, "stderr"), "utf8")).toBe("");
-      expect(ran.status).toBe(0);
-      expect(ran.stdout).toMatch(/^\d+\.\d+\.\d+\nISC\nundefined\n$/);
-    } finally {
-      closeSync(stderr);
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
+      expect(run).not.toMatch(/export PATH|PATH=/);
+    },
+  );
+
+  it.skipIf(skipped)(
+    `runs npm as the job sets it up, with no setting of the environment or a file${skipped}`,
+    () => {
+      const lines = script(step(jobs(workflow).get("publish") ?? "", "Stage each package")).split(
+        "\n",
+      );
+      // What the job runs between fetching the store paths and its first call of npm.
+      const from = lines.findIndex((l) => l.includes("nix-store --realise"));
+      const to = lines.findIndex((l) => l.startsWith("have=$(npm --version)"));
+      expect(from).toBeGreaterThanOrEqual(0);
+      expect(to).toBeGreaterThan(from);
+      const setup = lines.slice(from + 1, to).join("\n");
+      const dir = mkdtempSync(join(tmpdir(), "release-npm-"));
+      // A `.npmrc` in the home directory, in the working directory (a checkout) and in a project
+      // above the job's stage directory; each sets what npm's default would be.
+      const home = join(dir, "home");
+      const temp = join(dir, "temp");
+      const work = join(dir, "work");
+      for (const d of [home, temp, work]) mkdirSync(d);
+      for (const d of [dir, work]) writeFileSync(join(d, "package.json"), "{}\n");
+      writeFileSync(join(home, ".npmrc"), "init-license=from-home\n");
+      writeFileSync(join(work, ".npmrc"), "init-license=from-cwd\n");
+      writeFileSync(join(dir, ".npmrc"), "init-license=from-project\n");
+      // A setting whose variable bash cannot unset: its name holds `/` and `:`.
+      const scoped = "//example.invalid/:always-auth";
+      // To a file: npm exits before a pipe takes the error it prints while it reads its configuration.
+      const stderr = openSync(join(dir, "stderr"), "w");
+      try {
+        const ran = spawnSync(
+          "bash",
+          [
+            "-e",
+            "-c",
+            `${setup}\nnpm --version\nnpm stage --help > /dev/null\nnpm config get init-license\nnpm config get ${scoped}`,
+          ],
+          {
+            cwd: work,
+            encoding: "utf8",
+            stdio: ["ignore", "pipe", stderr],
+            env: {
+              PATH: process.env["PATH"] ?? "",
+              HOME: home,
+              RUNNER_TEMP: temp,
+              CI: "true",
+              npm_config_init_license: "from-env",
+              NPM_CONFIG_INIT_LICENSE: "from-ENV",
+              "npm_config_init-license": "from-dash",
+              [`npm_config_${scoped}`]: "from-slash",
+              NODE_STORE: storePathOf(process.execPath),
+              NPM_STORE: storePathOf(onPath("npm")),
+            },
+          },
+        );
+        expect(readFileSync(join(dir, "stderr"), "utf8")).toBe("");
+        expect(ran.status).toBe(0);
+        expect(ran.stdout).toMatch(/^\d+\.\d+\.\d+\nISC\nundefined\n$/);
+      } finally {
+        closeSync(stderr);
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
 
   it("validates the dist-tag, passes it as --tag=<value> and fixes npm's configuration", () => {
     const run = script(step(jobs(workflow).get("publish") ?? "", "Stage each package"));

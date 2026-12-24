@@ -6,7 +6,7 @@ import { cp, mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from "node
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
 import { assemble, type ManifestSource } from "../build/assemble.ts";
 import { writeEngine } from "../build/engines.ts";
@@ -36,6 +36,11 @@ const cli = join(import.meta.dirname, "..", "build", "cli.ts");
 
 /** The store path that Node is in: what a jail would need of the machine. */
 const closure = [process.execPath.split("/").slice(0, 4).join("/")];
+// An engine lists store paths alone, its Node.js among them. The gate skips nothing.
+const runnable = process.execPath.startsWith("/nix/store/") || !!process.env["NIX_BUILD_TOP"];
+beforeEach(({ skip }) =>
+  skip(!runnable, "this Node.js is not of the Nix store, as an engine's is"),
+);
 const node = (...argv: string[]): RemoteWorker => ({
   command: [process.execPath, ...argv],
   closure,
@@ -82,6 +87,7 @@ async function assembled(edit: (source: ManifestSource) => void): Promise<string
 }
 
 beforeAll(async () => {
+  if (!runnable) return;
   engines = await mkdtemp(join(tmpdir(), "remote-engines-"));
   const hosted = [process.execPath, cli];
   const echo = await writeEngine(await assembled(() => {}), engines, { hosted, closure });
@@ -118,7 +124,7 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-  await server.close();
+  await server?.close();
 });
 
 /** A raw client: what a page does, without the page. */

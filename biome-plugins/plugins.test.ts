@@ -3,7 +3,7 @@
 // imports let through and refuse, layer by layer, is in imports.test.ts.
 import { readdirSync } from "node:fs";
 import { beforeAll, describe, expect, test } from "vitest";
-import { type Finding, lint } from "./lint.ts";
+import { type Finding, lint, skipped } from "./lint.ts";
 
 interface Rule {
   /** A part of its message. */
@@ -276,6 +276,7 @@ const rules: Record<string, Rule> = {
 let findings: Finding[];
 
 beforeAll(() => {
+  if (skipped) return;
   findings = lint(
     Object.fromEntries(
       Object.values(rules).flatMap(({ file, also = [], passes, refused }) =>
@@ -290,11 +291,14 @@ test("every rule is here", () => {
   expect(Object.keys(rules).map((name) => `${name}.grit`)).toEqual(files.sort());
 });
 
-describe.each(Object.entries(rules))("%s", (_, { message, file, also = [], passes, refused }) => {
-  test.each([file, ...also])("refuses each line it is for in %s, once, and no other", (path) => {
-    const found = findings
-      .filter((finding) => finding.path === path && finding.message.includes(message))
-      .map(({ line }) => [...passes, ...refused][line - 1]);
-    expect(found.sort()).toEqual([...refused].sort());
-  });
-});
+describe.skipIf(skipped).each(Object.entries(rules))(
+  `%s${skipped}`,
+  (_, { message, file, also = [], passes, refused }) => {
+    test.each([file, ...also])("refuses each line it is for in %s, once, and no other", (path) => {
+      const found = findings
+        .filter((finding) => finding.path === path && finding.message.includes(message))
+        .map(({ line }) => [...passes, ...refused][line - 1]);
+      expect(found.sort()).toEqual([...refused].sort());
+    });
+  },
+);
