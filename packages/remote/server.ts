@@ -41,7 +41,7 @@ import {
 } from "./limits.ts";
 import { type LogEvent, logTo, Refusals } from "./log.ts";
 import type { Sandbox } from "./sandbox.ts";
-import { headerOf, type SessionHandle, sessionClass } from "./session.ts";
+import { headerOf, Session, type SessionContext, type SessionHandle } from "./session.ts";
 import { originFaults, readSettings, TICKETS_UNSAID } from "./settings.ts";
 
 /** Where this software's source is: the welcome says so by default (the AGPL's duty to its users). */
@@ -254,7 +254,7 @@ export async function serveWith(options: RemoteOptions, over: Partial<Constants>
   let maintenance = options.maintenance === true;
 
   const { publicUrl } = options;
-  const Session = sessionClass({
+  const context: SessionContext = {
     origins: options.origins,
     logStderr: options.logStderr === true,
     log,
@@ -270,7 +270,7 @@ export async function serveWith(options: RemoteOptions, over: Partial<Constants>
     publicUrl: () => (typeof publicUrl === "function" ? publicUrl() : (publicUrl ?? "")),
     open,
     maintenance: () => maintenance,
-  });
+  };
 
   return {
     handleUpgrade(request, socket, head) {
@@ -297,7 +297,7 @@ export async function serveWith(options: RemoteOptions, over: Partial<Constants>
         return true;
       }
       wss.handleUpgrade(request, socket, head, (ws) => {
-        new Session(ws, request);
+        new Session(context, ws, request);
       });
       return true;
     },
