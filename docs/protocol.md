@@ -598,7 +598,8 @@ while a canvas stands still because the page asked it to (§5.2.2). A program th
 end of its own: its limit counts from when it last said that it draws or waits for its next picture
 (`playground/canvasState`). A site's ceiling on the whole run (`runTimeout`, the attribute `run-timeout`)
 stops for none of these. That ceiling can end a run sooner; it never extends `timeoutMs`, which only the
-`timeout` that the page gives one `run()` replaces.
+`timeout` that the page gives one `run()` replaces. A page that stood still past a limit (a long script, a
+computer that slept) listens for a second before it ends a run: the answer may be waiting for it.
 
 A run's time begins with its turn (docs/plan.md D180). A package's worker serves every playground of
 the page that shares its engine, and takes their runs in the order they were sent. So a run that

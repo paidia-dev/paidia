@@ -101,7 +101,10 @@ function rig(named: { host?: string[]; worker?: string[] } = {}) {
 }
 
 beforeEach(() => void vi.useFakeTimers());
-afterEach(() => void vi.useRealTimers());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 describe("what the peer sends", () => {
   it("a request by its row, its items judged one by one, its answer checked", async () => {
@@ -232,6 +235,37 @@ describe("what the peer sends", () => {
     vi.advanceTimersByTime(GRACE_MS);
     await Promise.all(both);
     expect(stuck).toHaveBeenCalledTimes(1);
+  });
+
+  it("hears first what a worker said while the page stood still, and then ends one that says nothing", async () => {
+    const { peer, sent } = rig();
+    const now = performance.now.bind(performance);
+    let frozen = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now() + frozen);
+    /** The page does nothing for ten seconds, and then what is due, its timers first. */
+    const freeze = () => {
+      frozen += 10_000;
+      vi.advanceTimersByTime(100);
+    };
+    const asked = () => peer.call(METHOD.reset, undefined, { timeoutMs: 100 });
+    const answered = asked();
+    freeze();
+    vi.advanceTimersByTime(50);
+    peer.receive(success(answered.id, null));
+    await expect(answered.result).resolves.toBeNull();
+
+    const draws = asked();
+    const over = expect(draws.result).rejects.toThrow(Timeout);
+    freeze();
+    draws.restart();
+    freeze();
+    expect(sent.some((m) => "method" in m && m.method === "$/cancelRequest")).toBe(false);
+    vi.advanceTimersByTime(999);
+    // It listens once for each time its limit began, however slow the page is.
+    frozen += 10_000;
+    vi.advanceTimersByTime(1);
+    expect(sent.at(-1)).toEqual(notification("$/cancelRequest", { id: draws.id }));
+    await over;
   });
 
   it("gives a superseded run the rest of its limit, which nothing starts again (D133)", async () => {

@@ -197,6 +197,11 @@ export const misfit = (row: Method, value: unknown, issues: readonly Issue[]): s
 
 const aborted = () => new DOMException("cancelled", "AbortError");
 
+/** A timer this late says that the page stood still: longer than the browser's own "long task". */
+const LATE_MS = 100;
+/** How long a page that stood still listens before a limit is over. */
+const HEAR_MS = 1000;
+
 /**
  * A limit that begins once, can start again, and stands still while something waits: for the reader
  * (`hold`, `still`), or, as `waits` says, for a file of the worker's (D189).
@@ -222,15 +227,14 @@ export class Clock {
   #still = false;
   /** When it first began, later by all it stood still since. */
   #from: number | undefined;
+  /** It came up late since it last began again, and had `HEAR_MS` more. */
+  #listened = false;
 
   constructor(ms: number | undefined, up: () => void, waits: () => boolean) {
     this.#ms = ms;
     this.#waits = waits;
     this.#left = ms ?? Infinity;
-    this.#up = () => {
-      this.#over = true;
-      up();
-    };
+    this.#up = up;
   }
 
   /** Whether it stands still for the reader. */
@@ -253,6 +257,7 @@ export class Clock {
 
   restart(): void {
     this.#begun = true;
+    this.#listened = false;
     this.#since = undefined;
     this.#left = this.#ms ?? Infinity;
     this.look();
@@ -287,7 +292,22 @@ export class Clock {
     if (this.#ms === undefined || !this.#begun || this.#over || this.held) return;
     if (!this.#hurried && this.#waits()) return;
     this.#since = performance.now();
-    this.#timer = setTimeout(this.#up, this.#left);
+    const due = this.#since + this.#left;
+    this.#timer = setTimeout(() => this.#ring(due), this.#left);
+  }
+
+  /**
+   * It is up. A page that stood still (a long script, a computer that slept) gets to its timers before
+   * it hears what the worker said meanwhile, so it listens first, once.
+   */
+  #ring(due: number): void {
+    if (this.#listened || performance.now() - due < LATE_MS) {
+      this.#over = true;
+      this.#up();
+      return;
+    }
+    this.last(HEAR_MS);
+    this.#listened = true;
   }
 
   /** Stands still, with what is left. */
