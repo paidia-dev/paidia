@@ -129,42 +129,16 @@ export function sidesOf(
   return undefined;
 }
 
-/** The pane of one output or of its parts, which says so when a run left it nothing. */
+/** The pane of one output or of its parts. */
 function narrowed(options: Omit<PaneOptions, "output" | "items">, one: Shown): Pane {
-  const { translator } = options;
-  const its = createPane({
+  const pane = createPane({
     ...options,
     output: one.output,
     name: options.name ?? nameOf(one),
     items: one.items,
-    timed: false,
   });
-  const time = options.timed === false ? undefined : timeLine(options, [one.output]);
-  set(its.root, "data-parts", one.parts?.map((part) => part.id).join(" "));
-  // Not for a live region to say: it is what is missing, not what came.
-  const hint = h("p", { class: "pg-placeholder", part: "placeholder", "aria-live": "off" });
-  const say = () => {
-    setText(hint, translator()("nothingToShow"));
-    if (!its.empty) hint.remove();
-    else if (!hint.parentNode) its.root.append(hint);
-    time?.draw(its.root);
-  };
-  const update = () => {
-    its.update();
-    say();
-  };
-  // The page's own copy came or went: the pane drew itself again.
-  its.root.addEventListener("slotchange", say);
-  say();
-  return {
-    root: its.root,
-    nodes: its.nodes,
-    get empty() {
-      return its.empty;
-    },
-    update,
-    destroy: () => its.destroy(),
-  };
+  set(pane.root, "data-parts", one.parts?.map((part) => part.id).join(" "));
+  return pane;
 }
 
 let nextId = 0;

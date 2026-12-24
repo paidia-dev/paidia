@@ -232,7 +232,7 @@ export interface Messages {
   pressRun: string;
   /** Shown in the place of an exercise's test results while Check has not run them yet: it names the button of `check`. */
   pressCheck: string;
-  /** Shown in the place of a part of a program's result, such as its figures or its error messages, when a run gave none. It is no failure. */
+  /** Shown in the place of a program's result when a run gave none: the program printed nothing, or a part of its result, such as its figures or its error messages, is empty. It is no failure. */
   nothingToShow: string;
   /** Note above what an output shows, once the code, or what earlier runs defined, is no longer what it came from. @max 60 */
   outdated: string;

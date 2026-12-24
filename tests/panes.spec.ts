@@ -1012,8 +1012,7 @@ test("a page that names whole outputs has them as before parts and groups (D174)
   ]);
   await p.locator(".pg-run").click();
   await expect(pane).toHaveAttribute("data-status", "ok");
-  // Nothing printed: an output shown whole stays empty, without a word.
-  await expect(pane).toHaveText("");
+  await expect(pane).toHaveText("Nothing to show.");
   expect(
     await page.evaluate(
       () =>

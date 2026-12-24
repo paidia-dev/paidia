@@ -8,7 +8,8 @@
  * they first show (`regions.ts`). Nothing of them is on a page whose outputs print text.
  *
  * Showing an output makes it live (`shown`): a `change` or `demand` output is produced once the
- * engine is ready and it is empty or stale. A `run` output shows "Press Run" until Run fills it.
+ * engine is ready and it is empty or stale. A `run` output shows "Press Run" until Run fills it. What
+ * a run left empty says that there is nothing to show, until something comes.
  * Stale items stay until replaced, under words that say so, unless they are replaced by themselves
  * (D185); a run that goes on for 3 seconds says in the same place what it does (D188). A failure is
  * words in the pane. The page's own copy of
@@ -351,21 +352,23 @@ export function createPane(options: PaneOptions): Pane {
       say();
       if (!line.node.parentNode) root.insertBefore(line.node, slot);
     } else line.node.remove();
-    const showPlaceholder =
+    // What the last run left empty stays so while the next one runs: nothing moves at a press.
+    empty = its.length === 0 && (running ? empty : !idle && !message);
+    const waits =
       none &&
       (!slotted || ran.has(output)) &&
       idle &&
       triggers.includes("run") &&
       !triggers.includes("change");
-    if (showPlaceholder) {
-      setText(placeholder, t(decl?.tests ? "pressCheck" : "pressRun"));
+    if (waits || empty) {
+      setText(placeholder, t(empty ? "nothingToShow" : decl?.tests ? "pressCheck" : "pressRun"));
+      // Not for a live region to say: it is what is missing, not what came.
+      set(placeholder, "aria-live", empty ? "off" : undefined);
       if (!placeholder.parentNode) root.insertBefore(placeholder, itemsStart);
     } else placeholder.remove();
     items.set(its);
     showItems();
     time?.draw(root);
-    // What the last run left empty stays so while the next one runs: nothing moves at a press.
-    empty = its.length === 0 && (running ? empty : !idle && !message);
   }
 
   update();

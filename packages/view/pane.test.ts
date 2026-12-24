@@ -172,9 +172,15 @@ test("an output that ran shows the page's copy no more: an empty run, another ta
   expect(first()).toEqual({ copy: true, words: "" });
   show([], "running");
   show([]);
-  expect(first()).toEqual({ copy: false, words: "" });
+  // It says that nothing came, and still does while the next run goes on.
+  expect(first()).toEqual({ copy: false, words: "nothingToShow" });
+  show([], "running");
+  expect(first().words).toContain("nothingToShow");
+  show([image("a")]);
+  expect(first().words).toBe("");
+  show([]);
   const second = open();
-  expect(second()).toEqual({ copy: false, words: "" });
+  expect(second()).toEqual({ copy: false, words: "nothingToShow" });
   show([], "idle");
   expect(second()).toEqual({ copy: false, words: "pressRun" });
 });
