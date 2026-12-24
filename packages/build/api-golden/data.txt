@@ -317,9 +317,6 @@ name . Notation.setup	setup?: string;
 name . Notation.spans	spans: {}[];
 name . Notation.spans.from	from: number;
 name . Notation.spans.to	to: number;
-name . NotationError	class NotationError extends Error { }
-name . NotationError.line	readonly line: number;
-name . NotationError.new()	constructor(message: string, line: number);
 name . Note	interface Note { }
 name . Note.items	items?: string[] | undefined;
 name . Note.kind	kind: NoteKind;

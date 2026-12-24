@@ -330,6 +330,7 @@ cdn/mapped/wrap-HASH.js
 dist/build/annotate.js
 dist/build/assemble.js
 dist/build/blobs.js
+dist/build/built-files.js
 dist/build/cli-table.js
 dist/build/cli.js
 dist/build/copy-site.js

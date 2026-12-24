@@ -1840,7 +1840,7 @@
             },
             {
               "name": "--pg-checked",
-              "description": "The code before the step position, checked by a language that checks in steps (D95).",
+              "description": "The code before the step position, checked by a language that checks in steps.",
               "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 7%, transparent)"
             },
             {
@@ -2661,7 +2661,7 @@
             },
             {
               "name": "--pg-checked",
-              "description": "The code before the step position, checked by a language that checks in steps (D95).",
+              "description": "The code before the step position, checked by a language that checks in steps.",
               "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 7%, transparent)"
             },
             {
@@ -3708,7 +3708,7 @@
             },
             {
               "name": "--pg-checked",
-              "description": "The code before the step position, checked by a language that checks in steps (D95).",
+              "description": "The code before the step position, checked by a language that checks in steps.",
               "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 7%, transparent)"
             },
             {
@@ -4344,7 +4344,7 @@
             },
             {
               "name": "--pg-checked",
-              "description": "The code before the step position, checked by a language that checks in steps (D95).",
+              "description": "The code before the step position, checked by a language that checks in steps.",
               "default": "color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 7%, transparent)"
             },
             {

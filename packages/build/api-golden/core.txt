@@ -2191,7 +2191,7 @@ name ./build PagesStep	type PagesStep = "fences" | "notes" | "outputs" | "runs" 
 name ./build SandboxBuild	type SandboxBuild = SwitchOptions;
 name ./build SiteOptions	interface SiteOptions extends DirectoryOptions, SwitchOptions { }
 name ./build VerifyOptions	interface VerifyOptions extends Pick<RenderOptions, "frameAncestors" | "xFrameOptions" | "embedAncestors" | "threads"> { }
-name ./build VerifyOptions.base	base: string;
+name ./build VerifyOptions.base	base?: string;
 name ./build VerifyOptions.directory	directory?: string;
 name ./build VerifyOptions.host	host?: Host;
 name ./build VerifyOptions.online	online?: string;
@@ -2206,7 +2206,7 @@ name ./build importMap	function importMap(packageRoot: string, prefix: string): 
 name ./build inlineScriptHashes	function inlineScriptHashes(scripts: unknown, label?: string): string[];
 name ./build joinUrlPath	function joinBase(...parts: string[]): string;
 name ./build packageLanguage	function packageLanguage(from: string, out: string, options?: AssembleOptions & { source?: ManifestSource; }): Promise<Manifest>;
-name ./build verifySite	function verifySite(siteDir: string, options: VerifyOptions): Promise<Finding[]>;
+name ./build verifySite	function verifySite(siteDir: string, options?: VerifyOptions): Promise<Finding[]>;
 name ./conformance ContextProbe	type ContextProbe = Infer<typeof contextProbe>;
 name ./conformance ContextProbe.files	files: {}[];
 name ./conformance ContextProbe.files.name	name: string;
@@ -2712,9 +2712,6 @@ name ./data Notation.setup	setup?: string;
 name ./data Notation.spans	spans: {}[];
 name ./data Notation.spans.from	from: number;
 name ./data Notation.spans.to	to: number;
-name ./data NotationError	class NotationError extends Error { }
-name ./data NotationError.line	readonly line: number;
-name ./data NotationError.new()	constructor(message: string, line: number);
 name ./data Note	interface Note { }
 name ./data Note.items	items?: string[] | undefined;
 name ./data Note.kind	kind: NoteKind;

@@ -882,19 +882,19 @@
     "flags": "max-length:14"
   },
   "uses": {
-    "note": "Said before the links to the cells that this one builds on (D92), with its colon.",
+    "note": "Said before the links to the cells that this one builds on, with its colon.",
     "max": 14,
     "placeholders": [],
     "flags": "max-length:14"
   },
   "fixedBefore": {
-    "note": "Names the code that the page fixes before the reader's own (D197), which they cannot change (screen readers).",
+    "note": "Names the code that the page fixes before the reader's own, which they cannot change (screen readers).",
     "max": 40,
     "placeholders": [],
     "flags": "max-length:40"
   },
   "fixedAfter": {
-    "note": "Names the code that the page fixes after the reader's own (D197), which they cannot change (screen readers).",
+    "note": "Names the code that the page fixes after the reader's own, which they cannot change (screen readers).",
     "max": 40,
     "placeholders": [],
     "flags": "max-length:40"
@@ -936,7 +936,7 @@
     "flags": "max-length:55, placeholders:\"{mod}\""
   },
   "lineNote": {
-    "note": "Read with the code field: a note the page wrote on a line of the code (D96). {line} is the line's number, {text} the note, ending without a full stop.",
+    "note": "Read with the code field: a note the page wrote on a line of the code. {line} is the line's number, {text} the note, ending without a full stop.",
     "max": 40,
     "placeholders": ["line", "text"],
     "flags": "max-length:40, placeholders:\"{line}\":\"{text}\""

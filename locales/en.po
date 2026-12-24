@@ -740,17 +740,17 @@ msgstr "deleted"
 msgid "markMarked"
 msgstr "marked"
 
-#. Said before the links to the cells that this one builds on (D92), with its colon.
+#. Said before the links to the cells that this one builds on, with its colon.
 #, max-length:14
 msgid "uses"
 msgstr "Uses:"
 
-#. Names the code that the page fixes before the reader's own (D197), which they cannot change (screen readers).
+#. Names the code that the page fixes before the reader's own, which they cannot change (screen readers).
 #, max-length:40
 msgid "fixedBefore"
 msgstr "Fixed code before yours"
 
-#. Names the code that the page fixes after the reader's own (D197), which they cannot change (screen readers).
+#. Names the code that the page fixes after the reader's own, which they cannot change (screen readers).
 #, max-length:40
 msgid "fixedAfter"
 msgstr "Fixed code after yours"
@@ -785,7 +785,7 @@ msgstr "{mod}+F searches the code."
 msgid "keysRun"
 msgstr "{mod}+Enter runs the code."
 
-#. Read with the code field: a note the page wrote on a line of the code (D96). {line} is the line's number, {text} the note, ending without a full stop.
+#. Read with the code field: a note the page wrote on a line of the code. {line} is the line's number, {text} the note, ending without a full stop.
 #, max-length:40, placeholders:"{line}":"{text}", python-brace-format
 msgid "lineNote"
 msgstr "Line {line}: {text}."

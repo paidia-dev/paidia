@@ -30,6 +30,7 @@ parts-check.js
 parts.js
 public.js
 published.js
+queries.js
 readable.js
 remote.js
 renderers.js
@@ -53,3 +54,5 @@ source.js
 steps.js
 text.js
 unknown-keys.js
+uris.js
+world.js
