@@ -45,13 +45,7 @@ import {
   undo,
   undoDepth,
 } from "@codemirror/commands";
-import {
-  bracketMatching,
-  indentUnit,
-  StreamLanguage,
-  type StreamParser,
-  syntaxHighlighting,
-} from "@codemirror/language";
+import { StreamLanguage, type StreamParser, syntaxHighlighting } from "@codemirror/language";
 import {
   ChangeSet,
   Annotation,
@@ -106,6 +100,7 @@ import {
   serverProblems,
   TO_PROBLEM,
 } from "./editor/problems.ts";
+import { syntaxExtension } from "./editor/typing.ts";
 import type { Highlighter, Token } from "./highlight.ts";
 import { ROLES } from "./highlight.ts";
 import { isScrolling } from "./scrolls.ts";
@@ -841,17 +836,6 @@ function keptPlace(host: HTMLElement): Kept | undefined {
   return { scroller, line, at: line < 0 ? bottom : at };
 }
 
-/** The manifest's `editor` as CodeMirror takes it: the step of an indent, and the characters of a word. */
-export function syntaxExtension({
-  indentUnit: step,
-  wordChars,
-}: NonNullable<Manifest["editor"]> = {}): Extension {
-  return [
-    indentUnit.of(step ?? "  "),
-    wordChars ? EditorState.languageData.of(() => [{ wordChars }]) : [],
-  ];
-}
-
 /**
  * An edit that the page makes for the reader: no typing, which would open the completion, and a step of
  * its own to undo, not one with what was typed just before it (D171, D213).
@@ -954,7 +938,6 @@ export function createEditor(options: EditorOptions): Editor {
         highlightActiveLine(),
         drawSelection(),
         history(),
-        bracketMatching(),
         closeBrackets(),
         justTyped,
         syntaxExtension(options.syntax),

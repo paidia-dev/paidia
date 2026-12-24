@@ -337,6 +337,16 @@ test("editor=plain: the browser's own field, named, run by its key, Tab and Esca
     expect(await text(page)).toBe(`${BODY} typed\nmore  `);
   });
 
+  await test.step("Enter starts the next line where this one starts, and undo takes it back", async () => {
+    await field.click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type("\n  a\nb");
+    expect(await text(page)).toBe(`${BODY} typed\nmore  \n  a\n  b`);
+    for (let i = 0; i < 12 && (await text(page)) !== `${BODY} typed\nmore  `; i++)
+      await page.keyboard.press("ControlOrMeta+z");
+    expect(await text(page)).toBe(`${BODY} typed\nmore  `);
+  });
+
   await test.step("read-only refuses input, in place", async () => {
     await page.locator("#p").evaluate((el) => el.setAttribute("readonly", ""));
     await expect(field).toHaveJSProperty("readOnly", true);

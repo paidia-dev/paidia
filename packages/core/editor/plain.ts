@@ -7,8 +7,8 @@
  * - **The browser's own field**: touch, spelling (off), screen readers, input methods and the
  *   undo stack are the browser's. Nothing is coloured while typing.
  * - **Keys.** A control's key presses it, Run's Ctrl/⌘+Enter among them (`onKey`, D138; the
- *   key press is the reader's action, D115). Tab indents (a
- *   selection of lines indents each); Escape, then Tab, leaves the field, as CodeMirror's tab
+ *   key press is the reader's action, D115). Tab indents (a selection of lines indents each), and
+ *   Enter keeps the line's indent (D227); Escape, then Tab, leaves the field, as CodeMirror's tab
  *   focus mode does, and the field's description says so.
  * - **Read-only** is `readonly` on the field, changed in place (the selection stays).
  * - **Nothing shifts the code (D106)**: the field takes the static `<pre>`'s font, line height
@@ -374,14 +374,25 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
       leaving = true;
       return;
     }
+    const command = event.ctrlKey || event.altKey || event.metaKey;
     if (key !== "Tab") {
       if (key !== "Shift") leaving = false;
+      if (key === "Enter" && !command && !event.isComposing && !field.readOnly) newLine(event);
       return;
     }
-    if (leaving || field.readOnly || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (leaving || field.readOnly || command) return;
     event.preventDefault();
     indent(event.shiftKey);
   });
+
+  /** Enter: the new line starts where the one before it does (D227). Without an indent the key is the browser's. */
+  function newLine(event: KeyboardEvent): void {
+    const { selectionStart: from, selectionEnd: to, value } = field;
+    const blank = /^[ \t]*/.exec(value.slice(value.lastIndexOf("\n", from - 1) + 1, from))?.[0];
+    if (!blank) return;
+    event.preventDefault();
+    typeInto(field, from, to, `\n${blank}`);
+  }
 
   /** Tab: the indent unit at the caret, or in front of each selected line; Shift+Tab takes one away. */
   function indent(back: boolean): void {
