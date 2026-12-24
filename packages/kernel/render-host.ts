@@ -5,7 +5,8 @@
  * page only its height, an item's action, and the document ranges it links
  * to (D53); all are checked, and links are rate-limited. A frame loads one document: one that
  * loads a second is removed and `onRemoved` says so (D105); the renderer runs in a frame nested
- * in it, whose navigations the frame's policy refuses. The page tells it
+ * in it, whose navigations the frame's policy refuses. One whose document never speaks (a 404, a header that
+ * forbids framing it) is removed too, and the console says why (D226). The page tells it
  * what is linked and marked now. `drawInFrame` is what a page calls (D111): it finds the
  * frame's document itself and takes the built-in renderer by name. That one, of `text/html`, is told
  * its page again whenever something of it changes, and says what the page needs to know (D202). Like
@@ -23,6 +24,7 @@ import {
 } from "../frame/html-renderer.ts";
 import type { Links } from "../frame/render.ts";
 import { SETTLE } from "../frame/settle.ts";
+import { logOnce } from "../data/log-once.ts";
 import { oneLine } from "../data/one-line.ts";
 import { member } from "../protocol/freeze.ts";
 import { range, type Range } from "../protocol/outputs.ts";
@@ -38,7 +40,9 @@ import {
   union,
   unknown,
 } from "../protocol/schema.ts";
+import { diagnoseSandbox } from "./diagnosis.ts";
 import type { PackageIndex } from "./package-index.ts";
+import { type PolicyWatch, watchPolicy } from "./policy.ts";
 import { sink } from "./sink.ts";
 
 const height = object(
@@ -64,6 +68,10 @@ const pageFacts = object(
 );
 /** The reader pressed a link to a part of that page. */
 const pageJump = object({ at: number({ minimum: 0, maximum: HIGHEST }) }, { strict: true });
+
+/** How long the frame's document has to say that it listens: from the start, and once it has loaded, in ms. */
+const LISTENS_MS = 10_000;
+const LOADED_MS = 3_000;
 
 /** The most `link` messages a frame may send in a second; more are dropped. */
 const LINKS_PER_SECOND = 30;
@@ -203,7 +211,7 @@ interface Common {
   texts?: FrameTexts;
   /** The page's design tokens for the renderer, from the view that draws the item. */
   tokens?: Tokens;
-  /** The page removed the frame: it loaded a second document, or reported another policy. */
+  /** The page removed the frame: it loaded a second document, reported another policy, or never spoke. */
   onRemoved?: () => void;
 }
 
@@ -222,7 +230,7 @@ export function drawInFrame(
     const frame = await packages.rendererFrameSource();
     const fill = await documentOf(frame);
     if (closed) return;
-    drawn = renderInFrame({ ...rest, fill });
+    drawn = renderInFrame({ ...rest, ...fill });
     drawn.links(latest);
   };
   ready().catch((error: unknown) => {
@@ -264,28 +272,30 @@ function htmlRenderer(
   };
 }
 
+/** A renderer frame's document: how a frame gets it, and its address if it has one. */
+interface FrameDocument {
+  fill: (iframe: HTMLIFrameElement) => void;
+  url?: string;
+}
+
 /** Gives a renderer frame its document: served at a URL, or inline text (docs/plan.md D88). */
-async function documentOf(
-  frame: { url: string } | { srcdoc: string },
-): Promise<(iframe: HTMLIFrameElement) => void> {
+async function documentOf(frame: { url: string } | { srcdoc: string }): Promise<FrameDocument> {
   // The source's own key, never a `url` on `Object.prototype`.
   if (Object.hasOwn(frame, "url")) {
     const { url } = frame as { url: string };
-    return (iframe) => {
-      iframe.src = url;
+    return {
+      url,
+      fill: (iframe) => {
+        iframe.src = url;
+      },
     };
   }
   const { setFrameDocument } = await sink.load();
-  return (iframe) => setFrameDocument(iframe, (frame as { srcdoc: string }).srcdoc);
+  return { fill: (iframe) => setFrameDocument(iframe, (frame as { srcdoc: string }).srcdoc) };
 }
 
 /** Draws one item in a renderer frame appended to `container`, on the frame document given. */
-function renderInFrame(
-  options: Common & {
-    /** Gives the frame its document (`documentOf`). */
-    fill: (iframe: HTMLIFrameElement) => void;
-  },
-): Drawing {
+function renderInFrame(options: Common & FrameDocument): Drawing {
   const title = oneLine(options.title ?? "") || "Output";
   const renderer =
     options.renderer.module === "built-in"
@@ -298,16 +308,49 @@ function renderInFrame(
   // An empty frame is white, on a dark site too: ours is shown once it is drawn.
   if (renderer.module === "own") iframe.style.visibility = "hidden";
   options.fill(iframe);
+  let silent: ReturnType<typeof setTimeout> | undefined;
+  let policyWatch: PolicyWatch | undefined;
+  /** The frame spoke, or is gone: nobody waits for it any more. */
+  const settled = () => {
+    clearTimeout(silent);
+    policyWatch?.end();
+    window.removeEventListener("message", onWindow);
+  };
+  const remove = () => {
+    settled();
+    port?.close();
+    ownPort?.close();
+    iframe.remove();
+  };
+  /** The document never spoke. Whether it is there and may be framed, the page finds by asking for it. */
+  const mute = async () => {
+    // Taken out of the page, or never in it: a browser loads no document for it.
+    if (!iframe.isConnected) return;
+    remove();
+    options.onRemoved?.();
+    logOnce(
+      options.url === undefined
+        ? new Error(
+            "an output is not drawn: its inline frame said nothing, most likely since the page's Content-Security-Policy forbids it",
+          )
+        : await diagnoseSandbox(options.url),
+    );
+  };
+  const listenWithin = (ms: number) => {
+    clearTimeout(silent);
+    silent = setTimeout(() => void mute(), ms);
+  };
   // The frame's own document is its one load. The renderer runs one frame deeper and cannot
   // navigate this one, so another load is a navigation nothing of the framework makes: nothing
   // the page's policy lets through is trusted, so the frame goes (D105).
   let loads = 0;
   iframe.addEventListener("load", () => {
-    if (++loads < 2) return;
-    window.removeEventListener("message", onWindow);
-    port?.close();
-    ownPort?.close();
-    iframe.remove();
+    if (++loads < 2) {
+      // Chromium fires it after the frame's message, Firefox and WebKit before.
+      if (!port) listenWithin(LOADED_MS);
+      return;
+    }
+    remove();
     options.onRemoved?.();
   });
   let port: MessagePort | undefined;
@@ -356,11 +399,11 @@ function renderInFrame(
       console.error(
         `the renderer frame reports the policy "${event.data.policy.slice(0, 300)}", expected "${expectedPolicy("render")}" (its script hash apart): nothing is drawn in it`,
       );
-      window.removeEventListener("message", onWindow);
-      iframe.remove();
+      remove();
       options.onRemoved?.();
       return;
     }
+    settled();
     const channel = new MessageChannel();
     port = channel.port1;
     port.onmessage = (e: MessageEvent) => {
@@ -387,14 +430,16 @@ function renderInFrame(
     port.postMessage({ type: "links", ...latest });
   };
   window.addEventListener("message", onWindow);
+  if (options.url !== undefined)
+    policyWatch = watchPolicy("frame-src", new URL(options.url, location.href), (advice) => {
+      remove();
+      options.onRemoved?.();
+      logOnce(new Error(`the renderer frame ${options.url} did not open: ${advice}`));
+    });
+  listenWithin(LISTENS_MS);
   options.container.append(iframe);
   return {
-    close: () => {
-      window.removeEventListener("message", onWindow);
-      port?.close();
-      ownPort?.close();
-      iframe.remove();
-    },
+    close: remove,
     update: () => {
       const now = ownPort && state();
       if (!now) return;

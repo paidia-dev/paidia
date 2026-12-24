@@ -7,6 +7,7 @@
  * `Launcher` is what the engine needs of it, so that the engine can be
  * tested without a browser.
  */
+import { logOnce } from "../data/log-once.ts";
 import { fromFrame, listening, type RunBound } from "../frame/messages.ts";
 import { expectedPolicy, type FrameKind, policyMatches } from "../sandbox/frame/policy.ts";
 import type { GivenCanvas } from "../sandbox/switch.ts";
@@ -107,7 +108,7 @@ export async function openInlineFrame(
         "Either copy the frame files (`paidia frames <dir>`), serve them from the site, add `frame-src 'self'` to the page's policy and call configure({ frames: <their URL> }), " +
         "or relax script-src and default-src for the page. `paidia headers --cdn <url>` prints the policy lines for a page that loads the files from a CDN.",
     );
-    console.error(failure.message);
+    logOnce(failure);
     throw failure;
   }
 }
@@ -130,7 +131,7 @@ export async function openFrame(
   } catch (error) {
     if (!(error instanceof FrameError)) throw error;
     const failure = await diagnoseSandbox(url);
-    console.error(failure.message);
+    logOnce(failure);
     throw failure;
   }
 }
@@ -218,7 +219,7 @@ async function openFrameOnce(
           `the sandbox frame ${url} reports the policy "${event.data.policy.slice(0, 300)}", expected "${expectedPolicy(policy, extra)}" (its script hash apart): the wrong document is served, or it was changed`,
           served ? { url } : {},
         );
-        console.error(failure.message);
+        logOnce(failure);
         end(failure);
         return;
       }
@@ -240,7 +241,7 @@ async function openFrameOnce(
           `the sandbox frame ${url} did not open: ${advice}`,
           { url },
         );
-        console.error(failure.message);
+        logOnce(failure);
         end(failure);
       });
     parent.append(iframe);

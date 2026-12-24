@@ -32,6 +32,26 @@ const settled = (frame: Locator) =>
     return height;
   });
 
+test("a page whose frame's document is not there says so, and the console says what is wrong (D226)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const said: string[] = [];
+  page.on("console", (m) => said.push(m.text()));
+  const index = (await (await page.request.get(`${RENDERERS_FULL}/index.json`)).json()) as {
+    frames: { render: string };
+  };
+  const frame = `${RENDERERS_FULL}/${index.frames.render}`;
+  await page.route(frame, (route) => route.fulfill({ status: 404, body: "not here" }));
+  await openPage(page, `${RENDERERS_FULL}/page.html`);
+  await draw(page, "<p>never drawn</p>");
+  // It loaded and does not listen: given up before the 10 s of a frame that never loads.
+  await expect(page.locator("#p .pg-item-unknown")).toHaveCount(1, { timeout: 8_000 });
+  await expect(page.locator("#p iframe.pg-render-frame")).toHaveCount(0);
+  await expect
+    .poll(() => said.filter((text) => text.includes(`${frame} answered HTTP 404`)))
+    .toHaveLength(1);
+});
+
 test("the drawn document fills its frame, which is as high as it, and one as high as its frame does not grow", {
   tag: "@cross-browser",
 }, async ({ page }) => {
