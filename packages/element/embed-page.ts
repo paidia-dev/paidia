@@ -4,7 +4,8 @@
  * `embed-build.ts` builds it as `cdn/embed-page.js`, and `paidia site --embed-page` copies it
  * there. It makes one `<paidia-playground>` from its URL's
  * fragment (`#language=…&code=…&lang=…`, `readFragment`) and answers its parent's calls
- * (`embed-messages.ts`).
+ * (`embed-messages.ts`). A key of the fragment that it does not know is left out, with one console
+ * warning for all of them; a known one with a wrong value shows a sentence that names it.
  *
  * - The code is foreign: it came from the framing page. It runs on the reader's press of Run;
  *   the parent's `run()` is the site's call (`by: "site"`), which the kernel refuses with
@@ -28,6 +29,7 @@ import {
   type EmbedEventName,
   type EmbedMessage,
   type EmbedRunResult,
+  type FragmentReading,
   readFragment,
   readMessage,
 } from "./embed-messages.ts";
@@ -115,13 +117,35 @@ export function channel(
   };
 }
 
+/**
+ * What the frame shows in place of a playground it cannot make from its address. For whoever wrote
+ * the address, and in English, as the errors' messages are. It names the key, never the value: a
+ * stranger wrote that, and the reader would take it for this page's word.
+ */
+export function refusal({ key, problem }: Extract<FragmentReading, { ok: false }>): string {
+  const what = {
+    missing: `the address of this frame gives no “${key}”`,
+    twice: `the address of this frame gives “${key}” twice`,
+    value: `the address of this frame gives “${key}” a value it cannot have`,
+  }[problem];
+  return `No playground to show: ${what}.`;
+}
+
 /** The page's code, a playground and a channel to the parent. */
 function start(): void {
   const read = readFragment(location.hash);
   if (!read.ok) {
-    console.error(`embed page: the URL's fragment is refused (${read.reason}); nothing is shown`);
+    const text = document.createElement("p");
+    text.lang = "en";
+    text.textContent = refusal(read);
+    document.body.append(text);
+    console.error(`embed page: ${text.textContent}`);
     return;
   }
+  if (read.unknown.length > 0)
+    console.warn(
+      `embed page: left out what this release does not know in the address: ${read.unknown.join(", ").slice(0, 200)}`,
+    );
   const { language, code, lang } = read.value;
   if (lang !== undefined) document.documentElement.lang = lang;
   // The page is the playground: no margin around it. A constructed sheet, as the elements' own:

@@ -14,7 +14,8 @@
  * - The page tells `event`s (`EMBED_EVENTS`: `input`, `output`), each with an id of its own.
  *
  * The URL's fragment is the page's first word (`fragmentOf`, `readFragment`): the language, the
- * code and the reader's language. No message and no fragment names a remote, a base, a
+ * code and the reader's language. A message's shape is exact; a fragment may have keys this release
+ * does not know, which it leaves out. No message and no fragment names a remote, a base, a
  * sandbox setting or anything else the page would configure: the page runs at the default.
  */
 import { OUTPUT_STATUSES } from "../data/snapshot.ts";
@@ -219,36 +220,44 @@ export function isLang(value: string): boolean {
   return validate(lang, value).ok;
 }
 
-/** What the page reads from its URL's fragment. */
-const fragment = object({ language, code: optional(code), lang: optional(lang) }, strict);
+/** What the page reads from its URL's fragment, by key: a key more is a row more. */
+const FRAGMENT = { language, code: optional(code), lang: optional(lang) } as const;
+const fragment = object(FRAGMENT, strict);
 export type EmbedFragment = Infer<typeof fragment>;
+export type EmbedKey = keyof EmbedFragment;
 
 /** The fragment of the page's URL for `value`: `#language=…&code=…&lang=…`, URL-encoded. */
-export function fragmentOf(value: EmbedFragment): string {
+export function fragmentOf(value: { [K in EmbedKey]?: EmbedFragment[K] | undefined }): string {
   const params = new URLSearchParams();
-  for (const key of ["language", "code", "lang"] as const) {
+  for (const key of Object.keys(FRAGMENT) as EmbedKey[]) {
     const given = value[key];
     if (given !== undefined) params.set(key, given);
   }
   return `#${params}`;
 }
 
+/** A fragment read, with the keys left out of it; or the key that keeps it from being read, and why. */
+export type FragmentReading =
+  | { ok: true; value: EmbedFragment; unknown: string[] }
+  | { ok: false; key: EmbedKey; problem: "missing" | "twice" | "value" };
+
 /**
- * The page's fragment, read: each key once, none but `language`, `code` and `lang`, each of
- * its shape. Otherwise why not.
+ * The page's fragment, read: each key of `FRAGMENT` at most once and of its shape. A key it does
+ * not have is left out, however often it is there: an address stays for years in the pages that
+ * hold it, and one written for a newer release shows on an older one what that one knows.
  */
-export function readFragment(
-  hash: string,
-): { ok: true; value: EmbedFragment } | { ok: false; reason: string } {
+export function readFragment(hash: string): FragmentReading {
   const entries = [...new URLSearchParams(hash.replace(/^#/, ""))];
-  const value = Object.fromEntries(entries);
-  if (Object.keys(value).length !== entries.length)
-    return { ok: false, reason: "a key is given twice" };
-  const result = validate(fragment, value);
-  return result.ok
-    ? { ok: true, value: result.value }
-    : {
-        ok: false,
-        reason: "it holds a key other than language, code and lang, or one of the wrong shape",
-      };
+  const known = entries.filter(([key]) => Object.hasOwn(FRAGMENT, key));
+  const value = Object.fromEntries(known);
+  for (const key of Object.keys(FRAGMENT) as EmbedKey[]) {
+    const times = known.filter(([name]) => name === key).length;
+    if (times > 1) return { ok: false, key, problem: "twice" };
+    if (times === 0 && !("optional" in FRAGMENT[key]))
+      return { ok: false, key, problem: "missing" };
+    if (times === 1 && !validate<unknown>(FRAGMENT[key], value[key]).ok)
+      return { ok: false, key, problem: "value" };
+  }
+  const unknown = entries.map(([key]) => key).filter((key) => !Object.hasOwn(FRAGMENT, key));
+  return { ok: true, value: value as EmbedFragment, unknown: [...new Set(unknown)] };
 }

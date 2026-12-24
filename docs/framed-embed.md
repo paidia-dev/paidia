@@ -29,7 +29,17 @@ language from its URL's fragment, which no server sees:
 https://play.example.org/paidia/embed/#language=python&code=print(1)&lang=de
 ```
 
-A fragment with any other key, or a key twice, shows nothing. The page runs at the default
+| Key | Value |
+|---|---|
+| `language` | the language package: a name or an alias of the directory's index. The one key that must be there |
+| `code` | the program the playground starts with |
+| `lang` | the language of the texts the reader meets, as a language tag (`de`, `pt-BR`) |
+
+The page leaves out a key it does not know, with one warning on the console: an address written for
+a newer release still shows its playground on a host with an older one. When a known key has a
+value it cannot have, or is there twice, the frame shows a sentence that names the key.
+
+The page runs at the default
 sandbox, whatever the fragment or a message says: no remote (`remote="off"`), no base, no
 setting. So `--embed-page` refuses a directory built with a sandbox setting (its index records the
 setting, and the page would not load it).
@@ -120,7 +130,8 @@ origin, which the framing page could run in a sandbox of its own anyway.
 It cannot:
 
 - run code the reader has not run, or start a run without the reader's press on that text;
-- name a remote, a base, a sandbox setting or a package the directory does not hold;
+- name a remote, a base, a sandbox setting or a package the directory does not hold (the page's
+  address has no key for them, and a key it does not know has no effect);
 - reach the playgrounds' origin: the frame has no `sandbox` attribute, but it is a document of
   another origin, and the code runs in the sandboxed frames inside it (`sandbox="allow-scripts"`,
   no network, [sandbox.md](sandbox.md));

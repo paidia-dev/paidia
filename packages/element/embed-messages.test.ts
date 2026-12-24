@@ -158,23 +158,28 @@ describe("the framed embed's messages (D101)", () => {
     expect(isAnswer("run", { outputs: {}, items: [] })).toBe(false);
   });
 
-  it("writes the fragment and reads it back; refuses a fragment with any other key, twice a key or a wrong shape", () => {
+  it("writes the fragment and reads it back; leaves out a key it does not know, and names a known one that is wrong", () => {
     const value = { language: "c++", code: "a & b = c#\n", lang: "de-CH" };
-    expect(readFragment(fragmentOf(value))).toEqual({ ok: true, value });
+    expect(readFragment(fragmentOf(value))).toEqual({ ok: true, value, unknown: [] });
     expect(fragmentOf({ language: "echo" })).toBe("#language=echo");
-    expect(readFragment("#language=echo")).toEqual({ ok: true, value: { language: "echo" } });
-    for (const hash of [
-      "#language=echo&remote=wss://evil.example/",
-      "#language=echo&base=https://evil.example/",
-      "#language=echo&sandbox=%7B%7D",
-      "#language=echo&language=other",
-      "#code=x",
-      "#language=",
-      "#language=a%20b",
-      "#language=echo&lang=x",
-      "",
+    // None configures the page, and none keeps the address from being read.
+    const others = "remote=wss://evil.example/&base=x&sandbox=%7B%7D&zzz=1&zzz=2&__proto__=x";
+    const read = readFragment(`#language=echo&${others}`);
+    expect(read).toEqual({
+      ok: true,
+      value: { language: "echo" },
+      unknown: ["remote", "base", "sandbox", "zzz", "__proto__"],
+    });
+    expect(read.ok && Object.keys(read.value)).toEqual(["language"]);
+    for (const [hash, key, problem] of [
+      ["", "language", "missing"],
+      ["#code=x", "language", "missing"],
+      ["#language=echo&language=other", "language", "twice"],
+      ["#language=", "language", "value"],
+      ["#language=a%20b", "language", "value"],
+      ["#language=echo&lang=x", "lang", "value"],
     ])
-      expect(readFragment(hash).ok, hash).toBe(false);
+      expect(readFragment(hash as string), hash).toEqual({ ok: false, key, problem });
   });
 });
 

@@ -10,7 +10,8 @@
  * - the parent's `run()` on foreign code is refused until the reader pressed Run in the frame;
  * - a message from another window, one from the parent's window with another origin after the
  *   first, and each wrong shape: nothing happens, on either side;
- * - the page takes no remote, base or other key from its fragment;
+ * - the page takes no remote, base or other key it does not know from its fragment, and says in the
+ *   frame which known one is wrong;
  * - its header names A in `frame-ancestors`: C cannot frame it;
  * - a framing page with an opaque origin (a `data:` frame) gets one warning, and no error;
  * - the escape package's attempts, from a frame of the embed page, come to the default's table.
@@ -449,21 +450,29 @@ test("a framing page with an opaque origin gets one warning and no error; the pa
   ]);
 });
 
-test("the page configures nothing from its fragment @cross-browser", async ({ page }) => {
+test("the page leaves out a key it does not know, and says which known one is wrong @cross-browser", async ({
+  page,
+}) => {
   const messages = logged(page);
   const hits = await attacker(page);
-  for (const fragment of [
-    "language=echo&code=x&remote=https://evil.example/",
-    "language=echo&code=x&base=https://evil.example/",
-    "language=echo&language=escape",
-  ]) {
-    // A new document each: a change of the fragment alone loads none.
-    await page.goto("about:blank");
-    await openPage(page, `${PAGE}#${fragment}`);
-    await expect(page.locator("paidia-playground")).toHaveCount(0);
-  }
-  expect(messages.filter((m) => /fragment is refused/.test(m))).toHaveLength(3);
+  const others = "remote=https://evil.example/&base=https://evil.example/&zzz=1";
+  await openPage(page, `${PAGE}#language=echo&code=x&${others}`);
+  const element = page.locator("paidia-playground");
+  await element.locator(".pg-run").click();
+  await expect(element.locator(".pg-output")).toContainText("hello, x");
+  await expect(element).toHaveAttribute("remote", "off");
+  expect(await element.getAttribute("base")).toBeNull();
+  expect(messages.filter((m) => /left out/.test(m))).toEqual([
+    "embed page: left out what this release does not know in the address: remote, base, zzz",
+  ]);
   expect(hits).toEqual([]);
+  // A new document: a change of the fragment alone loads none.
+  await page.goto("about:blank");
+  await openPage(page, `${PAGE}#language=echo&language=escape`);
+  await expect(page.locator("body")).toHaveText(
+    "No playground to show: the address of this frame gives “language” twice.",
+  );
+  await expect(element).toHaveCount(0);
 });
 
 test("a page that redirects to another origin fails ready and every call, with origin @cross-browser", async ({

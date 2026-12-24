@@ -364,18 +364,12 @@ export function embedFrame(target: Element | string, options: EmbedFrameOptions)
   if (options.code !== undefined) checkCode(options.code, "embedFrame: options.code");
   const own = document.documentElement.lang;
   const lang = options.lang ?? (own && isLang(own) ? own : undefined);
-  page.hash = fragmentOf({
-    language: options.language,
-    ...(options.code === undefined ? {} : { code: options.code }),
-    ...(lang === undefined ? {} : { lang }),
-  });
-  if (options.lang !== undefined && !isLang(options.lang))
+  const given = { language: options.language, code: options.code, lang };
+  page.hash = fragmentOf(given);
+  const read = readFragment(page.hash);
+  if (!read.ok)
     throw new TypeError(
-      `embedFrame: options.lang is ${JSON.stringify(options.lang)}, not a language tag`,
-    );
-  if (!readFragment(page.hash).ok)
-    throw new TypeError(
-      `embedFrame: options.language is ${JSON.stringify(options.language)}, no language name the page takes`,
+      `embedFrame: options.${read.key} is ${JSON.stringify(given[read.key])}, which the page does not take`,
     );
   const frame = document.createElement("iframe");
   frame.title = options.title ?? options.language;
