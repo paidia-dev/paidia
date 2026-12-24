@@ -20,8 +20,10 @@ import { type Catalogue, checkCatalogue } from "../data/messages.ts";
 import type { Notice } from "../element/notices.ts";
 import { minifyCss } from "../element/sheets.ts";
 import { SIDE_EFFECTS } from "../element/side-effects.ts";
+import { COMMANDS } from "./cli.ts";
 import {
   bundledLicences,
+  document,
   licenses,
   names,
   exactRange,
@@ -195,13 +197,17 @@ them), \`cdn/mapped/\` (the same files for the loader, which a page on another o
 through its import map), each with \`chunks.json\`, the hash of each file, \`cdn/embed.js\`,
 \`cdn/frames/\` (the frame documents), and the framed embed's client and page script,
 \`cdn/embed-frame.js\` and \`cdn/embed-page.js\`.
-A page uses one of the two. The \`paidia\` command (\`check\`, \`exercises\`, \`pages\`,
-\`compose\`, \`headers\`, \`frames\`, \`verify\`, \`serve\`, \`theme\`) is its bin, and
-\`paidia test-server\` serves a built directory to a browser test.
+A page uses one of the two.
 
 The protocol layer and the worker library are \`${names.protocol}\` and \`${names.worker}\`. How to
-use the package is in the repository's docs/sites.md, its exports and install in
-docs/frameworks.md.
+use the package is in [sites.md](${document("sites.md")}), its exports and install in
+[frameworks.md](${document("frameworks.md")}).
+
+## The command
+
+\`paidia\` is its bin; \`paidia <command> --help\` describes one, as does [cli.md](${document("cli.md")}).
+
+${COMMANDS.map((c) => `- \`paidia ${c.name}\`: ${c.summary}`).join("\n")}
 
 ## Licence
 

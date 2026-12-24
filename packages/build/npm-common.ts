@@ -340,17 +340,24 @@ export function versionOf(repo: Repo, id: PackageId): string {
   return row(id).train === "framework" ? repo.paidia.version : repo.paidia.protocolVersion;
 }
 
+const PROJECT = "https://github.com/paidia-dev/paidia";
+
 /** The repository, in the form npm's provenance check reads. */
-export const REPOSITORY = "git+https://github.com/paidia-dev/paidia.git";
+export const REPOSITORY = `git+${PROJECT}.git`;
+
+/** The address of a document, for a README: npm's site shows it apart from the repository. */
+export const document = (file: string) => `${PROJECT}/blob/main/docs/${file}`;
 
 /**
  * The fields npm reads to publish a package: public access (npm makes a scoped package restricted
- * unless told), and the repository with the package's directory, against which npm checks its
- * provenance. The core's directory is that of its model.
+ * unless told), the repository with the package's directory, against which npm checks its
+ * provenance, and the two links its site shows. The core's directory is that of its model.
  */
 export function publishing(id: PackageId) {
   const p = row(id);
   return {
+    homepage: `${PROJECT}#readme`,
+    bugs: `${PROJECT}/issues`,
     repository: {
       type: "git",
       url: REPOSITORY,

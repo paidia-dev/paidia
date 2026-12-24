@@ -8,7 +8,8 @@
  *   change someone made on purpose,
  * - its `package.json` (name, version (its train's), `license`, `engines`, the dependencies it may
  *   have, every export's files present, none of them the kernel's (D111), no export a pattern
- *   (D148), and `publishConfig` and `repository` as `publishing()` gives them),
+ *   (D148), and `publishConfig`, `repository`, `homepage` and `bugs` as `publishing()` gives them),
+ * - its README names each document by an address (`barePaths`),
  * - its boundaries: no relative import of a `.js`, `.d.ts`, `.svelte` or `.astro` file leaves the
  *   tarball, and every bare import names the package itself, a dependency or peer it declares, or
  *   a module of Node's (`boundaryProblems`), so the core imports no framework and a framework
@@ -113,6 +114,11 @@ export function goldenList(files: string[]): string[] {
     .filter((f) => !f.endsWith(".d.ts"))
     .map(normalize)
     .sort();
+}
+
+/** The documents of the repository that a README names by a path, where only an address opens. */
+export function barePaths(readme: string): string[] {
+  return [...readme.matchAll(/(?<![\w/.-])docs\/[\w./-]*\w/g)].map((m) => m[0]);
 }
 
 /** The licence identifiers a text declares: the value of each SPDX tag line. */
@@ -413,6 +419,8 @@ interface Manifest {
   version?: string;
   license: string;
   engines?: { node?: string };
+  homepage?: unknown;
+  bugs?: unknown;
   repository?: unknown;
   publishConfig?: unknown;
   sideEffects?: unknown;
@@ -629,10 +637,11 @@ if (import.meta.main) {
     if (manifest.license !== licenses[id].expression) fail(id, `license ${manifest.license}`);
     if (!manifest.engines?.node) fail(id, "no engines.node");
     const publish = publishing(id);
-    if (JSON.stringify(manifest.repository) !== JSON.stringify(publish.repository))
-      fail(id, `repository ${JSON.stringify(manifest.repository)}`);
-    if (JSON.stringify(manifest.publishConfig) !== JSON.stringify(publish.publishConfig))
-      fail(id, `publishConfig ${JSON.stringify(manifest.publishConfig)}`);
+    for (const field of ["homepage", "bugs", "repository", "publishConfig"] as const)
+      if (JSON.stringify(manifest[field]) !== JSON.stringify(publish[field]))
+        fail(id, `${field} ${JSON.stringify(manifest[field])}`);
+    for (const path of barePaths(readFileSync(join(dir, "README.md"), "utf8")))
+      fail(id, `README.md names ${path}, which npm's site does not have: give its full address`);
     for (const dep of Object.keys(manifest.dependencies ?? {}))
       if (!allowedDependency(id, dep)) fail(id, `dependency ${dep}`);
     if (row(id).builder === "framework" && manifest.peerDependencies?.[names.core] === undefined)

@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import {
+  barePaths,
   boundaryProblems,
   declaredVersions,
   ESCAPES,
@@ -230,7 +231,11 @@ describe("the table of packages (D148)", () => {
 
   it("publishes each package in public, from its directory of the repository", () => {
     for (const p of PACKAGES) {
-      const { repository, publishConfig } = publishing(p.id);
+      const { homepage, bugs, repository, publishConfig } = publishing(p.id);
+      expect([homepage, bugs]).toEqual([
+        "https://github.com/paidia-dev/paidia#readme",
+        "https://github.com/paidia-dev/paidia/issues",
+      ]);
       expect(publishConfig).toEqual({ access: "public" });
       expect(repository).toEqual({
         type: "git",
@@ -239,6 +244,14 @@ describe("the table of packages (D148)", () => {
       });
       expect(existsSync(join(root, repository.directory))).toBe(true);
     }
+  });
+
+  it("finds a document that a README names by a path alone", () => {
+    const address = "[a.md](https://github.com/paidia-dev/paidia/blob/main/docs/a.md)";
+    expect(barePaths(`See ${address}, the repository's docs/b.md and [c](docs/c.md#d).`)).toEqual([
+      "docs/b.md",
+      "docs/c.md",
+    ]);
   });
 
   it("builds each package as the flake output npm-<id>, which modules/npm.nix reads", () => {

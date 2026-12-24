@@ -17,6 +17,7 @@ import { copyFile, cp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
   coreRange,
+  document,
   exactRange,
   licenses,
   names,
@@ -95,7 +96,7 @@ ${p.description}, for [Paidia](https://github.com/paidia-dev/paidia).
 \`${names.core}\` (${coreOf(repo, id)}) is a peer: the site installs it once, so a page holds one copy of
 the elements and of their settings. So is the framework: ${peers}.
 
-Exports: ${subpaths}. How to use it is in the repository's docs/frameworks.md.
+Exports: ${subpaths}. How to use it: [frameworks.md](${document("frameworks.md")}).
 
 ## Licence
 

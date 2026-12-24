@@ -19,6 +19,7 @@
 import { copyFile, cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
+  document,
   licenses,
   names,
   exactRange,
@@ -171,7 +172,7 @@ engines on a server: a WebSocket endpoint, admission, limits, and a jail for eac
 (bubblewrap, a seccomp filter, cgroups and Landlock; \`jail/seccomp-gen.c\` is the filter's
 source, \`jail/landlock-exec.c\` the Landlock launcher's).
 \`paidia-remote --config <file>\` runs it, and \`paidia-remote --help\` lists the rest;
-\`docs/remote.md\` in the repository says how to run it, and its NixOS module is the supported
+[remote.md](${document("remote.md")}) says how to run it, and its NixOS module is the supported
 way. Its jails need Linux with a cgroup of its own (systemd delegates one), and Nix, whose store paths they hold. For operators only: no package a site installs depends on it.
 
 To try engines beside a built site, on your own machine:
