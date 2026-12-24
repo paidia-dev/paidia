@@ -2193,6 +2193,60 @@ describe("the model: a Run", () => {
     expect(pg.output("run")).toMatchObject({ status: "failed", items: [...items(1), ...items(2)] });
   });
 
+  it("gives each iteration its own batches, and a late one the newest of each output (D229)", async () => {
+    const { pg, engine } = rig();
+    engine.handler = async (p, emit) => {
+      emit(items(1));
+      await settle();
+      return { status: "ok", items: items(p.output === "run" ? 2 : 3) };
+    };
+    const run = pg.run(["run", "tree"]);
+    const finals = async (): Promise<string[]> => {
+      const seen: string[] = [];
+      for await (const { output, final } of run) if (final) seen.push(output);
+      return seen;
+    };
+    const both = [finals(), finals()];
+    // One that leaves takes nothing from the others.
+    for await (const _ of run) break;
+    expect(await Promise.all(both)).toEqual([
+      ["run", "tree"],
+      ["run", "tree"],
+    ]);
+    expect(await finals()).toEqual(["run", "tree"]);
+  });
+
+  it("rejects unhandled where nobody took the run, as a promise does, and only there (D229)", async () => {
+    const { pg } = rig();
+    await pg.ready;
+    const unhandled: unknown[] = [];
+    const heard = (error: unknown) => void unhandled.push(error);
+    // The test runner's own listeners would end the test.
+    const others = process.listeners("unhandledRejection");
+    process.removeAllListeners("unhandledRejection");
+    process.on("unhandledRejection", heard);
+    try {
+      const said: string[] = [];
+      const say = (error: Error) => void said.push(error.message);
+      await pg.run("nope").catch(say);
+      pg.run("nope").then(undefined, say);
+      const iterate = async () => {
+        for await (const _ of pg.run("nope"));
+      };
+      await iterate().catch(say);
+      await control(pg, "run", () => ({ output: "nope" })).press();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(unhandled).toEqual([]);
+      void pg.run("nope");
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(unhandled).toEqual([new RangeError('the package has no output "nope"')]);
+      expect(said).toHaveLength(3);
+    } finally {
+      process.off("unhandledRejection", heard);
+      for (const other of others) process.on("unhandledRejection", other);
+    }
+  });
+
   it("does not mix in another run's batches", async () => {
     const { pg } = rig();
     const one = pg.run("run");

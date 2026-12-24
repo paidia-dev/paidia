@@ -188,11 +188,20 @@ function inputsOf(
   };
 }
 
+/** One iteration of a run: the newest batch of each output it has not given yet, and who waits for one. */
+interface Iteration {
+  readonly batches: Map<string, ItemsDetail>;
+  readonly waiting: Set<() => void>;
+}
+
 /**
- * Gives a run's promise its handle: `id`, `cancel()`, and an async iterator over the
- * `playground-items` batches of that run. Only each output's newest batch waits for the iteration:
- * it holds all the output's items so far, so an iteration that lags or begins late skips to it and
- * misses no item. More would be a copy of the whole text for each message a program prints (D177).
+ * Gives a run's promise its handle: `id`, `cancel()`, and async iterators over the `playground-items`
+ * batches of that run, each on its own. Only each output's newest batch waits for an iteration: it holds
+ * all the output's items so far, so an iteration that lags or begins late skips to it and misses no item.
+ * More would be a copy of the whole text for each message a program prints (D177).
+ *
+ * The handle is what rejects, and nothing here takes that (D229): an iteration does, as it throws the error,
+ * and a run that nobody awaits or iterates is an unhandled rejection, as any promise is.
  */
 function runHandle(
   pg: EventTarget,
@@ -200,62 +209,77 @@ function runHandle(
   result: Promise<RunResult>,
   cancel: () => void,
 ): Run {
-  /** The newest batch of each output not yet given; the outputs run one after another. */
-  const batches = new Map<string, ItemsDetail>();
-  let settled = false;
-  let failure: { error: unknown } | undefined;
-  let wake: (() => void) | undefined;
+  /** Each output's newest batch, for an iteration that begins later. */
+  const newest = new Map<string, ItemsDetail>();
+  const iterations = new Set<Iteration>();
+  let settled: { failure?: { error: unknown } } | undefined;
+  const wake = ({ waiting }: Iteration) => {
+    for (const resolve of waiting) resolve();
+    waiting.clear();
+  };
   const heard = (event: Event) => {
     const detail = (event as CustomEvent<ItemsDetail>).detail;
     if (detail.run?.id !== id) return;
-    batches.set(detail.output, detail);
-    wake?.();
+    newest.set(detail.output, detail);
+    for (const iteration of iterations) {
+      iteration.batches.set(detail.output, detail);
+      wake(iteration);
+    }
   };
   pg.addEventListener("playground-items", heard);
-  const done = (error?: { error: unknown }) => {
-    settled = true;
-    failure = error;
+  const done = (how: typeof settled) => {
+    settled = how;
     pg.removeEventListener("playground-items", heard);
-    wake?.();
+    iterations.forEach(wake);
   };
-  result.then(
-    () => done(),
-    (error: unknown) => done({ error }),
+  const handle = result.then(
+    (value) => {
+      done({});
+      return value;
+    },
+    (error: unknown) => {
+      done({ failure: { error } });
+      throw error;
+    },
   );
-  const handle = Object.assign(result, {
+  const over = { value: undefined, done: true } as const;
+  return Object.assign(handle, {
     id,
     cancel,
     [Symbol.asyncIterator](): AsyncIterator<ItemsDetail> {
+      handle.catch(() => {});
+      const mine: Iteration = { batches: new Map(newest), waiting: new Set() };
+      iterations.add(mine);
+      let ended = false;
+      const end = () => {
+        ended = true;
+        iterations.delete(mine);
+        wake(mine);
+      };
       return {
         async next(): Promise<IteratorResult<ItemsDetail>> {
           for (;;) {
-            const [batch] = batches.values();
+            if (ended) return over;
+            const [batch] = mine.batches.values();
             if (batch) {
-              batches.delete(batch.output);
+              mine.batches.delete(batch.output);
               return { value: batch, done: false };
             }
             if (settled) {
-              if (failure) {
-                const { error } = failure;
-                failure = undefined;
-                throw error;
-              }
-              return { value: undefined, done: true };
+              end();
+              if (settled.failure) throw settled.failure.error;
+              return over;
             }
-            await new Promise<void>((resolve) => {
-              wake = resolve;
-            });
-            wake = undefined;
+            await new Promise<void>((resolve) => mine.waiting.add(resolve));
           }
         },
         async return(): Promise<IteratorResult<ItemsDetail>> {
-          batches.clear();
-          return { value: undefined, done: true };
+          end();
+          return over;
         },
       };
     },
-  });
-  return handle as Run;
+  }) as Run;
 }
 
 export function scheduleLive(me: Parts): void {

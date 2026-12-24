@@ -36,7 +36,10 @@ memory, once every playground that shares it has given it up.
 goes on without it, and checks it again once the text changes, or with a run that is not an output's own.
 
 A batch holds all the items of its output so far. An iteration that lags or begins late gets only
-the newest of each output, and always its final one, so it misses no item.
+the newest of each output, and always its final one, so it misses no item. Several iterations of one run are
+independent. `run()` rejects where no run began (an output the package lacks, a stranger's code that the reader has not run); a call
+that neither awaits nor iterates it leaves an unhandled rejection, as with any promise. A program that fails is no
+rejection: its snapshot says so (`status`).
 
 `pg.snapshot` (also `pg.getSnapshot()`) is immutable and the same object until something changes
 (`Object.is`; parts that did not change keep their identity). `pg.subscribe(listener)` and
