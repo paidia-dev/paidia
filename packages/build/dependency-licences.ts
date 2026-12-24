@@ -17,8 +17,9 @@
  *
  * What a tarball's code imports is declared: every bare specifier of each of its `.js` and `.mjs`
  * files (`dist/`, `cdn/`, and the scoped packages' modules) names a Node built-in, the package
- * itself, or one of its dependencies or peers. A development dependency that the code imports, or that a chunk bundles from a lazy
- * import, fails.
+ * itself, or one of its dependencies or peers: a development dependency that the code imports fails.
+ * What a script holds of other packages, a development dependency among them (parse5, D176), is in the
+ * package's notices (`BUNDLING`), and each licence there is held to the same list.
  *
  * Not counted: optional peers (`markdown-it` and `vite` of the core, `@preact/signals-core` and
  * `@angular/forms`) and a framework package's framework (React, Preact, Vue, Svelte, Solid,
@@ -30,12 +31,12 @@
  * It prints nothing when every licence passes.
  */
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseAst } from "vite";
-import { names, PACKAGES } from "./npm-common.ts";
+import { BUNDLING, names, noticesFile, PACKAGES } from "./npm-common.ts";
 
 /** What ships: the permissive licences of rule 7. */
 export const SHIPPED: ReadonlySet<string> = new Set([
@@ -275,6 +276,17 @@ export function undeclaredImports(
   );
 }
 
+/** The bundled packages whose licence is not of the list. */
+export const bundledProblems = (
+  { name }: Manifest,
+  notices: readonly { name: string; version: string; identifier: string }[],
+): string[] =>
+  notices
+    .filter(({ identifier }) => !passes(identifier, name === names.remote ? REMOTE : SHIPPED))
+    .map(
+      (held) => `${name}: ${held.name}@${held.version}, which it holds: licence ${held.identifier}`,
+    );
+
 if (import.meta.main) {
   const [tarballs, lockFile] = process.argv.slice(2);
   if (!tarballs || !lockFile) {
@@ -297,6 +309,9 @@ if (import.meta.main) {
         .filter((path) => /\.m?js$/.test(path))
         .map((path) => ({ path, code: readFileSync(join(dir, path), "utf8") }));
       problems.push(...undeclaredImports(manifest, modules));
+      for (const file of BUNDLING.map((folder) => noticesFile(dir, folder, "json")))
+        if (existsSync(file))
+          problems.push(...bundledProblems(manifest, JSON.parse(readFileSync(file, "utf8"))));
       return manifest;
     });
   if (published.length === 0) {

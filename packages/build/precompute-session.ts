@@ -49,7 +49,7 @@ export interface SessionCell {
    * any other playground as `Precomputer.run` takes it.
    */
   uses: readonly (number | Used)[];
-  /** Why it cannot run (it cannot be read, what it builds on cannot be ordered): it fails when its turn comes. */
+  /** Why it cannot run (it names no language, what it builds on cannot be ordered): it fails when its turn comes. */
   failure?: string;
   /** What it runs for; undefined: for the cells after it. */
   want: Want | undefined;

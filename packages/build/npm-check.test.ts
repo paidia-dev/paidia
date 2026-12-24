@@ -457,12 +457,14 @@ describe("the notices of bundled code (D150)", () => {
   it("holds each package to its text, its section and its files, and the imports to the list", () => {
     const dir = fixture("notices", { "cdn/element/a.js": "export {};" });
     const markdown = "## crelt 1.0.7 (MIT)\n";
-    expect(noticeProblems(dir, [notice], markdown, ["crelt"])).toEqual([]);
-    expect(noticeProblems(dir, [notice], markdown, ["crelt", "marked"])).toEqual([
+    expect(noticeProblems(dir, "cdn", [notice], markdown, ["crelt"])).toEqual([]);
+    expect(noticeProblems(dir, "cdn", [notice], markdown, ["crelt", "marked"])).toEqual([
       "cdn/licenses.json lacks marked, which the scripts import",
     ]);
     expect(
-      noticeProblems(dir, [{ ...notice, text: " ", files: ["chunks/gone.js"] }], "", ["crelt"]),
+      noticeProblems(dir, "cdn", [{ ...notice, text: " ", files: ["chunks/gone.js"] }], "", [
+        "crelt",
+      ]),
     ).toEqual([
       "cdn/licenses.json: crelt has no licence text",
       "cdn/licenses.md has no section for crelt 1.0.7",
@@ -472,14 +474,13 @@ describe("the notices of bundled code (D150)", () => {
 
   it("annotates each script with its own licence and the bundled ones", () => {
     expect(
-      bundledLicences([
+      bundledLicences("cdn", [
         { identifier: "MIT", files: ["chunks/a.js", "element/b.js"] },
         { identifier: "MIT", files: ["element/b.js"] },
       ]),
     ).toEqual([
       { path: ["cdn/chunks/a.js", "cdn/element/b.js"], license: "(MIT OR Apache-2.0) AND MIT" },
     ]);
-    expect(() => bundledLicences([{ identifier: "ISC", files: ["a.js"] }])).toThrow(/ISC/);
   });
 });
 

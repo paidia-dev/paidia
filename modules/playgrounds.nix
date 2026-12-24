@@ -155,12 +155,22 @@ let
         ''
     );
 
-  checkPlaygrounds =
-    pkgs: directory:
-    pkgs.runCommand "check-playgrounds" { nativeBuildInputs = [ (nodejsOf pkgs).nodejs ]; } ''
-      node ${tools}/packages/build/cli.ts verify ${directory}
-      touch $out
-    '';
+  # `paidia verify` with these arguments, as a check.
+  verify =
+    pkgs: name: args:
+    withSystem pkgs.stdenv.hostPlatform.system (
+      { config, ... }:
+      pkgs.runCommand name { nativeBuildInputs = [ (nodejsOf pkgs).nodejs ]; } ''
+        # The parser of pages is an npm package, which ES modules find beside them.
+        cp -r ${tools} kit
+        chmod -R u+w kit
+        ln -s ${config.packages.node-modules}/node_modules kit/node_modules
+        node kit/packages/build/cli.ts verify ${args}
+        touch $out
+      ''
+    );
+
+  checkPlaygrounds = pkgs: directory: verify pkgs "check-playgrounds" "${directory}";
 
   # The site, as its host serves it.
   checkSite =
@@ -186,10 +196,7 @@ let
           ;
       };
     in
-    pkgs.runCommand "check-site" { nativeBuildInputs = [ (nodejsOf pkgs).nodejs ]; } ''
-      node ${tools}/packages/build/cli.ts verify ${site} --settings ${settings}
-      touch $out
-    '';
+    verify pkgs "check-site" "${site} --settings ${settings}";
 
   self = inputs.self;
 

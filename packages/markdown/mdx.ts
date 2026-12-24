@@ -9,7 +9,7 @@
  * - A text is an expression, `{"…"}`: MDX takes the spaces at the ends of a text's lines away.
  * - A class is `className`, as MDX itself writes it for React's JSX and Astro's.
  */
-import { type ElementNode, isElement, parse } from "../build/html.ts";
+import { type ElementNode, isElement, parsePiece } from "../build/html.ts";
 
 /** An expression of the tree: its source, and the same parsed (ESTree), which unified's MDX reads. */
 interface Expression {
@@ -76,7 +76,7 @@ const nodeOf = (node: ElementNode["children"][number]): MdxNode => {
 
 /** The HTML of a fence as MDX nodes: none for a fence that leaves nothing on the page. */
 export const mdxNodes = (html: string): MdxNode[] =>
-  parse(html)
+  parsePiece(html)
     .children.filter((node) => isElement(node) || node.text.trim() !== "")
     .map(nodeOf);
 

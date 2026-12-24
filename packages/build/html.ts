@@ -1,12 +1,22 @@
 /**
- * The parser of what the build reads of a page (`page.ts`), and of the HTML it writes itself
- * (`packages/markdown/mdx.ts`).
+ * The one reader of a page's HTML, for all that the build reads in it and judges of it (docs/plan.md
+ * D176, D214): parse5, which builds the tree a browser with scripts on builds, here as a small tree
+ * that says where in the HTML each element stands. Who changes a page cuts and inserts at those places,
+ * so the rest of it stays as it was written.
  *
- * It is a small one: tags, attributes with or without quotes, comments, elements that hold only
- * text. It repairs nothing, so an end tag HTML lets a page leave out (`</p>`, `</li>`) ends its
- * element only where the parent ends. It knows the character references by number, the five of XML
- * and `&nbsp;`.
+ * No other file imports parse5, and none reads a tag by an expression of its own to learn what a
+ * browser would make of it. The npm package holds parse5 inside its build (`npm-dist.ts`): a site
+ * installs no parser.
+ *
+ * A page of more elements than `MAX_ELEMENTS` is not read (`Unreadable`): up to there, reading takes
+ * time and memory that grow with the page's length, whatever is in it (D68).
  */
+import {
+  type DefaultTreeAdapterTypes,
+  defaultTreeAdapter,
+  parse as parseDocument,
+  parseFragment,
+} from "parse5";
 
 /** A place in the HTML. */
 export interface Span {
@@ -14,17 +24,23 @@ export interface Span {
   to: number;
 }
 
-/** Text with its character references read, and the first one of a name not in `ENTITIES`. */
 export interface Text {
   text: string;
-  unknown?: string;
 }
 
+/**
+ * An element; `from` and `to` are its content's place. One that the page has no tag for, such as a
+ * `<head>` it leaves out, stands at an empty place at the start. One whose text the page's end cuts
+ * off (`<title>`, `<script>`) runs to that end. No place ends before it starts.
+ */
 export interface ElementNode extends Span {
+  /** Its name, in lower case but for some of SVG's (`foreignObject`). */
   tag: string;
+  /** By name in lower case but for some of SVG's; of two with a name the first. */
   attributes: ReadonlyMap<string, Attribute>;
+  /** Without comments. A `<template>` has what it holds, which is no part of the document. */
   children: (ElementNode | Text)[];
-  /** The whole element, with its tags; `from` and `to` are its content's. */
+  /** The whole element, with its tags. */
   outer: Span;
 }
 
@@ -33,59 +49,80 @@ export interface Attribute extends Text {
   place: Span;
 }
 
-const ENTITIES: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: "\u00a0",
-};
+type Source = DefaultTreeAdapterTypes.Element;
+type Parent = DefaultTreeAdapterTypes.ParentNode;
 
-const lines = (text: string) => text.replace(/\r\n?/g, "\n");
-
-function decode(written: string): Text {
-  let unknown: string | undefined;
-  const reference = /&(#x[0-9a-f]+|#[0-9]+|[a-z][a-z0-9]*);/gi;
-  const text = lines(written).replace(reference, (whole, name: string) => {
-    if (name[0] === "#") {
-      const code =
-        name[1] === "x" || name[1] === "X"
-          ? Number.parseInt(name.slice(2), 16)
-          : Number.parseInt(name.slice(1), 10);
-      // Outside Unicode, as in an HTML parser: U+FFFD (String.fromCodePoint would throw).
-      return code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff)
-        ? String.fromCodePoint(code)
-        : "\ufffd";
-    }
-    if (Object.hasOwn(ENTITIES, name)) return ENTITIES[name] as string;
-    unknown ??= whole;
-    return whole;
-  });
-  return unknown === undefined ? { text } : { text, unknown };
+/** Why a page is not read: the message goes on after the page's name, which the caller knows. */
+export class Unreadable extends Error {
+  override name = "Unreadable";
 }
 
-/** Elements with no content and no end tag. */
-const VOID = new Set(
-  "area base br col embed hr img input link meta param source track wbr".split(" "),
-);
-/** Elements that hold text, not markup, where scripts run; the last two with references in it. */
-const RAW = new Set("script style iframe noscript noembed noframes xmp textarea title".split(" "));
-const REFERENCES = new Set(["textarea", "title"]);
-/** Where one line break after the start tag is not text. */
-const SKIPS_BREAK = new Set(["pre", "listing", "textarea"]);
+/**
+ * The most elements that a page is read with: reading takes a kilobyte or two for each. Without it a
+ * page of the largest size that a host takes (25 MiB) and that is all tags ends the process, and so
+ * does one of 60 kB: HTML opens `<a>`, `<b>`, `<code>` and the like again in each paragraph after the
+ * one that left them open, so three thousand of them over three thousand paragraphs are nine million
+ * elements. A page of 10 MB with every word of its code in a `<span>` has half as many as this.
+ */
+export const MAX_ELEMENTS = 500_000;
 
-const COMMENT = /<!--(?:-?>|[\s\S]*?(?:--!?>|$))/y;
-/** `<!doctype …>`, `<?…>`, `</ …>`: comments to a browser. */
-const BOGUS = /<(?:[!?]|\/(?![a-z]))[^>]*>?/iy;
-const END = /<\/([a-z][^\s/>]*)[^>]*>?/iy;
-const START = /<([a-z][^\s/>]*)/iy;
-const ATTRIBUTE = /[\s/]*([^\s/>][^\s/>=]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|((?!["'])[^\s>]+)))?/y;
-const CLOSE = /[\s/]*>/y;
+/** What a browser with scripts on reads (a `<noscript>` holds text), and where; it counts the elements. */
+function asABrowser() {
+  let made = 0;
+  const treeAdapter: typeof defaultTreeAdapter = {
+    ...defaultTreeAdapter,
+    createElement(...element) {
+      if (++made > MAX_ELEMENTS)
+        throw new Unreadable(
+          `holds more than ${MAX_ELEMENTS} elements, too many to read. A page that writes fewer tags leaves <a>, <b>, <code> or the like open: HTML opens them again in every paragraph that follows`,
+        );
+      return defaultTreeAdapter.createElement(...element);
+    },
+  };
+  return { sourceCodeLocationInfo: true, scriptingEnabled: true, treeAdapter };
+}
 
-/** The page as a tree. */
-export function parse(html: string): ElementNode {
-  const root: ElementNode = {
+/**
+ * A whole page: the root holds its `<html>`, and that a `<head>`, written in the page or not. It
+ * throws `Unreadable`.
+ */
+export const parse = (html: string): ElementNode =>
+  // A browser takes the byte order mark off; for a parser it is text, which would end the head.
+  treeOf(parseDocument(html.replace(/^\ufeff/, " "), asABrowser()), html);
+
+/** A piece of a page, such as one element of its body. It throws `Unreadable`. */
+export const parsePiece = (html: string): ElementNode =>
+  treeOf(parseFragment(html, asABrowser()), html);
+
+export const isElement = (node: ElementNode | Text): node is ElementNode => "tag" in node;
+
+/** The first child with this tag, and with this attribute if one is named. */
+export const childOf = (
+  node: ElementNode,
+  tag: string,
+  attribute?: string,
+): ElementNode | undefined =>
+  node.children.find(
+    (c): c is ElementNode =>
+      isElement(c) && c.tag === tag && (attribute === undefined || c.attributes.has(attribute)),
+  );
+
+/** The elements below `node`, each before what it holds, a `<template>`'s too. */
+export function* elementsIn(node: ElementNode): Generator<ElementNode> {
+  // No recursion, here and in `treeOf`: a page may nest its elements as deep as it is long.
+  const next = node.children.filter(isElement).reverse();
+  for (let element = next.pop(); element; element = next.pop()) {
+    yield element;
+    for (let i = element.children.length - 1; i >= 0; i--) {
+      const child = element.children[i];
+      if (child && isElement(child)) next.push(child);
+    }
+  }
+}
+
+function treeOf(root: Parent, html: string): ElementNode {
+  const nowhere = { from: 0, to: 0 };
+  const top: ElementNode = {
     tag: "",
     attributes: new Map(),
     children: [],
@@ -93,72 +130,49 @@ export function parse(html: string): ElementNode {
     to: html.length,
     outer: { from: 0, to: html.length },
   };
-  const open = [root];
-  const top = () => open[open.length - 1] as ElementNode;
-  let at = 0;
-  const take = (pattern: RegExp): RegExpExecArray | undefined => {
-    pattern.lastIndex = at;
-    const found = pattern.exec(html);
-    if (!found) return undefined;
-    at = pattern.lastIndex;
-    return found;
-  };
-  while (at < html.length) {
-    const next = html.indexOf("<", at);
-    const text = html.slice(at, next < 0 ? html.length : next);
-    if (text) top().children.push(decode(text));
-    if (next < 0) break;
-    at = next;
-    if (take(COMMENT) ?? take(BOGUS)) continue;
-    const end = take(END);
-    if (end) {
-      const tag = (end[1] as string).toLowerCase();
-      // The innermost open element of the name; what a `<template>` holds closes nothing outside it.
-      let i = open.length - 1;
-      while (i > 0 && open[i]?.tag !== tag && open[i]?.tag !== "template") i--;
-      if (i > 0 && open[i]?.tag === tag)
-        for (const [n, node] of open.splice(i).entries()) {
-          node.to = next;
-          node.outer.to = n === 0 ? at : next;
-        }
-      continue;
-    }
-    const start = take(START);
-    if (!start) {
-      top().children.push({ text: "<" });
-      at++;
-      continue;
-    }
-    const tag = (start[1] as string).toLowerCase();
+  // Each tag's attributes are read once. HTML opens an unclosed `<b>` again in every later paragraph, from
+  // the one tag: read for each of them, a page of 60 kB with many attributes in it would fill the memory.
+  const known = new WeakMap<object, ReadonlyMap<string, Attribute>>();
+  const attributesOf = ({ attrs, sourceCodeLocation: at }: Source) => {
+    const tag = at?.attrs ?? attrs;
+    const before = known.get(tag);
+    if (before) return before;
     const attributes = new Map<string, Attribute>();
-    for (let a = take(ATTRIBUTE); a; a = take(ATTRIBUTE)) {
-      const name = (a[1] as string).toLowerCase();
-      const place = { from: a.index, to: at };
-      if (!attributes.has(name))
-        attributes.set(name, { ...decode(a[2] ?? a[3] ?? a[4] ?? ""), place });
+    for (const { name, value } of attrs) {
+      const written = at?.attrs?.[name];
+      let from = written?.startOffset ?? 0;
+      while (/[\t\n\f\r ]/.test(html[from - 1] ?? "")) from--;
+      attributes.set(name, { text: value, place: { from, to: written?.endOffset ?? 0 } });
     }
-    // A tag the page ends in the middle of is no tag.
-    if (!take(CLOSE)) break;
-    const closed = html[at - 2] === "/" && open.some((n) => n.tag === "svg" || n.tag === "math");
-    if (SKIPS_BREAK.has(tag)) take(/\r?\n/y);
-    const outer = { from: next, to: html.length };
-    const node: ElementNode = { tag, attributes, children: [], from: at, to: html.length, outer };
-    top().children.push(node);
-    if (closed || VOID.has(tag)) node.to = outer.to = at;
-    else if (RAW.has(tag)) {
-      const close = new RegExp(`</${tag}(?=[\\s/>])`, "gi");
-      close.lastIndex = at;
-      node.to = close.exec(html)?.index ?? html.length;
-      const held = html.slice(at, node.to);
-      node.children.push(REFERENCES.has(tag) ? decode(held) : { text: lines(held) });
-      at = node.to;
-      take(END);
-      outer.to = at;
-    } else open.push(node);
+    known.set(tag, attributes);
+    return attributes;
+  };
+  const elementOf = (source: Source): ElementNode => {
+    const { tagName: tag, sourceCodeLocation: at } = source;
+    const attributes = attributesOf(source);
+    if (!at) return { tag, attributes, children: [], ...nowhere, outer: nowhere };
+    const from = at.startTag?.endOffset ?? at.endOffset;
+    // An element that the page's end cuts off in its text gets the place of its start tag as its end.
+    const end = at.endOffset < from ? html.length : at.endOffset;
+    return {
+      tag,
+      attributes,
+      children: [],
+      from,
+      to: at.endTag?.startOffset ?? end,
+      outer: { from: at.startOffset, to: end },
+    };
+  };
+  const open: [Parent, ElementNode][] = [[root, top]];
+  for (let pair = open.pop(); pair; pair = open.pop()) {
+    const [source, node] = pair;
+    for (const child of ("content" in source ? source.content : source).childNodes)
+      if ("value" in child) node.children.push({ text: child.value });
+      else if ("tagName" in child) {
+        const element = elementOf(child);
+        node.children.push(element);
+        open.push([child, element]);
+      }
   }
-  return root;
+  return top;
 }
-
-type Child = ElementNode["children"][number];
-
-export const isElement = (node: Child): node is ElementNode => "tag" in node;

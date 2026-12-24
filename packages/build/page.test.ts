@@ -46,7 +46,6 @@ describe("the playgrounds of a page", () => {
   ])("have the code and the language the element has: %s", (_, html, code) => {
     const [playground] = playgroundsOf(html);
     expect(playground).toMatchObject({ language: "x", parts: { code } });
-    expect(playground?.unread).toBeUndefined();
   });
 
   it.each(["a\n  b", "  a\n  b", "\na\n", "\n\n  a < b && c\n\n", ""])(
@@ -76,33 +75,21 @@ describe("the playgrounds of a page", () => {
     expect(playground?.build).toMatchObject({ states: true, fails: true, unknown: "skip" });
   });
 
-  it("cannot be read with a named character the build does not know in what a run gets", () => {
-    const cell = (inner: string, attributes = "") =>
-      `<paidia-playground language="x" ${attributes}>${inner}</paidia-playground>`;
-    const page = playgroundsOf(
-      [
-        cell("<pre><code>a <b>&hellip;</b></code></pre>"),
-        cell("x<template data-stdin>&frac12;</template>"),
-        cell("x", 'argv="&eacute;"'),
-        cell("x<template data-file='a'>&rarr;</template>", "notes"),
-        // Text that only looks like one, and what no run gets.
-        cell("&amp;hellip;"),
-        cell(
-          "<i slot='run-icon'>&rarr;</i><template data-after>&rarr;</template>x",
-          'title="&hellip;"',
-        ),
-      ].join(""),
-    );
-    const why = (reference: string) =>
-      `it has ${reference}, a character reference the build does not read: write the character itself or its number, like &#233;, and a plain & as &amp;`;
-    expect(page.map((p) => p.unread)).toEqual([
-      why("&hellip;"),
-      why("&frac12;"),
-      why("&eacute;"),
-      why("&rarr;"),
-      undefined,
-      undefined,
+  it.each([
+    ["characters by name", "<pre><code>a &hellip; &frac12</code></pre>", "a \u2026 \u00bd"],
+    ["the end a browser gives a tag that is left open", "<ul><li>a<li>b</ul>", "ab"],
+  ])("have the text a browser shows: %s", (_, inner, code) => {
+    expect(read(`<paidia-playground language="x">${inner}</paidia-playground>`)).toEqual([
+      [undefined, code],
     ]);
+  });
+
+  it("stand in the order of their tags, also where a browser moves one out of a table", () => {
+    const one = (id: string) =>
+      `<paidia-playground id="${id}" language="x">${id}</paidia-playground>`;
+    const html = `<table><tr><td>${one("a")}</td></tr>${one("b")}</table>`;
+    const places = playgroundsOf(html).map(({ from, to }) => html.slice(from, to));
+    expect(places).toEqual(["a", "b"]);
   });
 
   it("are the elements of the page: none in a comment, a script or another playground", () => {

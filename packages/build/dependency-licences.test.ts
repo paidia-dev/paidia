@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, test } from "vitest";
 import {
+  bundledProblems,
   check,
   type Lock,
   type Manifest,
@@ -108,6 +109,13 @@ describe("check", () => {
       "@paidia/core: b@1.0.0: licence LGPL-3.0-only",
     ]);
   });
+});
+
+test("bundledProblems: what a script holds of a package has a licence of the list", () => {
+  const held = (identifier: string) => ({ name: "a", version: "1.0.0", identifier });
+  expect(
+    bundledProblems({ name: "@paidia/core" }, [held("BSD-2-Clause"), held("MPL-2.0")]),
+  ).toEqual(["@paidia/core: a@1.0.0, which it holds: licence MPL-2.0"]);
 });
 
 describe("undeclaredImports", () => {

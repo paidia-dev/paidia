@@ -492,25 +492,32 @@ export function schemaExports(files: readonly string[]): Record<string, string> 
 }
 
 /**
- * The `REUSE.toml` annotations of the built scripts that hold third-party code: each file is the
- * package's licence and every bundled package's, as `(MIT OR Apache-2.0) AND MIT` (D150). The
- * licence of a bundled package must have its text among the package's `LICENSES/`.
+ * The directories of the core package whose scripts hold third-party code: `cdn/` in the elements,
+ * `dist/` in the build's parser of pages (D176). `licenses.json` and `licenses.md` in each say whose
+ * code is in which file, by its path from there (D150).
+ */
+export const BUNDLING = ["cdn", "dist"] as const;
+export type Bundling = (typeof BUNDLING)[number];
+
+/** The notices of `folder` in the package at `dir`, as a file of this extension. */
+export const noticesFile = (dir: string, folder: Bundling, extension: "json" | "md"): string =>
+  join(dir, folder, `licenses.${extension}`);
+
+/**
+ * The `REUSE.toml` annotations of the scripts of `folder` that hold third-party code: each file is the
+ * package's licence and every bundled package's, as `(MIT OR Apache-2.0) AND MIT` (D150).
  */
 export function bundledLicences(
+  folder: Bundling,
   bundled: readonly { identifier: string; files: readonly string[] }[],
 ): { path: string[]; license: string }[] {
   const byFile = new Map<string, Set<string>>();
-  for (const { identifier, files } of bundled) {
-    if (!licenses.core.texts.includes(identifier))
-      throw new Error(
-        `a bundled package is ${identifier}: add its text to LICENSES/ and the table`,
-      );
+  for (const { identifier, files } of bundled)
     for (const file of files) byFile.set(file, (byFile.get(file) ?? new Set()).add(identifier));
-  }
   const byExpression = new Map<string, string[]>();
   for (const [file, ids] of [...byFile].sort(([a], [b]) => a.localeCompare(b))) {
     const expression = `(${licenses.core.expression}) AND ${[...ids].sort().join(" AND ")}`;
-    byExpression.set(expression, [...(byExpression.get(expression) ?? []), `cdn/${file}`]);
+    byExpression.set(expression, [...(byExpression.get(expression) ?? []), `${folder}/${file}`]);
   }
   return [...byExpression].map(([license, path]) => ({ path, license }));
 }

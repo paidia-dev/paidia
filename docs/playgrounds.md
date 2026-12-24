@@ -272,9 +272,8 @@ runs. The playgrounds of a session are computed together:
   add.
 - **A failure ends the session.** The build says which playground of which page failed, and leaves
   the later ones of the session without results, since they would rest on it. A playground the build
-  cannot read is a failure too: one that names no language, say, or writes a character by name other
-  than `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;` and `&nbsp;`. An error the program
-  itself shows is written as that playground's result. A playground that is meant to fail says so
+  cannot run is a failure too: one that names no language, say. An error the program itself shows is
+  written as that playground's result. A playground that is meant to fail says so
   with `data-build="fails"` (a fence's word `fails`), and the session goes on after it.
 - **The build runs the others too,** to find a broken one ([building.md](building.md#a-built-sites-pages)):
   with the step `runs` all playgrounds of the session run, not only up to the last marked one, and a

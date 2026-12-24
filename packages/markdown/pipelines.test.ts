@@ -11,7 +11,7 @@ import { unified } from "unified";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { escapeAttribute, escapeText } from "../data/items-html.ts";
 import { satteriPlaygrounds } from "../astro/satteri.ts";
-import { type ElementNode, isElement, parse } from "../build/html.ts";
+import { type ElementNode, isElement, parsePiece } from "../build/html.ts";
 import { Fences } from "./fences.ts";
 import { playgroundsPlugin } from "./markdown-it.ts";
 import type { MarkdownOptions } from "./fences.ts";
@@ -333,7 +333,7 @@ describe("MDX", () => {
         else out.push(child);
       return out;
     };
-    return parse(html)
+    return parsePiece(html)
       .children.filter(isElement)
       .filter(({ tag }) => tag === "script" || tag.startsWith("paidia-"))
       .map(plain);

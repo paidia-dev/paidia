@@ -312,7 +312,6 @@ works as before.
 | `partsOf(inner)` and `textOf(html)` of `./precompute` read one element's markup | gone: `precomputePage` reads the page as the element does, and gives `compute` and `session` the parts | none |
 | `precomputePage`'s `compute` and `Precomputer.compute` gave `{ "<output>": items }` | they give `OutputSnapshot[]`: `{ snapshot: 1, output, language, items, status, documentHash }` each. `documentHash(text)` of `@paidia/core/data` makes the last, over the whole text that ran, as `composeChain` composes it; without it an edit does not mark the result stale. A result with places in the code also has `firstLine`, the line of the text sent where the code starts. `Outputs` and `outputsTemplate` are gone. A page with the old record in `<template data-outputs>` still loads | none |
 | `precompute` sent a playground's `<template data-after>` and `<template data-file>` always | only with the attribute `notes`, as the page does; `renderStatic` and the Markdown plugins write it | none |
-| `precompute` and `annotate` took a character written by name (`&hellip;`) as its letters | a playground with one is left out, and the build says so; write the character or its number. `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;` and `&nbsp;` are read | none |
 
 ## One kind of line break (D38)
 

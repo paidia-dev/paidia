@@ -35,6 +35,7 @@ import type { ItemsHtmlOptions } from "../data/items-html.ts";
 import { Fences, type MarkdownOptions } from "../markdown/fences.ts";
 import { Annotator, annotatePage } from "./annotate.ts";
 import { convertFences } from "./fence-blocks.ts";
+import { Unreadable } from "./html.ts";
 import { type Hears, Packages } from "./packages.ts";
 import { type PageRunOptions, Precomputer, runPage } from "./precompute.ts";
 
@@ -118,6 +119,12 @@ interface Page {
   problems: string[];
 }
 
+/** A page that is not read (./html.ts) has that as its problem, once: another error goes on. */
+function unread(page: Page, error: unknown): void {
+  if (!(error instanceof Unreadable)) throw error;
+  if (!page.problems.includes(error.message)) page.problems.push(error.message);
+}
+
 /** The `.html` files under `site`, by path. */
 async function filesOf(site: string): Promise<string[]> {
   const entries = await readdir(site, { recursive: true, withFileTypes: true });
@@ -164,9 +171,13 @@ export async function buildPages(site: string, options: PagesOptions): Promise<P
     // Only a block that kept some words can be one.
     if (only.includes("fences") && /<pre\b/i.test(html) && WORDS.test(html)) {
       fences ??= new Fences({ base: "/paidia/", ...options.fences, dir: options.playgrounds });
-      const converted = convertFences(html, fences, hearsOf(page));
-      page.fenced = converted.html;
-      report.fences += converted.made;
+      try {
+        const converted = convertFences(html, fences, hearsOf(page));
+        page.fenced = converted.html;
+        report.fences += converted.made;
+      } catch (error) {
+        unread(page, error);
+      }
     }
     const { fenced, warnings, problems } = page;
     if (
@@ -237,7 +248,14 @@ export async function buildPages(site: string, options: PagesOptions): Promise<P
   };
   let pages: string[];
   try {
-    pages = await Promise.all(found.map(built));
+    pages = await Promise.all(
+      found.map((page) =>
+        built(page).catch((error) => {
+          unread(page, error);
+          return page.fenced;
+        }),
+      ),
+    );
   } finally {
     await packages.close();
   }

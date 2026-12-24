@@ -65,9 +65,12 @@ import ts from "typescript";
 import { type ESTree, parseAst } from "vite";
 import { SIDE_EFFECTS } from "../element/side-effects.ts";
 import {
+  BUNDLING,
+  type Bundling,
   isExact,
   licenses,
   names,
+  noticesFile,
   OUTSIDE_SEMVER,
   type PackageId,
   PACKAGES,
@@ -143,7 +146,11 @@ export function forbiddenImports(solidAllowed: boolean, text: string): string[] 
 }
 
 /** Modules whose effects only the users of their exports would miss, and so not in `SIDE_EFFECTS`. */
-const OWN_EFFECTS = ["./dist/core/model/model.js"];
+const OWN_EFFECTS = [
+  "./dist/core/model/model.js",
+  // The parser fills its own tables.
+  "./dist/build/parse5.js",
+];
 
 /**
  * The statements of a module that run when it loads, its declarations aside, each by its first
@@ -337,7 +344,7 @@ export function thirdPartyImports(dir: string, entry: string): string[] {
   return [...found].sort();
 }
 
-/** What `cdn/licenses.json` of the core says: one entry for each package its scripts bundle. */
+/** What a `licenses.json` of the core says: one entry for each package that scripts of its bundle. */
 interface BundledNotice {
   name: string;
   version: string;
@@ -347,30 +354,30 @@ interface BundledNotice {
 }
 
 /**
- * The notices of the code `cdn/` bundles (D150): the file lists each bundled package with its
- * licence text and the scripts that hold it, each of those is in the package, `licenses.md`
- * has a section for each, and every package that the core's browser scripts import by name is
- * among them.
+ * The notices of the code that the scripts of `folder` bundle (D150): the file lists each bundled
+ * package with its licence text and the scripts that hold it, each of those is in the package,
+ * `licenses.md` has a section for each, and every package of `imported` is among them.
  */
 export function noticeProblems(
   dir: string,
+  folder: Bundling,
   notices: readonly BundledNotice[],
   markdown: string,
   imported: readonly string[],
 ): string[] {
   const problems: string[] = [];
+  const beside = noticesFile("", folder, "json");
   for (const { name, version, identifier, text, files } of notices) {
-    if (text.trim() === "") problems.push(`cdn/licenses.json: ${name} has no licence text`);
+    if (text.trim() === "") problems.push(`${beside}: ${name} has no licence text`);
     if (!markdown.includes(`## ${name} ${version} (${identifier})`))
-      problems.push(`cdn/licenses.md has no section for ${name} ${version}`);
+      problems.push(`${noticesFile("", folder, "md")} has no section for ${name} ${version}`);
     for (const file of files)
-      if (!existsSync(join(dir, "cdn", file)))
-        problems.push(`cdn/licenses.json: ${name} is in cdn/${file}, not in the package`);
+      if (!existsSync(join(dir, folder, file)))
+        problems.push(`${beside}: ${name} is in ${folder}/${file}, not in the package`);
   }
   const listed = new Set(notices.map((n) => n.name));
   for (const name of imported)
-    if (!listed.has(name))
-      problems.push(`cdn/licenses.json lacks ${name}, which the scripts import`);
+    if (!listed.has(name)) problems.push(`${beside} lacks ${name}, which the scripts import`);
   return problems;
 }
 
@@ -596,18 +603,27 @@ if (import.meta.main) {
     manifests[id] = manifest;
     const files = listFiles(dir);
 
-    // The code `cdn/` bundles has its notices.
+    // The code that `cdn/` and `dist/` bundle has its notices, and each licence its text.
+    const texts = new Set(licenses[id].texts);
     if (id === "core") {
       const browser = scripts(manifest.exports ?? {}).filter(
         ([key]) => !isNodeOnly(manifest.exports?.[key]),
       );
-      for (const problem of noticeProblems(
-        dir,
-        JSON.parse(readFileSync(join(dir, "cdn", "licenses.json"), "utf8")) as BundledNotice[],
-        readFileSync(join(dir, "cdn", "licenses.md"), "utf8"),
-        [...new Set(browser.flatMap(([, script]) => thirdPartyImports(dir, script)))],
-      ))
-        fail(id, problem);
+      // `cdn/` bundles what the browser scripts import; of `dist/`, what else a script imports is checked
+      // with the package's boundaries.
+      const imported = {
+        cdn: [...new Set(browser.flatMap(([, script]) => thirdPartyImports(dir, script)))],
+        dist: ["parse5"],
+      };
+      for (const folder of BUNDLING) {
+        const notices = JSON.parse(
+          readFileSync(noticesFile(dir, folder, "json"), "utf8"),
+        ) as BundledNotice[];
+        const markdown = readFileSync(noticesFile(dir, folder, "md"), "utf8");
+        for (const problem of noticeProblems(dir, folder, notices, markdown, imported[folder]))
+          fail(id, problem);
+        for (const { identifier } of notices) texts.add(identifier);
+      }
     }
 
     // The manifest of the elements names files that the tarball has.
@@ -683,10 +699,10 @@ if (import.meta.main) {
       fail(id, problem);
     for (const problem of boundaryProblems(dir, manifest)) fail(id, problem);
     for (const problem of outsideSemverProblems(dir, manifest)) fail(id, problem);
-    const texts = readdirSync(join(dir, "LICENSES"))
+    const held = readdirSync(join(dir, "LICENSES"))
       .map((f) => f.replace(/\.txt$/, ""))
       .sort();
-    if (texts.join() !== [...licenses[id].texts].sort().join()) fail(id, `LICENSES holds ${texts}`);
+    if (held.join() !== [...texts].sort().join()) fail(id, `LICENSES holds ${held}`);
 
     // The licences of the files, and the store.
     const { expression, shared } = licenses[id];

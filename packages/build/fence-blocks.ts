@@ -39,7 +39,7 @@ export function convertFences(
     }
   }
   for (const [i, block] of blocks.entries()) {
-    const { language, meta, unknown, from, to } = block;
+    const { language, meta, from, to } = block;
     const name = `code block #${i + 1} (${language})`;
     const extra = blockExtra(
       (attribute) => block.attribute(`data-pg-${attribute}`),
@@ -57,8 +57,6 @@ export function convertFences(
       if (playground) hears.leave(name, `the playgrounds have no package for ${language}`);
       continue;
     }
-    if (unknown !== undefined)
-      hears.fail(`${name}: it has ${unknown}, a character reference the build does not read`);
     if (playground) made++;
     out += html.slice(at, from) + converted;
     at = to;

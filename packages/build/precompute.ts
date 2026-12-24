@@ -140,7 +140,7 @@ export interface PageRunOptions extends ItemsHtmlOptions {
  * and code, which the language's manifest composes into a document, after the documents of the
  * elements of the page that its `depends-on` names (in dependency order, each once; D92). Elements
  * that have outputs already, or for which the run gives none, stay as they are. So does one that
- * cannot be read, or whose dependencies cannot be ordered (a cycle, an id no element has), and
+ * names no language, or whose dependencies cannot be ordered (a cycle, an id no element has), and
  * `hears` is told why. The options are for the copies (`itemsToHtml`): without `imageUrl`, an image
  * of pixels is its `alt` there.
  *
@@ -160,7 +160,7 @@ export async function runPage(
   const chainOf = chainsOf(page);
   const wants = new Map<PagePlayground, Want>();
   for (const playground of page) {
-    const { attributes, build, language, name, parts, unread, template } = playground;
+    const { attributes, build, name, parts, template } = playground;
     if (build.untested) {
       if (check) hears.untested?.(name);
       continue;
@@ -171,8 +171,7 @@ export async function runPage(
         `${name}: data-build holds the words \`fails\`, \`untested\` and \`states\`, not ${JSON.stringify(build.unknown)}`,
       );
     // A page may leave the code, and the language, to its script.
-    const readable = unread === undefined || language === undefined;
-    const empty = readable && parts.code.trim() === "" && !build.solution;
+    const empty = parts.code.trim() === "" && !build.solution;
     if (check && empty) hears.leave?.(name, "the page holds no code for it");
     const checks = check && !empty;
     if (writes || checks) wants.set(playground, { write: writes, check: checks });
@@ -191,16 +190,16 @@ export async function runPage(
       await judge(playground, together, own);
       return together.outputs;
     }
-    const { name, language, parts, unread } = playground;
+    const { name, parts } = playground;
     const chain = chainOf(playground);
-    if ("failure" in chain || language === undefined) {
-      const why = `${name}: ${"failure" in chain ? chain.failure : unread}`;
+    if ("failure" in chain) {
+      const why = `${name}: ${chain.failure}`;
       if (want.check) own.fail(why);
       else own.warn(why);
       return undefined;
     }
     // Held to its page, what it builds on is solved, as a reader solved it who comes this far.
-    const { uses } = chain;
+    const { language, uses } = chain;
     const solved = want.check ? solvedOf(chain) : uses;
     const both = JSON.stringify(solved) === JSON.stringify(uses);
     const once = (given: readonly Used[], what: Want) =>
@@ -225,14 +224,14 @@ export async function runPage(
     );
     if (asked.length === 0) return written;
     await inOrder(asked, later, async (playground, own) => {
-      const { name, language, parts, build, attributes, unread, template } = playground;
+      const { name, parts, build, attributes, template } = playground;
       if (template("states") !== undefined || parts.code.trim() === "") return;
       const chain = chainOf(playground);
-      if ("failure" in chain || language === undefined) {
-        if (build.states)
-          own.fail(`${name}: states: ${"failure" in chain ? chain.failure : unread}`);
+      if ("failure" in chain) {
+        if (build.states) own.fail(`${name}: states: ${chain.failure}`);
         return;
       }
+      const { language } = chain;
       if (attributes.has("session")) {
         if (build.states) own.fail(`${name}: states: a playground in a session has none`);
         return;
@@ -282,7 +281,7 @@ export async function runPage(
     const chain = chainOf(playground);
     if (!solution || "failure" in chain) return;
     const solves = await hearing(name, own, () =>
-      runner.run(language as string, { ...parts, code: solution }, solvedOf(chain), {
+      runner.run(chain.language, { ...parts, code: solution }, solvedOf(chain), {
         check: true,
         tests: parts.tests !== undefined,
       }),

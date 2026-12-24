@@ -17,16 +17,21 @@
  * - Every `import()` stays an `import()`, without the loader's guard: the site's bundler names and
  *   pins its own chunks.
  * - A sheet imported as text is a module beside its source: `view/playground.css.js`.
+ * - parse5, which reads a site's pages (`html.ts`), is the one package held here, in `build/parse5.js`:
+ *   a site installs no parser for its build (D176). `dist/licenses.json` and `dist/licenses.md` are its
+ *   notices.
  *
  * The declarations are the compiler's (`tsconfig.npm.json`), and so is the Angular wrapper
  * (`tsconfig.npm-angular.json`).
  */
 import { existsSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
-import { build, type Plugin } from "vite";
+import { build, type Plugin, type Rolldown } from "vite";
 import { constantsOf } from "../element/constants.ts";
 import { noFramework } from "../element/no-framework.ts";
 import { nodeEntryForNode } from "../element/no-node-entry.ts";
+import { type Licence, renderNotices } from "../element/notices.ts";
 import { minifyRawCss } from "../element/sheets.ts";
 import { hasSideEffects } from "../element/side-effects.ts";
 import { PACKAGES as ROWS, scopedName } from "./npm-common.ts";
@@ -64,11 +69,62 @@ const scoped: Plugin = {
   },
 };
 
+/** The parser of pages as a module of `packages/build/`, and the import that names it. */
+const PARSER = {
+  name: "parse5",
+  file: "build/parse5.js",
+  takes: "defaultTreeAdapter, parse, parseFragment",
+};
+
+/** Writes the parser's one file, by a run of the bundler of its own; its notices go to `notices`. */
+function parserIn(notices: string): Plugin {
+  const id = join(PACKAGES, PARSER.file);
+  const entry: Plugin = {
+    name: "paidia-parser-entry",
+    resolveId: (source) => (source === id ? id : null),
+    load: (loaded) => (loaded === id ? `export { ${PARSER.takes} } from "${PARSER.name}";` : null),
+  };
+  return {
+    name: "paidia-parser",
+    enforce: "pre",
+    resolveId: (source) => (source === PARSER.name ? id : null),
+    async load(loaded) {
+      if (loaded !== id) return null;
+      const built = (await build({
+        configFile: false,
+        logLevel: "warn",
+        plugins: [entry],
+        resolve: { preserveSymlinks: true },
+        ssr: { noExternal: true },
+        build: {
+          ssr: true,
+          write: false,
+          minify: false,
+          target: "es2022",
+          license: { fileName: "licenses.json" },
+          rollupOptions: { platform: "neutral", input: id },
+        },
+      })) as Rolldown.RolldownOutput;
+      const [script] = built.output;
+      const listed = built.output.find(({ fileName }) => fileName === "licenses.json");
+      if (listed?.type !== "asset") throw new Error("the bundler listed no licences");
+      const list = (JSON.parse(String(listed.source)) as Licence[]).map((licence) => ({
+        ...licence,
+        files: [PARSER.file],
+      }));
+      await mkdir(notices, { recursive: true });
+      await writeFile(join(notices, "licenses.json"), `${JSON.stringify(list, null, 2)}\n`);
+      await writeFile(join(notices, "licenses.md"), renderNotices(list));
+      return script.code;
+    },
+  };
+}
+
 export async function buildDist(pkg: string): Promise<void> {
   await build({
     configFile: false,
     logLevel: "warn",
-    plugins: [scoped, minifyRawCss, nodeEntryForNode, noFramework],
+    plugins: [scoped, parserIn(join(pkg, "dist")), minifyRawCss, nodeEntryForNode, noFramework],
     resolve: { preserveSymlinks: true },
     define: constantsOf("dist"),
     build: {
@@ -90,7 +146,7 @@ export async function buildDist(pkg: string): Promise<void> {
             return [path.replace(/\.ts$/, ""), file];
           }),
         ),
-        external: (id) => !/^[./\0]/.test(id) || id.endsWith(".svelte"),
+        external: (id) => (!/^[./\0]/.test(id) && id !== PARSER.name) || id.endsWith(".svelte"),
         treeshake: { moduleSideEffects: hasSideEffects },
         output: {
           preserveModules: true,

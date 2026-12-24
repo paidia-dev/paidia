@@ -13,17 +13,17 @@
  *
  * What is no element of the page is not read: a comment, the text of a `<script>`, `<style>`,
  * `<noscript>` and the like. A `<template>` holds a page of its own, whose ids and sessions are its
- * own. A playground the build cannot run as the page would has `unread`, which says why: its code
- * or its language is not found, or what a run gets has a named character the parser does not know.
+ * own. A playground that names no language cannot be run (`chainsOf` says so).
  *
- * The page is read by the small parser of ./html.ts.
+ * ./html.ts reads the page, as a browser does: what a browser closes early (a `<p>` before a `<pre>`,
+ * with the playground in it) ends there for the build too.
  */
 import { splitArgv } from "../core/argv.ts";
 import { dedent } from "../core/dedent.ts";
 import { type ChainPart, dependencyOrder } from "../data/chain.ts";
 import { splitDiff } from "../data/diff-fence.ts";
 import type { SiblingFile } from "../data/notes.ts";
-import { type ElementNode, isElement, parse, type Span, type Text } from "./html.ts";
+import { childOf, type ElementNode, isElement, parse, type Span } from "./html.ts";
 
 /** What an element's document is made of, the files beside its code and what a run gets as input. */
 export interface ElementParts extends ChainPart {
@@ -57,13 +57,11 @@ export interface PagePlayground {
   /** What a message calls it: `playground "b"`, or `playground #2`, the second of its page. */
   name: string;
   id: string | undefined;
-  /** Its language, as written; undefined only with `unread`. */
+  /** Its language, as written; undefined where it names none. */
   language: string | undefined;
   /** The language of the page there: the nearest `lang` that says one, `en` without (D81). */
   lang: string;
   parts: ElementParts;
-  /** Why it cannot be read. */
-  unread?: string;
   /** Its attributes, by name. */
   attributes: ReadonlyMap<string, string>;
   /** The slots its children fill. */
@@ -100,29 +98,20 @@ export interface BuildWords {
 /** The words of `data-build`, which are for the build alone (D195, D199): separated by white space. */
 const BUILD = ["untested", "fails", "states"];
 
-/**
- * An element's text, as `textContent` gives it: without comments and what templates hold. The
- * references in it that are not read go into `unknown`.
- */
-function textOf(node: ElementNode, unknown: string[] = []): string {
+/** An element's text, as `textContent` gives it: without what templates hold. */
+function textOf(node: ElementNode): string {
   if (node.tag === "template") return "";
-  return node.children.map((c) => (isElement(c) ? textOf(c, unknown) : said(c, unknown))).join("");
-}
-
-function said({ text, unknown }: Text, unread: string[]): string {
-  if (unknown !== undefined) unread.push(unknown);
-  return text;
+  return node.children.map((c) => (isElement(c) ? textOf(c) : c.text)).join("");
 }
 
 /** What a template holds. */
-const heldBy = (template: ElementNode, unknown?: string[]) =>
-  textOf({ ...template, tag: "" }, unknown);
+const heldBy = (template: ElementNode) => textOf({ ...template, tag: "" });
 
-const childOf = (node: ElementNode, tag: string, attribute?: string) =>
-  node.children.find(
-    (c): c is ElementNode =>
-      isElement(c) && c.tag === tag && (attribute === undefined || c.attributes.has(attribute)),
-  );
+/**
+ * The order in which two elements are written. It is not always the tree's: a browser puts what a
+ * `<table>` cannot hold before the table.
+ */
+const inSource = (a: ElementNode, b: ElementNode) => a.outer.from - b.outer.from;
 
 /** The language a `language-x` class of the `<code>` or the `<pre>` names. */
 function languageClass(pre: ElementNode): string | undefined {
@@ -134,16 +123,12 @@ function languageClass(pre: ElementNode): string | undefined {
   return undefined;
 }
 
-/** The attributes whose values the build uses. */
-const USED = ["argv", "depends-on", "id", "language", "scope", "session"];
-
 /** One element. */
 function playground(host: ElementNode, number: number, tree: number, lang: string): PagePlayground {
   const attributes = new Map([...host.attributes].map(([name, { text }]) => [name, text]));
-  const unknown = USED.flatMap((name) => host.attributes.get(name)?.unknown ?? []);
   const template = (role: string) => {
     const found = childOf(host, "template", `data-${role}`);
-    return found && { text: heldBy(found, unknown), from: found.from, to: found.to };
+    return found && { text: heldBy(found), from: found.from, to: found.to };
   };
   const dedented = (role: string) => dedent(template(role)?.text ?? "") || undefined;
   const pre = childOf(host, "pre");
@@ -155,8 +140,8 @@ function playground(host: ElementNode, number: number, tree: number, lang: strin
     else slots.add(slot.text);
   }
   const text = pre
-    ? textOf(childOf(pre, "code") ?? pre, unknown).replace(/\n$/, "")
-    : (dedented("code") ?? dedent(textOf({ ...host, children: own }, unknown)));
+    ? textOf(childOf(pre, "code") ?? pre).replace(/\n$/, "")
+    : (dedented("code") ?? dedent(textOf({ ...host, children: own })));
   const language = attributes.get("language") ?? (pre && languageClass(pre));
   const id = attributes.get("id") || undefined;
   const setup = dedented("setup");
@@ -171,7 +156,7 @@ function playground(host: ElementNode, number: number, tree: number, lang: strin
     ? host.children.flatMap((c) => {
         if (!isElement(c) || c.tag !== "template") return [];
         const name = c.attributes.get("data-file");
-        return name ? [{ name: said(name, unknown), text: heldBy(c, unknown) }] : [];
+        return name ? [{ name: name.text, text: heldBy(c) }] : [];
       })
     : [];
   const tests = dedented("tests");
@@ -181,13 +166,8 @@ function playground(host: ElementNode, number: number, tree: number, lang: strin
   const words = word ? word.text.split(/\s+/).filter(Boolean) : [];
   const strange = words.find((w) => !BUILD.includes(w));
   const held = childOf(host, "template", "data-expected");
-  const expected = held && heldBy(held, unknown);
+  const expected = held && heldBy(held);
   const solution = dedented("solution");
-  const unread = !language
-    ? "it names no language"
-    : unknown.length > 0
-      ? `it has ${unknown[0]}, a character reference the build does not read: write the character itself or its number, like &#233;, and a plain & as &amp;`
-      : undefined;
   return {
     name: `playground ${id === undefined ? `#${number}` : `"${id}"`}`,
     id,
@@ -204,7 +184,6 @@ function playground(host: ElementNode, number: number, tree: number, lang: strin
       // With either, a run sends the arguments, if only that there are none.
       ...(argv || stdin ? { argv: splitArgv(argv ?? "") } : {}),
     },
-    ...(unread === undefined ? {} : { unread }),
     attributes,
     slots,
     tree,
@@ -225,19 +204,20 @@ function playground(host: ElementNode, number: number, tree: number, lang: strin
 
 /** The playgrounds of a page, in the order of their start tags; one inside another is its text. */
 export function playgroundsOf(html: string): PagePlayground[] {
-  const found: PagePlayground[] = [];
+  const found: { host: ElementNode; tree: number; lang: string }[] = [];
   let trees = 0;
   const visit = (node: ElementNode, tree: number, around: string) => {
     for (const child of node.children) {
       if (!isElement(child)) continue;
       const lang = child.attributes.get("lang")?.text.trim() || around;
-      if (child.tag === "paidia-playground")
-        found.push(playground(child, found.length + 1, tree, lang));
+      if (child.tag === "paidia-playground") found.push({ host: child, tree, lang });
       else visit(child, child.tag === "template" ? ++trees : tree, lang);
     }
   };
   visit(parse(html), 0, "en");
-  return found;
+  return found
+    .sort((a, b) => inSource(a.host, b.host))
+    .map(({ host, tree, lang }, i) => playground(host, i + 1, tree, lang));
 }
 
 /** A code block of a page, `<pre><code class="language-x">`, outside any playground. */
@@ -248,60 +228,60 @@ export interface CodeBlock extends Span {
   text: string;
   /** An attribute of the `<code>`, else of its `<pre>`. */
   attribute(name: string): string | undefined;
-  /** The first character reference in it that is not read. */
-  unknown?: string;
 }
 
 /** The code blocks of a page that name a language, in order; `from` and `to` are the whole `<pre>`. */
 export function codeBlocksOf(html: string): CodeBlock[] {
-  const found: CodeBlock[] = [];
+  const found: { pre: ElementNode; code: ElementNode }[] = [];
   const visit = (node: ElementNode) => {
     for (const child of node.children) {
       if (!isElement(child) || child.tag === "paidia-playground") continue;
       const code = child.tag === "pre" ? childOf(child, "code") : undefined;
-      if (!code) {
-        visit(child);
-        continue;
-      }
+      if (code) found.push({ pre: child, code });
+      else visit(child);
+    }
+  };
+  visit(parse(html));
+  return found
+    .sort((a, b) => inSource(a.pre, b.pre))
+    .flatMap(({ pre, code }) => {
       const attribute = (name: string) =>
-        (code.attributes.get(name) ?? child.attributes.get(name))?.text;
+        (code.attributes.get(name) ?? pre.attributes.get(name))?.text;
       // mdBook writes all of the info string into the class, quoted values and marks too.
       const [, named, words = ""] =
         /(?:^|\s)(?:language|lang)-(\S+)([\s\S]*)$/.exec(
           code.attributes.get("class")?.text ?? "",
         ) ?? [];
-      const language = named ?? languageClass(child);
-      if (language === undefined) continue;
-      const unknown: string[] = [];
-      const text = textOf(code, unknown).replace(/\n$/, "");
-      found.push({
-        ...child.outer,
-        language,
-        meta: attribute("data-meta") ?? words.trim(),
-        text,
-        attribute,
-        ...(unknown[0] === undefined ? {} : { unknown: unknown[0] }),
-      });
-    }
-  };
-  visit(parse(html));
-  return found;
+      const language = named ?? languageClass(pre);
+      if (language === undefined) return [];
+      const meta = attribute("data-meta") ?? words.trim();
+      const text = textOf(code).replace(/\n$/, "");
+      return [{ ...pre.outer, language, meta, text, attribute }];
+    });
 }
 
-/** What a playground builds on, dependencies first (`uses` is what a run needs of `cells`), or why it cannot run. */
-export type Chain = { cells: PagePlayground[]; uses: Used[] } | { failure: string };
+/**
+ * A playground's language and what it builds on, dependencies first (`uses` is what a run needs of
+ * `cells`), or why it cannot run.
+ */
+export type Chain =
+  | { language: string; cells: PagePlayground[]; uses: Used[] }
+  | { failure: string };
+
+const NO_LANGUAGE = "it names no language";
 
 /**
- * What each playground of a page builds on by its `depends-on` (D92). One that cannot be read, that
- * builds on one that cannot be, or whose dependencies cannot be ordered (a cycle, an id no
- * playground has) has the reason instead. Of two with one id the last counts, as on the page.
+ * What each playground of a page builds on by its `depends-on` (D92). One that names no
+ * language, that builds on one that names none, or whose dependencies cannot be ordered (a cycle, an
+ * id no playground has) has the reason instead. Of two with one id the last counts, as on the page.
  */
 export function chainsOf(page: readonly PagePlayground[]): (playground: PagePlayground) => Chain {
   const key = (tree: number, id: string) => `${tree}\0${id}`;
   const byId = new Map<string, PagePlayground>();
   for (const p of page) if (p.id !== undefined) byId.set(key(p.tree, p.id), p);
   return (playground) => {
-    if (playground.unread !== undefined) return { failure: playground.unread };
+    const { language } = playground;
+    if (language === undefined) return { failure: NO_LANGUAGE };
     const chain = dependencyOrder<PagePlayground>(
       playground,
       (p) =>
@@ -314,11 +294,11 @@ export function chainsOf(page: readonly PagePlayground[]): (playground: PagePlay
     if ("failure" in chain) return { failure: chain.failure.message };
     const cells = chain.order.slice(0, -1);
     const uses: Used[] = [];
-    for (const { name, language, parts, unread } of cells) {
-      if (unread !== undefined || language === undefined)
-        return { failure: `it builds on ${name}, which cannot be read: ${unread}` };
-      uses.push(asUsed(language, parts));
+    for (const cell of cells) {
+      if (cell.language === undefined)
+        return { failure: `it builds on ${cell.name}, which cannot be read: ${NO_LANGUAGE}` };
+      uses.push(asUsed(cell.language, cell.parts));
     }
-    return { cells, uses };
+    return { language, cells, uses };
   };
 }

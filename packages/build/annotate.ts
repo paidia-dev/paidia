@@ -265,7 +265,7 @@ export class Annotator {
  * The page with each `<paidia-playground notes>` answered, through `answer(language, parts, notes,
  * uses)`: an `Annotator`'s, or a test's. `uses` are the cells its `depends-on` names, in
  * dependency order (D92), as `runPage` gives them. An element whose notes all have answers
- * stays as it is, and so does one that cannot be read, whose dependencies cannot be ordered, or for
+ * stays as it is, and so does one that names no language, whose dependencies cannot be ordered, or for
  * which `answer` rejects: `hears` is told why.
  */
 export async function annotatePage(
@@ -277,7 +277,7 @@ export async function annotatePage(
   const chainOf = chainsOf(playgrounds);
   // Asked all at once: each package answers in the page's order, and packages side by side.
   const answers = await inOrder(playgrounds, hears, async (playground, own) => {
-    const { language, parts, attributes } = playground;
+    const { parts, attributes } = playground;
     const found = playground.template("notes");
     if (!attributes.has("notes") || found === undefined) return undefined;
     const notes = readNotes(found.text);
@@ -299,13 +299,12 @@ export async function annotatePage(
           earlier.tree !== playground.tree ||
           earlier.attributes.get("session") !== session ||
           earlier.language === undefined ||
-          earlier.unread !== undefined ||
           built.has(earlier)
         )
           continue;
         reads.push(asUsed(earlier.language, earlier.parts));
       }
-      return answer(language as string, parts, notes, chain.uses, reads);
+      return answer(chain.language, parts, notes, chain.uses, reads);
     });
     return answered && { found, answered };
   });

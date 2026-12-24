@@ -6,6 +6,7 @@ import { fencesFor } from "../markdown/fences.ts";
 import { renderStatic } from "../static/index.ts";
 import { run } from "./cli.ts";
 import { echoDirectory, echoEngines, echoPackage } from "./fixtures.ts";
+import { MAX_ELEMENTS } from "./html.ts";
 import { Packages } from "./packages.ts";
 import { buildPages } from "./pages.ts";
 import { producedFor, type Want } from "./runs.ts";
@@ -95,6 +96,7 @@ describe("the pages of a built site (D195)", () => {
         block("fine", { id: "ok", precompute: true }) + block("!abcd\n// ^?", { notes: true }),
       "b.html": block("image a dot", { precompute: true }),
       "c.html": `<paidia-playground id="up" language="echo" notes precompute>x<template data-file="../y">y</template></paidia-playground>`,
+      "d.html": block("fine", { precompute: true }) + "<br>".repeat(MAX_ELEMENTS),
     };
     const site = await siteOf(pages);
     const lines: string[] = [];
@@ -103,6 +105,7 @@ describe("the pages of a built site (D195)", () => {
     const said = lines.join("\n");
     expect(said).toMatch(/a\.html: playground #2: line 1 of the code: unexpected error: a bang/);
     expect(said).toMatch(/c\.html: playground "up": a file beside the code is named "\.\.\/y"/);
+    expect(said).toMatch(/d\.html: holds more than 500000 elements, too many to read/);
     expect(await filesOf(site)).toEqual(pages);
   }, 30_000);
 

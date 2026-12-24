@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * The notices of the third-party code the built elements bundle (docs/plan.md D150): each npm
- * package that a script of `element/` or `chunks/` holds, with its licence text and the files that hold it. The
- * bundler lists the packages (`build.license` of Vite); the build's graph says which file holds
- * which. `licenses.md` is the file a reader opens; `licenses.json` is the same as data, for the
- * package's `REUSE.toml` and the checks. Both go beside the two (into `cdn/`), never in them: the
- * chunk table pins every file there.
+ * The notices of the third-party code that built scripts bundle (docs/plan.md D150): each npm
+ * package that a file holds, with its licence text and the files that hold it. The bundler lists the
+ * packages (`build.license` of Vite); the elements' graph says which file holds which. `licenses.md` is
+ * the file a reader opens; `licenses.json` is the same as data, for the package's `REUSE.toml` and the
+ * checks. Both go beside the directories of the scripts, never in them (the chunk table pins every file
+ * there): `cdn/` has them for `cdn/element/` and `cdn/chunks/`, and `dist/` for `dist/build/`, which
+ * holds the parser of pages (`packages/build/npm-dist.ts`).
  */
 import { posix } from "node:path";
 import type { Graph } from "./chunks.ts";
@@ -21,7 +22,7 @@ export interface Licence {
 }
 
 export interface Notice extends Licence {
-  /** The files that hold code of it: `element/<file>`, `chunks/<file>`. */
+  /** The files that hold code of it, by their paths from the notices: `element/<file>`, `chunks/<file>`. */
   files: string[];
 }
 
@@ -51,7 +52,7 @@ export function renderNotices(list: readonly Notice[]): string {
   return [
     "# Third-party notices",
     "",
-    "The scripts of `element/` and `chunks/` bundle the packages below, each under the licence given.",
+    "The scripts bundle the packages below, each under the licence given, in the files it names.",
     ...list.flatMap(({ name, version, identifier, text, files }) => [
       "",
       `## ${name} ${version} (${identifier})`,

@@ -86,6 +86,14 @@ test("`createModel` alone starts with no element, no view and no editor", () => 
   expect(packages.filter((name) => !name.startsWith("@paidia/"))).toEqual([]);
 });
 
+test("the parser of pages is held in one file, with its notices, and imported by no name", () => {
+  expect([...scripts].filter(([, code]) => /\bfrom\s*["']parse5["']/.test(code))).toEqual([]);
+  expect(reached(["build/page.js"], STATIC, LAZY).files).toContain("build/parse5.js");
+  const notices = JSON.parse(scripts.get("licenses.json") ?? "[]") as { name: string }[];
+  expect(notices.map(({ name }) => name)).toEqual(["entities", "parse5"]);
+  expect(scripts.get("licenses.md")).toContain("Bundled in: `build/parse5.js`");
+});
+
 test("the build adds no preload: the site's bundler adds its own", () => {
   const preloads = [...scripts].filter(([, code]) => /modulepreload|__vitePreload/.test(code));
   // The loader refuses a page's preload without the table's hash.

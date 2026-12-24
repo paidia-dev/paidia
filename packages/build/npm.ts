@@ -22,10 +22,12 @@ import { minifyCss } from "../element/sheets.ts";
 import { SIDE_EFFECTS } from "../element/side-effects.ts";
 import { COMMANDS } from "./cli.ts";
 import {
+  BUNDLING,
   bundledLicences,
   document,
   licenses,
   names,
+  noticesFile,
   exactRange,
   protocolRange,
   publishing,
@@ -141,11 +143,24 @@ for (const [tag, catalogue] of Object.entries(catalogues)) {
 }
 await copyFile(join(root, "LICENSE-MIT"), join(dir, "LICENSE-MIT"));
 await copyFile(join(root, "LICENSE-APACHE"), join(dir, "LICENSE-APACHE"));
-// The scripts of `cdn/element/` and `cdn/chunks/` (and their copies in `cdn/mapped/`) hold third-party
-// code, each under its own licence (D150): the build wrote which package is in which file
-// (`element/notices.ts`).
-const bundled = JSON.parse(await readFile(join(dir, "cdn", "licenses.json"), "utf8")) as Notice[];
-await writeLicences(dir, "core", bundledLicences(bundled));
+// The scripts of `cdn/element/` and `cdn/chunks/` (and their copies in `cdn/mapped/`) and of `dist/build/`
+// hold third-party code, each under its own licence (D150): the build wrote which package is in which
+// file (`element/notices.ts`).
+const bundled = await Promise.all(
+  BUNDLING.map(async (folder) => ({
+    folder,
+    notices: JSON.parse(await readFile(noticesFile(dir, folder, "json"), "utf8")) as Notice[],
+  })),
+);
+await writeLicences(
+  dir,
+  "core",
+  bundled.flatMap(({ folder, notices }) => bundledLicences(folder, notices)),
+);
+// A licence that no file of the repository is under has its text from the package that is bundled.
+for (const { identifier, text } of bundled.flatMap(({ notices }) => notices))
+  if (!licenses.core.texts.includes(identifier))
+    await writeFile(join(dir, "LICENSES", `${identifier}.txt`), `${text.trim()}\n`);
 
 const tags = Object.keys(catalogues).sort();
 await writeFile(
