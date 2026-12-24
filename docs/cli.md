@@ -232,6 +232,8 @@ Each package's workers start once for all of it. The command fails after it read
 | `--base <url>` | Where the site serves the playgrounds directory, for the playgrounds that `fences` makes (default `/paidia/`). |
 | `--allow toolbar\|keymap\|live\|start\|disable\|session\|notes…` | An option that the fences `fences` reads may give besides the default ones ([fences.md](fences.md), "`allow` and `defaults`"). |
 | `--tab-groups <label>` | Join neighbouring playgrounds whose fences have the word `tab` into one group with a tab for each. &lt;label> says what the reader chooses, such as `Language`, and a choice holds in every group of the site that has the tab ([fences.md](fences.md), "Tabs"). |
+| `--mistakes warn\|error\|off` | What to do where a fence that `fences` reads says something that nothing takes: say it (default), fail the command, or nothing ([fences.md](fences.md), "Mistakes"). |
+| `--other-words <word>…` | A word that another tool of the site reads from a fence, which is no mistake. |
 | `--remote <url>` | Run the packages that the remote at &lt;url> holds (`ws://…`, [remote.md](remote.md)) through it, such as those with no browser variant, and the others in this process. |
 | `--ticket-secret-file <file>` | With --remote: the remote's ticket secret, in hex, from which a ticket is signed for each connection. |
 | `--engines <dir>` | Start a remote on loopback over the engines directory &lt;dir> (`paidia engines`), and run the packages it holds through it, the others in this process. Needs `paidia-remote`, the program of @paidia/remote. |
@@ -355,7 +357,7 @@ With --base it reads a whole site as well: it takes the site's header file and a
 ([hosts.md](hosts.md)). It fails on a frame with no policy or two, a frame document that is not the
 framework's, a page policy that does not allow the sources `headers.json` lists for pages or that
 limits no frame (no `frame-src`, `child-src` or `default-src`, or one that allows any host), and a
-rule the host would refuse. With --online it asks the live site instead of reading the header file, and
+rule the host would refuse; a page with no policy at all is a warning, except with `--host none`. With --online it asks the live site instead of reading the header file, and
 also fails on a document that is not the directory's.
 
 | Option | Does |

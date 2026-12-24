@@ -5,6 +5,7 @@ LICENSES/MIT.txt
 README.md
 REUSE.toml
 dist/Playground.astro
+dist/csp.js
 dist/index.js
 dist/satteri.js
 package.json

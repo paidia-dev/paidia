@@ -1,6 +1,7 @@
 LICENSE-APACHE
 LICENSE-MIT
 LICENSES/Apache-2.0.txt
+LICENSES/BSD-2-Clause.txt
 LICENSES/MIT.txt
 README.md
 REUSE.toml
@@ -339,7 +340,9 @@ dist/build/engines.js
 dist/build/fence-blocks.js
 dist/build/fixed-names.js
 dist/build/grammar-compile.js
+dist/build/head.js
 dist/build/header-readings.js
+dist/build/html.js
 dist/build/index.js
 dist/build/inline-scripts.js
 dist/build/listed-tags.js
@@ -352,6 +355,8 @@ dist/build/output.js
 dist/build/packages.js
 dist/build/page.js
 dist/build/pages.js
+dist/build/parse5.js
+dist/build/policy-first.js
 dist/build/precompute-session.js
 dist/build/precompute.js
 dist/build/runs.js
@@ -646,8 +651,11 @@ dist/kernel/sink.js
 dist/kernel/switches.js
 dist/kernel/titles-read.js
 dist/kernel/titles.js
+dist/licenses.json
+dist/licenses.md
 dist/markdown/fences.js
 dist/markdown/markdown-it.js
+dist/markdown/mdx.js
 dist/markdown/rehype.js
 dist/markdown/remark.js
 dist/markdown/vite.js

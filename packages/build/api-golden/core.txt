@@ -90,9 +90,6 @@ internal Channel.send	send(message: string): void;
 internal Channel.subscribe	subscribe(handler: (message: string) => void): void;
 internal Channel.unsubscribe	unsubscribe(handler: (message: string) => void): void;
 internal DeclaredOutputs	type DeclaredOutputs = Pick<Manifest, "outputs" | "groups">;
-internal DevServer	interface DevServer { }
-internal DevServer.middlewares	middlewares: {};
-internal DevServer.middlewares.use	use(...handler: never[]): unknown;
 internal DirectoryOptions	interface DirectoryOptions { }
 internal DirectoryOptions.base	base?: string;
 internal DirectoryOptions.connectSrc	connectSrc?: string[];
@@ -118,6 +115,11 @@ internal Entry	interface Entry<T> { }
 internal Entry.destroy	destroy?(): void;
 internal Entry.node	readonly node: Node;
 internal Entry.update	update(item: T): void;
+internal Environment	interface Environment { }
+internal Environment.config	config: {};
+internal Environment.config.build	build: {};
+internal Environment.config.build.outDir	outDir: string;
+internal Environment.config.consumer	consumer: "client" | "server";
 internal ExtraCategory	type ExtraCategory = "zero" | "two" | "few" | "many";
 internal FrameOpener	type FrameOpener = (policy: Policy) => Promise<Launcher>;
 internal GrammarState	type GrammarState = import("@shikijs/types").GrammarState;
@@ -181,6 +183,7 @@ internal MarkupText	type MarkupText = (parts: readonly { readonly value: string;
 internal Node (@paidia/core/rehype rehypePlaygrounds)	interface Node { }
 internal Node (@paidia/core/rehype rehypePlaygrounds).children	children?: Node[];
 internal Node (@paidia/core/rehype rehypePlaygrounds).data	data?: {};
+internal Node (@paidia/core/rehype rehypePlaygrounds).data.[]	[name: string]: unknown;
 internal Node (@paidia/core/rehype rehypePlaygrounds).data.meta	meta?: unknown;
 internal Node (@paidia/core/rehype rehypePlaygrounds).properties	properties?: Record<string, unknown>;
 internal Node (@paidia/core/rehype rehypePlaygrounds).tagName	tagName?: string;
@@ -202,8 +205,7 @@ internal PageHooks.renderer	renderer?(packageId: string): boolean;
 internal PluralBase	type PluralBase<K extends string> = K extends `${infer B}_${"one" | "other"}` ? B : never;
 internal ResolvedConfig	interface ResolvedConfig { }
 internal ResolvedConfig.base	base: string;
-internal ResolvedConfig.build	build: {};
-internal ResolvedConfig.build.outDir	outDir: string;
+internal ResolvedConfig.command	command: "build" | "serve";
 internal ResolvedConfig.root	root: string;
 internal RunBound	type RunBound = Omit<Infer<typeof run>, "type" | "worker">;
 internal RunBound.id	id: number;
@@ -226,6 +228,10 @@ internal ServedPage.first	first: string | undefined;
 internal ServedPage.languages	languages: readonly string[];
 internal ServedPage.metas	metas: readonly string[];
 internal ServedPage.runs	runs: boolean;
+internal ServedPage.stray	stray: boolean;
+internal Server	interface Server { }
+internal Server.middlewares	middlewares: {};
+internal Server.middlewares.use	use(...handler: never[]): unknown;
 internal StartOptions	interface StartOptions { }
 internal StartOptions.interrupt	readonly interrupt?: boolean;
 internal StartOptions.lazy	readonly lazy?: LazyFiles;
@@ -2188,6 +2194,9 @@ name ./build PagesReport.runs	runs: number;
 name ./build PagesReport.states	states: number;
 name ./build PagesReport.untested	untested: number;
 name ./build PagesStep	type PagesStep = "fences" | "notes" | "outputs" | "runs" | "states";
+name ./build PoliciesFirst	interface PoliciesFirst { }
+name ./build PoliciesFirst.moved	moved: string[];
+name ./build PoliciesFirst.notUtf8	notUtf8: string[];
 name ./build SandboxBuild	type SandboxBuild = SwitchOptions;
 name ./build SiteOptions	interface SiteOptions extends DirectoryOptions, SwitchOptions { }
 name ./build VerifyOptions	interface VerifyOptions extends Pick<RenderOptions, "frameAncestors" | "xFrameOptions" | "embedAncestors" | "threads"> { }
@@ -2206,6 +2215,7 @@ name ./build importMap	function importMap(packageRoot: string, prefix: string): 
 name ./build inlineScriptHashes	function inlineScriptHashes(scripts: unknown, label?: string): string[];
 name ./build joinUrlPath	function joinBase(...parts: string[]): string;
 name ./build packageLanguage	function packageLanguage(from: string, out: string, options?: AssembleOptions & { source?: ManifestSource; }): Promise<Manifest>;
+name ./build policiesFirst	function policiesFirst(site: string): Promise<PoliciesFirst>;
 name ./build verifySite	function verifySite(siteDir: string, options?: VerifyOptions): Promise<Finding[]>;
 name ./conformance ContextProbe	type ContextProbe = Infer<typeof contextProbe>;
 name ./conformance ContextProbe.files	files: {}[];
@@ -3895,6 +3905,8 @@ name ./markdown-it MarkdownOptions.allow	allow?: readonly AllowableFenceAttribut
 name ./markdown-it MarkdownOptions.base	base: string;
 name ./markdown-it MarkdownOptions.defaults	defaults?: FenceDefaults;
 name ./markdown-it MarkdownOptions.dir	dir: string;
+name ./markdown-it MarkdownOptions.mistakes	mistakes?: "warn" | "error" | "off";
+name ./markdown-it MarkdownOptions.otherWords	otherWords?: readonly string[];
 name ./markdown-it MarkdownOptions.precomputeAll	precomputeAll?: boolean;
 name ./markdown-it MarkdownOptions.script	script?: boolean;
 name ./markdown-it MarkdownOptions.tabGroups	tabGroups?: boolean | FenceTabs;
@@ -3918,11 +3930,13 @@ name ./rehype MarkdownOptions.allow	allow?: readonly AllowableFenceAttribute[];
 name ./rehype MarkdownOptions.base	base: string;
 name ./rehype MarkdownOptions.defaults	defaults?: FenceDefaults;
 name ./rehype MarkdownOptions.dir	dir: string;
+name ./rehype MarkdownOptions.mistakes	mistakes?: "warn" | "error" | "off";
+name ./rehype MarkdownOptions.otherWords	otherWords?: readonly string[];
 name ./rehype MarkdownOptions.precomputeAll	precomputeAll?: boolean;
 name ./rehype MarkdownOptions.script	script?: boolean;
 name ./rehype MarkdownOptions.tabGroups	tabGroups?: boolean | FenceTabs;
-name ./rehype default	function rehypePlaygrounds(options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;
-name ./rehype rehypePlaygrounds	function rehypePlaygrounds(options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;
+name ./rehype default	function rehypePlaygrounds(this: unknown, options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;
+name ./rehype rehypePlaygrounds	function rehypePlaygrounds(this: unknown, options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;
 name ./remark FenceDefaults	interface FenceDefaults { }
 name ./remark FenceDefaults.autorun	autorun?: boolean;
 name ./remark FenceDefaults.disable	disable?: string;
@@ -3941,11 +3955,13 @@ name ./remark MarkdownOptions.allow	allow?: readonly AllowableFenceAttribute[];
 name ./remark MarkdownOptions.base	base: string;
 name ./remark MarkdownOptions.defaults	defaults?: FenceDefaults;
 name ./remark MarkdownOptions.dir	dir: string;
+name ./remark MarkdownOptions.mistakes	mistakes?: "warn" | "error" | "off";
+name ./remark MarkdownOptions.otherWords	otherWords?: readonly string[];
 name ./remark MarkdownOptions.precomputeAll	precomputeAll?: boolean;
 name ./remark MarkdownOptions.script	script?: boolean;
 name ./remark MarkdownOptions.tabGroups	tabGroups?: boolean | FenceTabs;
-name ./remark default	function remarkPlaygrounds(options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;
-name ./remark remarkPlaygrounds	function remarkPlaygrounds(options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;
+name ./remark default	function remarkPlaygrounds(this: unknown, options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;
+name ./remark remarkPlaygrounds	function remarkPlaygrounds(this: unknown, options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;
 name ./serve Handler	type Handler = (request: Request) => Promise<Response | undefined>;
 name ./serve ServeOptions	interface ServeOptions { }
 name ./serve ServeOptions.base	base?: string;
@@ -4096,7 +4112,7 @@ name ./vite ViteOptions.headers	headers?: boolean;
 name ./vite ViteOptions.host	host?: Host;
 name ./vite ViteOptions.sandbox	sandbox?: SandboxBuild;
 name ./vite ViteOptions.xFrameOptions	xFrameOptions?: "keep" | "detach";
-name ./vite default	function paidia(options: ViteOptions): { name: string; configResolved(resolved: ResolvedConfig): void; configureServer(server: DevServer): void; closeBundle(): Promise<void>; };
+name ./vite default	function paidia(options: ViteOptions): { name: string; configResolved(resolved: ResolvedConfig): void; configureServer: ({ middlewares }: Server) => void; configurePreviewServer: ({ middlewares }: Server) => void; closeBundle(this: { environment: Environment; }): Promise<void>; };
 name ./web-types.json *	no types
 subpath ./fences	outside the semver guarantee
 subpath ./testing/node	outside the semver guarantee
