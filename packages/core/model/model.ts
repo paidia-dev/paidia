@@ -89,7 +89,7 @@ import {
 import { asError } from "./errors.ts";
 import type { LoadableFeature } from "../features/table.ts";
 import type { Disposer, Feature, FeatureApis } from "./feature.ts";
-import { feature, HostsState, heard, installed, loadWanted, use } from "./hosts.ts";
+import { feature, HostsState, heard, installed, loadWanted, optionsChanged, use } from "./hosts.ts";
 import {
   act,
   clearOutputs,
@@ -245,9 +245,10 @@ export class ModelCore extends EventTarget implements Model {
     const changes = taken(given);
     checkSession(changes.session);
     const options = me.options as unknown as Record<string, unknown>;
-    const changed = new Set<string>();
-    for (const [key, value] of Object.entries(changes)) {
-      if (same(key as keyof PlaygroundUpdate, options[key], value)) continue;
+    const changed = new Set<keyof PlaygroundUpdate>();
+    for (const [name, value] of Object.entries(changes)) {
+      const key = name as keyof PlaygroundUpdate;
+      if (same(key, options[key], value)) continue;
       if (value === undefined) delete options[key];
       else options[key] = value;
       changed.add(key);
@@ -266,7 +267,7 @@ export class ModelCore extends EventTarget implements Model {
     if (some("editor")) rungChanged(me);
     // Also one that is the page's language now: from here on it does not follow the page.
     if ("locale" in changes) chooseLanguage(me);
-    void loadWanted(me);
+    void optionsChanged(me, changed);
     // An editor holds these in its document or its frame; the text after the code only while it is
     // shown (D197).
     if (

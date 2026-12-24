@@ -799,6 +799,19 @@ describe("a Reset undone (D171)", () => {
     expect(wrong).toEqual([]);
   });
 
+  it("opens the key and the store that `update()` names (D220)", async () => {
+    const asked: string[] = [];
+    const store = (name: string): ProgramStorage => ({
+      ...noStorage(),
+      load: async (key) => void asked.push(`${name} ${key}`),
+    });
+    const { model } = rig({ storage: store("a"), storageKey: "k1" });
+    model.use(storage);
+    await vi.waitFor(() => expect(asked).toEqual(["a k1"]));
+    model.update({ storage: store("b"), storageKey: "k2" });
+    await vi.waitFor(() => expect(asked).toEqual(["a k1", "b k2"]));
+  });
+
   it("sends the newest edit at once when the page is left, also beside a save that is not answered yet", async () => {
     const page = new EventTarget();
     /** The page is there while the feature looks for it, and not for the kernel, which would keep it. */

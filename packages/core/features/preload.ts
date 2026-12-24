@@ -11,10 +11,8 @@ import { type CorePort, coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 import { enlist, left } from "./preload.queue.ts";
 
-export interface PreloadApi {
-  /** The option changed: the playground waits for a turn for what it says now. */
-  follow(): void;
-}
+/** What `feature("preload")` gives: nothing, the playground's turn comes by itself. */
+export type PreloadApi = Record<never, never>;
 
 declare module "../model/feature.ts" {
   interface FeatureApis {
@@ -56,6 +54,9 @@ export const preload = coreFeature({
         });
     };
     follow();
+    host.onOptions((changed) => {
+      if (changed.has("preload")) follow();
+    });
     let was = there();
     const off = host.model.subscribe(() => {
       const is = there();
@@ -66,6 +67,6 @@ export const preload = coreFeature({
       off();
       withdraw?.();
     });
-    return { follow };
+    return {};
   },
 });

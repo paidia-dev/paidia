@@ -4,7 +4,7 @@
  * `stdin` option. A run of an output that takes `argv` sends it split into arguments, and one that
  * takes `stdin` the text, as the options are when the run starts. The table loads it for a
  * playground that has either and no `inputs`: with `inputs` the `input` feature holds them as the
- * fields' first texts. Never from a share link or the store.
+ * fields' texts, and sends them. Never from a share link or the store.
  */
 import { splitArgv } from "../argv.ts";
 import { coreFeature } from "../model/core-port.ts";
@@ -23,9 +23,10 @@ export const argv = coreFeature({
   name: "argv",
   install: (host: FeatureHost): ArgvApi => {
     host.run.inputs((_output, given) => {
+      // The fields hold the page's values, and what the reader typed over them.
+      if (host.model.installed("input")) return given;
       const options = host.options();
-      // The call's own values win, and with `inputs` the fields hold the page's.
-      if (options.inputs) return given;
+      // The call's own values win.
       return {
         ...given,
         ...(given.argv === undefined ? { argv: splitArgv(options.argv ?? "") } : {}),

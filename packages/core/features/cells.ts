@@ -56,8 +56,6 @@ export const cells = coreFeature({
     let offUses: (() => void)[] = [];
     /** What the dependencies contributed when last looked at; a change in it is a change of this cell. */
     let key = "";
-    /** The list of cells this one builds on that `watch()` followed. */
-    let declared = model.dependsOn;
     let gone = false;
     /**
      * The session feature of this playground, once it is in: it alone knows which cells ran in the
@@ -125,7 +123,6 @@ export const cells = coreFeature({
       for (const off of offUses) off();
       offUses = [];
       if (gone) return;
-      declared = model.dependsOn;
       const seen = new Set<Cell>([self]);
       const queue: Cell[] = [self];
       while (queue.length > 0) {
@@ -162,13 +159,11 @@ export const cells = coreFeature({
     }
 
     watch();
-    // `dependsOn` set again: the cells it reaches change.
-    const offDeclared = model.subscribe(() => {
-      if (model.dependsOn !== declared) changed(true);
+    host.onOptions((options) => {
+      if (options.has("dependsOn")) changed(true);
     });
     host.onDispose(() => {
       gone = true;
-      offDeclared();
       for (const off of offUses) off();
       offUses = [];
     });

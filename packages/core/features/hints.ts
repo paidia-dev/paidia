@@ -54,8 +54,7 @@ const textOf = (given: unknown): string | undefined =>
 export const hints = coreFeature({
   name: "hints",
   install: (host: FeatureHost, core: CorePort): HintsApi => {
-    /** The options as last read, and the texts they gave. */
-    let given: { hints?: unknown; solution?: unknown } = {};
+    /** The texts the options gave. */
     let texts: readonly string[] = [];
     let solution: string | undefined;
     /** What the reader opened: so many hints, and the solution. */
@@ -70,11 +69,9 @@ export const hints = coreFeature({
       back = undefined;
     });
 
-    /** Reads the options again: another text closes what was open of the old ones. */
+    /** Reads the options: another text closes what was open of the old ones. */
     const read = (): void => {
       const now = host.options();
-      if (now.hints === given.hints && now.solution === given.solution) return;
-      given = { hints: now.hints, solution: now.solution };
       const next = (Array.isArray(now.hints) ? now.hints : []).flatMap((h) => textOf(h) ?? []);
       if (next.length !== texts.length || next.some((text, i) => text !== texts[i])) {
         texts = next;
@@ -87,8 +84,8 @@ export const hints = coreFeature({
       }
       solution = other;
     };
+    read();
     const state = (): HintsState | undefined => {
-      read();
       if (texts.length === 0 && solution === undefined) return undefined;
       return {
         shown: texts.slice(0, opened),
@@ -100,6 +97,11 @@ export const hints = coreFeature({
       };
     };
     const slice = host.slice<HintsKeys>({ hints: undefined }, () => ({ hints: state() }));
+    host.onOptions((changed) => {
+      if (!changed.has("hints") && !changed.has("solution")) return;
+      read();
+      slice.set({});
+    });
     const show = (count: number, shown: boolean): void => {
       opened = count;
       open = shown;
@@ -111,7 +113,6 @@ export const hints = coreFeature({
       const was = { texts, solution, opened, open, back: backBefore };
       show(0, false);
       return () => {
-        read();
         if (solution === was.solution && host.model.code === solution) back = was.back;
         // Of texts the page has changed since, nothing was open; what was opened since stays.
         show(
@@ -123,17 +124,14 @@ export const hints = coreFeature({
 
     return {
       next() {
-        read();
         if (opened >= texts.length) return false;
         show(opened + 1, open);
         return true;
       },
       showSolution(shown) {
-        read();
         if (solution !== undefined && shown !== open) show(opened, shown);
       },
       useSolution(options = {}) {
-        read();
         if (solution === undefined) return false;
         if (host.model.code === solution) return true;
         // An edit that still waits to be saved is saved first: this is no edit, and saves nothing.
@@ -143,7 +141,6 @@ export const hints = coreFeature({
         return back !== undefined;
       },
       undoSolution(options = {}) {
-        read();
         return back?.(own(options).by) ?? false;
       },
     };

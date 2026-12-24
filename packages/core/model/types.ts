@@ -703,15 +703,15 @@ export interface PlaygroundOptions {
   /** What starts the engine besides Run (D61). */
   start?: "run" | "edit" | "focus";
   /**
-   * The command line the `argv` field starts with, for the outputs that take `argv` (D91): the
-   * site's own text (the element's `argv` attribute, a fence's or `data-pg-argv`), never a share
-   * link's or the store's.
+   * The command line a run sends the outputs that take `argv` (D91): the site's own text (the
+   * element's `argv` attribute, a fence's or `data-pg-argv`), never a share link's or the store's.
+   * With `inputs`, the text of the `argv` field until the reader types in it.
    */
   argv?: string;
   /**
-   * The input text a run starts with, for the outputs that take `stdin` (D91, D152): the site's own
-   * text (a part fence's `<template data-stdin>`, a script's option). With `inputs`, the `stdin`
-   * field's first text; without, what each run sends. Never a share link's or the store's.
+   * The input text a run sends the outputs that take `stdin` (D91, D152): the site's own text (a part
+   * fence's `<template data-stdin>`, a script's option), never a share link's or the store's. With
+   * `inputs`, the text of the `stdin` field until the reader types in it.
    */
   stdin?: string;
   /**

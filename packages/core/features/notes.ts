@@ -209,8 +209,7 @@ export const notes = coreFeature({
   name: "notes",
   install: (host: FeatureHost): NotesApi => {
     const model = host.model;
-    /** What the options gave, as last read: changed when one of them is another value. */
-    let given: readonly unknown[] = [];
+    /** What the options gave. */
     let source: Given[] = [];
     let after: string | undefined;
     let files: NoteFile[] = [];
@@ -248,18 +247,12 @@ export const notes = coreFeature({
         .filter((n) => (n.kind !== "highlight" && n.kind !== "note") || n.to > n.from);
       text = now;
     };
-    /** Reads the options again; true when what they give changed. */
-    const read = (): boolean => {
+    /** Reads the options. */
+    const read = (): void => {
       const options = host.options();
-      const now = [options.notes, options.afterCode, options.files, options.code];
-      if (now.length === given.length && now.every((v, i) => v === given[i])) return false;
-      const parts = [options.afterCode, options.files];
-      if (parts.some((v, i) => v !== given[i + 1])) since = performance.now();
-      given = now;
       source = options.notes === undefined ? [] : numberedNotes(checkNotes(options.notes));
       after = options.afterCode || undefined;
       files = filesOf(options);
-      return true;
     };
     read();
     restart();
@@ -303,29 +296,31 @@ export const notes = coreFeature({
     });
     host.onDispose(() => contribution.remove());
 
-    /**
-     * Brings the notes up to date: `options` when the options changed, `code` when the code did and
-     * the reader did not write it, and the notes start again. The reader's edits move them as the
-     * model tells them (`onCode`, by the reader, at once).
-     */
-    const current = (): "options" | "code" | undefined => {
-      const why = read() ? "options" : model.code !== text ? "code" : undefined;
-      if (why) restart();
-      return why;
-    };
-    /** What follows a change `current()` found: the document is composed again, the parts draw. */
-    const follow = (why: "options" | "code" | undefined) => {
-      if (why === "options") {
-        void buttonsReady();
+    host.onOptions((changed) => {
+      const parts = changed.has("afterCode") || changed.has("files");
+      if (!parts && !changed.has("notes")) return;
+      read();
+      if (changed.has("notes")) restart();
+      void buttonsReady();
+      if (parts) {
+        since = performance.now();
         contribution.invalidate();
         slice.set({ files });
       }
-      if (why) redraw();
+      redraw();
+    });
+    /**
+     * The notes start again where somebody but the reader wrote the code, also before `onCode` says
+     * so: a part or the page may read them in between. True when they did.
+     */
+    const current = (): boolean => {
+      if (model.code === text) return false;
+      restart();
+      return true;
     };
-    /** Brings the notes up to date as a part or the page reads them; what follows, after. */
+    /** Brings the notes up to date as a part or the page reads them; the drawing follows. */
     const reading = () => {
-      const why = current();
-      if (why) queueMicrotask(() => follow(why));
+      if (current()) queueMicrotask(redraw);
     };
 
     const side: NotesSide = {
@@ -414,7 +409,7 @@ export const notes = coreFeature({
     let server = model.snapshot.state.server;
     host.onDispose(
       model.subscribe(() => {
-        follow(current());
+        if (current()) redraw();
         if (model.foreign !== foreign || model.snapshot.fixed !== fixed) {
           foreign = model.foreign;
           fixed = model.snapshot.fixed;

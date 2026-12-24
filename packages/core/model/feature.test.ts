@@ -191,6 +191,7 @@ describe("a feature on the model core", () => {
         "hold",
         "model",
         "onDispose",
+        "onOptions",
         "onReset",
         "options",
         "outputs",
@@ -343,6 +344,43 @@ describe("a feature on the model core", () => {
       delete proto.live;
     }
     expect(model.live).toBe(live);
+  });
+
+  it("tells each feature which options changed, whatever another does, and one that comes in time (D220)", async () => {
+    const model = modelOf();
+    const heard: [string, string[], unknown][] = [];
+    let stop!: () => void;
+    const hears = (name: string) =>
+      third(name, (host) => {
+        stop = host.onOptions((changed) => {
+          heard.push([name, [...changed].sort(), host.options().argv]);
+          (changed as Set<string>).clear();
+        });
+      });
+    const reported = vi.fn<(error: unknown) => void>();
+    vi.stubGlobal("reportError", reported);
+    try {
+      const bad = () => {
+        throw new Error("bad");
+      };
+      model.use(third("acme.bad", (host) => host.onOptions(bad)));
+      model.use(hears("acme.one"));
+      model.use(hears("acme.two"));
+      model.update({ argv: "a", label: "l", stdin: undefined });
+      model.update({ argv: "a" });
+      model.use(hears("acme.late"));
+      expect(heard).toEqual([
+        ["acme.one", ["argv", "label"], "a"],
+        ["acme.two", ["argv", "label"], "a"],
+      ]);
+      await vi.waitFor(() => expect(heard[2]).toEqual(["acme.late", ["argv", "label"], "a"]));
+      stop();
+      model.update({ argv: "b" });
+      expect(heard.slice(3).map(([name]) => name)).toEqual(["acme.one", "acme.two"]);
+      expect(reported).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("places the engine again for a foreign part added after it, so the reader's press runs it there (D105)", async () => {
@@ -1315,6 +1353,7 @@ const USERS: Readonly<
       "stored",
     ],
   },
+  onOptions: { features: ["cells", "hints", "marks", "notes", "preload", "stored"] },
   options: {
     features: ["argv", "autorun", "cells", "input", "lsp", "marks", "session", "share", "stored"],
   },

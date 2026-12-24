@@ -30,8 +30,6 @@ export interface MarksApi {
   mark(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void;
   /** The ranges the site links to what the reader points at. */
   link(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void;
-  /** Reads the playground's `markers`, `bands` and deleted lines again, after `update()` changed them. */
-  configure(): void;
 }
 
 declare module "../model/feature.ts" {
@@ -245,6 +243,13 @@ export const marks = coreFeature({
       for (const redraw of statics) redraw();
     };
     drawLines();
+    host.onOptions((changed) => {
+      if (!changed.has("markers") && !changed.has("bands") && !changed.has("removed")) return;
+      outputs = undefined;
+      follow();
+      draw("all");
+      drawLines();
+    });
 
     /** Resolves ranges in the code, draws them in each editor, and keeps them in the snapshot. */
     const show = (
@@ -268,12 +273,6 @@ export const marks = coreFeature({
       },
       link(ranges, options = {}) {
         announce(show("linked", ranges, options.scroll ?? false), "hover");
-      },
-      configure() {
-        outputs = undefined;
-        follow();
-        draw("all");
-        drawLines();
       },
     };
   },

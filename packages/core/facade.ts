@@ -324,7 +324,7 @@ const EMPTY = {
 
 /**
  * The playground: the model core with the features' table and their snapshot keys, there from
- * the start, empty. Changes to a feature's options reach the feature.
+ * the start, empty.
  */
 class PlaygroundFacade extends ModelCore implements PlaygroundModel {
   readonly #ready: Promise<void>;
@@ -348,17 +348,6 @@ class PlaygroundFacade extends ModelCore implements PlaygroundModel {
   /** The package is loaded and the features the page's options name are installed. */
   override get ready(): Promise<void> {
     return this.#ready;
-  }
-
-  override update(given: PlaygroundUpdate): void {
-    // Its own keys, read once, as the model reads them: nothing on `Object.prototype` is a change.
-    const changes = own(given);
-    super.update(changes);
-    if ("markers" in changes || "bands" in changes || "removed" in changes)
-      void this.feature("marks").then((f) => f.configure());
-    if ("preload" in changes) void this.feature("preload").then((f) => f.follow());
-    if ("storage" in changes || "storageKey" in changes)
-      void this.feature("storage").then((f) => f.updated(changes));
   }
 
   override get snapshot(): PlaygroundSnapshot {

@@ -35,10 +35,13 @@ import type { ReadersCode } from "../editor/code.ts";
 import type { Provenance } from "../storage.ts";
 import type { PlaygroundEvents } from "./events.ts";
 import type { Model } from "../facade.ts";
-import type { PlaygroundOptions, RunOptions } from "./types.ts";
+import type { PlaygroundOptions, PlaygroundUpdate, RunOptions } from "./types.ts";
 
 /** Undoes what a hook registered. */
 export type Disposer = () => void;
+
+/** The options that one `update()` changed, by name (`FeatureHost.onOptions`). */
+export type ChangedOptions = ReadonlySet<keyof PlaygroundUpdate>;
 
 /** What puts back what a hook of `onReset` took away (D171); nothing where it took nothing. */
 export type ResetUndo = void | (() => void | Promise<void>);
@@ -345,10 +348,17 @@ export interface FeatureHost {
   readonly model: Model;
   /**
    * The playground's options as they are now: its own keys, frozen. `update()` changes some, so
-   * a feature reads them when it needs them, not once. Used by `argv`, `autorun`, `cells`,
-   * `follow`, `input`, `lsp`, `marks`, `notes`, `session`, `share` and `storage`.
+   * a feature reads them when it needs them, not once, or hears of a change (`onOptions`). `code` is the
+   * text it began with; the text now is `model.code`. Used by `argv`, `autorun`, `cells`,
+   * `follow`, `hints`, `input`, `lsp`, `marks`, `notes`, `session`, `share` and `storage`.
    */
   options(): Readonly<PlaygroundOptions>;
+  /**
+   * Called when `update()` changed options, with their names, once `options()` has the new values. A
+   * feature that comes in because of the change, or was still loading, is told once it is in. Used by
+   * `cells`, `hints`, `marks`, `notes`, `preload` and `storage`.
+   */
+  onOptions(listener: (changed: ChangedOptions) => void): Disposer;
   /**
    * The package once it is loaded (after `model.ready`), frozen; none before, or when it failed
    * to load. The variant and what was negotiated may change with the engine, so a feature reads

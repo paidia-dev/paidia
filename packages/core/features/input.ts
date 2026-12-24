@@ -1,17 +1,18 @@
 /**
  * The `input` feature (docs/plan.md D91): what a reader gives a run up front. An output that
  * `takes` `stdin` or `argv`, or declares `options`, gets a field for each (drawn by
- * `view/input-fields.ts`); this feature holds the values, the snapshot's `input` key, and hands
+ * `view/input-fields.ts`); this feature makes the values, the snapshot's `input` key, and hands
  * them to the model for every run of that output. The model sends only what the output
  * declares, and a value a call of `run()` names itself wins over the field's.
  *
- * Where each value comes from:
- * - `argv` starts as the site's `argv` option (the element's attribute, a fence's `argv`, a block's
- *   `data-pg-argv`) and is then the reader's; it is never stored and never in a share link, so
+ * A field the reader left alone has the page's value as it is now, so `update()` reaches it; one they
+ * typed in or chose from has theirs, while `inputs` asks for its kind (D220). It is a derived slice: the
+ * feature keeps only what the reader gave. Where each value comes from:
+ * - `argv` is the site's `argv` option (the element's attribute, a fence's `argv`, a block's
+ *   `data-pg-argv`) until the reader types; theirs is never stored and never in a share link, so
  *   no stored program or link can pass arguments the page did not write;
- * - `stdin` starts as the site's `stdin` option (a part fence's `<template data-stdin>`, D152), the
- *   chosen options empty; both are then the reader's, kept with the code where `storage` and
- *   `share` are on, as the reader's input.
+ * - `stdin` is the site's `stdin` option (a part fence's `<template data-stdin>`, D152), the
+ *   chosen options empty; the reader's are kept with the code where `storage` and `share` are on.
  *
  * The fields are the site's choice: the table loads it only for a playground with the `inputs`
  * option (the element's `inputs` attribute, a fence's `inputs`) once the package is in and an
@@ -28,11 +29,11 @@ import { splitArgv } from "../argv.ts";
 
 /** What `feature("input")` gives. */
 export interface InputApi {
-  /** Sets fields of an output; the fields and storage follow. */
-  set(output: string, values: Partial<Omit<InputValues, "asks">>): void;
-  /** What a program keeps beside its code: `stdin` and the chosen options, never `argv`. */
+  /** Sets fields of an output as the reader does; the fields and storage follow. */
+  set(output: string, values: Partial<Pick<InputValues, "stdin" | "argv" | "options">>): void;
+  /** What a program keeps beside its code: the `stdin` and the options the reader gave, never `argv`. */
   carried(): ProgramInput | undefined;
-  /** Takes what a loaded program carried (none: back to the start). */
+  /** Takes what a loaded program carried (none: the page's values again). */
   take(found: unknown): void;
 }
 
@@ -99,60 +100,72 @@ export const canAsk = (
   );
 };
 
+/** What the reader gave an output; a field they left alone is not there. */
+type Given = Partial<Pick<InputValues, "stdin" | "argv" | "options">>;
+
 export const input = coreFeature({
   name: "input",
   install: (host: FeatureHost): InputApi => {
     const model = host.model;
-    const outputs = (): readonly OutputDecl[] => model.outputs.filter(asksInput);
-    /** The kinds of field the page asked for: `inputs` is `true` for all, or a list. */
-    const kinds = (): readonly InputKind[] => {
-      const inputs = host.options().inputs;
-      return inputs === true ? ["stdin", "argv", "options"] : inputs || [];
-    };
-    const asks = (): boolean => {
-      const pkg = host.package();
-      const remote = model.state.remote;
-      const away = remote !== undefined && remote.status !== "unused" && !remote.check;
-      return pkg !== undefined && canAsk(pkg.manifest, pkg.variant, away);
-    };
-    const initial = (): Record<string, InputValues> =>
-      Object.fromEntries(
-        outputs().map((o) => [
-          o.id,
-          {
-            kinds: kinds(),
-            stdin: o.takes?.includes("stdin") ? (host.options().stdin ?? "") : "",
-            argv: host.options().argv ?? "",
-            options: {},
-            asks: asks(),
-          } satisfies InputValues,
-        ]),
-      );
-    const slice = host.slice<InputKeys>({ input: initial() });
+    /** What the reader typed and chose, by output. */
+    let given: ReadonlyMap<string, Given> = new Map();
 
-    /** Fields for an output that asks, once the package says which do: now, and when it is loaded. */
-    const ensure = (): void => {
-      const now = slice.get().input;
-      const missing = outputs().filter((o) => !ownValue(now, o.id));
-      if (missing.length > 0) slice.set({ input: { ...initial(), ...now } });
+    /** Each output's fields: the page's values as the options are now, and what the reader gave over them. */
+    const fields = (): Record<string, InputValues> => {
+      const page = host.options();
+      const kinds: readonly InputKind[] =
+        page.inputs === true ? ["stdin", "argv", "options"] : page.inputs || [];
+      const pkg = host.package();
+      const { remote } = model.state;
+      const away = remote !== undefined && remote.status !== "unused" && !remote.check;
+      const asks = pkg !== undefined && canAsk(pkg.manifest, pkg.variant, away);
+      return Object.fromEntries(
+        model.outputs.filter(asksInput).map((decl) => {
+          const reader = given.get(decl.id) ?? {};
+          /** The reader's, while the page shows the field. */
+          const typed = <K extends InputKind>(kind: K): InputValues[K] | undefined =>
+            kinds.includes(kind) ? ownValue(reader, kind) : undefined;
+          return [
+            decl.id,
+            {
+              kinds,
+              stdin: decl.takes?.includes("stdin") ? (typed("stdin") ?? page.stdin ?? "") : "",
+              argv: typed("argv") ?? page.argv ?? "",
+              options: typed("options") ?? {},
+              asks,
+            } satisfies InputValues,
+          ];
+        }),
+      );
+    };
+    const slice = host.slice<InputKeys>({ input: {} }, () => ({ input: fields() }));
+    const give = (next: ReadonlyMap<string, Given>): void => {
+      given = next;
+      slice.set({});
     };
 
     const set: InputApi["set"] = (output, values) => {
-      ensure();
-      const now = slice.get().input;
-      const was = ownValue(now, output);
-      if (!was) return;
-      slice.set({ input: { ...now, [output]: { ...was, ...values } } });
+      if (!model.outputs.some((o) => o.id === output && asksInput(o))) return;
+      const now: Given = { ...given.get(output) };
+      for (const kind of ["stdin", "argv", "options"] as const) {
+        const value = ownValue(values, kind);
+        if (value !== undefined) Object.assign(now, { [kind]: value });
+      }
+      give(new Map(given).set(output, now));
       // Storage keeps the reader's input as it keeps an edit of the code.
       host.emit("playground-input", { output });
     };
 
     const carried = (): ProgramInput | undefined => {
+      const page = host.options().stdin ?? "";
       const kept: ProgramInput = {};
-      for (const [id, v] of Object.entries(slice.get().input)) {
+      for (const [id, entered] of given) {
+        const stdin = ownValue(entered, "stdin");
+        const options = ownValue(entered, "options");
         const entry: ProgramInput[string] = {
-          ...(v.stdin === "" ? {} : { stdin: v.stdin }),
-          ...(Object.keys(v.options).length === 0 ? {} : { options: v.options }),
+          // A field that says what the page's does follows the page.
+          ...(stdin === undefined || stdin === page ? {} : { stdin }),
+          ...(options === undefined || Object.keys(options).length === 0 ? {} : { options }),
         };
         if (Object.keys(entry).length > 0) kept[id] = entry;
       }
@@ -160,68 +173,43 @@ export const input = coreFeature({
     };
 
     const take = (raw: unknown): void => {
-      ensure();
       const found = cleanInput(raw);
-      const next = initial();
-      for (const decl of outputs()) {
+      const next = new Map<string, Given>();
+      for (const decl of model.outputs.filter(asksInput)) {
         const entry = found && ownValue(found, decl.id);
-        const into = ownValue(next, decl.id);
-        if (!entry || !into) continue;
+        if (!entry) continue;
+        const stdin = decl.takes?.includes("stdin") ? ownValue(entry, "stdin") : undefined;
         const options: Record<string, string> = {};
         // Only what the output declares, as the model would send it.
         for (const [id, value] of Object.entries(ownValue(entry, "options") ?? {}))
           if (decl.options?.find((o) => o.id === id)?.values.some((x) => x.id === value))
             options[id] = value;
-        next[decl.id] = {
-          ...into,
-          stdin: decl.takes?.includes("stdin") ? (ownValue(entry, "stdin") ?? into.stdin) : "",
-          options,
-        };
+        next.set(decl.id, { ...(stdin === undefined ? {} : { stdin }), options });
       }
-      slice.set({ input: next });
+      give(next);
     };
 
-    // Installed before the package is in (`use()`), the fields come with it.
-    void model.ready.then(ensure, () => {});
-    // The engine may start another variant than the one first chosen.
-    host.engine.onReady(() => {
-      const now = Object.entries(slice.get().input);
-      const next = asks();
-      if (now.some(([, v]) => v.asks !== next))
-        slice.set({ input: Object.fromEntries(now.map(([id, v]) => [id, { ...v, asks: next }])) });
-    });
     // What the fields hold under what the call named: stdin when not empty, argv when it has a word.
-    host.run.inputs((output, given) => {
-      const v = ownValue(slice.get().input, output);
-      if (!v) return given;
+    host.run.inputs((output, call) => {
+      const v = ownValue(fields(), output);
+      if (!v) return call;
       const argv = splitArgv(v.argv);
-      const options = { ...v.options, ...given.options };
+      const options = { ...v.options, ...call.options };
       return {
-        ...given,
-        ...(given.stdin === undefined && v.stdin !== "" ? { stdin: v.stdin } : {}),
-        ...(given.argv === undefined && argv.length > 0 ? { argv } : {}),
+        ...call,
+        ...(call.stdin === undefined && v.stdin !== "" ? { stdin: v.stdin } : {}),
+        ...(call.argv === undefined && argv.length > 0 ? { argv } : {}),
         ...(Object.keys(options).length > 0 ? { options } : {}),
       };
     });
     // The page's text again: the page's `argv` and `stdin`, nothing typed. What was typed comes
     // back with `undoReset()` (D171), in the fields as they are asked for then.
     host.onReset(() => {
-      const was = slice.get().input;
-      const page = initial();
-      slice.set({ input: page });
-      const values = ({ stdin, argv, options }: InputValues) => ({ stdin, argv, options });
-      const typed = Object.entries(was).some(([id, v]) => {
-        const p = ownValue(page, id);
-        return !p || JSON.stringify(values(v)) !== JSON.stringify(values(p));
-      });
-      if (!typed) return;
-      return () => {
-        const back = Object.entries(slice.get().input).map(([id, v]) => {
-          const own = ownValue(was, id);
-          return [id, own ? { ...v, ...values(own) } : v];
-        });
-        slice.set({ input: Object.fromEntries(back) });
-      };
+      const was = given;
+      const before = JSON.stringify(fields());
+      give(new Map());
+      if (JSON.stringify(fields()) === before) return;
+      return () => give(new Map([...given, ...was]));
     });
 
     return { set, carried, take };

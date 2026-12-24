@@ -167,6 +167,10 @@ run's `by` is `auto`. `await pg.run()` of your own does not begin it: only a cal
 on a reset (`host.onReset`) returns a function that puts it back, and nothing where there was nothing
 to forget: a function says that the Reset can be undone.
 
+A feature that keeps something it made from an option follows a change with
+`host.onOptions((changed) => { if (changed.has("solution")) … })`: `changed` names the options that an `update()`
+changed, and `host.options()` has their values now.
+
 ## Ready ahead of the reader
 
 `await pg.preload("files")` downloads what the next Run would, now; `"engine"` then starts it and

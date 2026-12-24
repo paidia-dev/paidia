@@ -16,7 +16,7 @@
  */
 import { own } from "../../protocol/freeze.ts";
 import { coreFeature } from "../model/core-port.ts";
-import type { PlaygroundUpdate, StorageOption } from "../model/types.ts";
+import type { StorageOption } from "../model/types.ts";
 import { storageOff } from "../preferences.ts";
 import {
   browserStorage,
@@ -42,8 +42,6 @@ export interface StorageApi {
   clearStored(): Promise<void>;
   /** Switches to the program kept under `key`; where none is, to `fallback`, saved only once the reader edits it. */
   openKey(key: string, fallback: string): Promise<void>;
-  /** The page changed `storage` or `storageKey` on a live playground. */
-  updated(changes: Pick<PlaygroundUpdate, "storage" | "storageKey">): void;
 }
 
 declare module "../model/feature.ts" {
@@ -343,6 +341,21 @@ export const storage = coreFeature({
       pageListeners?.();
     });
     watchPage();
+    host.onOptions((changed) => {
+      const now = host.options();
+      if (changed.has("storage")) {
+        store = storageOf(now.storage);
+        ours = typeof now.storage === "string";
+        places = new Map();
+        pageListeners?.();
+        pageListeners = undefined;
+        watchPage();
+      }
+      if (changed.has("storageKey")) {
+        ownKey = keyOf(now.storageKey, now.id);
+        void move(ownKey);
+      }
+    });
 
     return {
       get key() {
@@ -351,20 +364,6 @@ export const storage = coreFeature({
       flush,
       clearStored: async () => void (await empty(place())),
       openKey,
-      updated(changes) {
-        if ("storage" in changes) {
-          store = storageOf(changes.storage);
-          ours = typeof changes.storage === "string";
-          places = new Map();
-          pageListeners?.();
-          pageListeners = undefined;
-          watchPage();
-        }
-        if ("storageKey" in changes) {
-          ownKey = keyOf(changes.storageKey, options.id);
-          void move(ownKey);
-        }
-      },
     };
   },
 });

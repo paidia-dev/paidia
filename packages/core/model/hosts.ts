@@ -39,6 +39,7 @@ import type {
   Feature,
   FeatureApis,
   FeatureHost,
+  ChangedOptions,
   ResetUndo,
   RunInputs,
   RunRequest,
@@ -95,6 +96,8 @@ export class HostsState {
     beforeRun: new Set<(kind: "reader" | "site" | "auto") => void | Promise<void>>(),
     /** What a run is given up front (`run.inputs`). */
     inputs: new Set<(output: string, given: RunInputs, trigger: Trigger) => RunInputs>(),
+    /** `update()` changed options (`onOptions`). */
+    options: new Set<(changed: ChangedOptions) => void>(),
     /** The playground was reset (`onReset`). */
     reset: new Set<() => ResetUndo | Promise<ResetUndo>>(),
   };
@@ -242,6 +245,31 @@ export async function loadWanted(me: Parts): Promise<void> {
       loads.push(feature(me, row.name as keyof FeatureApis).catch(() => failed.add(row.name)));
   }
   await Promise.all(loads);
+}
+
+/**
+ * Tells the features which options `update()` changed, at once; one that comes for the change, or was
+ * on its way, as soon as it is in. Another's error keeps it from none, as with a DOM listener's.
+ */
+export async function optionsChanged(me: Parts, changed: ChangedOptions): Promise<void> {
+  const told = new Set<unknown>();
+  const tell = () => {
+    for (const hook of me.disposed ? [] : [...me.hosts.hooks.options]) {
+      if (told.has(hook)) continue;
+      told.add(hook);
+      try {
+        hook(new Set(changed));
+      } catch (error) {
+        globalThis.reportError?.(error);
+      }
+    }
+  };
+  const loads = loadWanted(me);
+  if (changed.size === 0) return loads;
+  tell();
+  await loads;
+  await installed(me);
+  tell();
 }
 
 /** The features this model started loading are in: a run and an editor wait for them. */
@@ -514,6 +542,7 @@ function hostFor(me: Parts, featureName: string, own: boolean): FeatureHost {
         refresh(me, true);
       };
     },
+    onOptions: (listener) => hook(me.hosts.hooks.options, (changed) => listener(changed)),
     onReset: (reset) => hook(me.hosts.hooks.reset, () => reset()),
     onDispose: (run) => void me.hosts.disposers.push(run),
   };

@@ -102,6 +102,9 @@ A value or a name means one thing wherever it stands. No old name stays as an al
 | `playground.setup = text`, and the setters `prelude`, `tests`, `dependsOn` and `live` of the model | `playground.update({ setup: text })`: `update()` changes every option that can change, and `code` alone has a setter. An assignment is a `TypeError`. An element's properties are as before | `s/\bpg\.(setup\|prelude\|tests\|dependsOn\|live) = ([^;]*);/pg.update({ \1: \2 });/` (with `-E`) |
 | a list given as an option (`files`, `hints`, `live`, `markers`, …) was the model's own: a change of it in place counted at once, or never | the model keeps a copy: change your list, then `playground.update({ files })` with it | none |
 | `playground.setKeymap("vim")` | `playground.update({ keymap: "vim" })` | `s/\.setKeymap(\([^)]*\))/.update({ keymap: \1 })/g`, not on an editor's own `setKeymap()` |
+| `feature("marks")`'s `configure()`, `feature("preload")`'s `follow()`, `feature("storage")`'s `updated()` | gone: `playground.update()` with the options is enough. A feature of your own hears of a change with `host.onOptions((changed) => …)` | none |
+| `feature("input").set(output, { kinds })` | `kinds` is the page's: `playground.update({ inputs: ["stdin"] })` | none |
+| `update({ storageKey })` with the playground's own key led back from `feature("storage").openKey(other, …)` | it changes nothing, since the option did not change: `openKey(key, fallback)` with the first key leads back | none |
 
 **The model's types**
 

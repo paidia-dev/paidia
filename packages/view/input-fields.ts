@@ -22,12 +22,14 @@ import type { InputFields, RegionView } from "./regions.ts";
 
 let nextId = 0;
 
-/** The fields of `decl`, as the page asked for them (`kinds`); `set` gives the feature a field's value. */
+/**
+ * The fields of `decl`: `nodes` gives those the page asks for (`kinds`), the same ones at each call;
+ * `set` gives the feature a field's value.
+ */
 function build(
   decl: OutputDecl,
-  kinds: readonly string[],
   set: (next: Partial<InputValues>) => void,
-): { nodes: Node[]; update(shown: InputFields, t: Translator): void } {
+): { nodes(kinds: readonly string[]): Node[]; update(shown: InputFields, t: Translator): void } {
   const uid = `pg-input-${++nextId}`;
   let values: InputValues | undefined;
 
@@ -88,13 +90,15 @@ function build(
     return { option, legend, radios, node };
   });
 
-  const nodes = [
-    kinds.includes("stdin") && decl.takes?.includes("stdin")
-      ? field(stdinLabel, stdin, cannotPause)
-      : undefined,
-    kinds.includes("argv") && decl.takes?.includes("argv") ? field(argvLabel, argv) : undefined,
+  const stdinField = field(stdinLabel, stdin, cannotPause);
+  const argvField = field(argvLabel, argv);
+  const shows = (kinds: readonly string[], kind: "stdin" | "argv") =>
+    kinds.includes(kind) && decl.takes?.includes(kind) === true;
+  const nodes = (kinds: readonly string[]): Node[] => [
+    ...(shows(kinds, "stdin") ? [stdinField] : []),
+    ...(shows(kinds, "argv") ? [argvField] : []),
     ...(kinds.includes("options") ? groups.map((g) => g.node) : []),
-  ].filter((n) => n !== undefined);
+  ];
 
   function update({ decl: now, values: v, cannotPause: cannot }: InputFields, t: Translator): void {
     values = v;
@@ -124,8 +128,9 @@ function build(
 
 /**
  * The selected output's fields: the group (`.pg-input`, part `input`) holds the fields the page
- * asked for and the output declares. They are made again when the output changes and read the
- * model's values otherwise.
+ * asked for and the output declares. They are made again when the output changes, and read the
+ * model's values otherwise. When the page asks for other kinds, a field that stays is not moved: the
+ * reader may be typing in it.
  */
 export const view: RegionView<InputFields> = (host, ctx) => {
   addDefaultSheet(css);
@@ -138,16 +143,26 @@ export const view: RegionView<InputFields> = (host, ctx) => {
     },
     () => {},
   );
-  let was: { id: string; update: ReturnType<typeof build>["update"] } | undefined;
+  let was: ({ id: string; kinds?: string } & ReturnType<typeof build>) | undefined;
   return {
     update(value) {
       if (!value) return;
       const { decl, values } = value;
+      const kinds = values.kinds.join(" ");
       if (was?.id !== decl.id) {
-        const made = build(decl, values.kinds, (next) => input?.set(decl.id, next));
-        container.replaceChildren(...made.nodes);
-        was = { id: decl.id, update: made.update };
-        if (made.nodes.length > 0) {
+        was = { id: decl.id, ...build(decl, (next) => input?.set(decl.id, next)) };
+        container.replaceChildren();
+      }
+      if (was.kinds !== kinds) {
+        was.kinds = kinds;
+        const nodes = was.nodes(values.kinds);
+        for (const child of [...container.childNodes]) if (!nodes.includes(child)) child.remove();
+        // What stayed is in order already: only what comes is put in, before the next that stayed.
+        let next = container.firstChild;
+        for (const node of nodes)
+          if (node === next) next = next.nextSibling;
+          else container.insertBefore(node, next);
+        if (nodes.length > 0) {
           if (!container.parentNode) host.append(container);
         } else container.remove();
       }

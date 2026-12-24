@@ -365,10 +365,10 @@ A page that wants fields adds `inputs` to the element (or a list of `stdin`, `ar
 fence's `inputs` flag does the same): an output whose package declares `takes` or `options` then
 shows fields below the code for its standard input, its arguments and its options, and sends them
 with every run. Without `inputs` a playground has none and keeps its height. `argv="--fast"` on
-the element is the arguments sent to an output that takes them, and the first text of the
-arguments' field; a child `<template data-stdin>` (a `stdin` part fence, a script's `stdin`
-option, the element's `stdin` property and each wrapper's prop) is likewise the standard input sent, and the first
-text of its field. The reader's
+the element is the arguments sent to an output that takes them, and the text of the
+arguments' field until the reader types in it; a child `<template data-stdin>` (a `stdin` part fence, a script's `stdin`
+option, the element's `stdin` property and each wrapper's prop) is likewise the standard input sent, and the
+text of its field. A value that the page changes later reaches a field the reader left alone. The reader's
 input is kept and shared with the code, the arguments never are.
 
 A program that reads its input while it runs asks for each line, where its package declares the

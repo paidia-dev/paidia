@@ -167,6 +167,28 @@ describe("the input feature", () => {
     expect(printed(await bare.run("run"))).toContain("x|later");
   }, 30000);
 
+  it("follows the page's values in the fields the reader left alone, and the kinds it asks for (D220)", async () => {
+    const model = echoModel({ code: "x", inputs: true, argv: "one", stdin: "|first" });
+    const api = model.use(input);
+    await model.ready;
+    const run = () => (model.snapshot as unknown as InputKeys).input["run"];
+    model.update({ argv: "two", stdin: "|second" });
+    expect(run()).toMatchObject({ argv: "two", stdin: "|second" });
+    expect(printed(await model.run("run"))).toContain("x|secondtwo");
+    expect(api.carried()).toBeUndefined();
+    // What the reader typed stands, while the page shows its field.
+    api.set("run", { argv: "typed", stdin: "|typed" });
+    model.update({ argv: "three", stdin: "|third", inputs: ["stdin"] });
+    expect(run()).toMatchObject({ kinds: ["stdin"], argv: "three", stdin: "|typed" });
+    expect(printed(await model.run("run"))).toContain("x|typedthree");
+    expect(api.carried()).toEqual({ run: { stdin: "|typed" } });
+    await model.reset();
+    expect(run()).toMatchObject({ argv: "three", stdin: "|third" });
+    await model.undoReset();
+    model.update({ inputs: true });
+    expect(run()).toMatchObject({ argv: "typed", stdin: "|typed" });
+  }, 30000);
+
   it("keeps stdin and the options with a program and never argv; a link is cut to what a run may take", async () => {
     const saved: Program[] = [];
     const store: ProgramStorage = {
