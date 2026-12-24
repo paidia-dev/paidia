@@ -515,9 +515,8 @@ await writeFile(
   ].join("\n"),
 );
 
-// Theme presets (D83): the preset files, the builder page, and a page that switches
+// Theme presets (D83): the builder page, and a page that switches
 // presets with `data-pg-theme` and links one preset to a second playground by `<link>`.
-await cp(join(root, "packages", "themes", "css"), join(out, "themes"), { recursive: true });
 await buildThemeBuilder(join(out, "theme-builder"));
 await writeFile(
   join(out, "themes.css"),
@@ -530,7 +529,7 @@ await writeFile(
     '<html lang="en" data-scheme="light" data-pg-theme="nord">',
     '<head><meta charset="utf-8"><title>Playgrounds theme test</title>',
     '<link rel="stylesheet" href="/themes.css">',
-    '<link rel="stylesheet" href="/themes/all.css">',
+    '<link rel="stylesheet" href="/element/themes/all.css">',
     '<script type="module" src="/element/define.js"></script></head>',
     "<body><main>",
     '<paidia-playground id="themed" language="echo" base="/">',

@@ -79,8 +79,7 @@ its hash, and the code blocks it names become playgrounds:
 
 Each release states the SHA-384 of the three files a page pins by hand, `cdn/embed.js`,
 `cdn/mapped/chunks.json` (`defineFrom`'s `integrity`) and `cdn/element/static.css`, computed from
-the tarball; `node packages/build/release-notes.ts <version> --section --integrity <tarballs-dir>`
-prints them, and `openssl dgst -sha384 -binary <file> | openssl base64 -A` on an installed
+the tarball; `openssl dgst -sha384 -binary <file> | openssl base64 -A` on an installed
 `@paidia/core` gives the same, prefixed with `sha384-`.
 
 The import map comes first in `<head>`, before any module script: the modules of `cdn/mapped/`
@@ -89,8 +88,10 @@ the loader checked, whatever a CDN redirects. Without it nothing from the CDN ru
 names the line. The `<link>` draws the code block before any script runs, so the page links it
 itself. `data-sources`
 is a list: the directory of a language's packages and, after a space, the hash of its `index.json`,
-repeated for each language package (a name two have is the first's); `data-frames`, `data-lang` (message catalogues) and `data-theme` (a preset) are the
-others. The script holds the SHA-384 of every module, so one `integrity` pins the whole graph; a
+repeated for each language package (a name two have is the first's). A language's npm package has the line in
+its README, with the hash of that version; for a directory of your own, `paidia site` prints the hash when it builds.
+Without one nothing of the package is read. `data-frames`, `data-lang` (message catalogues) and `data-theme` (a preset) are the
+other attributes. The script holds the SHA-384 of every module, so one `integrity` pins the whole graph; a
 changed byte anywhere runs nothing. Under a strict page policy, `paidia headers --importmap … --cdn …`
 prints the map and the lines to add, the map's hash among them; the sandbox frame is made inline. A page that serves copies
 (`paidia frames`) loads the elements with `defineFrom()` and calls `configure({ frames })`, see

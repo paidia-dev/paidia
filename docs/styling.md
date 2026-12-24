@@ -188,19 +188,22 @@ editor's ground in every preset (a test holds that line).
 
 ```html
 <!-- one preset for the whole page -->
-<link rel="stylesheet" href="/node_modules/@paidia/core/themes/nord.css">
+<link rel="stylesheet" href="/paidia/element/themes/nord.css">
 ```
+
+`/paidia/` is where the site serves the playgrounds directory: the build puts every preset into it, beside the
+elements.
 
 ```css
 /* from a bundler */
 @import "@paidia/core/themes/nord.css";
 ```
 
-A page that switches loads `themes/all.css` once and names the preset on any ancestor, or on
+A page that switches loads `all.css` once and names the preset on any ancestor, or on
 the element:
 
 ```html
-<link rel="stylesheet" href="/themes/all.css">
+<link rel="stylesheet" href="/paidia/element/themes/all.css">
 <html data-pg-theme="nord">
   …
   <div class="pg-theme-gruvbox"><paidia-playground …></paidia-playground></div>
@@ -234,7 +237,8 @@ a font-family list is accepted, for the tokens that hold one; anything else (a `
 The **theme builder** (`packages.theme-builder`, a static page) edits a preset's colours for
 light and dark, the radius and the code font; previews the playground's parts; shows the lowest
 contrast of the text colours; and writes the CSS. It needs no server and sets no `style`
-attribute.
+attribute. Only Nix builds it (`nix build github:paidia-dev/paidia#theme-builder`); without Nix, `paidia theme` writes the
+same CSS.
 
 The presets are generated from `packages/core/tokens.ts` and `packages/themes/presets.ts`:
 `node packages/themes/generate.ts --write`. Each preset's colours are moved toward its text

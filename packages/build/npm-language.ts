@@ -18,7 +18,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { formatIssues, manifestSchema, validate } from "../protocol/index.ts";
-import { assembleSite } from "./site.ts";
+import { assembleSite, indexIntegrity } from "./site.ts";
 
 export interface LanguageNpmOptions {
   out: string;
@@ -102,9 +102,12 @@ export async function writeLanguageNpm(options: LanguageNpmOptions): Promise<voi
 
 ${manifest.name} as a Paidia language package: a built directory in \`cdn/\`
 (\`index.json\`, the package's manifest, grammar and examples, its worker files under
-\`blobs/\`). Serve \`cdn/\` from a site, or put the package in a site's build with
-\`paidia site <out> node_modules/${name}\`, or point \`data-sources\` of
-\`@paidia/core/embed\` at \`https://cdn.jsdelivr.net/npm/${name}@${version}/cdn/\`.
+\`blobs/\`). Put it in a site's build with \`paidia site <out> node_modules/${name}\`, or serve
+\`cdn/\` yourself. A page that loads \`@paidia/core\` from a CDN names it on the script tag, with the hash
+of this version's \`cdn/index.json\`:
+
+    data-sources="https://cdn.jsdelivr.net/npm/${name}@${version}/cdn/ ${await indexIntegrity(join(options.out, "cdn"))}"
+
 Licence: ${manifest.license}.
 `,
   );

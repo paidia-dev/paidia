@@ -73,7 +73,7 @@ test.describe("presets on a playground", () => {
       delete document.documentElement.dataset["pgTheme"];
       const link = document.createElement("link");
       link.rel = "stylesheet";
-      link.href = "/themes/catppuccin.css";
+      link.href = "/element/themes/catppuccin.css";
       document.head.append(link);
     });
     await expect(frame(page, "themed")).toHaveCSS("background-color", ground("catppuccin"));

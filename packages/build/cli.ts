@@ -288,7 +288,11 @@ const CHECK = command({
       description:
         "Also print the modules of the elements a playground of the package loads, with their sizes (D124).",
     },
-    json: { type: "boolean", description: "With --modules: print them as JSON." },
+    json: {
+      type: "boolean",
+      description:
+        "Print one JSON array and nothing else on standard output: the findings, `{ check, ok, warning?, message? }`; with --modules the modules, and the findings on standard error.",
+    },
     element: {
       type: "string",
       value: "<dir>",
@@ -329,7 +333,10 @@ const CHECK = command({
             message: `${message} (a host ignores it)`,
           });
       }
-      io.out(report(findings));
+      const json = values.json === true;
+      if (!json) io.out(report(findings));
+      else if (values.modules) io.err(report(findings));
+      else io.out(JSON.stringify(findings, null, 2));
       if (values.modules) {
         const { join } = await import("node:path");
         const { moduleReport } = await import("./module-report.ts");
@@ -341,7 +348,7 @@ const CHECK = command({
                 await manifestOf(dir),
               ),
             ],
-            values.json === true,
+            json,
           ),
         );
       }
@@ -1113,10 +1120,15 @@ const SITE = command({
       description:
         "Also print, for each package, the modules of the elements a playground loads and their sizes (D124).",
     },
-    json: { type: "boolean", description: "With --modules: print them as JSON." },
+    json: {
+      type: "boolean",
+      description:
+        "With --modules: print them as one JSON array, and everything else on standard error.",
+    },
   },
   async run({ positionals, values: given }, io) {
     const { readFlags } = await import("../sandbox/node.ts");
+    if (given.json && !given.modules) throw new UsageError("--json needs --modules");
     const file = await settingsIn(given.settings, SITE_OPTIONS, true);
     const values = { ...file.values, ...given };
     let sandbox: Record<string, unknown>;
@@ -1156,7 +1168,7 @@ const SITE = command({
     } catch (error) {
       throw new UsageError(`--connect: ${messageOf(error)}`);
     }
-    const { assembleSite } = await import("./site.ts");
+    const { assembleSite, indexIntegrity } = await import("./site.ts");
     await assembleSite({
       out,
       frames,
@@ -1171,7 +1183,11 @@ const SITE = command({
       ...sandbox,
       ...(root.version === undefined ? {} : { version: root.version }),
     });
-    io.out(`wrote ${out}`);
+    // Of several things to say, the JSON alone is for the standard output.
+    const say = values.json ? io.err : io.out;
+    say(
+      `wrote ${out}\nA page on another origin names it with its hash: data-sources="<its URL> ${await indexIntegrity(out)}", or as \`base\` and \`integrity\` in configure({ sources })`,
+    );
     if (values.modules) {
       const { moduleReport } = await import("./module-report.ts");
       const reports: ModuleReport[] = [];

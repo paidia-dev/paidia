@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   chmod,
   cp,
@@ -188,6 +189,11 @@ describe("paidia package", () => {
     expect(more).toEqual([]);
     expect(entry.id).toBe("echo");
     expect(entry.hash).toMatch(/^[0-9a-f]{64}$/);
+    // Its README has the line for a page from a CDN, with this build's hash (`paidia site`, cli.test.ts).
+    const index = createHash("sha256").update(await readFile(join(out, "cdn", "index.json")));
+    expect(await readFile(join(out, "README.md"), "utf8")).toContain(
+      `data-sources="https://cdn.jsdelivr.net/npm/@me/echo@1.2.0/cdn/ sha256-${index.digest("base64")}"`,
+    );
     await expect(stat(join(out, "cdn", "headers.json"))).rejects.toThrow();
 
     // A package that is built already gives the same, over what was there.

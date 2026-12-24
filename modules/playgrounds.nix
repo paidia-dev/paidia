@@ -87,6 +87,8 @@ let
           ../packages/headers
           ../packages/sandbox
           ../packages/conformance/findings.ts
+          # The presets, for `element/themes/'.
+          ../packages/themes/css
           # The catalogues the framework ships, which `paidia site` writes into every directory.
           ../locales
           ../package.json

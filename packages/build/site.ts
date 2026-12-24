@@ -15,6 +15,7 @@
  *   frame/<policy>/<hash>.html   from packages/frame/build.ts
  *   frame/threads/<policy>/…     copies for variants that need threads (D160), if a package has one
  *   element/…                    from packages/element/build.ts
+ *   element/themes/<name>.css    the theme presets, and all of them in all.css (packages/themes)
  *   embed/index.html, page.js    the framed embed's page (D101), only with `embedPage`
  *   headers.json                 the rules as data (packages/headers)
  *   headers/_headers, nginx.conf, Caddyfile, htaccess   only when a base is given
@@ -323,6 +324,13 @@ export function aliasesDiffer(
  */
 const SHIPPED = fileURLToPath(new URL("../../locales/", import.meta.url));
 
+/** The theme presets' sheets: `themes/` of the npm package, `packages/themes/css/` of the repository. */
+async function themes(): Promise<string> {
+  const npm = fileURLToPath(new URL("../../themes/", import.meta.url));
+  const found = await stat(npm).catch(() => undefined);
+  return found ? npm : fileURLToPath(new URL("../themes/css/", import.meta.url));
+}
+
 /** The catalogue files of `dir` by tag: `<tag>.json`, not `<tag>.notes.json` (a translator's notes). */
 async function catalogueFiles(dir: string): Promise<Map<string, string>> {
   const names = (await readdir(dir)).filter(
@@ -387,6 +395,15 @@ export async function writeMessages(
     listed.push([$lang, { path, hash }]);
   }
   return Object.fromEntries(listed.sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/**
+ * The Subresource Integrity value of a directory's `index.json`, by which a page on another origin
+ * pins it (`configure({ sources })`, `data-sources`): the index names each file by its hash.
+ */
+export async function indexIntegrity(dir: string): Promise<string> {
+  const bytes = await readFile(join(dir, "index.json"));
+  return `sha256-${createHash("sha256").update(bytes).digest("base64")}`;
 }
 
 /** Whether a name on the path begins with a dot, so that a web server may read it as its settings. */
@@ -615,6 +632,7 @@ async function writeParts(options: DirectoryOptions, sandbox: SwitchValues): Pro
   if (options.element) {
     // The files, also where `element` or one of them is a link: a deploy copies files.
     await copy(options.element, join(out, "element"));
+    await copy(await themes(), join(out, "element", "themes"));
     if (switches.record)
       await writeFile(join(out, "element", "sandbox.js"), scriptFor(recordOf(sandbox)));
   }

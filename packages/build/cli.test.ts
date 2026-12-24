@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,7 +14,7 @@ import { assemble, type ManifestSource } from "./assemble.ts";
 import { parseCommand, usageOf } from "./cli-table.ts";
 import { COMMANDS, run } from "./cli.ts";
 import { writeEngine } from "./engines.ts";
-import { echoDirectory, echoPackage } from "./fixtures.ts";
+import { echoDirectory, echoPackage, fakeFrames } from "./fixtures.ts";
 import { importMap } from "./inline-scripts.ts";
 import { PAGES_STEPS } from "./pages.ts";
 
@@ -164,6 +164,9 @@ describe("the paidia command", () => {
     const a = capture();
     expect(await run(["check", pkg], a.io)).toBe(0);
     expect(a.out.join("")).toContain("ok   manifest");
+    const j = capture();
+    expect(await run(["check", pkg, "--json"], j.io)).toBe(0);
+    expect(JSON.parse(j.out.join("\n"))).toContainEqual({ check: "manifest", ok: true });
     // A key no host reads is a warning, with the likely right one (D190).
     expect(a.out.join("")).toContain(
       'warn manifest retird: no such key: is it "retired"? (a host ignores it)',
@@ -423,6 +426,26 @@ describe("the paidia command", () => {
     const twice = [...alone, "--remote", "wss://example.org/remote/", "--online", "https://x.test"];
     for (const options of [alone, twice])
       expect(await run(["verify", root, "--base", "/paidia/", ...options], b.io)).toBe(2);
+  });
+
+  it("builds a directory with the presets, and says the hash that pins it", async () => {
+    const out = join(await mkdtemp(join(tmpdir(), "cli-out-")), "paidia");
+    const from = await mkdtemp(join(tmpdir(), "cli-element-"));
+    await writeFile(join(from, "define.js"), "export const x = 1;");
+    const site = async (...args: string[]) => {
+      const c = capture();
+      const parts = ["--frames", await fakeFrames(), "--element", from, await echoPackage()];
+      expect(await run(["site", out, ...args, ...parts], c.io), c.err.join("")).toBe(0);
+      return c;
+    };
+    const { out: said } = await site();
+    const hash = createHash("sha256").update(await readFile(join(out, "index.json")));
+    expect(said.join("\n")).toContain(` sha256-${hash.digest("base64")}"`);
+    const sheets = join(import.meta.dirname, "..", "themes", "css");
+    expect(await readdir(join(out, "element", "themes"))).toEqual(await readdir(sheets));
+    expect(await readFile(join(out, "fixed-names.txt"), "utf8")).toContain(
+      "/element/themes/nord.css\n",
+    );
   });
 
   it("verifies a playgrounds directory alone, with one line for its translations", async () => {
