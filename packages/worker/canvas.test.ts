@@ -152,6 +152,29 @@ describe("a canvas the page gives (D203)", () => {
     expect(first).toEqual({ request: 2, alt: "A clock", held: false });
   });
 
+  it("says that it draws while it waits for a picture that is late, and not once it computes", async () => {
+    const run = await rig(async (canvas) => {
+      await canvas?.frame();
+      await canvas?.frame();
+      await new Promise(() => {});
+    });
+    await run.gives();
+    // A busy browser gives none for three seconds, longer than a run's limit may be.
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(run.states().length).toBeGreaterThan(10);
+    await run.tells(view({ held: true }));
+    const held = run.states();
+    expect(held.at(-1)).toBe(true);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(run.states()).toEqual(held);
+
+    await run.tells(view());
+    await run.paint();
+    const drawn = run.states().length;
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(run.states()).toHaveLength(drawn);
+  });
+
   it("draws its first picture also when it is paused from the start, and stops with the run", async () => {
     const times: number[] = [];
     const run = await rig(async (canvas) => {

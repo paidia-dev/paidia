@@ -595,10 +595,10 @@ every notice starts the time again. While the host answers a request the worker 
 run (`playground/input`), the time stops, for at most ten minutes in all across the run's
 requests. It also stops while the worker waits for a lazy file (§3.1), unless the run was cancelled, and
 while a canvas stands still because the page asked it to (§5.2.2). A program that draws on one has no
-end of its own: its limit counts from the last picture it said it drew (`playground/canvasState`). A
-site's ceiling on the whole run (`runTimeout`, the attribute `run-timeout`) stops for none of these.
-That ceiling can end a run sooner; it never extends `timeoutMs`, which only the `timeout` that the page
-gives one `run()` replaces.
+end of its own: its limit counts from when it last said that it draws or waits for its next picture
+(`playground/canvasState`). A site's ceiling on the whole run (`runTimeout`, the attribute `run-timeout`)
+stops for none of these. That ceiling can end a run sooner; it never extends `timeoutMs`, which only the
+`timeout` that the page gives one `run()` replaces.
 
 A run's time begins with its turn (docs/plan.md D180). A package's worker serves every playground of
 the page that shares its engine, and takes their runs in the order they were sent. So a run that
@@ -1117,8 +1117,9 @@ params: { request: id; alt: string; held: boolean }
 ```
 
 Send it when `alt` changes, when the canvas begins to stand still (`held: true`), and with
-`held: false` after a picture, at most ten a second. Each one with `held: false` starts the run's time
-again (§4.4): a program that draws nothing for as long as its output's `timeoutMs` is stuck and is
+`held: false` after a picture and while the program waits for the next one, at most ten a second. A busy
+browser may give no picture for seconds. Each one with `held: false` starts the run's time again (§4.4): a
+program that neither draws nor waits for a picture for as long as its output's `timeoutMs` is stuck and is
 ended. From `held: true` on the time stands still, until the next `held: false` of either side.
 The host says a changed `alt` to a screen reader every few seconds at most, the newest one.
 

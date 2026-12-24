@@ -250,7 +250,12 @@ export function canvasOf(host: Host) {
         if (!ask) await still();
         return null;
       }
-      if (stood === undefined && !view.held) say();
+      const draws = () => {
+        if (stood === undefined && !view.held) say();
+      };
+      draws();
+      // A busy browser may give no picture for seconds: the program waits for it, and does not hang.
+      const late = setInterval(draws, SAY_MS);
       host.rests();
       try {
         shown = false;
@@ -263,6 +268,7 @@ export function canvasOf(host: Host) {
           });
         });
       } finally {
+        clearInterval(late);
         waiter = undefined;
         host.computes();
       }
