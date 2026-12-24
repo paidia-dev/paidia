@@ -231,5 +231,6 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D213](decisions/D213.md). Where the reader's code is, and which edits it takes (2026-12-24)
 - [D215](decisions/D215.md). The worker library holds a server to the table of methods (2026-12-24)
 - [D217](decisions/D217.md). A playgrounds directory is built and checked by one command, with and without Nix (2026-12-24)
+- [D218](decisions/D218.md). The built directory on a host: how long a browser keeps a file, isolation where no header can be taken off, a server that runs files (2026-12-24)
 - [D222](decisions/D222.md). A button is one thing, and has one name (2026-12-23)
 - [D223](decisions/D223.md). The examples are a button and a menu (2026-12-23)

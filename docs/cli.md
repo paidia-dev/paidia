@@ -50,7 +50,7 @@ checked only through a remote: --engines or --remote.
 | `--engines <dir>` | Start a remote on loopback over the engines directory &lt;dir> (`paidia engines`) and run every worker through it. Needs `paidia-remote`, the program of @paidia/remote. |
 | `--modules` | Also print the modules of the elements a playground of the package loads, with their sizes. |
 | `--json` | Print one JSON array and nothing else on standard output: the findings, `{ check, ok, warning?, message? }`; with --modules the modules, and the findings on standard error. |
-| `--element <dir>` | With --modules: the elements' directory (default: this npm package's). |
+| `--element <dir>` | With --modules: the directory that holds the elements' `element/` and `chunks/` (default: this npm package's `cdn/`). |
 
 ## paidia compose
 
@@ -287,7 +287,7 @@ stays, and so does a header file that `paidia headers` wrote there (`_headers`, 
 | `--connect <origin>…` | A server of the site's that its pages connect to, such as a remote (`wss://run.example.org`): `headers.json` lists it for the pages' `connect-src`, and `paidia verify` holds each page to it. |
 | `--embed-page` | Also write the framed embed's page, `embed/`, for an `<iframe>` or `embedFrame()`; only at the default sandbox. |
 | `--frames <dir>` | The frame documents: the frame build's output, or the framework's `cdn/` (default: this npm package's). |
-| `--element <dir>` | The elements' directory (default: this npm package's). |
+| `--element <dir>` | The directory that holds the elements' `element/` and `chunks/` (default: this npm package's `cdn/`). |
 | `--network <origin>…` | The pages' `sandbox.network`, as `configure({ sandbox })` takes it. |
 | `--renderers package\|<id>…` | The pages' `sandbox.renderers`, as `configure({ sandbox })` takes it. |
 | `--autorun off` | The pages' `sandbox.autorun`, as `configure({ sandbox })` takes it. |
