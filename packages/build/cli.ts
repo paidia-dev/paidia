@@ -1046,7 +1046,7 @@ const SITE = command({
     "embed-page": {
       type: "boolean",
       description:
-        "Also write the framed embed's page, `embed/`, for `embedFrame()` (D101); only at the default sandbox.",
+        "Also write the framed embed's page, `embed/`, for an `<iframe>` or `embedFrame()` (D101); only at the default sandbox.",
     },
     frames: {
       type: "string",

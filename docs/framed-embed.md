@@ -1,16 +1,33 @@
 # The framed embed
 
-A playground in a frame of the site that serves the playgrounds directory: the framing page runs
-none of the elements, only a small client that makes the frame and talks to it. For a page that
-cannot run the elements itself (a platform that allows no script of its own beyond one import,
-a strict policy that lists no CDN), or a site that wants the playgrounds on a host of their own.
-The decision is D101.
+A playground in a frame of the site that serves the playgrounds directory. An `<iframe>` is enough,
+with no script on the page that holds it:
+
+```html
+<iframe
+  src="https://play.example.org/paidia/embed/#language=python&amp;code=print(1)"
+  title="Python"
+  width="100%"
+  height="400"
+></iframe>
+```
+
+The reader edits the code and runs it there. The [address](#the-page-in-the-directory) says what the
+frame shows. Its height is fixed: a frame tells its height to a script only.
+
+A page that wants more (a frame as high as what it shows, the reader's code, a call to run it) adds a
+small script, [the client](#the-client), which makes the frame and talks to it. The page runs none of
+the elements either way.
+
+The framed embed is for a page that cannot run the elements itself (a platform that allows no script,
+a strict policy that lists no CDN), or a site that wants the playgrounds on a host of their own. The
+decision is D101.
 
 | | `embed.js` ([sites.md](sites.md#from-a-cdn-with-no-build)) | the framed embed |
 |---|---|---|
-| Runs on the page | the elements, from a CDN, every file pinned by hash | `embed-frame.js` (7 KB compressed), no element |
+| Runs on the page | the elements, from a CDN, every file pinned by hash | nothing, or `embed-frame.js` (7 KB compressed) |
 | The page's policy | the CDN's origin in `script-src`, the import map | `frame-src` for the playgrounds' host |
-| The playground | part of the page: its sheets, its theme, its form | a document of its own in an iframe, in the default look; the client gives the iframe its height, the page its width |
+| The playground | part of the page: its sheets, its theme, its form | a document of its own in an iframe, in the default look; the page gives the iframe its size, or the client its height |
 | Its code | the page's own, or foreign when the page says so | always foreign: it runs when the reader presses Run |
 | Needs | nothing but the CDN | a playgrounds directory built with `--embed-page`, served with its headers |
 
@@ -22,8 +39,8 @@ vouch for.
 
 `paidia site --embed-page` writes `embed/` into the directory: `embed/index.html` and its script
 `embed/page.js` (`cdn/embed-page.js` of `@paidia/core`). A directory built without it holds no such
-page and its headers are unchanged. The page takes the language, the code and the reader's
-language from its URL's fragment, which no server sees:
+page and its headers are unchanged. What the page shows is in its URL's fragment, which no server
+sees:
 
 ```
 https://play.example.org/paidia/embed/#language=python&code=print(1)&lang=de
@@ -57,6 +74,10 @@ The page runs at the default sandbox, whatever the fragment or a message says: n
 setting (its index records the setting, and the page would not load it).
 
 ## The client
+
+The client is `embedFrame()` of the npm package, or the file `cdn/embed-frame.js` in it, which the page
+serves itself or takes from a CDN. The playgrounds' host serves no copy: a script from there would run
+in the framing page, which needs to trust that host only with a frame.
 
 ```js
 import { embedFrame } from "@paidia/core/embed-frame"; // or cdn/embed-frame.js of the package

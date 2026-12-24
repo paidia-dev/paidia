@@ -105,7 +105,7 @@ const { configure } = await defineFrom("https://cdn.jsdelivr.net/npm/@paidia/cor
 ```
 
 A page that may not load the elements at all frames a page of the playgrounds directory instead,
-with a client of 5 KB: [framed-embed.md](framed-embed.md).
+with an `<iframe>` alone, or with a client of 7 KB: [framed-embed.md](framed-embed.md).
 
 A language's own embed, which names its languages, belongs to the
 languages repository.
