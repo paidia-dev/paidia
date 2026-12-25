@@ -342,7 +342,9 @@ test("what moves by itself for more than five seconds has a Pause button, which 
         const now = () =>
           JSON.stringify([
             document.getAnimations().map((a) => a.currentTime),
-            [...body.querySelectorAll("svg")].map((s) => s.getCurrentTime()),
+            [...body.querySelectorAll("svg")].map(
+              (s) => s instanceof SVGSVGElement && s.getCurrentTime(),
+            ),
           ]);
         const before = now();
         await new Promise((go) => setTimeout(go, 100));
@@ -367,6 +369,8 @@ test("what moves by itself for more than five seconds has a Pause button, which 
     // Two that begin each other go on for good.
     '<svg viewBox="0 0 9 9"><rect width="9" height="9"><animate id="a" attributeName="x" to="9" dur="1s" begin="0s;b.end"/><animate id="b" attributeName="y" to="9" dur="1s" begin="a.end"/></rect></svg>',
     "<marquee>old</marquee>",
+    // Named as what can be paused, and MathML's and SVG's own.
+    `${css("b { animation: turn 60s infinite }")}<math><svg></svg></math><svg><marquee></marquee></svg><b>css</b>`,
   ];
   for (const html of drawings) {
     await draw(page, `${html}<p>${drawings.indexOf(html)}</p>`);

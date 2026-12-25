@@ -103,6 +103,10 @@ const animationsOf = fn(Document, "getAnimations");
 const importNode = fn(Document, "importNode");
 const byId = fn(Document, "getElementById");
 const focusOn = fn(HTMLElement, "focus");
+const pauseDrawing = fn(SVGSVGElement, "pauseAnimations");
+const goOnDrawing = fn(SVGSVGElement, "unpauseAnimations");
+const stopBanner = fn(HTMLMarqueeElement, "stop");
+const startBanner = fn(HTMLMarqueeElement, "start");
 `;
 
 /**
@@ -198,7 +202,9 @@ function patch(live, was, next, kept = 0) {
  * `tell` holds what moves by itself while the state is `paused`, lets it go again after, and says the
  * page's facts when they changed. `held` has the animations that we paused: one that its own style
  * holds is not among them. An animation of a timeline of its own moves with the scroll. SVG's own
- * animations and `<marquee>` are not in the list of `getAnimations()`.
+ * animations and `<marquee>` are not in the list of `getAnimations()`. A name says little of an element:
+ * in `<math>` an `svg` is MathML's and has nothing to pause, so each is asked what it is. What one element
+ * refuses keeps no other from standing still, and no fact from the page.
  */
 const TELL = `
 const held = new WeakSet();
@@ -222,21 +228,28 @@ const span = (a) => {
     clock(getAttribute(a, "repeatDur")),
   );
 };
-const all = (selector) => [...queryAll(document, selector)];
+const all = (selector, C) => [...queryAll(document, selector)].filter((one) => one instanceof C);
+const each = (list, act) => {
+  for (const one of list)
+    try {
+      act(one);
+    } catch {}
+};
 let said = "";
 function tell() {
-  for (const a of running())
+  each(running(), (a) => {
     if (state.paused) held.add(a), a.pause();
     else if (held.delete(a)) a.play();
-  for (const svg of all("svg")) state.paused ? svg.pauseAnimations() : svg.unpauseAnimations();
-  const banners = all("marquee");
-  for (const banner of banners) state.paused ? banner.stop() : banner.start();
+  });
+  each(all("svg", SVGSVGElement), state.paused ? pauseDrawing : goOnDrawing);
+  const banners = all("marquee", HTMLMarqueeElement);
+  each(banners, state.paused ? stopBanner : startBanner);
   const facts = {
     title: titleOf(page).slice(0, ${MAX_PAGE_TITLE}),
     moves:
       banners.length > 0 ||
       running().some((a) => a.effect.getComputedTiming().activeDuration > 5000) ||
-      all("animate, animateMotion, animateTransform, animateColor, set").some((a) => span(a) > 5),
+      all("animate, animateMotion, animateTransform, animateColor, set", SVGElement).some((a) => span(a) > 5),
     adapts,
   };
   const text = JSON.stringify(facts);
