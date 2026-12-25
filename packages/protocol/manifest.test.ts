@@ -322,6 +322,11 @@ describe("manifest", () => {
       (m: Loose) => (m.workers[0].remote = { build: "a".repeat(64), startMs: 999 }),
       "startMs",
     ],
+    [
+      "a remote start over ten minutes",
+      (m: Loose) => (m.workers[0].remote = { build: "a".repeat(64), startMs: 600_001 }),
+      "startMs",
+    ],
     ["no workers", (m: Loose) => (m.workers = []), "at least one worker"],
     ["two lsp workers", (m: Loose) => m.workers.push({ ...m.workers[0], id: "b" }), "at most one"],
     ["outputs nobody serves", (m: Loose) => (m.workers[0].serves = ["lsp"]), "no worker serves"],

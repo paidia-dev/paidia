@@ -155,7 +155,7 @@ key an editor completes and checks it as it is written.
   each better one it passed over with why (the snapshot's `variant`, docs/model.md; D160).
 - **`remote?`** `{ build, startMs?, features? }` says the worker can also run on a remote with a program of
   its own (§3.2). With it, `variants` may be empty. `build` is the sha256 (hex) of the worker's
-  entry in `remote.json` (§8.2). `startMs` (at least 1000) is how long a host waits for the
+  entry in `remote.json` (§8.2). `startMs` (from 1000 to 600,000) is how long a host waits for the
   remote's `welcome` (§8.1) from when it opens the socket, in place of its default (30 s): an engine
   that is slow to start. A wait in the remote's queue does not count. It does not change how long a variant in the browser
   may take to start (§3.1). `features` (at most 16) are the features of §4.1 the worker uses there,

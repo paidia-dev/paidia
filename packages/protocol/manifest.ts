@@ -280,9 +280,10 @@ export const remoteDecl = object({
    * time runs from when the host opens the socket, which it does with the ticket
    * in hand. It does not count a wait in the remote's queue, which the remote
    * ends itself. A variant in the browser has the host's own limit, which this
-   * does not change.
+   * does not change. At most ten minutes, as an output's `timeoutMs`: a browser takes a timer past 2^31 ms
+   * for one of none.
    */
-  startMs: optional(number({ integer: true, minimum: 1000 })),
+  startMs: optional(number({ integer: true, minimum: 1000, maximum: 600_000 })),
   /**
    * The features the worker uses on the remote, as a variant's `features` (D84, D160): what a
    * worker with no browser variant declares, so that a page loads for it what a variant's list
