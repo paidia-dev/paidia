@@ -275,6 +275,7 @@ export async function serveWith(
   let maintenance = options.maintenance === true;
 
   const { publicUrl } = options;
+  let proxyNamed = false;
   const context: SessionContext = {
     origins: options.origins,
     logStderr: options.logStderr === true,
@@ -291,6 +292,13 @@ export async function serveWith(
     publicUrl: () => (typeof publicUrl === "function" ? publicUrl() : (publicUrl ?? "")),
     open,
     maintenance: () => maintenance,
+    unnamedProxy(address) {
+      if (proxyNamed) return;
+      proxyNamed = true;
+      warn(
+        `a connection from ${address} brought X-Forwarded-For, and trustedProxies does not name that address: if it is your proxy, add it, or all who come through it count as one reader`,
+      );
+    },
   };
 
   const remote: Remote = {

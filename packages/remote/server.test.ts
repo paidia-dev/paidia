@@ -658,7 +658,10 @@ describe("a request the remote cannot read", () => {
 
 describe("limits", () => {
   it("queues a hello over the jail limit, with its place, and admits it when one ends", async () => {
-    const small = await startEngineServer({ engines: [engines], limits: { jails: 1 } });
+    const small = await startEngineServer({
+      engines: [engines],
+      limits: { jails: 1, sessionsPerClient: 2 },
+    });
     const hello = async (worker: string) =>
       JSON.stringify({
         paidia: 1,
@@ -692,7 +695,7 @@ describe("limits", () => {
   it("counts the memory a jail applies for: one that asks for two defaults leaves no room for a second", async () => {
     const small = await startEngineServer({
       engines: [engines],
-      limits: { jails: 2, totalMemoryMiB: 1280 },
+      limits: { jails: 2, totalMemoryMiB: 1280, sessionsPerClient: 8 },
     });
     const hello = async (worker: string) =>
       JSON.stringify({
@@ -722,7 +725,7 @@ describe("limits", () => {
   const taken = async (queueSeconds: number) => {
     const server = await startEngineServer({
       engines: [engines],
-      limits: { jails: 1, queuePlaces: 1, queueSeconds },
+      limits: { jails: 1, queuePlaces: 1, sessionsPerClient: 8, queueSeconds },
     });
     const asks = async () => {
       const client = new Client(server.url);
@@ -1620,6 +1623,37 @@ describe("setup", () => {
     await remote.close();
   });
 
+  it("warns once each of a proxy that trustedProxies does not name: at the start, and when one forwards", async () => {
+    const warned = async (trustedProxies: string[]) => {
+      const messages: string[] = [];
+      const remote = await listen({
+        engines: [engines],
+        origins: [],
+        sandbox: { name: "none", spawn: unsafeProcess().spawn },
+        tickets: { secret: new Uint8Array(32) },
+        publicUrl: "wss://example.org/remote/",
+        trustedProxies,
+        log: (event) => {
+          if (event.event === "warning" && event.message.includes("trustedProxies"))
+            messages.push(event.message);
+        },
+      });
+      for (let i = 0; i < 2; i++) {
+        const client = new Client(remote.url, { headers: { "X-Forwarded-For": "203.0.113.7" } });
+        await client.opened();
+        client.ws.close();
+        await client.closed;
+      }
+      await remote.close();
+      return messages;
+    };
+    expect(await warned([])).toEqual([
+      expect.stringMatching(/^publicUrl is wss:/),
+      expect.stringMatching(/^a connection from 127\.0\.0\.1 /),
+    ]);
+    expect(await warned(["127.0.0.1"])).toEqual([]);
+  });
+
   it("holds a directory it was given relatively as an absolute path: a jail starts elsewhere", async () => {
     const found = await loadEngines([relative(process.cwd(), engines)]);
     expect([...found.values()].every((e) => isAbsolute(e.dir))).toBe(true);
@@ -1784,7 +1818,7 @@ describe("setup", () => {
     const { remote, ...listening } = await listen({
       engines: [engines],
       origins: [],
-      limits: { jails: 1 },
+      limits: { jails: 1, sessionsPerClient: 8 },
       sandbox: slow,
       log: (event) => {
         if (event.event === "session") sessions++;

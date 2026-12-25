@@ -313,7 +313,8 @@ In TypeScript, `signRemoteTicket` of `@paidia/protocol` does the same.
 - **`sub`** is any word that is the same for one reader and different for another: a hash of their
   account, say. Always give one. The limits count by it (`sessionsPerClient`, `startsPerMinute`, one
   reader's [share of the thread](#limits)); without it they count by address, and a school or an
-  office behind one address shares 8 sessions, 30 starts a minute and one such share.
+  office behind one address shares the sessions of one reader (8 at most by default), 30 starts a minute
+  and one such share.
 
 To check an implementation in another language: the secret
 `000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f` and the claims
@@ -349,7 +350,7 @@ If the old secret leaked, leave it out in step 2: who still has an old ticket is
 | `jails` | twice the CPUs | How many jails run at once, where their memory and their processes leave room. |
 | `totalMemoryMiB` | the memory of the service (`MemoryMax=`, or the machine's), less 192 for the remote | The memory that the running jails may be promised together, each its limit and 12 for what the remote holds of its session. A jail that needs more than all of it runs alone. |
 | `totalPids` | the tasks of the service (`TasksMax=`), less 64 for the remote | The processes and threads that the running jails may have together, each jail counted by its limit. |
-| `sessionsPerClient` | 8 | How many sessions one reader has, running and waiting. A reader is a ticket's `sub`, else an address (an IPv6 /64). |
+| `sessionsPerClient` | 8, or one less than the jails of `defaults` that run at once, where that is less; at least 2 | How many sessions one reader has, running and waiting. A reader is a ticket's `sub`, else an address (an IPv6 /64). |
 | `startsPerMinute` | 30 | How many sessions one reader starts in a minute. |
 | `queuePlaces` | 16 | How many sessions wait for a jail when all are taken. 0: none waits. |
 | `queueSeconds` | 20 | How long one of them waits before it is refused. |
@@ -452,6 +453,11 @@ engine run at once if no other does; a service with no room for one jail does no
 `totalMemoryMiB` or `totalPids` above what the unit has, the unit's limit and not the jail's ends a
 process, with no word for the page.
 
+**A small machine.** By default one reader leaves a jail for another: where 4 run at once a reader has 3
+sessions. A reader has 2 at least, since many packages have one worker for the language server and one
+that runs programs, and a page needs a session for each. So where 2 jails run at once, one reader can
+take both, and the next one waits in line. Where 1 runs, such a package does not work.
+
 **One role on the remote.** A page may place only some roles of a package here (`roles: ["lsp"]`,
 [sandbox.md](sandbox.md)): the remote sees one hello per worker, as always. A worker for the language
 server connects when the reader agrees to send their code there for checking, which can be before
@@ -488,7 +494,8 @@ one, and `X-Forwarded-For`. A proxy must:
 - upgrade WebSockets (`Upgrade` and `Connection`), with `HTTP/1.1` upstream;
 - **drop `Cookie`**: the remote reads none, and the site's must not reach it;
 - set `X-Forwarded-For` to the client's address as the proxy saw it, never one the client sent
-  (a remote believes it only from `trustedProxies`);
+  (a remote believes it only from `trustedProxies`, and the log has a `warning` where that list misses a
+  proxy: without it, all who come through the proxy count as one reader);
 - not buffer, and keep a read timeout above the remote's 25 s ping.
 
 The rules for nginx and Caddy are in [hosts.md](hosts.md). The module's `nginx.virtualHost` writes
@@ -567,13 +574,14 @@ One JSON object a line, on stderr (the journal, under systemd). Each has `event`
 | `start` | the remote listens | its version, addresses, jail, `tickets`, engines, and how many jails run at once (`fit`: of each engine) |
 | `refused` | a connection got no place | the close `code` and `reason` the page was told; for a wrong origin the `origin`; for a ticket what was wrong with it (`missing`, `malformed`, `signature`, `expired`, `audience`); `error` where the remote's own program failed over the hello (`start`). At most 20 lines a minute for each reason: `unlogged` counts the others |
 | `session` | a session ended, also one that never got its jail | the engine, how long it waited and ran, what it used, and how it ended; `error` if the remote's own program ended it: why its jail could not be started (the page is told `start` alone), or why a message could not be read or passed on (code 1011) |
-| `warning` | something to look into | `message`: an engine whose every session is refused, or that asks for a limit this remote does not know; what a directory of engines holds beside them; a kernel without Landlock |
+| `warning` | something to look into | `message`: an engine whose every session is refused, or that asks for a limit this remote does not know; what a directory of engines holds beside them; a kernel without Landlock; a proxy that `trustedProxies` does not name (at the start for a `publicUrl` with `wss:` and no list, and once for the first address that sends `X-Forwarded-For` and is not in it) |
 | `stop` | the remote ended | `wallSeconds`, how long it ran |
 
 A later release may add an event or a field, and changes none of these: let a program that reads
 the log pass over what it does not know.
 
-No line holds an address, a ticket or a message of the page. Of what a page wrote, a line holds
+No line holds a ticket, a message of the page or a reader's address. The `warning` of a proxy that is not named
+holds the address that connected. Of what a page wrote, a line holds
 the names its hello asked for (`package`, `build`, `worker`), the `origin` that was refused, and the
 `reason` it closed with, up to 64 characters; Paidia's page gives none. A character that a terminal
 could read as a command is written as its escape (`\u009b`).

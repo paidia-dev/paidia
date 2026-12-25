@@ -61,7 +61,8 @@ export function trustedList(ranges: readonly string[]): BlockList {
   return list;
 }
 
-function isTrusted(list: BlockList, address: string): boolean {
+/** Whether an address is in the list. */
+export function isTrusted(list: BlockList, address: string): boolean {
   const a = plainAddress(address);
   const family = isIP(a);
   return family !== 0 && list.check(a, family === 4 ? "ipv4" : "ipv6");

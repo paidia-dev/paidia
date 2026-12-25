@@ -101,6 +101,7 @@ export async function listenWith(
       : undefined);
   if (tickets === undefined) throw new Error(TICKETS_UNSAID);
   const signing = tickets === "off" ? undefined : tickets;
+  const log = logTo(options.log);
   const server = createServer();
   server.headersTimeout = 10_000;
   // Known once it listens, which is last: nobody connects before the rest is ready.
@@ -125,6 +126,18 @@ export async function listenWith(
     { ...remoteOptions, path, origins, sandbox, tickets, publicUrl: reachedAt },
     constants,
   );
+  // This server speaks no TLS, so something in front of it does.
+  if (
+    publicUrl !== undefined &&
+    /^wss:/i.test(publicUrl) &&
+    !options.trustedProxies?.length &&
+    !sandbox.unsafe
+  )
+    log({
+      event: "warning",
+      message:
+        "publicUrl is wss:, so a proxy is in front, and trustedProxies names none: add its address, or all who come through it count as one reader",
+    });
   server.on("upgrade", (request, socket, head) => {
     socket.on("error", () => {});
     try {
@@ -177,7 +190,6 @@ export async function listenWith(
   port = (server.address() as AddressInfo).port;
   // The remote reads the list at each connection: the site's own pages are among those that may.
   if (site !== undefined) origins.push(`http://${own()}`, `http://localhost:${port}`);
-  const log = logTo(options.log);
   const { limits, maintenance } = remote.status();
   log({
     event: "start",

@@ -74,7 +74,8 @@ export const LIMITS = {
   },
   sessionsPerClient: {
     schema: integer(1),
-    default: 8,
+    default:
+      "8, or one less than the jails of `defaults` that run at once, where that is less; at least 2",
     description:
       "How many sessions one reader has, running and waiting. A reader is a ticket's `sub`, else an address (an IPv6 /64).",
   },
@@ -325,14 +326,17 @@ export function roomFor(service: ServiceBudget, jails: number): Room {
   return { jails, totalMemoryMiB, totalPids };
 }
 
+/** The most sessions of one reader, where no setting says. */
+const SESSIONS_PER_CLIENT = 8;
+
 /**
  * The limits in force: `settings` over the built-in ones, `defaults`, `caps` and `floors` field by
  * field, on a machine with `room` for jails.
  */
 export function limitsWith(settings: LimitSettings, room: Room): RemoteLimits {
-  return {
+  const limits: RemoteLimits = {
     ...room,
-    sessionsPerClient: LIMITS.sessionsPerClient.default,
+    sessionsPerClient: SESSIONS_PER_CLIENT,
     startsPerMinute: LIMITS.startsPerMinute.default,
     queuePlaces: LIMITS.queuePlaces.default,
     queueSeconds: LIMITS.queueSeconds.default,
@@ -342,6 +346,10 @@ export function limitsWith(settings: LimitSettings, room: Room): RemoteLimits {
     caps: { ...jailDefaults("cap"), ...given(settings.caps) } as JailLimits,
     floors: given(settings.floors),
   };
+  // One reader leaves room for another on a small machine too, but has a session for each of two workers.
+  if (settings.sessionsPerClient === undefined)
+    limits.sessionsPerClient = Math.max(2, Math.min(SESSIONS_PER_CLIENT, fitting(limits, {}) - 1));
+  return limits;
 }
 
 /**

@@ -29,6 +29,14 @@ describe("the limits in force", () => {
     expect(set.caps).toMatchObject({ memoryMiB: 2048, wallSeconds: 7200, diskMiB: 1024 });
   });
 
+  it("leave a jail for another reader where few run at once, by their number or their memory, and a reader two", () => {
+    const most = (settings: LimitSettings, over: Partial<typeof room> = {}) =>
+      limitsWith(settings, { ...room, ...over }).sessionsPerClient;
+    expect([1, 2, 4, 9, 32].map((jails) => most({ jails }))).toEqual([2, 2, 3, 8, 8]);
+    expect(most({ jails: 32 }, { totalMemoryMiB: 3712 })).toBe(6);
+    expect(most({ jails: 4, sessionsPerClient: 4 })).toBe(4);
+  });
+
   it("have a row for each: what is enforced can be set", () => {
     type Jails = "caps" | "defaults" | "floors";
     expectTypeOf<LimitSettings>().toEqualTypeOf<

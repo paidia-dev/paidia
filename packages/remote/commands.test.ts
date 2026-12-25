@@ -202,7 +202,7 @@ describe("a remote that runs", () => {
       jail: "unsafe-process",
       listen: "127.0.0.1:0",
       origins: ["https://example.org"],
-      limits: { jails: 4, totalMemoryMiB: 1100 },
+      limits: { jails: 4, totalMemoryMiB: 1100, sessionsPerClient: 8 },
     });
     const { listen, publicUrl } = remote.start;
     expect(remote.out).toEqual([
@@ -257,7 +257,13 @@ describe("a remote that runs", () => {
       origins: ["https://example.org"],
       controlSocket,
       logStderr: true,
-      limits: { jails: 1, queuePlaces: 1, totalMemoryMiB: 524, totalPids: 256 },
+      limits: {
+        jails: 1,
+        queuePlaces: 1,
+        sessionsPerClient: 8,
+        totalMemoryMiB: 524,
+        totalPids: 256,
+      },
     });
     const secret = Buffer.from((remote.out[1] as string).slice("secret ".length), "hex");
     const { listen, publicUrl: audience } = remote.start;

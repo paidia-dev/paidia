@@ -29,7 +29,7 @@ import {
   verifyRemoteTicket,
 } from "../protocol/index.ts";
 import { type Admission, type Entry, type Greeting, QueueTimeout } from "./admission.ts";
-import { clientAddress, clientKey, isLoopbackAddress } from "./address.ts";
+import { clientAddress, clientKey, isLoopbackAddress, isTrusted, plainAddress } from "./address.ts";
 import { type Bucket, bucketOf } from "./bucket.ts";
 import type { Engine } from "./engines.ts";
 import { readFrame } from "./inputs.ts";
@@ -84,6 +84,8 @@ export interface SessionContext {
   open: Set<SessionHandle>;
   /** Whether new sessions are refused, read when a connection comes. */
   maintenance: () => boolean;
+  /** Tells the operator, once, of an address that forwards for others and is in no list. */
+  unnamedProxy: (address: string) => void;
 }
 
 /** One connection, from its handshake to its close. */
@@ -192,7 +194,10 @@ export class Session implements SessionHandle {
       this.#refuse(CloseCodes.badOrigin, "origin");
       return;
     }
-    const address = clientAddress(peer, headerOf(request, "x-forwarded-for"), remote.trusted);
+    const forwarded = headerOf(request, "x-forwarded-for");
+    if (forwarded !== undefined && !(remote.trusted && isTrusted(remote.trusted, peer)))
+      remote.unnamedProxy(plainAddress(peer));
+    const address = clientAddress(peer, forwarded, remote.trusted);
     this.#client = clientKey(address);
     const busy = () => this.#refuse(CloseCodes.clientLimit, "busy-sockets", 5);
     this.#greeting = remote.admission.preauth(this.#client, () => {
