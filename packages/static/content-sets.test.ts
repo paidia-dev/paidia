@@ -58,6 +58,8 @@ const PROBES = [
   ...["none", "plain", "basic", "full", "default", "vim", "run", "edit", "focus", "shown", "all"],
   ...["local", "indexeddb", "split", "eager", "idle"],
   ...["stdin", "argv options,stdin argv", "semantic-tokens hover", "hover x", "acme.submit run"],
+  // A control left out, one of the editor's own parts, and a list with commas (D228).
+  ...["default -reset", "hover line-numbers", "hover,folding"],
   ...["Run", "false", "true", "0", "-1", "500"],
   ...["location", "getElementById"],
   ...["https://evil.example/x.js", "javascript:alert(1)", "<b>&\"'</b>"],
