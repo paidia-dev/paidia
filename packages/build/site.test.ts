@@ -1,4 +1,15 @@
-import { chmod, cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { brotliDecompressSync, gunzipSync } from "node:zlib";
@@ -50,6 +61,52 @@ describe("a site's package names", () => {
         { id: "b", aliases: [] },
       ]),
     ).toThrow("b names two packages: a and b");
+  });
+});
+
+describe("a package with links (D243)", () => {
+  it("is refused where one leads out of it, also from npm, and a site gets what one inside leads to", async () => {
+    const [frames, echo] = [await fakeFrames(), await echoPackage()];
+    // Without its source it is a package that is built: a source may link where it likes.
+    await rm(join(echo, "source.json"));
+    const parent = await mkdtemp(join(tmpdir(), "site-links-"));
+    const [npm, out] = [join(parent, "npm"), join(parent, "out")];
+    const said: string[] = [];
+    const io = { out: () => {}, err: (text: string) => void said.push(text) };
+    const options = ["--npm", "@me/echo", "--frames", frames];
+    expect(await run(["package", echo, npm, ...options], io)).toBe(0);
+    await writeFile(join(parent, "key"), "a secret");
+    const site = (dir: string) => assembleSite({ frames, out, packages: [dir] });
+
+    // Inside the package, and under a name that no site gets.
+    await symlink("manifest.json", join(echo, "notes.txt"));
+    await symlink(parent, join(echo, ".cache"));
+    await site(echo);
+    const { packages } = JSON.parse(await readFile(join(out, "index.json"), "utf8"));
+    expect(await readFile(join(out, packages[0].path, "notes.txt"), "utf8")).toContain('"echo"');
+
+    for (const [dir, link] of [
+      [echo, "key.txt"],
+      [npm, "cdn/key.txt"],
+    ] as const) {
+      await symlink(join(parent, "key"), join(dir, link));
+      await expect(site(dir)).rejects.toThrow(
+        `${join(dir, link)} is a link that leads out of the package, to `,
+      );
+    }
+    // A way through another place is none into the Nix store, as from /etc on NixOS.
+    const node = await realpath(process.execPath);
+    if (node.startsWith("/nix/store/")) {
+      await rm(join(echo, "key.txt"));
+      await symlink(node, join(echo, "key.txt"));
+      await site(echo);
+      await rm(join(echo, "key.txt"));
+      await symlink(node, join(parent, "hosts"));
+      await symlink(join(parent, "hosts"), join(echo, "key.txt"));
+      await expect(site(echo)).rejects.toThrow("key.txt is a link that leads out of the package");
+    }
+    expect(await run(["package", echo, join(parent, "again"), ...options], io)).toBe(1);
+    expect(said.join("\n")).toContain("key.txt is a link that leads out of the package");
   });
 });
 

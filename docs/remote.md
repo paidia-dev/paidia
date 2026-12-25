@@ -142,7 +142,8 @@ them to the unit's user; the control socket is the module's.
 `engines` takes directories of `<id>.<build>/` from anywhere. `mkRemoteEngines` writes one
 from built packages: a hosted worker runs the package's own browser build under Node, a native
 one (`remote` of `lib.mkLanguage`, below) its own command. A package built otherwise writes its
-own with `paidia engines` and lists its closure (`--closure`). Several directories may be
+own with `paidia engines` and lists its closure (`--closure`). That command refuses a package with a link that leads out
+of the package's directory, other than straight to a path of `/nix/store`: it would copy a file of yours into the engine, which every session of that engine can read. Several directories may be
 listed, so the old build stays while a site switches.
 
 **An instance is whole.** Each `instances.<name>` is a unit of its own, `paidia-remote-<name>`, with

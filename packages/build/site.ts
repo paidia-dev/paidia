@@ -95,7 +95,7 @@ import {
 import { writeFixedNames } from "./fixed-names.ts";
 import { listedTags } from "./listed-tags.ts";
 import { filesIn, PLAYGROUNDS, writeFiles } from "./built-files.ts";
-import { besidePackage, copy, replaceOutput } from "./output.ts";
+import { besidePackage, copy, refuseLinksOut, replaceOutput } from "./output.ts";
 import { copyLicences, type Held, stringsOf, writeLicenceList } from "./site-licences.ts";
 import { titlesPath, writeTitles } from "./titles.ts";
 
@@ -589,6 +589,7 @@ async function addBuilt(
   const root = (await stat(join(dir, "cdn", "index.json")).catch(() => undefined))
     ? join(dir, "cdn")
     : dir;
+  await refuseLinksOut(dir, { part: root === dir ? "" : "cdn", skip: hasDotName });
   // Validated: its paths stay inside its directory, so a copy never reaches outside it.
   let index: DirectoryIndex;
   try {
@@ -721,6 +722,7 @@ async function writeParts(options: DirectoryOptions, sandbox: SwitchValues): Pro
       held.push(...read);
       continue;
     }
+    await refuseLinksOut(dir, { skip: hasDotName });
     const text = await readFile(join(dir, "manifest.json"), "utf8");
     const result = validate(manifestSchema, JSON.parse(text));
     if (!result.ok) throw new Error(`${dir}: ${formatIssues(result.issues)}`);

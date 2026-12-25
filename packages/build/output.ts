@@ -1,12 +1,25 @@
 /**
  * What a command writes into a directory of its caller's: a copy that the next build can write over
  * (`copy`), and the directory of `paidia package` and `paidia site`, replaced only where the command
- * wrote what it holds, and never a repository in it (`replaceOutput`, docs/plan.md D212). The forms of
- * what `paidia site` and `paidia package --npm` write are in ./built-files.ts, as they need more than the
- * builder of a language package holds.
+ * wrote what it holds, and never a repository in it (`replaceOutput`, docs/plan.md D212). And what a
+ * command that copies a finished package refuses first: a link that leads out of it (`refuseLinksOut`,
+ * D243). The forms of what `paidia site` and `paidia package --npm` write are in ./built-files.ts, as
+ * they need more than the builder of a language package holds.
  */
-import { chmod, cp, lstat, mkdir, readdir, readFile, realpath, rename, rm } from "node:fs/promises";
-import { basename, dirname, join, resolve, sep } from "node:path";
+import {
+  chmod,
+  cp,
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  readlink,
+  realpath,
+  rename,
+  rm,
+  stat,
+} from "node:fs/promises";
+import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { isPlainObject } from "../protocol/schema.ts";
 
 /** Lets the owner write `path` and all that it holds; a link is left as it is. */
@@ -53,6 +66,88 @@ async function realOf(path: string): Promise<string> {
 
 const within = (inner: string, outer: string) =>
   inner === outer || inner.startsWith(outer.endsWith(sep) ? outer : `${outer}${sep}`);
+
+/** A path of the Nix store with its hash, or what is in one: not the store as a whole, nor its `.links`. */
+const STORED = /^\/nix\/store\/[0-9a-z]{32}-[^/]+(?:\/|$)/;
+
+/** What a file or a directory takes on a disk at least, for the reckoning of a copy. */
+const ENTRY = 4096;
+/** A copy may be this large whatever the package holds, and this many times what it holds. */
+const COPIED = { bytes: 256 * 1024 * 1024, times: 10 };
+
+/**
+ * Throws where a link in the finished package at `dir` leads out of it, and names both: whoever copies the
+ * package has rights that its maker lacks, and `copy` follows links. Every link on the way counts, and the
+ * end: each lies in the package or in a path of the Nix store. So a way into the store holds only where the
+ * package names the store path itself, hash and all. A link elsewhere is the machine's own, as `/etc/hosts`
+ * is on NixOS, and leads to what its maker cannot know, though it ends in the store. Throws too where the
+ * links would make far more of the package than it holds. `part` is what is copied of the package, and what
+ * `skip` names is not.
+ */
+export async function refuseLinksOut(
+  dir: string,
+  { part = "", skip = besidePackage }: { part?: string; skip?: (path: string) => boolean } = {},
+): Promise<void> {
+  const root = await realpath(dir);
+  const inside = (path: string) => within(path, root) || STORED.test(path);
+  /** The first place outside on the way of the link at `link`, whose directory is a real path. */
+  const wayOut = async (link: string): Promise<string | undefined> => {
+    let at = dirname(link);
+    const names = [basename(link)];
+    for (let name = names.shift(); name !== undefined; name = names.shift()) {
+      const next = join(at, name);
+      if (!(await lstat(next)).isSymbolicLink()) {
+        at = next;
+        continue;
+      }
+      if (!inside(next)) return next;
+      const to = await readlink(next);
+      if (isAbsolute(to)) at = sep;
+      names.unshift(...to.split(sep).filter((step) => step !== ""));
+    }
+    return inside(at) ? undefined : at;
+  };
+  /** What a copy of each directory takes, by its real path. */
+  const copies = new Map<string, number>();
+  /** The directories that are being looked through: one that holds a link to itself has no end. */
+  const open = new Set<string>();
+  let held = 0;
+  /** Looks through what is at `path` of the package, whose place is `at`; what a copy of it takes. */
+  const look = async (path: string, at: string): Promise<number> => {
+    if (skip(path)) return 0;
+    const full = join(dir, path);
+    const linked = (await lstat(at)).isSymbolicLink();
+    const real = await realpath(at).catch(async (error: NodeJS.ErrnoException) => {
+      if (!["ENOENT", "ELOOP", "ENOTDIR"].includes(error.code ?? "")) throw error;
+      throw new Error(`${full} is a link to ${await readlink(at)}, where nothing is`);
+    });
+    const out = linked ? await wayOut(at) : undefined;
+    if (out !== undefined)
+      throw new Error(
+        `${full} is a link that leads out of the package, to ${out}: a package holds its files itself`,
+      );
+    if (linked && open.has(real))
+      throw new Error(`${full} is a link to ${real}, which holds the link itself`);
+    const known = copies.get(real);
+    if (known !== undefined) return known;
+    const entry = await stat(real);
+    let size = ENTRY + (entry.isDirectory() ? 0 : entry.size);
+    held += size;
+    if (entry.isDirectory()) {
+      open.add(real);
+      for (const name of await readdir(real))
+        size += await look(path === "" ? name : `${path}/${name}`, join(real, name));
+      open.delete(real);
+    }
+    copies.set(real, size);
+    return size;
+  };
+  const copied = await look(part, join(root, part));
+  if (copied > COPIED.bytes && copied > COPIED.times * held)
+    throw new Error(
+      `${dir}: its links make far more of it than it holds: a copy takes ${Math.ceil(copied / 2 ** 20)} MiB`,
+    );
+}
 
 /** What `file` holds as JSON, if it is an object. */
 export async function objectIn(file: string): Promise<Record<string, unknown> | undefined> {

@@ -429,7 +429,7 @@ const ENGINES = command({
   summary: "Writes a package as an engine: what a remote serves.",
   args: ["<package-dir> <engines-dir>"],
   details:
-    "Writes `<engines-dir>/<id>.<build>/`: the package and its `remote.json`. A hosted worker\nruns `worker world` through --node and --cli.",
+    "Writes `<engines-dir>/<id>.<build>/`: the package and its `remote.json`. A hosted worker\nruns `worker world` through --node and --cli.\n\nA package with a link that leads out of <package-dir>, other than straight to a path of the Nix store, is refused.",
   options: {
     node: {
       type: "string",
@@ -886,7 +886,7 @@ const PACKAGE = command({
   summary: "Builds a language package from its source, for a site or for npm.",
   args: ["<source-dir> <out-dir>"],
   details:
-    "<source-dir> holds `source.json` and the files it names: the workers your own build made, the\ngrammar and the examples (https://github.com/paidia-dev/paidia/blob/main/docs/guide.md). <out-dir> gets a copy of them and `manifest.json`, with every\nfile's hash and size; large files are split and others compressed. `lib.mkLanguage` does the same in a\nflake.\n\n<out-dir> is new or empty, or it holds a package, and then everything in it is replaced once the new\npackage is whole. Any other directory is refused. A `.git` in it stays, and one in <source-dir> is not\ncopied.\n\nWith --npm, <out-dir> is an npm package instead, ready for `npm publish`: `package.json`, a README and\n`cdn/`, which a site takes with `paidia site` and a CDN serves. It is replaced only if it holds nothing\nbut these three. <source-dir> may then also be a package that is built already.",
+    "<source-dir> holds `source.json` and the files it names: the workers your own build made, the\ngrammar and the examples (https://github.com/paidia-dev/paidia/blob/main/docs/guide.md). <out-dir> gets a copy of them and `manifest.json`, with every\nfile's hash and size; large files are split and others compressed. `lib.mkLanguage` does the same in a\nflake.\n\n<out-dir> is new or empty, or it holds a package, and then everything in it is replaced once the new\npackage is whole. Any other directory is refused. A `.git` in it stays, and one in <source-dir> is not\ncopied.\n\nWith --npm, <out-dir> is an npm package instead, ready for `npm publish`: `package.json`, a README and\n`cdn/`, which a site takes with `paidia site` and a CDN serves. It is replaced only if it holds nothing\nbut these three. <source-dir> may then also be a package that is built already, with no link that leads out of it, other than straight to a path of the Nix store.",
   options: {
     npm: {
       type: "string",
@@ -1129,7 +1129,7 @@ const SITE = command({
   summary: "Builds a playgrounds directory from built and npm language packages.",
   args: ["<out> <package>…"],
   details:
-    "A playgrounds directory from built package directories and from npm language packages (a\npackage's `cdn/` directory), with the framework's frame documents and elements. A switch's\nflag is the pages' `sandbox` setting (https://github.com/paidia-dev/paidia/blob/main/docs/sandbox.md): the build makes frames for it,\nrecords it in `index.json` and writes `element/sandbox.js`, which a page loads in place of\n`define.js` to configure the same values.\n\n<out> is new or empty, or it holds an earlier build, and then all of that is replaced once the new one is\nwhole. A directory with a file that no build wrote, or that was changed since, is refused. A `.git`\nstays, and so does a header file that `paidia headers` wrote there (`_headers`, `.htaccess`,\n`headers/nginx.conf`, `headers/Caddyfile`), unless this build writes it.",
+    "A playgrounds directory from built package directories and from npm language packages (a\npackage's `cdn/` directory), with the framework's frame documents and elements. A switch's\nflag is the pages' `sandbox` setting (https://github.com/paidia-dev/paidia/blob/main/docs/sandbox.md): the build makes frames for it,\nrecords it in `index.json` and writes `element/sandbox.js`, which a page loads in place of\n`define.js` to configure the same values.\n\n<out> is new or empty, or it holds an earlier build, and then all of that is replaced once the new one is\nwhole. A directory with a file that no build wrote, or that was changed since, is refused. A `.git`\nstays, and so does a header file that `paidia headers` wrote there (`_headers`, `.htaccess`,\n`headers/nginx.conf`, `headers/Caddyfile`), unless this build writes it.\n\nA package with a link that leads out of its directory, other than straight to a path of the Nix store, is refused.",
   options: {
     ...SITE_OPTIONS,
     ...switchOptions(TOOLS),

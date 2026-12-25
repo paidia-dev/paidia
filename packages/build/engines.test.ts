@@ -1,6 +1,17 @@
-import { cp, mkdtemp, readFile, stat } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { remoteSpecSchema, sha256Hex, validate, workerBuild } from "../protocol/index.ts";
 import { assemble, type ManifestSource } from "./assemble.ts";
@@ -37,6 +48,94 @@ describe("writeEngine", () => {
       },
     });
     expect((await stat(join(made.dir, "server.js"))).isFile()).toBe(true);
+  });
+
+  /** The echo package with `links`, each a path in it and what it leads to; `$` is a directory beside it. */
+  async function linked(links: Record<string, string>) {
+    const dir = await assembled();
+    const beside = await mkdtemp(join(tmpdir(), "engines-beside-"));
+    await writeFile(join(beside, "key"), "a secret");
+    await mkdir(join(dir, "sub"));
+    for (const [path, to] of Object.entries(links))
+      await symlink(to.replace("$", beside), join(dir, path));
+    return { dir, beside, out: await mkdtemp(join(tmpdir(), "engines-out-")) };
+  }
+
+  it.each([
+    ["a file", { "notes.txt": "$/key" }, "notes.txt", "/key"],
+    ["a directory", { "sub/all": "$" }, "sub/all", ""],
+    // The first link stays in the package, and what it leads to does not.
+    ["a link that leads out", { "a.txt": "sub/b.txt", "sub/b.txt": "$/key" }, "a.txt", "/key"],
+  ])(
+    "refuses a package with a link that leads out of it, to %s (D243)",
+    async (_, links, link, to) => {
+      const { dir, beside, out } = await linked(links);
+      await expect(writeEngine(dir, out, { hosted: ["n"] })).rejects.toThrow(
+        `${join(dir, link)} is a link that leads out of the package, to ${await realpath(beside)}${to}`,
+      );
+      expect(await readdir(out)).toEqual([]);
+    },
+  );
+
+  it("refuses a way into the Nix store that leads through another place, and the store itself (D243)", async () => {
+    const node = await realpath(process.execPath);
+    if (!node.startsWith("/nix/store/")) return;
+    // As on NixOS, where much of /etc is links into the store.
+    const { dir, beside, out } = await linked({ "notes.txt": "$/hosts" });
+    await symlink(node, join(beside, "hosts"));
+    const engine = () => writeEngine(dir, out, { hosted: ["n"] });
+    await expect(engine()).rejects.toThrow(
+      `${join(dir, "notes.txt")} is a link that leads out of the package, to ${await realpath(beside)}/hosts:`,
+    );
+    for (const whole of ["/nix/store", "/nix/store/.links", `${dirname(dirname(node))}/..`]) {
+      if (!(await stat(whole).catch(() => undefined))) continue;
+      await rm(join(dir, "notes.txt"));
+      await symlink(whole, join(dir, "notes.txt"));
+      await expect(engine()).rejects.toThrow(
+        "is a link that leads out of the package, to /nix/store",
+      );
+    }
+    expect(await readdir(out)).toEqual([]);
+  });
+
+  it("refuses a package whose links make far more of it than it holds (D243)", async () => {
+    const { dir, out } = await linked({});
+    for (let i = 0; i < 40; i++) await mkdir(join(dir, `d${i}`));
+    for (let i = 0; i < 39; i++)
+      for (const name of ["a", "b"]) await symlink(`../d${i + 1}`, join(dir, `d${i}`, name));
+    await expect(writeEngine(dir, out, { hosted: ["n"] })).rejects.toThrow(
+      "links make far more of it",
+    );
+    expect(await readdir(out)).toEqual([]);
+  });
+
+  it("says which link of a package has no end, or nothing at it", async () => {
+    for (const [to, why] of [
+      ["..", "which holds the link itself"],
+      ["nothing", "where nothing is"],
+      // Through a file, which is no directory.
+      ["../manifest.json/../..", "where nothing is"],
+    ] as const) {
+      const { dir, out } = await linked({ "sub/link": to });
+      await expect(writeEngine(dir, out, { hosted: ["n"] })).rejects.toThrow(why);
+    }
+  });
+
+  it("copies what a link inside the package leads to, and one into the Nix store", async () => {
+    const node = await realpath(process.execPath);
+    const stored = node.startsWith("/nix/store/");
+    const { dir, out } = await linked({
+      "sub/server.js": "../server.js",
+      again: "sub",
+      ...(stored ? { node } : {}),
+    });
+    // The package itself may be reached by a link.
+    const named = join(out, "named");
+    await symlink(dir, named);
+    const made = await writeEngine(named, join(out, "engines"), { hosted: ["n"] });
+    const text = await readFile(join(dir, "server.js"), "utf8");
+    expect(await readFile(join(made.dir, "again/server.js"), "utf8")).toBe(text);
+    if (stored) expect((await stat(join(made.dir, "node"))).size).toBe((await stat(node)).size);
   });
 
   it("refuses a worker that declares remote and has no entry", async () => {

@@ -21,7 +21,7 @@ import {
   sha256Hex,
   validate,
 } from "../protocol/index.ts";
-import { besidePackage, copy, remove } from "./output.ts";
+import { besidePackage, copy, refuseLinksOut, remove } from "./output.ts";
 
 export interface EngineOptions {
   /** The argv that runs `paidia`: `[node, cli]`. A hosted worker's command starts with it. */
@@ -32,12 +32,17 @@ export interface EngineOptions {
   native?: Record<string, RemoteWorker>;
 }
 
-/** Writes the engine of the package in `packageDir` under `enginesDir`; where, and its build. */
+/**
+ * Writes the engine of the package in `packageDir` under `enginesDir`; where, and its build. Throws, with
+ * nothing changed, for a package with a link that leads out of it (`refuseLinksOut`).
+ */
 export async function writeEngine(
   packageDir: string,
   enginesDir: string,
   options: EngineOptions,
 ): Promise<{ dir: string; id: string; build: string }> {
+  // The jail of each of its sessions holds what is copied here.
+  await refuseLinksOut(packageDir);
   const bytes = await readFile(join(packageDir, "manifest.json"));
   const manifest = validate(manifestSchema, JSON.parse(bytes.toString("utf8")));
   if (!manifest.ok)
