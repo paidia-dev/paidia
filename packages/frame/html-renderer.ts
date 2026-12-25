@@ -76,8 +76,9 @@ const removeAttribute = fn(Element, "removeAttribute");
 const setAttributeNode = fn(Element, "setAttributeNode");
 const closest = fn(Element, "closest");
 const boxOf = fn(Element, "getBoundingClientRect");
-const reveal = fn(Element, "scrollIntoView");
+const scrollOn = fn(Element, "scrollBy");
 const childNodes = get(Node, "childNodes");
+const parentOf = get(Node, "parentElement");
 const nodeName = get(Node, "nodeName");
 const nodeType = get(Node, "nodeType");
 const nodeValue = get(Node, "nodeValue");
@@ -288,6 +289,10 @@ function show(next) {
  * of another button (`auxclick`) would have a browser open the address in a page of its own: it is stopped
  * as `click` is, and the link keeps its address, so that `:link` and `[href]` match. The browser's own
  * menu is the reader's.
+ *
+ * Each box that scrolls is scrolled until the place is at its top, from the inside out, the document last.
+ * `scrollIntoView()` would also scroll the page around the frame, and in a browser that gives the frame a
+ * process of its own that comes after the page went where `PageJump` says.
  */
 const FOLLOW = `
 const follow = (event) => {
@@ -304,7 +309,18 @@ const follow = (event) => {
     } catch {}
   place ||= to === "#" || to === "#top" ? root : null;
   if (!place) return;
-  reveal(place, { behavior: "instant" });
+  const px = (text) => parseFloat(text) || 0;
+  const { scrollMarginTop } = getComputedStyle(place);
+  for (let box = place === root ? root : parentOf(place); box; box = parentOf(box)) {
+    const { overflowY, scrollPaddingTop } = getComputedStyle(box);
+    if (box !== root && overflowY === "visible") continue;
+    const at = boxOf(place);
+    const seen = box === root ? { top: 0, left: 0, right: innerWidth } : boxOf(box);
+    const top = at.top - seen.top - px(scrollMarginTop) - px(scrollPaddingTop);
+    // Sideways only as far as it takes to see it.
+    const left = Math.min(at.left - seen.left, Math.max(at.right - seen.right, 0));
+    scrollOn(box, { top, left, behavior: "instant" });
+  }
   try {
     focusOn(place, { preventScroll: true });
   } catch {}

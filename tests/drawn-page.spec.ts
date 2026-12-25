@@ -533,6 +533,23 @@ test("a link to a part of the page does not take the reader past the frame", {
   expect(seen).toBeLessThanOrEqual(end);
 });
 
+test("a link to a part of the page shows it, in whatever boxes it is", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await openPage(page, `${RENDERERS_FULL}/page.html`);
+  // Boxes that cut off, scroll and scroll sideways, each in the last, and a target that cannot get to the top of its own.
+  await draw(
+    page,
+    `<a id="go" href="#t">go</a><main style="overflow: hidden"><div style="height: 6000px"></div>
+    <div style="overflow: auto; height: 1500px"><div style="height: 2000px"></div>
+    <div style="overflow-x: auto; width: 200px"><h2 id="t" style="margin-left: 900px; width: 100px">there</h2></div>
+    <div style="height: 100px"></div></div><div style="height: 2000px"></div></main>`,
+  );
+  await drawn(page).locator("#go").click();
+  // In the site's window: the frame and each box may cut it off.
+  await expect(drawn(page).locator("#t")).toBeInViewport({ ratio: 1 });
+});
+
 test("a page whose height changes with every frame stops changing it", {
   tag: "@cross-browser",
 }, async ({ page }) => {
