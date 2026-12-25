@@ -2231,13 +2231,24 @@ describe("the model: an exercise's help (D172)", () => {
 });
 
 describe("the model: examples", () => {
-  it("fetches the package's examples", async () => {
-    vi.stubGlobal("fetch", async (url: URL) => new Response(`code of ${url.pathname}`));
-    const m = manifest({ examples: [{ name: "One", path: "examples/one.toy" }] } as never);
-    const { pg } = rig({}, m);
+  it("fetches the examples that are whole with their code and their input, and names no other (D236)", async () => {
+    vi.stubGlobal("fetch", async (url: URL) => new Response(`text of ${url.pathname}`));
+    const path = "a.toy";
+    const examples = [
+      { name: "Files", path, files: [{ path: "b", source: "b" }] },
+      { name: "Arguments", path, argv: ["-v"] },
+      ...["setup", "prelude", "tests"].map((part) => ({ name: part, path, [part]: "b" })),
+      { name: "Plain", path, files: [], argv: [], status: "error" },
+      { name: "Input", path, stdin: "a.in" },
+    ];
+    const { pg } = rig({}, manifest({ examples } as never));
+    const code = "text of /pg/toy/a.toy";
     expect(await (await pg.feature("examples")).list()).toEqual([
-      { name: "One", code: "code of /pg/toy/examples/one.toy" },
+      { name: "Plain", code },
+      { name: "Input", code, stdin: "text of /pg/toy/a.in" },
     ]);
+    expect(pg.language?.examples).toEqual(["Plain", "Input"]);
+    expect(pg.snapshot.examples).toBe(2);
     vi.unstubAllGlobals();
   });
 });

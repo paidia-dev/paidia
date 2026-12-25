@@ -99,6 +99,12 @@ control's name are as before.
 | the examples are a `select`: `selectOption(…)` in a Playwright test | a button that opens a menu: press `.pg-examples`, then the `menuitem` of the example's name | none |
 | `::part(examples)`, the select | the button; `::part(examples-menu)` the menu, `::part(example)` one example | none |
 
+## The examples that are whole (D236)
+
+| Before | Now | `sed` |
+|---|---|---|
+| the menu, `feature("examples").list()` and `snapshot.language.examples` had every example of the package, with its code alone | those that need no `files`, `argv`, `setup`, `prelude` or `tests`; one with an input has `stdin`, and the menu shows it where the page has the field (`inputs`) | none: write a playground for an example that needs more |
+
 ## Buttons (D222)
 
 These hold for a sheet added with `addStyleSheet`, a `::part()` rule, and a test that finds a button by its class or

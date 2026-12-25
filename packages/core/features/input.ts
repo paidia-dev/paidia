@@ -29,8 +29,11 @@ import { splitArgv } from "../argv.ts";
 
 /** What `feature("input")` gives. */
 export interface InputApi {
-  /** Sets fields of an output as the reader does; the fields and storage follow. */
-  set(output: string, values: Partial<Pick<InputValues, "stdin" | "argv" | "options">>): void;
+  /**
+   * Sets fields of an output as the reader does; the fields and storage follow. `undefined` gives a
+   * field the page's own value again.
+   */
+  set(output: string, values: { [K in InputKind]?: InputValues[K] | undefined }): void;
   /** What a program keeps beside its code: the `stdin` and the options the reader gave, never `argv`. */
   carried(): ProgramInput | undefined;
   /** Takes what a loaded program carried (none: the page's values again). */
@@ -148,8 +151,9 @@ export const input = coreFeature({
       if (!model.outputs.some((o) => o.id === output && asksInput(o))) return;
       const now: Given = { ...given.get(output) };
       for (const kind of ["stdin", "argv", "options"] as const) {
-        const value = ownValue(values, kind);
-        if (value !== undefined) Object.assign(now, { [kind]: value });
+        if (!Object.hasOwn(values, kind)) continue;
+        if (values[kind] === undefined) delete now[kind];
+        else Object.assign(now, { [kind]: values[kind] });
       }
       give(new Map(given).set(output, now));
       // Storage keeps the reader's input as it keeps an edit of the code.

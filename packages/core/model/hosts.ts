@@ -743,7 +743,7 @@ function port(me: Parts, name: string, registered: Disposer[]): CorePort {
   return {
     source: (source) => keep(hook(me.document.sources, source)),
     loadStored: (force, asked) => loadStored(me, force, asked),
-    fallback: (text, asked) => fallbackText(me, text, asked),
+    fallback: (text, asked, stdin) => fallbackText(me, text, asked, stdin),
     replace: (text, by) => replaceForReader(me, text, by),
     remote: (state) => {
       if (me.hosts.remote)

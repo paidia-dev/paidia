@@ -193,12 +193,15 @@ describe("the input feature", () => {
     const saved: Program[] = [];
     const store: ProgramStorage = {
       list: async () => ({ entries: [] }),
-      load: async () => ({
-        language: "echo",
-        files: [{ name: "main", text: "y" }],
-        input: { run: { stdin: "kept", options: { mode: "upper" } } },
-        provenance: "reader",
-      }),
+      load: async (key) =>
+        key === "k"
+          ? {
+              language: "echo",
+              files: [{ name: "main", text: "y" }],
+              input: { run: { stdin: "kept", options: { mode: "upper" } } },
+              provenance: "reader",
+            }
+          : undefined,
       save: async (_key, program) => {
         saved.push(program);
         return { key: "k", updated: "" };
@@ -227,6 +230,19 @@ describe("the input feature", () => {
     api.set("run", { stdin: "more", argv: "typed" });
     await model.use(storage).flush();
     expect(saved.at(-1)?.input).toEqual({ run: { stdin: "more", options: { mode: "upper" } } });
+    // `undefined` is the page's own again.
+    api.set("run", { stdin: undefined });
+    expect(api.carried()).toEqual({ run: { options: { mode: "upper" } } });
+
+    // A program that a key begins with has its own input, kept with the reader's first edit alone (D236).
+    await model.use(storage).flush();
+    const before = saved.length;
+    await model.use(storage).openKey("k:example", "z", { stdin: "its own" });
+    expect(api.carried()).toEqual({ run: { stdin: "its own" } });
+    await model.use(storage).flush();
+    expect(saved.length).toBe(before);
+    await model.use(storage).openKey("k:other", "z");
+    expect(api.carried()).toBeUndefined();
 
     const link = await decodeProgram(
       await encodeProgram({

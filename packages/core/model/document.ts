@@ -803,15 +803,22 @@ export async function loadStored(me: Parts, force = false, asked = false): Promi
 /**
  * Makes `text` the code, as the site's own: what a storage key starts with when nothing is kept
  * under it. The site did not write it, so a stored program may still replace it. A read-only
- * playground ignores it, as it does the store. `asked`: see `loadStored`.
+ * playground ignores it, as it does the store. `asked`: see `loadStored`. `stdin` is the text's own
+ * input; what the reader typed belongs to the program they left.
  */
-export function fallbackText(me: Parts, text: string, asked = false): void {
+export function fallbackText(me: Parts, text: string, asked = false, stdin?: string): void {
   if (readOnly(me)) {
     ignored(me);
     return;
   }
   me.document.edited = false;
   told(me, asked, () => load(me, "site", text, "site"));
+  const reads = me.model.outputs.filter((o) => o.takes?.includes("stdin"));
+  me.model
+    .installed("input")
+    ?.take(
+      stdin === undefined ? undefined : Object.fromEntries(reads.map((o) => [o.id, { stdin }])),
+    );
   touched(me);
 }
 

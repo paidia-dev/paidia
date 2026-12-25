@@ -213,9 +213,9 @@ export interface CorePort {
   /**
    * Makes `text` the code, as the page's own, without the site having written it: what a storage
    * key starts with when nothing is kept under it. A read-only playground ignores it. `asked` as
-   * for `loadStored`.
+   * for `loadStored`; `stdin` is the text's own input.
    */
-  fallback(text: string, asked?: boolean): void;
+  fallback(text: string, asked?: boolean, stdin?: string): void;
   /**
    * Makes `text`, the page's own, the code because the reader asked for it (`useSolution()`,
    * D172): one undo step in an editor that has undo. Who wrote the document stays as it was: a

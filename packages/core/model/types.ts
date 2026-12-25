@@ -181,7 +181,10 @@ export interface LanguageInfo {
    * may hold what this one does not read.
    */
   groups: readonly OutputGroup[];
-  /** The names of its example programs, in the order `examples()` gives them. */
+  /**
+   * The names of the examples that `feature("examples")` lists, in its order: those that need no files,
+   * arguments, hidden parts or tests beside their code (D236).
+   */
   examples: readonly string[];
   /** What the first Run downloads, in bytes: with the language server, once the reader turned to the editor (D178). */
   download: number;
@@ -360,7 +363,7 @@ export interface CoreKeys {
    * and the text after the code, each only if the page shows it and has one.
    */
   readonly fixed: FixedParts;
-  /** How many examples the package offers. */
+  /** How many examples `feature("examples")` lists. */
   readonly examples: number;
   /**
    * A feature of a third party keeps its keys here, under its name (D117), typed by `FeatureSlices`

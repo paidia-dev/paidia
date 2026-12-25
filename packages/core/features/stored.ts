@@ -43,11 +43,15 @@ export interface StorageApi {
   clearStored(): Promise<void>;
   /**
    * Switches to the program kept under `key`; where none is, to `fallback`, saved only once the
-   * reader edits it. `by`: the event of the reader's press that asked for it (an example they
-   * chose). `playground-change` then tells of it as their change; without one the page, which
-   * called, is not told.
+   * reader edits it, with `stdin` in the fields for standard input (none: the page's own). `by`: the
+   * event of the reader's press that asked for it (an example they chose). `playground-change` then
+   * tells of it as their change; without one the page, which called, is not told.
    */
-  openKey(key: string, fallback: string, options?: { by?: By }): Promise<void>;
+  openKey(
+    key: string,
+    fallback: string,
+    options?: { by?: By; stdin?: string | undefined },
+  ): Promise<void>;
 }
 
 declare module "../model/feature.ts" {
@@ -304,13 +308,14 @@ export const storage = coreFeature({
     async function openKey(
       opened: string,
       fallback: string,
-      options: { by?: By } = {},
+      options: { by?: By; stdin?: string | undefined } = {},
     ): Promise<void> {
+      const { by, stdin } = own(options);
       // Judged now: the store may answer long after the press.
-      const asked = isReaderPress(own(options).by);
+      const asked = isReaderPress(by);
       if (await move(opened, asked)) return;
       // Nothing is kept under this key yet: it starts as `fallback`, which only a reader's edit saves.
-      core.fallback(fallback, asked);
+      core.fallback(fallback, asked, stdin);
     }
 
     // A stored program is the reader's own only where its entry says so, by a key of its own; an

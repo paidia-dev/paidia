@@ -203,7 +203,7 @@ function coreSlices(me: Parts): CoreSlices {
     state: slice(() => ({
       state: me.state.current,
       states: statesOf(me, me.state.current),
-      examples: me.session.conn?.package.manifest.examples.length ?? 0,
+      examples: me.model.language?.examples.length ?? 0,
     })),
     outputs: slice(() => outputKeys(me)),
     editor: slice(() => ({

@@ -60,6 +60,8 @@ export interface ExampleEntry {
   id: string;
   label?: string;
   code: string;
+  /** What it reads: it goes into the input fields (D236). */
+  stdin?: string;
 }
 
 export interface ControlEnv {

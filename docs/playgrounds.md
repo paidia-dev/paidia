@@ -405,6 +405,9 @@ option, the element's `stdin` property and each wrapper's prop) is likewise the 
 text of its field. A value that the page changes later reaches a field the reader left alone. The reader's
 input is kept and shared with the code, the arguments never are.
 
+The menu of examples (`examples` in the `toolbar`) lists those of the package that run with their code alone. With
+the field for standard input it also lists those that read an input, and choosing one fills the field.
+
 A program that reads its input while it runs asks for each line, where its package declares the
 feature `input`: a line below the output shows its prompt, Enter sends the line, Ctrl+D or "End
 of input" ends the input. The line stays until the run is over: what the reader sends before the

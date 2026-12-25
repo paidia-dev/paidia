@@ -602,10 +602,11 @@ and its statuses (`server:js#1: as server:js`).
 
 An example in the manifest takes `expected` (a file with all that Run prints, or `{ <output id>: path }`,
 a file for each output, of any trigger; each as `itemsToText` prints it, protocol §5.3), `status`, the hidden parts `setup`, `prelude` and `tests`, the files
-beside its code (`files`, a list of `{ path, source }`: its name there, the package's file; a page
-that lists the example has its code alone, so code that needs the file fails there, in the editor and
-on Run, unless the page gives the file too), and the
-input it runs with: `stdin` (a file's path) and `argv` (a list of strings). The kit composes the
+beside its code (`files`, a list of `{ path, source }`: its name there, the package's file), and the
+input it runs with: `stdin` (a file's path) and `argv` (a list of strings). A page's menu of examples
+offers those that need nothing beside their code, and those with a `stdin` where the page has the
+input field; one with files, arguments, hidden parts or tests is for the kit, and for a page that
+gives those itself. Name what the example needs: without it the menu offers one that fails. The kit composes the
 document (`composeDocument`), tells the workers its files and where its code starts, and sends with each run
 its tests, the input an output takes and the default of each option, so an example is checked as a page would run it. It compares
 the status with `status` (`ok` if absent) for every example, also one with no expected text.

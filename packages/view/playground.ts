@@ -33,6 +33,7 @@ import type { EditorFactory } from "../core/editor.ts";
 import type { Token } from "../core/highlight.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
 import type { PlaygroundModel, PlaygroundSnapshot, StaticLines } from "../core/facade.ts";
+import type { PlaygroundEventMap } from "../core/model/types.ts";
 import { codeRows } from "../core/code-rows.ts";
 import { noteWords } from "../data/note-text.ts";
 import { placesHelp, STOCK_TOOLBAR, TESTS_TOOLBAR, toolbarNames } from "../data/toolbar.ts";
@@ -87,8 +88,11 @@ export interface PlaygroundViewOptions {
   editorFactory?: EditorFactory | undefined;
   /** The examples menu's entries (default: the package's own). */
   examples?: readonly ExampleEntry[] | undefined;
-  /** Called with the example chosen in the menu and the press, instead of replacing the code. */
-  onExample?: ((example: ExampleEntry, event: Event) => void) | undefined;
+  /**
+   * Called with the example chosen in the menu, the press, and what the menu does by itself: `replace`
+   * puts the example in the place of the code.
+   */
+  onExample?: ((example: ExampleEntry, event: Event, replace: () => void) => void) | undefined;
   /** Called with the id of a cell this one builds on when its link is followed. */
   onUse?: ((id: string) => void) | undefined;
   /**
@@ -215,8 +219,11 @@ export function mountPlayground(
       },
       examples: {
         list: examples,
-        choose: (example, event) =>
-          options.onExample ? options.onExample(example, event) : replaceCode(example),
+        choose: (example, event) => {
+          const replace = () => replaceCode(example);
+          if (options.onExample) options.onExample(example, event, replace);
+          else replace();
+        },
       },
     });
   function control(name: string): DrawnControl {
@@ -386,14 +393,99 @@ export function mountPlayground(
   function examples(): readonly ExampleEntry[] {
     // The package's names follow the language of the playground (D205).
     const names = pg.language?.examples ?? [];
+    const shown = stdinFields().length > 0;
     return (
-      options.examples ?? packageExamples.map((e, i) => ({ ...e, label: names[i] ?? e.label }))
+      options.examples ??
+      packageExamples
+        .map((e, i) => ({ ...e, label: names[i] ?? e.label }))
+        // Nothing goes to a run that the page does not show (D220), so its input needs a field (D236).
+        .filter((e) => shown || e.stdin === undefined)
     );
   }
-  function replaceCode(example: ExampleEntry): void {
-    pg.applyChanges([{ from: 0, to: pg.code.length, insert: example.code }], {
-      provenance: "reader",
+  /** The fields for standard input that the page shows (`inputs`): the output of each and its text. */
+  function stdinFields(): { output: string; stdin: string }[] {
+    const { input } = pg.snapshot;
+    return pg.outputs.flatMap(({ id, takes }) => {
+      const values = input[id];
+      return values?.kinds.includes("stdin") && takes?.includes("stdin")
+        ? [{ output: id, stdin: values.stdin }]
+        : [];
     });
+  }
+  /** The code and the text of each field for standard input. */
+  const program = () => ({ code: pg.code, fields: stdinFields() });
+  type Program = ReturnType<typeof program>;
+  const sameInput = (a: Program, b: Program) =>
+    JSON.stringify(a.fields) === JSON.stringify(b.fields);
+  /** An example that was chosen, a step of the editor's history: what was there before it and after it. */
+  interface Chosen {
+    readonly before: Program;
+    after: Program;
+    undone: boolean;
+  }
+  let chosen: Chosen[] = [];
+  let replacing = false;
+  /**
+   * The editor's Undo took an example back, or Redo brought it again: its input too. Such a change puts
+   * all of one code in the place of all of the other. An Undo leaves something to Redo, and Redo needs a
+   * step undone, so another edit that ends in the same code leaves the input as it is.
+   */
+  function inputFollows({ detail }: PlaygroundEventMap["playground-change"]): void {
+    if (replacing || chosen.length === 0) return;
+    const [change, ...more] = detail.changes;
+    void pg.feature("input").then(
+      (input) => {
+        const now = program();
+        // Not where the reader has typed another input since.
+        const went = (from: Program, to: Program) =>
+          more.length === 0 &&
+          change?.from === 0 &&
+          change.to === from.code.length &&
+          change.insert === to.code &&
+          sameInput(from, now);
+        // An editor that does not tell its history is taken at its change.
+        const back =
+          pg.snapshot.history?.redo === false
+            ? undefined
+            : chosen.findLast((step) => !step.undone && went(step.after, step.before));
+        const step = back ?? chosen.find((step) => step.undone && went(step.before, step.after));
+        if (!step) return;
+        step.undone = step === back;
+        for (const { output, stdin } of (back ? step.before : step.after).fields)
+          input.set(output, { stdin });
+      },
+      () => {},
+    );
+  }
+  const following = new AbortController();
+  pg.addEventListener("playground-change", inputFollows, { signal: following.signal });
+  /**
+   * Puts an example in the place of the code, and its input in the fields. One that reads none takes
+   * away the input that another example brought, and leaves what the reader typed.
+   */
+  function replaceCode({ code, stdin }: ExampleEntry): void {
+    const before = program();
+    replacing = true;
+    try {
+      pg.applyChanges([{ from: 0, to: pg.code.length, insert: code }], { provenance: "reader" });
+    } finally {
+      replacing = false;
+    }
+    if (before.fields.length === 0) return;
+    const step: Chosen = { before, after: program(), undone: false };
+    // What was undone is not to Redo after another edit.
+    chosen = [...chosen.filter(({ undone }) => !undone), step];
+    const fields = stdinFields().filter(
+      (field) => stdin !== undefined || packageExamples.some((e) => e.stdin === field.stdin),
+    );
+    if (fields.length === 0) return;
+    void pg.feature("input").then(
+      (input) => {
+        for (const { output } of fields) input.set(output, { stdin });
+        step.after = program();
+      },
+      () => {},
+    );
   }
   /** The output the regions speak of: of a group, the first that has input fields (D91). */
   function fieldsOf(s: PlaygroundSnapshot): string | undefined {
@@ -577,7 +669,7 @@ export function mountPlayground(
         .then((examples) => examples.list())
         .then(
           (list) => {
-            packageExamples = list.map((e, i) => ({ id: `${i}`, label: e.name, code: e.code }));
+            packageExamples = list.map(({ name, ...e }, i) => ({ id: `${i}`, label: name, ...e }));
             if (!destroyed) parts.toolbar.draw();
           },
           () => {},
@@ -1016,6 +1108,7 @@ export function mountPlayground(
       for (const p of Object.values(parts)) p.off();
       offMessages();
       offSaid();
+      following.abort();
       seen?.disconnect();
       if (clock) clearInterval(clock);
       indicator.destroy();

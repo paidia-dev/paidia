@@ -231,7 +231,10 @@ test("a title is the same wherever it is said: none is the manifest's where the 
         },
       ],
     );
-    const examples = manifest.examples.map((e: { name: string }) => [e.name, mark(e.name)]);
+    // The menu leaves out an example with tests (D236).
+    const examples = manifest.examples
+      .filter((e: { tests?: string }) => e.tests === undefined)
+      .map((e: { name: string }) => [e.name, mark(e.name)]);
     titles[id] = {
       de: {
         name: mark(manifest.name),

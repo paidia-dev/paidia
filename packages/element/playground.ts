@@ -36,6 +36,7 @@ import type { StatesSource } from "../data/states.ts";
 import { keepsStop } from "../data/toolbar.ts";
 import { parseVariant } from "../data/variant.ts";
 import {
+  type ExampleEntry,
   mountPlayground,
   NO_CONTROL,
   type PlaygroundView,
@@ -51,7 +52,6 @@ import {
   codeOf,
   parsedOf,
   colouredOf,
-  type ExampleItem,
   languageClass,
   notesOn,
   shownOf,
@@ -969,7 +969,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
       disabled: this.#disabled,
       ...(coloured ? { coloured } : {}),
       examples: list.length > 0 ? list : undefined,
-      onExample: (example, event) => this.#chosen(model, example, event),
+      onExample: (example, event, replace) => this.#chosen(model, example, event, replace),
       onIndicator: (activity) => {
         this.#indicator = activity.kind;
         this.#sync(model);
@@ -1062,17 +1062,16 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
   }
 
   /** An example chosen in the menu: kept under its own key where edits are kept, else replacing the code. */
-  #chosen(model: PlaygroundModel, example: ExampleItem, by: Event): void {
-    if (this.#give("storage") !== undefined) {
-      void model
-        .feature("storage")
-        .then((storage) => storage.openKey(`${storage.key}:${example.id}`, example.code, { by }))
-        .catch(() => {});
+  #chosen(model: PlaygroundModel, example: ExampleEntry, by: Event, replace: () => void): void {
+    if (this.#give("storage") === undefined) {
+      replace();
       return;
     }
-    model.applyChanges([{ from: 0, to: model.code.length, insert: example.code }], {
-      provenance: "reader",
-    });
+    const { id, code, stdin } = example;
+    void model
+      .feature("storage")
+      .then((storage) => storage.openKey(`${storage.key}:${id}`, code, { by, stdin }))
+      .catch(() => {});
   }
 
   // ---- Implementation

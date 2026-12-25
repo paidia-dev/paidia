@@ -5,6 +5,7 @@
  * its own; a control is as high as the token says and as a finger needs, and has a border that forced
  * colours paint. What a page puts into a `<paidia-control>` stays as the page has it.
  */
+import { createHash } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { FULL, openPage, serveFile, servePage } from "./sites.ts";
 
@@ -427,6 +428,104 @@ test("in the examples' menu moving changes nothing, choosing puts the example in
   await button.click();
   await item("three").click();
   await expect(code).toHaveText("echo three");
+});
+
+test("a package's example comes with its input, into the field and the store, and Undo gives back both (D236)", async ({
+  page,
+}) => {
+  // The echo package, with examples of its own.
+  const index = await (await page.request.get(`${FULL}/index.json`)).json();
+  const entry = index.packages.find((p: { id: string }) => p.id === "echo");
+  const manifest = await (await page.request.get(`${FULL}/${entry.path}manifest.json`)).json();
+  manifest.examples = [
+    { name: "Tested", path: "examples/a", tests: "examples/a" },
+    { name: "Reads", path: "examples/reads", stdin: "examples/reads.in" },
+    { name: "Plain", path: "examples/plain" },
+  ];
+  delete manifest.l10n;
+  const text = JSON.stringify(manifest);
+  entry.hash = createHash("sha256").update(text).digest("hex");
+  await page.route(`${FULL}/index.json`, (route) => route.fulfill({ json: index }));
+  await serveFile(page, `${FULL}/${entry.path}manifest.json`, "application/json", text);
+  for (const [name, body] of [
+    ["reads", "got "],
+    ["reads.in", "a line"],
+    ["plain", "alone"],
+  ] as const)
+    await serveFile(page, `${FULL}/${entry.path}examples/${name}`, "text/plain", body);
+  const playground = (id: string, more: string) =>
+    `<paidia-playground id="${id}" language="echo" base="/" toolbar="run examples" ${more}><pre><code>mine</code></pre></paidia-playground>`;
+  await servePage(
+    page,
+    `${FULL}/inputs.html`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>inputs</title><script type="module" src="/element/define.js"></script></head><body><main>${playground("p", "inputs")}${playground("bare", "")}${playground("kept", 'inputs="stdin" storage="local"')}</main></body></html>`,
+  );
+  await openPage(page, `${FULL}/inputs.html`);
+  const offered = (id: string) => page.locator(`#${id} .pg-example`).allTextContents();
+  await expect.poll(() => offered("p")).toEqual(["Reads", "Plain"]);
+  await expect.poll(() => offered("bare")).toEqual(["Plain"]);
+  const choose = async (id: string, name: string) => {
+    await page.locator(`#${id} .pg-examples`).click();
+    await page.locator(`#${id}`).getByRole("menuitem", { name }).click();
+  };
+  for (const id of ["p", "kept"]) {
+    const field = page.locator(`#${id} [part=stdin]`);
+    await choose(id, "Reads");
+    await expect(field).toHaveValue("a line");
+    await page.locator(`#${id} .pg-run`).click();
+    await expect(page.locator(`#${id} .pg-output`)).toContainText("got a line");
+    // The next one reads nothing.
+    await choose(id, "Plain");
+    await expect(page.locator(`#${id} .cm-content`)).toHaveText("alone");
+    await expect(field).toHaveValue("");
+  }
+  // What the reader typed stays with a program that says nothing of its input.
+  const typed = page.locator("#p [part=stdin]");
+  await typed.fill("typed");
+  await choose("p", "Plain");
+  await expect(page.locator("#p .pg-examples")).toBeFocused();
+  await expect(typed).toHaveValue("typed");
+  // The input that an example brings goes with its code: Undo gives both back, and Redo both again.
+  await choose("p", "Reads");
+  await expect(typed).toHaveValue("a line");
+  const code = page.locator("#p .cm-content");
+  await code.press("ControlOrMeta+z");
+  await expect(code).toHaveText("alone");
+  await expect(typed).toHaveValue("typed");
+  await code.press("ControlOrMeta+Shift+Z");
+  await expect(code).toHaveText("got");
+  await expect(typed).toHaveValue("a line");
+  // Nothing but Undo and Redo moves it, also where an example is chosen again for its input.
+  await typed.fill("mine");
+  await choose("p", "Reads");
+  await expect(typed).toHaveValue("a line");
+  await code.press("ControlOrMeta+End");
+  for (const _ of "...") {
+    await page.keyboard.type("x");
+    await expect(code).toHaveText("got x");
+    await page.keyboard.press("Backspace");
+    await expect(code).toHaveText("got");
+    await expect(typed).toHaveValue("a line");
+  }
+  // Back over the typing, which leaves the input, to the choice; and forth.
+  for (const [key, input] of [
+    ["ControlOrMeta+z", "mine"],
+    ["ControlOrMeta+Shift+Z", "a line"],
+  ] as const) {
+    await expect(async () => {
+      if ((await typed.inputValue()) !== input) await code.press(key);
+      await expect(typed).toHaveValue(input, { timeout: 200 });
+    }).toPass();
+    await expect(code).toHaveText("got");
+  }
+  // Where edits are kept, each example has its own, and its input with it.
+  const kept = page.locator("#kept [part=stdin]");
+  await choose("kept", "Reads");
+  await kept.fill("another");
+  await choose("kept", "Plain");
+  await expect(kept).toHaveValue("");
+  await choose("kept", "Reads");
+  await expect(kept).toHaveValue("another");
 });
 
 test("the language's name shows four letters or more, or none, and keeps its words and its direction", {
