@@ -6,6 +6,7 @@
  */
 
 const encoder = new TextEncoder();
+const latin1 = new TextDecoder("latin1");
 const HEADER_END = [13, 10, 13, 10];
 /** A header block longer than this is not a header. */
 const MAX_HEADER_BYTES = 1024;
@@ -23,9 +24,16 @@ export function encodeFrame(text: string): Uint8Array {
   return frame;
 }
 
-/** Splits a byte stream into messages. Any error ends the stream: the bytes after it mean nothing. */
+/**
+ * Splits a byte stream into messages. Any error ends the stream: the bytes after it mean nothing.
+ * Each byte is copied once at most after its header, however small the pieces are that it comes in.
+ */
 export class FrameDecoder {
-  #buffer: Uint8Array = new Uint8Array(0);
+  /** The start of a header block that is not complete. */
+  #head: Uint8Array = new Uint8Array(0);
+  /** The body that is being filled, once its header is read, and how much of it has come. */
+  #body: Uint8Array | undefined;
+  #filled = 0;
   readonly #maxBytes: number;
   readonly #decoder = new TextDecoder("utf-8", { fatal: true });
 
@@ -34,39 +42,57 @@ export class FrameDecoder {
     this.#maxBytes = maxBytes;
   }
 
-  /** Bytes held back: the start of a frame that is not complete. */
+  /** Bytes held back: of a header that is not complete, or of a body. */
   get pending(): number {
-    return this.#buffer.byteLength;
+    return this.#head.byteLength + this.#filled;
   }
 
   /** The messages the chunk completes, in order. */
   push(chunk: Uint8Array): string[] {
-    if (this.#buffer.byteLength === 0) this.#buffer = chunk;
-    else {
-      const joined = new Uint8Array(this.#buffer.byteLength + chunk.byteLength);
-      joined.set(this.#buffer);
-      joined.set(chunk, this.#buffer.byteLength);
-      this.#buffer = joined;
-    }
     const messages: string[] = [];
+    let rest = chunk;
+    if (this.#body) {
+      const part = rest.subarray(0, this.#body.byteLength - this.#filled);
+      this.#body.set(part, this.#filled);
+      this.#filled += part.byteLength;
+      if (this.#filled < this.#body.byteLength) return messages;
+      messages.push(this.#text(this.#body));
+      this.#body = undefined;
+      this.#filled = 0;
+      rest = rest.subarray(part.byteLength);
+    } else if (this.#head.byteLength > 0) {
+      rest = new Uint8Array(this.#head.byteLength + chunk.byteLength);
+      rest.set(this.#head);
+      rest.set(chunk, this.#head.byteLength);
+      this.#head = new Uint8Array(0);
+    }
     for (;;) {
-      const end = indexOfHeaderEnd(this.#buffer);
+      const end = indexOfHeaderEnd(rest);
       if (end < 0) {
-        if (this.#buffer.byteLength > MAX_HEADER_BYTES) throw new FramingError("no header end");
+        if (rest.byteLength > MAX_HEADER_BYTES) throw new FramingError("no header end");
+        this.#head = rest;
         return messages;
       }
       if (end > MAX_HEADER_BYTES) throw new FramingError("header too long");
-      const header = new TextDecoder("latin1").decode(this.#buffer.subarray(0, end));
-      const length = contentLength(header);
+      const length = contentLength(latin1.decode(rest.subarray(0, end)));
       if (length > this.#maxBytes) throw new FramingError(`a frame of ${length} bytes`);
-      const bodyStart = end + HEADER_END.length;
-      if (this.#buffer.byteLength < bodyStart + length) return messages;
-      try {
-        messages.push(this.#decoder.decode(this.#buffer.subarray(bodyStart, bodyStart + length)));
-      } catch {
-        throw new FramingError("a body that is not UTF-8");
+      rest = rest.subarray(end + HEADER_END.length);
+      if (rest.byteLength < length) {
+        this.#body = new Uint8Array(length);
+        this.#body.set(rest);
+        this.#filled = rest.byteLength;
+        return messages;
       }
-      this.#buffer = this.#buffer.subarray(bodyStart + length);
+      messages.push(this.#text(rest.subarray(0, length)));
+      rest = rest.subarray(length);
+    }
+  }
+
+  #text(body: Uint8Array): string {
+    try {
+      return this.#decoder.decode(body);
+    } catch {
+      throw new FramingError("a body that is not UTF-8");
     }
   }
 }

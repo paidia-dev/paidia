@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import * as fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { encodeFrame, FrameDecoder, FramingError } from "./framing.ts";
 
 const concat = (parts: Uint8Array[]) => {
@@ -44,6 +44,18 @@ describe("LSP framing", () => {
     const frame = encodeFrame("hello");
     expect(decoder.push(frame.subarray(0, frame.byteLength - 1))).toEqual([]);
     expect(decoder.push(frame.subarray(frame.byteLength - 1))).toEqual(["hello"]);
+  });
+
+  it("copies a body once, however small its pieces are", () => {
+    const frame = encodeFrame("x".repeat(20_000));
+    const set = vi.spyOn(Uint8Array.prototype, "set");
+    const decoder = new FrameDecoder(20_000);
+    const got = Array.from(frame, (_, at) => decoder.push(frame.subarray(at, at + 1))).flat();
+    const copied = set.mock.calls.reduce((sum, [source]) => sum + source.length, 0);
+    set.mockRestore();
+    expect(got).toEqual(["x".repeat(20_000)]);
+    // The body once; the header is joined for each of its few bytes.
+    expect(copied).toBeLessThan(21_000);
   });
 
   it("accepts another header beside Content-Length", () => {
