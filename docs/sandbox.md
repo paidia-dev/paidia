@@ -341,16 +341,16 @@ Its kind of output shows the text alternative the output carries, and the framew
 `text/html` renderer still draws. To let packages' renderers draw, build with `paidia site
 --renderers package` (or `--renderers <id>`, once for each; `mkPlaygrounds { sandbox = { renderers =
 "package"; }; }`) so `index.json` records it, and give `configure` the same value; a page and a
-build that disagree fail with `sandbox-mismatch`. The built-in default closes the WebKit leak
+build that disagree fail with `sandbox-mismatch`. The built-in default closes the leaks of the browsers
 under "Residual risks"; the cost is that package renderers do not draw until you say so. A
 foreign package's renderer never runs, and no package's renderer draws an item of foreign code
 (a share link, a loaded program), whatever `renderers` says: such an item reaches only the
 framework's views and the built-in `text/html` renderer, and a package's kind shows its text
 alternative. A renderer runs in a frame nested in the renderer frame, and the renderer frame's
 policy refuses every navigation of it: a meta refresh, a `location` a renderer sets and a link the
-reader presses in `text/html` (with any button, or a key) reach no host, whatever the page's policy, at the default and with
-`renderers` lowered. The page removes a renderer frame that loads a second document and shows the
-item's text alternative.
+reader presses in `text/html` (with any button, or a key) send no request, whatever the page's policy, at the default and with
+`renderers` lowered. A navigation that a package's own renderer begins still opens a connection in Chrome ("Residual risks"). The page
+removes a renderer frame that loads a second document and shows the item's text alternative.
 
 The built-in renderer takes out `<script>`, `<link>`, `<meta>`, `<base>`, the document in an `<iframe srcdoc>`, and every
 address that a browser could go to: that of an `<iframe>`, `<object>` or `<embed>`, and that of a link, which it shows as the
@@ -680,15 +680,20 @@ and the site's `run()` of it waits for the reader. No switch uses `allow-same-or
   core made get the core's port; any script of the page can import the module that makes one by
   its file's URL. The identity is a wall of the API, not of the realm: a script that runs on the
   page is the page.
-- **WebKit and `<link rel=preconnect>`.** A package's own renderer draws into a document, and in
-  WebKit that document opens a TCP connection for a `<link rel=preconnect>` it contains. No
-  header or meta tag stops it. What can leak is a host name (an address the connection goes to),
-  not data. WebRTC is closed (the frame removes its constructors, and a frame the renderer nests
+- **WebKit, Firefox and `<link rel=preconnect>`.** A package's own renderer draws into a document, and in
+  WebKit and Firefox that document opens a TCP connection for a `<link rel=preconnect>` it contains. No
+  header or meta tag stops it. WebRTC is closed (the frame removes its constructors, and a frame the renderer nests
   is another opaque origin), and the policy refuses windows, workers, navigations and requests.
   The built-in HTML renderer drops `<link>`, so only package renderers are open to it.
-- **The default closes it** (`sandbox.renderers: "built-in"`): package renderers show their text
-  alternative instead (see "Renderers"). A page that lets packages' renderers draw and cannot
-  accept the leak uses no third-party language package, or pins the ones it uses (`integrity`).
+- **Chromium and a refused navigation.** Chrome and Edge open a TCP connection to the host of a
+  navigation before the policy refuses it: for a `location` that a package's own renderer sets, a link that its
+  script presses, the address of a frame it makes. Firefox opens one when the reader presses a link that the renderer drew.
+- **What leaks by these.** No request follows a connection, but a renderer can open one to as many hosts as it
+  likes. The names of the hosts can hold what the renderer was given to draw, each host learns the reader's
+  address, and a host may be one of the reader's own network.
+- **The default closes them** (`sandbox.renderers: "built-in"`): package renderers show their text
+  alternative instead (see "Renderers"), and the built-in one draws no `<link>` and no address to go to. A page that lets packages' renderers draw and cannot
+  accept the leaks uses no third-party language package, or pins the ones it uses (`integrity`).
 - **A site's control that markup may press.** A control defined with `command: true` is pressed
   by any button of the page with `command="--<name>"`, and the press is the reader's act when the
   button pressed carries `data-pg-act`. A site that puts markup from strangers on its pages
