@@ -161,6 +161,7 @@ its script: [`sizes.md`](sizes.md).
 | `below-fold` | two playgrounds three viewports below the top | nothing but `define` is fetched until a playground comes near (D110) |
 | `upgrade` | one script with `data-upgrade`, blocks three viewports below the top | nothing but `define` and `upgrade` is fetched until a block comes near (D110) |
 | `run` | `editor="none"`, code coloured by the build | no editor chunk, no highlighter chunk before a code item, and, for a package that prints text, no item view, notice or toolbar chunk (D118, D126); a package with a worker per role fetches only the `outputs` worker's files (D113) |
+| `run-click` | `run` with `load="click"` and the Run that a build draws | nothing but `define` is fetched until the press, and that first press prints the output (D230) |
 | `parts` | `run` and a `<paidia-control name="run">` beside the playground | the control's chunk is the one file more than `run` fetches (D118) |
 | `readonly-none` | `editor="none"` and `<paidia-control name="edit">`, which clears `readonly` and raises the rung | no editor chunk before Edit; Edit loads it once; the code's box does not move (D106) |
 | `plain` | `editor="plain"`, code coloured by the build | the field's chunk, no CodeMirror chunk and no highlighter chunk; the code's box does not move (D120) |

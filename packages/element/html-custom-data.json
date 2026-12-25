@@ -72,7 +72,7 @@
           "name": "chrome",
           "description": {
             "kind": "markdown",
-            "value": "`none` is the editor alone, with no toolbar, tabs or outputs."
+            "value": "`none` is the editor alone, with no toolbar, tabs or outputs, in the static view too: an output a build wrote is not drawn."
           },
           "values": [
             {

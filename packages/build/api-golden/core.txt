@@ -3952,6 +3952,7 @@ name ./markdown-it MarkdownOptions.otherWords	otherWords?: readonly string[];
 name ./markdown-it MarkdownOptions.precompute	precompute?: boolean | "all";
 name ./markdown-it MarkdownOptions.script	script?: boolean;
 name ./markdown-it MarkdownOptions.tabGroups	tabGroups?: boolean | FenceTabs;
+name ./markdown-it MarkdownOptions.words	words?: Pick<Partial<StaticWords>, "prelude" | "run">;
 name ./markdown-it default	function playgroundsPlugin(md: MarkdownIt, options: MarkdownOptions): void;
 name ./markdown-it playgroundsPlugin	function playgroundsPlugin(md: MarkdownIt, options: MarkdownOptions): void;
 name ./rehype FenceDefaults	interface FenceDefaults { }
@@ -3984,6 +3985,7 @@ name ./rehype MarkdownOptions.otherWords	otherWords?: readonly string[];
 name ./rehype MarkdownOptions.precompute	precompute?: boolean | "all";
 name ./rehype MarkdownOptions.script	script?: boolean;
 name ./rehype MarkdownOptions.tabGroups	tabGroups?: boolean | FenceTabs;
+name ./rehype MarkdownOptions.words	words?: Pick<Partial<StaticWords>, "prelude" | "run">;
 name ./rehype default	function rehypePlaygrounds(this: unknown, options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;
 name ./rehype rehypePlaygrounds	function rehypePlaygrounds(this: unknown, options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;
 name ./remark FenceDefaults	interface FenceDefaults { }
@@ -4016,6 +4018,7 @@ name ./remark MarkdownOptions.otherWords	otherWords?: readonly string[];
 name ./remark MarkdownOptions.precompute	precompute?: boolean | "all";
 name ./remark MarkdownOptions.script	script?: boolean;
 name ./remark MarkdownOptions.tabGroups	tabGroups?: boolean | FenceTabs;
+name ./remark MarkdownOptions.words	words?: Pick<Partial<StaticWords>, "prelude" | "run">;
 name ./remark default	function remarkPlaygrounds(this: unknown, options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;
 name ./remark remarkPlaygrounds	function remarkPlaygrounds(this: unknown, options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;
 name ./serve Handler	type Handler = (request: Request) => Promise<Response | undefined>;
@@ -4093,7 +4096,7 @@ name ./static StaticInput.outputs	outputs?: readonly unknown[];
 name ./static StaticInput.parts	parts?: Partial<Record<Exclude<FenceRole, "hint" | "solution">, string>>;
 name ./static StaticInput.shown	shown?: readonly ShownPart[];
 name ./static StaticInput.solution	solution?: string;
-name ./static StaticOptions	interface StaticOptions extends ItemsHtmlOptions { }
+name ./static StaticOptions	interface StaticOptions extends Omit<ItemsHtmlOptions, "words"> { }
 name ./static StaticOptions.attributes	attributes?: Readonly<Record<string, string | boolean>>;
 name ./static StaticOptions.base	base?: string;
 name ./static StaticOptions.declared	declared?: (language: string) => DeclaredOutputs | undefined;
@@ -4101,7 +4104,12 @@ name ./static StaticOptions.highlight	highlight?: (language: string, code: strin
 name ./static StaticOptions.notes	notes?: {};
 name ./static StaticOptions.notes.comment	readonly comment: string;
 name ./static StaticOptions.regex	regex?: boolean;
+name ./static StaticOptions.runButton	runButton?: boolean;
 name ./static StaticOptions.terminator	terminator?: string;
+name ./static StaticOptions.words	words?: Partial<StaticWords>;
+name ./static StaticWords	interface StaticWords extends ItemWords { }
+name ./static StaticWords.prelude	prelude: string;
+name ./static StaticWords.run	run: string;
 name ./static Titles	type Titles = Readonly<Record<string, L10nFile>>;
 name ./static itemsToHtml	function itemsToHtml(items: readonly unknown[], options?: ItemsHtmlOptions): string;
 name ./static renderStatic	function renderStatic(input: StaticInput, options?: StaticOptions): string;

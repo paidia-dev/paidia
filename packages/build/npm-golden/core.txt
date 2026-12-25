@@ -523,6 +523,7 @@ dist/core/note-nodes.js
 dist/core/options.js
 dist/core/page-language.js
 dist/core/preferences.js
+dist/core/pressed-for.js
 dist/core/queries/capabilities.js
 dist/core/queries/edits.js
 dist/core/queries/markup.js

@@ -978,6 +978,7 @@ element paidia-playground part table-sort
 element paidia-playground part tabs	
 element paidia-playground part tag	
 element paidia-playground part tag-detail	
+element paidia-playground part title	
 element paidia-playground part toolbar	
 element paidia-playground part trace-bar	
 element paidia-playground part trace-body	

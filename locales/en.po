@@ -251,7 +251,7 @@ msgstr "Here a program cannot pause for input: type it before Run."
 msgid "jsFallback"
 msgstr "JavaScript fallback"
 
-#. Tooltip of that note: {features} is a list of browser features.
+#. Tooltip of that note, and the note itself where another WebAssembly build runs instead: {features} is a list of browser features.
 #, max-length:60, placeholders:"{features}", python-brace-format
 msgid "missingFeatures"
 msgstr "This browser lacks {features}"

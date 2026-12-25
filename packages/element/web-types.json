@@ -68,7 +68,7 @@
             },
             {
               "name": "chrome",
-              "description": "`none` is the editor alone, with no toolbar, tabs or outputs.",
+              "description": "`none` is the editor alone, with no toolbar, tabs or outputs, in the static view too: an output a build wrote is not drawn.",
               "value": {
                 "kind": "plain",
                 "type": "string"

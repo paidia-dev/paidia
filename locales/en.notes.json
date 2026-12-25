@@ -288,7 +288,7 @@
     "flags": "max-length:36"
   },
   "missingFeatures": {
-    "note": "Tooltip of that note: {features} is a list of browser features.",
+    "note": "Tooltip of that note, and the note itself where another WebAssembly build runs instead: {features} is a list of browser features.",
     "max": 60,
     "placeholders": ["features"],
     "flags": "max-length:60, placeholders:\"{features}\""

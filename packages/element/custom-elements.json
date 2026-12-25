@@ -70,7 +70,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "`none` is the editor alone, with no toolbar, tabs or outputs."
+              "description": "`none` is the editor alone, with no toolbar, tabs or outputs, in the static view too: an output a build wrote is not drawn."
             },
             {
               "name": "wrap",
@@ -929,7 +929,11 @@
             },
             {
               "name": "language",
-              "description": "The language's name in the toolbar."
+              "description": "What the toolbar begins with: the caption, if the page gives one, and the language's name, which gives way to it."
+            },
+            {
+              "name": "title",
+              "description": "The caption in it: the element's `title`."
             },
             {
               "name": "indicator",
@@ -1213,7 +1217,7 @@
             },
             {
               "name": "note",
-              "description": "A note in the toolbar (`JavaScript fallback`)."
+              "description": "A note in the toolbar: `JavaScript fallback`, or `This browser lacks jspi` where the variant that runs is WebAssembly too."
             },
             {
               "name": "status",
