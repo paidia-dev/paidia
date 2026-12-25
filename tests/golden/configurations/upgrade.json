@@ -1,6 +1,7 @@
 {
   "echo": {
     "parse": [
+      "/chunks/data.fence-*.js",
       "/chunks/element.shells-*.js",
       "/chunks/kernel.config-*.js",
       "/chunks/kernel.package-index-*.js",

@@ -425,10 +425,9 @@ name . CoreKeys.tests	readonly tests: string | undefined;
 name . CoreKeys.variant	readonly variant?: VariantState | undefined;
 name . CoreKeys.version	readonly version: number;
 name . CoreKeys.wrap	readonly wrap: boolean;
-name . Defaults	interface Defaults { }
-name . Defaults.autorun	autorun?: boolean;
-name . Defaults.editor	editor?: "none" | "plain" | "basic" | "full";
-name . Defaults.preload	preload?: Preload;
+name . Defaults	interface Defaults extends FenceDefaults { }
+name . Defaults.share	share?: boolean | undefined;
+name . Defaults.storage	storage?: "none" | "local" | "session" | "indexeddb" | undefined;
 name . Deferred	interface Deferred { }
 name . Deferred.read	read<I, O>(reader: Reader<I, O>): Result<O>;
 name . Deferred.validate	validate<T>(schema: Schema<T>): Result<T>;
@@ -487,7 +486,7 @@ name . EditorAdapter.setReadOnly	setReadOnly(readOnly: boolean): void;
 name . EditorAdapter.setText	setText(text: string): void;
 name . EditorAdapter.setWrap	setWrap?(wrap: boolean): void;
 name . EditorAdapter.text	text(): string;
-name . EditorAid	type EditorAid = "code-actions" | "completion" | "definition" | "folding" | "format" | "highlight" | "hover" | "inlay-hints" | "references" | "rename" | "semantic-tokens" | "signature-help";
+name . EditorAid	type EditorAid = "active-line" | "closing-brackets" | "code-actions" | "completion" | "definition" | "folding" | "format" | "highlight" | "hover" | "inlay-hints" | "line-numbers" | "problems" | "references" | "rename" | "search" | "semantic-tokens" | "signature-help" | "syntax-highlighting";
 name . EditorContext	interface EditorContext { }
 name . EditorContext.disabled	readonly disabled: ReadonlySet<EditorAid>;
 name . EditorContext.readersCode	readonly readersCode: (state: EditorState) => ReadersCode;
@@ -495,12 +494,13 @@ name . EditorContext.rung	readonly rung: "basic" | "full";
 name . EditorExtensionsSource	type EditorExtensionsSource = readonly unknown[] | (() => Promise<unknown>);
 name . EditorFactory	type EditorFactory = (options: EditorOptions) => EditorAdapter;
 name . EditorOptions	interface EditorOptions { }
+name . EditorOptions.disabled	disabled?: ReadonlySet<EditorAid>;
 name . EditorOptions.doc	doc: string;
 name . EditorOptions.fixed	fixed?: {};
 name . EditorOptions.fixed.after	after?: string;
 name . EditorOptions.fixed.prelude	prelude?: boolean;
 name . EditorOptions.fixed.terminator	terminator?: string;
-name . EditorOptions.highlighter	highlighter: Highlighter;
+name . EditorOptions.highlighter	highlighter?: Highlighter;
 name . EditorOptions.host	host: HTMLElement;
 name . EditorOptions.keymap	keymap?: Keymap;
 name . EditorOptions.label	label?: string;
@@ -2861,10 +2861,9 @@ name ./element ControlName	type ControlName = "check" | "code-actions" | "copy" 
 name ./element ControlViewContext	interface ControlViewContext { }
 name ./element ControlViewContext.pg	readonly pg: PlaygroundModel;
 name ./element ControlViewContext.translator	translator(): Translator;
-name ./element Defaults	interface Defaults { }
-name ./element Defaults.autorun	autorun?: boolean;
-name ./element Defaults.editor	editor?: "none" | "plain" | "basic" | "full";
-name ./element Defaults.preload	preload?: Preload;
+name ./element Defaults	interface Defaults extends FenceDefaults { }
+name ./element Defaults.share	share?: boolean | undefined;
+name ./element Defaults.storage	storage?: "none" | "local" | "session" | "indexeddb" | undefined;
 name ./element Diagnostic	interface Diagnostic extends Omit<ProtocolDiagnostic, "range"> { }
 name ./element Diagnostic.range	range: CodeRange;
 name ./element EditorExtensionsSource	type EditorExtensionsSource = readonly unknown[] | (() => Promise<unknown>);
@@ -3060,7 +3059,7 @@ name ./element PaidiaPlaygroundElement.chrome	get chrome(): string; ; set chrome
 name ./element PaidiaPlaygroundElement.defaultValue	readonly defaultValue: string;
 name ./element PaidiaPlaygroundElement.dependsOn	get dependsOn(): string; ; set dependsOn(value: string | readonly string[] | null | undefined);
 name ./element PaidiaPlaygroundElement.diff	diff: boolean;
-name ./element PaidiaPlaygroundElement.disable	get disable(): string; ; set disable(value: string | readonly ("semantic-tokens" | "signature-help" | "inlay-hints" | "completion" | "hover" | "definition" | "format" | "rename" | "references" | "highlight" | "folding" | "code-actions")[] | null | undefined);
+name ./element PaidiaPlaygroundElement.disable	get disable(): string; ; set disable(value: string | readonly ("semantic-tokens" | "signature-help" | "inlay-hints" | "completion" | "hover" | "definition" | "format" | "rename" | "references" | "highlight" | "folding" | "code-actions" | "search" | "closing-brackets" | "active-line" | "line-numbers" | "problems" | "syntax-highlighting")[] | null | undefined);
 name ./element PaidiaPlaygroundElement.editor	get editor(): string; ; set editor(value: "none" | "plain" | "basic" | "full" | null | undefined);
 name ./element PaidiaPlaygroundElement.editorExtensions	editorExtensions: readonly unknown[] | (() => Promise<unknown>) | undefined;
 name ./element PaidiaPlaygroundElement.editorFactory	editorFactory: EditorFactory | undefined;
@@ -3127,7 +3126,7 @@ name ./element PaidiaPlaygroundEventMap."playground-link"	"playground-link": Cus
 name ./element PaidiaPlaygroundEventMap."playground-link".origin	origin: "hover" | "mark";
 name ./element PaidiaPlaygroundEventMap."playground-link".ranges	ranges: CodeRange[] | null;
 name ./element PaidiaPlaygroundEventMap."playground-state"	"playground-state": CustomEvent<PlaygroundState>;
-name ./element PaidiaPlaygroundProperties	type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "stdin" | "hints" | "solution" | "afterCode" | "files" | "noteList" | "examples" | "storage" | "messages" | "editorExtensions" | "editorFactory" | "language" | "base" | "scope" | "remote" | "wrap" | "label" | "argv" | "session" | "notes" | "share" | "precompute" | "readOnly" | "storageKey" | "runTimeoutMs" | "followDelayMs" | "unstyled" | "autorun" | "markers" | "bands" | "diff">> & { live?: string | readonly string[] | null | undefined; variant?: string | readonly number[] | null | undefined; preload?: "none" | "files" | "engine" | null | undefined; chrome?: "full" | "none" | null | undefined; tabs?: string | readonly string[] | null | undefined; toolbar?: string | readonly ControlName[] | null | undefined; keymap?: "default" | "vim" | null | undefined; start?: "run" | "edit" | "focus" | null | undefined; dependsOn?: string | readonly string[] | null | undefined; inputs?: boolean | string | readonly ("stdin" | "argv" | "options")[] | null | undefined; disable?: string | readonly ("semantic-tokens" | "signature-help" | "inlay-hints" | "completion" | "hover" | "definition" | "format" | "rename" | "references" | "highlight" | "folding" | "code-actions")[] | null | undefined; shown?: string | readonly ("prelude" | "after")[] | null | undefined; editor?: "none" | "plain" | "basic" | "full" | null | undefined; load?: "visible" | "idle" | "click" | "eager" | null | undefined; };
+name ./element PaidiaPlaygroundProperties	type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "stdin" | "hints" | "solution" | "afterCode" | "files" | "noteList" | "examples" | "storage" | "messages" | "editorExtensions" | "editorFactory" | "language" | "base" | "scope" | "remote" | "wrap" | "label" | "argv" | "session" | "notes" | "share" | "precompute" | "readOnly" | "storageKey" | "runTimeoutMs" | "followDelayMs" | "unstyled" | "autorun" | "markers" | "bands" | "diff">> & { live?: string | readonly string[] | null | undefined; variant?: string | readonly number[] | null | undefined; preload?: "none" | "files" | "engine" | null | undefined; chrome?: "full" | "none" | null | undefined; tabs?: string | readonly string[] | null | undefined; toolbar?: string | readonly ControlName[] | null | undefined; keymap?: "default" | "vim" | null | undefined; start?: "run" | "edit" | "focus" | null | undefined; dependsOn?: string | readonly string[] | null | undefined; inputs?: boolean | string | readonly ("stdin" | "argv" | "options")[] | null | undefined; disable?: string | readonly ("semantic-tokens" | "signature-help" | "inlay-hints" | "completion" | "hover" | "definition" | "format" | "rename" | "references" | "highlight" | "folding" | "code-actions" | "search" | "closing-brackets" | "active-line" | "line-numbers" | "problems" | "syntax-highlighting")[] | null | undefined; shown?: string | readonly ("prelude" | "after")[] | null | undefined; editor?: "none" | "plain" | "basic" | "full" | null | undefined; load?: "visible" | "idle" | "click" | "eager" | null | undefined; };
 name ./element PaidiaTabs	const PaidiaTabs: ElementClass<PaidiaTabsElement>
 name ./element PaidiaTabsAttributes	interface PaidiaTabsAttributes { }
 name ./element PaidiaTabsAttributes."label"	"label"?: string;
@@ -3240,10 +3239,9 @@ name ./element/define ConfigureOptions.sources	sources?: (string | Source)[];
 name ./element/define ConfigureOptions.titles	titles?: Record<string, Record<string, L10nFile>>;
 name ./element/define ConfigureOptions.variants	variants?: Record<string, VariantOption>;
 name ./element/define Consent	type Consent = "ask" | "notice" | "site";
-name ./element/define Defaults	interface Defaults { }
-name ./element/define Defaults.autorun	autorun?: boolean;
-name ./element/define Defaults.editor	editor?: "none" | "plain" | "basic" | "full";
-name ./element/define Defaults.preload	preload?: Preload;
+name ./element/define Defaults	interface Defaults extends FenceDefaults { }
+name ./element/define Defaults.share	share?: boolean | undefined;
+name ./element/define Defaults.storage	storage?: "none" | "local" | "session" | "indexeddb" | undefined;
 name ./element/define EditorExtensionsSource	type EditorExtensionsSource = readonly unknown[] | (() => Promise<unknown>);
 name ./element/define FeatureDeclarations	interface FeatureDeclarations { }
 name ./element/define FeatureDeclarations.attributes	readonly attributes: ReadonlyMap<string, string>;
@@ -3312,7 +3310,7 @@ name ./element/define PaidiaPlaygroundElement.chrome	get chrome(): string; ; set
 name ./element/define PaidiaPlaygroundElement.defaultValue	readonly defaultValue: string;
 name ./element/define PaidiaPlaygroundElement.dependsOn	get dependsOn(): string; ; set dependsOn(value: string | readonly string[] | null | undefined);
 name ./element/define PaidiaPlaygroundElement.diff	diff: boolean;
-name ./element/define PaidiaPlaygroundElement.disable	get disable(): string; ; set disable(value: string | readonly ("semantic-tokens" | "signature-help" | "inlay-hints" | "completion" | "hover" | "definition" | "format" | "rename" | "references" | "highlight" | "folding" | "code-actions")[] | null | undefined);
+name ./element/define PaidiaPlaygroundElement.disable	get disable(): string; ; set disable(value: string | readonly ("semantic-tokens" | "signature-help" | "inlay-hints" | "completion" | "hover" | "definition" | "format" | "rename" | "references" | "highlight" | "folding" | "code-actions" | "search" | "closing-brackets" | "active-line" | "line-numbers" | "problems" | "syntax-highlighting")[] | null | undefined);
 name ./element/define PaidiaPlaygroundElement.editor	get editor(): string; ; set editor(value: "none" | "plain" | "basic" | "full" | null | undefined);
 name ./element/define PaidiaPlaygroundElement.editorExtensions	editorExtensions: readonly unknown[] | (() => Promise<unknown>) | undefined;
 name ./element/define PaidiaPlaygroundElement.editorFactory	editorFactory: EditorFactory | undefined;
@@ -3925,15 +3923,22 @@ name ./locales/vi default	const catalogue: Catalogue
 name ./locales/zh-Hans default	const catalogue: Catalogue
 name ./locales/zh-Hant default	const catalogue: Catalogue
 name ./markdown-it FenceDefaults	interface FenceDefaults { }
-name ./markdown-it FenceDefaults.autorun	autorun?: boolean;
-name ./markdown-it FenceDefaults.disable	disable?: string;
-name ./markdown-it FenceDefaults.editor	editor?: "none" | "plain" | "basic" | "full";
-name ./markdown-it FenceDefaults.keymap	keymap?: "default" | "vim";
-name ./markdown-it FenceDefaults.live	live?: string;
-name ./markdown-it FenceDefaults.readonly	readonly?: boolean;
-name ./markdown-it FenceDefaults.start	start?: "run" | "edit" | "focus";
-name ./markdown-it FenceDefaults.tabs	tabs?: string;
-name ./markdown-it FenceDefaults.toolbar	toolbar?: string;
+name ./markdown-it FenceDefaults.autorun	autorun?: boolean | undefined;
+name ./markdown-it FenceDefaults.chrome	chrome?: "full" | "none" | undefined;
+name ./markdown-it FenceDefaults.disable	disable?: string | undefined;
+name ./markdown-it FenceDefaults.editor	editor?: "none" | "plain" | "basic" | "full" | undefined;
+name ./markdown-it FenceDefaults.followDelayMs	followDelayMs?: number | undefined;
+name ./markdown-it FenceDefaults.inputs	inputs?: boolean | string | undefined;
+name ./markdown-it FenceDefaults.keymap	keymap?: "default" | "vim" | undefined;
+name ./markdown-it FenceDefaults.live	live?: string | undefined;
+name ./markdown-it FenceDefaults.load	load?: "visible" | "idle" | "click" | "eager" | undefined;
+name ./markdown-it FenceDefaults.preload	preload?: Preload | undefined;
+name ./markdown-it FenceDefaults.readOnly	readOnly?: boolean | undefined;
+name ./markdown-it FenceDefaults.runTimeoutMs	runTimeoutMs?: number | undefined;
+name ./markdown-it FenceDefaults.start	start?: "run" | "edit" | "focus" | undefined;
+name ./markdown-it FenceDefaults.tabs	tabs?: string | undefined;
+name ./markdown-it FenceDefaults.toolbar	toolbar?: string | undefined;
+name ./markdown-it FenceDefaults.wrap	wrap?: boolean | undefined;
 name ./markdown-it FenceTabs	interface FenceTabs { }
 name ./markdown-it FenceTabs.label	label?: string;
 name ./markdown-it FenceTabs.sync	sync?: string;
@@ -3944,21 +3949,28 @@ name ./markdown-it MarkdownOptions.defaults	defaults?: FenceDefaults;
 name ./markdown-it MarkdownOptions.dir	dir: string;
 name ./markdown-it MarkdownOptions.mistakes	mistakes?: "warn" | "error" | "off";
 name ./markdown-it MarkdownOptions.otherWords	otherWords?: readonly string[];
-name ./markdown-it MarkdownOptions.precomputeAll	precomputeAll?: boolean;
+name ./markdown-it MarkdownOptions.precompute	precompute?: boolean | "all";
 name ./markdown-it MarkdownOptions.script	script?: boolean;
 name ./markdown-it MarkdownOptions.tabGroups	tabGroups?: boolean | FenceTabs;
 name ./markdown-it default	function playgroundsPlugin(md: MarkdownIt, options: MarkdownOptions): void;
 name ./markdown-it playgroundsPlugin	function playgroundsPlugin(md: MarkdownIt, options: MarkdownOptions): void;
 name ./rehype FenceDefaults	interface FenceDefaults { }
-name ./rehype FenceDefaults.autorun	autorun?: boolean;
-name ./rehype FenceDefaults.disable	disable?: string;
-name ./rehype FenceDefaults.editor	editor?: "none" | "plain" | "basic" | "full";
-name ./rehype FenceDefaults.keymap	keymap?: "default" | "vim";
-name ./rehype FenceDefaults.live	live?: string;
-name ./rehype FenceDefaults.readonly	readonly?: boolean;
-name ./rehype FenceDefaults.start	start?: "run" | "edit" | "focus";
-name ./rehype FenceDefaults.tabs	tabs?: string;
-name ./rehype FenceDefaults.toolbar	toolbar?: string;
+name ./rehype FenceDefaults.autorun	autorun?: boolean | undefined;
+name ./rehype FenceDefaults.chrome	chrome?: "full" | "none" | undefined;
+name ./rehype FenceDefaults.disable	disable?: string | undefined;
+name ./rehype FenceDefaults.editor	editor?: "none" | "plain" | "basic" | "full" | undefined;
+name ./rehype FenceDefaults.followDelayMs	followDelayMs?: number | undefined;
+name ./rehype FenceDefaults.inputs	inputs?: boolean | string | undefined;
+name ./rehype FenceDefaults.keymap	keymap?: "default" | "vim" | undefined;
+name ./rehype FenceDefaults.live	live?: string | undefined;
+name ./rehype FenceDefaults.load	load?: "visible" | "idle" | "click" | "eager" | undefined;
+name ./rehype FenceDefaults.preload	preload?: Preload | undefined;
+name ./rehype FenceDefaults.readOnly	readOnly?: boolean | undefined;
+name ./rehype FenceDefaults.runTimeoutMs	runTimeoutMs?: number | undefined;
+name ./rehype FenceDefaults.start	start?: "run" | "edit" | "focus" | undefined;
+name ./rehype FenceDefaults.tabs	tabs?: string | undefined;
+name ./rehype FenceDefaults.toolbar	toolbar?: string | undefined;
+name ./rehype FenceDefaults.wrap	wrap?: boolean | undefined;
 name ./rehype FenceTabs	interface FenceTabs { }
 name ./rehype FenceTabs.label	label?: string;
 name ./rehype FenceTabs.sync	sync?: string;
@@ -3969,21 +3981,28 @@ name ./rehype MarkdownOptions.defaults	defaults?: FenceDefaults;
 name ./rehype MarkdownOptions.dir	dir: string;
 name ./rehype MarkdownOptions.mistakes	mistakes?: "warn" | "error" | "off";
 name ./rehype MarkdownOptions.otherWords	otherWords?: readonly string[];
-name ./rehype MarkdownOptions.precomputeAll	precomputeAll?: boolean;
+name ./rehype MarkdownOptions.precompute	precompute?: boolean | "all";
 name ./rehype MarkdownOptions.script	script?: boolean;
 name ./rehype MarkdownOptions.tabGroups	tabGroups?: boolean | FenceTabs;
 name ./rehype default	function rehypePlaygrounds(this: unknown, options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;
 name ./rehype rehypePlaygrounds	function rehypePlaygrounds(this: unknown, options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;
 name ./remark FenceDefaults	interface FenceDefaults { }
-name ./remark FenceDefaults.autorun	autorun?: boolean;
-name ./remark FenceDefaults.disable	disable?: string;
-name ./remark FenceDefaults.editor	editor?: "none" | "plain" | "basic" | "full";
-name ./remark FenceDefaults.keymap	keymap?: "default" | "vim";
-name ./remark FenceDefaults.live	live?: string;
-name ./remark FenceDefaults.readonly	readonly?: boolean;
-name ./remark FenceDefaults.start	start?: "run" | "edit" | "focus";
-name ./remark FenceDefaults.tabs	tabs?: string;
-name ./remark FenceDefaults.toolbar	toolbar?: string;
+name ./remark FenceDefaults.autorun	autorun?: boolean | undefined;
+name ./remark FenceDefaults.chrome	chrome?: "full" | "none" | undefined;
+name ./remark FenceDefaults.disable	disable?: string | undefined;
+name ./remark FenceDefaults.editor	editor?: "none" | "plain" | "basic" | "full" | undefined;
+name ./remark FenceDefaults.followDelayMs	followDelayMs?: number | undefined;
+name ./remark FenceDefaults.inputs	inputs?: boolean | string | undefined;
+name ./remark FenceDefaults.keymap	keymap?: "default" | "vim" | undefined;
+name ./remark FenceDefaults.live	live?: string | undefined;
+name ./remark FenceDefaults.load	load?: "visible" | "idle" | "click" | "eager" | undefined;
+name ./remark FenceDefaults.preload	preload?: Preload | undefined;
+name ./remark FenceDefaults.readOnly	readOnly?: boolean | undefined;
+name ./remark FenceDefaults.runTimeoutMs	runTimeoutMs?: number | undefined;
+name ./remark FenceDefaults.start	start?: "run" | "edit" | "focus" | undefined;
+name ./remark FenceDefaults.tabs	tabs?: string | undefined;
+name ./remark FenceDefaults.toolbar	toolbar?: string | undefined;
+name ./remark FenceDefaults.wrap	wrap?: boolean | undefined;
 name ./remark FenceTabs	interface FenceTabs { }
 name ./remark FenceTabs.label	label?: string;
 name ./remark FenceTabs.sync	sync?: string;
@@ -3994,7 +4013,7 @@ name ./remark MarkdownOptions.defaults	defaults?: FenceDefaults;
 name ./remark MarkdownOptions.dir	dir: string;
 name ./remark MarkdownOptions.mistakes	mistakes?: "warn" | "error" | "off";
 name ./remark MarkdownOptions.otherWords	otherWords?: readonly string[];
-name ./remark MarkdownOptions.precomputeAll	precomputeAll?: boolean;
+name ./remark MarkdownOptions.precompute	precompute?: boolean | "all";
 name ./remark MarkdownOptions.script	script?: boolean;
 name ./remark MarkdownOptions.tabGroups	tabGroups?: boolean | FenceTabs;
 name ./remark default	function remarkPlaygrounds(this: unknown, options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;

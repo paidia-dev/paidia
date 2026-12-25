@@ -6,6 +6,7 @@ attributes.js
 base64.js
 chain.js
 csv.js
+defaults.js
 diff-fence.js
 encoding.js
 fence.js
@@ -36,4 +37,5 @@ static-outputs.js
 svg-title.js
 svg.js
 titles.js
+toolbar.js
 variant.js

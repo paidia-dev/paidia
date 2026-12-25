@@ -5,7 +5,7 @@ attribute ATTRIBUTES base	{"type":"string"}
 attribute ATTRIBUTES chrome	{"type":"string","values":["full","none"]}
 attribute ATTRIBUTES depends-on	{"type":"words","content":{"fence":"default","upgrade":true,"static":true}}
 attribute ATTRIBUTES diff	{"type":"boolean","content":{"fence":"default","static":true}}
-attribute ATTRIBUTES disable	{"type":"words","values":["semantic-tokens","signature-help","inlay-hints","completion","hover","definition","format","rename","references","highlight","folding","code-actions"],"content":{"fence":"allow"}}
+attribute ATTRIBUTES disable	{"type":"words","values":["semantic-tokens","signature-help","inlay-hints","completion","hover","definition","format","rename","references","highlight","folding","code-actions","search","closing-brackets","active-line","line-numbers","problems","syntax-highlighting"],"content":{"fence":"allow"}}
 attribute ATTRIBUTES editor	{"type":"string","values":["none","plain","basic","full"],"content":{"fence":"default","upgrade":true,"static":true}}
 attribute ATTRIBUTES follow-delay	{"type":"number"}
 attribute ATTRIBUTES inputs	{"type":"words","values":["stdin","argv","options"],"content":{"fence":"default","upgrade":true,"static":true}}
@@ -39,8 +39,8 @@ attribute CONTROL_ATTRIBUTES load	{"type":"string","values":["visible","idle","c
 attribute CONTROL_ATTRIBUTES name	{"type":"string"}
 attribute CONTROL_ATTRIBUTES output	{"type":"string"}
 attribute CONTROL_ATTRIBUTES unstyled	{"type":"boolean"}
-attribute GLOBAL_CONTENT id	{}
-attribute GLOBAL_CONTENT title	{}
+attribute GLOBAL_CONTENT id	{"type":"string","content":{"fence":"default","upgrade":true,"static":true}}
+attribute GLOBAL_CONTENT title	{"type":"string","content":{"fence":"default","upgrade":true,"static":true}}
 attribute OUTPUT_ATTRIBUTES base	{"type":"string"}
 attribute OUTPUT_ATTRIBUTES chrome	{"type":"string","values":["full","none"]}
 attribute OUTPUT_ATTRIBUTES compare	{"type":"string"}

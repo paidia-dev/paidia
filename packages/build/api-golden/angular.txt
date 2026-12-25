@@ -55,7 +55,7 @@ name . PaidiaPlaygroundElement.chrome	get chrome(): string; ; set chrome(value: 
 name . PaidiaPlaygroundElement.defaultValue	readonly defaultValue: string;
 name . PaidiaPlaygroundElement.dependsOn	get dependsOn(): string; ; set dependsOn(value: string | readonly string[] | null | undefined);
 name . PaidiaPlaygroundElement.diff	diff: boolean;
-name . PaidiaPlaygroundElement.disable	get disable(): string; ; set disable(value: string | readonly ("semantic-tokens" | "signature-help" | "inlay-hints" | "completion" | "hover" | "definition" | "format" | "rename" | "references" | "highlight" | "folding" | "code-actions")[] | null | undefined);
+name . PaidiaPlaygroundElement.disable	get disable(): string; ; set disable(value: string | readonly ("semantic-tokens" | "signature-help" | "inlay-hints" | "completion" | "hover" | "definition" | "format" | "rename" | "references" | "highlight" | "folding" | "code-actions" | "search" | "closing-brackets" | "active-line" | "line-numbers" | "problems" | "syntax-highlighting")[] | null | undefined);
 name . PaidiaPlaygroundElement.editor	get editor(): string; ; set editor(value: "none" | "plain" | "basic" | "full" | null | undefined);
 name . PaidiaPlaygroundElement.editorExtensions	editorExtensions: readonly unknown[] | (() => Promise<unknown>) | undefined;
 name . PaidiaPlaygroundElement.editorFactory	editorFactory: EditorFactory | undefined;
@@ -142,7 +142,7 @@ name . Playground.dependsOn	readonly dependsOn: import("@angular/core").InputSig
 name . Playground.diagnostics	readonly diagnostics: import("@angular/core").OutputEmitterRef<{}>;
 name . Playground.diagnostics.diagnostics	diagnostics: Diagnostic[];
 name . Playground.diff	readonly diff: import("@angular/core").InputSignalWithTransform<boolean, unknown>;
-name . Playground.disable	readonly disable: import("@angular/core").InputSignalWithTransform<string | undefined, string | readonly ("definition" | "hover" | "completion" | "references" | "rename" | "format" | "semantic-tokens" | "signature-help" | "inlay-hints" | "highlight" | "folding" | "code-actions")[] | undefined>;
+name . Playground.disable	readonly disable: import("@angular/core").InputSignalWithTransform<string | undefined, string | readonly ("search" | "definition" | "hover" | "completion" | "references" | "rename" | "format" | "semantic-tokens" | "signature-help" | "inlay-hints" | "highlight" | "folding" | "code-actions" | "closing-brackets" | "active-line" | "line-numbers" | "problems" | "syntax-highlighting")[] | undefined>;
 name . Playground.edited	readonly edited: import("@angular/core").OutputEmitterRef<{}>;
 name . Playground.edited.by	by: "site" | "reader" | "foreign";
 name . Playground.edited.changes	changes: readonly TextChange[];
@@ -164,7 +164,7 @@ name . Playground.link	readonly link: import("@angular/core").OutputEmitterRef<{
 name . Playground.link.origin	origin: "hover" | "mark";
 name . Playground.link.ranges	ranges: CodeRange[] | null;
 name . Playground.live	readonly live: import("@angular/core").InputSignalWithTransform<string | undefined, string | readonly string[] | undefined>;
-name . Playground.load	readonly load: import("@angular/core").InputSignal<"idle" | "click" | "visible" | "eager" | undefined>;
+name . Playground.load	readonly load: import("@angular/core").InputSignal<"idle" | "visible" | "click" | "eager" | undefined>;
 name . Playground.markers	readonly markers: import("@angular/core").InputSignal<string | readonly Marker[] | undefined>;
 name . Playground.messages	readonly messages: import("@angular/core").InputSignal<Partial<Omit<import("@paidia/core/element").Catalogue, "$lang" | "@name" | "@dir">> | undefined>;
 name . Playground.name	readonly name: import("@angular/core").InputSignal<string>;
@@ -203,7 +203,7 @@ name . PlaygroundControl.bind	readonly bind: import("@angular/core").OutputEmitt
 name . PlaygroundControl.bind.playground	playground: PlaygroundModel | undefined;
 name . PlaygroundControl.element	readonly element: PaidiaControlElement;
 name . PlaygroundControl.htmlFor	readonly htmlFor: import("@angular/core").InputSignal<string | undefined>;
-name . PlaygroundControl.load	readonly load: import("@angular/core").InputSignal<"idle" | "click" | "visible" | "eager" | undefined>;
+name . PlaygroundControl.load	readonly load: import("@angular/core").InputSignal<"idle" | "visible" | "click" | "eager" | undefined>;
 name . PlaygroundControl.messages	readonly messages: import("@angular/core").InputSignal<Partial<Omit<import("@paidia/core/element").Catalogue, "$lang" | "@name" | "@dir">> | undefined>;
 name . PlaygroundControl.name	readonly name: import("@angular/core").InputSignal<ControlName | undefined>;
 name . PlaygroundControl.new()	constructor();
@@ -228,12 +228,12 @@ name . PlaygroundOutput.htmlFor	readonly htmlFor: import("@angular/core").InputS
 name . PlaygroundOutput.items	readonly items: import("@angular/core").InputSignal<{ kind: string; data: unknown; id?: string; source?: { start: { line: number; character: number; }; end: { line: number; character: number; }; }; text?: string; tags?: { id: string; from: number; to: number; }[]; op?: "replace" | "append" | "clear"; ref?: string; actions?: { id: string; title: string; args?: unknown; }[]; }[] | null | undefined>;
 name . PlaygroundOutput.language	readonly language: import("@angular/core").InputSignal<string | undefined>;
 name . PlaygroundOutput.layout	readonly layout: import("@angular/core").InputSignal<"split" | "unified" | undefined>;
-name . PlaygroundOutput.load	readonly load: import("@angular/core").InputSignal<"idle" | "click" | "visible" | "eager" | undefined>;
+name . PlaygroundOutput.load	readonly load: import("@angular/core").InputSignal<"idle" | "visible" | "click" | "eager" | undefined>;
 name . PlaygroundOutput.messages	readonly messages: import("@angular/core").InputSignal<Partial<Omit<import("@paidia/core/element").Catalogue, "$lang" | "@name" | "@dir">> | undefined>;
 name . PlaygroundOutput.new()	constructor();
 name . PlaygroundOutput.output	readonly output: import("@angular/core").InputSignal<string | undefined>;
 name . PlaygroundOutput.playground	readonly playground: import("@angular/core").InputSignal<Element | PlaygroundModel | null | undefined>;
-name . PlaygroundOutput.provenance	readonly provenance: import("@angular/core").InputSignal<"foreign" | "site" | null | undefined>;
+name . PlaygroundOutput.provenance	readonly provenance: import("@angular/core").InputSignal<"site" | "foreign" | null | undefined>;
 name . PlaygroundOutput.render	readonly render: import("@angular/core").OutputEmitterRef<{}>;
 name . PlaygroundOutput.render.height	height: number;
 name . PlaygroundOutput.render.width	width: number;

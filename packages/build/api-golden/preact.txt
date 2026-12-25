@@ -56,7 +56,7 @@ name . PaidiaPlaygroundElement.chrome	get chrome(): string; ; set chrome(value: 
 name . PaidiaPlaygroundElement.defaultValue	readonly defaultValue: string;
 name . PaidiaPlaygroundElement.dependsOn	get dependsOn(): string; ; set dependsOn(value: string | readonly string[] | null | undefined);
 name . PaidiaPlaygroundElement.diff	diff: boolean;
-name . PaidiaPlaygroundElement.disable	get disable(): string; ; set disable(value: string | readonly ("semantic-tokens" | "signature-help" | "inlay-hints" | "completion" | "hover" | "definition" | "format" | "rename" | "references" | "highlight" | "folding" | "code-actions")[] | null | undefined);
+name . PaidiaPlaygroundElement.disable	get disable(): string; ; set disable(value: string | readonly ("semantic-tokens" | "signature-help" | "inlay-hints" | "completion" | "hover" | "definition" | "format" | "rename" | "references" | "highlight" | "folding" | "code-actions" | "search" | "closing-brackets" | "active-line" | "line-numbers" | "problems" | "syntax-highlighting")[] | null | undefined);
 name . PaidiaPlaygroundElement.editor	get editor(): string; ; set editor(value: "none" | "plain" | "basic" | "full" | null | undefined);
 name . PaidiaPlaygroundElement.editorExtensions	editorExtensions: readonly unknown[] | (() => Promise<unknown>) | undefined;
 name . PaidiaPlaygroundElement.editorFactory	editorFactory: EditorFactory | undefined;
@@ -191,7 +191,7 @@ name . PlaygroundProps.copyLabel	copyLabel?: ComponentChildren;
 name . PlaygroundProps.defaultValue	defaultValue?: string;
 name . PlaygroundProps.dependsOn	dependsOn?: string | readonly string[];
 name . PlaygroundProps.diff	diff?: boolean;
-name . PlaygroundProps.disable	disable?: string | readonly ("semantic-tokens" | "signature-help" | "inlay-hints" | "completion" | "hover" | "definition" | "format" | "rename" | "references" | "highlight" | "folding" | "code-actions")[];
+name . PlaygroundProps.disable	disable?: string | readonly ("semantic-tokens" | "signature-help" | "inlay-hints" | "completion" | "hover" | "definition" | "format" | "rename" | "references" | "highlight" | "folding" | "code-actions" | "search" | "closing-brackets" | "active-line" | "line-numbers" | "problems" | "syntax-highlighting")[];
 name . PlaygroundProps.downloadIcon	downloadIcon?: ComponentChildren;
 name . PlaygroundProps.downloadLabel	downloadLabel?: ComponentChildren;
 name . PlaygroundProps.editIcon	editIcon?: ComponentChildren;

@@ -30,6 +30,7 @@ cdn/chunks/core.note-nodes-HASH.js
 cdn/chunks/core.save-HASH.js
 cdn/chunks/dagre-HASH.js
 cdn/chunks/data.base64-HASH.js
+cdn/chunks/data.fence-HASH.js
 cdn/chunks/data.file-name-HASH.js
 cdn/chunks/data.foreign-items-HASH.js
 cdn/chunks/data.items-html-HASH.js
@@ -200,6 +201,7 @@ cdn/mapped/core.note-nodes-HASH.js
 cdn/mapped/core.save-HASH.js
 cdn/mapped/dagre-HASH.js
 cdn/mapped/data.base64-HASH.js
+cdn/mapped/data.fence-HASH.js
 cdn/mapped/data.file-name-HASH.js
 cdn/mapped/data.foreign-items-HASH.js
 cdn/mapped/data.items-html-HASH.js
@@ -538,6 +540,7 @@ dist/core/storage.js
 dist/core/store.js
 dist/core/styles.js
 dist/core/tell.js
+dist/core/token-roles.js
 dist/core/tokens-all.js
 dist/core/tokens-marks.js
 dist/core/tokens.js
@@ -546,6 +549,7 @@ dist/data/attributes.js
 dist/data/base64.js
 dist/data/chain.js
 dist/data/csv.js
+dist/data/defaults.js
 dist/data/diff-fence.js
 dist/data/encoding.js
 dist/data/fence.js
@@ -574,6 +578,7 @@ dist/data/static-outputs.js
 dist/data/svg-title.js
 dist/data/svg.js
 dist/data/titles.js
+dist/data/toolbar.js
 dist/data/variant.js
 dist/element/asks.js
 dist/element/bind.js
@@ -600,6 +605,7 @@ dist/element/loader.js
 dist/element/modules.js
 dist/element/output.js
 dist/element/playground.js
+dist/element/read.js
 dist/element/shell.js
 dist/element/shells.js
 dist/element/sizes.js
