@@ -6,6 +6,9 @@
  * layout, buttons, refs, links to the code), so a host stores the items
  * themselves as JSON, which `seed` and `<paidia-output>` take back.
  *
+ * It is Markdown, not MDX: there a text's braces and a line's `import` are code, which the host's
+ * generator would run. And a reader that links bare addresses, as GitHub's does, links one in a text.
+ *
  *   text, ANSI        a fenced block (ANSI's escapes removed)
  *   code              a fenced block in its language
  *   table             a GFM table
@@ -28,14 +31,31 @@ import type { ImageKind } from "./images.ts";
 
 /** A fence longer than any run of backticks in `text`. */
 function fenced(text: string, language = ""): string {
-  const longest = Math.max(0, ...[...text.matchAll(/`+/g)].map((m) => m[0].length));
+  let longest = 0;
+  for (const [run] of text.matchAll(/`+/g)) longest = Math.max(longest, run.length);
   const fence = "`".repeat(Math.max(3, longest + 1));
   return `${fence}${language}\n${text.replace(/\n$/, "")}\n${fence}`;
 }
 
-/** Text as it reads in a Markdown paragraph or table cell: its markup escaped. */
+/** What is markup wherever it stands: an entity's `&` too, and `|`, which makes a table of two lines. */
+const MARKUP = /[\\`*_~[<|]|&(?=#?\w{1,32};)/g;
+
+/**
+ * What begins a block at the start of a line, or of an item of a list: a heading, a quote, an item
+ * (`-`, `+`, `1.`, `1)`), a rule or the line under a heading (`---`, `===`).
+ */
+const BLOCK = /^(?:[#>]|[-+](?=\s|$)|-(?=[-\s]+$)|=(?==*$)|\d{1,9}(?=[.)](?:\s|$)))/;
+
+/**
+ * Text as it reads in one line of Markdown, wherever that line puts it: its markup is escaped, a line
+ * break is a blank, and the blanks around it go, which could make it a block of code.
+ */
 function inline(text: string): string {
-  return text.replace(/[\\`*_[\]<>|#]/g, (c) => `\\${c}`).replace(/\r?\n/g, " ");
+  return text
+    .replace(/\r\n?|\n/g, " ")
+    .trim()
+    .replace(MARKUP, "\\$&")
+    .replace(BLOCK, (start) => (/\d/.test(start) ? `${start}\\` : `\\${start}`));
 }
 
 function tree(node: Tree, depth = 0): string[] {
@@ -66,7 +86,7 @@ function one(item: Item): string {
       const table = item.data as KindData<"application/vnd.playground.table+json">;
       const { columns } = table;
       const rows = table.rows.map((row) => row.map((cell) => tableCell(cell, table.null)));
-      const width = Math.max(columns.length, ...rows.map((r) => r.length), 1);
+      const width = rows.reduce((most, row) => Math.max(most, row.length), columns.length || 1);
       const head = Array.from({ length: width }, (_, i) => inline(columns[i] ?? ""));
       return [
         `| ${head.join(" | ")} |`,

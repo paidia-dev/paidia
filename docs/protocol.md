@@ -1393,7 +1393,7 @@ search. The items' ops are applied first. Then:
 | an image, a file, a canvas, a web page, a kind of your own or one the host does not know | its `text` as a line or lines, or nothing without one |
 
 Text and ANSI carry their own line breaks; every other form is whole lines. `validateItems` is in
-the same package. `itemsToMarkdown` (Markdown for a host's own document), `validateSnapshot` and
+the same package. `itemsToMarkdown` (Markdown for a host's own document, not for an `.mdx` page, where braces in a program's text are code; a bare address in a text may become a link), `validateSnapshot` and
 `toStorable` are in `packages/data` (`@paidia/core/data`, or `@paidia/data` alone). An
 `OutputSnapshot` is one output's items and status (`OutputStatus`), with `foreign: true` where foreign
 code or a foreign package gave the items and, in the page of the run alone, `ms`, how long the run took (a `RunResult` is the run's `RunInfo` and its snapshots by output; a `CodeRange` is a range of the reader's code, or of a `HiddenPart`, `setup` or `prelude`, with offsets
