@@ -271,11 +271,15 @@ test("text that comes in pieces is drawn as if it came at once, and what is draw
       const lines = new Map<number, number>();
       for (const { bottom, right } of range.getClientRects()) {
         const line = Math.round(bottom - block.getBoundingClientRect().top);
-        lines.set(line, Math.max(lines.get(line) ?? 0, Math.round(right)));
+        lines.set(line, Math.max(lines.get(line) ?? 0, right));
       }
       return [...lines];
     };
-    /** The number of blocks, the text of the first by style, whatever its nodes, and its size. */
+    /** Whether two blocks have the same lines. One in more nodes may end some hundredths of a pixel further. */
+    const sameLines = (one: [number, number][], other: [number, number][]) =>
+      one.length === other.length &&
+      one.every(([line, right], i) => line === other[i]?.[0] && Math.abs(right - other[i][1]) < 1);
+    /** The number of blocks, the text of the first by style, whatever its nodes, and its height. */
     const read = (view: Items) => {
       const runs: { style: string; text: string }[] = [];
       for (const node of blocks(view)[0]?.childNodes ?? []) {
@@ -287,8 +291,7 @@ test("text that comes in pieces is drawn as if it came at once, and what is draw
         if (last?.style === style) last.text += text;
         else runs.push({ style, text });
       }
-      const [block] = blocks(view);
-      return JSON.stringify([blocks(view).length, runs, view.offsetHeight, block && widths(block)]);
+      return JSON.stringify([blocks(view).length, runs, view.offsetHeight]);
     };
     const drawn = async (views: Items[]) => {
       while (!views.every((view) => blocks(view).length > 0))
@@ -311,7 +314,10 @@ test("text that comes in pieces is drawn as if it came at once, and what is draw
     return cuts.flatMap((cut, i) => {
       const view = views[i] as Items;
       const kept = blocks(view)[0]?.firstChild === first[i];
-      return read(view) === read(whole) && kept ? [] : [{ cut, kept, read: read(view) }];
+      const [one, other] = [whole, view].map((each) => widths(blocks(each)[0] as Element));
+      return read(view) === read(whole) && sameLines(one ?? [], other ?? []) && kept
+        ? []
+        : [{ cut, kept, read: read(view), widths: other }];
     });
   });
   expect(wrong).toEqual([]);
