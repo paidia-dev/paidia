@@ -706,9 +706,11 @@ export function checkRunInputs(
   if (params.options === undefined) return undefined;
   if (typeof params.options !== "object" || params.options === null)
     return "options is not an object";
-  for (const [id, value] of Object.entries(params.options)) {
+  const options = params.options as Record<string, unknown>;
+  for (const id of Object.keys(options)) {
     const option = decl.options?.find((o) => o.id === id);
     if (!option) return `output ${decl.id} has no option ${id}`;
+    const value = options[id];
     if (typeof value !== "string") return `option ${id} of ${decl.id} is not a string`;
     if (!option.values.some((v) => v.id === value))
       return `option ${id} of ${decl.id} has no value ${value}`;
