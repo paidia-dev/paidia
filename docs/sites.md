@@ -631,15 +631,16 @@ removed and the error `frame-policy` names the two fixes and prints this command
 is not blocked by `frame-src`. A frame document opened as a page does nothing: it runs only with
 an opaque origin and a parent. A renderer runs in a frame nested in the renderer frame, whose own
 policy refuses every navigation of it (a `location` a package's renderer sets, a meta refresh or a
-link the reader clicks in `text/html`, at the default and for foreign code alike), so it sends no
-request whatever the page's policy ([sandbox.md](sandbox.md), "Residual risks", has the connections that a package's own
-renderer can still open); the page also removes a renderer frame that loads a second
+link the reader clicks in `text/html`, at the default and for foreign code alike), so none of these sends
+a request, whatever the page's policy ([sandbox.md](sandbox.md), "Residual risks", has what a package's own
+renderer can still reach); the page also removes a renderer frame that loads a second
 document. The page's `frame-src` (or `child-src` or `default-src`) is a second guard for every
 frame on it: keep it.
 
 Frame documents are also sent with a `Permissions-Policy` that denies each browser feature it
-names ([sandbox.md](sandbox.md));
-a host with no headers does without it. The frame reports its own policy in `listening`, and a frame whose policy is not the page's expectation is refused
+names, and the renderer's frame with `Connection-Allowlist: ()`, by which Chrome and Edge open no connection from it
+([sandbox.md](sandbox.md));
+a host with no headers does without both. The frame reports its own policy in `listening`, and a frame whose policy is not the page's expectation is refused
 (`sandbox-mismatch`). What the sandbox holds, and the setting, is in [sandbox.md](sandbox.md).
 
 `paidia site <out> node_modules/@scope/language …` builds a playgrounds directory from npm

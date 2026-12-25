@@ -17,7 +17,8 @@
  *     `.html` and on every host but `none`, with the header policy the build gives
  *     its kind: its own document's policy with `sandbox allow-scripts` and the
  *     `frame-ancestors` asked for, and the Permissions-Policy that denies every
- *     feature; the framed embed's page the same, with its own policy. What is
+ *     feature, the renderer's also with the Connection-Allowlist that opens no connection
+ *     (D232); the framed embed's page the same, with its own policy. What is
  *     expected comes from the documents, never from `headers.json`;
  *   - each frame document is the framework's: named by its content, one inline
  *     script that its policy pins by hash, the exact policy of its kind, and no
@@ -1071,8 +1072,17 @@ const GUARDED: readonly string[] = [
   "Document-Isolation-Policy",
   COEP,
 ];
+/** The renderer frame's besides: Chromium connects for a navigation that its policy refuses (D232). */
+const RENDER_GUARDED: readonly string[] = [...GUARDED, "Connection-Allowlist"];
 /** An isolated frame's besides (D160): without it, a page isolated whole does not load it. */
 const ISOLATED_GUARDED: readonly string[] = [...GUARDED, "Cross-Origin-Resource-Policy"];
+
+/** The headers a frame document is held to. Where none are sent, it does without the further ones. */
+function guardedAt(host: Host, policy: string, isolated = false): readonly string[] {
+  if (host === "none") return GUARDED;
+  if (isolated) return ISOLATED_GUARDED;
+  return policy === "render" ? RENDER_GUARDED : GUARDED;
+}
 
 /** The framed embed's page, as a finding names it. */
 const EMBED_PAGE = "embed page";
@@ -1530,8 +1540,7 @@ async function documentsOf({ dir, base, host, index }: Files) {
   const found = listedFrames(index).map(({ policy, path, isolated }) => ({
     name: `frame ${policy}`,
     file: path,
-    // Where no headers are sent, no page opens an isolated frame.
-    guarded: isolated && host !== "none" ? ISOLATED_GUARDED : GUARDED,
+    guarded: guardedAt(host, policy, isolated),
     paths: [`${base}${path}`, `${base}${path}`.replace(/\.html$/, "")],
   }));
   if ((await stat(join(dir, "embed", "index.html")).catch(() => undefined))?.isFile())

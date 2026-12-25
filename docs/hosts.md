@@ -87,6 +87,18 @@ Every rule that matches a path counts, and each host combines them in its own wa
   policy joins the frames'. `verify` fails it: serve the playgrounds under a path of ASCII letters.
 - **A site's policy belongs in a rule for paths** (`/*`), not in one that names a host
   (`https://example.org/*`): on Workers that one runs after the frames' rules.
+- **A site that sends a `Connection-Allowlist` of its own on every path** takes it off the frames, by a rule between its
+  own and the directory's. Of two values that Cloudflare joins, Chrome reads the first, and the renderer
+  frame's `()` would not count. `verify` fails it. Netlify needs no such rule:
+
+  ```text
+  /paidia/frame/*
+    ! Connection-Allowlist
+  ```
+
+  On a host where your list stays on the frames, it must also name the hosts you list under `sandbox.network`
+  ([sandbox.md](sandbox.md#network)).
+
 - **On Netlify nothing takes a header off a path**; a later rule's value takes the place of the site's. So the
   rendered rules send the frames `Cross-Origin-Embedder-Policy: unsafe-none` and
   `Document-Isolation-Policy: none`, which say what a browser does without the two headers. `X-Frame-Options` has no
@@ -311,6 +323,10 @@ What is lost:
   uses IndexedDB). The frame takes messages only from its parent
   window (`event.source`), so only the page that embeds it can talk
   to it: the code that runs is the embedder's own.
+- The renderer frame's `Connection-Allowlist: ()`. If you let packages' own renderers draw (`sandbox.renderers`), Chrome and
+  Edge open a connection to the host of a navigation that such a renderer tries. For a prerender hint that it writes they
+  send a whole request: to any server, and to yours with the reader's `SameSite=Lax` cookies
+  ([sandbox.md](sandbox.md#residual-risks)).
 - The page's policy is a meta tag: no `frame-ancestors`, so your pages can be framed by
   others, and no `report-to`. The framed embed's page (`--embed-page`) can be framed by any site
   too: `--embed-ancestors` needs headers ([framed-embed.md](framed-embed.md#headers)).

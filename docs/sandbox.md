@@ -35,7 +35,7 @@ With nothing set, a program runs like this, in Chromium, Firefox and WebKit:
 - **With no browser feature.** Frame documents are served with a `Permissions-Policy` that
   denies each feature every tested browser knows (camera, microphone, geolocation, `sync-xhr`,
   payment and the rest; `DENY_ALL_FEATURES`). A host that sends no headers ([hosts.md](hosts.md)) loses this header and
-  keeps the rest.
+  the renderer frame's `Connection-Allowlist` ("Residual risks"), and keeps the rest.
 - **With no shared memory.** No frame, served or inline, shares memory or has the precise clock that
   comes with it, but the ones made for threads ("Threads"). On a page that your site isolates whole the
   elements open no other frame, and the rendered headers take the site's
@@ -299,6 +299,9 @@ your list, and the world's `fetch` passes a listed origin to the browser's with
   directory was made for the same values and fail the build if not. `index.json` records the
   build's `sandbox`, and the core raises `sandbox-mismatch` if it differs from `configure`; it
   never adopts the record, because a page may merge indexes from third parties.
+- **A `Connection-Allowlist` of your own must name the same hosts.** Chrome and Edge apply that header beside the policy: if your
+  site sends one on every path, a program reaches only the hosts that stand in both. Or take yours off the frames
+  ([hosts.md](hosts.md)).
 - **Packages from another origin need `integrity`.** At every setting, `configure` throws if a
   package source on another origin has none, or a `base`, also one beside `sources`. Under a pin
   nothing loads unchecked: a package the index lists without a hash, or any file on a page
@@ -349,12 +352,14 @@ framework's views and the built-in `text/html` renderer, and a package's kind sh
 alternative. A renderer runs in a frame nested in the renderer frame, and the renderer frame's
 policy refuses every navigation of it: a meta refresh, a `location` a renderer sets and a link the
 reader presses in `text/html` (with any button, or a key) send no request, whatever the page's policy, at the default and with
-`renderers` lowered. A navigation that a package's own renderer begins still opens a connection in Chrome ("Residual risks"). The page
+`renderers` lowered. Where the host sends no headers, a navigation that a package's own renderer begins still opens a connection in
+Chrome ("Residual risks"). The page
 removes a renderer frame that loads a second document and shows the item's text alternative.
 
 The built-in renderer takes out `<script>`, `<link>`, `<meta>`, `<base>`, the document in an `<iframe srcdoc>`, and every
 address that a browser could go to: that of an `<iframe>`, `<object>` or `<embed>`, and that of a link, which it shows as the
-link's tooltip. So no press and no menu of the browser follows a link, however it is drawn. A drawn page brings to the page around it its title as text, a Pause button, a slider
+link's tooltip. So no press and no menu of the browser follows a link, however it is drawn. A form keeps its
+address, and the sandbox sends no form. A drawn page brings to the page around it its title as text, a Pause button, a slider
 for its width and, when the reader presses a link to a part of it, a scroll to that part.
 
 ## Autorun
@@ -680,16 +685,25 @@ and the site's `run()` of it waits for the reader. No switch uses `allow-same-or
   core made get the core's port; any script of the page can import the module that makes one by
   its file's URL. The identity is a wall of the API, not of the realm: a script that runs on the
   page is the page.
-- **WebKit, Firefox and `<link rel=preconnect>`.** A package's own renderer draws into a document, and in
-  WebKit and Firefox that document opens a TCP connection for a `<link rel=preconnect>` it contains. No
-  header or meta tag stops it. WebRTC is closed (the frame removes its constructors, and a frame the renderer nests
-  is another opaque origin), and the policy refuses windows, workers, navigations and requests.
+- **WebKit, Firefox, hints and links.** A package's own renderer draws into a document, and in WebKit and Firefox
+  that document opens a TCP connection for a `<link rel=preconnect>` it contains. WebKit also opens one for a link with
+  `target="_blank"` that the renderer's script presses. Both look up the host's name for a link that the script presses, Firefox
+  also for `rel=dns-prefetch`. No header or meta tag stops it there. WebRTC is closed (the frame removes its constructors, and a frame the renderer nests
+  is another opaque origin), and in these two browsers the policy refuses windows, workers, navigations and requests.
   The built-in HTML renderer drops `<link>`, so only package renderers are open to it.
-- **Chromium and a refused navigation.** Chrome and Edge open a TCP connection to the host of a
+- **Chromium, a refused navigation and a prerender hint.** Chrome and Edge open a TCP connection to the host of a
   navigation before the policy refuses it: for a `location` that a package's own renderer sets, a link that its
-  script presses, the address of a frame it makes. Firefox opens one when the reader presses a link that the renderer drew.
-- **What leaks by these.** No request follows a connection, but a renderer can open one to as many hosts as it
-  likes. The names of the hosts can hold what the renderer was given to draw, each host learns the reader's
+  script presses, the address of a frame it makes, a meta refresh. For a `<link rel=prerender>` they send
+  a whole request, whose address the renderer chooses; one to your site's own server carries the reader's `SameSite=Lax` cookies.
+  With the framework's headers they do neither from version 152
+  on: the renderer frame is sent `Connection-Allowlist: ()`. Without headers (GitHub Pages, an inline frame) they do both. A page
+  that is itself sent a `Connection-Allowlist` hands it to its inline frames: with `(response-origin)` a renderer there
+  reaches no other host.
+- **A pressed link.** Firefox opens a connection when the reader presses a link that a package's own renderer drew. One
+  that the reader opens in a new tab (the middle button, or Ctrl and a press) sends its whole address in Firefox, and in Chrome
+  and Edge where the renderer frame's header is missing: the frame's policy does not hold for another tab.
+- **What leaks by these.** No request follows a connection, except for a link opened in a new tab and for a prerender hint, as
+  said above. But a renderer can open a connection to as many hosts as it likes. The names of the hosts can hold what the renderer was given to draw, each host learns the reader's
   address, and a host may be one of the reader's own network.
 - **The default closes them** (`sandbox.renderers: "built-in"`): package renderers show their text
   alternative instead (see "Renderers"), and the built-in one draws no `<link>` and no address to go to. A page that lets packages' renderers draw and cannot

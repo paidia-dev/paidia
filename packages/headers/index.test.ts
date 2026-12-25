@@ -146,6 +146,15 @@ describe("headers", () => {
     }
   });
 
+  it("open no connection from the renderer's frame, and limit no other (D232)", () => {
+    const render = headersData({ frames: { ...frames, render: { header: "default-src 'none'" } } });
+    expect(
+      render.rules.flatMap(({ pattern, set }) =>
+        "Connection-Allowlist" in set ? [[pattern, set["Connection-Allowlist"]]] : [],
+      ),
+    ).toEqual([["frame/render/*", "()"]]);
+  });
+
   it("take frame-ancestors and X-Frame-Options at render time", () => {
     const [frame] = rulesFor(data, {
       base: "/",

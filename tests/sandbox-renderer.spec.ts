@@ -91,7 +91,7 @@ const renderer = (page: Page, frame = "#p iframe.pg-render-frame"): FrameLocator
 
 /**
  * Runs the probe, or with `item` makes the package output another item (`html`, `meta`, `link`:
- * HTML for the built-in renderer; `navigate`: a renderer that navigates), and returns the probe's
+ * HTML for the built-in renderer; `navigate`: a renderer that navigates in the way `only` names), and returns the probe's
  * rows and what the servers saw. `act` acts on the drawn item before the servers are read.
  */
 async function probe(
@@ -100,7 +100,7 @@ async function probe(
   options: { only?: string; item?: string; act?: (frame: FrameLocator) => Promise<void> } = {},
 ) {
   const { only = "", item = "probe" } = options;
-  const address = item === "link" ? LOOPBACK : host;
+  const address = item === "link" || item === "navigate" ? LOOPBACK : host;
   const heard = await listeners(address);
   try {
     await openPage(page, `${site}/escape-renderer.html`);
@@ -203,30 +203,57 @@ for (const [mode, site] of Object.entries(SITES)) {
     await expect(renderer(page).locator("#html-output")).toHaveText("HTML output");
   });
 
-  test(`${mode}: a renderer's location reaches no server`, {
-    tag: "@cross-browser",
-  }, async ({ page, browserName }) => {
-    const seen = await probe(page, site, { item: "navigate" });
-    console.log(`NAVIGATE ${browserName} ${mode} ${JSON.stringify({ host, ...seen })}`);
-    expect(seen.tcp).toEqual([]);
-    await expect(page.locator("#p iframe.pg-render-frame")).toHaveCount(1);
-  });
+  // A package's own renderer, which only a site that lowered `renderers` runs. The policy refuses each of
+  // these navigations, but Chromium connects to the host before it asks the policy, and for `<link rel=prerender>` it
+  // sends a whole request without asking. The header `Connection-Allowlist: ()` of the renderer frame stops both
+  // (docs/plan.md D232), and no `<meta>` can: on a host without headers both stay. Firefox and WebKit
+  // connect in none of these ways.
+  aheadTest(
+    `${mode}: ${site === RENDERERS_FULL ? "a renderer's navigation or prerender hint opens no connection" : "a renderer's navigation sends no request, but Chromium's prerender hint does"}`,
+    {
+      tag: "@cross-browser",
+    },
+    async ({ page, browserName }) => {
+      const seen: Record<string, string[]> = {};
+      for (const way of ["location", "replace", "frame", "link", "refresh", "prerender"]) {
+        const { tcp } = await probe(page, site, { item: "navigate", only: way });
+        await expect(page.locator("#p iframe.pg-render-frame"), way).toHaveCount(1);
+        // Chromium may try a refused address again: what was heard, once each.
+        seen[way] = [...new Set(tcp)];
+      }
+      console.log(`NAVIGATE ${browserName} ${mode} ${JSON.stringify(seen)}`);
+      const open = browserName === "chromium" && site === RENDERERS_NONE;
+      const heard = open ? ["connection"] : [];
+      expect(seen).toEqual({
+        location: heard,
+        replace: heard,
+        frame: heard,
+        link: heard,
+        refresh: heard,
+        prerender: open ? ["connection", "GET /navigate"] : [],
+      });
+    },
+  );
 
-  aheadTest(`${mode}: a link the reader clicks in text/html reaches no server`, {
-    tag: "@cross-browser",
-  }, async ({ page, browserName }) => {
-    const seen = await probe(page, site, {
-      item: "link",
-      act: async (frame) => {
-        for (const id of ["html-link", "svg-link", "use-link", "label-link", "off-link"])
-          for (const button of ["left", "middle"] as const)
-            await frame.locator(`#${id}`).click({ button, force: true });
-        await expect(frame.locator("#html-output")).toHaveText("HTML output");
-      },
-    });
-    console.log(`LINK ${browserName} ${mode} ${JSON.stringify({ host, ...seen })}`);
-    expect(seen.tcp).toEqual([]);
-  });
+  aheadTest(
+    `${mode}: a link the reader clicks in text/html reaches no server`,
+    {
+      tag: "@cross-browser",
+    },
+    async ({ page, browserName }) => {
+      const seen = await probe(page, site, {
+        item: "link",
+        act: async (frame) => {
+          for (const id of ["html-link", "svg-link", "use-link", "label-link", "off-link"])
+            for (const button of ["left", "middle"] as const)
+              await frame.locator(`#${id}`).click({ button, force: true });
+          await expect(frame.locator("#html-output")).toHaveText("HTML output");
+        },
+      });
+      console.log(`LINK ${browserName} ${mode} ${JSON.stringify({ host, ...seen })}`);
+      expect(seen.tcp).toEqual([]);
+    },
+  );
 
   // The renderer frame's own document is its one load: one that loads a second is removed, and
   // its item shows the text alternative (D105). No renderer can navigate it; the test does.
@@ -248,25 +275,29 @@ for (const [mode, site] of Object.entries(SITES)) {
 }
 
 // Without this, the test of a link's press above would hold in a Firefox that never connects ahead.
-aheadTest("a press on a plain link has Firefox connect before the click", {
-  tag: "@cross-browser",
-}, async ({ page, browserName }) => {
-  aheadTest.skip(browserName !== "firefox", "the others connect when they follow the link");
-  const heard = await listeners(LOOPBACK);
-  try {
-    await openPage(page, `${RENDERERS_NONE}/escape-renderer.html`);
-    await page.evaluate((to) => {
-      const link = Object.assign(document.createElement("a"), { id: "plain", href: to });
-      link.textContent = "a plain link";
-      link.addEventListener("click", (event) => event.preventDefault());
-      document.body.prepend(link);
-    }, `http://${LOOPBACK}:${heard.tcpPort}/`);
-    await page.locator("#plain").click();
-    await expect.poll(() => heard.tcp).toEqual(["connection"]);
-  } finally {
-    await heard.close();
-  }
-});
+aheadTest(
+  "a press on a plain link has Firefox connect before the click",
+  {
+    tag: "@cross-browser",
+  },
+  async ({ page, browserName }) => {
+    aheadTest.skip(browserName !== "firefox", "the others connect when they follow the link");
+    const heard = await listeners(LOOPBACK);
+    try {
+      await openPage(page, `${RENDERERS_NONE}/escape-renderer.html`);
+      await page.evaluate((to) => {
+        const link = Object.assign(document.createElement("a"), { id: "plain", href: to });
+        link.textContent = "a plain link";
+        link.addEventListener("click", (event) => event.preventDefault());
+        document.body.prepend(link);
+      }, `http://${LOOPBACK}:${heard.tcpPort}/`);
+      await page.locator("#plain").click();
+      await expect.poll(() => heard.tcp).toEqual(["connection"]);
+    } finally {
+      await heard.close();
+    }
+  },
+);
 
 test("measure: each resource hint alone, in a package's own renderer", {
   tag: "@cross-browser",

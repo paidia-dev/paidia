@@ -746,6 +746,11 @@ describe("what the live site answers (--online)", () => {
       /^frame threads\/plain at .*: is served with no Document-Isolation-Policy: its own is isolate-and-require-corp$/,
     ],
     [
+      "drops the header with which the renderer's frame opens no connection",
+      at(/\/frame\/render\//, (headers) => headers.delete("Connection-Allowlist")),
+      /^frame render at .*: is served with no Connection-Allowlist: its own is \(\)$/,
+    ],
+    [
       "isolates the embed page, whose frames then do not load",
       at(/\/embed\/$/, (headers) => headers.set("Cross-Origin-Embedder-Policy", "require-corp")),
       /^embed page at \/paidia\/embed\/(index\.html)?: is sent Cross-Origin-Embedder-Policy: require-corp, with which it loads no frame and runs nothing: take the header off \/paidia\/embed\/ \(in _headers: ! Cross-Origin-Embedder-Policy\)$/,
@@ -1515,6 +1520,23 @@ describe("a host's reading of _headers", () => {
       expect(await checked(host, (rendered) => `${SITE}${COEP}${DIP}${rendered}`), host).toEqual([
         expect.stringMatching(/^page \/page\/: is sent Cross-Origin-Embedder-Policy/),
       ]);
+    // A site's own list of connections: of two joined Chromium reads the first (D232), so on Cloudflare the
+    // site takes its own off, as docs/hosts.md says. Netlify sends the later one.
+    const LIST = '  Connection-Allowlist: ("https://api.example")\n';
+    const without = "/paidia/frame/*\n  ! Connection-Allowlist\n";
+    expect(await checked("netlify", (rendered) => `${SITE}${LIST}${rendered}`)).toEqual([]);
+    expect(
+      await checked("cloudflare", (rendered) => `${SITE}${LIST}${without}${rendered}`),
+    ).toEqual([]);
+    expect(
+      (await checked("cloudflare", (rendered) => `${SITE}${LIST}${rendered}`)).map((finding) =>
+        finding.replace(/ at \S+:/, ":"),
+      ),
+    ).toEqual(
+      Array(2).fill(
+        'frame render: is served with a Connection-Allowlist other than its own: it adds ("https://api.example")',
+      ),
+    );
     // The rules before the site's: right on Workers alone.
     const before = await checked("cloudflare", (rendered) => `${rendered}${SITE}`);
     expect(before).toContainEqual(

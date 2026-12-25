@@ -32,6 +32,7 @@
  * Every rule also detaches Cross-Origin-Resource-Policy before setting it,
  * so that a host that joins rules sends one valid value (see `headersData`),
  * and a frame's and the embed page's rule the headers that isolate a document (`ISOLATING`).
+ * The renderer's frame is sent that it opens no connection (`NO_CONNECTION`).
  * `X-Frame-Options` is left alone by default (`xFrameOptions: "keep"`):
  * `frame-ancestors` overrides it in every browser, and some hosts refuse to
  * let a site change it (D18). `"detach"` removes it from the frames.
@@ -223,6 +224,16 @@ const NEUTRAL = {
 } satisfies Record<(typeof ISOLATING)[number], string>;
 
 /**
+ * No connection at all, for the document and each frame inside it (docs/plan.md D232). Its policy refuses
+ * a navigation, but Chromium connects to the host before it asks the policy. Chrome and Edge read the
+ * header from 152 on; other browsers ignore it, and none reads it from a `<meta>`. Only the renderer's
+ * frame has it: programs run in workers, whose policy refuses each request, and the network switch
+ * opens origins to them. A site's own list is not detached: where a host joins the two, Chromium reads
+ * the first, and `paidia verify` fails it.
+ */
+const NO_CONNECTION = { "Connection-Allowlist": "()" };
+
+/**
  * The rules of a playgrounds directory, relative to it. Options that would write what
  * `validateHeadersData` refuses are a `TypeError`.
  */
@@ -246,6 +257,7 @@ export function headersData(options: DataOptions): HeadersData {
         ...common,
         "Content-Security-Policy": frame.header,
         "Permissions-Policy": PERMISSIONS_POLICY,
+        ...(policy === "render" ? NO_CONNECTION : {}),
         "Cache-Control": IMMUTABLE,
         ...frame.headers,
       },
