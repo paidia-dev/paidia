@@ -338,6 +338,26 @@ const field = StateField.define<NotesValue>({
 /** The code that lies under a note's number, in every editor of the page: the sheet draws no text there. */
 const UNDER_NOTE = "pg-under-note";
 
+/** Where the code ends for the numbers at the end of a line: three pixels before the first of them. */
+const endBefore = (buttons: Iterable<Element>): number =>
+  Math.min(
+    ...[...buttons].map(
+      (button) =>
+        button.getBoundingClientRect().left -
+        3 +
+        Number.parseFloat(getComputedStyle(button, "::after").marginLeft),
+    ),
+  );
+
+/** A number covers the end of a line that scrolls, so the cursor comes into view left of it (D227). */
+const beforeNotes = EditorView.coveredMargins.of((view) => {
+  if (view.lineWrapping) return null;
+  const { node } = view.domAtPos(view.state.selection.main.head);
+  const line = (node instanceof Element ? node : node.parentElement)?.closest(".cm-line");
+  const buttons = line?.querySelectorAll(".pg-line-note-button") ?? [];
+  return line && buttons.length > 0 ? { elt: line, right: endBefore(buttons) } : null;
+});
+
 /**
  * A line longer than its box runs under its note's number, which stands at the edge (D206): the
  * line's text ends before it, at a whole character (D227). A highlight of the browser's changes no
@@ -364,9 +384,7 @@ const underNotes = ViewPlugin.fromClass(
           const found: Range[] = [];
           for (const button of view.contentDOM.querySelectorAll(".pg-line-note-button")) {
             const box = button.getBoundingClientRect();
-            // Three pixels are free between the two.
-            const left =
-              box.left - 3 + Number.parseFloat(getComputedStyle(button, "::after").marginLeft);
+            const left = endBefore([button]);
             const end = view.posAtDOM(button);
             if ((view.coordsAtPos(end, -1)?.right ?? 0) <= left) continue;
             const { from } = view.state.doc.lineAt(end);
@@ -457,5 +475,6 @@ export function notesPart(side: NotesSide): (context: EditorContext) => Extensio
     field,
     plugin,
     underNotes,
+    beforeNotes,
   ];
 }

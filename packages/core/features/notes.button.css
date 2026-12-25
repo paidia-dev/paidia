@@ -61,7 +61,8 @@
    * script as without (D106). It is as tall as the line, which it never makes higher, and holds no
    * text: the code's text stays the code. On a line longer than its box it stands at the edge, over
    * the code that scrolls below it: there the text ends before the number, at a whole character
-   * (`notes.editor.ts`, D227), on whatever ground the page has.
+   * (`notes.editor.ts`, D227), on whatever ground the page has, unless it is selected: the browser
+   * draws selected text over a highlight.
    */
   .pg-line-note-button {
     position: sticky;

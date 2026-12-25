@@ -113,6 +113,24 @@ test("code that runs under a number at the edge ends before it, on a ground of a
     }
     const code = { x: box.x - 60, y: y + 2, width: 40, height: height - 4 };
     expect(await spreadIn(page, code), id).toBeGreaterThan(100);
+    // The cursor that walks along the line stays left of the number, and the letter before it is drawn.
+    await el.locator(".cm-scroller").evaluate((scroller) => {
+      scroller.scrollLeft = 0;
+    });
+    await el.locator(".cm-line:has(.pg-line-note-button[data-n='3'])").click({
+      position: { x: 40, y: height / 2 },
+    });
+    for (let i = 0; i < 45; i++) {
+      await page.keyboard.press("ArrowRight");
+      const [cursor, number] = await el.locator(".cm-editor").evaluate(async (editor) => {
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const at = editor.querySelector(".cm-cursor-primary")?.getBoundingClientRect();
+        const pill = editor.querySelector(".pg-line-note-button[data-n='3']") as Element;
+        const margin = Number.parseFloat(getComputedStyle(pill, "::after").marginInlineStart);
+        return [at?.left ?? Infinity, pill.getBoundingClientRect().left + margin] as const;
+      });
+      expect(cursor, `${id}, press ${i + 1}`).toBeLessThan(number);
+    }
   }
 });
 
