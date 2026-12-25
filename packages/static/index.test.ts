@@ -326,7 +326,7 @@ describe("notes (D96)", () => {
     );
     expect(html).toContain('data-part="after"><code>z<span data-pg-label="[3]"></span>\n</code>');
     expect(html).toContain(
-      '</pre><ol class="pg-note-list"><li>Given.</li><li>See <code>x</code>, <strong>not</strong> &lt;b&gt; or <a href="https://a.org/?a&amp;b" rel="noopener noreferrer"><em>y</em></a> <bdi>(a.org)</bdi>.</li><li>Last.</li></ol><template',
+      '</pre><ol class="pg-note-list"><li>Given.</li><li>See <code>x</code>, <strong>not</strong> &lt;b&gt; or <a href="https://a.org/?a&amp;b" target="_blank" rel="noopener noreferrer"><em>y</em></a> <bdi>(a.org)</bdi>.</li><li>Last.</li></ol><template',
     );
     // The parts are what a run reads: without the notes.
     expect(html).toContain("<template data-prelude data-shown>p\nq</template>");

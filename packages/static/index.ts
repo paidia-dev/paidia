@@ -475,7 +475,7 @@ function pieceHtml(
   if (em) html = `<em>${html}</em>`;
   if (strong) html = `<strong>${html}</strong>`;
   if (!link) return html;
-  html = `<a href="${escapeAttribute(link.href)}" rel="noopener noreferrer">${html}</a>`;
+  html = `<a href="${escapeAttribute(link.href)}" target="_blank" rel="noopener noreferrer">${html}</a>`;
   return all[i + 1]?.link === link ? html : `${html} <bdi>(${escapeText(link.host)})</bdi>`;
 }
 
