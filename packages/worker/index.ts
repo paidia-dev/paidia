@@ -48,13 +48,11 @@ import {
   type Method,
   NO_CONTEXT,
   notification,
-  openEscapeAt,
   PROTOCOL_VERSION,
   parseMessage,
   type ResponseMessage,
   type Schema,
   request,
-  sgrAt,
   success,
   validate,
 } from "../protocol/index.ts";
@@ -63,6 +61,7 @@ import type { METHOD as PUBLISHED } from "../protocol/public.ts";
 import { type Answered, type Asked, QUERIES, type Query } from "../protocol/queries.ts";
 import { array } from "../protocol/schema.ts";
 import type { World } from "../protocol/world.ts";
+import { cutAt, type Left, pieces, within } from "./bound.ts";
 import { type Canvas, type CanvasOptions, canvasOf } from "./canvas.ts";
 import { fileItem } from "./file.ts";
 import { printer, type Stream } from "./print.ts";
@@ -162,7 +161,8 @@ export interface ProduceContext {
    * the error that names it. The items a run returns are judged the same way.
    *
    * Gives whether the run goes on. `false`: it is over, and nothing of it is sent any more. The host
-   * cancelled it, an item ended it, it sent more than a run may (§4.5), or it has answered. It never
+   * cancelled it, an item ended it, it sent more than a run may (§4.5; of a text, the lines that still
+   * fit are shown), or it has answered. It never
    * throws, so it is safe in a runtime's output callback. End the program at `false`: a system call
    * that writes answers `EPIPE`, as for a closed pipe; a callback that may throw throws. After a
    * cancel or too much output the host waits a second, then restarts the worker (§4.4).
@@ -470,13 +470,6 @@ function withCapabilities(have: unknown, more: unknown): unknown {
   return out;
 }
 
-/** What a run may still send, counted as the host counts it (docs/protocol.md §4.5). */
-interface Left {
-  items: number;
-  lines: number;
-  length: number;
-}
-
 /** What a request's handler has beside its parameters. */
 interface Run {
   /** The request's id, as the host gave it. */
@@ -490,54 +483,6 @@ interface Run {
   step(name: string): void;
   /** Sends what the run has printed, before it asks the reader. */
   flush(): void;
-}
-
-/**
- * The longest text of one piece of a text or ANSI item that is cut to fit messages: a character
- * takes at most 6 in JSON (`\u001f`), so a piece, the style it starts with and its message's frame
- * stay within `MAX_MESSAGE_LENGTH`.
- */
-const PIECE_LENGTH = MAX_MESSAGE_LENGTH / 8;
-
-/**
- * An item as the pieces it is sent in: itself, or, for a text or ANSI item with a longer text than
- * `PIECE_LENGTH` that only appends (no `id`, `ref` or `actions`), its text cut between code points.
- * An ANSI cut moves before an escape sequence it would split, and each later piece
- * starts with the style in force at its cut (`sgrAt`): an older host draws each from the default,
- * in a block of its own, and so does any host an item with a `source`. The pieces of an ANSI item
- * that only prints are one item again on the page (`applyItems`).
- */
-function pieces(item: Item): Item[] {
-  const ansi = item.kind === "text/x-ansi";
-  const data = item.data as string | { stream: string; text: string };
-  const text = typeof data === "string" ? data : data.text;
-  const appends = item.op === undefined || item.op === "append";
-  if (
-    (item.kind !== "text/plain" && !ansi) ||
-    text.length <= PIECE_LENGTH ||
-    !appends ||
-    item.id !== undefined ||
-    item.ref !== undefined ||
-    item.actions !== undefined
-  )
-    return [item];
-  const out: Item[] = [];
-  let carry = "";
-  for (let at = 0; at < text.length; ) {
-    let end = Math.min(at + PIECE_LENGTH, text.length);
-    if (end < text.length) {
-      // A surrogate pair stays whole, and so does an escape sequence (an OSC 8 link's long URL).
-      const code = text.charCodeAt(end - 1);
-      if (code >= 0xd800 && code <= 0xdbff) end -= 1;
-      const open = ansi ? openEscapeAt(text.slice(at, end)) : -1;
-      if (open > 0) end = at + open;
-    }
-    const part = carry + text.slice(at, end);
-    out.push({ ...item, data: typeof data === "string" ? part : { ...data, text: part } });
-    if (ansi) carry = sgrAt(part);
-    at = end;
-  }
-  return out;
 }
 
 /**
@@ -781,9 +726,9 @@ function serveNow(server: Server, endpoint: Endpoint): Serving {
 
   /**
    * Sends a run's items (`ctx.emit`, and an answer's too long for its message): checked by the row
-   * of `playground/items`, in as many messages as they need, each item cut into `pieces` where it
-   * must be. The error that ends the run if one does not fit, cannot be cut or is more than the run
-   * may send: the items before it are sent, nothing from it on.
+   * of `playground/items`. The error that ends the run if one does not fit, cannot be cut or is more
+   * than the run may send: the items before it are sent, nothing from it on. Of a text that goes past
+   * what the run may send, the lines that it may go first, in a message that the host shows.
    */
   const stream = (run: Run, items: readonly Item[]): RpcError | undefined => {
     const name = METHOD.items.name;
@@ -806,8 +751,26 @@ function serveNow(server: Server, endpoint: Endpoint): Serving {
           );
     if (sent.length === 0) return ended;
     const whole = JSON.stringify(notification(name, { request, items: sent }));
-    if (whole.length <= MAX_MESSAGE_LENGTH) return say(run, sent, whole) ? ended : tooLong();
+    if (within(run.left, sent, whole.length)) return post(run, sent, whole) ?? ended;
     const frame = JSON.stringify(notification(name, { request, items: [] })).length;
+    const [some, rest] = cutAt(run.left, sent, frame);
+    return post(run, some) ?? post(run, rest) ?? ended;
+  };
+
+  /**
+   * Sends items that fit the protocol in as many messages as they need, each item cut into `pieces` where
+   * it must be; `whole` is the JSON of one message with them all. The error that ends the run if
+   * one cannot be cut or is more than the run may send.
+   */
+  const post = (
+    run: Run,
+    sent: readonly Item[],
+    whole = JSON.stringify(notification(METHOD.items.name, { request: run.id, items: sent })),
+  ): RpcError | undefined => {
+    if (sent.length === 0) return undefined;
+    if (whole.length <= MAX_MESSAGE_LENGTH) return say(run, sent, whole) ? undefined : tooLong();
+    const name = METHOD.items.name;
+    const frame = JSON.stringify(notification(name, { request: run.id, items: [] })).length;
     let batch: Item[] = [];
     let length = frame;
     let more = true;
@@ -832,7 +795,7 @@ function serveNow(server: Server, endpoint: Endpoint): Serving {
       length += size;
     }
     flush();
-    return more ? ended : tooLong();
+    return more ? undefined : tooLong();
   };
   /** Settles once no run that goes in turn is under way or waits; undefined while there is none. */
   let last: Promise<unknown> | undefined;
@@ -1233,14 +1196,16 @@ function serveNow(server: Server, endpoint: Endpoint): Serving {
       // Cancelled meanwhile: nobody waits for the answer, so none is checked, sent or written of.
       if (signal.aborted) throw new Cancelled();
       if (over) throw over;
+      const fitsAnswer = (items: readonly Item[], length: number) =>
+        length <= MAX_MESSAGE_LENGTH && within(left, items, length);
       const schema = handling.query?.answer ?? row.result;
       const wrong = schema && unfit(row, schema, answer);
       // A run's items in its answer go as emitted ones do where they must: streamed before it,
-      // when one does not fit or the answer is too long for a message.
+      // when one does not fit, or the answer is too long for a message or goes past what the run may send.
       const items = row.entries?.["items"] && itemsOf(answer);
       if (
         items &&
-        (wrong !== undefined || JSON.stringify(success(id, answer)).length > MAX_MESSAGE_LENGTH) &&
+        (wrong !== undefined || !fitsAnswer(items, JSON.stringify(success(id, answer)).length)) &&
         unfit(row, row.result as Schema<unknown>, { ...(answer as object), items: [] }) ===
           undefined
       ) {

@@ -2,7 +2,7 @@
 import { Worker } from "node:worker_threads";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorCodes, type Item, METHOD } from "../protocol/index.ts";
-import { type ProduceContext, serve } from "./index.ts";
+import { type ProduceContext, type Produced, serve } from "./index.ts";
 
 const uri = "playground:///a.toy";
 const OPEN = [
@@ -39,7 +39,7 @@ const said = (m: Message): string => {
 const ofRun = (m: Message) => m.id !== 1;
 
 /** A run of `program` on an endpoint of the test, and what it says. */
-function running(program: (ctx: ProduceContext) => Promise<"ok">) {
+function running(program: (ctx: ProduceContext) => Promise<Produced>) {
   const out: string[] = [];
   let receive: (text: string) => void = () => {};
   serve(
@@ -192,6 +192,46 @@ describe("print", () => {
       expect(long.said()).toHaveLength(3);
       expect(long.said().at(-1)).toBe("too long");
     }
+  });
+
+  it("shows of a text that goes past the bound what still fits, cut between lines (D233)", async () => {
+    const { runLines, runLength } = METHOD.produce.limits;
+    const red = (lines: number) => `\u001b[31m${"r\n".repeat(lines)}`;
+    const lines = red(runLines + 1000);
+    const ansi = (text: string): Item => ({
+      kind: "text/x-ansi",
+      data: { stream: "stdout", text },
+    });
+    const shown = (run: { said(): string[] }) => run.said()[0] ?? "";
+    for (const program of [
+      async ({ print }: ProduceContext) => {
+        print("stdout", lines);
+        return "ok" as const;
+      },
+      async () => ({ status: "ok" as const, items: [ansi(lines)] }),
+    ]) {
+      const run = running(program);
+      await vi.advanceTimersByTimeAsync(0);
+      // The style in force ends with what is shown.
+      expect(shown(run) === `stdout:${red(runLines)}\u001b[0m`).toBe(true);
+      // The host ends the run by the rest, which goes past.
+      expect(run.said()).toHaveLength(3);
+      expect(run.said().at(-1)).toBe("too long");
+    }
+    // By characters: a message each, the last cut at the end of a line.
+    const wide = `${"x".repeat(1_000_000)}\n`;
+    const long = running(async ({ print }) => {
+      print("stdout", wide.repeat(40));
+      return "ok";
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    const texts = long
+      .said()
+      .slice(0, -2)
+      .join("")
+      .replaceAll(/stdout:|\|/g, "");
+    expect(texts === wide.repeat(Math.floor(runLength / wide.length))).toBe(true);
+    expect(long.said().at(-1)).toBe("too long");
   });
 
   it("keeps the first half of a surrogate pair until the second comes, or the run ends", async () => {
