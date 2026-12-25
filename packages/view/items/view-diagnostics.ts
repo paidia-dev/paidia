@@ -14,6 +14,7 @@ import type { Diagnostic, Item, KindData } from "../../protocol/index.ts";
 import type { Linker } from "../linker.ts";
 import { h } from "../dom.ts";
 import { createLinks } from "./links.ts";
+import { saidIn } from "./said.ts";
 import type { ItemViewFactory } from "./types.ts";
 import css from "./view-diagnostics.css?raw";
 
@@ -43,22 +44,6 @@ function place(at: { line: number; character: number }, linker: Linker | undefin
   return line > 0 ? `${line}:${at.character + 1}` : t("prelude");
 }
 
-const lineFeeds = (text: string) => text.replaceAll("\r\n", "\n");
-
-/** Whether two characters stand in one word. */
-const inWord = (a = "", b = "") => /^[\p{L}\p{N}_]{2}$/u.test(a + b);
-
-/** Whether `text` has `message` in it, as words of its own and not as a part of others. */
-function says(text: string, message: string): boolean {
-  const words = lineFeeds(message).trim();
-  if (words === "") return false;
-  for (let at = text.indexOf(words); at >= 0; at = text.indexOf(words, at + 1)) {
-    const end = at + words.length;
-    if (!inWord(text[at - 1], text[at]) && !inWord(text[end - 1], text[end])) return true;
-  }
-  return false;
-}
-
 /** What the error stream among `items` holds, as it was written. */
 const errorsIn = (items: readonly Item[]): string[] =>
   items.flatMap((item) => {
@@ -84,14 +69,14 @@ const view: ItemViewFactory = (host, _first, ctx) => {
         shown = item.data;
         key = now;
         links.clear();
-        const said = lineFeeds(errors.flatMap((e) => parseAnsi(e).map((run) => run.text)).join(""));
+        const said = saidIn(errors.flatMap((e) => parseAnsi(e).map((run) => run.text)).join(""));
         list.replaceChildren(
           ...(item.data as Diagnostic[]).map((d, i) => {
             const code = codeOf(d, () => ctx.foreign);
             const severity = d.severity ?? 1;
             const line = lineOf(d.range.start, ctx.linker);
             const problem =
-              ctx.linker && line > 0 && says(said, d.message)
+              ctx.linker && line > 0 && said(d.message)
                 ? h("span", { class: "pg-place" }, t("goToLine", { line }))
                 : h(
                     "span",
