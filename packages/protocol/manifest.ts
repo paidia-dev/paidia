@@ -383,7 +383,7 @@ export const editorSyntax = object({
   brackets: optional(array(bracketPair)),
   /** The characters that close what they open; absent, `"`. */
   quotes: optional(array(string({ pattern: /^[^\sA-Za-z0-9_]$/ }), { maxItems: 8, unique: true })),
-  /** The ends of a line after which the next is one unit further in, as after an opening bracket. */
+  /** The ends of a line after which the next is one unit further in, as after a bracket left open. */
   indentAfter: optional(
     array(string({ maxLength: 16, pattern: /^\S(.*\S)?$/ }), { maxItems: 32, unique: true }),
   ),

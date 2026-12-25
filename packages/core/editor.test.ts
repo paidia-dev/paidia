@@ -11,6 +11,8 @@ import { EditorState, type StateCommand, type Transaction } from "@codemirror/st
 import { highlightTree } from "@lezer/highlight";
 import ocaml from "@shikijs/langs/ocaml";
 import python from "@shikijs/langs/python";
+import scheme from "@shikijs/langs/scheme";
+import shell from "@shikijs/langs/shellscript";
 import { describe, expect, it } from "vitest";
 import { editorSyntax, type Manifest } from "../protocol/manifest.ts";
 import { prefixGuard, textmate } from "./editor.ts";
@@ -55,13 +57,17 @@ describe("the prefix's guard", () => {
 });
 
 /** The code after `keys`, typed or pressed in a language whose `editor` is `syntax`; `|` is the cursor. */
-function typed(syntax: Manifest["editor"], keys: readonly (string | StateCommand)[]): string {
-  const grammars = python as unknown as Grammar[];
+function typed(
+  syntax: Manifest["editor"],
+  keys: readonly (string | StateCommand)[],
+  [language, grammar]: readonly [string, unknown] = ["python", python],
+): string {
+  const grammars = grammar as Grammar[];
   let state = EditorState.create({
     extensions: [
       closeBrackets(),
       syntaxExtension(syntax),
-      textmate(new Highlighter(grammars, { translate }), "python"),
+      textmate(new Highlighter(grammars, { translate }), language),
     ],
   });
   const dispatch = (tr: Transaction) => {
@@ -111,6 +117,18 @@ describe("the manifest's editor (D9, D227)", () => {
     expect(typed({ quotes: [], brackets: [["⟨", "⟩"]] }, ['⟨("'])).toBe('⟨("|⟩');
   });
 
+  it("ends a string with the quote that is typed, and adds no second one", () => {
+    // The closing quote that the editor wrote is deleted, as in a text pasted without it.
+    expect(typed({}, ['print("', deleteNext, "Hello, world!", '"'])).toBe(
+      'print("Hello, world!"|)',
+    );
+    expect(typed({}, ['"""Doc."""'])).toBe('"""Doc."""|');
+    // A string with the colour of a command.
+    expect(typed({}, ['"', deleteNext, 'Hi!"'], ["shellscript", shell])).toBe('"Hi!"|');
+    // An escape has a scope of its own.
+    expect(typed({}, ['"', deleteNext, 'a\\n, b!"'])).toBe('"a\\n, b!"|');
+  });
+
   it("indents after a bracket and the language's own texts, and a closing bracket goes back", () => {
     const syntax = { indentUnit: "    ", indentAfter: [":", "do"] };
     expect(typed(syntax, ["f {", enter, "a", enter])).toBe("f {\n    a\n    |\n}");
@@ -124,6 +142,73 @@ describe("the manifest's editor (D9, D227)", () => {
     // The bracket is typed on the line of its own that Enter made.
     const block = { ...syntax, brackets: [["{", "}"] as [string, string]] };
     expect(typed(block, ["  {", deleteNext, enter, "a", enter, "}"])).toBe("  {\n      a\n  }|");
+  });
+
+  it("indents inside a bracket that a line leaves open, and comes back after it (D236)", () => {
+    /** The text as it is typed, line by line, with nothing of its own indent. */
+    const lines = (syntax: Parameters<typeof typed>[0], text: string) =>
+      typed(
+        syntax,
+        text.split("\n").flatMap((line, i) => (i ? [enter, line.trim()] : [line])),
+      ).replace("|", "");
+    const lisp = { brackets: [["(", ")"] as [string, string]] };
+    const python = { indentUnit: "    ", indentAfter: [":"] };
+    const cases: [Parameters<typeof typed>[0], string][] = [
+      // Each closing bracket is there already as it is typed, and none is left over.
+      [
+        lisp,
+        `(defun average (numbers)
+  (let ((total 0)
+    (count 0))
+    (if (> total 0)
+      total
+      0)))
+(average 1)`,
+      ],
+      [{}, "f(a,\n  b, [c,\n    d],\n  e)\ng"],
+      // By the line, not by how many brackets it has.
+      [{}, "f(g([1,\n  2]))\nh"],
+      // The body of a head of several lines, and an indent that the reader chose.
+      [python, "def f(xs,\n    ys):\n    return sum(xs,\n        ys)"],
+      // One without a partner (a shell's `case`), also inside a block.
+      [{}, "a) b\nc"],
+      [{ indentAfter: ["in"] }, "f() { g\n  case x in\n    a) b\n    c\n}\nd"],
+      [{ brackets: [["<<", ">>"] as [string, string]] }, "<<a,\n  b>>\nc"],
+      // A bracket that is a word is no part of another one.
+      [
+        { brackets: [["begin", "end"] as [string, string]] },
+        "begin append\n  the_end beginning\n  end\nc",
+      ],
+      // The longer of two brackets that begin alike.
+      [
+        {
+          brackets: [
+            ["(", ")"],
+            ["(*", "*)"],
+          ],
+        },
+        "(*a,\n  b*)\nc",
+      ],
+    ];
+    for (const [syntax, text] of cases) expect(lines(syntax, text)).toBe(text);
+    // In a comment and in a string they are text; the `)` is the one the editor adds.
+    for (const text of ["# (a", '"(a"'])
+      expect(typed({ quotes: [] }, [text, enter])).toBe(`${text}\n|)`);
+    // So they are as a character, which the grammars name and the default look does not colour.
+    const caml = ["ocaml", ocaml] as const;
+    expect(typed({ quotes: [] }, ["let x = c = '('", deleteNext, enter], caml)).toBe(
+      "let x = c = '('\n|",
+    );
+    expect(typed({ quotes: [] }, ["f '(", deleteNext, "' (a,", enter], caml)).toBe(
+      "f '(' (a,\n  |)",
+    );
+    expect(typed({}, ["(char=? c #\\()", deleteNext, enter], ["scheme", scheme])).toBe(
+      "(char=? c #\\()\n|",
+    );
+    // Prose is no exception: the text after the bracket is within it.
+    expect(typed({}, ["As said (", enter, "or not"])).toBe("As said (\n  or not|\n)");
+    // Before the last bracket of a block that has lines of its own, that one goes back.
+    expect(typed({}, ["f {", enter, "a", deleteNext, enter])).toBe("f {\n  a\n|}");
   });
 });
 

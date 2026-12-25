@@ -4,9 +4,11 @@
  *
  * - `comments`: Ctrl/⌘+/ comments the lines, or takes the marks away.
  * - `brackets` and `quotes` close themselves, and `brackets` light up in pairs.
- * - `brackets` and `indentAfter`: the line after one is an `indentUnit` further in, and a closing bracket
- *   that starts a line goes back to where its line began. Any other line starts where the one before it
- *   does. A comment at the line's end does not count, nor does what stands in a string.
+ * - `brackets` and `indentAfter` (D227, D236): the line after one that leaves a bracket open, or ends in a
+ *   text of `indentAfter`, is one `indentUnit` further in. After a line that closes a bracket of an
+ *   earlier one, the next starts where that one's line would have gone on. A closing bracket that starts
+ *   a line goes to where the line of its opening one starts. Any other line starts where the one before it
+ *   does. What stands in a string or a comment, or is a character (`'('`), does not count.
  * - `wordChars`: a word is what CodeMirror's `charCategorizer` calls one, for the word motions, for
  *   completion (`wordBefore`) and for `indentAfter` alike.
  */
@@ -16,11 +18,11 @@ import {
   indentOnInput,
   indentService,
   indentUnit,
-  matchBrackets,
   syntaxTree,
 } from "@codemirror/language";
 import { CharCategory, EditorState, type Extension, findClusterBreak } from "@codemirror/state";
 import type { Manifest } from "../../protocol/index.ts";
+import { LITERAL, TEXT } from "../token-roles.ts";
 
 /** What closes itself with its own partner in CodeMirror's `closeBrackets`; beyond ASCII also a character and the next. */
 const CLOSES = "()[]{}<>«»»«［］｛｝";
@@ -60,6 +62,28 @@ function endOfCode(state: EditorState, from: number, text: string): number | und
   }
 }
 
+/** What a stretch of code leaves for others: brackets it opens, and those it closes that it did not open, in order. */
+interface Loose {
+  /** Each by its pair's place in `brackets`, and where the code goes on after it. */
+  opens: { kind: number; after: number }[];
+  closes: number[];
+}
+
+/** A line above that opened a bracket. */
+interface Opened {
+  from: number;
+  /** Another bracket of the line, before that one, is open too. */
+  inside: boolean;
+  /** Nothing follows the bracket in its line. */
+  last: boolean;
+}
+
+/** The nodes of the syntax tree whose brackets are text. */
+const NO_CODE = new RegExp(`${TEXT.source}|${LITERAL}`);
+
+/** How far up a bracket's partner is looked for, in characters: as far as CodeMirror looks for one to light up. */
+const FAR = 10_000;
+
 /** The manifest's `editor` as an extension: every field is read here. */
 export function syntaxExtension({
   comments,
@@ -73,8 +97,72 @@ export function syntaxExtension({
   const single = brackets.filter(([open, close]) => open.length === 1 && close.length === 1);
   const pairs = single.map((pair) => pair.join("")).join("");
   const closers = new Set(single.map(([, close]) => close));
-  const deeper = [...brackets.map(([open]) => open), ...indentAfter].filter(Boolean);
+  /** Every bracket, a longer one before one that it begins with. */
+  const marks = brackets
+    .flatMap((pair, kind) => pair.map((text, i) => ({ text, kind, closes: i === 1 })))
+    .filter(({ text }) => text !== "")
+    .sort((a, b) => b.text.length - a.text.length);
+  const deeper = indentAfter.filter(Boolean);
   const block = comments?.block;
+
+  /** Whether the bracket at `at` is one: `end` is a whole word, and not the end of `append`. */
+  const whole = (state: EditorState, text: string, at: number): boolean => {
+    if (!/^\p{Alphabetic}/u.test(text)) return true;
+    const word = state.wordAt(at);
+    return word?.from === at && word.to === at + text.length;
+  };
+
+  /**
+   * The brackets of `from` to `to` that have no partner in it. A closing one takes the last open one of
+   * its kind, and with it what was left open inside; what stands in a string or a comment, or is a character, is text.
+   */
+  const loose = (state: EditorState, from: number, to: number): Loose => {
+    const opens: Loose["opens"] = [];
+    const closes: number[] = [];
+    const code = state.sliceDoc(from, to);
+    const tree = syntaxTree(state);
+    for (let i = 0; i < code.length; i++) {
+      const mark = marks.find(
+        ({ text }) => code.startsWith(text, i) && whole(state, text, from + i),
+      );
+      if (!mark || NO_CODE.test(tree.resolveInner(from + i, 1).name)) continue;
+      i += mark.text.length - 1;
+      const { kind } = mark;
+      const partner = opens.findLastIndex((open) => open.kind === kind);
+      if (!mark.closes) opens.push({ kind, after: from + i + 1 });
+      else if (partner >= 0) opens.length = partner;
+      else closes.push(kind);
+    }
+    return { opens, closes };
+  };
+
+  /**
+   * The line above `from` that opened the outermost of `closes`; none for a bracket without a partner
+   * (`a)` in a shell's `case`).
+   */
+  const openedAt = (
+    state: EditorState,
+    from: number,
+    closes: readonly number[],
+  ): Opened | undefined => {
+    let wanted = [...closes];
+    for (let line = state.doc.lineAt(from); line.from > 0 && from - line.from < FAR; ) {
+      line = state.doc.lineAt(line.from - 1);
+      const above = loose(state, line.from, line.to);
+      for (let open = above.opens.pop(); open; open = above.opens.pop()) {
+        // Those before its partner have none.
+        wanted = wanted.slice(wanted.indexOf(open.kind) + 1);
+        if (wanted.length === 0)
+          return {
+            from: line.from,
+            inside: above.opens.length > 0,
+            last: open.after === endOfCode(state, line.from, line.text),
+          };
+      }
+      wanted = [...above.closes, ...wanted];
+    }
+    return undefined;
+  };
 
   /** Whether the line before the break ends in a text that indents: `do`, and not the end of `undo`. */
   const opens = (state: EditorState, from: number, text: string): boolean => {
@@ -94,15 +182,24 @@ export function syntaxExtension({
   const indent = (cx: IndentContext, pos: number): number | null => {
     const { state } = cx;
     const after = cx.textAfterPos(pos);
-    const at = pos + after.search(/\S|$/);
-    if (closers.has(after.trimStart().charAt(0))) {
-      const match = matchBrackets(state, at + 1, -1, { brackets: pairs });
-      if (match?.matched && match.end) return cx.lineIndent(match.end.from, -1);
-    }
     const { from } = state.doc.lineAt(pos);
+    const here = loose(state, from, pos);
+    const closer = after.trimStart().charAt(0);
+    if (closers.has(closer)) {
+      const kind = brackets.findIndex(([, close]) => close === closer);
+      const opened = here.opens.some((open) => open.kind === kind)
+        ? undefined
+        : openedAt(state, from, [...here.closes, kind]);
+      // Enter before the `)` of `f(a, )` goes on inside: the editor wrote it as the `(` was typed.
+      if (cx.simulatedBreak === null || opened?.last)
+        return opened ? cx.lineIndent(opened.from, -1) : null;
+    }
     const before = state.sliceDoc(from, pos);
     if (cx.simulatedBreak === null || !before.trim()) return null;
-    return cx.lineIndent(from, -1) + (opens(state, from, before) ? cx.unit : 0);
+    if (here.opens.length > 0) return cx.lineIndent(from, -1) + cx.unit;
+    const opened = here.closes.length > 0 ? openedAt(state, from, here.closes) : undefined;
+    const deep = opens(state, from, before) || opened?.inside === true;
+    return cx.lineIndent(opened?.from ?? from, -1) + (deep ? cx.unit : 0);
   };
 
   const data = {

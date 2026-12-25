@@ -16,3 +16,12 @@ export const ROLES = [
   "deleted",
   "changed",
 ] as const;
+
+/** The classes of text in which a bracket or a quote is no code: a string's and a comment's. */
+export const TEXT = /\bpg-t-(string|comment)/;
+
+/**
+ * What the editor's syntax tree calls text in which a bracket is a character (`literals` of
+ * `Highlighter.tokenizeLine`), beside its classes. It is no class: the reader sees no difference.
+ */
+export const LITERAL = "pg-literal";

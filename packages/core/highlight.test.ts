@@ -46,6 +46,17 @@ describe("highlighting", () => {
     expect(whole.find((t) => t.from === 7)?.classes).toMatch(/pg-t-comment/);
   });
 
+  it("says where a line's text is a character's, and cuts no token there", () => {
+    const parts = (language: string, line: string) => {
+      const { tokens, literals } = h.tokenizeLine(language, line, undefined);
+      return [literals, tokens].map((all) => all.map(({ from, to }) => line.slice(from, to)));
+    };
+    expect(parts("ocaml", "let c = '(' and d = f (1)")[0]).toEqual(["'('", "1"]);
+    const [literals, tokens] = parts("haskell", 's = "a\\n("');
+    expect(literals).toContain("\\n");
+    expect(tokens?.at(-1)).toBe('"a\\n("');
+  });
+
   it("writes HTML with classes, escaped, without style attributes", () => {
     const html = h.toHtml("ocaml", 'let lt = "<b>" && true');
     expect(html).toContain("&lt;b&gt;");

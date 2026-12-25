@@ -12,20 +12,17 @@
  * (`toHtml`) and code items.
  */
 import { createCssVariablesTheme } from "@shikijs/core";
-import {
-  codeToTokensBase,
-  createShikiPrimitive,
-  getLastGrammarState,
-  type ShikiPrimitive,
-} from "@shikijs/primitive";
+import { createShikiPrimitive, type ShikiPrimitive } from "@shikijs/primitive";
 import type { Grammar, GrammarSource } from "../kernel/index.ts";
 import { escapeHtml } from "./escape.ts";
 import { createGrammarEngine, named, readCompiled, type Translate } from "./grammar-engine.ts";
 
 export type { Grammar, Translate };
 
+type LineTokens = ReturnType<ReturnType<ShikiPrimitive["getLanguage"]>["tokenizeLine2"]>;
+
 /** What the tokenizer carries from one line to the next. */
-type GrammarState = NonNullable<ReturnType<typeof getLastGrammarState>>;
+type GrammarState = LineTokens["ruleStack"];
 
 export interface Token {
   /** Offsets within the line (or the code, for `tokenize`). */
@@ -39,20 +36,36 @@ const THEME = "pg";
 const PREFIX = "--pg-";
 const ROLE_OF = /^var\(--pg-token-([a-z-]+)\)$/;
 
+/**
+ * The scopes in which a bracket is a character and opens nothing (D236): `'('`, `#\(`, `$(`, `?(`. The theme
+ * has no colour for most of them. The tokenizer marks them as it does for VS Code's pairs of brackets.
+ */
+const LITERALS = [
+  "constant.character - constant.character.format.placeholder",
+  "constant.char",
+  "constant.numeric",
+  // A string that is a shell's command has a command's colour, and its marks are the string's still.
+  "punctuation.definition.string - string",
+  // The OCaml grammar that Shiki and VS Code have.
+  "markup.punctuation.quote",
+];
+
+/** What `tokenizeLine2` says of a token, in one number: a bit for its brackets, its style, its colour's place. */
+const HAS_BRACKETS = 1 << 10;
+const fontStyleOf = (metadata: number): number => (metadata >>> 11) & 15;
+const colourOf = (metadata: number): number => (metadata >>> 15) & 511;
+
 /** Shiki's FontStyle bits. */
 const ITALIC = 1;
 const BOLD = 2;
 const UNDERLINE = 4;
 
-function classesOf(color: string | undefined, fontStyle: number | undefined): string {
+function classesOf(role: string | undefined, fontStyle: number): string {
   const out: string[] = [];
-  const role = color ? ROLE_OF.exec(color)?.[1] : undefined;
   if (role) out.push(`pg-t-${role}`);
-  if (fontStyle && fontStyle > 0) {
-    if (fontStyle & ITALIC) out.push("pg-t-italic");
-    if (fontStyle & BOLD) out.push("pg-t-bold");
-    if (fontStyle & UNDERLINE) out.push("pg-t-underline");
-  }
+  if (fontStyle & ITALIC) out.push("pg-t-italic");
+  if (fontStyle & BOLD) out.push("pg-t-bold");
+  if (fontStyle & UNDERLINE) out.push("pg-t-underline");
   return out.join(" ");
 }
 
@@ -63,6 +76,8 @@ const hasPatterns = (g: Grammar): boolean =>
 export class Highlighter {
   readonly #shiki: ShikiPrimitive;
   readonly #names = new Map<string, string>();
+  /** The role of each colour of the theme, by its place there. */
+  readonly #roles: readonly (string | undefined)[];
   readonly #timeLimit: number | undefined;
 
   /**
@@ -101,8 +116,12 @@ export class Highlighter {
         onPattern: options.onPattern,
       }),
       themes: [createCssVariablesTheme({ name: THEME, variablePrefix: PREFIX, fontStyle: true })],
-      langs: known as never,
+      langs: known.map((g) => ({ ...g, unbalancedBracketSelectors: LITERALS })) as never,
     });
+    const { theme, colorMap } = this.#shiki.setTheme(THEME);
+    this.#roles = colorMap.map(
+      (c) => ROLE_OF.exec(theme.colorReplacements?.[c?.toLowerCase()] ?? "")?.[1],
+    );
     for (const g of known) {
       this.#names.set(g.name, g.name);
       this.#names.set(g.scopeName, g.name);
@@ -116,25 +135,43 @@ export class Highlighter {
 
   /**
    * One line's tokens, from the state after the previous line (none for the
-   * first), and the state after this one. Lines never contain "\n".
+   * first), and the state after this one. Lines never contain "\n". `literals`: where the line's text is a
+   * character's, a number's or a string's mark, so that a bracket there is none.
    */
   tokenizeLine(
     language: string,
     line: string,
     state: GrammarState | undefined,
-  ): { tokens: Token[]; state: GrammarState | undefined } {
-    const lines = codeToTokensBase(this.#shiki, line, {
-      lang: this.#names.get(language) ?? language,
-      theme: THEME,
-      ...(this.#timeLimit === undefined ? {} : { tokenizeTimeLimit: this.#timeLimit }),
-      ...(state ? { grammarState: state } : {}),
-    });
+  ): {
+    tokens: Token[];
+    literals: { from: number; to: number }[];
+    state: GrammarState | undefined;
+  } {
     const tokens: Token[] = [];
-    for (const t of lines[0] ?? []) {
-      const classes = classesOf(t.color, t.fontStyle);
-      tokens.push({ from: t.offset, to: t.offset + t.content.length, classes });
+    const literals: { from: number; to: number }[] = [];
+    if (line === "") return { tokens, literals, state };
+    const grammar = this.#shiki.getLanguage(this.#names.get(language) ?? language);
+    const found = grammar.tokenizeLine2(line, state ?? null, this.#timeLimit ?? 500);
+    // Two numbers for each token: where it starts, and what it is.
+    const read = found.tokens;
+    let before: number | undefined;
+    for (let i = 0; i < read.length; i += 2) {
+      const from = read[i] as number;
+      const to = read[i + 2] ?? line.length;
+      const metadata = read[i + 1] as number;
+      if (from === to) continue;
+      if (!(metadata & HAS_BRACKETS)) literals.push({ from, to });
+      // Text that differs in its brackets alone is one token.
+      const looks = metadata & ~HAS_BRACKETS;
+      const last = tokens.at(-1);
+      if (last && looks === before) last.to = to;
+      else {
+        const classes = classesOf(this.#roles[colourOf(metadata)], fontStyleOf(metadata));
+        tokens.push({ from, to, classes });
+      }
+      before = looks;
     }
-    return { tokens, state: getLastGrammarState(this.#shiki, lines) };
+    return { tokens, literals, state: found.ruleStack };
   }
 
   /** Every token of `code`, with offsets into it. */

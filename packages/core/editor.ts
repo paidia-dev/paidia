@@ -106,7 +106,7 @@ import { syntaxExtension } from "./editor/typing.ts";
 import type { Highlighter, Token } from "./highlight.ts";
 import { isScrolling } from "./scrolls.ts";
 import { adoptStyles, isUnstyled, keepSlot, sheetOf } from "./styles.ts";
-import { ROLES } from "./token-roles.ts";
+import { LITERAL, ROLES, TEXT } from "./token-roles.ts";
 // The default look and what the editor needs whatever the page styles (D76).
 import CSS from "./editor.css?raw";
 import REQUIRED_CSS from "./editor-required.css?raw";
@@ -408,6 +408,9 @@ const TAGS = Object.fromEntries(
   [...ROLES, "italic", "bold", "underline"].map((role) => [`pg-t-${role}`, Tag.define()]),
 ) as Record<string, Tag>;
 
+/** What the syntax tree calls its nodes. Made once: CodeMirror keeps a node type for each tag it meets. */
+const TOKEN_TABLE = { ...TAGS, [LITERAL]: /* @__PURE__ */ Tag.define() };
+
 interface LineState {
   /**
    * The grammar's state at the start of the next line, known once this one is tokenized: CodeMirror may
@@ -416,6 +419,8 @@ interface LineState {
   state: GrammarState;
   /** The current line's tokens. */
   tokens: Token[];
+  /** Where a bracket of the line is a character. */
+  literals: { from: number; to: number }[];
 }
 
 /** The colours of the code's tokens. */
@@ -434,23 +439,33 @@ export const paintCode = Facet.define<(code: string) => Node, ((code: string) =>
 export function textmate(highlighter: Highlighter, language: string): Extension {
   const parser: StreamParser<LineState> = {
     name: language,
-    startState: () => ({ state: undefined, tokens: [] }),
-    copyState: (s) => ({ state: s.state, tokens: s.tokens }),
+    startState: () => ({ state: undefined, tokens: [], literals: [] }),
+    copyState: (s) => ({ ...s }),
     token(stream, s) {
       if (stream.sol()) {
         const result = highlighter.tokenizeLine(language, stream.string, s.state);
-        s.tokens = result.tokens;
-        s.state = result.state;
+        Object.assign(s, result);
       }
-      const token = s.tokens.find((t) => t.from <= stream.pos && t.to > stream.pos);
-      stream.pos = token ? token.to : stream.string.length;
-      const classes = token?.classes.split(" ").filter((c) => c in TAGS) ?? [];
-      return classes.length > 0 ? classes.join(" ") : null;
+      const { pos } = stream;
+      const token = s.tokens.find((t) => t.from <= pos && t.to > pos);
+      // A string stays one node: CodeMirror takes a quote for the closing one if the text before it is
+      // one with the opening quote. That it is text, its class says.
+      const literal = TEXT.test(token?.classes ?? "")
+        ? undefined
+        : s.literals.find((l) => l.to > pos);
+      const inside = literal !== undefined && literal.from <= pos;
+      stream.pos = Math.min(
+        token?.to ?? stream.string.length,
+        (inside ? literal.to : literal?.from) ?? stream.string.length,
+      );
+      const names = token?.classes.split(" ").filter((c) => c in TAGS) ?? [];
+      if (inside) names.push(LITERAL);
+      return names.length > 0 ? names.join(" ") : null;
     },
     blankLine(s) {
       s.state = highlighter.tokenizeLine(language, "", s.state).state;
     },
-    tokenTable: TAGS,
+    tokenTable: TOKEN_TABLE,
   };
   return [
     StreamLanguage.define(parser),
