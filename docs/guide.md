@@ -460,8 +460,9 @@ alternative does not: put it first, or in a rule of its own, where the language 
 ### How it is typed
 
 `editor` in the manifest says how the language is typed: `comments` (`{ "line": "#" }`, a pair in `block`),
-`brackets` (pairs: `[["(", ")"], ["{", "}"]]`), `quotes` (the characters that close what they open; without it `"`
-alone, so list `'` only where a string has it, and not where it is a type variable or a list's quote),
+`brackets` (pairs: `[["(", ")"], ["{", "}"]]`), `quotes` (the characters that close what they open, of ASCII: another,
+such as `„`, does nothing; without it `"` alone, so list `'` only where a string has it, and not where it is a type
+variable or a list's quote),
 `indentAfter` (the ends of a line after which the next one is indented: `[":"]`) and `indentUnit`.
 
 | What the reader does | What the editor does with it |
@@ -469,7 +470,7 @@ alone, so list `'` only where a string has it, and not where it is a type variab
 | Ctrl/⌘+/ | comments the selected lines with `comments.line`, else with `comments.block`, or takes the marks away |
 | types an opening bracket or a quote | puts its partner after the cursor, if the bracket is a single character |
 | Enter after an opening bracket or a text of `indentAfter` | indents by one `indentUnit` more; a text that starts with a letter counts as a whole word, and a comment after it is passed over |
-| types a closing bracket first on a line | moves the line back to where the line of its opening bracket starts |
+| types a closing bracket first on a line | moves the line back to where the line of its opening bracket starts, if the bracket is a single character (`end` moves nothing) |
 
 The plain text field (`editor="plain"`) uses `indentUnit` alone, and Enter keeps the line's indent there.
 
