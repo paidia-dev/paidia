@@ -1605,8 +1605,8 @@ handshake. `paidia` in the hello, `queued` and the welcome is the version the ha
 (§8.4 says what `.2` adds). The socket's life is the worker's: opening starts a process,
 closing ends it. Text frames only, no compression.
 
-1. **`Hello`**, the client's first frame, within 5 s of the open and of at most 16 KiB (strict; any other key is
-   refused):
+1. **`Hello`**, the client's first frame, within 5 s of the open and of at most 16 KiB (strict; any
+   other key is refused):
    `{ paidia, package, build, worker, ticket?, resume?, limits? }`. `package` is the package's id;
    `build` the sha256 (hex) of the `manifest.json` the client holds; `worker` a worker's id;
    `ticket` the site's ticket (§8.3), which the client has before it opens the socket; `resume` is reserved; `limits` is version 2's (§8.4). A hello whose
@@ -1625,7 +1625,8 @@ closing ends it. Text frames only, no compression.
    `options`, `session`), since the sender may be any client: the worker does not get one that brings
    what its output does not declare, and the client gets InvalidParams (-32602), with a text of at
    most 200 characters. A client that does not read gets no such answer: once 256 KiB wait for it,
-   the session ends with 4429 `rate`. A client's frame that is no JSON-RPC message is a protocol error.
+   the session ends with 4429 `rate`. So does one whose messages wait for a worker that does not read,
+   once they are 4 MiB. A client's frame that is no JSON-RPC message is a protocol error.
 
 A binary frame ends the connection (1003), and so does a frame over the limit (1009). A frame
 between the hello and the welcome is a protocol error, and each ends it with 4400 `protocol`. Before

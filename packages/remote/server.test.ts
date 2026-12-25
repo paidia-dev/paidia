@@ -28,6 +28,7 @@ import { listen } from "./listen.ts";
 import type { LogEvent, SessionEvent } from "./log.ts";
 import { type Jail, type Sandbox, unsafeProcess } from "./sandbox.ts";
 import { serveEngines, type Tickets } from "./server.ts";
+import { reset } from "./session.ts";
 import { type EngineServer, startEngineServer } from "./testing.ts";
 
 const echoFixture = join(import.meta.dirname, "..", "conformance", "fixtures", "echo");
@@ -71,13 +72,29 @@ const workers: Record<string, RemoteWorker> = {
     'const b = "x".repeat(600); process.stdout.write("Content-Length: " + b.length + "\\r\\n\\r\\n" + b); setInterval(() => {}, 1000)',
   ),
 };
-/** A package more, of workers that write much. */
+/** Writes so many messages of 1 MiB, once its page had time to stop reading, and lives until it is killed. */
+const long = (times: number) =>
+  script(
+    `setTimeout(() => { for (let i = 0; i < ${times}; i++) process.stdout.write("Content-Length: 1048576\\r\\n\\r\\n" + "x".repeat(1048576)); }, 300); setInterval(() => {}, 1000)`,
+  );
+/** A package more, of workers that write much, and one that reads late. */
 const writers: Record<string, RemoteWorker> = {
   // Writes messages with nothing in them for as long as it runs, or the numbers to 9,999 and
   // much on stderr, and ends.
   empty: script(
     'const b = "Content-Length: 0\\r\\n\\r\\n".repeat(3000); const go = () => process.stdout.write(b, go); go()',
   ),
+  // Reads what it is sent after a while, and says how much it was.
+  late: script(
+    'let got = ""; setTimeout(() => process.stdin.on("data", (d) => { got += d; const n = got.split("Content-Length").length - 1; if (n === 93 && got.endsWith("}")) process.stdout.write("Content-Length: 2\\r\\n\\r\\n" + n); }), 1500)',
+  ),
+  // Reads nothing, closes its stdin, says so, and lives on.
+  shut: script(
+    "require('node:fs').closeSync(0); process.stdout.write('Content-Length: 2\\r\\n\\r\\n{}'); setInterval(() => {}, 1000)",
+  ),
+  // Write as much as the system takes over of a page that does not read, and more than that.
+  some: long(2),
+  much: long(12),
   count: script(
     'let out = ""; for (let i = 0; i < 10000; i++) out += "Content-Length: 4\\r\\n\\r\\n" + String(i).padStart(4, "0"); process.stdout.write(out); process.stderr.write("e".repeat(300000))',
   ),
@@ -675,7 +692,7 @@ describe("limits", () => {
   it("counts the memory a jail applies for: one that asks for two defaults leaves no room for a second", async () => {
     const small = await startEngineServer({
       engines: [engines],
-      limits: { jails: 2, totalMemoryMiB: 1024 },
+      limits: { jails: 2, totalMemoryMiB: 1280 },
     });
     const hello = async (worker: string) =>
       JSON.stringify({
@@ -1074,6 +1091,171 @@ describe("limits", () => {
     expect(await raw.told).toMatchObject({ code: 1008 });
   });
 
+  it("reads a page whose worker does not read: keeps 4 MiB, loses none, and hears its close at once", async () => {
+    const small = await startEngineServer({ engines: [engines] });
+    const hello = async (worker: string) =>
+      helloFor({
+        worker,
+        ...(worker === "silent" ? {} : { package: "writers", build: writersBuild }),
+        ticket: await small.ticket(),
+      });
+    const open = async (worker: string) => {
+      const client = new Client(small.url);
+      await client.opened();
+      client.send(await hello(worker));
+      await client.frame(0);
+      return client;
+    };
+    const text = "a".repeat(1024 * 1024 - 100);
+    const long = JSON.stringify({ jsonrpc: "2.0", method: "x", params: { text } });
+    const page = await open("late");
+    for (let i = 0; i < 3; i++) page.send(long);
+    for (let i = 0; i < 90; i++) page.send(JSON.stringify({ jsonrpc: "2.0", method: "x" }));
+    expect(await page.frame(1)).toBe("93");
+    page.ws.close(1000);
+    // It ends its worker behind what waits, and its connection stays, as a browser's does.
+    const raw = new Raw(small.url);
+    raw.send(1, await hello("silent"));
+    await vi.waitFor(() => expect(raw.frames().length).toBe(1));
+    for (let i = 0; i < 3; i++) raw.send(1, long);
+    raw.send(8, Buffer.from([1000 >> 8, 1000 & 255]));
+    const began = Date.now();
+    await vi.waitFor(() => expect(small.sessions()).toBe(0), { timeout: 5000 });
+    expect(Date.now() - began).toBeLessThan(2000);
+    // A plain process that closed its stdin, but lives on, holds nothing up. (Of one in a real jail the
+    // remote does not hear that, and it is as any worker that does not read.)
+    const shut = await open("shut");
+    await shut.frame(1);
+    for (let i = 0; i < 6; i++) {
+      shut.send(long);
+      await sleep(300);
+    }
+    expect(shut.ws.readyState).toBe(WebSocket.OPEN);
+    const full = await open("silent");
+    for (let i = 0; i < 5; i++) full.send(long);
+    expect(await full.closed).toEqual({ code: 4429, reason: "rate; retry=5" });
+    await small.close();
+  }, 15_000);
+
+  it("keeps the place of a session that has ended until its connection is gone", async () => {
+    const small = await startEngineServer({ engines: [engines], limits: { jails: 1 } });
+    const hello = async () => helloFor({ worker: "silent", ticket: await small.ticket() });
+    const raw = new Raw(small.url);
+    raw.send(1, await hello());
+    await vi.waitFor(() => expect(raw.frames().length).toBe(1));
+    // The remote ends it for a binary frame. It reads no more, so what the remote holds for it stays.
+    raw.socket.pause();
+    raw.send(2, "x");
+    await vi.waitFor(() => expect(small.sessions()).toBe(0));
+    const next = new Client(small.url);
+    await next.opened();
+    next.send(await hello());
+    expect(JSON.parse(await next.frame(0))).toMatchObject({ queued: 1 });
+    await sleep(200);
+    expect(next.frames.length).toBe(1);
+    raw.socket.destroy();
+    expect(JSON.parse(await next.frame(1))).toHaveProperty("session");
+    await small.close();
+  });
+
+  const closes = (raw: Raw) => raw.send(8, Buffer.from([1000 >> 8, 1000 & 255]));
+  it.each<[string, string, (raw: Raw) => void]>([
+    ["that the remote ends", "much", (raw) => raw.send(2, "x")],
+    ["whose page closes it", "much", closes],
+    ["whose page ends its half of the connection", "much", (raw) => raw.socket.end()],
+    ["whose page takes no answer to its pings", "much", (raw) => raw.send(9, "", { times: 90 })],
+    [
+      "whose page closes it and ends its half",
+      "some",
+      (raw) => {
+        closes(raw);
+        raw.socket.end();
+      },
+    ],
+  ])(
+    "frees the place of a session %s, and lets the system keep nothing for a page that does not read",
+    async (_, worker, end) => {
+      const small = await startEngineServer({
+        engines: [engines],
+        limits: { jails: 1 },
+        constants: { closeMs: 500 },
+      });
+      const hello = async (id: string) =>
+        helloFor({
+          package: "writers",
+          build: writersBuild,
+          worker: id,
+          ticket: await small.ticket(),
+        });
+      const raw = new Raw(small.url);
+      raw.send(1, await hello(worker));
+      await vi.waitFor(() => expect(raw.frames().length).toBeGreaterThan(0));
+      raw.socket.pause();
+      await sleep(600);
+      end(raw);
+      const next = new Client(small.url);
+      await next.opened();
+      next.send(await hello("late"));
+      const began = Date.now();
+      await vi.waitFor(() => expect(next.frames.at(-1)).toContain('"session"'), { timeout: 4000 });
+      expect(Date.now() - began).toBeLessThan(2000);
+      // Its page still has the connection. Linux lists what it holds for the remote's side of one.
+      expect(raw.socket.closed).toBe(false);
+      const port = Number(new URL(small.url).port).toString(16).toUpperCase().padStart(4, "0");
+      const kept = (await readFile("/proc/net/tcp", "utf8").catch(() => ""))
+        .split("\n")
+        .map((line) => line.trim().split(/\s+/))
+        .filter(
+          ([, local, , , queues]) => local?.endsWith(`:${port}`) && !/^0+:/.test(queues ?? ""),
+        );
+      expect(kept).toEqual([]);
+      raw.socket.destroy();
+      await small.close();
+    },
+  );
+
+  it("resets a connection also while its own end is on its way to the system", async () => {
+    const listener = createServer().listen(0, "127.0.0.1");
+    await once(listener, "listening");
+    const page = connect((listener.address() as AddressInfo).port, "127.0.0.1").pause();
+    page.on("error", () => {});
+    const [ours] = (await once(listener, "connection")) as [Socket];
+    ours.end("x");
+    expect(reset(ours)).toBe(false);
+    // `once` fails for an error, which is what Node has for a reset that came too early.
+    await once(ours, "close");
+    page.destroy();
+    listener.close();
+  });
+
+  it("makes a worker wait for its page also when its messages have nothing in them", async () => {
+    const small = await startEngineServer({
+      engines: [engines],
+      constants: { shareBurstMs: 1e6 },
+    });
+    // The remote's side of the connection sends nothing on: all of it waits there.
+    const { send } = WebSocket.prototype;
+    let page: WebSocket | undefined;
+    vi.spyOn(WebSocket.prototype, "send").mockImplementation(function (
+      this: WebSocket,
+      ...asked: unknown[]
+    ) {
+      if (!page) (this as unknown as { _socket: Socket })._socket.cork();
+      page = this;
+      Reflect.apply(send, this, asked);
+    });
+    const raw = new Raw(small.url);
+    const empty = { worker: "empty", package: "writers", build: writersBuild };
+    raw.send(1, await helloFor({ ...empty, ticket: await small.ticket() }));
+    await vi.waitFor(() => expect(page?.bufferedAmount).toBeGreaterThan(1000));
+    await sleep(300);
+    // Two bytes each: one piece of a pipe brings some 3,100 of them.
+    expect(page?.bufferedAmount).toBeLessThan(16 * 1024);
+    vi.restoreAllMocks();
+    raw.socket.destroy();
+    await small.close();
+  });
+
   it("relays no more of a reader whose workers' output took its share of the thread, in any of its sessions", async () => {
     // A share that the first piece uses up, and that does not come back.
     const small = await startEngineServer({
@@ -1431,9 +1613,10 @@ describe("setup", () => {
       engines: [engines],
       origins: [],
       sandbox,
+      limits: { jails: 4 },
       tickets: "off",
     });
-    expect(remote.status().limits).toMatchObject({ totalMemoryMiB: 768, totalPids: 236 });
+    expect(remote.status().limits).toMatchObject({ totalMemoryMiB: 832, totalPids: 236 });
     await remote.close();
   });
 

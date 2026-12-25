@@ -8,6 +8,7 @@
 export interface Bucket {
   /** Whether some of it is left: what is taken is taken whole, so the last may overdraw it. */
   left(now?: number): boolean;
+  /** Counts what was taken. */
   took(amount: number, now?: number): void;
 }
 
@@ -16,7 +17,8 @@ export function bucketOf(perSecond: number, most: number): Bucket {
   let left = most;
   let at = Date.now();
   const count = (now: number): number => {
-    left = Math.min(most, left + (Math.max(0, now - at) * perSecond) / 1000);
+    const back = (Math.max(0, now - at) * perSecond) / 1000;
+    left = Math.min(most, left + back);
     at = now;
     return left;
   };

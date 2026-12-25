@@ -3,7 +3,16 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { CLOSE_WORDS } from "../protocol/remote.ts";
-import { fitting, type LimitSettings, limitsWith, type RemoteLimits, roomFor } from "./limits.ts";
+import {
+  fitting,
+  LIMITS,
+  type LimitSettings,
+  limitsWith,
+  type RemoteLimits,
+  roomFor,
+  SESSION_MIB,
+  SUPERVISOR,
+} from "./limits.ts";
 import type { JailLimits, Limit } from "./sandbox.ts";
 
 describe("the limits in force", () => {
@@ -29,16 +38,19 @@ describe("the limits in force", () => {
 });
 
 describe("the room for jails", () => {
-  it("is what the service may use, less the remote's own, and at most two for a processor", () => {
-    // Two processors, 8 GB and TasksMax=8192.
-    const room = roomFor({ memoryMiB: 8192, tasks: 8192 }, 2);
-    expect(room).toEqual({ jails: 4, totalMemoryMiB: 7936, totalPids: 8128 });
+  it("is what the service may use, less the remote's own, and each jail takes what is held of its session", () => {
+    // 8 GB and TasksMax=8192.
+    const room = roomFor({ memoryMiB: 8192, tasks: 8192 }, 4);
+    expect(room).toEqual({ jails: 4, totalMemoryMiB: 8000, totalPids: 8128 });
+    // The document prints it.
+    expect(LIMITS.totalMemoryMiB.default).toContain(`less ${SUPERVISOR.memoryMiB} for the remote`);
+    expect(LIMITS.totalMemoryMiB.description).toContain(`its limit and ${SESSION_MIB} for what`);
     const limits = limitsWith({}, room);
     expect(fitting(limits, {})).toBe(4);
     expect(fitting(limits, { memoryMiB: 2048 })).toBe(3);
     // With three quarters of the memory, as the NixOS module gives the unit: two.
-    const quarters = limitsWith({}, roomFor({ memoryMiB: 6144, tasks: 8192 }, 2));
-    expect(quarters.totalMemoryMiB).toBe(5888);
+    const quarters = limitsWith({}, roomFor({ memoryMiB: 6144, tasks: 8192 }, 4));
+    expect(quarters.totalMemoryMiB).toBe(5952);
     expect(fitting(quarters, { memoryMiB: 2048 })).toBe(2);
     // More than there is of memory runs alone; more processes than may be is refused.
     expect(fitting(limitsWith({ totalMemoryMiB: 1024 }, room), { memoryMiB: 2048 })).toBe(1);
@@ -47,9 +59,15 @@ describe("the room for jails", () => {
     expect(fitting(limitsWith({ totalPids: 400 }, room), { pids: 512 })).toBe(0);
   });
 
+  it("follows the memory where the CPUs would run more jails than it holds", () => {
+    const run = (memoryMiB: number) =>
+      fitting(limitsWith({}, roomFor({ memoryMiB, tasks: 65536 }, 256)), {});
+    expect([1024, 4096, 8192].map(run)).toEqual([1, 7, 15]);
+  });
+
   it("fails the start where the service holds no jail, naming its limit", () => {
-    expect(() => roomFor({ memoryMiB: 8192, tasks: 70 }, 2)).toThrow(/pids\.max \(70\).*TasksMax=/);
-    expect(() => roomFor({ memoryMiB: 200, tasks: 8192 }, 2)).toThrow(/200 MiB.*MemoryMax=/);
+    expect(() => roomFor({ memoryMiB: 8192, tasks: 70 }, 4)).toThrow(/pids\.max \(70\).*TasksMax=/);
+    expect(() => roomFor({ memoryMiB: 192, tasks: 8192 }, 4)).toThrow(/192 MiB.*MemoryMax=/);
   });
 });
 

@@ -10,7 +10,7 @@
  */
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage } from "node:http";
-import type { BlockList } from "node:net";
+import type { BlockList, Socket } from "node:net";
 import type { Readable } from "node:stream";
 import type { RawData, WebSocket } from "ws";
 import {
@@ -33,7 +33,7 @@ import { clientAddress, clientKey, isLoopbackAddress } from "./address.ts";
 import { type Bucket, bucketOf } from "./bucket.ts";
 import type { Engine } from "./engines.ts";
 import { readFrame } from "./inputs.ts";
-import { type Constants, jailLimits, mostPids, type RemoteLimits } from "./limits.ts";
+import { type Constants, jailLimits, mostPids, needOf, type RemoteLimits } from "./limits.ts";
 import { type Log, type RefusedEvent, type Refusals, seconds } from "./log.ts";
 import type { Jail, JailExit, JailLimits, Limit, Sandbox } from "./sandbox.ts";
 import type { Tickets } from "./server.ts";
@@ -57,8 +57,8 @@ const EXIT_NO_RUNTIME = 3;
 /** What the remote does with a session it holds. */
 export interface SessionHandle {
   /**
-   * Closes the socket for a deploy or a shutdown. Resolves when all of the session has ended: its
-   * jail is gone, its line is in the log and its place is free.
+   * Closes the socket for a deploy or a shutdown. Resolves when the session has ended: its jail is
+   * gone and its line is in the log.
    */
   shutdown(code: number, word: CloseWord | "", retrySeconds?: number): Promise<void>;
 }
@@ -99,15 +99,21 @@ export class Session implements SessionHandle {
   #jail: Jail | undefined;
   /** The jail as it is asked for: a session may end while it starts. */
   #spawned: Promise<Jail> | undefined;
-  /** Its whole end, once it has begun. */
+  /** Its end, once it has begun, and whether that is over: its place may be taken a while longer. */
   #ending: Promise<void> | undefined;
+  #ended = false;
   #engine: Engine | undefined;
   #worker = "";
   #entry: Entry | undefined;
   #timers: ReturnType<typeof setTimeout>[] = [];
+  /** Cuts its connection, once either side has asked for the end. */
+  #cut: ReturnType<typeof setTimeout> | undefined;
   #idle: ReturnType<typeof setTimeout> | undefined;
   /** How long it may go without a frame, as the welcome said. */
   #idleMs = 0;
+  /** What waits for the worker, and for the page: the bytes, and `messageBytes` for each message. */
+  #toWorker = 0;
+  #toPage = 0;
   #pinger: ReturnType<typeof setInterval> | undefined;
   #poll: ReturnType<typeof setInterval> | undefined;
   #monitor: ReturnType<typeof setInterval> | undefined;
@@ -148,7 +154,23 @@ export class Session implements SessionHandle {
     this.#spare = remote.constants.helloBytes;
     remote.open.add(this);
     // Before `ws` has them: it keeps an unfinished message, and tells of whole ones alone.
-    request.socket.prependListener("data", (piece: Buffer) => this.#onBytes(piece.byteLength));
+    const { socket } = request;
+    socket.prependListener("data", (piece: Buffer) => this.#onBytes(piece.byteLength));
+    // After `ws` had them, which tells of a page's close only when the connection is gone.
+    socket.on("data", () => {
+      if (ws.readyState === ws.CLOSING) this.#cutLater();
+    });
+    // A page that has ended its half gets nothing more. Before `ws` ends ours: with both ended Node lets
+    // go of the connection, and the system keeps what the page has not read.
+    socket.prependListener("end", () => {
+      if (this.#welcomed) ws.terminate();
+    });
+    // `ws` cuts by this too, where its answers to pings pile up. One that was not welcomed has a close to
+    // read at most, which a reset could overtake.
+    const terminate = ws.terminate.bind(ws);
+    ws.terminate = () => {
+      if (!this.#welcomed || reset(socket)) terminate();
+    };
     ws.on("close", (code, reason) => this.#onClose(code, reason.toString("utf8")));
     ws.on("error", (error: Error & { code?: string }) => this.#onError(error.code));
     ws.on("message", (data, isBinary) => this.#onMessage(data, isBinary));
@@ -264,7 +286,13 @@ export class Session implements SessionHandle {
 
   #send(text: string): boolean {
     if (this.ws.readyState !== this.ws.OPEN) return false;
-    this.ws.send(text);
+    // Its bytes: for a text that waits Node sets aside three times its length, and keeps the text too.
+    const bytes = Buffer.from(text);
+    const cost = bytes.byteLength + this.#remote.constants.messageBytes;
+    this.#toPage += cost;
+    this.ws.send(bytes, { binary: false }, () => {
+      this.#toPage -= cost;
+    });
     return true;
   }
 
@@ -311,16 +339,28 @@ export class Session implements SessionHandle {
     if ("answer" in read) {
       if (read.answer === undefined) return;
       // The remote's own answer is not kept for a page that does not read, as its worker's output is not.
-      if (this.ws.bufferedAmount > this.#remote.constants.backlogBytes)
+      if (this.#waitingForPage() > this.#remote.constants.backlogBytes)
         return this.#close(CloseCodes.clientLimit, "rate", 5);
       this.#send(read.answer);
       return;
     }
+    const { messageBytes, workerBacklogBytes } = this.#remote.constants;
+    const cost = read.pass.byteLength + messageBytes;
+    // The worker does not read. What waits for it is bounded, and nothing of it may be left out. The
+    // page is read all the same: its close, behind what it sent, is how a reader stops a program.
+    if (this.#toWorker + cost > workerBacklogBytes)
+      return this.#close(CloseCodes.clientLimit, "rate", 5);
     this.#framesUp++;
     this.#bytesUp += read.pass.byteLength;
-    if (this.#jail.stdin.writableLength > 4 * MiB)
-      return this.#close(CloseCodes.clientLimit, "rate", 5);
-    this.#jail.stdin.write(read.pass);
+    this.#toWorker += cost;
+    this.#jail.stdin.write(read.pass, () => {
+      this.#toWorker -= cost;
+    });
+  }
+
+  /** What waits for the page. The socket knows first that nothing does: `ws` tells of it a tick later. */
+  #waitingForPage(): number {
+    return this.ws.bufferedAmount === 0 ? 0 : this.#toPage;
   }
 
   /**
@@ -381,7 +421,10 @@ export class Session implements SessionHandle {
     if ((asked.pids ?? 0) > mostPids(limits))
       return this.#refuse(CloseCodes.limit, "processes", undefined, asks);
     const jailed = jailLimits(limits, asked, hello.value.limits);
-    const entry = admission.enter(subject === undefined ? this.#client : `sub:${subject}`, jailed);
+    const entry = admission.enter(
+      subject === undefined ? this.#client : `sub:${subject}`,
+      needOf(jailed),
+    );
     if ("refused" in entry)
       return this.#refuse(
         entry.refused === "queue-full" ? CloseCodes.full : CloseCodes.clientLimit,
@@ -486,7 +529,7 @@ export class Session implements SessionHandle {
       jail.stdout.pause();
       jail.stderr.pause();
       this.#poll ??= setInterval(() => {
-        if (this.ws.bufferedAmount > constants.backlogBytes / 2 || !relaying.left()) return;
+        if (this.#waitingForPage() > constants.backlogBytes / 2 || !relaying.left()) return;
         clearInterval(this.#poll);
         this.#poll = undefined;
         jail.stdout.resume();
@@ -512,7 +555,7 @@ export class Session implements SessionHandle {
           else this.#failed(error);
         }
         relaying.took(constants.pieceMs + performance.now() - began);
-        if (!this.#isClosed() && this.ws.bufferedAmount > constants.backlogBytes) hold();
+        if (!this.#isClosed() && this.#waitingForPage() > constants.backlogBytes) hold();
       });
     read(jail.stdout, (chunk) => this.#pass(decoder.push(chunk)));
     read(jail.stderr, (chunk) => {
@@ -614,6 +657,7 @@ export class Session implements SessionHandle {
   }
 
   #onClose(code: number, reason: string): void {
+    clearTimeout(this.#cut);
     // A connection that was turned away has its place until now: till then the remote reads it.
     this.#greeting?.release();
     // Our own close stands; a page's is logged as it sent it.
@@ -622,14 +666,35 @@ export class Session implements SessionHandle {
       this.#closeReason = reason.slice(0, 64);
     }
     this.#ending ??= this.#end();
+    this.#leave();
   }
 
   /**
-   * Ends all that the session holds, in this order: its timers, its jail, its line in the log, its
-   * place. So no more jails run than there are places, and a session that has finished has its line.
+   * Frees its place among the jails: once the jail is gone, and, if the page was welcomed, its
+   * connection too. Till then the remote holds what waits for the page, for which the place has room
+   * (`SESSION_MIB`). A browser answers a close at once, and one that does not is cut (`#cutLater`).
+   */
+  #leave(): void {
+    if (this.#ended && (!this.#welcomed || this.ws.readyState === this.ws.CLOSED))
+      this.#entry?.release();
+  }
+
+  /**
+   * Gives the connection `closeMs` to end, from the first that either side did for it. `ws` has a timer
+   * for this, but starts none where the page ended its half, and lets the system keep what is unread.
+   */
+  #cutLater(): void {
+    this.#cut ??= setTimeout(() => this.ws.terminate(), this.#remote.constants.closeMs);
+  }
+
+  /**
+   * Ends what the session runs, in this order: its timers, its jail, its line in the log. Then its
+   * place is free, or once its connection is gone. So no more jails run than there are places, and a
+   * session that has finished has its line.
    */
   async #end(): Promise<void> {
     this.#state = "closed";
+    if (this.ws.readyState !== this.ws.CLOSED) this.#cutLater();
     for (const t of this.#timers) clearTimeout(t);
     clearTimeout(this.#idle);
     clearInterval(this.#pinger);
@@ -642,8 +707,9 @@ export class Session implements SessionHandle {
       await jail.kill().catch(() => {});
     }
     if (this.#engine && this.#entry && !this.#refused) this.#log(usage);
-    this.#entry?.release();
     this.#remote.open.delete(this);
+    this.#ended = true;
+    this.#leave();
   }
 
   #log(usage: { cpuMs: number; memoryBytes: number }): void {
@@ -678,6 +744,26 @@ export class Session implements SessionHandle {
     this.#close(code, word, retrySeconds);
     await this.#ending;
   }
+}
+
+/**
+ * Ends a connection with all that waits to be sent on it. After a `destroy()` Linux keeps what it has
+ * taken over for about six minutes, if the other side neither reads nor ends. Node resets plain TCP
+ * alone: a connection with TLS of its own is destroyed. False if the reset comes in a moment.
+ */
+export function reset(socket: Socket): boolean {
+  if (socket.destroyed) return true;
+  // While our own end is on its way to the system it refuses a reset, and Node loses the connection.
+  if (socket.writableEnded && !socket.writableFinished && socket.writableLength === 0) {
+    socket.once("finish", () => reset(socket));
+    return false;
+  }
+  try {
+    socket.resetAndDestroy();
+  } catch {
+    socket.destroy();
+  }
+  return true;
 }
 
 export const headerOf = (request: IncomingMessage, name: string): string | undefined => {

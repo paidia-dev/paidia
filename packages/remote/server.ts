@@ -38,6 +38,7 @@ import {
   type LimitSettings,
   limitsWith,
   mostPids,
+  needOf,
   type RemoteLimits,
   roomFor,
 } from "./limits.ts";
@@ -122,7 +123,10 @@ export interface RemoteStatus {
   maintenance: boolean;
   /** The connections open: the sessions that run or wait, and those whose hello has not come. */
   sessions: number;
-  /** The jails that run, and the sessions that wait for one. */
+  /**
+   * The places taken, and the sessions that wait for one: by the jails that run, and for a few
+   * seconds at most by a session that has ended and whose connection is not gone yet.
+   */
   running: number;
   waiting: number;
   /** The memory the running jails are promised together. */
@@ -223,7 +227,7 @@ export async function serveWith(
   const service = sandbox.unsafe
     ? { ...(await serviceBudget()), tasks: Infinity }
     : ((await sandbox.budget?.()) ?? (await serviceBudget()));
-  const limits = limitsWith(read, roomFor(service, availableParallelism()));
+  const limits = limitsWith(read, roomFor(service, read.jails ?? 2 * availableParallelism()));
   const fit: Record<string, number> = {};
   for (const [name, engine] of engines) {
     const workers = Object.entries(engine.spec.workers);
@@ -242,10 +246,10 @@ export async function serveWith(
           `needs ${asked.pids} processes, above limits.${key} (${most}): its sessions are refused (4507 processes)`,
         );
       }
-      const { memoryMiB } = jailLimits(limits, asked);
+      const { memoryMiB } = needOf(jailLimits(limits, asked));
       if (memoryMiB > limits.totalMemoryMiB)
         says(
-          `gets ${memoryMiB} MiB, above limits.totalMemoryMiB (${limits.totalMemoryMiB}): it runs alone, and the service's limit may end it before its own`,
+          `needs ${memoryMiB} MiB, above limits.totalMemoryMiB (${limits.totalMemoryMiB}): it runs alone, and the service's limit may end it before its own`,
         );
       // An engine may be newer than this remote, so the key is no fault; an old or misspelt one must show.
       for (const key of Object.keys(asked))
@@ -261,8 +265,6 @@ export async function serveWith(
   const refusals = new Refusals();
   const wss = new WebSocketServer({
     noServer: true,
-    // A peer that does not finish the closing handshake is cut off, whoever began it.
-    ...{ closeTimeout: CLOSE_MS },
     maxPayload: constants.upBytes,
     maxFragments: constants.messageFrames,
     perMessageDeflate: false,
@@ -364,9 +366,6 @@ export async function serveWith(
   };
   return { remote, fit };
 }
-
-/** How long a peer may take to answer a close, or to end the connection once it asked for one. */
-const CLOSE_MS = 3000;
 
 /** `limits` checked, as the settings file's are; a fault names the key. */
 function readLimitSettings(limits: LimitSettings | undefined): LimitSettings {

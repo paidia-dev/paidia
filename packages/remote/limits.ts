@@ -36,7 +36,7 @@ import {
   optional,
   type Schema,
 } from "../protocol/schema.ts";
-import type { AdmissionLimits } from "./admission.ts";
+import type { AdmissionLimits, Need } from "./admission.ts";
 import type { JailLimits } from "./sandbox.ts";
 
 const MiB = 1024 * 1024;
@@ -62,9 +62,9 @@ export const LIMITS = {
   },
   totalMemoryMiB: {
     schema: integer(1, 2 ** 33),
-    default: "the memory of the service (`MemoryMax=`, or the machine's), less 256 for the remote",
+    default: "the memory of the service (`MemoryMax=`, or the machine's), less 192 for the remote",
     description:
-      "The memory that the running jails may be promised together. A jail that asks for more than all of it runs alone.",
+      "The memory that the running jails may be promised together, each its limit and 12 for what the remote holds of its session. A jail that needs more than all of it runs alone.",
   },
   totalPids: {
     schema: integer(JAIL_PIDS.minimum, JAIL_PIDS.maximum),
@@ -237,6 +237,8 @@ export const CONSTANTS = {
   helloBytes: 16 * 1024,
   /** Two pings missed end a session: a pong has two of these to come back. */
   pingMs: 25_000,
+  /** How long a connection lasts once either side has asked for its end: then it is cut. */
+  closeMs: 3000,
   /** The connections with no session yet, of one address and in all. */
   greetingsPerAddress: 8,
   greetings: 256,
@@ -245,6 +247,13 @@ export const CONSTANTS = {
    * the remote would answer itself ends the session (4429 `rate`).
    */
   backlogBytes: 256 * 1024,
+  /**
+   * What may wait for a process that does not read, as while it computes; more ends the session (4429
+   * `rate`). It holds the 1 MiB of the longest message, or 400 versions of a program of 10 KB.
+   */
+  workerBacklogBytes: 4 * MiB,
+  /** What a message that waits counts beside its bytes: the objects that hold it, some 200 to 500 bytes. */
+  messageBytes: 512,
   /** Output a second that ends a session (4507 `output`) once it has lasted `outputSeconds`. */
   outputPerSecondBytes: 1 * MiB,
   outputSeconds: 5,
@@ -276,14 +285,32 @@ export interface ServiceBudget {
   tasks: number;
 }
 
-/** What the supervisor keeps of it: its own memory, and its threads with the shells that start jails. */
-export const SUPERVISOR: ServiceBudget = { memoryMiB: 256, tasks: 64 };
+/**
+ * What the supervisor keeps of it: its own memory, with the connections that have no session yet, and
+ * its threads with the shells that start jails.
+ */
+export const SUPERVISOR: ServiceBudget = { memoryMiB: 192, tasks: 64 };
+
+/**
+ * The most that its process holds of one session besides: a message of each side that is not whole yet,
+ * or that the other side has not read, behind what waits there already; and 2 MiB for the objects
+ * around them and what the allocator keeps (11.3 in all were measured, both ways full). The system's
+ * buffers for the connection are not in it.
+ */
+export const SESSION_MIB = Math.ceil(
+  (CONSTANTS.upBytes +
+    CONSTANTS.workerBacklogBytes +
+    CONSTANTS.downBytes +
+    CONSTANTS.backlogBytes +
+    2 * MiB) /
+    MiB,
+);
 
 /** What the machine holds of jails, where no setting says. */
 export type Room = Pick<RemoteLimits, "jails" | "totalMemoryMiB" | "totalPids">;
 
-/** The room for jails on `cpus` processors within what the service may use. Throws where there is none. */
-export function roomFor(service: ServiceBudget, cpus: number): Room {
+/** The room for at most `jails` within what the service may use. Throws where there is none. */
+export function roomFor(service: ServiceBudget, jails: number): Room {
   const totalPids = Math.min(service.tasks - SUPERVISOR.tasks, JAIL_PIDS.maximum);
   const totalMemoryMiB = Math.floor(service.memoryMiB - SUPERVISOR.memoryMiB);
   if (totalPids < JAIL_PIDS.minimum)
@@ -294,7 +321,7 @@ export function roomFor(service: ServiceBudget, cpus: number): Room {
     throw new Error(
       `the service's memory (${Math.floor(service.memoryMiB)} MiB) holds no jail beside the remote's own ${SUPERVISOR.memoryMiB} MiB: raise MemoryMax=`,
     );
-  return { jails: 2 * cpus, totalMemoryMiB, totalPids };
+  return { jails, totalMemoryMiB, totalPids };
 }
 
 /**
@@ -343,10 +370,16 @@ export function jailLimits(
 export const mostPids = (limits: RemoteLimits): number =>
   Math.min(limits.caps.pids, limits.totalPids);
 
+/** What a jail takes of the budgets that all share: its limits, and what the remote holds of its session. */
+export const needOf = ({ memoryMiB, pids }: JailLimits): Need => ({
+  memoryMiB: memoryMiB + SESSION_MIB,
+  pids,
+});
+
 /** How many jails for `engine` run at once, if no other does. */
 export function fitting(limits: RemoteLimits, engine: Partial<JailLimits>): number {
   if ((engine.pids ?? 0) > mostPids(limits)) return 0;
-  const { memoryMiB, pids } = jailLimits(limits, engine);
+  const { memoryMiB, pids } = needOf(jailLimits(limits, engine));
   const together = Math.min(limits.totalMemoryMiB / memoryMiB, limits.totalPids / pids);
   // One that asks for more than there is runs alone.
   return Math.max(1, Math.min(limits.jails, Math.floor(together)));

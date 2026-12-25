@@ -248,7 +248,7 @@ async function socketOf(named: string | undefined): Promise<string> {
 
 const countOf = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`;
 
-/** One line for a person: `serving: 3 running, 1 waiting; 1536 of 5888 MiB and 384 of 8128 processes promised; …`. */
+/** One line for a person: `serving: 3 running, 1 waiting; 1572 of 5952 MiB and 384 of 8128 processes promised; …`. */
 export function describeStatus(status: RemoteStatus): string {
   const refused = Object.entries(status.refused).map(([word, n]) => `${word} ${n}`);
   return [

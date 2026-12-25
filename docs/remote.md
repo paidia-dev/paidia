@@ -347,7 +347,7 @@ If the old secret leaked, leave it out in step 2: who still has an old ticket is
 | Limit | Default | What it is |
 |---|---|---|
 | `jails` | twice the CPUs | How many jails run at once, where their memory and their processes leave room. |
-| `totalMemoryMiB` | the memory of the service (`MemoryMax=`, or the machine's), less 256 for the remote | The memory that the running jails may be promised together. A jail that asks for more than all of it runs alone. |
+| `totalMemoryMiB` | the memory of the service (`MemoryMax=`, or the machine's), less 192 for the remote | The memory that the running jails may be promised together, each its limit and 12 for what the remote holds of its session. A jail that needs more than all of it runs alone. |
 | `totalPids` | the tasks of the service (`TasksMax=`), less 64 for the remote | The processes and threads that the running jails may have together, each jail counted by its limit. |
 | `sessionsPerClient` | 8 | How many sessions one reader has, running and waiting. A reader is a ticket's `sub`, else an address (an IPv6 /64). |
 | `startsPerMinute` | 30 | How many sessions one reader starts in a minute. |
@@ -385,12 +385,14 @@ engine that needs more processes than `caps.pids` is refused before a jail start
 `processes`), since fewer would fail inside it, and the start warns of each such engine.
 
 **What is fixed.** A page sends messages of at most 1 MiB, and 100 frames a second with its pings and
-pongs, and gets messages of at most 4 MiB. One message may come in 256 frames and in
-4,096 pieces of the network. Output over 1 MiB a second for 5 seconds, or over 32 MiB in one, ends the session
-(`output`). `/tmp` in a jail is 16 MiB. A hello comes within 5 seconds of the
-connection, which may send 16 KiB in all before its welcome. An address has 8 connections with no
-session yet, all addresses together 256; one that was refused counts until it is closed. When all 256 are taken, the
-one that has waited longest without a hello is closed for the next (4429 `busy-sockets`).
+pongs, and gets messages of at most 4 MiB. One message may come in 256 frames and in 4,096 pieces of
+the network. Output over 1 MiB a second for 5 seconds, or over
+32 MiB in one, ends the session (`output`). `/tmp` in a jail is 16 MiB. A hello comes
+within 5 seconds of the connection, which may send 16 KiB in all before its welcome. An address has 8
+connections with no session yet, all addresses together 256; one that was refused counts until it is
+closed. When all 256 are taken, the one that has waited longest without a hello is closed for the next
+(4429 `busy-sockets`). Connections beyond an address's 8 are refused at once, but how many come in a
+second is for the front to limit: each costs time, and up to 16 KiB for as long as 3 seconds.
 
 **One reader's share.** One thread serves every session. What it does for one reader, in all of that
 reader's sessions, may take 50 ms of each second to read the page's messages and as much to pass on
@@ -414,12 +416,21 @@ the system's own copies are not in that time.
 session's page may have been sending: after 1 MiB, or 100 frames, it is cut off. One that had no
 session is cut off once it has sent 16 KiB in all.
 
+**A worker that does not read.** What the page sends while its worker computes waits in the remote, 4 MiB
+at most: 400 versions of a program of 10 KB. A session with more ends with 4429 `rate`. The page's close
+is read meanwhile, so a reader who stops such a program frees its place at once.
+
+**The place of a session that has ended** is taken until its connection is gone too, since the remote holds
+what waits for the page until then. A browser answers the close at once. A connection that does not is
+cut after 3 seconds, and what the page has not read by then is lost: on a slow line that can be the end of a
+long output.
+
 **A page that does not read.** Once 256 KiB wait for the page, its worker is made to wait with what
 it writes, on stderr too. A run that the remote refuses itself (it brings what its output does not
 declare) is answered in 200 characters at most, whatever was sent, and not at all while that much
 waits: the session ends with 4429 `rate`. So neither a client that sends and does not read nor its
-worker fills the memory of the remote. The 256 KiB are counted as they are sent: messages with
-nothing in them, two bytes each, took some 20 MiB of memory for one session before it was held.
+worker fills the memory of the remote. Each message that waits counts half a KiB beside its bytes,
+either way, so many with nothing in them are held too.
 
 **What a page may ask for.** A page (`configure({ remotes: { run: { limits } } })`, keys
 `memoryMiB`, `cpuSeconds`, `wallSeconds`, `idleSeconds`) may lower a jail's limit, never raise one,
@@ -431,8 +442,12 @@ applies. A floor above its cap stops the start, naming both.
 its engine asks for, so an engine of 2 GiB takes four times the room of one that asks for nothing. A
 session for which one of the three has no room waits in line, in order. By default the memory and the
 processes are those of the service (the least `MemoryMax=` and `TasksMax=` of its unit and its
-slices; with `--cgroup`, of that cgroup and those above it), less 256 MiB and 64 tasks for the
-remote itself. The `start` line of the log has the three, and under `fit` how many jails of each
+slices; with `--cgroup`, of that cgroup and those above it), less what the remote itself needs: 64 tasks
+and 192 MiB. Beside its own memory each jail takes 12 MiB, the most that the remote's process holds of one session.
+The system's buffers for the connections are not in these numbers, but count toward `MemoryMax=`: 2.5 MiB
+were measured for a page that reads nothing, for as long as its session has its place. (In a program of your own
+that calls `serveEngines` behind Node's own TLS, Linux keeps them for about six minutes longer: let a proxy do the TLS.)
+The `start` line of the log has the three, and under `fit` how many jails of each
 engine run at once if no other does; a service with no room for one jail does not start. If you set
 `totalMemoryMiB` or `totalPids` above what the unit has, the unit's limit and not the jail's ends a
 process, with no word for the page.
@@ -542,7 +557,7 @@ message as it does a worker's, and no other session.
 One JSON object a line, on stderr (the journal, under systemd). Each has `event` and `time`:
 
 ```json
-{"event":"start","time":"2026-12-23T09:00:00.000Z","version":"1.0.0","listen":"ws://127.0.0.1:8081/","publicUrl":"wss://example.org/remote/","jail":"bubblewrap","tickets":"required","maintenance":false,"engines":["echo.5f0c…"],"jails":8,"totalMemoryMiB":5888,"totalPids":8128,"fit":{"echo.5f0c…":8}}
+{"event":"start","time":"2026-12-23T09:00:00.000Z","version":"1.0.0","listen":"ws://127.0.0.1:8081/","publicUrl":"wss://example.org/remote/","jail":"bubblewrap","tickets":"required","maintenance":false,"engines":["echo.5f0c…"],"jails":8,"totalMemoryMiB":5952,"totalPids":8128,"fit":{"echo.5f0c…":8}}
 {"event":"refused","time":"…","code":4401,"reason":"ticket","ticket":"expired","package":"echo","build":"5f0c…","worker":"server"}
 {"event":"session","time":"…","package":"echo","build":"5f0c…","worker":"server","waitSeconds":0,"wallSeconds":41.2,"cpuSeconds":0.9,"memoryMiB":58,"upBytes":912,"downBytes":20480,"code":1000,"reason":"","stderrBytes":0}
 ```
@@ -575,7 +590,7 @@ program that fails says why.
 `paidia-remote` also talks to a remote that runs, over its **control socket** (`controlSocket`):
 
 ```sh
-run0 paidia-remote status                 # serving: 3 running, 0 waiting; 1536 of 5888 MiB and 384 of 8128 processes promised
+run0 paidia-remote status                 # serving: 3 running, 0 waiting; 1572 of 5952 MiB and 384 of 8128 processes promised
 run0 paidia-remote status --json          # the same and more, for a program
 run0 paidia-remote maintenance on         # new sessions are refused, those that run finish
 run0 paidia-remote drain --wait-seconds 600 && run0 systemctl stop paidia-remote-main
