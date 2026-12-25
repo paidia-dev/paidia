@@ -9,7 +9,9 @@
  * - its `package.json` (name, version (its train's), `license`, `engines`, the dependencies it may
  *   have, every export's files present, none of them the kernel's (D111), no export a pattern
  *   (D148), and `publishConfig`, `repository`, `homepage` and `bugs` as `publishing()` gives them),
- * - its README names each document by an address (`barePaths`),
+ * - its README names each document it does not hold by an address (`barePaths`); every relative link
+ *   of its documents leads to a file and a heading in it (`brokenLinks`); and no address in any file
+ *   is on `main`, but on the version's tag (`onMain`, D150),
  * - its boundaries: no relative import of a `.js`, `.d.ts`, `.svelte` or `.astro` file leaves the
  *   tarball, and every bare import names the package itself, a dependency or peer it declares, or
  *   a module of Node's (`boundaryProblems`), so the core imports no framework and a framework
@@ -17,7 +19,7 @@
  *   the semver guarantee only under that sibling's exact version (`outsideSemverProblems`, D150),
  * - its licences: no file of another part (the SPDX identifiers it holds),
  *   `reuse lint` on the unpacked directory,
- * - no `/nix/store` string in any file,
+ * - no `/nix/store` string in any file (a document may name the directory, not a path in it),
  * - no import of Solid outside `@paidia/solid`, and none of the tests' `axe-core`,
  * - its size budget (`npm-budget.json`, bytes),
  * - `sideEffects`: a module of `dist/` that does something to another one when it loads is in the
@@ -64,6 +66,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { type ESTree, parseAst } from "vite";
 import { SIDE_EFFECTS } from "../element/side-effects.ts";
+import { brokenLinks } from "./doc-paths.ts";
 import {
   BUNDLING,
   type Bundling,
@@ -122,10 +125,19 @@ export function goldenList(files: string[]): string[] {
     .sort();
 }
 
-/** The documents of the repository that a README names by a path, where only an address opens. */
-export function barePaths(readme: string): string[] {
-  return [...readme.matchAll(/(?<![\w/.-])docs\/[\w./-]*\w/g)].map((m) => m[0]);
+/**
+ * The documents that a README names by a path and the package does not hold (`files`): npm's site
+ * and a reader of the package have only an address of those.
+ */
+export function barePaths(readme: string, files: readonly string[] = []): string[] {
+  return [...readme.matchAll(/(?<![\w/.-])docs\/[\w./-]*\w/g)]
+    .map((m) => m[0])
+    .filter((path) => !files.includes(path));
 }
+
+/** The addresses in a text that name the framework's `main`, not the version's tag. */
+export const onMain = (text: string): string[] =>
+  text.match(/paidia-dev\/paidia\/(?:(?:blob|tree)\/)?main\/[\w./-]*/g) ?? [];
 
 /** The licence identifiers a text declares: the value of each SPDX tag line. */
 export function identifiers(text: string): string[] {
@@ -659,8 +671,15 @@ if (import.meta.main) {
     for (const field of ["homepage", "bugs", "repository", "publishConfig"] as const)
       if (JSON.stringify(manifest[field]) !== JSON.stringify(publish[field]))
         fail(id, `${field} ${JSON.stringify(manifest[field])}`);
-    for (const path of barePaths(readFileSync(join(dir, "README.md"), "utf8")))
-      fail(id, `README.md names ${path}, which npm's site does not have: give its full address`);
+    const text = (file: string) => readFileSync(join(dir, file), "utf8");
+    for (const path of barePaths(text("README.md"), files))
+      fail(id, `README.md names ${path}, which the package does not have: give its full address`);
+    for (const file of files.filter((f) => /^[^/]+\.(md|txt)$|^(docs|skills)\/.*\.md$/.test(f)))
+      for (const { line, link } of brokenLinks(text(file), file, files, text))
+        fail(id, `${file}:${line}: the link ${link} leads to nothing in the package`);
+    for (const file of files.filter((f) => /\.(jsx?|ts|json|svelte|astro|md|txt|html)$/.test(f)))
+      for (const address of onMain(text(file)))
+        fail(id, `${file} names ${address}, not the version's tag`);
     for (const dep of Object.keys(manifest.dependencies ?? {}))
       if (!allowedDependency(id, dep)) fail(id, `dependency ${dep}`);
     if (row(id).builder === "framework" && manifest.peerDependencies?.[names.core] === undefined)
@@ -712,7 +731,8 @@ if (import.meta.main) {
     for (const f of files) {
       if (!isText(f)) continue;
       const text = readFileSync(join(dir, f), "utf8");
-      if (text.includes("/nix/store")) fail(id, `${f}: a /nix/store path`);
+      const store = f.startsWith("docs/") ? /\/nix\/store\/[0-9a-z]{32}-/ : /\/nix\/store/;
+      if (store.test(text)) fail(id, `${f}: a /nix/store path`);
       if (/\.(js|jsx)$/.test(f))
         for (const name of forbiddenImports(id === "solid", text))
           fail(id, `${f}: imports ${name}`);

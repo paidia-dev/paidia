@@ -23,11 +23,13 @@ import {
   names,
   type PackageId,
   PACKAGES,
+  pinTree,
   publishing,
   readRepo,
   type Repo,
   root,
   row,
+  tagOf,
   versionOf,
   writeLicences,
 } from "./npm-common.ts";
@@ -133,4 +135,5 @@ if (import.meta.main) {
   await copyFile(join(root, "LICENSE-MIT"), join(out, "LICENSE-MIT"));
   await copyFile(join(root, "LICENSE-APACHE"), join(out, "LICENSE-APACHE"));
   await writeLicences(out, pkg);
+  await pinTree(out, tagOf(repo, pkg));
 }

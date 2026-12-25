@@ -14,13 +14,13 @@
 #       `{ packageSourceOverrides; env; }' for nixpkgs' `importNpmLock':
 #       each npm package `@paidia/<name>' (D148: `core', the framework
 #       packages, `protocol', `worker', `data', `remote') as the tarball `npm
-#       pack' makes of `packages.npm-<name>' (`npmTarballs', npm.nix), which the
+#       pack' makes of `packages.npm-<name>' without its documents (`npmTarballs', npm.nix), which the
 #       install unpacks; `env' is empty, for the caller to pass on. A site's
 #       lock names each package it installs `file:.paidia-<name>'
 #       (docs/guide.md); an entry the lock lacks is ignored.
 #   lib.npmWorkerOverrides pkgs
 #       The scoped packages alone (D82): `@paidia/protocol' and
-#       `/worker' (from `packages.npm-protocol' and `npm-worker'), the node_modules
+#       `/worker' (`npmTarballs' too), the node_modules
 #       a language's workers are built with, so that a change to the element,
 #       a wrapper or the stylesheet leaves the language package as it
 #       was (and its place in a binary cache). Anything else that imports the

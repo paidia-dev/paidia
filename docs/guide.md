@@ -834,7 +834,8 @@ where `npmRoot` holds the site's `package.json` and `package-lock.json`. `lib.np
 pkgs` is `{ packageSourceOverrides; env; }` for nixpkgs' `importNpmLock`, if the site builds
 `node_modules` itself: it replaces the lock's `node_modules/@paidia/core` by the `npm pack`
 tarball of `packages.npm-core`, and each other `node_modules/@paidia/<name>` the lock names by
-that of `packages.npm-<name>` (D82, D148), the files of `packages.npm-tarballs`. The install
+that of `packages.npm-<name>` (D82, D148): the files of `packages.npm-tarballs`, without the documents that
+the core and the worker package carry there (D150). The install
 unpacks each into `node_modules` (a link into the store would find no `node_modules` for the
 package's own imports); `env` is empty, to pass on as `derivationArgs.env`.
 `lib.npmWorkerOverrides pkgs` installs `@paidia/protocol` and `@paidia/worker` alone, and so does

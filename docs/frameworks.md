@@ -237,8 +237,14 @@ names to import for what they hold.
 
 The flake builds each: `packages.npm-core` is `@paidia/core`, `packages.npm-<name>` each other
 package (`npm-react`, …, `npm-astro`, `npm-protocol`, `npm-worker`, `npm-data`, `npm-remote`), and
-`packages.npm-tarballs` holds all twelve as `npm pack` tarballs, the files `lib.npmOverrides`
-installs. `packages.cdn` is the core's `cdn/` alone, to self-host, with the licence texts of what it holds.
+`packages.npm-tarballs` holds all twelve as `npm pack` tarballs. `lib.npmOverrides` installs the same
+files, but without the documents of the next paragraph. `packages.cdn` is the core's `cdn/` alone, to self-host,
+with the licence texts of what it holds.
+
+The packages carry the documents of their version: `@paidia/core` the pages for a site's author in
+`docs/` and their index, `llms.txt`; `@paidia/worker` the procedure for a coding agent that makes a
+language playable, `skills/new-language/SKILL.md`. Their links to anything else name the tag of the
+release, `v<version>` or `protocol-v<version>`.
 
 `@paidia/core` holds the framework twice, and a page uses one of the two:
 
@@ -338,7 +344,7 @@ React):
    }
    ```
 2. Build `node_modules` with the packages' tarballs in place of those entries (`lib.npmOverrides`
-   gives each package's tarball, the file of `packages.npm-tarballs`; an entry the lock lacks is
+   gives each package's tarball; an entry the lock lacks is
    ignored):
 
    ```nix

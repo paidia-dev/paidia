@@ -48,7 +48,7 @@
 # Each check's sources are what it reads. A change to docs/ reruns no browser test; one to
 # packages/remote only e2e-remote. A change to a file of packages/build that no preparation
 # imports (cli.ts, verify.ts, …) reruns e2e-remote, which runs the `paidia`
-# command, and e2e-sites and configurations-*, whose sites install packages.npm-core, which holds
+# command, and e2e-sites and configurations-*, whose sites install @paidia/core, which holds
 # what the command is made of. One to a tool of the repository (`fileSets.repositoryTools`,
 # npm-check.ts, …) reruns none of them. `chromiumShards` is chosen from measured times, so that no run is much
 # longer than the others.

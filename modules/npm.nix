@@ -2,16 +2,19 @@
 # own npm build, one package for the core and one per framework, and the protocol layer,
 # the pure data, the worker library and the remote as packages of their own. The table
 # of the twelve is PACKAGES in packages/build/npm-common.ts; each row's output is here
-# (npm-check.ts fails for a row with no tarball, and for a tarball with no row). A site
-# installs their tarballs from the store through nixpkgs' importNpmLock (`lib.npmOverrides',
-# consumer-lib.nix); the registry gets the same tarballs.
+# (npm-check.ts fails for a row with no tarball, and for a tarball with no row). The
+# registry gets `packages.npm-tarballs'. What the store installs through nixpkgs' importNpmLock
+# (`lib.npmOverrides', consumer-lib.nix) is the same without the documents that the core and the
+# worker package carry (packages/build/npm-docs.ts): a change to a page builds no language and
+# no site again.
 #
 #   packages.npm-core       `@paidia/core' (MIT OR Apache-2.0), two trees (D135): `dist/' for a
 #                           bundler (packages/build/npm-dist.ts, one file for each source,
 #                           with declarations from `tsc -p tsconfig.npm.json'), and `cdn/' for a
 #                           page that loads the files as they are (packages/element/build.ts).
 #                           package.json from packages/build/npm.ts. It depends on the protocol
-#                           and the worker packages below; no framework is a peer
+#                           and the worker packages below; no framework is a peer. `docs/' and
+#                           `llms.txt' are the pages for a site's author and their index
 #   packages.npm-react, -preact, -vue, -svelte, -solid, -angular, -astro
 #                           `@paidia/<framework>' (MIT OR Apache-2.0), each with its framework
 #                           and `@paidia/core' as peers (packages/build/npm-framework.ts): the
@@ -21,11 +24,12 @@
 #   packages.npm-protocol   `@paidia/protocol' (MIT OR Apache-2.0)
 #   packages.npm-data       `@paidia/data' (MIT OR Apache-2.0), for a program that reads
 #                           snapshots or checks a catalogue; `@paidia/core/data' has the same names
-#   packages.npm-worker     `@paidia/worker' (MIT OR Apache-2.0)
+#   packages.npm-worker     `@paidia/worker' (MIT OR Apache-2.0), with the skill `new-language'
 #   packages.npm-remote     `@paidia/remote' (AGPL-3.0-or-later), for
 #                           operators; nothing a site installs depends on it
 #   packages.cdn            `cdn/' of packages.npm-core alone, to self-host
-#   npmTarballs             (an option) each package as an `npm pack' tarball, by id, packed
+#   npmTarballs             (an option) what the store installs: each package without its
+#                           documents as an `npm pack' tarball, by id, packed
 #                           from a copy: npm's packer can wait forever on a file with more
 #                           than one hard link, as `nix-store --optimise' leaves store files
 #   packages.npm-tarballs   the twelve tarballs, with SHA512SUMS
@@ -176,6 +180,32 @@
           installPhase = "cp -r pkg $out";
         };
 
+      # The core and the worker package as the build writes them, and with their documents.
+      withoutDocuments = {
+        npm-core = fromBuild "core";
+        npm-worker = scoped "worker" "tsconfig.npm-workers.json";
+      };
+      withDocuments =
+        id: pages:
+        config.npmTask {
+          name = "npm-${id}-documents";
+          sources = lib.fileset.unions (
+            [
+              config.fileSets.npm
+              ../packages/build/doc-paths.ts
+              ../packages/build/npm-common.ts
+              ../packages/build/npm-docs.ts
+            ]
+            ++ pages
+          );
+          script = ''
+            cp -r ${withoutDocuments."npm-${id}"} pkg
+            chmod -R u+w pkg
+            node packages/build/npm-docs.ts ${id} pkg
+          '';
+          installPhase = "cp -r pkg $out";
+        };
+
       # The packages by their output name, in the order of PACKAGES.
       packages = {
         npm-core = config.packages.npm-core;
@@ -266,30 +296,48 @@
             id = lib.removePrefix "npm-" name;
           in
           lib.nameValuePair id (tarball id dir)
-        ) packages;
-        defaultText = lib.literalMD "each of `packages.npm-<id>`, packed";
+        ) (packages // withoutDocuments);
+        defaultText = lib.literalMD "each of `packages.npm-<id>`, without its documents, packed";
         description = ''
           Each npm package by its id (`core`, `react`, …, `remote`) as the tarball `npm pack`
-          writes, named as npm names it: what `packages.npm-tarballs` holds, and what
-          `lib.npmOverrides` installs.
+          writes, named as npm names it: what `lib.npmOverrides` installs. It is the file of
+          `packages.npm-tarballs`, but for the documents that the core and the worker package
+          carry there.
         '';
       };
 
       config = {
         packages = {
-          npm-core = fromBuild "core";
+          npm-core = withDocuments "core" [
+            ../llms.txt
+            # The pages of docs/ but those that no site's author reads.
+            (lib.fileset.difference (lib.fileset.fileFilter (f: lib.hasSuffix ".md" f.name) ../docs) (
+              lib.fileset.unions [
+                ../docs/architecture.md
+                ../docs/decisions
+                ../docs/guide.md
+                ../docs/migrating.md
+                ../docs/modules.md
+                ../docs/plan.md
+                ../docs/protocol.md
+                ../docs/sizes.md
+              ]
+            ))
+          ];
           npm-protocol = scoped "protocol" "tsconfig.npm-workers.json";
           npm-data = scoped "data" "tsconfig.npm-data.json";
-          npm-worker = scoped "worker" "tsconfig.npm-workers.json";
+          npm-worker = withDocuments "worker" [ ../.claude/skills/new-language/SKILL.md ];
           npm-remote = scoped "remote" "tsconfig.npm-remote.json";
 
           cdn = pkgs.runCommand "paidia-cdn" { } ''
-            cp -r ${config.packages.npm-core}/cdn $out
+            cp -r ${withoutDocuments.npm-core}/cdn $out
           '';
 
           npm-tarballs = pkgs.runCommand "paidia-tarballs" { } ''
             mkdir $out
-            ${lib.concatMapStrings (t: "cp ${t} $out/${t.name}\n") (lib.attrValues config.npmTarballs)}
+            ${lib.concatMapStrings (t: "cp ${t} $out/${t.name}\n") (
+              lib.mapAttrsToList (name: tarball (lib.removePrefix "npm-" name)) packages
+            )}
             (cd $out && sha512sum *.tgz > SHA512SUMS)
           '';
         }

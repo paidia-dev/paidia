@@ -164,7 +164,7 @@ function plain(node: Nodes): string {
 }
 
 /** The nodes of `node` that are of one of `types`. */
-function nodesOf<T extends Nodes>(node: Nodes, types: readonly T["type"][]): T[] {
+export function nodesOf<T extends Nodes>(node: Nodes, types: readonly T["type"][]): T[] {
   const own = types.includes(node.type) ? [node as T] : [];
   return "children" in node
     ? [...own, ...node.children.flatMap((child) => nodesOf(child, types))]

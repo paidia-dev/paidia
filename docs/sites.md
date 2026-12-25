@@ -23,6 +23,7 @@ The rest of a site author's pages:
 | [remote.md](remote.md) | running engines on a server of the site's own |
 | [accessibility.md](accessibility.md) | what a playground meets of WCAG 2.2 A and AA, criterion by criterion, and what is left to the site |
 | [browsers.md](browsers.md) | what degrades in which browser |
+| [cli.md](cli.md) | the `paidia` command: every command and option |
 
 ## Install
 

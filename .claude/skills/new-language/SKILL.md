@@ -1,12 +1,13 @@
 ---
 name: new-language
-description: Makes a programming language playable in the browser with the Paidia framework (an editor with diagnostics, hover and completion, a Run button, and other outputs, sandboxed). Use when asked to add a playground, a browser editor or an in-browser runner for a language, from this repository or from the language's own project.
+description: Makes a programming language playable in the browser with the Paidia framework (an editor with diagnostics, hover and completion, a Run button, and other outputs, sandboxed). Use when asked to add a playground, a browser editor or an in-browser runner for a language, from the Paidia repository or from the language's own project.
 ---
 
 # Make a language playable
 
-Follow these steps in order. The protocol is `docs/protocol.md` and the route is
-`docs/guide.md` in the Paidia repository (`github.com/paidia-dev/paidia`); read both
+Follow these steps in order. Two documents of the Paidia repository (`github.com/paidia-dev/paidia`) go with
+them: the protocol, [`docs/protocol.md`](https://github.com/paidia-dev/paidia/blob/main/docs/protocol.md), and the
+route, [`docs/guide.md`](https://github.com/paidia-dev/paidia/blob/main/docs/guide.md). Read both
 first. Working in another project? Copy this skill into its `.claude/skills/`.
 
 ## 1. Find the route
@@ -20,7 +21,7 @@ first. Working in another project? Copy this skill into its `.claude/skills/`.
    checker behind a small LSP layer.
 3. Find the ready-made package on the nearest route in `paidia-dev/languages` (its
    `docs/guide.md` has the table of routes) and read it beside the template: its build, its
-   workers, its decision in this repository (`docs/decisions/`).
+   workers, its decision among [Paidia's](https://github.com/paidia-dev/paidia/tree/main/docs/decisions).
 4. List what the readers should see besides Run (an intermediate form, a desugaring, a
    tree, a graph, goals, the steps of a run). Each becomes an output with a trigger: `run`, `change` or `demand`. A `change` output
    answers `error` with its reason when the text cannot be produced from (protocol §5.2).

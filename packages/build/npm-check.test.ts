@@ -252,6 +252,7 @@ describe("the table of packages (D148)", () => {
       "docs/b.md",
       "docs/c.md",
     ]);
+    expect(barePaths("docs/b.md docs/c.md", ["docs/c.md"])).toEqual(["docs/b.md"]);
   });
 
   it("builds each package as the flake output npm-<id>, which modules/npm.nix reads", () => {

@@ -28,6 +28,7 @@ import {
   licenses,
   names,
   noticesFile,
+  pinTree,
   exactRange,
   protocolRange,
   publishing,
@@ -35,6 +36,7 @@ import {
   rewriteTree,
   root,
   row,
+  tagOf,
   versionOf,
   writeLicences,
 } from "./npm-common.ts";
@@ -238,3 +240,4 @@ MIT OR Apache-2.0, at your option (\`LICENSE-MIT\`, \`LICENSE-APACHE\`; the text
 \`LICENSES/\`).
 `,
 );
+await pinTree(dir, tagOf(repo, "core"));

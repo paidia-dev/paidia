@@ -122,8 +122,9 @@ in
         ../../README.md
         # The documents: generated ones that tests hold equal to their source, the sed lines of
         # migrating.md (D102), and the pages tests read for each exported name, subpath and
-        # option (D150).
+        # option (D150). The index beside them is packed with the core.
         ../../docs
+        ../../llms.txt
         ../../tests
         # The change fragments, which a test parses with the release notes' parser (D102).
         ../../changes
@@ -136,6 +137,8 @@ in
         ../../biome.json
         ../../vitest.config.ts
         ../../playwright.config.ts
+        # It is packed with the worker library, and a test reads its links (D150).
+        ../../.claude/skills/new-language/SKILL.md
         # The release workflow, which a test holds to the table of npm packages (D148).
         ../../.github/workflows/release.yml
       ];
@@ -211,8 +214,8 @@ in
           config.packages.echo
           config.packages.lambda-template
           config.packages.lambda-template-rust
-          config.packages.npm-protocol
-          config.packages.npm-worker
+          config.npmTarballs.protocol
+          config.npmTarballs.worker
         ];
 
         # REUSE 3.3 compliance of the tracked files (docs/plan.md D73).

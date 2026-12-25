@@ -23,12 +23,14 @@ import {
   licenses,
   names,
   exactRange,
+  pinTree,
   publishing,
   readRepo,
   rewriteTree,
   root,
   row,
   schemaExports,
+  tagOf,
   versionOf,
   writeLicences,
 } from "./npm-common.ts";
@@ -188,3 +190,4 @@ MIT OR Apache-2.0.
 `,
 }[id];
 await writeFile(join(out, "README.md"), readmes);
+await pinTree(out, tagOf(repo, id));

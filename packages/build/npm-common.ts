@@ -340,13 +340,40 @@ export function versionOf(repo: Repo, id: PackageId): string {
   return row(id).train === "framework" ? repo.paidia.version : repo.paidia.protocolVersion;
 }
 
-const PROJECT = "https://github.com/paidia-dev/paidia";
+export const PROJECT = "https://github.com/paidia-dev/paidia";
 
 /** The repository, in the form npm's provenance check reads. */
 export const REPOSITORY = `git+${PROJECT}.git`;
 
-/** The address of a document, for a README: npm's site shows it apart from the repository. */
+/** The tag that a package's version is released under (.github/workflows/release.yml). */
+export const tagOf = (repo: Repo, id: PackageId) =>
+  `${row(id).train === "framework" ? "v" : "protocol-v"}${versionOf(repo, id)}`;
+
+/** The address of a document, for a README: npm's site shows it apart from the repository. `pinTree` gives it its tag. */
 export const document = (file: string) => `${PROJECT}/blob/main/docs/${file}`;
+
+/**
+ * `text` with each address of a file of the repository on `main` at `tag` instead: what a package
+ * says of itself holds for its version, not for what `main` became since.
+ */
+export const pinned = (text: string, tag: string) =>
+  text.replace(
+    /(github\.com\/paidia-dev\/paidia\/(?:blob|tree)|raw\.githubusercontent\.com\/paidia-dev\/paidia)\/main\//g,
+    `$1/${tag}/`,
+  );
+
+/**
+ * `pinned` for each text of a finished package. Not for `cdn/`, whose files are named by their
+ * hash: `npm-check.ts` finds an address on `main` in any file.
+ */
+export async function pinTree(dir: string, tag: string) {
+  for (const path of await readdir(dir, { recursive: true })) {
+    if (path.startsWith("cdn/") || !/\.(jsx?|ts|json|svelte|astro|md|txt)$/.test(path)) continue;
+    const before = await readFile(join(dir, path), "utf8");
+    const after = pinned(before, tag);
+    if (after !== before) await writeFile(join(dir, path), after);
+  }
+}
 
 /**
  * The fields npm reads to publish a package: public access (npm makes a scoped package restricted
