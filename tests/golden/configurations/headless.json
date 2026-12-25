@@ -32,6 +32,7 @@
       "/headless/schema-*.js",
       "/headless/scrolls-*.js",
       "/headless/start-*.js",
+      "/headless/tell-*.js",
       "/index.json",
       "/packages/echo.*/manifest.json"
     ]

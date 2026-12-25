@@ -82,6 +82,7 @@ catalogue downloadingPercentUnnamed	key
 catalogue downloadingUnnamed	key
 catalogue durationMinutes	key
 catalogue durationSeconds	key
+catalogue earlier	key
 catalogue edit	key
 catalogue editorLabel	key
 catalogue editorLabelNamed	key

@@ -492,6 +492,7 @@ dist/core/features/steps.js
 dist/core/features/stored.js
 dist/core/features/table.js
 dist/core/foreign-texts.js
+dist/core/given.js
 dist/core/grammar-engine.js
 dist/core/graph.js
 dist/core/highlight-translate-lazy.js
@@ -536,6 +537,7 @@ dist/core/site-features.js
 dist/core/storage.js
 dist/core/store.js
 dist/core/styles.js
+dist/core/tell.js
 dist/core/tokens-all.js
 dist/core/tokens-marks.js
 dist/core/tokens.js

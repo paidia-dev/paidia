@@ -1337,7 +1337,7 @@
             },
             {
               "name": "outdated",
-              "description": "A note above an output that may be out of date: the code has changed since, or its session has ended (docs/plan.md D185)."
+              "description": "A note above an output that may be out of date, as the code has changed since or its session has ended (docs/plan.md D185), or that is an earlier run's, as the last one has shown nothing yet or could not run (D229)."
             },
             {
               "name": "running",
@@ -3309,7 +3309,7 @@
             },
             {
               "name": "seeded",
-              "description": "No run of its playground made what it shows: its buttons do nothing."
+              "description": "What it shows is not what the last run of its playground gave on the code as it is, so its buttons do nothing: a result it was given, one of older code, or an earlier run's while the last has none."
             },
             {
               "name": "empty",
@@ -3399,7 +3399,7 @@
             },
             {
               "name": "outdated",
-              "description": "A note above an output that may be out of date: the code has changed since, or its session has ended (docs/plan.md D185)."
+              "description": "A note above an output that may be out of date, as the code has changed since or its session has ended (docs/plan.md D185), or that is an earlier run's, as the last one has shown nothing yet or could not run (D229)."
             },
             {
               "name": "running",

@@ -255,6 +255,12 @@ internal Token.content	content: string;
 internal Token.info	info: string;
 internal Token.type	type: string;
 internal Translate	type Translate = (pattern: string) => RegExp;
+name . ActOptions	interface ActOptions { }
+name . ActOptions.action	action: string;
+name . ActOptions.args	args?: unknown;
+name . ActOptions.by	by?: By;
+name . ActOptions.item	item: string;
+name . ActOptions.output	output: string;
 name . AfterPart	interface AfterPart { }
 name . AfterPart.code	readonly code: string;
 name . AfterPart.name	readonly name: string;
@@ -562,6 +568,7 @@ name . FeatureHost.document	readonly document: {};
 name . FeatureHost.document.composed	composed(): ComposedDocument;
 name . FeatureHost.document.contribute	contribute(get: () => DocumentContribution | undefined): Contribution;
 name . FeatureHost.document.onCode	onCode(listener: (change: CodeChange) => void): Disposer;
+name . FeatureHost.document.told	told(): number | undefined;
 name . FeatureHost.editor	readonly editor: {};
 name . FeatureHost.editor.part	part(part: EditorPart): Disposer;
 name . FeatureHost.emit	emit<K extends keyof PlaygroundEvents>(name: K, detail: PlaygroundEvents[K], init?: { readonly cancelable?: boolean; }): boolean;
@@ -1630,7 +1637,7 @@ name . MarkupOption.markup	markup?: "html" | "text";
 name . MethodHandler	type MethodHandler<P, R> = (params: P, context: HandlerContext) => R | Promise<R>;
 name . Model	interface Model extends EventTarget { }
 name . Model.[Symbol.dispose]	[Symbol.dispose](): void;
-name . Model.act	act(output: string, item: string, action: string, args?: unknown, options?: { by?: By; }): Promise<RunResult>;
+name . Model.act	act(options: ActOptions): Promise<RunResult>;
 name . Model.activate	activate(options?: { by?: By; }): Promise<void>;
 name . Model.addEventListener	addEventListener<K extends keyof PlaygroundEventMap>(type: K, listener: (event: PlaygroundEventMap[K]) => void, options?: boolean | AddEventListenerOptions): void; ; addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
 name . Model.applyChanges	applyChanges(changes: readonly TextChange[], options?: { provenance?: "reader" | "foreign"; }): void;
@@ -2537,6 +2544,7 @@ name ./data Messages.downloadingPercentUnnamed	downloadingPercentUnnamed: string
 name ./data Messages.downloadingUnnamed	downloadingUnnamed: string;
 name ./data Messages.durationMinutes	durationMinutes: string;
 name ./data Messages.durationSeconds	durationSeconds: string;
+name ./data Messages.earlier	earlier: string;
 name ./data Messages.edit	edit: string;
 name ./data Messages.editorLabel	editorLabel: string;
 name ./data Messages.editorLabelNamed	editorLabelNamed: string;
@@ -2746,6 +2754,7 @@ name ./data NoteRequest.text	text?: string;
 name ./data OutputSnapshot	interface OutputSnapshot { }
 name ./data OutputSnapshot.code	code?: string;
 name ./data OutputSnapshot.documentHash	documentHash?: string;
+name ./data OutputSnapshot.earlier	earlier?: boolean;
 name ./data OutputSnapshot.error	error?: {};
 name ./data OutputSnapshot.error.code	code: string;
 name ./data OutputSnapshot.error.message	message: string;
@@ -2929,6 +2938,7 @@ name ./element Note.text	text?: string | undefined;
 name ./element OutputSnapshot	interface OutputSnapshot { }
 name ./element OutputSnapshot.code	code?: string;
 name ./element OutputSnapshot.documentHash	documentHash?: string;
+name ./element OutputSnapshot.earlier	earlier?: boolean;
 name ./element OutputSnapshot.error	error?: {};
 name ./element OutputSnapshot.error.code	code: string;
 name ./element OutputSnapshot.error.message	message: string;
@@ -3566,6 +3576,7 @@ name ./i18n Messages.downloadingPercentUnnamed	downloadingPercentUnnamed: string
 name ./i18n Messages.downloadingUnnamed	downloadingUnnamed: string;
 name ./i18n Messages.durationMinutes	durationMinutes: string;
 name ./i18n Messages.durationSeconds	durationSeconds: string;
+name ./i18n Messages.earlier	earlier: string;
 name ./i18n Messages.edit	edit: string;
 name ./i18n Messages.editorLabel	editorLabel: string;
 name ./i18n Messages.editorLabelNamed	editorLabelNamed: string;
@@ -3809,6 +3820,7 @@ name ./items Optional.optional	readonly optional: true;
 name ./items OutputSnapshot	interface OutputSnapshot { }
 name ./items OutputSnapshot.code	code?: string;
 name ./items OutputSnapshot.documentHash	documentHash?: string;
+name ./items OutputSnapshot.earlier	earlier?: boolean;
 name ./items OutputSnapshot.error	error?: {};
 name ./items OutputSnapshot.error.code	code: string;
 name ./items OutputSnapshot.error.message	message: string;

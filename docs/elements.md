@@ -493,7 +493,7 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `placeholder` | The text in an output that has not run. |
 | `degraded` | A note above an output: the build of the language that runs here lacks features the package declares (docs/plan.md D94). |
 | `lacks` | A note above an output: what the build that runs here lacks, as a list in the package's own words (docs/plan.md D160). |
-| `outdated` | A note above an output that may be out of date: the code has changed since, or its session has ended (docs/plan.md D185). |
+| `outdated` | A note above an output that may be out of date, as the code has changed since or its session has ended (docs/plan.md D185), or that is an earlier run's, as the last one has shown nothing yet or could not run (D229). |
 | `running` | What a run that takes over 3 seconds does, in the place of `outdated` (docs/plan.md D188). |
 | `run-time` | The line below an output that says how long its run took, where the site asks for it (`configure({ showRunTime: true })`, docs/plan.md D191). |
 | `remote` | The question whether the code may go to the site's remote, in an output. |
@@ -763,7 +763,7 @@ Shows an output of a `paidia-playground`, a part of one or several, anywhere on 
 | `failed` | The last run did not finish: the package or the engine failed, or it printed too much. |
 | `cancelled` | The last run was stopped. |
 | `stale` | It shows an earlier version of the code. |
-| `seeded` | No run of its playground made what it shows: its buttons do nothing. |
+| `seeded` | What it shows is not what the last run of its playground gave on the code as it is, so its buttons do nothing: a result it was given, one of older code, or an earlier run's while the last has none. |
 | `empty` | The run is over and gave this pane nothing to show: `paidia-output:state(empty) { display: none }` hides it. |
 
 ### Parts (`::part()`)
@@ -790,7 +790,7 @@ Shows an output of a `paidia-playground`, a part of one or several, anywhere on 
 | `placeholder` | The text in an output that has not run. |
 | `degraded` | A note above an output: the build of the language that runs here lacks features the package declares (docs/plan.md D94). |
 | `lacks` | A note above an output: what the build that runs here lacks, as a list in the package's own words (docs/plan.md D160). |
-| `outdated` | A note above an output that may be out of date: the code has changed since, or its session has ended (docs/plan.md D185). |
+| `outdated` | A note above an output that may be out of date, as the code has changed since or its session has ended (docs/plan.md D185), or that is an earlier run's, as the last one has shown nothing yet or could not run (D229). |
 | `running` | What a run that takes over 3 seconds does, in the place of `outdated` (docs/plan.md D188). |
 | `run-time` | The line below an output that says how long its run took, where the site asks for it (`configure({ showRunTime: true })`, docs/plan.md D191). |
 | `remote` | The question whether the code may go to the site's remote, in an output. |

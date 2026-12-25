@@ -242,3 +242,4 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D225](decisions/D225.md). What a page gives an element: one holder, one table of templates, and whose the items are (2026-12-24)
 - [D226](decisions/D226.md). What a page learns when an engine fails, and who holds one (2026-12-24)
 - [D227](decisions/D227.md). The editor types as the language is written (2026-12-24)
+- [D229](decisions/D229.md). The model when something goes wrong: the page's own code, a run, a result that was there (2026-12-24)

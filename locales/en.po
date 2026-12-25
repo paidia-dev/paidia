@@ -551,6 +551,11 @@ msgstr "Nothing to show."
 msgid "outdated"
 msgstr "This output may be out of date."
 
+#. Note above what an output shows, while a new run has shown nothing yet, or under the error of one that could not run: what is below came from a run before it. While the run goes on, what it does may follow as a sentence of its own.
+#, max-length:60
+msgid "earlier"
+msgstr "This output is from an earlier run."
+
 #. Below what a program printed: how long its run took, which is over, on a site that shows it. `{time}` is a duration, such as "38 ms", "1.2 s" or "1 min 5 s".
 #, max-length:60, placeholders:"{time}", python-brace-format
 msgid "finishedIn"

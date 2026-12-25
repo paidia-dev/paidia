@@ -130,6 +130,7 @@ name . Messages.downloadingPercentUnnamed	downloadingPercentUnnamed: string;
 name . Messages.downloadingUnnamed	downloadingUnnamed: string;
 name . Messages.durationMinutes	durationMinutes: string;
 name . Messages.durationSeconds	durationSeconds: string;
+name . Messages.earlier	earlier: string;
 name . Messages.edit	edit: string;
 name . Messages.editorLabel	editorLabel: string;
 name . Messages.editorLabelNamed	editorLabelNamed: string;
@@ -339,6 +340,7 @@ name . NoteRequest.text	text?: string;
 name . OutputSnapshot	interface OutputSnapshot { }
 name . OutputSnapshot.code	code?: string;
 name . OutputSnapshot.documentHash	documentHash?: string;
+name . OutputSnapshot.earlier	earlier?: boolean;
 name . OutputSnapshot.error	error?: {};
 name . OutputSnapshot.error.code	code: string;
 name . OutputSnapshot.error.message	message: string;
