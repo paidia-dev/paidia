@@ -8,6 +8,8 @@
  * variant alone and a longer time limit. In the package `checks` that worker is the language server too,
  * and does not come out of the check of one text (D208).
  *
+ * The same loop shows that a frame answers whatever its workers compute, until its process ends (D231).
+ *
  * The runs that waited for a worker which Stop ends are sent to the next one (D180). What the
  * sandbox lets them do there is a row of its tables (`packages/sandbox/<switch>/expected.json`), run here.
  */
@@ -44,13 +46,13 @@ test.beforeAll(async () => {
   await cp(target, deaf, { recursive: true });
   await assemble(target, source);
   const program = await readFile(join(deaf, "worker.js"), "utf8");
-  await writeFile(join(deaf, "worker.js"), program.replace("timeoutMs: 3000", "timeoutMs: 20000"));
   const [worker] = source.workers;
   await assemble(deaf, {
     ...source,
     id: "deaf",
     extensions: [".deaf"],
     workers: [{ ...worker, variants: worker.variants.slice(1) }],
+    outputs: source.outputs.map((output: object) => ({ ...output, timeoutMs: 20_000 })),
   });
   const checks = join(dir, "checks");
   await cp(join(root, "tests", "packages", "interrupt"), checks, { recursive: true });
@@ -77,10 +79,11 @@ test.beforeAll(async () => {
   const network = [`http://127.0.0.1:${(listed.address() as AddressInfo).port}`];
   const reaching = join(dir, "open");
   await assembleSite({ out: reaching, frames, element, packages: [deaf], network });
-  for (const [to, page, language, script] of [
+  for (const [to, page, language, script, other = language] of [
     [out, "page", "interrupt", "define"],
     [out, "deaf", "deaf", "define"],
     [out, "checks", "checks", "define"],
+    [out, "two", "deaf", "define", "checks"],
     [reaching, "deaf", "deaf", "sandbox"],
   ] as const) {
     await writeFile(join(to, "far.css"), ".far { height: 400vh; }\n");
@@ -92,7 +95,7 @@ test.beforeAll(async () => {
         '<link rel="stylesheet" href="/far.css">',
         `<script type="module" src="/element/${script}.js"></script></head><body><main>`,
         `<paidia-playground id="a" language="${language}" base="/">fine</paidia-playground>`,
-        `<paidia-playground id="b" language="${language}" base="/">loop 400</paidia-playground>`,
+        `<paidia-playground id="b" language="${other}" base="/">loop 400</paidia-playground>`,
         '<div class="far"></div>',
         `<paidia-playground id="marked" language="${language}" base="/" autorun>fine</paidia-playground>`,
         "</main></body></html>",
@@ -326,7 +329,9 @@ test("a text whose check has no end stops no other playground, and is checked ag
   const other = run(page, "fine", { id: "b" });
   await expect(b.locator(".pg-stop")).toBeVisible();
   // Its own limit is 3 s; the worker is given 30 for the text before it.
-  await page.clock.runFor(31_000);
+  // The clock jumps, and does not run: the frame would have none of that time to answer in (D231).
+  await page.clock.fastForward(4_000);
+  await page.clock.fastForward(30_000);
   expect(await other).toBe("ok");
   await expect(b.getByText("run 1", { exact: true })).toBeVisible();
   await expect(says).toHaveText(/^Checking the code took too long/);
@@ -411,6 +416,40 @@ const WAITED: Record<string, (page: Page) => Promise<string>> = {
     return posts === 1 ? "sent once" : `sent ${posts} times`;
   },
 };
+
+// Chromium's alone: there the frames of a page have a process of their own. Once it ends, Playwright takes the
+// page for crashed, so the page is driven by a session of the test's own.
+test("a page whose frames' process ends says so of the run in it, and runs again in new frames", async ({
+  page,
+}) => {
+  await openPage(page, `${site.url}/two.html`);
+  await expect(page.locator("#b .cm-content")).toBeVisible();
+  expect(await run(page, "fine", { id: "b" })).toBe("ok");
+  const its = await page.context().newCDPSession(page);
+  const evaluate = async (expression: string): Promise<unknown> =>
+    (await its.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }))
+      .result.value;
+  /** Runs `code` in a playground: how it ended, and what it printed. */
+  const ran = (id: string, code: string) =>
+    evaluate(`(async () => {
+      const el = document.getElementById("${id}");
+      el.value = "${code}";
+      const { status, items, error } = (await el.run("run")).outputs.run;
+      return [error?.code ?? status, items.map((item) => item.data).join()];
+    })()`);
+  const lost = ran("a", "loop");
+  await expect(page.locator("#a").getByText("looping", { exact: true })).toBeVisible();
+  // The loop gives its worker no turn: the frame answers for itself, or it would be gone after two seconds.
+  const still = `new Promise((done) => setTimeout(() => done(document.getElementById("a").playground.state.engine), 4000))`;
+  expect(await evaluate(still)).toBe("ready");
+
+  const inner = page.frames().find((frame) => frame !== page.mainFrame());
+  if (!inner) throw new Error("the page has no sandbox frame");
+  // It never answers: the process is gone.
+  void (await page.context().newCDPSession(inner)).send("Page.crash").catch(() => {});
+  expect(await lost).toEqual(["engine-restarted", "looping"]);
+  for (const id of ["a", "b"]) expect(await ran(id, "fine")).toEqual(["ok", "run 1"]);
+});
 
 /** Whether a run in the page's engine now is the first of its worker. */
 async function isFirst(page: Page): Promise<boolean> {

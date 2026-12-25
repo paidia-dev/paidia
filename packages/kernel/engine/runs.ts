@@ -23,6 +23,9 @@
  *   restart, and no fault is counted. A run the worker had not taken up when another run's end
  *   restarted it is sent again, as it was admitted; any other that waited ends with
  *   `engine-restarted`.
+ * - **A run whose frame is gone** (D231, `alive.ts`) ends with `engine-restarted`. The frame is asked before the
+ *   run goes to it, so one that went while nothing was under way costs no run but one that needs the
+ *   workers' memory.
  * - **A text the language did not come out of** (D208, `stuck.ts`). A request that is over tells which
  *   text that is, if it is one, and the restart holds it back. A run that waited behind another
  *   document's is sent again, also when it was its own limit that was over.
@@ -45,14 +48,23 @@ import {
   ROLES,
   type Role,
   type Trigger,
+  workersFor,
 } from "../../protocol/index.ts";
 import type { Asking } from "../engine.ts";
 import { Clock, type Sending, type Sent } from "../peer.ts";
 import { RpcError, rowOf, Timeout } from "./rows.ts";
-import { Restarted, Stopped, until } from "./generation.ts";
+import { type Generation, Restarted, Stopped, until } from "./generation.ts";
 import type { EngineParts } from "./parts.ts";
+import { placementOf } from "./placement.ts";
 import { behind, blame, CHECK_MS, give } from "./stuck.ts";
-import { closeLauncher, NOT_RUNNING, restartEngine, serves, workersFaulted } from "./workers.ts";
+import {
+  checkFrame,
+  closeLauncher,
+  NOT_RUNNING,
+  restartEngine,
+  serves,
+  workersFaulted,
+} from "./workers.ts";
 
 /** The roles whose workers take a message of `row`. */
 const rolesOf = ({ role }: Method): readonly Role[] => (role === "every" ? ROLES : [role]);
@@ -293,42 +305,63 @@ export async function runRequest<P extends { output: string }>(
       "the engine was restarted before this run was over: run it again",
       { output: output.id },
     );
-  // An item's action, and a run that names a session, need what the workers' memory held (D145). A
-  // program that reaches outside its frame may have done so before it said anything.
-  const repeats =
-    (row as Method) === METHOD.produce &&
-    (params as { session?: string }).session === undefined &&
-    !me.options.network;
+  // An item's action, and a run that names a session, need what the workers' memory held (D145): they go to
+  // the workers that ran when they were asked, or to none.
+  const remembers =
+    (row as Method) !== METHOD.produce || (params as { session?: string }).session !== undefined;
+  // A program that reaches outside its frame may have done so before it said anything.
+  const repeats = !remembers && !me.options.network;
+  /** The workers that ran when the frame was asked for this run. */
+  let asked: Generation | undefined;
   /** Whether the document changed since the run was first sent. */
   let changed: (() => boolean) | undefined;
   const admit = () => {
     changed ??= watchDocument(me, row as Method, params);
-    if (changed()) throw restarted();
+    if (changed() || (remembers && asked !== me.workers.generation)) throw restarted();
     options.admit?.();
   };
-  for (;;) {
-    sent = await onceRunning(me, row as Method, { ...options, admit }, () => {
-      // Its own text may be what the worker did not come out of since it was sent: it is over then.
-      give(me, row as Method, params, options.anew && !before);
-      before = true;
-      longer = behindText = false;
-      // A lazy file that did not come is asked for again (D189).
-      me.files.missed.clear();
-      return me.peer.call(row, params, sending);
+  /** What asks the frame that the run goes to (D231); none for a run on a remote. */
+  const watch = () => {
+    const placement = placementOf(me.engine.manifest, me.placement.away);
+    const here = workersFor(me.engine.manifest, rolesOf(row as Method)).some((i) => !placement[i]);
+    return here ? me.workers.watch : undefined;
+  };
+  let over: (() => void) | undefined;
+  try {
+    const { signal } = options;
+    const frame = await onceRunning(me, row as Method, { signal }, () => {
+      asked = me.workers.generation;
+      return watch();
     });
-    try {
-      const { status, items = [] } = await sent.result;
-      return { status, items };
-    } catch (error) {
-      if (error instanceof Restarted ? error.again : behindText) {
-        if (repeats && !sent.taken) continue;
-        throw restarted();
+    if (frame) await until(signal, checkFrame(me, frame));
+    for (;;) {
+      sent = await onceRunning(me, row as Method, { ...options, admit }, () => {
+        // Its own text may be what the worker did not come out of since it was sent: it is over then.
+        give(me, row as Method, params, options.anew && !before);
+        before = true;
+        longer = behindText = false;
+        // A lazy file that did not come is asked for again (D189).
+        me.files.missed.clear();
+        over?.();
+        over = watch()?.begin();
+        return me.peer.call(row, params, sending);
+      });
+      try {
+        const { status, items = [] } = await sent.result;
+        return { status, items };
+      } catch (error) {
+        if (error instanceof Restarted ? error.again : behindText) {
+          if (repeats && !sent.taken) continue;
+          throw restarted();
+        }
+        // The workers stopped under it: with what a remote or a worker said as it ended, or by a restart
+        // that somebody asked for or another request's limit caused. A sentence of the kernel is no worker's (D226).
+        if (error instanceof Stopped) throw error.said ?? restarted();
+        if (!(error instanceof Timeout) || step === undefined) throw error;
+        throw new Timeout(`${step} took longer than ${timeoutMs} ms`, step, timeoutMs);
       }
-      // The workers stopped under it: with what a remote or a worker said as it ended, or by a restart
-      // that somebody asked for or another request's limit caused. A sentence of the kernel is no worker's (D226).
-      if (error instanceof Stopped) throw error.said ?? restarted();
-      if (!(error instanceof Timeout) || step === undefined) throw error;
-      throw new Timeout(`${step} took longer than ${timeoutMs} ms`, step, timeoutMs);
     }
+  } finally {
+    over?.();
   }
 }

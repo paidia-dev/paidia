@@ -11,6 +11,7 @@
  * The class is the public object (D133). Its jobs are modules of functions over one record of the
  * engine's state (`engine/parts.ts`), each taking it first, as `me`; no other file imports them:
  *
+ * - `engine/alive.ts`: whether the frame still lives;
  * - `engine/documents.ts`: the text of the open documents and its context, for a restart to replay;
  * - `engine/files.ts`: the variant in use, and its files;
  * - `engine/generation.ts`: the workers that run together, until a restart or `close()`;

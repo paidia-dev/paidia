@@ -32,6 +32,7 @@
  * - It passes a worker's request for a lazy file on to the page (docs/plan.md D189): only for a path
  *   that the worker's start named as lazy, once until the page answers, and never again once the
  *   file came.
+ * - It answers the page's question whether it still lives (docs/plan.md D231).
  * - It hands the last picture of a run's canvas (docs/plan.md D203) from the worker to the frame that shows
  *   it, on a port of its own: one for each run, and none once the run is answered.
  */
@@ -721,6 +722,9 @@ export function serve(frame: Window): void {
       }
       case "stop":
         stop(data.worker);
+        break;
+      case "alive":
+        tell(data);
         break;
     }
   };

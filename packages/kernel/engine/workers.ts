@@ -56,6 +56,7 @@ import { logOnce } from "../../data/log-once.ts";
 import { freezeSandbox } from "../config.ts";
 import type { EngineRemote } from "../engine.ts";
 import type { Speaker } from "../peer.ts";
+import { FrameWatch, frameGone, starting } from "./alive.ts";
 import { AgainState, askAgain, noneAgain } from "./again.ts";
 import { asTimeout, RpcError } from "./rows.ts";
 import { type RoutedWorker, Router } from "../router.ts";
@@ -107,6 +108,8 @@ export class WorkersState {
   launcherPolicy: Policy | undefined;
   /** Whether its frame is isolated (D160). */
   launcherIsolated = false;
+  /** Whether it still lives (D231); none for a launcher that cannot be asked. */
+  watch: FrameWatch | undefined;
   /** The workers that run together now, and the router over them: another one after each restart and `close()`. */
   generation = new Generation();
   /** The workers that ran since the engine was last closed: a restart starts these again, or asks the remote to. */
@@ -297,6 +300,9 @@ async function tryEach(
       }
       // A role that starts later fails on its own: what runs goes on.
       if (!first) throw error;
+      // The frame went, whoever's program it was (D231): that says nothing of the variant.
+      if (error instanceof PlaygroundError && error.code === "engine-restarted")
+        return failStart(me, error);
       const next =
         me.options.variant === undefined
           ? chooseVariant(
@@ -446,6 +452,8 @@ async function startWorkers(
         me.workers.launcher = launcher;
         me.workers.launcherPolicy = policy;
         me.workers.launcherIsolated = isolated;
+        if (launcher.alive)
+          me.workers.watch = new FrameWatch(launcher.alive, (fault) => frameLost(me, fault));
       });
   }
   // The remote's code loads here, when a worker goes there: a page with no remote never has it.
@@ -454,6 +462,7 @@ async function startWorkers(
       me.workers.remoteLauncher = launcher;
     });
   mine.signal.throwIfAborted();
+  const watch = wanted.some((i) => !placement[i]) ? me.workers.watch : undefined;
   // A worker that an earlier try of this start left ready (the remote refused another) is kept.
   for (const i of wanted) {
     if (mine.launched[i]) continue;
@@ -482,10 +491,12 @@ async function startWorkers(
       ? l.ready
       : inTime(mine, l.ready, (me.engine.manifest.workers[i] as { id: string }).id);
   });
-  const readies = await until(mine.signal, Promise.allSettled(ready)).catch((error: unknown) => {
-    for (const i of wanted) mine.drop(i);
-    throw error;
-  });
+  const readies = await until(mine.signal, starting(watch, Promise.allSettled(ready))).catch(
+    (error: unknown) => {
+      for (const i of wanted) mine.drop(i);
+      throw error;
+    },
+  );
   const refused = wanted.filter((_, k) => readies[k]?.status === "rejected");
   if (refused.length > 0) {
     const errors = refused.map((i) =>
@@ -510,7 +521,7 @@ async function startWorkers(
         });
     });
     failed.catch(() => {});
-    if (mine.router) await joinWorkers(me, mine, wanted, failed, initialize);
+    if (mine.router) await starting(watch, joinWorkers(me, mine, wanted, failed, initialize));
     else connectWorkers(me, mine);
     mine.signal.throwIfAborted();
   } catch (error) {
@@ -613,6 +624,8 @@ async function joinWorkers(
 }
 
 export function closeLauncher(me: EngineParts): void {
+  me.workers.watch?.end();
+  me.workers.watch = undefined;
   me.workers.launcher?.close();
   me.workers.launcher = undefined;
   me.workers.launcherPolicy = undefined;
@@ -648,8 +661,8 @@ function receive(me: EngineParts, message: Message, from?: Speaker, length?: num
 /**
  * Restarts the workers, whatever the state: `Engine.restart` says when one may begin. A state
  * listener that closes the engine, or starts it anew, at `restarting` ends this restart there.
- * The frame is kept, with what it compiled (D161), unless the last start in it never got ready: a
- * frame whose process died answers nothing, and an isolated one has a process of its own (D160).
+ * The frame is kept, with what it compiled (D161), unless it does not answer (D231) or the last start in
+ * it never got ready.
  * `again`: one run's end caused it (`Restarted`). `said`: what a remote or a worker said as it ended,
  * if that caused it; a run that it ends is told that.
  * Never rejects: a failure is the state `failed`.
@@ -679,6 +692,33 @@ function noteUptime(me: EngineParts): void {
     me.workers.failures = 0;
 }
 
+/**
+ * The frame is gone with its workers (D231), and the next start opens another. A start that waits in it
+ * fails (`FrameWatch.lost`). Workers that ran are restarted: what they computed ends with `engine-restarted`,
+ * and is a fault, for it may be what ended the frame.
+ */
+function frameLost(me: EngineParts, fault: PlaygroundError): void {
+  closeLauncher(me);
+  if (me.state.kind === "ready") workersFaulted(me, fault, "frame");
+  logOnce(fault);
+}
+
+/**
+ * Asks the frame that a run is about to go to whether it lives (D231): it may have gone while nothing was
+ * under way in it. One that does not answer is replaced, by a restart that is no fault. The run is not sent
+ * yet: it goes to the new workers, unless it needs what the old ones remembered (D180). A frame in which
+ * something else is under way is asked for that already.
+ */
+export async function checkFrame(me: EngineParts, watch: FrameWatch): Promise<void> {
+  if (watch.busy || (await watch.answers())) return;
+  // Meanwhile something began in it, or it was closed, or a restart asks it.
+  if (watch.busy || me.workers.watch !== watch || me.state.kind !== "ready") return;
+  closeLauncher(me);
+  const fault = frameGone();
+  logOnce(fault);
+  await restartEngine(me, fault.message, true);
+}
+
 /** A worker of `mine` that ran failed with `fault` (D147): a fault of the workers, also during a restart's replay. */
 function workerFailed(me: EngineParts, mine: Generation, fault: PlaygroundError): void {
   // A worker of a generation that ended is no news: a restart or `close()` stopped it.
@@ -698,13 +738,14 @@ function workerFailed(me: EngineParts, mine: Generation, fault: PlaygroundError)
  *   in its own code and words: a worker's are shown to a reader as a program's.
  * - `limit`: a request of the language server was left unanswered past its watchdog. The limit was that
  *   request's, so the runs end with `engine-restarted`.
+ * - `frame`: the frame they ran in is gone (D231). The runs end with `engine-restarted`.
  * - `run`: one run did not end at its limit, or printed on. That run has its own error; one that waited
  *   behind it is sent again, and is the next run where the restarts are paused.
  */
 export function workersFaulted(
   me: EngineParts,
   fault: PlaygroundError,
-  by: "worker" | "limit" | "run",
+  by: "worker" | "limit" | "frame" | "run",
 ): void {
   noteUptime(me);
   const again = by === "run";
@@ -754,7 +795,9 @@ async function restartWorkers(me: EngineParts, reason: Restarted, reopen: boolea
   const mine = stopWorkers(me, reason);
   if (reopen) closeLauncher(me);
   mine.replaying = true;
+  const { watch } = me.workers;
   try {
+    if (watch && !(await until(mine.signal, watch.answers()))) closeLauncher(me);
     // Each where its start placed it, or here: a restart moves none to the remote. One that the
     // remote refuses now is asked for again by the next restart, by an activation of its role, and
     // once by the page itself where the refusal is one that passes (D226).
@@ -763,9 +806,10 @@ async function restartWorkers(me: EngineParts, reason: Restarted, reopen: boolea
     mine.signal.throwIfAborted();
     if (me.workers.initialize !== undefined) {
       const timeoutMs = me.workers.initializeTimeoutMs;
-      const answer = await me.peer.call(METHOD.initialize, me.workers.initialize as never, {
+      const { result } = me.peer.call(METHOD.initialize, me.workers.initialize as never, {
         timeoutMs,
-      }).result;
+      });
+      const answer = await starting(me.workers.watch, result);
       mine.signal.throwIfAborted();
       readFeatures(me, answer);
       me.peer.tell(METHOD.initialized, {});
@@ -832,7 +876,8 @@ export async function initializeWorkers(
   me.workers.initialize = params;
   me.workers.initializeTimeoutMs = timeoutMs;
   if (!me.workers.generation.router) throw new RpcError(NOT_RUNNING, "not activated");
-  const answer = await me.peer.call(METHOD.initialize, params, { timeoutMs }).result;
+  const { result } = me.peer.call(METHOD.initialize, params, { timeoutMs });
+  const answer = await starting(me.workers.watch, result);
   readFeatures(me, answer);
   me.peer.tell(METHOD.initialized, {});
   return answer;

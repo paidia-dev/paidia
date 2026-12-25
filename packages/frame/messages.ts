@@ -10,8 +10,8 @@
  *                   Content-Security-Policy of the frame's own document (D105)
  *   parent → frame  { type: "connect", protocol: 1 }, with the port
  * Port messages:
- *   page → frame    start, run, send, interrupt, canvas, file, no-file, stop
- *   frame → page    started, unavailable, failed, message, messages, refused, wants
+ *   page → frame    start, run, send, interrupt, canvas, file, no-file, stop, alive
+ *   frame → page    started, unavailable, failed, message, messages, refused, wants, alive
  */
 import {
   array,
@@ -80,6 +80,12 @@ export const connect = object(
   { strict: true },
 );
 
+/**
+ * The page's question whether the frame still lives, and the frame's answer, with the same id (docs/plan.md
+ * D231). It is the frame's own: no worker can send it.
+ */
+const alive = object({ type: literal("alive"), id: count }, { strict: true });
+
 export const toFrame = union([
   object(
     {
@@ -114,6 +120,7 @@ export const toFrame = union([
     { strict: true },
   ),
   object({ type: literal("stop"), worker: workerId }, { strict: true }),
+  alive,
 ]);
 export type ToFrame = Infer<typeof toFrame>;
 
@@ -127,6 +134,7 @@ export const fromFrame = union([
   object({ type: literal("refused"), worker: workerId, what: text }, { strict: true }),
   // The worker asks for one of the lazy files its start named, by its path alone (D189).
   object({ type: literal("wants"), worker: workerId, path: packagePath }, { strict: true }),
+  alive,
 ]);
 export type FromFrame = Infer<typeof fromFrame>;
 

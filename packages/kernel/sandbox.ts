@@ -63,6 +63,11 @@ export interface Launcher {
     files: Record<string, Blob>,
     options?: StartOptions,
   ): Launched;
+  /**
+   * Asks the frame whether it lives (D231): true once it answers, false once it said nothing at all for
+   * `ms` in which the page could have heard it, or was closed. None where there is no frame to lose.
+   */
+  readonly alive?: (ms: number) => Promise<boolean>;
   close(): void;
 }
 
@@ -74,6 +79,13 @@ const whyNot = (error: unknown): string =>
 
 /** How many refused requests a launched worker remembers. */
 const MAX_REFUSED = 100;
+
+/**
+ * The steps in which a frame's silence is counted, in ms. A page that stood still (a long script, a frozen tab,
+ * a computer that slept) gets to its timer before it hears what the frame said meanwhile, and the frame
+ * may have stood still with it. So each timer counts for one step, however late it comes.
+ */
+const STEP_MS = 250;
 
 /** How long an inline frame has to say `listening` (docs/plan.md D88). */
 export const INLINE_HELLO_MS = 2_000;
@@ -263,10 +275,16 @@ async function openFrameOnce(
     wants(path: string): void;
   }
   const workers = new Map<string, Running>();
+  /** The questions whether the frame lives that wait for its answer, by id, and how often it said anything. */
+  const asked = new Map<number, (lives: boolean) => void>();
+  let questions = 0;
+  let words = 0;
 
   port.onmessage = (event: MessageEvent) => {
     const message: unknown = event.data;
     if (!is(fromFrame, message)) return;
+    words++;
+    if (message.type === "alive") return asked.get(message.id)?.(true);
     const worker = workers.get(message.worker);
     if (!worker) return;
     switch (message.type) {
@@ -368,7 +386,26 @@ async function openFrameOnce(
         },
       };
     },
+    alive: (ms) =>
+      new Promise((resolve) => {
+        const id = ++questions;
+        let silent = 0;
+        let before = words;
+        const timer = setInterval(() => {
+          silent = words === before ? silent + STEP_MS : 0;
+          before = words;
+          if (silent >= ms) over(false);
+        }, STEP_MS);
+        const over = (lives: boolean) => {
+          clearInterval(timer);
+          asked.delete(id);
+          resolve(lives);
+        };
+        asked.set(id, over);
+        port.postMessage({ type: "alive", id });
+      }),
     close() {
+      for (const over of [...asked.values()]) over(false);
       workers.clear();
       port.close();
       iframe.remove();

@@ -1,6 +1,6 @@
 /**
- * The page's side of the frame with a frame that says what it likes (docs/plan.md D189): what it gets
- * for a worker's lazy files. The frame's own side is in `packages/frame/frame.test.ts`.
+ * The page's side of the frame with a frame that says what it likes: what it gets for a worker's lazy files
+ * (docs/plan.md D189), and when it counts as gone (D231). The frame's own side is in `packages/frame/frame.test.ts`.
  */
 import { afterEach, expect, it, vi } from "vitest";
 import { expectedPolicy } from "../sandbox/frame/policy.ts";
@@ -10,7 +10,8 @@ afterEach(() => void vi.unstubAllGlobals());
 
 /** An open frame: its launcher, the frame's end of the port, and what the page said on it. */
 async function opened() {
-  const heard: { type: string; worker: string; path?: string; message?: string }[] = [];
+  const heard: { type: string; worker: string; path?: string; message?: string; id?: number }[] =
+    [];
   let port: MessagePort | undefined;
   const contentWindow = {
     postMessage(_message: unknown, _target: string, [given]: [MessagePort]) {
@@ -40,6 +41,7 @@ async function opened() {
     launcher,
     heard,
     wants: (worker: string, path: string) => port?.postMessage({ type: "wants", worker, path }),
+    says: (message: object) => port?.postMessage(message),
   };
 }
 
@@ -89,6 +91,56 @@ it("a frame gets the lazy files of the worker it names alone, one at a time, als
     await vi.waitFor(() => expect(answers()).toHaveLength(before));
   }
   expect(answers().map((m) => m.type)).toEqual(["no-file", "file", "file"]);
+});
+
+it("asks the frame whether it lives: its answer says so, silence does not, and other words give it time (D231)", async () => {
+  const { launcher, heard, says } = await opened();
+  const ms = 200;
+  const ask = async () => {
+    const before = heard.length;
+    const began = performance.now();
+    const answer = launcher
+      .alive?.(ms)
+      .then((lives) => ({ lives, took: performance.now() - began }));
+    await vi.waitFor(() => expect(heard).toHaveLength(before + 1));
+    return { answer, id: heard.at(-1)?.id as number };
+  };
+  const first = await ask();
+  says({ type: "alive", id: first.id });
+  expect(await first.answer).toMatchObject({ lives: true });
+
+  const silent = await ask();
+  expect(await silent.answer).toMatchObject({ lives: false });
+  // Its answer comes late, and is none to the question after it.
+  const next = await ask();
+  says({ type: "alive", id: silent.id });
+  const { lives, took } = (await next.answer) ?? {};
+  expect(lives).toBe(false);
+  // It said something meanwhile, so it had its time again.
+  expect(took).toBeGreaterThan(ms);
+
+  const closed = await ask();
+  launcher.close();
+  expect(await closed.answer).toMatchObject({ lives: false });
+});
+
+it("counts the time in which the page stood still as one step, however long it was (D231)", async () => {
+  const { launcher, says, heard } = await opened();
+  // The page's own turns are all that counts, so a clock that jumps would tell nothing: the timers are held here.
+  const timers: (() => void)[] = [];
+  vi.stubGlobal("setInterval", (step: () => void) => timers.push(step));
+  vi.stubGlobal("clearInterval", () => {});
+  let lives: boolean | undefined;
+  void launcher.alive?.(2_000).then((answer) => {
+    lives = answer;
+  });
+  const [step] = timers as [() => void];
+  // A long script, or a computer that slept: the timer comes up first, and the answer waits behind it.
+  step();
+  await vi.waitFor(() => expect(heard).toHaveLength(1));
+  expect(lives).toBeUndefined();
+  says({ type: "alive", id: heard[0]?.id as number });
+  await vi.waitFor(() => expect(lives).toBe(true));
 });
 
 it("a page's policy that refuses the frame ends the start at once, and says what to add to it", async () => {

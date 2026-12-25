@@ -14,7 +14,7 @@ With nothing set, a program runs like this, in Chromium, Firefox and WebKit:
   frame document is the elements' own (the default base's `frame/`, or the copies the loader
   pins); a language package's `index.json` never chooses it, whoever serves the package. A frame
   serves one engine, and keeps the WebAssembly it compiled from that package's files for its
-  workers until the page removes it (the engine closes, or needs another policy); a worker never
+  workers until the page removes it (the engine closes, needs another policy, or the frame no longer answers); a worker never
   hands it a compiled module.
 - **With no network.** The frame and its workers have a policy of `default-src 'none'`, sent
   as a header and written in the document. The world a program sees answers `fetch` only
@@ -650,6 +650,14 @@ and the site's `run()` of it waits for the reader. No switch uses `allow-same-or
   with no shared memory and coarse timers (`frameSite`, above, is the plan for a site that asks). On a
   page isolated whole, a threaded variant's frame has both shared memory and a precise clock
   ("Threads").
+- **The page's other playgrounds.** A program that takes all memory can end the process it runs in. In
+  Chromium that is the process of the page's sandbox frames, and with it goes what every playground of the page was
+  running. The page stays. Within some ten seconds each of those runs ends with "The engine was restarted. Run it
+  again.", and the next Run of any playground works, in a new frame. Where the process went while nothing ran, the
+  next Run takes two seconds longer; one that needs what earlier runs left in a session says the same sentence first. A program that keeps the frames of the page busy with what
+  it sends can end the others' runs in the same way. In Firefox and WebKit the frames share the page's
+  process, and the browser says that the page crashed: the reader loads it again. What they typed is
+  there again only where the playground stores it (`storage`).
 - **What a link carries.** A site package's Markdown can put in a link what its server saw: in the
   host and the path, which have no limit, and in a query and fragment of up to 64 characters. It
   leaves the page only when the reader presses the link, which shows its host.
