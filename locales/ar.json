@@ -120,6 +120,7 @@
   "graphLabel_other": "رسم بياني من {count} عقدة",
   "passed": "نجح:",
   "failed": "فشل:",
+  "skipped": "تم تخطيه:",
   "expected": "المتوقع:",
   "got": "الناتج:",
   "prelude": "المقدمة",

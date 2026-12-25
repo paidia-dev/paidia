@@ -116,6 +116,7 @@
   "graphLabel_other": "{count} नोड का ग्राफ़",
   "passed": "सफल:",
   "failed": "विफल:",
+  "skipped": "छोड़ा गया:",
   "expected": "अपेक्षित:",
   "got": "प्राप्त:",
   "prelude": "प्रस्तावना",

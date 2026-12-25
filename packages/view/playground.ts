@@ -582,8 +582,8 @@ export function mountPlayground(
       const { checks } = pg.snapshot;
       // No answer is known after an edit or a Stop. A program that did not compile has no count to say.
       if (!checks) return "";
-      if (checks.total > 0 || !statuses.includes("error"))
-        return tr("srTests", { passed: checks.passed, total: checks.total });
+      // Nor has one that ran no test: all were skipped, or it ended before them.
+      if (checks.total > 0) return tr("srTests", { passed: checks.passed, total: checks.total });
     }
     if (statuses.includes("error")) return tr("srError");
     // Of several outputs the ones done before a Stop are no program that finished.

@@ -117,6 +117,7 @@
   "graphLabel_other": "Grafo con {count} nodi",
   "passed": "Superato:",
   "failed": "Fallito:",
+  "skipped": "Saltato:",
   "expected": "Atteso:",
   "got": "Ottenuto:",
   "prelude": "preambolo",

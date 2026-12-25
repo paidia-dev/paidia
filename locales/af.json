@@ -116,6 +116,7 @@
   "graphLabel_other": "'n Grafiek met {count} knope",
   "passed": "Geslaag:",
   "failed": "Misluk:",
+  "skipped": "Oorgeslaan:",
   "expected": "Verwag:",
   "got": "Gekry:",
   "prelude": "voorspel",

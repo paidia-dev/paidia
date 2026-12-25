@@ -763,6 +763,9 @@
     .pg-ok {
       color: var(--pg-ok, var(--pgd-ok));
     }
+    .pg-skip {
+      color: var(--pg-muted, var(--pgd-muted));
+    }
     .pg-ansi-dim {
       color: var(--pg-muted, var(--pgd-muted));
     }

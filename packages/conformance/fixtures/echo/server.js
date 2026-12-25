@@ -195,11 +195,13 @@ addEventListener("message", function receive(event) {
       return send({ jsonrpc: "2.0", id: m.id, result: { status: "ok", items: [{ kind: "text/plain", data: said.join("\n") }] } });
     }
     if (m.params.output === "check") {
-      // The page's tests (docs/protocol.md §5.1): each line of them is text the document must hold. No
-      // tests, no verdict.
+      // The page's tests (docs/protocol.md §5.1): each line of them is text the document must hold, and a
+      // line "skip name: why" a test that is switched off. No tests, no verdict.
       var verdicts = [];
       (m.params.tests || "").split("\n").forEach(function (line) {
         if (line === "") return;
+        var off = /^skip ([^:]*)(?:: (.*))?$/.exec(line);
+        if (off) return void verdicts.push({ name: off[1], ok: false, skipped: off[2] || "" });
         var ok = text.indexOf(line) >= 0;
         verdicts.push(ok ? { name: "prints " + line, ok: true } : { name: "prints " + line, ok: false, message: "it does not" });
       });

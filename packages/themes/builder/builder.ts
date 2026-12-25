@@ -230,7 +230,11 @@ function fill() {
     el("li", "pg-severity-warning", "warning: unused"),
   );
   const verdicts = el("ul", "pg-item pg-item-verdicts");
-  verdicts.append(el("li", "pg-ok", "passed"), el("li", "pg-fail", "failed"));
+  verdicts.append(
+    el("li", "pg-ok", "passed"),
+    el("li", "pg-fail", "failed"),
+    el("li", "pg-skip", "skipped"),
+  );
   items.append(out, ansi, err, table, diagnostics, verdicts);
   pg.replaceChildren(toolbar, code, items);
 }

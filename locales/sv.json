@@ -116,6 +116,7 @@
   "graphLabel_other": "En graf med {count} noder",
   "passed": "Lyckades:",
   "failed": "Misslyckades:",
+  "skipped": "Överhoppat:",
   "expected": "Förväntat:",
   "got": "Faktiskt:",
   "prelude": "preludium",

@@ -116,6 +116,7 @@
   "graphLabel_other": "Graphum {count} nodorum",
   "passed": "Probatum:",
   "failed": "Reprobatum:",
+  "skipped": "Praetermissum:",
   "expected": "Exspectatum:",
   "got": "Effectum:",
   "prelude": "praeludium",

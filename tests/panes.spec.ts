@@ -624,6 +624,7 @@ test("a long text is found, printed and copied whole", {
           data: [
             { name: "sorts", ok: true, message: "in 3 steps" },
             { name: "keeps", ok: false, message: "the sum", expected: "[2]", got: "[\n]" },
+            { name: "waits", ok: false, skipped: "slow" },
           ],
         },
         {
@@ -633,7 +634,11 @@ test("a long text is found, printed and copied whole", {
       ];
     });
     const items = page.locator("paidia-output");
-    await expect(items.locator(".pg-verdict-message")).toHaveText(["in 3 steps", "the sum"]);
+    await expect(items.locator(".pg-verdict-message")).toHaveText([
+      "in 3 steps",
+      "the sum",
+      "slow",
+    ]);
     await expect(items.locator(".pg-verdict-values")).toHaveText("Expected:[2]Got:[ ]");
     await expect(items.locator(".pg-ansi-dim")).toHaveText("at line 3");
     const { violations } = await new AxeBuilder({ page })

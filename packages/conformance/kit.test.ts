@@ -867,6 +867,11 @@ describe.concurrent("the kit's checks of D67", () => {
     expect(await checked(undefined, "world\nmoon\n")).toMatch(
       /FAIL server:js: check on the tests of world: fails 1 of 2 checks: "prints moon/,
     );
+    // A skipped test beside one that passes is no failure, and alone it proves nothing (D237).
+    expect(await checked(undefined, "world\nskip moon: later\n")).not.toContain("FAIL");
+    expect(await checked(undefined, "skip moon: later\n")).toMatch(
+      /FAIL server:js: check on the tests of world: every test was skipped/,
+    );
     expect(await checked((s) => s.replace("text.indexOf(line) >= 0", "true"))).toMatch(
       /FAIL server:js: check on the tests of world, with no code: passed/,
     );

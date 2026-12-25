@@ -117,6 +117,7 @@
   "graphLabel_other": "Un grafo de {count} nodos",
   "passed": "Aprobado:",
   "failed": "Fallido:",
+  "skipped": "Omitido:",
   "expected": "Esperado:",
   "got": "Obtenido:",
   "prelude": "preludio",

@@ -107,11 +107,11 @@ export interface RunInfo {
 
 /** What a page's tests came to (docs/plan.md D193), over every output that answers them. */
 export interface Checks {
-  /** Passed: each output that answers them ended with `ok` and gave verdicts, all of them good. */
+  /** Passed: each output that answers them ended with `ok` and gave verdicts, all of them good but for skipped tests. */
   ok: boolean;
   /** How many tests passed. */
   passed: number;
-  /** How many there were. */
+  /** How many ran: a skipped one counts neither way. */
   total: number;
 }
 

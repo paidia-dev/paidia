@@ -118,6 +118,7 @@
   "graphLabel_other": "Graf z {count} węzła",
   "passed": "Zaliczony:",
   "failed": "Niezaliczony:",
+  "skipped": "Pominięty:",
   "expected": "Oczekiwano:",
   "got": "Otrzymano:",
   "prelude": "preludium",

@@ -346,13 +346,14 @@ el.addEventListener("playground-items", ({ detail }) => {
 ```
 
 - **Passed** means that every test has its verdict, each is good, and the program ended without an error. A run
-  that gave no verdict has not passed.
+  that gave no verdict has not passed. A test that its author switched off is shown as skipped, with the reason, and
+  does not count: `total` is without it, and an exercise with skipped tests alone is not passed.
 - **An edit takes it back:** `:state(passed)` goes, and `playground.snapshot.checks` is `undefined` until the
   next Check. Keep what your page needs to remember, such as a list of the exercises done.
 - **It proves nothing to a server.** The tests run in the reader's browser and are in the page's source, and
   whoever controls the browser can report what they like. For a grade, send the code to your server
   and run the tests there.
-- A screen reader hears "Tests passed: 2 of 3." The verdicts have a tab of their own.
+- A screen reader hears "Tests passed: 2 of 3.", or "Finished." where no test ran. The verdicts have a tab of their own.
 - Check stands beside Run in the stock toolbar, and with `toolbar="default copy"` too. If you name every
   control yourself, name `check` as well, or press it from elsewhere with `<paidia-control for="double"
   name="check">` or `command="--check"`. From a script it is `playground.run("check")`, with the output's id.

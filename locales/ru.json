@@ -118,6 +118,7 @@
   "graphLabel_other": "Граф из {count} узла",
   "passed": "Пройдено:",
   "failed": "Не пройдено:",
+  "skipped": "Пропущено:",
   "expected": "Ожидалось:",
   "got": "Получено:",
   "prelude": "прелюдия",

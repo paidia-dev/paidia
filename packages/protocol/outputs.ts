@@ -212,6 +212,7 @@ const raster = (name: string, signature: string) =>
 /**
  * The kind of an item that answers tests: each by its name, whether it passed, and why not, as a
  * `message` of its author or its runtime, as the value `expected` and the one it `got`, or as both.
+ * One that its author switched off is `skipped`, with the reason (D237).
  */
 export const VERDICTS_KIND = "application/vnd.playground.verdicts+json";
 
@@ -326,14 +327,21 @@ export const KINDS = Object.freeze({
   /** The goals of a proof (D95): hypotheses over a conclusion, each text with its tags (`goals.ts`). */
   [GOALS_KIND]: goals,
   [VERDICTS_KIND]: array(
-    object({
-      name: string(),
-      ok: boolean(),
-      message: optional(string()),
-      /** The two values of a comparison, as the language writes them: the page names them in its language. */
-      expected: optional(string()),
-      got: optional(string()),
-    }),
+    refine(
+      object({
+        name: string(),
+        /** `false` for a skipped one too: a page that does not know the word never takes it for passed. */
+        ok: boolean(),
+        /** The test did not run, and why: its author's words, or none (`""`). It counts for nothing (`tallyOf`). */
+        skipped: optional(string()),
+        message: optional(string()),
+        /** The two values of a comparison, as the language writes them: the page names them in its language. */
+        expected: optional(string()),
+        got: optional(string()),
+      }),
+      ({ ok, skipped }) =>
+        ok && skipped !== undefined ? "a skipped test has not passed: its ok is false" : undefined,
+    ),
   ),
   /** The steps of a run, each with the items to show of it (D198). */
   [TRACE_KIND]: trace,
@@ -367,6 +375,15 @@ export const KINDS = Object.freeze({
 
 export type KnownKind = keyof typeof KINDS;
 export type KindData<K extends KnownKind> = Infer<(typeof KINDS)[K]>;
+
+/** How many tests passed, of how many that ran: a skipped one counts neither way (D237). */
+export function tallyOf(verdicts: KindData<typeof VERDICTS_KIND>): {
+  passed: number;
+  total: number;
+} {
+  const ran = verdicts.filter((v) => v.skipped === undefined);
+  return { passed: ran.filter((v) => v.ok).length, total: ran.length };
+}
 
 export const kind = union([oneOf(Object.keys(KINDS) as KnownKind[]), customKind]);
 

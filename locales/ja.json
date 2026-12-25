@@ -115,6 +115,7 @@
   "graphLabel_other": "ノード数 {count} のグラフ",
   "passed": "成功:",
   "failed": "失敗:",
+  "skipped": "スキップ:",
   "expected": "期待値:",
   "got": "実際の値:",
   "prelude": "プレリュード",

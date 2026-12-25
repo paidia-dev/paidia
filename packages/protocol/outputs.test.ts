@@ -12,6 +12,7 @@ import {
   MAX_TRACE_STEPS,
   outputDecl,
   produceParams,
+  tallyOf,
   TRACE_KIND,
 } from "./outputs.ts";
 import { itemsToText } from "./items-text.ts";
@@ -140,9 +141,16 @@ describe("items", () => {
       { name: "c", ok: false, message: "sum", expected: "4", got: "0" },
       { name: "d", ok: false, got: "" },
       { name: "e", ok: false },
+      { name: "f", ok: false, skipped: "slow" },
+      { name: "g", ok: false, skipped: "" },
     ];
     expect(itemsToText([{ kind, data }])).toBe(
-      "ok a\nFAIL b: expected 4, got 0\nFAIL c: sum: expected 4, got 0\nFAIL d: got \nFAIL e\n",
+      "ok a\nFAIL b: expected 4, got 0\nFAIL c: sum: expected 4, got 0\nFAIL d: got \nFAIL e\nSKIP f: slow\nSKIP g\n",
+    );
+    expect(tallyOf(data)).toEqual({ passed: 1, total: 5 });
+    // A skipped test has not passed, whatever the page makes of the word (D237).
+    expect(checkItem({ kind, data: [{ name: "f", ok: true, skipped: "slow" }] })).toMatch(
+      /a skipped test has not passed: its ok is false/,
     );
     expect(ok({ kind, data: [{ name: "b", ok: false, expected: 4 }] })).toBe(false);
   });

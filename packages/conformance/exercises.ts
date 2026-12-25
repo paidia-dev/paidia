@@ -44,6 +44,7 @@ import {
   METHOD,
   type OutputDecl,
   optionValues,
+  tallyOf,
   PAGE_KINDS,
   type ProduceResult,
   sha256Hex,
@@ -203,13 +204,20 @@ export function judgeCell(answer: Answer): string | undefined {
   return undefined;
 }
 
+/** Why verdicts say nothing of the code: there are none, or each is of a skipped test (D237). */
+function noVerdict(verdicts: Verdict[]): string | undefined {
+  if (verdicts.length === 0) return "the tests gave no verdict";
+  return tallyOf(verdicts).total === 0 ? "every test was skipped" : undefined;
+}
+
 /** Why a template's answer is not "compiles, and every check fails", or undefined. */
 export function judgeTemplate(answer: Answer): string | undefined {
   const errors = problemsOf(answer.items, 1);
   if (answer.status !== "ok")
     return `does not compile (status ${answer.status})${errors.length ? `: ${quote(errors)}` : ""}`;
   const verdicts = verdictsOf(answer.items);
-  if (verdicts.length === 0) return "the tests gave no verdict";
+  const none = noVerdict(verdicts);
+  if (none) return none;
   const passing = verdicts.filter((v) => v.ok).map((v) => v.name);
   if (passing.length > 0) return `passes ${passing.length} checks it must fail: ${quote(passing)}`;
   return undefined;
@@ -232,13 +240,12 @@ const named = (verdict: Verdict): string => {
 export function judgeSolution(answer: Answer): string | undefined {
   const errors = problemsOf(answer.items, 1);
   const verdicts = verdictsOf(answer.items);
-  const failing = verdicts.filter((v) => !v.ok);
+  const failing = verdicts.filter((v) => !v.ok && v.skipped === undefined);
   if (failing.length > 0)
-    return `fails ${failing.length} of ${verdicts.length} checks: ${quote(failing.map(named))}`;
+    return `fails ${failing.length} of ${tallyOf(verdicts).total} checks: ${quote(failing.map(named))}`;
   if (answer.status !== "ok")
     return `status ${answer.status}${errors.length ? `: ${quote(errors)}` : ""}`;
-  if (verdicts.length === 0) return "the tests gave no verdict";
-  return undefined;
+  return noVerdict(verdicts);
 }
 
 // --- One variant's session --------------------------------------------------

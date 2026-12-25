@@ -12,7 +12,7 @@
  *   tree              a nested list
  *   graph             a list of its edges (and of nodes with none, or with a label of several lines)
  *   diagnostics       a list: place, severity, message
- *   verdicts          a list: ✓ or ✗, name, message, what was expected and what came
+ *   verdicts          a list: ✓, ✗ or "– Skipped:", name, message, what was expected and what came
  *   PNG, JPEG, WebP   a line with its text alternative (never the image: it has no address)
  *   file              a line with its name (never its content)
  *   formula           its words
@@ -96,7 +96,10 @@ function one(item: Item): string {
       return (item.data as Diagnostic[]).map(diagnostic).join("\n");
     case "application/vnd.playground.verdicts+json":
       return (item.data as KindData<"application/vnd.playground.verdicts+json">)
-        .map((v) => `- ${v.ok ? "✓" : "✗"} ${[v.name, ...reasons(v)].map(inline).join(": ")}`)
+        .map(
+          (v) =>
+            `- ${v.ok ? "✓" : v.skipped === undefined ? "✗" : "– Skipped:"} ${[v.name, ...reasons(v)].map(inline).join(": ")}`,
+        )
         .join("\n");
     case "image/svg+xml":
       return item.text ? fenced(item.text, "text") : "*(an image)*";

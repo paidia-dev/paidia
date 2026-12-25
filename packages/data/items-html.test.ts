@@ -99,6 +99,14 @@ describe("itemsToHtml", () => {
     const three = itemsToHtml([{ kind, data: [bad, { name: "sorts", ok: true }, bad] }]);
     expect(three).toContain('<p class="pg-note-line">Tests passed: 1 of 3.</p><ul');
     expect(html).not.toContain("Tests passed");
+    // A skipped test says so to every reader, with its reason, and is not counted (D237).
+    const skipped = { name: "sorts", ok: false, skipped: "slow<" };
+    const two = itemsToHtml([{ kind, data: [bad, bad, skipped, { ...skipped, skipped: "" }] }]);
+    expect(two).not.toContain("Tests passed");
+    expect(two).toContain(
+      '<li class="pg-skip"><span class="pg-verdict" aria-hidden="true">–</span> <span>Skipped:</span> sorts<pre class="pg-verdict-message"><bdi>slow&lt;</bdi></pre></li>' +
+        '<li class="pg-skip"><span class="pg-verdict" aria-hidden="true">–</span> <span>Skipped:</span> sorts</li>',
+    );
     expect(html).toContain("<details open><summary>root</summary>");
     expect(html).toContain('<li class="pg-kind-x"><span class="pg-tree-leaf">leaf&lt;</span></li>');
   });

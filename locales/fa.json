@@ -116,6 +116,7 @@
   "graphLabel_other": "گرافی با {count} گره",
   "passed": "موفق:",
   "failed": "ناموفق:",
+  "skipped": "اجرا نشده:",
   "expected": "مورد انتظار:",
   "got": "به‌دست‌آمده:",
   "prelude": "پیش‌درآمد",

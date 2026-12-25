@@ -260,6 +260,8 @@ export interface Messages {
   passed: string;
   /** A test that failed, said before its name (screen readers). @max 14 */
   failed: string;
+  /** A test that did not run, since its author switched it off: before its name, "Skipped: sorts a list". @max 14 */
+  skipped: string;
   /** Before the value that a test expected, on the line above `got`: "Expected: 4". @max 20 */
   expected: string;
   /** Before the value that came, on the line under `expected`: "Got: 0". @max 20 */

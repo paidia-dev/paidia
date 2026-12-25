@@ -176,7 +176,9 @@ grammar), `tree`, `graph`, `table`, `diagnostics`, `verdicts` (each of these six
 the page's style. Prefer them to a renderer of your own. Say which part of the code a thing is
 about, and the reader finds one from the other: `range` on a tree's or a graph's node, `mappings` on
 code, `ranges` beside a table's `rows` (protocol §5.3). A verdict of a comparison has the two values in
-`expected` and `got`, not a sentence in `message`: the page names the two in the reader's language.
+`expected` and `got`, not a sentence in `message`: the page names the two in the reader's language. A test that
+its author switched off is `{ name, ok: false, skipped: "<reason>" }`; one that a call skipped while it ran is not
+(protocol §5.1).
 
 **Images** (D168, protocol §5.3). Send a drawing as SVG: it can take the page's colours and stays
 sharp at any size. Send pixels (a photograph, a plot of very many points, what an image library
@@ -300,7 +302,7 @@ declare what you produce as separately as it can be read:
      one. The build and the kit refuse a second.
 
 **Tests** (D193, protocol §5.1). An output that runs an exercise's tests declares `tests: true`, has the trigger `run`
-and answers a verdict for each test. The reader's Check runs it, Run does not, and the page knows whether the
+and answers a verdict for each test, a skipped one too. The reader's Check runs it, Run does not, and the page knows whether the
 exercise is passed. Show it with an example that has a `tests` file: the kit runs it as Check does, holds the example to
 passing, and an empty program to not passing. Of the templates, the TypeScript one has such an output.
 
@@ -973,8 +975,8 @@ on Run must answer `ok` with no error or warning item. A directory holding `temp
 **exercise**. The `mode` says what is checked, and is never guessed from a file that is
 missing:
 
-- `mode = "tests"` (the default): a `tests` file is required. The template must compile and fail
-  at least one verdict, the solution must pass every one, by the outputs that declare `tests` (default) or the
+- `mode = "tests"` (the default): a `tests` file is required. The template must compile and pass
+  no verdict, the solution must pass every one (a skipped test counts for neither), by the outputs that declare `tests` (default) or the
   `output` you name (`check` where a package declares none). The tests are the run's `tests`.
 - `mode = "gaps"`: no tests file. The template must run (its Run outputs answer `ok`, even with
   warnings), and the solution must run clean, as a cell does.

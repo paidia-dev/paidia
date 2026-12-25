@@ -115,6 +115,7 @@
   "graphLabel_other": "Graf dengan {count} simpul",
   "passed": "Lulus:",
   "failed": "Gagal:",
+  "skipped": "Dilewati:",
   "expected": "Diharapkan:",
   "got": "Diperoleh:",
   "prelude": "pendahuluan",

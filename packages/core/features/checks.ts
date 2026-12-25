@@ -10,7 +10,7 @@
  */
 import type { Checks } from "../../data/snapshot.ts";
 import type { KindData } from "../../protocol/index.ts";
-import { VERDICTS_KIND } from "../../protocol/outputs.ts";
+import { tallyOf, VERDICTS_KIND } from "../../protocol/outputs.ts";
 import { coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 import type { ChecksKeys } from "../model/types.ts";
@@ -40,10 +40,11 @@ export const checks = coreFeature({
         const verdicts = items.flatMap((item) =>
           item.kind === VERDICTS_KIND ? (item.data as KindData<typeof VERDICTS_KIND>) : [],
         );
-        // An output that has no verdict has not seen a test pass.
-        ok &&= status === "ok" && verdicts.length > 0;
-        passed += verdicts.filter((v) => v.ok).length;
-        total += verdicts.length;
+        const tally = tallyOf(verdicts);
+        // An output that has no verdict, or skipped each test, has not seen one pass.
+        ok &&= status === "ok" && tally.total > 0;
+        passed += tally.passed;
+        total += tally.total;
       }
       return { ok: ok && passed === total, passed, total };
     };

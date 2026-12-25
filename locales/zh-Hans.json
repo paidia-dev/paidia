@@ -115,6 +115,7 @@
   "graphLabel_other": "包含 {count} 个节点的图",
   "passed": "通过：",
   "failed": "失败：",
+  "skipped": "已跳过：",
   "expected": "预期：",
   "got": "实际：",
   "prelude": "前置代码",

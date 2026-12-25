@@ -1110,6 +1110,9 @@
   .pg-ok {
     color: var(--pg-ok, var(--pgd-ok));
   }
+  .pg-skip {
+    color: var(--pg-muted, var(--pgd-muted));
+  }
   /* The kernel's frame, which several views draw in: a renderer's, a page's, a canvas's. */
   .pg-render-frame {
     display: block;

@@ -141,6 +141,7 @@ export const english: Readonly<Messages> = Object.freeze({
   graphLabel_other: "A graph of {count} nodes",
   passed: "Passed:",
   failed: "Failed:",
+  skipped: "Skipped:",
   expected: "Expected:",
   got: "Got:",
   prelude: "prelude",

@@ -117,6 +117,7 @@
   "graphLabel_other": "Um grafo de {count} nós",
   "passed": "Passou:",
   "failed": "Falhou:",
+  "skipped": "Ignorado:",
   "expected": "Esperado:",
   "got": "Obtido:",
   "prelude": "prelúdio",

@@ -116,6 +116,7 @@
   "graphLabel_other": "{count} düğümlü bir graf",
   "passed": "Başarılı:",
   "failed": "Başarısız:",
+  "skipped": "Atlandı:",
   "expected": "Beklenen:",
   "got": "Elde edilen:",
   "prelude": "ön kod",

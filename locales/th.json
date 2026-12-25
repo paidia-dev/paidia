@@ -115,6 +115,7 @@
   "graphLabel_other": "กราฟที่มี {count} โหนด",
   "passed": "ผ่าน:",
   "failed": "ไม่ผ่าน:",
+  "skipped": "ข้าม:",
   "expected": "ที่คาดไว้:",
   "got": "ที่ได้:",
   "prelude": "โค้ดนำ",

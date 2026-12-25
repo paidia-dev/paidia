@@ -193,7 +193,7 @@ many are left (`left`), and `solution`: its `text`, whether it is open (`shown`)
 code now (`used`). `feature("hints")` opens them: `next()` and `showSolution(shown)`. `useSolution()`
 makes the solution the code, and `undoSolution()` gives back what it replaced while `used`.
 
-What an exercise's tests came to is `snapshot.checks`, `{ ok, passed, total }`: `undefined` until every
+What an exercise's tests came to is `snapshot.checks`, `{ ok, passed, total }`, without the skipped ones: `undefined` until every
 output that answers tests has run on the code as it is, and again after an edit. `snapshot.states` has `passed`
 while `ok`. `run()` leaves those outputs out; `run("check")`, by its id, is Check.
 

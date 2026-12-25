@@ -116,6 +116,7 @@
   "graphLabel_other": "Graf með {count} hnútum",
   "passed": "Stóðst:",
   "failed": "Mistókst:",
+  "skipped": "Sleppt:",
   "expected": "Búist við:",
   "got": "Fékkst:",
   "prelude": "forspil",

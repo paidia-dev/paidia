@@ -117,6 +117,7 @@
   "graphLabel_other": "Un graphe à {count} nœuds",
   "passed": "Réussi :",
   "failed": "Échoué :",
+  "skipped": "Ignoré :",
   "expected": "Attendu :",
   "got": "Obtenu :",
   "prelude": "prélude",

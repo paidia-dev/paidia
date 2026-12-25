@@ -348,7 +348,8 @@ test("a toolbar the page set has them where it names them; without any, no chunk
   await expect(bare.el.getByRole("button")).toHaveCount(0);
 });
 
-const TESTS = "<template data-tests>\n    echo one\n    echo 2\n  </template>";
+const TESTS =
+  "<template data-tests>\n    echo one\n    echo 2\n    skip echo 3: too slow\n  </template>";
 
 test("Check runs the page's tests and nothing else, says how many passed, and an edit takes it back (D193)", {
   tag: "@cross-browser",
@@ -383,6 +384,9 @@ test("Check runs the page's tests and nothing else, says how many passed, and an
   await expect(said).toHaveText("Tests passed: 1 of 2.");
   await expect(check).toBeFocused();
   await expect(el.getByRole("tabpanel")).toContainText("Failed: prints echo 2");
+  // A skipped test says so to every reader, and counts for nothing (D237).
+  await expect(el.locator(".pg-skip")).toHaveText(/Skipped: echo 3\s*too slow$/);
+  await expect(el.locator(".pg-skip").getByText("Skipped:")).toBeVisible();
   expect(await passed()).toBe(false);
 
   await code.press("ControlOrMeta+End");
@@ -400,6 +404,14 @@ test("Check runs the page's tests and nothing else, says how many passed, and an
   expect(await told(p)).toEqual(["check:false", "check:true", "run:undefined"]);
   await code.press("x");
   await expect.poll(passed).toBe(false);
+});
+
+test("a Check whose tests are all skipped says no count (D237)", async ({ page: p }) => {
+  const { el, said } = await open(p, "", "<template data-tests>skip echo 3: too slow</template>");
+  await el.locator(".pg-check").click();
+  await expect(el.locator(".pg-skip")).toHaveText(/Skipped: echo 3\s*too slow$/);
+  await expect(said).toHaveText("Finished.");
+  expect(await el.evaluate((e) => e.matches(":state(passed)"))).toBe(false);
 });
 
 test("an output that live names runs again at the reader's pause after their press, never a link's program (D193)", {

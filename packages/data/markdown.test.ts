@@ -41,6 +41,8 @@ describe("items as Markdown (D65)", () => {
           data: [
             { name: "adds", ok: true },
             { name: "subtracts", ok: false, message: "got 3" },
+            { name: "sorts", ok: false, skipped: "too *slow*" },
+            { name: "folds", ok: false, skipped: "" },
           ],
         },
         { kind: "image/svg+xml", data: "<svg/>" },
@@ -68,7 +70,7 @@ describe("items as Markdown (D65)", () => {
         "- root\n  - leaf",
         "- X → Y (f)\n- Y → Z\n- Z z",
         "- 2:5 error: Unbound x",
-        "- ✓ adds\n- ✗ subtracts: got 3",
+        "- ✓ adds\n- ✗ subtracts: got 3\n- – Skipped: sorts: too \\*slow\\*\n- – Skipped: folds",
         "*(an image)*",
         "*(an image: f \\*rises\\* to 3)*",
         "*(an image)*",

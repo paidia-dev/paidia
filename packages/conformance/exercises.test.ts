@@ -87,6 +87,12 @@ describe("judging an answer", () => {
       }),
     ).toMatch(/fails 1 of 2.*b \(got 1\)/);
     expect(judgeSolution({ status: "ok", items: [] })).toMatch(/no verdict/);
+    // A skipped test is neither failed nor passed (D237).
+    const skipped = { name: "b", ok: false, skipped: "slow" };
+    const one = verdicts({ name: "a", ok: true }, skipped);
+    expect(judgeSolution({ status: "ok", items: [one] })).toBeUndefined();
+    expect(judgeSolution({ status: "ok", items: [verdicts(skipped)] })).toMatch(/every test was/);
+    expect(judgeTemplate({ status: "ok", items: [verdicts(skipped)] })).toMatch(/every test was/);
     expect(
       judgeSolution({
         status: "error",

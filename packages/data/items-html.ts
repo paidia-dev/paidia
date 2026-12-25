@@ -24,6 +24,7 @@ import {
   type Diagnostic,
   type Item,
   type KindData,
+  tallyOf,
   type Tree,
 } from "../protocol/outputs.ts";
 import type { LineMark, WordMark } from "./fence.ts";
@@ -164,6 +165,8 @@ export interface ItemWords {
   /** Said before a verdict's name (screen readers); English by default. */
   passed: string;
   failed: string;
+  /** Before the name of a test that was skipped, for every reader; English by default. */
+  skipped: string;
   /** Above three or more tests: `{passed}` of `{total}`; English by default. */
   testsPassed: string;
   /** Before the value a test expected, and the one it got; English by default. */
@@ -226,6 +229,7 @@ const SAID = ["error", "error", "warning", "information", "hint"] as const;
 const ENGLISH: ItemWords = {
   passed: "passed",
   failed: "failed",
+  skipped: "Skipped:",
   testsPassed: "Tests passed: {passed} of {total}.",
   expected: "Expected:",
   got: "Got:",
@@ -342,20 +346,34 @@ function itemHtml(
         .join("")}</ul>`;
     case "application/vnd.playground.verdicts+json": {
       const verdicts = item.data as KindData<"application/vnd.playground.verdicts+json">;
+      const { passed, total } = tallyOf(verdicts);
       // From three on, as the pane counts them (`view-verdicts.ts`).
       const count =
-        verdicts.length < 3
+        total < 3
           ? ""
           : `<p class="pg-note-line">${escapeText(
               words.testsPassed
-                .replace("{passed}", String(verdicts.filter((v) => v.ok).length))
-                .replace("{total}", String(verdicts.length)),
+                .replace("{passed}", String(passed))
+                .replace("{total}", String(total)),
             )}</p>`;
+      const said = (word: "passed" | "failed") =>
+        `<span class="pg-sr">${escapeText(words[word])}</span>`;
       return `${count}<ul class="pg-item pg-item-verdicts">${verdicts
-        .map(
-          (v) =>
-            `<li class="${v.ok ? "pg-ok" : "pg-fail"}"><span class="pg-verdict" aria-hidden="true">${v.ok ? "✓" : "✗"}</span><span class="pg-sr">${escapeText(v.ok ? words.passed : words.failed)}</span> ${escapeText(v.name)}${v.message ? `<pre class="pg-verdict-message"><bdi>${escapeText(v.message)}</bdi></pre>` : ""}${verdictValues(v, words)}</li>`,
-        )
+        .map((v) => {
+          const [look, mark, word] =
+            v.skipped !== undefined
+              ? ["pg-skip", "–", ` <span>${escapeText(words.skipped)}</span>`]
+              : v.ok
+                ? ["pg-ok", "✓", said("passed")]
+                : ["pg-fail", "✗", said("failed")];
+          const why = [v.skipped, v.message]
+            .map(
+              (text) =>
+                text && `<pre class="pg-verdict-message"><bdi>${escapeText(text)}</bdi></pre>`,
+            )
+            .join("");
+          return `<li class="${look}"><span class="pg-verdict" aria-hidden="true">${mark}</span>${word} ${escapeText(v.name)}${why}${verdictValues(v, words)}</li>`;
+        })
         .join("")}</ul>`;
     }
     case "application/vnd.playground.tree+json":

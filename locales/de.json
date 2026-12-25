@@ -116,6 +116,7 @@
   "graphLabel_other": "Ein Graph mit {count} Knoten",
   "passed": "Bestanden:",
   "failed": "Gescheitert:",
+  "skipped": "Übersprungen:",
   "expected": "Erwartet:",
   "got": "Erhalten:",
   "prelude": "Vorspann",

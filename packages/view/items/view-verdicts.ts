@@ -2,10 +2,12 @@
 /// <reference types="vite/client" />
 /**
  * Test verdicts (docs/protocol.md §5.3, docs/plan.md D126): a mark, the name, the message, the values
- * compared. Above three or more stands how many passed: of fewer the eye sees it.
+ * compared. Above three or more stands how many passed: of fewer the eye sees it. A skipped test says so
+ * in a word for every reader, since its mark is not known as the others' are (D237).
  */
 import { addDefaultSheet } from "../../core/styles.ts";
 import type { KindData } from "../../protocol/index.ts";
+import { tallyOf } from "../../protocol/outputs.ts";
 import { h, setText } from "../dom.ts";
 import type { ItemViewFactory } from "./types.ts";
 import css from "./view-verdicts.css?raw";
@@ -24,28 +26,39 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   return {
     update(item) {
       const t = ctx.translator();
-      const key = `${t.lang}\0${t("passed")}\0${t("failed")}\0${t("expected")}\0${t("got")}\0${t("srTests")}`;
+      const key = `${t.lang}\0${t("passed")}\0${t("failed")}\0${t("skipped")}\0${t("expected")}\0${t("got")}\0${t("srTests")}`;
       if (item.data === shown && key === words) return;
       shown = item.data;
       words = key;
       const value = (word: string, text: string | undefined) =>
         text === undefined ? [] : [h("dt", {}, word), h("dd", {}, text)];
       const verdicts = item.data as KindData<"application/vnd.playground.verdicts+json">;
-      if (verdicts.length < COUNTED) count.remove();
+      const tally = tallyOf(verdicts);
+      if (tally.total < COUNTED) count.remove();
       else {
-        const passed = verdicts.filter((v) => v.ok).length;
-        setText(count, t("srTests", { passed, total: verdicts.length }));
+        setText(count, t("srTests", tally));
         list.before(count);
       }
+      const why = (text: string | undefined) =>
+        text ? h("pre", { class: "pg-verdict-message" }, h("bdi", {}, text)) : null;
       list.replaceChildren(
         ...verdicts.map((v) =>
           h(
             "li",
-            { class: v.ok ? "pg-ok" : "pg-fail" },
-            h("span", { class: "pg-verdict", "aria-hidden": "true" }, v.ok ? "✓" : "✗"),
-            h("span", { class: "pg-sr" }, v.ok ? t("passed") : t("failed")),
+            { class: v.skipped !== undefined ? "pg-skip" : v.ok ? "pg-ok" : "pg-fail" },
+            h(
+              "span",
+              { class: "pg-verdict", "aria-hidden": "true" },
+              v.skipped !== undefined ? "–" : v.ok ? "✓" : "✗",
+            ),
+            // As far from the mark as the others' names: their words are out of the line.
+            v.skipped !== undefined ? " " : null,
+            v.skipped !== undefined
+              ? h("span", {}, t("skipped"))
+              : h("span", { class: "pg-sr" }, v.ok ? t("passed") : t("failed")),
             ` ${v.name}`,
-            v.message ? h("pre", { class: "pg-verdict-message" }, h("bdi", {}, v.message)) : null,
+            why(v.skipped),
+            why(v.message),
             v.expected === undefined && v.got === undefined
               ? null
               : h(

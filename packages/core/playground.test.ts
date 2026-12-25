@@ -1499,6 +1499,7 @@ describe("the model: what an exercise's tests came to (D193)", () => {
     kind: VERDICTS,
     data: ok.map((o, i) => ({ name: `t${i}`, ok: o })),
   });
+  const skipped: Item = { kind: VERDICTS, data: [{ name: "slow", ok: false, skipped: "slow" }] };
 
   it("is passed when every output that answers them says so, until an edit or other tests", async () => {
     const { pg, engine } = rig({ tests: "x is 1" }, checked);
@@ -1537,13 +1538,16 @@ describe("the model: what an exercise's tests came to (D193)", () => {
       ["a test that failed", "ok", [verdicts(true, false)], { passed: 2, total: 3 }],
       ["one output without a verdict", "ok", [], { passed: 1, total: 1 }],
       ["a program that ended badly", "error", [verdicts(true, true)], { passed: 3, total: 3 }],
+      ["one output whose tests are all skipped", "ok", [skipped], { passed: 1, total: 1 }],
     ] as const) {
       answers["check"] = { status, items: [...items] };
       await pg.run("check");
       expect(pg.snapshot.checks, what).toEqual({ ok: false, ...counts });
     }
-    answers["check"] = { status: "ok", items: [verdicts(true)] };
+    // A skipped test beside one that passed takes nothing away, and is not counted (D237).
+    answers["check"] = { status: "ok", items: [verdicts(true), skipped] };
     await pg.run("check");
+    expect(pg.snapshot.checks).toEqual({ ok: true, passed: 2, total: 2 });
     expect(passed()).toBe(true);
     // Other tests: what answered the old ones says nothing of them.
     pg.update({ tests: "x is 2" });
