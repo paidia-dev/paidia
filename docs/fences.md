@@ -65,7 +65,8 @@ A fence may be written by a stranger, so the plugins pass on very little:
   `options`, and shows the input fields; text loses control characters). `depends-on`
   makes a cell build on earlier ones: ` ```python playground id=defs ` and
   ` ```python playground depends-on=defs ` run the second after the first's document;
-  its `label` is what the "Uses:" link shows;
+  its `label` is what the "Uses:" link shows. `title="Area"` is a caption: it stands in the bar before the language's
+  name, which leaves where there is no room for both, with scripts off too, and Download names its file after it;
 - the flags `readonly`, `precompute`, `autorun`, `wrap`, `diff` and `bands`, and `markers` (the plain
   marks, printed back);
 - more only where the site's build names them (`allow`, below): `toolbar`, `keymap`, `disable`,

@@ -720,11 +720,13 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
       for (const template of this.#host.querySelectorAll("template"))
         watcher.observe(template.content, init);
     };
-    const watcher = new MutationObserver(() => {
+    const watcher = new MutationObserver((records) => {
+      if (records.some((r) => r.type === "attributes" && r.target === this.#host)) this.#redraw();
       templates();
       this.#readPage();
     });
-    watcher.observe(this.#host, init);
+    // The caption too, HTML's own attribute, which is no row of the table.
+    watcher.observe(this.#host, { ...init, attributeFilter: ["title"] });
     templates();
     this.#watcher = watcher;
   }
@@ -952,6 +954,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
       chrome: this.#value("chrome") ?? "full",
       tabs: tabsOf(this.#value("tabs")),
       toolbar: toolbar.length > 0 ? toolbar : undefined,
+      caption: host.getAttribute("title") || undefined,
       title: this.#title(),
       messages: this.#held.get("messages"),
       editorFactory: this.#held.get("editorFactory"),

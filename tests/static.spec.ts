@@ -73,6 +73,7 @@ test.describe("with scripts off", () => {
         return range.getClientRects()[0]?.left;
       });
     expect(await left("#off > pre .pg-t-keyword")).toBe(await left("#off > details .pg-t-keyword"));
+    expect((await parts(page, "#off-titled")).bar).toBe('"Area of a circle · Echo"');
     // With `chrome="none"`, the editor alone.
     expect(await parts(page, "#off-bare")).toEqual({ bar: "none", below: 0, folded: false });
     await expect(page.locator("#off-bare > div")).toHaveCount(0);
@@ -94,6 +95,39 @@ test('with `chrome="none"` a playground is the editor alone, whatever output the
   await expect(page.locator("#off > details")).toBeHidden();
 });
 
+test("a playground's `title` is a caption in the bar, before its script and after (D230)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await page.route("**/element/define.js", (route) => route.abort());
+  await openPage(page, `${FULL}/static-off.html`);
+  const host = page.locator("#off-titled");
+  const bar = (id: string) =>
+    page.locator(id).evaluate((e) => getComputedStyle(e, "::before").content);
+  expect(await bar("#off-titled")).toBe('"Area of a circle"');
+  expect(await bar("#off")).toBe('"Echo"');
+  await page.unroute("**/element/define.js");
+  await openPage(page, `${FULL}/static-off.html`);
+  const caption = host.locator("[part~=title]");
+  await expect(caption).toHaveText("Area of a circle");
+  await expect(host.locator("[part~=language]")).toHaveText("Area of a circle Echo");
+  // Said once: no tooltip over the whole playground.
+  await expect(host.locator("[part~=root]")).toHaveAttribute("title", "");
+  // The name gives way to the caption, whose end is cut last.
+  const shown = () =>
+    host.locator("[part~=language]").evaluate((box) => {
+      const { bottom } = box.getBoundingClientRect();
+      return [...box.children].map((e) => e.getBoundingClientRect().top < bottom - 1);
+    });
+  expect(await shown()).toEqual([true, true]);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await host.evaluate((e) => e.setAttribute("title", "The area of a circle of any radius"));
+  await expect.poll(shown).toEqual([true, false]);
+  await host.evaluate((e) => e.setAttribute("title", "B"));
+  await expect(caption).toHaveText("B");
+  await host.evaluate((e) => e.removeAttribute("title"));
+  await expect(host.locator("[part~=language]")).toHaveText("Echo");
+});
+
 /**
  * What stands around the code of a playground with scripts off: the words of its bar, how much is empty
  * below what it shows, and whether a folded prelude is there.
@@ -104,7 +138,8 @@ const parts = (page: Page, selector: string) =>
     const shown = [...host.children].filter((e) => e.getBoundingClientRect().height > 0);
     const last = Math.max(...shown.map((e) => e.getBoundingClientRect().bottom));
     return {
-      bar: getComputedStyle(host, "::before").content,
+      // Some browsers join the pieces of a `content`, some do not.
+      bar: getComputedStyle(host, "::before").content.replaceAll('" "', ""),
       below: Math.max(0, Math.round(bottom - last - 1)),
       folded: shown.some((e) => e.localName === "details"),
     };

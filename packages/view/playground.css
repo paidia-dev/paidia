@@ -327,6 +327,9 @@
   .pg-language,
   .pg-pane-title {
     margin-inline-end: auto;
+  }
+  .pg-pane-title,
+  .pg-language:not(:has(> .pg-title)) {
     color: var(--pg-muted, var(--pgd-muted));
   }
   /*
@@ -336,10 +339,12 @@
   .pg-toolbar > .pg-language {
     display: flex;
     flex-wrap: wrap;
+    column-gap: var(--pg-space-2, var(--pgd-space-2));
     block-size: 1lh;
     &::before {
       content: "";
       block-size: 1lh;
+      margin-inline-start: calc(-1 * var(--pg-space-2, var(--pgd-space-2)));
     }
     > bdi {
       flex: 1 1 4ch;
@@ -347,6 +352,17 @@
       max-width: max-content;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+  }
+  /* The page's caption stands first and whole: the language's name gives way to it, then its own end is cut. */
+  .pg-toolbar > .pg-language > .pg-title {
+    flex: 0 1 auto;
+    min-width: 4ch;
+    max-width: 100%;
+    /* The space between the two is their box's gap: a name in the other direction has its own start. */
+    & + bdi {
+      flex: none;
+      color: var(--pg-muted, var(--pgd-muted));
     }
   }
   /* "Uses" shares the toolbar's line with the language: one line, a long list cut, never wrapped (D92). */

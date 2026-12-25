@@ -656,7 +656,12 @@ export const API: ElementApi[] = [
         "",
         "The row with a Refresh of its own, above an output that needs a place in the code (docs/plan.md D157).",
       ),
-      m("language", "", "The language's name in the toolbar."),
+      m(
+        "language",
+        "",
+        "What the toolbar begins with: the caption, if the page gives one, and the language's name, which gives way to it.",
+      ),
+      m("title", "", "The caption in it: the element's `title`."),
       m(
         "indicator",
         "",

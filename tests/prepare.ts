@@ -1104,6 +1104,7 @@ await writeFile(
     '<script type="module" src="/element/define.js"></script></head><body><main>',
     offOf("off"),
     offOf("off-bare", { chrome: "none" }),
+    offOf("off-titled", { title: "Area of a circle" }),
     // As a build before this one wrote it, or a page by hand: its copy is not drawn.
     '<paidia-playground id="off-hand" language="echo" base="/" chrome="none"><pre><code>x</code></pre><div slot="output-run" class="pg-static-output">ahead</div></paidia-playground>',
     "</main></body></html>",

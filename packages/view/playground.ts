@@ -101,7 +101,9 @@ export interface PlaygroundViewOptions {
   onIndicator?: ((activity: Activity) => void) | undefined;
   /** Called when the playground fills the window, and when it has left it, for a host's own states (D173). */
   onExpanded?: ((expanded: boolean) => void) | undefined;
-  /** The playground's title: what Download names its file after (D91). */
+  /** What the page calls this playground: drawn in the bar before the language's name (D230). */
+  caption?: string | undefined;
+  /** What Download names its file after (D91); default: `caption`. */
   title?: string | undefined;
   /** The controls are unavailable, as a disabled form control's are (D118). */
   disabled?: boolean | undefined;
@@ -168,10 +170,12 @@ export function mountPlayground(
   // ---- the nodes
 
   const sr = h("span", { class: "pg-sr", role: "status" });
-  const root = h("div", { class: "pg", part: "root" }, sr);
+  // Its empty `title` keeps the element's own, which the bar says, from being a tooltip over all of it.
+  const root = h("div", { class: "pg", part: "root", title: "" }, sr);
 
   // The toolbar.
   const name = h("bdi");
+  const captionText = h("bdi", { class: "pg-title", part: "title" });
   const language = h("span", { class: "pg-language", part: "language" }, name);
   const uses = h("span", { class: "pg-uses", part: "uses" });
   const indicator = createIndicator((activity) => options.onIndicator?.(activity));
@@ -196,7 +200,7 @@ export function mountPlayground(
   const facts = () => ({
     examples: examples().length,
     readOnly: pg.readOnly,
-    title: options.title,
+    title: options.title ?? options.caption,
     notice: settings().sandbox.consent === "notice",
   });
   const draw = (name: string): DrawnControl =>
@@ -556,6 +560,10 @@ export function mountPlayground(
     if (bare()) return;
     const tr = t();
     setText(name, pg.language?.name ?? "");
+    if (options.caption) {
+      setText(captionText, options.caption);
+      if (!captionText.parentNode) language.prepend(captionText, " ");
+    } else if (captionText.parentNode) language.replaceChildren(name);
     const used = pg.snapshot.uses;
     if (used.length === 0) uses.remove();
     else {

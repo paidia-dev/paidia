@@ -215,6 +215,27 @@
     box-sizing: border-box;
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
   }
+  /* What the bar will say, where it will say it (D230): the page's caption, else the language's name, by what a build wrote. */
+  @media screen and (scripting: enabled) {
+    paidia-playground:is([title], [data-pg-name]):not(:state(mounted)):not(
+      [chrome="none"]
+    )::before {
+      padding: var(--pg-space-2, var(--pgd-space-2)) var(--_px);
+      overflow: hidden;
+      font-family: var(--pg-font, var(--pgd-font));
+      line-height: var(--_ctl);
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    paidia-playground[data-pg-name]:not(:state(mounted)):not([chrome="none"])::before {
+      content: attr(data-pg-name);
+      color: var(--pg-muted, var(--pgd-muted));
+    }
+    paidia-playground[title]:not([title=""], :state(mounted)):not([chrome="none"])::before {
+      content: attr(title);
+      color: inherit;
+    }
+  }
   paidia-playground:not(:state(mounted)) pre > code {
     font: inherit;
   }
@@ -843,8 +864,21 @@
       &[data-pg-name]::before {
         content: attr(data-pg-name);
       }
-      &:not([language], [data-pg-name])::before {
+      &:not([language], [data-pg-name], [title])::before {
         content: none;
+      }
+      /* The caption, then the name; in a group a tab's label stands for the name (above). */
+      &[title]:not([title=""], paidia-tabs [label])::before {
+        content: attr(title);
+      }
+      &[title][language]:not([title=""], paidia-tabs [label])::before {
+        content: attr(title) " · " attr(language);
+      }
+      &[title][data-pg-name]:not([title=""], paidia-tabs [label])::before {
+        content: attr(title) " · " attr(data-pg-name);
+      }
+      paidia-tabs &[label][title]:not([title=""])::before {
+        content: attr(label) " · " attr(title);
       }
     }
     .pg-static-prelude {
