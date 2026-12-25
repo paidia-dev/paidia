@@ -275,6 +275,17 @@ describe("notes (D96)", () => {
     expect(html).toContain('<mark class="pg-line-mark">b\n</mark>');
   });
 
+  test("a mark past the end of the code marks nothing and costs nothing", () => {
+    const code = "a\n// ---cut-start---\nh\n// ---cut-end---\nb";
+    const drawn = (markers: { lines: [number, number] }[]) =>
+      /<pre.*<\/pre>/s.exec(renderStatic({ language: "echo", code, markers }, { notes }))?.[0];
+    const far = Array.from({ length: 100 }, (_, i) => 999_999_999 - i);
+    const start = performance.now();
+    expect(drawn(far.map((n) => ({ lines: [n, n] })))).toBe(drawn([]));
+    // Counting up to one of them takes seconds.
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   test("are the site's option: the input cannot turn them on", () => {
     const html = renderStatic({
       language: "echo",

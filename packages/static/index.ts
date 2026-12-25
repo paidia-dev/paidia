@@ -288,7 +288,7 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
   // A hidden span's lines stay in the code (the element's code is the whole code), in `pg-line-cut`.
   const hidden = notation ? hiddenLines(code, notation.spans) : new Set<number>();
   const cutLines = [...hidden];
-  const markers = notation ? shownMarkers(parsed, hidden) : parsed;
+  const markers = notation ? shownMarkers(parsed, hidden, code) : parsed;
   // Read by name: a name outside the type is no key of it, and gives nothing.
   const marks = diff ? diffMarks(code, markers) : resolveMarkers(code, markers);
   for (const note of notation?.notes ?? [])
@@ -505,12 +505,15 @@ function hiddenLines(code: string, spans: readonly { from: number; to: number }[
  * The markers with their line ranges moved from the lines a reader sees to the lines of the code.
  * A range whose ends are not whole numbers from 1 is left out: it marks no line.
  */
-function shownMarkers(markers: readonly Marker[], hidden: ReadonlySet<number>): Marker[] {
+function shownMarkers(
+  markers: readonly Marker[],
+  hidden: ReadonlySet<number>,
+  code: string,
+): Marker[] {
   if (hidden.size === 0) return [...markers];
-  const full = (line: number) => {
-    let shown = 0;
-    for (let n = 1; ; n++) if (!hidden.has(n) && ++shown === line) return n;
-  };
+  const seen = code.split("\n").flatMap((_, i) => (hidden.has(i + 1) ? [] : [i + 1]));
+  // Past the end no line is hidden.
+  const full = (line: number) => seen[line - 1] ?? line + hidden.size;
   const line = (n: number) => Number.isSafeInteger(n) && n >= 1;
   return markers.flatMap((m): Marker[] =>
     !("lines" in m)
