@@ -47,6 +47,7 @@ let
     ../packages/protocol
     ../packages/data/encoding.ts
     ../packages/frame/world.ts
+    ../packages/frame/failure.ts
     ../packages/conformance/world-cli.ts
     ../packages/conformance/world-host.ts
     ../packages/conformance/node-host.ts
@@ -69,8 +70,17 @@ in
     { config, pkgs, ... }:
     {
       packages = {
-        remote-world = pkgs.runCommand "paidia-remote-world" { } ''
+        # A file that `worldSource' lacks fails here, not in a jail. What throws for another reason
+        # is a worker's program, which has no parent here.
+        remote-world = pkgs.runCommand "paidia-remote-world" { nativeBuildInputs = [ config.nodejs ]; } ''
           cp -r ${worldSource} $out
+          node --input-type=module -e '
+            for (const file of process.argv.slice(1))
+              await import(file).catch((error) => {
+                if (error.code === "ERR_MODULE_NOT_FOUND") throw error;
+              });
+          ' $out/packages/conformance/{world-host,node-worker,node-nested}.ts \
+            $out/packages/build/native-{exec,lsp}.ts
         '';
       }
       # The jail is Linux's: no seccomp or cgroups elsewhere.

@@ -5,7 +5,8 @@
  * `fetch` answers only the package's files, and `XMLHttpRequest`, `WebSocket` and
  * `EventSource` are taken away. A request the world refused is reported to
  * the kit, which fails the package on it. An error or a rejection that nothing catches is an event
- * the worker may take, as in a browser; one it leaves is reported, and ends the worker.
+ * the worker may take, as in a browser; one it leaves is reported, what it says and its stack apart,
+ * and ends the worker.
  *
  * workerData: { dir, files: string[], lazy: string[] (read when the worker asks), parts: { [file]:
  * its parts' paths }, encodings: { [file]: how it is stored }, entry, module }.
@@ -67,15 +68,26 @@ scope["dispatchEvent"] = target.dispatchEvent.bind(target);
 scope["postMessage"] = (message: unknown) => port.postMessage({ type: "message", message });
 scope["close"] = () => port.postMessage({ type: "closed" });
 
-const reason = (error: unknown) =>
-  error instanceof Error ? (error.stack ?? error.message) : String(error);
+/** What an error says, and its stack, as the sandbox frame's bootstrap reads them: the package makes what it throws. */
+const wordsOf = (error: unknown) => {
+  let message = "the worker failed";
+  let stack: unknown;
+  try {
+    message = String(error);
+    if (error instanceof Error) stack = error.stack;
+  } catch {}
+  return { message, ...(typeof stack === "string" ? { stack } : {}) };
+};
+/** Tells the host that the worker failed: the host cuts what it says (D233). */
+const fail = (type: "failed" | "unavailable", error: unknown) =>
+  port.postMessage({ type, ...wordsOf(error) });
 /** Tells the worker of an error nothing caught; one it does not take ends it. */
 const uncaught = (type: string, error: unknown, more: object) => {
   const event = Object.assign(new Event(type, { cancelable: true }), more);
-  if (target.dispatchEvent(event)) port.postMessage({ type: "failed", message: reason(error) });
+  if (target.dispatchEvent(event)) fail("failed", error);
 };
 node.on("uncaughtException", (error) =>
-  uncaught("error", error, { error, message: String(error) }),
+  uncaught("error", error, { error, message: wordsOf(error).message }),
 );
 node.on("unhandledRejection", (error, promise) =>
   uncaught("unhandledrejection", error, { reason: error, promise }),
@@ -130,5 +142,5 @@ try {
   await started();
   port.postMessage({ type: "ready" });
 } catch (error) {
-  port.postMessage({ type: "unavailable", message: reason(error) });
+  fail("unavailable", error);
 }

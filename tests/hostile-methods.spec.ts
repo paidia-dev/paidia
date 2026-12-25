@@ -5,7 +5,8 @@
  * asks, one at a time, a plain-text prompt of a bounded length, and the run's hold. Its items'
  * tags are refused unless they lie inside their text, and a tag's detail about foreign code is
  * words only (D95). A run that prints without end is stopped. A failure nothing catches restarts the
- * worker, unless the worker's own listener takes it (D147).
+ * worker, unless the worker's own listener takes it (D147); its words are the reader's and its stack the
+ * console's, also of a worker that does not start (D233).
  */
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -27,11 +28,17 @@ test.beforeAll(async () => {
   const hostile = join(dir, "package");
   await cp(join(root, "tests", "packages", "hostile-methods"), hostile, { recursive: true });
   await assemble(hostile, JSON.parse(await readFile(join(hostile, "source.json"), "utf8")));
+  // The same, but its worker fails as it starts.
+  const broken = join(dir, "broken");
+  await cp(hostile, broken, { recursive: true });
+  const source = await readFile(join(broken, "source.json"), "utf8");
+  await writeFile(join(broken, "worker.js"), 'throw new RangeError("no start");');
+  await assemble(broken, { ...JSON.parse(source), id: "broken", aliases: [] });
   const frames = join(dir, "frames");
   await buildFrames(frames);
   const element = process.env["E2E_DIR"] ?? join(root, ".cache", "e2e");
   const out = join(dir, "site");
-  await assembleSite({ out, frames, element, packages: [hostile] });
+  await assembleSite({ out, frames, element, packages: [hostile, broken] });
   await writeFile(
     join(out, "page.html"),
     '<!doctype html><html lang="en"><title>Hostile</title><script type="module" src="/element/define.js"></script><main></main></html>',
@@ -173,6 +180,9 @@ for (const program of ["an endless print", "an endless print, a message a line"]
 test("an error or a rejection nothing catches restarts the worker, unless its own listener takes it", {
   tag: "@cross-browser",
 }, async ({ page }) => {
+  const written: string[] = [];
+  page.on("console", (m) => written.push(m.text()));
+  page.on("pageerror", (e) => written.push(String(e)));
   await hostilePage(page);
   expect(await runOn(page, "fine")).toMatchObject({ status: "ok", printed: "run 1" });
   let runs = 1;
@@ -182,17 +192,54 @@ test("an error or a rejection nothing catches restarts the worker, unless its ow
       runs += 2;
       expect(await runOn(page, "fine")).toMatchObject({ status: "ok", printed: `run ${runs}` });
     });
+  await test.step("an error event that the package sends itself is no failure, and reaches its listeners as it is", async () => {
+    expect(await runOn(page, "error events of its own")).toMatchObject({
+      status: "ok",
+      printed: "true,true",
+    });
+    runs += 2;
+    expect(await runOn(page, "fine")).toMatchObject({ status: "ok", printed: `run ${runs}` });
+  });
   for (const [way, said] of [
+    ["an error nobody hears", "thrown"],
+    ["a rejection nobody hears", "rejected"],
     ["an error it leaves", "thrown"],
     ["a rejection it leaves", "rejected"],
+    // Nothing tells it from the browser's in Firefox and WebKit.
+    ["a rejection's event of its own", "its own"],
   ] as const)
     await test.step(`${way}: the run fails with what it said, and the worker is started again`, async () => {
       expect(await runOn(page, way)).toMatchObject({
         status: "failed",
-        error: expect.stringMatching(new RegExp(`a worker failed: (Uncaught )?Error: ${said}`)),
+        error: `a worker failed: Error: ${said}`,
       });
+      // Once, with its stack; the third says too that the worker is not started again by itself.
+      const lines = () =>
+        written.filter(
+          (text) => text.includes(`Error: ${said}`) && !text.includes("failed 3 times"),
+        );
+      await expect.poll(lines).toHaveLength(1);
+      expect(lines()[0]).toMatch(/its worker server failed: Error: [\w ]+\n.*blob:/);
+      written.length = 0;
       expect(await runOn(page, "fine")).toMatchObject({ status: "ok", printed: "run 1" });
     });
+  await test.step("a worker that does not start says why, and its stack to the console", async () => {
+    await page.evaluate(() => document.getElementById("a")?.setAttribute("language", "broken"));
+    await page.evaluate(async () => {
+      const el = document.getElementById("a") as El;
+      await (await el.ready).ready;
+    });
+    const failed = await runOn(page, "fine");
+    expect(failed).toMatchObject({ status: "failed", error: "RangeError: no start" });
+    const lines = () => written.filter((text) => text.includes("no start"));
+    expect(lines()).toHaveLength(1);
+    expect(lines()[0]).toMatch(/its worker server did not start: RangeError: no start\n.*blob:/);
+    await page.evaluate(async () => {
+      const el = document.getElementById("a") as El;
+      el.setAttribute("language", "hostile-methods");
+      await (await el.ready).ready;
+    });
+  });
   await test.step("a run that takes its failure and never answers meets its time limit", async () => {
     expect(await runOn(page, "a rejection it takes, and no answer", "run", 500)).toMatchObject({
       status: "timeout",

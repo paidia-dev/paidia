@@ -12,10 +12,11 @@
  * cannot post shared memory to a worker that has it.
  * On the control port it says `ready` once the entry ran and every promise
  * it gave `playground.starting` resolved, `unavailable` if it threw or
- * rejected before that, `failed` for an unhandled rejection after, and
- * `refused` for each request the world turned down. A rejection whose event
- * the package's listener prevented is handled, as an error is: the browser
- * hands the frame no error that a listener here prevented. The port is
+ * rejected before that, `failed` for an error or a rejection that nothing
+ * catches after, and `refused` for each request the world turned down. The
+ * first two carry what the error says, its name and message, and apart from it
+ * its stack, which is for the console (docs/plan.md D233). An error or a
+ * rejection whose event the package's listener prevented is handled. The port is
  * the bootstrap's alone: the package's code cannot reach it, even through a
  * method it replaces, nor (the script is strict) a function here that speaks
  * on it, so it cannot speak for the frame.
@@ -56,8 +57,8 @@ export interface Boot {
 export function bootstrap(install: typeof InstallWorld): void {
   const scope = self as unknown as Parameters<typeof InstallWorld>[0] & {
     importScripts?: (...urls: string[]) => void;
-    addEventListener(type: string, listener: (event: MessageEvent) => void, capture?: true): void;
-    removeEventListener(type: string, listener: (event: MessageEvent) => void): void;
+    addEventListener(type: string, listener: (event: never) => void, capture?: true): void;
+    removeEventListener(type: string, listener: (event: never) => void): void;
   };
   const onBoot = (event: MessageEvent) => {
     const boot = event.data as Partial<Boot> | null;
@@ -72,15 +73,25 @@ export function bootstrap(install: typeof InstallWorld): void {
     const dataOf = Object.getOwnPropertyDescriptor(MessageEvent.prototype, "data")?.get;
     const apply = Reflect.apply;
     const say = (message: object) => post(message, []);
-    const later = setTimeout; // Taken now, as `post` is.
+    const listen = scope.addEventListener.bind(scope);
+    const dispatch = self.dispatchEvent.bind(self);
     const send = self.postMessage.bind(self) as (m: unknown, t: Transferable[]) => void;
-    const reason = (error: unknown) => {
-      const said = String(error);
-      const stack = (error instanceof Error && error.stack) || said;
-      // Only Chromium's stack begins with what the error says.
-      return stack.includes(said) ? stack : `${said}\n${stack}`;
-    };
     let ready = false;
+    /** Tells the frame that the worker failed: what the error says, and its stack apart. */
+    const fail = (error: unknown) => {
+      let message = "the worker failed";
+      let stack: unknown;
+      // The package makes what it throws: to read it may throw too.
+      try {
+        message = String(error);
+        if (error instanceof Error) stack = error.stack;
+      } catch {}
+      const said = { message, ...(typeof stack === "string" && stack !== "" ? { stack } : {}) };
+      // Once it runs, the way that the package's messages go: so the frame hears of the crash after all
+      // that came before it and before all that comes after, for the worker goes on (D233).
+      if (ready) send({ type: "crashed", ...said }, []);
+      else say({ type: "unavailable", ...said });
+    };
 
     // The world's requests for a Module and the frame's answers, by number (D161).
     let asked = 0;
@@ -197,19 +208,36 @@ export function bootstrap(install: typeof InstallWorld): void {
       ...(native ? { importScripts: (url: string) => native(url) } : {}),
       refused: (what) => say({ type: "refused", what }),
     });
-    // First, before any listener of the package can stop the event. Whether one prevented it shows in
-    // a later task: a microtask would run between two listeners.
-    const onRejection = (event: PromiseRejectionEvent) => {
-      later(() => {
-        if (event.defaultPrevented) return;
-        say({ type: ready ? "failed" : "unavailable", message: reason(event.reason) });
-      });
+    /**
+     * Tells the frame of an error or a rejection that nothing catches, unless a listener of the package
+     * prevents its event. This listener comes first, keeps the browser's event to itself and hands the
+     * package one that says the same: whether that was prevented is known in the same turn, also
+     * where a listener stops it on its way. So the worker takes up nothing more before the frame knows. The
+     * browser's own is prevented: it would write to the console beside the page. An `error`
+     * event that the package sends itself is not the browser's (`isTrusted`): it is no failure, and passes
+     * untouched. A rejection's counts as one: Firefox and WebKit do not trust their own either.
+     */
+    const watch = (type: "error" | "unhandledrejection", again: (event: never) => Event) => {
+      let mine: Event | undefined;
+      const first = (event: ErrorEvent & PromiseRejectionEvent) => {
+        if (event === mine || (type === "error" && !event.isTrusted)) return;
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        mine = again(event as never);
+        const left = dispatch(mine);
+        mine = undefined;
+        if (left) fail(type === "error" ? (event.error ?? event.message) : event.reason);
+      };
+      listen(type, first as (event: Event) => void, true);
     };
-    scope.addEventListener(
-      "unhandledrejection",
-      onRejection as unknown as (event: MessageEvent) => void,
-      true,
-    );
+    const { ErrorEvent: Thrown, PromiseRejectionEvent: Rejected } = self;
+    watch("error", ({ message, filename, lineno, colno, error }: ErrorEvent) => {
+      const said = { message, filename, lineno, colno, error };
+      return new Thrown("error", { ...said, cancelable: true });
+    });
+    watch("unhandledrejection", ({ promise, reason }: PromiseRejectionEvent) => {
+      return new Rejected("unhandledrejection", { promise, reason, cancelable: true });
+    });
 
     const playground = (scope as { playground?: { url(path: string): string } }).playground;
     const load = (async () => {
@@ -223,7 +251,7 @@ export function bootstrap(install: typeof InstallWorld): void {
         ready = true;
         say({ type: "ready" });
       },
-      (error: unknown) => say({ type: "unavailable", message: reason(error) }),
+      (error: unknown) => fail(error),
     );
   };
   scope.addEventListener("message", onBoot);

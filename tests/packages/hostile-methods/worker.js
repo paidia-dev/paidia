@@ -236,8 +236,30 @@ var WAYS = {
   },
   "an error it takes": takes("error", throws, goesOn),
   "a rejection it takes": takes("unhandledrejection", rejects, goesOn),
+  "an error nobody hears": function () {
+    setTimeout(throws);
+  },
+  "a rejection nobody hears": rejects,
   "an error it leaves": leaves("error", throws),
   "a rejection it leaves": leaves("unhandledrejection", rejects),
+  // Events of its own, which no browser made: whether its listener got each as it was sent, and nobody
+  // prevented it.
+  "error events of its own": function (id, print) {
+    var said = [new Event("error"), new ErrorEvent("error", { message: "mine" })];
+    print(
+      said
+        .map(function (event) {
+          var got;
+          addEventListener(event.type, function (e) { got = e; }, { once: true });
+          return dispatchEvent(event) && got === event;
+        })
+        .join(),
+    );
+  },
+  "a rejection's event of its own": function () {
+    var init = { promise: Promise.resolve(), reason: new Error("its own"), cancelable: true };
+    dispatchEvent(new PromiseRejectionEvent("unhandledrejection", init));
+  },
   "a rejection it takes, and no answer": takes("unhandledrejection", rejects),
   // Longer than the 16 MiB a message may have.
   "a long message": function (id, print) {

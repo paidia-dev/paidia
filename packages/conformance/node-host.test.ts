@@ -3,6 +3,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
+import { MAX_FAILURE } from "../frame/failure.ts";
 import type { Variant } from "../protocol/index.ts";
 import { startNodeWorker } from "./node-host.ts";
 
@@ -79,6 +80,21 @@ it("says nothing of Node's own loader, and passes on any other warning", async (
   written.mockRestore();
 });
 
+it("says why it ended also of an error with a stack that is no string, or that throws when it is read, and cuts it (D233)", async () => {
+  const thrown = (error: string) => `void setTimeout(() => { throw ${error}; })`;
+  for (const [error, message] of [
+    ['Object.assign(new Error("odd"), { stack: 5 })', "Error: odd"],
+    ['({ message: "", toString() { throw new Error("no words"); } })', "the worker failed"],
+    ['new Error("x".repeat(5_000_000))', `Error: ${"x".repeat(MAX_FAILURE - 7)}`],
+  ] as const) {
+    const { worker } = await started();
+    worker.channel.send(thrown(error));
+    const why = await worker.exited;
+    expect(why?.message).toBe(message);
+    expect(why?.stack?.length).toBeLessThanOrEqual(2 * MAX_FAILURE + 1);
+  }
+});
+
 it("tells the worker of an error or a rejection nothing caught, and ends with one it leaves", async () => {
   const throws = (message: string) => `void setTimeout(() => { throw new Error("${message}"); })`;
   const rejects = (message: string) => `void Promise.reject(new Error("${message}"))`;
@@ -91,6 +107,10 @@ it("tells the worker of an error or a rejection nothing caught, and ends with on
     // It goes on.
     await says("1 + 1", "2");
     await says(fails("left"), `${type}: left`);
-    expect(await worker.exited).toMatch(/^Error: left\n/);
+    // What it says and its stack, apart (D233).
+    expect(await worker.exited).toMatchObject({
+      message: "Error: left",
+      stack: expect.stringMatching(/^Error: left\n +at /),
+    });
   }
 });

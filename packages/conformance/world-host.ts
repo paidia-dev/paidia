@@ -23,6 +23,7 @@ import {
   type Variant,
   type WorkerDecl,
 } from "../protocol/index.ts";
+import { workerError } from "../frame/failure.ts";
 import { hasProbe } from "./findings.ts";
 import { type NodeWorker, startNodeWorker } from "./node-host.ts";
 
@@ -103,12 +104,12 @@ export async function runWorld(dir: string, workerId: string, io: WorldIo): Prom
     try {
       await Promise.race([
         candidate.ready,
-        stdinEnded.then(() => Promise.reject(new Error("stdin ended"))),
+        stdinEnded.then(() => Promise.reject(workerError("stdin ended"))),
       ]);
       started = candidate;
       break;
     } catch (error) {
-      say(`variant ${variant.runtime}: ${error instanceof Error ? error.message : String(error)}`);
+      say(`variant ${variant.runtime}: ${error instanceof Error ? error.stack : String(error)}`);
       await candidate.terminate();
     }
   }
@@ -122,7 +123,8 @@ export async function runWorld(dir: string, workerId: string, io: WorldIo): Prom
 
   const failed = up.exited.then((why) => {
     if (why === undefined) return 0;
-    say(why);
+    // stderr is the operator's log: the page hears only that the process ended.
+    say(why.stack ?? why.message);
     return 1;
   });
   const status = await Promise.race([stdinEnded, failed]);

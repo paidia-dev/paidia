@@ -500,7 +500,7 @@ async function startWorkers(
   const refused = wanted.filter((_, k) => readies[k]?.status === "rejected");
   if (refused.length > 0) {
     const errors = refused.map((i) =>
-      unstarted((readies[wanted.indexOf(i)] as PromiseRejectedResult).reason),
+      unstarted(me, i, (readies[wanted.indexOf(i)] as PromiseRejectedResult).reason),
     );
     // The remote refused its own workers alone: those that run here are kept for the next try of
     // this start, which starts no worker twice (D147).
@@ -511,14 +511,22 @@ async function startWorkers(
   try {
     // One that fails while it joins fails its own start; one that runs restarts them all.
     const failed = new Promise<never>((_, reject) => {
-      for (const [k, l] of launched.entries())
+      for (const [k, l] of launched.entries()) {
+        const i = wanted[k] as number;
+        let over = false;
         l.onFailed((message, error) => {
+          // Its first failure ends it: what it throws until it is stopped is no other.
+          if (over) return;
+          over = true;
           // A remote's error says what its close said; a worker here has its own words (`worker-failed`).
           const fault =
-            error ?? new PlaygroundError("worker-failed", `a worker failed: ${message}`);
-          if (mine.running.has(wanted[k] as number)) workerFailed(me, mine, fault);
+            error instanceof PlaygroundError
+              ? error
+              : crashed(me, i, "failed", `a worker failed: ${message}`, error);
+          if (mine.running.has(i)) workerFailed(me, mine, fault);
           else reject(fault);
         });
+      }
     });
     failed.catch(() => {});
     if (mine.router) await starting(watch, joinWorkers(me, mine, wanted, failed, initialize));
@@ -543,10 +551,28 @@ async function startWorkers(
  * Why a worker did not start: what its launcher says by a code (a remote's refusal, a limit), else the
  * worker's own words as it would not start, which are `worker-failed` as a crash's are (D226).
  */
-function unstarted(error: unknown): PlaygroundError {
+function unstarted(me: EngineParts, i: number, error: unknown): PlaygroundError {
   if (error instanceof PlaygroundError) return error;
   const words = error instanceof Error ? error.message : String(error);
-  return new PlaygroundError("worker-failed", words, {}, { cause: error });
+  return crashed(me, i, "did not start", words, error);
+}
+
+/**
+ * The fault of the worker `i` that crashed, or did not start, in its own words, `message`: a reader may be
+ * shown them. Its stack is for the console, which gets it here, once for each crash (D233).
+ */
+function crashed(
+  me: EngineParts,
+  i: number,
+  how: "failed" | "did not start",
+  message: string,
+  cause: unknown,
+): PlaygroundError {
+  const fault = new PlaygroundError("worker-failed", message, {}, { cause });
+  const { name, workers } = me.engine.manifest;
+  const trace = (cause instanceof Error && cause.stack) || message;
+  logOnce(fault, `paidia: ${name}: its worker ${workers[i]?.id} ${how}: ${trace}`);
+  return fault;
 }
 
 /**
@@ -757,8 +783,9 @@ export function workersFaulted(
   }
   noneAgain(me);
   me.workers.failures = 0;
+  // The console has a crash already, by its stack: that the restarts end is news of its own.
   logOnce(
-    fault,
+    fault.code === "worker-failed" ? new Error(fault.message) : fault,
     `${fault.message}; it failed ${failures} times without running ${STAYED_UP_MS / 1000} s between and is not restarted until the next run`,
   );
   stopWorkers(me, again ? new Restarted(fault.message, true) : fault, said);

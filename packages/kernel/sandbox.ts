@@ -8,6 +8,7 @@
  * tested without a browser.
  */
 import { logOnce } from "../data/log-once.ts";
+import { workerError } from "../frame/failure.ts";
 import { fromFrame, listening, type RunBound } from "../frame/messages.ts";
 import { expectedPolicy, type FrameKind, policyMatches } from "../sandbox/frame/policy.ts";
 import type { GivenCanvas } from "../sandbox/switch.ts";
@@ -22,10 +23,16 @@ import { sink } from "./sink.ts";
 
 export interface Launched {
   channel: Channel;
-  /** Resolves when the worker's entry ran; rejects if it could not start (the variant is unavailable). */
+  /**
+   * Resolves when the worker's entry ran; rejects if it could not start (the variant is unavailable),
+   * with the worker's own error, whose `stack` is the worker's (`workerError`), or a remote's.
+   */
   ready: Promise<void>;
-  /** Called when the worker fails after it started; `error` is a remote's, with what its close said. */
-  onFailed(handler: (message: string, error?: PlaygroundError) => void): void;
+  /**
+   * Called when the worker fails after it started. `error` is a remote's (`PlaygroundError`), with what
+   * its close said, or the worker's own, whose `stack` is the worker's (`workerError`).
+   */
+  onFailed(handler: (message: string, error?: Error) => void): void;
   /** What the worker tried to reach outside its files. */
   refused: readonly string[];
   /**
@@ -268,8 +275,8 @@ async function openFrameOnce(
   interface Running {
     listeners: Listeners;
     started(): void;
-    unavailable(message: string): void;
-    failed(message: string): void;
+    unavailable(why: Error): void;
+    failed(why: Error): void;
     refused: string[];
     /** The worker asks for the file at `path`. */
     wants(path: string): void;
@@ -292,10 +299,10 @@ async function openFrameOnce(
         worker.started();
         break;
       case "unavailable":
-        worker.unavailable(message.message);
+        worker.unavailable(workerError(message.message, message.stack));
         break;
       case "failed":
-        worker.failed(message.message);
+        worker.failed(workerError(message.message, message.stack));
         break;
       case "message":
         worker.listeners.emit(message.message);
@@ -321,7 +328,7 @@ async function openFrameOnce(
     start(id, entry, module, files, { interrupt = false, lazy } = {}) {
       const listeners = new Listeners();
       const refused: string[] = [];
-      const failedHandlers: ((message: string) => void)[] = [];
+      const failedHandlers: ((message: string, error: Error) => void)[] = [];
       let settle!: { resolve(): void; reject(e: Error): void };
       const ready = new Promise<void>((resolve, reject) => {
         settle = { resolve, reject };
@@ -336,9 +343,9 @@ async function openFrameOnce(
         listeners,
         refused,
         started: () => settle.resolve(),
-        unavailable: (m) => settle.reject(new FrameError(m)),
-        failed: (m) => {
-          for (const h of failedHandlers) h(m);
+        unavailable: (why) => settle.reject(why),
+        failed: (why) => {
+          for (const h of failedHandlers) h(why.message, why);
         },
         wants: (path) => {
           if (!lazy?.paths.includes(path) || coming.has(path)) return;

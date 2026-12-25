@@ -295,6 +295,10 @@ export function hoverText(contents: unknown): string {
   return "";
 }
 
+/** Why a worker did not start, for the package's author: with its stack, which begins with the reason. */
+const traceOf = (error: unknown): string =>
+  (error instanceof Error && error.stack) || String(error);
+
 /** The text of an inlay hint's label: a string, or the parts' values joined. */
 const hintLabel = (label: unknown): string =>
   typeof label === "string"
@@ -780,7 +784,7 @@ async function checkVariant(
       await Promise.all(started.map((s) => s.node.ready));
       note(at("start"), true);
     } catch (error) {
-      note(at("start"), false, String(error));
+      note(at("start"), false, traceOf(error));
       return;
     }
     const router = new Router(
@@ -1595,7 +1599,7 @@ async function checkOutputsAlone(
     try {
       await Promise.all(started.map((s) => s.node.ready));
     } catch (error) {
-      note(at("start"), false, String(error));
+      note(at("start"), false, traceOf(error));
       return;
     }
     const router = new Router(

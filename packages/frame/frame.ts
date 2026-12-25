@@ -52,6 +52,7 @@ import {
   union,
 } from "../protocol/schema.ts";
 import { bootstrap } from "./bootstrap.ts";
+import { MAX_FAILURE } from "./failure.ts";
 import {
   connect,
   FRAME_PROTOCOL,
@@ -75,6 +76,15 @@ const askId = number({ integer: true, minimum: 1, maximum: Number.MAX_SAFE_INTEG
 /** A request for one of the worker's lazy files (D189), by its path. */
 const fileAsk = object(
   { type: literal("file"), path: string({ maxLength: 4096 }) },
+  { strict: true },
+);
+
+/**
+ * A running worker's word that it failed (D233): the bootstrap's, in the order of the package's
+ * messages. The package can send one itself, as it can throw what it likes.
+ */
+const crashed = object(
+  { type: literal("crashed"), message: string(), stack: optional(string()) },
   { strict: true },
 );
 
@@ -480,6 +490,20 @@ export function serve(frame: Window): void {
 
   const tell = (message: FromFrame) => port?.postMessage(message);
 
+  /** Tells the page that a worker failed, or did not start, and why: what it said, and its stack if it gave one. */
+  const tellFailed = (
+    type: "failed" | "unavailable",
+    worker: string,
+    message: unknown,
+    stack?: unknown,
+  ) =>
+    tell({
+      type,
+      worker,
+      message: String(message).slice(0, MAX_FAILURE),
+      ...(typeof stack === "string" ? { stack: stack.slice(0, MAX_FAILURE) } : {}),
+    });
+
   /** Hands on what was gathered of a worker. */
   const handOn = (id: string, running: Running) => {
     clearTimeout(running.timer);
@@ -516,7 +540,7 @@ export function serve(frame: Window): void {
     handOn(id, running);
     stop(id);
     const message = `it sent more than ${MAX_OTHERS} messages in a second`;
-    tell({ type: running.ready ? "failed" : "unavailable", worker: id, message });
+    tellFailed(running.ready ? "failed" : "unavailable", id, message);
     return true;
   };
 
@@ -535,7 +559,7 @@ export function serve(frame: Window): void {
       worker = new Worker(url, { type: module ? "module" : "classic", name: id });
     } catch (error) {
       URL.revokeObjectURL(url);
-      tell({ type: "unavailable", worker: id, message: String(error) });
+      tellFailed("unavailable", id, error);
       return;
     }
     const { port1: control, port2 } = new MessageChannel();
@@ -581,6 +605,7 @@ export function serve(frame: Window): void {
       const said = event.data as {
         type?: unknown;
         message?: unknown;
+        stack?: unknown;
         what?: unknown;
         word?: unknown;
       };
@@ -596,11 +621,8 @@ export function serve(frame: Window): void {
         running.ready = true;
         tell({ type: "started", worker: id });
       } else if (said.type === "unavailable" && !running.ready) {
-        tell({ type: "unavailable", worker: id, message: String(said.message) });
+        tellFailed("unavailable", id, said.message, said.stack);
         stop(id);
-      } else if (said.type === "failed" || said.type === "unavailable") {
-        handOn(id, running);
-        tell({ type: "failed", worker: id, message: String(said.message) });
       } else if (said.type === "refused") {
         tell({ type: "refused", worker: id, what: String(said.what) });
       }
@@ -612,7 +634,12 @@ export function serve(frame: Window): void {
       const length = typeof text === "string" ? text.length : 0;
       if ((left === undefined || left.idle) && floods(id, running, length)) return;
       if (typeof text !== "string") {
-        keepPicture(running, text);
+        if (is(crashed, text)) {
+          handOn(id, running);
+          tellFailed(running.ready ? "failed" : "unavailable", id, text.message, text.stack);
+          // Its word that it runs is still on its way.
+          if (!running.ready) stop(id);
+        } else keepPicture(running, text);
         return;
       }
       if (running.stopped.size > 0) interruptStopped(running);
@@ -642,16 +669,18 @@ export function serve(frame: Window): void {
         return;
       }
       stop(id);
-      tell({ type: "failed", worker: id, message: "it sent more for a run than it may" });
+      tellFailed("failed", id, "it sent more for a run than it may");
     };
     worker.onerror = (event: ErrorEvent) => {
       event.preventDefault();
+      // The worker says its errors itself, with their stack, and prevents this event: this is one it
+      // could not, as of a script that the browser does not read.
       if (workers.get(id) !== running) return;
       const message = event.message || "the worker failed";
       handOn(id, running);
-      if (running.ready) tell({ type: "failed", worker: id, message });
+      if (running.ready) tellFailed("failed", id, message);
       else {
-        tell({ type: "unavailable", worker: id, message });
+        tellFailed("unavailable", id, message);
         stop(id);
       }
     };

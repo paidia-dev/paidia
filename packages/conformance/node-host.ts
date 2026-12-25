@@ -6,14 +6,15 @@
 import { Worker } from "node:worker_threads";
 // Types only: the hosted world (packages.remote-world) loads none of the kernel.
 import type { Channel, Launched, Launcher } from "../kernel/node.ts";
+import { workerError } from "../frame/failure.ts";
 import type { Manifest, Variant } from "../protocol/index.ts";
 
 export interface NodeWorker {
   channel: Channel;
-  /** Resolves once the entry has run; rejects if it threw (the variant is unavailable). */
+  /** Resolves once the entry has run; rejects if it threw (the variant is unavailable), with the worker's error (`workerError`). */
   ready: Promise<void>;
-  /** Resolves when the worker ended: it called `close()`, or its thread exited. With why, if it failed. */
-  exited: Promise<string | undefined>;
+  /** Resolves when the worker ended: it called `close()`, or its thread exited. With its error, if it failed (`workerError`). */
+  exited: Promise<Error | undefined>;
   /** What the worker tried to reach outside its files. */
   refused: string[];
   /** Strings that were not posted as strings (dropped, as the frame drops them). */
@@ -56,41 +57,46 @@ export function startNodeWorker(dir: string, variant: Variant): NodeWorker {
   };
   const refused: string[] = [];
   const state = { dropped: 0 };
-  let ended: (why?: string) => void = () => {};
-  const exited = new Promise<string | undefined>((resolve) => {
+  let ended: (why?: Error) => void = () => {};
+  const exited = new Promise<Error | undefined>((resolve) => {
     ended = resolve;
   });
   const ready = new Promise<void>((resolve, reject) => {
-    worker.on("message", (data: { type: string; message?: unknown; what?: string }) => {
-      switch (data.type) {
-        case "message":
-          if (typeof data.message === "string") emit(data.message);
-          else state.dropped++;
-          break;
-        case "refused":
-          refused.push(String(data.what));
-          break;
-        case "ready":
-          resolve();
-          break;
-        case "closed":
-          ended();
-          break;
-        case "unavailable":
-          reject(new Error(String(data.message)));
-          break;
-        case "failed":
-          // As a host does: a worker that failed is ended.
-          ended(String(data.message));
-          reject(new Error(String(data.message)));
-          void worker.terminate();
-          break;
-      }
-    });
+    worker.on(
+      "message",
+      (data: { type: string; message?: unknown; stack?: string; what?: string }) => {
+        switch (data.type) {
+          case "message":
+            if (typeof data.message === "string") emit(data.message);
+            else state.dropped++;
+            break;
+          case "refused":
+            refused.push(String(data.what));
+            break;
+          case "ready":
+            resolve();
+            break;
+          case "closed":
+            ended();
+            break;
+          case "unavailable":
+            reject(workerError(String(data.message), data.stack));
+            break;
+          case "failed": {
+            // As a host does: a worker that failed is ended.
+            const why = workerError(String(data.message), data.stack);
+            ended(why);
+            reject(why);
+            void worker.terminate();
+            break;
+          }
+        }
+      },
+    );
     worker.on("error", reject);
     worker.on("exit", (code) => {
       ended();
-      reject(new Error(`the worker exited (${code})`));
+      reject(workerError(`the worker exited (${code})`));
     });
   });
   ready.catch(() => {});
@@ -143,8 +149,8 @@ export function nodeLauncher(dir: string, manifest: Manifest): NodeLauncher {
         channel: worker.channel,
         ready: worker.ready,
         onFailed: (handler) =>
-          void worker.exited.then((why = "the worker ended") => {
-            if (!stopped) handler(why);
+          void worker.exited.then((why = workerError("the worker ended")) => {
+            if (!stopped) handler(why.message, why);
           }),
         refused: worker.refused,
         stop: () => {

@@ -27,6 +27,7 @@ import {
   string,
   union,
 } from "../protocol/schema.ts";
+import { MAX_FAILURE } from "./failure.ts";
 
 export const FRAME_PROTOCOL = 1;
 
@@ -34,6 +35,7 @@ const workerId = string({ pattern: /^[a-z][a-z0-9-]{0,63}$/ });
 /** The longest text a message carries: the page drops a longer one. */
 export const MAX_TEXT = 16 * 1024 * 1024;
 const text = string({ maxLength: MAX_TEXT });
+const words = string({ maxLength: MAX_FAILURE });
 const count = number({ integer: true, minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
 
 /**
@@ -126,8 +128,15 @@ export type ToFrame = Infer<typeof toFrame>;
 
 export const fromFrame = union([
   object({ type: literal("started"), worker: workerId }, { strict: true }),
-  object({ type: literal("unavailable"), worker: workerId, message: text }, { strict: true }),
-  object({ type: literal("failed"), worker: workerId, message: text }, { strict: true }),
+  // What the worker says of its failure, and its stack, which is for the console alone (docs/plan.md D233).
+  object(
+    { type: literal("unavailable"), worker: workerId, message: words, stack: optional(words) },
+    { strict: true },
+  ),
+  object(
+    { type: literal("failed"), worker: workerId, message: words, stack: optional(words) },
+    { strict: true },
+  ),
   object({ type: literal("message"), worker: workerId, message: text }, { strict: true }),
   // What the worker said since the last one, in order, each a `message` of its own (D133).
   object({ type: literal("messages"), worker: workerId, messages: array(text) }, { strict: true }),
