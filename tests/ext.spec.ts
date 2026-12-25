@@ -3,7 +3,7 @@
 // (tests/consumers/vite/src/ext; docs/plan.md D124, D136), under Trusted Types enforced with the
 // framework's two policies only (D122): a violation is a console error, so it fails.
 import { expect, type Page, test } from "@playwright/test";
-import { FRAMEWORKS, openPage, PRELOAD_NOTICE } from "./sites.ts";
+import { FRAMEWORKS, openPage, isIconNotice, PRELOAD_NOTICE } from "./sites.ts";
 
 test.skip(!process.env["E2E_FRAMEWORKS"], "no wrapper site (E2E_FRAMEWORKS)");
 
@@ -13,7 +13,7 @@ const problems = (page: Page) => {
   // Firefox notes that a frame's policy makes its X-Frame-Options moot, and a renderer frame loading its sheet.
   const benign = /Layout was forced before the page was fully loaded|Ignoring .x-frame-options./i;
   page.on("console", (m) => {
-    if (benign.test(m.text()) || PRELOAD_NOTICE.test(m.text())) return;
+    if (benign.test(m.text()) || PRELOAD_NOTICE.test(m.text()) || isIconNotice(m)) return;
     if (m.type() === "error" || m.type() === "warning" || /Content.Security.Policy/i.test(m.text()))
       found.push(`${m.type()}: ${m.text()}`);
   });

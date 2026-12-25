@@ -14,7 +14,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { deflateRawSync } from "node:zlib";
-import type { Page } from "@playwright/test";
+import type { ConsoleMessage, Page } from "@playwright/test";
 
 export { openPage } from "../packages/testing/index.ts";
 
@@ -114,3 +114,7 @@ export async function serveFile(
 /** WebKit's notice of a chunk that a slow machine has preloaded and not run yet, its whole text. */
 export const PRELOAD_NOTICE =
   /^The resource \S+ was preloaded using link preload but not used within a few seconds from the window's load event\. Please make sure it wasn't preloaded for nothing\.$/;
+
+/** Whether `message` tells of the icon that Chromium asks a site for by itself, and a test's site has not. */
+export const isIconNotice = (message: ConsoleMessage): boolean =>
+  message.location().url.endsWith("/favicon.ico");

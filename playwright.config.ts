@@ -45,7 +45,9 @@ export default defineConfig({
     // Chromium runs every test; Firefox and WebKit only the ones tagged `@cross-browser`
     // (tests whose outcome the browser decides, .claude/rules/tests.md). The tag is
     // matched against a string that also holds the title, so only this exact word counts.
-    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    // The channel is the browser that readers have. Playwright's default, the headless shell, runs a page
+    // and its frames in one process, and dies of a WebAssembly load past the end of the memory.
+    { name: "chromium", use: { ...devices["Desktop Chrome"], channel: "chromium" } },
     { name: "firefox", grep: CROSS_BROWSER, use: { ...devices["Desktop Firefox"] } },
     { name: "webkit", grep: CROSS_BROWSER, use: { ...devices["Desktop Safari"] } },
   ],

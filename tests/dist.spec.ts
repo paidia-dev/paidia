@@ -9,16 +9,16 @@
 import { expect, type Page, test } from "@playwright/test";
 import { playground } from "../packages/testing/index.ts";
 import { checkAttempts, escapeRows, escapeTable } from "./escape-table.ts";
-import { FRAMEWORKS, openPage } from "./sites.ts";
+import { FRAMEWORKS, isIconNotice, openPage } from "./sites.ts";
 
 test.skip(!process.env["E2E_FRAMEWORKS"], "no wrapper site (E2E_FRAMEWORKS)");
 
-/** What the page's console said, but for the browsers' own notes on frames. */
+/** What the page's console said, but for the browsers' own notes on frames and their request for an icon. */
 const consoleOf = (page: Page) => {
   const found: string[] = [];
   const benign = /Layout was forced before the page was fully loaded|Ignoring .x-frame-options./i;
   page.on("console", (m) => {
-    if (benign.test(m.text())) return;
+    if (benign.test(m.text()) || isIconNotice(m)) return;
     if (m.type() === "error" || m.type() === "warning" || /Content.Security.Policy/i.test(m.text()))
       found.push(`${m.type()}: ${m.text()}`);
   });

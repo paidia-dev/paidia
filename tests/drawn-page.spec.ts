@@ -9,12 +9,17 @@ import { openPage, RENDERERS_FULL } from "./sites.ts";
 const drawn = (page: Page): FrameLocator =>
   page.frameLocator("#p iframe.pg-render-frame").frameLocator("iframe");
 
-/** Runs `html` as the playground's program. */
+/**
+ * Runs `html` as the playground's program. A run draws in a new frame, and Playwright gives up on a
+ * locator that looks in a frame of another process as it goes: the last run's frame is gone after this.
+ */
 async function draw(page: Page, html: string): Promise<void> {
+  const last = await page.locator("#p iframe.pg-render-frame").elementHandles();
   await page.evaluate((text) => {
     (document.getElementById("p") as HTMLElement & { value: string }).value = text;
   }, html);
   await page.locator("#p .pg-run").click();
+  for (const frame of last) await page.waitForFunction((f) => !f.isConnected, frame);
 }
 
 const heightOf = (frame: Locator) => frame.evaluate((f) => f.getBoundingClientRect().height);

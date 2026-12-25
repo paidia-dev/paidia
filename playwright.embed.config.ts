@@ -11,7 +11,8 @@ export default defineConfig({
   reporter: process.env["CI"] ? "line" : "list",
   timeout: 60_000,
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    // The browser that readers have, as in playwright.config.ts.
+    { name: "chromium", use: { ...devices["Desktop Chrome"], channel: "chromium" } },
     { name: "firefox", use: { ...devices["Desktop Firefox"] } },
     { name: "webkit", use: { ...devices["Desktop Safari"] } },
   ],
