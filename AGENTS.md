@@ -189,6 +189,7 @@ own commands: `tests`, `lint`, `check`, `e2e`, `embed`, `configurations`, `mutat
 | `embed [file]` | Playwright on the one-script embed and the framed embed from local origins (`tests/embed*.spec.ts`), in three browsers |
 | `configurations [file]` | the tested configurations in three browsers (`tests/configurations.spec.ts`, `checks.configurations-<browser>`): files per phase against the golden lists; prints each page's bytes; `UPDATE_GOLDEN=1 configurations --project chromium` rewrites the lists |
 | `node packages/build/npm-check.ts <tarballs> <node_modules> --update`, `node packages/build/api-surface.ts <tarballs> --update` | after `nix build .#npm-tarballs`: rewrite the npm packages' golden lists and size budgets (D82, D148); move the API baseline `packages/build/api-golden/` after a meant change, then read its diff (D102) |
+| `node packages/build/npm-staged.ts <tarballs> <tag>` | compare what waits on npm for a release with the tarballs built at its tag, before approving it: the author's, logged in to npm (D102) |
 | `nix run .#logos` | rewrite `docs/logo/*.svg` from `docs/logo/make.py` |
 | `node tests/sandbox-default.ts <dir> [--update]` | compare a built directory's frame documents and header files with the default's goldens (the `sandbox-default` check does it); `--update` rewrites them: only with the author's approval |
 | `mutate [files]` | StrykerJS mutation testing of the unit tests over the files (default: all of `packages/`); slow, never in `check`: run it on the package whose tests you changed |

@@ -41,9 +41,14 @@
 #      tags `v*' and `protocol-v*'
 #   3. a tag ruleset on `v*' and `protocol-v*': only the author creates one, none moves or is
 #      deleted
-#   4. the approver compares each staged version's integrity (the sha512 of its tarball, in
-#      base64) with the tarball of a local `nix build .#npm-tarballs' at the tag, and only then
-#      approves it on npmjs.com
+#   4. the approver runs `node packages/build/npm-staged.ts <tarballs> <tag>' with the result of a
+#      local `nix build .#npm-tarballs' at the tag, which downloads each staged tarball and
+#      compares it with the one built there (npm shows no sha512 of a staged version), and only
+#      then approves the versions on npmjs.com
+#
+# A run after one that failed stages what is missing: it leaves alone a version that is published
+# with the same tarball. npm takes no second version of one that waits, so the maintainer first
+# approves what was staged, mends the cause, and runs the failed jobs again.
 name: release
 
 on:
@@ -114,10 +119,10 @@ jobs:
           [ "$TRAIN" = protocol ] && field=protocolVersion
           have=$(nix develop -c node -p "require('./package.json').paidia.$field")
           [ "$have" = "$VERSION" ] || { echo "package.json says $have, the tag $VERSION" >&2; exit 1; }
-          # Trusted publishing needs npm 11.5.1 or later; staging, `npm stage'.
+          # npm has `npm stage' from 11.15.0; trusted publishing needs 11.5.1.
           npm=$(nix develop -c npm --version)
-          [ "$(printf '%s\n' 11.5.1 "$npm" | sort -V | head -n 1)" = 11.5.1 ] \
-            || { echo "npm $npm is older than 11.5.1" >&2; exit 1; }
+          [ "$(printf '%s\n' 11.15.0 "$npm" | sort -V | head -n 1)" = 11.15.0 ] \
+            || { echo "npm $npm is older than 11.15.0, which has \`npm stage'" >&2; exit 1; }
           nix develop -c npm stage --help > /dev/null
 
       - name: Build the tarballs and run their checks
@@ -250,12 +255,31 @@ jobs:
               --registry=https://registry.npmjs.org/ --ignore-scripts "$@"
           }
           have=$(npm --version)
-          [ "$(printf '%s\n' 11.5.1 "$have" | sort -V | head -n 1)" = 11.5.1 ] \
-            || { echo "npm $have is older than 11.5.1" >&2; exit 1; }
+          [ "$(printf '%s\n' 11.15.0 "$have" | sort -V | head -n 1)" = 11.15.0 ] \
+            || { echo "npm $have is older than 11.15.0, which has \`npm stage'" >&2; exit 1; }
           npm stage --help > /dev/null
+          # shellcheck disable=SC2016 # JavaScript's own, not the shell's.
+          integrity() {
+            "$NODE_STORE/bin/node" -e 'const { createHash } = require("node:crypto");
+              const bytes = require("node:fs").readFileSync(process.argv[1]);
+              console.log(`sha512-${createHash("sha512").update(bytes).digest("base64")}`);' "$1"
+          }
+          # One that npm refuses does not keep the others back, and the job fails at its end. A
+          # version that is published with this tarball is left alone: a run after one that failed.
+          failed=0
           while read -r _ f; do
-            npm stage publish "$GITHUB_WORKSPACE/release/$f" --tag="$DIST_TAG" --access=public
+            [[ $f =~ ^paidia-([a-z-]+)-([0-9]+\.[0-9]+\.[0-9]+.*)\.tgz$ ]] \
+              || { echo "not a package's tarball: $f" >&2; exit 1; }
+            spec="@paidia/${BASH_REMATCH[1]}@${BASH_REMATCH[2]}"
+            published=$(npm view "$spec" dist.integrity 2> /dev/null || true)
+            if [ "$published" = "$(integrity "$GITHUB_WORKSPACE/release/$f")" ]; then
+              echo "published already: $spec"
+              continue
+            fi
+            npm stage publish "$GITHUB_WORKSPACE/release/$f" --tag="$DIST_TAG" --access=public \
+              || { echo "not staged: $f" >&2; failed=1; }
           done < "$GITHUB_WORKSPACE/release/SHA512SUMS"
+          exit "$failed"
 
   release:
     name: The GitHub release

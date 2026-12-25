@@ -206,6 +206,66 @@ describe("the job that holds the OIDC token", () => {
   });
 });
 
+describe("the loop that stages", () => {
+  const run = script(step(jobs(workflow).get("publish") ?? "", "Stage each package"));
+  const loop = run.slice(run.indexOf("integrity() {"));
+
+  // `npm` is a function that has published `core` with these bytes and `data` with others, and
+  // refuses `react`.
+  function stage(files: string[]) {
+    const dir = mkdtempSync(join(tmpdir(), "release-stage-"));
+    try {
+      mkdirSync(join(dir, "release"));
+      for (const f of files) writeFileSync(join(dir, "release", f), f);
+      writeFileSync(join(dir, "release/SHA512SUMS"), files.map((f) => `0  ${f}\n`).join(""));
+      const npm = `npm() {
+        case "$*" in
+          "view @paidia/core@1.0.0-rc.1 dist.integrity") integrity "$GITHUB_WORKSPACE/release/paidia-core-1.0.0-rc.1.tgz" ;;
+          "view @paidia/data@"*) echo sha512-other ;;
+          view*) return 1 ;;
+          *react*) return 1 ;;
+          *) echo "$3 $4 $5" ;;
+        esac
+      }`;
+      mkdirSync(join(dir, "node/bin"), { recursive: true });
+      symlinkSync(process.execPath, join(dir, "node/bin/node"));
+      return spawnSync("bash", ["-e", "-c", `${npm}\n${loop}`], {
+        encoding: "utf8",
+        // On a pipe Node.js makes, bash takes itself for a remote shell's and reads ~/.bashrc.
+        stdio: ["ignore", "pipe", "pipe"],
+        env: {
+          PATH: process.env["PATH"] ?? "",
+          GITHUB_WORKSPACE: dir,
+          NODE_STORE: join(dir, "node"),
+          DIST_TAG: "next",
+        },
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  const files = (...ids: string[]) => ids.map((id) => `paidia-${id}-1.0.0-rc.1.tgz`);
+
+  it("leaves alone what is published with the same tarball, and stages the rest", () => {
+    const { status, stdout, stderr } = stage(files("core", "data", "vue"));
+    expect(stderr).toBe("");
+    expect(status).toBe(0);
+    expect(stdout.split("\n")).toEqual([
+      "published already: @paidia/core@1.0.0-rc.1",
+      expect.stringMatching(/paidia-data-1\.0\.0-rc\.1\.tgz --tag=next --access=public$/),
+      expect.stringMatching(/paidia-vue-1\.0\.0-rc\.1\.tgz --tag=next --access=public$/),
+      "",
+    ]);
+  });
+
+  it("goes on after one that npm refuses, and fails at the end", () => {
+    const { status, stdout, stderr } = stage(files("react", "vue"));
+    expect(status).toBe(1);
+    expect(stdout).toContain("paidia-vue-");
+    expect(stderr).toBe("not staged: paidia-react-1.0.0-rc.1.tgz\n");
+  });
+});
+
 describe("the artifact's allowed set", () => {
   const publish = jobs(workflow).get("publish") ?? "";
   const check = script(step(publish, "The artifact holds"));
@@ -251,7 +311,7 @@ describe("the header", () => {
     expect(header).toMatch(/environment `npm' has required reviewers and a deployment rule/);
     expect(header).toMatch(/tags `v\*' and `protocol-v\*'/);
     expect(header).toMatch(/tag ruleset on `v\*' and `protocol-v\*'/);
-    expect(header).toMatch(/integrity[\s\S]*nix build \.#npm-tarballs[\s\S]*at the tag/);
+    expect(header).toMatch(/npm-staged\.ts[\s\S]*nix build \.#npm-tarballs[\s\S]*at the tag/);
   });
 
   it("says the literal path pins what the cache's signature binds", () => {
