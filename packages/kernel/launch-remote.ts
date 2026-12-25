@@ -88,6 +88,7 @@ function describeClose(
       return `the remote ${host} is in maintenance${wait}`;
     case "queue-full":
     case "queue-timeout":
+    case "busy-sockets":
       return `the remote ${host} has no room just now${wait}`;
     case "bad-hello":
     case "protocol":
@@ -106,7 +107,6 @@ function describeClose(
       return `the remote ${host} has nothing that runs this worker`;
     case "client-limit":
     case "rate":
-    case "busy-sockets":
       return `the remote ${host} limits this client (${word})${wait}`;
     case "start":
     case "exited":

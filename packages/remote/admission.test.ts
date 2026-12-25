@@ -38,16 +38,28 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe("pre-auth sockets", () => {
-  it("are capped per address and in all, and a release frees the slot", () => {
+  it("are capped per address and in all: the one that has waited longest without a hello makes room", () => {
     const a = admission();
-    const one = a.preauth("1.1.1.1");
-    expect(a.preauth("1.1.1.1")).toBeDefined();
-    expect(a.preauth("1.1.1.1")).toBeUndefined();
-    expect(a.preauth("2.2.2.2")).toBeDefined();
-    expect(a.preauth("3.3.3.3")).toBeUndefined();
-    one?.();
-    one?.();
-    expect(a.preauth("3.3.3.3")).toBeDefined();
+    const out: string[] = [];
+    const greet = (address: string, name: string) => a.preauth(address, () => out.push(name));
+    const one = greet("1.1.1.1", "one");
+    const two = greet("1.1.1.1", "two");
+    // An address that has its own places pushes nobody out.
+    expect(greet("1.1.1.1", "three")).toBeUndefined();
+    const other = greet("2.2.2.2", "other");
+    expect(out).toEqual([]);
+    if (one) one.heard = true;
+    const next = greet("3.3.3.3", "next");
+    expect(out).toEqual(["two"]);
+    // The place is freed once, and by whom it was pushed out no more.
+    two?.release();
+    for (const greeting of [other, next]) if (greeting) greeting.heard = true;
+    expect(greet("4.4.4.4", "last")).toBeUndefined();
+    one?.release();
+    one?.release();
+    expect(greet("1.1.1.1", "again")).toBeDefined();
+    expect(greet("4.4.4.4", "last")).toBeDefined();
+    expect(out).toEqual(["two", "again"]);
   });
 });
 

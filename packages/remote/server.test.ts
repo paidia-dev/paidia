@@ -900,6 +900,19 @@ describe("limits", () => {
     await small.close();
   });
 
+  it("lets a reader in where connections that say nothing hold every place", async () => {
+    const small = await startEngineServer({ engines: [engines], constants: { greetings: 2 } });
+    const silent = [new Client(small.url), new Client(small.url)];
+    for (const client of silent) await client.opened();
+    const page = new Client(small.url);
+    await page.opened();
+    page.send(await helloFor({ worker: "silent", ticket: await small.ticket() }));
+    await page.frame(0);
+    expect(await silent[0]?.closed).toEqual({ code: 4429, reason: "busy-sockets; retry=5" });
+    expect(silent[1]?.ws.readyState).toBe(WebSocket.OPEN);
+    await small.close();
+  });
+
   it("tells a page that was just sending why its session ended, and cuts one that sends on", async () => {
     const small = await startEngineServer({ engines: [engines] });
     const hello = await helloFor({ worker: "silent", ticket: await small.ticket() });

@@ -28,7 +28,7 @@ import {
   validate,
   verifyRemoteTicket,
 } from "../protocol/index.ts";
-import { type Admission, type Entry, QueueTimeout } from "./admission.ts";
+import { type Admission, type Entry, type Greeting, QueueTimeout } from "./admission.ts";
 import { clientAddress, clientKey, isLoopbackAddress } from "./address.ts";
 import { type Bucket, bucketOf } from "./bucket.ts";
 import type { Engine } from "./engines.ts";
@@ -137,7 +137,8 @@ export class Session implements SessionHandle {
   #error: string | undefined;
   #closeCode = 1006;
   #closeReason = "";
-  #releasePreauth: (() => void) | undefined;
+  /** Its place until it has a session. */
+  #greeting: Greeting | undefined;
 
   constructor(remote: SessionContext, ws: WebSocket, request: IncomingMessage) {
     this.#remote = remote;
@@ -168,9 +169,14 @@ export class Session implements SessionHandle {
     }
     const address = clientAddress(peer, headerOf(request, "x-forwarded-for"), remote.trusted);
     this.#client = clientKey(address);
-    this.#releasePreauth = remote.admission.preauth(this.#client);
-    if (!this.#releasePreauth) {
-      this.#refuse(CloseCodes.clientLimit, "busy-sockets", 5);
+    const busy = () => this.#refuse(CloseCodes.clientLimit, "busy-sockets", 5);
+    this.#greeting = remote.admission.preauth(this.#client, () => {
+      busy();
+      // Its place is another's, so nobody waits for its answer.
+      this.ws.terminate();
+    });
+    if (!this.#greeting) {
+      busy();
       return;
     }
     const origin = headerOf(request, "origin");
@@ -250,6 +256,7 @@ export class Session implements SessionHandle {
   ): undefined {
     if (this.#isClosed()) return;
     this.#refused = true;
+    if (this.#greeting) this.#greeting.heard = false;
     const line = this.#remote.refusals.add(word);
     if (line) this.#remote.log({ event: "refused", code, reason: word, ...details, ...line });
     this.#close(code, word, retrySeconds);
@@ -336,6 +343,7 @@ export class Session implements SessionHandle {
   async #onHello(text: string): Promise<void> {
     const { tickets, engines, limits, constants, sandbox, source, admission } = this.#remote;
     this.#state = "starting";
+    if (this.#greeting) this.#greeting.heard = true;
     let parsed: unknown;
     try {
       parsed = JSON.parse(text);
@@ -382,7 +390,7 @@ export class Session implements SessionHandle {
         asks,
       );
     this.#entry = entry;
-    this.#releasePreauth?.();
+    this.#greeting?.release();
     this.#taken = Date.now();
     if (this.#state !== "starting") return entry.release();
     if (entry.place() > 0) {
@@ -607,7 +615,7 @@ export class Session implements SessionHandle {
 
   #onClose(code: number, reason: string): void {
     // A connection that was turned away has its place until now: till then the remote reads it.
-    this.#releasePreauth?.();
+    this.#greeting?.release();
     // Our own close stands; a page's is logged as it sent it.
     if (this.#closeReason === "" && this.#closeCode === 1006) {
       this.#closeCode = code;

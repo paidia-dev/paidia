@@ -4,7 +4,8 @@
  *
  * - Pre-auth sockets (handshake done, no session yet) are capped per address
  *   and in all, and a hello comes within `helloMs` (`CONSTANTS`, ./limits.ts): a wrong Origin gets its
- *   close after the handshake, so this bounds a hostile page's probing.
+ *   close after the handshake, so this bounds a hostile page's probing. When all places are taken, the
+ *   one that has waited longest makes room, so connections that say nothing keep no reader out (D238).
  * - A hello is one decision. A client's queued and running hellos count
  *   against its cap, and its hellos in a minute against its rate, so a script
  *   cannot park sockets in the queue.
@@ -47,6 +48,14 @@ export type AdmissionConstants = Pick<
   Constants,
   "greetings" | "greetingsPerAddress" | "shareMsPerSecond" | "shareBurstMs"
 >;
+
+/** A socket's place until it has a session. */
+export interface Greeting {
+  /** Whether its hello is being read: then it is not pushed out. */
+  heard: boolean;
+  /** Frees the place, once. */
+  release(): void;
+}
 
 /** A hello's place in the line; `ready` resolves when a jail may start. */
 export interface Entry {
@@ -93,8 +102,11 @@ export class Admission {
   readonly #constants: AdmissionConstants;
   readonly #queue: Waiter[] = [];
   readonly #clients = new Map<string, Client>();
-  readonly #preauth = new Map<string, number>();
-  #preauthTotal = 0;
+  /** The sockets with no session yet, the oldest first, and how many each address has. */
+  readonly #greetings = new Set<Greeting & { pushOut: () => void }>();
+  readonly #perAddress = new Map<string, number>();
+  /** When the clients that are gone were last forgotten. */
+  #swept = 0;
 
   constructor(limits: AdmissionLimits, constants: AdmissionConstants) {
     this.limits = limits;
@@ -123,25 +135,33 @@ export class Admission {
     return this.#queue.length;
   }
 
-  /** A slot for a socket before its session; undefined when the address or the server is full. */
-  preauth(address: string): (() => void) | undefined {
-    const mine = this.#preauth.get(address) ?? 0;
-    if (
-      mine >= this.#constants.greetingsPerAddress ||
-      this.#preauthTotal >= this.#constants.greetings
-    )
-      return undefined;
-    this.#preauth.set(address, mine + 1);
-    this.#preauthTotal++;
-    let released = false;
-    return () => {
-      if (released) return;
-      released = true;
-      this.#preauthTotal--;
-      const left = (this.#preauth.get(address) ?? 1) - 1;
-      if (left <= 0) this.#preauth.delete(address);
-      else this.#preauth.set(address, left);
+  /**
+   * A place for a socket until it has a session. Undefined when its address has all of its own. When all
+   * places are taken, the socket that has waited longest is pushed out for it, but for those whose
+   * hello is being read.
+   */
+  preauth(address: string, pushOut: () => void): Greeting | undefined {
+    const mine = this.#perAddress.get(address) ?? 0;
+    if (mine >= this.#constants.greetingsPerAddress) return undefined;
+    if (this.#greetings.size >= this.#constants.greetings) {
+      const oldest = [...this.#greetings].find((greeting) => !greeting.heard);
+      if (!oldest) return undefined;
+      oldest.release();
+      oldest.pushOut();
+    }
+    const greeting = {
+      heard: false,
+      pushOut,
+      release: () => {
+        if (!this.#greetings.delete(greeting)) return;
+        const left = (this.#perAddress.get(address) ?? 1) - 1;
+        if (left <= 0) this.#perAddress.delete(address);
+        else this.#perAddress.set(address, left);
+      },
     };
+    this.#greetings.add(greeting);
+    this.#perAddress.set(address, mine + 1);
+    return greeting;
   }
 
   /**
@@ -155,9 +175,11 @@ export class Admission {
     };
     const now = Date.now();
     // Addresses are kept in memory for the rate windows only.
-    if (this.#clients.size > 1024)
+    if (this.#clients.size > 1024 && now - this.#swept >= 1000) {
+      this.#swept = now;
       for (const [key, s] of this.#clients)
         if (s.active === 0 && s.hellos.every((t) => now - t >= MINUTE)) this.#clients.delete(key);
+    }
     const { shareMsPerSecond, shareBurstMs } = this.#constants;
     const share = () => bucketOf(shareMsPerSecond, shareBurstMs);
     const state: Client = this.#clients.get(client) ?? {

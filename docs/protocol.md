@@ -1645,7 +1645,7 @@ and 4,096 pieces of the network, or the connection ends with 1008.
 | 4401 | the ticket is missing, expired or wrong | `ticket` |
 | 4403 | the page's `Origin` is not allowed | `origin` |
 | 4404 | the remote holds no such build or worker, or nothing runnable | `unknown-build`, `unknown-worker`, `no-runtime` |
-| 4429 | this client's caps | `client-limit`, `rate`, `busy-sockets` |
+| 4429 | this client's caps; `busy-sockets` also where the remote has no place for one more connection without a hello | `client-limit`, `rate`, `busy-sockets` |
 | 4500 | the process could not start, or exited | `start`, `exited` |
 | 4503 | the queue is full, the wait passed its limit, or the remote is in maintenance | `queue-full`, `queue-timeout`, `maintenance` |
 | 4507 | a limit ended the process | `memory`, `cpu`, `processes`, `output`, `time`, `idle` |
