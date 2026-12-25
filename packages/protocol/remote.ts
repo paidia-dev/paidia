@@ -186,7 +186,7 @@ export const infoSchema = object(
 export type Info = Infer<typeof infoSchema>;
 
 /**
- * Close codes. 1000 is the page ending the worker; 1001 and 1003 and 1009 are
+ * Close codes. 1000 is the page ending the worker; 1001, 1003, 1009 and 1011 are
  * the standard ones; 4000 to 4999 are private (RFC 6455 §7.4).
  */
 export const CloseCodes = {
@@ -194,6 +194,8 @@ export const CloseCodes = {
   goingAway: 1001,
   unsupported: 1003,
   tooBig: 1009,
+  /** The remote's own program failed over a message. */
+  internalError: 1011,
   /** The page is hidden (it may enter the back/forward cache). */
   hidden: 4001,
   /** A bad or late hello, an unknown protocol. */
