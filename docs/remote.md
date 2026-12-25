@@ -489,6 +489,20 @@ family except `AF_UNIX`. bubblewrap loads it last; with Landlock, the launcher l
 filter right after its ruleset, so the worker's command starts under both. Then a cgroup per jail
 that the supervisor owns (the jail cannot write it).
 
+**A program that a worker runs** (a [native engine](#native-engines)) is in the worker's jail and is
+the same user, so nothing but the kernel's rules is between the two:
+
+- It can end the worker.
+- It cannot open the worker's output by its name, on any host: `/proc/<pid>/fd/1` is a socket, which
+  Linux does not open. An engine that hands its own output to the program gives it the worker's voice.
+- Whether it can open the worker's memory (`/proc/<pid>/mem`) depends on your machine. Yama, a part of
+  the kernel, refuses it where `sysctl kernel.yama.ptrace_scope` says 1 or more. Where that says 0, or
+  there is no such setting, the program can read the memory; Landlock still refuses to write it.
+  Without Landlock too it can write, and so speak as the worker. The remote does not check the setting.
+
+A program that spoke as its worker would reach the page of the reader who ran it, which checks each
+message as it does a worker's, and no other session.
+
 ## The log
 
 One JSON object a line, on stderr (the journal, under systemd). Each has `event` and `time`:

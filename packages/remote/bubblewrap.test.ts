@@ -310,6 +310,31 @@ describe.skipIf(!seccomp || !landlock || !existsSync("/sys/fs/cgroup"))("the jai
     expect(cgroups()).toEqual([]);
   });
 
+  it("lets no program that the worker starts open the worker's output, nor its memory further than the host does", async () => {
+    const jail = await start(`
+      const program = \`
+        const fs = require("fs");
+        const open = (name, mode) => {
+          try { fs.openSync("/proc/" + process.ppid + "/" + name, mode); return "opened"; } catch (e) { return e.code; }
+        };
+        console.log(JSON.stringify([open("fd/1", "w"), open("mem", "r"), open("mem", "r+")]));
+      \`;
+      const seen = require("child_process").execFileSync(process.execPath, ["-e", program], { encoding: "utf8" }).trim();
+      process.stdout.write("Content-Length: " + seen.length + "\\r\\n\\r\\n" + seen);
+      setInterval(() => {}, 1000);
+    `);
+    // The output is a socket, which nobody opens by its name. The memory is kept by the host's Yama,
+    // where it is on, and from writing by Landlock too.
+    const scope = "/proc/sys/kernel/yama/ptrace_scope";
+    const yama = existsSync(scope) && Number(readFileSync(scope, "utf8")) > 0;
+    expect(JSON.parse(await ask(jail, "{}"))).toEqual([
+      "ENXIO",
+      yama ? "EACCES" : "opened",
+      yama || abi > 0 ? "EACCES" : "opened",
+    ]);
+    await jail.kill();
+  });
+
   it("ends a jail over its memory and says why", async () => {
     const jail = await start(`
       const chunks = [];
