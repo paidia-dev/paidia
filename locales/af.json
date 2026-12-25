@@ -111,6 +111,7 @@
   "finishedIn": "Klaar ná {time}",
   "errorStream": "Foutafvoer:",
   "layingOutGraph": "Lê die grafiek uit…",
+  "graphTooLarge": "Hierdie grafiek is te groot om te teken en word dus as 'n lys gewys.",
   "downloadSvg": "Laai SVG af",
   "graphLabel_one": "'n Grafiek met {count} knoop",
   "graphLabel_other": "'n Grafiek met {count} knope",

@@ -111,6 +111,7 @@
   "finishedIn": "Lokið á {time}",
   "errorStream": "Villuúttak:",
   "layingOutGraph": "Raðar upp grafinu…",
+  "graphTooLarge": "Þetta graf er of stórt til að teikna það og er því sýnt sem listi.",
   "downloadSvg": "Sækja SVG",
   "graphLabel_one": "Graf með {count} hnúti",
   "graphLabel_other": "Graf með {count} hnútum",

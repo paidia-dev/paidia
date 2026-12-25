@@ -111,6 +111,7 @@
   "finishedIn": "Klaar na {time}",
   "errorStream": "Foutuitvoer:",
   "layingOutGraph": "Graaf indelen…",
+  "graphTooLarge": "Deze graaf is te groot om te tekenen en wordt daarom als lijst getoond.",
   "downloadSvg": "SVG downloaden",
   "graphLabel_one": "Een graaf met {count} knoop",
   "graphLabel_other": "Een graaf met {count} knopen",

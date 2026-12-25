@@ -111,6 +111,7 @@
   "finishedIn": "Terminé en {time}",
   "errorStream": "Sortie d’erreur :",
   "layingOutGraph": "Disposition du graphe…",
+  "graphTooLarge": "Ce graphe est trop grand pour être dessiné : il est affiché sous forme de liste.",
   "downloadSvg": "Télécharger le SVG",
   "graphLabel_one": "Un graphe à {count} nœud",
   "graphLabel_many": "Un graphe à {count} de nœuds",

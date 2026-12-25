@@ -111,6 +111,7 @@
   "finishedIn": "Готово за {time}",
   "errorStream": "Виведення помилок:",
   "layingOutGraph": "Побудова графа…",
+  "graphTooLarge": "Цей граф завеликий, щоб його намалювати, тому його показано списком.",
   "downloadSvg": "Завантажити SVG",
   "graphLabel_one": "Граф із {count} вузла",
   "graphLabel_few": "Граф із {count} вузлів",

@@ -111,6 +111,7 @@
   "finishedIn": "Czas wykonania: {time}",
   "errorStream": "Wyjście błędów:",
   "layingOutGraph": "Rozmieszczanie grafu…",
+  "graphTooLarge": "Ten graf jest zbyt duży, aby go narysować, dlatego jest pokazany jako lista.",
   "downloadSvg": "Pobierz SVG",
   "graphLabel_one": "Graf z {count} węzłem",
   "graphLabel_few": "Graf z {count} węzłami",

@@ -111,6 +111,7 @@
   "finishedIn": "Selesai dalam {time}",
   "errorStream": "Output kesalahan:",
   "layingOutGraph": "Menata graf…",
+  "graphTooLarge": "Graf ini terlalu besar untuk digambar, jadi ditampilkan sebagai daftar.",
   "downloadSvg": "Unduh SVG",
   "graphLabel_other": "Graf dengan {count} simpul",
   "passed": "Lulus:",

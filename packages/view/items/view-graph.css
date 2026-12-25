@@ -65,6 +65,14 @@
     stroke-dasharray: none;
     stroke-width: 4;
   }
+  .pg-graph-list ul {
+    margin: 0;
+    padding-inline-start: 1.5em;
+  }
+  .pg-graph-list > p {
+    margin: 0 0 var(--pg-space-2, var(--pgd-space-2));
+    color: var(--pg-muted, var(--pgd-muted));
+  }
   @media print {
     .pg .pg-graph .pg-item-graph {
       max-width: 100%;

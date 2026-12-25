@@ -64,7 +64,8 @@ const GRAPH = "application/vnd.playground.graph+json";
 
 /**
  * A graph item as a standalone SVG (in `currentColor`, no classes or custom
- * properties), for a file or an image; undefined for any other item.
+ * properties), for a file or an image; undefined for any other item, and for a graph that is too large
+ * to be drawn: over 5000 nodes, edges and levels that the edges cross, all together.
  */
 export async function graphSvg(item: Item): Promise<string | undefined> {
   if (item.kind !== GRAPH || item.op === "clear") return undefined;

@@ -111,6 +111,7 @@
   "finishedIn": "Fertig nach {time}",
   "errorStream": "Fehlerausgabe:",
   "layingOutGraph": "Graph wird angeordnet…",
+  "graphTooLarge": "Dieser Graph ist zu groß zum Zeichnen und wird deshalb als Liste gezeigt.",
   "downloadSvg": "SVG herunterladen",
   "graphLabel_one": "Ein Graph mit einem Knoten",
   "graphLabel_other": "Ein Graph mit {count} Knoten",

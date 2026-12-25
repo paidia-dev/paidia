@@ -111,6 +111,7 @@
   "finishedIn": "Klart på {time}",
   "errorStream": "Felutdata:",
   "layingOutGraph": "Beräknar grafens layout…",
+  "graphTooLarge": "Grafen är för stor för att ritas och visas därför som en lista.",
   "downloadSvg": "Ladda ner SVG",
   "graphLabel_one": "En graf med {count} nod",
   "graphLabel_other": "En graf med {count} noder",

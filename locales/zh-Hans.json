@@ -111,6 +111,7 @@
   "finishedIn": "用时 {time}",
   "errorStream": "错误输出：",
   "layingOutGraph": "正在计算图的布局…",
+  "graphTooLarge": "此图过大，无法绘制，因此以列表形式显示。",
   "downloadSvg": "下载 SVG",
   "graphLabel_other": "包含 {count} 个节点的图",
   "passed": "通过：",

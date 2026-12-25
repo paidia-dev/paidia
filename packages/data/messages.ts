@@ -250,6 +250,8 @@ export interface Messages {
   errorStream: string;
   /** Shown while a graph is laid out. */
   layingOutGraph: string;
+  /** Shown above a list of a graph's nodes, each with the nodes that its edges go to, in place of the picture. @max 90 */
+  graphTooLarge: string;
   /** Button that saves a graph as an image file. @max 22 */
   downloadSvg: string;
   /** Screen-reader name of a graph: one node. */

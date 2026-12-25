@@ -11,7 +11,11 @@
  * bounds are taken from everything drawn; and its self-loops come back as
  * points on one line, so a self-loop is drawn here, in the space dagre
  * keeps for it right of the node.
+ *
+ * dagre runs on the page's own thread, where nothing can end it: a graph over `MAX_GRAPH_SIZE` is
+ * not laid out (D241).
  */
+import type { Graph } from "@dagrejs/dagre";
 import type { KindData, Range } from "../protocol/index.ts";
 
 type GraphData = KindData<"application/vnd.playground.graph+json">;
@@ -90,11 +94,147 @@ export function edgeLines(e: LaidOutEdge): LabelLine[] {
   return lines.map((text, i) => ({ text, x: at.x, y: top + i * LINE }));
 }
 
+/**
+ * The largest graph that is laid out, in nodes, edges and the levels that the edges cross, all together.
+ * An edge gets a point at each level it crosses, so a few hundred edges along a chain cost as much
+ * as thousands between neighbours. How long the largest take is in D241.
+ */
+export const MAX_GRAPH_SIZE = 5000;
+
+/**
+ * Up to this size dagre chooses the levels, and moves nodes between them until the edges are as short as
+ * they can be. That takes time in proportion to the square of the graph: past it, dagre gets the
+ * levels of `levelsOf`.
+ */
+const MAX_SHORTENED = 1000;
+
+type Ends = readonly (readonly [number, number])[];
+
+/**
+ * The level of each node, 0 at the top, with every edge from one level to another and short: in a tree each
+ * crosses one. Cycles are cut where dagre cuts them (a walk in depth, from the nodes that no edge goes
+ * to), so dagre can draw the graph on these levels.
+ */
+function levelsOf(nodes: number, edges: Ends): number[] {
+  return tightened(heights(nodes, edges), edges);
+}
+
+/** How far each node is above the lowest it leads to. An edge that closes a cycle leads nowhere. */
+function heights(nodes: number, edges: Ends): number[] {
+  const out: number[][] = Array.from({ length: nodes }, () => []);
+  const entered = new Set<number>();
+  for (const [from, to] of edges) {
+    if (from === to) continue;
+    out[from]?.push(to);
+    entered.add(to);
+  }
+  const height: number[] = Array(nodes).fill(-1);
+  const begun = new Set<number>();
+  const walk = (start: number) => {
+    if (begun.has(start)) return;
+    begun.add(start);
+    // Not a function that calls itself: a chain is as deep as it is long.
+    const path = [{ node: start, next: 0, height: 0 }];
+    for (let at = path.at(-1); at; at = path.at(-1)) {
+      const to = out[at.node]?.[at.next];
+      if (to === undefined) {
+        height[at.node] = at.height;
+        path.pop();
+      } else if (begun.has(to)) {
+        at.next++;
+        // A node still on the path has no height yet: the edge closes a cycle.
+        at.height = Math.max(at.height, (height[to] ?? -1) + 1);
+      } else {
+        begun.add(to);
+        path.push({ node: to, next: 0, height: 0 });
+      }
+    }
+  };
+  for (let i = 0; i < nodes; i++) if (!entered.has(i)) walk(i);
+  for (let i = 0; i < nodes; i++) walk(i);
+  return height;
+}
+
+/**
+ * Levels from heights, with the edges shortened as dagre's `tight-tree` does it: from one node, all that
+ * edges of one level join move together until the shortest edge that leaves them is one level too.
+ * dagre's own takes seconds for a deep graph of this size, this one milliseconds.
+ */
+function tightened(height: readonly number[], edges: Ends): number[] {
+  const level = height.map((h) => -h);
+  const near: number[][] = level.map(() => []);
+  for (const [from, to] of edges) {
+    if (from === to) continue;
+    near[from]?.push(to);
+    near[to]?.push(from);
+  }
+  const joined: boolean[] = Array(level.length).fill(false);
+  for (let start = 0; start < level.length; start++) {
+    if (joined[start]) continue;
+    joined[start] = true;
+    const part = [start];
+    for (;;) {
+      // `part` grows while it is read.
+      for (const at of part)
+        for (const to of near[at] ?? [])
+          if (!joined[to] && Math.abs((level[to] ?? 0) - (level[at] ?? 0)) === 1) {
+            joined[to] = true;
+            part.push(to);
+          }
+      let shortest = Number.POSITIVE_INFINITY;
+      for (const at of part)
+        for (const to of near[at] ?? []) {
+          const down = (level[to] ?? 0) - (level[at] ?? 0);
+          if (!joined[to] && Math.abs(down) < Math.abs(shortest)) shortest = down;
+        }
+      if (shortest === Number.POSITIVE_INFINITY) break;
+      for (const at of part) level[at] = (level[at] ?? 0) + shortest - Math.sign(shortest);
+    }
+    const top = part.reduce(
+      (least, at) => Math.min(least, level[at] ?? 0),
+      Number.POSITIVE_INFINITY,
+    );
+    for (const at of part) level[at] = (level[at] ?? 0) - top;
+  }
+  return level;
+}
+
 /** dagre, a chunk of its own, fetched with the first graph. */
 const DAGRE = { load: () => import("@dagrejs/dagre").then((m) => m.default) };
 
-export async function layoutGraph(data: GraphData): Promise<Layout> {
+/** The graph laid out; undefined for one over `MAX_GRAPH_SIZE`. */
+export async function layoutGraph(data: GraphData): Promise<Layout | undefined> {
+  // Before anything that takes time in proportion to the graph.
+  if (data.nodes.length + data.edges.length > MAX_GRAPH_SIZE) return undefined;
+  // Of two nodes with one id, the first is the one edges meet.
+  const index = new Map<string, number>();
+  data.nodes.forEach((n, i) => {
+    if (!index.has(n.id)) index.set(n.id, i);
+  });
+  const ends = data.edges.map((e) => {
+    const from = index.get(e.from);
+    const to = index.get(e.to);
+    return from === undefined || to === undefined ? undefined : ([from, to] as const);
+  });
+  const drawn = ends.filter((e) => e !== undefined);
+  const levels = levelsOf(data.nodes.length, drawn);
+  const crossed = drawn.reduce(
+    (sum, [from, to]) => sum + Math.abs((levels[from] ?? 0) - (levels[to] ?? 0)),
+    0,
+  );
+  const size = data.nodes.length + data.edges.length + crossed;
+  if (size > MAX_GRAPH_SIZE) return undefined;
   const dagre = await DAGRE.load();
+  // dagre keeps nodes in plain objects, where an id like `__proto__` breaks it: it gets keys of our own.
+  const key = (i: number) => `n${i}`;
+  // Two of dagre's ranks are one level: between them it keeps the place of an edge's label. A node of its
+  // own, which it takes out again, needs a rank too.
+  const givenLevels = (ranked: Graph<unknown, { rank?: number }>) => {
+    for (const v of ranked.nodes()) ranked.node(v).rank = 0;
+    levels.forEach((level, i) => {
+      ranked.node(key(i)).rank = 2 * level;
+    });
+  };
   const g = new dagre.graphlib.Graph({ multigraph: true });
   g.setGraph({
     rankdir: "TB",
@@ -102,31 +242,27 @@ export async function layoutGraph(data: GraphData): Promise<Layout> {
     ranksep: data.layout === "tree" ? 32 : 40,
     marginx: MARGIN,
     marginy: MARGIN,
+    ranker: size > MAX_SHORTENED ? givenLevels : "network-simplex",
   });
   g.setDefaultEdgeLabel(() => ({}));
-  // dagre keeps nodes in plain objects, where an id like `__proto__` breaks it: it gets
-  // keys of our own. Of two nodes with one id, the first is the one edges meet.
-  const keys = new Map<string, string>();
   data.nodes.forEach((n, i) => {
-    if (!keys.has(n.id)) keys.set(n.id, `n${i}`);
     const { width, rest } = sizeOf(n.label);
-    g.setNode(`n${i}`, { label: n.label, width: width + 2 * PAD, height: HEIGHT + rest });
+    g.setNode(key(i), { label: n.label, width: width + 2 * PAD, height: HEIGHT + rest });
   });
   data.edges.forEach((e, i) => {
-    const from = keys.get(e.from);
-    const to = keys.get(e.to);
-    if (from === undefined || to === undefined) return;
+    const at = ends[i];
+    if (!at) return;
     const size = e.label ? sizeOf(e.label) : undefined;
     g.setEdge(
-      from,
-      to,
+      key(at[0]),
+      key(at[1]),
       size ? { label: e.label, width: size.width, height: 14 + size.rest } : {},
       String(i),
     );
   });
   dagre.layout(g);
   const nodes: LaidOutNode[] = data.nodes.map((n, i) => {
-    const laid = g.node(`n${i}`);
+    const laid = g.node(key(i));
     return {
       id: n.id,
       label: n.label,
@@ -140,14 +276,10 @@ export async function layoutGraph(data: GraphData): Promise<Layout> {
   });
   const edges: LaidOutEdge[] = [];
   data.edges.forEach((e, i) => {
-    const from = keys.get(e.from);
-    const to = keys.get(e.to);
-    const laid =
-      from === undefined || to === undefined
-        ? undefined
-        : g.edge({ v: from, w: to, name: String(i) });
+    const at = ends[i];
+    const laid = at && g.edge({ v: key(at[0]), w: key(at[1]), name: String(i) });
     if (!laid) return;
-    const self = e.from === e.to ? nodes[Number(from?.slice(1))] : undefined;
+    const self = at[0] === at[1] ? nodes[at[0]] : undefined;
     edges.push({
       from: e.from,
       to: e.to,
@@ -261,13 +393,13 @@ export function graphSvg(layout: Layout): string {
   );
 }
 
-const svgs = new WeakMap<object, Promise<string>>();
+const svgs = new WeakMap<object, Promise<string | undefined>>();
 
-/** A graph item's data as a standalone SVG, laid out once per data object. */
-export function graphDataSvg(data: GraphData): Promise<string> {
+/** A graph item's data as a standalone SVG, laid out once per data object; undefined for one over `MAX_GRAPH_SIZE`. */
+export function graphDataSvg(data: GraphData): Promise<string | undefined> {
   let svg = svgs.get(data);
   if (!svg) {
-    svg = layoutGraph(data).then(graphSvg);
+    svg = layoutGraph(data).then((laid) => laid && graphSvg(laid));
     svgs.set(data, svg);
   }
   return svg;

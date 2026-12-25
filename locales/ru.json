@@ -111,6 +111,7 @@
   "finishedIn": "Готово за {time}",
   "errorStream": "Вывод ошибок:",
   "layingOutGraph": "Построение графа…",
+  "graphTooLarge": "Этот граф слишком велик, чтобы его нарисовать, поэтому он показан списком.",
   "downloadSvg": "Скачать SVG",
   "graphLabel_one": "Граф из {count} узла",
   "graphLabel_few": "Граф из {count} узлов",

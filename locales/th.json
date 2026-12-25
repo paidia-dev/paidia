@@ -111,6 +111,7 @@
   "finishedIn": "เสร็จใน {time}",
   "errorStream": "เอาต์พุตข้อผิดพลาด:",
   "layingOutGraph": "กำลังจัดวางกราฟ…",
+  "graphTooLarge": "กราฟนี้ใหญ่เกินกว่าจะวาดได้ จึงแสดงเป็นรายการแทน",
   "downloadSvg": "ดาวน์โหลด SVG",
   "graphLabel_other": "กราฟที่มี {count} โหนด",
   "passed": "ผ่าน:",

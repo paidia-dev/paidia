@@ -111,6 +111,7 @@
   "finishedIn": "Concluído em {time}",
   "errorStream": "Saída de erro:",
   "layingOutGraph": "Organizando o grafo…",
+  "graphTooLarge": "Este grafo é grande demais para ser desenhado, por isso é exibido como lista.",
   "downloadSvg": "Baixar SVG",
   "graphLabel_one": "Um grafo de {count} nó",
   "graphLabel_many": "Um grafo de {count} de nós",

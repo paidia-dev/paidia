@@ -111,6 +111,7 @@
   "finishedIn": "{time} में समाप्त हुआ",
   "errorStream": "त्रुटि आउटपुट:",
   "layingOutGraph": "ग्राफ़ व्यवस्थित किया जा रहा है…",
+  "graphTooLarge": "यह ग्राफ़ बनाने के लिए बहुत बड़ा है, इसलिए इसे सूची के रूप में दिखाया गया है।",
   "downloadSvg": "SVG डाउनलोड करें",
   "graphLabel_one": "{count} नोड का ग्राफ़",
   "graphLabel_other": "{count} नोड का ग्राफ़",

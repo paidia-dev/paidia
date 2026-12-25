@@ -111,6 +111,7 @@
   "finishedIn": "در {time} پایان یافت",
   "errorStream": "خروجی خطا:",
   "layingOutGraph": "در حال چیدمان گراف…",
+  "graphTooLarge": "این گراف برای رسم شدن بیش از حد بزرگ است، بنابراین به شکل فهرست نشان داده می‌شود.",
   "downloadSvg": "دانلود SVG",
   "graphLabel_one": "گرافی با {count} گره",
   "graphLabel_other": "گرافی با {count} گره",

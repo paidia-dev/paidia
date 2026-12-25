@@ -1,9 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { edgeLines, graphDataSvg, graphSvg, layoutGraph, nodeLines } from "./graph.ts";
 
+type Data = Parameters<typeof layoutGraph>[0];
+
+/** The layout of a graph that is not too large. */
+async function laidOut(data: Data) {
+  const layout = await layoutGraph(data);
+  if (!layout) throw new Error("not laid out");
+  return layout;
+}
+
+/** `count` nodes, and an edge for each pair of their indexes. */
+const graph = (count: number, pairs: [number, number][]): Data => ({
+  nodes: Array.from({ length: count }, (_, i) => ({ id: `${i}`, label: `node ${i}` })),
+  edges: pairs.map(([from, to]) => ({ from: `${from}`, to: `${to}` })),
+});
+const chain = (count: number) =>
+  Array.from({ length: count - 1 }, (_, i): [number, number] => [i, i + 1]);
+
 describe("graph layout", () => {
   it("places every node, routes every edge, and layers by direction", async () => {
-    const layout = await layoutGraph({
+    const layout = await laidOut({
       nodes: [
         { id: "a", label: "λx. x x" },
         { id: "b", label: "x", kind: "var" },
@@ -28,7 +45,7 @@ describe("graph layout", () => {
 
   it("keeps a rank-skipping edge and a self-loop inside the box, the loop out of its node", async () => {
     const label = "0.5";
-    const layout = await layoutGraph({
+    const layout = await laidOut({
       nodes: [
         { id: "n0", label: "zero" },
         { id: "n1", label: "one" },
@@ -67,7 +84,7 @@ describe("graph layout", () => {
       ],
       edges: [{ from: "a", to: "b", label: "a<b" }],
     };
-    const svg = graphSvg(await layoutGraph(data));
+    const svg = graphSvg(await laidOut(data));
     expect(svg).toMatch(
       /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 [\d.]+ [\d.]+"/,
     );
@@ -84,7 +101,7 @@ describe("graph layout", () => {
   });
 
   it("gives a label of several lines a line each, inside its node, one below another (D188)", async () => {
-    const layout = await layoutGraph({
+    const layout = await laidOut({
       nodes: [
         { id: "a", label: "entry:\n  x = 1\r\n  jump" },
         { id: "b", label: "exit" },
@@ -99,7 +116,7 @@ describe("graph layout", () => {
     expect([a?.anchor, b?.anchor]).toEqual(["start", "middle"]);
     expect(a?.height).toBeGreaterThan(2 * (b?.height ?? Infinity));
     // As wide as its longest line.
-    const seven = await layoutGraph({ nodes: [{ id: "a", label: "  x = 1" }], edges: [] });
+    const seven = await laidOut({ nodes: [{ id: "a", label: "  x = 1" }], edges: [] });
     expect(a?.width).toBe(seven.nodes[0]?.width);
     const inside = (y: number, top: number, bottom: number) => y - 7 >= top && y + 7 <= bottom;
     for (const [i, { y }] of (a?.lines ?? []).entries()) {
@@ -118,7 +135,7 @@ describe("graph layout", () => {
     expect(svg).toContain('xml:space="preserve"');
     // However many lines a server sends, 50 are drawn, the last a sign that there are more (D194).
     const label = (lines: number) => Array.from({ length: lines }, (_, i) => `l${i}`).join("\n");
-    const long = await layoutGraph({
+    const long = await laidOut({
       nodes: [
         { id: "a", label: label(50) },
         { id: "b", label: label(1e6) },
@@ -138,7 +155,7 @@ describe("graph layout", () => {
 
   it("lays out node ids that are names on Object.prototype, and drops characters XML forbids", async () => {
     const ids = ["__proto__", "constructor", "toString", "hasOwnProperty"];
-    const layout = await layoutGraph({
+    const layout = await laidOut({
       nodes: ids.map((id) => ({ id, label: `n\u0000${id}\u000b` })),
       edges: ids.slice(1).map((to) => ({ from: "__proto__", to })),
     });
@@ -149,5 +166,48 @@ describe("graph layout", () => {
     // biome-ignore lint/suspicious/noControlCharactersInRegex: the point of the check
     expect(svg).not.toMatch(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/);
     expect(svg).toContain(">nconstructor</text>");
+  });
+
+  it("draws a graph of 1000 nodes, and none that would hold the page (D241)", async () => {
+    // A tree of 1000 nodes, a fifth of them with a second edge into it.
+    const tree = Array.from({ length: 999 }, (_, i): [number, number] => [i >> 1, i + 1]);
+    const second = Array.from({ length: 200 }, (_, i): [number, number] => [i, 2 * i + 40]);
+    const layout = await laidOut(graph(1000, [...tree, ...second]));
+    expect(layout.nodes).toHaveLength(1000);
+    // One node below another, more of them than a function can call itself for.
+    expect((await laidOut(graph(1600, chain(1600)))).edges).toHaveLength(1599);
+
+    // Trees of 1000 nodes, however deep: each edge crosses one level.
+    const half = Array.from({ length: 500 }, (_, i) => i);
+    const list = half.flatMap((i): [number, number][] => [
+      [2 * i, 2 * i + 1],
+      ...(i ? [[2 * i - 2, 2 * i] satisfies [number, number]] : []),
+    ]);
+    // The same list with every other pair of nodes turned round, so that it has many tops.
+    const turned = list.map(([a, b], i): [number, number] => (i % 4 < 2 ? [a, b] : [b, a]));
+    for (const tree of [list, turned]) {
+      const { nodes, edges } = await laidOut(graph(1000, tree));
+      const y = new Map(nodes.map((n) => [n.id, n.y]));
+      for (const e of edges) expect((y.get(e.to) ?? 0) - (y.get(e.from) ?? 0)).toBeCloseTo(28 + 40);
+    }
+    // Under the size where dagre chooses the levels, a list of 100 cells.
+    expect((await laidOut(graph(200, list.slice(0, 199)))).edges).toHaveLength(199);
+
+    // Few nodes and edges, but each edge crosses a hundred levels or more: forwards, then back.
+    const from = (start: number) =>
+      Array.from({ length: 60 }, (_, i): [number, number] => [start, start ? i : 199 - i]);
+    for (const long of [from(0), from(199)])
+      expect(await layoutGraph(graph(200, [...chain(200), ...long]))).toBeUndefined();
+    // Random edges, two for each node; the numbers are the same each time.
+    let seed = 1;
+    const random = () => {
+      seed = (seed * 48271) % 2147483647;
+      return seed % 500;
+    };
+    const tangle = Array.from({ length: 1000 }, (): [number, number] => [random(), random()]);
+    expect(await layoutGraph(graph(500, tangle))).toBeUndefined();
+    const many = graph(3000, tree.concat(tree, tree));
+    expect(await layoutGraph(many)).toBeUndefined();
+    expect(await graphDataSvg(many)).toBeUndefined();
   });
 });

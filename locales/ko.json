@@ -111,6 +111,7 @@
   "finishedIn": "{time} 만에 완료",
   "errorStream": "오류 출력:",
   "layingOutGraph": "그래프 배치 중…",
+  "graphTooLarge": "이 그래프는 너무 커서 그릴 수 없으므로 목록으로 표시합니다.",
   "downloadSvg": "SVG 다운로드",
   "graphLabel_other": "노드 {count}개로 된 그래프",
   "passed": "통과:",

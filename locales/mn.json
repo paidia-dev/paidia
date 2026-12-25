@@ -111,6 +111,7 @@
   "finishedIn": "{time} хугацаанд дууссан",
   "errorStream": "Алдааны гаралт:",
   "layingOutGraph": "Графыг байрлуулж байна…",
+  "graphTooLarge": "Энэ граф зурахад хэт том тул жагсаалтаар харуулж байна.",
   "downloadSvg": "SVG татах",
   "graphLabel_one": "{count} зангилаатай граф",
   "graphLabel_other": "{count} зангилаатай граф",

@@ -111,6 +111,7 @@
   "finishedIn": "Finitum: {time}",
   "errorStream": "Exitus errorum:",
   "layingOutGraph": "Graphum disponitur…",
+  "graphTooLarge": "Hoc graphum maius est quam ut pingi possit; itaque ut index ostenditur.",
   "downloadSvg": "SVG deprome",
   "graphLabel_one": "Graphum {count} nodi",
   "graphLabel_other": "Graphum {count} nodorum",

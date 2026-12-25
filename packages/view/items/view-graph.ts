@@ -6,7 +6,8 @@
  * of its size; a wider one scrolls in its own box (`pg-graph-wide`), so its labels stay
  * readable on a phone (D34), and is a tab stop while it does. To a screen reader that box is an image,
  * with a hidden list beside it: each node, and what its edges go to. Where nodes are buttons it is a
- * group, and the list describes them (D185). Its attributes draw it in the text's colour, as the file
+ * group, and the list describes them (D185). A graph too large to lay out is that list, in sight, under
+ * a sentence that says so. Its attributes draw the picture in the text's colour, as the file
  * that is saved (`graphSvg`); the sheet, which `unstyled` leaves out, sets the look's.
  */
 import { classToken } from "../../data/items-html.ts";
@@ -51,34 +52,51 @@ export function graphNode(n: Layout["nodes"][number]): SVGGElement {
     ...lines.map(({ text, x, y }) =>
       s(
         "text",
-        { x, y, "text-anchor": anchor, "dominant-baseline": "central", fill: "currentColor" },
+        {
+          x,
+          y,
+          "text-anchor": anchor,
+          "dominant-baseline": "central",
+          fill: "currentColor",
+        },
         text,
       ),
     ),
   );
 }
 
+/** What the list needs of a graph: one laid out, or the item's data. */
+type ListedGraph = {
+  nodes: readonly { id: string; label: string }[];
+  edges: readonly { from: string; to: string; label?: string }[];
+};
+
 /**
  * The graph as a list: each node, and under it an arrow to each node its edges go to, by the first
  * line of its label. What `described` gives for a node, its button's description, is read there and hidden in the list.
  */
 export function graphList(
-  { nodes, edges }: Pick<Layout, "nodes" | "edges">,
+  { nodes, edges }: ListedGraph,
   described: (index: number) => string | undefined = () => undefined,
 ): HTMLElement {
-  const label = new Map(nodes.map((n) => [n.id, n.label.split(/\r?\n/)[0]]));
+  const label = new Map(nodes.map((n) => [n.id, n.label.split(/\r?\n/, 1)[0]]));
+  const from = new Map<string, ListedGraph["edges"][number][]>();
+  for (const e of edges) {
+    const same = from.get(e.from);
+    if (same) same.push(e);
+    else from.set(e.from, [e]);
+  }
   // Each word is the package's: isolated, none turns the letters of another.
   const said = (text: string) => h("bdi", {}, text);
   return h(
     "ul",
-    { class: "pg-sr" },
+    // From the left on every page, as the picture: the arrow would point away from its node.
+    { dir: "ltr" },
     ...nodes.map((n, index) => {
       const id = described(index);
-      const to = edges
-        .filter((e) => e.from === n.id)
-        .map(({ to, label: word }) =>
-          h("li", {}, "→ ", said(label.get(to) ?? to), ...(word ? [" ", said(word)] : [])),
-        );
+      const to = (from.get(n.id) ?? []).map(({ to, label: word }) =>
+        h("li", {}, "→ ", said(label.get(to) ?? to), ...(word ? [" ", said(word)] : [])),
+      );
       return h("li", { hidden: !!id }, said(n.label), to.length > 0 && h("ul", { id }, ...to));
     }),
   );
@@ -94,21 +112,23 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   let shown: unknown;
   let linked = false;
   let layout: Layout | undefined;
+  let svg: SVGSVGElement | undefined;
   let space = Number.POSITIVE_INFINITY;
   let destroyed = false;
   const loading = h("p", { class: "pg-item pg-item-graph" });
   const save = h("button", { type: "button", ...buttonNames("graph-save") });
   const box = h("div", { class: "pg-item pg-graph", part: "item-graph" });
+  /** In place of the picture of a graph that is too large. */
+  const tooLarge = h("p", {});
   host.replaceChildren(loading);
-  const observer = new ResizeObserver(([entry]) => {
-    if (!entry) return;
-    space = entry.contentRect.width;
+  const observer = new ResizeObserver((entries) => {
+    space = entries.find((entry) => entry.target === box)?.contentRect.width ?? space;
     resize();
   });
   const named = () => ctx.translator()("graphLabel", { count: layout?.nodes.length ?? 0 });
   /** Wider than its place it scrolls, and takes the focus so that the arrow keys scroll it. */
   const resize = () => {
-    const wide = !!layout && layout.width * 0.75 > space;
+    const wide = !!svg && svg.viewBox.baseVal.width * 0.75 > space;
     box.classList.toggle("pg-graph-wide", wide);
     set(box, "tabindex", wide && 0);
   };
@@ -138,56 +158,67 @@ const view: ItemViewFactory = (host, _first, ctx) => {
     );
     const described = (index: number) =>
       ctx.linker && laid.nodes[index]?.range ? `${arrow}-${index}` : undefined;
+    const starts = new Set(laid.edges.map((e) => e.from));
     const nodes = laid.nodes.map((n, index) => {
       const g = graphNode(n);
       links.add(g, n.range);
       const id = described(index);
-      if (id && laid.edges.some((e) => e.from === n.id)) set(g, "aria-describedby", id);
+      if (id && starts.has(n.id)) set(g, "aria-describedby", id);
       return g;
     });
     // An image has no parts to a screen reader: nodes that are buttons need a group.
     set(box, "role", laid.nodes.some((_, index) => described(index)) ? "group" : "img");
     set(box, "aria-label", named());
-    box.replaceChildren(
+    svg = s(
+      "svg",
+      {
+        class: "pg-item-graph",
+        viewBox: `0 0 ${laid.width} ${laid.height}`,
+        width: laid.width,
+        height: laid.height,
+        role: "none",
+      },
       s(
-        "svg",
-        {
-          class: "pg-item-graph",
-          viewBox: `0 0 ${laid.width} ${laid.height}`,
-          width: laid.width,
-          height: laid.height,
-          role: "none",
-        },
+        "defs",
+        {},
         s(
-          "defs",
-          {},
-          s(
-            "marker",
-            {
-              id: arrow,
-              viewBox: "0 0 10 10",
-              refX: 9,
-              refY: 5,
-              markerWidth: 6,
-              markerHeight: 6,
-              orient: "auto-start-reverse",
-            },
-            s("path", {
-              class: "pg-graph-arrow",
-              d: "M0,0 L10,5 L0,10 z",
-              fill: "currentColor",
-              "fill-opacity": 0.6,
-            }),
-          ),
+          "marker",
+          {
+            id: arrow,
+            viewBox: "0 0 10 10",
+            refX: 9,
+            refY: 5,
+            markerWidth: 6,
+            markerHeight: 6,
+            orient: "auto-start-reverse",
+          },
+          s("path", {
+            class: "pg-graph-arrow",
+            d: "M0,0 L10,5 L0,10 z",
+            fill: "currentColor",
+            "fill-opacity": 0.6,
+          }),
         ),
-        ...edges,
-        ...nodes,
       ),
+      ...edges,
+      ...nodes,
     );
+    box.replaceChildren(svg);
+    const list = graphList(laid, described);
+    list.classList.add("pg-sr");
+    host.replaceChildren(save, box, list);
     resize();
-    host.replaceChildren(save, box, graphList(laid, described));
     observer.disconnect();
     observer.observe(box);
+  }
+
+  function list(data: ListedGraph): void {
+    layout = undefined;
+    links.clear();
+    observer.disconnect();
+    host.replaceChildren(
+      h("div", { class: "pg-item pg-graph-list", part: "item-graph" }, tooLarge, graphList(data)),
+    );
   }
 
   return {
@@ -195,6 +226,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
       const t = ctx.translator();
       setText(loading, t("layingOutGraph"));
       setText(save, t("downloadSvg"));
+      setText(tooLarge, t("graphTooLarge"));
       if (layout) set(box, "aria-label", named());
       if (item.data !== shown) {
         shown = item.data;
@@ -202,7 +234,9 @@ const view: ItemViewFactory = (host, _first, ctx) => {
         const data = item.data as KindData<"application/vnd.playground.graph+json">;
         void layoutGraph(data).then(
           (laid) => {
-            if (!destroyed && shown === data) draw(laid);
+            if (destroyed || shown !== data) return;
+            if (laid) draw(laid);
+            else list(data);
           },
           () => {},
         );

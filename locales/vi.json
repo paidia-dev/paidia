@@ -111,6 +111,7 @@
   "finishedIn": "Đã xong trong {time}",
   "errorStream": "Đầu ra lỗi:",
   "layingOutGraph": "Đang bố trí đồ thị…",
+  "graphTooLarge": "Đồ thị này quá lớn để vẽ nên được hiển thị dưới dạng danh sách.",
   "downloadSvg": "Tải xuống SVG",
   "graphLabel_other": "Đồ thị có {count} nút",
   "passed": "Đạt:",

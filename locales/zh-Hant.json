@@ -111,6 +111,7 @@
   "finishedIn": "耗時 {time}",
   "errorStream": "錯誤輸出：",
   "layingOutGraph": "正在計算圖形的版面配置…",
+  "graphTooLarge": "此圖形過大，無法繪製，因此以清單形式顯示。",
   "downloadSvg": "下載 SVG",
   "graphLabel_other": "包含 {count} 個節點的圖形",
   "passed": "通過：",

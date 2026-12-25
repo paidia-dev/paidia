@@ -111,6 +111,7 @@
   "finishedIn": "انتهى خلال {time}",
   "errorStream": "مخرجات الخطأ:",
   "layingOutGraph": "جارٍ ترتيب الرسم البياني…",
+  "graphTooLarge": "هذا الرسم البياني أكبر من أن يُرسم، لذا يُعرض كقائمة.",
   "downloadSvg": "تنزيل SVG",
   "graphLabel_zero": "رسم بياني بلا عقد",
   "graphLabel_one": "رسم بياني من عقدة واحدة",

@@ -111,6 +111,7 @@
   "finishedIn": "{time} で完了",
   "errorStream": "エラー出力:",
   "layingOutGraph": "グラフをレイアウト中…",
+  "graphTooLarge": "このグラフは大きすぎて描画できないため、リストで表示しています。",
   "downloadSvg": "SVG をダウンロード",
   "graphLabel_other": "ノード数 {count} のグラフ",
   "passed": "成功:",

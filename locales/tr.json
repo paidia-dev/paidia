@@ -111,6 +111,7 @@
   "finishedIn": "{time} içinde bitti",
   "errorStream": "Hata çıktısı:",
   "layingOutGraph": "Graf yerleşimi hesaplanıyor…",
+  "graphTooLarge": "Bu graf çizilemeyecek kadar büyük olduğundan liste olarak gösteriliyor.",
   "downloadSvg": "SVG indir",
   "graphLabel_one": "{count} düğümlü bir graf",
   "graphLabel_other": "{count} düğümlü bir graf",

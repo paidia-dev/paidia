@@ -111,6 +111,7 @@
   "finishedIn": "Ολοκληρώθηκε σε {time}",
   "errorStream": "Έξοδος σφαλμάτων:",
   "layingOutGraph": "Διάταξη του γράφου…",
+  "graphTooLarge": "Αυτός ο γράφος είναι πολύ μεγάλος για να σχεδιαστεί, γι' αυτό εμφανίζεται ως λίστα.",
   "downloadSvg": "Λήψη SVG",
   "graphLabel_one": "Γράφος με {count} κόμβο",
   "graphLabel_other": "Γράφος με {count} κόμβους",
