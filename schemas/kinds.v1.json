@@ -329,6 +329,11 @@
               }
             ]
           }
+        },
+        "null": {
+          "type": "string",
+          "pattern": "^[^\\s\"]([^\\t\\r\\n\"]*[^\\s\"])?$",
+          "maxLength": 32
         }
       },
       "required": [

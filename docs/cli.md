@@ -289,7 +289,7 @@ stays, and so does a header file that `paidia headers` wrote there (`_headers`, 
 | `--connect <origin>…` | A server of the site's that its pages connect to, such as a remote (`wss://run.example.org`): `headers.json` lists it for the pages' `connect-src`, and `paidia verify` holds each page to it. |
 | `--embed-page` | Also write the framed embed's page, `embed/`, for an `<iframe>` or `embedFrame()`; only at the default sandbox. |
 | `--frames <dir>` | The frame documents: the frame build's output, or the framework's `cdn/` (default: this npm package's). |
-| `--element <dir>` | The directory that holds the elements' `element/` and `chunks/` (default: this npm package's `cdn/`). |
+| `--element <dir>` | The directory that holds the elements' `element/` and `chunks/`, with their licence texts beside them (default: this npm package's `cdn/`). |
 | `--network <origin>…` | The pages' `sandbox.network`, as `configure({ sandbox })` takes it. |
 | `--renderers package\|<id>…` | The pages' `sandbox.renderers`, as `configure({ sandbox })` takes it. |
 | `--autorun off` | The pages' `sandbox.autorun`, as `configure({ sandbox })` takes it. |

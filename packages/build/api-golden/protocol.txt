@@ -648,6 +648,7 @@ name . KINDS."application/vnd.playground.graph+json".nodes.range.start.character
 name . KINDS."application/vnd.playground.graph+json".nodes.range.start.line	line: number;
 name . KINDS."application/vnd.playground.table+json"	readonly "application/vnd.playground.table+json": Schema<{}>;
 name . KINDS."application/vnd.playground.table+json".columns	columns: string[];
+name . KINDS."application/vnd.playground.table+json".null	null?: string;
 name . KINDS."application/vnd.playground.table+json".ranges	ranges?: ({ start: { line: number; character: number; }; end: { line: number; character: number; }; } | null)[];
 name . KINDS."application/vnd.playground.table+json".rows	rows: (string | number | boolean | null)[][];
 name . KINDS."application/vnd.playground.trace+json"	readonly "application/vnd.playground.trace+json": Schema<Trace>;

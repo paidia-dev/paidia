@@ -247,3 +247,5 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D230](decisions/D230.md). The still picture is the playground (2026-12-25)
 - [D231](decisions/D231.md). A sandbox frame whose process ended gets a new one, and its run ends at once (2026-12-25)
 - [D232](decisions/D232.md). The renderer's frame is sent that it opens no connection (2026-12-25) *(approved by the author)*
+- [D235](decisions/D235.md). A built site carries the licences of what it holds (2026-12-25)
+- [D236](decisions/D236.md). Whole examples, open brackets, wide pictures and NULL (2026-12-25)

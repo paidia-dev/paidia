@@ -122,7 +122,7 @@ internal Environment.config.build.outDir	outDir: string;
 internal Environment.config.consumer	consumer: "client" | "server";
 internal ExtraCategory	type ExtraCategory = "zero" | "two" | "few" | "many";
 internal FrameOpener	type FrameOpener = (policy: Policy) => Promise<Launcher>;
-internal GrammarState	type GrammarState = import("@shikijs/types").GrammarState;
+internal GrammarState	type GrammarState = LineTokens["ruleStack"];
 internal Highlighter	class Highlighter { }
 internal Highlighter.#private	#private;
 internal Highlighter.language	language(nameOrScope: string): string | undefined;
@@ -130,7 +130,7 @@ internal Highlighter.new()	constructor(grammars: readonly Grammar[], options?: {
 internal Highlighter.spans	spans(language: string, code: string, doc?: Document): DocumentFragment;
 internal Highlighter.toHtml	toHtml(language: string, code: string): string;
 internal Highlighter.tokenize	tokenize(language: string, code: string): Token[];
-internal Highlighter.tokenizeLine	tokenizeLine(language: string, line: string, state: GrammarState | undefined): { tokens: Token[]; state: GrammarState | undefined; };
+internal Highlighter.tokenizeLine	tokenizeLine(language: string, line: string, state: GrammarState | undefined): { tokens: Token[]; literals: { from: number; to: number; }[]; state: GrammarState | undefined; };
 internal Hook	type Hook = keyof PageHooks;
 internal ImageKind	type ImageKind = "image/png" | "image/jpeg" | "image/webp";
 internal ItemCtx	interface ItemCtx { }
@@ -166,6 +166,7 @@ internal Launcher.start	start(id: string, entry: string, module: boolean, files:
 internal LazyFiles	interface LazyFiles { }
 internal LazyFiles.get	get(path: string): Promise<Blob>;
 internal LazyFiles.paths	readonly paths: readonly string[];
+internal LineTokens	type LineTokens = ReturnType<ReturnType<ShikiPrimitive["getLanguage"]>["tokenizeLine2"]>;
 internal Linker	interface Linker { }
 internal Linker.bands	bands?(): readonly { n: number; range: Range; }[];
 internal Linker.hovered	hovered(): { line: number; character: number; } | undefined;
@@ -529,6 +530,7 @@ name . EngineCallOptions.timeoutMs	readonly timeoutMs?: number | undefined;
 name . Example	interface Example { }
 name . Example.code	code: string;
 name . Example.name	name: string;
+name . Example.stdin	stdin?: string;
 name . ExamplesApi	interface ExamplesApi { }
 name . ExamplesApi.list	list(): Promise<Example[]>;
 name . ExtensionSlot	interface ExtensionSlot { }
@@ -651,7 +653,7 @@ name . InlayHint.paddingRight	paddingRight?: boolean;
 name . InlayHint.position	position: Position;
 name . InputApi	interface InputApi { }
 name . InputApi.carried	carried(): ProgramInput | undefined;
-name . InputApi.set	set(output: string, values: Partial<Pick<InputValues, "stdin" | "argv" | "options">>): void;
+name . InputApi.set	set(output: string, values: { [K in InputKind]?: InputValues[K] | undefined; }): void;
 name . InputApi.take	take(found: unknown): void;
 name . InputKeys	interface InputKeys { }
 name . InputKeys.input	readonly input: Readonly<Record<string, InputValues>>;
@@ -1981,7 +1983,7 @@ name . StorageApi	interface StorageApi { }
 name . StorageApi.clearStored	clearStored(): Promise<void>;
 name . StorageApi.flush	flush(): Promise<void>;
 name . StorageApi.key	readonly key: string | undefined;
-name . StorageApi.openKey	openKey(key: string, fallback: string, options?: { by?: By; }): Promise<void>;
+name . StorageApi.openKey	openKey(key: string, fallback: string, options?: { by?: By; stdin?: string | undefined; }): Promise<void>;
 name . StorageEntry	interface StorageEntry { }
 name . StorageEntry.key	key: string;
 name . StorageEntry.meta	meta?: Record<string, unknown>;
@@ -2564,6 +2566,7 @@ name ./data Messages.finishedIn	finishedIn: string;
 name ./data Messages.fixedAfter	fixedAfter: string;
 name ./data Messages.fixedBefore	fixedBefore: string;
 name ./data Messages.format	format: string;
+name ./data Messages.fullSize	fullSize: string;
 name ./data Messages.goToDefinition	goToDefinition: string;
 name ./data Messages.goToLine	goToLine: string;
 name ./data Messages.goalN	goalN: string;
@@ -3594,6 +3597,7 @@ name ./i18n Messages.finishedIn	finishedIn: string;
 name ./i18n Messages.fixedAfter	fixedAfter: string;
 name ./i18n Messages.fixedBefore	fixedBefore: string;
 name ./i18n Messages.format	format: string;
+name ./i18n Messages.fullSize	fullSize: string;
 name ./i18n Messages.goToDefinition	goToDefinition: string;
 name ./i18n Messages.goToLine	goToLine: string;
 name ./i18n Messages.goalN	goalN: string;

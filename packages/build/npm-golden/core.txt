@@ -5,6 +5,8 @@ LICENSES/BSD-2-Clause.txt
 LICENSES/MIT.txt
 README.md
 REUSE.toml
+cdn/LICENSE-APACHE.txt
+cdn/LICENSE-MIT.txt
 cdn/chunks/argv-HASH.js
 cdn/chunks/arranged-HASH.js
 cdn/chunks/autorun-HASH.js
@@ -102,6 +104,7 @@ cdn/chunks/protocol.items-text-HASH.js
 cdn/chunks/protocol.kinds-HASH.js
 cdn/chunks/protocol.outputs-HASH.js
 cdn/chunks/protocol.parts-HASH.js
+cdn/chunks/protocol.table-cell-HASH.js
 cdn/chunks/protocol.text-HASH.js
 cdn/chunks/rare-HASH.js
 cdn/chunks/refactor-HASH.js
@@ -151,6 +154,7 @@ cdn/chunks/view-tags-HASH.js
 cdn/chunks/view-trace-HASH.js
 cdn/chunks/view.controls-HASH.js
 cdn/chunks/view.indicator-HASH.js
+cdn/chunks/view.items.full-size-HASH.js
 cdn/chunks/view.site-views-HASH.js
 cdn/chunks/view.tokens-HASH.js
 cdn/chunks/w3c-keyname-HASH.js
@@ -279,6 +283,7 @@ cdn/mapped/protocol.items-text-HASH.js
 cdn/mapped/protocol.kinds-HASH.js
 cdn/mapped/protocol.outputs-HASH.js
 cdn/mapped/protocol.parts-HASH.js
+cdn/mapped/protocol.table-cell-HASH.js
 cdn/mapped/protocol.text-HASH.js
 cdn/mapped/rare-HASH.js
 cdn/mapped/refactor-HASH.js
@@ -328,6 +333,7 @@ cdn/mapped/view-tags-HASH.js
 cdn/mapped/view-trace-HASH.js
 cdn/mapped/view.controls-HASH.js
 cdn/mapped/view.indicator-HASH.js
+cdn/mapped/view.items.full-size-HASH.js
 cdn/mapped/view.site-views-HASH.js
 cdn/mapped/view.tokens-HASH.js
 cdn/mapped/w3c-keyname-HASH.js
@@ -365,6 +371,7 @@ dist/build/precompute-session.js
 dist/build/precompute.js
 dist/build/runs.js
 dist/build/sandbox-record.js
+dist/build/site-licences.js
 dist/build/site.js
 dist/build/states.js
 dist/build/titles.js
@@ -459,6 +466,7 @@ dist/core/editor/stepper.js
 dist/core/editor/tokens.js
 dist/core/editor/typing.js
 dist/core/escape.js
+dist/core/examples.js
 dist/core/facade.js
 dist/core/features/argv.js
 dist/core/features/autorun.js
@@ -604,6 +612,7 @@ dist/element/items-api.js
 dist/element/loader-core.js
 dist/element/loader.js
 dist/element/modules.js
+dist/element/notices.js
 dist/element/output.js
 dist/element/playground.js
 dist/element/read.js
@@ -742,6 +751,8 @@ dist/view/item.js
 dist/view/items-view.js
 dist/view/items/drawn-page.css.js
 dist/view/items/drawn-page.js
+dist/view/items/full-size.css.js
+dist/view/items/full-size.js
 dist/view/items/host.js
 dist/view/items/links.css.js
 dist/view/items/links.js

@@ -101,6 +101,7 @@ catalogue finishedIn	key
 catalogue fixedAfter	key
 catalogue fixedBefore	key
 catalogue format	key
+catalogue fullSize	key
 catalogue goToDefinition	key
 catalogue goToLine	key
 catalogue goalN	key
@@ -565,6 +566,7 @@ element paidia-output part action
 element paidia-output part actions	
 element paidia-output part button	
 element paidia-output part degraded	
+element paidia-output part full-size	
 element paidia-output part goal	
 element paidia-output part graph-save	
 element paidia-output part indicator	
@@ -889,6 +891,7 @@ element paidia-playground part file-text
 element paidia-playground part files	
 element paidia-playground part format	
 element paidia-playground part format-label	
+element paidia-playground part full-size	
 element paidia-playground part goal	
 element paidia-playground part graph-save	
 element paidia-playground part hint	

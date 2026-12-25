@@ -1494,6 +1494,10 @@
             {
               "name": "graph-save",
               "description": "A graph's download button."
+            },
+            {
+              "name": "full-size",
+              "description": "The button of a picture wider than its place, which shows it at its full size and back."
             }
           ],
           "slots": [
@@ -3556,6 +3560,10 @@
             {
               "name": "graph-save",
               "description": "A graph's download button."
+            },
+            {
+              "name": "full-size",
+              "description": "The button of a picture wider than its place, which shows it at its full size and back."
             }
           ],
           "slots": [

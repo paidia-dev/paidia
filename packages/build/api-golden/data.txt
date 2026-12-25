@@ -149,6 +149,7 @@ name . Messages.finishedIn	finishedIn: string;
 name . Messages.fixedAfter	fixedAfter: string;
 name . Messages.fixedBefore	fixedBefore: string;
 name . Messages.format	format: string;
+name . Messages.fullSize	fullSize: string;
 name . Messages.goToDefinition	goToDefinition: string;
 name . Messages.goToLine	goToLine: string;
 name . Messages.goalN	goalN: string;

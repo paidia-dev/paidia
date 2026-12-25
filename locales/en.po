@@ -688,6 +688,11 @@ msgstr "Pause motion"
 msgid "pageWidth"
 msgstr "Page width"
 
+#. Button above a picture in an output that is wider than its place, on a phone say, and so is drawn smaller: it shows the picture as large as it was made, to be scrolled, and looks pressed while it does.
+#, max-length:18
+msgid "fullSize"
+msgstr "Full size"
+
 #. Above a moving picture that a program draws and the reader controls with the keyboard, a small game say. Selected: it has the focus, after a click or with Tab. Escape is the key.
 #, max-length:90
 msgid "canvasKeys"

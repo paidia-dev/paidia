@@ -545,6 +545,7 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `actions` | The row of an item's action buttons. |
 | `action` | An item's action button. |
 | `graph-save` | A graph's download button. |
+| `full-size` | The button of a picture wider than its place, which shows it at its full size and back. |
 
 ### Slots (`slot="…"`)
 
@@ -842,6 +843,7 @@ Shows an output of a `paidia-playground`, a part of one or several, anywhere on 
 | `actions` | The row of an item's action buttons. |
 | `action` | An item's action button. |
 | `graph-save` | A graph's download button. |
+| `full-size` | The button of a picture wider than its place, which shows it at its full size and back. |
 
 ### Slots (`slot="…"`)
 

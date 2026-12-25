@@ -951,6 +951,7 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `fileFromOutside` | `A program from outside this site made this file.` | Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say). |
 | `pauseMotion` | `Pause motion` | Button above a web page that a program made and the output shows: it holds what moves in the page still, and looks pressed while it does. |
 | `pageWidth` | `Page width` | Name of a slider above a web page that a program made and the output shows: it makes that page narrower, as on a phone. |
+| `fullSize` | `Full size` | Button above a picture in an output that is wider than its place, on a phone say, and so is drawn smaller: it shows the picture as large as it was made, to be scrolled, and looks pressed while it does. |
 | `canvasKeys` | `Keys control the picture while it is selected; Escape leaves it.` | Above a moving picture that a program draws and the reader controls with the keyboard, a small game say. Selected: it has the focus, after a click or with Tab. Escape is the key. |
 | `pixels` | `{n} px` | Beside the slider for a page's width, and what a screen reader hears of it: {n} is the width in pixels ("480 px"). |
 | `compareNone` | `No differences.` | Shown in a pane that compares two outputs when they are the same, and in place of an exercise's solution when the reader's code is the same. |
