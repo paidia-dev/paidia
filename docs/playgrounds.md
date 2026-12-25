@@ -17,10 +17,20 @@ your own. Tabs that wrap to a second row and the input fields (`inputs`) still
 appear below the code.
 
 The element reads the `<pre>` and never changes it; it drops the one line feed after the code that a
-generator writes (the wrappers, `@paidia/core/static` and the Markdown plugins write it). Plain-text
+generator writes (the wrappers, `@paidia/core/static` and the Markdown plugins write it).
+
+The code stands where the editor will have it: on `basic` and `full` the static view keeps the place of the line
+numbers, empty, for up to three digits. Mounting moves no line and no letter.
+
+Plain-text
 code and a `<template data-code>` have no static view: plain text shows collapsed until the element
 mounts, and a template shows nothing (the element dedents plain text, which CSS cannot do). An HTML
 comment in the element is no code.
+
+**With scripts off** nothing is kept free. The bar says the language's name, which a build writes as `data-pg-name`
+(in HTML of your own, write it too, or the bar shows the `language`). Below it are the prelude, folded, if a build wrote
+the page; the code; and the outputs a build wrote. A page whose scripts are on but do not arrive
+keeps the places free, as it cannot know.
 
 On paper a playground, static or not, shows its whole code and the outputs drawn, in light colours,
 without the toolbar and line numbers.
@@ -43,6 +53,14 @@ wraps blocks a later swap brings. A block gives the element only its text, its c
 `tabs`, `editor`, `readonly`, `autorun` and `wrap`; never a `src`, `remote`, `base`, `scope`, `storage`,
 `share` or `load` (text that Markdown authors write must not choose what the page fetches or runs).
 The wrap itself adds the height of the toolbar, the tabs and the output pane once, when it runs.
+
+### Only a listing
+
+A code block that nobody should run or change is a `<pre>`: leave it out of the playgrounds, and it takes no
+script. To give it the colours of the playgrounds beside it, have a build write it: `renderStatic` with
+`{ attributes: { editor: "none", chrome: "none", readonly: true } }` is the code alone, and a page that
+links `static.css` and not `define.js` shows it as it is ([fences.md](fences.md#static-html-without-a-plugin)). Beside
+playgrounds, on a page with the script, the same element draws the same code, and starts no engine.
 
 ## The editor
 

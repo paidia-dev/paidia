@@ -108,6 +108,9 @@ Two options of every plugin, of the Astro integration and of `paidia pages` (`--
   word, the name of a `name=value`, or any other piece as it is written (`"/x/"`). A mark is never another
   tool's: one that marks nothing is said whatever the list holds.
 
+A third, of the plugins and the Astro integration, sets what a page says with scripts off: `words: { prelude:
+"Vorspann" }` names the folded prelude in your site's language ("Prelude" without it).
+
 Astro keeps what it rendered of a content collection, so a later build warns only of the entries that changed.
 After a change of the integration's options, or of the languages, it renders all of them again.
 
@@ -404,10 +407,11 @@ marked: a marked line is `<mark class="pg-line-mark">` (`<ins class="pg-line-ins
 or deleted line, which is no part of the text. A diff fence keeps its signed text in the `<pre>`, and the element derives the after text. The text of the `<pre>` is exactly the code, so the element reads
 it unchanged. A block for a language the playgrounds do not have is left as it is, but for a `hint` or
 `solution`, which is removed. A group (`tab`) is one `<paidia-tabs>` around its playgrounds, in the place of
-the last; one of them without a `label` has its language's name as `data-pg-name`, for its tab and for a page
-without scripts. With outputs
+the last. Every playground has its language's name as `data-pg-name`: a tab without a `label` has it, and with scripts
+off it stands above the code. A prelude that is not `shown` is there a second time, coloured and folded in a
+`<details class="pg-static-prelude">` before the code, which only a page without scripts shows. With outputs
 computed in advance, `<template data-outputs>` and a `<div slot="output-<id>">` per output follow (`renderStatic`
-in `@paidia/core/static`). For a package that shows a group first, one `<div slot="output-<group>">` with a titled section
+in `@paidia/core/static`); with `chrome="none"`, the editor alone, there is no such `<div>`. For a package that shows a group first, one `<div slot="output-<group>">` with a titled section
 for each of its outputs stands in place of theirs: `precompute` reads the package's manifest, and `renderStatic` takes it from
 its option `declared`.
 
@@ -451,7 +455,8 @@ directive it cannot follow, an empty comment, or a `diff` input is a `TypeError`
 notes on.
 
 `parts` (`prelude`, `setup`, `tests`, `stdin`, `expected`), `hints` (a list) and `solution` in the first argument
-are what the fences of these names give.
+are what the fences of these names give. In the second, `words.prelude` names a folded prelude for a page without
+scripts, and `attributes: { "data-pg-name": "Python" }` the language there.
 
 Pure: no DOM, no files and no Node API, so it needs neither a browser nor Node. The tests run it
 under Node only; Deno, Bun and edge runtimes are untested. `itemsToHtml(items)` draws text, ANSI,

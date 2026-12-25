@@ -13,7 +13,8 @@
  * The code is coloured by the tokens of a highlighter the caller passes
  * (`Highlighter.tokenize` of `@paidia/core/highlight`), marked as
  * `parseFence` and `resolveMarkers` say, in classes, never `style`
- * attributes. Precomputed outputs go in a template (JSON the HTML parser
+ * attributes. A prelude that is not shown is there twice: in its template for the element, and folded
+ * in a `<details>` for a reader without scripts (D230). Precomputed outputs go in a template (JSON the HTML parser
  * reads as no markup, for the element to seed) and, as `itemsToHtml` draws
  * them, in a `<div>` a crawler reads. For a package that shows a group first (D174), the site's
  * `options.declared` says so, and the group's `<div>` stands for its outputs'.
@@ -60,6 +61,7 @@ import {
   escapeAttribute,
   escapeText,
   type ItemsHtmlOptions,
+  type ItemWords,
 } from "../data/items-html.ts";
 import { type NoteOrder, type NotePiece, notePieces, numbered } from "../data/note-text.ts";
 import {
@@ -131,7 +133,15 @@ export interface StaticInput {
   solution?: string;
 }
 
-export interface StaticOptions extends ItemsHtmlOptions {
+/** The words the page has before the element's script, in the page's language: a copy's, and these. */
+export interface StaticWords extends ItemWords {
+  /** The name of the folded prelude, which a reader without scripts opens; English by default. */
+  prelude: string;
+}
+
+export interface StaticOptions extends Omit<ItemsHtmlOptions, "words"> {
+  /** The words before the element's script is there; English by default. */
+  words?: Partial<StaticWords>;
   /** The tokens of a language's grammar for `code`; none: the code stays plain text. */
   highlight?: (language: string, code: string) => readonly CodeToken[] | undefined;
   /** Where the packages are served from: the element's `base`. */
@@ -302,6 +312,8 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
     highlight && diff
       ? diffTokens(code, input.language, highlight)
       : highlight?.(input.language, code);
+  // The editor alone: no output beside it, and nothing around it.
+  const bare = options.attributes?.["chrome"] === "none";
   let attrs = attribute("language", input.language);
   attrs += attribute("base", options.base);
   for (const name of STATIC_NAMES) {
@@ -362,6 +374,16 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
     return `<pre class="pg-static pg-fixed" data-part="${part}"><code>${codeHtml(`${text}\n`, { tokens, labels: labels(part) })}</code></pre>`;
   };
   /**
+   * A prelude the page does not show stands folded above the code for a reader without scripts; the
+   * sheet hides it on every other page, where the editor folds it (D230).
+   */
+  const folded = (): string => {
+    const text = (parts.prelude ?? "").replace(/\n$/, "");
+    if (fixed.has("prelude") || text.trim() === "") return "";
+    const tokens = options.highlight?.(input.language, text);
+    return `<details class="pg-static-prelude"><summary>${escapeText(options.words?.prelude ?? "Prelude")}</summary><pre data-part="prelude"><code>${codeHtml(`${text}\n`, { tokens })}</code></pre></details>`;
+  };
+  /**
    * The text of each of a role's templates. A blank hint or solution gets none: the static view would
    * keep a place for its button (D172).
    */
@@ -394,15 +416,18 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
     snapshots.length === 0
       ? ""
       : `<template data-outputs>${templateJson(snapshots)}</template>` +
-        outputCopies(snapshots, {
-          ...options,
-          declared: options.declared?.(input.language),
-          tabs: tabs === undefined ? undefined : String(tabs),
-        });
+        (bare
+          ? ""
+          : outputCopies(snapshots, {
+              ...options,
+              declared: options.declared?.(input.language),
+              tabs: tabs === undefined ? undefined : String(tabs),
+            }));
 
   return (
     `<paidia-playground${attrs}>` +
     fixedBlock("prelude") +
+    folded() +
     `<pre class="pg-static"><code>${codeHtml(`${code}\n`, { tokens, lines: marks.lines, words: marks.words, hidden: cutLines, labels: labels() })}</code></pre>` +
     fixedBlock("after") +
     noteList(said) +

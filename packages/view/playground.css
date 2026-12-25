@@ -847,15 +847,10 @@
   .pg .pg-static:is(.pg-numbered, :not(.pg-wraps)) {
     tab-size: 4;
   }
-  /*
-   * As CodeMirror wraps (D170): its `.cm-lineWrapping` values, its lines' own padding, and the place of
-   * its line numbers (`editor.css`).
-   */
+  /* Before CodeMirror (D170, D230): the place of its line numbers, and its lines' own padding (`editor.css`). */
   .pg .pg-static.pg-numbered {
     --_gutter: calc(var(--pg-pad, var(--pgd-pad)) + 2ch);
     padding-inline: 0;
-    white-space: break-spaces;
-    overflow-wrap: anywhere;
     @container style(--pg-editor-gutters: none) {
       --_gutter: 0px;
     }
@@ -871,6 +866,17 @@
     display: block;
     margin-inline-start: var(--_gutter);
     padding-inline: var(--pg-editor-padding-inline, var(--pgd-editor-padding-inline));
+  }
+  .pg-numbered:not(.pg-wraps) > .pg-line {
+    min-width: max-content;
+    @media print {
+      min-width: 0;
+    }
+  }
+  /* As CodeMirror wraps (D170): its `.cm-lineWrapping` values. */
+  .pg .pg-static.pg-numbered.pg-wraps {
+    white-space: break-spaces;
+    overflow-wrap: anywhere;
   }
   /*
    * Code the page fixes beside the reader's (D197): the code's own box, told apart by a rule at its

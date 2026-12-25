@@ -300,12 +300,17 @@ export async function runPage(
     if (statesTemplate !== undefined) edits.push({ from: to, to, text: statesTemplate });
     const outputs = results[i];
     if (!wants.get(playground)?.write || !outputs || outputs.length === 0) continue;
-    const copies = outputCopies(outputs, {
-      ...options,
-      declared: language === undefined ? undefined : await runner.declared?.(language, lang),
-      tabs: attributes.get("tabs"),
-      has: (name) => slots.has(`output-${name}`),
-    });
+    // With `chrome="none"` the playground is the editor alone: the outputs are there for the page's
+    // own `<paidia-output>`, and nothing is drawn beside the code (D230).
+    const copies =
+      attributes.get("chrome") === "none"
+        ? ""
+        : outputCopies(outputs, {
+            ...options,
+            declared: language === undefined ? undefined : await runner.declared?.(language, lang),
+            tabs: attributes.get("tabs"),
+            has: (name) => slots.has(`output-${name}`),
+          });
     const template = `<template data-outputs>${templateJson(outputs)}</template>`;
     edits.push({ from: to, to, text: template + copies });
   }

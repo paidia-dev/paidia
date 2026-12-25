@@ -74,7 +74,7 @@ import {
   resolveMarkers,
 } from "../data/fence.ts";
 import { keepsStop } from "../data/toolbar.ts";
-import { renderStatic, type StaticInput } from "../static/index.ts";
+import { renderStatic, type StaticInput, type StaticWords } from "../static/index.ts";
 
 export type { FenceDefaults };
 export { type MdxNode, mdxNodes } from "./mdx.ts";
@@ -131,6 +131,8 @@ export interface MarkdownOptions {
    * fence, such as `showLineNumbers` or `/x/`: no mistake.
    */
   otherWords?: readonly string[];
+  /** The words on the page before the element's script is there, in the site's language (D230); English by default. */
+  words?: Pick<Partial<StaticWords>, "prelude">;
 }
 
 /** What each group of a site's fences is given: the attributes of `<paidia-tabs>`. */
@@ -480,8 +482,7 @@ export class Document {
       off,
       build: BUILD_WORDS.filter((word) => fence.flags.includes(word)),
       parts: waiting ?? {},
-      // The tab's name where the fence gives none, and what the page says without scripts and on paper.
-      own: inGroup && given.label === undefined ? { "data-pg-name": language.name } : {},
+      own: {},
     });
     let out = html;
     if (inGroup) {
@@ -734,10 +735,13 @@ export class Fences {
           ...fromSite,
           ...more,
           ...site,
+          // What the page says of the code without scripts, and a tab's name where it has no label.
+          "data-pg-name": language.name,
           ...(build.length > 0 ? { "data-build": build.join(" ") } : {}),
         },
         ...(flags.notes && language.comment ? { notes: { comment: language.comment } } : {}),
         ...(language.terminator ? { terminator: language.terminator } : {}),
+        ...(this.options.words ? { words: this.options.words } : {}),
       },
     );
   }
@@ -868,6 +872,7 @@ export function fencesFor(options: MarkdownOptions): Fences {
     options.tabGroups ?? false,
     options.mistakes ?? "warn",
     options.otherWords ?? [],
+    options.words ?? {},
   ]);
   let fences = cache.get(key);
   if (!fences) {

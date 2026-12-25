@@ -277,7 +277,7 @@ describe("the view's parts", () => {
         // It is named as a tab stop only where it scrolls.
         expect(drawn(), `${editor} ${wrap}`).toEqual([
           field || wrap,
-          !field && wrap,
+          !field,
           !field && !wrap,
           editor !== "none",
         ]);

@@ -60,9 +60,12 @@ information all change; set `--pg-accent` and only the accent does.
   `--pg-radius-small` are derived from it, so changing it changes all of them.
 - **The editor's geometry** (`--pg-line-height`, `--pg-editor-padding-block`,
   `--pg-editor-padding-inline`, `--pg-editor-gutters`, …) lets an editor match a static code
-  block line for line. With `wrap` the code before the editor keeps the place of the line numbers
+  block line for line. The code before the editor keeps the place of the line numbers
   (`--pg-pad` and two digits), or none with `--pg-editor-gutters: none`: set that token on the
-  playground or an ancestor, not only inside the editor, so that lines break at the same places.
+  playground or an ancestor, not only inside the editor, so that the code stands and breaks at the same
+  places.
+- **Around a playground** there is a margin of `1em` above and below, as around a `<pre>`; margins that
+  touch are one. Any rule of yours for `paidia-playground` or `paidia-tabs` replaces it, a selector of the lowest weight too.
 
 <!-- tokens:begin -->
 | Token | Light, or derived from | Dark | For |

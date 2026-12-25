@@ -74,7 +74,7 @@ export interface CodeSlice {
    * keeps its height when it arrives (D106).
    */
   readonly wrap: boolean;
-  /** They wrap beside the place of CodeMirror's line numbers (D170). */
+  /** They stand beside the place of CodeMirror's line numbers, where it follows (D170, D230). */
   readonly numbered: boolean;
   /** That place is none: `disable` names the line numbers. */
   readonly gutterless: boolean;
@@ -108,7 +108,7 @@ export const codeSlice =
           : pg.tokens(),
       reserve: pg.dependsOn.length > 0 || (!field && !!s.prelude && !s.fixed.prelude),
       wrap,
-      numbered: wrap && !field,
+      numbered: !field,
       gutterless: s.disable.includes("line-numbers"),
       edited: s.editorRung !== "none",
       label: wrap ? undefined : pg.label,
@@ -142,7 +142,7 @@ export const fixedSlice = (s: PlaygroundSnapshot): FixedSlice | undefined => {
     prelude,
     after,
     wrap,
-    numbered: wrap && !field,
+    numbered: !field,
     gutterless: s.disable.includes("line-numbers"),
     edited: s.editorRung !== "none",
   };

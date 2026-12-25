@@ -710,7 +710,7 @@ export function mountPlayground(
     // While the package loads, the tabs and the pane keep the place the static view gave them
     // (D80), the page's copy of an output in it.
     const copy =
-      list.length === 0
+      list.length === 0 && !bare()
         ? options.host?.querySelector(':scope > [slot^="output-"]')?.getAttribute("slot")
         : undefined;
     // Always a name: the unnamed slot would show the page's `<pre>`.

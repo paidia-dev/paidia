@@ -1064,9 +1064,49 @@ await writeFile(
       },
       { base: "/" },
     ),
+    // A folded prelude, whose toggle comes with the editor.
+    renderStatic(
+      {
+        language: "echo",
+        code: 'echo "after it"',
+        parts: { prelude: 'echo "given"' },
+        attributes: { id: "prelude", tabs: "none" },
+      },
+      { base: "/" },
+    ),
     "</main></body>",
     "</html>",
     "",
+  ].join("\n"),
+);
+// What a reader without scripts has of a build's playground (D230), as a Markdown fence is written.
+const offOf = (id: string, attributes: Record<string, string> = {}) =>
+  renderStatic(
+    {
+      language: "echo",
+      code: 'echo "off"',
+      parts: { prelude: 'echo "given"' },
+      outputs: [outputRun([{ kind: "text/plain", data: "off" }])],
+      attributes: { id },
+    },
+    {
+      base: "/",
+      highlight: (_, text) => [{ from: 0, to: text.indexOf(" "), classes: "pg-t-keyword" }],
+      attributes: { "data-pg-name": "Echo", ...attributes },
+      words: { prelude: "Before it" },
+    },
+  );
+await writeFile(
+  join(out, "static-off.html"),
+  [
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Playgrounds without scripts</title>',
+    '<link rel="stylesheet" href="/element/static.css">',
+    '<script type="module" src="/element/define.js"></script></head><body><main>',
+    offOf("off"),
+    offOf("off-bare", { chrome: "none" }),
+    // As a build before this one wrote it, or a page by hand: its copy is not drawn.
+    '<paidia-playground id="off-hand" language="echo" base="/" chrome="none"><pre><code>x</code></pre><div slot="output-run" class="pg-static-output">ahead</div></paidia-playground>',
+    "</main></body></html>",
   ].join("\n"),
 );
 
@@ -1156,6 +1196,7 @@ await writeFile(
     wrapBlock("wrap-plain", { wrap: true, editor: "plain" }),
     await wrapNoted(),
     wrapBlock("scrolls"),
+    wrapBlock("scrolls-unnumbered"),
     "</main></body>",
     "</html>",
     "",
@@ -1163,7 +1204,7 @@ await writeFile(
 );
 await writeFile(
   join(out, "static-wrap.css"),
-  "body { margin: 0; }\n#wrap-unnumbered { --pg-editor-gutters: none; --pg-editor-padding-inline: 1em 0; }\n",
+  "body { margin: 0; }\n#wrap-unnumbered, #scrolls-unnumbered { --pg-editor-gutters: none; --pg-editor-padding-inline: 1em 0; }\n",
 );
 
 // A precomputed output under a site's own interface tokens (D80): another size, font, line height

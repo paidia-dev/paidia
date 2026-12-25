@@ -14,6 +14,7 @@ const FIXED = ['echo "head"', "!bad", 'echo "tail"', "!worse"];
 
 /** The colour at the empty right end of the middle of an element: what is drawn. */
 const paint = async (page: Page, selector: string): Promise<number[]> => {
+  await page.locator(selector).first().scrollIntoViewIfNeeded();
   const box = await page.locator(selector).first().boundingBox();
   if (!box) throw new Error(`${selector} has no box`);
   return pixelAt(page, box.x + box.width - 40, box.y + box.height / 2 - 3);

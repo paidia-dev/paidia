@@ -148,11 +148,11 @@ describe("the pages of a built site (D195)", () => {
     const code =
       '<pre class="pg-static"><code><span class="pg-t-keyword">echo</span> +\n</code></pre>';
     const tab = (more: string, text: string) =>
-      `<paidia-playground language="echo" base="/x/"${more}><pre class="pg-static"><code>${text}\n</code></pre></paidia-playground>`;
-    const tabs = `<paidia-tabs label="Version" sync="Version">\n${tab(' label="A"', "a")}\n${tab(' data-pg-name="Echo"', "b")}\n</paidia-tabs>`;
+      `<paidia-playground language="echo" base="/x/"${more} data-pg-name="Echo"><pre class="pg-static"><code>${text}\n</code></pre></paidia-playground>`;
+    const tabs = `<paidia-tabs label="Version" sync="Version">\n${tab(' label="A"', "a")}\n${tab("", "b")}\n</paidia-tabs>`;
     expect(await filesOf(site)).toEqual({
-      "book.html": `<script type="module" src="/x/element/define.js"></script>\n<paidia-playground language="echo" base="/x/" id="area" title="A &amp; B" markers="{2}" toolbar="run"><pre class="pg-static"><code>one\n<mark class="pg-line-mark">two\n</mark></code></pre><template data-setup>one</template><template data-hint>Say &lt;b&gt;.</template><template data-solution>solved</template></paidia-playground><pre><code class="language-nope playground">x</code></pre>${plain}`,
-      "hugo.html": `<head><script type="module" src="/x/element/define.js"></script></head>${plain}<div><paidia-playground language="echo" base="/x/" id="h" title="T">${code}</paidia-playground></div>`,
+      "book.html": `<script type="module" src="/x/element/define.js"></script>\n<paidia-playground language="echo" base="/x/" id="area" title="A &amp; B" markers="{2}" toolbar="run" data-pg-name="Echo"><pre class="pg-static"><code>one\n<mark class="pg-line-mark">two\n</mark></code></pre><template data-setup>one</template><template data-hint>Say &lt;b&gt;.</template><template data-solution>solved</template></paidia-playground><pre><code class="language-nope playground">x</code></pre>${plain}`,
+      "hugo.html": `<head><script type="module" src="/x/element/define.js"></script></head>${plain}<div><paidia-playground language="echo" base="/x/" id="h" title="T" data-pg-name="Echo">${code}</paidia-playground></div>`,
       "tabs.html": `\n<script type="module" src="/x/element/define.js"></script>\n${tabs}<p>or</p>${tab("", "c")}`,
     });
     // The block of the unknown language is there still: the site says what a mistake comes to.

@@ -765,12 +765,8 @@ export function diagnosticsIn(state: EditorState): Diagnostic[] {
   }));
 }
 
-/**
- * Long lines wrap (D170). The class gives the line numbers the place that the code drawn before
- * the editor keeps for them (`editor.css`), so that both break each line at the same place.
- */
-const wrapExtension = (wrap: boolean): Extension =>
-  wrap ? [EditorView.lineWrapping, EditorView.editorAttributes.of({ class: "pg-wraps" })] : [];
+/** Long lines wrap (D170). */
+const wrapExtension = (wrap: boolean): Extension => (wrap ? EditorView.lineWrapping : []);
 
 /**
  * Escape closes what the pointer showed over the code, wherever the focus is, and does nothing else

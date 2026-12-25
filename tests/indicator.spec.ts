@@ -426,8 +426,10 @@ test("the static view and the mounted view lay the toolbar out the same", {
   tag: "@cross-browser",
 }, async ({ browser }) => {
   const offset = async (scripts: boolean) => {
-    const context = await browser.newContext({ javaScriptEnabled: scripts });
+    const context = await browser.newContext();
     const page = await context.newPage();
+    // With scripts off no place is kept for the buttons (D230): here the script is on its way.
+    if (!scripts) await page.route("**/element/define.js", (route) => route.abort());
     await openPage(page, `${FULL}/indicator.html`);
     const found = await (scripts
       ? page

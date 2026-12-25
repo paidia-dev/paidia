@@ -27,7 +27,7 @@ const AFTER = FORMS.map((id) => `after-${id}`);
 test.describe("with scripts off", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("the code of each form is on the page, in a frame with the toolbar's place", {
+  test("the code of each form is on the page, under a bar with the language's name (D230)", {
     tag: "@cross-browser",
   }, async ({ page }) => {
     await openPage(page, `${FULL}/static.html`);
@@ -42,18 +42,73 @@ test.describe("with scripts off", () => {
     // The text is in the page's own markup, for a crawler that runs nothing.
     const html = await page.content();
     expect(html).toContain('echo "static one"');
-    // The frame reserves the toolbar above the code; a bare one has none.
-    const box = async (selector: string) =>
-      (await page.locator(selector).boundingBox())?.height ?? 0;
-    expect((await box("#wrap")) - (await box("#wrap pre"))).toBeGreaterThanOrEqual(40);
-    expect((await box("#bare")) - (await box("#bare pre"))).toBeLessThan(2);
+    // Nothing keeps a place for what a script would draw; a bare one has no bar.
+    expect(await parts(page, "#wrap")).toEqual({ bar: '"echo"', below: 0, folded: false });
+    expect(await parts(page, "#bare")).toEqual({ bar: "none", below: 0, folded: false });
     // The code's tokens have their colours, with no preset too (one under a preset: below).
     const keyword = TOKENS.find((t) => t.name === "token-keyword")?.light as string;
     await expect(page.locator("#classed .pg-t-keyword")).toHaveCSS("color", rgb(keyword));
     // The page's other code keeps the colour the site gives it, in an earlier layer too.
     await expect(page.locator("#site-pre .pg-t-keyword")).toHaveCSS("color", "rgb(9, 9, 9)");
   });
+
+  test("a build's playground says its language's name, holds its prelude folded, and shows its output whole (D230)", {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    await openPage(page, `${FULL}/static-off.html`);
+    expect(await parts(page, "#off")).toEqual({ bar: '"Echo"', below: 0, folded: true });
+    const prelude = page.locator("#off details");
+    await expect(prelude.locator("summary")).toHaveText("Before it");
+    await expect(prelude.locator("pre")).toBeHidden();
+    await prelude.locator("summary").click();
+    await expect(prelude.locator("pre")).toHaveText('echo "given"\n');
+    const output = page.locator("#off > .pg-static-output");
+    await expect(output).toBeVisible();
+    expect(await output.evaluate((e) => getComputedStyle(e, "::before").content)).toBe("none");
+    // The code starts at the pad: no line numbers come.
+    const left = (selector: string) =>
+      page.locator(selector).evaluate((e) => {
+        const range = document.createRange();
+        range.selectNodeContents(e);
+        return range.getClientRects()[0]?.left;
+      });
+    expect(await left("#off > pre .pg-t-keyword")).toBe(await left("#off > details .pg-t-keyword"));
+    // With `chrome="none"`, the editor alone.
+    expect(await parts(page, "#off-bare")).toEqual({ bar: "none", below: 0, folded: false });
+    await expect(page.locator("#off-bare > div")).toHaveCount(0);
+    await expect(page.locator("#off-hand > div")).toBeHidden();
+  });
 });
+
+test('with `chrome="none"` a playground is the editor alone, whatever output the page holds (D230)', {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await openPage(page, `${FULL}/static-off.html`);
+  await expect(page.locator("#off .pg-output")).toBeVisible();
+  for (const id of ["off-bare", "off-hand"]) {
+    await expect(page.locator(`#${id} .cm-editor`)).toBeVisible();
+    for (const part of [".pg-output", ".pg-tabs", ".pg-toolbar", ".pg-static-output"])
+      await expect(page.locator(`#${id} ${part}`).first()).toBeHidden();
+  }
+  // The prelude is the editor's to fold.
+  await expect(page.locator("#off > details")).toBeHidden();
+});
+
+/**
+ * What stands around the code of a playground with scripts off: the words of its bar, how much is empty
+ * below what it shows, and whether a folded prelude is there.
+ */
+const parts = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((host) => {
+    const { bottom } = host.getBoundingClientRect();
+    const shown = [...host.children].filter((e) => e.getBoundingClientRect().height > 0);
+    const last = Math.max(...shown.map((e) => e.getBoundingClientRect().bottom));
+    return {
+      bar: getComputedStyle(host, "::before").content,
+      below: Math.max(0, Math.round(bottom - last - 1)),
+      folded: shown.some((e) => e.localName === "details"),
+    };
+  });
 
 test("notes a build answered show as boxes, their text drawn, the code's text unchanged (D96)", {
   tag: "@cross-browser",
@@ -143,7 +198,7 @@ test("nothing moves from the static view to the live editor", { tag: "@cross-bro
   for (const id of AFTER) expect(seen[id], `${id}: ${JSON.stringify(seen[id])}`).toHaveLength(1);
   if (browserName === "chromium") {
     const shift = await page.evaluate(() => (window as unknown as { shift: number }).shift);
-    // Vertical: none (above). The score allows the code text itself to start a few pixels right of its static place, where the line-number gutter is.
+    // None: the code keeps its place too, beside that of the line numbers (D230).
     expect(shift).toBeLessThan(0.001);
   }
   // The page's blocks are untouched: the light DOM of the wrap form still holds its text.
@@ -369,7 +424,14 @@ test("a hostile fence and a hostile <pre> give the element only the names the pr
       )
       .toBe(true);
     expect(await names()).toEqual([
-      sorted(["language", "base", "markers", ...fence.taken.keys(), ...fence.words]),
+      sorted([
+        "language",
+        "base",
+        "markers",
+        "data-pg-name",
+        ...fence.taken.keys(),
+        ...fence.words,
+      ]),
     ]);
   });
 
@@ -562,7 +624,7 @@ test("a page under idiomorph keeps the reader's edits, takes the site's new text
   expect(await page.locator("paidia-playground").count()).toBe(3);
 });
 
-/** When a page is read: with scripts off; mounted, the code drawn by the view; with the editors. */
+/** When a page is read: its script still to come; mounted, the code drawn by the view; with the editors. */
 type Phase = "before" | "mounted" | "after";
 
 /** The height of each playground of the page. */
@@ -581,7 +643,7 @@ const heights = (browser: Browser, width: number, path = "static-height.html") =
   phases(browser, width, path, readHeights);
 
 /**
- * `read` of a page at a viewport width: with scripts off; mounted with the editors' chunks held,
+ * `read` of a page at a viewport width: with the element's script still to come; mounted with the editors' chunks held,
  * the code drawn by the view (`.pg-static`); and with the editors. The viewport is tall enough for
  * every playground to be seen, so each asks for its editor. With `hasTouch` the pointer is coarse
  * (but in Firefox, whose touch Playwright does not emulate).
@@ -593,10 +655,11 @@ async function phases<R>(
   read: (page: Page, phase: Phase) => Promise<R>,
   hasTouch = false,
 ): Promise<Record<Phase, R>> {
-  const viewport = { width, height: 5000 };
-  const off = await browser.newContext({ javaScriptEnabled: false, viewport, hasTouch });
+  const viewport = { width, height: 7000 };
+  const off = await browser.newContext({ viewport, hasTouch });
   const before = await (async () => {
     const page = await off.newPage();
+    await page.route("**/element/define.js", (route) => route.abort());
     await openPage(page, `${FULL}/${path}`);
     return read(page, "before");
   })();
@@ -690,7 +753,7 @@ const readCode = (page: Page, phase: Phase) =>
     phase,
   );
 
-test("wrapped code breaks at the same places with scripts off, before the editor and in it (D170)", {
+test("code stands and breaks at the same places before the script, before the editor and in it (D170, D230)", {
   tag: "@cross-browser",
 }, async ({ browser }) => {
   const WRAPPED = [
@@ -740,6 +803,13 @@ test("wrapped code breaks at the same places with scripts off, before the editor
       // Beside them, code without `wrap` keeps one line on the screen for each of its own.
       const lines = seen[phase].code["scrolls"]?.lines ?? [];
       expect(lines).toHaveLength(5);
+      // Its first letters stand where they stood, beside the place of the numbers or with none.
+      for (const id of ["scrolls", "scrolls-unnumbered"])
+        for (const [i, line] of (seen[phase].code[id]?.lines ?? []).entries())
+          expect(
+            Math.abs(line.left - (seen.before.code[id]?.lines[i]?.left as number)),
+            `${id} ${phase} at ${width}: ${line.text}`,
+          ).toBeLessThanOrEqual(1);
       // As wide in every phase: one size of the text, one width of a tab.
       for (const [i, line] of lines.entries()) {
         const first = seen.before.code["scrolls"]?.lines[i];
@@ -1161,7 +1231,7 @@ test("on paper a plain field, files, marks, tables and images are what a reader 
   await context.close();
 });
 
-test.describe("a playground is as tall with scripts off as once mounted (D80)", () => {
+test.describe("a playground is as tall before its script as once mounted (D80)", () => {
   // Within 1 px in every phase: the static view, the view's own drawing, the editor (D106).
   const same = (phases: Awaited<ReturnType<typeof heights>>, ids: string[]) => {
     const { before, mounted, after } = phases;
@@ -1178,6 +1248,7 @@ test.describe("a playground is as tall with scripts off as once mounted (D80)", 
     tag: "@cross-browser",
   }, async ({ browser }) => {
     const ids = [...LONG, "feed", "two", "bar", "tabs", "marked", "items", "trace"];
+    ids.push("prelude");
     same(await heights(browser, 800), ids);
   });
 

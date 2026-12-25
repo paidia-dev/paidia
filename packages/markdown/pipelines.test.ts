@@ -435,7 +435,7 @@ describe("the three pipelines", () => {
     const [one, two] = elements(await viaRemark(options));
     expect(one).toContain('<script type="module" src="/paidia/element/define.js"></script>');
     expect(one).toContain(
-      '<paidia-playground language="echo" base="/paidia/" id="first" title="A &amp; B" markers="{2} ins={1} &quot;world&quot;">',
+      '<paidia-playground language="echo" base="/paidia/" id="first" title="A &amp; B" markers="{2} ins={1} &quot;world&quot;" data-pg-name="echo">',
     );
     // Lines are marked, a word is marked, and the regex is not read.
     expect(one).toContain('<mark class="pg-line-mark">');
@@ -447,7 +447,7 @@ describe("the three pipelines", () => {
     // The second: no script, its own flags, no setup.
     expect(two).not.toContain("<script");
     expect(two).toContain(
-      '<paidia-playground language="echo" base="/paidia/" depends-on="first" readonly wrap precompute>',
+      '<paidia-playground language="echo" base="/paidia/" depends-on="first" readonly wrap precompute data-pg-name="echo">',
     );
     // An exercise's help (D172), each hint in order and as it was written: the playground reads its Markdown.
     expect(two?.match(/<template.*?<\/template>/gs)).toEqual([
@@ -629,7 +629,9 @@ describe("a diff fence", () => {
     const markdown = "```echo playground diff\n echo kept\n-echo old\n+echo new\n```\n";
     const [remark, rehype, markdownIt] = await three({ dir, base: "/paidia/" }, markdown);
     const [el] = elements(remark);
-    expect(el).toContain('<paidia-playground language="echo" base="/paidia/" diff>');
+    expect(el).toContain(
+      '<paidia-playground language="echo" base="/paidia/" diff data-pg-name="echo">',
+    );
     // The `<pre>` keeps the signs; each line is drawn as what it is, the element derives the after text.
     expect(el).toMatch(/<code> <span[^>]*>echo<\/span> kept\n<del class="pg-line-del">-/);
     expect(el).toContain('<ins class="pg-line-ins">+<span class="pg-t-keyword">echo</span> new');
@@ -679,19 +681,21 @@ describe("tabs (D196)", () => {
       expect(elements(page)).toEqual(elements(html[0]));
     }
     const [first, second, , , , alone] = elements(html[0]);
-    // A tab with no label carries its language's name; the word itself reaches no element.
+    // Each carries its language's name (D230); the word itself reaches no element.
     expect(first).toContain(
       '<paidia-playground language="echo" base="/paidia/" data-pg-name="echo">',
     );
-    expect(second).toContain('label="Second">');
+    expect(second).toContain('label="Second" data-pg-name="echo">');
     expect(second).toContain("<template data-setup>echo s</template>");
-    expect(alone).toContain('<paidia-playground language="echo" base="/paidia/">');
+    expect(alone).toContain(
+      '<paidia-playground language="echo" base="/paidia/" data-pg-name="echo">',
+    );
   });
 
   test("without the option the word is nothing, and a wrong option is refused", async () => {
     const dir = await playgroundsDir();
     for (const page of await three({ dir, base: "/paidia/" }, markdown)) {
-      expect(page).not.toMatch(/paidia-tabs|data-pg-name| tab[ >=]/);
+      expect(page).not.toMatch(/paidia-tabs| tab[ >=]/);
       expect(elements(page)).toHaveLength(6);
     }
     for (const [tabGroups, problem] of [
@@ -760,7 +764,7 @@ describe("allow and defaults", () => {
     expect(plain).not.toMatch(/ notes[ >]|data-file|data-after|data-notes/);
     expect(plain).toContain("// ---cut-after---");
     const [allowed] = await make({ allow: ["notes"] }, markdown);
-    expect(allowed).toMatch(/<paidia-playground [^>]* notes>/);
+    expect(allowed).toMatch(/<paidia-playground [^>]* notes data-pg-name="echo">/);
     expect(allowed).toContain('<template data-file="lib.echo">lib\n</template>');
     expect(allowed).toContain("<template data-after>tail</template>");
     expect(allowed).toContain(

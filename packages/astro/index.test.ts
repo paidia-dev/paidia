@@ -86,12 +86,14 @@ describe("the remark plugin", () => {
     expect(first?.value).toContain(
       '<script type="module" src="/paidia/element/define.js"></script>',
     );
-    expect(first?.value).toContain('<paidia-playground language="echo" base="/paidia/">');
+    expect(first?.value).toContain(
+      '<paidia-playground language="echo" base="/paidia/" data-pg-name="echo">',
+    );
     expect(first?.value).toContain('<span class="pg-t-keyword">echo</span>');
     expect(first?.value).toContain("&lt;b&gt;");
     expect(first?.value).not.toMatch(/style=/);
     expect(second?.value).not.toContain("<script");
-    expect(second?.value).toContain('label="Second" readonly>');
+    expect(second?.value).toContain('label="Second" readonly data-pg-name="echo">');
     expect(plain?.type).toBe("code");
     expect(unknown?.type).toBe("code");
   });

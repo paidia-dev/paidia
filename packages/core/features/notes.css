@@ -15,11 +15,16 @@
     color: var(--pg-muted, var(--pgd-muted, currentColor));
     font-size: 0.9em;
     white-space: pre-wrap;
+    /* It wraps in the width the code has and adds none, so it is as many rows in each (D182). */
+    contain: inline-size;
   }
-  /* It wraps in the width the code has and adds none, so it is as many rows as in the static code (D182). */
   .cm-editor .pg-note {
     padding-inline: var(--pg-editor-padding-inline, var(--pgd-editor-padding-inline));
-    contain: inline-size;
+  }
+  /* Its line stands at the edge of the code, as `static.css` draws it before and the editor after. */
+  .pg-static .pg-note {
+    margin-inline: calc(-1 * var(--pg-pad, var(--pgd-pad)));
+    padding-inline: var(--pg-pad, var(--pgd-pad));
   }
   .pg-static .pg-note::after {
     content: attr(data-text);

@@ -115,7 +115,7 @@
       text-decoration: line-through;
     }
   }
-  /* With `wrap` the code keeps the place of the line numbers (D170): the marks are beside it, as in the editor. */
+  /* Beside the place of the line numbers (D170, D230), as in the editor. */
   .pg-static.pg-numbered > :is(.pg-line, .pg-removed-line):not([hidden]) {
     margin-inline: var(--_gutter) 0;
     padding-inline: var(--pg-editor-padding-inline, var(--pgd-editor-padding-inline));

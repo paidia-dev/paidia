@@ -368,11 +368,14 @@ for (const framework of ["vue", "svelte"] as const) {
     tag: "@cross-browser",
   }, async ({ browser, page }) => {
     const url = `${FRAMEWORKS}/${framework}-views/`;
-    const off = await browser.newContext({ javaScriptEnabled: false });
-    const still = await off.newPage();
+    // Its scripts do not come: with scripts off nothing is held (D230).
+    const still = await browser.newPage();
+    await still.route("**/*", (route) =>
+      route.request().resourceType() === "script" ? route.abort() : route.continue(),
+    );
     await openPage(still, url);
     const before = (await still.locator("#held").boundingBox())?.height ?? 0;
-    await off.close();
+    await still.close();
     // Every height it has from its first frame on.
     await page.addInitScript(() => {
       const heights = new Set<number>();

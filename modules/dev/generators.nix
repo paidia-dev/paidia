@@ -71,7 +71,7 @@ in
           has() { grep -qF -- "$1" $page || { echo "no $1"; cat $page; exit 1; }; }
           [ "$(grep -o '<paidia-playground ' $page | wc -l)" = 2 ] || { cat $page; exit 1; }
           has '<script type="module" src="/docs/paidia/element/define.js"></script>'
-          has '<paidia-playground language="echo" base="/docs/paidia/" id="area" title="An area">'
+          has '<paidia-playground language="echo" base="/docs/paidia/" id="area" title="An area" data-pg-name="Echo">'
           has '<span class="pg-t-keyword">echo</span> &lt;try&gt;'
           has '<template data-setup>echo first</template>'
           has '<template data-hint>Say "it" &amp; &lt;b&gt;.</template>'
