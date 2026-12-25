@@ -7,7 +7,7 @@ import { StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView } from "@codemirror/view";
 
 /** LSP's standard token types, and the class each gets. */
-export const CLASSES: Record<string, string> = {
+const CLASSES: Record<string, string> = {
   namespace: "pg-t-type",
   type: "pg-t-type",
   class: "pg-t-type",
@@ -32,6 +32,10 @@ export const CLASSES: Record<string, string> = {
   operator: "pg-t-punctuation",
   decorator: "pg-t-function",
 };
+
+/** The class of a token type; none for one that is not LSP's own, whatever a server calls it. */
+export const classOf = (type: string): string | undefined =>
+  Object.hasOwn(CLASSES, type) ? CLASSES[type] : undefined;
 
 export const setTokens = StateEffect.define<DecorationSet>();
 

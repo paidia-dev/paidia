@@ -13,7 +13,7 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import { hintText, Hint, hintsField, setHints } from "../inlay-hints.ts";
-import { CLASSES, mark, setTokens, tokensField } from "../semantic-tokens.ts";
+import { classOf, mark, setTokens, tokensField } from "../semantic-tokens.ts";
 import { linkOf } from "./link.ts";
 
 /** Runs `refresh` shortly after the document changes, and once soon after the plugin starts. */
@@ -53,7 +53,7 @@ class TokenRefresher extends Refresher {
     const length = this.view.state.doc.length;
     const placed = answer.tokens
       .flatMap((t) => {
-        const className = CLASSES[t.type];
+        const className = classOf(t.type);
         if (!className) return [];
         const from = link.place(answer.version, { line: t.line, character: t.character }, 1);
         const to = link.place(
