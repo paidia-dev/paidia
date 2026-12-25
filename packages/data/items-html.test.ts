@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest";
 import { type CodeToken, codeHtml, itemsToHtml } from "./items-html.ts";
 import { resolveMarkers } from "./fence.ts";
 import { itemsToMarkdown } from "./markdown.ts";
+import { itemsToText } from "../protocol/items-text.ts";
 import type { Item } from "../protocol/outputs.ts";
 
 const text = (data: string, extra: Partial<Item> = {}): Item => ({
@@ -348,12 +349,28 @@ describe("itemsToHtml", () => {
     expect(itemsToMarkdown(pieces.map(print))).toBe(itemsToMarkdown(whole));
   });
 
-  test("a deep tree does not overflow", () => {
-    let node: { label: string; children?: unknown[] } = { label: "leaf" };
-    for (let i = 0; i < 200; i++) node = { label: "n", children: [node] };
-    expect(() =>
-      itemsToHtml([{ kind: "application/vnd.playground.tree+json", data: node }]),
-    ).not.toThrow();
+  test("a deep tree is its first levels and a line that says so, in a trace's step too", () => {
+    const tree = (levels: number): Item => {
+      let node: { label: string; children?: unknown[] } = { label: `level ${levels}` };
+      for (let i = levels - 1; i > 0; i--) node = { label: `level ${i}`, children: [node] };
+      return { kind: "application/vnd.playground.tree+json", data: node };
+    };
+    const note = "Showing the first 128 levels of the tree.</p>";
+    const step = (item: Item): Item => ({
+      kind: "application/vnd.playground.trace+json",
+      data: { steps: [{ items: [item] }] },
+    });
+    for (const wrap of [(item: Item) => item, step]) {
+      const whole = itemsToHtml([wrap(tree(128))]);
+      expect(whole).toContain('<span class="pg-tree-leaf">level 128</span></li>');
+      expect(whole).not.toContain(note);
+      const cut = itemsToHtml([wrap(tree(3000))]);
+      expect(cut).toContain('<span class="pg-tree-leaf">level 128</span> …</li>');
+      expect(cut).not.toContain("level 129");
+      expect(cut).toContain(note);
+    }
+    // What is copied and kept as text is the whole.
+    expect(itemsToText([tree(3000)])).toContain("level 3000");
   });
 
   test("whatever the text, no tag of it survives", async () => {

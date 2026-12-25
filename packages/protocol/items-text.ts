@@ -10,6 +10,25 @@ import { applyItems } from "./items.ts";
 import type { Diagnostic, Item, KindData, Tree } from "./outputs.ts";
 import { tableCell } from "./table-cell.ts";
 
+/**
+ * How many levels of a tree its text indents. A label further down stands below the last of them: with an indent
+ * for each level a small tree, deep and wide, would have a text that no page can hold (D244).
+ */
+const INDENTED_LEVELS = 64;
+
+/** A tree's nodes as its text lists them, each with the spaces before it; a tree of any depth (D244). */
+export function treeRows(root: Tree): { node: Tree; indent: string }[] {
+  const rows: { node: Tree; indent: string }[] = [];
+  const next = [{ node: root, depth: 0 }];
+  for (let row = next.pop(); row; row = next.pop()) {
+    const { node, depth } = row;
+    rows.push({ node, indent: "  ".repeat(Math.min(depth, INDENTED_LEVELS)) });
+    for (const child of [...(node.children ?? [])].reverse())
+      next.push({ node: child, depth: depth + 1 });
+  }
+  return rows;
+}
+
 const SEVERITY = ["", "error", "warning", "info", "hint"] as const;
 
 /** A line of text, ended by a line break. */
@@ -56,9 +75,9 @@ function printed(item: Item): string {
       return [table.columns, ...rows].map((row) => `${row.join("\t")}\n`).join("");
     }
     case "application/vnd.playground.tree+json": {
-      const walk = (node: Tree, depth: number): string =>
-        `${"  ".repeat(depth)}${node.label}\n${(node.children ?? []).map((c) => walk(c, depth + 1)).join("")}`;
-      return walk(item.data as Tree, 0);
+      return treeRows(item.data as Tree)
+        .map(({ node, indent }) => `${indent}${node.label}\n`)
+        .join("");
     }
     case "application/vnd.playground.graph+json": {
       const { nodes, edges } = item.data as KindData<"application/vnd.playground.graph+json">;

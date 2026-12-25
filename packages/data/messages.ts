@@ -306,6 +306,8 @@ export interface Messages {
   traceMore: string;
   /** Under the list of steps that a static copy holds, when it holds the first ones only: {count} of {total} steps. Two numbers. @max 70 */
   traceShown: string;
+  /** Under a tree that a program or the language made, when it is so deep that only its first levels are drawn: {count} is how many, 128. A sentence. @max 70 */
+  treeShown: string;
   /** Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say). @max 70 */
   fileFromOutside: string;
   /** Button above a web page that a program made and the output shows: it holds what moves in the page still, and looks pressed while it does. @max 24 */

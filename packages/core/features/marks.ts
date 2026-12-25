@@ -15,6 +15,7 @@
  */
 import { type Marker, parseFence } from "../../data/fence.ts";
 import type { CodeRange, OutputSnapshot, RangeInput } from "../../data/snapshot.ts";
+import { TREE_LEVELS } from "../../data/tree-levels.ts";
 import type { Diagnostic, Item, Range } from "../../protocol/index.ts";
 import { layoutOf, resolveRange, toCodeRange, toDocumentRange } from "../code-range.ts";
 import type { EditorDecorations } from "../editor.ts";
@@ -47,7 +48,7 @@ const LINES = { load: () => import("./marks.lines.ts").then((m) => m.marksLines)
 /** How many colours bands cycle through (`--pg-band-1` to `-8`). */
 export const BAND_COLOURS = 8;
 
-/** The source ranges an item's parts map to: its own, a code item's mappings, the nodes of a tree or a graph, a table's rows. */
+/** The source ranges an item's parts map to: its own, a code item's mappings, the nodes of a tree or a graph, a table's rows. Those of a tree that are drawn (`TREE_LEVELS`). */
 export function sourceRanges(item: Item): Range[] {
   const found: Range[] = [];
   if (item.source) found.push(item.source);
@@ -60,7 +61,7 @@ export function sourceRanges(item: Item): Range[] {
     for (const r of data["ranges"] as (Range | null)[]) if (r) found.push(r);
   if (item.kind.endsWith("tree+json")) {
     const walk = (node: { range?: Range; children?: unknown[] } | undefined, depth: number) => {
-      if (!node || depth > 64) return;
+      if (!node || depth >= TREE_LEVELS) return;
       if (node.range) found.push(node.range);
       for (const child of node.children ?? []) walk(child as typeof node, depth + 1);
     };

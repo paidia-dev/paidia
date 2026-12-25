@@ -138,6 +138,7 @@
   "traceNext": "Berikutnya",
   "traceMore": "Eksekusi memiliki lebih banyak langkah daripada ini.",
   "traceShown": "Menampilkan {count} langkah pertama dari {total}.",
+  "treeShown": "Menampilkan {count} tingkat pertama dari pohon.",
   "fileFromOutside": "Program dari luar situs ini membuat berkas ini.",
   "pauseMotion": "Jeda gerakan",
   "pageWidth": "Lebar halaman",

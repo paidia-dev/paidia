@@ -22,6 +22,12 @@ export interface Issue {
   message: string;
 }
 
+/**
+ * A check ends once it has found so many issues, wherever it is: a list may have one in each of a million
+ * entries, and nobody is told them all.
+ */
+export const MAX_ISSUES = 100;
+
 export type Result<T> = { ok: true; value: T } | { ok: false; issues: Issue[] };
 
 export interface Schema<T> {
@@ -83,13 +89,20 @@ export function is<T>(schema: Schema<T>, value: unknown): value is T {
   return schema.check(value, "", []);
 }
 
+/** A path as a person can read it: the start and the end of a long one, as a deep tree's is. */
+const readablePath = (path: string): string =>
+  path.length > 200 ? `${path.slice(0, 120)}…${path.slice(-60)}` : path || "(root)";
+
 /**
- * The issues in one line each, for an error message: with `most`, the first so many, and a line that
- * says how many more there are. A list may have an issue in each of its entries.
+ * The issues in one line each, for an error message, a long path cut in its middle: with `most`, the first so
+ * many, and a line that says how many more there are, "at least" where the check ended early (`MAX_ISSUES`).
  */
 export function formatIssues(issues: readonly Issue[], most = issues.length): string {
-  const lines = issues.slice(0, most).map((i) => `${i.path || "(root)"}: ${i.message}`);
-  if (issues.length > most) lines.push(`and ${issues.length - most} more`);
+  const lines = issues.slice(0, most).map((i) => `${readablePath(i.path)}: ${i.message}`);
+  const more = issues.length - most;
+  const ended = issues.length >= MAX_ISSUES;
+  if (more > 0) lines.push(`and ${ended ? "at least " : ""}${more} more`);
+  else if (ended) lines.push("and perhaps more");
   return lines.join("\n");
 }
 
@@ -233,10 +246,11 @@ export function array<T>(
         return false;
       }
       let ok = true;
-      value.forEach((element, i) => {
+      const whole = value.every((element, i) => {
         if (!item.check(element, `${path}[${i}]`, issues)) ok = false;
+        return issues.length < MAX_ISSUES;
       });
-      return ok;
+      return ok && whole;
     },
     item,
     options,
@@ -301,10 +315,10 @@ export function object<const S extends Shape>(
       }
       if (options.strict) {
         for (const key of Object.keys(value)) {
-          if (!Object.hasOwn(shape, key)) {
-            issues.push({ path: path ? `${path}.${key}` : key, message: "unexpected key" });
-            ok = false;
-          }
+          if (Object.hasOwn(shape, key)) continue;
+          issues.push({ path: path ? `${path}.${key}` : key, message: "unexpected key" });
+          ok = false;
+          if (issues.length >= MAX_ISSUES) break;
         }
       }
       return ok;
@@ -326,6 +340,7 @@ export function record<T>(item: Schema<T>): Schema<Record<string, T>> {
       let ok = true;
       for (const [key, element] of Object.entries(value)) {
         if (!item.check(element, path ? `${path}.${key}` : key, issues)) ok = false;
+        if (issues.length >= MAX_ISSUES) return false;
       }
       return ok;
     },
@@ -335,7 +350,8 @@ export function record<T>(item: Schema<T>): Schema<Record<string, T>> {
 
 /**
  * A schema checked by a rule besides its base; for cross-field rules. It prints as its base. With
- * `word`, the values are words, and a later version may allow what the rule refuses now.
+ * `word`, the values are words, and a later version may allow what the rule refuses now. Never between a
+ * recursive schema and itself (`lazy`).
  */
 export function refine<T>(
   base: Schema<T>,
@@ -417,6 +433,8 @@ const below = (from: string, at: string): number =>
  * An alternative that refuses the value itself (an object, where the value is a number) is nearest
  * only if all do. Then one issue there says what was expected: of literals, all of them; else what
  * each alternative found, the same words once.
+ *
+ * Never between a recursive schema and itself (`lazy`): each alternative would seem to fit.
  */
 export function union<const T extends readonly Schema<unknown>[]>(
   alternatives: T,
@@ -452,8 +470,7 @@ export function union<const T extends readonly Schema<unknown>[]>(
           reach = far;
         }
       }
-      // One by one: a list may have more issues than a call takes arguments.
-      if (reach > 0) for (const issue of nearest) issues.push(issue);
+      if (reach > 0) issues.push(...nearest);
       else {
         const found = [...here].join("; ");
         const message =
@@ -468,11 +485,62 @@ export function union<const T extends readonly Schema<unknown>[]>(
 }
 
 /**
+ * How deep recursive data may be: far deeper than anyone reads. A remote can send any depth, and what a page does with
+ * the data later, such as writing it as JSON, may take some of the stack for each level (docs/plan.md D244).
+ */
+const MAX_LEVELS = 5000;
+
+/**
  * A recursive schema (a tree's children are trees). It prints as a reference to `$defs/<name>`,
  * which `document` of `schema-json.ts` fills in from its `defs`.
+ *
+ * What it finds inside a value of its own it checks after that value, not within it, so deep data needs no
+ * deeper stack, and is refused past `MAX_LEVELS` in every browser alike (D244). The answer is the outermost
+ * one's: no `union` or `refine` may stand between a recursive schema and itself. An object that is in the data
+ * more than once is checked again only where it lies deeper than before, so one that holds itself is refused too.
  */
 export function lazy<T>(name: string, thunk: () => Schema<T>): Schema<T> {
-  return make("lazy", (value, path, issues) => thunk().check(value, path, issues), name);
+  /** What the value that is checked now holds of its own kind, in order. */
+  let inner: { value: unknown; path: string }[] | undefined;
+  return make(
+    "lazy",
+    (value, path, issues) => {
+      if (inner) {
+        inner.push({ value, path });
+        return true;
+      }
+      const schema = thunk();
+      /** The deepest level at which each object waits or was checked. */
+      const deepest = new Map<unknown, number>();
+      const next = [{ value, path, level: 1 }];
+      let ok = true;
+      try {
+        for (let at = next.pop(); at; at = next.pop()) {
+          if (issues.length >= MAX_ISSUES) return false;
+          const level = at.level + 1;
+          if (at.level > MAX_LEVELS) {
+            issues.push({ path: at.path, message: `is nested deeper than ${MAX_LEVELS} levels` });
+            ok = false;
+            continue;
+          }
+          inner = [];
+          if (!schema.check(at.value, at.path, issues)) ok = false;
+          // The last first, as the first is taken next: the issues are in the order of the data.
+          for (const found of inner.reverse()) {
+            if (typeof found.value === "object" && found.value !== null) {
+              if ((deepest.get(found.value) ?? 0) >= level) continue;
+              deepest.set(found.value, level);
+            }
+            next.push({ ...found, level });
+          }
+        }
+        return ok;
+      } finally {
+        inner = undefined;
+      }
+    },
+    name,
+  );
 }
 
 /** A schema and a function over what passes it: how untrusted data becomes a program's own value. */

@@ -139,6 +139,7 @@
   "traceNext": "İleri",
   "traceMore": "Çalıştırmada bunlardan daha fazla adım var.",
   "traceShown": "{total} adımın ilk {count} tanesi gösteriliyor.",
+  "treeShown": "Ağacın ilk {count} düzeyi gösteriliyor.",
   "fileFromOutside": "Bu dosyayı bu sitenin dışından bir program oluşturdu.",
   "pauseMotion": "Hareketi duraklat",
   "pageWidth": "Sayfa genişliği",

@@ -141,6 +141,7 @@
   "traceNext": "Dalej",
   "traceMore": "Uruchomienie ma więcej kroków, niż pokazano.",
   "traceShown": "Pokazano pierwsze {count} z {total} kroków.",
+  "treeShown": "Pokazano pierwsze {count} poziomów drzewa.",
   "fileFromOutside": "Ten plik utworzył program spoza tej strony.",
   "pauseMotion": "Wstrzymaj ruch",
   "pageWidth": "Szerokość strony",

@@ -54,11 +54,11 @@ export function gate(item: Item, owned: boolean): { view: SiteView; item: Item }
       }
       return undefined;
     }
+    return { view: found.view, item: deepFreeze(structuredClone(item)) };
   } catch {
-    // A schema that throws (a tree nested too deeply) refuses the item.
+    // A schema that throws refuses the item, and so does data too deep for the browser to copy.
     return undefined;
   }
-  return { view: found.view, item: deepFreeze(structuredClone(item)) };
 }
 
 /**

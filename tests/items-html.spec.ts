@@ -635,3 +635,40 @@ test("an SVG item opens as no page: its address is taken back once the image has
   await page.evaluate(() => document.querySelector("div[hidden]")?.removeAttribute("hidden"));
   await expect.poll(() => pixel("b")).toBe("0,0,200");
 });
+
+test("a tree deeper than a page can draw is its first levels and a line that says so, in a trace's step too (D244)", async ({
+  page,
+}) => {
+  await servePage(
+    page,
+    `${FULL}/deep.html`,
+    '<!doctype html><html lang="en"><head><title>Deep</title><script type="module" src="/element/define.js"></script></head><body><main><button>Press</button><paidia-output></paidia-output></main></body></html>',
+  );
+  for (const levels of [450, 3000])
+    for (const inStep of [false, true]) {
+      await openPage(page, `${FULL}/deep.html`);
+      await page.evaluate(
+        ([levels, inStep]) => {
+          let data: object = { label: "last" };
+          for (let i = 1; i < (levels as number); i++)
+            data = { label: `node ${i}`, children: [data] };
+          const tree = { kind: "application/vnd.playground.tree+json", data };
+          const trace = {
+            kind: "application/vnd.playground.trace+json",
+            data: { steps: [{ items: [tree] }] },
+          };
+          Object.assign(document.querySelector("paidia-output") as HTMLElement, {
+            items: [inStep ? trace : tree],
+          });
+        },
+        [levels, inStep],
+      );
+      const output = page.locator("paidia-output");
+      await expect(output.getByText("Showing the first 128 levels of the tree.")).toBeVisible();
+      await expect(output.locator(".pg-item-tree li")).toHaveCount(128);
+      const button = page.getByRole("button", { name: "Press" });
+      await button.evaluate((b) => b.addEventListener("click", () => b.append("ed")));
+      await button.click();
+      await expect(page.getByRole("button", { name: "Pressed" })).toBeVisible();
+    }
+});

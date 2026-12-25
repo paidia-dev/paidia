@@ -139,6 +139,7 @@
   "traceNext": "Proximum",
   "traceMore": "Exsecutio plures gradus habet quam hos.",
   "traceShown": "Primi {count} gradus ex {total} ostenduntur.",
+  "treeShown": "Primi {count} gradus arboris ostenduntur.",
   "fileFromOutside": "Programma extra hunc situm ortum hoc documentum fecit.",
   "pauseMotion": "Motum suspende",
   "pageWidth": "Latitudo paginae",

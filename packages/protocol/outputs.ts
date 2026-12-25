@@ -35,8 +35,10 @@ import { FRAMEWORK_KIND_PREFIX, MAX_VENDOR_KIND_LENGTH, MEDIA_TYPE, VENDOR_KIND 
 import {
   array,
   boolean,
+  formatIssues,
   type Infer,
   is,
+  type Issue,
   lazy,
   literal,
   make,
@@ -262,6 +264,33 @@ const stepItem: Schema<StepItem> = refine(
 );
 
 /**
+ * Whether JSON data is longer than `most` characters as JSON. `JSON.stringify` calls itself for each level,
+ * and a tree may be deeper than the stack (D244).
+ */
+function longerThan(value: unknown, most: number): boolean {
+  let length = 0;
+  const next = [value];
+  while (next.length > 0 && length <= most) {
+    const at = next.pop();
+    if (typeof at !== "object" || at === null) {
+      // A `bigint` is no JSON, and `JSON.stringify` throws for one.
+      length += typeof at === "bigint" ? `${at}`.length : (JSON.stringify(at) ?? "null").length;
+      continue;
+    }
+    const parts = Array.isArray(at)
+      ? at.map((part) => [undefined, part] as const)
+      : Object.entries(at).filter(([, part]) => part !== undefined);
+    // Its brackets, a comma between two parts, and each name with its colon.
+    length += 2 + Math.max(0, parts.length - 1);
+    for (const [name, part] of parts) {
+      if (name !== undefined) length += JSON.stringify(name).length + 1;
+      next.push(part);
+    }
+  }
+  return length > most;
+}
+
+/**
  * The steps of a run (D198): each has a title, the part of the code it is about, and the items to show
  * of it. `more` says that the run has steps beyond these, said where the steps end.
  */
@@ -279,7 +308,7 @@ const trace: Schema<Trace> = refine(
   }),
   ({ steps }) =>
     steps.length > 0
-      ? JSON.stringify(steps).length > MAX_TRACE_LENGTH
+      ? longerThan(steps, MAX_TRACE_LENGTH)
         ? `the steps are longer than ${MAX_TRACE_LENGTH} characters as JSON: send fewer, with \`more\``
         : undefined
       : "a trace has at least one step",
@@ -554,34 +583,33 @@ export const item = object({
 });
 export type Item = Infer<typeof item>;
 
-/** An item whose data fits its kind; custom kinds pass, their renderer checks them. */
+/** Why an item is refused, in one line: the first issues, and how many more there are. */
+const refusal = (issues: readonly Issue[]): string =>
+  formatIssues(issues, 3).replaceAll("\n", "; ");
+
+/**
+ * An item whose data fits its kind, else a sentence that says what is wrong; custom kinds pass, their renderer
+ * checks them. It takes time in proportion to the item, whatever is wrong with it.
+ */
 export function checkItem(value: unknown): Item | string {
-  const issues: { path: string; message: string }[] = [];
-  if (!item.check(value, "", issues))
-    return issues.map((i) => `${i.path}: ${i.message}`).join("; ");
+  const issues: Issue[] = [];
+  if (!item.check(value, "", issues)) return refusal(issues);
   const it = value as Item;
   if (it.text === undefined && !is(kind, it.kind))
     return `kind: ${it.kind} is no kind this version knows, and the item has no text in its place`;
   if (it.op === "clear") return it;
   const schema = (KINDS as Record<string, Schema<unknown>>)[it.kind];
-  try {
-    if (schema && !schema.check(it.data, "data", issues))
-      return issues.map((i) => `${i.path}: ${i.message}`).join("; ");
-    // Tags lie inside the text they mark (D95); the goals kind's own are checked with its data.
-    const texts = taggedTexts(it);
-    if (it.tags !== undefined) {
-      if (it.kind !== "text/plain" && it.kind !== "application/vnd.playground.code+json")
-        return "tags: only a text/plain or code item has tags of its own";
-      const wrong = checkTags(texts);
-      if (wrong !== undefined) return wrong;
-    }
-    if ((it.id === undefined || it.id === "") && texts.some((t) => (t.tags?.length ?? 0) > 0))
-      return "tags: the item needs an id, not empty, which inspect names it by";
-  } catch (error) {
-    // A tree nested thousands deep overflows the validator's stack.
-    if (error instanceof RangeError) return "data: nested too deeply";
-    throw error;
+  if (schema && !schema.check(it.data, "data", issues)) return refusal(issues);
+  // Tags lie inside the text they mark (D95); the goals kind's own are checked with its data.
+  const texts = taggedTexts(it);
+  if (it.tags !== undefined) {
+    if (it.kind !== "text/plain" && it.kind !== "application/vnd.playground.code+json")
+      return "tags: only a text/plain or code item has tags of its own";
+    const wrong = checkTags(texts);
+    if (wrong !== undefined) return wrong;
   }
+  if ((it.id === undefined || it.id === "") && texts.some((t) => (t.tags?.length ?? 0) > 0))
+    return "tags: the item needs an id, not empty, which inspect names it by";
   return it;
 }
 

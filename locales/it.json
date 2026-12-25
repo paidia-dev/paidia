@@ -140,6 +140,7 @@
   "traceNext": "Avanti",
   "traceMore": "L'esecuzione ha più passi di questi.",
   "traceShown": "Sono mostrati i primi {count} passi su {total}.",
+  "treeShown": "Sono mostrati i primi {count} livelli dell'albero.",
   "fileFromOutside": "Un programma esterno a questo sito ha creato questo file.",
   "pauseMotion": "Sospendi il movimento",
   "pageWidth": "Larghezza pagina",

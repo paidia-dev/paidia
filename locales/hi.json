@@ -139,6 +139,7 @@
   "traceNext": "आगे",
   "traceMore": "रन में इनसे अधिक चरण हैं।",
   "traceShown": "{total} में से पहले {count} चरण दिखाए गए हैं।",
+  "treeShown": "ट्री के पहले {count} स्तर दिखाए गए हैं।",
   "fileFromOutside": "यह फ़ाइल इस साइट के बाहर के एक प्रोग्राम ने बनाई है।",
   "pauseMotion": "गति को विराम दें",
   "pageWidth": "पेज की चौड़ाई",

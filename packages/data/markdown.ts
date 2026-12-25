@@ -24,7 +24,7 @@
  */
 import type { Diagnostic, Item, KindData, Tree } from "../protocol/outputs.ts";
 import { applyItems } from "../protocol/items.ts";
-import { itemsToText, reasons } from "../protocol/items-text.ts";
+import { itemsToText, reasons, treeRows } from "../protocol/items-text.ts";
 import { tableCell } from "../protocol/table-cell.ts";
 import { fileName } from "./file-name.ts";
 import type { ImageKind } from "./images.ts";
@@ -58,12 +58,8 @@ function inline(text: string): string {
     .replace(BLOCK, (start) => (/\d/.test(start) ? `${start}\\` : `\\${start}`));
 }
 
-function tree(node: Tree, depth = 0): string[] {
-  return [
-    `${"  ".repeat(depth)}- ${inline(node.label)}`,
-    ...(node.children ?? []).flatMap((child) => tree(child, depth + 1)),
-  ];
-}
+const tree = (root: Tree): string[] =>
+  treeRows(root).map(({ node, indent }) => `${indent}- ${inline(node.label)}`);
 
 const SEVERITY = ["", "error", "warning", "info", "hint"] as const;
 

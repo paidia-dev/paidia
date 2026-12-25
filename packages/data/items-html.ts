@@ -32,6 +32,7 @@ import { fileName } from "./file-name.ts";
 import { type FormulaNode, planFormulas } from "./formula.ts";
 import { type ImageKind, type ImagePlan, planImages } from "./images.ts";
 import { PAGE_ROWS } from "./long-table.ts";
+import { TREE_LEVELS } from "./tree-levels.ts";
 import { oneLine } from "./one-line.ts";
 import { turnsHtml } from "./turns.ts";
 
@@ -198,6 +199,8 @@ export interface ItemWords {
   traceShown: string;
   /** The name of the steps of a run, on the row that opens their list; English by default. */
   traceLabel: string;
+  /** Under a tree of more levels than a page draws: `{count}` is how many it shows; English by default. */
+  treeShown: string;
 }
 
 /** The file of an image of pixels (D168). */
@@ -251,17 +254,21 @@ const ENGLISH: ItemWords = {
   traceMore: "The run has more steps than these.",
   traceShown: "Showing the first {count} of {total} steps.",
   traceLabel: "Steps",
+  treeShown: "Showing the first {count} levels of the tree.",
 };
-const MAX_DEPTH = 64;
 
-function treeHtml(node: Tree, depth: number): string {
+/** A tree's node, at a level from 1; `cut` is told of each whose children are too deep to draw. */
+function treeHtml(node: Tree, level: number, cut: () => void): string {
   const kind = node.kind ? classToken(node.kind) : "";
   const cls = kind ? ` class="pg-kind-${kind}"` : "";
   const label = escapeText(node.label);
-  if (!node.children?.length || depth >= MAX_DEPTH)
-    return `<li${cls}><span class="pg-tree-leaf">${label}</span></li>`;
+  if (!node.children?.length) return `<li${cls}><span class="pg-tree-leaf">${label}</span></li>`;
+  if (level >= TREE_LEVELS) {
+    cut();
+    return `<li${cls}><span class="pg-tree-leaf">${label}</span> …</li>`;
+  }
   return `<li${cls}><details open><summary>${label}</summary><ul>${node.children
-    .map((c) => treeHtml(c, depth + 1))
+    .map((c) => treeHtml(c, level + 1, cut))
     .join("")}</ul></details></li>`;
 }
 
@@ -383,8 +390,16 @@ function itemHtml(
         })
         .join("")}</ul>`;
     }
-    case "application/vnd.playground.tree+json":
-      return `<ul class="pg-item pg-item-tree">${treeHtml(item.data as Tree, 0)}</ul>`;
+    case "application/vnd.playground.tree+json": {
+      let more = false;
+      const nodes = treeHtml(item.data as Tree, 1, () => {
+        more = true;
+      });
+      const cut = more
+        ? `<p class="pg-note-line">${escapeText(words.treeShown.replace("{count}", String(TREE_LEVELS)))}</p>`
+        : "";
+      return `<ul class="pg-item pg-item-tree">${nodes}</ul>${cut}`;
+    }
     case "application/vnd.playground.graph+json":
     case "application/vnd.playground.goals+json":
       return `<pre class="pg-item pg-item-text">${preText(escapeText(itemsToText([item])))}</pre>`;

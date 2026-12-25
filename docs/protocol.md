@@ -1239,7 +1239,7 @@ block of its own.
 | `text/plain` | `string` | text |
 | `text/x-ansi` | `{ stream: "stdout" \| "stderr", text }` | text with SGR colours, without other escape sequences; one of more than 4096 characters is text |
 | `application/vnd.playground.code+json` | `{ language, text, mappings? }` | code highlighted by that package's grammar (`language` is a package id or alias, or `text`). `mappings: { from, to }[]` pairs a range of `text` (`from`) with the document's range it came from (`to`); hovering one highlights the other. |
-| `application/vnd.playground.tree+json` | `{ label, kind?, range?, children? }` | a collapsible tree; a node's `range` highlights the document. |
+| `application/vnd.playground.tree+json` | `{ label, kind?, range?, children? }` | a collapsible tree; a node's `range` highlights the document. A host draws the first 128 levels and says so; the text form has them all. Past 5,000 levels the item is refused; `JSON.stringify` in a worker in Chromium fails past about 1,000 |
 | `application/vnd.playground.graph+json` | `{ nodes: { id, label, kind?, range? }[], edges: { from, to, label? }[], layout? }` | a graph that the host lays out (`layered`, `tree` or `force`); a node's `range` highlights the document. Self-loops are drawn. A line feed in a `label` starts a new line (D188): several lines start at the left and keep their spaces, and at most 50 are drawn. Begin the first with the node's name, by which an edge names it in words. A host draws a graph while its nodes, its edges and the levels that its edges cross are at most 5000, all together (D241): a tree of 1000 nodes counts about 3000, whatever its shape. It shows a larger one as a list of its nodes and what their edges go to, so send the part that matters. |
 | `application/vnd.playground.table+json` | `{ columns: string[], rows: (string \| number \| boolean \| null)[][], ranges?: (Range \| null)[], null?: string }` | a table; `null` is what a cell without a value says (below); `ranges` holds the part of the document each row is about, in the rows' order, `null` for a row about none (D188), and that row highlights it. A host draws 100 rows at a time and lets the reader sort by a column (D194), so send the rows in the order that means something, and a number as a number. |
 | `application/vnd.playground.diagnostics+json` | LSP `Diagnostic[]` | a list linked to the editor, whose code underlines them; a `code` follows the message (below). Live diagnostics while typing still use `textDocument/publishDiagnostics`. |
@@ -1385,7 +1385,7 @@ search. The items' ops are applied first. Then:
 | table | tab-separated rows, the columns first; a cell without a value as the table's `null`, or empty |
 | formula | its `alt`, as a line |
 | trace | for each step a line `Step n of N: title` (the line `Step n of N` without a title), then its items as they print alone; at the end `The run has more steps than these.` where there is `more` |
-| tree | one label a line, indented two spaces a level |
+| tree | one label a line, indented two spaces a level, for the first 64 levels; a deeper label is indented as they are |
 | graph | `a -> b label` for each edge (the first line of the nodes' labels, or ids; the edge's label on one line), then the label of each node that no edge touches or whose label has several lines |
 | verdicts | `ok name`, `FAIL name: message: expected 4, got 0` and `SKIP name: reason`, without what the verdict has not |
 | diagnostics | `line:col severity: message`, from 1, severity `error`, `warning`, `info` or `hint` |

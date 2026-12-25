@@ -25,6 +25,16 @@ describe("share", () => {
     expect(share({ e }, { e: new Error("x") }).e).not.toBe(e);
     expect(share({ e }, { e }).e).toBe(e);
   });
+
+  it("gives what is nested deeper than the stack as it is", () => {
+    const deep = () => {
+      let node: object = {};
+      for (let i = 0; i < 50_000; i++) node = { node };
+      return node;
+    };
+    const next = deep();
+    expect(share(deep(), next)).toBe(next);
+  });
 });
 
 describe("the store", () => {

@@ -165,6 +165,7 @@ export const english: Readonly<Messages> = Object.freeze({
   traceNext: "Next",
   traceMore: "The run has more steps than these.",
   traceShown: "Showing the first {count} of {total} steps.",
+  treeShown: "Showing the first {count} levels of the tree.",
   fileFromOutside: "A program from outside this site made this file.",
   pauseMotion: "Pause motion",
   pageWidth: "Page width",

@@ -17,17 +17,11 @@ import type { Control, ControlSnapshot } from "./control.ts";
 import { isReaderPress } from "../../kernel/index.ts";
 import { itemsNamed } from "./named-items.ts";
 
-/** Whether a character is kept: no C0 control but tab and line break, no DEL, no C1 control. */
-const kept = (c: string) => {
-  const n = c.charCodeAt(0);
-  return n === 0x09 || n === 0x0a || (n > 0x1f && n < 0x7f) || n > 0x9f;
-};
-
 /**
  * The text as the view shows it, safe to paste into a terminal: CR and CRLF become a line break,
- * and the controls go. Bidi and zero-width characters stay.
+ * and the other controls go but the tab: C0, DEL and C1. Bidi and zero-width characters stay.
  */
-const clean = (text: string) => [...text.replace(/\r\n?/g, "\n")].filter(kept).join("");
+const clean = (text: string) => text.replace(/\r\n?/g, "\n").replace(/[^\P{Cc}\t\n]+/gu, "");
 
 const TABLE = "application/vnd.playground.table+json";
 
@@ -53,11 +47,19 @@ const outputText = (s: ControlSnapshot): string | undefined =>
 /** As much of a program's text as `hasText` reads first. */
 const START_LENGTH = 1024;
 
+/** Of a kind that prints at least a line, whatever it holds: data that prints one line. */
+const ONE_LINE: Readonly<Record<string, unknown>> = {
+  "application/vnd.playground.tree+json": { label: "" },
+  "application/vnd.playground.trace+json": { steps: [{ items: [] }] },
+};
+
 /**
- * The start of what a program prints, cut outside an escape sequence; another item as it is. A text
- * that grows is a new item at each notification, and its start nearly always answers for it.
+ * The start of what an item prints: of a program's text some of it, cut outside an escape sequence, of a tree and
+ * a trace, which may be long, one line; another item as it is. A text that grows is a new item at each notification,
+ * and its start nearly always answers for it.
  */
 function startOf(item: Item): Item {
+  if (Object.hasOwn(ONE_LINE, item.kind)) return { kind: item.kind, data: ONE_LINE[item.kind] };
   if (item.kind !== "text/x-ansi") return item;
   const data = item.data as { stream: string; text: string };
   const start = data.text.slice(0, START_LENGTH);

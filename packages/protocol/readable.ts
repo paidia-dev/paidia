@@ -23,6 +23,7 @@ import {
   isOptional,
   isPlainObject,
   type LeftOut,
+  MAX_ISSUES,
   type Result,
   type Schema,
   unknown,
@@ -86,6 +87,8 @@ class Reading {
       const before = this.issues.length;
       const read = this.read(schema.base, value, path);
       if (read === OUT || this.issues.length > before) return read;
+      // At the most issues a check says nothing of the next fault: the rule might read what was not checked.
+      if (this.issues.length >= MAX_ISSUES) return read;
       const problem = schema.rule(read as never);
       if (problem === undefined) return read;
       if (read !== value) return OUT;

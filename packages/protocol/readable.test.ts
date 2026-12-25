@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { type Manifest, manifestSchema, REQUIREMENTS, readManifest } from "./manifest.ts";
 import { isClosed } from "./readable.ts";
-import { formatIssues, type Schema, validate } from "./schema.ts";
+import { formatIssues, MAX_ISSUES, type Schema, validate } from "./schema.ts";
 
 type Any = Schema<unknown>;
 type Path = readonly (string | number)[];
@@ -135,6 +135,15 @@ describe("a manifest of a later version (D209)", () => {
     const m = full();
     expect(validate(manifestSchema, m)).toEqual({ ok: true, value: m });
     expect(read(m).outputs).toEqual(m.outputs);
+  });
+
+  it("is refused for a hundred faults, and no rule reads what was not checked (D209)", () => {
+    const m = full();
+    const variants = m.workers[0].variants;
+    variants[0].files = Array(MAX_ISSUES).fill(7);
+    variants.push({ ...variants[0], files: [null] });
+    const result = readManifest(m);
+    expect(result.ok ? 0 : result.issues.length).toBe(MAX_ISSUES);
   });
 
   it("has every closed list of the schema tried below", () => {

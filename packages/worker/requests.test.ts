@@ -140,7 +140,7 @@ describe("a language server's handlers", () => {
       unfit("textDocument/completion", "[1].detail: expected a string, got null"),
       unfit(
         "textDocument/completion",
-        "[0].label: missing\n[2].label: missing\n[4].label: missing\nand 497 more",
+        "[0].label: missing\n[2].label: missing\n[4].label: missing\nand at least 97 more",
       ),
     ];
     expect(got).toMatchObject([

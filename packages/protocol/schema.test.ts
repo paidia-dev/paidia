@@ -5,6 +5,7 @@ import {
   array,
   boolean,
   formatIssues,
+  MAX_ISSUES,
   is,
   lazy,
   literal,
@@ -103,14 +104,14 @@ describe("schema", () => {
     expect(faults(union([literal(1), literal("b"), literal(null)]), 9)).toBe(
       '(root): expected one of 1, "b", null',
     );
-    // Every entry of a long list is wrong: each is said once, and the message names the first.
+    // Every entry of a long list is wrong: the check ends early, and the message names the first.
     const many = validate(
       answer,
       Array.from({ length: 200_000 }, () => ({})),
     );
-    expect(many.ok ? [] : many.issues).toHaveLength(200_000);
+    expect(many.ok ? [] : many.issues).toHaveLength(MAX_ISSUES);
     expect(many.ok ? "" : formatIssues(many.issues, 2)).toBe(
-      "[0].uri: missing\n[1].uri: missing\nand 199998 more",
+      "[0].uri: missing\n[1].uri: missing\nand at least 98 more",
     );
   });
 

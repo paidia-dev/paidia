@@ -138,6 +138,7 @@
   "traceNext": "Tiếp",
   "traceMore": "Lần chạy có nhiều bước hơn những bước này.",
   "traceShown": "Hiển thị {count} bước đầu trong tổng số {total} bước.",
+  "treeShown": "Hiển thị {count} cấp đầu của cây.",
   "fileFromOutside": "Một chương trình từ bên ngoài trang web này đã tạo tệp này.",
   "pauseMotion": "Tạm dừng chuyển động",
   "pageWidth": "Chiều rộng trang",

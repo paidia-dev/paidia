@@ -138,6 +138,7 @@
   "traceNext": "下一步",
   "traceMore": "這次執行還有更多步驟。",
   "traceShown": "顯示 {total} 步中的前 {count} 步。",
+  "treeShown": "顯示樹狀結構的前 {count} 層。",
   "fileFromOutside": "此檔案由本網站以外的程式產生。",
   "pauseMotion": "暫停動畫",
   "pageWidth": "頁面寬度",

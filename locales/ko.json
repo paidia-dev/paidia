@@ -138,6 +138,7 @@
   "traceNext": "다음",
   "traceMore": "실행에는 이보다 많은 단계가 있습니다.",
   "traceShown": "전체 {total}단계 중 처음 {count}단계를 표시합니다.",
+  "treeShown": "트리의 처음 {count}단계를 표시합니다.",
   "fileFromOutside": "이 사이트 외부의 프로그램이 이 파일을 만들었습니다.",
   "pauseMotion": "움직임 일시 중지",
   "pageWidth": "페이지 너비",

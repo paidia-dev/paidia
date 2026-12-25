@@ -138,6 +138,7 @@
   "traceNext": "次へ",
   "traceMore": "実行にはこれ以外のステップもあります。",
   "traceShown": "{total} ステップのうち最初の {count} ステップを表示しています。",
+  "treeShown": "ツリーの最初の {count} 階層を表示しています。",
   "fileFromOutside": "このファイルは、このサイト外のプログラムが作成したものです。",
   "pauseMotion": "動きを一時停止",
   "pageWidth": "ページの幅",

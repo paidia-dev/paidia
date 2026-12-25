@@ -139,6 +139,7 @@
   "traceNext": "Næsta",
   "traceMore": "Keyrslan hefur fleiri skref en þessi.",
   "traceShown": "Fyrstu {count} skrefin af {total} eru sýnd.",
+  "treeShown": "Fyrstu {count} þrep trésins eru sýnd.",
   "fileFromOutside": "Forrit utan þessa vefsvæðis bjó til þessa skrá.",
   "pauseMotion": "Gera hlé á hreyfingu",
   "pageWidth": "Breidd síðu",

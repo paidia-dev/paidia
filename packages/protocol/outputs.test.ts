@@ -4,6 +4,7 @@ import {
   checkItem,
   checkRunInputs,
   defaultTimeout,
+  type Item,
   MAX_IMAGE_BOX_SIDE,
   MAX_FILE_DATA_LENGTH,
   MAX_IMAGE_DATA_LENGTH,
@@ -14,7 +15,9 @@ import {
   produceParams,
   tallyOf,
   TRACE_KIND,
+  type Tree,
 } from "./outputs.ts";
+import { validateItems } from "./items.ts";
 import { itemsToText } from "./items-text.ts";
 import { is } from "./schema.ts";
 
@@ -166,11 +169,68 @@ describe("items", () => {
     expect(defaultTimeout({ ...o, timeoutMs: 100 }, "run")).toBe(100);
   });
 
-  it("refuses a tree nested past the validator's stack instead of throwing", () => {
+  it("checks a tree of 5,000 levels to its last node and prints it whole, and refuses a deeper one", () => {
+    const deep = (leaf: object) => {
+      let data = leaf;
+      for (let i = 0; i < 4999; i++) data = { label: "n", children: [data] };
+      return { kind: "application/vnd.playground.tree+json", data };
+    };
+    const tree = deep({ label: "leaf" });
+    expect(checkItem(tree)).toBe(tree);
+    expect(itemsToText([tree as Item]).endsWith(" leaf\n")).toBe(true);
+    expect(checkItem(deep({ label: 1 }))).toMatch(/\.label: expected a string/);
+    expect(checkItem(deep({ label: "n", children: [{ label: "leaf" }] }))).toMatch(/nested deeper/);
+  });
+
+  it("refuses an item in one short sentence, however much is wrong with it, and never throws", () => {
+    const kind = "application/vnd.playground.tree+json";
+    const deep = (children: unknown[], levels: number) => {
+      let data: object = { label: "n", children };
+      for (let i = 0; i < levels; i++) data = { label: "n", children: [data] };
+      return { kind, data };
+    };
+    const self: { label: string; children: unknown[] } = { label: "c", children: [] };
+    self.children = [self, self];
+    const wrong: [string, unknown][] = [
+      ["a wide and deep tree", deep(Array(100_000).fill({ label: 1 }), 1500)],
+      ["a deeper one", deep(Array(20_000).fill(1), 4900)],
+      [
+        "each label",
+        { kind, data: JSON.parse(`${'{"label":1,"children":['.repeat(4990)}${"]}".repeat(4990)}`) },
+      ],
+      ["a node twice its own child", { kind, data: self }],
+      [
+        "a table",
+        {
+          kind: "application/vnd.playground.table+json",
+          data: { columns: [], rows: [Array(1_000_000).fill({})] },
+        },
+      ],
+      [
+        "a trace with a number that is no JSON",
+        { kind: TRACE_KIND, data: { steps: [{ items: [{ kind: "acme.x/y", data: 1n }] }] } },
+      ],
+    ];
+    const good = { kind: "text/plain", data: "good" };
+    for (const [what, item] of wrong) {
+      const { items, errors } = validateItems([good, item]);
+      expect(items, what).toEqual([good]);
+      expect(errors[0]?.message.length, what).toBeLessThan(1000);
+    }
+    expect(checkItem(wrong[1]?.[1])).toMatch(/^data\.children\[0\].*…/);
+    expect(checkItem(wrong[1]?.[1])).toMatch(/; and at least 97 more$/);
+    // One node in several places is no fault, and is checked once.
     let data: object = { label: "leaf" };
-    for (let i = 0; i < 200_000; i++) data = { label: "n", children: [data] };
-    const result = checkItem({ kind: "application/vnd.playground.tree+json", data });
-    expect(result).toBe("data: nested too deeply");
+    for (let i = 0; i < 60; i++) data = { label: "n", children: [data, data] };
+    expect(typeof checkItem({ kind, data })).toBe("object");
+  });
+
+  it("prints a deep and wide tree in a text no longer than the tree allows", () => {
+    let data: Tree = { label: "", children: Array.from({ length: 20_000 }, () => ({ label: "" })) };
+    for (let i = 0; i < 4900; i++) data = { label: "n", children: [data] };
+    const text = itemsToText([{ kind: "application/vnd.playground.tree+json", data }]);
+    expect(text.length).toBeLessThan(4_000_000);
+    expect(text.split("\n")).toHaveLength(24_902);
   });
 });
 
@@ -344,6 +404,21 @@ describe("the steps of a run (D198)", () => {
     expect(trace({ steps: [{ items: [big] }, { items: [big] }] })).toMatch(
       /longer than 4194304 characters/,
     );
+    // To the character, as JSON writes it.
+    const table = {
+      columns: ['"a"', ""],
+      rows: [
+        [1, null],
+        [true, "\u0001é"],
+      ],
+    };
+    const steps = (pad: number) => [
+      { title: "t", items: [{ kind: "application/vnd.playground.table+json", data: table }] },
+      { items: [{ kind: "text/plain", data: "x".repeat(pad) }] },
+    ];
+    const pad = MAX_TRACE_LENGTH - JSON.stringify(steps(0)).length;
+    expect(typeof trace({ steps: steps(pad) })).toBe("object");
+    expect(trace({ steps: steps(pad + 1) })).toMatch(/longer than/);
   });
 });
 

@@ -31,7 +31,7 @@ test("a tree node's kind is one class token", () => {
   const links = { add: () => {} } as never;
   const classOf = (kind: string | undefined) =>
     (
-      node({ label: "x", kind } as never, links) as unknown as {
+      node({ label: "x", kind } as never, links, () => {}) as unknown as {
         getAttribute(n: string): string | null;
       }
     ).getAttribute("class");

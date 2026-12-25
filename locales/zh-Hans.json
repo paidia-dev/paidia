@@ -138,6 +138,7 @@
   "traceNext": "下一步",
   "traceMore": "这次运行还有更多步骤。",
   "traceShown": "显示 {total} 步中的前 {count} 步。",
+  "treeShown": "显示树的前 {count} 层。",
   "fileFromOutside": "此文件由本网站以外的程序生成。",
   "pauseMotion": "暂停动画",
   "pageWidth": "页面宽度",

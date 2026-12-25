@@ -139,6 +139,7 @@
   "traceNext": "Volgende",
   "traceMore": "De uitvoering heeft meer stappen dan deze.",
   "traceShown": "De eerste {count} van {total} stappen worden getoond.",
+  "treeShown": "De eerste {count} niveaus van de boom worden getoond.",
   "fileFromOutside": "Een programma van buiten deze site heeft dit bestand gemaakt.",
   "pauseMotion": "Beweging pauzeren",
   "pageWidth": "Paginabreedte",

@@ -936,6 +936,22 @@ describe("Copy and Download, which load on demand", () => {
     expect(copy?.state(s, t)).toEqual({ label: "Copy output" });
     // One item printed, once: not the 20,000 lines at each notification.
     expect(printed).toEqual([1]);
+    // A tree has a line whatever is in it: nobody looks (D244). So has a trace, whose steps may hold trees.
+    const data = {
+      label: "n",
+      get children(): never {
+        throw new Error("printed whole");
+      },
+    };
+    const tree = { kind: "application/vnd.playground.tree+json", data };
+    const trace = {
+      kind: "application/vnd.playground.trace+json",
+      data: { steps: [{ items: [tree] }] },
+    };
+    for (const item of [tree, trace])
+      expect(
+        copy?.state(snap({ output: "run", outputs: { run: { ...run, items: [item] } } }), t),
+      ).toEqual({ label: "Copy output" });
   });
 
   test("Copy of an output writes its text form, plain text only, and says the key, not the text", async () => {

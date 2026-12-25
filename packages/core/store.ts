@@ -60,15 +60,25 @@ function plain(value: object): boolean {
  * an unchanged part keeps its identity. Arrays and plain objects are compared
  * by content; anything else (a class instance, a function) by identity. An array
  * or object that changed is copied, so that its maker may go on changing its own;
- * with `immutable`, one that shares nothing with `prev` is given as it is.
+ * with `immutable`, one that shares nothing with `prev` is given as it is. What is nested deeper than the
+ * stack, as a tree of a thousand levels, is given as it is too, and counts as changed (D244).
  */
 export function share<T>(prev: unknown, next: T, immutable = false): T {
+  try {
+    return shared(prev, next, immutable);
+  } catch (error) {
+    if (error instanceof RangeError || (error as Error)?.name === "InternalError") return next;
+    throw error;
+  }
+}
+
+function shared<T>(prev: unknown, next: T, immutable: boolean): T {
   if (Object.is(prev, next)) return prev as T;
   if (typeof next !== "object" || next === null || typeof prev !== "object" || prev === null)
     return next;
   if (Array.isArray(next)) {
     if (!Array.isArray(prev)) return next;
-    const out = (next as unknown[]).map((v, i) => share(prev[i], v, immutable));
+    const out = (next as unknown[]).map((v, i) => shared(prev[i], v, immutable));
     if (out.length === prev.length && out.every((v, i) => v === prev[i])) return prev as T;
     return immutable && out.every((v, i) => v === next[i]) ? next : (out as T);
   }
@@ -80,7 +90,7 @@ export function share<T>(prev: unknown, next: T, immutable = false): T {
   let same = keys.length === Object.keys(p).length;
   let own = immutable;
   for (const key of keys) {
-    out[key] = share(p[key], n[key], immutable);
+    out[key] = shared(p[key], n[key], immutable);
     if (!(key in p) || out[key] !== p[key]) same = false;
     if (out[key] !== n[key]) own = false;
   }
