@@ -966,6 +966,60 @@ describe("diagnose", () => {
   });
 });
 
+describe("diagnoseAfter", () => {
+  afterEach(() => void vi.useRealTimers());
+
+  it("checks an opened document at once and a changed one after a pause, and aborts the check of an old text", async () => {
+    vi.useFakeTimers();
+    const begun: string[] = [];
+    const ended: string[] = [];
+    const published: unknown[] = [];
+    let receive: (text: string) => void = () => {};
+    serve(
+      {
+        name: "toy",
+        diagnoseAfter: 200,
+        diagnose: async ({ text }, signal) => {
+          begun.push(text);
+          signal.addEventListener("abort", () => ended.push(text));
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          return [];
+        },
+      },
+      {
+        post: (m) => void published.push(JSON.parse(m).params.version),
+        listen: (h) => {
+          receive = h;
+        },
+      },
+    );
+    const tell = (method: string, params: object) =>
+      receive(JSON.stringify({ jsonrpc: "2.0", method: `textDocument/${method}`, params }));
+    const change = (version: number) =>
+      tell("didChange", {
+        textDocument: { uri, version },
+        contentChanges: [{ text: `text ${version}` }],
+      });
+    tell("didOpen", { textDocument: { uri, languageId: "toy", version: 1, text: "text 1" } });
+    expect(begun).toEqual(["text 1"]);
+    for (const version of [2, 3, 4]) {
+      change(version);
+      await vi.advanceTimersByTimeAsync(50);
+    }
+    expect(ended).toEqual(["text 1"]);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(begun).toEqual(["text 1", "text 4"]);
+    expect(published).toEqual([4]);
+    // Closed while it waits, and while it is checked.
+    change(5);
+    await vi.advanceTimersByTimeAsync(250);
+    tell("didClose", { textDocument: { uri } });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(ended).toEqual(["text 1", "text 4", "text 5"]);
+    expect(published).toEqual([4]);
+  });
+});
+
 describe("the interrupt word (D165)", () => {
   afterEach(() => {
     vi.unstubAllGlobals();

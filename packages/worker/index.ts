@@ -333,8 +333,18 @@ export interface Server {
    * console, and the document gets one diagnostic that says the checker failed; so it is with a list
    * that does not fit the protocol. A check that was cancelled (`RpcError` with `RequestCancelled`,
    * an `AbortError`) publishes nothing.
+   *
+   * `signal` is aborted once a newer text of the document came, or it was closed: nobody reads the answer
+   * then. Look at it (`signal.throwIfAborted()`) before each long part of the work, and where a check
+   * has waited for a compiler that serves one caller at a time.
    */
-  diagnose?(document: TextDocument): Diagnostic[] | Promise<Diagnostic[]>;
+  diagnose?(document: TextDocument, signal: AbortSignal): Diagnostic[] | Promise<Diagnostic[]>;
+  /**
+   * How long the reader has to stop typing before `diagnose` is called, in ms (default 0). For a check
+   * that takes longer than a key: of the texts that come in between, only the last is checked. A document
+   * that opens is checked at once.
+   */
+  diagnoseAfter?: number;
   hover?(document: TextDocument, position: Position): string | null | Promise<string | null>;
   completion?(
     document: TextDocument,
@@ -927,18 +937,29 @@ function serveNow(server: Server, endpoint: Endpoint): Serving {
     return canvas;
   };
 
-  /** Checks a document, and says what was found. It never rejects: nobody waits for it. */
-  const publish = async (document: TextDocument): Promise<void> => {
+  /** The check of each open document's newest text. */
+  const checks = new Map<string, AbortController>();
+  /**
+   * Checks a document once `after` ms have passed with no newer text, and says what was found. It never
+   * rejects: nobody waits for it.
+   */
+  const publish = async (document: TextDocument, after = 0): Promise<void> => {
     const diagnose = server.diagnose?.bind(server);
     if (!diagnose) return;
     const { uri, version, text, firstLine, codeStart } = document;
+    const controller = new AbortController();
+    const { signal } = controller;
+    checks.get(uri)?.abort();
+    checks.set(uri, controller);
+    if (after > 0) await new Promise((resolve) => setTimeout(resolve, after));
+    if (signal.aborted) return;
     const say = (diagnostics: readonly Diagnostic[]) => {
       // A newer version arrived meanwhile: its own diagnostics follow.
-      if (documents.get(uri) !== document) return;
+      if (signal.aborted) return;
       send(notification(METHOD.diagnostics.name, { uri, version, diagnostics }));
     };
     try {
-      const found = await begin(document, () => diagnose(document));
+      const found = await begin(document, () => diagnose(document, signal));
       // Held to the protocol as an answer is: the page drops what does not fit, and says nothing.
       const read = validate(DIAGNOSTICS, found);
       if (!read.ok)
@@ -1116,11 +1137,13 @@ function serveNow(server: Server, endpoint: Endpoint): Serving {
       text: applyChanges(old.text, contentChanges as Parameters<typeof applyChanges>[1]),
     });
     documents.set(old.uri, document);
-    void publish(document);
+    void publish(document, server.diagnoseAfter);
   });
   on(METHOD.didClose, true, ({ textDocument }) => {
     documents.delete(textDocument.uri);
     contexts.delete(textDocument.uri);
+    checks.get(textDocument.uri)?.abort();
+    checks.delete(textDocument.uri);
   });
   on(METHOD.documentContext, true, ({ textDocument, ...context }) => {
     contexts.set(textDocument.uri, context);
