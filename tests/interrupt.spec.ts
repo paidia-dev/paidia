@@ -334,7 +334,7 @@ test("a text whose check has no end stops no other playground, and is checked ag
   await page.clock.fastForward(30_000);
   expect(await other).toBe("ok");
   await expect(b.getByText("run 1", { exact: true })).toBeVisible();
-  await expect(says).toHaveText(/^Checking the code took too long/);
+  await expect(says).toHaveText(/^Checking the code did not finish/);
   await expect(b.locator(".pg-status-failed")).toHaveCount(0);
   expect(await run(page, "fine", { id: "b" })).toBe("ok");
   await expect(b.getByText("run 2", { exact: true })).toBeVisible();

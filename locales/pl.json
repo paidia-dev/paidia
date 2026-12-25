@@ -70,7 +70,7 @@
   "noVariant": "Tego języka nie można tu uruchomić.",
   "serverStarting": "Uruchamianie serwera języka…",
   "serverFailed": "Serwer języka przestał działać.",
-  "checkingStopped": "Sprawdzanie kodu trwało zbyt długo i zostało zatrzymane. Kod zostanie sprawdzony ponownie, gdy się zmieni.",
+  "checkingStopped": "Sprawdzanie kodu nie zostało ukończone. Kod zostanie sprawdzony ponownie, gdy się zmieni.",
   "remoteTitle": "Uruchom na serwerze strony",
   "remoteConsent": "Uruchomienie wyśle twój kod do {host}, który uruchomi go dla tej strony. Wysłać?",
   "remoteSend": "Wyślij i uruchom",

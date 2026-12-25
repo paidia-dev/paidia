@@ -70,7 +70,7 @@
   "noVariant": "Bu dil burada çalıştırılamıyor.",
   "serverStarting": "Dil sunucusu başlatılıyor…",
   "serverFailed": "Dil sunucusu hata verdi.",
-  "checkingStopped": "Kodun denetlenmesi çok uzun sürdüğü için durduruldu. Kod değiştiğinde yeniden denetlenir.",
+  "checkingStopped": "Kodun denetlenmesi tamamlanamadı. Kod değiştiğinde yeniden denetlenir.",
   "remoteTitle": "Sitenin sunucusunda çalıştır",
   "remoteConsent": "Bunu çalıştırmak, kodunuzu bu site adına çalıştıran {host} adresine gönderir. Gönderilsin mi?",
   "remoteSend": "Gönder ve çalıştır",

@@ -33,7 +33,7 @@ button does (`pg.stop("run")` one output's). If its worker has not ended it a se
 restarted. The engine stays for the next run. `pg.release()` gives it up: the engine stops, and frees its
 memory, once every playground that shares it has given it up.
 
-`state.stuck` is true once the language did not come to an end of checking this playground's text: it
+`state.stuck` is true once the language did not come to an end of checking this playground's text, or crashed at it: it
 goes on without it, and checks it again once the text changes, or with a run that is not an output's own.
 
 A batch holds all the items of its output so far. An iteration that lags or begins late gets only
@@ -105,7 +105,8 @@ beside the `degradations` feature's `degraded` (the first variant's features the
 `output(id).error` a run's. Their `message` is for you: it names files, addresses and headers, in English. The
 elements show their reader a sentence of the catalogue instead, chosen by `code` (`playgroundStatus()` and
 `failureText()` of `@paidia/core/controls` give it to a page of your own), and write the message to the console, once.
-Only the message of a program's own worker (`worker-failed`) is shown as it is.
+Only the message of a program's own worker (`worker-failed`) is shown as it is: the name and message of its error. The
+stack is in the console, once for each crash.
 
 `worker-failed` is what a package's worker said, as it would not start, as it crashed or in its error answer to
 a run, and nothing else. What the engine itself reports has the code of what happened:

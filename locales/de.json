@@ -70,7 +70,7 @@
   "noVariant": "Diese Sprache kann hier nicht ausgeführt werden.",
   "serverStarting": "Der Sprachserver wird gestartet…",
   "serverFailed": "Der Sprachserver ist ausgefallen.",
-  "checkingStopped": "Die Prüfung des Codes hat zu lange gedauert und wurde gestoppt. Der Code wird erneut geprüft, sobald er sich ändert.",
+  "checkingStopped": "Die Prüfung des Codes wurde nicht abgeschlossen. Der Code wird erneut geprüft, sobald er sich ändert.",
   "remoteTitle": "Auf dem Server der Website ausführen",
   "remoteConsent": "Zum Ausführen wird Ihr Code an {host} gesendet, der ihn für diese Website ausführt. Senden?",
   "remoteSend": "Senden und ausführen",

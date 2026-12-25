@@ -92,8 +92,7 @@ export const english: Readonly<Messages> = Object.freeze({
   noVariant: "This language cannot run here.",
   serverStarting: "Starting the language server…",
   serverFailed: "The language server failed.",
-  checkingStopped:
-    "Checking the code took too long and was stopped. The code is checked again when it changes.",
+  checkingStopped: "Checking the code did not finish. The code is checked again when it changes.",
   remoteTitle: "Run on the site's server",
   remoteConsent: "Running this sends your code to {host}, which runs it for this site. Send it?",
   remoteSend: "Send and run",

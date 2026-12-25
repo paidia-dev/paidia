@@ -1,7 +1,7 @@
 /**
  * What a worker was given and has not finished, in the order it was sent (docs/plan.md D208): each
  * document's text, and each request without an answer. A worker takes its messages up one after the
- * other, so when it says nothing more, it is at the first of them.
+ * other, so when it says nothing more, or crashes, it is at the first of them.
  *
  * A text has no answer. The worker is past it when it publishes the diagnostics of that version or a
  * later one, or when it answers, or says something of, a request that was sent after it.
@@ -9,6 +9,16 @@
 import { type Id, isRequest, isResponse, type Message, METHOD } from "../protocol/index.ts";
 import { member } from "../protocol/freeze.ts";
 import { rowOf } from "./engine/rows.ts";
+
+/** One thing the worker was given. */
+interface Item {
+  readonly text: boolean;
+  readonly run: boolean;
+  readonly uri: string | undefined;
+  readonly version: number;
+  /** A run the worker said something of: its program is under way. */
+  begun?: boolean;
+}
 
 /** A text of a document, or a request about one, that a worker was given. */
 export interface Given {
@@ -19,12 +29,15 @@ export interface Given {
 
 export class Line {
   /** A request by the id the worker saw, a text by itself. */
-  readonly #given = new Map<
-    unknown,
-    { text: boolean; run: boolean; uri: string | undefined; version: number }
-  >();
+  readonly #given = new Map<unknown, Item>();
   readonly #versions = new Map<unknown, number>();
   #since = performance.now();
+  #through = false;
+
+  /** Whether the worker ever got through a text, or answered a run. */
+  get through(): boolean {
+    return this.#through;
+  }
 
   /** How long the worker has said nothing of what it was given, in ms. */
   get silent(): number {
@@ -47,7 +60,7 @@ export class Line {
     else if (!isRequest(message)) return;
     if (this.#given.size === 0) this.woke();
     const version = this.#versions.get(uri) ?? 0;
-    const given = { text, run: row?.admits === "run", uri, version };
+    const given: Item = { text, run: row?.admits === "run", uri, version };
     this.#given.set(isRequest(message) ? message.id : given, given);
   }
 
@@ -73,24 +86,43 @@ export class Line {
   }
 
   /**
-   * The document whose text or question the worker is at if it says nothing more, while the request `id`
-   * waits. None if that has another line, or the worker is at a run or at what is about no document.
+   * The document whose text or question the worker is at, if it says nothing more. None if it is
+   * through with all it was given, at a run, or at what is about no document.
    */
-  before(id: Id): Given | undefined {
+  get at(): Given | undefined {
     const [first] = this.#given.values();
-    return this.#given.has(id) && !first?.run && first?.uri !== undefined
-      ? (first as Given)
-      : undefined;
+    return first && !first.run && first.uri !== undefined ? (first as Given) : undefined;
+  }
+
+  /**
+   * The same as the worker crashed. None while a run is under way, also behind a question that waits:
+   * a worker may take up a run beside one, and the program is at fault then (D233).
+   */
+  get crashedAt(): Given | undefined {
+    return [...this.#given.values()].some(({ begun }) => begun) ? undefined : this.at;
+  }
+
+  /** The same while the request `id` waits; none if that has another line. */
+  before(id: Id): Given | undefined {
+    return this.#given.has(id) ? this.at : undefined;
   }
 
   /** The worker came to `key`, and is through with it if `done`: it has checked each text before it. */
   #past(key: unknown, done = false): void {
     this.woke();
-    if (!this.#given.has(key)) return;
+    const item = this.#given.get(key);
+    if (!item) return;
     for (const [its, { text }] of this.#given) {
       if (its === key) break;
-      if (text) this.#given.delete(its);
+      if (!text) continue;
+      this.#given.delete(its);
+      this.#through = true;
     }
-    if (done) this.#given.delete(key);
+    if (!done) {
+      item.begun = item.run;
+      return;
+    }
+    this.#given.delete(key);
+    if (item.text || item.run) this.#through = true;
   }
 }

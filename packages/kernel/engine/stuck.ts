@@ -1,18 +1,20 @@
 /**
- * A text that its language does not come out of (docs/plan.md D208). A language that computes the
- * program in order to check it stands still in one that has no end, and with it each playground of
- * the page that shares the worker. The restart that ends it tells the new worker the other
+ * A text that its language does not come out of (docs/plan.md D208, D233). A language that computes the
+ * program in order to check it stands still in one that has no end, or crashes at one, and with it each
+ * playground of the page that shares the worker. The restart that follows tells the new worker the other
  * documents, and this one only once it changes or somebody asks for it.
  *
  * - **Which text** is known from the line of what the worker was given (`../line.ts`): when a request
  *   is given up, the worker is at the first text or question before it, or at the request itself.
- *   Where that is a run, the program is at fault and no text.
- * - **When.** Only where the workers restart anyway, for a request that is over, and only if the
+ *   Where that is a run, the program is at fault and no text. A crash is judged by the same line, at
+ *   the first one: a wrong guess costs one playground its marks until the next key, and waiting for a
+ *   second crash would cost every playground of the page a restart.
+ * - **When.** At a crash; else only where the workers restart anyway, for a request that is over, and only if the
  *   worker said nothing for `CHECK_MS`. A run that waits behind another document's text has that long.
  *   A text that was given again needs no such time: it was judged before.
  * - **Until when.** A change of the text or the files beside it, or a request with `anew`, tells the
  *   worker the document as one that it has not got. Until then a query about it ends with
- *   `ContentModified`, and a run with `Timeout`.
+ *   `ContentModified`, and a run with `Timeout`, or with what the worker said as it crashed.
  * - **Who is not told** is the worker that serves `lsp`. A package whose outputs have a worker of
  *   their own runs the document as before.
  */
@@ -24,9 +26,11 @@ import {
   METHOD,
   type Method,
   notification,
+  type PlaygroundError,
   type Role,
 } from "../../protocol/index.ts";
 import { member } from "../../protocol/freeze.ts";
+import type { Given } from "../line.ts";
 import { checks, type RoutedWorker } from "../router.ts";
 import { contextParams, opening, trackDocument } from "./documents.ts";
 import type { EngineParts } from "./parts.ts";
@@ -56,8 +60,26 @@ export function blame(me: EngineParts, id: Id, ms = CHECK_MS): string | undefine
   const at = router?.before(id);
   const doc = at && me.documents.open.get(at.uri);
   if (!router || !doc || (!doc.stuck && router.line.silent < ms)) return undefined;
-  if (at.version >= doc.since) doc.stuck = "held";
+  hold(me, at);
   return at.uri;
+}
+
+/**
+ * Whether the worker that checks was at a document's text, or at a question about one, when it ended
+ * with `crash`. The restart that follows holds the text back, as after `blame`.
+ */
+export function blameCrash(me: EngineParts, crash: PlaygroundError): boolean {
+  const at = me.workers.generation.router?.line.crashedAt;
+  if (at) hold(me, at, crash);
+  return at !== undefined;
+}
+
+/** Holds the text that the worker was at back from the next one, unless it changed since. */
+function hold(me: EngineParts, { uri, version }: Given, crash?: PlaygroundError): void {
+  const doc = me.documents.open.get(uri);
+  if (!doc || version < doc.since) return;
+  doc.stuck = "held";
+  doc.crash = crash;
 }
 
 /** How much longer the run `id` of the document `uri` waits for the text of another one, in ms. */
@@ -79,7 +101,7 @@ export function give(me: EngineParts, row: Method, params: unknown, anew = false
   const why = `${row.name}: checking ${uri} did not end, and waits for a change`;
   if (!anew)
     throw row.admits === "run"
-      ? new Timeout(why, undefined, CHECK_MS)
+      ? (doc.crash ?? new Timeout(why, undefined, CHECK_MS))
       : new RpcError(ErrorCodes.ContentModified, why);
   doc.stuck = "again";
   open(me, uri);

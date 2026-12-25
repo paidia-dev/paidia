@@ -285,6 +285,23 @@ addEventListener("message", function (event) {
     if (edited) edited();
     edited = undefined;
   }
+  // It checks each text: one ends the worker, the others are fine.
+  if (m.method === "textDocument/didOpen" || m.method === "textDocument/didChange") {
+    if (documents[uri] === "dies when it is checked") throw new Error("checked");
+    // Gives itself another text each time, and ends at each.
+    if (documents[uri].startsWith("edits and dies")) {
+      var end = { line: 0, character: documents[uri].length };
+      var changes = {};
+      changes[uri] = [{ range: { start: end, end: end }, newText: "!" }];
+      ask("workspace/applyEdit", { edit: { changes: changes } }, function () {});
+      throw new Error("edited");
+    }
+    tell("textDocument/publishDiagnostics", {
+      uri: uri,
+      version: m.params.textDocument.version,
+      diagnostics: [],
+    });
+  }
   if (m.method === "$/cancelRequest" && m.params.id === stopped) {
     input(stopped, "after", function (code) {
       afterStop.push(code);

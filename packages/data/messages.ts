@@ -164,7 +164,7 @@ export interface Messages {
   serverStarting: string;
   /** The language server stopped working. */
   serverFailed: string;
-  /** Said below the code when the check for errors, which goes on by itself while the reader writes, ran too long and was stopped: some languages compute the program in order to check it, and this one has no end. The other playgrounds of the page go on. The last sentence says when it is checked again. */
+  /** Said below the code when the check for errors, which goes on by itself while the reader writes, did not come to an end: some languages compute the program in order to check it, and this one runs on and was stopped, or it broke the checker (it took all memory, say). Name neither cause: the sentence stands for both. The other playgrounds of the page go on. The last sentence says when it is checked again. */
   checkingStopped: string;
   /** Accessible name of the box that asks before the code goes to the site's server. */
   remoteTitle: string;

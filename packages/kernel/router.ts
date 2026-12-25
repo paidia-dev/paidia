@@ -26,7 +26,7 @@
  * each answered, so no worker is initialized twice.
  *
  * Of the worker that checks the texts, the one serving `lsp`, it keeps what that was given and has
- * not finished (`line.ts`), which tells what it is at when it falls silent (D208).
+ * not finished (`line.ts`), which tells what it is at when it falls silent (D208) or crashes (D233).
  */
 import {
   ErrorCodes,

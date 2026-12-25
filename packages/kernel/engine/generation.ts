@@ -66,6 +66,8 @@ export class Generation {
    * nothing else is sent to them (D147).
    */
   replaying = false;
+  /** One of these workers asked for an edit of a document: the texts may change by what they say alone (D233). */
+  edits = false;
   readonly #over = new AbortController();
   /** Aborted when the generation ends, with the reason. */
   readonly signal = this.#over.signal;

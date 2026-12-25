@@ -268,7 +268,7 @@ export interface Connection extends Calls, Handshake {
    */
   onDownload(handler: () => void): () => void;
   /**
-   * The language did not come out of checking this document (D208): it is not given the text until
+   * The language did not come out of checking this document (D208, D233): it is not given the text until
    * that changes, or a call with `anew` asks for it.
    */
   readonly stuck: boolean;

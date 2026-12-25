@@ -70,7 +70,7 @@
   "noVariant": "此语言无法在这里运行。",
   "serverStarting": "正在启动语言服务器…",
   "serverFailed": "语言服务器出现故障。",
-  "checkingStopped": "代码检查时间过长，已停止。代码更改后会重新检查。",
+  "checkingStopped": "代码检查未能完成。代码更改后会重新检查。",
   "remoteTitle": "在网站的服务器上运行",
   "remoteConsent": "运行会将你的代码发送到 {host}，由该服务器为本网站运行。是否发送？",
   "remoteSend": "发送并运行",

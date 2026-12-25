@@ -70,7 +70,7 @@
   "noVariant": "이 언어는 여기서 실행할 수 없습니다.",
   "serverStarting": "언어 서버 시작 중…",
   "serverFailed": "언어 서버에 오류가 발생했습니다.",
-  "checkingStopped": "코드 검사가 너무 오래 걸려 중지되었습니다. 코드를 변경하면 다시 검사합니다.",
+  "checkingStopped": "코드 검사를 끝내지 못했습니다. 코드를 변경하면 다시 검사합니다.",
   "remoteTitle": "사이트 서버에서 실행",
   "remoteConsent": "실행하면 코드가 {host}(으)로 전송되고, 이 사이트를 위해 그곳에서 실행됩니다. 보낼까요?",
   "remoteSend": "보내고 실행",

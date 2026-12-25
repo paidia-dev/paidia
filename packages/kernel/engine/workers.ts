@@ -19,7 +19,9 @@
  *   `FAILURES_BEFORE_PAUSE` faults with no `STAYED_UP_MS` of running between them the workers are
  *   not restarted: the engine is `failed`, and the next run or activation starts it again. A restart
  *   that the reader's Stop caused is no fault (D180), nor one that holds back the text which the
- *   worker did not come out of (D208, `stuck.ts`): it does not happen again by itself.
+ *   worker did not come out of, or crashed at (D208, D233, `stuck.ts`): it does not happen again by
+ *   itself. A crash is one all the same where it could: the worker asked for an edit, or none got through
+ *   a text yet (`workerFailed`).
  * - **A fault has its own code** (D226). A run that its workers stopped under ends with what a remote
  *   or a worker said as it ended: the remote's error, or the worker's words (`worker-failed`, the one
  *   code whose message a reader is shown as a program's words). What the kernel itself says has the
@@ -50,7 +52,9 @@ import {
   workerFeatures,
   workersFor,
 } from "../../protocol/index.ts";
+import { member } from "../../protocol/freeze.ts";
 import { featuresNamed } from "../../protocol/outputs.ts";
+import type { CloseWord } from "../../protocol/remote.ts";
 import { Listeners, textOf } from "../channel.ts";
 import { logOnce } from "../../data/log-once.ts";
 import { freezeSandbox } from "../config.ts";
@@ -59,7 +63,7 @@ import type { Speaker } from "../peer.ts";
 import { FrameWatch, frameGone, starting } from "./alive.ts";
 import { AgainState, askAgain, noneAgain } from "./again.ts";
 import { asTimeout, RpcError } from "./rows.ts";
-import { type RoutedWorker, Router } from "../router.ts";
+import { checks, type RoutedWorker, Router } from "../router.ts";
 import type { Launched, Launcher } from "../sandbox.ts";
 import { fallbackFields, fetchFiles } from "./files.ts";
 import { Generation, Restarted, Stopped, until } from "./generation.ts";
@@ -69,7 +73,7 @@ import { detectUnmet, needsNewer, reasonOf, runsIsolated } from "./judge.ts";
 import { chooseVariant, fallbackOf, missingHere, placementOf, takenByRemote } from "./placement.ts";
 import { requirementFacts } from "./requirements.ts";
 import { startGoes } from "./starts.ts";
-import { replay } from "./stuck.ts";
+import { blameCrash, replay } from "./stuck.ts";
 
 /** The code of an error that says no worker runs for this. */
 export const NOT_RUNNING = ErrorCodes.ServerNotInitialized;
@@ -77,7 +81,7 @@ export const NOT_RUNNING = ErrorCodes.ServerNotInitialized;
 /**
  * How many faults of running workers, with no `STAYED_UP_MS` of running between them, end the
  * restarts (D147): one can be a program the reader ran, two a press again; a third is a worker
- * that dies at each start, or a document that makes it die after each replay.
+ * that dies at each start, or at each text it is given.
  */
 export const FAILURES_BEFORE_PAUSE = 3;
 
@@ -126,6 +130,8 @@ export class WorkersState {
   started = false;
   /** The faults since the workers last stayed up `STAYED_UP_MS`: too many end the restarts (D147). */
   failures = 0;
+  /** Whether a worker of this engine ever got through a text, or answered a run (D233). */
+  proved = false;
   /** When the workers last got ready (`performance.now()`); undefined while they start or restart. */
   readySince: number | undefined;
   initialize: unknown;
@@ -523,7 +529,7 @@ async function startWorkers(
             error instanceof PlaygroundError
               ? error
               : crashed(me, i, "failed", `a worker failed: ${message}`, error);
-          if (mine.running.has(i)) workerFailed(me, mine, fault);
+          if (mine.running.has(i)) workerFailed(me, mine, i, fault);
           else reject(fault);
         });
       }
@@ -669,6 +675,9 @@ function connectWorkers(me: EngineParts, mine: Generation): void {
 
 /** A message from the workers: the peer's, or for the clients on `channel`. */
 function receive(me: EngineParts, message: Message, from?: Speaker, length?: number): void {
+  // One that comes before its worker answered `initialize` is refused.
+  if (from?.initialized && isRequest(message) && message.method === METHOD.applyEdit.name)
+    me.workers.generation.edits = true;
   const clients = me.workers.listeners.size > 0;
   // A request the peer has no handler for is left to a client that may have one.
   const left = clients && isRequest(message) && !me.peer.serves(message.method);
@@ -710,12 +719,18 @@ export async function restartEngine(
   if (me.workers.restarting === done) me.workers.restarting = undefined;
 }
 
-/** The workers stop: the count of their faults starts again if they stayed up `STAYED_UP_MS` (D147). */
+/**
+ * The workers stop: the count of their faults starts again if they stayed up `STAYED_UP_MS` (D147), or
+ * are the first to get through a text or a run: the texts before it were at fault, not the workers (D233).
+ */
 function noteUptime(me: EngineParts): void {
-  const { readySince } = me.workers;
-  me.workers.readySince = undefined;
-  if (readySince !== undefined && performance.now() - readySince >= STAYED_UP_MS)
-    me.workers.failures = 0;
+  const { workers } = me;
+  const { readySince, generation } = workers;
+  workers.readySince = undefined;
+  const stayed = readySince !== undefined && performance.now() - readySince >= STAYED_UP_MS;
+  const first = !workers.proved && generation.router?.line.through === true;
+  if (first) workers.proved = true;
+  if (stayed || first) workers.failures = 0;
 }
 
 /**
@@ -745,12 +760,40 @@ export async function checkFrame(me: EngineParts, watch: FrameWatch): Promise<vo
   await restartEngine(me, fault.message, true);
 }
 
-/** A worker of `mine` that ran failed with `fault` (D147): a fault of the workers, also during a restart's replay. */
-function workerFailed(me: EngineParts, mine: Generation, fault: PlaygroundError): void {
+/**
+ * What a remote says of a worker that ended by what it computed, and not by the remote's own state.
+ * `time` is a worker that computed too long at one go, or a session that lasted too long: the second says nothing of
+ * the text, but a wrong guess costs only its marks until the next key. `cpu` is not among them: it adds up over
+ * the session, so the text that uses up the rest is any.
+ */
+const ITS_END: ReadonlySet<unknown> = /* @__PURE__ */ new Set<CloseWord>([
+  "exited",
+  "memory",
+  "processes",
+  "time",
+]);
+
+/**
+ * The worker `i` of `mine` that ran failed with `fault`, also during a restart's replay. Other than at a
+ * document's text that is a fault of the workers (D147). At one, the restart holds that back, and the runs that
+ * waited are sent again (D233). It is no fault then, for only the reader or the site gives the next one, with two
+ * exceptions, so that no package is restarted for ever:
+ * - one of these workers asked for an edit: it may give itself the next text;
+ * - no worker of this engine ever got through a text or a run: it is the worker that is broken.
+ */
+function workerFailed(me: EngineParts, mine: Generation, i: number, fault: PlaygroundError): void {
   // A worker of a generation that ended is no news: a restart or `close()` stopped it.
   if (me.workers.generation !== mine) return;
   askAgain(me, fault, (taken) => void reconnect(me, taken));
-  workersFaulted(me, fault, "worker");
+  const crash = fault.code === "worker-failed" || ITS_END.has(member(fault, "word"));
+  const worker = me.engine.manifest.workers[i] as Manifest["workers"][number];
+  if (!crash || !checks(worker) || !blameCrash(me, fault) || mine.edits) {
+    workersFaulted(me, fault, "worker");
+    return;
+  }
+  noteUptime(me);
+  if (me.workers.proved) void restartEngine(me, fault.message, true);
+  else workersFaulted(me, fault, "text");
 }
 
 /**
@@ -767,14 +810,16 @@ function workerFailed(me: EngineParts, mine: Generation, fault: PlaygroundError)
  * - `frame`: the frame they ran in is gone (D231). The runs end with `engine-restarted`.
  * - `run`: one run did not end at its limit, or printed on. That run has its own error; one that waited
  *   behind it is sent again, and is the next run where the restarts are paused.
+ * - `text`: the worker crashed at a document's text, which is held back now (D233). A run that waited is sent
+ *   again as there: each time one text less is told, so it comes to its turn.
  */
 export function workersFaulted(
   me: EngineParts,
   fault: PlaygroundError,
-  by: "worker" | "limit" | "frame" | "run",
+  by: "worker" | "limit" | "frame" | "run" | "text",
 ): void {
   noteUptime(me);
-  const again = by === "run";
+  const again = by === "run" || by === "text";
   const said = by === "worker" ? fault : undefined;
   const failures = ++me.workers.failures;
   if (failures < FAILURES_BEFORE_PAUSE) {
@@ -933,6 +978,7 @@ export function closeEngine(me: EngineParts): void {
   me.workers.restarting = undefined;
   me.workers.started = false;
   me.workers.failures = 0;
+  me.workers.proved = false;
   me.workers.readySince = undefined;
   // A later activation is a fresh start: its language client initialises and opens its documents.
   me.workers.initialize = undefined;

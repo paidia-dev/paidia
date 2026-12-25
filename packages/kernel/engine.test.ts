@@ -139,7 +139,7 @@ function spoken(
   const log: string[] = [];
   const heard: Heard[] = [];
   let say: (message: object) => void = () => {};
-  let fail: (message: string) => void = () => {};
+  let fail: (message: string, error?: Error) => void = () => {};
   /** What each start's `ready` is: at once, unless a test sets it. */
   const starting = { ready: (): Promise<void> => Promise.resolve() };
   const launch = async (): Promise<Launcher> => ({
@@ -160,7 +160,7 @@ function spoken(
         channel: host,
         ready: starting.ready(),
         onFailed: (handler) => {
-          fail = (message) => stopped || handler(message);
+          fail = (message, error) => stopped || handler(message, error);
         },
         refused: [],
         stop: () => {
@@ -184,7 +184,7 @@ function spoken(
     heard,
     say: (message: object) => say(message),
     /** The last worker started fails, as a crash in it says. */
-    fail: (message: string) => fail(message),
+    fail: (message: string, error?: Error) => fail(message, error),
     starting,
   };
 }
@@ -2775,8 +2775,64 @@ describe("a run that is stopped, and those behind it (D180)", () => {
     engine.close();
   });
 
-  it("sends nothing again after a crash", async () => {
-    const { engine, sent, fail } = await inTurn();
+  it.each([false, true])(
+    "ends a run that crashes with the worker's words, also while an earlier question waits: %s (D233)",
+    async (waits) => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      let crash: (message: string) => void = () => {};
+      const { log, launch } = launcher(() => ({
+        name: "toy",
+        diagnose: () => [],
+        hover: () => new Promise<never>(() => {}),
+        produce: {
+          run: () => {
+            crash("RuntimeError: program");
+            return new Promise<never>(() => {});
+          },
+        },
+      }));
+      const starts = async (...given: Parameters<typeof launch>) => {
+        const it = await launch(...given);
+        const start: Launcher["start"] = (...its) => {
+          const launched = it.start(...its);
+          const onFailed: Launched["onFailed"] = (handler) => {
+            // In a task of its own, after what the run said.
+            crash = (message) => void setTimeout(() => handler(message));
+          };
+          return { ...launched, onFailed };
+        };
+        return { ...it, start };
+      };
+      const engine = new Engine({ manifest: manifest(), base, launch: starts, fetch: fetchFiles });
+      await engine.activate();
+      await engine.initialize({ capabilities: {} });
+      for (const its of [uri, loop])
+        engine.sync(METHOD.didOpen, {
+          textDocument: { uri: its, languageId: "toy", version: 1, text: "" },
+        });
+      await vi.advanceTimersByTimeAsync(10);
+      if (waits)
+        void engine.call(METHOD.hover, { ...start, textDocument: { uri } }).catch(() => {});
+      const failed = expect(engine.call(METHOD.produce, params(loop), {})).rejects.toMatchObject({
+        code: "worker-failed",
+        message: "a worker failed: RuntimeError: program",
+      });
+      await vi.advanceTimersByTimeAsync(10);
+      await failed;
+      expect([engine.stuck(uri), engine.stuck(loop)]).toEqual([false, false]);
+      expect(log.filter((line) => line.startsWith("start"))).toHaveLength(2);
+      engine.close();
+    },
+  );
+
+  it("sends nothing again after a crash at a run", async () => {
+    const { engine, sent, say, fail } = await inTurn();
+    // The texts were checked: the worker is at the run.
+    for (const checked of [loop, uri])
+      say({
+        method: "textDocument/publishDiagnostics",
+        params: { uri: checked, version: 1, diagnostics: [] },
+      });
     const { over } = await looping(engine);
     const other = engine.call(METHOD.produce, params(uri), {});
     // What the worker said, as a worker's words: nothing of the kernel's beside it (D226).
@@ -2852,11 +2908,11 @@ describe("a text its language does not come out of (D208)", () => {
 
   /**
    * Workers that take their messages up one after the other. The one that checks computes a text for
-   * as many ms as it says (`endless`: for ever), then gives its diagnostics. A run says the text; that
-   * of `loop` has no end, nor has a question. `apart`: the outputs have a worker of their own, which
-   * checks nothing.
+   * as many ms as it says (`endless`: for ever; `crash …`: it dies of it), then gives its diagnostics. A
+   * run says the text; that of `loop` has no end, nor has a question, and that of `dies` ends the worker. `apart`: the outputs have a worker of their own, which
+   * checks nothing. `early`: each asks for an edit before it is initialized.
    */
-  async function checking(apart = false) {
+  async function checking(apart = false, early = false) {
     const one = manifest();
     const [server] = one.workers as [Manifest["workers"][number]];
     const out = { ...server, id: "out", serves: ["outputs" as const] };
@@ -2888,14 +2944,18 @@ describe("a text its language does not come out of (D208)", () => {
           next(id, mine, say);
         };
         if (id !== "out") {
-          const ms = said === "endless" ? Infinity : Number(said) || 0;
+          const ms = said === "endless" || said.startsWith("crash") ? Infinity : Number(said) || 0;
+          if (said.startsWith("crash")) rig.fail("RuntimeError: unreachable");
           mine.busy = ms > 0;
           if (ms === 0) done();
           else if (ms < Infinity) setTimeout(done, ms);
         }
       } else if (message.method === METHOD.produce.name) {
         const data = mine.texts.get(textDocument.uri) ?? "unknown";
-        mine.busy = data === "loop";
+        mine.busy = data === "loop" || data === "dies";
+        if (mine.busy)
+          say({ method: METHOD.items.name, params: { request: message.id, items: [] } });
+        if (data === "dies") rig.fail("RuntimeError: unreachable");
         if (!mine.busy) answer([{ kind: "text/plain", data }]);
       } else mine.busy = message.method === METHOD.hover.name;
       next(id, mine, say);
@@ -2905,6 +2965,8 @@ describe("a text its language does not come out of (D208)", () => {
         const { method } = message;
         if (method === "initialize") {
           its.set(id, { texts: new Map(), queue: [], busy: false });
+          if (early)
+            say({ id: 1, method: "workspace/applyEdit", params: { edit: { changes: {} } } });
           return say({ id: message.id, result: { capabilities: {} } });
         }
         if (method?.startsWith("textDocument/did")) {
@@ -2915,7 +2977,7 @@ describe("a text its language does not come out of (D208)", () => {
         mine.queue.push(message);
         next(id, mine, say);
       },
-      { ...one, workers },
+      { ...one, workers, outputs: one.outputs.map((o) => ({ ...o, session: true as const })) },
     );
     const { engine } = rig;
     await engine.activate();
@@ -3086,6 +3148,151 @@ describe("a text its language does not come out of (D208)", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(await next).toBe(ErrorCodes.ContentModified);
     expect(engine.stuck(slow)).toBe(true);
+    engine.close();
+  });
+
+  it("is kept too where the worker crashed at it, from the first crash on, and its own run says why (D233)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { engine, log, open, change, run, hover, news } = await checking();
+    const produce = { output: "run", textDocument: { uri: slow }, trigger: "run" } as const;
+    open(uri, "fine");
+    open(slow, "fine");
+    await vi.advanceTimersByTimeAsync(0);
+    for (let round = 1; round <= FAILURES_BEFORE_PAUSE + 1; round++) {
+      change(slow, 2 * round, `crash ${round}`);
+      const other = run(uri);
+      const own = [{}, { session: "main" }].map((more) =>
+        expect(engine.call(METHOD.produce, { ...produce, ...more })).rejects.toMatchObject({
+          code: "worker-failed",
+          message: "a worker failed: RuntimeError: unreachable",
+        }),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      expect(await other).toBe("fine");
+      await Promise.all(own);
+      expect(log).toHaveLength(round + 1);
+      expect([engine.stuck(slow), engine.stuck(uri)]).toEqual([true, false]);
+      expect(await hover(slow)).toBe(ErrorCodes.ContentModified);
+      await news();
+      // An innocent one is given again by an edit, or by a run that somebody asks for.
+      if (round % 2) change(slow, 2 * round + 1, "changed");
+      expect(await run(slow, { anew: true })).toBe(round % 2 ? "changed" : "PlaygroundError");
+      expect(engine.stuck(slow)).toBe(round % 2 === 0);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(log.splice(round + 1)).toHaveLength(round % 2 ? 0 : 1);
+    }
+    // No fault of the workers.
+    expect(engine.state.kind).toBe("ready");
+    engine.close();
+  });
+
+  it("counts no fault where the reader typed on before the crash was known (D233)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { engine, log, open, change, run } = await checking();
+    open(uri, "fine");
+    open(slow, "fine");
+    await vi.advanceTimersByTimeAsync(0);
+    for (let round = 1; round <= FAILURES_BEFORE_PAUSE + 1; round++) {
+      change(slow, 2 * round, "crash");
+      change(slow, 2 * round + 1, "typed on");
+      expect(await run(uri)).toBe("fine");
+      expect(log).toHaveLength(round + 1);
+      expect(engine.stuck(slow)).toBe(false);
+    }
+    expect(engine.state.kind).toBe("ready");
+    engine.close();
+  });
+
+  it("is a fault where the worker asked for an edit of its own: it restarts no more than for any (D233)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { engine, log, say, open, change } = await checking();
+    open(uri, "fine");
+    open(slow, "fine");
+    await vi.advanceTimersByTimeAsync(0);
+    // The page applies what each worker asks for before it crashes, as it would for ever.
+    let version = 1;
+    for (let round = 0; round < 20; round++) {
+      say({ id: 1000 + round, method: "workspace/applyEdit", params: { edit: { changes: {} } } });
+      change(slow, ++version, `crash ${version}`);
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(log).toHaveLength(FAILURES_BEFORE_PAUSE);
+    expect(engine.state.kind).toBe("failed");
+    engine.close();
+  });
+
+  it("is none where that was refused, for the worker asked before it answered initialize (D233)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { engine, open, change, run } = await checking(false, true);
+    open(uri, "fine");
+    open(slow, "fine");
+    await vi.advanceTimersByTimeAsync(0);
+    for (let round = 1; round <= FAILURES_BEFORE_PAUSE + 1; round++) {
+      change(slow, 2 * round, `crash ${round}`);
+      expect(await run(uri)).toBe("fine");
+    }
+    expect(engine.state.kind).toBe("ready");
+    engine.close();
+  });
+
+  it("is a fault as long as the workers got through nothing; a run that waited still gets its answer (D233)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { engine, log, open, change, run } = await checking();
+    const crashing = (n: number) => `playground:///d${n}/main.toy`;
+    for (let n = 0; n < 12; n++) open(crashing(n), `crash ${n}`);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(log).toHaveLength(FAILURES_BEFORE_PAUSE);
+    expect(engine.state.kind).toBe("failed");
+    // No key starts them again.
+    for (let version = 2; version < 22; version++) change(crashing(0), version, `crash ${version}`);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(log).toHaveLength(FAILURES_BEFORE_PAUSE);
+    // A run of another text does, until they came to that one.
+    open(uri, "fine");
+    expect(await run(uri)).toBe("fine");
+    // From then on it is the texts, not the workers.
+    const starts = log.length;
+    for (let version = 22; version < 28; version++) {
+      change(crashing(0), version, `crash ${version}`);
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    expect(log).toHaveLength(starts + 6);
+    expect(engine.state.kind).toBe("ready");
+    engine.close();
+  });
+
+  it.each([
+    ["memory", true],
+    ["time", true],
+    ["cpu", false],
+    ["output", false],
+  ] as const)("on a remote that ended the worker for its %s: %s (D233)", async (word, held) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { engine, open, change, fail } = await checking();
+    open(slow, "fine");
+    await vi.advanceTimersByTimeAsync(0);
+    change(slow, 2, "endless");
+    const said = Object.assign(new PlaygroundError("remote-failed", "the remote ended it"), {
+      word,
+    });
+    fail(said.message, said);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(engine.stuck(slow)).toBe(held);
+    engine.close();
+  });
+
+  it("is none where the worker crashed at a run: that is a fault (D147)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { engine, open, run } = await checking();
+    open(slow, "dies");
+    open(uri, "fine");
+    for (let fault = 1; fault <= FAILURES_BEFORE_PAUSE; fault++) {
+      expect(engine.state.kind).toBe("ready");
+      expect(await run(slow)).toBe("PlaygroundError");
+      expect(engine.stuck(slow)).toBe(false);
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    expect(engine.state.kind).toBe("failed");
     engine.close();
   });
 });

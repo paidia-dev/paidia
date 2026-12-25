@@ -247,6 +247,62 @@ test("an error or a rejection nothing catches restarts the worker, unless its ow
   });
 });
 
+test("a text whose check ends the worker costs no other playground its run, and its own says so (D233)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await hostilePage(page);
+  // A second playground of the language, which nobody touches: its text is checked with the first's.
+  await page.evaluate(async () => {
+    const other = document.getElementById("a")?.cloneNode() as El;
+    other.id = "b";
+    other.textContent = "dies when it is checked";
+    document.querySelector("main")?.append(other);
+    await (await other.ready).ready;
+  });
+  const said = page.locator("#b").locator("p", { hasText: "did not finish" });
+  for (let i = 0; i < 4; i++) {
+    expect(await runOn(page, "fine")).toMatchObject({ status: "ok", error: undefined });
+    await expect(said).toHaveText(/^Checking the code did not finish/);
+  }
+  await expect(page.locator("#a").getByText("did not finish")).toHaveCount(0);
+  const own = await page.evaluate(async () => {
+    const other = document.getElementById("b") as El;
+    await other.run("run");
+    const { status, error } = other.playground.output("run");
+    return { status, error: error?.message };
+  });
+  expect(own).toEqual({ status: "failed", error: "a worker failed: Error: checked" });
+  expect(await runOn(page, "fine")).toMatchObject({ status: "ok" });
+  await page.evaluate(() => {
+    (document.getElementById("b") as El).value = "fine";
+  });
+  await expect(said).toHaveCount(0);
+});
+
+test("a worker that edits its text and ends at each is not started again for ever (D233)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const crashes: string[] = [];
+  page.on("console", (m) => {
+    if (m.text().includes("its worker server failed")) crashes.push(m.text());
+  });
+  await hostilePage(page);
+  expect(await runOn(page, "fine")).toMatchObject({ status: "ok" });
+  await page.evaluate(() => {
+    (document.getElementById("a") as El).value = "edits and dies";
+  });
+  await expect.poll(() => crashes.length).toBeGreaterThan(0);
+  // Each took a tenth of a second.
+  await page.waitForTimeout(3000);
+  const then = crashes.length;
+  expect(then).toBeLessThanOrEqual(3);
+  await page.waitForTimeout(2000);
+  expect(crashes).toHaveLength(then);
+  expect(await page.evaluate(() => (document.getElementById("a") as El).value)).toMatch(/dies!/);
+  // The first run may still meet the last of those texts.
+  await expect.poll(async () => (await runOn(page, "fine")).status).toBe("ok");
+});
+
 test("a worker asks for a line only for its own running output, one at a time, with a short plain-text prompt, and not after Stop", {
   tag: "@cross-browser",
 }, async ({ page }) => {

@@ -279,7 +279,8 @@ The frame's origin is opaque, and its policy allows no request.
 - **Failure.** If your entry throws, or a promise given to `starting` rejects, or an
   unhandled rejection happens before the worker is ready, the frame tells the host that
   this variant is *unavailable*, and the host tries the next one. Later
-  failures restart the worker (§4.4). An error in a callback, or a rejection, that nothing catches
+  failures restart the worker (§4.4). The reader is shown what your error says, its name and message (at most
+  65,536 characters), so word it for them; its stack goes to the console, once (D233). An error in a callback, or a rejection, that nothing catches
   is no failure if your listener for its event (`error`, `unhandledrejection`) calls
   `event.preventDefault()`: a runtime for JavaScript prints the program's error there and goes on.
   The conformance kit, and a remote that runs your worker in Node.js (§3.2), send the same events, to
@@ -660,14 +661,18 @@ The editor's requests (hover, completion, semantic tokens and the rest) are time
 left unanswered for 60 s, not counting the wait for a lazy file, restarts the workers the same way,
 so a check that never ends cannot hold the editor.
 
-**A text you do not come out of** (docs/plan.md D208). Where the program is computed in order to check it, a
+**A text you do not come out of** (docs/plan.md D208, D233). Where the program is computed in order to check it, a
 text without an end holds the worker, and the other playgrounds with it. When a request passes its limit,
 the host looks at what it gave the language server's worker and what of it is not finished, in order. If
 that begins with a document's text, or with a question about it, and the worker said nothing for 30 s, the
 restarted worker is not told that document. The others go on. It is told again, with a `didOpen` of the whole
 text, once the text or what goes with it (`playground/documentContext`) changes, or when the reader runs it.
 Where the text changed before the restart, the worker is told the new one at once.
-Such a restart is no failure of the worker (below). For the host to find the right text:
+A text whose check ends your worker is treated the same, at the first crash: the host looks at what of the worker's
+messages is not finished, and holds the text back if that begins with one, or with a question about it. A run of that
+document ends with what the worker said, the other runs that waited are sent again. A crash while a run is under way is
+the program's. Such a restart is no failure of the worker (below), unless the worker that crashed had asked for an edit
+(`workspace/applyEdit`), or none got through a text or a run since the engine started. For the host to find the right text:
 
 - **publish the diagnostics of each version** of a document, an empty list too, with its `version`. Where the
   check itself broke, an empty list would say that the code is fine: publish one diagnostic with the `code`
@@ -682,8 +687,8 @@ A worker that computes without yielding cannot see a cancel, and that is fine: t
 is the cancel, unless it reads an interrupt word (below). Keep nothing a reader would miss in a worker's memory beyond what replay
 restores.
 
-A worker that fails once it runs (an error or a rejection that nothing handles, §3.1; a process that
-ends) is restarted at once, also during a replay; so are workers that leave a request past its limit (an editor
+A worker that fails once it runs, and not at a document's text (an error or a rejection that nothing handles, §3.1; a process that
+ends), is restarted at once, also during a replay; so are workers that leave a request past its limit (an editor
 request after 60 s, an output that does not end at its limit) or print too much (§4.5). When
 that happens three times with no two minutes of running between, the host does not restart them: it
 stops them and says the failure, with the code of the last fault (`worker-failed` with a worker's own
@@ -737,7 +742,7 @@ and judges each message a worker sends before it uses it.
 | a notification the host does not have, or whose parameters do not fit | drops it |
 | `playground/items` or `playground/progress` with a `request` that does not run: settled, cancelled, sent to another worker, or never sent | drops it (a cancelled run's items still count toward the bound below; one whose `request` is no number is also reported: every id a worker is sent is an integer) |
 | more than 1000 `playground/items` a second for one run | holds the rest and hands them on together in the next second, or before the run's answer; past 16 MiB held, ends the run as too much output does |
-| more than 20,000 items, 524,288 lines (the line breaks in the texts of `text/plain`, `text/x-ansi` and code items, and in the `text` of an item of any kind), or 33,554,432 characters of JSON (twice `MAX_MESSAGE_LENGTH`), for one `produce` or `action`, its answer included | fails the run (`output-too-long`; a cancelled one stays cancelled): what it showed stays, and the message that went past the bound is not shown. Unless it was the answer, the worker has a second to end the run (§4.4). A worker that counts for itself ends it with the error -32010 (`OutputTooLong`), as `serve()` does |
+| more than 20,000 items, 524,288 lines (the line breaks in the texts of `text/plain`, `text/x-ansi` and code items, and in the `text` of an item of any kind), or 33,554,432 characters of JSON (twice `MAX_MESSAGE_LENGTH`), for one `produce` or `action`, its answer included | fails the run (`output-too-long`; a cancelled one stays cancelled): what it showed stays, and the message that went past the bound is not shown. Unless it was the answer, the worker has a second to end the run (§4.4). A worker that counts for itself ends it with the error -32010 (`OutputTooLong`), as `serve()` does. It first sends what still fits of a text, cut between lines, so that the reader sees the output up to the bound |
 | more than 100 `playground/progress` a second for one run, or 30 `textDocument/publishDiagnostics` for one document | keeps the newest for the next second and drops the rest |
 | more than 5000 messages in a second that hold no item of a run (a `playground/items` with none counts too, but for a run's first), or values that are no string; a long one counts again for each 16 KiB | stops the worker, as one that failed (§4.4) |
 | more requests of one method waiting at once than it may have: 16 of each of a language server's own, 4 `workspace/applyEdit`, 1 `playground/input`, 1 `playground/canvas` | answers `InvalidRequest` (-32600) |

@@ -70,7 +70,7 @@
   "noVariant": "Det här språket kan inte köras här.",
   "serverStarting": "Startar språkservern…",
   "serverFailed": "Språkservern slutade fungera.",
-  "checkingStopped": "Kontrollen av koden tog för lång tid och stoppades. Koden kontrolleras igen när den ändras.",
+  "checkingStopped": "Kontrollen av koden slutfördes inte. Koden kontrolleras igen när den ändras.",
   "remoteTitle": "Kör på webbplatsens server",
   "remoteConsent": "Om du kör detta skickas din kod till {host}, som kör den åt den här webbplatsen. Skicka den?",
   "remoteSend": "Skicka och kör",

@@ -226,8 +226,8 @@ export interface PlaygroundState {
    */
   due?: readonly string[];
   /**
-   * The language did not come to an end of checking this playground's text, and was restarted without
-   * it (D208). It is given the text again once that changes, or for a run that somebody asks for.
+   * The language did not come to an end of checking this playground's text, or crashed at it, and was
+   * restarted without it (D208, D233). It is given the text again once that changes, or for a run that somebody asks for.
    */
   stuck?: true;
   /** Why something is `failed`, or the engine restarted last. */

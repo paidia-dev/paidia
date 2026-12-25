@@ -26,9 +26,10 @@
  * - **A run whose frame is gone** (D231, `alive.ts`) ends with `engine-restarted`. The frame is asked before the
  *   run goes to it, so one that went while nothing was under way costs no run but one that needs the
  *   workers' memory.
- * - **A text the language did not come out of** (D208, `stuck.ts`). A request that is over tells which
- *   text that is, if it is one, and the restart holds it back. A run that waited behind another
- *   document's is sent again, also when it was its own limit that was over.
+ * - **A text the language did not come out of** (D208, D233, `stuck.ts`). A request that is over, or the
+ *   worker's crash, tells which text that is, if it is one, and the restart holds it back. A run that
+ *   waited behind another document's is sent again, also when it was its own limit that was over; one of
+ *   the held document ends with why.
  */
 
 import { logOnce } from "../../data/log-once.ts";
@@ -352,6 +353,8 @@ export async function runRequest<P extends { output: string }>(
       } catch (error) {
         if (error instanceof Restarted ? error.again : behindText) {
           if (repeats && !sent.taken) continue;
+          // Its own text may be the one that is held back: it ends with why.
+          give(me, row as Method, params);
           throw restarted();
         }
         // The workers stopped under it: with what a remote or a worker said as it ended, or by a restart

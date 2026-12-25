@@ -13,6 +13,7 @@ import {
   METHOD,
   type Method,
   NO_CONTEXT,
+  type PlaygroundError,
 } from "../../protocol/index.ts";
 import { applyChanges, type Position as Pos } from "../../protocol/text.ts";
 
@@ -26,10 +27,12 @@ export interface OpenDocument {
   /** The version its text and what goes with it came with: a later one says the same again. */
   since: number;
   /**
-   * The language did not come out of this text (D208, `./stuck.ts`): the worker that checks is not
+   * The language did not come out of this text (D208, D233, `./stuck.ts`): the worker that checks is not
    * told it (`held`), or was once more because somebody asked (`again`). Gone with the next change.
    */
   stuck?: "held" | "again" | undefined;
+  /** What the worker said, if it is `held` because the worker crashed at it. */
+  crash?: PlaygroundError | undefined;
 }
 
 /** The documents the workers were told of. */
@@ -105,6 +108,7 @@ export function trackDocument(
       context,
       since: same ? Math.min(before.since, now) : now,
       stuck: same ? before.stuck : undefined,
+      crash: same ? before.crash : undefined,
     });
     // Opened again: the workers still have what went with it before, if anything did.
     return [before?.context ?? NO_CONTEXT, context].some((c) => !alike(c, NO_CONTEXT));

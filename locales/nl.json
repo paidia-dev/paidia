@@ -70,7 +70,7 @@
   "noVariant": "Deze taal kan hier niet worden uitgevoerd.",
   "serverStarting": "De taalserver starten…",
   "serverFailed": "De taalserver werkt niet meer.",
-  "checkingStopped": "Het controleren van de code duurde te lang en is gestopt. De code wordt opnieuw gecontroleerd zodra die verandert.",
+  "checkingStopped": "Het controleren van de code is niet voltooid. De code wordt opnieuw gecontroleerd zodra die verandert.",
   "remoteTitle": "Uitvoeren op de server van de site",
   "remoteConsent": "Uitvoeren stuurt je code naar {host}, die de code voor deze site uitvoert. Versturen?",
   "remoteSend": "Versturen en uitvoeren",

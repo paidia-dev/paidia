@@ -147,8 +147,8 @@ export interface Activity {
 export const NO_ACTIVITY: Activity = { kind: "none", text: "" };
 
 /**
- * Why the package, the engine or the language server failed, or that checking the code was stopped
- * because it took too long (D208), in words; undefined when all is well.
+ * Why the package, the engine or the language server failed, or that checking the code did not finish,
+ * as it took too long or ended the worker (D208, D233), in words; undefined when all is well.
  */
 export function playgroundFailure(
   pg: PlaygroundModel,
@@ -162,7 +162,7 @@ export function playgroundFailure(
 
 /**
  * What the playground is doing, as the indicator beside Run shows it: a failure of the package,
- * the engine or the language server, or a check that was stopped (D208), unless a run is in progress;
+ * the engine or the language server, or a check that did not finish (D208), unless a run is in progress;
  * else a download (with its fraction when the size is known), a start, the language server's start, or a run in progress (`now` is the clock, for the time a
  * run has taken); else a run that failed or timed out; else nothing.
  */
@@ -174,7 +174,7 @@ export function playgroundActivity(
   const { state } = pg;
   const runs = runOutputs(pg.outputs).map((o) => o.id);
   const running = state.running.find((id) => runs.includes(id));
-  // A worker that checks nothing runs the code whose check was stopped (D208).
+  // A worker that checks nothing runs the code whose check did not finish (D208).
   const failure = state.stuck && running !== undefined ? undefined : playgroundFailure(pg, t);
   if (failure) return { kind: "failed", text: failure };
   // A chain of cells that cannot be built (D92) is a problem like the others, in the same words

@@ -41,8 +41,9 @@ keeps the documents and the handlers.
 4. **A role that comes later** (the language server) joins the running workers; the state stays `ready`.
 5. **A fault or a limit** ends the generation, and every wait with it: a run whose worker crashed fails
    with what the worker said (`worker-failed`), one whose remote went away with the remote's error, one that
-   another request's limit ended with `engine-restarted`, and nothing sends it again. The state is `restarting`, and a new generation gets `initialize` and the open
-   documents. After three faults with less than two minutes of running between them the state is
+   another request's limit ended with `engine-restarted`, and nothing sends it again. The state is `restarting`,
+   and a new generation gets `initialize` and the open documents. A worker that crashed at a document's text is
+   started without that text, and the runs that waited are sent again (D233). After three faults with less than two minutes of running between them the state is
    `failed`, until the next run asks. The restart keeps the frame if it answers; a frame whose process ended gets
    a new one. It is asked before a run goes to it, and every few seconds while one is under way (D231). A run that the reader stopped ends the generation too, and is no fault.
 6. **A remote that takes a worker away for now** (a deploy, no room) is asked for it by the restart of
