@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A jail's start, on a fake cgroup root, with the removal of the arguments' scratch directory
 // held back or failing: a jail that ends at once is still heard, and a start that fails leaves no
-// process and no cgroup. And its end, with output that nobody read. Its own file:
-// `node:fs/promises` is mocked.
+// process and no cgroup. Its end, with output that nobody read. And a second remote's start over the
+// cgroup of one that runs. Its own file: `node:fs/promises` is mocked.
 import {
   chmodSync,
   existsSync,
@@ -16,6 +16,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { bubblewrap } from "./bubblewrap.ts";
+import { ask } from "./control.ts";
+import { listen } from "./listen.ts";
 import type { JailLimits } from "./sandbox.ts";
 
 const scratch = vi.hoisted(() => ({ removal: (): Promise<void> => Promise.resolve() }));
@@ -57,16 +59,17 @@ const fake = (body: (dir: string) => string) => {
     chmodSync(file, 0o755);
     return file;
   };
-  const box = bubblewrap({
+  const options = {
     seccomp: program("filter", ""),
     landlock: program("landlock", "echo 0"),
     cgroupRoot: root,
     sh: program("sh", body(dir)),
-  });
+  };
+  const box = bubblewrap(options);
   const spawn = () =>
     box.spawn({ command: ["/bin/true"], env: {}, closure: [], engine: dir }, limits);
   const jails = () => readdirSync(root).filter((f) => f.startsWith("jail-"));
-  return { dir, spawn, jails };
+  return { dir, options, spawn, jails };
 };
 
 describe("a jail's start", () => {
@@ -120,4 +123,30 @@ describe("a jail's end", () => {
     expect((await jail.exited).code).toBe(0);
     expect(jails()).toEqual([]);
   }, 15_000);
+});
+
+describe("a second remote's start", () => {
+  it("ends before it touches the jails of the one that runs, and one that fails gives the control socket back", async () => {
+    const { dir, options, jails } = fake((d) => `[ ! -e ${d}/broken ]`);
+    const controlSocket = join(dir, "control.sock");
+    const start = () =>
+      listen({
+        engines: [],
+        origins: [],
+        tickets: "off",
+        // A sandbox of its own, as in a process of its own: each clears its cgroup once.
+        sandbox: bubblewrap(options),
+        controlSocket,
+        log: () => {},
+      });
+    const first = await start();
+    mkdirSync(join(dir, "root", "jail-of-a-reader"));
+    await expect(start()).rejects.toThrow("another remote answers there");
+    expect(jails()).toEqual(["jail-of-a-reader"]);
+    expect(await ask(controlSocket, { command: "status" })).toMatchObject({ running: 0 });
+    await first.close();
+    writeFileSync(join(dir, "broken"), "");
+    await expect(start()).rejects.toThrow("no jail starts on this machine (exit 1)");
+    expect(existsSync(controlSocket)).toBe(false);
+  });
 });

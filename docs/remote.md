@@ -195,10 +195,14 @@ memory), and no hardening that blocks namespaces (the list in [service.nix](http
 directories in `engines` may be anywhere; the closures that their engines list must be in the
 machine's store. The command works out which cgroup is its
 own, moves itself into a `supervisor` leaf, and makes `jail-<id>` siblings for the jails; before its
-first jail it removes any `jail-*` left by a crashed predecessor.
+first jail it removes any `jail-*` left by a crashed predecessor. So give each remote a `cgroup` of
+its own, and a `controlSocket`, by which a second start sees that the first one runs.
 
-**The start** checks the settings, reads the engines, works out the limits, starts one jail with a
-command that ends at once, and only then opens the port. What fails is one message and exit 1: an
+**The start** checks the settings, takes the control socket, reads the engines, works out the limits,
+starts one jail with a command that ends at once, and only then opens the port. Where another remote
+answers on the control socket it ends there, and the sessions of the other go on; without
+`controlSocket` it finds the port taken only after it ended the jails in its `cgroup`. To
+try a settings file beside a remote that runs, use `--check-config`. What fails is one message and exit 1: an
 engine that is not its build, whose command is neither in its closure nor in its own directory, or a
 machine where no jail starts (`no jail starts on this machine (exit 1): bwrap: …`). A directory in
 `engines` that holds no engine fails it too; one that holds other things beside engines gets a
@@ -251,7 +255,7 @@ opens, naming the file and the key (`remote.json: limits.perCleint: unexpected k
 | `trustedProxies` | `--trusted-proxy`, repeated | none | The addresses of the proxies in front, as ranges (`127.0.0.1/32`): their `X-Forwarded-For` says who the reader is. |
 | `mounts` | `--mount`, repeated | `/nix/store` | The host's directories an engine's closure may come from, read-only in its jail. Absolute, and no symlink. |
 | `source` | `--source` | this repository | Where the source of this remote is, which it tells its users. Set it if you changed the program (section 13 of the AGPL). |
-| `controlSocket` | `--control-socket` | none | The Unix socket (mode 0600) that `status`, `maintenance` and `drain` of this command talk to. |
+| `controlSocket` | `--control-socket` | none | The Unix socket (mode 0600) that `status`, `maintenance` and `drain` of this command talk to. By it a second start also sees that this remote runs, and leaves its sessions alone. |
 | `maintenance` | `--maintenance` | `false` | Start in maintenance: new sessions are refused, with the time to try again. |
 | `stopSeconds` | `--stop-seconds` | `5` | How long the sessions may finish after SIGTERM before they are ended. A second signal ends them at once. |
 | `logStderr` | `--log-stderr` | `false` | Keep in the log what each engine writes to stderr, the last 4 KiB of a session. It can quote a reader's program. |
@@ -606,7 +610,8 @@ run0 paidia-remote drain --wait-seconds 600 && run0 systemctl stop paidia-remote
 
 The socket is a Unix socket with mode 0600: only the service's user and root may use it. Under the
 module it is `/run/paidia-remote/<name>/control.sock`, and the command finds it if one instance
-runs; `--socket <path>` or `PAIDIA_REMOTE_SOCKET` names another.
+runs; `--socket <path>` or `PAIDIA_REMOTE_SOCKET` names another. It is there before the remote listens: until
+then the commands say that the remote is still starting, and exit 1.
 
 - **Maintenance** turns new sessions away with 4503 `maintenance` and the time to try again
   (`limits.maintenanceRetrySeconds`). The page tells its reader and, where the package has a browser

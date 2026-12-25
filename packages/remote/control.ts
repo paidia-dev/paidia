@@ -10,6 +10,9 @@
  * 4503 `maintenance` while those that run finish, or takes them again; `{"command":"end"}`, which
  * ends the sessions that are left with 4512. The answer is `{"ok":true,"status":…}`
  * (`RemoteStatus`), after the command, or `{"ok":false,"error":"…"}`.
+ *
+ * It is also the sign that a remote runs: a start takes it before it touches the cgroup, where it
+ * would end the jails of another (./listen.ts, D239). Until the start is done it answers so.
  */
 import { chmod, lstat, unlink } from "node:fs/promises";
 import { createConnection, createServer, type Server } from "node:net";
@@ -51,6 +54,11 @@ export interface Control {
   close(): Promise<void>;
 }
 
+const STARTING: ControlAnswer = {
+  ok: false,
+  error: "the remote is still starting: ask again once it listens",
+};
+
 /** Whether something listens on a Unix socket. */
 const answers = (path: string): Promise<boolean> =>
   new Promise((resolve, reject) => {
@@ -68,19 +76,22 @@ const answers = (path: string): Promise<boolean> =>
 /**
  * Listens on `path`. The socket file of a predecessor that has ended is removed first; one where
  * another remote still answers is not, nor a file that is no socket: the call fails. The file is
- * made with mode 0600. A connection that sends no request within `requestMs` is cut; the answer
- * has its time, for `end` waits until the last jail is gone.
+ * made with mode 0600. `remote` gives the remote, or undefined while it starts. A connection that
+ * sends no request within `requestMs` is cut; the answer has its time, for `end` waits until the
+ * last jail is gone.
  */
 export async function listenControl(
   path: string,
-  remote: Remote,
+  remote: () => Remote | undefined,
   requestMs = REQUEST_MS,
 ): Promise<Control> {
   const existing = await lstat(path).catch(() => undefined);
   if (existing) {
     if (!existing.isSocket()) throw new Error(`${path} exists and is not a socket`);
     if (await answers(path))
-      throw new Error(`${path}: another remote answers there: give this one a socket of its own`);
+      throw new Error(
+        `${path}: another remote answers there; to run a second one, give it a control socket, a cgroup and an address of its own`,
+      );
     await unlink(path);
   }
   const server: Server = createServer((connection) => {
@@ -95,10 +106,13 @@ export async function listenControl(
       connection.setTimeout(0);
       const line = end < 0 ? "" : buffered.slice(0, end);
       buffered = "";
+      const running = remote();
       const answer: Promise<ControlAnswer> =
         end < 0
           ? Promise.resolve({ ok: false, error: "a request is one line" })
-          : control(remote, line);
+          : running === undefined
+            ? Promise.resolve(STARTING)
+            : control(running, line);
       void answer.then((said) => connection.end(`${JSON.stringify(said)}\n`));
     });
   });

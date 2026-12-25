@@ -138,7 +138,7 @@ export const SETTINGS = {
     value: "<path>",
     default: "none",
     description:
-      "The Unix socket (mode 0600) that `status`, `maintenance` and `drain` of this command talk to.",
+      "The Unix socket (mode 0600) that `status`, `maintenance` and `drain` of this command talk to. By it a second start also sees that this remote runs, and leaves its sessions alone.",
   },
   maintenance: {
     schema: boolean(),

@@ -8,15 +8,17 @@
  * a site can be served beside the engines (`paidia-remote --site`, ./site.ts): its pages get
  * tickets of that secret, in a browser that brought the key the command printed.
  *
- * The port opens last, once an engine can start: until then a connection is refused, never left
- * waiting, and whatever is wrong has ended the start.
+ * The control socket is taken first and given back last: a start that finds another remote on it
+ * ends before it touches the cgroup, whose jails are the other's (D239). The port opens last, once
+ * an engine can start: until then a connection is refused, never left waiting, and whatever is
+ * wrong has ended the start.
  */
 import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { signRemoteTicket } from "../protocol/index.ts";
 import { isLoopbackAddress } from "./address.ts";
-import { type Control, listenControl } from "./control.ts";
+import { listenControl } from "./control.ts";
 import type { Constants } from "./limits.ts";
 import { logTo, seconds } from "./log.ts";
 import {
@@ -122,10 +124,16 @@ export async function listenWith(
       ? options.fallback
       : await siteHandler(site, () => port, signing && (() => ticket()));
   const origins = [...options.origins];
+  let running: Remote | undefined;
+  const controlSocket =
+    controlPath === undefined ? undefined : await listenControl(controlPath, () => running);
   const { remote, fit } = await serveWith(
     { ...remoteOptions, path, origins, sandbox, tickets, publicUrl: reachedAt },
     constants,
-  );
+  ).catch(async (error: unknown) => {
+    await controlSocket?.close();
+    throw error;
+  });
   // This server speaks no TLS, so something in front of it does.
   if (
     publicUrl !== undefined &&
@@ -175,18 +183,17 @@ export async function listenWith(
     if (socket.writable) socket.end("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
     else socket.destroy();
   });
-  let controlSocket: Control | undefined;
   try {
-    if (controlPath !== undefined) controlSocket = await listenControl(controlPath, remote);
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
       server.listen(port, host, resolve);
     });
   } catch (error) {
-    await controlSocket?.close();
     await remote.close();
+    await controlSocket?.close();
     throw error;
   }
+  running = remote;
   port = (server.address() as AddressInfo).port;
   // The remote reads the list at each connection: the site's own pages are among those that may.
   if (site !== undefined) origins.push(`http://${own()}`, `http://localhost:${port}`);
@@ -211,10 +218,10 @@ export async function listenWith(
     secret: signing?.secret,
     ticket,
     close: async () => {
-      await controlSocket?.close();
       await remote.close();
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
+      await controlSocket?.close();
       log({ event: "stop", wallSeconds: seconds(Date.now() - began) });
     },
   };
