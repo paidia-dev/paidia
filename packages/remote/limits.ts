@@ -254,11 +254,12 @@ export const CONSTANTS = {
   workerBacklogBytes: 4 * MiB,
   /** What a message that waits counts beside its bytes: the objects that hold it, some 200 to 500 bytes. */
   messageBytes: 512,
-  /** Output a second that ends a session (4507 `output`) once it has lasted `outputSeconds`. */
+  /**
+   * The output that a session may save up, and what comes back of it each second: one that has used
+   * it up ends (4507 `output`). Four of the longest messages fit in at once.
+   */
+  outputBurstBytes: 16 * MiB,
   outputPerSecondBytes: 1 * MiB,
-  outputSeconds: 5,
-  /** More than this in any one second ends a session at once. */
-  outputBurstBytes: 32 * MiB,
   /**
    * How often a jail's CPU time is read: a jail runs on one CPU, so it outruns its CPU limit by one
    * tick at most, a quarter of the smallest (1 s).

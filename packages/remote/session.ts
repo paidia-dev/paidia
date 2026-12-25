@@ -118,7 +118,8 @@ export class Session implements SessionHandle {
   #poll: ReturnType<typeof setInterval> | undefined;
   #monitor: ReturnType<typeof setInterval> | undefined;
   #lastFrame = Date.now();
-  #outWindow = { start: 0, bytes: 0, over: 0 };
+  /** What its worker may still write (`outputBurstBytes`). */
+  #output: Bucket;
   #missed = 0;
   #firstMessage = false;
   #framesUp = 0;
@@ -152,6 +153,8 @@ export class Session implements SessionHandle {
     this.version = remoteVersion(ws.protocol) ?? 1;
     this.#frames = this.#fullFrames();
     this.#spare = remote.constants.helloBytes;
+    const { outputPerSecondBytes, outputBurstBytes } = remote.constants;
+    this.#output = bucketOf(outputPerSecondBytes, outputBurstBytes);
     remote.open.add(this);
     // Before `ws` has them: it keeps an unfinished message, and tells of whole ones alone.
     const { socket } = request;
@@ -579,25 +582,11 @@ export class Session implements SessionHandle {
       const size = Buffer.byteLength(message);
       this.#bytesDown += size;
       this.#lastFrame = Date.now();
-      if (this.#tooMuchOutput(size)) return this.#limit("output");
+      this.#output.took(size);
+      if (!this.#output.left()) return this.#limit("output");
       this.#touch();
       this.#send(message);
     }
-  }
-
-  /** True once output has run over `outputPerSecondBytes` for `outputSeconds` in a row. */
-  #tooMuchOutput(size: number): boolean {
-    const { constants } = this.#remote;
-    const now = Date.now();
-    const w = this.#outWindow;
-    if (now - w.start >= 1000) {
-      w.over = now - w.start < 2000 && w.bytes > constants.outputPerSecondBytes ? w.over + 1 : 0;
-      w.start = now;
-      w.bytes = 0;
-    }
-    w.bytes += size;
-    if (w.bytes > constants.outputBurstBytes) return true;
-    return w.over >= constants.outputSeconds - 1 && w.bytes > constants.outputPerSecondBytes;
   }
 
   /**

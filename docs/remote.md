@@ -386,8 +386,8 @@ engine that needs more processes than `caps.pids` is refused before a jail start
 
 **What is fixed.** A page sends messages of at most 1 MiB, and 100 frames a second with its pings and
 pongs, and gets messages of at most 4 MiB. One message may come in 256 frames and in 4,096 pieces of
-the network. Output over 1 MiB a second for 5 seconds, or over
-32 MiB in one, ends the session (`output`). `/tmp` in a jail is 16 MiB. A hello comes
+the network. A session has 16 MiB of output saved up, and 1 MiB more each second: one that uses it up
+ends (`output`), so 2 MiB a second go on for 16 seconds. `/tmp` in a jail is 16 MiB. A hello comes
 within 5 seconds of the connection, which may send 16 KiB in all before its welcome. An address has 8
 connections with no session yet, all addresses together 256; one that was refused counts until it is
 closed. When all 256 are taken, the one that has waited longest without a hello is closed for the next

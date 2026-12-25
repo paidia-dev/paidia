@@ -1913,7 +1913,7 @@ describe("the limits the supervisor enforces from outside", () => {
   it("ends a session whose output stays over the rate (4507 output)", async () => {
     const remote = await startEngineServer({
       engines: [engines],
-      constants: { outputPerSecondBytes: 1000, outputSeconds: 2 },
+      constants: { outputPerSecondBytes: 1000, outputBurstBytes: 2000 },
     });
     const client = new Client(remote.url);
     await client.opened();
