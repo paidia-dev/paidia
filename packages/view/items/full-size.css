@@ -1,0 +1,35 @@
+/*
+ * A picture wider than its place and the button for its full size (docs/plan.md D236): adopted with the
+ * chunk of an image's view, after `playground.css` and in its cascade layer.
+ */
+@layer paidia {
+  .pg-full-size {
+    --_side: var(--pg-space-2, var(--pgd-space-2));
+    display: flex;
+    width: fit-content;
+    margin-inline-start: auto;
+    margin-bottom: var(--pg-space-2, var(--pgd-space-2));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+  }
+  .pg-full-size[hidden] {
+    display: none;
+  }
+  .pg-picture-full {
+    overflow-x: auto;
+  }
+  .pg-picture-full:focus-visible {
+    /* Inside: the pane clips what is outside it. */
+    outline-offset: -2px;
+  }
+  .pg-picture-full > img {
+    max-width: none;
+  }
+  @media print {
+    .pg .pg-picture-full {
+      overflow: visible;
+    }
+    .pg .pg-picture-full > img {
+      max-width: 100%;
+    }
+  }
+}

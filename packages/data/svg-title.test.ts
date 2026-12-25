@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { describe, expect, it } from "vitest";
-import { svgTitle } from "./svg-title.ts";
+import { svgTitle, svgWidth } from "./svg-title.ts";
 
 describe("svgTitle", () => {
   it("reads the title that is the root's child, as text", () => {
@@ -56,5 +56,27 @@ describe("svgTitle", () => {
       return performance.now() - began;
     });
     expect(Math.min(...times)).toBeLessThan(100);
+  });
+});
+
+describe("svgWidth (D236)", () => {
+  it("is the viewBox's where the root gives no width of its own", () => {
+    const box = 'viewBox="0 0 800.5 100"';
+    expect(
+      svgWidth(`<?xml version="1.0"?><!-- c --><svg xmlns="x" ${box}><rect width="3"/></svg>`),
+    ).toBe(800.5);
+    expect(svgWidth(`<svg width="100%" viewBox='-4,-4, 640,480'>`)).toBe(640);
+    expect(svgWidth(`<svg height="100%" stroke-width="3" line-height="2" ${box}>`)).toBe(800.5);
+    for (const root of [
+      `<svg width="800" ${box}>`,
+      `<svg width="6in" ${box}>`,
+      // By the height and the `viewBox`, as the browser knows too.
+      `<svg height="100" ${box}>`,
+      `<svg width="100%" height="1in" ${box}>`,
+      "<svg>",
+      '<svg viewBox="0 0 x 1">',
+      "",
+    ])
+      expect(svgWidth(root), root).toBeUndefined();
   });
 });

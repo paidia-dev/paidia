@@ -188,6 +188,8 @@ would not load.
 - `width` and `height` are the box in CSS pixels, both or neither. Without them it is the file's own
   size, so give them for an image drawn at twice the density, and for a JPEG that its EXIF data
   turns: the page reads the size before the turn, so the box would change when the image loads.
+- A picture wider than its place is drawn as wide as that, with a button for its full size. For an SVG
+  that is its root's `width`, else the width of its `viewBox`.
 - Give the image a background of its own: dark lines on a transparent one cannot be read on a dark page.
 - Send a still image. An animated PNG or WebP plays, and the reader cannot stop it.
 - A page draws at most 64 Mi pixels in one image and 128 Mi in one output; the reader gets the `alt`

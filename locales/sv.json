@@ -135,6 +135,7 @@
   "fileFromOutside": "Ett program utanför den här webbplatsen har skapat filen.",
   "pauseMotion": "Pausa rörelse",
   "pageWidth": "Sidans bredd",
+  "fullSize": "Full storlek",
   "canvasKeys": "Tangenterna styr bilden medan den är markerad; Escape lämnar den.",
   "pixels": "{n} px",
   "compareNone": "Inga skillnader.",

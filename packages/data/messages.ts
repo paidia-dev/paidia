@@ -300,6 +300,8 @@ export interface Messages {
   canvasKeys: string;
   /** Name of a slider above a web page that a program made and the output shows: it makes that page narrower, as on a phone. @max 20 */
   pageWidth: string;
+  /** Button above a picture in an output that is wider than its place, on a phone say, and so is drawn smaller: it shows the picture as large as it was made, to be scrolled, and looks pressed while it does. @max 18 */
+  fullSize: string;
   /** Beside the slider for a page's width, and what a screen reader hears of it: {n} is the width in pixels ("480 px"). @max 12 */
   pixels: string;
   /** Shown in a pane that compares two outputs when they are the same, and in place of an exercise's solution when the reader's code is the same. */

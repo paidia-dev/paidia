@@ -13,7 +13,7 @@
   }
   @media print {
     /* The image with the values of paper. */
-    .pg .pg-item-svg:has(+ .pg-svg-paper) {
+    .pg .pg-picture:has(+ .pg-svg-paper) {
       display: none;
     }
     .pg .pg-svg-paper {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * The words that an `image/svg+xml` item says of itself: the image's text alternative
- * (docs/plan.md D185).
+ * What an `image/svg+xml` item says of itself: its words, the image's text alternative (docs/plan.md
+ * D185), and how wide it is where the browser cannot tell (D236).
  */
 import { oneLine } from "./one-line.ts";
 
@@ -60,4 +60,20 @@ export function svgTitle(svg: string): string {
     if (depth === 0 || (title !== undefined && depth === 1)) break;
   }
   return oneLine(title ?? "");
+}
+
+/** A tag from its name to its end, quoted values whole. */
+const ROOT = /<svg(?:[^<>"']|"[^"]*"|'[^']*')*>/y;
+
+/**
+ * The width in CSS pixels of an SVG whose root gives no size but a `viewBox`, or a share of its place: the
+ * `viewBox`'s, in which its texts have their written size. Nothing of one that gives a width or a height: the
+ * browser tells it as the image's `naturalWidth`.
+ */
+export function svgWidth(svg: string): number | undefined {
+  ROOT.lastIndex = Math.max(0, svg.slice(0, SEARCHED).search(/<svg[\s>]/));
+  const root = ROOT.exec(svg)?.[0] ?? "";
+  if (/\s(?:width|height)\s*=\s*["'][^"'%]*["']/.test(root)) return undefined;
+  const width = Number(/\sviewBox\s*=\s*["']\s*(?:[^\s,"']+[\s,]+){2}([\d.]+)/.exec(root)?.[1]);
+  return width > 0 ? width : undefined;
 }

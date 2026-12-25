@@ -312,6 +312,11 @@ const itemParts = (): Member[] => [
   m("actions", "", "The row of an item's action buttons."),
   m("action", "", "An item's action button."),
   m("graph-save", "", "A graph's download button."),
+  m(
+    "full-size",
+    "",
+    "The button of a picture wider than its place, which shows it at its full size and back.",
+  ),
 ];
 
 export const API: ElementApi[] = [

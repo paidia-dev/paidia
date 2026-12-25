@@ -136,6 +136,7 @@
   "fileFromOutside": "Um programa de fora deste site criou este ficheiro.",
   "pauseMotion": "Pausar movimento",
   "pageWidth": "Largura da página",
+  "fullSize": "Tamanho real",
   "canvasKeys": "As teclas controlam a imagem enquanto está selecionada; Escape sai dela.",
   "pixels": "{n} px",
   "compareNone": "Sem diferenças.",

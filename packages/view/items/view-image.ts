@@ -7,12 +7,13 @@
  *
  * An image that does not decode is its `alt` as text. So is one the page does not give the browser
  * (`data/images.ts`): a file whose size it cannot read, and one with too many pixels, with a
- * sentence that says so.
+ * sentence that says so. One wider than its place has a button for its full size (D236).
  */
 import { addDefaultSheet } from "../../core/styles.ts";
 import { bytesOf } from "../../data/base64.ts";
 import { type ImageSize, isImage, planImages } from "../../data/images.ts";
 import { h, set, setText } from "../dom.ts";
+import { fullSize } from "./full-size.ts";
 import type { ItemViewFactory } from "./types.ts";
 import css from "./view-image.css?raw";
 
@@ -37,17 +38,23 @@ const view: ItemViewFactory = (host, _, ctx) => {
       if (!url || img.currentSrc !== url) return;
       loaded = true;
       if (own) box({ width: img.naturalWidth, height: img.naturalHeight });
-      if (img.parentNode !== host) host.replaceChildren(img);
+      place();
     },
     onerror: () => {
       if (url) describe();
     },
   });
+  const size = fullSize(img);
+  const placed = () => size.nodes[1].parentNode === host;
+  const place = () => {
+    if (!placed()) host.replaceChildren(...size.nodes);
+  };
   /** The attributes give the proportions only until a file has loaded. */
   const box = ({ width, height }: ImageSize) => {
     set(img, "width", width);
     set(img, "height", height);
     img.style.aspectRatio = `${width} / ${height}`;
+    size.wide(width);
   };
   /** The image as text; nothing for an empty `alt`. */
   const describe = (...more: Node[]) =>
@@ -64,6 +71,7 @@ const view: ItemViewFactory = (host, _, ctx) => {
       const { base64, alt, width, height } = item.data;
       set(img, "alt", alt);
       setText(text, alt);
+      size.say(ctx.translator());
       const plan = planImages(ctx.items).get(item);
       if (!plan?.fits) {
         release();
@@ -80,7 +88,7 @@ const view: ItemViewFactory = (host, _, ctx) => {
         box({ width: img.naturalWidth, height: img.naturalHeight });
       else box(plan.size);
       if (base64 === shown) {
-        if (img.parentNode !== host) describe();
+        if (!placed()) describe();
         return;
       }
       release();
@@ -88,9 +96,12 @@ const view: ItemViewFactory = (host, _, ctx) => {
       // The item was checked where it arrived, so `base64` is what `atob` takes.
       url = URL.createObjectURL(new Blob([bytesOf(base64)], { type: item.kind }));
       img.src = url;
-      host.replaceChildren(img);
+      place();
     },
-    destroy: release,
+    destroy() {
+      release();
+      size.stop();
+    },
   };
 };
 

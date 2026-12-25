@@ -1322,8 +1322,8 @@
  * of the page loses to them by layer, and each weighs one class, so a reset's
  * element selector loses to them, and a page's own class rule wins when it
  * comes later. They set what keeps the page from scrolling sideways and nothing
- * about the look. A wide graph is left out: it is meant to be wider than its
- * box (`.pg-graph-wide`).
+ * about the look. A wide graph and a picture at its full size are left out: they
+ * are meant to be wider than their box (`.pg-graph-wide`, `.pg-picture-full`).
  */
 .pg {
   min-width: 0;
@@ -1338,7 +1338,7 @@
   overflow: visible;
 }
 .pg-static,
-.pg-item:where(:not(.pg-item-graph)) {
+.pg-item:where(:not(.pg-item-graph, .pg-picture-full > img)) {
   min-width: 0;
   max-width: 100%;
   overflow-x: auto;
@@ -1346,7 +1346,7 @@
 /* Paper has nothing to scroll (D170). */
 @media print {
   .pg-static,
-  .pg-item:where(:not(.pg-item-graph)) {
+  .pg-item:where(:not(.pg-item-graph, .pg-picture-full > img)) {
     overflow-x: visible;
   }
 }

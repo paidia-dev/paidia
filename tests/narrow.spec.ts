@@ -67,7 +67,7 @@ const lines = (control: Locator) =>
     return tops.filter((top, i) => i === 0 || top - (tops[i - 1] as number) > 4).length;
   });
 
-test("fits a 320 px screen before and after a run, with every output open", {
+test("fits a 320 px screen before and after a run, with every output open and a wide picture at its full size", {
   tag: "@cross-browser",
 }, async ({ page }) => {
   test.skip(!hasPackage("lambda-template"), NO_LAMBDA);
@@ -133,6 +133,73 @@ test("fits a 320 px screen before and after a run, with every output open", {
     await expect(items.locator("[tabindex]")).toHaveCount(0);
     await page.setViewportSize({ width: 320, height: 640 });
     await expect(items.locator("[tabindex]")).toHaveCount(2);
+  });
+
+  await test.step("a picture wider than the screen is seen whole, and at its full size by key (WCAG 1.4.5, 1.4.10)", async () => {
+    await page.evaluate(() => {
+      const view = document.createElement("paidia-output") as HTMLElement & { items: unknown[] };
+      view.id = "pictures";
+      const canvas = Object.assign(document.createElement("canvas"), { width: 800, height: 100 });
+      canvas.getContext("2d")?.fillRect(0, 0, 700, 90);
+      const base64 = canvas.toDataURL("image/png").split(",")[1];
+      const svg = (size: string, title: string) => ({
+        kind: "image/svg+xml",
+        data: `<svg xmlns="http://www.w3.org/2000/svg" ${size} viewBox="0 0 800 100"><title>${title}</title><text x="9" y="50">Words</text></svg>`,
+      });
+      view.items = [
+        svg('width="800" height="100"', "drawn"),
+        svg("", "without a size"),
+        svg('width="200" height="25"', "small"),
+        svg('height="25"', "low"),
+        { kind: "image/png", data: { base64, alt: "pixels" } },
+      ];
+      document.querySelector("main")?.append(view);
+    });
+    const view = page.locator("#pictures");
+    const sizes = view.getByRole("button", { name: "Full size", exact: true });
+    await expect(sizes).toHaveCount(3);
+    for (const [i, name] of ["drawn", "without a size", "pixels"].entries()) {
+      const picture = view.getByRole("img", { name, exact: true });
+      const width = () => picture.evaluate((e) => e.getBoundingClientRect().width);
+      const button = sizes.nth(i);
+      await expect(button).toHaveAttribute("aria-pressed", "false");
+      expect(await width()).toBeLessThanOrEqual(320);
+      await button.focus();
+      await page.keyboard.press("Enter");
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+      await expect.poll(width).toBe(800);
+      const box = view.getByRole("group", { name, exact: true });
+      await box.focus();
+      await page.keyboard.press("ArrowRight");
+      await expect.poll(() => box.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
+      expect(await overflow(page)).toBe(0);
+    }
+    // Where there is room it has its own size, no button and no tab stop; a narrow window has them again.
+    await view.getByRole("group", { name: "pixels", exact: true }).blur();
+    await page.setViewportSize({ width: 2000, height: 640 });
+    await expect(sizes).toHaveCount(0);
+    await expect(view.locator(".pg-picture[tabindex]")).toHaveCount(0);
+    await page.setViewportSize({ width: 320, height: 640 });
+    await expect(view.locator(".pg-picture[tabindex]")).toHaveCount(3);
+    // What has the focus as the window grows keeps it, and goes once the focus has moved on.
+    for (const node of [sizes.first(), view.getByRole("group", { name: "drawn", exact: true })]) {
+      await node.focus();
+      await page.setViewportSize({ width: 2000, height: 640 });
+      await expect(view.locator(".pg-picture-full")).toHaveCount(0);
+      await expect(node).toBeFocused();
+      await node.blur();
+      await expect(node).toHaveCount(0);
+      await page.setViewportSize({ width: 320, height: 640 });
+      await expect(sizes).toHaveCount(3);
+    }
+    await sizes.first().press("Space");
+    await expect(view.locator(".pg-picture[tabindex]")).toHaveCount(2);
+    // On paper the whole picture, whatever the reader chose.
+    await page.emulateMedia({ media: "print" });
+    await expect(sizes.first()).toBeHidden();
+    const paper = view.getByRole("img", { name: "pixels", exact: true });
+    expect(await paper.evaluate((e) => e.getBoundingClientRect().width)).toBeLessThanOrEqual(320);
+    await page.emulateMedia({ media: null });
   });
 
   for (const control of await page.locator("button").all()) {

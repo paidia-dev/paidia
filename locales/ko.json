@@ -134,6 +134,7 @@
   "fileFromOutside": "이 사이트 외부의 프로그램이 이 파일을 만들었습니다.",
   "pauseMotion": "움직임 일시 중지",
   "pageWidth": "페이지 너비",
+  "fullSize": "원본 크기",
   "canvasKeys": "이미지가 선택된 동안 키로 조작하고, Esc 키로 나갑니다.",
   "pixels": "{n}px",
   "compareNone": "차이가 없습니다.",

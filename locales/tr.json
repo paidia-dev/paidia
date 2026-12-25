@@ -135,6 +135,7 @@
   "fileFromOutside": "Bu dosyayı bu sitenin dışından bir program oluşturdu.",
   "pauseMotion": "Hareketi duraklat",
   "pageWidth": "Sayfa genişliği",
+  "fullSize": "Tam boyut",
   "canvasKeys": "Görüntü seçiliyken tuşlarla kontrol edilir; Escape görüntüden çıkar.",
   "pixels": "{n} px",
   "compareNone": "Fark yok.",
