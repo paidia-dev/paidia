@@ -728,6 +728,21 @@ describe("allow and defaults", () => {
     expect(allowed).not.toMatch(/ (live|toolbar)=/);
   });
 
+  test("a playground that starts by itself keeps Stop, whatever a fence's `toolbar` says (D228)", async () => {
+    const toolbar = async (meta: string, defaults = {}) =>
+      / toolbar="([^"]*)"/.exec(
+        (await make({ allow: ["toolbar"], defaults }, fence(meta)))[0] ?? "",
+      )?.[1];
+    // Marked by the fence, or by the build for all.
+    expect(await toolbar("autorun toolbar=run")).toBe("run stop");
+    expect(await toolbar("toolbar=none", { autorun: true })).toBe("stop");
+    expect(await toolbar('autorun toolbar="copy stop run"')).toBe("copy stop run");
+    // One that waits for the reader, and the site's own word for all.
+    expect(await toolbar("toolbar=run")).toBe("run");
+    expect(await toolbar("autorun=false toolbar=run", { autorun: true })).toBe("run");
+    expect(await toolbar("autorun", { toolbar: "run" })).toBe("run");
+  });
+
   test("a fence's notes are read only where the site names them (D96)", async () => {
     const markdown = [
       "```echo playground notes",

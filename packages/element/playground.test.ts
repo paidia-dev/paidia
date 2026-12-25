@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defineControl } from "../core/controls/index.ts";
-import { commandControl, forward } from "./playground.ts";
+import { configure } from "../kernel/index.ts";
+import { commandControl, forward, toolbarOf } from "./playground.ts";
 
 describe("a model's event on the element", () => {
   const event = (name: string, detail: unknown, cancelable = false) =>
@@ -40,6 +41,19 @@ describe("a model's event on the element", () => {
     for (const name of names) forward(host, event(name, {}, true));
     expect(lists.flat()).toEqual([]);
   });
+});
+
+it("keeps Stop where the site's default alone starts the playground by itself (D228)", () => {
+  const words = (attributes: Record<string, string>) =>
+    toolbarOf({ getAttribute: (name: string) => attributes[name] ?? null } as unknown as Element);
+  expect(words({ toolbar: "run" })).toEqual(["run"]);
+  configure({ defaults: { autorun: true, toolbar: "copy" } });
+  expect(words({ toolbar: "run" })).toEqual(["run", "stop"]);
+  // The playground's own word on `autorun`, and the site's default for `toolbar`, are taken as written.
+  expect(words({ toolbar: "run", autorun: "" })).toEqual(["run"]);
+  expect(words({ toolbar: "none", autorun: "false" })).toEqual(["none"]);
+  expect(words({})).toEqual(["copy"]);
+  configure({ defaults: { autorun: false, toolbar: "default" } });
 });
 
 describe("the control a command presses", () => {

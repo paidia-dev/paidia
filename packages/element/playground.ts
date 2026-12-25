@@ -33,6 +33,7 @@ import {
 } from "../data/attributes.ts";
 import { type Note, readNotes } from "../data/notes.ts";
 import type { StatesSource } from "../data/states.ts";
+import { keepsStop } from "../data/toolbar.ts";
 import { parseVariant } from "../data/variant.ts";
 import {
   mountPlayground,
@@ -147,6 +148,18 @@ export function forward(host: EventTarget, event: CustomEvent): void {
   if (!forwarded(type)) return;
   const own = new CustomEvent(type, { detail, bubbles: true, composed: true, cancelable });
   if (!host.dispatchEvent(own)) event.preventDefault();
+}
+
+/**
+ * The words of `toolbar`. Where `configure({ defaults })` alone starts the playground by itself, the
+ * attribute keeps Stop (D228): it may be a page's content's, and the build that wrote it did not know.
+ * With `autorun` in the markup it is taken as it is: the site's own, or one that the build has seen to.
+ */
+export function toolbarOf(host: Element): readonly string[] {
+  const words = attributeValue(host, ATTRIBUTES, "toolbar") ?? [];
+  const byDefault =
+    host.getAttribute("autorun") === null && attributeValue(host, ATTRIBUTES, "autorun");
+  return byDefault && host.getAttribute("toolbar") !== null ? keepsStop(words) : words;
 }
 
 /**
@@ -934,7 +947,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     const list = this.#held.get("examples");
     const model = this.#model as PlaygroundModel;
     // Built-in names and a site's, drawn once defined (D124); the view warns of any other.
-    const toolbar = this.#value("toolbar") ?? [];
+    const toolbar = toolbarOf(host);
     return {
       chrome: this.#value("chrome") ?? "full",
       tabs: tabsOf(this.#value("tabs")),

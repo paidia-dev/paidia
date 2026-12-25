@@ -23,6 +23,18 @@ export function toolbarNames(
   return [...new Set(names)].filter((name) => !out.has(name));
 }
 
+/**
+ * `words`, with `stop` where their controls lack it: what a page's content writes for a playground that
+ * starts by itself, whose reader must be able to end it (WCAG 2.2.2). A list that has it stays as it is.
+ */
+export function keepsStop(words: readonly string[]): readonly string[] {
+  const has = (list: readonly string[]) => toolbarNames(list, STOCK_TOOLBAR).includes("stop");
+  if (has(words)) return words;
+  const others = words.filter((word) => word !== "-stop");
+  const left = others.length > 0 ? others : ["default"];
+  return has(left) ? left : [...left.filter((word) => word !== "none"), "stop"];
+}
+
 /** Whether `words` say where an exercise's Hint and Solution stand, and so leave out their row (D172). */
 export const placesHelp = (words: readonly string[] = []): boolean =>
   words.some((word) => /^(?:-?(?:hint|solution)|none)$/.test(word));

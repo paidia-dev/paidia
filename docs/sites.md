@@ -225,6 +225,9 @@ configure({ defaults: { editor: "basic", toolbar: "run copy", wrap: true, runTim
 - A default gives a program from elsewhere nothing: one from a link still waits for the reader's press
   ([sandbox.md](sandbox.md#programs-from-elsewhere)). It is what the site wishes, not a lock: a fence or a block
   of the page's content may say `false` to `readOnly`, `autorun`, `wrap` and `inputs` for itself.
+- **With `autorun` for all, a playground keeps Stop:** one whose `toolbar` attribute leaves Stop out shows it all the
+  same, since the attribute may come from the page's content. To show none, write `autorun` on that playground itself.
+  A `toolbar` among your defaults is taken as you wrote it.
 - Say it at once, in the script that loads the elements, as above. A playground reads a default when it reads the
   attribute: one that has loaded already takes a later default at its next change, or never.
 - **A static page has its defaults from the build.** The static view is drawn before any script, so it does

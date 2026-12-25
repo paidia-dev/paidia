@@ -73,6 +73,7 @@ import {
   readFence,
   resolveMarkers,
 } from "../data/fence.ts";
+import { keepsStop } from "../data/toolbar.ts";
 import { renderStatic, type StaticInput } from "../static/index.ts";
 
 export type { FenceDefaults };
@@ -699,6 +700,9 @@ export class Fences {
     const known = (name: string) => (FENCE_ATTRIBUTES as readonly string[]).includes(name);
     const here = Object.fromEntries(Object.entries(attributes).filter(([name]) => known(name)));
     const more = Object.fromEntries(Object.entries(attributes).filter(([name]) => !known(name)));
+    // Content leaves no playground that starts by itself without its Stop.
+    if (more["toolbar"] !== undefined && flag("autorun"))
+      more["toolbar"] = keepsStop(more["toolbar"].split(" ")).join(" ");
     if (flags.notes && !language.comment)
       throw new Error(
         `paidia: a ${language.id} playground has notes, and its package names no line comment (editor.comments.line) to read them in`,
