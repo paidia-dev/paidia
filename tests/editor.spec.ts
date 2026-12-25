@@ -83,6 +83,10 @@ test("a server's Markdown is reduced to formatting and safe links", async ({ pag
   expect(await clean('<a href="https://example.org/" onclick="x()">l</a>')).toBe(
     '<a href="https://example.org/" rel="noopener noreferrer" target="_blank">l</a> <bdi>(example.org)</bdi>',
   );
+  // What draws a text backwards is in none, a tooltip's neither (D115).
+  expect(await clean('<abbr title="a&#x202E;b">c&#x202E;d</abbr>')).toBe(
+    '<abbr title="ab">cd</abbr>',
+  );
   // A link shows where it goes; one that could carry a long query or fragment is its text only (D115).
   expect(await clean(`<a href="https://example.org/?${"q".repeat(80)}">l</a>`)).toBe(
     "<span>l</span>",

@@ -174,6 +174,8 @@ function clean(parent: ParentNode): void {
     for (const attr of [...el.attributes]) {
       const unsafeUrl = attr.name === "href" && !/^(https?:|#)/i.test(attr.value.trim());
       if (!keep.includes(attr.name) || unsafeUrl) el.removeAttribute(attr.name);
+      // An address keeps it, encoded: without it, it would be another address.
+      else if (attr.name !== "href") attr.value = attr.value.replaceAll(OVERRIDE, "");
     }
     if (el.localName === "a") {
       const shown = shownLink(el);

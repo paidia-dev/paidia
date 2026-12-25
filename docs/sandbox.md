@@ -191,7 +191,7 @@ renderer and never runs on a remote.
 **Markup from a server or a package** becomes nodes in one place. A link shows its host after its
 words, `(host)`, in a `<bdi>` that keeps the words before it from reordering it; a link whose query
 and fragment together are over 64 characters is its text only. The character U+202E, which draws
-what follows it backwards, is left out of every text.
+what follows it backwards, is left out of every text, a tooltip's too.
 
 ## The `sandbox` setting
 
