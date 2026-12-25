@@ -23,7 +23,7 @@ import { tmpdir, totalmem } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { encodeFrame, FrameDecoder } from "../protocol/index.ts";
-import { bubblewrap, bubblewrapArgs, jailCommand } from "./bubblewrap.ts";
+import { bubblewrap, bubblewrapArgs, jailCommand, watchesFault } from "./bubblewrap.ts";
 import { serviceBudget } from "./cgroup.ts";
 import { listenOptions } from "./configure.ts";
 import type { Jail, JailLimits } from "./sandbox.ts";
@@ -145,7 +145,9 @@ describe("Landlock", () => {
       const box = bubblewrap({ seccomp: sh, landlock, cgroupRoot, sh });
       await box.prepare?.(warn);
       await box.prepare?.(warn);
-      return warn.mock.calls.map(([message]) => message as string);
+      // This machine's own settings may be worth a word too.
+      const said = warn.mock.calls.map(([message]) => message as string);
+      return said.filter((message) => message.startsWith("Landlock"));
     };
     expect(await notices(launcher("none", "echo 0"))).toEqual([
       "Landlock is off: this kernel has none; jails run with namespaces, seccomp and cgroups alone",
@@ -218,6 +220,18 @@ describe("what the service may use", () => {
     writeFileSync(join(mount, "system.slice", "pids.max"), "500\n");
     writeFileSync(join(mount, "system.slice", "memory.max"), `${2 ** 29}\n`);
     expect(await serviceBudget(own, mount)).toEqual({ memoryMiB: 512, tasks: 500 });
+  });
+});
+
+describe("the epoll watches of the remote's user", () => {
+  it("are enough where the jails' memory ends first, and the start says how many that is", () => {
+    // What the kernel gives a machine of 2 GiB by itself.
+    expect(watchesFault(439_830, 2048)).toMatch(
+      /max_user_watches is 439830: .*sysctl -w fs\.epoll\.max_user_watches=16777216$/,
+    );
+    expect(watchesFault(16_777_216, 2048)).toBeUndefined();
+    // A kernel that names no number.
+    expect(watchesFault(Number.NaN, 2048)).toBeUndefined();
   });
 });
 

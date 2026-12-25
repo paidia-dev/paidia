@@ -327,6 +327,13 @@ in
 
     # The operator's command: `paidia-remote status`, `maintenance`, `drain`.
     environment.systemPackages = [ cfg.package ];
+    # How many files the processes of one user may watch with `epoll`; a remote and its jails are one
+    # user. The kernel's default is so low that a jail or a few use it up, and Node, the remote too,
+    # aborts when it gets no more. A watch counts as memory of its jail, at least 128 bytes, so this many
+    # are more than a unit of 238 GiB can hold; a larger one says at its start what to set
+    # (docs/remote.md, "What the jails share").
+    boot.kernel.sysctl."fs.epoll.max_user_watches" = lib.mkDefault 2000000000;
+
     # What each instance runs with, to look at; its unit names the file in the store.
     environment.etc = lib.mapAttrs' (
       name: instance: lib.nameValuePair "paidia-remote/${name}.json" { source = fileOf name instance; }

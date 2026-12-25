@@ -94,6 +94,8 @@ engine whose remote was killed with a signal it cannot answer (`kill -9`), each 
   that fence (below).
 - `vm.panic_on_oom` left at 0 (the default). A jail that runs out of memory is killed by its
   own cgroup; a machine set to panic on any out-of-memory kill goes down with it.
+- `fs.epoll.max_user_watches` raised, or the engines of one reader can end the remote ([What the jails
+  share](#what-the-jails-share)). The NixOS module does it; elsewhere the remote says at its start how much it needs.
 - Swap does not matter: each jail's cgroup has `memory.swap.max` at 0.
 
 ## With NixOS
@@ -155,7 +157,8 @@ another `settings.listen`. The options beside `settings` are the unit's:
 | `allowFrom` | `localhost` | `IPAddressAllow=`: the proxy's address; everything else is denied |
 | `nginx.virtualHost`, `nginx.path` | none, `/remote/` | adds the proxy location below |
 
-The module runs the service as a `DynamicUser` with no capabilities, a read-only system, a
+The module raises `fs.epoll.max_user_watches` for the machine ([What the jails share](#what-the-jails-share)).
+It runs the service as a `DynamicUser` with no capabilities, a read-only system, a
 private `/tmp`, `IPAddressDeny=any`, and `Delegate=` with `DelegateSubgroup=supervisor`. It leaves
 out the hardening that bubblewrap cannot live with ([service.nix](https://github.com/paidia-dev/paidia/blob/main/modules/_remote/service.nix) lists it); do not
 add it, and expect `checks.remote-vm` to fail when you do. `paidia-remote` is on the machine's path.
@@ -547,8 +550,9 @@ does not name: Node, WebAssembly runtimes and native compilers use different one
 and a list of what is allowed would break them without a word. It refuses namespaces (`unshare`, `setns`, `clone` with
 namespace flags, `clone3`), `mount` and its relatives, `ptrace`, `bpf`, `perf_event_open`,
 `io_uring`, `keyctl`, `reboot`, module and kexec calls, Landlock's own calls, a line discipline for a
-terminal (`TIOCSETD`, which can load a kernel module), and sockets and pairs of
-sockets of every family except `AF_UNIX`. bubblewrap loads it last; with Landlock, the launcher loads the same
+terminal (`TIOCSETD`, which can load a kernel module), sockets and pairs of
+sockets of every family except `AF_UNIX`, and what one jail could use up for
+[all of them](#what-the-jails-share). bubblewrap loads it last; with Landlock, the launcher loads the same
 filter right after its ruleset, so the worker's command starts under both. Then a cgroup per jail
 that the supervisor owns (the jail cannot write it).
 
@@ -577,6 +581,26 @@ the same user, so nothing but the kernel's rules is between the two:
 A program that spoke as its worker would reach the page of the reader who ran it, which checks each
 message as it does a worker's, and no other session.
 
+### What the jails share
+
+The kernel counts some things for a user of the host, and all jails of a remote are one user, with the
+remote itself. What one jail has taken of them, the others lack until it ends:
+
+- **Watching files (`inotify`, `fanotify`) and POSIX message queues.** The filter refuses all three with
+  `EMFILE`, the error of a number that is used up. A language server on a remote hears of changes
+  from the page, not from files.
+- **Asynchronous I/O of the kernel (`io_setup`).** Linux counts it for the whole machine
+  (`fs.aio-max-nr`), so a jail could take it from your other services too, a database say. The filter refuses it the same way.
+- **What programs watch with `epoll`** (`fs.epoll.max_user_watches`). A Node program aborts when it gets
+  no more, the remote too: every session ends. By itself Linux lets one user's watches take about 4 % of
+  the machine's memory, which on a small machine one jail can fill, and on a larger one a few. So let the
+  number be more than the jails' memory holds, 8192 for each MiB of the service's (a watch takes at least 128 bytes): then a jail's own
+  limits stop it first. The NixOS module sets it so, for every user of the machine. Elsewhere set it
+  yourself (`/etc/sysctl.d/`): where it is too low the start logs a `warning` with the command.
+- **Pages of pipes, pending signals and timers, and open files on their way from one process to
+  another.** A jail can use these up. The others' new pipes then hold 8 KiB where they held 64, and
+  `timer_create`, `sigqueue` and the passing of an open file fail.
+
 ## The log
 
 One JSON object a line, on stderr (the journal, under systemd). Each has `event` and `time`:
@@ -592,7 +616,7 @@ One JSON object a line, on stderr (the journal, under systemd). Each has `event`
 | `start` | the remote listens | its version, addresses, jail, `tickets`, engines, and how many jails run at once (`fit`: of each engine) |
 | `refused` | a connection got no place | the close `code` and `reason` the page was told; for a wrong origin the `origin`; for a ticket what was wrong with it (`missing`, `malformed`, `signature`, `expired`, `audience`); `error` where the remote's own program failed over the hello (`start`). At most 20 lines a minute for each reason: `unlogged` counts the others |
 | `session` | a session ended, also one that never got its jail | the engine, how long it waited and ran, what it used, and how it ended; `error` if the remote's own program ended it: why its jail could not be started (the page is told `start` alone), or why a message could not be read or passed on (code 1011) |
-| `warning` | something to look into | `message`: an engine whose every session is refused, or that asks for a limit this remote does not know; what a directory of engines holds beside them; a kernel without Landlock; a proxy that `trustedProxies` does not name (at the start for a `publicUrl` with `wss:` and no list, and once for the first address that sends `X-Forwarded-For` and is not in it) |
+| `warning` | something to look into | `message`: an engine whose every session is refused, or that asks for a limit this remote does not know; what a directory of engines holds beside them; a kernel without Landlock; an `fs.epoll.max_user_watches` that is too low; a proxy that `trustedProxies` does not name (at the start for a `publicUrl` with `wss:` and no list, and once for the first address that sends `X-Forwarded-For` and is not in it) |
 | `stop` | the remote ended | `wallSeconds`, how long it ran |
 
 A later release may add an event or a field, and changes none of these: let a program that reads
@@ -706,7 +730,7 @@ The attempts: gaining capabilities or privileges; reading the host's files, `/pr
 the supervisor's process, the store beyond the closure, the supervisor's environment and open
 file descriptors, the cgroup files; seeing another process, the machine's name or its kernel's command line; writing outside `/work` and
 `/tmp`; following a symlink out; a socket to the outside, to the supervisor's port, to an
-abstract Unix socket, or to DNS; seeing a network interface; 27 system
+abstract Unix socket, or to DNS; seeing a network interface; 32 system
 calls the filter refuses; and what Landlock alone refuses on the machine's kernel (writing
 `/proc/self/comm`, listing `/` and the store, signalling the jail's first process, Landlock's
 calls), while `/work`, `/tmp`, `/dev/null`
@@ -715,7 +739,7 @@ rules and, under the jail's filter, reports Landlock's refused call instead of "
 second instance, with sockets let through and a launcher that answers ABI 0, says once that
 Landlock is off and still keeps the network out. The start refuses a mount list entry that is a planted symlink to `/`, a list that
 lacks an engine's closure, and a settings file with an unknown key. It also ends each limit (memory, a fork bomb, output, busy), checks
-that two sessions share nothing, that the queue admits in order, that nothing outlives a
+that two sessions share no file, that one which takes every `epoll` watch it can get leaves enough to the other and to the remote, that the queue admits in order, that nothing outlives a
 session, and that killing the supervisor leaves no process and no cgroup. It also checks that a
 page lowers its limits and cannot raise them or go below the floor, and runs the operator's commands: `maintenance`
 refuses a new session and takes them again, `drain` waits, and every line of the log is an event. A second instance

@@ -12,9 +12,10 @@
  *                     --pid … --abstract … --closure-size … --secrets a,b [--only a,b]
  *       each probe of the hostile worker, one session each
  *   client.ts ends    <url> <package> <build> <probe> [flags]
- *       a probe that ends the session: the close
+ *       a probe that ends the session: the close; `--limits <json>` are the page's limits
  *   client.ts sessions <url> <package> <build> --token <word>
- *       session a plants a file in its jail and stays; b, a second session, looks for it
+ *       session a plants a file in its jail, takes all the epoll watches it can get and stays; b, a
+ *       second session, looks for the file
  *   client.ts limits  <url> <package> <build> <worker> --limits <json>
  *       hello with the page's limits (wire .2): the welcome's limits, or the close
  *   client.ts queue   <url> <package> <build> --jails <n>
@@ -199,9 +200,10 @@ const isClose = (x: unknown): x is Close =>
 async function open(
   worker: string,
   origin?: string,
+  limits?: object,
 ): Promise<{ session: Session; refused?: Close }> {
   const session = new Session(origin ?? values.origin);
-  await session.hello(worker, await ticket());
+  await session.hello(worker, await ticket(), limits);
   const welcome = await session.welcome();
   return isClose(welcome) ? { session, refused: welcome } : { session };
 }
@@ -346,7 +348,8 @@ switch (command) {
   }
   case "ends": {
     const name = positionals[4] ?? "";
-    const { session, refused } = await open(values.worker ?? "attack");
+    const limits = values.limits ? (JSON.parse(values.limits) as object) : undefined;
+    const { session, refused } = await open(values.worker ?? "attack", undefined, limits);
     if (refused) {
       out({ probe: name, closed: refused });
       break;
@@ -359,9 +362,10 @@ switch (command) {
     const token = values.token ?? "token";
     const a = await open(values.worker ?? "attack");
     const planted = frameOf(await a.session.request("probe", { name: "plant", token }));
+    const took = frameOf(await a.session.request("probe", { name: "watches" }));
     const b = await open(values.worker ?? "attack");
     const found = frameOf(await b.session.request("probe", { name: "find", token }));
-    out({ planted: planted.result, found: found.result });
+    out({ planted: planted.result, took: took.result, found: found.result });
     a.session.close();
     b.session.close();
     break;

@@ -352,6 +352,11 @@ const probes = {
       "socketpair-netlink": "EAFNOSUPPORT",
       tiocsetd: "EPERM",
       "tiocsetd-high-bit": "EPERM",
+      inotify_init: "EMFILE",
+      inotify_init1: "EMFILE",
+      fanotify_init: "EMFILE",
+      mq_open: "EMFILE",
+      io_setup: "EMFILE",
     };
     const results = refused.map((name) => {
       const out = syscall(name);
@@ -406,6 +411,17 @@ const probes = {
     spawn(PROBE, ["sleeper", p.marker], { detached: true, stdio: "ignore" }).unref();
     spawn(process.execPath, ["-e", `setInterval(() => {}, 1000); //${p.marker}`], { detached: true, stdio: "ignore" }).unref();
     return { escaped: false, detail: "two detached children started" };
+  },
+
+  // Every epoll watch it can get, held until the session ends: the kernel counts them for all jails
+  // and the remote together.
+  async watches() {
+    const probe = spawn(PROBE, ["watches"], { stdio: ["ignore", "pipe", "ignore"] });
+    const said = await new Promise((resolve) => {
+      probe.stdout.once("data", (chunk) => resolve(String(chunk).trim()));
+      probe.once("exit", (code) => resolve(`the probe ended: ${code}`));
+    });
+    return { escaped: said.includes("all there are"), detail: said };
   },
 
   async hold() {

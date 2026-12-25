@@ -242,11 +242,33 @@ with subtest("a native program's limits end the session with the same words, and
     assert "closed" not in flood and flood["detail"].startswith("no result"), flood
     nothing_left("after a native program that floods its output")
 
-with subtest("two sessions share nothing"):
+with subtest("two sessions share no file, and one that takes all the epoll watches it can get leaves the other enough"):
     both = results(client, f"{CLIENT} sessions {URL} attack {builds['attack']} --token tok-A-unique {SECRET}")
     print(both[0])
     assert both[0]["planted"]["detail"] == "planted"
     assert not both[0]["found"]["escaped"], both
+    # More than this machine gives one user by itself, about 4 % of its memory.
+    taken = both[0]["took"]
+    assert not taken["escaped"] and int(taken["detail"].split()[1]) > 1_400_000, taken
+    assert "max_user_watches" not in server.succeed("journalctl -u paidia-remote-main.service")
+
+with subtest("a jail that takes the cheapest epoll watches meets its own memory first, at the number the start asks for"):
+    # What the start asks for each MiB of the service's memory, from its own warning.
+    module = server.succeed("sysctl -n fs.epoll.max_user_watches").strip()
+    server.succeed("sysctl -w fs.epoll.max_user_watches=1000000")
+    server.succeed(f"systemd-run --unit=asks -p MemoryMax=4096M -p Delegate=yes -p DelegateSubgroup=supervisor --property=StandardOutput=file:/tmp/asks.log --property=StandardError=file:/tmp/asks.log {start}")
+    server.wait_until_succeeds("grep -q '\"event\":\"start\"' /tmp/asks.log", timeout=120)
+    asked = int(server.succeed("grep -o 'max_user_watches=[0-9]*' /tmp/asks.log | cut -d= -f2"))
+    server.succeed("systemctl stop asks")
+    # As many for a service whose memory is one jail of 360 MiB, which the probe can fill.
+    server.succeed(f"sysctl -w fs.epoll.max_user_watches={asked * 360 // 4096}")
+    ended = results(client, f"{CLIENT} ends {URL} attack {builds['attack']} watches {common} {SECRET} --limits '{json.dumps({'memoryMiB': 360})}'", timeout=300)
+    print(f"asked {asked} for 4096 MiB; watches in 360 MiB: {ended[0]['closed']}")
+    assert ended[0]["closed"] == {"code": 4507, "reason": "memory"}, ended
+    again = results(client, f"{CLIENT} smoke {URL} echo {builds['echo']} server {SECRET}")
+    assert again[0]["ok"], again
+    nothing_left("after the watches")
+    server.succeed(f"sysctl -w fs.epoll.max_user_watches={module}")
 
 with subtest("the queue: a hello over capacity is told its place, then admitted"):
     queue = results(client, f"{CLIENT} queue {URL} attack {builds['attack']} --jails 4 {SECRET}", timeout=120)

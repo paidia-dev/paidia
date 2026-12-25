@@ -148,7 +148,7 @@ where a row names no other.
 | `packages/themes/` | the theme presets and the builder page (D83) |
 | `packages/testing/` | helpers for browser tests, for any project (D69); a test opens its pages with `openPage`, since WebKit loses a `page.goto` now and then |
 | `packages/worker/` | the library for a worker written in TypeScript, `serve()` (D77) |
-| `packages/remote/` | the server that runs a site's engines in jails (D71, D142, D156). AGPL-3.0-or-later |
+| `packages/remote/` | the server that runs a site's engines in jails (D71, D142, D156, D239). AGPL-3.0-or-later |
 | `packages/build/` | the `paidia` command (`COMMANDS` in `cli.ts`) and what it runs, the npm packages and their checks, the API baseline `api-golden/` (D67, D148, D195) |
 | `packages/headers/`, `packages/serve/` | headers as data, rendered per host; a built directory served with them (D68, D75) |
 | `packages/conformance/` | the conformance kit and `startPackage`, under semver (D20, D155); its echo fixture is 0BSD |

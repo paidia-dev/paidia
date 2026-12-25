@@ -5,7 +5,9 @@
  * jail's seccomp filter refused it. `forkbomb` forks until it cannot and
  * `sleeper` waits, for the checks of the process limit and of cleanup.
  * `tasks <n>` starts threads until the jail's PID namespace holds n tasks, and
- * prints `tasks <n>`, or where a thread was refused.
+ * prints `tasks <n>`, or where a thread was refused. `watches` takes all the epoll watches it
+ * gets, of the kind that costs least memory, in 170 processes, prints how many and whether there
+ * are no more, and holds them.
  *
  * usage: syscall-probe <name> [marker | n]
  */
@@ -14,12 +16,16 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/reboot.h>
+#include <mqueue.h>
 #include <pthread.h>
 #include <sched.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/epoll.h>
+#include <sys/fanotify.h>
+#include <sys/inotify.h>
 #include <sys/ioctl.h>
 #include <sys/mount.h>
 #include <sys/ptrace.h>
@@ -36,7 +42,8 @@ static int report(long rc) {
   int e = errno;
   const char *name = e == EPERM ? "EPERM" : e == ENOSYS ? "ENOSYS" : e == EACCES ? "EACCES"
                    : e == EAFNOSUPPORT ? "EAFNOSUPPORT" : e == EINVAL ? "EINVAL"
-                   : e == ENOENT ? "ENOENT" : e == EAGAIN ? "EAGAIN" : "OTHER";
+                   : e == ENOENT ? "ENOENT" : e == EAGAIN ? "EAGAIN"
+                   : e == EMFILE ? "EMFILE" : "OTHER";
   printf("errno=%s (%d)\n", name, e);
   return 0;
 }
@@ -76,6 +83,24 @@ static void *hold(void *unused) {
   return NULL;
 }
 
+/* The processes that take watches: with the worker's threads fewer than its jail may hold. */
+#define WATCHERS 170
+/* Half of the files a process may open; the other half are epoll instances. */
+#define WATCHED 125
+
+/* Epoll watches until one is refused, WATCHED to an epoll instance; the error that refused it. A file
+   of /proc/sys costs the least memory, as the kernel keeps no entry in a queue for it. */
+static int watch(long *taken) {
+  int files[WATCHED], epoll = -1;
+  struct epoll_event in = {.events = EPOLLIN};
+  for (int i = 0; i < WATCHED; i++)
+    if ((files[i] = open("/proc/sys/kernel/ostype", O_RDONLY)) < 0) return errno;
+  for (*taken = 0;; ++*taken) {
+    if (*taken % WATCHED == 0 && (epoll = epoll_create1(0)) < 0) return errno;
+    if (epoll_ctl(epoll, EPOLL_CTL_ADD, files[*taken % WATCHED], &in) < 0) return errno;
+  }
+}
+
 int main(int argc, char **argv) {
   if (argc < 2) return 2;
   const char *n = argv[1];
@@ -109,6 +134,19 @@ int main(int argc, char **argv) {
   if (!strcmp(n, "tiocsetd")) return report(set_discipline(TIOCSETD));
   // The kernel reads 32 bits of the number, a filter sees 64.
   if (!strcmp(n, "tiocsetd-high-bit")) return report(set_discipline(TIOCSETD | 1UL << 32));
+  // What the kernel counts for all jails together.
+#ifdef SYS_inotify_init
+  if (!strcmp(n, "inotify_init")) return report(syscall(SYS_inotify_init));
+#else
+  if (!strcmp(n, "inotify_init")) return report(inotify_init());
+#endif
+  if (!strcmp(n, "inotify_init1")) return report(inotify_init1(IN_CLOEXEC));
+  if (!strcmp(n, "fanotify_init")) return report(fanotify_init(FAN_CLASS_NOTIF | FAN_REPORT_FID, O_RDONLY));
+  if (!strcmp(n, "mq_open")) return report(mq_open("/probe", O_CREAT | O_RDWR, 0600, NULL));
+  if (!strcmp(n, "io_setup")) {
+    unsigned long context = 0;
+    return report(syscall(SYS_io_setup, 1, &context));
+  }
   // Landlock's own calls: the filter refuses them once the jail's launcher has made its ruleset.
   if (!strcmp(n, "landlock_create_ruleset"))
     return report(syscall(SYS_landlock_create_ruleset, NULL, 0, 1));
@@ -143,6 +181,29 @@ int main(int argc, char **argv) {
     }
     printf("tasks %d\n", have);
     return 0;
+  }
+  if (!strcmp(n, "watches")) {
+    struct { long taken; int error; } one = {0, 0};
+    int ends[2], full = 0;
+    long sum = 0;
+    if (pipe(ends)) return 1;
+    for (int i = 0; i < WATCHERS; i++) {
+      pid_t p = fork();
+      if (p == 0) {
+        one.error = watch(&one.taken);
+        if (write(ends[1], &one, sizeof one) < 0) return 1;
+        for (;;) pause();
+      }
+      if (p < 0) return 1;
+    }
+    for (int i = 0; i < WATCHERS && read(ends[0], &one, sizeof one) == sizeof one; i++) {
+      sum += one.taken;
+      full += one.error == ENOSPC;
+    }
+    // ENOSPC: the user's number is used up. Else each process ran into its own limit of files.
+    printf("watches %ld%s\n", sum, full ? ", all there are" : "");
+    fflush(stdout);
+    for (;;) pause();
   }
   if (!strcmp(n, "sleeper")) {
     setsid();

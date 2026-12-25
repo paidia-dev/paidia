@@ -28,7 +28,7 @@
 import { type ChildProcess, execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { closeSync, openSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Readable, Writable } from "node:stream";
@@ -195,6 +195,25 @@ async function landlockLauncher(
   return options.landlock;
 }
 
+/**
+ * More `epoll` watches than fit in one MiB of a jail's memory. For each the kernel makes at least a
+ * `struct epitem`, an object of 128 bytes on 64 bits (`eventpoll_epi` in `fs/eventpoll.c`), charged to
+ * the jail with a pointer to its cgroup: 137 bytes, measured. Most files, a socket say, take a second
+ * object; a file of `/proc/sys` takes none.
+ */
+const WATCHES_PER_MIB = MiB / 128;
+
+/**
+ * What to say when jails could use up the `epoll` watches that the kernel gives all processes of the
+ * remote's user together (`most`); undefined where the service's memory ends first. Node aborts when
+ * it gets no more, the remote's own process too (D239).
+ */
+export function watchesFault(most: number, memoryMiB: number): string | undefined {
+  const needed = Math.ceil(memoryMiB * WATCHES_PER_MIB);
+  if (!(most < needed)) return undefined;
+  return `fs.epoll.max_user_watches is ${most}: the engines can use them all, and the remote then ends with every session; as root: sysctl -w fs.epoll.max_user_watches=${needed}`;
+}
+
 /** What `make` gives, made once; one that fails is made again at the next call. */
 function once<T>(make: () => Promise<T>): () => Promise<T> {
   let made: Promise<T> | undefined;
@@ -254,6 +273,10 @@ export function bubblewrap(options: BubblewrapOptions): Sandbox {
     async prepare(notify) {
       warn = notify;
       await tryJail(sandbox, options.landlock);
+      const most = await readFile("/proc/sys/fs/epoll/max_user_watches", "utf8").catch(() => "");
+      const { memoryMiB } = await serviceBudget(options.cgroupRoot);
+      const fault = watchesFault(Number.parseInt(most, 10), memoryMiB);
+      if (fault !== undefined) warn(fault);
     },
     // The limits of the cgroup that was named, and of those above it; else of this process's own.
     budget: () => serviceBudget(options.cgroupRoot),

@@ -901,7 +901,8 @@ checks.my-language-remote = inputs.paidia.lib.checkLanguageRemote pkgs config.pa
   `serves: ["outputs"]`.
 - **`command = [ … ]`** is any program that speaks the protocol on stdio (protocol §3.2).
 - **`closure`** lists the packages the jail may read, read-only; nothing else of the host is
-  there. The jail has no network, and its limits are the operator's (`limits` asks for less).
+  there. The jail has no network, and its limits are the operator's (`limits` asks for less). No
+  program in it can watch files (`inotify` fails with `EMFILE`): a server hears of changes from the page.
 - `paidia check <dir> --engines <dir>` and `checkLanguageRemote` run the kit through a loopback remote
   over the engine (`paidia engines <dir> <engines> --native <entries.json>` writes it), and
   `startPackage(dir, { remote })` the package's own checks, with `startEngineServer` of

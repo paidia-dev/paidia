@@ -10,7 +10,8 @@
  * (and a test can tell). `clone3` fails with ENOSYS, so that glibc retries
  * with `clone`, whose namespace flags the filter checks (clone3 hides its
  * flags in a struct). A socket, or a pair of them, of any family but AF_UNIX fails with
- * EAFNOSUPPORT. A call of another architecture kills the process.
+ * EAFNOSUPPORT. What the kernel counts for all jails together fails with EMFILE, the answer
+ * of a used-up count (D239). A call of another architecture kills the process.
  * bubblewrap loads the filter last: its own setup is not filtered.
  *
  * usage: seccomp-gen <output-file> [--allow-sockets]
@@ -54,6 +55,12 @@ static const char *const denied[] = {
     "set_mempolicy", "mbind", "move_pages", "migrate_pages", "get_mempolicy",
 };
 
+// What the kernel counts by the host's user, who is the same for every jail, or for the whole machine
+// (`io_setup`): one jail could take it all, and leave the others none.
+static const char *const counted[] = {
+    "inotify_init", "inotify_init1", "fanotify_init", "mq_open", "io_setup",
+};
+
 // The flags of clone that make a namespace: one rule each, since a rule
 // compares for equality under a mask.
 static const unsigned long ns_flags[] = {
@@ -66,6 +73,18 @@ static int fail(const char *what, int rc) {
   return 1;
 }
 
+// Refuses each call of the list with `error`; 0, or 1 once it said why not.
+static int refuse(scmp_filter_ctx ctx, const char *const *names, size_t count, int error) {
+  for (size_t i = 0; i < count; i++) {
+    int nr = seccomp_syscall_resolve_name(names[i]);
+    // A call this architecture does not have needs no rule.
+    if (nr == __NR_SCMP_ERROR) continue;
+    int rc = seccomp_rule_add(ctx, SCMP_ACT_ERRNO(error), nr, 0);
+    if (rc) return fail(names[i], rc);
+  }
+  return 0;
+}
+
 int main(int argc, char **argv) {
   if (argc != 2 && !(argc == 3 && !strcmp(argv[2], "--allow-sockets"))) {
     fprintf(stderr, "usage: seccomp-gen <output-file> [--allow-sockets]\n");
@@ -76,13 +95,9 @@ int main(int argc, char **argv) {
   int rc = seccomp_attr_set(ctx, SCMP_FLTATR_ACT_BADARCH, SCMP_ACT_KILL_PROCESS);
   if (rc) return fail("badarch", rc);
 
-  for (size_t i = 0; i < sizeof denied / sizeof *denied; i++) {
-    int nr = seccomp_syscall_resolve_name(denied[i]);
-    // A call this architecture does not have needs no rule.
-    if (nr == __NR_SCMP_ERROR) continue;
-    rc = seccomp_rule_add(ctx, SCMP_ACT_ERRNO(EPERM), nr, 0);
-    if (rc) return fail(denied[i], rc);
-  }
+  if (refuse(ctx, denied, sizeof denied / sizeof *denied, EPERM) ||
+      refuse(ctx, counted, sizeof counted / sizeof *counted, EMFILE))
+    return 1;
   rc = seccomp_rule_add(ctx, SCMP_ACT_ERRNO(ENOSYS), SCMP_SYS(clone3), 0);
   if (rc) return fail("clone3", rc);
   for (size_t i = 0; i < sizeof ns_flags / sizeof *ns_flags; i++) {
