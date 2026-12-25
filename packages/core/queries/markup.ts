@@ -56,12 +56,26 @@ export interface Rendered {
 /** The nodes to show for the code of a fence with the info string `label`; none leaves it as it is. */
 export type Paint = (label: string, code: string) => Node | undefined;
 
-/** Puts what `paint` makes of a fence in the nodes: found by its text, as the sink keeps no class. */
-function painted(nodes: DocumentFragment, fences: ReadonlyMap<string, string>, paint: Paint): void {
+/** A block of code as the nodes hold it: a last line break is the block's, not the code's. */
+const inBlock = (text: string) => text.replace(/\n$/, "");
+
+/**
+ * Puts what `paint` makes of a fence in the nodes: found by its text, as the sink keeps no class. Those with
+ * the same text come in the order of the words, so that each has its own label.
+ */
+function painted(nodes: DocumentFragment, fences: readonly Tokens.Code[], paint: Paint): void {
+  /** The labels of each text, the first last. */
+  const labels = new Map<string, (string | undefined)[]>();
+  for (const { text, lang } of fences.toReversed()) {
+    const code = inBlock(text);
+    const same = labels.get(code);
+    if (same) same.push(lang);
+    else labels.set(code, [lang]);
+  }
   for (const element of nodes.querySelectorAll("pre > code")) {
-    const code = (element.textContent ?? "").replace(/\n$/, "");
-    const label = fences.get(code);
-    const made = label === undefined ? undefined : paint(label, code);
+    const code = inBlock(element.textContent ?? "");
+    const label = labels.get(code)?.pop();
+    const made = label ? paint(label, code) : undefined;
     if (made) element.replaceChildren(made);
   }
 }
@@ -87,7 +101,7 @@ export async function render(
   });
   if (!loaded) return asText(parts, textNodes(parts));
   const [marked, { toNodes, htmlOf }] = loaded;
-  const fences = new Map<string, string>();
+  const fences: Tokens.Code[] = [];
   const nodes = toNodes(
     parts
       .map((p) =>
@@ -96,8 +110,7 @@ export async function render(
           : marked.parse(p.value, {
               async: false,
               walkTokens: (token) => {
-                const { type, lang, text } = token as Tokens.Code;
-                if (type === "code" && lang) fences.set(text, lang);
+                if (token.type === "code") fences.push(token as Tokens.Code);
               },
             }),
       )
