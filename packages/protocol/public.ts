@@ -24,24 +24,9 @@ export {
   MAX_CANVAS_PIXELS,
   MAX_CANVAS_SIDE,
 } from "./canvas.ts";
-export type { CompiledGrammar } from "./compiled-grammar.ts";
-export {
-  type DirectoryIndex,
-  type IndexPackage,
-  validateIndex,
-} from "./directory.ts";
-export {
-  PlaygroundError,
-  type PlaygroundErrorCode,
-  type PlaygroundErrorDetails,
-} from "./error.ts";
-export {
-  HOST_FEATURES,
-  type HostFeature,
-  MAX_FEATURES,
-  WORKER_FEATURES,
-  type WorkerFeature,
-} from "./features.ts";
+export { type DirectoryIndex, type IndexPackage, validateIndex } from "./directory.ts";
+export { PlaygroundError, type PlaygroundErrorCode, type PlaygroundErrorDetails } from "./error.ts";
+export { MAX_FEATURES } from "./features.ts";
 export { encodeFrame, FrameDecoder, FramingError } from "./framing.ts";
 export {
   GOALS_KIND,
@@ -54,52 +39,25 @@ export {
   MAX_HYPOTHESIS_NAME_LENGTH,
   MAX_TAG_ID_LENGTH,
   MAX_TAGS,
-  type Tag,
-  type TaggedText,
 } from "./goals.ts";
 export { type ItemIssue, type ItemsCheck, validateItems } from "./items.ts";
 export { itemsToText } from "./items-text.ts";
-export {
-  ErrorCodes,
-  failure,
-  type Id,
-  isNotification,
-  isRequest,
-  isResponse,
-  MAX_MESSAGE_LENGTH,
-  type Message,
-  type NotificationMessage,
-  notification,
-  parseMessage,
-  type RequestMessage,
-  request,
-  type ResponseError,
-  type ResponseMessage,
-  success,
-} from "./jsonrpc.ts";
+export { ErrorCodes, MAX_MESSAGE_LENGTH } from "./jsonrpc.ts";
 export { MAX_VENDOR_KIND_LENGTH } from "./kinds.ts";
 export type { L10nFile } from "./l10n.ts";
 export {
   downloadSize,
-  type Encoding,
-  type FileEntry,
   type Manifest,
   MAX_LICENSE_LENGTH,
   manifestSchema,
   type OutputGroup,
-  type PartEntry,
   type Policy,
   type Probe,
-  type ProjectDecl,
-  type RemoteDecl,
-  type Requirement,
   type Variant,
-  type WorkerDecl,
 } from "./manifest.ts";
 export type {
   Admits,
   Deferred,
-  KernelMethod,
   Limits,
   Method,
   PageNotification,
@@ -111,8 +69,6 @@ export { METHOD } from "./published.ts";
 export type { CompletionItem } from "./queries.ts";
 export {
   type ActionParams,
-  CHECKER_FAILED,
-  type ClientCapability,
   checkItem,
   type Diagnostic,
   type DocumentContextParams,
@@ -133,46 +89,27 @@ export {
   MAX_TRACE_LENGTH,
   MAX_TRACE_STEPS,
   type OutputDecl,
-  type OutputOption,
   type OutputPart,
   PROTOCOL_VERSION,
   type ProduceParams,
   type ProduceResult,
   type ProgressParams,
   type Range,
-  type ServerCapability,
-  type Takes,
+  type StepItem,
   TRACE_KIND,
+  type Trace,
   type Tree,
   type Trigger,
 } from "./outputs.ts";
 export { partItems } from "./parts.ts";
 export {
-  CloseCodes,
   type CloseWord,
-  checkRemoteSpec,
-  closeReason,
-  type Before,
-  type Hello,
-  type Info,
-  isRemoteCloseCode,
-  type LimitsDecl,
   type PageLimits,
-  parseCloseReason,
-  type Queued,
-  REMOTE_PROTOCOL,
-  REMOTE_PROTOCOL_2,
-  REMOTE_SUBPROTOCOL,
-  REMOTE_SUBPROTOCOL_2,
-  REMOTE_SUBPROTOCOLS,
-  type RemoteSpec,
   type RemoteWorker,
-  remoteVersion,
   signRemoteTicket,
   type TicketClaims,
   type TicketResult,
   verifyRemoteTicket,
-  type Welcome,
 } from "./remote.ts";
 export {
   type CheckingParams,
@@ -190,7 +127,6 @@ export {
   formatIssues,
   type Infer,
   type Issue,
-  is,
   type Reader,
   type Result,
   type Schema,

@@ -36,7 +36,7 @@
  * - `theme`: a theme preset's name, linked as a stylesheet with its hash.
  */
 import type { ChunkTable } from "./chunks.ts";
-import { defineWith } from "./loader.ts";
+import { loadWith } from "./loader-core.ts";
 
 /** Written in by the build (`embed-build.ts`). */
 declare const __PG_TABLE__: ChunkTable;
@@ -134,7 +134,7 @@ if (typeof document !== "undefined") {
   } catch {
     base = new URL("mapped/", here).href;
   }
-  const loaded = await defineWith(base, __PG_TABLE__);
+  const loaded = await loadWith(base, __PG_TABLE__, (specifier) => import.meta.resolve(specifier));
   if ("refused" in read) console.error(`embed.js: ${read.refused}; nothing is configured`);
   else {
     const { upgrade, lang, theme } = read.settings;

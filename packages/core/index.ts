@@ -17,7 +17,6 @@ export {
   configure,
   type ConfigureOptions,
   type Defaults,
-  defaultBase,
   diagnoseSandbox,
   type EditorExtensionsSource,
   type FeatureDeclarations,
@@ -143,7 +142,6 @@ export {
 } from "./features/examples.ts";
 export { type FollowApi, follow as followFeature } from "./features/follow.ts";
 export { type HintsApi, hints as hintsFeature } from "./features/hints.ts";
-export { splitArgv } from "./argv.ts";
 export { type InputApi, input as inputFeature } from "./features/input.ts";
 export {
   type AskDetail,
@@ -206,10 +204,7 @@ export { createModel } from "./model/model.ts";
 export { addStyleSheet, setDefaultStyles } from "./styles.ts";
 export {
   browserStorage,
-  decodeProgram,
-  encodeProgram,
   httpStorage,
-  noStorage,
   type Program,
   type ProgramInput,
   type Provenance,

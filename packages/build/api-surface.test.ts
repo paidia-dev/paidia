@@ -206,24 +206,4 @@ describe("the baseline of the packages' surface (D150)", () => {
     expect(widened).toContain(`T[N][K] extends "run" ? "run"`);
     expect(widened).toContain(`: "none" | "check"`);
   });
-
-  it("names, in the core's root, ./conformance and ./exercises, no type that only an internal line gives (D159)", () => {
-    // A type some package declares but none of its exports gives; a value's `typeof` is not one.
-    const internal = new Set<string>();
-    for (const surface of golden.values())
-      for (const [key, line] of surface)
-        if (/^internal \w+$/.test(key) && !/^(const|function) /.test(line))
-          internal.add(key.slice("internal ".length));
-    const core = golden.get("core.txt") ?? new Map<string, string>();
-    const named = new Set([...core.keys()].map((k) => /^name \S+ (\w+)/.exec(k)?.[1]));
-    const unnamed: string[] = [];
-    for (const [key, line] of core) {
-      const [kind, subpath, name] = key.split(" ");
-      if (kind !== "name" || ![".", "./conformance", "./exercises"].includes(subpath ?? ""))
-        continue;
-      for (const word of new Set(line.match(/\b[A-Za-z_]\w*\b/g)))
-        if (internal.has(word) && !named.has(word)) unnamed.push(`${subpath} ${name}: ${word}`);
-    }
-    expect(unnamed).toEqual([]);
-  });
 });

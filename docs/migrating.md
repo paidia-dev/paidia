@@ -6,6 +6,29 @@
 |---|---|---|
 | `paidia site --element <dir>`, `assembleSite({ element })`: a directory with `element/` and `chunks/` | it also holds `licenses.md`, `LICENSE-MIT.txt` and `LICENSE-APACHE.txt`, as the npm package's `cdn/` does, or the build fails: copy `cdn/` whole | none |
 
+## Each public name is in a document (D150)
+
+What the framework's own code alone used is no longer exported.
+
+| Before | Now | `sed` |
+|---|---|---|
+| `encodeProgram`, `decodeProgram`, `splitArgv`, `defaultBase`, `noStorage` of `@paidia/core` | gone: a playground's `share` makes and reads the links, `argv` is a list in a script (a shell-like text in the attribute), and the option `storage` left out keeps nothing | none |
+| `Cells` of `@paidia/core` could be made with `new` | a type alone: cells of a page find each other by their `id` | none |
+| `defineWith(base, table)`, `catalogueOf` of `@paidia/core/loader` | `defineFrom(base, { integrity })` | none |
+| `highlighterOf(entry)` of `@paidia/core/highlight` | `highlight(language, code)` and `highlightRanges(language, code)`, or a `Highlighter` of your own | none |
+| `clearLocales`, `directionOf`, `ensureLocale`, `formatMessage`, `isMessageKey`, `localeChain`, `onLocales`, `registeredLocales`, `sameLanguage` and the type `KeyOf` of `@paidia/core/i18n` | `createTranslator(language)`: `t(key, values)`, `t.dir`, `t.locale`; `KeyOf<K>` is `MessageKey<K>` | none |
+| `ACKNOWLEDGED_MS`, `INDICATOR_DELAY_MS`, `INDICATOR_MINIMUM_MS`, `NO_ACTIVITY`, `controlNamed`, `controlNames`, `controlSnapshot`, `createHold`, `formatBytes`, `formatSeconds`, `isBuiltIn`, `keyOf`, `keyed`, `onKeyed`, `outputActivity`, `playgroundActivity`, `playgroundFailure`, `runningStatus` of `@paidia/core/controls` | `control(pg, name)` and its `state()`; `playgroundStatus(pg)` and `failureText(snapshot)` for the words; a translator's `bytes()` and `duration()` | none |
+| `HOSTS`, `SERVER_FILES`, `TRUSTED_TYPES_POLICIES`, `DENY_ALL_FEATURES`, `cdnAdditions`, `headerFiles`, `headersData`, `normaliseBase`, `pageAdditions`, `patternMatches`, `trustedTypesAdditions`, `toApache`, `toCaddy`, `toHeadersFile`, `toJson`, `toNginx` of `@paidia/core/headers` | `renderFor(host, data, options)` writes a host's file, `data.page` has the additions to a page's policy, and `paidia headers` prints the rest (`--cdn`, `--trusted-types`, `--json`) | none |
+| `contentType` of `@paidia/core/serve`, `requestsOf` of `/testing`, `titledIn`, `templateJson`, `Declarations` and `Titles` of `/static` | gone; a test server's `requests()` gives what was asked of it | none |
+| `importMap` of `@paidia/core/build` | `paidia headers --importmap` | none |
+| `discover`, `roleOf`, `judgeCell`, `judgeTemplate`, `judgeGapTemplate`, `judgeSolution` of `@paidia/core/exercises` | `checkExercises(package, directory)` | none |
+| of `@paidia/protocol`: the wire to a remote (`REMOTE_PROTOCOL`, `REMOTE_SUBPROTOCOL`, `CloseCodes`, `closeReason`, …), the makers and tests of a JSON-RPC message (`request`, `notification`, `success`, `failure`, `parseMessage`, `isRequest`, …), `is`, `HOST_FEATURES`, `WORKER_FEATURES`, `CHECKER_FAILED` | `@paidia/worker` has a server and an endpoint; a remote of your own reads `docs/protocol.md` §8 and `schemas/`; `is(schema, value)` is `validate(schema, value).ok` | none |
+| the types `WorkerDecl`, `RemoteDecl`, `ProjectDecl`, `FileEntry`, `PartEntry`, `Encoding`, `Requirement`, `OutputOption`, `Takes` of `@paidia/protocol` | the part of the type that has it. With `Worker` for `Manifest["workers"][number]` (it was `WorkerDecl`) and `File` for `Variant["files"][number]` (`FileEntry`): `NonNullable<Worker["remote"]>`, `NonNullable<Manifest["project"]>`, `NonNullable<File["parts"]>[number]`, `NonNullable<File["encoding"]>`, `"threads"`, `NonNullable<OutputDecl["options"]>[number]`, `NonNullable<OutputDecl["takes"]>[number]` | none |
+| the types `Tag` and `TaggedText` of `@paidia/protocol` | `NonNullable<Item["tags"]>[number]` and `Goal["conclusion"]` | none |
+| the types `HostFeature`, `WorkerFeature`, `ClientCapability`, `ServerCapability`, `CompiledGrammar`, `KernelMethod` of `@paidia/protocol` | gone: `docs/protocol.md` §4.1 has the features and the capabilities, `Method` is the type of a method, and `paidia package` writes the compiled grammar | none |
+| the types of the messages that went with their makers: `Id`, `Message`, `RequestMessage`, `NotificationMessage`, `ResponseMessage`, `ResponseError`, and `Hello`, `Welcome`, `Queued`, `Info`, `RemoteSpec`, `LimitsDecl` of the wire to a remote, all of `@paidia/protocol` | types of your own: `docs/protocol.md` has the messages, §8 those of a remote | none |
+| the types that only those functions took or gave: `Check`, `LoadedSite`, `ImportMap` of `@paidia/core/build`, `Activity`, `Hold`, `KeyedControl` of `/controls`, `Answer`, `Found` of `/exercises`, `CdnOptions`, `DataOptions`, `PageOptions` of `/headers`, `CatalogueSource` of `/i18n`, `Asset`, `ChunkEntry`, `ChunkTable` of `/loader` | gone with them: see the row of the subpath. `verifySite()` gives `Finding`s | none |
+
 ## The wrappers follow their frameworks (D219)
 
 | Before | Now | `sed` |
@@ -479,7 +502,7 @@ works as before.
 
 | Before | Now | `sed` |
 |---|---|---|
-| `el.ready`, a promise of nothing | `el.ready` resolves with the model, once the element has made it; it loads the element's code at once. After a change of a `remake` attribute, read it again | none |
+| `el.ready`, a promise of nothing | `el.ready` resolves with the model, once the element has made it; it loads the element's code at once. After a change of an attribute that makes a new playground (`language`, `base`, `scope`, `remote`, `variant`, `autorun`, `diff`), read it again | none |
 | `el.state` | `el.playground?.state` (undefined before the model; `:state()` and `playground-state` as before) | `s/el\.state\b/el.playground?.state/g` |
 | `el.outputs` | `el.playground?.outputs` | `s/el\.outputs\b/el.playground?.outputs/g` |
 | `el.diagnostics` | `el.playground?.snapshot.diagnostics` | `s/el\.diagnostics\b/el.playground?.snapshot.diagnostics/g` |

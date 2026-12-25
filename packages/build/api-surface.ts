@@ -10,7 +10,8 @@
  *   for each subpath with types, every exported name with its declaration as the packed `.d.ts`
  *   files state it (`name <subpath> <name>`), resolved through the export map by the TypeScript
  *   compiler as a bundler resolves it; an interface, class, enum or object type gives a line
- *   without its members and one per member (`<name>.<member>`); a subpath outside the semver
+ *   without its members and one per member (`<name>.<member>`); a class exported as a type alone
+ *   is `type class <name>`; a subpath outside the semver
  *   guarantee (`OUTSIDE_SEMVER`, D150) is one line, `subpath <subpath>`, with none of its names;
  * - a type computed from a value's type, one that names a `typeof` (`const METHOD:
  *   Published<typeof ROWS>`, `type Item = Infer<typeof item>`, not generic), is the type the
@@ -19,7 +20,8 @@
  *   a change of the value that leaves the computed type equal is no change;
  * - every declaration those types name that no export gives (`internal <name>`, in the package
  *   that declares it), the same way, and what its own types name; a path inside a package
- *   (`import("../x.ts").T`) is printed as `T`, so moving a file changes no line;
+ *   (`import("../x.ts").T`) is printed as `T`, so moving a file changes no line; where a declaration
+ *   names such a one as its file imports it (`import { X as Y }`), `internal Y` says so;
  * - `core-data.txt`: from the core's tarball, the custom elements' attributes, properties, events,
  *   states, parts, slots and CSS properties (`custom-elements.json`, descriptions left out); from
  *   the sources it is built from, the theme tokens every preset sets (`packages/themes`), the
@@ -452,6 +454,15 @@ function target(checker: ts.TypeChecker, s: ts.Symbol): ts.Symbol {
   return s.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(s) : s;
 }
 
+/** Whether an export gives a name to types alone (`export type { Cells }`), at any step to its declaration. */
+function typeOnly(checker: ts.TypeChecker, s: ts.Symbol): boolean {
+  for (let at: ts.Symbol | undefined = s; at && at.flags & ts.SymbolFlags.Alias; ) {
+    if (at.declarations?.some(ts.isTypeOnlyImportOrExportDeclaration)) return true;
+    at = checker.getImmediateAliasedSymbol(at);
+  }
+  return false;
+}
+
 /** What a symbol is, under `key`: its declarations' lines, merged by key; for a module its names. */
 function symbolLines(
   checker: ts.TypeChecker,
@@ -490,8 +501,8 @@ function symbolLines(
 function referenced(
   checker: ts.TypeChecker,
   decls: readonly ts.Node[],
-): { symbol: ts.Symbol; through: boolean }[] {
-  const out: { symbol: ts.Symbol; through: boolean }[] = [];
+): { symbol: ts.Symbol; as: string; through: boolean }[] {
+  const out: { symbol: ts.Symbol; as: string; through: boolean }[] = [];
   const visit = (n: ts.Node, through: boolean) => {
     let at: ts.Node | undefined;
     if (ts.isTypeReferenceNode(n)) at = n.typeName;
@@ -506,7 +517,11 @@ function referenced(
           : at;
       const s = checker.getSymbolAtLocation(name);
       if (s !== undefined)
-        out.push({ symbol: target(checker, s), through: through && ts.isTypeQueryNode(n) });
+        out.push({
+          symbol: target(checker, s),
+          as: name.getText(),
+          through: through && ts.isTypeQueryNode(n),
+        });
     }
     const computed = computedType(n);
     ts.forEachChild(n, (child) => visit(child, through || child === computed));
@@ -641,9 +656,12 @@ export function packageSurfaces(
       continue;
     }
     for (const s of exported) {
-      for (const [k, v] of symbolLines(checker, s, `name ${t.subpath} ${s.name}`))
-        surface.set(k, v);
       const symbol = target(checker, s);
+      const key = `name ${t.subpath} ${s.name}`;
+      for (const [k, v] of symbolLines(checker, s, key)) surface.set(k, v);
+      // A class that is exported as a type is no value of the package: no page can make one.
+      if (symbol.flags & ts.SymbolFlags.Class && typeOnly(checker, s))
+        surface.set(key, `type ${surface.get(key)}`);
       if (!seen.has(symbol))
         queue.push({ symbol, via: `${names[t.id]}${t.subpath.slice(1)} ${s.name}` });
       seen.add(symbol);
@@ -652,12 +670,16 @@ export function packageSurfaces(
   // What the exports' types name but no export gives: `internal <Name>`, in the package that
   // declares it; a name two such declarations share also says which export reached it.
   const internal = new Map<PackageId, Map<string, { symbol: ts.Symbol; via: string }[]>>();
+  const exportedSymbols = new Set(seen);
   for (let i = 0; i < queue.length; i++) {
     const { symbol, via } = queue[i] as { symbol: ts.Symbol; via: string };
-    for (const { symbol: r, through } of referenced(checker, symbol.declarations ?? [])) {
-      if (seen.has(r) || !(r.flags & DECLARED)) continue;
+    for (const { symbol: r, as, through } of referenced(checker, symbol.declarations ?? [])) {
+      if (exportedSymbols.has(r) || !(r.flags & DECLARED)) continue;
       const id = owner(r);
       if (id === undefined) continue;
+      if (!through && as !== r.name)
+        surfaces.get(`${id}.txt`)?.set(`internal ${as}`, `import { ${r.name} as ${as} }`);
+      if (seen.has(r)) continue;
       if (!passed.has(r)) queue.push({ symbol: r, via });
       if (through) {
         passed.add(r);

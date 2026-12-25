@@ -108,6 +108,10 @@ elements show their reader a sentence of the catalogue instead, chosen by `code`
 Only the message of a program's own worker (`worker-failed`) is shown as it is: the name and message of its error. The
 stack is in the console, once for each crash.
 
+`diagnoseSandbox(url)` of `@paidia/core` is the check that the elements make when a frame does not answer: it fetches the frame
+document at `url` and resolves with a `PlaygroundError` whose code is the cause, `frame-blocked` (it did not come),
+`frame-headers` (its headers are wrong) or `frame-silent` (they are right). A status page of your own can call it.
+
 `worker-failed` is what a package's worker said, as it would not start, as it crashed or in its error answer to
 a run, and nothing else. What the engine itself reports has the code of what happened:
 
@@ -148,10 +152,33 @@ in its snapshot from the start. So write a function that takes either with `Mode
 feature that each playground of a language or with an option should have, and whose code comes only then, register
 it with [`configure({ features })`](#a-sites-own-item-views-controls-and-features).
 
-The features `@paidia/core` exports, each as `<name>Feature` with its API type (`LspApi`, …): `argv`,
-`autorun`, `canvas`, `cells`, `checks`, `degradations`, `diff`, `examples`, `follow`, `hints`, `input`, `input-live`
-(`inputLiveFeature`), `lsp`, `marks`, `notes`, `preload`, `remote`, `session`, `share`, `steps` and
-`storage`.
+The features `@paidia/core` exports, each with its API type (`LspApi`, …). `createPlayground()` loads one where the
+last column says:
+
+| Name | Export | What | Loaded for a playground |
+|---|---|---|---|
+| `argv` | `argvFeature` | sends the page's own `argv` and `stdin` with a run | with either, and no `inputs` |
+| `autorun` | `autorunFeature` | runs the page's own code once, near the viewport | marked `autorun` |
+| `canvas` | `canvasFeature` | a running program draws, and reads the keys and the pointer | whose package can, where the site allows it |
+| `cells` | `cellsFeature` | puts the code of the cells it builds on first | with `dependsOn` |
+| `checks` | `checksFeature` | what the page's `tests` came to | with `tests` that an output answers |
+| `degradations` | `degradationsFeature` | says what the variant that runs lacks | whose best variant does not run here |
+| `diff` | `diffFeature` | what changed between a pinned output and a later one | when the reader pins, or a script asks |
+| `examples` | `examplesFeature` | the package's examples, for the menu | when the menu or a script asks |
+| `follow` | `followFeature` | makes an output again where the cursor rests | whose package has such an output |
+| `hints` | `hintsFeature` | an exercise's hints and solution | with either |
+| `input` | `inputFeature` | the fields for input, arguments and options | with `inputs` |
+| `input-live` | `inputLiveFeature` | a running program asks for a line | whose package can |
+| `lsp` | `lspFeature` | the language server: diagnostics and the [queries](#queries-without-a-view) | with the editor `full` |
+| `marks` | `marksFeature` | marked, inserted and linked ranges of the code | with `markers`, `bands` or `diff`, or when a script asks |
+| `notes` | `notesFeature` | the page's notes, `files` and `afterCode` | with any of them |
+| `preload` | `preloadFeature` | gets the language [ready ahead](#ready-ahead-of-the-reader) | with `preload` |
+| `remote` | `remoteFeature` | asks the reader before code goes to a remote | that uses one |
+| `session` | `sessionFeature` | runs share what earlier ones defined | with `session` |
+| `share` | `shareFeature` | a link that carries the code | with `share` |
+| `steps` | `stepsFeature` | checks a program step by step | whose package can |
+| `storage` | `storageFeature` | keeps the reader's edits ([below](#where-edits-are-kept)) | with `storage` |
+
 They are all of `FeatureApis`, so `await pg.feature("diff")` and `await pg.feature("session")`
 type-check. A bare model needs the feature that reads an option by its first run, activation or
 attachment: without it, that call rejects with a `TypeError` that names the option and the feature.
@@ -220,6 +247,62 @@ A feature that keeps something it made from an option follows a change with
 `host.onOptions((changed) => { if (changed.has("solution")) … })`: `changed` names the options that an `update()`
 changed, and `host.options()` has their values now.
 
+## Where edits are kept
+
+`storage` takes `"local"`, `"session"`, `"indexeddb"` or a `ProgramStorage`: an object with `list`, `load`, `save` and
+`delete`, and `share` if it can give a link. `@paidia/core` makes three:
+
+- **`browserStorage(name)`** keeps programs in an IndexedDB database of that name.
+- **`webStorage({ store, prefix, read, write, renamed })`** keeps them in `localStorage` or another Web Storage, under
+  keys and in a format of your own. Take it where your readers' edits are there already: `read` and `write` turn a stored
+  text into a program and back, and `renamed` moves an entry from its old key when the new one is first read.
+- **`httpStorage(url, { headers, fetch })`** keeps them on your server, by the requests below. `url` ends with a slash. It
+  sends the cookies of the page's own origin, and with each request what `headers()` returns.
+
+**Say whose a program is.** A program that a store gives without `provenance: "reader"` counts as a stranger's: it runs
+only when the reader presses Run, and your page's `run()` rejects with `foreign-code`. The words `"local"`, `"session"` and
+`"indexeddb"` say it themselves; a store that you pass does not, since the framework cannot know who writes to it. Where it
+holds this reader's programs alone, say so as they are read. An edit of a stranger's text is saved with
+`provenance: "foreign"`, which has to stay, in a format of your own too:
+
+```ts
+import { browserStorage, type Program, type ProgramStorage, webStorage } from "@paidia/core";
+
+const readers = <P extends Program>(program: P): P => ({ ...program, provenance: program.provenance ?? "reader" });
+
+const inWebStorage = webStorage({ prefix: "site:", read: (text) => readers(JSON.parse(text) as Program) });
+
+const database = browserStorage("lessons");
+const inDatabase: ProgramStorage = {
+  ...database,
+  load: async (key) => {
+    const program = await database.load(key);
+    return program && readers(program);
+  },
+};
+```
+
+With `httpStorage` your server says it:
+
+```ts
+import { createPlayground, httpStorage } from "@paidia/core";
+
+const storage = httpStorage("/api/", { headers: () => ({ "X-CSRF-Token": token }) });
+const pg = createPlayground({ language: "python", code, storage, storageKey: "lesson-3" });
+```
+
+| Request, below the URL | Your server answers |
+|---|---|
+| `GET programs?prefix=…&cursor=…` | `{ entries, cursor? }`: each entry a `StorageEntry` (`key`, `updated`, `version?`, `meta?`) |
+| `GET programs/<key>` | the `Program` as it was saved, its version as `ETag`; 404 for none |
+| `POST programs` | saves the program under a key of its own, and answers the `StorageEntry` |
+| `PUT programs/<key>` | saves it, and answers the `StorageEntry`; 412 where `If-Match` is no longer the version |
+| `DELETE programs/<key>` | 204 |
+| `POST programs/<key>/share` | `{ url }`, a link that another reader can open, as a whole address (`https://…`) |
+
+A 412 rejects the save with a `Conflict`: somebody saved a newer version. `GET` answers with `provenance: "reader"` for the
+reader's own programs, but for one that was saved as `"foreign"`.
+
 ## Ready ahead of the reader
 
 `await pg.preload("files")` downloads what the next Run would, now; `"engine"` then starts it and
@@ -279,12 +362,25 @@ Buttons of a result that the page gives work only while it is what the playgroun
 `itemsToMarkdown(items)` gives a readable copy.
 Its buttons read the toolbar's logic from `@paidia/core/controls` ([sites.md](sites.md#buttons-controls-and-commands)).
 
+The words around them come from the catalogue: `createTranslator(resolveLanguage(host))` of
+`@paidia/core/i18n` gives them in the language of an element of your page, as its own or the nearest `lang` says it, and
+`watchLanguage(host, listener)` calls you when that changes, until you call what it returns.
+
+`packageIndex(base)` lists what a playgrounds directory holds, for a menu of languages: `await packageIndex().index()` has each package's
+`id`, `name`, `aliases` and outputs, and `await packageIndex().language("ocaml")` one package's manifest. It starts no engine. Without
+`base` it reads the site's own directories.
+
+`@paidia/core/items` works on items with no page, under Node too. `checkItem(value)` gives the item, or a text that says what is
+wrong with it, and `validateItems(list)` does so for a list; `applyItems(shown, batch)` gives what is shown after a batch, as
+`append`, `replace` and `clear` say; `graphSvg(item)` resolves with a graph as an SVG that stands on its own.
+
 `highlight(language, code)` from `@paidia/core/highlight` colours static code as the editor does
 (link `element/playground.css` and put it in a `.pg-code` element), and `--pg-line-height`,
 `--pg-editor-padding-block`, `--pg-editor-padding-inline`, `--pg-editor-bg`,
 `--pg-editor-border` and `--pg-editor-gutters` make the editor sit where a static block was.
 `highlightRanges(language, code)` gives the same as ranges, for a page's
-own editor.
+own editor. A build that has a TextMate grammar at hand, and no playgrounds directory, makes its own: `new Highlighter([grammar])`
+has `toHtml(language, code)` and `tokenize(language, code)`. `escapeHtml(text)` is for the text beside it.
 
 `bindShared()` binds the code and the outputs to a document of Yjs that several people edit
 ([shared.md](shared.md)). A host with a shared document of another kind listens for `playground-change`,

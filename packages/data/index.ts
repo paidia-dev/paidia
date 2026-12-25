@@ -23,6 +23,9 @@ import {
 } from "./attributes.ts";
 
 export type { ContentNotations, PlaygroundAttribute };
+export type { ShownPart } from "./attributes.ts";
+export type { ImageKind } from "./images.ts";
+export type { Texts } from "./messages-base.ts";
 
 export { type ChainDocument, type ChainPart, composeChain } from "./chain.ts";
 export { type RemovedLine, type SplitDiff, splitDiff } from "./diff-fence.ts";

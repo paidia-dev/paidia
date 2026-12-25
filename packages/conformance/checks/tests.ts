@@ -13,7 +13,7 @@
  * nothing.
  */
 import type { Manifest, OutputDecl } from "../../protocol/index.ts";
-import { type Answer, judgeSolution } from "../exercises.ts";
+import { type Answer, judgeSolution } from "../judge.ts";
 import { verdictsOf } from "../verdicts.ts";
 
 export interface TestsCheck {

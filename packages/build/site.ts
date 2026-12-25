@@ -99,8 +99,12 @@ import { besidePackage, copy, replaceOutput } from "./output.ts";
 import { copyLicences, type Held, stringsOf, writeLicenceList } from "./site-licences.ts";
 import { titlesPath, writeTitles } from "./titles.ts";
 
-/** What a directory is made of, its sandbox apart. */
-export interface DirectoryOptions {
+/**
+ * The options of `assembleSite`: the directory's, and the page's `sandbox` (D105), a key per
+ * switch. The page must configure the same values, which `index.json` records and
+ * `element/sandbox.js` configures.
+ */
+export interface SiteOptions extends SwitchOptions {
   /**
    * The directory to write: a new or empty one, or one that an earlier build wrote. That one is
    * replaced as a whole once the new files are complete. A file in it that no build wrote, or that was
@@ -151,12 +155,8 @@ export interface DirectoryOptions {
   connectSrc?: string[];
 }
 
-/**
- * The options of `assembleSite`: the directory's, and the page's `sandbox` (D105), a key per
- * switch. The page must configure the same values, which `index.json` records and
- * `element/sandbox.js` configures.
- */
-export interface SiteOptions extends DirectoryOptions, SwitchOptions {}
+/** What a directory is made of, its sandbox apart. */
+type DirectoryOptions = Omit<SiteOptions, keyof SwitchOptions>;
 
 /**
  * Extensions of the files hosts compress (Cloudflare's list), as

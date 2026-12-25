@@ -103,7 +103,8 @@ import {
   TO_PROBLEM,
 } from "./editor/problems.ts";
 import { syntaxExtension } from "./editor/typing.ts";
-import type { Highlighter, Token } from "./highlight.ts";
+import type { GrammarState, Token } from "./highlight.ts";
+import type { Highlighter } from "./highlighter.ts";
 import { isScrolling } from "./scrolls.ts";
 import { adoptStyles, isUnstyled, keepSlot, sheetOf } from "./styles.ts";
 import { LITERAL, ROLES, TEXT } from "./token-roles.ts";
@@ -401,8 +402,6 @@ export function prefixExtension(
   ];
 }
 
-type GrammarState = ReturnType<Highlighter["tokenizeLine"]>["state"];
-
 /** One Lezer tag per role and font style, so that CodeMirror's highlighter gives the same classes as `toHtml`. */
 const TAGS = Object.fromEntries(
   [...ROLES, "italic", "bold", "underline"].map((role) => [`pg-t-${role}`, Tag.define()]),
@@ -416,7 +415,7 @@ interface LineState {
    * The grammar's state at the start of the next line, known once this one is tokenized: CodeMirror may
    * leave a long line before its end.
    */
-  state: GrammarState;
+  state: GrammarState | undefined;
   /** The current line's tokens. */
   tokens: Token[];
   /** Where a bracket of the line is a character. */

@@ -11,7 +11,7 @@
  *   outputs that judge them are asked, which a press of Run may leave out. What the reader starts
  *   from need not pass them. The expected text is then the solution's.
  */
-import { judgeSolution } from "../conformance/exercises.ts";
+import { judgeSolution } from "../conformance/judge.ts";
 import type { Produced } from "../conformance/index.ts";
 import { runOutputs } from "../core/runs.ts";
 import type { Item, Manifest, OutputDecl, Range, Trigger } from "../protocol/index.ts";

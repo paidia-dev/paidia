@@ -243,15 +243,3 @@ export const QUERIES = freeze({
   },
   rename: { offers: { renameProvider: true }, answer: union([nothing, workspaceEdit]) },
 } as const satisfies { readonly [K in keyof typeof METHOD]?: Query });
-
-/** What the handler of a question is told: its parameters, or the server's own object that comes back. */
-export type Asked<K extends keyof typeof QUERIES> = (typeof QUERIES)[K] extends {
-  readonly asks: infer S;
-}
-  ? Infer<S>
-  : Infer<(typeof METHOD)[K]["params"]>;
-
-/** What it answers. Where `null` is an answer, so is nothing at all. */
-export type Answered<K extends keyof typeof QUERIES> =
-  | Infer<(typeof QUERIES)[K]["answer"]>
-  | (null extends Infer<(typeof QUERIES)[K]["answer"]> ? undefined : never);

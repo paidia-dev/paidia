@@ -379,6 +379,34 @@ rsync -r --checksum dist/ example.org:/srv/site/
 Cloudflare, Netlify and GitHub Pages publish a version at once, so there are no steps. The files of the
 version before go with it: a page that was open then may have to be loaded again.
 
+## A server of your own
+
+A server in JavaScript can send the files and their headers itself. `@paidia/core/serve` serves a built directory:
+`serveDirectory(dir, options)` gives a function from a `Request` to a `Response`, or to nothing for a path it does not
+have, and `toNodeHandler()` makes that one for Node's `http`, Express or Connect.
+
+```js
+import { createServer } from "node:http";
+import { serveDirectory, toNodeHandler } from "@paidia/core/serve";
+
+const playgrounds = toNodeHandler(serveDirectory("dist/paidia", { base: "/paidia/" }));
+createServer((request, response) => playgrounds(request, response, () => site(request, response))).listen(8080);
+```
+
+A path that the directory does not have goes to the last function, your site. The options are those of `paidia headers`
+(`frameAncestors`, `xFrameOptions`, `embedAncestors`), and `precompressed` for a directory with compressed files.
+
+Where something else serves the files, `@paidia/core/headers` gives the headers, from the directory's `headers.json`:
+
+| Function | Gives |
+|---|---|
+| `validateHeadersData(json)` | the data of that file, or an error that names what is wrong in it: call it first |
+| `rulesFor(data, { base })` | the rules under the address where you serve the directory |
+| `headersAt(path, rules, own)` | the headers to send for one path, your site's `own` among them |
+| `renderFor(host, data, { base })` | one host's file, as `paidia headers --host` prints it |
+| `pagePolicy(data.page)` | the policy that a page with a playground needs, as [above](#the-pages-policy), with the addresses that this directory needs besides, such as its remote's |
+| `mergeCsp(policy, data.page)` | your page's policy with that merged in, each source once |
+
 ## The live site
 
 `verify` reads files. A CDN or a proxy in front of the host can drop a header, send it twice, add

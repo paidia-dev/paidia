@@ -19,10 +19,10 @@ import { createGrammarEngine, named, readCompiled, type Translate } from "./gram
 
 export type { Grammar, Translate };
 
-type LineTokens = ReturnType<ReturnType<ShikiPrimitive["getLanguage"]>["tokenizeLine2"]>;
-
 /** What the tokenizer carries from one line to the next. */
-type GrammarState = LineTokens["ruleStack"];
+export type GrammarState = ReturnType<
+  ReturnType<ShikiPrimitive["getLanguage"]>["tokenizeLine2"]
+>["ruleStack"];
 
 export interface Token {
   /** Offsets within the line (or the code, for `tokenize`). */
@@ -73,6 +73,24 @@ function classesOf(role: string | undefined, fontStyle: number): string {
 const hasPatterns = (g: Grammar): boolean =>
   Boolean(g["repository"]) || (Array.isArray(g["patterns"]) && g["patterns"].length > 0);
 
+/** What a `Highlighter` is made with, beside its grammars. */
+export interface HighlighterOptions {
+  /** Refuses a grammar with a rule that cannot become an expression; such a rule is left out otherwise. */
+  strict?: boolean;
+  /** The patterns' expressions, made at build time. */
+  compiled?: ((pattern: string) => RegExp | undefined) | undefined;
+  /** Makes an expression of a pattern. */
+  translate?: Translate | undefined;
+  /** Is told each pattern that is asked for. */
+  onPattern?: ((pattern: string) => void) | undefined;
+  /**
+   * Stops a line's tokenizing after this many ms, its rest in one colour; 0 never. Unset, it is
+   * Shiki's 500 on a page, for the reader's thread, and 0 where there is no document: what a
+   * build or a server writes must not depend on how busy the machine is (D121).
+   */
+  tokenizeTimeLimit?: number | undefined;
+}
+
 export class Highlighter {
   readonly #shiki: ShikiPrimitive;
   readonly #names = new Map<string, string>();
@@ -87,22 +105,7 @@ export class Highlighter {
    * translator). `strict` refuses a grammar with a rule that cannot become an expression
    * (the conformance kit); pages are forgiving and skip such rules (D121).
    */
-  constructor(
-    grammars: readonly Grammar[],
-    options: {
-      strict?: boolean;
-      compiled?: ((pattern: string) => RegExp | undefined) | undefined;
-      translate?: Translate | undefined;
-      /** The patterns asked for, one by one (the kit). */
-      onPattern?: ((pattern: string) => void) | undefined;
-      /**
-       * Stops a line's tokenizing after this many ms, its rest in one colour; 0 never. Unset, it is
-       * Shiki's 500 on a page, for the reader's thread, and 0 where there is no document: what a
-       * build or a server writes must not depend on how busy the machine is (D121).
-       */
-      tokenizeTimeLimit?: number | undefined;
-    } = {},
-  ) {
+  constructor(grammars: readonly Grammar[], options: HighlighterOptions = {}) {
     if (!options.compiled && !options.translate && grammars.some(hasPatterns))
       throw new Error("a highlighter needs `compiled` patterns or a `translate` function (D121)");
     this.#timeLimit =

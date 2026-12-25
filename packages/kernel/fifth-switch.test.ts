@@ -2,7 +2,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { checkSandboxRecord } from "../build/sandbox-record.ts";
+import { checkRecord } from "../build/sandbox-record.ts";
 import { directoryIndex, validateIndex } from "../protocol/directory.ts";
 import { json } from "../protocol/schema-json.ts";
 import { SWITCHES } from "../sandbox/index.ts";
@@ -97,7 +97,7 @@ describe("a switch more in the list (D134)", () => {
   it("is compared with the directory a site's integration is given", async () => {
     const dir = await mkdtemp(join(tmpdir(), "door-"));
     await writeFile(join(dir, "index.json"), JSON.stringify({ sandbox: { door: "open" } }));
-    const expecting = (sandbox: object) => () => checkSandboxRecord(dir, sandbox, rules);
+    const expecting = (sandbox: object) => () => checkRecord(dir, sandbox, rules);
     expect(expecting({ door: "open" })).not.toThrow();
     expect(expecting({})).toThrow(/built for .*, door open and .* says .*, door shut: .* --door\)/);
   });

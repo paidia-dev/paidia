@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { addStyleSheet, configure, setDefaultStyles } from "./define.ts";
-import type { ChunkTable, DefineModule } from "./loader.ts";
+import type { ChunkTable, DefineModule } from "./loader-core.ts";
 
 type Guard = (url: string) => Promise<void> | undefined;
 const slot = globalThis as unknown as Record<symbol, unknown>;
@@ -55,8 +55,8 @@ function page(
 }
 
 /**
- * A fresh copy of the loader module, as a second bundle on the page would have, with `loadWith`:
- * `defineWith` with the import map's resolver given.
+ * A fresh copy of the loader module, as a second bundle on the page would have, with `loadWith`,
+ * which takes the import map's resolver.
  */
 async function loader() {
   vi.resetModules();
@@ -153,7 +153,7 @@ describe("what the loader refuses before it runs a module (D88)", () => {
 });
 
 describe("the page's import map decides where the modules load from (D151)", () => {
-  /** What `defineWith` refuses with, before it asks for a script. */
+  /** What `loadWith` refuses with, before it asks for a script. */
   async function refusal(
     resolve: (specifier: string) => string,
     maps: string[] = [],

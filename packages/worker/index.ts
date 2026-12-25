@@ -36,6 +36,7 @@ import {
   hostKinds,
   hostNegotiation,
   type Id,
+  type Infer,
   isNotification,
   isRequest,
   isResponse,
@@ -58,7 +59,7 @@ import {
 } from "../protocol/index.ts";
 import { member } from "../protocol/freeze.ts";
 import type { METHOD as PUBLISHED } from "../protocol/public.ts";
-import { type Answered, type Asked, QUERIES, type Query } from "../protocol/queries.ts";
+import { QUERIES, type Query } from "../protocol/queries.ts";
 import { array } from "../protocol/schema.ts";
 import type { World } from "../protocol/world.ts";
 import { cutAt, type Left, pieces, within } from "./bound.ts";
@@ -297,13 +298,20 @@ export interface Serving {
  */
 export type Requests = {
   [K in keyof typeof QUERIES as (typeof PUBLISHED)[K]["name"]]?: (
-    params: Asked<K>,
+    params: (typeof QUERIES)[K] extends { readonly asks: infer S }
+      ? Infer<S>
+      : Infer<(typeof PUBLISHED)[K]["params"]>,
     signal: AbortSignal,
     document: (typeof PUBLISHED)[K] extends { readonly document: unknown }
       ? TextDocument
       : undefined,
-  ) => Answered<K> | Promise<Answered<K>>;
+  ) =>
+    | Answer<Infer<(typeof QUERIES)[K]["answer"]>>
+    | Promise<Answer<Infer<(typeof QUERIES)[K]["answer"]>>>;
 };
+
+/** What a handler answers. Where `null` is an answer, so is nothing at all. */
+export type Answer<T> = T | (null extends T ? undefined : never);
 
 export type Status = "ok" | "error";
 /** What a produce or an action handler returns: a status, or a status with the items to show. */

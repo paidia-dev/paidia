@@ -73,12 +73,13 @@ import {
   parseNotation,
   takeNotes,
 } from "../data/notes.ts";
+import { templateJson } from "./template-json.ts";
 import { type OutputSnapshot, validateSnapshot } from "../data/snapshot.ts";
 import { type DeclaredOutputs, outputCopies } from "../data/static-outputs.ts";
 
+export type { DeclaredOutputs } from "../data/static-outputs.ts";
 export type { ShownPart } from "../data/attributes.ts";
 export { itemsToHtml } from "../data/items-html.ts";
-export { type Declarations, titledIn, type Titles } from "../data/titles.ts";
 export type { L10nFile } from "../protocol/l10n.ts";
 
 /**
@@ -162,7 +163,7 @@ export interface StaticOptions extends Omit<ItemsHtmlOptions, "words"> {
   /**
    * What a language's package declares of its outputs (its manifest), so that the copy of `outputs`
    * is the one the element shows first: a group's, or a part's that `tabs` names (D174). Titles in
-   * the page's language are `titledIn`'s to give (D205).
+   * the page's language are the caller's to give (`data/titles.ts`, D205).
    */
   declared?: (language: string) => DeclaredOutputs | undefined;
   /**
@@ -183,13 +184,6 @@ export interface StaticOptions extends Omit<ItemsHtmlOptions, "words"> {
 
 const NAME = /^[a-z][a-z0-9-]{0,63}$/;
 const LANGUAGE = /^[A-Za-z0-9_+#.-]{1,64}$/;
-
-/** JSON as the text of a `<template>`: nothing the HTML parser reads as markup. */
-export const templateJson = (value: unknown): string =>
-  JSON.stringify(value)
-    .replaceAll("<", "\\u003c")
-    .replaceAll(">", "\\u003e")
-    .replaceAll("&", "\\u0026");
 
 const attribute = (name: string, value: string | boolean | undefined): string =>
   value === undefined || value === false

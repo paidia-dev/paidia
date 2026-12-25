@@ -198,6 +198,10 @@ const DIFFERENT: readonly { names: Partial<Record<Framework, string>>; why: stri
     names: { vue: "ElementSource", angular: "PlaygroundSource" },
     why: "what the element hook takes where it is more than the element: Vue's template ref of a component, Angular's model, element or ElementRef",
   },
+  {
+    names: { vue: "PropOf" },
+    why: "the type of a component's prop, which the signatures of Vue's itemView and controlView read",
+  },
 ];
 const SUBPATHS: Record<Framework, string[]> = {
   // `./server`: a React Server Component's StaticCode; `./signals`: Preact's signals, an optional

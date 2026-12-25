@@ -46,7 +46,7 @@ import {
   PlaygroundError,
   type ProduceParams,
 } from "../protocol/index.ts";
-import { templateJson } from "../static/index.ts";
+import { templateJson } from "../static/template-json.ts";
 import type { Span } from "./html.ts";
 import { held, type Hears, hearing, inOrder, PageError, Packages } from "./packages.ts";
 import {

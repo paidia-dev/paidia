@@ -8,12 +8,11 @@ export interface Position {
   line: number;
   character: number;
 }
-type Pos = Position;
 
 /** The text after LSP content changes (full or ranged, UTF-16 positions as LSP's default). */
 export function applyChanges(
   text: string,
-  changes: readonly { text: string; range?: { start: Pos; end: Pos } }[],
+  changes: readonly { text: string; range?: { start: Position; end: Position } }[],
 ): string {
   let result = text;
   for (const change of changes) {
@@ -28,7 +27,7 @@ export function applyChanges(
   return result;
 }
 /** The offset in `text` of a position, clamped to its line and to the text. */
-export function offsetAt(text: string, pos: Pos): number {
+export function offsetAt(text: string, pos: Position): number {
   let offset = 0;
   for (let line = 0; line < pos.line; line++) {
     const next = text.indexOf("\n", offset);

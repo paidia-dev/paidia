@@ -26,6 +26,7 @@ export type {
 } from "../kernel/index.ts";
 export { addStyleSheet, setDefaultStyles } from "../core/styles.ts";
 export { defineItemView } from "../view/define-item-view.ts";
+export type { Linker } from "../view/linker.ts";
 export type {
   ItemViewSpec,
   SiteItem,

@@ -45,10 +45,15 @@ export function recordedSandbox(dir: string, rules: AnyRules = RULES): Record<st
  * means the default). The values are checked as `configure` checks them: a key that names no
  * switch throws too. `consent` is none, since no build records it.
  */
-export function checkSandboxRecord(
+export function checkSandboxRecord(dir: string, expected: SandboxBuild | undefined): void {
+  checkRecord(dir, expected, RULES);
+}
+
+/** `checkSandboxRecord` over other rules: a test's, with a switch more. */
+export function checkRecord(
   dir: string,
   expected: SandboxBuild | undefined,
-  rules: AnyRules = RULES,
+  rules: AnyRules,
 ): void {
   const own = onlySwitches(expected ?? {}, "sandbox: ", undefined, rules);
   const want = checkSwitches(own, undefined, "sandbox.", rules);

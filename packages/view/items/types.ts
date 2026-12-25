@@ -11,16 +11,15 @@ import type { Item } from "../../protocol/index.ts";
 import type { Entry } from "../dom.ts";
 import type { Linker } from "../linker.ts";
 
-/** What a view reads of where it is shown. Read at each `update`, never kept: they change. */
-export interface ItemCtx {
-  readonly packages: PackageIndex;
+/**
+ * What a view the site wrote reads (D124): what a built-in view reads but the package index and
+ * whether the item is foreign (a site's view never sees a foreign item): the words, the links,
+ * the item's output and actions, and the frozen API of a feature (D152). Nothing of the kernel.
+ * Read at each `update`, never kept.
+ */
+export interface SiteItemCtx {
   /** The id of the package that produced the item: its renderers draw its own kinds. */
   readonly language: string | undefined;
-  /**
-   * Whether the item may come from foreign code or a foreign package (D115): it is drawn by the
-   * framework's views and the built-in `text/html` renderer only, never a package's renderer.
-   */
-  readonly foreign: boolean;
   /** The translator now (the language can change): read it at each draw, as a control's view does. */
   translator(): Translator;
   /** What the item's parts link to in the document; none where the items belong to no playground. */
@@ -30,6 +29,24 @@ export interface ItemCtx {
    * D95); none where the items belong to no output.
    */
   readonly output: string | undefined;
+  /** Runs one of the item's actions; none while the item's buttons are off. */
+  readonly act: ((action: string, args?: unknown, event?: Event) => void) | undefined;
+  /**
+   * The API of a feature the playground that produced the item installed (D152), the site's
+   * included: only a frozen one, never loaded for the view. Nothing where the items belong to no
+   * playground, for a feature not installed and for an API that is not frozen.
+   */
+  readonly feature: <K extends keyof FeatureApis>(name: K) => FeatureApis[K] | undefined;
+}
+
+/** What a view of the framework reads besides. */
+export interface ItemCtx extends SiteItemCtx {
+  readonly packages: PackageIndex;
+  /**
+   * Whether the item may come from foreign code or a foreign package (D115): it is drawn by the
+   * framework's views and the built-in `text/html` renderer only, never a package's renderer.
+   */
+  readonly foreign: boolean;
   /** That output's title, in the package's words; none where there is none. */
   readonly title: string | undefined;
   /** The items the item is drawn among, itself included: what is counted over an output (D168). */
@@ -47,14 +64,6 @@ export interface ItemCtx {
     linker: () => Linker | undefined,
     drawn: () => void,
   ) => Entry<Item>;
-  /** Runs one of the item's actions; none while the item's buttons are off. */
-  readonly act: ((action: string, args?: unknown, event?: Event) => void) | undefined;
-  /**
-   * The API of a feature the playground that produced the item installed (D152), the site's
-   * included: only a frozen one, never loaded for the view. Nothing where the items belong to no
-   * playground, for a feature not installed and for an API that is not frozen.
-   */
-  readonly feature: <K extends keyof FeatureApis>(name: K) => FeatureApis[K] | undefined;
 }
 
 export interface ItemView {
@@ -69,14 +78,3 @@ export type ItemViewFactory = (
   item: Item,
   ctx: ItemCtx,
 ) => ItemView | Promise<ItemView>;
-
-/**
- * What a view the site wrote reads (D124): what a built-in view reads but the package index and
- * whether the item is foreign (a site's view never sees a foreign item): the words, the links,
- * the item's output and actions, and the frozen API of a feature (D152). Nothing of the kernel.
- * Read at each `update`, never kept.
- */
-export type SiteItemCtx = Pick<
-  ItemCtx,
-  "language" | "translator" | "linker" | "output" | "act" | "feature"
->;

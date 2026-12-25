@@ -458,21 +458,21 @@ export interface Messages {
   durationMinutes: string;
 }
 
-/** The keys that are one plural family: `graphLabel`, `preludeToggle`. */
-type PluralBase<K extends string> = K extends `${infer B}_${"one" | "other"}` ? B : never;
-/** The names of the plural families. */
-export type PluralKey = PluralBase<keyof Messages>;
-/** The names a translator takes for a catalogue's keys: every key that is not a plural suffix, and each family. */
-export type KeyOf<K extends string> = Exclude<K, `${string}_${"one" | "other"}`> | PluralBase<K>;
-/** The names `t()` takes. */
-export type MessageKey = KeyOf<keyof Messages>;
+/** The names of the plural families: `graphLabel`, `preludeToggle`. */
+export type PluralKey<K extends string = keyof Messages> = K extends `${infer B}_${"one" | "other"}`
+  ? B
+  : never;
+/** The names `t()` takes: every key that is not a plural suffix, and each plural family. */
+export type MessageKey<K extends string = keyof Messages> =
+  | Exclude<K, `${string}_${"one" | "other"}`>
+  | PluralKey<K>;
 
-/** The categories beyond `one` and `other` a language may need. */
-export type ExtraCategory = "zero" | "two" | "few" | "many";
-
-/** The texts of another language for the keys of an English catalogue, with the plural categories it needs. */
+/**
+ * The texts of another language for the keys of an English catalogue, with the plural categories it
+ * needs beyond `one` and `other`.
+ */
 export type Translation<K extends string> = Partial<
-  Record<K | `${PluralBase<K>}_${ExtraCategory}`, string>
+  Record<K | `${PluralKey<K>}_${"zero" | "two" | "few" | "many"}`, string>
 >;
 
 /** A catalogue: the keys it translates; `$lang` names its language. */

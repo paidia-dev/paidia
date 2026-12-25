@@ -4,15 +4,10 @@ import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { assemble, type ManifestSource } from "../build/assemble.ts";
 import type { Item } from "../protocol/index.ts";
-import {
-  checkExercises,
-  discover,
-  judgeCell,
-  judgeGapTemplate,
-  judgeSolution,
-  judgeTemplate,
-} from "./exercises.ts";
+import { discover } from "./exercise-files.ts";
+import { checkExercises } from "./exercises.ts";
 import { report } from "./findings.ts";
+import { judgeCell, judgeGapTemplate, judgeSolution, judgeTemplate } from "./judge.ts";
 
 const verdicts = (...v: { name: string; ok: boolean; message?: string }[]): Item => ({
   kind: "application/vnd.playground.verdicts+json",

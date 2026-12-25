@@ -259,8 +259,9 @@ export interface Loaded extends DefineModule {
 }
 
 /**
- * `defineWith` of `loader.ts`, with `resolve`, how the page's import map resolves a specifier:
- * `import.meta.resolve` there, another function in a test.
+ * Loads `define.js` from `base` (the `mapped/` directory) as `table` describes it, with every module
+ * checked, and gives the frame documents to `configure`. `resolve` is how the page's import map
+ * resolves a specifier: `import.meta.resolve` on a page, another function in a test.
  */
 export async function loadWith(
   base: string | URL,

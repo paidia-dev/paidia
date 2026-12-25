@@ -344,7 +344,7 @@ describe("the build hook", () => {
     } as const;
     await paidia(built).hooks["astro:build:done"]({
       dir: pathToFileURL(`${site}/`),
-      logger: { info: (m) => said.push(m), warn: (m) => said.push(m) },
+      logger: { info: (m: string) => said.push(m), warn: (m: string) => said.push(m) },
     });
     expect(said).toContain(
       "the policy stays where it is, since the page is not UTF-8: latin1.html",

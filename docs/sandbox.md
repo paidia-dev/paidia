@@ -34,7 +34,7 @@ With nothing set, a program runs like this, in Chromium, Firefox and WebKit:
   frame of their own.
 - **With no browser feature.** Frame documents are served with a `Permissions-Policy` that
   denies each feature every tested browser knows (camera, microphone, geolocation, `sync-xhr`,
-  payment and the rest; `DENY_ALL_FEATURES`). A host that sends no headers ([hosts.md](hosts.md)) loses this header and
+  payment and the rest). A host that sends no headers ([hosts.md](hosts.md)) loses this header and
   the renderer frame's `Connection-Allowlist` ("Residual risks"), and keeps the rest.
 - **With no shared memory.** No frame, served or inline, shares memory or has the precise clock that
   comes with it, but the ones made for threads ("Threads"). On a page that your site isolates whole the

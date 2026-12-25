@@ -181,6 +181,9 @@ packages pin theirs, and `npm-check.ts` fails any other range.
 | `@paidia/protocol/internal` | every module of the protocol layer whole | nothing: the framework's own packages import it; a language package imports `@paidia/protocol` |
 | `@paidia/remote/testing` | a remote on a loopback port with the unsafe sandbox | a package's own tests, never a public listener |
 
+Each function, class and constant within the guarantee is in a document, and each type that a signature names can be
+imported. A name for the framework's own code alone is behind one of these subpaths, or not exported.
+
 Within the guarantee, a minor release may add a member to a union or a record (an item kind, a
 trigger, a status, a feature) and change the kernel's policy (`METHOD`'s `limits` and
 `admits`): code that reads one keeps a default branch, and reads a limit at run time. The wire's

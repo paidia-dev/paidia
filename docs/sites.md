@@ -105,6 +105,9 @@ const { configure } = await defineFrom("https://cdn.jsdelivr.net/npm/@paidia/cor
 });
 ```
 
+A file that did not come, or is not the one the table lists, rejects with a `ChunkError`, and nothing of it runs: show the
+code without the elements then.
+
 A page that may not load the elements at all frames a page of the playgrounds directory instead,
 with an `<iframe>` alone, or with a client of 8 KB: [framed-embed.md](framed-embed.md).
 
@@ -124,10 +127,12 @@ names, and `@paidia/core` is the model without any element (`createPlayground()`
 (`new PaidiaPlayground()` is a `PaidiaPlaygroundElement`), so a subclass keeps the typed members:
 
 ```ts
-import { PaidiaControl, PaidiaPlayground } from "@paidia/core/element";
+import { PaidiaControl, PaidiaOutput, PaidiaPlayground, PaidiaTabs } from "@paidia/core/element";
 
 customElements.define("my-playground", class extends PaidiaPlayground {});
 customElements.define("my-control", class extends PaidiaControl {});
+customElements.define("my-output", class extends PaidiaOutput {});
+customElements.define("my-tabs", class extends PaidiaTabs {});
 ```
 
 Under its own tag name a playground keeps every attribute, property, method and event, and a view
@@ -135,6 +140,17 @@ or control finds it by `for` or `playground`. Three things name `paidia-playgrou
 follow a renamed tag: a control without `for` finds only a `<paidia-playground>` around it,
 `upgrade()` makes `<paidia-playground>` elements, and the static view's sheet (`static.css`)
 styles `paidia-playground` before it mounts.
+
+For TypeScript, `@paidia/core/element` exports four types of each element: the element, its events, and what a template of
+your framework may write on the tag, as attributes or as properties. `querySelector("paidia-playground")` and
+`addEventListener` use the first two by themselves; the others type a tag in a framework that has no wrapper.
+
+| Element | Its interface | Its events | Attributes | Properties |
+|---|---|---|---|---|
+| `<paidia-playground>` | `PaidiaPlaygroundElement` | `PaidiaPlaygroundEventMap` | `PaidiaPlaygroundAttributes` | `PaidiaPlaygroundProperties` |
+| `<paidia-output>` | `PaidiaOutputElement` | `PaidiaOutputEventMap` | `PaidiaOutputAttributes` | `PaidiaOutputProperties` |
+| `<paidia-control>` | `PaidiaControlElement` | `PaidiaControlEventMap` | `PaidiaControlAttributes` | `PaidiaControlProperties` |
+| `<paidia-tabs>` | `PaidiaTabsElement` | `PaidiaTabsEventMap` | `PaidiaTabsAttributes` | `PaidiaTabsProperties` |
 
 **`<paidia-playground>`** is a playground: the code, its editor, its toolbar and its outputs. The
 code can be the element's text, a `<pre><code>` (the static view, [playgrounds.md](playgrounds.md#the-static-view)) or a
@@ -319,6 +335,9 @@ defineControl({
   press: (pg, event) => (isReaderPress(event) ? print() : undefined),
 });
 ```
+
+`pressControl(pg, "copy", event)` presses a control by its name with nothing drawn, for a shortcut or a menu of your own: it
+loads the control first where that is needed.
 
 ## What a playground can do
 

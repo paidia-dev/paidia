@@ -36,16 +36,17 @@ import type { Item, Schema } from "../protocol/index.ts";
 import { FRAMEWORK_KIND_PREFIX, VENDOR_KIND, MAX_VENDOR_KIND_LENGTH } from "../protocol/kinds.ts";
 import { freeze, own } from "../protocol/freeze.ts";
 import { formatIssues, type Issue, object, refine, string, unknown } from "../protocol/schema.ts";
-import type { ItemView, SiteItemCtx } from "./items/types.ts";
+import type { SiteItemCtx } from "./items/types.ts";
 import { type SiteViewSpec, views } from "./site-views.ts";
 
 /** An item the view is given: frozen, its `data` as the schema says. */
 export type SiteItem<T> = Readonly<Omit<Item, "data">> & { readonly data: Readonly<T> };
 
 /** What a view gives back: it keeps the host current and cleans it up. */
-export interface SiteItemViewHandle<T> extends Omit<ItemView, "update"> {
+export interface SiteItemViewHandle<T> {
   /** The item changed, or something in `ctx` did: set only what differs. The item is frozen. */
   update(item: SiteItem<T>): void;
+  destroy(): void;
 }
 
 export interface ItemViewSpec<T> {
@@ -100,4 +101,4 @@ export const defineItemView = <T>(spec: ItemViewSpec<T>): void => {
   views.set(copy.kind, freeze(copy) as SiteViewSpec);
 };
 
-export type { ItemView, SiteItemCtx };
+export type { SiteItemCtx };

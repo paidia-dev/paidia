@@ -24,6 +24,7 @@ export {
   controlView,
   type ItemViewProps,
   itemView,
+  type PropOf,
 } from "./views.ts";
 export type {
   PlaygroundModel,

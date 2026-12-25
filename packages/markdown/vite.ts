@@ -60,7 +60,16 @@ interface Server {
   middlewares: { use(...handler: never[]): unknown };
 }
 
-export default function paidia(options: ViteOptions) {
+/** The plugin, as Vite calls it. What Vite gives each hook is Vite's to type. */
+export interface VitePlugin {
+  name: string;
+  configResolved(config: unknown): void;
+  configureServer(server: unknown): void;
+  configurePreviewServer(server: unknown): void;
+  closeBundle(this: unknown): Promise<void>;
+}
+
+export default function paidia(options: ViteOptions): VitePlugin {
   const own = joinBase(options.base ?? "/paidia/");
   const host = options.host ?? "cloudflare";
   let config: ResolvedConfig | undefined;

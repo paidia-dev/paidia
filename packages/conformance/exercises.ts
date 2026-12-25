@@ -29,13 +29,12 @@
  * whose documents come before its own, in dependency order, each once, as the
  * host composes them. A cycle or a path that is no cell is a failed check.
  */
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Client, Router } from "../kernel/node.ts";
 import { type ChainDocument, composeChain, contextFor, dependencyOrder } from "../data/chain.ts";
 import type { DocumentParts } from "../data/prefix.ts";
 import {
-  applyItems,
   checkItem,
   formatIssues,
   type Item,
@@ -44,19 +43,18 @@ import {
   METHOD,
   type OutputDecl,
   optionValues,
-  tallyOf,
   PAGE_KINDS,
   type ProduceResult,
   sha256Hex,
   validate,
   type Variant,
 } from "../protocol/index.ts";
+import { discover, ROLES, type Role } from "./exercise-files.ts";
 import { hasProbe } from "./findings.ts";
 import type { Finding } from "../protocol/finding.ts";
+import { type Answer, judgeCell, judgeGapTemplate, judgeSolution, judgeTemplate } from "./judge.ts";
 import { type NodeWorker, startNodeWorker } from "./node-host.ts";
 import { type RemoteOptions, startRemoteWorker } from "./remote-host.ts";
-import { reasons } from "../protocol/items-text.ts";
-import { type Verdict, verdictsOf } from "./verdicts.ts";
 
 export type { RemoteOptions };
 
@@ -84,52 +82,6 @@ interface Started {
   id: string;
   serves: Manifest["workers"][number]["serves"];
   start(): NodeWorker;
-}
-
-/** What `<dir>` holds: cells (files) and exercises (directories), by path under `<dir>`. */
-export interface Found {
-  cells: string[];
-  exercises: { path: string; files: Record<string, string | undefined> }[];
-}
-
-const ROLES = ["setup", "prelude", "template", "solution", "tests"] as const;
-type Role = (typeof ROLES)[number];
-
-/** The role a file name plays in an exercise, if any: `template.ml` is `template`. */
-function roleOf(name: string, extensions: string[]): Role | undefined {
-  const ext = extensions.find((e) => name.endsWith(e));
-  if (ext === undefined) return undefined;
-  return ROLES.find((r) => r === name.slice(0, -ext.length));
-}
-
-/** The cells and exercises under `dir`, each sorted by path. */
-export async function discover(dir: string, extensions: string[]): Promise<Found> {
-  const found: Found = { cells: [], exercises: [] };
-  const walk = async (path: string): Promise<void> => {
-    const entries = await readdir(join(dir, path), { withFileTypes: true });
-    const files = entries.filter((e) => e.isFile()).map((e) => e.name);
-    const roles: Record<string, string | undefined> = {};
-    for (const name of files) {
-      const role = roleOf(name, extensions);
-      if (role && ["template", "solution", "tests"].includes(role)) roles[role] = name;
-    }
-    if (Object.keys(roles).length > 0) {
-      for (const name of files) {
-        const role = roleOf(name, extensions);
-        if (role) roles[role] = name;
-      }
-      found.exercises.push({ path: path || ".", files: roles });
-      return; // everything inside an exercise belongs to it
-    }
-    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-      const sub = path ? join(path, entry.name) : entry.name;
-      if (entry.isDirectory()) await walk(sub);
-      else if (entry.isFile() && extensions.some((e) => entry.name.endsWith(e)))
-        found.cells.push(sub);
-    }
-  };
-  await walk("");
-  return found;
 }
 
 // --- Cells that build on cells (D92)
@@ -169,83 +121,6 @@ async function usedParts(
       code: await readFile(join(src, node.path), "utf8"),
     })),
   );
-}
-
-// --- The verdicts on what the package answered ------------------------------
-
-/** What a package answered a run with: the `judge*` functions read it. */
-export interface Answer {
-  status: string;
-  items: Item[];
-}
-
-type Diagnostic = { severity?: number; message: string };
-
-/** Error (1) and warning (2) diagnostics: LSP's severities. */
-const problemsOf = (items: Item[], worst = 2): string[] =>
-  applyItems([], items)
-    .filter((i) => i.kind === "application/vnd.playground.diagnostics+json")
-    .flatMap((i) => i.data as Diagnostic[])
-    .filter((d) => (d.severity ?? 1) <= worst)
-    .map((d) => d.message);
-
-const quote = (messages: string[]) =>
-  messages
-    .slice(0, 3)
-    .map((m) => JSON.stringify(m))
-    .join("; ");
-
-/** Why a cell's answer is not clean, or undefined. */
-export function judgeCell(answer: Answer): string | undefined {
-  const problems = problemsOf(answer.items);
-  if (answer.status !== "ok")
-    return `status ${answer.status}${problems.length ? `: ${quote(problems)}` : ""}`;
-  if (problems.length > 0) return `${problems.length} error or warning items: ${quote(problems)}`;
-  return undefined;
-}
-
-/** Why verdicts say nothing of the code: there are none, or each is of a skipped test (D237). */
-function noVerdict(verdicts: Verdict[]): string | undefined {
-  if (verdicts.length === 0) return "the tests gave no verdict";
-  return tallyOf(verdicts).total === 0 ? "every test was skipped" : undefined;
-}
-
-/** Why a template's answer is not "compiles, and every check fails", or undefined. */
-export function judgeTemplate(answer: Answer): string | undefined {
-  const errors = problemsOf(answer.items, 1);
-  if (answer.status !== "ok")
-    return `does not compile (status ${answer.status})${errors.length ? `: ${quote(errors)}` : ""}`;
-  const verdicts = verdictsOf(answer.items);
-  const none = noVerdict(verdicts);
-  if (none) return none;
-  const passing = verdicts.filter((v) => v.ok).map((v) => v.name);
-  if (passing.length > 0) return `passes ${passing.length} checks it must fail: ${quote(passing)}`;
-  return undefined;
-}
-
-/** Why a gap exercise's template does not run, or undefined: it may warn, and its gaps fail. */
-export function judgeGapTemplate(answer: Answer): string | undefined {
-  if (answer.status === "ok") return undefined;
-  const errors = problemsOf(answer.items, 1);
-  return `does not run (status ${answer.status})${errors.length ? `: ${quote(errors)}` : ""}`;
-}
-
-/** A bad verdict's test, with why it is bad. */
-const named = (verdict: Verdict): string => {
-  const why = reasons(verdict).join(": ");
-  return why ? `${verdict.name} (${why})` : verdict.name;
-};
-
-/** Why a solution's answer is not "every check passes", or undefined. */
-export function judgeSolution(answer: Answer): string | undefined {
-  const errors = problemsOf(answer.items, 1);
-  const verdicts = verdictsOf(answer.items);
-  const failing = verdicts.filter((v) => !v.ok && v.skipped === undefined);
-  if (failing.length > 0)
-    return `fails ${failing.length} of ${tallyOf(verdicts).total} checks: ${quote(failing.map(named))}`;
-  if (answer.status !== "ok")
-    return `status ${answer.status}${errors.length ? `: ${quote(errors)}` : ""}`;
-  return noVerdict(verdicts);
 }
 
 // --- One variant's session --------------------------------------------------

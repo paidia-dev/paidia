@@ -384,7 +384,7 @@ const COMPOSE = command({
     const manifest = await manifestOf(dir);
     let parts: { setup?: string | undefined; prelude?: string | undefined; code: string };
     if (values.exercise !== undefined) {
-      const { discover } = await import("../conformance/exercises.ts");
+      const { discover } = await import("../conformance/exercise-files.ts");
       const found = (await discover(values.exercise, manifest.extensions)).exercises;
       const exercise = found.find((e) => e.path === ".") ?? found[0];
       if (!exercise) throw new UsageError(`no exercise under ${values.exercise}`);

@@ -27,7 +27,6 @@ import { english, intlLocale, type Texts, textOf } from "../data/messages-base.t
 import {
   type Catalogue,
   checkCatalogue,
-  type KeyOf,
   type MessageKey,
   type MessageOverrides,
   type Messages,
@@ -156,7 +155,7 @@ export interface RegisteredLocale<K extends string> {
 /** A site's registered words, as `t()` takes them: `t(words.key("correct"))`. */
 export interface RegisteredMessages<N extends string, K extends string> {
   /** The key to say; a plural family by its name without the suffix. A name nobody registered throws. */
-  key<const Key extends KeyOf<K>>(key: Key): RegisteredKey<N, Key>;
+  key<const Key extends MessageKey<K>>(key: Key): RegisteredKey<N, Key>;
 }
 
 /**

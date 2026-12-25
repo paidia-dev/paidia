@@ -55,27 +55,11 @@
  */
 import { type ChunkTable, checked, type Loaded, loadWith } from "./loader-core.ts";
 
-export {
-  type Asset,
-  type ChunkEntry,
-  ChunkError,
-  type ChunkTable,
-  catalogueOf,
-  type DefineModule,
-  type Loaded,
-} from "./loader-core.ts";
-
-/**
- * Loads `define.js` from `base` (the `mapped/` directory) as `table` describes it, with every
- * module checked, and gives the frame documents to `configure`.
- */
-export function defineWith(base: string | URL, table: ChunkTable): Promise<Loaded> {
-  return loadWith(base, table, (specifier) => import.meta.resolve(specifier));
-}
+export { ChunkError, type DefineModule, type Loaded } from "./loader-core.ts";
 
 /**
  * Fetches `chunks.json` from `base` (`cdn/mapped/`) with `integrity` and loads the elements as it
- * says (`defineWith`), from the directory the table came from after redirects, where the page's
+ * says, every module checked, from the directory the table came from after redirects, where the page's
  * import map must put the table's prefix.
  * `integrity` is required, as the release's text gives it for `cdn/mapped/chunks.json`
  * (docs/sites.md): one whole `sha384-<base64>`. A table nobody checked would pin nothing, and a
@@ -93,5 +77,8 @@ export async function defineFrom(
   if (!root.pathname.endsWith("/")) root.pathname += "/";
   const response = await checked(new URL("chunks.json", root).href, options.integrity);
   // The directory the table came from after redirects: the import map names it.
-  return defineWith(new URL(".", response.url || root), (await response.json()) as ChunkTable);
+  const directory = new URL(".", response.url || root);
+  return loadWith(directory, (await response.json()) as ChunkTable, (specifier) =>
+    import.meta.resolve(specifier),
+  );
 }

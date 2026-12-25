@@ -20,7 +20,7 @@ export const EXPORTS = {
   ".": "./dist/core/index.js",
   // The same names as `@paidia/data`, from the core's own copy of the modules its model uses.
   "./data": "./dist/data/index.js",
-  "./i18n": "./dist/core/i18n.js",
+  "./i18n": "./dist/core/i18n-api.js",
   "./element": "./dist/element/index.js",
   "./element/define": "./dist/element/define.js",
   "./highlight": "./dist/element/highlight-build.js",
@@ -33,8 +33,8 @@ export const EXPORTS = {
   // The framed embed's client (D101); `cdn/embed-frame.js` is the same for a page with no build.
   "./embed-frame": "./dist/element/embed-frame.js",
   "./static.css": "./dist/element/static.css",
-  "./headers": "./dist/headers/index.js",
-  "./serve": { types: "./dist/serve/index.d.ts", node: "./dist/serve/index.js" },
+  "./headers": "./dist/headers/public.js",
+  "./serve": { types: "./dist/serve/public.d.ts", node: "./dist/serve/public.js" },
   "./build": { types: "./dist/build/index.d.ts", node: "./dist/build/index.js" },
   "./static": "./dist/static/index.js",
   "./remark": { types: "./dist/markdown/remark.d.ts", node: "./dist/markdown/remark.js" },

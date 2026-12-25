@@ -31,7 +31,7 @@ import { composeChain, contextFor } from "../data/chain.ts";
 import { escapeAttribute } from "../data/items-html.ts";
 import { type Note, readNotes } from "../data/notes.ts";
 import { type Diagnostic, keepsSession, PlaygroundError, type Range } from "../protocol/index.ts";
-import { templateJson } from "../static/index.ts";
+import { templateJson } from "../static/template-json.ts";
 import { type Hears, hearing, inOrder, PageError, type Packages } from "./packages.ts";
 import { asUsed, chainsOf, type ElementParts, playgroundsOf, type Used } from "./page.ts";
 

@@ -377,6 +377,19 @@ types from `@paidia/protocol`: npm packages, installed as
   prints on one stream is few items; one that writes to stdout and stderr in turn, line by line,
   has an item for each line, and fails after 20,000.
 
+**What `@paidia/protocol` gives** a worker without `serve()`, or a tool that reads what a package says:
+
+| Name | For |
+|---|---|
+| `METHOD`, `PROTOCOL_VERSION`, `ErrorCodes` | the names of the methods, with their limits; the version to answer at `initialize`; the codes of an error answer |
+| `ProduceParams`, `ItemsParams`, `ProgressParams`, `InspectParams`, `StepParams`, `StepResult`, `CheckingParams`, `ViewRangeParams`, … | the types of what each method carries (`docs/protocol.md` §4 and §5.2) |
+| `KINDS`, `GOALS_KIND`, `TRACE_KIND`, `CANVAS_KIND` | the kinds of items a page knows, and the names of three: the goals of a proof (`Goals`), the steps of a run (`Trace`), a canvas (`CanvasData`, which the page makes) |
+| `checkItem(value)`, `validateItems(list)` | whether an item is one that a page shows, and what is wrong with it |
+| `parseAnsi(text)` | a terminal's text as runs with their style, as the page reads it |
+| `encodeFrame(message)`, `FrameDecoder` | the framing of LSP over a pipe (`Content-Length: …`), for a server behind an adapter. The decoder throws a `FramingError` for bytes that are none |
+| `manifestSchema` with `validate(schema, value)` and `formatIssues(issues)` | whether a manifest is one, and its faults as text |
+| `validateIndex(value)` | the `index.json` of a built directory, or an error |
+
 **In another language**, write a function `handle(message: string)` and a JavaScript
 glue of a few lines:
 
@@ -1006,8 +1019,9 @@ worker is told `firstLine`, the line where the code starts. `paidia compose <pac
 --exercise <dir> [--part solution]` prints that document, so a failing exercise can be run by
 hand.
 
-Without Nix: `paidia exercises <package-dir> <dir> [--output <id>] [--mode tests|gaps]`
-(and `@paidia/core/exercises`). It names each failing cell or exercise and why, and exits 1. A run
+Without Nix: `paidia exercises <package-dir> <dir> [--output <id>] [--mode tests|gaps]`, or in a test of your own
+`await checkExercises(packageDir, dir, { mode: "gaps" })` of `@paidia/core/exercises`, which resolves with a list of what it
+found (`{ check, ok, message? }`). The command names each failing cell or exercise and why, and exits 1. A run
 in which no cell and no exercise ran fails too. A native language's cells and exercises run through
 a remote, as `paidia check` runs its examples: `--engines <dir>` (a loopback remote over the
 engines directory) or `--remote <url>` (with `--ticket-secret-file`).

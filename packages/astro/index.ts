@@ -88,8 +88,11 @@ import { serveDirectory, toNodeHandler } from "@paidia/core/serve";
 import { type AstroCsp, withPageSources } from "./csp.ts";
 import { satteriPlaygrounds } from "./satteri.ts";
 
-/** What the integration takes besides the options of the Markdown plugins. */
-interface OwnOptions {
+/**
+ * The integration's options: those of the Markdown plugins (`dir`, `allow`, `defaults`, `precompute`,
+ * `script`, `tabGroups`, `mistakes`, `otherWords`; docs/fences.md), and its own.
+ */
+export interface Options extends Omit<MarkdownOptions, "base"> {
   /**
    * The sandbox the site expects (D105): `network`, `renderers`, `autorun`, `markup`, `threads`
    * and `canvas`, the values the directory was built for. A directory built for others fails the setup, and so does
@@ -128,12 +131,6 @@ interface OwnOptions {
    */
   inlineScripts?: readonly string[];
 }
-
-/**
- * The integration's options: those of the Markdown plugins (`dir`, `allow`, `defaults`, `precompute`,
- * `script`, `tabGroups`, `mistakes`, `otherWords`; docs/fences.md), and its own.
- */
-export interface Options extends Omit<MarkdownOptions, "base">, OwnOptions {}
 
 interface SetupContext {
   config: {
@@ -214,7 +211,17 @@ const answering = (handle: Handler) => ({
   },
 });
 
-export default function paidia(options: Options) {
+/** The integration, as Astro calls it. What Astro gives each hook is Astro's to type. */
+export interface Integration {
+  name: string;
+  hooks: {
+    "astro:config:setup"(context: unknown): Promise<void>;
+    "astro:server:setup"(context: unknown): void;
+    "astro:build:done"(context: unknown): Promise<void>;
+  };
+}
+
+export default function paidia(options: Options): Integration {
   // What is not the integration's own is the fences', handed on whole: an option they gain reaches them.
   const {
     sandbox: _sandbox,

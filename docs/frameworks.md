@@ -30,6 +30,9 @@ import { Playground, PlaygroundOutput } from "@paidia/react";
 <PlaygroundOutput htmlFor="p" output="run" controls />
 ```
 
+Each package has four components: `Playground`, `PlaygroundOutput`, `PlaygroundControl` (one button of a playground's, anywhere on
+the page: `<PlaygroundControl htmlFor="p" name="run" />`) and `PlaygroundTabs`.
+
 A wrapper renders the element with its attributes and the code as a `<pre><code>` child (the static
 view, made once from the first value, so the server's HTML has it). It loads the elements' definition
 in the browser, so a page need not import `@paidia/core/element/define`; `defineElements()`, in every
@@ -259,14 +262,18 @@ a CDN's `cdn/mapped/`, each file checked by hash, through the page's import map)
 (`bindShared()`: the code and the outputs in a document that several people edit, [shared.md](shared.md)); `./data`
 (pure data, no DOM: the fence notation, output snapshots, items as Markdown and HTML, the message
 catalogue and its checks); `./i18n` (`registerLocale`, `registerMessages`,
-`createTranslator`) and `./locales/<language>` (a message catalogue to register); `./headers`;
-`./serve` (`serveDirectory`, a built directory with its headers); `./build` (`packageLanguage`, `assembleSite`,
-`verifySite`, and for a site's own integration `copyInto`, `joinUrlPath`, `checkSandboxRecord`,
-`formatFindings`, `inlineScriptHashes`; `buildPages`, the playgrounds of a built site's pages finished) and `./exercises`; `./testing` (a server and a handle for browser
+`createTranslator`, `resolveLanguage`, `watchLanguage`) and `./locales/<language>` (a message catalogue to register); `./headers`;
+`./serve` (a built directory with its headers, for a server of yours; both in
+[hosts.md](hosts.md#a-server-of-your-own)); `./build` (`packageLanguage`, `assembleSite`,
+`verifySite`, `buildPages`, the playgrounds of a built site's pages finished, and
+[five for an integration of your own](#an-integration-of-your-own)) and `./exercises`; `./testing` (a server and a handle for browser
 tests, [guide.md](guide.md#browser-tests-of-your-package)) and `./testing/node` (under Node only:
 an engine with a launcher you inject, and a stand-in for the reader's action in tests);
 `./conformance` (under Node only: the conformance kit and `startPackage`, a language's own
 checks on its workers); `./html-custom-data.json`, `./web-types.json` and `./custom-elements.json` (editor data).
+
+Each function, class and constant that an export gives is in one of these documents, with what it is for: search them for
+its name.
 
 Every export of the packages imports under Node too, also `./element` and `./element/define`, so a module that a
 server renders with may import `defineItemView` or `configure` from there: where there is no DOM the
@@ -279,6 +286,19 @@ package, `npx paidia …` runs it (or a script of `package.json`, as `paidia …
 project, `npx @paidia/core …`. A bare `npx paidia` elsewhere asks the registry
 for a package named `paidia`, which is not this project's. With Nix the command needs no npm project:
 `nix run github:paidia-dev/paidia -- <command>`, or `packages.paidia` of the flake in a development shell.
+
+### An integration of your own
+
+For a site generator that has no plugin here, `@paidia/core/build` has what the Astro integration and the Vite plugin
+do around a build. In the order of a build:
+
+| Function | Does |
+|---|---|
+| `checkSandboxRecord(dir, sandbox)` | throws where the playgrounds directory was built for another `sandbox` than the site's (left out: the default). Call it first |
+| `joinUrlPath(siteBase, base)` | the address of the directory on the site, `/docs/` and `/paidia/` as `/docs/paidia/`: one slash at each end |
+| `inlineScriptHashes(scripts)` | the `sha256-…` of each inline script, given as its text or its hash, for the page's `script-src` |
+| `copyInto(dir, site, base, headers, { host })` | after the build: copies the directory into the site's output under `base`, and with `headers` true writes its header rules for the host |
+| `formatFindings(findings)` | what `verifySite()` found, as the text that `paidia verify` prints |
 
 ## Installing from the Nix store
 

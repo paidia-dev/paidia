@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chunkName, sharedName } from "./chunks.ts";
-import { catalogueOf } from "./loader.ts";
+import { catalogueOf } from "./loader-core.ts";
 
 it("a chunk is named after the module that enters it", () => {
   for (const [entry, name] of [

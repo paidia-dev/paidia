@@ -207,6 +207,29 @@ machine where no jail starts (`no jail starts on this machine (exit 1): bwrap: â
 No check runs a remote outside NixOS: `checks.remote-vm` (below) starts the NixOS module. The
 commands and the unit above follow what the module sets, untested on other distributions.
 
+## In a program of your own
+
+`@paidia/remote` is a library too, for a Node.js server that has a port already or logs in its own way. It keeps the rules above:
+the program needs the same three parts, and its cgroup.
+
+```js
+import { listen, listenOptions, readSettingsFile } from "@paidia/remote";
+
+const remote = await listen(await listenOptions(await readSettingsFile("remote.json")));
+console.log(remote.url);
+process.once("SIGTERM", () => remote.close());
+```
+
+| Name | What |
+|---|---|
+| `readSettingsFile(file)`, `listenOptions(settings)` | the file of the settings below, and what `listen()` takes made from it; each fault of a setting is a line of the error |
+| `listen(options)` | a remote on a port of its own, with `url`, `ticket()` and `close()` |
+| `serveEngines(options)` | a remote with no port: give your HTTP server's upgrades to its `handleUpgrade()`, and its requests to `handle()` |
+| `bubblewrap({ seccomp, landlock })` | the jail, as the option `sandbox` of both |
+| `unsafeProcess()` | no jail at all: for trying an engine on your own machine. A remote with it listens on loopback only |
+| `readSecretFile(file)` | the ticket secret in a file, for `tickets: { secret }` |
+| `VERSION`, `SOURCE` | the version, and where the source is. If you changed the program, set `source` (section 13 of the AGPL) |
+
 ## Settings
 
 The settings are one JSON object, in the file that `--config` names. Most have an option of the

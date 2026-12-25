@@ -65,28 +65,23 @@ function mount<Props extends object>(
   return { props, unmount: () => app.unmount() };
 }
 
-/** The props a Vue component takes: its instance's `$props`, or a function component's argument. */
-type PropsOf<C> = C extends abstract new (
-  ...args: never
-) => { $props: infer P }
-  ? P
-  : C extends (props: infer P, ...rest: never) => unknown
+/**
+ * The type of the prop `K` of a Vue component (its instance's `$props`, or a function component's
+ * argument), `Fallback` where it takes none.
+ */
+export type PropOf<C, K extends string, Fallback> = (
+  C extends abstract new (
+    ...args: never
+  ) => { $props: infer P }
     ? P
-    : never;
-
-/** The type of the prop `K` of a component, `Fallback` when it takes none. */
-type PropOf<C, K extends string, Fallback> =
-  PropsOf<C> extends { [P in K]?: infer T }
-    ? [T] extends [undefined]
-      ? Fallback
-      : Exclude<T, undefined>
-    : Fallback;
-
-/** The data of the item a component's `item` prop takes, `unknown` when it takes none. */
-type DataOf<C> =
-  PropOf<C, "item", SiteItem<unknown>> extends { readonly data: Readonly<infer Data> }
-    ? Data
-    : unknown;
+    : C extends (props: infer P, ...rest: never) => unknown
+      ? P
+      : never
+) extends { [P in K]?: infer T }
+  ? [T] extends [undefined]
+    ? Fallback
+    : Exclude<T, undefined>
+  : Fallback;
 
 /**
  * A Vue component as the view of an item kind: pass it to `defineItemView({ view })`. The types
@@ -99,7 +94,11 @@ export function itemView<C extends Component>(
   host: HTMLElement,
   item: PropOf<C, "item", SiteItem<unknown>>,
   ctx: PropOf<C, "ctx", SiteItemCtx>,
-) => SiteItemViewHandle<DataOf<C>> {
+) => SiteItemViewHandle<
+  PropOf<C, "item", SiteItem<unknown>> extends { readonly data: Readonly<infer Data> }
+    ? Data
+    : unknown
+> {
   return (host, item, ctx) => {
     const mounted = mount<ItemViewProps<unknown, unknown>>(host, component, {
       item: item as SiteItem<unknown>,

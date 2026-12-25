@@ -28,7 +28,8 @@ interface MarkdownIt {
 
 export type { FenceDefaults, FenceTabs, MarkdownOptions } from "./fences.ts";
 
-export function playgroundsPlugin(md: MarkdownIt, options: MarkdownOptions): void {
+export function playgroundsPlugin(parser: unknown, options: MarkdownOptions): void {
+  const md = parser as MarkdownIt;
   const fences = new Fences(options);
   const blockOf = (token: Token) => ({
     lang: md.utils.unescapeAll(token.info).trim(),

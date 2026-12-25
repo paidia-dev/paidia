@@ -6,7 +6,7 @@
  */
 import { createHash } from "node:crypto";
 import { basename, posix } from "node:path";
-import type { Asset, ChunkEntry, ChunkTable } from "./loader.ts";
+import type { Asset, ChunkEntry, ChunkTable } from "./loader-core.ts";
 import type { ModuleSpec } from "./modules.ts";
 
 export type { Asset, ChunkEntry, ChunkTable };

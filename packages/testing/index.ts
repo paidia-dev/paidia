@@ -218,8 +218,3 @@ export function playground(page: BrowserPage, selector = "paidia-playground"): P
       ),
   };
 }
-
-/** What the sandbox fetched: the test server's log, for a test of containment. */
-export async function requestsOf(url: string): Promise<string[]> {
-  return (await (await fetch(`${url}/__requests`)).json()) as string[];
-}

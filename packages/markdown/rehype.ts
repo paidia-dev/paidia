@@ -86,9 +86,12 @@ function* blocksAfter(siblings: readonly Node[], i: number, allowed: readonly st
   }
 }
 
-export function rehypePlaygrounds(this: unknown, options: MarkdownOptions) {
+export function rehypePlaygrounds(
+  this: unknown,
+  options: MarkdownOptions,
+): (tree: unknown, file?: { path?: string }) => void {
   const fences = new Fences(options);
-  return (tree: Node, file?: { path?: string }): void => {
+  return (tree, file) => {
     const document = fences.document();
     const jsx = compilesJsx(this);
     const visit = (node: Node) => {
@@ -107,7 +110,7 @@ export function rehypePlaygrounds(this: unknown, options: MarkdownOptions) {
         return [child];
       });
     };
-    visit(tree);
+    visit(tree as Node);
     document.end(file?.path);
   };
 }

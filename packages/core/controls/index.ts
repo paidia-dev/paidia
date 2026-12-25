@@ -1,5 +1,6 @@
 /**
- * `@paidia/core/controls` (docs/plan.md D116, D143): what the toolbar's buttons show and do, as data
+ * The controls, for the views and for `@paidia/core/controls`, which exports a part of it
+ * (`element/controls.ts`; docs/plan.md D116, D143, D150): what the toolbar's buttons show and do, as data
  * without a DOM, what a press says back (`acknowledgement`), and the words and the timing of the
  * status indicator, and `isReaderPress(event)`: the kernel's verdict on whether an event is the
  * reader's press, for a control that acts on the page (D153).
