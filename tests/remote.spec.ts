@@ -263,6 +263,8 @@ test("a key held since the press that raised the question answers nothing; a new
   if (browserName === "chromium")
     await test.step("an Enter down since the focus came, not repeating, answers nothing", async () => {
       await notice.locator(".pg-remote-cancel").click();
+      // A focus that the question gave back is not pressed until the reader brings it (D185).
+      await a.locator(".pg-run").blur();
       const cdp = await page.context().newCDPSession(page);
       const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, autoRepeat: false };
       await a.locator(".pg-run").focus();
@@ -291,6 +293,7 @@ test("a key held since the press that raised the question answers nothing; a new
   });
   await test.step("one short Enter on Run leaves the question; Space held on Send agrees", async () => {
     await notice.locator(".pg-remote-cancel").click();
+    await a.locator(".pg-run").blur();
     await a.locator(".pg-run").focus();
     await page.keyboard.press("Enter");
     await expect(send).toBeFocused();

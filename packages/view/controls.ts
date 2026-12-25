@@ -30,6 +30,7 @@ import type { MessageKey, Translator } from "../core/i18n.ts";
 import { prepareEngine } from "../kernel/index.ts";
 import { buttonNames, h, set, setText, turning } from "./dom.ts";
 import { drawExamples } from "./examples-menu.ts";
+import { focused, joinFocus } from "./focus.ts";
 import { shortcutOf } from "./keys.ts";
 import { holdPress } from "./press.ts";
 
@@ -131,21 +132,10 @@ export const standsIn = (name: string, names: readonly string[]): boolean =>
 const KEEPS_FOCUS: ReadonlySet<string> = new Set(["undo", "redo"]);
 
 /**
- * Hint too keeps the focus it has at its last press (D172), and Run and Check during their run (D185),
- * but a press gives them the focus.
+ * Hint after its last press (D172), and Run and Check during their run (D185), are never `disabled` either,
+ * but a press gives them the focus. Any other control is `disabled` once the focus has left it.
  */
 const SAYS_DISABLED: ReadonlySet<string> = new Set([...KEEPS_FOCUS, "run", "check", "hint"]);
-
-/**
- * A Stop that goes with its run gives the focus it has to Run (D185): a toolbar calls this before it
- * takes from the page what no longer applies.
- */
-export function passFocus(drawn: ReadonlyMap<string, DrawnControl>): void {
-  const stop = drawn.get("stop");
-  if (!stop?.hidden || !stop.node.matches(":focus")) return;
-  const run = drawn.get("run");
-  if (run && !run.hidden) run.node.focus({ preventScroll: true });
-}
 
 export function drawControl(
   name: string,
@@ -229,6 +219,19 @@ function drawButton(
   // The framework-drawn Run names the site's remote while the reader has not agreed: a press of
   // it is that agreement (D115, D118). The kernel registers nothing without a remote.
   const unname = name === "run" ? nameRemoteHost(env.pg, button) : undefined;
+  const leave = joinFocus(env.pg, name, button, () => state.update());
+  let waits = false;
+  /**
+   * The button cannot be pressed now, or can again. While it has the focus it says so and is not `disabled`,
+   * which would drop the focus (D185): that waits until the reader has gone on (`hard`).
+   */
+  const disable = (off: boolean, hard: boolean): void => {
+    const disabled = off && hard && focused() !== button;
+    waits = off && hard && !disabled;
+    set(button, "disabled", disabled);
+    set(button, "aria-disabled", off && !disabled ? "true" : undefined);
+  };
+  button.addEventListener("blur", () => waits && state.update());
   let hidden = true;
   const state = {
     update() {
@@ -238,7 +241,7 @@ function drawButton(
       const off = env.disabled?.() === true;
       // Neither waits for a press to end: a disabled playground takes none, and its own run that began
       // during the press would be ended by it and run again.
-      if (off) set(button, "disabled", true);
+      if (off) disable(true, true);
       if (press.held && !(s.busy && env.pg.state.running.length > 0)) return;
       setText(labelText, s.label);
       if (other && turns) {
@@ -261,8 +264,7 @@ function drawButton(
       }
       set(button, "aria-label", words);
       set(button, "title", words);
-      set(button, "disabled", off || (!soft && (s.disabled ?? false)));
-      if (soft) set(button, "aria-disabled", s.disabled ? "true" : undefined);
+      disable(off || s.disabled === true, off || !soft);
       set(button, "aria-busy", s.busy ? "true" : undefined);
       set(button, "aria-pressed", s.pressed === undefined ? undefined : String(s.pressed));
       set(button, "data-pg-act", s.act);
@@ -289,6 +291,7 @@ function drawButton(
     update: state.update,
     destroy() {
       unname?.();
+      leave();
       offSaid();
     },
   };

@@ -161,7 +161,12 @@ its own `accesskey`, an assistive tool's activation. So such a click counts on a
 submits a form unless the key before it was in another field of that form, and never on a button
 with a `<label>`. Enter and Space name nothing either on a button that has the focus from such a
 click, or from a link to its `id` (the page's address too), until a pointer goes down on it or
-the reader's own key brings the focus back: Tab away and back. Give a Run button of your own
+the reader's own key brings the focus back: Tab away and back. The same two keys do nothing at all on a
+control that the playground itself gave the focus, as it does when what had it goes: the line for the program's
+input as the program ends, a question as it is answered, a frame as its output is cleared. The reader may still be
+typing then. The question before a remote is the exception, as the reader's press raised it: Enter or Space on its Send agrees.
+So it takes the focus only if the reader has pressed nothing since and has not left the page, however late it comes, and once
+they type a character on Send the two keys do nothing there either. Give a Run button of your own
 `data-pg-act="run"` (or draw it inside `<paidia-control name="run">`, or give it
 `command="--run"`), `type="button"`, its own text and no `<label>`: a button that names no act
 runs your page's code but not a document from a link (`foreign-code`), and a label is also the
@@ -598,7 +603,7 @@ reader saw it when pressing. So Run asks if it does not show the host: with your
 `run-label` slot, whatever they say, or with its label hidden (an icon-only Run). For a foreign document the question is the playground's own, agrees for
 that text and its files alone (no other foreign text on the same engine goes to the remote by it),
 and no other control agrees; typing in it asks again for the new text, without taking focus from the
-editor (only a press moves focus to the question); a foreign package never runs on a remote. If the remote is full, down for maintenance or does not
+editor (only a press moves focus to the question, and only if the reader did nothing else since); a foreign package never runs on a remote. If the remote is full, down for maintenance or does not
 have the package, a playground whose workers all have a browser variant runs there, and the console says why;
 one that does not says that the server cannot be used. A remote that took such a worker away for now (a
 deploy, no room, maintenance) is asked for it once more by the page itself, after the seconds the remote named last and some

@@ -16,6 +16,7 @@
  */
 import { sheetOf } from "../core/styles.ts";
 import { drawnIn, groundAt, inside, isOver } from "./dom.ts";
+import { focused } from "./focus.ts";
 import css from "./full-window.css?raw";
 
 let sheet: CSSStyleSheet | undefined;
@@ -75,13 +76,6 @@ const beside = (node: Element): Element[] =>
   [...(node.assignedSlot?.assignedElements() ?? node.parentNode?.children ?? [])].filter(
     (other) => other !== node,
   );
-
-/** The element with the focus, inside the shadow roots it is in. */
-function focused(): Element | null {
-  let at = document.activeElement;
-  while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
-  return at;
-}
 
 /** Whether the browser draws the root: no ancestor hides it, or skips what it holds (a closed `<details>`). */
 const isDrawn = (root: Element): boolean =>

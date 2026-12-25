@@ -40,15 +40,10 @@ import { noteWords } from "../data/note-text.ts";
 import { placesHelp, STOCK_TOOLBAR, TESTS_TOOLBAR, toolbarNames } from "../data/toolbar.ts";
 import { settings } from "../kernel/index.ts";
 import { codeLines } from "./code-lines.ts";
-import {
-  type DrawnControl,
-  drawControl,
-  type ExampleEntry,
-  passFocus,
-  standsIn,
-} from "./controls.ts";
+import { type DrawnControl, drawControl, type ExampleEntry, standsIn } from "./controls.ts";
 import { type Entry, h, keyedList, set, setText } from "./dom.ts";
 import { fixedBlock } from "./fixed.ts";
+import { keepFocus, leaveFocus } from "./focus.ts";
 import { createIndicator } from "./indicator.ts";
 import { createViewMessages } from "./messages.ts";
 import { createPane, holdsFrame, type Pane } from "./pane.ts";
@@ -172,6 +167,8 @@ export function mountPlayground(
   let destroyed = false;
 
   const t = () => messages.translator();
+  /** Draws a part: what it takes the focus from gives it on (`focus.ts`). */
+  const kept = (draw: () => void) => keepFocus(root, pg, draw);
   const bare = () => options.chrome === "none";
 
   // ---- the nodes
@@ -264,6 +261,11 @@ export function mountPlayground(
   // The code.
   const editor = h("div", { class: "pg-editor", part: "editor" });
   const staticCode = h("pre", { class: "pg-static" });
+  // The editor that takes its place takes the reader's focus.
+  leaveFocus(staticCode, () => {
+    pg.focus();
+    return true;
+  });
   // The code the page fixes before and after it (D197), where the view and not the editor draws it.
   const fixedBefore = fixedBlock("prelude");
   const fixedAfter = fixedBlock("after");
@@ -317,13 +319,13 @@ export function mountPlayground(
     shown: () => (destroyed || shown.tabs.length === 0 ? undefined : (pane?.view.root ?? root)),
     draw() {
       moves++;
-      pane?.view.update();
+      if (pane) kept(pane.view.update);
       parts.regions.draw();
     },
   };
 
   // The regions (D140): the input fields of the selected output (D91), and what later rows add.
-  const regions = createRegions(PLACES, regionContext(pg, t, draw), () => layout());
+  const regions = createRegions(PLACES, regionContext(pg, t, draw), () => kept(layout));
 
   /** A pane, and what it watches. */
   type OpenPane = {
@@ -699,7 +701,6 @@ export function mountPlayground(
         drawn.delete(name);
       }
     for (const name of names) control(name).update();
-    passFocus(drawn);
     controls.set(names.filter((name) => !control(name).hidden));
     // The default controls keep one row and cut their labels (D106). Not beside what the page put
     // there, and not while Run names the remote's host: a press agrees to it, so it is read whole,
@@ -728,9 +729,6 @@ export function mountPlayground(
   /** The code before the editor is there, highlighted; nothing once the editor is (D112). */
   function drawCode(slice: CodeSlice | undefined): void {
     if (!slice) {
-      // The editor takes the reader's focus before the code goes: it never leaves the playground.
-      if ((staticCode.getRootNode() as Document | ShadowRoot).activeElement === staticCode)
-        pg.focus();
       staticCode.remove();
       return;
     }
@@ -857,7 +855,7 @@ export function mountPlayground(
       // The pane drew itself when made: the watch draws it again at each change of its slice.
       let made = false;
       let its: OpenPane | undefined;
-      const off = watch(pg, paneSlice(shownIn()), () => {
+      const redraw = () => {
         if (made) view.update();
         made = true;
         if (its) drawPaneToolbar(its);
@@ -866,7 +864,8 @@ export function mountPlayground(
           dropPane(its);
           layout();
         }
-      });
+      };
+      const off = watch(pg, paneSlice(shownIn()), () => kept(redraw));
       its = { id, view, off };
       pane = its;
       panes.push(its);
@@ -1054,8 +1053,8 @@ export function mountPlayground(
    * itself holds changes (its options, its words, the selected tab).
    */
   const part = <T>(pick: (s: PlaygroundSnapshot) => T, apply: (value: T) => void) => ({
-    off: watch(pg, pick, apply),
-    draw: () => apply(pick(pg.snapshot)),
+    off: watch(pg, pick, (value) => kept(() => apply(value))),
+    draw: () => kept(() => apply(pick(pg.snapshot))),
   });
   // Before the toolbar draws its button.
   offerExpansion(pg, expansion);

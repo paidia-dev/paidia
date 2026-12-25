@@ -13,6 +13,7 @@
 import type { SessionState } from "../core/model/types.ts";
 import { addDefaultSheet } from "../core/styles.ts";
 import { buttonNames, h, setText } from "./dom.ts";
+import { giveFocus, leaveFocus } from "./focus.ts";
 import type { RegionView } from "./regions.ts";
 import css from "./session-chip.css?raw";
 
@@ -41,6 +42,8 @@ export const view: RegionView<SessionState> = (host, ctx) => {
     shown = nodes;
     chip.replaceChildren(...nodes, said);
   };
+  // A press of one button may put the other in its place.
+  leaveFocus(chip, () => giveFocus(chip.querySelector("button")));
   return {
     update(state) {
       const t = ctx.translator;

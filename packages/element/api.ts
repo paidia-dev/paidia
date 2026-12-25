@@ -1034,7 +1034,7 @@ export const API: ElementApi[] = [
     tag: "paidia-control",
     className: "PaidiaControl",
     summary:
-      "One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Reset, Undo reset, Undo, Redo, Edit, Examples, Keymap, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, or one a site defined. It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
+      "One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Reset, Undo reset, Undo, Redo, Edit, Examples, Keymap, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, or one a site defined. It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled` (`aria-disabled` while that has the focus), `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
     attributes: attributesOf(
       CONTROL_ATTRIBUTES,
       {
@@ -1461,7 +1461,7 @@ script):
 1. An element never changes its light DOM, its attributes or its siblings, with these exceptions,
    which a framework that renders those nodes must leave to the element: \`upgrade()\`'s one wrap;
    a \`<paidia-control>\`'s own \`data-pg-act\` and \`data-pg-disabled\`, the \`disabled\`,
-   \`aria-busy\` and \`aria-pressed\` of the site's element it wraps (only those it set itself), and
+   \`aria-disabled\`, \`aria-busy\` and \`aria-pressed\` of the site's element it wraps (only those it set itself), and
    the \`<span data-pg-view>\` it appends for a site control's \`view\`; and the
    \`<div slot="…" data-pg-item>\` a \`<paidia-output>\` appends for each item a site's item view draws.
 2. Removing an element and putting it back in the same task (a framework moving a node, also

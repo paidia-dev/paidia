@@ -6,7 +6,8 @@
  *
  * Three ways to look:
  * - it wraps the site's own element (a `<button>` is the usual one): the control's presses go
- *   through it, its `disabled` and `aria-busy` follow the control, and `:state()` says the rest;
+ *   through it, its `disabled` and `aria-busy` follow the control (`aria-disabled` while it has the focus,
+ *   which `disabled` would take), and `:state()` says the rest;
  * - empty, it draws the stock button (`@paidia/core/controls`'s definition, the toolbar's own code);
  * - a control that is not built in and has a `view` gets an element of the control's own in its
  *   light DOM (a child, `data-pg-view`), so the site's stylesheet reaches what the view draws.
@@ -28,6 +29,7 @@ import { refreshStyles } from "../core/styles.ts";
 import { PRESS_MS, settings } from "../kernel/index.ts";
 import { type DrawnControl, drawControl, type ExampleEntry } from "../view/controls.ts";
 import { h } from "../view/dom.ts";
+import { focused, joinFocus, keepFocus } from "../view/focus.ts";
 import { createViewMessages } from "../view/messages.ts";
 import { type Hold, holdPress } from "../view/press.ts";
 import { modelOf } from "./bind.ts";
@@ -53,6 +55,12 @@ class ControlImpl extends BoundView implements Implementation<Table, ViewHeld>, 
   #set = new Map<Element, string[]>();
   /** Whether a site's own button is pressed now (D106): it stays as it is until the release. */
   readonly #pressed = new WeakMap<Element, Hold>();
+  /** The site's own button that cannot be pressed now and has the focus: it is `disabled` once that has moved on. */
+  #waits: Element | undefined;
+  /** The site's own button is about to be given the focus. */
+  #takes = false;
+  /** Ends what makes the site's own button one that takes or hands on the focus (`view/focus.ts`). */
+  #leave: (() => void) | undefined;
   /**
    * The last click from before the control was bound, kept until it is (D61): one the shell kept
    * before this was there, or one on the site's own button before its playground was.
@@ -69,6 +77,16 @@ class ControlImpl extends BoundView implements Implementation<Table, ViewHeld>, 
   constructor(host: HTMLElement, states: Set<string> | undefined, held: Held<ViewHeld>) {
     super(host, states, held);
     host.addEventListener("click", this.#onClick);
+    // Not `disabled` yet, the site's own button acts as if it were: no listener of the site's hears its press.
+    host.addEventListener(
+      "click",
+      (event) => {
+        if (!this.#waits || !event.composedPath().includes(this.#waits)) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      },
+      { capture: true },
+    );
     this.#messages.subscribe(() => this.#sync());
   }
 
@@ -207,6 +225,11 @@ class ControlImpl extends BoundView implements Implementation<Table, ViewHeld>, 
   }
 
   #sync(): void {
+    if (this.bound) keepFocus(this.host, this.bound, () => this.#draw());
+    else this.#draw();
+  }
+
+  #draw(): void {
     const pg = this.bound;
     const bound = this.#control;
     if (!pg || !bound) {
@@ -238,11 +261,22 @@ class ControlImpl extends BoundView implements Implementation<Table, ViewHeld>, 
   }
 
   #follow(el: Element, state: { disabled?: boolean; busy?: boolean; pressed?: boolean }): void {
-    if (el instanceof HTMLButtonElement && !this.#pressed.has(el))
+    if (el instanceof HTMLButtonElement && !this.#pressed.has(el)) {
       this.#pressed.set(
         el,
         holdPress(el, () => this.#sync()),
       );
+      el.addEventListener("blur", () => this.#waits === el && this.#sync());
+    }
+    if (el instanceof HTMLElement && !this.#set.has(el) && this.bound) {
+      this.#leave?.();
+      this.#leave = joinFocus(this.bound, this.#boundName, el, () => {
+        // A stopped engine starts again: the button cannot be pressed yet, and is about to have the focus.
+        this.#takes = true;
+        this.#sync();
+        this.#takes = false;
+      });
+    }
     // As the drawn button does (view/controls.ts): the playground's own run shows.
     const runs = state.busy === true && (this.bound?.state.running.length ?? 0) > 0;
     if (this.#pressed.get(el)?.held && !runs) return;
@@ -258,7 +292,12 @@ class ControlImpl extends BoundView implements Implementation<Table, ViewHeld>, 
         if (!mine.includes(name)) mine.push(name);
       }
     };
-    put("disabled", state.disabled ? "" : undefined);
+    // As a drawn button: `disabled` would take the focus it has (`view/controls.ts`).
+    const has = this.#takes || focused() === el;
+    const waits = state.disabled === true && el instanceof HTMLButtonElement && has;
+    this.#waits = waits ? el : undefined;
+    put("disabled", state.disabled && !waits ? "" : undefined);
+    put("aria-disabled", waits ? "true" : undefined);
     put("aria-busy", state.busy ? "true" : undefined);
     put("aria-pressed", state.pressed === undefined ? undefined : String(state.pressed));
     this.#set.set(el, mine);
@@ -280,6 +319,9 @@ class ControlImpl extends BoundView implements Implementation<Table, ViewHeld>, 
     }
     for (const [el, names] of this.#set) for (const name of names) el.removeAttribute(name);
     this.#set.clear();
+    this.#waits = undefined;
+    this.#leave?.();
+    this.#leave = undefined;
     this.host.removeAttribute("data-pg-act");
     this.host.removeAttribute("data-pg-disabled");
     this.#control = undefined;

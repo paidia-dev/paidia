@@ -265,7 +265,8 @@ A button of your own is a `<paidia-control>`:
 ```
 
 Empty, it draws the toolbar's button (`::part(run)`, the same states); with an element inside, that
-element is the control and the element keeps its `disabled`, `aria-busy` and `aria-pressed`.
+element is the control and the element keeps its `disabled`, `aria-busy` and `aria-pressed`. While your button
+has the focus it is `aria-disabled` instead of `disabled`, so that the reader does not lose their place.
 A Run button of your own names the act: `data-pg-act="run"` on it, or the `<paidia-control
 name="run">` around it, or `command="--run"`; give it `type="button"`, its own text and no
 `<label>`. A button that names no act, or a press that reaches a button through its label or

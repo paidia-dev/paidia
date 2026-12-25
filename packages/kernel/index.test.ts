@@ -29,6 +29,7 @@ const KERNEL_EXPORTS = [
   "settings",
   "siteSettings",
   "startReader",
+  "wentOn",
 ];
 
 describe("the kernel's browser entry (D111)", () => {

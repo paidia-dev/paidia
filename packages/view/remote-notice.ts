@@ -9,10 +9,13 @@
  * element named holds the words and Send, not Cancel, and a press of its words names nothing
  * (D158).
  *
- * Focus moves to the question only when a press raised it, so that a keyboard reader answers it
- * at once; raised otherwise (a foreign text the reader agreed to send, then typed in, needs a new
- * yes) it takes none: the pane's live region announces it, and every key the reader types goes on
- * to the editor, never to its button. Escape or Cancel closes either (nothing is sent), until the
+ * Focus moves to the question only when a press raised it and the reader has done nothing since, so that
+ * a keyboard reader who waits answers it at once, and goes back to what had it as the question goes
+ * (`focus.ts`). It may come seconds after the press, once the package and this file are there: a reader who
+ * typed or pressed something else by then keeps the focus, and so does one whose press did not raise it (a
+ * foreign text they agreed to send, then typed in, needs a new yes). The pane's live region announces it then, and
+ * each key goes on to where the reader is, never to its button. A character typed on Send says that the reader
+ * writes on: Enter and Space press nothing there from then on (`typedOn`). Escape or Cancel closes either (nothing is sent), until the
  * next press asks again. The answer is the playground's, not the pane's: the question may stand in
  * another one next (a tab, a `<paidia-output>`), where a refused one does not come back and one
  * already seen takes no focus. A region (D140, `regions.ts`): a page with no remote never loads it.
@@ -20,6 +23,7 @@
 import type { RemoteApi } from "../core/features/remote.ts";
 import { addDefaultSheet } from "../core/styles.ts";
 import { buttonNames, h, setText } from "./dom.ts";
+import { returnFocus, typedOn } from "./focus.ts";
 import type { RegionView, RemoteQuestion, ViewContext } from "./regions.ts";
 import css from "./remote-notice.css?raw";
 
@@ -37,15 +41,21 @@ const CHECK = {
   cancel: "remoteCheckCancel",
 } as const;
 
+let nextId = 0;
+
 /** The question's elements, drawn while it is asked. */
 function draw(ctx: ViewContext, cancel: () => void, remote: Promise<RemoteApi>) {
-  const text = h("p", { class: "pg-remote-text", part: "remote-text" });
+  const textId = `pg-remote-${++nextId}`;
+  const text = h("p", { id: textId, class: "pg-remote-text", part: "remote-text" });
   let check = false;
-  const send = h("button", {
+  const send: HTMLButtonElement = h("button", {
     type: "button",
     ...buttonNames("remote-send"),
+    // The question gives it the focus: who hears only the button hears where the code goes.
+    "aria-describedby": textId,
     // A remote that holds no run role asks to check the code, not to run it (D125): the press
     // connects the language server and Run stays Run.
+    onkeydown: (event: KeyboardEvent) => typedOn(send, event),
     onclick: (event: Event) => ctx.press(check ? "activate" : "run", event),
   });
   const no = h("button", {
@@ -71,6 +81,7 @@ function draw(ctx: ViewContext, cancel: () => void, remote: Promise<RemoteApi>) 
     ask,
     no,
   );
+  returnFocus(node);
   // The question names the host in its text: only a press of Send agrees (D115, D158).
   let gone = false;
   let unname: (() => void) | undefined;
@@ -127,7 +138,7 @@ export const view: RegionView<RemoteQuestion> = (host, ctx) => {
   const cancel = () => {
     if (last?.check) given.notNow = true;
     else given.dismissed = last?.asks ?? 0;
-    drop();
+    ctx.keepFocus(host, drop);
   };
   return {
     update(question) {
@@ -143,12 +154,12 @@ export const view: RegionView<RemoteQuestion> = (host, ctx) => {
         host.append(drawn.node);
       }
       drawn.update(question);
-      // The question of a press takes focus once it is on the page; the one that only offers to
-      // check the code does not.
+      // The question of a press takes focus once it is on the page, unless the reader went on since; the
+      // one that only offers to check the code does not.
       if (press && !question.check) {
         const focusing = drawn;
         queueMicrotask(() => {
-          if (drawn === focusing && focusing.node.isConnected) focusing.focus();
+          if (drawn === focusing && focusing.node.isConnected && !ctx.wentOn()) focusing.focus();
         });
       }
     },

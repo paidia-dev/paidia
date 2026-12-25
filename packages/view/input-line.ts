@@ -11,7 +11,8 @@
  * `answer()` and nowhere else: the field never autofills, and nothing stores or shares it. Focus
  * moves to the field only when the line opens, only if the reader's own press started the run
  * (`asking.focus`), and only while the focus is still in this playground or on nothing: a program
- * that asks again later never takes it from where the reader went (D115). Where a page has `<paidia-output>` elements, the line
+ * that asks again later never takes it from where the reader went (D115). As the line goes, the focus in it
+ * goes back to what had it before (`focus.ts`). Where a page has `<paidia-output>` elements, the line
  * is in the one whose Run was pressed (D174). The playground's live region says the program waits.
  * When the run's hold is spent, a note says its time limit runs while it waits. In a package with
  * more than one output, the field's label also names the output that asks, around the prompt as
@@ -23,6 +24,7 @@ import type { Asking } from "../core/model/types.ts";
 import type { InputResult } from "../protocol/index.ts";
 import { addDefaultSheet } from "../core/styles.ts";
 import { buttonNames, h, set, setText } from "./dom.ts";
+import { returnFocus } from "./focus.ts";
 import css from "./input-line.css?raw";
 import type { AskedLine, RegionView } from "./regions.ts";
 
@@ -111,6 +113,7 @@ export const view: RegionView<AskedLine> = (host, ctx) => {
   const note = h("p", { class: "pg-ask-note", part: "ask-note", role: "status" });
   const group = h("div", { class: "pg-ask", part: "ask", role: "group" }, label, line, end);
   host.append(group);
+  returnFocus(group);
   /** The prompt; around it the title of the output that asks, if it has one to tell. */
   function labelFor({ asking, title }: AskedLine): void {
     const t = ctx.translator;

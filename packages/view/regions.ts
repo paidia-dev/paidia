@@ -18,12 +18,13 @@ import type { FeatureApis } from "../core/model/feature.ts";
 import type { Asking, InputValues, SessionState } from "../core/model/types.ts";
 import { askedBy } from "../core/runs.ts";
 import { share } from "../core/store.ts";
-import type { PackageIndex } from "../kernel/index.ts";
+import { type PackageIndex, wentOn } from "../kernel/index.ts";
 import type { SiblingFile } from "../data/notes.ts";
 import type { OutputDecl } from "../protocol/index.ts";
 import type { DrawnControl } from "./controls.ts";
 import { h } from "./dom.ts";
 import { drawnByView, foldedCode } from "./slices.ts";
+import { keepFocus } from "./focus.ts";
 
 /**
  * Where a region goes: at the end of the toolbar, above the code, below the code, at the start of
@@ -79,6 +80,11 @@ export interface ViewContext {
    * reader's event, which is the press's `by` (D115).
    */
   press(control: string, event: Event): void;
+  /**
+   * Whether the reader typed or pressed anything since the press that a question is about (D158): it
+   * then takes no focus.
+   */
+  wentOn(): boolean;
   /** Draws a control that is loaded, as the toolbar draws its own; none in an output's pane. */
   readonly draw?: ((control: string) => DrawnControl) | undefined;
   /**
@@ -88,6 +94,8 @@ export interface ViewContext {
   readonly key: object;
   /** Moves the focus to the code. */
   focusCode(): void;
+  /** Draws in `root` outside an `update`: what the drawing takes the focus from gives it on (`focus.ts`). */
+  keepFocus(root: Element, draw: () => void): void;
   /** A feature's API (D117). */
   feature<N extends keyof FeatureApis>(name: N): Promise<FeatureApis[N]>;
 }
@@ -367,9 +375,11 @@ export function regionContext(
       else if (control === "activate") void pg.activate({ by: event }).catch(() => {});
       else void pressControl(pg, control, event);
     },
+    wentOn: () => wentOn(askedBy.get(pg)?.by),
     draw,
     key,
     focusCode: () => pg.focus(),
+    keepFocus: (root, draw) => keepFocus(root, pg, draw),
     feature: (name) => pg.feature(name),
   };
 }

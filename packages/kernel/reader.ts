@@ -236,6 +236,13 @@ const stale = new Set<string>();
  */
 let space: Behind | undefined;
 
+/**
+ * When the reader last did something: a pointer or a key went down, or the window lost the focus, to a frame or
+ * another window. A key held down and a modifier alone are nothing new.
+ */
+let latest = Number.NEGATIVE_INFINITY;
+const MODIFIER = /^(?:Shift|Control|Alt|AltGraph|Meta|CapsLock)$/;
+
 /** Enter and Space press the control that has the focus. */
 const isPressKey = (key: unknown): boolean => key === "Enter" || key === " " || key === "Spacebar";
 const isSpace = (key: unknown): boolean => key === " " || key === "Spacebar";
@@ -449,6 +456,7 @@ function onDispatch(event: Event): void {
     const target = path[0];
     const stamp = Reflect.apply(g.stamp, event, []) as number;
     if (type === "pointerdown") {
+      latest = stamp;
       behind = { pointer: true, press: false, held: false, path };
       if (lent !== undefined && path.includes(lent)) lent = undefined;
       return;
@@ -466,6 +474,11 @@ function onDispatch(event: Event): void {
           ? target
           : undefined;
       return;
+    }
+    if (type === "keydown") {
+      const key = g.key ? (Reflect.apply(g.key, event, []) as string) : "";
+      const repeat = g.repeat ? Reflect.apply(g.repeat, event, []) === true : false;
+      if (!repeat && !down.has(key) && !MODIFIER.test(key)) latest = stamp;
     }
     const since = type === "click" ? began(target, stamp, byPointer(event, g)) : stamp;
     const recorded = record(event, type, path, since);
@@ -580,6 +593,7 @@ function onKeyup(event: Event): void {
  */
 function onBlur(event: Event): void {
   if (event.target !== globalThis) return;
+  latest = Math.max(latest, event.timeStamp);
   behind = undefined;
   space = undefined;
   for (const key of down.keys()) begun.delete(key);
@@ -701,6 +715,17 @@ export function isReaderPress(by: unknown): boolean {
 export function pressBegan(by: unknown): number | undefined {
   const press = inspect(by);
   return typeof press === "string" ? undefined : press.stamp;
+}
+
+/**
+ * Whether the reader went on since the press behind `by`: they pressed a pointer or a key, or left the page. What
+ * comes late by that press, a question say, then takes no focus from where they are. However old the press is;
+ * `true` where `by` is none.
+ */
+export function wentOn(by: unknown): boolean {
+  const event = eventOf(by);
+  const press = event && (presses.get(event) ?? commands.get(event));
+  return typeof press !== "object" || latest > press.stamp;
 }
 
 /** `by` as an event: a framework's synthetic event is read through its `nativeEvent`. */

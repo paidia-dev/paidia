@@ -581,7 +581,8 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
         const place = at === "end" ? field.value.length : 0;
         field.setSelectionRange(place, place);
       }
-      field.focus();
+      // As CodeMirror takes it: the page stays where it is, unless a place was asked for.
+      field.focus({ preventScroll: !at });
     },
     destroy: () => {
       stopFollowing();

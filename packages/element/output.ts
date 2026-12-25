@@ -18,6 +18,7 @@ import type { ArrangedPane } from "../view/arranged.ts";
 import { h, set } from "../view/dom.ts";
 import { createViewMessages } from "../view/messages.ts";
 import type { CompareLayout } from "../view/compare.ts";
+import { keepFocus } from "../view/focus.ts";
 import type { ItemsView } from "../view/items-view.ts";
 import { createPane, type Pane } from "../view/pane.ts";
 import type { PaneSubject, PaneToolbar } from "../view/pane-toolbar.ts";
@@ -311,6 +312,10 @@ class OutputImpl extends BoundView implements Implementation<Table, ViewHeld>, O
 
   /** Draws the pane (and its toolbar, with `controls`) again from the model, and the states. */
   #redraw(): void {
+    if (this.bound) keepFocus(this.host, this.bound, () => this.#draw());
+  }
+
+  #draw(): void {
     const pg = this.bound;
     const pane = this.#pane;
     if (!pg || !pane || !this.#root) return;
