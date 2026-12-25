@@ -360,8 +360,16 @@ const COMPOSE = command({
     "The hidden parts, each closed by the manifest's terminator, then the code, and the line where the\ncode starts.",
   options: {
     code: { type: "string", value: "<file>", description: "The code." },
-    setup: { type: "string", value: "<file>", description: "With --code: the hidden setup." },
-    prelude: { type: "string", value: "<file>", description: "With --code: the hidden prelude." },
+    setup: {
+      type: "string",
+      value: "<file>",
+      description: "With --code: the setup, which runs first.",
+    },
+    prelude: {
+      type: "string",
+      value: "<file>",
+      description: "With --code: the prelude, which runs after the setup.",
+    },
     exercise: {
       type: "string",
       value: "<dir>",

@@ -71,6 +71,10 @@ A fence may be written by a stranger, so the plugins pass on very little:
   marks, printed back);
 - more only where the site's build names them (`allow`, below): `toolbar`, `keymap`, `disable`,
   `start`, `live`, `session`, and the flag `notes`;
+- the part fences before it, each as text: `prelude` and `setup` run before the code, and a line above the code says so
+  and shows them; `tests` stay hidden, and Check runs them; `stdin` is the program's input; `hint` and `solution` are
+  the exercise's; `after`, with `shown`, runs after the code and stands below it. `expected` is for the build:
+  nothing on the page reads it;
 - never `remote`, `base`, `scope`, `storage`, `storage-key`, `share`, `load`,
   or any other name. `base` is the site's own, written by the plugin.
 
@@ -117,12 +121,15 @@ After a change of the integration's options, or of the languages, it renders all
 Two more options of the plugins and the Astro integration are about a playground before its script is there:
 
 - `defaults: { load: "click" }` makes every playground wait for the reader: a page of many examples then loads little
-  more than its text. Each has a Run from the start, and the first press runs the code the reader sees; if that changes
+  more than its text. Each has a Run from the start, and the first press runs the code the reader sees, and first the
+  hidden code that a line above it opens; if that changes
   before it runs, or they had edited it on an earlier visit, nothing runs, and they see the code as it is now with its
   Run. `"visible"` (the default), `"idle"` and `"eager"` are the attribute's other values
   ([elements.md](elements.md)). No fence says it.
-- `words: { run: "Ausführen", prelude: "Vorspann" }` are the label of that Run and the name of the folded
-  prelude, which a page with scripts off shows, in your site's language ("Run" and "Prelude" without it).
+- `words: { run: "Ausführen", prelude: "Vorspann", setup: "Verborgener Code läuft zuerst" }` are, in your site's
+  language, the label of that Run and the name of the line above the code that opens the code hidden before it:
+  `prelude` where that is a prelude alone, `setup` where a setup is in it. Such a page has that line before the first press, and
+  so has every page with scripts off. Without the option they are "Run", "Prelude" and "Hidden code runs first".
 
 ## Hints and a solution
 
@@ -233,7 +240,7 @@ const area = pi * 2 ** 2;
 | `^?`, `^\|` | under the line above: the hover, or the five completions, at the caret's column |
 | `^^^` | highlights that many columns of the line above |
 | `@note: <text>` | your own words on the line above, in Markdown |
-| `---cut---`, `---cut-before---` | what is above is the setup: run and checked, not shown |
+| `---cut---`, `---cut-before---` | what is above is the setup: run and checked, folded behind a line that says so |
 | `---cut-after---` | what is below is hidden text after the code, run and checked after it |
 | `---cut-start---`, `---cut-end---` | the lines between are part of the code, not shown |
 | `@filename: <path>` | starts another file; the last is the reader's, the earlier ones are files beside it. The path is relative: no leading `/`, drive letter, `..` segment, backslash or NUL |
@@ -419,9 +426,12 @@ or deleted line, which is no part of the text. A diff fence keeps its signed tex
 it unchanged. A block for a language the playgrounds do not have is left as it is, but for a `hint` or
 `solution`, which is removed. A group (`tab`) is one `<paidia-tabs>` around its playgrounds, in the place of
 the last. Every playground has its language's name as `data-pg-name`: a tab without a `label` has it, and with scripts
-off it stands above the code. A prelude that is not `shown` is there a second time, coloured and folded in a
-`<details class="pg-static-prelude">` before the code, which only a page without scripts shows. With `load="click"` a
-`<button type="button" class="pg-static-run" data-pg-act="run">Run</button>` stands first; markup of your own may hold the same. With outputs
+off it stands above the code. A `setup`, and a prelude that is not `shown`, are there a second time, coloured and folded in one
+`<details class="pg-static-prelude">` before the code. It shows on a page without scripts, and with `load="click"` or a Run
+from the build until the playground is drawn. A character that turns the
+letters after it (U+202A to U+202E, U+2066 to U+2069) stands in a `<bdi class="pg-turn" data-pg-turn="U+202E">`, where
+`static.css` draws its number. With `load="click"` a
+`<button type="button" class="pg-static-run" data-pg-act="run">Run</button>` stands first; markup of your own may hold the same, with the `<details>` if hidden code runs. With outputs
 computed in advance, `<template data-outputs>` and a `<div slot="output-<id>">` per output follow (`renderStatic`
 in `@paidia/core/static`); with `chrome="none"`, the editor alone, there is no such `<div>`. For a package that shows a group first, one `<div slot="output-<group>">` with a titled section
 for each of its outputs stands in place of theirs: `precompute` reads the package's manifest, and `renderStatic` takes it from
@@ -467,8 +477,8 @@ directive it cannot follow, an empty comment, or a `diff` input is a `TypeError`
 notes on.
 
 `parts` (`prelude`, `setup`, `tests`, `stdin`, `expected`), `hints` (a list) and `solution` in the first argument
-are what the fences of these names give. In the second, `words.prelude` names a folded prelude for a page without
-scripts, `runButton` draws a Run before the element's script (on by itself with the attribute `load="click"`; give `false` for a
+are what the fences of these names give. In the second, `words.prelude` names a folded prelude, before the element's
+script and without one, and `words.setup` one with a setup in it, `runButton` draws a Run before the element's script (on by itself with the attribute `load="click"`; give `false` for a
 language with nothing to run), whose label is `words.run`, and `attributes: { "data-pg-name": "Python" }` the language there.
 
 Pure: no DOM, no files and no Node API, so it needs neither a browser nor Node. The tests run it

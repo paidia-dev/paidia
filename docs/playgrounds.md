@@ -185,9 +185,10 @@ code's height lifts the limit for the window ([styling.md](styling.md)).
 ## Hidden code
 
 Hidden code before the reader's, such as imports or a running example's definitions, goes
-in a child `<template data-prelude>` (folded, shown on request) or `<template data-setup>`
-(never shown); the editor knows what it defines. In Markdown, a fence
-marked `prelude` or `setup` before a playground fence does the same. `paidia compose` prints the
+in a child `<template data-prelude>` or `<template data-setup>`; the editor knows what it defines. Both are folded
+behind one line above the code, which a press opens: "Prelude (3 lines)", and with a setup "Hidden code runs
+first (3 lines)". Every `editor` has that line, and so does a page without scripts; only `chrome="none"` with `plain` or `none`
+has none. In Markdown, a fence marked `prelude` or `setup` before a playground fence does the same. `paidia compose` prints the
 document a host sends for a playground's hidden parts.
 
 ### Fixed code around the reader's
@@ -461,7 +462,7 @@ its own: its scripts never run, it loads nothing, and its links and forms do not
 the page.
 
 - **Your page around the reader's part.** Hidden code does it: the document's beginning in `<template
-  data-setup>` (never shown) or `data-prelude` (folded), its end in `<template data-after>`, which
+  data-setup>` or `data-prelude` (both folded), its end in `<template data-after>`, which
   needs the attribute `notes`. An element left open is closed by the browser. Write `<` as `&lt;` in a
   template: the browser parses its content as markup, and the playground reads only its text.
 

@@ -349,8 +349,8 @@ Each is an attribute or a child of the element; [playgrounds.md](playgrounds.md)
   playgrounds.
 - **How much editor.** `editor="none"`, `"plain"`, `"basic"` or `"full"` (the default: the
   language server's diagnostics, hover, completion and the rest); `keymap="vim"`, `readonly`.
-- **Hidden code.** `<template data-prelude>` (folded, shown on request) and
-  `<template data-setup>` (never shown) go before the reader's code. `shown="prelude after"` shows the
+- **Hidden code.** `<template data-prelude>` and `<template data-setup>` go before the reader's code, folded
+  behind a line that shows them on request; with a setup it says that hidden code runs first. `shown="prelude after"` shows the
   prelude and the text after the code, unfolded and read-only, in one block with it.
 - **Notes on lines.** A number at the end of a line opens what you have to say about it, in Markdown
   ([playgrounds.md](playgrounds.md#notes-on-lines)).

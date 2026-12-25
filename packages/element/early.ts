@@ -197,6 +197,14 @@ export function stillRun(host: Element, target: EventTarget | null): HTMLButtonE
   return found?.parentElement === host ? (found as HTMLButtonElement) : undefined;
 }
 
+/**
+ * Whether `target` is in what a reader uses of the still picture itself: its Run, or the folded code before the
+ * program (D242). Neither loads the element, which would take it away under the pointer.
+ */
+export const inStill = (host: Element, target: EventTarget | null): boolean =>
+  stillRun(host, target) !== undefined ||
+  (target instanceof Element && target.closest(".pg-static-prelude")?.parentElement === host);
+
 /** The attributes that say what a run runs, and the properties, which read the page's templates while unset. */
 const PROGRAM = "base scope depends-on shown notes diff argv session remote variant".split(" ");
 const PARTS = "prelude setup tests stdin afterCode files".split(" ");

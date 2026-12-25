@@ -149,6 +149,8 @@
   "editorLabel": "코드",
   "editorLabelNamed": "{name} 코드",
   "preludeToggle_other": "프렐류드({count}줄)",
+  "setupToggle_other": "숨겨진 코드가 먼저 실행됨({count}줄)",
+  "turnedCode": "이 코드에는 숨겨진 방향 문자가 있습니다: {names}",
   "markInserted": "삽입됨",
   "markDeleted": "삭제됨",
   "markMarked": "표시됨",

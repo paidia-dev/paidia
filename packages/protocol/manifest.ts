@@ -34,6 +34,7 @@ import { member } from "./freeze.ts";
 import { filePath, isPageWord, outputDecl, outputId, ownKind, VERDICTS_KIND } from "./outputs.ts";
 import { arrangementProblem } from "./parts-check.ts";
 import { MAX_NAMED, readKnown } from "./readable.ts";
+import { TURNS } from "./turns.ts";
 
 /**
  * The longest `license` of a manifest, in UTF-16 code units: room for the full SPDX expression of
@@ -90,8 +91,10 @@ export const MAX_LACKS = 8;
 const lackWord = string({
   minLength: 1,
   maxLength: 64,
-  pattern:
-    /^(?=.*[^\p{Z}\p{Cf}\p{M}\p{Default_Ignorable_Code_Point}\u2800])[^\p{Cc}\p{Zl}\p{Zp}\u202A-\u202E\u2066-\u2069\u{E0000}-\u{E007F}]+$/u,
+  pattern: new RegExp(
+    String.raw`^(?=.*[^\p{Z}\p{Cf}\p{M}\p{Default_Ignorable_Code_Point}\u2800])[^\p{Cc}\p{Zl}\p{Zp}${TURNS}\u{E0000}-\u{E007F}]+$`,
+    "u",
+  ),
 });
 
 /**

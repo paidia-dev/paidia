@@ -2,7 +2,7 @@
  * Going to the definition of a name (docs/plan.md D85, D179, D187): with F12 the one at the cursor, with
  * Ctrl (⌘ on a Mac) and a click the one pressed. A definition may be
  *
- * - in the document: the cursor goes there, a folded prelude unfolds; the hidden setup shows nothing;
+ * - in the document: the cursor goes there, and folded code unfolds; a cell that this one only reads (D201) shows nothing;
  * - in a file beside the code: the file's box opens;
  * - in a file of the server's own, such as a library's, if the server gives its text: `library.ts`
  *   shows it below the code.

@@ -149,6 +149,8 @@
   "editorLabel": "Kode",
   "editorLabelNamed": "Kode {name}",
   "preludeToggle_other": "Pendahuluan ({count} baris)",
+  "setupToggle_other": "Kode tersembunyi berjalan dulu ({count} baris)",
+  "turnedCode": "Kode ini berisi karakter arah tersembunyi: {names}",
   "markInserted": "disisipkan",
   "markDeleted": "dihapus",
   "markMarked": "ditandai",

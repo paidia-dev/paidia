@@ -47,6 +47,7 @@ import {
 } from "@codemirror/view";
 import type { ShownPart } from "../../data/attributes.ts";
 import type { Position } from "../../protocol/index.ts";
+import { codeText } from "../code-text.ts";
 import { codeReader, LineNumber, offsetOf, positionAt, readersCode } from "../editor/code.ts";
 import type { EditorContext } from "../model/feature.ts";
 import { reaches } from "../editor/lines.ts";
@@ -116,7 +117,7 @@ class File extends WidgetType {
     const summary = document.createElement("summary");
     summary.textContent = this.file.name;
     const text = document.createElement("pre");
-    text.textContent = this.file.text;
+    text.append(...codeText(this.file.text));
     details.append(summary, text);
     return details;
   }

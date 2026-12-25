@@ -1,1 +1,1 @@
-{ "name": "links", "scopeName": "source.links", "patterns": [{ "match": "[A-Z]+", "name": "keyword.control.links" }] }
+{ "name": "links", "scopeName": "source.links", "patterns": [{ "match": "[A-Z\u202E]+", "name": "keyword.control.links" }] }

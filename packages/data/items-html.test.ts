@@ -401,6 +401,21 @@ describe("codeHtml", () => {
     );
   });
 
+  test("each character that turns the letters after it stands alone, with its number, whatever token it is in (D242)", () => {
+    const turned = 'x "user\u202e \u2066// check\u2069"\n';
+    const html = codeHtml(turned, { tokens: [{ from: 2, to: turned.length - 1, classes: "s" }] });
+    const mark = (name: string, c: string) =>
+      `<bdi class="pg-turn" dir="ltr" data-pg-turn="${name}">${c}</bdi>`;
+    expect(html).toBe(
+      `x <span class="s">"user${mark("U+202E", "\u202e")} ${mark("U+2066", "\u2066")}// check${mark("U+2069", "\u2069")}"</span>\n`,
+    );
+    // The text is the code, and the marks of a letter's own direction are no such characters.
+    expect(html.replace(/<[^>]*>/g, "")).toBe(turned);
+    expect(codeHtml("a\u200e\u200f\u061cb")).toBe("a\u200e\u200f\u061cb");
+    for (const c of "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+      expect(codeHtml(c)).toContain("data-pg-turn");
+  });
+
   test("a hidden line is wrapped outermost in pg-line-cut, its line feed inside (D96)", () => {
     const marks = resolveMarkers(code, [{ lines: [2, 2] }]);
     expect(codeHtml(code, { lines: marks.lines, hidden: [2] })).toBe(

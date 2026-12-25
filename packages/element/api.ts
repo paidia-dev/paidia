@@ -414,7 +414,11 @@ export const API: ElementApi[] = [
         "NodeList",
         "The `<label>`s of the element (read-only); a click on one focuses the editor.",
       ),
-      m("setup", "string | undefined", "Code run before the program, not shown."),
+      m(
+        "setup",
+        "string | undefined",
+        "Code run before the program, folded: a line above the program says that it runs first, and shows it.",
+      ),
       m("prelude", "string | undefined", "Code shown before the program."),
       m(
         "tests",
@@ -675,7 +679,7 @@ export const API: ElementApi[] = [
       m("indicator-arc", "", "The indicator's arc: the fraction downloaded, or a turning quarter."),
       m("indicator-cross", "", "The indicator's mark for a failure."),
       buttonPart(
-        " Not the editor's own, between and around the lines of the code (`prelude-toggle`): their look is the editor's.",
+        " Not the editor's own, between and around the lines of the code (the `prelude-toggle` there): their look is the editor's.",
       ),
       m("run", "", "The Run button."),
       m("run-label", "", "Run's label (`Run`, or `Activate`)."),
@@ -873,7 +877,12 @@ export const API: ElementApi[] = [
       m(
         "prelude-toggle",
         "",
-        "The button that folds the prelude and the code of the cells this one builds on.",
+        "The button that unfolds the hidden code before the reader's: the setup, the prelude and, but for `plain` and `none`, the code of the cells this one builds on.",
+      ),
+      m(
+        "prelude-text",
+        "",
+        'The hidden code that this button unfolded, with `editor="plain"` or `"none"`; else its lines are the editor\'s.',
       ),
       m(
         "uses",

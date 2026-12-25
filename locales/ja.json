@@ -149,6 +149,8 @@
   "editorLabel": "コード",
   "editorLabelNamed": "{name} のコード",
   "preludeToggle_other": "プレリュード ({count} 行)",
+  "setupToggle_other": "非表示のコードが先に実行されます ({count} 行)",
+  "turnedCode": "このコードには、文字の向きを変える見えない文字が含まれています: {names}",
   "markInserted": "挿入",
   "markDeleted": "削除",
   "markMarked": "マーク",

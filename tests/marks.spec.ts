@@ -75,7 +75,8 @@ test("marks, a diff fence, bands and compare", { tag: "@cross-browser" }, async 
       await expect(el.locator(".pg-editor .pg-line-ins")).toHaveText("BETAX");
       // Its words are the sheet's: the code's text stays the code.
       const deleted = el.locator(".pg-editor .pg-removed-line del");
-      await expect(deleted).toHaveAttribute("data-text", "beta");
+      await expect(deleted).toHaveText("");
+      await expect(deleted.locator("span")).toHaveAttribute("data-text", "beta");
       await expect(deleted).toBeVisible();
     }
     await expect(mk.locator(".pg-editor .pg-line-ins")).toHaveText("gamma");

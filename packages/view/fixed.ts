@@ -5,13 +5,14 @@
  * the same lines itself. A labelled `<pre>` of the code's own class, so that it has the code's
  * font, padding and ground (D106), and its lines are `.pg-line` as the code's are. Never editable.
  */
-import { codeRows } from "../core/code-rows.ts";
 import type { MessageKey } from "../core/i18n.ts";
 import type { FixedPart } from "../core/model/types.ts";
+import { codeLines } from "./code-lines.ts";
 import { h, set } from "./dom.ts";
 
 /** What a block is drawn for: the flags of the code beside it (`codeSlice`). */
 export interface FixedFlags {
+  readonly reserve: boolean;
   readonly wrap: boolean;
   readonly numbered: boolean;
   readonly gutterless: boolean;
@@ -44,19 +45,14 @@ export function fixedBlock(which: "prelude" | "after"): FixedBlock {
       set(node, "aria-label", words(LABEL[which]));
       // Code that scrolls is reached with the keyboard, as the code beside it is.
       set(node, "tabindex", flags.wrap ? undefined : 0);
+      node.classList.toggle("pg-reserve", which === "prelude" && flags.reserve);
       node.classList.toggle("pg-wraps", flags.wrap);
       node.classList.toggle("pg-numbered", flags.numbered);
       node.classList.toggle("pg-gutterless", flags.gutterless);
       node.classList.toggle("pg-edited", flags.edited);
       if (drawn === part) return;
       drawn = part;
-      const { text, tokens } = part;
-      const lines = codeRows(text, tokens, (piece, classes) =>
-        classes ? h("span", { class: classes }, piece) : document.createTextNode(piece),
-      );
-      node.replaceChildren(
-        ...lines.map((nodes) => h("span", { class: "pg-line" }, ...nodes, "\n")),
-      );
+      node.replaceChildren(...codeLines(part.text, part.tokens));
     },
   };
 }

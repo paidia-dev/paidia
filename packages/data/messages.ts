@@ -332,6 +332,12 @@ export interface Messages {
   preludeToggle_one: string;
   /** The same, {count} lines. */
   preludeToggle_other: string;
+  /** The same button when code that the page keeps out of the program's text runs before it: one line. @max 56 */
+  setupToggle_one: string;
+  /** The same, {count} lines. @max 56 */
+  setupToggle_other: string;
+  /** Under the plain code field: the code holds invisible characters that change the direction in which letters are drawn; {names} is their numbers ("U+202E and U+2066"). @max 90 */
+  turnedCode: string;
   /** Said before a line of code that the page marked as inserted (screen readers). @max 14 */
   markInserted: string;
   /** Said before a line of code that the page marked as deleted (screen readers). @max 14 */

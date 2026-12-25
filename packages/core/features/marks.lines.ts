@@ -14,6 +14,8 @@
  */
 import type { RemovedLine } from "../../data/diff-fence.ts";
 import { type Marker, type MarkType, resolveMarkers } from "../../data/fence.ts";
+import { turnPieces } from "../../data/turns.ts";
+import { turnMark } from "../code-text.ts";
 import { createTranslator, resolveLanguage } from "../i18n.ts";
 import type { CodeLines, Disposer, LinesContext } from "../model/feature.ts";
 import { addDefaultSheet } from "../styles.ts";
@@ -35,6 +37,14 @@ function drawn(tag: string, className: string, text: string): HTMLElement {
   element.className = className;
   element.setAttribute("data-text", text);
   return element;
+}
+
+/** A deleted line's code: its text, and a mark for each character that turns the letters after it (D242). */
+function deleted(text: string): HTMLElement {
+  const del = document.createElement("del");
+  for (const piece of turnPieces(text))
+    del.append(piece.name === undefined ? drawn("span", "", piece.text) : turnMark(piece.name));
+  return del;
 }
 
 /** Wraps `from` to `to` of the text of `element`; what is given back unwraps it. */
@@ -117,7 +127,7 @@ export function marksLines(
       for (const { before, text } of removed) {
         const row = document.createElement("span");
         row.className = "pg-line-del pg-removed-line";
-        row.append(drawn("span", "pg-sr", `${t("markDeleted")}: `), drawn("del", "", text));
+        row.append(drawn("span", "pg-sr", `${t("markDeleted")}: `), deleted(text));
         add(row, parent, elements[before - 1] ?? null);
       }
     };

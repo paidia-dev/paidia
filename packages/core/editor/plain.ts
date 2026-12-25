@@ -13,6 +13,8 @@
  * - **Read-only** is `readonly` on the field, changed in place (the selection stays).
  * - **Nothing shifts the code (D106)**: the field takes the static `<pre>`'s font, line height
  *   and padding from the same tokens, and grows with the reader's lines.
+ * - **A character that turns the letters after it** (D242) cannot be marked in a field: a line below
+ *   it names those the code holds, and is part of the field's description.
  * - What a textarea cannot show is left out: the hidden parts of a cell (`prefix`), so there is no
  *   `setPrefix`. Diagnostics, marks and links are editor parts, which a field has none of (D138).
  * - **Edits** the reader types, pastes or drops are typed input; undo and redo are not (the
@@ -27,6 +29,7 @@
  *   is written again: the browser may drop its undo steps).
  */
 import { applyTextChanges, checkChanges, diffText, type TextChange } from "../changes.ts";
+import { TURN, turnName } from "../../data/turns.ts";
 import type { EditorAdapter, EditorOptions } from "../editor.ts";
 import type { CodeLines } from "../model/feature.ts";
 import {
@@ -130,14 +133,19 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
   field.autocomplete = "off";
   field.setAttribute("autocapitalize", "off");
   field.setAttribute("autocorrect", "off");
-  field.setAttribute("aria-describedby", described);
   field.readOnly = options.readOnly ?? false;
   field.value = options.doc;
   // The text to print: a field cannot be parted over pages (D170). The sheet shows it on paper alone.
   const paper = document.createElement("pre");
   paper.className = "pg-paper";
   paper.hidden = true;
-  root.append(description, field, paper);
+  // The characters that turn the letters after them: a field draws no mark at one, so a line names them.
+  const turned = document.createElement("p");
+  turned.className = "pg-turned";
+  turned.id = `${described}-turned`;
+  turned.hidden = true;
+  field.setAttribute("aria-describedby", `${described} ${turned.id}`);
+  root.append(description, field, paper, turned);
   keepSlot(root);
 
   /** The whole code: the lines the field shows and the hidden ones (D152). */
@@ -222,6 +230,14 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
   /** Escape was pressed: the next Tab leaves the field. */
   let leaving = false;
 
+  /** Says which characters of the code, its hidden lines too, turn the letters after them (D242). */
+  const sayTurned = () => {
+    const names = [...new Set(full.match(TURN))].map(turnName);
+    // The field is left to right; the words are the language's.
+    turned.dir = t.dir;
+    turned.hidden = names.length === 0;
+    turned.textContent = names.length === 0 ? "" : t("turnedCode", { names: t.list(names) });
+  };
   /** What the parts say about lines (`CodeLines.describe`), in the order they said it. */
   const notes = new Set<{ line: number; text: string }>();
   const words = () => {
@@ -236,6 +252,7 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
       options.label ??
         (options.name ? t("editorLabelNamed", { name: options.name }) : t("editorLabel")),
     );
+    sayTurned();
   };
   words();
 
@@ -306,6 +323,7 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
     last = field.value;
     grow();
     drawLines();
+    sayTurned();
     if (local)
       options.onLocalChange?.({
         changes: changes ?? diffText(before, full),
@@ -470,7 +488,8 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
       layer = document.createElement("div");
       layer.className = "pg-lines";
       layer.setAttribute("aria-hidden", "true");
-      root.append(layer);
+      // Below the lines stays the line that names the characters: on paper the layer is in the flow.
+      root.append(layer, turned);
       drawLines();
     }
     return layer;
@@ -571,6 +590,7 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
       layer?.remove();
       field.remove();
       paper.remove();
+      turned.remove();
       description.remove();
     },
   };

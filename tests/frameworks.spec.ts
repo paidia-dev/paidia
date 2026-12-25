@@ -101,7 +101,7 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
         .toBe(true);
       const settled = await renders(page);
       expect(settled).toBeGreaterThan(0);
-      await element.locator(".cm-content").click();
+      await element.locator(".cm-line").click();
       await page.keyboard.press("End");
       await page.keyboard.type(" # a");
       await expect(page.locator("#mirror")).toHaveText(/ # a$/);
@@ -123,7 +123,7 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
       await expect(page.locator("#mirror")).toHaveText('echo "set by the page"');
       // The reader writes fast, and React's page is slow to take each text back: the texts that
       // come back are echoes of what the reader has typed over, and the editor keeps its own.
-      await element.locator(".cm-content").click();
+      await element.locator(".cm-line").click();
       await page.keyboard.press("End");
       await page.keyboard.type(" # typed", { delay: 10 });
       await expect(page.locator("#mirror")).toHaveText('echo "set by the page" # typed');
@@ -139,7 +139,7 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
 
     await test.step("each edit is told, and the committed code once, when the reader leaves", async () => {
       const [edits, commits] = [await told("code:reader"), await told("commit")];
-      await element.locator(".cm-content").click();
+      await element.locator(".cm-line").click();
       await page.keyboard.press("End");
       await page.keyboard.type("ab");
       await page.locator("#mirror").click();
@@ -154,7 +154,7 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
       await page.locator("#set").click();
       await expect.poll(value).toBe('echo "set by the page"');
       // The reader passes through the page's text and goes on; the page has each text back.
-      await element.locator(".cm-content").click();
+      await element.locator(".cm-line").click();
       await page.keyboard.press("End");
       await page.keyboard.type("a");
       await page.keyboard.press("Backspace");
@@ -162,7 +162,7 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
       await expect(page.locator("#mirror")).toHaveText('echo "set by the page"b');
       await page.locator("#set").click();
       await expect.poll(value).toBe('echo "set by the page"');
-      await expect(element.locator(".cm-content")).toHaveText('echo "set by the page"');
+      await expect(element.locator(".cm-line")).toHaveText('echo "set by the page"');
       await expect(page.locator("#mirror")).toHaveText('echo "set by the page"');
     });
 

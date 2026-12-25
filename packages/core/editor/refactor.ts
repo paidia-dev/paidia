@@ -7,6 +7,7 @@
  */
 import { EditorSelection } from "@codemirror/state";
 import type { EditorView, Tooltip } from "@codemirror/view";
+import { codeText } from "../code-text.ts";
 import { codeChanges } from "../queries/edits.ts";
 import type { CodeAction } from "../queries/shape.ts";
 import { applyEdits } from "./actions.ts";
@@ -110,7 +111,7 @@ function listbox(
   const items = choices.map((choice, index) => {
     const li = document.createElement("li");
     li.setAttribute("role", "option");
-    li.textContent = choice.text;
+    li.append(...codeText(choice.text));
     li.addEventListener("click", () => {
       closePanel(view);
       choice.choose();
@@ -168,7 +169,7 @@ async function references(view: EditorView): Promise<boolean> {
     const at = l.uri === link.session.uri ? link.place(version, l.range.start, 1) : null;
     return at === null ? [] : [at];
   });
-  // One in the hidden setup is left out; one in the folded prelude has no number, and unfolds it.
+  // One in a cell that this one only reads is left out; one in the folded code has no number, and unfolds it.
   const choices = [...own]
     .sort((a, b) => a - b)
     .filter((at) => showing(view.state, at))

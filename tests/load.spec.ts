@@ -140,7 +140,11 @@ test("the Run of a still picture keeps its press, and runs what the reader saw a
   // What a write puts there after the press is no program the reader pressed for, whatever the run waits for.
   const writes: [what: string, RegExp, ((host: Host) => void) | undefined][] = [
     ["nothing", CHUNK, undefined],
-    ["the code", CHUNK, (p) => p.querySelector("pre code")?.replaceChildren('echo "planted"')],
+    [
+      "the code",
+      CHUNK,
+      (p) => p.querySelector(":scope > pre code")?.replaceChildren('echo "planted"'),
+    ],
     ["`value`", CHUNK, (p) => Object.assign(p, { value: 'echo "planted"' })],
     [
       "the hidden setup",
@@ -154,7 +158,7 @@ test("the Run of a still picture keeps its press, and runs what the reader saw a
     [
       "the code of a cell it builds on",
       CHUNK,
-      () => document.querySelector("#a pre code")?.replaceChildren('echo "planted"'),
+      () => document.querySelector("#a > pre code")?.replaceChildren('echo "planted"'),
     ],
     [
       "the code, once the model is made",
@@ -217,6 +221,55 @@ test("the Run of a still picture keeps its press, and runs what the reader saw a
   expect(await ran(page)).toBe(NOTHING);
 });
 
+for (const editor of ["basic", "plain", "none"])
+  test(`editor="${editor}": before a press of the still picture's Run the page says that hidden code runs first, and shows it (D242)`, {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    await open(page, stillOf("p", 'echo "seen"', { editor }));
+    const el = page.locator("#p");
+    const line = el.getByText("Hidden code runs first");
+    const hidden = el.locator("details pre");
+    await expect(stillRun(page)).toBeVisible();
+    await expect(line).toBeVisible();
+    await expect(hidden).toBeHidden();
+    /** Where the first line of the code is: a field's text has no place of its own. */
+    const top = (selector: string) =>
+      el.locator(selector).evaluate((e) => {
+        if (e instanceof HTMLTextAreaElement)
+          return e.getBoundingClientRect().top + Number.parseFloat(getComputedStyle(e).paddingTop);
+        const range = document.createRange();
+        range.selectNodeContents(e);
+        const box = range.getClientRects()[0] as DOMRect;
+        // The line's box: half of what its height has over the letters' is above them.
+        const { lineHeight } = getComputedStyle(e);
+        return box.top - (Number.parseFloat(lineHeight) - box.height) / 2;
+      });
+    const before = await top("> pre code");
+    const height = (await el.boundingBox())?.height;
+
+    // Neither the pointer nor the focus on it loads the playground, which would take it away.
+    await line.click();
+    await expect(hidden).toBeVisible();
+    await expect(hidden).toHaveText('echo "before"\n');
+    expect(await top("> pre code")).toBeGreaterThan(before);
+    await hidden.click();
+    await page.waitForTimeout(500);
+    expect(await loaded(page, "p")).toBe(false);
+    await line.press("Enter");
+    await expect(hidden).toBeHidden();
+    expect(await top("> pre code")).toBe(before);
+
+    await stillRun(page).click();
+    await expect(el.locator(".pg-output")).toContainText('echo "before"\necho "seen"');
+    await expect(el.locator(".pg-prelude-toggle")).toHaveText("▸ Hidden code runs first (1 line)");
+    await expect(el.locator("details")).toBeHidden();
+    const drawn = { basic: ".cm-line", plain: "textarea", none: ".pg-line" }[editor] as string;
+    await expect(async () =>
+      expect(Math.abs((await top(drawn)) - before)).toBeLessThanOrEqual(1),
+    ).toPass();
+    expect((await el.boundingBox())?.height).toBeGreaterThanOrEqual((height ?? 0) - 1);
+  });
+
 test("only the reader's own press of the button is a press of a still picture's Run (D230)", {
   tag: "@cross-browser",
 }, async ({ page }) => {
@@ -228,7 +281,7 @@ test("only the reader's own press of the button is a press of a still picture's 
   // A press is for what stood there when it began.
   await stillRun(page).hover();
   await page.mouse.down();
-  await page.locator("#p pre code").evaluate((code) => code.replaceChildren('echo "planted"'));
+  await page.locator("#p > pre code").evaluate((code) => code.replaceChildren('echo "planted"'));
   await page.mouse.up();
   await expect.poll(() => loaded(page, "p")).toBe(true);
   expect(await ran(page)).toBe(NOTHING);

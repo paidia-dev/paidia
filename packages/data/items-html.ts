@@ -33,6 +33,7 @@ import { type FormulaNode, planFormulas } from "./formula.ts";
 import { type ImageKind, type ImagePlan, planImages } from "./images.ts";
 import { PAGE_ROWS } from "./long-table.ts";
 import { oneLine } from "./one-line.ts";
+import { turnsHtml } from "./turns.ts";
 
 /** `&`, `<` and `>` as entities: for text between tags. */
 export const escapeText = (text: string): string =>
@@ -55,6 +56,12 @@ export interface CodeToken {
 
 /** What a highlighter gives: tokens that do not overlap, in order, none across a line feed. */
 export type Tokenizer = (language: string, code: string) => readonly CodeToken[] | undefined;
+
+/**
+ * A piece of code as HTML. A character that turns the letters after it stands in a `<bdi>` of its own,
+ * which ends its effect, and the sheets draw its number there (docs/plan.md D242): the text is the code's.
+ */
+const codeText = (code: string): string => turnsHtml(escapeText(code));
 
 /** The classes of a token: names of letters, digits, `_`, `-`, separated by spaces. */
 const safeClasses = (classes: string): string =>
@@ -140,7 +147,7 @@ export function codeHtml(
       const candidate = tokens[tokenIn];
       const token = candidate && candidate.from <= a && b <= candidate.to ? candidate : undefined;
       const classes = token ? safeClasses(token.classes) : "";
-      const text = escapeText(code.slice(a, b));
+      const text = codeText(code.slice(a, b));
       html += classes ? `<span class="${classes}">${text}</span>` : text;
     }
     if (open) html += "</mark>";

@@ -28,6 +28,7 @@
     )
   );
   --pgd-selection-fg: var(--pgt-selection-fg, CanvasText);
+  --pgd-space-1: var(--pgt-space-1, 4px);
   --pgd-space-3: var(--pgt-space-3, 12px);
   --pgd-space-4: var(--pgt-space-4, 16px);
   --pgd-pad: var(--pgt-pad, var(--pg-space-4, var(--pgd-space-4)));
@@ -41,6 +42,7 @@
     Consolas,
     monospace
   );
+  --pgd-font-size-ui: var(--pgt-font-size-ui, 0.875em);
   --pgd-font-size-code: var(--pgt-font-size-code, 0.875em);
   --pgd-line-height: var(--pgt-line-height, 1.5);
   --pgd-editor-bg: var(--pgt-editor-bg, var(--pg-code-bg, var(--pgd-code-bg)));
@@ -89,6 +91,13 @@ textarea:focus-visible {
 textarea::selection {
   color: var(--pg-selection-fg, var(--pgd-selection-fg));
   background: var(--pg-selection, var(--pgd-selection));
+}
+.pg-turned {
+  margin: 0;
+  padding: var(--pg-space-1, var(--pgd-space-1)) var(--pg-pad, var(--pgd-pad));
+  color: var(--pg-fg, var(--pgd-fg));
+  background: var(--pg-editor-bg, var(--pgd-editor-bg));
+  font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
 }
 @media (pointer: coarse) {
   textarea,

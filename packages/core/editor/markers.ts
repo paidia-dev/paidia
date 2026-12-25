@@ -36,6 +36,7 @@ import {
   WidgetType,
 } from "@codemirror/view";
 import { type Marker, type MarkType, resolveMarkers } from "../../data/fence.ts";
+import { codeText } from "../code-text.ts";
 import { addDefaultSheet, sheetOf } from "../styles.ts";
 import { readersCode } from "./code.ts";
 import css from "./markers.css?raw";
@@ -156,7 +157,7 @@ export function createMarks(host: MarksHost) {
         cue.className = "pg-sr";
         cue.textContent = `${this.word}: `;
         const del = document.createElement("del");
-        del.textContent = text;
+        del.append(...codeText(text));
         line.append(sign, cue, del);
         block.append(line);
       }

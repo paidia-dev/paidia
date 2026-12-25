@@ -10,7 +10,7 @@
  * | `^\|` | the completions at the caret (five), on the line above |
  * | `^^^` | highlight that many columns of the line above |
  * | `@note: <text>` | the author's note on the line above (D206); the `@note:` lines that follow are more of it |
- * | `---cut---`, `---cut-before---` | what is above is the setup: compiled, not shown |
+ * | `---cut---`, `---cut-before---` | what is above is the setup: compiled, folded (D242) |
  * | `---cut-after---` | what is below is hidden text after the code |
  * | `---cut-start---` ... `---cut-end---` | a hidden span: part of the code, not shown |
  * | `@filename: <path>` | starts another file; the last file is the reader's, the earlier ones are siblings |

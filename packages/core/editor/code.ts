@@ -77,7 +77,7 @@ export function gutterNumber(state: EditorState, at: number): number | undefined
   return number > 0 ? number : undefined;
 }
 
-/** Unfolds or folds the prelude and the cells the code builds on. */
+/** Unfolds or folds the setup, the prelude and the cells the code builds on. */
 export const togglePrelude = StateEffect.define<boolean>();
 
 /** Whether the line of `at` is one the editor leaves out: folded, or never shown. */
@@ -94,7 +94,8 @@ function hidden(state: EditorState, at: number): boolean {
 
 /**
  * The effects that make the place `at` visible, for the transaction that goes there: none if it is,
- * the prelude's unfolding if it is there. Undefined if nothing shows it, as the setup.
+ * the unfolding of the code before the reader's if it is there. Undefined if nothing shows it, as a cell
+ * that this one only reads (D201).
  */
 export function showing(state: EditorState, at: number): StateEffect<unknown>[] | undefined {
   if (!hidden(state, at)) return [];

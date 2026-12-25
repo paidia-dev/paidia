@@ -35,10 +35,10 @@ import type { Token } from "../core/highlight.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
 import type { PlaygroundModel, PlaygroundSnapshot, StaticLines } from "../core/facade.ts";
 import type { PlaygroundEventMap } from "../core/model/types.ts";
-import { codeRows } from "../core/code-rows.ts";
 import { noteWords } from "../data/note-text.ts";
 import { placesHelp, STOCK_TOOLBAR, TESTS_TOOLBAR, toolbarNames } from "../data/toolbar.ts";
 import { settings } from "../kernel/index.ts";
+import { codeLines } from "./code-lines.ts";
 import {
   type DrawnControl,
   drawControl,
@@ -56,6 +56,7 @@ import { type AskPlace, createRegions, type RegionPlace, regionContext } from ".
 import {
   type CodeSlice,
   codeSlice,
+  type FixedSlice,
   fixedSlice,
   paneSlice,
   statusSlice,
@@ -746,16 +747,7 @@ export function mountPlayground(
     staticCode.classList.toggle("pg-numbered", slice.numbered);
     staticCode.classList.toggle("pg-gutterless", slice.gutterless);
     staticCode.classList.toggle("pg-edited", slice.edited);
-    const { code, tokens } = slice;
-    // One element per line, its line feed in it, so that a hidden line takes its feed with it.
-    const lines = codeRows(code, tokens, (piece, classes) =>
-      classes ? h("span", { class: classes }, piece) : document.createTextNode(piece),
-    );
-    // The last line's feed, which a `<pre>` does not draw as a line, wrapping or not: code ending
-    // in one keeps its last, empty line, as the editor shows it.
-    staticCode.replaceChildren(
-      ...lines.map((nodes) => h("span", { class: "pg-line" }, ...nodes, "\n")),
-    );
+    staticCode.replaceChildren(...codeLines(slice.code, slice.tokens));
     for (const listener of [...linesDrawn]) listener();
   }
 
@@ -763,7 +755,7 @@ export function mountPlayground(
    * The code the page fixes before and after the reader's, while the editor does not draw it
    * (D197).
    */
-  function drawFixed(slice: ReturnType<typeof fixedSlice>): void {
+  function drawFixed(slice: FixedSlice | undefined): void {
     const before = slice?.prelude;
     const after = slice?.after;
     if (slice && before) fixedBefore.draw(before, slice, t());
@@ -1062,7 +1054,10 @@ export function mountPlayground(
       codeSlice(pg, () => options.coloured),
       drawCode,
     ),
-    fixed: part(fixedSlice, drawFixed),
+    fixed: part(
+      fixedSlice(() => pg.dependsOn.length > 0),
+      drawFixed,
+    ),
     tabs: part(tabsSlice, drawTabs),
     regions: part(
       (s) => [

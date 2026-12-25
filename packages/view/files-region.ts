@@ -10,6 +10,7 @@
  */
 import { addDefaultSheet } from "../core/styles.ts";
 import type { SiblingFile } from "../data/notes.ts";
+import { codeText } from "../core/code-text.ts";
 import { buttonNames, type Entry, h, keyedList, set, setText } from "./dom.ts";
 import css from "./files-region.css?raw";
 import type { RegionView } from "./regions.ts";
@@ -45,7 +46,8 @@ export const view: RegionView<readonly File[]> = (host, ctx) => {
     for (const [name, button] of buttons) set(button, "aria-expanded", String(name === open));
     set(text, "hidden", file === undefined);
     set(text, "aria-labelledby", file && buttons.get(file.name)?.id);
-    setText(text, file?.text ?? "");
+    if (text.textContent !== (file?.text ?? ""))
+      text.replaceChildren(...codeText(file?.text ?? ""));
   };
   const list = keyedList<File>(
     names,

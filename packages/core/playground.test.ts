@@ -2668,16 +2668,16 @@ describe("the model: a Run", () => {
   });
 });
 
-describe("the model: an editor of the site's own that shows no prelude (D213)", () => {
-  it("is said once on the console, and not of a setup, which is hidden anyway", async () => {
+describe("the model: an editor of the site's own that shows no code before the reader's (D213, D242)", () => {
+  it("is said once on the console, of a setup as of a prelude", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const { pg } = rig({ setup: "s" });
+    const { pg } = rig();
     await typist(pg);
     expect(warn).not.toHaveBeenCalled();
-    pg.update({ prelude: "p" });
+    pg.update({ setup: "s" });
     await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
     expect(warn.mock.calls[0]?.[0]).toContain("does not show it");
-    pg.update({ prelude: "q" });
+    pg.update({ prelude: "p" });
     await new Promise((resolve) => setTimeout(resolve, 400));
     pg.detach();
     await typist(pg);

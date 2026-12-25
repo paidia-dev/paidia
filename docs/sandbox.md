@@ -127,6 +127,12 @@ What a foreign document printed stays foreign when the site then gives other cod
 snapshot says `foreign: true` until another run fills it, also in a copy your site stores and gives
 back. No view of yours, no package's renderer and no link of the package's draws it.
 
+**What the reader sees of it.** A press runs what the page shows. A `setup` and a prelude, also a stranger's in Markdown,
+are folded behind a line above the code that opens them, and with a setup the line says that hidden code runs first. An exercise's
+`tests` are not shown: Check runs them. The characters that turn the letters after them, so that code looks like other code
+(U+202A to U+202E, U+2066 to U+2069), are drawn as marks with their numbers and turn nothing, whoever wrote the code; the
+`plain` editor names them in a line below the field. They stay in the code: what runs, is copied and is stored is unchanged.
+
 **What counts as the reader's press.** Calls take `by`: the event that caused them (`run(output,
 { by: event })`), or `"site"` for the site's own call. The strings `"reader"` and `remote: true`
 are gone and throw. An event counts if the browser made it (trusted), it is a click, Enter or

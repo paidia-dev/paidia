@@ -149,6 +149,8 @@
   "editorLabel": "โค้ด",
   "editorLabelNamed": "โค้ด {name}",
   "preludeToggle_other": "โค้ดนำ ({count} บรรทัด)",
+  "setupToggle_other": "โค้ดที่ซ่อนไว้ทำงานก่อน ({count} บรรทัด)",
+  "turnedCode": "โค้ดนี้มีอักขระกำหนดทิศทางที่ซ่อนอยู่: {names}",
   "markInserted": "แทรกแล้ว",
   "markDeleted": "ลบแล้ว",
   "markMarked": "ทำเครื่องหมาย",

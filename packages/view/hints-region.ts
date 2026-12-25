@@ -11,6 +11,7 @@
  * scrolled into the window, and the playground's live region says a new hint (`playground.ts`).
  * A page without hints downloads none of it.
  */
+import { codeText } from "../core/code-text.ts";
 import { type DiffLine, diffText } from "../core/diff.ts";
 import { noteNodes } from "../core/note-nodes.ts";
 import { render } from "../core/queries/markup.ts";
@@ -92,7 +93,7 @@ export const view: RegionView<ExerciseHelp> = (host, ctx) => {
     for (const gone of [...lines.children].slice(head, drawn.length - tail)) gone.remove();
     const end = lines.children[head] ?? null;
     for (const line of next.slice(head, next.length - tail))
-      lines.insertBefore(diffLine(line), end);
+      lines.insertBefore(diffLine(line, undefined, codeText), end);
     drawn = next;
   }
   // Says that nothing is left to change, and what the button's press did.

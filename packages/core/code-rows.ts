@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * Code with its colouring as lines: the one loop that the view's drawn code, the fixed blocks and
- * the editor's block after the code share, so that they cannot differ by a character.
+ * Code with its colouring as lines: the one loop that the view's drawn code and the fixed blocks
+ * share, so that they cannot differ by a character.
  */
 import type { Token } from "./highlight.ts";
 

@@ -101,7 +101,7 @@
     }
     .pg-sr::before,
     .pg-marks-label::before,
-    del[data-text]::before {
+    del > [data-text]::before {
       content: attr(data-text);
     }
     .pg-marks-label {

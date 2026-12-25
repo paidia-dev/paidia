@@ -102,6 +102,7 @@ import {
   serverProblems,
   TO_PROBLEM,
 } from "./editor/problems.ts";
+import { turnMarks } from "./editor/turns.ts";
 import { syntaxExtension } from "./editor/typing.ts";
 import type { GrammarState, Token } from "./highlight.ts";
 import type { Highlighter } from "./highlighter.ts";
@@ -122,26 +123,31 @@ export const setLayout = StateEffect.define<PrefixLayout>();
 /** Marks the transaction that writes the new prefix: the one change the filter lets through. */
 export const prefixChange = Annotation.define<boolean>();
 
-/** The prelude's first line: a button that unfolds it, or folds it again. */
+/**
+ * The line in place of the folded code: a button that unfolds it, or folds it again. With a `setup` in
+ * it, it says that hidden code runs first (D242).
+ */
 class PreludeToggle extends WidgetType {
   readonly lines: number;
+  readonly setup: boolean;
   readonly open: boolean;
   readonly t: Translator;
-  constructor(lines: number, open: boolean, t: Translator) {
+  constructor(lines: number, setup: boolean, open: boolean, t: Translator) {
     super();
+    this.setup = setup;
     this.t = t;
     this.lines = lines;
     this.open = open;
   }
   override eq(other: PreludeToggle): boolean {
-    return other.lines === this.lines && other.open === this.open;
+    return other.lines === this.lines && other.setup === this.setup && other.open === this.open;
   }
   toDOM(view: EditorView): HTMLElement {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "pg-prelude-toggle";
     button.setAttribute("aria-expanded", String(this.open));
-    button.textContent = `${this.open ? "▾" : "▸"} ${this.t("preludeToggle", { count: this.lines })}`;
+    button.textContent = `${this.open ? "▾" : "▸"} ${this.t(this.setup ? "setupToggle" : "preludeToggle", { count: this.lines })}`;
     button.addEventListener("click", () =>
       view.dispatch({ effects: togglePrelude.of(!this.open) }),
     );
@@ -220,9 +226,9 @@ export function prefixGuard(): Extension {
 }
 
 /**
- * The prefix in the editor (packages/data/prefix.ts, D49): read-only, the setup
- * hidden, the prelude and the documents of the cells this one builds on (D92) folded
- * behind one toggle, the cursor stepping over what is hidden, and line numbers
+ * The prefix in the editor (packages/data/prefix.ts, D49): read-only, the setup, the
+ * prelude and the documents of the cells this one builds on (D92) folded
+ * behind one toggle, the cells it only reads (D201) hidden, the cursor stepping over what is hidden, and line numbers
  * counted from the code. With `reserve`, the toggle's line is kept free until there is one. Its field
  * is the one that knows where the code is (`editor/code.ts`, D213); `tail` is the length of the fixed
  * text at the document's end; the lines have numbers where `numbered` says so.
@@ -235,53 +241,42 @@ export function prefixExtension(
 ): Extension {
   const shownPrelude = fixed.prelude;
   const hidden = (state: EditorState, layout: PrefixLayout, open: boolean) => {
+    const { usesEnd, readsEnd, setupEnd, end } = layout;
     const ranges = [];
     // A block replacement covers whole lines: up to the line break before the next part.
-    if (layout.setupEnd > layout.usesEnd)
-      ranges.push(Decoration.replace({ block: true }).range(layout.usesEnd, layout.setupEnd - 1));
-    const hasUses = layout.usesEnd > 0;
-    // A prelude that is shown (D197) stands open always, in lines of its own, with no toggle.
-    const hasPrelude = !shownPrelude && layout.end > layout.setupEnd;
-    if (hasUses || hasPrelude) {
-      // One toggle folds the used cells' documents (D92) and the prelude: it stands where the first is.
+    if (readsEnd > usesEnd)
+      ranges.push(Decoration.replace({ block: true }).range(usesEnd, readsEnd - 1));
+    // What one toggle folds: the used cells' documents (D92), then the setup and the prelude. It stands
+    // where the first is. A prelude that is shown (D197) is always open, in lines of its own.
+    const folds = [
+      { from: 0, to: usesEnd },
+      { from: readsEnd, to: shownPrelude ? setupEnd : end },
+    ].filter(({ from, to }) => to > from);
+    const [first] = folds;
+    if (first) {
       const toggle = new PreludeToggle(
-        layout.usesLines + (hasPrelude ? layout.preludeLines : 0),
+        layout.usesLines + layout.setupLines + (shownPrelude ? 0 : layout.preludeLines),
+        layout.setupLines > 0,
         open,
         t,
       );
-      const folded = (from: number, to: number) => {
+      if (open)
+        ranges.push(Decoration.widget({ widget: toggle, block: true, side: -1 }).range(first.from));
+      for (const { from, to } of folds) {
+        if (!open) {
+          const widget = from === first.from ? { widget: toggle } : {};
+          ranges.push(Decoration.replace({ ...widget, block: true }).range(from, to - 1));
+          continue;
+        }
         for (let at = from; at < to; ) {
           const line = state.doc.lineAt(at);
           ranges.push(Decoration.line({ class: "pg-prelude-line" }).range(line.from));
           at = line.to + 1;
         }
-      };
-      if (open) {
-        ranges.push(
-          Decoration.widget({ widget: toggle, block: true, side: -1 }).range(
-            hasUses ? 0 : layout.setupEnd,
-          ),
-        );
-        folded(0, layout.usesEnd);
-        folded(layout.setupEnd, layout.end);
-      } else if (hasUses) {
-        ranges.push(
-          Decoration.replace({ widget: toggle, block: true }).range(0, layout.usesEnd - 1),
-        );
-        if (hasPrelude)
-          ranges.push(Decoration.replace({ block: true }).range(layout.setupEnd, layout.end - 1));
-      } else
-        ranges.push(
-          Decoration.replace({ widget: toggle, block: true }).range(
-            layout.setupEnd,
-            layout.end - 1,
-          ),
-        );
+      }
     } else if (reserve) {
       ranges.push(
-        Decoration.widget({ widget: new ReserveLine(), block: true, side: -1 }).range(
-          layout.setupEnd,
-        ),
+        Decoration.widget({ widget: new ReserveLine(), block: true, side: -1 }).range(setupEnd),
       );
     }
     return Decoration.set(ranges, true);
@@ -706,7 +701,7 @@ export interface EditorAdapter {
    * Replaces the prefix in place (D92): one transaction outside the undo history, so the
    * reader's history, selection, scroll and the fold stay. The code must be the same. An editor
    * that shows the code alone leaves it out: a run and the language server still read the prefix, and
-   * the console says once that a prelude is not seen.
+   * the console says once that hidden code is not seen.
    */
   setPrefix?(prefix: Prefix): void;
   /** The reader's code, without the prefix. */
@@ -990,6 +985,7 @@ export function createEditor(options: EditorOptions): Editor {
         scrollingGutters,
         on("active-line") ? [highlightActiveLineGutter(), highlightActiveLine()] : [],
         drawSelection(),
+        turnMarks,
         history(),
         on("closing-brackets") ? closeBrackets() : [],
         justTyped,

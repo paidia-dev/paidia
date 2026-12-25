@@ -149,6 +149,8 @@
   "editorLabel": "代码",
   "editorLabelNamed": "{name} 代码",
   "preludeToggle_other": "前置代码（{count} 行）",
+  "setupToggle_other": "先运行隐藏代码（{count} 行）",
+  "turnedCode": "此代码包含隐藏的方向控制字符：{names}",
   "markInserted": "已插入",
   "markDeleted": "已删除",
   "markMarked": "已标记",

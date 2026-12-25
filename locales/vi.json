@@ -149,6 +149,8 @@
   "editorLabel": "Mã",
   "editorLabelNamed": "Mã {name}",
   "preludeToggle_other": "Phần mở đầu ({count} dòng)",
+  "setupToggle_other": "Mã ẩn chạy trước ({count} dòng)",
+  "turnedCode": "Mã này chứa ký tự định hướng ẩn: {names}",
   "markInserted": "đã chèn",
   "markDeleted": "đã xóa",
   "markMarked": "đã đánh dấu",

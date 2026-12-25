@@ -374,7 +374,8 @@ The words around them come from the catalogue: `createTranslator(resolveLanguage
 wrong with it, and `validateItems(list)` does so for a list; `applyItems(shown, batch)` gives what is shown after a batch, as
 `append`, `replace` and `clear` say; `graphSvg(item)` resolves with a graph as an SVG that stands on its own.
 
-`highlight(language, code)` from `@paidia/core/highlight` colours static code as the editor does
+`highlight(language, code)` from `@paidia/core/highlight` colours static code as the editor does, with its marks for characters
+that turn the letters after them
 (link `element/playground.css` and put it in a `.pg-code` element), and `--pg-line-height`,
 `--pg-editor-padding-block`, `--pg-editor-padding-inline`, `--pg-editor-bg`,
 `--pg-editor-border` and `--pg-editor-gutters` make the editor sit where a static block was.
@@ -477,8 +478,8 @@ const editor: EditorFactory = ({ host, doc, readOnly, label, name, onLocalChange
 
 The rest is optional, and the model asks before it calls. `setKeymap` and `setWrap` follow the attributes of these names,
 `history` gives the page's Undo and Redo buttons something to do, `markHistory` tells a step back to foreign text from one
-of the reader's, and `extend` takes the features' CodeMirror parts. `setPrefix` shows the prelude; without it a playground
-that has one says once on the console that its reader does not see it. What an editor reports decides whose the code
+of the reader's, and `extend` takes the features' CodeMirror parts. `setPrefix` shows the setup and the prelude; without it a playground
+that has either says once on the console that its reader does not see it. What an editor reports decides whose the code
 is: [sandbox.md](sandbox.md#programs-from-elsewhere) says what `typed`, `history` and `remote` mean.
 
 ## A site's own item views, controls and features

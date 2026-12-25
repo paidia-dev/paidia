@@ -63,5 +63,9 @@ describe("highlighting", () => {
     expect(html).not.toMatch(/style=/);
     expect(html).toContain('class="pg-t-keyword"');
     expect(escapeHtml("a<b&c>")).toBe("a&lt;b&amp;c&gt;");
+    // A character that turns the letters after it is marked, as in the editor (D242).
+    expect(h.toHtml("ocaml", 'let s = "a\u202eb"\n')).toContain(
+      '<bdi class="pg-turn" dir="ltr" data-pg-turn="U+202E">\u202e</bdi>b"',
+    );
   });
 });

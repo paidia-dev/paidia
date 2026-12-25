@@ -37,6 +37,38 @@ const snapshot = {
 };
 
 describe("renderStatic", () => {
+  test("the setup is folded before the code with a prelude that is not shown, and the line says that it runs first (D242)", () => {
+    const folded = (parts: object, shown?: ["prelude"], words = {}) =>
+      /<details.*?<\/details>/s
+        .exec(
+          renderStatic(
+            { language: "echo", code: "a", parts, ...(shown ? { shown } : {}) },
+            { words },
+          ),
+        )?.[0]
+        .replace(/<\/?(?:details|pre|code)[^>]*>/g, "");
+    const name = "<summary>Hidden code runs first</summary>";
+    expect(folded({ setup: "s\n", prelude: "p" })).toBe(`${name}s\np\n`);
+    expect(folded({ setup: "s", prelude: "p" }, ["prelude"])).toBe(`${name}s\n`);
+    // Above a prelude that is shown, as it runs before it.
+    const html = renderStatic({
+      language: "echo",
+      code: "a",
+      parts: { setup: "s", prelude: "p" },
+      shown: ["prelude"],
+    });
+    expect(html.indexOf("<details")).toBeLessThan(html.indexOf("pg-fixed"));
+    expect(folded({ prelude: "p" })).toBe("<summary>Prelude</summary>p\n");
+    expect(folded({ setup: "s" }, undefined, { setup: "<Erst>" })).toBe(
+      "<summary>&lt;Erst&gt;</summary>s\n",
+    );
+    // One of blanks alone is none: the sheet would keep a place for its line.
+    expect(folded({ setup: " ", tests: "t" })).toBeUndefined();
+    expect(
+      renderStatic({ language: "echo", code: "a", parts: { setup: " \n", prelude: "" } }),
+    ).not.toContain("<template");
+  });
+
   test("a Run stands in the still picture with `load=click` or by the option, where the playground will have one (D230)", () => {
     const run = (attributes: Record<string, string>, runButton?: boolean) =>
       /<button.*?<\/button>/.exec(

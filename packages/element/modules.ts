@@ -665,6 +665,15 @@ export const MODULES = {
     entry: "core/features/hints.ts",
     reach: "page",
   },
+  "hidden-region": {
+    holds:
+      "a region: the line above the code on the `plain` and `none` rungs that unfolds the hidden code before it, and its look (D140, D242)",
+    by: ["a setup, or a prelude that is not shown, on the `plain` and `none` rungs"],
+    loads: "mount",
+    needs: ["playground"],
+    entry: "view/hidden-region.ts",
+    reach: "page",
+  },
   "files-region": {
     holds:
       "a region: the files beside the code above it on the `plain` and `none` rungs, a button per file that shows its text, and their look (D140, D164)",

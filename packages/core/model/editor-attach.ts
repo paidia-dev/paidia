@@ -23,7 +23,7 @@ import {
   historyMoved,
   localChange,
   trust,
-  unseenPrelude,
+  unseenPrefix,
   whose,
 } from "./document.ts";
 import { asError } from "./errors.ts";
@@ -128,8 +128,8 @@ export class AttachState {
   readonly linesHeld = new Map<EditorPart, LinesHeld>();
   /** The site's own editor (`attach(host, { editor })`), else the built-in CodeMirror one. */
   adapter: EditorFactory | undefined;
-  /** The console said that the site's editor shows no prelude (`unseenPrelude`). */
-  preludeUnseen = false;
+  /** The console said that the site's editor shows no code before the reader's (`unseenPrefix`). */
+  prefixUnseen = false;
   /** The editor made is the `plain` rung's field (D120), not CodeMirror: a change of rung between them makes it again. */
   editorPlain = false;
   editorMaking: Promise<void> | undefined;
@@ -707,7 +707,7 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
   me.attach.editorPlain = plain;
   if (startsApart(conn)) watchTurn(me, host);
   if (options.keymap) void editor.setKeymap?.(options.keymap);
-  unseenPrelude(me, prefix);
+  unseenPrefix(me, prefix);
   if (me.attach.focusQueued) {
     editor.focus(me.attach.focusQueued.at);
     me.attach.focusQueued = undefined;

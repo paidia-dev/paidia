@@ -46,7 +46,7 @@ import {
   readAttribute,
 } from "../data/attributes.ts";
 import { isReaderPress, onConfigure, startReader } from "../kernel/index.ts";
-import { programOf, type Seen, stillRun } from "./early.ts";
+import { inStill, programOf, type Seen, stillRun } from "./early.ts";
 import { Held, type HeldRow, type HeldTable } from "./held.ts";
 import { attributeValue, flagOff, inDocument } from "./read.ts";
 
@@ -356,7 +356,7 @@ function onceWanted(host: HTMLElement, when: Exclude<LoadWhen, "eager">, then: (
   }
   const events = ["pointerdown", "focusin", "keydown"] as const;
   const heard = (event: Event) => {
-    if (!stillRun(host, event.target)) then();
+    if (!inStill(host, event.target)) then();
   };
   for (const type of events) host.addEventListener(type, heard);
   return () => {

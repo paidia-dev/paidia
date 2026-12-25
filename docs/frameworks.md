@@ -118,7 +118,8 @@ const running = usePlaygroundState(playground, (s) => s.state.running.length > 0
 
 In a React Server Component, pass `<StaticCode language code tokens? />` from `@paidia/react/server` as the
 children of `<Playground>`: the code reaches the page as spans, none of it as JavaScript (rendered where it
-hydrates, it is in the bundle too).
+hydrates, it is in the bundle too). The marks for hidden direction characters ([sandbox.md](sandbox.md)) come with the
+playground: the server's HTML has none.
 
 **So that nothing moves while a page loads**, link the static view's sheet in its head
 (`@paidia/core/static.css`, or `element/static.css` of the playgrounds directory): without it the

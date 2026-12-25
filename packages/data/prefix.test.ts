@@ -8,6 +8,7 @@ describe("a playground's prefix", () => {
     expect(prefixLayout({ setup: "s1\ns2", prelude: "p" })).toEqual({
       text: "s1\ns2\np\n",
       usesEnd: 0,
+      readsEnd: 0,
       setupEnd: 6,
       end: 8,
       usesLines: 0,
@@ -22,6 +23,7 @@ describe("a playground's prefix", () => {
     expect(layout.text).toBe("u\nr1\nr2\nr3\ns\np\n");
     expect(layout).toMatchObject({
       usesEnd: 2,
+      readsEnd: 11,
       setupEnd: 13,
       end: 15,
       usesLines: 1,

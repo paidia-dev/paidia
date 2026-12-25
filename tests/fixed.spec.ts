@@ -2,6 +2,7 @@
  * Code the page fixes beside the reader's (docs/plan.md D197): the prelude and the text after the
  * code, shown, on every rung, with a script and without. `fixed.html` has one playground per rung
  * (`full`, `basic`, `plain`, `none`); `fixed-static.html` is the same page with no script. The
+ * setup is folded behind a line above them (D242). The
  * prelude is `echo "head"` and `!bad`, the code `echo "yours"` and `!wrong`, the text after it
  * `echo "tail"` and `!worse`: the echo language's server calls each `!` line an error.
  */
@@ -51,7 +52,10 @@ test.describe("on CodeMirror", () => {
       const el = page.locator(`#${rung}`);
       const content = el.locator(".cm-content");
       await expect(content).toBeVisible();
-      await expect(el.locator(".pg-prelude-toggle")).toHaveCount(0);
+      // The setup alone is folded.
+      await expect(el.locator(".pg-prelude-toggle")).toHaveText(
+        "▸ Hidden code runs first (1 line)",
+      );
       expect(await lines(el)).toEqual(WHOLE);
       await expect(content).not.toContainText("from the setup");
       // One run of numbers, 1 to 6, and no widget in the text.
@@ -421,7 +425,12 @@ test.describe("with no script", () => {
     await expect(blocks).toHaveCount(2);
     await expect(blocks.first()).toContainText('echo "head"');
     await expect(blocks.last()).toContainText('echo "tail"');
-    await expect(page.locator("body")).not.toContainText("setup");
+    // The setup stands folded above them, in the order in which they run.
+    const setup = page.locator("details.pg-static-prelude");
+    await expect(setup).toContainText('Hidden code runs firstecho "setup"');
+    await expect(setup.locator("pre")).toBeHidden();
+    const [folded, first] = [await setup.boundingBox(), await blocks.first().boundingBox()];
+    expect(folded?.y).toBeLessThan(first?.y ?? 0);
     const texts = await page.locator("paidia-playground > pre").allTextContents();
     expect(texts.map((t) => t.trim().split("\n")[0])).toEqual([
       'echo "head"',

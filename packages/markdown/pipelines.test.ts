@@ -686,7 +686,8 @@ describe("tabs (D196)", () => {
     const code = (name: string) => `echo</span> ${name}`;
     for (const page of html) {
       expect(shape(page)).toEqual([
-        ...["<script", open, code("one"), code("two"), "</paidia-tabs>", "Between"],
+        // The second has a setup, folded before its code for a reader without scripts (D242).
+        ...["<script", open, code("one"), code("s"), code("two"), "</paidia-tabs>", "Between"],
         ...[open, code("three"), code("four"), "</paidia-tabs>", code("five"), code("alone")],
       ]);
       expect(elements(page)).toEqual(elements(html[0]));

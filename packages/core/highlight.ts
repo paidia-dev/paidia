@@ -14,6 +14,8 @@
 import { createCssVariablesTheme } from "@shikijs/core";
 import { createShikiPrimitive, type ShikiPrimitive } from "@shikijs/primitive";
 import type { Grammar, GrammarSource } from "../kernel/index.ts";
+import { turnsHtml } from "../data/turns.ts";
+import { codeText } from "./code-text.ts";
 import { escapeHtml } from "./escape.ts";
 import { createGrammarEngine, named, readCompiled, type Translate } from "./grammar-engine.ts";
 
@@ -194,38 +196,40 @@ export class Highlighter {
 
   /**
    * `code` as nodes for a view: a text node for plain text and a `<span class>` for a coloured
-   * token, each built with `textContent`, never markup (D112). A fragment of `document`, so
+   * token, each built as text, never markup (D112), and a mark for a character that turns the
+   * letters after it (D242). A fragment of `document`, so
    * only where there is one.
    */
   spans(language: string, code: string, doc: Document = document): DocumentFragment {
     const fragment = doc.createDocumentFragment();
     let at = 0;
     for (const t of this.tokenize(language, code)) {
-      if (t.from > at) fragment.append(code.slice(at, t.from));
-      const text = code.slice(t.from, t.to);
+      if (t.from > at) fragment.append(...codeText(code.slice(at, t.from), doc));
+      const text = codeText(code.slice(t.from, t.to), doc);
       if (t.classes) {
         const span = doc.createElement("span");
         span.className = t.classes;
-        span.textContent = text;
+        span.append(...text);
         fragment.append(span);
-      } else fragment.append(text);
+      } else fragment.append(...text);
       at = t.to;
     }
-    if (at < code.length) fragment.append(code.slice(at));
+    if (at < code.length) fragment.append(...codeText(code.slice(at), doc));
     return fragment;
   }
 
-  /** `code` as HTML: spans with classes, text escaped, no style attributes. */
+  /** `code` as HTML: spans with classes, text escaped, the marks of `spans()`, no style attributes. */
   toHtml(language: string, code: string): string {
+    const textHtml = (from: number, to?: number) => turnsHtml(escapeHtml(code.slice(from, to)));
     let html = "";
     let at = 0;
     for (const t of this.tokenize(language, code)) {
-      if (t.from > at) html += escapeHtml(code.slice(at, t.from));
-      const text = escapeHtml(code.slice(t.from, t.to));
+      if (t.from > at) html += textHtml(at, t.from);
+      const text = textHtml(t.from, t.to);
       html += t.classes ? `<span class="${t.classes}">${text}</span>` : text;
       at = t.to;
     }
-    return html + escapeHtml(code.slice(at));
+    return html + textHtml(at);
   }
 }
 

@@ -149,6 +149,8 @@
   "editorLabel": "程式碼",
   "editorLabelNamed": "{name} 程式碼",
   "preludeToggle_other": "前置程式碼（{count} 行）",
+  "setupToggle_other": "先執行隱藏程式碼（{count} 行）",
+  "turnedCode": "此程式碼包含隱藏的方向控制字元：{names}",
   "markInserted": "已插入",
   "markDeleted": "已刪除",
   "markMarked": "已標記",

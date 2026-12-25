@@ -8,6 +8,7 @@
  * there. Its tags (D95) are pointed at as a tagged text's are, by `view-tags.ts`, fetched with the
  * first code item that has tags.
  */
+import { codeText } from "../../core/code-text.ts";
 import { offsetIn } from "../../core/ranges.ts";
 import { addDefaultSheet } from "../../core/styles.ts";
 import type { Item, KindData } from "../../protocol/index.ts";
@@ -27,11 +28,25 @@ type Code = KindData<"application/vnd.playground.code+json">;
 /** The tags' module (D95), fetched with the first code item that has tags. */
 const TAGS = { load: () => import("./view-tags.ts") };
 
+/** A copy of `node` with the text from `from` to `to` of it alone, in the elements that text stands in. */
+function cutOut(node: Node, from: number, to: number): Node {
+  const copy = node.cloneNode();
+  if (node instanceof Text) copy.textContent = node.data.slice(from, to);
+  let at = 0;
+  for (const child of node.childNodes) {
+    const end = at + (child.textContent ?? "").length;
+    if (at < to && from < end) copy.appendChild(cutOut(child, Math.max(from - at, 0), to - at));
+    at = end;
+  }
+  return copy;
+}
+
 /**
  * Wraps each mapped range of the text under `root` (offsets in it) in one `<span class="pg-map">`,
  * whose `data-maps` lists the mappings it is in: a button, whose name is its text, but for blanks
- * alone. `root` holds text and the highlighter's spans of it, one deep: a span that a range begins or
- * ends in is cut in two. Where ranges overlap, each part with mappings of its own is a button.
+ * alone. `root` holds text, the highlighter's spans of it, and the marks of `core/code-text.ts` in both:
+ * a span that a range begins or ends in is cut in two. Where ranges overlap, each part with mappings of
+ * its own is a button.
  */
 export function wrapMappings(root: Element, ranges: readonly { from: number; to: number }[]): void {
   const cuts = [...new Set(ranges.flatMap((r) => [r.from, r.to]))].sort((a, b) => a - b);
@@ -40,9 +55,8 @@ export function wrapMappings(root: Element, ranges: readonly { from: number; to:
   let key = "";
   let at = 0;
   for (const node of root.childNodes) {
-    const text = node.textContent ?? "";
     const start = at;
-    const end = start + text.length;
+    const end = start + (node.textContent ?? "").length;
     for (const cut of [...cuts.filter((c) => c > start && c < end), end]) {
       const maps = ranges.flatMap((r, i) => (r.from <= at && at < r.to ? [i] : [])).join(" ");
       if (maps !== key) {
@@ -50,9 +64,7 @@ export function wrapMappings(root: Element, ranges: readonly { from: number; to:
         into = maps ? h("span", { class: "pg-map", "data-maps": maps }) : drawn;
         if (maps) drawn.appendChild(into);
       }
-      const piece = node.cloneNode();
-      piece.textContent = text.slice(at - start, cut - start);
-      into.appendChild(piece);
+      into.appendChild(cutOut(node, at - start, cut - start));
       at = cut;
     }
   }
@@ -183,7 +195,9 @@ const view: ItemViewFactory = (host, first, ctx) => {
         linked = !!ctx.linker;
         tags = item.tags;
         here = [];
-        put(document.createTextNode(now.text));
+        const text = document.createDocumentFragment();
+        text.append(...codeText(now.text));
+        put(text);
         void highlight(now).catch(() => {});
       }
       refresh();

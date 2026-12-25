@@ -25,6 +25,7 @@ import { oneLine } from "../../data/one-line.ts";
 import type { Position } from "../../protocol/index.ts";
 import { TOKEN_COLOURS } from "../editor.ts";
 import { offsetOf } from "./code.ts";
+import { turnMarks } from "./turns.ts";
 
 export interface LibraryFile {
   readonly uri: string;
@@ -89,6 +90,7 @@ const panelOf =
         EditorView.contentAttributes.of({ "aria-label": name, "aria-readonly": "true" }),
         view.state.facet(language)?.extension ?? [],
         TOKEN_COLOURS,
+        turnMarks,
         view.lineWrapping ? EditorView.lineWrapping : [],
         keymap.of([{ key: "Escape", run: close }, ...defaultKeymap]),
       ],

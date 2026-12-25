@@ -1,0 +1,54 @@
+/*
+ * The hidden code before the reader's on `plain` and `none` (docs/plan.md D242): adopted with its chunk,
+ * after `playground.css` and in its cascade layer. The line's height is the base sheet's, which holds it
+ * before the chunk arrives. The look is the one of `editor.css`.
+ */
+@layer paidia {
+  .pg-hidden-bar {
+    padding-inline: var(--pg-pad, var(--pgd-pad));
+  }
+  .pg .pg-prelude-toggle {
+    display: block;
+    block-size: 100%;
+    min-block-size: 0;
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--pg-muted, var(--pgd-muted));
+    font: inherit;
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+    cursor: pointer;
+  }
+  .pg .pg-prelude-toggle:hover {
+    color: var(--pg-fg, var(--pgd-fg));
+  }
+  .pg-hidden-text {
+    margin: 0;
+    /* The rule is in the padding: the letters stand under those of the code. */
+    padding-inline: calc(var(--pg-pad, var(--pgd-pad)) - 2px) var(--pg-pad, var(--pgd-pad));
+    border-inline-start: 2px solid var(--pg-muted, var(--pgd-muted));
+    background: var(--pg-editor-bg, var(--pgd-editor-bg));
+    color: var(--pg-fg, var(--pgd-fg));
+    font-family: var(--pg-font-mono, var(--pgd-font-mono));
+    font-size: var(--pg-font-size-code, var(--pgd-font-size-code));
+    line-height: var(--pg-line-height, var(--pgd-line-height));
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+  .pg-hidden-text[hidden] {
+    display: none;
+  }
+  /* On paper there is nothing to press: what is unfolded is printed, as the editor prints it. */
+  @media print {
+    .pg-hidden-bar {
+      display: none;
+    }
+  }
+}

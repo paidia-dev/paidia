@@ -46,6 +46,7 @@ describe("the regions' rows", () => {
   it("are the files above the code, an exercise's hints and the input fields below it, the line a program asks for below the output, the remote's question at an output's start, the session chip at the toolbar's end", () => {
     expect(REGIONS.map((row) => [row.name, row.place])).toEqual([
       ["files", "above-code"],
+      ["hidden-code", "above-code"],
       ["hints", "below-code"],
       ["input-fields", "below-code"],
       ["input-line", "below-output"],
@@ -72,9 +73,11 @@ describe("the regions' rows", () => {
       undefined,
       undefined,
       undefined,
+      undefined,
     ]);
     expect(at(snapshot(), "run")).toEqual({
       files: undefined,
+      "hidden-code": undefined,
       hints: undefined,
       "input-fields": undefined,
       "input-line": undefined,
@@ -105,6 +108,21 @@ describe("the regions' rows", () => {
     expect(held(snapshot(), page(true, true))).toBeUndefined();
     // The feature read them and found none: nothing is held.
     expect(held(snapshot({ editorRung: "plain", files: [] }), page(true, true))).toBeUndefined();
+  });
+
+  it("show the hidden code before the reader's on the rungs without CodeMirror, and say when a setup is in it (D242)", () => {
+    const hidden = (over: object) => at(snapshot({ fixed: {}, ...over }))["hidden-code"];
+    const both = { setup: "a = 1\n", prelude: "b = 2" };
+    expect(hidden({ ...both, editorRung: "plain" })).toEqual({ text: "a = 1\nb = 2", setup: true });
+    expect(hidden({ prelude: "b = 2", editorRung: "none" })).toEqual({
+      text: "b = 2",
+      setup: false,
+    });
+    // A prelude that is shown stands beside the code; CodeMirror folds the same in the editor.
+    const shown = { fixed: { prelude: {} }, editorRung: "plain" };
+    expect(hidden({ ...both, ...shown })).toEqual({ text: "a = 1", setup: true });
+    expect(hidden({ prelude: "b = 2", ...shown })).toBeUndefined();
+    expect(hidden({ ...both, editorRung: "basic" })).toBeUndefined();
   });
 
   it("show an exercise's controls and what the reader opened, and hold their row for what the page wrote (D172)", () => {

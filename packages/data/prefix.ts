@@ -2,8 +2,8 @@
 /**
  * A playground's document (docs/plan.md D49, D67): the text the language
  * package sees is the hidden setup, the prelude, then the reader's code, so
- * that its editor features know what the hidden parts define. The setup is
- * never shown; the prelude is folded, and shown on request. Neither is the
+ * that its editor features know what the hidden parts define. Both are
+ * folded, and shown on request (D242). Neither is the
  * reader's: the editor keeps them read-only, and the code a page reads,
  * stores or shares excludes them.
  *
@@ -29,7 +29,7 @@ export interface Prefix {
    * run sends them.
    */
   reads?: readonly string[];
-  /** Before the prelude, never shown. */
+  /** Before the prelude, folded with it; the line that unfolds them says that hidden code runs first. */
   setup?: string;
   /** Before the code, folded; the reader may unfold it. */
   prelude?: string;
@@ -42,6 +42,8 @@ export interface PrefixLayout {
   text: string;
   /** Where the used cells' documents end and the hidden part starts (0 without any). */
   usesEnd: number;
+  /** Where the cells read, which nothing shows, end and the setup starts (`usesEnd` without one). */
+  readsEnd: number;
   /** Where the hidden part, the cells read and the setup, ends and the prelude starts (`usesEnd` without one). */
   setupEnd: number;
   /** Where the code starts (the prefix's length). */
@@ -74,6 +76,7 @@ export function prefixLayout(prefix: Prefix = {}): PrefixLayout {
   return {
     text: uses + reads + setup + prelude,
     usesEnd: uses.length,
+    readsEnd: uses.length + reads.length,
     setupEnd: hidden,
     end: hidden + prelude.length,
     usesLines: uses === "" ? 0 : lines(uses) - 1,

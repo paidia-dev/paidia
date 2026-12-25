@@ -132,7 +132,7 @@ export interface MarkdownOptions {
    */
   otherWords?: readonly string[];
   /** The words on the page before the element's script is there, in the site's language (D230); English by default. */
-  words?: Pick<Partial<StaticWords>, "prelude" | "run">;
+  words?: Pick<Partial<StaticWords>, "prelude" | "setup" | "run">;
 }
 
 /** What each group of a site's fences is given: the attributes of `<paidia-tabs>`. */

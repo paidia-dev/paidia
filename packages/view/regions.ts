@@ -23,6 +23,7 @@ import type { SiblingFile } from "../data/notes.ts";
 import type { OutputDecl } from "../protocol/index.ts";
 import type { DrawnControl } from "./controls.ts";
 import { h } from "./dom.ts";
+import { drawnByView, foldedCode } from "./slices.ts";
 
 /**
  * Where a region goes: at the end of the toolbar, above the code, below the code, at the start of
@@ -172,24 +173,46 @@ export interface ExerciseHelp {
     | undefined;
 }
 
-/** The rungs that draw no CodeMirror: the files beside the code are a region there (D164). */
-const regionRung = (s: PlaygroundSnapshot): boolean =>
-  s.editorRung === "plain" || s.editorRung === "none";
-
 const files: RegionRow<readonly Readonly<SiblingFile>[]> = {
   name: "files",
   place: "above-code",
   when: (s) => {
-    return regionRung(s) && s.files?.length ? s.files : undefined;
+    return drawnByView(s) && s.files?.length ? s.files : undefined;
   },
   // The page wrote files with its code (the element reads them while `notes` is on), and the
   // feature has not read them yet: their row comes. The static view holds it the same way.
   holds: (s, at) =>
-    regionRung(s) &&
+    drawnByView(s) &&
     s.files === undefined &&
     (at.page?.getAttribute("notes") ?? "false") !== "false" &&
     at.page?.querySelector(":scope > template[data-file]") !== null,
   load: () => import("./files-region.ts").then((m) => m.view),
+};
+
+/** What the line above the code says and unfolds on `plain` and `none` (D242). */
+export interface HiddenCode {
+  /** The setup, then the prelude if it is not shown, a line break between. */
+  readonly text: string;
+  /** There is a setup in it: the line says that hidden code runs first. */
+  readonly setup: boolean;
+}
+
+const hiddenCode: RegionRow<HiddenCode> = {
+  name: "hidden-code",
+  place: "above-code",
+  when(s) {
+    const { setup, prelude } = foldedCode(s);
+    const parts = [setup, prelude].filter((text) => text !== undefined);
+    return drawnByView(s) && parts.length > 0
+      ? {
+          text: parts.map((text) => text.replace(/\n$/, "")).join("\n"),
+          setup: setup !== undefined,
+        }
+      : undefined;
+  },
+  // Its place is there with the first drawing, as the static view keeps it, until its view is loaded.
+  holds: () => false,
+  load: () => import("./hidden-region.ts").then((m) => m.view),
 };
 
 /** Whether the page wrote a text: not an empty one, and not something else that a script set. */
@@ -289,7 +312,15 @@ const sessionChip: RegionRow<SessionState> = {
   load: () => import("./session-chip.ts").then((m) => m.view),
 };
 
-export const REGIONS = [files, hints, inputFields, inputLine, remoteNotice, sessionChip] as const;
+export const REGIONS = [
+  files,
+  hiddenCode,
+  hints,
+  inputFields,
+  inputLine,
+  remoteNotice,
+  sessionChip,
+] as const;
 
 /** `ViewContext.key` of each playground. */
 const keys = new WeakMap<PlaygroundModel, object>();

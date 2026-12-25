@@ -282,7 +282,8 @@ Custom Elements Manifest (`cssParts`, with `cssProperties` for the tokens). The 
 - **Every button has the part `button`** beside its own: `::part(button)` speaks of all that the element
   draws outside the code, `::part(run)` of one. In a sheet of your own (`addStyleSheet`, below) the classes
   say the same, `.pg-button` and `.pg-run`. The editor's own buttons, between and around the lines, have
-  neither: the one that opens the hidden code is `::part(prelude-toggle)`.
+  neither: the one that opens the hidden code is `::part(prelude-toggle)`, on every `editor`, and on `plain` and `none`
+  it is a `button` too.
 - **A control's part is its name in `toolbar`:** `run`, `copy`, `acme.submit` (`::part(acme\.submit)`). It
   is the same whether the toolbar draws it, the row of an exercise, or a `<paidia-control>`.
 - **A button's pieces are its part and an ending:** `run-label` for the words, `run-size` for what
@@ -486,6 +487,10 @@ the place of the toolbar, the tabs and the empty output pane included, with its 
 tokens (`--pg-*`) and defaults as `playground.css`, a preset's included, and your unlayered rules win over it. It draws a
 `<pre>` child and nothing else: plain-text code shows collapsed until the
 element mounts, and a `<template data-code>` shows nothing.
+
+A rule of yours for every `<details>` or `<pre>` also reaches the ones it draws. Where hidden code runs first, the
+line that says so before a press is a `<details class="pg-static-prelude">`: a margin or a padding on it moves the code until the
+playground is drawn. Leave it out with `details:not(.pg-static-prelude)`.
 
 A reset in a later layer undoes it: Tailwind v4's preflight (`* { padding: 0; border: 0 solid }`,
 layer `base`) beats the frame and the `<pre>`'s padding when `paidia.static` is declared first.
@@ -967,6 +972,9 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `editorLabelNamed` | `{name} code` | Name of the code field when its language is known: {name} is the language's name (screen readers). |
 | `preludeToggle_one` | `Prelude ({count} line)` | Button that shows or hides the code before the reader's own: one line. |
 | `preludeToggle_other` | `Prelude ({count} lines)` | The same, {count} lines. |
+| `setupToggle_one` | `Hidden code runs first ({count} line)` | The same button when code that the page keeps out of the program's text runs before it: one line. |
+| `setupToggle_other` | `Hidden code runs first ({count} lines)` | The same, {count} lines. |
+| `turnedCode` | `This code holds hidden direction characters: {names}` | Under the plain code field: the code holds invisible characters that change the direction in which letters are drawn; {names} is their numbers ("U+202E and U+2066"). |
 | `markInserted` | `inserted` | Said before a line of code that the page marked as inserted (screen readers). |
 | `markDeleted` | `deleted` | Said before a line of code that the page marked as deleted (screen readers). |
 | `markMarked` | `marked` | Said before a line of code that the page marked, with its label after it when it has one (screen readers). |

@@ -9,6 +9,7 @@ import { type ControlSnapshot, controlSnapshot, type ViewFacts } from "../core/c
 import type { PlaygroundModel, PlaygroundSnapshot } from "../core/facade.ts";
 import type { FixedPart, LanguageInfo } from "../core/model/types.ts";
 import type { Token } from "../core/highlight.ts";
+import type { Prefix } from "../data/prefix.ts";
 import type { Titled } from "../protocol/index.ts";
 
 /**
@@ -63,11 +64,32 @@ export const toolbarSlice =
     };
   };
 
+/** The code before the reader's that is folded: the setup, and the prelude unless it is shown (D197, D242). */
+export const foldedCode = (s: PlaygroundSnapshot): Pick<Prefix, "setup" | "prelude"> => ({
+  ...(s.setup ? { setup: s.setup } : {}),
+  ...(s.prelude && !s.fixed.prelude ? { prelude: s.prelude } : {}),
+});
+
+/** The rungs that draw no CodeMirror: what it draws around the code is the view's there. */
+export const drawnByView = (s: PlaygroundSnapshot): boolean =>
+  s.editorRung === "none" || s.editorRung === "plain";
+
+/**
+ * Whether the code's own box keeps the line that unfolds code, in CodeMirror's place: for the cells before
+ * it, or a setup or a prelude. On the other rungs the region `hidden-code` has a line of its own, and none
+ * for those cells.
+ */
+const folds = (s: PlaygroundSnapshot, cells: boolean): boolean =>
+  !drawnByView(s) && (cells || Object.keys(foldedCode(s)).length > 0);
+
 /** What the code's part draws before the editor is there. */
 export interface CodeSlice {
   readonly code: string;
   readonly tokens: readonly Token[];
-  /** Its box keeps room for the prelude's toggle: a cell that builds on others, or a prelude that will fold (D92). */
+  /**
+   * Its box keeps room for the line that unfolds the code before it: a cell that builds on others, or a
+   * setup or a prelude that will fold (D92, D242). Under a prelude that is shown that room is above the prelude's.
+   */
   readonly reserve: boolean;
   /**
    * Long lines wrap, as the editor that follows wraps them: the `none` and `plain` rungs do, and
@@ -88,8 +110,8 @@ export interface CodeSlice {
 
 /**
  * The code before the editor is there: the code, its colouring (the page's while it holds, else
- * the highlighter's, which loads at the first read, D112), whether the prelude's toggle will stand above
- * it and whether its lines wrap. Nothing once the editor is drawn.
+ * the highlighter's, which loads at the first read, D112), whether the line that unfolds hidden code will
+ * stand above it and whether its lines wrap. Nothing once the editor is drawn.
  */
 export const codeSlice =
   (
@@ -99,7 +121,7 @@ export const codeSlice =
   (s) => {
     if (s.state.editorReady) return undefined;
     const kept = coloured();
-    const field = s.editorRung === "none" || s.editorRung === "plain";
+    const field = drawnByView(s);
     const wrap = field || s.wrap;
     return {
       code: s.code,
@@ -107,7 +129,7 @@ export const codeSlice =
         kept?.code === s.code && !s.disable.includes("syntax-highlighting")
           ? kept.tokens
           : pg.tokens(),
-      reserve: pg.dependsOn.length > 0 || (!field && !!s.prelude && !s.fixed.prelude),
+      reserve: !s.fixed.prelude && folds(s, pg.dependsOn.length > 0),
       wrap,
       numbered: !field,
       gutterless: s.disable.includes("line-numbers"),
@@ -123,6 +145,8 @@ export const codeSlice =
 export interface FixedSlice {
   readonly prelude: FixedPart | undefined;
   readonly after: FixedPart | undefined;
+  /** The prelude keeps room for the line that unfolds the code before it (`CodeSlice.reserve`). */
+  readonly reserve: boolean;
   readonly wrap: boolean;
   readonly numbered: boolean;
   readonly gutterless: boolean;
@@ -133,21 +157,24 @@ export interface FixedSlice {
  * The fixed parts as the view draws them: on `none` and `plain` always, and on the CodeMirror rungs
  * until the editor is there, which draws them itself (D197). Nothing without a part shown.
  */
-export const fixedSlice = (s: PlaygroundSnapshot): FixedSlice | undefined => {
-  const { prelude, after } = s.fixed;
-  if (!prelude && !after) return undefined;
-  const field = s.editorRung === "none" || s.editorRung === "plain";
-  if (!field && s.state.editorReady) return undefined;
-  const wrap = field || s.wrap;
-  return {
-    prelude,
-    after,
-    wrap,
-    numbered: !field,
-    gutterless: s.disable.includes("line-numbers"),
-    edited: s.editorRung !== "none",
+export const fixedSlice =
+  (cells: () => boolean) =>
+  (s: PlaygroundSnapshot): FixedSlice | undefined => {
+    const { prelude, after } = s.fixed;
+    if (!prelude && !after) return undefined;
+    const field = drawnByView(s);
+    if (!field && s.state.editorReady) return undefined;
+    const wrap = field || s.wrap;
+    return {
+      prelude,
+      after,
+      reserve: folds(s, cells()),
+      wrap,
+      numbered: !field,
+      gutterless: s.disable.includes("line-numbers"),
+      edited: s.editorRung !== "none",
+    };
   };
-};
 
 /** An output, as the tabs need it. */
 type Tabbed = Titled["outputs"][number] & { readonly tests?: true | undefined };

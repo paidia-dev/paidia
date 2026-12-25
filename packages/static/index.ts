@@ -13,8 +13,8 @@
  * The code is coloured by the tokens of a highlighter the caller passes
  * (`Highlighter.tokenize` of `@paidia/core/highlight`), marked as
  * `parseFence` and `resolveMarkers` say, in classes, never `style`
- * attributes. A prelude that is not shown is there twice: in its template for the element, and folded
- * in a `<details>` for a reader without scripts (D230). Precomputed outputs go in a template (JSON the HTML parser
+ * attributes. A setup, and a prelude that is not shown, are there twice: in their templates for the element, and
+ * folded in one `<details>` for a reader without scripts, or with a Run before the playground is drawn (D230, D242). Precomputed outputs go in a template (JSON the HTML parser
  * reads as no markup, for the element to seed) and, as `itemsToHtml` draws
  * them, in a `<div>` a crawler reads. For a package that shows a group first (D174), the site's
  * `options.declared` says so, and the group's `<div>` stands for its outputs'.
@@ -138,6 +138,8 @@ export interface StaticInput {
 export interface StaticWords extends ItemWords {
   /** The name of the folded prelude, which a reader without scripts opens. */
   prelude: string;
+  /** The same where a setup is in it: that hidden code runs first (D242). */
+  setup: string;
   /** Run's label (`runButton`). */
   run: string;
 }
@@ -346,6 +348,9 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
     partNotes.push(...taken.notes.map((n) => ({ ...n, part })));
   }
   if (notation?.after !== undefined) parts.after = notation.after;
+  // Hidden code of blanks alone is none: the static view would keep a place for the line that unfolds it.
+  for (const part of ["setup", "prelude"] as const)
+    if (parts[part]?.trim() === "") delete parts[part];
   // The parts the page shows (D197): each one that has a text.
   const fixed = new Set<ShownPart>(
     SHOWN_PARTS.filter((part) => input.shown?.includes(part) && (parts[part] ?? "").trim() !== ""),
@@ -376,14 +381,21 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
     return `<pre class="pg-static pg-fixed" data-part="${part}"><code>${codeHtml(`${text}\n`, { tokens, labels: labels(part) })}</code></pre>`;
   };
   /**
-   * A prelude the page does not show stands folded above the code for a reader without scripts; the
-   * sheet hides it on every other page, where the editor folds it (D230).
+   * The setup, and a prelude the page does not show, stand folded above the code for a reader without
+   * scripts, and for one who can press Run before the playground is drawn; else the sheet hides them (D230, D242).
    */
   const folded = (): string => {
-    const text = (parts.prelude ?? "").replace(/\n$/, "");
-    if (fixed.has("prelude") || text.trim() === "") return "";
+    const [setup, prelude] = [parts.setup, fixed.has("prelude") ? undefined : parts.prelude].map(
+      (part) => part?.replace(/\n$/, ""),
+    );
+    if (setup === undefined && prelude === undefined) return "";
+    const text = [setup, prelude].filter((part) => part !== undefined).join("\n");
+    const name =
+      setup === undefined
+        ? (options.words?.prelude ?? "Prelude")
+        : (options.words?.setup ?? "Hidden code runs first");
     const tokens = options.highlight?.(input.language, text);
-    return `<details class="pg-static-prelude"><summary>${escapeText(options.words?.prelude ?? "Prelude")}</summary><pre data-part="prelude"><code>${codeHtml(`${text}\n`, { tokens })}</code></pre></details>`;
+    return `<details class="pg-static-prelude"><summary>${escapeText(name)}</summary><pre data-part="prelude"><code>${codeHtml(`${text}\n`, { tokens })}</code></pre></details>`;
   };
   /**
    * The text of each of a role's templates. A blank hint or solution gets none: the static view would
@@ -435,8 +447,8 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
       : "";
   return (
     `<paidia-playground${attrs}>${run}` +
-    fixedBlock("prelude") +
     folded() +
+    fixedBlock("prelude") +
     `<pre class="pg-static"><code>${codeHtml(`${code}\n`, { tokens, lines: marks.lines, words: marks.words, hidden: cutLines, labels: labels() })}</code></pre>` +
     fixedBlock("after") +
     noteList(said) +

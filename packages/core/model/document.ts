@@ -603,20 +603,21 @@ export function prefixNow(me: Parts): void {
   if (me.disposed) return;
   const prefix = editorPrefix(me) ?? {};
   me.attach.editor?.setPrefix?.(prefix);
-  unseenPrelude(me, prefix);
+  unseenPrefix(me, prefix);
   refresh(me);
 }
 
 /**
- * Says once that the site's own editor does not show the prelude it has: one without `setPrefix`
+ * Says once that the site's own editor does not show the hidden code before the reader's: one without `setPrefix`
  * (D213). For the built-in `plain` field the view draws what is shown (D197).
  */
-export function unseenPrelude(me: Parts, prefix: Prefix | undefined): void {
-  const { adapter, editor, preludeUnseen } = me.attach;
-  if (!prefix?.prelude || !adapter || !editor || editor.setPrefix || preludeUnseen) return;
-  me.attach.preludeUnseen = true;
+export function unseenPrefix(me: Parts, prefix: Prefix | undefined): void {
+  const { adapter, editor, prefixUnseen } = me.attach;
+  if (!(prefix?.setup || prefix?.prelude) || !adapter || !editor || editor.setPrefix) return;
+  if (prefixUnseen) return;
+  me.attach.prefixUnseen = true;
   console.warn(
-    "paidia: this playground has a prelude, which runs before the code, and its editor does not show it: an editor given to attach() shows one with setPrefix()",
+    "paidia: this playground has a setup or a prelude, which runs before the code, and its editor does not show it: an editor given to attach() shows both with setPrefix()",
   );
 }
 
