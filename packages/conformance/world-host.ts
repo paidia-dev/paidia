@@ -4,8 +4,8 @@
  * D71, docs/protocol.md §3.2). It is the kit's world (./node-host.ts,
  * ../frame/world.ts) behind LSP framing: the worker's first variant whose
  * requirements hold under Node.js (every word of the vocabulary, D160) and whose probes this Node passes, with the package's files
- * read from disk, no
- * network and no `process`. Every existing package runs on a remote this way,
+ * read from disk, a `fetch` that answers only them, and no `process`. What contains the package is the
+ * remote's jail, not this world. Every existing package runs on a remote this way,
  * unchanged.
  *
  * No language is named here: the package says what runs.

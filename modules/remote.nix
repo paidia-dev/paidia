@@ -52,6 +52,9 @@ let
     ../packages/conformance/world-host.ts
     ../packages/conformance/node-host.ts
     ../packages/conformance/node-worker.ts
+    ../packages/conformance/node-platform.ts
+    ../packages/conformance/node-nested.ts
+    ../packages/conformance/node-blobs.ts
     ../packages/conformance/findings.ts
     # The rows of `paidia worker`, which both programs read (`worker world` too).
     ../packages/build/cli-table.ts

@@ -22,6 +22,4 @@ export interface World {
   canvas?(request: number): Promise<OffscreenCanvas>;
   /** Hands over that canvas's last picture, once, before the run's answer (§5.2.2). */
   picture?(request: number, picture: ImageBitmap): void;
-  /** Node's module loader; only in the conformance kit and a remote's Node.js, never in a browser. */
-  readonly node?: { getBuiltinModule(id: string): unknown };
 }

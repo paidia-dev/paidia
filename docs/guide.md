@@ -397,6 +397,10 @@ what waits before any other item, a question to the reader and the answer.
 Before your entry runs, the frame's bootstrap gives the worker its world:
 - `fetch("path/in/package")` answers your package's files, and only those.
 - `self.playground.url(path)` is a `blob:` URL of a file, for a loader that wants a URL.
+- `new Worker(url)` and `import(url)` take a `blob:` URL: that one, or one you make with
+  `URL.createObjectURL(new Blob([code], { type: "text/javascript" }))`. The type is needed for `import()`. A worker you
+  start has no `self.playground`: send it what it needs. A module worker (`{ type: "module" }`) starts only in a
+  variant that `requires` `threads`. All of this is the same under Node.js, in the kit and on a remote: write no branch for it.
 - `self.playground.starting(promise)` holds readiness, if your loader finishes
   asynchronously. In TypeScript, `serve()` does it for a promise of your server:
 
@@ -544,6 +548,9 @@ by a remote (`docs/protocol.md` §8); `--remote <url>` does it against a remote 
 An option the kit does not know, or one of the wrong shape, is refused: `checkPackage` throws a
 `TypeError` naming it, and `paidia check` exits 2. A key of the manifest that no host reads is a warning,
 which names the key it was likely meant to be; in `source.json` it is an error, before any file is read.
+
+The kit and `startPackage` run a package with the rights of whoever starts them. They are no sandbox: do not run them on
+a package you do not trust.
 
 It checks:
 

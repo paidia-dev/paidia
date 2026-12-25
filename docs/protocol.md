@@ -237,10 +237,6 @@ The frame's origin is opaque, and its policy allows no request.
     handed over for that `playground/produce` request (§5.2.2), once for each.
   - `self.playground.picture(request, bitmap)`, there too: hands over the last picture of that canvas, an
     `ImageBitmap`, once, before you answer the request (§5.2.2).
-  - `self.playground.node`, only under the conformance kit in Node.js, never in a browser:
-    `{ getBuiltinModule }`, for code that must work differently there (Node cannot
-    `import()` a `blob:` URL). The kit's world has no `process`, as a browser worker has
-    none.
   - `self.playground.starting(promise)`: your worker is not ready until every promise given
     to it resolves, and is *unavailable* if one rejects. A worker that is not ready 5 minutes
     after the host started it is *unavailable* too: a backstop against one that never says so,
@@ -250,6 +246,10 @@ The frame's origin is opaque, and its policy allows no request.
 
   `self.location` and `import.meta.url` are `blob:` URLs. Never build a file's URL from
   them; use `fetch(path)` or `playground.url(path)`.
+- **Modules and workers of your own.** `import(url)` and `new Worker(url)` take a `blob:` URL:
+  `playground.url(path)`, or one you made of a text or of a file's Blob. A module needs a Blob of
+  the type `text/javascript`. A worker that you start is a classic script, with none of this world: hand it
+  what it needs in a message. A module worker starts only in an isolated frame (`requires`, above).
 - **Lazy files** (D189). `fetch(path)` of a file your variant marks `lazy` resolves once the page has
   fetched and checked it: a second `fetch` finds it there, also after a restart. The page fetches
   nothing else for you: any other path, an address or another worker's file is answered as if it
@@ -283,8 +283,10 @@ The frame's origin is opaque, and its policy allows no request.
   65,536 characters), so word it for them; its stack goes to the console, once (D233). An error in a callback, or a rejection, that nothing catches
   is no failure if your listener for its event (`error`, `unhandledrejection`) calls
   `event.preventDefault()`: a runtime for JavaScript prints the program's error there and goes on.
-  The conformance kit, and a remote that runs your worker in Node.js (§3.2), send the same events, to
-  listeners alone, not to `self.onerror`.
+- **The same world under Node.js.** The conformance kit, and a remote that runs your worker in Node.js (§3.2), give
+  your worker all of this section, `import()` and `Worker` included, and no `process`: write for the browser alone. What
+  your workers print on the `console` goes to stderr there. A program cannot draw there, and nothing interrupts it
+  (`canvas`, `picture`, `interrupt`).
 
 You need no library for this. In TypeScript, `serve({ … })` gives you the loop
 (the npm package `@paidia/worker`, `packages/worker` here). A server that loads first is given as a promise,

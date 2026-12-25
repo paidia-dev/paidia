@@ -21,8 +21,10 @@ export const SIDE_EFFECTS = [
   "./dist/element/define.js",
   // Gives the package index the gate a renderer passes (D119).
   "./dist/kernel/registry.js",
-  // Sets up the worker thread it runs in.
+  // Each sets up the worker thread it runs in.
   "./dist/conformance/node-worker.js",
+  "./dist/conformance/node-nested.js",
+  "./dist/conformance/node-blobs.js",
   // A built file holds many modules.
   "./cdn/**",
 ] as const;

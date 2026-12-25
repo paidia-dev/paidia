@@ -370,6 +370,15 @@ These hold on a page in a language that a package ships translations for (`l10n`
 | `ctx.step()` threw once the host had cancelled the run | it does nothing then | none: `ctx.signal.throwIfAborted()` before it |
 | under `paidia check` and on a remote a worker had `crypto.subtle` and `crypto.randomUUID`, and no `location` | it has neither, as in Chromium's sandboxed frame, and a `location` (`blob:null/worker`): bring a hash function with the package, and set no `location` of your own | none |
 
+## `Worker` and `import()` in a worker under Node.js (D234)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `self.playground.node.getBuiltinModule("node:vm")` and `"node:fs"`, to import a module that a browser takes from a `blob:` URL | gone: `import(url)` of the `blob:` URL everywhere | none: delete the branch |
+| `getBuiltinModule("node:worker_threads")` where there is no `Worker` | `new Worker(url)` everywhere, a classic script | none: delete the branch |
+| `playground.url(path)` was a `file:` URL under Node.js, and a module imported its neighbour by a relative path | a `blob:` URL, as in a browser: put the neighbour's `playground.url()` into the text of the module, or bundle the two | none |
+| `import("node:fs")` and `SharedArrayBuffer` were there | neither, as in a browser; `SharedArrayBuffer` for a variant that `requires` `threads` | none |
+
 ## Check beside Run (D193)
 
 These hold for a package that says which of its outputs answer the page's tests (`tests: true`). One that says nothing

@@ -8,6 +8,8 @@ import { Worker } from "node:worker_threads";
 import type { Channel, Launched, Launcher } from "../kernel/node.ts";
 import { workerError } from "../frame/failure.ts";
 import type { Manifest, Variant } from "../protocol/index.ts";
+import { beside, LIMITS } from "./node-platform.ts";
+import type { PackageWorker } from "./node-worker.ts";
 
 export interface NodeWorker {
   channel: Channel;
@@ -23,14 +25,11 @@ export interface NodeWorker {
 }
 
 export function startNodeWorker(dir: string, variant: Variant): NodeWorker {
-  // Beside this module, compiled (`.js`, the npm package) or not (`.ts`).
-  const extension = import.meta.url.endsWith(".js") ? ".js" : ".ts";
-  const worker = new Worker(new URL(`./node-worker${extension}`, import.meta.url), {
-    workerData: {
+  const paths = variant.files.map((f) => f.path);
+  const data: PackageWorker = {
+    files: {
       dir,
-      files: variant.files.filter((f) => !f.lazy).map((f) => f.path),
-      // Read when the worker asks, as a page fetches them (D189).
-      lazy: variant.files.filter((f) => f.lazy).map((f) => f.path),
+      paths,
       // A file stored in parts is joined from them, and an encoded one decoded, as the engine does.
       parts: Object.fromEntries(
         variant.files.flatMap((f) => (f.parts ? [[f.path, f.parts.map((p) => p.path)]] : [])),
@@ -38,12 +37,22 @@ export function startNodeWorker(dir: string, variant: Variant): NodeWorker {
       encodings: Object.fromEntries(
         variant.files.flatMap((f) => (f.encoding ? [[f.path, f.encoding]] : [])),
       ),
-      entry: variant.entry,
-      module: variant.module ?? false,
     },
-    // A stack like a browser worker's, not Node's larger default.
-    resourceLimits: { stackSizeMb: 4 },
+    // Only a variant that asks for threads gets an isolated frame (D160).
+    isolated: variant.requires?.includes("threads") ?? false,
+    // Read when the worker asks, as a page fetches them (D189).
+    lazy: variant.files.filter((f) => f.lazy).map((f) => f.path),
+    entry: variant.entry,
+    module: variant.module ?? false,
+  };
+  const worker = new Worker(beside("node-worker"), {
+    workerData: data,
+    resourceLimits: LIMITS,
+    stdout: true,
   });
+  // What it prints on its console, or a worker it starts does, goes to stderr: on a remote, stdout
+  // is the messages to the page (./world-host.ts).
+  worker.stdout.on("data", (chunk) => process.stderr.write(chunk));
   const handlers = new Set<(message: string) => void>();
   // Every handler gets the message; one that throws is reported, and the others still get it.
   const emit = (message: string) => {

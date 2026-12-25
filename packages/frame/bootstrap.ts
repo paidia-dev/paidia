@@ -166,27 +166,6 @@ export function bootstrap(install: typeof InstallWorld): void {
         post({ type: "file", path }, []);
       });
 
-    /**
-     * The classic worker that stands for a module worker: it keeps the messages that come while the
-     * module loads and gives them to it in their order, as a module worker's own queue does.
-     */
-    const bootModule = (url: string) => {
-      const early: MessageEvent[] = [];
-      const keep = (event: MessageEvent) => {
-        event.stopImmediatePropagation();
-        early.push(event);
-      };
-      addEventListener("message", keep);
-      import(/* @vite-ignore */ url).then(
-        () => {
-          removeEventListener("message", keep);
-          for (const { data, ports } of early)
-            dispatchEvent(new MessageEvent("message", { data, ports: [...ports] }));
-        },
-        // An error of the worker, as a module that does not load is one.
-        (error: unknown) => reportError(error),
-      );
-    };
     // Measured here, in the worker: a frame's own flag may say no while its workers share (D160).
     const shares = self.crossOriginIsolated === true && typeof SharedArrayBuffer === "function";
 
@@ -200,7 +179,7 @@ export function bootstrap(install: typeof InstallWorld): void {
       ...(lazy.length > 0 ? { lazy: { paths: lazy, get } } : {}),
       network: (boot as Boot).network ?? [],
       ...(Module ? { compiled } : {}),
-      ...(shares ? { threads: bootModule } : {}),
+      threads: shares,
       ...(word ? { interrupt: word } : {}),
       canvas,
       picture,

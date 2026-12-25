@@ -64,8 +64,6 @@ export interface WorldOptions {
   importScripts?: (url: string) => void;
   /** A fetch the worker attempted that the world refused: the kit fails on it. */
   refused(what: string): void;
-  /** Node's module loader, under the conformance kit only: `self.playground.node`. */
-  node?: { getBuiltinModule(id: string): unknown };
   /**
    * Origins `fetch` may reach besides the package's files (`sandbox.network`, D105): exact
    * origins, as the frame's policy lists them. None by default. The browser's policy
@@ -74,11 +72,9 @@ export interface WorldOptions {
   network?: readonly string[];
   /**
    * The workers here share memory (an isolated frame, D160): module workers start from the
-   * package's files, and `new URL(path, import.meta.url)` finds a file beside the module. The
-   * function is the first code of the classic worker that stands for a module worker: it is put there
-   * as source, so it uses nothing from outside its body, and runs the module at `url`.
+   * package's files, and `new URL(path, import.meta.url)` finds a file beside the module.
    */
-  threads?: (url: string) => void;
+  threads?: boolean;
   /** The word the frame writes to interrupt this worker (D165). */
   interrupt?: Int32Array;
   /** The canvas that the page hands over for a run (D203). */
@@ -262,7 +258,6 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
     ...(options.interrupt ? { interrupt: options.interrupt } : {}),
     ...(options.canvas ? { canvas: options.canvas } : {}),
     ...(options.picture ? { picture: options.picture } : {}),
-    ...(options.node ? { node: options.node } : {}),
   });
 
   // Threads (D160): an Emscripten `-pthread` ES module names its own file with
@@ -271,8 +266,29 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
   // found beside the module among the package's files, and a classic worker imports the module.
   const PlatformURL = scope.URL;
   const PlatformWorker = scope.Worker;
-  const bootModule = options.threads;
-  if (bootModule && PlatformURL !== undefined && PlatformWorker !== undefined) {
+  if (options.threads && PlatformURL !== undefined && PlatformWorker !== undefined) {
+    /**
+     * The first code of the classic worker that stands for a module worker, put there as source: it
+     * uses nothing from outside its body. It keeps the messages that come while the module loads and
+     * gives them to it in their order, as a module worker's own queue does.
+     */
+    const bootModule = (url: string) => {
+      const early: MessageEvent[] = [];
+      const keep = (event: MessageEvent) => {
+        event.stopImmediatePropagation();
+        early.push(event);
+      };
+      addEventListener("message", keep);
+      import(/* @vite-ignore */ url).then(
+        () => {
+          removeEventListener("message", keep);
+          for (const { data, ports } of early)
+            dispatchEvent(new MessageEvent("message", { data, ports: [...ports] }));
+        },
+        // An error of the worker, as a module that does not load is one.
+        (error: unknown) => reportError(error),
+      );
+    };
     /** The URL of the package's file that `path` names beside the file at `base`; undefined for anything else. */
     const beside = (path: unknown, base: unknown): string | undefined => {
       const from = byUrl.get(String(base));

@@ -43,6 +43,8 @@ const PACKAGES = join(import.meta.dirname, "..");
 const BY_PATH = [
   "build/cli.ts",
   "conformance/node-worker.ts",
+  "conformance/node-nested.ts",
+  "conformance/node-blobs.ts",
   "adapters/svelte/host.ts",
   "adapters/svelte/generated/specs.ts",
 ];

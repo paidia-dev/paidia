@@ -116,7 +116,7 @@ describe("the world of a worker that shares memory (D160)", () => {
       files: new Map(paths.map((path) => [path, new Blob([path])])),
       url: (path) => `blob:null/${path.replaceAll("/", "-")}`,
       refused: () => {},
-      ...(shares ? { threads: (url: string) => void url } : {}),
+      threads: shares,
     });
     // As a module of the package reads it: the blob: URL it was imported from.
     const meta = (scope as unknown as { playground: { url(path: string): string } }).playground.url(
