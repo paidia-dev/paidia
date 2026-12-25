@@ -315,6 +315,22 @@ describe("the model's edits from the server", () => {
     expect(pg.code).toBe("SECRET a = 1");
   });
 
+  it("lets no server edit read-only code", async () => {
+    const server = fake(caps);
+    const { pg } = rig(server.channel, toyManifest, { code: "let a = 1", readOnly: true });
+    await pg.activate();
+    await (await pg.feature("lsp")).hover(0).catch(() => {});
+    const at = uri(server.seen.find((m) => m.method === "textDocument/didOpen")?.params ?? {});
+    server.push({
+      id: "edit",
+      method: "workspace/applyEdit",
+      params: { edit: { changes: { [at]: [{ range: range(0, 0, 3), newText: "LET" }] } } },
+    });
+    await vi.waitFor(() => expect(server.responses.at(-1)?.id).toBe("edit"));
+    expect(server.responses.at(-1)?.result).toMatchObject({ applied: false });
+    expect([pg.code, pg.provenance]).toEqual(["let a = 1", "site"]);
+  });
+
   it("formats the code as the reader's edit, and the hidden code around it never", async () => {
     let edits: unknown[] = [{ range: range(1, 0, 3), newText: "LET" }];
     const { pg } = await active(

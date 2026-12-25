@@ -461,7 +461,7 @@ reader's document: an edit in the setup or the prelude, in another document, or 
 operation refuses the whole answer, and a code action that only runs a `command` is not
 offered. A server's edit is the reader's edit in the undo history, but it is not typing (it
 does not change who wrote the code, docs/plan.md D115). Read-only code refuses format,
-rename and code actions.
+rename, code actions and the server's own `workspace/applyEdit`, which is answered `applied: false`.
 
 **Completion** (D187). The editor lists the items by how well `filterText` matches the word typed, then
 by `sortText`; the label stands in for either. Send the import that a name needs as the item's

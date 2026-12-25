@@ -530,7 +530,7 @@ describe("the session's queries, with a server written for the test", () => {
     await settle();
     expect(server.responses.at(-1)?.result).toEqual({
       applied: false,
-      failureReason: "the edit reaches text that is not the reader's",
+      failureReason: "the edit reaches text that the reader may not change",
     });
     expect(applied).toHaveLength(1);
   });

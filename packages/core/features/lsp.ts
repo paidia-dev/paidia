@@ -258,11 +258,15 @@ export const lsp = /* @__PURE__ */ coreFeature({
         : null;
     }
 
-    /** What applies a server's `workspace/applyEdit` to this document as the reader's edit; none if it is refused. */
+    /**
+     * What applies a server's `workspace/applyEdit` to this document as the reader's edit; none if it is
+     * refused. A server sends one when it likes, so read-only code refuses it here.
+     */
     function applyServerEdits(
       session: LspSession,
       edits: readonly { range: Range; newText: string }[],
     ): (() => void) | undefined {
+      if (model.readOnly) return undefined;
       const changes = changesOf(session, session.version, edits);
       return changes ? () => model.applyChanges(changes, { provenance: "reader" }) : undefined;
     }

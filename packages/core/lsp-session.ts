@@ -322,7 +322,10 @@ export class LspConnection {
       sessions[i]?.applier?.(edit.changes[uri] as shape.TextEdit[]),
     );
     if (made.some((apply) => !apply))
-      return { applied: false, failureReason: "the edit reaches text that is not the reader's" };
+      return {
+        applied: false,
+        failureReason: "the edit reaches text that the reader may not change",
+      };
     for (const apply of made) apply?.();
     return { applied: true };
   }
