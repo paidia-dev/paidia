@@ -22,6 +22,7 @@
 import type { Diagnostic, Item, KindData, Tree } from "../protocol/outputs.ts";
 import { applyItems } from "../protocol/items.ts";
 import { itemsToText, reasons } from "../protocol/items-text.ts";
+import { tableCell } from "../protocol/table-cell.ts";
 import { fileName } from "./file-name.ts";
 import type { ImageKind } from "./images.ts";
 
@@ -62,15 +63,16 @@ function one(item: Item): string {
       return fenced(itemsToText([item]), /^[\w+-]+$/.test(language) ? language : "");
     }
     case "application/vnd.playground.table+json": {
-      const { columns, rows } = item.data as KindData<"application/vnd.playground.table+json">;
-      const cell = (c: unknown) => (c === null ? "" : inline(String(c)));
+      const table = item.data as KindData<"application/vnd.playground.table+json">;
+      const { columns } = table;
+      const rows = table.rows.map((row) => row.map((cell) => tableCell(cell, table.null)));
       const width = Math.max(columns.length, ...rows.map((r) => r.length), 1);
-      const head = Array.from({ length: width }, (_, i) => cell(columns[i] ?? ""));
+      const head = Array.from({ length: width }, (_, i) => inline(columns[i] ?? ""));
       return [
         `| ${head.join(" | ")} |`,
         `|${" --- |".repeat(width)}`,
         ...rows.map(
-          (r) => `| ${Array.from({ length: width }, (_, i) => cell(r[i] ?? null)).join(" | ")} |`,
+          (r) => `| ${Array.from({ length: width }, (_, i) => inline(r[i] ?? "")).join(" | ")} |`,
         ),
       ].join("\n");
     }

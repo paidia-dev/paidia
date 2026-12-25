@@ -319,6 +319,8 @@ export const KINDS = Object.freeze({
     rows: array(array(union([string(), number(), boolean(), literal(null)]))),
     /** The part of the document each row is about, in the rows' order; `null` for a row about none (D188). */
     ranges: optional(array(union([range, literal(null)]))),
+    /** What a cell that is `null` says, in the language's own word (`NULL`); empty without it (D236). */
+    null: optional(string({ maxLength: 32, pattern: /^[^\s"]([^\t\r\n"]*[^\s"])?$/ })),
   }),
   "application/vnd.playground.diagnostics+json": array(diagnostic),
   /** The goals of a proof (D95): hypotheses over a conclusion, each text with its tags (`goals.ts`). */

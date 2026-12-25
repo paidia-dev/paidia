@@ -12,6 +12,7 @@ import { addDefaultSheet } from "../../core/styles.ts";
 import { PAGE_ROWS } from "../../data/long-table.ts";
 import { oneLine } from "../../data/one-line.ts";
 import type { Range } from "../../protocol/index.ts";
+import { tableCell } from "../../protocol/table-cell.ts";
 import { h, set } from "../dom.ts";
 import { createLinks } from "./links.ts";
 import type { LongTable, TableData } from "./long-table.ts";
@@ -54,12 +55,15 @@ const view: ItemViewFactory = async (host, first, ctx) => {
     const name = oneLine(t.list((shown?.columns ?? []).filter(Boolean)));
     set(table, "aria-label", scrolls && (name || t("outputsLabel")));
   });
-  const row = (cells: readonly unknown[], range: Range | null | undefined) => {
-    const texts = cells.map((cell) => (cell === null ? "" : String(cell)));
+  const row = (cells: TableData["rows"][number], range: Range | null | undefined) => {
+    const texts = cells.map((cell) => tableCell(cell, shown?.null));
+    const said = texts.map((text, i) =>
+      cells[i] === null && text ? h("span", { class: "pg-null" }, text) : text,
+    );
     const first = range && ctx.linker ? texts.findIndex((text) => text.trim()) : -1;
     // A row stays a row to a screen reader: what is pressed is a text in it.
-    const control = first >= 0 ? h("span", {}, texts[first]) : undefined;
-    const tr = h("tr", {}, ...texts.map((text, i) => h("td", {}, i === first ? control : text)));
+    const control = first >= 0 ? h("span", {}, said[first]) : undefined;
+    const tr = h("tr", {}, ...said.map((text, i) => h("td", {}, i === first ? control : text)));
     if (range && control) links.add(tr, range, control);
     return tr;
   };

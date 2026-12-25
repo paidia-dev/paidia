@@ -12,7 +12,7 @@ const DRAWN = new Set(
     "sr item item-text item-ansi item-code item-table item-diagnostics item-verdicts item-tree " +
     "item-image item-formula item-trace item-file item-canvas stdout stderr severity place message " +
     "diagnostic-code ok fail verdict verdict-message verdict-values note-line table-bar trace-place " +
-    "step-place step-title step-head tree-leaf"
+    "step-place step-title step-head tree-leaf null"
   )
     .split(" ")
     .map((name) => `pg-${name}`),

@@ -19,6 +19,10 @@ describe("tableCsv (D194)", () => {
     ).toBe('a,"b ""c"""\r\n1,"x, y"\r\n,true\r\n"two\nlines"," z"\r\n');
   });
 
+  it("writes an empty text in quotes, and a cell without a value as nothing (D236)", () => {
+    expect(line(null, "", "NULL")).toBe(',"",NULL\r\n');
+  });
+
   it("puts an apostrophe before what a spreadsheet would run, and none before a number", () => {
     expect(line("=1+1", "+A1", "-A1", "@SUM(A1)", "\uff1d1")).toBe(
       "'=1+1,'+A1,'-A1,'@SUM(A1),'\uff1d1\r\n",

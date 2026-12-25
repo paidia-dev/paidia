@@ -24,6 +24,11 @@
     color: var(--pg-muted, var(--pgd-muted));
     font-weight: 500;
   }
+  /* A cell without a value, in the word its table has for it (D236). */
+  .pg-null {
+    color: var(--pg-muted, var(--pgd-muted));
+    font-style: italic;
+  }
   @media print {
     /* A column would shrink to a letter then: the words of a table with room for them stay whole. */
     .pg .pg-item-table:not(:has(tr > :nth-child(9))) :is(th, td) {

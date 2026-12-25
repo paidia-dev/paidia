@@ -280,7 +280,7 @@ engine's code first. Download is not there for a package from outside the site's
 group, by its name): a file the program made, a figure, a table as CSV; several of them as one ZIP.
 Place it beside an output whose figures or tables readers want to keep. In the CSV, as in a copy, a
 text cell that a spreadsheet would run as a formula (it begins with `=`, `+`, `-` or `@`) has an
-apostrophe before it.
+apostrophe before it; an empty text is `""`, and a cell without a value (SQL's `NULL`) is nothing.
 
 A site that draws its own buttons in script reads the toolbar's logic from `@paidia/core/controls`: Run's
 label, its download size, when it is disabled or busy, and what a press does, each one

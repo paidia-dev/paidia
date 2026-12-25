@@ -1223,7 +1223,7 @@ block of its own.
 | `application/vnd.playground.code+json` | `{ language, text, mappings? }` | code highlighted by that package's grammar (`language` is a package id or alias, or `text`). `mappings: { from, to }[]` pairs a range of `text` (`from`) with the document's range it came from (`to`); hovering one highlights the other. |
 | `application/vnd.playground.tree+json` | `{ label, kind?, range?, children? }` | a collapsible tree; a node's `range` highlights the document |
 | `application/vnd.playground.graph+json` | `{ nodes: { id, label, kind?, range? }[], edges: { from, to, label? }[], layout? }` | a graph that the host lays out (`layered`, `tree` or `force`); a node's `range` highlights the document. Self-loops are drawn. A line feed in a `label` starts a new line (D188): several lines start at the left and keep their spaces, and at most 50 are drawn. Begin the first with the node's name, by which an edge names it in words. |
-| `application/vnd.playground.table+json` | `{ columns: string[], rows: (string \| number \| boolean \| null)[][], ranges?: (Range \| null)[] }` | a table; `ranges` holds the part of the document each row is about, in the rows' order, `null` for a row about none (D188), and that row highlights it. A host draws 100 rows at a time and lets the reader sort by a column (D194), so send the rows in the order that means something, and a number as a number. |
+| `application/vnd.playground.table+json` | `{ columns: string[], rows: (string \| number \| boolean \| null)[][], ranges?: (Range \| null)[], null?: string }` | a table; `null` is what a cell without a value says (below); `ranges` holds the part of the document each row is about, in the rows' order, `null` for a row about none (D188), and that row highlights it. A host draws 100 rows at a time and lets the reader sort by a column (D194), so send the rows in the order that means something, and a number as a number. |
 | `application/vnd.playground.diagnostics+json` | LSP `Diagnostic[]` | a list linked to the editor, whose code underlines them; a `code` follows the message (below). Live diagnostics while typing still use `textDocument/publishDiagnostics`. |
 | `application/vnd.playground.verdicts+json` | `{ name, ok, message?, expected?, got? }[]` | check results. `expected` and `got` are the two values of a comparison, as plain text the way the language writes them: the host sets them apart and names them in its reader's language, so do not write "expected 4, got 0" in `message`. `message` is what the test's author or the runtime says; one, both or neither may be there |
 | `application/vnd.playground.goals+json` | `{ goals: { name?, hypotheses: { names: string[], type: { text, tags? } }[], conclusion: { text, tags? } }[] }` | the goals of a proof: hypotheses over a conclusion, each text with its tags (below), and the goal's name as text above them where the checker gives one (a case of an induction). At most 200 goals, 1000 hypotheses each, 64 names each, a goal's name of 1 to 256 characters (`MAX_GOALS`, `MAX_HYPOTHESES`, `MAX_HYPOTHESIS_NAMES`, `MAX_HYPOTHESIS_NAME_LENGTH` and `MAX_GOAL_NAME_LENGTH` in `@paidia/protocol`). |
@@ -1270,6 +1270,14 @@ characters, says what the file is, so end it as such files end (`.csv`, `.svg`):
 type beside it. A host cleans the name: it takes the last part of a path, drops control, direction
 and invisible characters, replaces what a file system refuses, and cuts at 80 characters. The
 conformance kit reports a name that a host would change.
+
+**A table's cell without a value (D236).** A cell that is `null` is drawn empty, as an empty text is.
+Where the two differ in your language, send its word with the table: `null: "NULL"` for SQL. The word
+stands in the cell, muted and in italics, in a copy as text and in a screen reader's reading; a text that
+is the same word is then in quotes, `"NULL"`, and an empty text stays empty. The word is 1 to 32
+characters without a quote, a tab or a line break, and without a space at its ends. In CSV a cell
+without a value is nothing and an empty text is `""`, with a word or without. A host that does not know
+the member draws the cell empty.
 
 **Formulas (D194).** `mathml` is one `<math>` in MathML Core, well-formed XML of at most 65,536
 characters (`MAX_FORMULA_LENGTH`), its elements at most 48 deep; a page draws at most 131,072
@@ -1356,7 +1364,7 @@ search. The items' ops are applied first. Then:
 | `text/plain` | its text, as given |
 | `text/x-ansi` | its text without escapes, as given |
 | code | its text as a block of its own: a line break ends it |
-| table | tab-separated rows, the columns first |
+| table | tab-separated rows, the columns first; a cell without a value as the table's `null`, or empty |
 | formula | its `alt`, as a line |
 | trace | for each step a line `Step n of N: title` (the line `Step n of N` without a title), then its items as they print alone; at the end `The run has more steps than these.` where there is `more` |
 | tree | one label a line, indented two spaces a level |

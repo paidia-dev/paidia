@@ -128,6 +128,16 @@ describe("itemsToHtml", () => {
     expect(itemsToHtml([table(100)])).toMatch(/^<table /);
   });
 
+  test("a cell without a value says its table's word, and a text that is the word is in quotes (D236)", () => {
+    const rows = [[null, "", "NULL"]];
+    const table = (data: object) =>
+      itemsToHtml([{ kind: "application/vnd.playground.table+json", data }]);
+    expect(table({ columns: [], rows, null: "NULL" })).toContain(
+      '<tr><td><span class="pg-null">NULL</span></td><td></td><td>"NULL"</td></tr>',
+    );
+    expect(table({ columns: [], rows })).toContain("<tr><td></td><td></td><td>NULL</td></tr>");
+  });
+
   test("a trace is every step with its items, an image and a formula as their words (D198)", () => {
     const text = (data: string) => ({ kind: "text/plain", data });
     const html = itemsToHtml(

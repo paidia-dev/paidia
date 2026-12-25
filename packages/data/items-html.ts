@@ -18,6 +18,7 @@
 import { parseAnsi } from "../protocol/ansi.ts";
 import { applyItems } from "../protocol/items.ts";
 import { itemsToText } from "../protocol/items-text.ts";
+import { tableCell } from "../protocol/table-cell.ts";
 import {
   checkItem,
   type Diagnostic,
@@ -306,8 +307,12 @@ function itemHtml(
       return `<pre class="pg-item pg-item-code"><code${lang ? ` class="language-${lang}"` : ""}>${codeHtml(text, { tokens })}</code></pre>`;
     }
     case "application/vnd.playground.table+json": {
-      const { columns, rows } = item.data as KindData<"application/vnd.playground.table+json">;
-      const cell = (c: unknown) => (c === null ? "" : escapeText(String(c)));
+      const table = item.data as KindData<"application/vnd.playground.table+json">;
+      const { columns, rows } = table;
+      const cell = (c: (typeof rows)[number][number]) => {
+        const text = escapeText(tableCell(c, table.null));
+        return c === null && text ? `<span class="pg-null">${text}</span>` : text;
+      };
       // The first page of a long one, as the pane draws it, and how many rows there are (D194).
       const shown = rows.slice(0, PAGE_ROWS);
       const [from, to, total] = [1, shown.length, rows.length].map(String) as [

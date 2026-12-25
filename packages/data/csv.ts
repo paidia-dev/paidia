@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * A table as CSV (RFC 4180), as Copy and Download write one (docs/plan.md D194): commas, CRLF, the
- * columns first, `null` an empty cell.
+ * columns first. `null` is an empty cell and an empty text `""`, as PostgreSQL writes them (D236): a
+ * spreadsheet leaves the first out of its sums, and a program that reads the file can tell the two.
  *
  * A spreadsheet that opens the file runs a cell that begins like a formula, and a program's text is
  * nobody's word: an apostrophe goes before `=`, `+`, `-` and `@` (their full-width forms too) where a
@@ -20,7 +21,9 @@ function cell(value: Table["rows"][number][number]): string {
   const text = String(value);
   const plain =
     typeof value !== "string" || NUMERAL.test(text) ? text : text.replace(FORMULA, "$1'");
-  return /[",;\t\r\n]|^\s|\s$/.test(plain) ? `"${plain.replaceAll('"', '""')}"` : plain;
+  return plain === "" || /[",;\t\r\n]|^\s|\s$/.test(plain)
+    ? `"${plain.replaceAll('"', '""')}"`
+    : plain;
 }
 
 export function tableCsv({ columns, rows }: Pick<Table, "columns" | "rows">): string {

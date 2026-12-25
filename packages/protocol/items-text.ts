@@ -8,6 +8,7 @@ import { parseAnsi } from "./ansi.ts";
 import type { Goals } from "./goals.ts";
 import { applyItems } from "./items.ts";
 import type { Diagnostic, Item, KindData, Tree } from "./outputs.ts";
+import { tableCell } from "./table-cell.ts";
 
 const SEVERITY = ["", "error", "warning", "info", "hint"] as const;
 
@@ -41,9 +42,9 @@ function printed(item: Item): string {
     case "application/mathml+xml":
       return line((item.data as KindData<"application/mathml+xml">).alt);
     case "application/vnd.playground.table+json": {
-      const { columns, rows } = item.data as KindData<"application/vnd.playground.table+json">;
-      const cell = (c: unknown) => (c === null ? "" : String(c));
-      return [columns, ...rows].map((row) => `${row.map(cell).join("\t")}\n`).join("");
+      const table = item.data as KindData<"application/vnd.playground.table+json">;
+      const rows = table.rows.map((row) => row.map((cell) => tableCell(cell, table.null)));
+      return [table.columns, ...rows].map((row) => `${row.join("\t")}\n`).join("");
     }
     case "application/vnd.playground.tree+json": {
       const walk = (node: Tree, depth: number): string =>

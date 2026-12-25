@@ -100,6 +100,10 @@ describe("items", () => {
       expect(
         ok({ kind: "application/vnd.playground.table+json", data: { ...table, ranges } }),
       ).toBe(false);
+    for (const word of ["", " ", "a\nb", '"NULL"', 0, "N".repeat(33)])
+      expect(
+        ok({ kind: "application/vnd.playground.table+json", data: { ...table, null: word } }),
+      ).toBe(false);
     expect(ok({ kind: "text/rtf", data: "" })).toBe(false);
     expect(ok({ kind: "application/x-evil", data: "" })).toBe(false);
   });
@@ -115,6 +119,17 @@ describe("items", () => {
     const table = { columns: ["A"], rows: [[1]] };
     const kind = "application/vnd.playground.table+json";
     expect(itemsToText([{ kind, data: table, text: "one" }])).toBe("A\n1\n");
+  });
+
+  it("prints a cell without a value in its table's word, and a text that is the word in quotes (D236)", () => {
+    const kind = "application/vnd.playground.table+json";
+    const rows = [[null, "", "NULL", '"NULL"', "NULLS", 0]];
+    const table = { columns: ["n"], rows, null: "NULL" };
+    expect(checkItem({ kind, data: table })).toMatchObject({ data: table });
+    expect(itemsToText([{ kind, data: table }])).toBe('n\nNULL\t\t"NULL"\t"""NULL"""\tNULLS\t0\n');
+    expect(itemsToText([{ kind, data: { columns: ["n"], rows } }])).toBe(
+      'n\n\t\tNULL\t"NULL"\tNULLS\t0\n',
+    );
   });
 
   it("prints why a verdict is bad: its message, what was expected and what came (D193)", () => {

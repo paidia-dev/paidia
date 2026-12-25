@@ -901,6 +901,10 @@
       color: var(--pg-muted, var(--pgd-muted));
       font-weight: 500;
     }
+    .pg-null {
+      color: var(--pg-muted, var(--pgd-muted));
+      font-style: italic;
+    }
     @media print {
       .pg-item-table:not(:has(tr > :nth-child(9))) :is(th, td) {
         min-width: 6ch;

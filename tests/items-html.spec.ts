@@ -326,13 +326,13 @@ test("a long table is in pages and sorts by its heads, by pointer and by key; a 
   );
   await openPage(page, `${FULL}/long-table.html`);
   const el = page.locator("paidia-output");
-  const show = (columns: string[], rows: unknown[][]) =>
+  const show = (columns: string[], rows: unknown[][], word?: string) =>
     el.evaluate(
       (e, data) => {
         const kind = "application/vnd.playground.table+json";
         (e as HTMLElement & { items: object[] }).items = [{ id: "t", kind, data }];
       },
-      { columns, rows },
+      { columns, rows, ...(word ? { null: word } : {}) },
     );
   // 250 rows: numbers, one of them as text and one missing; words; numbers beside a word.
   const rows = Array.from({ length: 250 }, (_, i) => {
@@ -391,6 +391,16 @@ test("a long table is in pages and sorts by its heads, by pointer and by key; a 
   // A column with one word in it is sorted as words.
   await head("mixed").getByRole("button").click();
   expect(await first(3)).toEqual(["0", "0", "1", "10"]);
+
+  await test.step("a cell without a value says its table's word, and is told from the same text (D236)", async () => {
+    await show(["a"], [[null], [""], ["NULL"]], "NULL");
+    expect(await first(1)).toEqual(["NULL", "", '"NULL"']);
+    await expect(column(1).locator(".pg-null")).toHaveCount(1);
+    await expect(column(1).first().locator(".pg-null")).toHaveCSS("font-style", "italic");
+    await show(["a"], [[null], ["NULL"]]);
+    expect(await first(1)).toEqual(["", "NULL"]);
+    await show(["n", "word", "mixed", ""], rows, "NULL");
+  });
 
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
