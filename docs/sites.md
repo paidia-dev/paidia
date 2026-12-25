@@ -648,6 +648,24 @@ language packages (a package's `cdn/` is a one-package built directory; `paidia 
 makes it) with the framework's frames and elements; `paidia frames <dir>` copies the frame
 documents alone.
 
+## Licences
+
+A site that serves a playgrounds directory passes on programs that others wrote: the framework, the packages it
+bundles, and the compiler or runtime of each language. Most of their licences ask that the notice goes along,
+and some, such as the GPL, LGPL and MPL, that the reader learns where the source is.
+
+The directory holds what they ask for. `licenses.txt` at its top lists the framework and each language package,
+with its licence and the paths of its texts and sources. Beside it lie the framework's own two texts,
+`LICENSE-MIT.txt` and `LICENSE-APACHE.txt`, and `licenses.md`, the notices of what the elements bundle. A theme preset that follows a known colour scheme opens with that scheme's notice.
+
+- **Link the list** where your readers look for such things, in a footer or on an "about" page:
+  `<a href="/paidia/licenses.txt">Licences of the playgrounds</a>`.
+- **Deploy all of the directory.** `paidia verify` fails for a file that is missing.
+- **Read the licence of a language before you add it.** The list shows what a package states; whether its terms suit
+  your site is yours to decide.
+- **A site that bundles `dist/`** of the npm package has the notices of its own bundle to write, as for any
+  other dependency: most bundlers have an option or a plugin for it. Whoever hosts `cdn/` has the texts in it.
+
 ## Content and configuration
 
 A page's content may be written by others (Markdown from users, a CMS). So an element takes

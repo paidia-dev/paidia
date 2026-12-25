@@ -452,29 +452,29 @@ const copyright = "2026 The Paidia contributors";
  * Writes the licence texts a package holds, and its `REUSE.toml`: every file
  * is under the package's licence, so a check of `reuse lint` on the unpacked
  * tarball finds what the repository's own `REUSE.toml` says of its sources.
- * `extra` lists files that are another licence (the generated shims, say); `shared/` is under the
- * row's `shared`.
+ * `extra` lists files that are another licence (the generated shims, say), with whose they are if not
+ * ours; `shared/` is under the row's `shared`.
  */
 export async function writeLicences(
   dir: string,
   id: PackageId,
-  extra: { path: string[]; license: string }[] = [],
+  extra: { path: string[]; license: string; holder?: string }[] = [],
 ) {
   const { expression, texts, shared } = licenses[id];
   const others = shared ? [{ path: ["shared/**"], license: shared }, ...extra] : extra;
   await mkdir(join(dir, "LICENSES"), { recursive: true });
   for (const text of texts)
     await copyFile(join(root, "LICENSES", `${text}.txt`), join(dir, "LICENSES", `${text}.txt`));
-  const annotation = (path: string[], license: string, aggregate: boolean) =>
+  const annotation = (path: string[], license: string, aggregate: boolean, holder = copyright) =>
     `[[annotations]]
 path = [${path.map((p) => `"${p}"`).join(", ")}]
 precedence = "${aggregate ? "aggregate" : "override"}"
-SPDX-FileCopyrightText = "${copyright}"
+SPDX-FileCopyrightText = "${holder}"
 ${tag} = "${license}"
 `;
   await writeFile(
     join(dir, "REUSE.toml"),
-    `version = 1\n\n${[annotation(["**"], expression, true), ...others.map((e) => annotation(e.path, e.license, false))].join("\n")}`,
+    `version = 1\n\n${[annotation(["**"], expression, true), ...others.map((e) => annotation(e.path, e.license, false, e.holder))].join("\n")}`,
   );
 }
 

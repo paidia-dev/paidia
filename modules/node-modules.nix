@@ -109,13 +109,18 @@
           ../tsconfig.angular.json
         ];
         # The TypeScript sources of the framework, without their tests and
-        # the golden files those compare against.
-        packages = lib.fileset.difference ../packages (
-          lib.fileset.unions [
-            (lib.fileset.fileFilter (f: lib.hasSuffix ".test.ts" f.name) ../packages)
-            ../packages/headers/golden
-          ]
-        );
+        # the golden files those compare against, and the two licence texts,
+        # which the elements' build puts beside them (docs/plan.md D235).
+        packages = lib.fileset.unions [
+          (lib.fileset.difference ../packages (
+            lib.fileset.unions [
+              (lib.fileset.fileFilter (f: lib.hasSuffix ".test.ts" f.name) ../packages)
+              ../packages/headers/golden
+            ]
+          ))
+          ../LICENSE-MIT
+          ../LICENSE-APACHE
+        ];
         sources = lib.fileset.unions [
           npm
           packages

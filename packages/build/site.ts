@@ -18,6 +18,8 @@
  *   chunks/<name>-<hash>.js      the scripts those load, immutable
  *   element/themes/<name>.css    the theme presets, and all of them in all.css (packages/themes)
  *   embed/index.html, page.js    the framed embed's page (D101), only with `embedPage`
+ *   LICENSE-MIT.txt, LICENSE-APACHE.txt, licenses.md, licenses.txt   with the elements: whose code the
+ *                                directory holds, and the licence texts (site-licences.ts)
  *   headers.json                 the rules as data (packages/headers)
  *   headers/_headers, nginx.conf, Caddyfile, htaccess   only when a base is given
  *   fixed-names.txt              the files whose name stays when their content changes, which a
@@ -94,6 +96,7 @@ import { writeFixedNames } from "./fixed-names.ts";
 import { listedTags } from "./listed-tags.ts";
 import { filesIn, PLAYGROUNDS, writeFiles } from "./built-files.ts";
 import { besidePackage, copy, replaceOutput } from "./output.ts";
+import { copyLicences, type Held, stringsOf, writeLicenceList } from "./site-licences.ts";
 import { titlesPath, writeTitles } from "./titles.ts";
 
 /** What a directory is made of, its sandbox apart. */
@@ -108,8 +111,8 @@ export interface DirectoryOptions {
   base?: string;
   frames: string;
   /**
-   * The directory that holds the elements' `element/` and `chunks/`: `cdn/` of the framework's npm package.
-   * Without it, the directory has no elements.
+   * The directory that holds the elements' `element/` and `chunks/` with their licence texts: `cdn/` of the
+   * framework's npm package. Without it, the directory has no elements and no list of licences.
    */
   element?: string;
   packages: string[];
@@ -468,14 +471,6 @@ export async function indexIntegrity(dir: string): Promise<string> {
 /** Whether a name on the path begins with a dot, so that a web server may read it as its settings. */
 const hasDotName = (path: string): boolean => /(?:^|\/)\./.test(path);
 
-/** Every string in a JSON value. */
-const stringsOf = (value: unknown): string[] =>
-  typeof value === "string"
-    ? [value]
-    : value !== null && typeof value === "object"
-      ? Object.values(value).flatMap(stringsOf)
-      : [];
-
 /**
  * The files of a package in `dir` that a site gets, as paths in it, sorted: all but `except` and those
  * with a dot name, which a note lists. An error where the manifest names one of those, in any of its
@@ -585,12 +580,12 @@ const scriptFor = (value: Record<string, unknown>): string =>
 
 /**
  * The packages of a built directory from npm (`<dir>/cdn/index.json`, or `<dir>/index.json`):
- * their directories and blobs copied to `out`, their index entries and manifests returned.
+ * their directories and blobs copied to `out`, their index entries returned, and what `out` holds of each.
  */
 async function addBuilt(
   dir: string,
   out: string,
-): Promise<{ added: IndexPackage[]; read: Manifest[] }> {
+): Promise<{ added: IndexPackage[]; read: Held[] }> {
   const root = (await stat(join(dir, "cdn", "index.json")).catch(() => undefined))
     ? join(dir, "cdn")
     : dir;
@@ -601,7 +596,7 @@ async function addBuilt(
   } catch (error) {
     throw new Error(`${root}/${error instanceof Error ? error.message : String(error)}`);
   }
-  const read: Manifest[] = [];
+  const read: Held[] = [];
   for (const entry of index.packages) {
     const path = entry.path.endsWith("/") ? entry.path : `${entry.path}/`;
     const from = join(root, path);
@@ -646,7 +641,7 @@ async function addBuilt(
       await mkdir(dirname(join(out, named)), { recursive: true });
       await writeFile(join(out, named), text);
     }
-    read.push(manifest);
+    read.push({ manifest, path, files: kept });
     for (const piece of pieces(manifest))
       await storeBlob(
         manifest.id,
@@ -701,6 +696,7 @@ async function writeParts(options: DirectoryOptions, sandbox: SwitchValues): Pro
     for (const part of ["element", "chunks"])
       await copy(join(options.element, part), join(out, part));
     await copy(await themes(), join(out, "element", "themes"));
+    await copyLicences(options.element, out);
     if (switches.record)
       await writeFile(join(out, "element", "sandbox.js"), scriptFor(recordOf(sandbox)));
   }
@@ -712,7 +708,7 @@ async function writeParts(options: DirectoryOptions, sandbox: SwitchValues): Pro
   }
 
   const entries: IndexPackage[] = [];
-  const manifests: Manifest[] = [];
+  const held: Held[] = [];
   for (const dir of options.packages) {
     if (
       !(await stat(join(dir, "manifest.json")).catch(() => undefined)) &&
@@ -722,7 +718,7 @@ async function writeParts(options: DirectoryOptions, sandbox: SwitchValues): Pro
       const { added, read } = await addBuilt(dir, out);
       checkNames([...entries, ...added]);
       entries.push(...added);
-      manifests.push(...read);
+      held.push(...read);
       continue;
     }
     const text = await readFile(join(dir, "manifest.json"), "utf8");
@@ -730,13 +726,13 @@ async function writeParts(options: DirectoryOptions, sandbox: SwitchValues): Pro
     if (!result.ok) throw new Error(`${dir}: ${formatIssues(result.issues)}`);
     const manifest = result.value;
     checkNames([...entries, manifest]);
-    manifests.push(manifest);
     const stored = pieces(manifest);
     // The worker files go to `blobs/`, not into the package's directory, which its files name.
     const worker = new Set(stored.map((p) => p.path));
     const kept = await packageFiles(manifest, dir, worker);
     const path = await directoryOf(manifest.id, dir, kept);
     await copyFiles(dir, join(out, path), kept);
+    held.push({ manifest, path, files: kept });
     for (const piece of stored) await storeBlob(manifest.id, piece, join(dir, piece.path), out);
     entries.push({
       ...indexEntry(manifest, path),
@@ -745,7 +741,10 @@ async function writeParts(options: DirectoryOptions, sandbox: SwitchValues): Pro
     for (const note of notesOn(manifest, sandbox)) console.warn(`note: ${note}`);
   }
 
+  if (options.element) await writeLicenceList(out, held, options.version);
+
   // The frames that the packages need besides (D160): only where one does.
+  const manifests = held.map(({ manifest }) => manifest);
   const needed = await buildForPackages(sandbox, manifests, target);
   const messages = options.messages === false ? {} : await writeMessages(out, options.messages);
 

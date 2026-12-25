@@ -115,6 +115,9 @@ in
         ../../packages
         ../../schemas
         ../../locales
+        # The framework's own texts, which the elements' build puts beside them (D235).
+        ../../LICENSE-MIT
+        ../../LICENSE-APACHE
         # The documents: generated ones that tests hold equal to their source, the sed lines of
         # migrating.md (D102), and the pages tests read for each exported name, subpath and
         # option (D150).

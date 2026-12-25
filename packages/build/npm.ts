@@ -152,11 +152,16 @@ const bundled = await Promise.all(
     notices: JSON.parse(await readFile(noticesFile(dir, folder, "json"), "utf8")) as Notice[],
   })),
 );
-await writeLicences(
-  dir,
-  "core",
-  bundled.flatMap(({ folder, notices }) => bundledLicences(folder, notices)),
-);
+await writeLicences(dir, "core", [
+  // As the repository's own `REUSE.toml` says of the presets' sheets, whose notices name each author.
+  {
+    path: ["themes/**"],
+    license: `(${licenses.core.expression}) AND MIT AND Apache-2.0`,
+    holder:
+      "2026 The Paidia contributors, and the authors of the Solarized, Nord, Dracula, gruvbox, Catppuccin, Tokyo Night and One colour schemes",
+  },
+  ...bundled.flatMap(({ folder, notices }) => bundledLicences(folder, notices)),
+]);
 // A licence that no file of the repository is under has its text from the package that is bundled.
 for (const { identifier, text } of bundled.flatMap(({ notices }) => notices))
   if (!licenses.core.texts.includes(identifier))
@@ -213,7 +218,8 @@ as they are, by their URL: \`cdn/element/\` and \`cdn/chunks/\` (the built eleme
 the site that serves both), \`cdn/mapped/\` (the same files for the loader, which a page on another
 origin reaches through its import map), each with \`chunks.json\`, the hash of each file, \`cdn/embed.js\`,
 \`cdn/frames/\` (the frame documents), and the framed embed's client and page script,
-\`cdn/embed-frame.js\` and \`cdn/embed-page.js\`.
+\`cdn/embed-frame.js\` and \`cdn/embed-page.js\`. \`cdn/licenses.md\`, \`cdn/LICENSE-MIT.txt\` and
+\`cdn/LICENSE-APACHE.txt\` are the licences of what it holds: a copy of it keeps them.
 A page uses one of the two.
 
 The protocol layer and the worker library are \`${names.protocol}\` and \`${names.worker}\`. How to

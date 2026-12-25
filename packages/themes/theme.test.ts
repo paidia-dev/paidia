@@ -47,6 +47,19 @@ describe("presets", () => {
       );
   });
 
+  test("a sheet opens with the notice of each palette it holds", () => {
+    const sheets = files();
+    const own = ["native", "paper", "ink", "contrast", "mono"];
+    for (const { name, credits } of PRESETS) {
+      expect(credits === undefined, name).toBe(own.includes(name));
+      const sheet = sheets[`${name}.css`] as string;
+      expect(sheet.includes("Permission is hereby granted"), name).toBe(credits !== undefined);
+      for (const credit of credits ?? [])
+        for (const css of [sheet, sheets["all.css"] as string])
+          expect(css.slice(0, css.indexOf("*/"))).toContain(` * ${credit}\n`);
+    }
+  });
+
   for (const preset of PRESETS) {
     describe(preset.name, () => {
       const values = presetValues(preset);

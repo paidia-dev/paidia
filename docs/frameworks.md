@@ -235,7 +235,7 @@ names to import for what they hold.
 The flake builds each: `packages.npm-core` is `@paidia/core`, `packages.npm-<name>` each other
 package (`npm-react`, …, `npm-astro`, `npm-protocol`, `npm-worker`, `npm-data`, `npm-remote`), and
 `packages.npm-tarballs` holds all twelve as `npm pack` tarballs, the files `lib.npmOverrides`
-installs. `packages.cdn` is the core's `cdn/` alone, to self-host.
+installs. `packages.cdn` is the core's `cdn/` alone, to self-host, with the licence texts of what it holds.
 
 `@paidia/core` holds the framework twice, and a page uses one of the two:
 

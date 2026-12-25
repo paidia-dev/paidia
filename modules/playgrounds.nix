@@ -87,6 +87,8 @@ let
           ../packages/headers
           ../packages/sandbox
           ../packages/conformance/findings.ts
+          # The names of the licence texts beside the elements.
+          ../packages/element/notices.ts
           # The presets, for `element/themes/'.
           ../packages/themes/css
           # The catalogues the framework ships, which `paidia site` writes into every directory.

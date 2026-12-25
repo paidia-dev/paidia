@@ -17,7 +17,8 @@
 #                           command takes, by the same names, and a switch each of the
 #                           sandbox (tests/nix-settings.ts, D217)
 #   checks.playgrounds-settings   messages, titles and embedPage reach the directory, and
-#                           what checkSite takes reaches `paidia verify'
+#                           what checkSite takes reaches `paidia verify'; with and
+#                           without embedPage the directory has its licence texts (D235)
 #   checks.playgrounds-remote-only   a directory of the native template, whose
 #                           workers run only on a remote, passes `paidia verify`
 #                           (host none): such a package has its place (D162)
@@ -172,6 +173,7 @@ in
         in
         pkgs.runCommand "check-playgrounds-settings"
           {
+            nativeBuildInputs = [ config.packages.paidia ];
             site = self.lib.checkSite pkgs {
               inherit site;
               base = "/";
@@ -183,6 +185,16 @@ in
             grep -q '"run":"Los"' ${made}/blobs/*.js
             grep -rq Hall ${made}/packages/titles
             [ -s ${made}/embed/page.js ]
+            # The licence texts (D235), from `packages.cdn' and from `packages.element'.
+            for built in ${made} ${directory}; do
+              grep -q '^## @codemirror/view ' $built/licenses.md
+              cmp ${../../LICENSE-MIT} $built/LICENSE-MIT.txt
+              cmp ${../../LICENSE-APACHE} $built/LICENSE-APACHE.txt
+              grep -q '^Echo (echo ' $built/licenses.txt
+              grep -qxF "Paidia $(paidia --version)" $built/licenses.txt
+              grep -qxF "  \"version\": \"$(paidia --version)\"," $built/index.json
+              grep -qF 'Copyright (c) 2011 Ethan Schoonover' $built/element/themes/solarized.css
+            done
             touch $out
           '';
       checks.playgrounds-remote-only = self.lib.checkSite pkgs {

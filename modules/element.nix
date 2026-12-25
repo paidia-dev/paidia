@@ -1,7 +1,8 @@
 # The custom element (packages/element, docs/plan.md D10):
 #
 #   packages.element   the elements: `element/' (define.js, the other entries) and
-#                      `chunks/' (packages/element/build.ts)
+#                      `chunks/', with their licence texts beside
+#                      (packages/element/build.ts)
 {
   perSystem =
     { config, lib, ... }:

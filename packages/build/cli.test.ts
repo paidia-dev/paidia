@@ -428,7 +428,7 @@ describe("the paidia command", () => {
       expect(await run(["verify", root, "--base", "/paidia/", ...options], b.io)).toBe(2);
   });
 
-  it("builds a directory with the presets, and says the hash that pins it", async () => {
+  it("builds a directory with the presets and the framework's version, and says the hash that pins it", async () => {
     const out = join(await mkdtemp(join(tmpdir(), "cli-out-")), "paidia");
     const from = await fakeElement();
     const site = async (...args: string[]) => {
@@ -440,6 +440,14 @@ describe("the paidia command", () => {
     const { out: said } = await site();
     const hash = createHash("sha256").update(await readFile(join(out, "index.json")));
     expect(said.join("\n")).toContain(` sha256-${hash.digest("base64")}"`);
+    const version = capture();
+    expect(await run(["--version"], version.io)).toBe(0);
+    expect(JSON.parse(await readFile(join(out, "index.json"), "utf8")).version).toBe(
+      version.out.join(""),
+    );
+    expect(await readFile(join(out, "licenses.txt"), "utf8")).toContain(
+      `\nPaidia ${version.out.join("")}\n`,
+    );
     const sheets = join(import.meta.dirname, "..", "themes", "css");
     expect(await readdir(join(out, "element", "themes"))).toEqual(await readdir(sheets));
     expect(await readFile(join(out, "fixed-names.txt"), "utf8")).toContain(

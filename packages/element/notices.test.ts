@@ -29,6 +29,7 @@ test("a bundled package has the files that hold it, and its licence text in the 
     ["crelt", ["chunks/b-HASH.js"]],
   ]);
   const text = renderNotices(list);
+  expect(text.startsWith("\uFEFF# ")).toBe(true); // UTF-8, also from a server that names no charset
   expect(text).toContain("## @scope/pkg 1.0.0 (MIT)");
   expect(text).toContain("Bundled in: `chunks/b-HASH.js`, `element/define.js`");
   expect(text).toContain("Copyright (c) crelt");

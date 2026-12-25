@@ -22,8 +22,9 @@ SPDX-FileCopyrightText = "2026 The Paidia contributors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
 # The theme presets' palettes follow the public colour schemes of the same names
-# (Solarized, Nord, Dracula, gruvbox, Catppuccin, Tokyo Night, One), all MIT. The
-# colours are adjusted for contrast; the notice stays with the file that holds them.
+# (Solarized, Nord, Dracula, gruvbox, Catppuccin, Tokyo Night, One), all MIT but for the
+# light scheme of Tokyo Night, which is Apache-2.0. The colours are adjusted for contrast.
+# `credits` in presets.ts names the authors, and each sheet opens with the notice.
 [[annotations]]
 path = [
   "packages/themes/presets.ts",
@@ -31,7 +32,7 @@ path = [
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "The authors of the Solarized, Nord, Dracula, gruvbox, Catppuccin, Tokyo Night and One colour schemes"
-SPDX-License-Identifier = "MIT"
+SPDX-License-Identifier = "MIT AND Apache-2.0"
 
 # The templates and the echo fixture: made to be copied.
 [[annotations]]

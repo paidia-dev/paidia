@@ -1,5 +1,11 @@
 # Migrating
 
+## The licences of a built directory (D235)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `paidia site --element <dir>`, `assembleSite({ element })`: a directory with `element/` and `chunks/` | it also holds `licenses.md`, `LICENSE-MIT.txt` and `LICENSE-APACHE.txt`, as the npm package's `cdn/` does, or the build fails: copy `cdn/` whole | none |
+
 ## The wrappers follow their frameworks (D219)
 
 | Before | Now | `sed` |

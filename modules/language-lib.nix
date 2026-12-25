@@ -103,6 +103,8 @@ let
     ../packages/element/modules.ts
     ../packages/element/sizes.ts
     ../packages/element/chunks.ts
+    # The licence texts that `paidia site' puts beside the elements (D235).
+    ../packages/element/notices.ts
     # `paidia theme' (D83): the preset code, not the builder page or the generated CSS.
     ../packages/themes/theme.ts
     ../packages/themes/presets.ts
@@ -331,6 +333,8 @@ let
       ../packages/build
       ../packages/headers
       ../packages/sandbox
+      # The site builder's names of the licence texts (D235).
+      ../packages/element/notices.ts
     ]) withoutTests;
   };
 

@@ -1112,7 +1112,7 @@ const SITE_OPTIONS = {
     type: "string",
     value: "<dir>",
     description:
-      "The directory that holds the elements' `element/` and `chunks/` (default: this npm package's `cdn/`).",
+      "The directory that holds the elements' `element/` and `chunks/`, with their licence texts beside them (default: this npm package's `cdn/`).",
   },
 } as const satisfies Options;
 
@@ -1160,7 +1160,6 @@ const SITE = command({
     const [out, ...packages] = positionals;
     if (!out || packages.length === 0)
       throw new UsageError("site needs an output directory and a package");
-    const { readFile } = await import("node:fs/promises");
     const { join } = await import("node:path");
     const cdn = frameworkCdn();
     const frames = values.frames ?? cdn;
@@ -1170,9 +1169,6 @@ const SITE = command({
       throw new UsageError(
         `--embed-page needs the framework's cdn/ directory as --frames: ${frames} holds no embed-page.js`,
       );
-    const root = JSON.parse(
-      await readFile(join(cdn, "..", "package.json"), "utf8").catch(() => "{}"),
-    ) as { version?: string };
     const connect = values.connect === undefined ? {} : { connectSrc: values.connect };
     try {
       (await import("../headers/index.ts")).pageAdditions(connect);
@@ -1192,7 +1188,7 @@ const SITE = command({
       ...connect,
       ...(values["embed-page"] ? { embedPage } : {}),
       ...sandbox,
-      ...(root.version === undefined ? {} : { version: root.version }),
+      version: await frameworkVersion(),
     });
     // Of several things to say, the JSON alone is for the standard output.
     const say = values.json ? io.err : io.out;
@@ -1448,22 +1444,21 @@ the pages of a site that uses it, and writes the engines of a remote, which \`pa
 \`@paidia/remote\` runs (https://github.com/paidia-dev/paidia/blob/main/docs/remote.md).`;
 
 /**
- * The command, and its version: the npm package's (`dist/build/cli.js`, its `package.json` two
+ * The framework's version: the npm package's (`dist/build/cli.js`, its `package.json` two
  * directories up), or in the repository the framework train's, `paidia.version` of the root's
  * `package.json` (D82), which is the version the npm package is built with.
  */
-const PAIDIA: Program = {
-  name: "paidia",
-  async version() {
-    const { readFile } = await import("node:fs/promises");
-    const manifest = JSON.parse(
-      await readFile(new URL("../../package.json", import.meta.url), "utf8"),
-    ) as { version?: string; paidia?: { version?: string } };
-    const version = manifest.paidia?.version ?? manifest.version;
-    if (version === undefined) throw new Error("the package.json of paidia names no version");
-    return version;
-  },
-};
+async function frameworkVersion(): Promise<string> {
+  const { readFile } = await import("node:fs/promises");
+  const manifest = JSON.parse(
+    await readFile(new URL("../../package.json", import.meta.url), "utf8"),
+  ) as { version?: string; paidia?: { version?: string } };
+  const version = manifest.paidia?.version ?? manifest.version;
+  if (version === undefined) throw new Error("the package.json of paidia names no version");
+  return version;
+}
+
+const PAIDIA: Program = { name: "paidia", version: frameworkVersion };
 
 /** `docs/cli.md`. */
 export const cliReference = (): string => referenceOf(COMMANDS, INTRO, PAIDIA);

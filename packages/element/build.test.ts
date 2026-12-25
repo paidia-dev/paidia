@@ -37,6 +37,13 @@ function chain(file: string): number {
   return Math.max(...depth.values());
 }
 
+test("the licence texts of what the files hold lie beside them", () => {
+  const read = (...path: string[]) => readFileSync(join(...path), "utf8");
+  expect(read(dir, "licenses.md")).toMatch(/^## @codemirror\/view [\d.]+ \(MIT\)$/m);
+  for (const name of ["LICENSE-MIT", "LICENSE-APACHE"])
+    expect(read(dir, `${name}.txt`)).toBe(read(import.meta.dirname, "..", "..", name));
+});
+
 // A page finds the static imports of a file when it has parsed it. The playground's chunk names
 // every file it needs itself, so they are all found in one parse, whatever their depth. The depth
 // bound is for the loader (D151), which inserts a module's script once its imports have loaded:

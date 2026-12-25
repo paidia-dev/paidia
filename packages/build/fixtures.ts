@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { documentFor, NESTED_FRAME, policies, renderPolicy } from "../frame/build.ts";
 import type { Rule } from "../headers/index.ts";
+import { NOTICES, OWN_LICENCES } from "../element/notices.ts";
 import { assemble, type ManifestSource } from "./assemble.ts";
 import { writeEngine } from "./engines.ts";
 import { assembleSite, type SiteOptions } from "./site.ts";
@@ -70,13 +71,14 @@ export async function echoEngines(dir: string): Promise<string> {
   return engines;
 }
 
-/** The elements as `packages/element/build.ts` writes them, two scripts of text; what holds both directories. */
+/** The elements as `packages/element/build.ts` writes them, two scripts of text, with the licence texts beside. */
 export async function fakeElement(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "elements-"));
   for (const file of ["element/define.js", "chunks/define-Ab_-01xY.js"]) {
     await mkdir(join(dir, dirname(file)));
     await writeFile(join(dir, file), "export function configure() {}\n".repeat(20));
   }
+  for (const file of [...OWN_LICENCES, NOTICES]) await writeFile(join(dir, file), `${file}\n`);
   return dir;
 }
 

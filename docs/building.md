@@ -31,7 +31,8 @@ whatever the engine takes). `package` needs no registry.
 `packages.playgrounds` is then a directory to serve under any path, and `checks.playgrounds`
 checks it (`lib.checkPlaygrounds pkgs directory` without flake-parts, the same as `paidia verify <directory>`). It contains `index.json`, the files of every package as `blobs/<sha256>.<ext>`, the
 sandbox frames (`frame/<policy>/`), the elements (`element/`, and `chunks/` for the scripts with a hash
-in their name) and `headers.json`: the response headers as data, which hold no base, so one build serves anywhere. The headers for a host come from the
+in their name) and `headers.json`: the response headers as data, which hold no base, so one build serves anywhere. Whose code all this is, and under which licence, is listed in
+`licenses.txt`, for the site to link ([sites.md](sites.md#licences)). The headers for a host come from the
 `paidia` command, for where the directory is served:
 
 ```sh

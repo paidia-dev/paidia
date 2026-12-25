@@ -5,7 +5,7 @@
  * preset's contrast (4.5:1, 7:1 for `contrast`).
  *
  * The palettes follow the public colour schemes of the same names (Solarized, Nord,
- * Dracula, gruvbox, Catppuccin, Tokyo Night, One), all MIT-licensed; `REUSE.toml` notes it.
+ * Dracula, gruvbox, Catppuccin, Tokyo Night, One): `credits`, which each sheet opens with.
  */
 
 /** Red, orange, yellow, green, cyan, blue, purple. */
@@ -26,6 +26,11 @@ export interface Scheme {
 export interface Preset {
   name: string;
   doc: string;
+  /**
+   * The colour schemes that the palette follows, each with its copyright line as its authors write it and
+   * its licence. Absent for a palette of our own.
+   */
+  credits?: readonly string[];
   /** The contrast text colours reach on the editor's ground. */
   target: number;
   radius: string;
@@ -110,6 +115,7 @@ export const PRESETS: Preset[] = [
   {
     name: "solarized",
     doc: "Solarized light and dark.",
+    credits: ["Solarized: Copyright (c) 2011 Ethan Schoonover, MIT"],
     target: 4.5,
     radius: "4px",
     // Hand-tuned from Ethan Schoonover's palette. Solarized's accents sit near 3:1 by design.
@@ -135,6 +141,9 @@ export const PRESETS: Preset[] = [
   {
     name: "nord",
     doc: "Nord's snow storm and polar night.",
+    credits: [
+      "Nord: Copyright (c) 2016-present Sven Greb <development@svengreb.de> (https://www.svengreb.de), MIT",
+    ],
     target: 4.5,
     radius: "6px",
     // Hand-tuned from nordtheme.com's sixteen colours. Ground and text are canonical (nord6
@@ -159,6 +168,7 @@ export const PRESETS: Preset[] = [
   {
     name: "dracula",
     doc: "Dracula, with Alucard as its light scheme.",
+    credits: ["Dracula: Copyright (c) 2023 Dracula Theme, MIT"],
     target: 4.5,
     radius: "6px",
     light: {
@@ -175,6 +185,7 @@ export const PRESETS: Preset[] = [
   {
     name: "gruvbox",
     doc: "gruvbox light and dark.",
+    credits: ["gruvbox: Pavel Pertsev (https://github.com/morhetz/gruvbox), MIT"],
     target: 4.5,
     radius: "4px",
     light: {
@@ -191,6 +202,7 @@ export const PRESETS: Preset[] = [
   {
     name: "catppuccin",
     doc: "Catppuccin Latte and Mocha.",
+    credits: ["Catppuccin: Copyright (c) 2021 Catppuccin, MIT"],
     target: 4.5,
     radius: "8px",
     light: {
@@ -207,6 +219,10 @@ export const PRESETS: Preset[] = [
   {
     name: "tokyo-night",
     doc: "Tokyo Night Day and Night.",
+    credits: [
+      "Tokyo Night: Copyright (c) 2018-present Enkia, MIT",
+      "tokyonight.nvim (Day): Folke Lemaitre (https://github.com/folke/tokyonight.nvim), Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0)",
+    ],
     target: 4.5,
     radius: "6px",
     light: {
@@ -223,6 +239,7 @@ export const PRESETS: Preset[] = [
   {
     name: "one",
     doc: "Atom's One Light and One Dark.",
+    credits: ["One Light and One Dark: Copyright (c) 2016 GitHub Inc., MIT"],
     target: 4.5,
     radius: "4px",
     light: {

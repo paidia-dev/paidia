@@ -4,12 +4,25 @@
  * package that a file holds, with its licence text and the files that hold it. The bundler lists the
  * packages (`build.license` of Vite); the elements' graph says which file holds which. `licenses.md` is
  * the file a reader opens; `licenses.json` is the same as data, for the package's `REUSE.toml` and the
- * checks. Both go beside the directories of the scripts, never in them (the chunk table pins every file
- * there): `cdn/` has them for `cdn/element/` and `cdn/chunks/`, and `dist/` for `dist/build/`, which
- * holds the parser of pages (`packages/build/npm-dist.ts`).
+ * checks. The two go beside the directories of the scripts, never in them (the chunk table pins every
+ * file there): `cdn/` has them for `cdn/element/` and `cdn/chunks/`, and `dist/` for `dist/build/`, which
+ * holds the parser of pages (`packages/build/npm-dist.ts`). Beside the elements, the framework's own two
+ * texts go with them (`OWN_LICENCES`, D235).
  */
 import { posix } from "node:path";
 import type { Graph } from "./chunks.ts";
+
+/** The notices, for a reader. */
+export const NOTICES = "licenses.md";
+
+/** The framework's own licence texts beside the elements, with an extension: a browser shows them. */
+export const OWN_LICENCES = ["LICENSE-MIT.txt", "LICENSE-APACHE.txt"] as const;
+
+/**
+ * The byte order mark, first in a text for people that holds more than ASCII: a browser then reads UTF-8
+ * also where the server names no charset (D235).
+ */
+export const UTF8_MARK = "\uFEFF";
 
 /** What the bundler says of a package it bundled. */
 export interface Licence {
@@ -50,7 +63,7 @@ export function notices(licences: readonly Licence[], graph: Graph): Notice[] {
 /** The notices as Markdown: a section for each package, its files, then its licence text. */
 export function renderNotices(list: readonly Notice[]): string {
   return [
-    "# Third-party notices",
+    `${UTF8_MARK}# Third-party notices`,
     "",
     "The scripts bundle the packages below, each under the licence given, in the files it names.",
     ...list.flatMap(({ name, version, identifier, text, files }) => [

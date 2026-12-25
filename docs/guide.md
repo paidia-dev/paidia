@@ -1023,3 +1023,5 @@ engines directory) or `--remote <url>` (with `--ticket-secret-file`).
 - [ ] A file of some MB that most programs do without is `lazy` ("Your files").
 - [ ] Every file's licence is compatible with the sites that will serve it, and `license` in
       `source.json` names each licence a file of the package is under.
+- [ ] The licence texts, the notices and the word where a source is lie in the package as files, not among the
+      examples. A site's `licenses.txt` lists every file that the manifest does not name.

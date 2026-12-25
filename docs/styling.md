@@ -189,7 +189,8 @@ Twelve ready-made looks, each for light and dark: `native` (the default look), `
 `contrast` (text at 7:1, WCAG AAA), `mono`, `solarized`, `nord`, `dracula`, `gruvbox`,
 `catppuccin`, `tokyo-night` and `one`. A preset sets the hues, the ground and text colours, the
 colours that depend on them, the radius and the code font. Text colours reach 4.5:1 on the
-editor's ground in every preset (a test holds that line).
+editor's ground in every preset (a test holds that line). The last seven follow the colour schemes of those names, and
+each sheet opens with the notice of its authors: keep it in a copy.
 
 ```html
 <!-- one preset for the whole page -->

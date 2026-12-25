@@ -12,14 +12,15 @@
  * - `element/chunks.json`, every script's SHA-384 and static imports (D88): `pinned.ts`. The last step
  *   reads both directories back and checks them.
  *
- * `--notices <dir>` also writes the licences of the packages the files bundle (`notices.ts`).
+ * Beside them go `licenses.md` and `licenses.json`, the licences of the packages the files bundle, and the
+ * framework's own two texts (`notices.ts`): whoever serves the files owes them (D235).
  * `packages/build/npm-mapped.ts` writes the same scripts for a page that loads them from another
  * origin with the loader (`cdn/mapped/`, D151).
  *
  * `<graph>`, if given, is a JSON file for the tools: which modules the bundler put in which file
  * (`Graph` in chunks.ts). It goes in no package and no built directory.
  */
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, readFile, writeFile } from "node:fs/promises";
 import { basename, isAbsolute, join, relative } from "node:path";
 import { build, type Plugin, type Rolldown } from "vite";
 import { hasSideEffects } from "./side-effects.ts";
@@ -38,7 +39,7 @@ import { MODULES, type ModuleSpec } from "./modules.ts";
 import { unnamed } from "./named.ts";
 import { noFramework } from "./no-framework.ts";
 import { noNodeEntry } from "./no-node-entry.ts";
-import { type Licence, notices as noticesOf, renderNotices } from "./notices.ts";
+import { type Licence, NOTICES, notices, OWN_LICENCES, renderNotices } from "./notices.ts";
 import { checkPinned, importsOf, pinned } from "./pinned.ts";
 import { minifyCss, minifyRawCss } from "./sheets.ts";
 
@@ -46,7 +47,7 @@ const PACKAGES = join(import.meta.dirname, "..");
 
 /**
  * Where the bundler writes the licences of the packages it bundled, in the output directory; the
- * build takes it away (`buildElement`).
+ * build adds the files that hold each (`buildElement`).
  */
 const BUNDLED = "licenses.json";
 
@@ -217,20 +218,18 @@ async function bundle(output?: Output): Promise<Graph> {
 
 /**
  * Builds the elements into `out/element/` and `out/chunks/`; returns what the bundler put in each
- * file. `notices`, a directory, receives `licenses.md` and `licenses.json` (`notices.ts`): the
- * packages the files bundle, with their licences.
+ * file. Into `out` itself go the licences: `licenses.md` and `licenses.json` for the packages the
+ * files bundle, and the framework's own two texts.
  */
-export async function buildElement(out: string, notices?: string): Promise<Graph> {
+export async function buildElement(out: string): Promise<Graph> {
   const graph = await bundle({ dir: out, groups: groupsOf(await bundle(), MODULES) });
   const bundled = join(out, BUNDLED);
   const licences = JSON.parse(await readFile(bundled, "utf8")) as Licence[];
-  await rm(bundled);
-  if (notices !== undefined) {
-    const list = noticesOf(licences, graph);
-    await mkdir(notices, { recursive: true });
-    await writeFile(join(notices, "licenses.json"), `${JSON.stringify(list, null, 2)}\n`);
-    await writeFile(join(notices, "licenses.md"), renderNotices(list));
-  }
+  const list = notices(licences, graph);
+  await writeFile(bundled, `${JSON.stringify(list, null, 2)}\n`);
+  await writeFile(join(out, NOTICES), renderNotices(list));
+  for (const file of OWN_LICENCES)
+    await copyFile(join(PACKAGES, "..", file.replace(/\.txt$/, "")), join(out, file));
   // The sheets are written in a readable source and shipped minified (D130).
   for (const { file, source } of FILES.filter(({ file }) => file.endsWith(".css")))
     await writeFile(join(out, "element", file), await minifyCss(await readFile(source, "utf8")));
@@ -239,15 +238,11 @@ export async function buildElement(out: string, notices?: string): Promise<Graph
 }
 
 if (import.meta.main) {
-  const args = process.argv.slice(2);
-  const flag = args.indexOf("--notices");
-  const notices = flag < 0 ? undefined : args[flag + 1];
-  if (flag >= 0) args.splice(flag, 2);
-  const [out, graphFile] = args;
-  if (!out || (flag >= 0 && !notices)) {
-    console.error("usage: build.ts <out> [<graph>] [--notices <dir>]");
+  const [out, graphFile] = process.argv.slice(2);
+  if (!out) {
+    console.error("usage: build.ts <out> [<graph>]");
     process.exit(2);
   }
-  const graph = await buildElement(out, notices);
+  const graph = await buildElement(out);
   if (graphFile) await writeFile(graphFile, `${JSON.stringify(graph, null, 1)}\n`);
 }
