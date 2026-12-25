@@ -646,37 +646,49 @@ describe("limits", () => {
     await small.close();
   });
 
-  it("refuses with 4503 when the queue is full or the wait is over", async () => {
-    const small = await startEngineServer({
+  /** A server with one jail, which is taken, and what a client says to ask for another. */
+  const taken = async (queueSeconds: number) => {
+    const server = await startEngineServer({
       engines: [engines],
-      limits: { jails: 1, queuePlaces: 1, queueSeconds: 1 },
+      limits: { jails: 1, queuePlaces: 1, queueSeconds },
     });
-    const hello = async () =>
-      JSON.stringify({
-        paidia: 1,
-        package: "native",
-        build: nativeBuild,
-        worker: "silent",
-        ticket: await small.ticket(),
-      });
-    const held = new Client(small.url);
-    await held.opened();
-    held.send(await hello());
+    const asks = async () => {
+      const client = new Client(server.url);
+      await client.opened();
+      client.send(
+        JSON.stringify({
+          paidia: 1,
+          package: "native",
+          build: nativeBuild,
+          worker: "silent",
+          ticket: await server.ticket(),
+        }),
+      );
+      return client;
+    };
+    const held = await asks();
     await held.frame(0);
-    const waiting = new Client(small.url);
-    await waiting.opened();
-    waiting.send(await hello());
-    const full = new Client(small.url);
-    await full.opened();
-    full.send(await hello());
-    expect(await full.closed).toMatchObject({
+    return { asks, close: () => server.close() };
+  };
+
+  it("refuses with 4503 when the queue is full", async () => {
+    // The one place stays taken however slow the machine is.
+    const server = await taken(600);
+    const both = [await server.asks(), await server.asks()];
+    expect(await Promise.race(both.map((client) => client.closed))).toMatchObject({
       code: 4503,
       reason: expect.stringMatching(/^queue-full; retry=\d+$/),
     });
-    expect(await waiting.closed).toMatchObject({ code: 4503 });
-    expect((await waiting.closed).reason).toMatch(/^queue-timeout; retry=\d+$/);
-    held.ws.close(1000);
-    await small.close();
+    await server.close();
+  });
+
+  it("refuses with 4503 when the wait is over", async () => {
+    const server = await taken(1);
+    expect(await (await server.asks()).closed).toMatchObject({
+      code: 4503,
+      reason: expect.stringMatching(/^queue-timeout; retry=\d+$/),
+    });
+    await server.close();
   });
 
   it("refuses with 4429 beyond a client's caps", async () => {
