@@ -3,7 +3,7 @@
  * what the browser's own parser makes of them is in `tests/exercise.spec.ts`.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { codeAs, codeOf, hintsOf, templateText } from "./early.ts";
+import { codeAs, codeOf, colouredOf, hintsOf, templateText } from "./early.ts";
 
 class FakeElement {
   readonly localName: string = "x";
@@ -76,5 +76,58 @@ describe("an exercise's templates (D172)", () => {
     );
     expect(codeOf(host)).toBe("code");
     expect(codeAs(host, "\n  a\n    b\n\n")).toBe("a\n  b");
+  });
+});
+
+describe("the colouring of the page's `<pre>` (D230)", () => {
+  class Markup extends FakeElement {
+    override readonly localName: string;
+    readonly className: string;
+    readonly childNodes: readonly (Markup | { textContent: string })[];
+    constructor(name: string, className: string, ...children: (Markup | string)[]) {
+      super();
+      this.localName = name;
+      this.className = className;
+      this.childNodes = children.map((c) => (typeof c === "string" ? { textContent: c } : c));
+    }
+    get textContent(): string {
+      return this.childNodes.map((c) => c.textContent).join("");
+    }
+  }
+  class Pre extends Markup {
+    querySelector() {
+      return this.childNodes[0];
+    }
+  }
+  const read = (...children: (Markup | string)[]) => {
+    vi.stubGlobal("HTMLPreElement", Pre);
+    const pre = new Pre("pre", "", new Markup("code", "", ...children));
+    return colouredOf({ querySelector: () => pre } as unknown as Element);
+  };
+  const span = (classes: string, ...text: (Markup | string)[]) =>
+    new Markup("span", classes, ...text);
+
+  it("is our own tokens', in a marked line as in any other", () => {
+    expect(
+      read(
+        span("pg-t-keyword", "let"),
+        " a\n",
+        new Markup("mark", "pg-line-mark", span("pg-t-keyword pg-t-bold", "in"), " b\n"),
+        span("pg-t-comment", "c"),
+        "\n",
+      ),
+    ).toEqual({
+      code: "let a\nin b\nc",
+      tokens: [
+        { from: 0, to: 3, classes: "pg-t-keyword" },
+        { from: 6, to: 8, classes: "pg-t-keyword pg-t-bold" },
+        { from: 11, to: 12, classes: "pg-t-comment" },
+      ],
+    });
+  });
+
+  it("is not another highlighter's: Chroma's spans, Shiki's lines", () => {
+    expect(read(span("line", span("cl", span("k", "let"), " a\n")))).toBeUndefined();
+    expect(read(span("line", span("", "let"), " a"), "\n")).toBeUndefined();
   });
 });

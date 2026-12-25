@@ -197,9 +197,14 @@ export function codeAs(host: Element, text: string): string {
   return preOf(host) ? lineFeeds(text).replace(/\n$/, "") : dedent(text);
 }
 
+/** Whether each class is one of our own tokens': what the build writes, and no other highlighter. */
+const ourToken = (names: string): boolean => /^pg-t-[a-z-]+(?: pg-t-[a-z-]+)*$/.test(names);
+
 /**
- * The colouring the page's own `<pre>` carries (the build's, D80): the spans' offsets in the code
- * and their classes, so a view with no editor keeps it without loading the highlighter (D112).
+ * The colouring the page's own `<pre>` carries (the build's, D80): the offsets in the code and the
+ * classes of our own tokens' spans, inside a mark too, so a view with no editor keeps it without
+ * loading the highlighter (D112). Other markup, such as another highlighter's spans, is text, which
+ * the view colours itself (D230).
  */
 export function colouredOf(host: Element): { code: string; tokens: Token[] } | undefined {
   const pre = preOf(host);
@@ -207,12 +212,23 @@ export function colouredOf(host: Element): { code: string; tokens: Token[] } | u
   if (!code) return undefined;
   const tokens: Token[] = [];
   let at = 0;
-  for (const node of code.childNodes) {
-    const text = node.textContent ?? "";
-    if (node instanceof Element && node.localName === "span" && node.className !== "")
-      tokens.push({ from: at, to: at + text.length, classes: node.className });
-    at += text.length;
-  }
+  const read = (parent: Node) => {
+    for (const node of parent.childNodes) {
+      // A comment is no part of its parent's text.
+      if (node instanceof Comment) continue;
+      const length = (node.textContent ?? "").length;
+      if (node instanceof Element) {
+        if (node.localName === "span" && ourToken(node.className))
+          tokens.push({ from: at, to: at + length, classes: node.className });
+        else {
+          read(node);
+          continue;
+        }
+      }
+      at += length;
+    }
+  };
+  read(code);
   const whole = code.textContent ?? "";
   return tokens.length > 0 ? { code: whole.replace(/\n$/, ""), tokens } : undefined;
 }

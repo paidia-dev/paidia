@@ -885,6 +885,70 @@ test("the lines in the window stay as the editor of longer code arrives, and wha
   }
 });
 
+test("code keeps our colours in a marked line, and takes them whatever highlighter the page used (D230)", {
+  tag: "@cross-browser",
+}, async ({ browser }) => {
+  const code = 'echo "one"\necho "two"';
+  const ours = (word: string) =>
+    `<span class="pg-t-keyword">echo</span> <span class="pg-t-string">"${word}"</span>\n`;
+  const shapes = {
+    marked: `<pre><code>${ours("one")}<mark class="pg-line-mark">${ours("two")}</mark></code></pre>`,
+    plain: `<pre><code>${code}\n</code></pre>`,
+    chroma: `<pre class="chroma"><code class="language-echo">${code.replace(/^echo (.*)$/gm, '<span class="line"><span class="cl"><span class="k">echo</span> <span class="s">$1</span></span></span>')}\n</code></pre>`,
+    shiki: `<pre class="shiki"><code>${code.replace(/^echo (.*)$/gm, '<span class="line"><span class="t1">echo</span><span class="t2"> $1</span></span>')}\n</code></pre>`,
+  };
+  const ids = (["none", "full"] as const).flatMap((editor) =>
+    Object.entries(shapes).map(([name, pre]) => ({ id: `${name}-${editor}`, editor, pre })),
+  );
+  const body = longPage(
+    ...ids.map(
+      ({ id, editor, pre }) =>
+        `<paidia-playground id="${id}" editor="${editor}"${id.startsWith("marked") ? ' markers="{2}"' : ""} language="echo" base="/" tabs="none">${pre}</paidia-playground>`,
+    ),
+  );
+  const colour = (name: string) =>
+    rgb(TOKENS.find((t) => t.name === `token-${name}`)?.light as string);
+  const want = [colour("keyword"), colour("string"), colour("keyword"), colour("string")];
+  /** The colours of `echo` and of the string, line after line, where the code is drawn now. */
+  const colours = (page: Page, id: string) =>
+    page.locator(`#${id}`).evaluate((host) => {
+      const drawn = host.shadowRoot?.querySelector(".pg-editor");
+      const box =
+        drawn?.shadowRoot?.querySelector(".cm-content") ??
+        drawn?.querySelector(".pg-static") ??
+        (host.querySelector("pre") as Element);
+      const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+      const found: string[] = [];
+      while (walk.nextNode()) {
+        const node = walk.currentNode as Text;
+        if (/echo|"/.test(node.data))
+          found.push(getComputedStyle(node.parentElement as Element).color);
+      }
+      return found;
+    });
+
+  const off = await browser.newContext({ javaScriptEnabled: false });
+  const still = await off.newPage();
+  await servePage(still, `${FULL}/place.html`, body);
+  await openPage(still, `${FULL}/place.html`);
+  for (const editor of ["none", "full"])
+    expect(await colours(still, `marked-${editor}`), "scripts off").toEqual(want);
+  await off.close();
+
+  const context = await browser.newContext({ viewport: { width: 700, height: 2000 } });
+  const page = await context.newPage();
+  const release = await openHeld(page, body);
+  for (const { id } of ids)
+    await expect.poll(() => colours(page, id), { message: `${id}, no editor yet` }).toEqual(want);
+  release();
+  for (const { id, editor } of ids) {
+    if (editor === "none") continue;
+    await expect(page.locator(`#${id} .cm-content`)).toBeAttached();
+    await expect.poll(() => colours(page, id), { message: `${id}, the editor` }).toEqual(want);
+  }
+  await context.close();
+});
+
 test("a smooth scroll goes where it was going when the editors it passed arrive on the way (D170)", {
   tag: "@cross-browser",
 }, async ({ browser }) => {
