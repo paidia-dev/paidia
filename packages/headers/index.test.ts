@@ -153,6 +153,12 @@ describe("headers", () => {
         "Connection-Allowlist" in set ? [[pattern, set["Connection-Allowlist"]]] : [],
       ),
     ).toEqual([["frame/render/*", "()"]]);
+    // Of two values that a host joins, Chromium reads the first: the site's list is taken off this frame alone.
+    expect(
+      render.rules.flatMap(({ pattern, detach }) =>
+        detach.includes("Connection-Allowlist") ? [pattern] : [],
+      ),
+    ).toEqual(["frame/render/*"]);
   });
 
   it("take frame-ancestors and X-Frame-Options at render time", () => {

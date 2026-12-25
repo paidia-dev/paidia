@@ -32,7 +32,7 @@
  * Every rule also detaches Cross-Origin-Resource-Policy before setting it,
  * so that a host that joins rules sends one valid value (see `headersData`),
  * and a frame's and the embed page's rule the headers that isolate a document (`ISOLATING`).
- * The renderer's frame is sent that it opens no connection (`NO_CONNECTION`).
+ * The renderer's frame is sent that it opens no connection (`NO_CONNECTION`), and no list of the site's.
  * `X-Frame-Options` is left alone by default (`xFrameOptions: "keep"`):
  * `frame-ancestors` overrides it in every browser, and some hosts refuse to
  * let a site change it (D18). `"detach"` removes it from the frames.
@@ -228,8 +228,8 @@ const NEUTRAL = {
  * a navigation, but Chromium connects to the host before it asks the policy. Chrome and Edge read the
  * header from 152 on; other browsers ignore it, and none reads it from a `<meta>`. Only the renderer's
  * frame has it: programs run in workers, whose policy refuses each request, and the network switch
- * opens origins to them. A site's own list is not detached: where a host joins the two, Chromium reads
- * the first, and `paidia verify` fails it.
+ * opens origins to them. Its rule detaches the site's own list first: of two values that a host joins,
+ * Chromium reads the first.
  */
 const NO_CONNECTION = { "Connection-Allowlist": "()" };
 
@@ -252,7 +252,12 @@ export function headersData(options: DataOptions): HeadersData {
   const list: Rule[] = [
     ...Object.entries(options.frames).map(([policy, frame]) => ({
       pattern: `frame/${policy}/*`,
-      detach: ["Content-Security-Policy", ...detach, ...ISOLATING],
+      detach: [
+        "Content-Security-Policy",
+        ...detach,
+        ...ISOLATING,
+        ...(policy === "render" ? Object.keys(NO_CONNECTION) : []),
+      ],
       set: {
         ...common,
         "Content-Security-Policy": frame.header,

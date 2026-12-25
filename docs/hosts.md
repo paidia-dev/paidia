@@ -87,17 +87,15 @@ Every rule that matches a path counts, and each host combines them in its own wa
   policy joins the frames'. `verify` fails it: serve the playgrounds under a path of ASCII letters.
 - **A site's policy belongs in a rule for paths** (`/*`), not in one that names a host
   (`https://example.org/*`): on Workers that one runs after the frames' rules.
-- **A site that sends a `Connection-Allowlist` of its own on every path** takes it off the frames, by a rule between its
-  own and the directory's. Of two values that Cloudflare joins, Chrome reads the first, and the renderer
-  frame's `()` would not count. `verify` fails it. Netlify needs no such rule:
+- **A `Connection-Allowlist` of your own, sent on every path,** does not reach the renderer frame, which is sent `()` in
+  its place. It stays on the frames that run programs, so it must also name the hosts you list under
+  `sandbox.network` ([sandbox.md](sandbox.md#network)). On Cloudflare you can take it off them instead, by a rule
+  between your own and the directory's:
 
   ```text
   /paidia/frame/*
     ! Connection-Allowlist
   ```
-
-  On a host where your list stays on the frames, it must also name the hosts you list under `sandbox.network`
-  ([sandbox.md](sandbox.md#network)).
 
 - **On Netlify nothing takes a header off a path**; a later rule's value takes the place of the site's. So the
   rendered rules send the frames `Cross-Origin-Embedder-Policy: unsafe-none` and

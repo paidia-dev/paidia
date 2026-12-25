@@ -1520,18 +1520,16 @@ describe("a host's reading of _headers", () => {
       expect(await checked(host, (rendered) => `${SITE}${COEP}${DIP}${rendered}`), host).toEqual([
         expect.stringMatching(/^page \/page\/: is sent Cross-Origin-Embedder-Policy/),
       ]);
-    // A site's own list of connections: of two joined Chromium reads the first (D232), so on Cloudflare the
-    // site takes its own off, as docs/hosts.md says. Netlify sends the later one.
+    // A site's own list of connections: of two joined Chromium reads the first (D232), so the renderer
+    // frame's rule takes the site's off. A file without that line is wrong on Cloudflare; Netlify sends the later one.
     const LIST = '  Connection-Allowlist: ("https://api.example")\n';
-    const without = "/paidia/frame/*\n  ! Connection-Allowlist\n";
-    expect(await checked("netlify", (rendered) => `${SITE}${LIST}${rendered}`)).toEqual([]);
+    const joined = (rendered: string) =>
+      `${SITE}${LIST}${rendered.replace("  ! Connection-Allowlist\n", "")}`;
+    for (const host of ["cloudflare", "netlify"] as const)
+      expect(await checked(host, (rendered) => `${SITE}${LIST}${rendered}`), host).toEqual([]);
+    expect(await checked("netlify", joined)).toEqual([]);
     expect(
-      await checked("cloudflare", (rendered) => `${SITE}${LIST}${without}${rendered}`),
-    ).toEqual([]);
-    expect(
-      (await checked("cloudflare", (rendered) => `${SITE}${LIST}${rendered}`)).map((finding) =>
-        finding.replace(/ at \S+:/, ":"),
-      ),
+      (await checked("cloudflare", joined)).map((finding) => finding.replace(/ at \S+:/, ":")),
     ).toEqual(
       Array(2).fill(
         'frame render: is served with a Connection-Allowlist other than its own: it adds ("https://api.example")',

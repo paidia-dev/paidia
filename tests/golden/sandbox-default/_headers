@@ -39,6 +39,7 @@
   ! Cross-Origin-Resource-Policy
   ! Cross-Origin-Embedder-Policy
   ! Document-Isolation-Policy
+  ! Connection-Allowlist
   Cross-Origin-Embedder-Policy: unsafe-none
   Document-Isolation-Policy: none
   X-Content-Type-Options: nosniff
