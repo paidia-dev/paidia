@@ -20,7 +20,8 @@
     margin: 0;
     accent-color: var(--pg-accent, var(--pgd-accent));
     cursor: pointer;
-    min-height: var(--_touch);
+    /* A pointer's target is at least 24 px high (D227); the buttons beside it are higher. */
+    min-height: max(24px, var(--_touch));
   }
   .pg-trace-place {
     margin: var(--pg-space-1, var(--pgd-space-1)) 0;

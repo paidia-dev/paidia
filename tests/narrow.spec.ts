@@ -381,6 +381,50 @@ test("line numbers scroll away with long code, the cursor's line is tinted with 
   expect(await overflow(page)).toBe(0);
 });
 
+/** Opens the completion list and measures its lines and a file's row beside the code. */
+async function lists(page: Page) {
+  await servePage(
+    page,
+    `${FULL}/lists.html`,
+    [
+      '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>lists</title>',
+      '<meta name="viewport" content="width=device-width, initial-scale=1">',
+      '<link rel="stylesheet" href="/element/static.css">',
+      '<script type="module" src="/element/define.js"></script></head><body><main>',
+      '<paidia-playground id="p" language="checker" base="/" start="focus" notes>',
+      '<pre><code>TODO</code></pre><template data-file="lib.txt">one</template>',
+      "</paidia-playground></main></body></html>",
+    ].join("\n"),
+  );
+  await openPage(page, `${FULL}/lists.html`);
+  const el = page.locator("#p");
+  await el.locator(".cm-line", { hasText: "TODO" }).click();
+  await expect(el.locator(".cm-lintRange").first()).toBeVisible({ timeout: 15000 });
+  const file = await el.locator(".pg-note-file summary").boundingBox();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("pri");
+  const list = el.locator(".cm-tooltip-autocomplete > ul");
+  await expect(list).toBeVisible();
+  return {
+    file: file?.height ?? 0,
+    lines: await list
+      .locator("li")
+      .evaluateAll((all) => Math.min(...all.map((li) => li.getBoundingClientRect().height))),
+    most: await list.evaluate((ul) => Number.parseFloat(getComputedStyle(ul).maxHeight)),
+  };
+}
+
+test("a line of the completion list and the row of a file are 24 px high, and the list is no higher than the window has room for (D227)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 400 });
+  const { file, lines, most } = await lists(page);
+  expect(file).toBeGreaterThanOrEqual(24);
+  expect(lines).toBeGreaterThanOrEqual(24);
+  expect(most).toBeLessThanOrEqual(160);
+});
+
 /** English, and the three languages whose Run, Stop and Reset are the widest together. */
 for (const lang of ["en", "nl", "ru", "de"])
   test(`the code stays in its place at every width in ${lang}, with Stop, after a Reset and with an exercise (D106, D172)`, {
@@ -518,6 +562,14 @@ test.describe("with a coarse pointer", () => {
     await page.waitForTimeout(600);
     await tap();
     await expect(echo.locator(".cm-content")).toContainText("mine");
+  });
+  test("a line of the completion list and the row of a file are 44 px high under a finger", {
+    tag: "@cross-browser",
+  }, async ({ page, browserName }) => {
+    test.skip(browserName === "firefox", "Playwright's Firefox does not emulate touch");
+    const { file, lines } = await lists(page);
+    expect(file).toBeGreaterThanOrEqual(44);
+    expect(lines).toBeGreaterThanOrEqual(44);
   });
   test("controls are 44 px tall and code is 16 px", { tag: "@cross-browser" }, async ({
     page,

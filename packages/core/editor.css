@@ -558,6 +558,27 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/*
+ * The lines of a list that a reader presses touch: each is a target of its own, 24 px and 44 px under a
+ * finger (WCAG 2.5.8, D34). The list of completions has CodeMirror's own bound, in the size of its letters:
+ * here ten lines, or six, and never more than the window has room for beside the code.
+ */
+.cm-editor :is(.cm-tooltip-autocomplete > ul, .pg-list, .pg-problems ul) > li {
+  box-sizing: border-box;
+  min-block-size: 24px;
+  align-content: center;
+}
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul {
+  max-height: min(240px, 40vh);
+}
+@media (pointer: coarse) {
+  .cm-editor :is(.cm-tooltip-autocomplete > ul, .pg-list, .pg-problems ul) > li {
+    min-block-size: 44px;
+  }
+  .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul {
+    max-height: min(264px, 40vh);
+  }
+}
 .cm-editor .pg-problems ul:focus-visible,
 .cm-editor .cm-panel :is(input, button):focus-visible {
   outline: 2px solid var(--pg-focus, var(--pgd-focus));

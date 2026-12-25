@@ -70,6 +70,13 @@
   }
   .cm-editor .pg-note-file summary {
     cursor: pointer;
+    /* Files stand one under the other: each a target of its own (WCAG 2.5.8, D34). */
+    box-sizing: border-box;
+    min-block-size: 24px;
+    align-content: center;
+    @media (pointer: coarse) {
+      min-block-size: 44px;
+    }
   }
   .cm-editor .pg-note-file pre {
     margin: 0;
