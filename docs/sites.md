@@ -813,7 +813,8 @@ where the generator keeps them, and writes what a Markdown plugin would
 ([fences.md](fences.md#what-a-plugin-writes)): each fence that says `playground` is one, with its `id`,
 its marks and its code coloured, and the part fences before it (`setup`, `tests`, `stdin`, `hint`,
 `solution`, `expected`) are in it. The other blocks stay the generator's. It then answers notes, computes
-outputs and runs every playground ([building.md](building.md#a-built-sites-pages)). Say where the site
+outputs and runs every playground ([building.md](building.md#a-built-sites-pages)). That runs the pages' code on your machine:
+for pages of other people add `--no-execute` ([building.md](building.md#the-build-runs-your-pages-code)). Say where the site
 serves the playgrounds with `--base`, if not at `/paidia/`, and which of the options that need the
 site's word a fence may use with `--allow`, once for each, such as `--allow notes --allow toolbar`
 ([fences.md](fences.md#allow-and-defaults)). `--tab-groups Language` joins neighbouring fences with the word

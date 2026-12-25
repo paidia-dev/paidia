@@ -57,7 +57,12 @@ a text over 1 MiB gets no regex; at most 2000 word marks are resolved.
 
 ## What reaches the element
 
-A fence may be written by a stranger, so the plugins pass on very little:
+A fence may be written by a stranger, so the plugins pass on very little to the page. The build is another matter: it runs
+the fences' code on your machine, not in a reader's sandbox, unless you turn that off
+(`execute: false` in Astro, `paidia pages --no-execute`; [building.md](building.md#the-build-runs-your-pages-code)). Leave
+it on only for pages whose authors you would let run a program there.
+
+What reaches the element:
 
 - `id`, `depends-on`, `argv`, `inputs`, `title`, `label`, `tabs`, `editor`, cleaned (`id` is a plain name;
   `depends-on` and `tabs` are lists of names, `tabs` also of an output's parts (`run.figures`); `editor` is `none`, `plain`, `basic` or `full`; `inputs`
@@ -181,7 +186,8 @@ their code ([playgrounds.md](playgrounds.md#exercises)).
 
 The build runs every playground of a site, as a reader's press of Run would, and fails where one ends
 with an error: the step `runs` of `paidia pages` ([building.md](building.md#a-built-sites-pages)), which
-the Astro integration does by itself. A fence says where that is not what you mean:
+the Astro integration does by itself. That is on your machine, with your rights
+([building.md](building.md#the-build-runs-your-pages-code)). A fence says where that is not what you mean:
 
 ````md
 ```python playground fails

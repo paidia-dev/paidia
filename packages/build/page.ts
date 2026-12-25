@@ -24,6 +24,7 @@ import { ATTRIBUTES, readAttribute } from "../data/attributes.ts";
 import { type ChainPart, dependencyOrder } from "../data/chain.ts";
 import { splitDiff } from "../data/diff-fence.ts";
 import type { SiblingFile } from "../data/notes.ts";
+import { TURNS } from "../protocol/turns.ts";
 import { childOf, type ElementNode, isElement, parse, type Span } from "./html.ts";
 
 /** What an element's document is made of, the files beside its code and what a run gets as input. */
@@ -97,6 +98,19 @@ export interface BuildWords {
   /** Where the words are in the HTML, in order. */
   places: Span[];
 }
+
+/**
+ * What a terminal obeys and `JSON.stringify` leaves in: the control characters from U+007F on, the ends of a line, and
+ * what turns the order of the text after it.
+ */
+const OBEYED = new RegExp(`[\\u007f-\\u009f\\u2028\\u2029${TURNS}]`, "g");
+
+/** What a page wrote, in quotes for a message, with what a terminal obeys written out: the page may be a stranger's (D243). */
+export const quoted = (text: string): string =>
+  JSON.stringify(text).replace(
+    OBEYED,
+    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
 
 /** The words of `data-build`, which are for the build alone (D195, D199): separated by white space. */
 const BUILD = ["untested", "fails", "states"];
@@ -182,7 +196,7 @@ function playground(host: ElementNode, number: number, tree: number, lang: strin
   const expected = held && heldBy(held);
   const solution = dedented("solution");
   return {
-    name: `playground ${id === undefined ? `#${number}` : `"${id}"`}`,
+    name: `playground ${id === undefined ? `#${number}` : quoted(id)}`,
     id,
     language: language || undefined,
     lang,

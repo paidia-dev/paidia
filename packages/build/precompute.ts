@@ -55,6 +55,7 @@ import {
   type ElementParts,
   type PagePlayground,
   playgroundsOf,
+  quoted,
   type Used,
 } from "./page.ts";
 import {
@@ -133,6 +134,10 @@ export interface PageRunOptions extends ItemsHtmlOptions {
   stateUrl?: (file: StatesFile) => string;
 }
 
+/** What is said of a `data-build` that holds something else than its words. */
+export const unknownWord = (name: string, word: string): string =>
+  `${name}: data-build holds the words \`fails\`, \`untested\` and \`states\`, not ${quoted(word)}`;
+
 /**
  * Runs the playgrounds of a page by `runner`, each once, and gives the page.
  *
@@ -167,9 +172,7 @@ export async function runPage(
     }
     const writes = write && playground.flag("precompute") && template("outputs") === undefined;
     if ((check || states !== undefined) && build.unknown !== undefined)
-      hears.fail?.(
-        `${name}: data-build holds the words \`fails\`, \`untested\` and \`states\`, not ${JSON.stringify(build.unknown)}`,
-      );
+      hears.fail?.(unknownWord(name, build.unknown));
     // A page may leave the code, and the language, to its script.
     const empty = parts.code.trim() === "" && !build.solution;
     if (check && empty) hears.leave?.(name, "the page holds no code for it");

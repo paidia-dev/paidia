@@ -5,11 +5,12 @@ import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { createServer, type InlineConfig, preview, type ViteDevServer } from "vite";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { echoDirectory } from "../build/fixtures.ts";
 import { verifySite } from "../build/verify.ts";
 import { copyInto, joinBase } from "../build/copy-site.ts";
 import { pagePolicy } from "../headers/index.ts";
+import { fencesFor } from "../markdown/fences.ts";
 import { remarkPlaygrounds } from "../markdown/remark.ts";
 import { renderStatic } from "../static/index.ts";
 import paidia from "./index.ts";
@@ -181,6 +182,35 @@ describe("the build hook", () => {
         "astro:build:done"
       ]({ dir: pathToFileURL(`${other}/`) }),
     ).resolves.toBeUndefined();
+  });
+
+  it("starts no worker for a page's code where the site says so (D243)", async () => {
+    const dir = await echoDirectory();
+    const site = await mkdtemp(join(tmpdir(), "pg-site-"));
+    const document = fencesFor({ dir, base: "/paidia/", allow: ["notes"] }).document();
+    const page = [
+      { lang: "echo playground states", value: "a" },
+      { lang: "echo playground precompute", value: "b" },
+      { lang: "echo playground notes", value: "abcd\n// ^?" },
+    ]
+      .map((fence) => document.convert(fence))
+      .join("\n");
+    const threads = vi.fn();
+    process.on("worker", threads);
+    onTestFinished(() => void process.off("worker", threads));
+    const built = async (options: object) => {
+      await writeFile(join(site, "index.html"), page);
+      const { hooks } = paidia({ dir, verify: false, ...options });
+      await hooks["astro:build:done"]({ dir: pathToFileURL(`${site}/`) }).catch(() => {});
+      return threads.mock.calls.length > 0;
+    };
+    expect(await built({ notes: true, execute: false })).toBe(false);
+    expect(await readFile(join(site, "index.html"), "utf8")).toBe(
+      page.replace(' data-build="states"', ""),
+    );
+    expect(await built({ precompute: false, runs: false })).toBe(true);
+    for (const more of [{ runs: true }, { precompute: "all" }, { execute: "no" }] as object[])
+      expect(() => paidia({ dir, execute: false, ...more } as never)).toThrow(TypeError);
   });
 
   it("adds the hash of each inline script the site names to a site with a CSP", async () => {

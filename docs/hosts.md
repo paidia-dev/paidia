@@ -506,7 +506,7 @@ keep working on the others. It costs that page:
 
 - Its own process, perhaps: there Firefox and WebKit may run the threads beside the page, with a
   precise clock ([sandbox.md](sandbox.md#threads)). A site that shows strangers' Markdown sets
-  `threads: "off"`.
+  `threads: "off"`, and builds without running its code ([building.md](building.md#the-build-runs-your-pages-code)).
 - Every frame but the one for threads, served or inline: variants that need no threads, foreign code
   and what a renderer draws (HTML output too) do not run there, and the error says why. Otherwise
   Firefox and WebKit could give every program shared memory. A run on a remote goes on.

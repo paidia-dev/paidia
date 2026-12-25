@@ -89,7 +89,8 @@ modules of the elements a playground loads and their sizes.
 ## A built site's pages
 
 `paidia pages` finishes the playgrounds in the pages that a site generator has just written, with the
-languages' own workers under Node.js. Run it once, after the generator and before you publish:
+languages' own workers under Node.js. That runs the pages' code on your machine
+([below](#the-build-runs-your-pages-code)). Run it once, after the generator and before you publish:
 
 ```sh
 paidia pages <site> <playgrounds>                  # every step
@@ -141,6 +142,29 @@ packages.site = inputs.paidia.lib.mkPages pkgs {
   # args = [ "--timeout-ms" "120000" ];                                 # further options
 };
 ```
+
+### The build runs your pages' code
+
+The steps `notes`, `outputs`, `runs` and `states` run the code of your pages on the machine that builds the site, not in a
+reader's sandbox. A language's workers are threads of the build's own process there: a program that finds its way out
+of its language has your files, your network and the rights of whoever builds. The packages that a remote holds run elsewhere:
+with `--engines` as processes of their own on the same machine, with the same rights and no jail; with `--remote` on that server, in its jail.
+**Build only pages whose authors you would let run a program on that machine.** The threads start with an empty environment, so a
+key in a variable is not in the nearest reach; that is a precaution, not a wall.
+
+For pages of other people, one setting builds the site and runs no playground's code. No worker starts, whatever a fence says:
+
+| Where | The setting |
+|---|---|
+| `paidia pages` | `--no-execute` |
+| `buildPages()` | `execute: false` |
+| the Astro integration | `execute: false` |
+| `lib.mkPages` | `args = [ "--no-execute" ]` |
+
+Then playgrounds have no outputs, answers to notes or proof states from the build, which says how many asked for them. A
+broken playground is not found either. They run in the reader's browser as ever, in the sandbox. The Markdown and Vite
+plugins run no playground's code and need no setting. An `.mdx` page is a program of its own, which your generator runs: this setting does not
+change that.
 
 ## In a Vite site
 

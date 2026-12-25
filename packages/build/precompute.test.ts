@@ -155,7 +155,7 @@ describe("outputs computed at build time", () => {
       });
       expect(done).toMatchObject({ pages: 1, notes: 0, outputs: 1 });
       expect(warnings).toEqual([
-        "1 playground is left out: the playgrounds have no package for missing",
+        "1 playground is left as it is: the playgrounds have no package for missing",
       ]);
       const html = await readFile(join(site, "index.html"), "utf8");
       const json = /<template data-outputs>(.*?)<\/template>/.exec(html)?.[1] ?? "";

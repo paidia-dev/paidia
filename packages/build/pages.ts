@@ -15,6 +15,9 @@
  *   are checked a step at a time, and what their outputs show after each step goes into a file of the
  *   site (`states.ts`, D199).
  *
+ * The steps after `fences` run the code of the pages, here and with the rights of whoever builds.
+ * `execute: false` leaves them out (D243).
+ *
  * All of it is one run of the packages' workers, whatever the steps: each package the pages use starts
  * once and does its work in turn, and up to `jobs` packages work side by side (`packages.ts`).
  *
@@ -32,12 +35,14 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import type { RemoteOptions } from "../conformance/index.ts";
 import type { ItemsHtmlOptions } from "../data/items-html.ts";
+import { readNotes } from "../data/notes.ts";
 import { Fences, type MarkdownOptions } from "../markdown/fences.ts";
-import { Annotator, annotatePage } from "./annotate.ts";
+import { Annotator, annotatePage, isUnanswered } from "./annotate.ts";
 import { convertFences } from "./fence-blocks.ts";
 import { Unreadable } from "./html.ts";
 import { type Hears, Packages } from "./packages.ts";
-import { type PageRunOptions, Precomputer, runPage } from "./precompute.ts";
+import { playgroundsOf } from "./page.ts";
+import { type PageRunOptions, Precomputer, runPage, unknownWord } from "./precompute.ts";
 
 /** What `buildPages` does, in its order. */
 export const PAGES_STEPS = ["fences", "notes", "outputs", "runs", "states"] as const;
@@ -48,6 +53,12 @@ export interface PagesOptions {
   playgrounds: string;
   /** The steps to do (default: all). */
   only?: readonly PagesStep[];
+  /**
+   * `false` runs no code of a page (D243): no package's worker starts, so of the steps `fences` alone is
+   * done, and the words for the build are taken out of the page. With it, a step of `only` that runs code,
+   * `states` or `remote` is a `TypeError`.
+   */
+  execute?: boolean;
   /**
    * How the step `fences` writes playgrounds: a Markdown plugin's options (docs/fences.md), of which
    * `base`, where the site serves the playgrounds directory, is `/paidia/` by default. A page that has
@@ -134,14 +145,53 @@ async function filesOf(site: string): Promise<string[]> {
     .sort();
 }
 
+/**
+ * A page whose code nobody runs: without the words for the build. `hears` is told of each playground
+ * that asks the build for what only a run gives, and of a mistaken word for the build, which fails nothing here.
+ */
+function unexecuted(html: string, hears: Hears): string {
+  let out = "";
+  let at = 0;
+  for (const { name, build, flag, template } of playgroundsOf(html)) {
+    if (build.unknown !== undefined) hears.warn(unknownWord(name, build.unknown));
+    const notes = flag("notes") ? template("notes")?.text : undefined;
+    if (
+      (flag("precompute") && template("outputs") === undefined && !build.untested) ||
+      (build.states && template("states") === undefined) ||
+      (notes !== undefined && isUnanswered(readNotes(notes)))
+    )
+      hears.leave(
+        name,
+        "the build runs no code of the pages, so it writes no outputs, answers to notes or proof states",
+      );
+    for (const { from, to } of build.places) {
+      out += html.slice(at, from);
+      at = to;
+    }
+  }
+  return out + html.slice(at);
+}
+
 /** Does the steps for every page under `site`, and writes the pages that changed. */
 export async function buildPages(site: string, options: PagesOptions): Promise<PagesReport> {
-  const { only = PAGES_STEPS, timeoutMs = 60_000, diagnosticsMs = 3000 } = options;
+  const { execute = true, timeoutMs = 60_000, diagnosticsMs = 3000 } = options;
+  const only = options.only ?? (execute ? PAGES_STEPS : (["fences"] as const));
+  if (typeof execute !== "boolean")
+    throw new TypeError(`execute: true or false, not ${JSON.stringify(execute)}`);
   for (const step of only)
     if (!PAGES_STEPS.includes(step))
       throw new TypeError(
         `only: ${JSON.stringify(step)} is no step of the pages (${PAGES_STEPS.join(", ")})`,
       );
+  if (!execute) {
+    const [runs] = [
+      ...only.filter((step) => step !== "fences").map((step) => `the step ${step}`),
+      ...(options.states ? ["states"] : []),
+      ...(options.remote ? ["remote"] : []),
+    ];
+    if (runs !== undefined)
+      throw new TypeError(`execute: false runs no code of a page, which ${runs} asks for`);
+  }
   const warn = options.warn ?? ((message: string) => console.warn(message));
   const report: PagesReport = {
     pages: 0,
@@ -204,6 +254,7 @@ export async function buildPages(site: string, options: PagesOptions): Promise<P
   const stateFiles = new Map<string, string>();
   const built = async (page: Page): Promise<string> => {
     const hears = hearsOf(page);
+    if (!execute) return unexecuted(page.fenced, hears);
     let html = page.fenced;
     if (notes)
       html = await annotatePage(
@@ -263,7 +314,7 @@ export async function buildPages(site: string, options: PagesOptions): Promise<P
     for (const message of warnings) warn(`${file}: ${message}`);
   for (const [why, names] of left)
     warn(
-      `${names.size} ${names.size === 1 ? "playground is" : "playgrounds are"} left out: ${why}`,
+      `${names.size} ${names.size === 1 ? "playground is left as it is" : "playgrounds are left as they are"}: ${why}`,
     );
   for (const [id, said] of packages.fallbacks) warn(`${id}: ${said}`);
   const problems = found.flatMap(({ file, problems }) => problems.map((m) => `${file}: ${m}`));

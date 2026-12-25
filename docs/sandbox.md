@@ -268,7 +268,8 @@ page itself gets no header and does not change.
   page your site isolates whole, Firefox and WebKit may run the frame in the page's own process, so
   the program could time what the page does there.
 - **Text from strangers.** A site that shows other people's Markdown sets `threads: "off"` beside
-  `autorun: "off"`: a fence of the page's is the page's code, and runs in these frames.
+  `autorun: "off"`: a fence of the page's is the page's code, and runs in these frames. Its build runs that code too, outside
+  any frame, unless told not to ([building.md](building.md#the-build-runs-your-pages-code)).
 - **Where it runs.** In Chromium, which implements the policy, and in every browser on a page that your
   site isolates whole, where no other variant runs ([hosts.md](hosts.md#threads)). Elsewhere, for
   foreign code and on a page with a `network` list, the package's next variant runs, and `snapshot.variant` says why. Frames written into the

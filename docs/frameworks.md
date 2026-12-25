@@ -437,6 +437,10 @@ host's headers in either.
    says `fails`, one that is not to be run `untested`, and a fence `expected` holds the text a run must
    show ([fences.md](fences.md#words-for-the-build)). `<Playground>` has a prop for each. `runs: false` in the integration's options turns the step off.
 
+**The build runs your pages' code** on your machine, not in a reader's sandbox: 2, 4 and 5 do, and so does a fence with the word
+`states`. Build only pages whose authors you would let run a program there. For others, `execute: false` in the integration's
+options runs no playground's code, whatever a fence says ([building.md](building.md#the-build-runs-your-pages-code)).
+
 Any other site runs `paidia pages <site> <playgrounds>` after its generator, which does what 2 to 5
 say ([building.md](building.md#a-built-sites-pages)).
 

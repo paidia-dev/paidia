@@ -37,7 +37,8 @@
  *   - every playground is run, as a reader's Run would, and one that fails, or does not show what
  *     its fence says, fails the build; `runs: false` skips the step;
  *   - a fence with the word `states` gets the states of its proof, as the step `states` of
- *     `paidia pages` writes them (D199).
+ *     `paidia pages` writes them (D199);
+ *   - `execute: false` does none of it: no code of a page runs in the build (D243).
  * - Sandbox (D105): `sandbox: { network, renderers, autorun, markup, threads, canvas }` says what the site
  *   expects of the directory, which was built for the same values (`mkPlaygrounds { sandbox }`,
  *   or the flags of `paidia site`); a difference fails the setup, and so does any other key.
@@ -122,6 +123,12 @@ export interface Options extends Omit<MarkdownOptions, "base"> {
    * does not show what its fence says (default true; docs/fences.md "Words for the build", D195).
    */
   runs?: boolean;
+  /**
+   * `false` runs no code of a page when the site builds (default true; docs/building.md, D243): no
+   * playground is run, none gets outputs, answers to its notes or the states of its proof, whatever its fence says.
+   * Beside it, `runs: true` and a `precompute` other than `false` are a `TypeError`.
+   */
+  execute?: boolean;
   /**
    * The inline scripts of the site's pages that Astro's CSP does not hash, such as the hydration
    * script of `@astrojs/solid-js`: each the script's text (what is between its tags), or its
@@ -233,9 +240,18 @@ export default function paidia(options: Options): Integration {
     verify: _verify,
     notes: _notes,
     runs: _runs,
+    execute: _execute,
     inlineScripts: _inlineScripts,
     ...forFences
   } = options;
+  const execute = options.execute ?? true;
+  if (typeof execute !== "boolean")
+    throw new TypeError(`paidia({ execute }): true or false, not ${JSON.stringify(execute)}`);
+  for (const name of ["runs", "precompute"] as const)
+    if (!execute && options[name])
+      throw new TypeError(
+        `paidia({ ${name} }) runs the code of the pages, and execute: false runs none: leave one out`,
+      );
   /** A fence's notes are read, and answered in the build. */
   const notes = options.notes === true || options.allow?.includes("notes") === true;
   const base = joinUrlPath(options.base ?? "/paidia/");
@@ -318,20 +334,18 @@ export default function paidia(options: Options): Integration {
           ...(notes ? ["notes" as const] : []),
           ...(options.precompute === false ? [] : ["outputs" as const]),
           ...(options.runs === false ? [] : ["runs" as const]),
-          // A fence's word `states` (D199) is the page's own asking: nothing runs without it.
+          // Where a fence says `states` (D199), which every fence may: only `execute` turns it off.
           "states" as const,
         ];
-        if (only.length > 0) {
-          const done = await buildPages(site, {
-            playgrounds: options.dir,
-            only,
-            ...(logger ? { warn: (m: string) => logger.warn(m) } : {}),
-          });
-          if (done.pages + done.runs > 0)
-            logger?.info(
-              `playgrounds with notes answered: ${done.notes}, with outputs: ${done.outputs}, run: ${done.runs}`,
-            );
-        }
+        const done = await buildPages(site, {
+          playgrounds: options.dir,
+          ...(execute ? { only } : { only: [], execute }),
+          ...(logger ? { warn: (m: string) => logger.warn(m) } : {}),
+        });
+        if (execute && done.pages + done.runs > 0)
+          logger?.info(
+            `playgrounds with notes answered: ${done.notes}, with outputs: ${done.outputs}, run: ${done.runs}`,
+          );
         await copyInto(options.dir, site, base, options.headers ?? true, { ...render(), host });
         if (host === "none") {
           const { moved, notUtf8 } = await policiesFirst(site);

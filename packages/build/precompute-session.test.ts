@@ -346,7 +346,7 @@ describe("the cells of a session, computed at build time", () => {
       `${page}session "nb": no output of echo that Run runs keeps a session, so each playground runs alone, here and on the page: playground "a"`,
       `${page}playground "d": it names no language`,
       `${page}playground "e": it names no language`,
-      "1 playground is left out: the playgrounds have no package for nothing",
+      "1 playground is left as it is: the playgrounds have no package for nothing",
     ]);
 
     // What fails the build names its place, in a session as alone.

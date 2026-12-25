@@ -42,6 +42,10 @@ const COMPLETIONS = 5;
 const typedBefore = (line: string, character: number) =>
   /[\w$-]*$/.exec(line.slice(0, character))?.[0] ?? "";
 
+/** Whether one of the notes waits for its package's answer. */
+export const isUnanswered = (notes: readonly Note[]): boolean =>
+  notes.some((x) => (x.kind === "hover" && !x.text) || (x.kind === "completion" && !x.items));
+
 /** A note's text in the static view: a hover's answer, a completion's labels. */
 const shown = (n: Note): string | undefined =>
   n.kind === "hover" ? n.text : n.kind === "completion" ? n.items?.join("  ") : undefined;
@@ -281,10 +285,7 @@ export async function annotatePage(
     const found = playground.template("notes");
     if (!playground.flag("notes") || found === undefined) return undefined;
     const notes = readNotes(found.text);
-    if (
-      !notes.some((x) => (x.kind === "hover" && !x.text) || (x.kind === "completion" && !x.items))
-    )
-      return undefined;
+    if (!isUnanswered(notes)) return undefined;
     const answered = await hearing(playground.name, own, async () => {
       const chain = chainOf(playground);
       if ("failure" in chain) throw new PageError(chain.failure);

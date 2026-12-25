@@ -757,13 +757,18 @@ const PAGES = command({
     "Finishes the playgrounds of a built site's pages: makes them of the fences a generator left, answers their notes, computes their outputs, and runs each one, so that a broken one fails the build.",
   args: ["<site-dir> <playgrounds-dir>"],
   details:
-    'Run it once, on the pages a site generator has just written. Its steps, in this order, over every `.html` file:\n\n- `fences`: a code block whose fence said `playground` becomes one, and the part fences before it (`setup`, `tests`, `hint`, `solution` and the others) go into it, if the generator kept the fence\'s words: mdBook does, Hugo with a render hook (https://github.com/paidia-dev/paidia/blob/main/docs/sites.md, "Docs generators"). A site whose generator has a Markdown plugin has no such blocks.\n- `notes`: the notes in the code of each `<paidia-playground notes>` are answered by its package (https://github.com/paidia-dev/paidia/blob/main/docs/fences.md, "Notes"). An error the notes do not expect and a note with no answer fail the command.\n- `outputs`: each `<paidia-playground precompute>` gets its outputs. An output that fails or takes too long is said on standard error and left out. The playgrounds of one `session` on a page run in one environment, in the page\'s order; at the first that fails the later ones are left out (https://github.com/paidia-dev/paidia/blob/main/docs/playgrounds.md). A playground that has outputs keeps them.\n- `runs`: every playground is run, as a press of Run would, and one that ends with an error fails the command, with its line. `fails`, `untested` and an `expected` fence say otherwise (https://github.com/paidia-dev/paidia/blob/main/docs/fences.md, "Words for the build").\n- `states`: a playground whose fence says `states`, or every one whose package checks in steps with `--states`, has its proof checked a step at a time, and what its outputs that follow the cursor show after each step goes into a file `paidia-states/<hash>.json` at the site\'s root. The page fetches it at the reader\'s first press of Step, and starts no engine while the code is as it was built (https://github.com/paidia-dev/paidia/blob/main/docs/playgrounds.md, "Proof states"). A proof that does not check fails the command, with the step; `fails` keeps the states before it.\n\nEach package\'s workers start once for all of it. The command fails after it read every page, with a line for each problem that names the page and the playground, and then it has changed no file. A playground whose package is missing, or whose workers do not start here, is left as it is; standard error says how many, and why.',
+    'It runs the code of your pages on this machine, with your rights and not in a reader\'s sandbox. Build only pages whose authors you would let run a program here; `--no-execute` runs no playground\'s code.\n\nRun it once, on the pages a site generator has just written. Its steps, in this order, over every `.html` file:\n\n- `fences`: a code block whose fence said `playground` becomes one, and the part fences before it (`setup`, `tests`, `hint`, `solution` and the others) go into it, if the generator kept the fence\'s words: mdBook does, Hugo with a render hook (https://github.com/paidia-dev/paidia/blob/main/docs/sites.md, "Docs generators"). A site whose generator has a Markdown plugin has no such blocks.\n- `notes`: the notes in the code of each `<paidia-playground notes>` are answered by its package (https://github.com/paidia-dev/paidia/blob/main/docs/fences.md, "Notes"). An error the notes do not expect and a note with no answer fail the command.\n- `outputs`: each `<paidia-playground precompute>` gets its outputs. An output that fails or takes too long is said on standard error and left out. The playgrounds of one `session` on a page run in one environment, in the page\'s order; at the first that fails the later ones are left out (https://github.com/paidia-dev/paidia/blob/main/docs/playgrounds.md). A playground that has outputs keeps them.\n- `runs`: every playground is run, as a press of Run would, and one that ends with an error fails the command, with its line. `fails`, `untested` and an `expected` fence say otherwise (https://github.com/paidia-dev/paidia/blob/main/docs/fences.md, "Words for the build").\n- `states`: a playground whose fence says `states`, or every one whose package checks in steps with `--states`, has its proof checked a step at a time, and what its outputs that follow the cursor show after each step goes into a file `paidia-states/<hash>.json` at the site\'s root. The page fetches it at the reader\'s first press of Step, and starts no engine while the code is as it was built (https://github.com/paidia-dev/paidia/blob/main/docs/playgrounds.md, "Proof states"). A proof that does not check fails the command, with the step; `fails` keeps the states before it.\n\nEach package\'s workers start once for all of it. The command fails after it read every page, with a line for each problem that names the page and the playground, and then it has changed no file. A playground whose package is missing, or whose workers do not start here, is left as it is; standard error says how many, and why.',
   options: {
     only: {
       type: "string",
       multiple: true,
       choices: ["fences", "notes", "outputs", "runs", "states"],
       description: "Do only this step, or each one it is given with.",
+    },
+    "no-execute": {
+      type: "boolean",
+      description:
+        'Run no code of a page: no package starts, and of the steps `fences` alone is done. For pages whose authors you would not let run a program on this machine (https://github.com/paidia-dev/paidia/blob/main/docs/building.md, "The build runs your pages\' code").',
     },
     states: {
       type: "boolean",
@@ -841,6 +846,17 @@ const PAGES = command({
     const diagnosticsMs = milliseconds("diagnostics-ms", values["diagnostics-ms"]);
     const { buildPages, PAGES_STEPS } = await import("./pages.ts");
     const { only, allow } = values;
+    const execute = !values["no-execute"];
+    if (!execute) {
+      const asked = [
+        ...(only ?? []).filter((step) => step !== "fences").map((step) => `--only ${step}`),
+        ...(["states", "remote", "engines"] as const)
+          .filter((name) => values[name])
+          .map((name) => `--${name}`),
+      ];
+      if (asked.length > 0)
+        throw new UsageError(`--no-execute runs no code of a page, which ${asked[0]} asks for`);
+    }
     const jobs = values.jobs === undefined ? undefined : Number(values.jobs);
     if (jobs !== undefined && !(Number.isSafeInteger(jobs) && jobs > 0))
       throw new UsageError(`--jobs takes a number from 1, not ${values.jobs}`);
@@ -849,6 +865,7 @@ const PAGES = command({
         playgrounds,
         warn: io.err,
         ...(only === undefined ? {} : { only }),
+        ...(execute ? {} : { execute }),
         ...(values.states ? { states: true } : {}),
         ...(jobs === undefined ? {} : { jobs }),
         fences: {
@@ -872,7 +889,7 @@ const PAGES = command({
       // The proof states are said where they were asked for or written.
       const steps = PAGES_STEPS.filter(
         (step) =>
-          (only?.includes(step) ?? true) &&
+          (only?.includes(step) ?? (execute || step === "fences")) &&
           (step !== "states" || done.states > 0 || only !== undefined),
       );
       io.out(`${count(done.pages, "page")} written: ${steps.map((step) => did[step]).join(", ")}`);

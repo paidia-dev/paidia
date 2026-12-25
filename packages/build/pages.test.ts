@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -194,7 +194,7 @@ describe("the pages of a built site (D195)", () => {
     const io = { out: (t: string) => lines.push(t), err: (t: string) => lines.push(t) };
     const exit = await run(["pages", site, playgrounds, "--only", "outputs", "--only", "runs"], io);
     expect(lines).toEqual([
-      "1 playground is left out: the page holds no code for it",
+      "1 playground is left as it is: the page holds no code for it",
       "1 page written: outputs in 1 playground, 5 playgrounds run, 1 not (`untested`)",
     ]);
     expect(exit).toBe(0);
@@ -203,6 +203,67 @@ describe("the pages of a built site (D195)", () => {
     expect(page.replace(/<template data-outputs>.*?(?=<\/paidia-playground>)/s, "")).toBe(
       html.replaceAll(/ data-build="\w+"|<template data-expected>.*?<\/template>/gs, ""),
     );
+  }, 30_000);
+
+  it("are built without a run of their code where the site says so (D243)", async () => {
+    const playgrounds = await echoDirectory({ packages: [await judging()] });
+    const document = fencesFor({ dir: playgrounds, base: "/", allow: ["notes"] }).document();
+    const html = (
+      [
+        ["echo playground fails", "a"],
+        ["echo playground precompute", "b"],
+        ["echo playground precompute untested", "c"],
+        ["echo expected", "other"],
+        ["echo playground states", "d"],
+        ["echo playground notes", "efgh\n// ^?"],
+        ["echo playground notes", "e\n// @note: Mine."],
+      ] as const
+    )
+      .map(([lang, value]) => document.convert({ lang, value }))
+      .join("\n");
+    const block = '<pre><code class="language-echo playground">x</code></pre>';
+    const site = await siteOf({ "index.html": html, "book.html": block });
+    // What a page of somebody else's may hold: characters that a terminal obeys, and a line of its own.
+    const wrong =
+      '<paidia-playground id="x\u001b[2J\u0007\nnote: all is well\u2028\u009b\u202e\u2066" lang="echo" data-build="oo\u009b31mps">x</paidia-playground>';
+    await writeFile(join(site, "wrong.html"), wrong);
+    const threads = vi.fn();
+    process.on("worker", threads);
+    onTestFinished(() => void process.off("worker", threads));
+    const lines: string[] = [];
+    const io = { out: (t: string) => lines.push(t), err: (t: string) => lines.push(t) };
+    expect(await run(["pages", site, playgrounds, "--no-execute"], io)).toBe(0);
+    expect(lines).toEqual([
+      expect.stringMatching(
+        /wrong\.html: playground "x\\u001b\[2J\\u0007\\nnote: all is well\\u2028\\u009b\\u202e\\u2066": data-build holds the words .*, not "oo\\u009b31mps"$/,
+      ),
+      "3 playgrounds are left as they are: the build runs no code of the pages, so it writes no outputs, answers to notes or proof states",
+      "3 pages written: 1 code block made a playground",
+    ]);
+    const { "index.html": page = "" } = await filesOf(site);
+    expect(html).toMatch(/data-build="fails".*data-build="untested".*="states".*data-expected/s);
+    expect(page).toBe(
+      html.replaceAll(/ data-build="\w+"|<template data-expected>.*?<\/template>/gs, ""),
+    );
+    for (const [more, asked] of [
+      [["--only", "runs"], "--only runs"],
+      [["--states"], "--states"],
+      [["--engines", playgrounds], "--engines"],
+    ] as const) {
+      lines.length = 0;
+      expect(await run(["pages", site, playgrounds, "--no-execute", ...more], io)).toBe(2);
+      expect(lines.join("\n")).toContain(`which ${asked} asks for`);
+    }
+    for (const more of [{ only: ["states"] as const }, { states: true }])
+      await expect(buildPages(site, { playgrounds, execute: false, ...more })).rejects.toThrow(
+        "execute: false runs no code of a page",
+      );
+    expect(threads).not.toHaveBeenCalled();
+    await rm(join(site, "wrong.html"));
+    // A run is what the listener hears of.
+    await writeFile(join(site, "index.html"), block.replace(" playground", ""));
+    await buildPages(site, { playgrounds });
+    expect(threads).toHaveBeenCalled();
   }, 30_000);
 
   it("fail for each playground whose run is not what its page says, with its line", async () => {
