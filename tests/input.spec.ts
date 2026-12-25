@@ -433,6 +433,8 @@ test("a program's file is a name, a size and a button; the reader's press alone 
   const file = own.locator("[part=item-file]");
   await expect(file).toHaveText("page.html13 BDownload");
   const button = file.getByRole("button", { name: "Download page.html" });
+  // The picture beside it is drawn from bytes as well, once its view has come.
+  await expect(own.getByRole("img", { name: "dot" })).toBeVisible();
   await types();
 
   // Neither a script's click nor a made event is the reader's: nothing is made of the file.

@@ -159,6 +159,13 @@ for (const program of ["an endless print", "an endless print, a message a line"]
     await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.type("fine");
     await a.locator(".pg-run").click();
+    // The endless print stays until the new run answers, and a look for a text goes through all its
+    // lines: in Firefox each holds the page for a second. So the page is first asked for the run's end.
+    await expect
+      .poll(() =>
+        page.evaluate(() => (document.getElementById("a") as El).playground.output("run").status),
+      )
+      .toBe("ok");
     await expect(a.getByText("run 1", { exact: true })).toBeVisible();
     await expect(a.getByText("line 1", { exact: true })).toHaveCount(0);
   });
