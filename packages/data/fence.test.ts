@@ -8,7 +8,6 @@ import {
   type GLOBAL_CONTENT,
   type PlaygroundAttribute,
 } from "./attributes.ts";
-import { FENCE_DEFAULTS, wrongDefaults } from "./defaults.ts";
 import {
   FENCE_ATTRIBUTES,
   FENCE_LIMITS,
@@ -188,13 +187,12 @@ describe("fenceAttributes", () => {
     for (const no of [".figures", "run.", "run.a.b", "run.-x"]) expect(tabs(no)).toBeUndefined();
   });
 
-  test("a toolbar from content names controls, and leaves none out: that is the site's (D228)", () => {
+  test("a toolbar from content names controls, and leaves one out, as the site's does (D228)", () => {
     const toolbar = (meta: string) => fenceAttributes(parseFence(meta), ["toolbar"]).toolbar;
     expect(toolbar('toolbar="default copy acme.submit"')).toBe("default copy acme.submit");
     expect(toolbar("toolbar=none")).toBe("none");
-    for (const meta of ['toolbar="default -reset"', "toolbar=-run"])
-      expect(toolbar(meta), meta).toBeUndefined();
-    expect(wrongDefaults({ toolbar: "default -reset" }, FENCE_DEFAULTS)).toBeUndefined();
+    expect(toolbar('toolbar="default -reset"')).toBe("default -reset");
+    expect(toolbar("toolbar=-Run")).toBeUndefined();
   });
 
   test("a list's words are separated by white space, and only those of `inputs` by commas too", () => {
@@ -204,10 +202,10 @@ describe("fenceAttributes", () => {
     });
     // The static view's styles and its renderer read the words of the attribute as HTML does.
     expect(fenceAttributes(parseFence("disable=hover,folding"), allow)).toEqual({});
-    // The editor's own parts and the code's colours are the site's to turn off (D228).
-    for (const word of ["syntax-highlighting", '"hover line-numbers"', "search"])
-      expect(fenceAttributes(parseFence(`disable=${word}`), allow), word).toEqual({});
-    expect(wrongDefaults({ disable: "hover line-numbers" }, FENCE_DEFAULTS)).toBeUndefined();
+    // The editor's own parts and the code's colours too (D228).
+    expect(fenceAttributes(parseFence('disable="hover line-numbers"'), allow)).toEqual({
+      disable: "hover line-numbers",
+    });
     expect(fenceAttributes(parseFence("inputs=stdin,argv"))).toEqual({ inputs: "stdin argv" });
   });
 

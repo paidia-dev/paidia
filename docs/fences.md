@@ -361,9 +361,9 @@ them.
 
 | Option | What a fence that gives it can do |
 |---|---|
-| `toolbar` | Choose the toolbar's controls by name (`toolbar="run reset"`), a site's own included (`acme.submit`); `default` stands for the stock ones (`toolbar="default copy"`), and `none` for no control. A fence does not leave one out with `-name`: that is for your own markup and `defaults`. |
+| `toolbar` | Choose the toolbar's controls by name (`toolbar="run reset"`), a site's own included (`acme.submit`); `default` stands for the stock ones (`toolbar="default copy"`), `-name` leaves one out (`toolbar="default -reset"`), and `none` is no control. |
 | `keymap` | Choose the editor's keys: `default` or `vim`. |
-| `disable` | Turn editor features and server requests off (`semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`). The editor's own parts and the code's colours (`line-numbers`, `syntax-highlighting` and the rest) are for your own markup and `defaults`. |
+| `disable` | Turn editor features and server requests off (`semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`, `search`, `closing-brackets`, `active-line`, `line-numbers`, `problems`, `syntax-highlighting`). With the last one the build leaves the fence uncoloured too. |
 | `start` | Decide when the playground gets ready: `edit` makes the reader's browser download and start the engine on the first edit, `focus` when the editor is focused, `run` (the default) only on Run. |
 | `live` | Name the outputs that run again after every change the reader types; the program itself only after their own press of Run. |
 | `session` | Join the site's session of that name (`session=nb`; letters, digits, `.`, `_` and `-`, up to 64): the playground runs in the environment the site's own playgrounds of that name share, and sees what they defined. |

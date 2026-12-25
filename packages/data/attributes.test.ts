@@ -62,7 +62,7 @@ describe("what content may set", () => {
                 name,
                 {
                   ...row.content,
-                  ...(row.values ? { values: row.contentValues ?? row.values } : {}),
+                  ...(row.values ? { values: row.values } : {}),
                 },
               ],
             ]
@@ -104,6 +104,12 @@ describe("what content may set", () => {
           "highlight",
           "folding",
           "code-actions",
+          "search",
+          "closing-brackets",
+          "active-line",
+          "line-numbers",
+          "problems",
+          "syntax-highlighting",
         ],
       },
       session: { fence: "allow" },

@@ -201,7 +201,7 @@ function start(): void {
   const { language, code, lang, editor, toolbar = "" } = read.value;
   const named = toolbar.split(/\s+/).filter((name) => name !== "");
   const words = ["default", "none", ...PLACED];
-  const strange = named.filter((name) => !words.includes(name));
+  const strange = named.filter((name) => !name.startsWith("-") && !words.includes(name));
   const left = [...read.unknown, ...strange];
   if (left.length > 0)
     console.warn(

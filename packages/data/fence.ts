@@ -511,9 +511,7 @@ const plainMarks = (text: string): string => printMarkers(parseFence(text).marke
 export function contentValue(name: string, raw: string): string | undefined {
   const row = contentRow(name);
   if (!row?.content) return undefined;
-  const { type, flag, most = Number.POSITIVE_INFINITY } = row;
-  const takes = row.contentTakes ?? row.takes;
-  const values = row.contentValues ?? row.values;
+  const { type, flag, takes, values, most = Number.POSITIVE_INFINITY } = row;
   if (type === "boolean") return raw === "false" ? undefined : "";
   const value = raw.slice(0, FENCE_LIMITS.value);
   if (takes === "text") return value.replace(/\p{Cc}/gu, " ").trim() || undefined;

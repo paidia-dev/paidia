@@ -77,10 +77,6 @@ export interface AttributeRow {
    * nothing from content, whatever its `content` says.
    */
   readonly takes?: RegExp | "text" | "marks";
-  /** What content may write, where that is less than `takes`, which the site's defaults keep. */
-  readonly contentTakes?: RegExp;
-  /** The words content may write, where they are fewer than `values`, which the site's defaults keep. */
-  readonly contentValues?: readonly string[];
   /** The most words content may write. */
   readonly most?: number;
 }
@@ -88,7 +84,7 @@ export interface AttributeRow {
 /** A row as far as content is concerned. */
 export type ContentRow = Pick<
   AttributeRow,
-  "type" | "values" | "flag" | "content" | "takes" | "contentTakes" | "contentValues" | "most"
+  "type" | "values" | "flag" | "content" | "takes" | "most"
 >;
 
 /**
@@ -115,8 +111,6 @@ const OUTPUT = /^[a-z][a-z0-9-]{0,63}$/;
 const TAB = /^[\w-]{1,64}(?:\.[a-z][a-z0-9-]{0,63})?$/;
 /** A word of `toolbar`: a control, built-in or a site's own (`acme.submit`), or `-name`, which leaves it out. */
 const CONTROL = /^-?[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$/;
-/** A word of `toolbar` that content writes: a control's name. To leave one out is the site's (D228). */
-const CONTENT_CONTROL = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$/;
 
 /**
  * A session's name (docs/plan.md D98, D145): letters, digits, `.`, `_` and `-`, at most 64,
@@ -131,11 +125,8 @@ export const SESSION_NAME: RegExp = /^[A-Za-z0-9][\w.-]{0,63}$/;
 export const SHOWN_PARTS = ["prelude", "after"] as const;
 export type ShownPart = (typeof SHOWN_PARTS)[number];
 
-/**
- * The words of `disable` that content may write: the language server's requests and the toolbar's
- * buttons that ask for them. The words of the editor's own parts are the site's to say (D228).
- */
-export const SERVER_AIDS = [
+/** The words of `disable` for the language server's requests and the toolbar's buttons that ask for them. */
+const SERVER_AIDS = [
   "semantic-tokens",
   "signature-help",
   "inlay-hints",
@@ -267,7 +258,6 @@ export const ATTRIBUTES = /* @__PURE__ */ table({
     live: "view",
     content: ALLOW,
     takes: CONTROL,
-    contentTakes: CONTENT_CONTROL,
     most: 16,
     site: "all",
   },
@@ -290,7 +280,6 @@ export const ATTRIBUTES = /* @__PURE__ */ table({
     type: "words",
     live: "update",
     values: EDITOR_AIDS,
-    contentValues: SERVER_AIDS,
     content: ALLOW,
     site: "all",
   },

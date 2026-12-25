@@ -17,7 +17,7 @@ depends-on
         "n0 n1 n2 n3 n4 n5 n6 n7 n8 n9 n10 n11 n12 n13 n14 n15 n16"
   → "a b" from: " a  b "
 disable
-  kept: "semantic-tokens hover"
+  kept: "semantic-tokens hover" "hover line-numbers"
 editor
   kept: "none" "plain" "basic" "full"
 id
@@ -72,7 +72,8 @@ title
 toolbar
   kept: "a" "a b" "a.b" "none" "plain" "basic" "full" "default" "vim" "run" "edit" "focus" "shown"
         "all" "local" "indexeddb" "split" "eager" "idle" "stdin" "semantic-tokens hover" "hover x"
-        "acme.submit run" "hover line-numbers" "false" "true" "location" "a"×64 "a"×65
+        "acme.submit run" "default -reset" "hover line-numbers" "false" "true" "location" "a"×64
+        "a"×65
   → "a b" from: " a  b "
   → "x"×1000 from: "x"×1001
 (a bare word)

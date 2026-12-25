@@ -584,8 +584,8 @@ test("the page leaves out a key it does not know, and says which known one is wr
   await expect(element.locator(".pg-toolbar .pg-run")).toBeVisible();
   await expect(element.locator(".pg-toolbar .pg-reset")).toHaveCount(0);
   await page.goto("about:blank");
-  await openPage(page, `${PAGE}#language=echo&code=x&toolbar=default+copy`);
-  await expect(element).toHaveAttribute("toolbar", "run stop copy");
+  await openPage(page, `${PAGE}#language=echo&code=x&toolbar=default+copy+-stop`);
+  await expect(element).toHaveAttribute("toolbar", "run copy");
   // A new document: a change of the fragment alone loads none.
   await page.goto("about:blank");
   await openPage(page, `${PAGE}#language=echo&language=escape`);
