@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /// <reference types="vite/client" />
 /**
- * An SVG as an image (docs/protocol.md §5.3, docs/plan.md D126): its scripts never run, and it can
- * reach nothing. Its `var(--pg-…)` and `currentColor` take the page's values where it is
+ * An SVG as an image (docs/protocol.md §5.3, docs/plan.md D126): as an image its scripts never run, and it
+ * can reach nothing. Opened as a page of its own it would be a document of the site's origin, so its
+ * address is taken back as soon as the image has read it (D244). Its `var(--pg-…)` and `currentColor` take the page's values where it is
  * shown (`data/svg.ts`), again when those change. A second image
  * has the values of paper, which are the light ones (D170): an image loads too late to be drawn again
  * as the page is printed. The sheet shows one of the two. Its own `<title>` names it, else the title
@@ -23,16 +24,42 @@ const view: ItemViewFactory = (host, _first, ctx) => {
     class: "pg-item pg-item-svg",
     part: "item-svg",
     alt: "",
-    onload: () => size.wide(svgWidth(svg) ?? img.naturalWidth),
+    onload: () => {
+      size.wide(svgWidth(svg) ?? img.naturalWidth);
+      read(img);
+    },
+    onerror: () => failed(img),
   });
   const size = fullSize(img);
-  const paper = h("img", { class: "pg-item", part: "item-svg", alt: "" });
+  const paper = h("img", {
+    class: "pg-item",
+    part: "item-svg",
+    alt: "",
+    onload: () => read(paper),
+    onerror: () => failed(paper),
+  });
   // The values are read beside an image, so the one for paper has a parent of its own, with paper's.
   host.replaceChildren(...size.nodes, h("div", { class: "pg-svg-paper", hidden: true }, paper));
   let svg = "";
   /** The title it gives itself (D185). */
   let own = "";
-  const drawn = new Map<HTMLImageElement, { text: string; url: string }>();
+  const drawn = new Map<HTMLImageElement, { text: string; url: string; read?: true }>();
+  /** The image has read its file, which it keeps: its address opens nothing from now on. */
+  const read = (image: HTMLImageElement) => {
+    const its = drawn.get(image);
+    // A late event of the file before says nothing of this one.
+    if (!its || image.currentSrc !== its.url) return;
+    its.read = true;
+    URL.revokeObjectURL(its.url);
+  };
+  const failed = (image: HTMLImageElement) => {
+    const again = drawn.get(image)?.read;
+    read(image);
+    // A page that moved the image to another document made it read its file once more.
+    if (!again) return;
+    drawn.delete(image);
+    draw();
+  };
   /** Draws the images from the SVG with the page's values, when those or the SVG differ from what is drawn. */
   const draw = () => {
     for (const image of [img, paper]) {

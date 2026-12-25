@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 import { escapeText, itemsToHtml } from "../packages/data/items-html.ts";
 import { MAX_IMAGE_DATA_LENGTH } from "../packages/protocol/index.ts";
 import { renderStatic } from "../packages/static/index.ts";
-import { FULL, openPage, servePage } from "./sites.ts";
+import { FULL, NONE, openPage, servePage } from "./sites.ts";
 
 const HOSTILE = [
   "<script>window.pwned = 1</script>",
@@ -563,4 +563,75 @@ test("what replaces an image keeps its place: no late event of the old file, no 
     boxes: ["80x80"],
     late: ["square", "square"],
   });
+});
+
+test("an SVG item opens as no page: its address is taken back once the image has it, which stays drawn (D244)", {
+  tag: "@cross-browser",
+}, async ({ page, context }) => {
+  // A page without a policy: nothing but the address keeps the file's script from running as the site's.
+  await page.route(`${NONE}/svg.html`, (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: '<!doctype html><html lang="en"><head><title>SVG</title><script type="module" src="/element/define.js"></script></head><body><main><paidia-output id="a"></paidia-output><div hidden><paidia-output id="b"></paidia-output></div></main></body></html>',
+    }),
+  );
+  await openPage(page, `${NONE}/svg.html`);
+  await page.evaluate(() => {
+    const data =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" width="40" height="20"><rect width="40" height="20" fill="var(--pg-fg)"/><script>localStorage.setItem("ran", document.URL)</script></svg>';
+    for (const id of ["a", "b"])
+      Object.assign(document.getElementById(id) as HTMLElement, {
+        items: [{ kind: "image/svg+xml", data }],
+      });
+  });
+  const look = (color: string) =>
+    page.evaluate((fg) => document.documentElement.style.setProperty("--pg-fg", fg), color);
+  /** The middle pixel of an image, drawn at five times its size. */
+  const pixel = (id: string) =>
+    page.locator(`#${id} img.pg-item-svg`).evaluate((image: HTMLImageElement) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 200;
+      canvas.height = 100;
+      const context = canvas.getContext("2d");
+      context?.drawImage(image, 0, 0, 200, 100);
+      return [...(context?.getImageData(100, 50, 1, 1).data ?? [])].slice(0, 3).join();
+    });
+  const other = await context.newPage();
+  for (const [color, seen] of [
+    ["rgb(200, 0, 0)", "200,0,0"],
+    ["rgb(0, 0, 200)", "0,0,200"],
+  ] as const) {
+    await look(color);
+    await expect.poll(() => pixel("a")).toBe(seen);
+    const addresses = await page.evaluate(() =>
+      ["a", "b"].flatMap((id) =>
+        [...(document.getElementById(id)?.shadowRoot?.querySelectorAll("img") ?? [])].map(
+          (image) => image.src,
+        ),
+      ),
+    );
+    expect(addresses).toHaveLength(4);
+    // Each browser reads an address that stands, and none that was taken back.
+    const read = (address: string) =>
+      page.evaluate(
+        (url) =>
+          fetch(url).then(
+            () => "read",
+            () => "gone",
+          ),
+        address,
+      );
+    expect(await read(await page.evaluate(() => URL.createObjectURL(new Blob(["x"]))))).toBe(
+      "read",
+    );
+    for (const address of addresses) {
+      expect(address).toMatch(/^blob:/);
+      await expect.poll(() => read(address)).toBe("gone");
+      await openPage(other, address).catch(() => {});
+    }
+  }
+  expect(await page.evaluate(() => localStorage.getItem("ran"))).toBeNull();
+  // The one that was hidden as it loaded is there once it is shown.
+  await page.evaluate(() => document.querySelector("div[hidden]")?.removeAttribute("hidden"));
+  await expect.poll(() => pixel("b")).toBe("0,0,200");
 });

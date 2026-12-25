@@ -683,6 +683,9 @@ and the site's `run()` of it waits for the reader. No switch uses `allow-same-or
   Only the reader's press saves it, under a cleaned name and as bytes that no browser opens as a
   page of your site, and a sentence below it says when the program came from outside the site. What
   the file does once the reader opens it is out of the sandbox's reach.
+- **A picture that a program drew.** An SVG is shown as an image, in which no script runs. The address it was
+  read from is taken back at once, so a reader who opens the picture in a tab of its own finds nothing there,
+  and never the program's file as a page of your site.
 - **Your policy.** The page's own policy is yours: never add `'unsafe-eval'` or
   `'wasm-unsafe-eval'` to it; the frame's alone has them.
 
