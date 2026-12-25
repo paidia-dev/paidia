@@ -41,6 +41,17 @@ function helpFor(code: string | undefined, t: Translator): string | undefined {
 }
 
 /**
+ * Whether the language server starts, or wakes on the remote, where its marks stay shown (D240). A run that
+ * waits for the same worker says so itself.
+ */
+export const serverStarts = ({ state }: PlaygroundModel): boolean =>
+  state.engine === "ready" &&
+  (state.server === "starting" ||
+    (state.server === "ready" &&
+      state.remote?.status === "connecting" &&
+      state.running.length === 0));
+
+/**
  * The words for what the playground is doing or why it cannot: why the package
  * did not load, the download (the engine's, or a language server's that comes later), starting the
  * engine, the language server, why the engine failed, that checking the code was stopped (D208). Empty
@@ -82,7 +93,7 @@ export function playgroundStatus(pg: PlaygroundModel, t: Translator = pageLangua
     case "failed":
       return helpFor(state.error?.code, t) ?? t("engineFailed");
   }
-  if (state.engine === "ready" && state.server === "starting") return t("serverStarting");
+  if (serverStarts(pg)) return t("serverStarting");
   if (state.server === "failed") return helpFor(state.error?.code, t) ?? t("serverFailed");
   return state.stuck ? t("checkingStopped") : "";
 }

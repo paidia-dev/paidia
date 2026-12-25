@@ -2072,10 +2072,10 @@ describe("a role placed on a remote (D125)", () => {
     const body = FILES_BY_ROLE[url.pathname.replace(/^\//, "")];
     return body === undefined ? new Response("", { status: 404 }) : new Response(body);
   };
-  const served = (): Launched => {
+  const served = (run = async () => "ok" as const): Launched => {
     const [host, remote] = pair();
     serve(
-      { name: "toy" },
+      { name: "toy", produce: { run } },
       { post: (m) => remote.send(m), listen: (h) => remote.subscribe((m) => h(m)) },
     );
     return {
@@ -2099,6 +2099,8 @@ describe("a role placed on a remote (D125)", () => {
       ready?: Promise<void> | undefined;
       /** A run in the browser does not end. */
       hangs?: boolean;
+      /** Nor one on the remote. */
+      hangsAway?: boolean;
       broken?: string[];
       native?: boolean;
     } = {},
@@ -2107,16 +2109,19 @@ describe("a role placed on a remote (D125)", () => {
     const here = launcher(() => ({ name: "toy", produce: { run } }), over.broken);
     const away: string[] = [];
     const state = { agreed: false };
-    /** Ends the worker that started last on the remote, as a close of its socket does. */
-    let drop: (error: PlaygroundError) => void = () => {};
+    /** Ends the worker that started last on the remote, or the last of that name, as a close of its socket does. */
+    const drops = new Map<string | undefined, (error: PlaygroundError) => void>();
+    const runAway = () =>
+      over.hangsAway ? new Promise<"ok">(() => {}) : Promise.resolve("ok" as const);
     const launcherAt: Launcher = {
       start(id) {
         away.push(id);
         if (!over.fails && !over.ready)
           return {
-            ...served(),
+            ...served(runAway),
             onFailed: (heard) => {
-              drop = (error) => heard(error.message, error);
+              for (const name of [id, undefined])
+                drops.set(name, (error) => heard(error.message, error));
             },
           };
         const refused = { ...served(), ready: over.ready ?? Promise.reject(over.fails) };
@@ -2140,7 +2145,8 @@ describe("a role placed on a remote (D125)", () => {
         launcher: async () => launcherAt,
       },
     });
-    return { engine, away, state, log: here.log, drop: (error: PlaygroundError) => drop(error) };
+    const drop = (error: PlaygroundError, id?: string) => drops.get(id)?.(error);
+    return { engine, away, state, log: here.log, drop };
   }
 
   it("places the named role's worker on the remote and leaves the others in the browser", () => {
@@ -2325,10 +2331,11 @@ describe("a role placed on a remote (D125)", () => {
   describe("a remote that took a worker away for now (D226)", () => {
     beforeEach(() => void vi.useFakeTimers());
     afterEach(() => void vi.useRealTimers());
-    const closed = (closeCode: number, retrySeconds?: number) =>
+    const closed = (closeCode: number, retrySeconds?: number, word?: string) =>
       Object.assign(new PlaygroundError("remote-refused", `closed ${closeCode}`), {
         closeCode,
         retrySeconds,
+        word,
       });
     /** The last of the wait: what the remote said, and all that the lot may add. */
     const wait = (seconds: number) =>
@@ -2515,6 +2522,137 @@ describe("a role placed on a remote (D125)", () => {
       expect(engine.remoteAgain).toBeUndefined();
       await wait(36_000);
       expect(away).toHaveLength(asked);
+    });
+
+    describe("a worker that nobody used (D240)", () => {
+      const open = { textDocument: { uri, languageId: "toy", version: 1, text: "a" } };
+      const change = (version: number, text: string) => ({
+        textDocument: { uri, version },
+        contentChanges: [{ text }],
+      });
+
+      it("sleeps once the remote ended it as idle, and is no fault, until the reader is back", async () => {
+        const said = vi.spyOn(console, "error").mockImplementation(() => {});
+        const { engine, away, drop, state } = await running(["outputs", "lsp"]);
+        await engine.initialize({ capabilities: {} });
+        engine.sync(METHOD.didOpen, open);
+        const states: string[] = [];
+        engine.onState(({ kind }) => states.push(kind));
+        for (let version = 2; version < 8; version++) {
+          const before = away.length;
+          drop(closed(4507, undefined, "idle"));
+          expect(engine.resting()).toBe("asleep");
+          await wait(3_600);
+          // A question of the editor's own is none of the reader's.
+          await expect(
+            engine.call(METHOD.hover, {
+              textDocument: { uri },
+              position: { line: 0, character: 0 },
+            }),
+          ).rejects.toThrow(/no worker of its role runs/);
+          expect(away).toHaveLength(before);
+          // The same text again is no change either.
+          if (version % 2) engine.wake();
+          else engine.sync(METHOD.didChange, change(version, `a${version}`));
+          await vi.advanceTimersByTimeAsync(0);
+          expect(away).toHaveLength(before + 1);
+          expect(engine.resting()).toBeUndefined();
+        }
+        // The agreement is gone: nothing is sent, and the page says nothing.
+        drop(closed(4507, undefined, "idle"));
+        state.agreed = false;
+        engine.wake();
+        await wait(1);
+        expect([away.length, states, said.mock.calls]).toEqual([7, [], []]);
+        said.mockRestore();
+      });
+
+      it("ends a run that waited for it with the remote's own error", async () => {
+        const over = { roles: undefined, native: true, hangsAway: true };
+        const { engine, state, drop } = rig(over);
+        state.agreed = true;
+        await engine.activate(["outputs", "lsp"]);
+        await engine.initialize({ capabilities: {} });
+        engine.sync(METHOD.didOpen, open);
+        const ran = engine.produce({ output: "run", textDocument: { uri }, trigger: "run" });
+        await vi.advanceTimersByTimeAsync(0);
+        const fault = closed(4507, undefined, "idle");
+        drop(fault, "out");
+        await expect(ran).rejects.toBe(fault);
+        expect([engine.state.kind, engine.resting("outputs")]).toEqual(["ready", "asleep"]);
+      });
+
+      it("is in use by the reader's run whatever other worker started since", async () => {
+        const word = async (server: "before" | "after") => {
+          const { engine, state, drop } = rig({ roles: undefined, native: true });
+          state.agreed = true;
+          await engine.activate(server === "before" ? ["outputs", "lsp"] : ["outputs"]);
+          await engine.initialize({ capabilities: {} });
+          engine.sync(METHOD.didOpen, open);
+          await engine.produce({ output: "run", textDocument: { uri }, trigger: "run" });
+          if (server === "after") await engine.activate(["lsp"]);
+          const states: string[] = [];
+          engine.onState(({ kind }) => states.push(kind));
+          drop(closed(4507, undefined, "time"), "out");
+          await vi.advanceTimersByTimeAsync(0);
+          return [states, engine.resting("outputs")];
+        };
+        expect(await word("before")).toEqual([["restarting", "ready"], undefined]);
+        expect(await word("after")).toEqual([["restarting", "ready"], undefined]);
+      });
+
+      it("has the editor's questions wait while it wakes for a reader who is back", async () => {
+        const { engine, drop, over } = await running(["outputs", "lsp"]);
+        await engine.initialize({ capabilities: {} });
+        engine.sync(METHOD.didOpen, open);
+        drop(closed(4507, undefined, "idle"));
+        let ready = () => {};
+        over.ready = new Promise<void>((resolve) => {
+          ready = resolve;
+        });
+        engine.wake();
+        const asked = engine
+          .call(METHOD.hover, { textDocument: { uri }, position: { line: 0, character: 0 } })
+          .then(
+            () => "answered",
+            ({ code }) => code,
+          );
+        await vi.advanceTimersByTimeAsync(100);
+        ready();
+        // This server has no hovers: it says so itself.
+        expect(await asked).toBe(ErrorCodes.MethodNotFound);
+      });
+
+      it("holds a text back whose check `time` ended", async () => {
+        const { engine, drop } = await running(["outputs", "lsp"]);
+        await engine.initialize({ capabilities: {} });
+        engine.sync(METHOD.didOpen, open);
+        drop(closed(4507, undefined, "time"));
+        expect([engine.resting("lsp"), engine.stuck(uri)]).toEqual(["asleep", true]);
+      });
+
+      it("says that it sleeps again where a start that somebody asked for came to nothing", async () => {
+        const { engine, drop, over } = await running(["outputs", "lsp"]);
+        const said: (string | undefined)[] = [];
+        drop(closed(4507, undefined, "idle"));
+        engine.onArriving(() => said.push(engine.resting("lsp")));
+        over.fails = new Error("no such thing");
+        await expect(engine.activate(["lsp"])).rejects.toThrow();
+        expect(said).toEqual(["waking", "asleep"]);
+      });
+
+      it("sleeps after `time` unless the reader changed something since it started", async () => {
+        const { engine, away, drop } = await running(["outputs", "lsp"]);
+        await engine.initialize({ capabilities: {} });
+        engine.sync(METHOD.didOpen, open);
+        engine.sync(METHOD.didChange, change(2, "b"));
+        drop(closed(4507, undefined, "time"));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(away).toHaveLength(2);
+        drop(closed(4507, undefined, "time"));
+        await wait(3_600);
+        expect([away.length, engine.resting("lsp")]).toEqual([2, "asleep"]);
+      });
     });
 
     it("ends the runs it went away under with its own error, also at the fault that pauses the restarts", async () => {

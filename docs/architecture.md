@@ -155,12 +155,13 @@ exports. A new member there is read a second time for security.
 | `published` | The states that a build wrote for the page's code. Only `steps` reads them; `Model.publish()` gives them |
 | `engineId` | Which engine it is, to tell whether two playgrounds share one. Only `session` needs it, and a number that a restart does not change says less than it seems to |
 | `onMove` | Before and after the playground goes to another engine. Only `session` has something to say to the engine it leaves; a site's feature hears of a start with `host.engine.onReady()` |
+| `onSlept` | The site's remote ended a worker that nobody used, and what it remembered is gone. Only `session` keeps something there; the reader sees it in `state.remote` |
 | `prepare` | `model.preload()` with when to ask again, for the page's own queue |
 | `beforeRun`, `runFor` | A run that holds back what runs for it once the reader's press was for another program (D230). Only `session` runs something first; a site's feature has `host.run.beforeRun` |
 | `ran` | Whether an output's last run was the playground's own, on the code as it is, whatever the output still shows. Only `follow` and `steps` ask, to produce it again; `isCurrent()` says it of a run's event |
 | `seedAt` | `model.seed()` for the outputs as they stand at a step of the published states: no result of the page's code as a whole, so a Reset does not bring it back. Only `steps` has such states |
 
-None of the last seven rows is a matter of security. Each can become public once a site needs it, while a
+None of the last eight rows is a matter of security. Each can become public once a site needs it, while a
 public member is a promise from 1.0.0 on.
 
 A feature's `host.engine.call` makes the `Why` itself and refuses a row that admits a run: a feature runs an

@@ -189,6 +189,11 @@ export interface Connection extends Calls, Handshake {
      */
     readonly again: number | undefined;
     /**
+     * Whether its workers for `role` (all of them, without one) sleep: it ended them since nobody used them, and
+     * the engine stays `ready` (D240). `waking` while they start again; undefined while one runs. `onDownload` tells.
+     */
+    resting(role?: Role): "asleep" | "waking" | undefined;
+    /**
      * Whether the code may go there now: the site's `consent: "site"`, or an agreement below.
      * What an autorun sends there is no agreement (D109 row 4, D123): while it runs and after
      * it, this is false, and the reader's press asks as it did before.
@@ -262,7 +267,7 @@ export interface Connection extends Calls, Handshake {
    */
   readonly arriving: Arriving | undefined;
   /**
-   * `handler` is called when `package.downloadOf`, `arriving` or `stuck` changed though the state did
+   * `handler` is called when `package.downloadOf`, `arriving`, `stuck` or `remote.resting` changed though the state did
    * not: files came ahead of a start, for a role that joins, or because a worker asked for one, or the
    * worker was given a document again.
    */
@@ -272,6 +277,11 @@ export interface Connection extends Calls, Handshake {
    * that changes, or a call with `anew` asks for it.
    */
   readonly stuck: boolean;
+  /**
+   * The reader came back to this document, or is at it again: a language server that sleeps on the remote starts again (D240), if
+   * the texts it had may still go there. A run and a changed text do it themselves.
+   */
+  wake(): void;
   /**
    * Sends this connection's document to the workers; nothing once the connection is closed.
    * `context` is what goes with the text (D179), told first if it is another than the workers have. It is admitted with the text: a foreign
@@ -671,6 +681,7 @@ function connect(
     get again() {
       return l.engine.remoteAgain;
     },
+    resting: (role?: Role) => l.engine.resting(role),
     get consented() {
       const key = consentKey(lastWhy?.document);
       // Page code: the reader's or the site's agreement for all, which what an autorun sent is not.
@@ -986,6 +997,9 @@ function connect(
     onDownload: (handler) => l.engine.onDownload(handler),
     get stuck() {
       return l.engine.stuck(uri);
+    },
+    wake: () => {
+      if (!closed) l.engine.wake();
     },
     sync: (message, why, given) => {
       // A closed connection's document is gone with it: a late `didClose` has nowhere to go.

@@ -155,6 +155,16 @@ export class EngineHandle {
     return this.#engine?.remoteAgain;
   }
 
+  /** `Engine.resting`: nothing slept before the engine. */
+  resting(role?: Role): "asleep" | "waking" | undefined {
+    return this.#engine?.resting(role);
+  }
+
+  /** `Engine.wake`. */
+  wake(): void {
+    this.#engine?.wake();
+  }
+
   onState(handler: (state: EngineState) => void): () => void {
     this.#listeners.add(handler);
     return () => this.#listeners.delete(handler);
@@ -189,7 +199,7 @@ export class EngineHandle {
     return this.#engine?.arriving;
   }
 
-  /** `handler` is called when what `downloadOf`, `arriving` or `stuck` says changed though the state did not (D175, D178, D208). */
+  /** `handler` is called when what `downloadOf`, `arriving`, `stuck` or `resting` says changed though the state did not (D175, D178, D208, D240). */
   onDownload(handler: () => void): () => void {
     this.#downloads.add(handler);
     return () => this.#downloads.delete(handler);

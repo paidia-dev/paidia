@@ -101,6 +101,8 @@ export class HostsState {
     bind: new Set<(conn: Connection) => void>(),
     /** The connection is about to close for one to another engine (`CorePort.onMove`). */
     leave: new Set<() => void>(),
+    /** The outputs' worker sleeps on the remote: what it remembered is gone (`CorePort.onSlept`). */
+    slept: new Set<() => void>(),
     /** A start about to happen, which a hook may hold back (`hold`). */
     hold: new Set<(start: CoreStartQuestion) => boolean>(),
     /**
@@ -820,6 +822,7 @@ function port(me: Parts, name: string, registered: Disposer[]): CorePort {
       if (me.session.conn && !me.session.placing) come();
       return keep(() => tell(offs));
     },
+    onSlept: (handler) => keep(hook(me.hosts.hooks.slept, guard(name, "onSlept", handler))),
     published: () => me.hosts.published,
     seedAt: (snapshots) => seed(me, snapshots, false),
     ran: (output) => ran(me, output),

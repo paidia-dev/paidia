@@ -29,6 +29,7 @@ import {
   playgroundFailure,
 } from "../core/controls/index.ts";
 import { type Expansion, offerExpansion } from "../core/controls/control.ts";
+import { serverStarts } from "../core/controls/status.ts";
 import type { EditorFactory } from "../core/editor.ts";
 import type { Token } from "../core/highlight.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
@@ -566,7 +567,7 @@ export function mountPlayground(
     const failed = stuck && (running.length > 0 || ran) ? undefined : playgroundFailure(pg, tr);
     if (failed) return failed;
     // Without the percentage, which would be said at every step.
-    if (pg.state.engine === "ready" && pg.state.server === "starting")
+    if (serverStarts(pg))
       return pg.state.download && name ? tr("loadingLanguage", { name }) : tr("serverStarting");
     // A program asks for a line, and the playground draws it (D97).
     if (pg.snapshot.asking?.line) return tr("inputWaiting");

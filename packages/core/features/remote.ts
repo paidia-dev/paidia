@@ -51,6 +51,9 @@ function refusal(
   };
 }
 
+/** The status while the engine is ready, by whether the remote's workers sleep (D240). */
+const STATUS = { awake: "connected", asleep: "idle", waking: "connecting" } as const;
+
 export const remote = coreFeature({
   name: "remote",
   install: (_host: FeatureHost, core: CorePort): RemoteApi => {
@@ -69,7 +72,7 @@ export const remote = coreFeature({
       switch (engine.kind) {
         // Ready, and the remote refused a worker that runs only there: the rest runs here (D125).
         case "ready":
-          return refusal(now, base) ?? { ...base, status: "connected" };
+          return refusal(now, base) ?? { ...base, status: STATUS[now.resting ?? "awake"] };
         case "loading":
         case "restarting":
           return { ...base, status: "connecting" };

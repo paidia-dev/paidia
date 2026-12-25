@@ -10,6 +10,7 @@ import { type Manifest, PlaygroundError } from "../../protocol/index.ts";
 import type { EditorAdapter } from "../editor.ts";
 import { createPlayground } from "../facade.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
+import { coreFeature } from "./core-port.ts";
 import { createModel } from "./model.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
@@ -234,6 +235,68 @@ describe("a language server that starts later (D178)", () => {
     model.loadText("theirs()", { provenance: "foreign" });
     await model.run("run", { by: readerToken() });
     expect(await model.run("run")).toMatchObject({ outputs: { run: { status: "ok" } } });
+  });
+});
+
+describe("a remote's worker that sleeps (D240)", () => {
+  it("is news to a session only if it ran when the playground came to it", async () => {
+    for (const from of ["asleep", undefined] as const) {
+      let tell = () => {};
+      let rests: "asleep" | undefined = from;
+      const engine = Object.assign(new FakeEngine(), {
+        resting: () => rests,
+        wake: vi.fn(),
+        preload: async () => ({ ready: false }),
+        onDownload: (heard: () => void) => {
+          tell = heard;
+          return () => {};
+        },
+      });
+      const scope = `sleeps-${from}`;
+      fakes.set(
+        scope,
+        fakeRegistry(async () => fakeLanguage({ manifest: toy, engine })),
+      );
+      const model = createModel({ language: "toy", code: "a", scope });
+      models.push(model);
+      const slept = vi.fn();
+      model.use(coreFeature({ name: "sleeps", install: (_, core) => void core.onSlept(slept) }));
+      await model.ready;
+      rests = "asleep";
+      tell();
+      tell();
+      expect(slept).toHaveBeenCalledTimes(from ? 0 : 1);
+    }
+  });
+
+  it("wakes at a key or a press in the editor, until the editor is gone", async () => {
+    const wake = vi.fn();
+    const engine = Object.assign(new FakeEngine(), {
+      remote: { name: "run", host: "run.example.org" },
+      resting: () => "asleep",
+      wake,
+    });
+    fakes.set(
+      "returns",
+      fakeRegistry(async () => fakeLanguage({ manifest: toy, engine })),
+    );
+    const model = createModel({ language: "toy", code: "a", scope: "returns" });
+    models.push(model);
+    const host = new EventTarget();
+    const editor: Partial<EditorAdapter> = {
+      text: () => "a",
+      selection: () => ({ from: 0, to: 0 }),
+      setReadOnly: () => {},
+      applyRemote: () => {},
+      destroy: () => {},
+    };
+    await model.attach(host as HTMLElement, { editor: () => editor as EditorAdapter });
+    for (const type of ["keydown", "pointermove", "pointerdown"])
+      host.dispatchEvent(new Event(type));
+    expect(wake).toHaveBeenCalledTimes(2);
+    model.detach();
+    host.dispatchEvent(new Event("keydown"));
+    expect(wake).toHaveBeenCalledTimes(2);
   });
 });
 

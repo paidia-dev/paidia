@@ -48,6 +48,16 @@ describe("the toolbar's activity", () => {
     });
   });
 
+  test("a language server that wakes on the remote is busy, unless a run says so (D240)", () => {
+    const remote = { name: "run", host: "run.example.org", status: "connecting" };
+    const said = (state: object) =>
+      playgroundActivity(fake({ state: { server: "ready", remote, ...state } }), 0, t).text;
+    expect(said({})).toBe(t("serverStarting"));
+    expect(said({ remote: { ...remote, status: "connected" } })).toBe("");
+    expect(said({ server: "off" })).toBe("");
+    expect(said({ running: ["check"] })).toBe("");
+  });
+
   test("the remote's waiting is busy; its refusal, with the same words, a problem (D93)", () => {
     const remote = { name: "run", host: "run.example.org" };
     const queued = playgroundActivity(

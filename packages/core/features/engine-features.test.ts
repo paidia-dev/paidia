@@ -150,7 +150,7 @@ describe("a language server on the site's remote, Run in the browser (D125)", ()
     model.use(lsp);
     const page = siteEditor();
     // The press makes the editor too.
-    await model.attach({} as HTMLElement, { editor: page.make, defer: true });
+    await model.attach(new EventTarget() as HTMLElement, { editor: page.make, defer: true });
     await model.activate();
     expect(server.asked).toBe(1);
     // The refusal did not stop Run's worker, which would have started twice.
@@ -172,7 +172,7 @@ describe("a language server on the site's remote, Run in the browser (D125)", ()
     expect(outputs["run"]).toMatchObject({ status: "ok" });
     expect(server.asked).toBe(2);
     model.detach();
-    await model.attach({} as HTMLElement, { editor: page.make });
+    await model.attach(new EventTarget() as HTMLElement, { editor: page.make });
     expect(server.asked).toBe(2);
     expect(model.snapshot.state).toMatchObject({ engine: "ready", server: "failed" });
     // Nor does an editor that had no server for a while.
@@ -199,7 +199,7 @@ describe("a language server on the site's remote, Run in the browser (D125)", ()
     model.use(remote);
     const queries = model.use(lsp);
     const page = siteEditor();
-    await model.attach({} as HTMLElement, { editor: page.make, defer: true });
+    await model.attach(new EventTarget() as HTMLElement, { editor: page.make, defer: true });
     await model.activate();
     const state = (expected: object) =>
       vi.waitFor(() => expect(stateOf(model)).toMatchObject(expected), { timeout: 10000 });
@@ -250,7 +250,10 @@ describe("a language server on the site's remote, Run in the browser (D125)", ()
     const model = echoModel({ code: 'echo "here"' }, server);
     model.use(remote);
     model.use(lsp);
-    await model.attach({} as HTMLElement, { editor: siteEditor().make, defer: true });
+    await model.attach(new EventTarget() as HTMLElement, {
+      editor: siteEditor().make,
+      defer: true,
+    });
     await model.activate();
     const state = (expected: object) =>
       vi.waitFor(() => expect(stateOf(model)).toMatchObject(expected), { timeout: 10000 });
@@ -285,7 +288,7 @@ describe("a language server on the site's remote, Run in the browser (D125)", ()
       model.use(foreign);
       model.use(remote);
       model.use(lsp);
-      await model.attach({} as HTMLElement, { editor: siteEditor().make });
+      await model.attach(new EventTarget() as HTMLElement, { editor: siteEditor().make });
       return model;
     };
     const pressed = await shown(echoModel({ code: 'echo "one"' }, server));

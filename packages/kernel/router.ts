@@ -260,15 +260,32 @@ export class Router implements Channel {
     this.#room.leave(worker);
   }
 
-  /** Forgets a worker that failed to join. */
-  drop(worker: RoutedWorker): void {
+  /** Forgets a worker that failed to join, or that sleeps (D240). The host's requests that it had to answer are over: their ids. */
+  drop(worker: RoutedWorker): Id[] {
     this.#leave(worker);
     this.#pending.delete(worker);
     if (checks(worker)) this.line = new Line();
     this.#initResults.delete(worker.id);
     const at = this.#workers.indexOf(worker);
     if (at >= 0) this.#workers.splice(at, 1);
+    this.#notified.delete(worker.id);
+    for (const [id, origin] of this.#fromWorkers)
+      if (origin.worker === worker) this.#fromWorkers.delete(id);
+    const over: Id[] = [];
+    const routed = [...this.#at(worker)];
+    for (const [id] of routed) this.#routed.delete(id);
+    for (const [, its] of routed) {
+      over.push(its.id);
+      its.drawn?.(true);
+    }
+    for (const [id, { id: its, asked, responses }] of this.#collecting) {
+      if (!asked.has(worker) || responses.has(worker.id)) continue;
+      this.#collecting.delete(id);
+      over.push(its);
+    }
+    for (const id of over) this.#sent.delete(id);
     this.#release();
+    return over;
   }
 
   subscribe = (handler: (message: string) => void): void => this.#listeners.add(handler);

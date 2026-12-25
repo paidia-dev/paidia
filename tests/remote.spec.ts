@@ -318,6 +318,67 @@ test("the reader agrees once: the code runs on the remote, over one socket, then
   await expect(a.locator(".pg-output")).toHaveAttribute("data-status", "ok");
 });
 
+test("an engine that nobody uses gives its place on the remote back, until the reader is at the editor again (D240)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  type El = HTMLElement & {
+    playground: {
+      snapshot: {
+        state: { engine: string; error?: { code: string }; remote?: { status: string } };
+        session?: { lost?: { cause: string } };
+      };
+      update(options: object): void;
+      run(output: string): Promise<unknown>;
+    };
+    ready: Promise<El["playground"]>;
+  };
+  const short = await startEngineServer({
+    engines: [engines],
+    origins: [NONE],
+    limits: { defaults: { idleSeconds: 2 } },
+  });
+  const said: string[] = [];
+  page.on("console", (m) => said.push(m.text()));
+  try {
+    await open(page, "site", "remote.html", short.url, () => short.ticket());
+    const state = () =>
+      page.evaluate(() => {
+        const { state, session } = (document.getElementById("a") as El).playground.snapshot;
+        const { engine, error, remote } = state;
+        return { engine, error: error?.code, remote: remote?.status, lost: session?.lost?.cause };
+      });
+    await page.evaluate(async () => {
+      const el = document.getElementById("a") as El;
+      const playground = await el.ready;
+      playground.update({ session: "notebook" });
+      await playground.run("session");
+    });
+    expect(await state()).toEqual({ engine: "ready", remote: "connected" });
+    const asleep = { engine: "ready", remote: "idle", lost: "crash" };
+    await expect.poll(state, { timeout: 4000 }).toEqual(asleep);
+    expect(short.sessions()).toBe(0);
+    // Nobody is there: nothing asks for it again.
+    await page.waitForTimeout(3000);
+    expect(short.sessions()).toBe(0);
+    expect(await state()).toEqual(asleep);
+    await page.locator("#a .cm-content").focus();
+    await expect.poll(() => short.sessions()).toBe(1);
+    await expect.poll(state).toEqual({ ...asleep, remote: "connected" });
+    await expect.poll(state, { timeout: 4000 }).toEqual(asleep);
+    // The caret is still there, so no focus comes: a key wakes it, and what the key asked for is answered.
+    await page.keyboard.press("Control+Space");
+    await expect(page.locator(".cm-tooltip-autocomplete")).toBeVisible();
+    expect(short.sessions()).toBe(1);
+    // It is told the text again, and the next run begins a new session.
+    await expect.poll(state, { timeout: 4000 }).toEqual(asleep);
+    await page.locator("#a .pg-run").click();
+    await expect(page.locator("#a .pg-output")).toHaveAttribute("data-status", "ok");
+    expect(said.filter((text) => /idle|restart|4507/.test(text))).toEqual([]);
+  } finally {
+    await short.close();
+  }
+});
+
 test("a foreign text runs as the editor holds it: held back until agreed, then sent", async ({
   page,
 }) => {

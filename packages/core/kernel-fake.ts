@@ -147,6 +147,9 @@ export function fakeLanguage(options: {
       preload: async () => ({ ready: false }),
       onDownload: () => () => {},
     });
+  // Nor does a test's engine sleep, unless it says so (D240).
+  if (!("resting" in options.engine))
+    Object.assign(options.engine, { resting: () => undefined, wake: () => {} });
   const agreed = new Set<string>();
   /** The keys an autorun's text is kept under (D123). */
   const autorun = new Set<string>();

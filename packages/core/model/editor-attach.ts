@@ -137,6 +137,8 @@ export class AttachState {
   stopWaiting: (() => void) | undefined;
   /** Ends the watch for the reader's turn to the editor (`watchTurn`). */
   watching: AbortController | undefined;
+  /** Ends the watch for a key or a press in the editor (`watchReturn`). */
+  returning: AbortController | undefined;
 }
 
 /** An editor holds the hidden parts in its document: a new one is made with the code as it is. */
@@ -676,13 +678,12 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
     syntax: l.manifest.editor,
     unavailable: () => unavailable(me.state.current),
     onKey: keyPresser(me.model),
-    ...(options.start === "focus"
-      ? {
-          onFocus: () => {
-            if (me.session.conn?.state.kind === "idle") void me.model.activate().catch(() => {});
-          },
-        }
-      : {}),
+    onFocus: () => {
+      const { conn: now } = me.session;
+      if (options.start === "focus" && now?.state.kind === "idle")
+        void me.model.activate().catch(() => {});
+      now?.wake();
+    },
     onLocalChange: ({ changes, text, typed, history }) => {
       if (history) historyMoved(me);
       // An update of several changes is typing only if each of them is.
@@ -700,6 +701,7 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
     return;
   }
   me.attach.editor = editor;
+  watchReturn(me);
   // A new editor's history is empty; one of the site's own may have kept what was replaced since.
   if (me.document.replacedForeign) editor.markHistory?.();
   me.attach.editorPlain = plain;
@@ -713,6 +715,22 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
   editorIs(me, editor);
   if (conn.state.kind === "ready") void connect(me, conn).catch(() => {});
   refresh(me);
+}
+
+/**
+ * A key or a press in the editor wakes a language server that sleeps (D240): who left the window with the
+ * caret in the code comes back with no focus event. Before the editor's own keys, whose question then waits.
+ * For each editor, and each engine that comes to one; only a site with a remote needs it.
+ */
+export function watchReturn(me: Parts): void {
+  const { host, editor } = me.attach;
+  me.attach.returning?.abort();
+  if (!host || !editor || !me.session.conn?.remote.facts) return;
+  me.attach.returning = new AbortController();
+  const back = () => me.session.conn?.wake();
+  const options = { signal: me.attach.returning.signal, capture: true, passive: true };
+  host.addEventListener("keydown", back, options);
+  host.addEventListener("pointerdown", back, options);
 }
 
 /** How long a pointer rests on the code before it asks for something, in ms: as the editor's own hover. */
@@ -754,6 +772,7 @@ export function editorIs(me: Parts, editor: EditorAdapter | undefined): void {
   if (editor) editorPartsChanged(me);
   else {
     me.attach.watching?.abort();
+    me.attach.returning?.abort();
     linesPartsChanged(me);
   }
 }

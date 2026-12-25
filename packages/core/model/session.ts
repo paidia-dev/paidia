@@ -36,7 +36,7 @@ import {
   trust,
   unreadFiles,
 } from "./document.ts";
-import { editorRung, needEditor } from "./editor-attach.ts";
+import { editorRung, needEditor, watchReturn } from "./editor-attach.ts";
 import { asError, disposedError } from "./errors.ts";
 import { offeredExamples } from "../examples.ts";
 import { byOf } from "../given.ts";
@@ -200,10 +200,19 @@ function bind(me: Parts, conn: Connection): void {
     entry.off = conn.remote.names(entry.element, { question: entry.question });
   }
   for (const bind of me.hosts.hooks.bind) bind(conn);
+  watchReturn(me);
   const offState = conn.onState((s) => engineChanged(me, conn, s));
   // What Run says of the package follows what came ahead of its first start (D175), and `stuck` a
   // text that the worker is given again (D208).
-  const offDownload = conn.onDownload(() => refresh(me));
+  const outputsSleep = () => conn.remote.resting("outputs") === "asleep";
+  let slept = outputsSleep();
+  const offDownload = conn.onDownload(() => {
+    // What the outputs' worker remembered is gone, though the engine is as it was (D240).
+    const sleeps = outputsSleep();
+    if (sleeps && !slept) for (const heard of me.hosts.hooks.slept) heard();
+    slept = sleeps;
+    refresh(me);
+  });
   me.session.offEngine = () => {
     offState();
     offDownload();
@@ -246,6 +255,8 @@ export function remoteNow(me: Parts): RemoteNow | undefined {
     engine: l.state,
     failure: l.failure,
     again: l.remote.again,
+    // The language server on its way back is news, also beside an outputs' worker that runs.
+    resting: l.remote.resting("lsp") === "waking" ? "waking" : l.remote.resting(),
     reaches: (role: Role) => reachesRemote(l, role),
   });
 }

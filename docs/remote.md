@@ -392,6 +392,11 @@ Two end nothing, and the write or the open fails inside the jail: the disk, and 
 engine that needs more processes than `caps.pids` is refused before a jail starts (4507
 `processes`), since fewer would fail inside it, and the start warns of each such engine.
 
+**A page that nobody uses gives its place back.** After `idle` a page asks for no new session until its reader
+comes back to the editor (its focus, a key or a press there), changes the code or runs it; after `time` it does so at once only if they ran or
+changed something in that session. So a short `idleSeconds` costs a reader who returns the engine's start, and what
+a session's runs left behind. The reader keeps the code, the marks and the outputs.
+
 **What is fixed.** A page sends messages of at most 1 MiB, and 100 frames a second with its pings and
 pongs, and gets messages of at most 4 MiB. One message may come in 256 frames and in 4,096 pieces of
 the network. A session has 16 MiB of output saved up, and 1 MiB more each second: one that uses it up

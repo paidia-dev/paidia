@@ -11,7 +11,9 @@
  * The class is the public object (D133). Its jobs are modules of functions over one record of the
  * engine's state (`engine/parts.ts`), each taking it first, as `me`; no other file imports them:
  *
+ * - `engine/again.ts`: when the page asks a remote that refused once more;
  * - `engine/alive.ts`: whether the frame still lives;
+ * - `engine/asleep.ts`: a remote's workers that sleep while nobody uses them;
  * - `engine/documents.ts`: the text of the open documents and its context, for a restart to replay;
  * - `engine/files.ts`: the variant in use, and its files;
  * - `engine/generation.ts`: the workers that run together, until a restart or `close()`;
@@ -19,6 +21,7 @@
  * - `engine/placement.ts`: which variant, which workers run on the site's remote, and what Run
  *   downloads;
  * - `engine/runs.ts`: a request under its limit, and the watchdog;
+ * - `engine/stuck.ts`: a text that the worker does not come out of, held back;
  * - `engine/workers.ts`: the workers started by role, joined, restarted and stopped.
  */
 
@@ -51,6 +54,7 @@ import {
 } from "../protocol/index.ts";
 import type { Channel } from "./channel.ts";
 import type { Ahead } from "./engine/ahead.ts";
+import { resting, wake } from "./engine/asleep.ts";
 import { DocumentsState, trackDocument } from "./engine/documents.ts";
 import { FilesState } from "./engine/files.ts";
 import { PlacementState } from "./engine/judge.ts";
@@ -346,7 +350,7 @@ export class Engine {
   }
 
   /**
-   * `handler` is called when `arriving` or `stuck` changed though the state did not: a role joins a
+   * `handler` is called when `arriving`, `stuck` or `resting` changed though the state did not: a role joins a
    * ready engine, a worker asked for a lazy file (D189), or a worker is given a document again (D208).
    */
   onArriving(handler: () => void): () => void {
@@ -366,6 +370,19 @@ export class Engine {
   /** While the page is to ask the remote once more by itself (D226): about how many seconds after the refusal. */
   get remoteAgain(): number | undefined {
     return this.#m.workers.again.seconds;
+  }
+
+  /**
+   * Whether the remote's workers for `role` (for any, without one) sleep since nobody used them, or are on
+   * their way back (D240); undefined while one runs. The state stays `ready`; `onArriving` tells.
+   */
+  resting(role?: Role): "asleep" | "waking" | undefined {
+    return resting(this.#m, role);
+  }
+
+  /** The reader is back at a text: the worker that checks it starts again if it sleeps (D240). */
+  wake(): void {
+    wake(this.#m);
   }
 
   /**

@@ -304,22 +304,22 @@ export const session = coreFeature<SessionApi>({
     });
 
     // The end of the workers ends the environment, whatever caused it.
+    const ended = (): void => {
+      if (env && !env.lost && (env.runs > 0 || pending.size > 0))
+        lose(env.late ?? { cause: "crash" });
+    };
     const offState = model.subscribe(() => {
       retold();
       const { engine } = model.snapshot.state;
-      if (
-        (engine === "restarting" || engine === "failed") &&
-        env &&
-        !env.lost &&
-        (env.runs > 0 || pending.size > 0)
-      )
-        lose(env.late ?? { cause: "crash" });
+      if (engine === "restarting" || engine === "failed") ended();
     });
+    const offSlept = core.onSlept(ended);
 
     host.onDispose(() => {
       offMove();
       offItems();
       offState();
+      offSlept();
       leave();
       gone = true;
     });

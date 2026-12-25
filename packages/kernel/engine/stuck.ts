@@ -32,6 +32,7 @@ import {
 import { member } from "../../protocol/freeze.ts";
 import type { Given } from "../line.ts";
 import { checks, type RoutedWorker } from "../router.ts";
+import { usedBy, wake } from "./asleep.ts";
 import { contextParams, opening, trackDocument } from "./documents.ts";
 import type { EngineParts } from "./parts.ts";
 import { RpcError, Timeout } from "./rows.ts";
@@ -133,8 +134,11 @@ export function tellDocument(
   const uri = String(member(params, "textDocument", "uri"));
   const isHeld = () => documents.open.get(uri)?.stuck === "held";
   const held = isHeld();
+  const before = documents.open.get(uri)?.text;
   const moved = trackDocument(documents, engine.manifest, row, params, admit, context);
   const { router, replaying } = me.workers.generation;
+  const edited = row === METHOD.didChange && documents.open.get(uri)?.text !== before;
+  if (edited) usedBy(me, "every");
   // A restart's replay tells the documents as they are now.
   if (!router || replaying) return;
   const to = held ? router.those(false) : router.those();
@@ -142,6 +146,8 @@ export function tellDocument(
   if (told) router.sendTo(to, notification(METHOD.documentContext.name, told));
   router.sendTo(to, notification(row.name, params));
   if (held && !isHeld()) open(me, uri);
+  // One that sleeps is told the text as it joins (D240).
+  if (edited) wake(me);
 }
 
 /** Tells the workers that start again the open documents, or `only` the one that joins them. */

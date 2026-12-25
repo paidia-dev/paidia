@@ -21,7 +21,8 @@
  *   that the reader's Stop caused is no fault (D180), nor one that holds back the text which the
  *   worker did not come out of, or crashed at (D208, D233, `stuck.ts`): it does not happen again by
  *   itself. A crash is one all the same where it could: the worker asked for an edit, or none got through
- *   a text yet (`workerFailed`).
+ *   a text yet (`workerFailed`). Nor is it one that a remote ended a worker nobody used (D240): that one is not
+ *   started again until the reader is back (`asleep.ts`).
  * - **A fault has its own code** (D226). A run that its workers stopped under ends with what a remote
  *   or a worker said as it ended: the remote's error, or the worker's words (`worker-failed`, the one
  *   code whose message a reader is shown as a program's words). One that the frame or the router stopped for
@@ -63,6 +64,7 @@ import type { EngineRemote } from "../engine.ts";
 import type { Speaker } from "../peer.ts";
 import { FrameWatch, frameGone, starting } from "./alive.ts";
 import { AgainState, askAgain, noneAgain } from "./again.ts";
+import { fellAsleep, restChanged } from "./asleep.ts";
 import { asTimeout, RpcError } from "./rows.ts";
 import { checks, type RoutedWorker, Router } from "../router.ts";
 import type { Launched, Launcher } from "../sandbox.ts";
@@ -125,6 +127,12 @@ export class WorkersState {
   readonly again = new AgainState();
   /** The activation under way of each set of roles, shared by every call for it. */
   readonly activations = new Map<string, Promise<void>>();
+  /** Those of the remote's that ended because nobody used them (D240, `asleep.ts`). */
+  readonly asleep = new Set<number>();
+  /** While the one that checks the texts starts again for a reader who is back: the editor's questions wait for it. */
+  waking: Promise<void> | undefined;
+  /** The workers that the reader's runs and edits went to, since each last started on the remote (D240). */
+  readonly used = new Set<number>();
   /** The restart in progress: activations wait for it. */
   restarting: Promise<void> | undefined;
   /** Whether the workers ever ran: only then can a failed restart be retried. */
@@ -174,7 +182,7 @@ export async function activateRoles(
 }
 
 /** `activateRoles`'s work, for the `needed` workers. */
-async function bringRoles(
+export async function bringRoles(
   me: EngineParts,
   needed: readonly number[],
   initialize?: unknown,
@@ -234,11 +242,14 @@ async function startEach(
 ): Promise<PlaygroundError | undefined> {
   const tried = tryEach(me, mine, asked, start, initialize);
   startGoes(me.engine, tried);
+  const slept = asked.some((i) => me.workers.asleep.has(i));
   try {
     return await tried;
   } catch (error) {
     for (const i of asked) if (!mine.running.has(i)) mine.drop(i);
     throw error;
+  } finally {
+    if (slept) restChanged(me);
   }
 }
 
@@ -292,7 +303,10 @@ async function tryEach(
         const here = wanted.filter((i) => me.engine.manifest.workers[i]?.variants.length);
         const only = wanted.filter((i) => !here.includes(i));
         if (error.code !== "remote-consent")
-          for (const i of only) me.placement.refusals.set(i, error);
+          for (const i of only) {
+            me.placement.refusals.set(i, error);
+            me.workers.asleep.delete(i);
+          }
         // With no variant that runs here (D160), the remote's answer is why nothing runs.
         if (error.code === "remote-consent" || here.length === 0 || me.files.noVariant) {
           if (first) return failStart(me, error);
@@ -387,7 +401,7 @@ async function judgeVariants(me: EngineParts, mine: Generation): Promise<void> {
 }
 
 /** An error of the site's remote: it refused, went away, or waits for the reader's consent. */
-function isRemoteError(error: unknown): error is PlaygroundError {
+export function isRemoteError(error: unknown): error is PlaygroundError {
   return error instanceof PlaygroundError && error.code.startsWith("remote-");
 }
 
@@ -475,6 +489,7 @@ async function startWorkers(
     if (mine.launched[i]) continue;
     const w = me.engine.manifest.workers[i] as Manifest["workers"][number];
     if (placement[i]) {
+      me.workers.used.delete(i);
       mine.launched[i] = (me.workers.remoteLauncher as Launcher).start(w.id, "", false, {});
       continue;
     }
@@ -491,6 +506,7 @@ async function startWorkers(
       },
     );
   }
+  if (wanted.some((i) => me.workers.asleep.has(i))) restChanged(me);
   const launched = wanted.map((i) => mine.launched[i] as Launched);
   const ready = launched.map((l, k) => {
     const i = wanted[k] as number;
@@ -550,12 +566,17 @@ async function startWorkers(
     mine.running.add(i);
     me.workers.ran.add(i);
     me.placement.refusals.delete(i);
+    me.workers.asleep.delete(i);
   }
   // The remote took a worker: the page has its own attempt again. No worker is missing: none is to come.
   if (away.length > 0) me.workers.again.spent = false;
-  if ([...me.workers.ran].every((i) => mine.running.has(i))) noneAgain(me);
+  if (missing(me).length === 0) noneAgain(me);
   me.workers.started = true;
 }
+
+/** The workers that ran and do not now, though nobody left them asleep. */
+const missing = ({ workers: { ran, asleep, generation } }: EngineParts): number[] =>
+  [...ran].filter((i) => !generation.running.has(i) && !asleep.has(i));
 
 /**
  * Why a worker did not start: what its launcher says by a code (a remote's refusal, a limit), else the
@@ -799,6 +820,7 @@ const ITS_END: ReadonlySet<unknown> = /* @__PURE__ */ new Set<CloseWord>([
 function workerFailed(me: EngineParts, mine: Generation, i: number, fault: PlaygroundError): void {
   // A worker of a generation that ended is no news: a restart or `close()` stopped it.
   if (me.workers.generation !== mine) return;
+  if (fellAsleep(me, mine, i, fault)) return;
   askAgain(me, fault, (taken) => void reconnect(me, taken));
   const { code } = fault;
   const crash =
@@ -881,6 +903,7 @@ function stopWorkers(me: EngineParts, reason: Error, said?: PlaygroundError): Ge
 async function restartWorkers(me: EngineParts, reason: Restarted, reopen: boolean): Promise<void> {
   // The workers that ran start again; roles that never started stay so.
   const running = [...me.workers.ran].sort((a, b) => a - b);
+  me.workers.asleep.clear();
   const mine = stopWorkers(me, reason);
   if (reopen) closeLauncher(me);
   mine.replaying = true;
@@ -934,16 +957,16 @@ async function restartWorkers(me: EngineParts, reason: Restarted, reopen: boolea
  * restarts are paused, somebody asks, the engine closed, or that restart was refused with a time of its own),
  * nothing is asked. A refusal is the state's to tell.
  */
-async function reconnect(me: EngineParts, taken: AbortSignal): Promise<void> {
+export async function reconnect(me: EngineParts, taken: AbortSignal): Promise<void> {
   const { workers } = me;
   while (workers.restarting) await workers.restarting;
   if (taken.aborted) return;
-  const missing = [...workers.ran].filter((i) => !workers.generation.running.has(i));
+  const gone = missing(me);
   const failed = me.state.kind === "failed";
-  if (!failed && (me.state.kind !== "ready" || missing.length === 0)) return;
+  if (!failed && (me.state.kind !== "ready" || gone.length === 0)) return;
   workers.again.spent = true;
   if (failed) return me.engine.restart("the remote is asked again");
-  await bringRoles(me, missing).catch(() => {
+  await bringRoles(me, gone).catch(() => {
     // It said no again, or is not there: this no longer says that the page will try.
     const { state } = me;
     if (state.kind === "ready") setState(me, { ...state });
@@ -986,6 +1009,9 @@ export function closeEngine(me: EngineParts): void {
   const reason = new PlaygroundError("cancelled", "the connection closed");
   nextGeneration(me, reason);
   me.workers.ran.clear();
+  me.workers.asleep.clear();
+  me.workers.waking = undefined;
+  me.workers.used.clear();
   me.placement.refusals.clear();
   closeLauncher(me);
   me.workers.remoteLauncher?.close();

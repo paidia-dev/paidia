@@ -853,8 +853,15 @@ export class Peer {
     this.#waiting.get(id)?.lose(error);
   }
 
-  /** The workers stopped: every request that waits fails with `error`, and no request of theirs is answered. */
-  stop(error: Error): void {
+  /**
+   * The workers stopped: every request that waits fails with `error`, and no request of theirs is answered.
+   * With `only`, one of them did, and these are the requests that waited for it.
+   */
+  stop(error: Error, only?: readonly Id[]): void {
+    if (only) {
+      for (const id of only) this.#waiting.get(id)?.fail(error);
+      return;
+    }
     this.#fast.clear();
     for (const { stop } of this.#answering.values()) stop.abort();
     this.#answering.clear();

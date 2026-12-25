@@ -64,6 +64,11 @@ export interface RemoteNow {
   readonly failure: unknown;
   /** While the page is about to ask the remote once more by itself: about how many seconds after the refusal (D226). */
   readonly again: number | undefined;
+  /**
+   * Whether all its workers sleep, since nobody used them, or are on their way back, or its language server is
+   * (D240): the engine is `ready` meanwhile.
+   */
+  readonly resting: "asleep" | "waking" | undefined;
   /** Whether starting `role` needs a worker there (D125). */
   reaches(role: Role): boolean;
 }
@@ -291,6 +296,8 @@ export interface CorePort {
    * worker; `arrive` runs once a connection is the model's (now, if it has one), the first too.
    */
   onMove(leave: () => void, arrive: () => void): Disposer;
+  /** The site's remote ended the outputs' worker, since nobody used it, and the engine stays `ready` (D240): what it remembered is gone. */
+  onSlept(handler: () => void): Disposer;
   /**
    * `FeatureHost.hold` with who asks: the remote's consent records the reader's press it was given
    * (`RemoteLink.allow`), and autorun weighs again only the run it started (D115, D123). `true`

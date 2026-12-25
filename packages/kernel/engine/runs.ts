@@ -53,6 +53,7 @@ import {
 } from "../../protocol/index.ts";
 import type { Asking } from "../engine.ts";
 import { Clock, type Sending, type Sent } from "../peer.ts";
+import { usedBy } from "./asleep.ts";
 import { RpcError, rowOf, Timeout } from "./rows.ts";
 import { type Generation, Restarted, Stopped, until } from "./generation.ts";
 import type { EngineParts } from "./parts.ts";
@@ -128,7 +129,9 @@ export async function callWorkers<P, R>(
     });
   else {
     // A restart replays `initialize` and the documents first: a query waits for it (D147).
-    const left = me.workers.restarting ? await held(me, row as Method, params, options) : undefined;
+    const left = comesBack(me, row as Method)
+      ? await held(me, row as Method, params, options)
+      : undefined;
     const timed = left === undefined ? options : { ...options, timeoutMs: left };
     give(me, row as Method, params);
     if (serves(me, row as Method)) sent = me.peer.call(row, params, timed);
@@ -156,8 +159,12 @@ function watchDocument(me: EngineParts, row: Method, params: unknown): () => boo
   return () => me.documents.open.get(uri) !== doc || content() !== before;
 }
 
+/** The start that a query of `row` waits for: a restart, or its worker wakes (D240). */
+const comesBack = ({ workers }: EngineParts, row: Method): Promise<void> | undefined =>
+  workers.restarting ?? (row.role === "lsp" ? workers.waking : undefined);
+
 /**
- * Holds a query asked while the workers restart until the restart is over (D147), and gives what
+ * Holds a query asked while the workers restart, or its own wakes, until the restart is over (D147), and gives what
  * is left of its limit. The limit counts from when it was asked: a restart whose workers never get
  * ready holds it no longer. A change of its document meanwhile fails it with `ContentModified`, as
  * LSP has a server fail a request that a newer text overtook.
@@ -182,8 +189,8 @@ async function held(
           );
         });
   try {
-    while (me.workers.restarting) {
-      const restart = until(options.signal, me.workers.restarting);
+    for (let start = comesBack(me, row); start; start = comesBack(me, row)) {
+      const restart = until(options.signal, start);
       restart.catch(() => {});
       await (late ? Promise.race([restart, late]) : restart);
     }
@@ -345,6 +352,7 @@ export async function runRequest<P extends { output: string }>(
         me.files.missed.clear();
         over?.();
         over = watch()?.begin();
+        usedBy(me, row.role);
         return me.peer.call(row, params, sending);
       });
       try {

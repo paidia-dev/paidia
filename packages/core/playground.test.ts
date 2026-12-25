@@ -3255,7 +3255,7 @@ describe("the model: the remote's consent (D93)", () => {
       manifest({ outputs: taking }),
     );
     // The reader selects in the editor and fills the fields while the block waits for its turn.
-    await pg.attach({} as HTMLElement, {
+    await pg.attach(new EventTarget() as HTMLElement, {
       editor: ({ doc }) =>
         ({
           text: () => doc,

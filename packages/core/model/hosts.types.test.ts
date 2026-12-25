@@ -480,6 +480,7 @@ describe("the core's own features", () => {
       engineId(): number | undefined;
       prepare(stage: PreloadStage): Promise<Prepared>;
       onMove(leave: () => void, arrive: () => void): Disposer;
+      onSlept(handler: () => void): Disposer;
       hold(question: (start: CoreStartQuestion) => boolean): Disposer;
       beforeRun(
         hook: (kind: "reader" | "site" | "auto", check: () => void) => void | Promise<void>,
@@ -573,7 +574,7 @@ describe("the core's own features", () => {
     };
     expectTypeOf(install).toBeFunction();
     expectTypeOf<keyof RemoteNow>().toEqualTypeOf<
-      "facts" | "workers" | "consented" | "again" | "engine" | "failure" | "reaches"
+      "facts" | "workers" | "consented" | "again" | "resting" | "engine" | "failure" | "reaches"
     >();
   });
 
