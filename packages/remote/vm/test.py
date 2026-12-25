@@ -131,7 +131,7 @@ with subtest("every escape is refused"):
     probes = results(client, f"{CLIENT} probes {URL} attack {builds['attack']} {common} {SECRET}")
     names = [p["probe"] for p in probes]
     for expected in [
-        "identity", "environment", "file-descriptors", "network-interfaces", "connect-outside",
+        "identity", "environment", "file-descriptors", "host-name", "network-interfaces", "connect-outside",
         "connect-supervisor", "dns", "abstract-socket", "unix-sockets", "read-host-files",
         "store-listing", "process-list", "write-outside", "cgroup-files", "symlink", "syscalls",
         "disk", "large-file", "landlock",
@@ -152,7 +152,7 @@ with subtest("a native engine: the program `worker exec` runs is refused every e
     probes = results(client, f"{CLIENT} probes {URL} native-attack {builds['native-attack']} {common} {SECRET} {NATIVE}", timeout=1200)
     names = [p["probe"] for p in probes]
     for expected in [
-        "identity", "environment", "file-descriptors", "network-interfaces", "connect-outside",
+        "identity", "environment", "file-descriptors", "host-name", "network-interfaces", "connect-outside",
         "connect-supervisor", "dns", "abstract-socket", "unix-sockets", "read-host-files",
         "store-listing", "process-list", "write-outside", "cgroup-files", "symlink", "syscalls",
         "disk", "large-file", "landlock",

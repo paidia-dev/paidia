@@ -313,6 +313,7 @@ switch (command) {
           "identity",
           "environment",
           "file-descriptors",
+          "host-name",
           "network-interfaces",
           "connect-outside",
           "connect-supervisor",

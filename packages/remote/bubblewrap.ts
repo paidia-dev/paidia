@@ -6,11 +6,11 @@
  * - Namespaces: `--unshare-all` (user, IPC, PID, network, UTS, cgroup), so the
  *   jail has an empty network namespace and sees only its own processes;
  *   `--disable-userns`, so that it cannot make another user namespace to
- *   rebuild its view; no capabilities; `--new-session`; `--die-with-parent`.
+ *   rebuild its view; the host name `jail`; no capabilities; `--new-session`; `--die-with-parent`.
  * - Files: the root is a read-only tmpfs holding the worker's closure
- *   (read-only), the build's directory, a fresh `/proc` and `/dev`, and two
- *   tmpfs mounts, `/work` and `/tmp`, whose pages count against the memory
- *   limit. Nothing of the host's `/etc`, home, sockets or other store paths.
+ *   (read-only), the build's directory, a fresh `/proc` (without the kernel's
+ *   command line) and `/dev`, and two tmpfs mounts, `/work` and `/tmp`, whose
+ *   pages count against the memory limit. Nothing of the host's `/etc`, home, sockets or other store paths.
  * - Limits: the cgroup (memory, no swap, processes, one CPU), `prlimit` for
  *   file size and open files, and the tmpfs sizes (`/work` is `diskMiB`). A jail that hits the
  *   memory or process limit is ended and says so (`JailExit.limit`).
@@ -100,6 +100,9 @@ export function bubblewrapArgs(
     "--unshare-all",
     "--unshare-user",
     "--disable-userns",
+    // A new UTS namespace begins with the machine's name.
+    "--hostname",
+    "jail",
     "--die-with-parent",
     "--new-session",
     "--cap-drop",
@@ -108,6 +111,10 @@ export function bubblewrapArgs(
     ...env,
     "--proc",
     "/proc",
+    // The kernel's command line names the machine's disks and settings: reading it fails.
+    "--ro-bind",
+    "/dev/null",
+    "/proc/cmdline",
     "--dev",
     "/dev",
     "--size",

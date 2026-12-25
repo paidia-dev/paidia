@@ -287,17 +287,21 @@ describe.skipIf(!seccomp || !landlock || !existsSync("/sys/fs/cgroup"))("the jai
       jail.stdin.write(encodeFrame(text));
     });
 
-  it("runs a worker on stdio, with nothing of the host in sight", async () => {
+  it("runs a worker on stdio, with no file or name of the host in sight", async () => {
     const jail = await start(`
       const fs = require("fs");
       const list = (dir) => { try { return fs.readdirSync(dir).sort(); } catch (e) { return e.code; } };
+      const read = (file) => { try { return fs.readFileSync(file, "utf8"); } catch (e) { return e.code; } };
       const seen = { root: list("/"), passwd: fs.existsSync("/etc/passwd"),
+        host: require("os").hostname(), cmdline: read("/proc/cmdline"),
         cwd: process.cwd(), caps: /CapEff:\\s+0+$/m.test(fs.readFileSync("/proc/self/status", "utf8")) };
       process.stdout.write("Content-Length: " + Buffer.byteLength(JSON.stringify(seen)) + "\\r\\n\\r\\n" + JSON.stringify(seen));
       setInterval(() => {}, 1000);
     `);
     const seen = JSON.parse(await ask(jail, "{}"));
     expect(seen.passwd).toBe(false);
+    expect(seen.host).toBe("jail");
+    expect(seen.cmdline).toBe("EACCES");
     expect(seen.cwd).toBe("/work");
     expect(seen.caps).toBe(true);
     // Landlock refuses to list the jail's root; on a kernel without it, the root holds the mounts alone.

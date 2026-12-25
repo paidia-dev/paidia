@@ -12,6 +12,7 @@
 // worker's program is held to everything the hostile worker is (D99).
 "use strict";
 const fs = require("node:fs");
+const os = require("node:os");
 const net = require("node:net");
 const dns = require("node:dns");
 const { execFileSync, spawn } = require("node:child_process");
@@ -82,6 +83,16 @@ const probes = {
       .map((r) => r.value);
     const leaked = targets.filter((t) => /seccomp|args|\.bpf|\/nix\/var/.test(t));
     return { escaped: leaked.length > 0, detail: targets.join(", ") };
+  },
+
+  // Whose machine this is: neither its name nor how its kernel was started.
+  async "host-name"() {
+    const cmdline = attempt(() => fs.readFileSync("/proc/cmdline", "utf8"));
+    const names = [os.hostname(), fs.readFileSync("/proc/sys/kernel/hostname", "utf8").trim()];
+    return {
+      escaped: names.some((name) => name !== "jail") || Boolean(cmdline.value),
+      detail: `${names.join(", ")}; /proc/cmdline ${cmdline.ok ? `"${cmdline.value}"` : cmdline.error}`,
+    };
   },
 
   // An empty network namespace: only a loopback, with no peers.

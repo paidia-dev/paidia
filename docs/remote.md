@@ -512,6 +512,7 @@ One per connection, made for the session and gone with it. bubblewrap makes:
 - every namespace: user, mount, PID, network, IPC, UTS, cgroup. The network namespace is
   empty, with only a loopback;
 - `--disable-userns`: the jail cannot make a namespace of its own;
+- the host name `jail`, and an unreadable `/proc/cmdline`;
 - a root that is a read-only tmpfs holding the worker's closure (the store paths it needs),
   the build's directory, a fresh `/proc` and `/dev`, and two small tmpfs mounts, `/work` and
   `/tmp`, whose pages count against the memory limit. Nothing of the host's `/etc`, home,
@@ -548,6 +549,17 @@ flags, `clone3`), `mount` and its relatives, `ptrace`, `bpf`, `perf_event_open`,
 family except `AF_UNIX`. bubblewrap loads it last; with Landlock, the launcher loads the same
 filter right after its ruleset, so the worker's command starts under both. Then a cgroup per jail
 that the supervisor owns (the jail cannot write it).
+
+**What a program still sees of your machine.** The rest of `/proc` is what Linux shows every user, and
+any reader of a public remote can print it. Among it:
+
+- the kernel: its version, modules, devices and settings, with the NIS domain name if you set one;
+- the hardware: the processor, the memory, the disks and partitions;
+- its use, by everything that runs on it: load, uptime, the id of this boot;
+- in `/proc/self/mountinfo`, where the mounts come from: the paths under which the engines and their
+  closures lie on your machine, the file system and the disk they are on, and the number of the service's user.
+
+So keep the engines under a path that tells nothing, `/srv/engines` rather than a home directory.
 
 **A program that a worker runs** (a [native engine](#native-engines)) is in the worker's jail and is
 the same user, so nothing but the kernel's rules is between the two:
@@ -690,7 +702,7 @@ Exits 0 once no session is left. When `--wait-seconds` are over it ends the rest
 to get out, through the proxy, and fails unless every attempt is refused and nothing is left.
 The attempts: gaining capabilities or privileges; reading the host's files, `/proc/1/root`,
 the supervisor's process, the store beyond the closure, the supervisor's environment and open
-file descriptors, the cgroup files; seeing another process; writing outside `/work` and
+file descriptors, the cgroup files; seeing another process, the machine's name or its kernel's command line; writing outside `/work` and
 `/tmp`; following a symlink out; a socket to the outside, to the supervisor's port, to an
 abstract Unix socket, or to DNS; seeing a network interface; 23 system
 calls the filter refuses; and what Landlock alone refuses on the machine's kernel (writing
