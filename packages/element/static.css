@@ -58,6 +58,16 @@
     --pgd-border: var(--pgt-border, color-mix(in oklab, currentColor 16%, transparent));
     --pgd-code-bg: var(--pgt-code-bg, color-mix(in oklab, currentColor 4%, transparent));
     --pgd-gutter: var(--pgt-gutter, color-mix(in oklab, currentColor 66%, transparent));
+    --pgd-accent: var(--pgt-accent, var(--pg-blue, var(--pgd-blue)));
+    --pgd-accent-fg: var(--pgt-accent-fg, light-dark(#ffffff, #10151c));
+    --pgd-focus: var(
+      --pgt-focus,
+      color-mix(
+        in oklab,
+        var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 60%,
+        currentColor
+      )
+    );
     --pgd-info: var(--pgt-info, var(--pg-blue, var(--pgd-blue)));
     --pgd-space-1: var(--pgt-space-1, 4px);
     --pgd-space-2: var(--pgt-space-2, 8px);
@@ -67,6 +77,10 @@
     --pgd-pad: var(--pgt-pad, var(--pg-space-4, var(--pgd-space-4)));
     --pgd-border-width: var(--pgt-border-width, 1px);
     --pgd-radius: var(--pgt-radius, 8px);
+    --pgd-radius-control: var(
+      --pgt-radius-control,
+      calc(var(--pg-radius, var(--pgd-radius, 8px)) * 0.75)
+    );
     --pgd-control-height: var(--pgt-control-height, 28px);
     --pgd-font: var(--pgt-font, inherit);
     --pgd-font-mono: var(
@@ -483,6 +497,54 @@
     }
     .pg-t-underline {
       text-decoration: underline;
+    }
+  }
+  /*
+   * The Run a build drew, in the bar's place for the controls (D230): for a page whose script is there to
+   * keep its press, until the playground draws its own; a disabled one has none. Important, which wins over
+   * the site's sheet from a layer: a site's `button { display: … }` shows no button that does nothing.
+   */
+  .pg-static-run {
+    /* biome-ignore lint/complexity/noImportantStyles: over the site's sheet, as said above. */
+    display: none !important;
+  }
+  @media screen {
+    paidia-playground:defined:not(:state(mounted), :disabled, [chrome="none"]):has(
+      > .pg-static-run
+    ) {
+      position: relative;
+      &::before {
+        padding-inline-end: 7em;
+      }
+      > .pg-static-run {
+        position: absolute;
+        inset-block-start: var(--pg-space-2, var(--pgd-space-2));
+        inset-inline-end: var(--_px);
+        /* biome-ignore lint/complexity/noImportantStyles: over the rule above. */
+        display: block !important;
+        min-height: var(--_ctl);
+        padding: 0 var(--_s3);
+        border: var(--pg-border-width, var(--pgd-border-width)) solid transparent;
+        border-radius: var(--pg-radius-control, var(--pgd-radius-control));
+        color: var(--pg-accent-fg, var(--pgd-accent-fg));
+        background: var(--pg-accent, var(--pgd-accent));
+        font-family: var(--pg-font, var(--pgd-font));
+        font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+        font-weight: 500;
+        line-height: 1;
+        cursor: pointer;
+        &:hover {
+          background: color-mix(in oklab, var(--pg-accent, var(--pgd-accent)) 86%, currentColor);
+        }
+        &[aria-busy="true"] {
+          opacity: 0.55;
+          cursor: progress;
+        }
+        &:focus-visible {
+          outline: 2px solid var(--pg-focus, var(--pgd-focus));
+          outline-offset: 2px;
+        }
+      }
     }
   }
   /* Marks (docs/fences.md) and precomputed outputs, as a build writes them; printed also where the browser leaves backgrounds out (D170). */

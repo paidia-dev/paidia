@@ -15,6 +15,7 @@ import {
 } from "../../data/snapshot.ts";
 import { logOnce } from "../../data/log-once.ts";
 import { type By, type Connection, isAutorun, SUPERSEDED, serve } from "../../kernel/index.ts";
+import { OtherProgram, questionOf } from "../pressed-for.ts";
 import { type AskedBy, askedBy, runOutputs } from "../runs.ts";
 import {
   applyItems,
@@ -726,7 +727,16 @@ export function seed(
   };
 }
 
-export function run(me: Parts, outputs?: string | readonly string[], given?: RunOptions): Run {
+/**
+ * `model.run()`. `handed`: the question of the run this one runs for (`CorePort.runFor`), which it asks
+ * wherever a run asks its own (`questionOf`).
+ */
+export function run(
+  me: Parts,
+  outputs?: string | readonly string[],
+  given?: RunOptions,
+  handed?: () => void,
+): Run {
   const options = forRun(outputs, given);
   const run: RunInfo = {
     id: `run-${++nextRun}`,
@@ -741,7 +751,7 @@ export function run(me: Parts, outputs?: string | readonly string[], given?: Run
   const over = (id: string) =>
     [undefined, id].some((name) => cancels.get(name) !== before.get(name)) ||
     (outputs === undefined && me.outputs.serial !== serial);
-  const result = runMany(me, run, outputs, own({ ...options, signal }), over);
+  const result = runMany(me, run, outputs, own({ ...options, signal }), over, handed);
   return runHandle(me.model, run.id, result, () => cancel.abort(stopped()));
 }
 
@@ -769,6 +779,7 @@ async function runMany(
   wanted: string | readonly string[] | undefined,
   options: RunOptions,
   over: (id: string) => boolean,
+  handed?: () => void,
 ): Promise<RunResult> {
   if (me.disposed) throw disposedError();
   begin(me);
@@ -782,7 +793,10 @@ async function runMany(
   const conn = me.session.placing ? await placed(me) : (me.session.conn as Connection);
   // Foreign code waits for the reader's own Run (D105): the kernel refuses, before anything starts.
   const by = options.by ?? "site";
+  const check = questionOf(by, handed);
   try {
+    // A press for another program than the one that is there (D230) starts nothing.
+    check?.();
     conn.admission.admit(makeWhy(me, by));
     admitBeside(me, conn, by, true);
   } catch (error) {
@@ -823,7 +837,12 @@ async function runMany(
         result.outputs[id] = nothing(me, id);
         continue;
       }
-      result.outputs[id] = await produce(me, id, by, undefined, { options, run, ceiling });
+      result.outputs[id] = await produce(me, id, by, undefined, {
+        options,
+        run,
+        ceiling,
+        ...(handed ? { handed } : {}),
+      });
     }
   } finally {
     clear();
@@ -875,6 +894,9 @@ function textNow(me: Parts): Required<RunText> {
   return { code: me.model.code, firstLine, documentHash: hash };
 }
 
+/** The question of a run that no press for one program stands behind: it is always to be. */
+const stands = () => {};
+
 function ownTrigger(o: OutputDecl): "run" | "change" | "demand" {
   return o.triggers.includes("run") ? "run" : o.triggers.includes("demand") ? "demand" : "change";
 }
@@ -893,6 +915,8 @@ async function produce(
     run?: RunInfo;
     ceiling?: AbortController;
     action?: { id: string; item: string; args?: unknown };
+    /** The question of the run this one runs for (`run()`). */
+    handed?: () => void;
   } = {},
 ): Promise<OutputSnapshot> {
   // Own keys only: an `action`, `run` or `timeoutMs` on `Object.prototype` is no part of this run.
@@ -934,9 +958,17 @@ async function produce(
   const state: OutState = me.outputs.outs.get(id) ?? { items: [], status: "idle", seeded: false };
   /** The reader's typing brought it, not their press (D193): `followTyping`. */
   const typed = by === "auto" && kind === "run";
+  /**
+   * Throws `OtherProgram` once the run is not to be: it is by a press for a program that is there no more, or
+   * runs for one (D230). Asked before each thing that runs for it, a cell it builds on, and then with the run
+   * itself as the kernel sends it. None for any other run.
+   */
+  const check = questionOf(by, extra.handed);
   // What a refusal leaves of a run that nobody pressed for (an autorun, D123; an output that follows
-  // the code or the typing, or comes once the engine is there): the output as it was.
-  const before = isAutorun(by) || by === "auto" ? { ...state, items: [...state.items] } : undefined;
+  // the code or the typing, or comes once the engine is there), or of a run for a press whose program is
+  // gone (D230): the output as it was.
+  const before =
+    isAutorun(by) || by === "auto" || check ? { ...state, items: [...state.items] } : undefined;
   me.outputs.outs.set(id, state);
   if (info.by === "reader" && fresh) state.pressed = true;
   delete state.sentAt;
@@ -1041,7 +1073,7 @@ async function produce(
     // A dependency's text that changed a moment ago is put in the editor first, which the server
     // reads the document from (D92); then what the features do before a run, which it waits for.
     prefixNow(me);
-    for (const before of [...me.hosts.hooks.beforeRun]) await before(info.by);
+    for (const before of [...me.hosts.hooks.beforeRun]) await before(info.by, check ?? stands);
     await me.attach.editorMaking?.catch(() => {});
     await installed(me);
     await connect(me, conn);
@@ -1127,6 +1159,7 @@ async function produce(
     state.sentAt = performance.now();
     const asking = {
       why: makeWhy(me, by, admitted),
+      ...(check ? { guard: check } : {}),
       signal,
       during,
       // A text that its language did not come out of is computed again for who asks, not by itself (D208).
@@ -1181,11 +1214,14 @@ async function produce(
     if (gave) return gave;
     // An autorun the kernel refused (its text, a part or the remote changed since the switch
     // weighed it), or a run that came by itself (a stranger's text that the reader admitted for a
-    // check alone, D157), draws nothing: the output is as it was, and the ordinary Run stays (D123).
+    // check alone, D157), draws nothing: the output is as it was, and the ordinary Run stays (D123). So does
+    // a press for a program that is there no more (D230).
     if (
       before &&
-      error instanceof PlaygroundError &&
-      /^(foreign-code|remote-consent)$/.test(error.code)
+      (error instanceof OtherProgram ||
+        (!check &&
+          error instanceof PlaygroundError &&
+          /^(foreign-code|remote-consent)$/.test(error.code)))
     ) {
       me.outputs.going.delete(id);
       me.outputs.outs.set(id, before);
@@ -1193,6 +1229,8 @@ async function produce(
       // The run's listeners heard it start: it ends for them with nothing, and the output is as it was.
       gave = { ...nothing(me, id), ...text };
       fire(me, "playground-items", { ...gave, run: info, final: true } satisfies ItemsDetail);
+      // The run that waits for this one hears that it did not run, and ends the same way.
+      if (extra.handed) throw error;
       return gave;
     }
     if (signal.aborted) return aborted();

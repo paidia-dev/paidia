@@ -326,6 +326,12 @@ export interface CallOptions {
    * `ContentModified`.
    */
   readonly anew?: boolean;
+  /**
+   * The caller's own condition of the call: asked before the kernel judges it, at the call and, for a
+   * check or a run, in the turn it is sent, each time it is sent (D149). It throws to refuse the call.
+   * It admits nothing: admission decides as without it.
+   */
+  readonly guard?: () => void;
 }
 
 /**
@@ -842,12 +848,12 @@ function connect(
   const call = async (
     row: Method,
     params: unknown,
-    options: Asking & { why?: Why | undefined } = {},
+    options: Asking & { why?: Why | undefined; guard?: (() => void) | undefined } = {},
   ): Promise<unknown> => {
     sendable(row, "request");
     live();
     // A reason nobody gave is none, whatever another script put on `Object.prototype`.
-    const { why, ...asking } = own(options);
+    const { why, guard, ...asking } = own(options);
     for (const serving of asking.during ?? []) handsOver(serving.row);
     let given = params;
     if (row.admits !== "none") {
@@ -863,6 +869,7 @@ function connect(
     // the same way in the turn it is sent, each time it is sent (D149, D180).
     const judge = () => {
       live();
+      guard?.();
       if (why && row.admits !== "none") {
         ownEngineFor(why);
         admitted(row, row.admits as "check" | "run", why, sent);

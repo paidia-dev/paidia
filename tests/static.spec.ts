@@ -74,8 +74,10 @@ test.describe("with scripts off", () => {
       });
     expect(await left("#off > pre .pg-t-keyword")).toBe(await left("#off > details .pg-t-keyword"));
     expect((await parts(page, "#off-titled")).bar).toBe('"Area of a circle · Echo"');
-    // With `chrome="none"`, the editor alone.
-    expect(await parts(page, "#off-bare")).toEqual({ bar: "none", below: 0, folded: false });
+    // With `chrome="none"`, the editor alone, which has the prelude.
+    expect(await parts(page, "#off-bare")).toEqual({ bar: "none", below: 0, folded: true });
+    // No button that does nothing, whatever the site says of its own.
+    await expect(page.locator("#off-run > .pg-static-run")).toBeHidden();
     await expect(page.locator("#off-bare > div")).toHaveCount(0);
     await expect(page.locator("#off-hand > div")).toBeHidden();
   });
@@ -91,8 +93,6 @@ test('with `chrome="none"` a playground is the editor alone, whatever output the
     for (const part of [".pg-output", ".pg-tabs", ".pg-toolbar", ".pg-static-output"])
       await expect(page.locator(`#${id} ${part}`).first()).toBeHidden();
   }
-  // The prelude is the editor's to fold.
-  await expect(page.locator("#off > details")).toBeHidden();
 });
 
 test("a playground's `title` is a caption in the bar, before its script and after (D230)", {
@@ -105,6 +105,8 @@ test("a playground's `title` is a caption in the bar, before its script and afte
     page.locator(id).evaluate((e) => getComputedStyle(e, "::before").content);
   expect(await bar("#off-titled")).toBe('"Area of a circle"');
   expect(await bar("#off")).toBe('"Echo"');
+  // The prelude is the editor's to fold: its copy is for a reader without scripts.
+  await expect(page.locator("#off > details")).toBeHidden();
   await page.unroute("**/element/define.js");
   await openPage(page, `${FULL}/static-off.html`);
   const caption = host.locator("[part~=title]");

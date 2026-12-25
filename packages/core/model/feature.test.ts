@@ -1362,7 +1362,7 @@ const USERS: Readonly<
   "document.onCode": { features: ["stored"] },
   "document.composed": { features: ["cells", "lsp", "session"] },
   "document.told": { features: ["steps"], site: true },
-  "run.beforeRun": { features: ["session"] },
+  "run.beforeRun": { counterpart: { in: "features/session.ts", text: "core.beforeRun(" } },
   "run.inputs": { features: ["argv", "input", "session"] },
   "run.serve": { features: ["input-live"] },
   "run.session": { features: ["session"] },

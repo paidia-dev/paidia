@@ -75,6 +75,7 @@ import type {
   PlaygroundSnapshot,
   PlaygroundUpdate,
   RemoteState,
+  RunResult,
 } from "./types.ts";
 
 // A site's events and feature, declared as a site does: on the package's entry.
@@ -480,6 +481,10 @@ describe("the core's own features", () => {
       prepare(stage: PreloadStage): Promise<Prepared>;
       onMove(leave: () => void, arrive: () => void): Disposer;
       hold(question: (start: CoreStartQuestion) => boolean): Disposer;
+      beforeRun(
+        hook: (kind: "reader" | "site" | "auto", check: () => void) => void | Promise<void>,
+      ): Disposer;
+      runFor(outputs: readonly string[], check: () => void): Promise<RunResult>;
       canvas(serve: (run: CanvasRun) => CanvasServing): void;
     }>();
     expectTypeOf<keyof CoreStartQuestion>().toEqualTypeOf<"kind" | "by" | "check">();

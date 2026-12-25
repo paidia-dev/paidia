@@ -239,8 +239,18 @@ describe("the three pipelines", () => {
     expect(fences.component(props)).toBe(written.at(-1));
     // A site's own page may set these two; no fence does.
     expect(fences.component({ ...props, share: true, storage: "local" })).toBe(
-      written.at(-1)?.replace(" data-build", ' share storage="local" data-build'),
+      written.at(-1)?.replace(" data-pg-name", ' share storage="local" data-pg-name'),
     );
+  });
+
+  test("`load` is one of the site's `defaults`, and `click` brings a Run (D230)", async () => {
+    const dir = await playgroundsDir();
+    const code = { language: "echo", code: "x" };
+    const site = new Fences({ dir, base: "/", defaults: { load: "click" }, words: { run: "Los" } });
+    const run = '<button type="button" class="pg-static-run" data-pg-act="run">Los</button>';
+    expect(site.component(code)).toContain(` load="click" data-pg-name="echo">${run}`);
+    const wrong = { load: "later" as "idle" };
+    expect(() => new Fences({ dir, base: "/", defaults: wrong })).toThrow("defaults: load");
   });
 
   test("the Astro component refuses a prop it does not know and a value it would drop", async () => {
@@ -262,6 +272,7 @@ describe("the three pipelines", () => {
       [{ hints: "one" }, "hints is a list of texts"],
       [{ tests: ["a"] }, "tests is a text"],
       [{ storage: "cookies" }, "storage is one of none, local"],
+      [{ load: "click" }, '"load" is no prop of it'],
       [{ markers: "/a+/" }, 'markers: "/a+/" is no mark'],
       [{ markers: "readonly2" }, 'markers: "readonly2" is no mark'],
       [{ afterCode: "x" }, 'afterCode needs shown={["after"]}'],

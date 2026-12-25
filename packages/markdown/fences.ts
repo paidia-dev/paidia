@@ -132,7 +132,7 @@ export interface MarkdownOptions {
    */
   otherWords?: readonly string[];
   /** The words on the page before the element's script is there, in the site's language (D230); English by default. */
-  words?: Pick<Partial<StaticWords>, "prelude">;
+  words?: Pick<Partial<StaticWords>, "prelude" | "run">;
 }
 
 /** What each group of a site's fences is given: the attributes of `<paidia-tabs>`. */
@@ -742,6 +742,8 @@ export class Fences {
         ...(flags.notes && language.comment ? { notes: { comment: language.comment } } : {}),
         ...(language.terminator ? { terminator: language.terminator } : {}),
         ...(this.options.words ? { words: this.options.words } : {}),
+        // A package with no output has nothing to run.
+        ...(language.tabs.tabs === "none" ? { runButton: false } : {}),
       },
     );
   }

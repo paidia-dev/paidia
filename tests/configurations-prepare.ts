@@ -153,6 +153,24 @@ for (const language of languages) {
       ],
     ),
   );
+  // `run` that loads with its first press, of the Run the build drew (D230).
+  await writeFile(
+    join(site, `run-click-${language}.html`),
+    page(
+      `run-click ${language}`,
+      [define],
+      [
+        renderStatic(
+          { language, code: CODE[language]?.code ?? "" },
+          {
+            base: "/",
+            highlight: (_, code) => tokens(code),
+            attributes: { id: "p", editor: "none", load: "click" },
+          },
+        ),
+      ],
+    ),
+  );
   // `run` and an Edit control (D114, D118): the control clears `readonly` and raises the rung.
   await writeFile(
     join(site, `readonly-none-${language}.html`),

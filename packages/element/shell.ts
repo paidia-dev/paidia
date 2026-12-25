@@ -45,7 +45,8 @@ import {
   type PropertyOf,
   readAttribute,
 } from "../data/attributes.ts";
-import { onConfigure, startReader } from "../kernel/index.ts";
+import { isReaderPress, onConfigure, startReader } from "../kernel/index.ts";
+import { programOf, type Seen, stillRun } from "./early.ts";
 import { Held, type HeldRow, type HeldTable } from "./held.ts";
 import { attributeValue, flagOff, inDocument } from "./read.ts";
 
@@ -75,8 +76,11 @@ export interface Implementation<T extends AttributeTable, H extends HeldTable> {
   readonly attributes: AttributeHandlers<T>;
   /** What to do when the page set one of the properties the shell holds: one function per row (D225). */
   readonly properties: { readonly [K in keyof H & string]: () => void };
-  /** The last press from before this was there (`ShellSpec.keepsPress`); admission still weighs it. */
-  press?(event: Event): void;
+  /**
+   * The last press from before this was there (`ShellSpec.keepsPress`); admission still weighs it.
+   * `saw`: of the still picture's Run, the program that stood there as the press began.
+   */
+  press?(event: Event, saw?: readonly Seen[]): void;
 }
 
 /**
@@ -208,6 +212,12 @@ export interface ShellSpec {
    * D115, D153).
    */
   keepsPress?: "click" | "command";
+  /**
+   * The element's still picture may have a Run (`stillRun`, D230): the reader's press of it is kept too, with the
+   * program that stood there as it began, and what comes before the click does not load, which would take the
+   * button from under it.
+   */
+  stillRun?: true;
   /** Loads the chunk. */
   load: () => Promise<
     (
@@ -345,9 +355,12 @@ function onceWanted(host: HTMLElement, when: Exclude<LoadWhen, "eager">, then: (
     return () => clearTimeout(id);
   }
   const events = ["pointerdown", "focusin", "keydown"] as const;
-  for (const type of events) host.addEventListener(type, then, { once: true });
+  const heard = (event: Event) => {
+    if (!stillRun(host, event.target)) then();
+  };
+  for (const type of events) host.addEventListener(type, heard);
   return () => {
-    for (const type of events) host.removeEventListener(type, then);
+    for (const type of events) host.removeEventListener(type, heard);
   };
 }
 
@@ -434,7 +447,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
     /** What was set of the implementation's own properties before it was there, in that order. */
     readonly #pending = new Map<string, unknown>();
     #stopWaiting: (() => void) | undefined;
-    #early: Event | undefined;
+    #early: [event: Event, saw?: readonly Seen[]] | undefined;
 
     constructor() {
       super();
@@ -442,9 +455,10 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       if (spec.keepsPress)
         this.addEventListener(spec.keepsPress, (event) => {
           if (this.#impl) return;
-          this.#early = event;
+          this.#early = [event];
           void this.#load();
         });
+      if (spec.stillRun) this.#keepStillRun();
       const internals =
         typeof this.attachInternals === "function" ? this.attachInternals() : undefined;
       this.#internals = internals;
@@ -477,15 +491,50 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
         }
     }
 
+    /**
+     * The press of the still picture's Run (D230). It is for the program that stood there when the pointer or the
+     * key went down; a click with neither, an assistive tool's, for the one that stands there with it.
+     */
+    #keepStillRun(): void {
+      let began: readonly Seen[] | undefined;
+      const begins = (event: PointerEvent | KeyboardEvent) => {
+        // A second finger, a key held down and any other key begin no press.
+        const press =
+          "key" in event ? !event.repeat && /^(Enter| )$/.test(event.key) : event.isPrimary;
+        if (press && stillRun(this, event.target)) began = programOf(this);
+      };
+      this.addEventListener("pointerdown", begins);
+      this.addEventListener("keydown", begins);
+      this.addEventListener("click", (event) => {
+        const button = stillRun(this, event.target);
+        if (!button || this.#disabled || !isReaderPress(event)) return;
+        const saw = began ?? programOf(this);
+        began = undefined;
+        if (this.#impl) {
+          this.#impl.press?.(event, saw);
+          return;
+        }
+        button.ariaBusy = "true";
+        this.#early = [event, saw];
+        this.#load().catch((error) => {
+          button.ariaBusy = null;
+          reportError(error);
+        });
+      });
+    }
+
     /** Waits for the moment `load` names, or loads now. */
+    /** When it loads: its `load`, else what the site says for all, else once it comes near. */
+    #when(): LoadWhen {
+      return "load" in spec.table
+        ? ((attributeValue(this, spec.table, "load") as LoadWhen | undefined) ?? "visible")
+        : "visible";
+    }
+
     #wait(): void {
       this.#stopWaiting?.();
       this.#stopWaiting = undefined;
-      const named = () =>
-        "load" in spec.table
-          ? ((attributeValue(this, spec.table, "load") as LoadWhen | undefined) ?? "visible")
-          : "visible";
-      const when = named();
+      const when = this.#when();
       const load = () => void this.#load();
       if (when === "eager" || spec.called?.(this)) {
         load();
@@ -493,7 +542,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       }
       // The site says its defaults after `define.js` made the elements that were there.
       const again = () => {
-        if (named() !== when || spec.called?.(this)) this.#wait();
+        if (this.#when() !== when || spec.called?.(this)) this.#wait();
       };
       const stops = [onceWanted(this, when, load), onConfigure(again)];
       if (when === "visible" && spec.ahead) stops.push(onceAhead(this, spec.ahead, load));
@@ -516,9 +565,16 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
         for (const run of this.#queue.splice(0)) run(impl);
         const early = this.#early;
         this.#early = undefined;
-        if (early) impl.press?.(early);
+        if (early) impl.press?.(...early);
         if (this.isConnected) impl.connected();
         return impl;
+      });
+      // The chunk did not come: the next ask tries again, on `click` the next press too.
+      this.#loading.catch(() => {
+        if (this.#impl) return;
+        this.#loading = undefined;
+        this.#early = undefined;
+        if (this.isConnected && this.#when() === "click") this.#wait();
       });
       // Set before waking them, so that cells naming each other wake each other once.
       for (const element of spec.needs?.(this) ?? []) wake(element);

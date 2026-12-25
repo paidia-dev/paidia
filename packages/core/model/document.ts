@@ -837,7 +837,8 @@ function ignored(me: Parts): void {
 /**
  * Why the model asks its connection (D105): who asks, about the document as it is when the kernel
  * looks. `context` holds the texts a run sends beside it that admission covers (the run's
- * own text, D145), in order: the reader's press admits them with the document.
+ * own text, D145), in order: the reader's press admits them with the document. The kernel keeps the last
+ * one and reads its document again for the state, so the getter never throws.
  */
 export function makeWhy(me: Parts, by: By | "auto", context?: readonly string[]): Why {
   return {
@@ -857,6 +858,31 @@ function whyDocument(me: Parts, context: readonly string[] | undefined): WhyDocu
     text: composeChain(composable(me), me.session.conn?.package.manifest).text,
     ...(context === undefined ? {} : { context: [...context] }),
   };
+}
+
+/**
+ * What a run sends beside the code and its cells, as one text to compare (`pressFor`): the hidden parts and
+ * the page's input as the options have them now, and what the reader gave the fields, here or in a store.
+ */
+export function besideCode(me: Parts): string {
+  const {
+    setup,
+    prelude,
+    afterCode,
+    files,
+    tests,
+    stdin,
+    argv = "",
+    session,
+    dependsOn,
+  } = me.options;
+  const typed = Object.values(me.model.snapshot.input ?? {}).find((field) => field.argv !== argv);
+  return JSON.stringify([
+    ...[setup, prelude, afterCode, files, tests, stdin, argv, session].map((part) => part ?? null),
+    dependsOn?.map((cell) => (typeof cell === "string" ? cell : cell.id)) ?? null,
+    me.model.installed("input")?.carried() ?? null,
+    typed?.argv ?? null,
+  ]);
 }
 
 /** Tells the features' code listeners. */

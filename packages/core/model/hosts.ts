@@ -59,7 +59,7 @@ import {
 } from "../features/table.ts";
 import { checkFeatures } from "../options.ts";
 import { because, report, tell } from "../tell.ts";
-import { invalidate, ran, scheduleLive, seed, sessionName } from "./outputs.ts";
+import { invalidate, ran, run, scheduleLive, seed, sessionName } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import {
   asksServer,
@@ -103,8 +103,13 @@ export class HostsState {
     leave: new Set<() => void>(),
     /** A start about to happen, which a hook may hold back (`hold`). */
     hold: new Set<(start: CoreStartQuestion) => boolean>(),
-    /** A run is about to start; it waits for each (`run.beforeRun`). */
-    beforeRun: new Set<(kind: "reader" | "site" | "auto") => void | Promise<void>>(),
+    /**
+     * A run is about to start; it waits for each (`run.beforeRun`). `check` throws once the run is not to
+     * be (`CorePort.beforeRun`).
+     */
+    beforeRun: new Set<
+      (kind: "reader" | "site" | "auto", check: () => void) => void | Promise<void>
+    >(),
     /** What a run is given up front (`run.inputs`). */
     inputs: new Set<(output: string, given: RunInputs, trigger: Trigger) => RunInputs>(),
     /** `update()` changed options (`onOptions`). */
@@ -825,6 +830,8 @@ function port(me: Parts, name: string, registered: Disposer[]): CorePort {
           guardQuestion(name, "hold", question, () => true),
         ),
       ),
+    beforeRun: (before) => hook(me.hosts.hooks.beforeRun, (kind, check) => before(kind, check)),
+    runFor: (outputs, check) => run(me, outputs, { by: "site" }, check),
     canvas: (serve) => {
       if (me.hosts.canvas) throw new TypeError("a feature shows what a run draws: one per model");
       me.hosts.canvas = serve;

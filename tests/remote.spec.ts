@@ -15,6 +15,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { writeEngine } from "../packages/build/engines.ts";
 import { type EngineServer, startEngineServer } from "../packages/remote/testing.ts";
 import { refusalTable, sharePayload } from "./escape-table.ts";
+import { renderStatic } from "../packages/static/index.ts";
 import { NONE, serveFile, openPage } from "./sites.ts";
 
 const root = join(import.meta.dirname, "..");
@@ -486,6 +487,51 @@ test("site: the site asked the reader itself, so the element says and asks nothi
   await expect(a.locator(".pg-output")).toHaveAttribute("data-status", "ok");
   await expect(a.locator(".pg-remote")).toHaveCount(0);
   expect(sockets).toHaveLength(1);
+});
+
+test("after the Run of a still picture the playground follows its editor, as after any Run (D230)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const still = renderStatic(
+    { language: "echo", code: 'echo "seen"' },
+    {
+      base: "/",
+      attributes: {
+        id: "p",
+        load: "click",
+        editor: "plain",
+        remote: "run",
+        storage: "local",
+        "storage-key": "still",
+      },
+    },
+  );
+  await serveFile(
+    page,
+    `${NONE}/still.html`,
+    "text/html; charset=utf-8",
+    [
+      '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>still</title>',
+      '<link rel="stylesheet" href="/element/static.css">',
+      '<script type="module" src="/remote.js"></script>',
+      '<script type="module" src="/element/define.js"></script></head>',
+      `<body><main>${still}</main></body></html>`,
+    ].join("\n"),
+  );
+  await open(page, "site", "still.html");
+  const p = page.locator("#p");
+  await p.locator("> .pg-static-run").click();
+  await expect(p.locator(".pg-output")).toContainText("seen");
+  // The connection keeps the reason of that run and reads it for each state. The edit makes the program
+  // another than the press was for, which refuses a run by that press and nothing else.
+  await p.locator("textarea").first().fill('echo "edited"');
+  await expect.poll(() => p.evaluate((host) => host.matches(":state(stale)"))).toBe(true);
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("paidia:still")))
+    .toContain("edited");
+  expect(errors).toEqual([]);
 });
 
 test("a URL as the remote attribute is the error remote-unknown, and nothing connects", {

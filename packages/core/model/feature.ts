@@ -405,8 +405,9 @@ export interface FeatureHost {
     /**
      * Called when a run is about to start, once the engine is ready; the run waits for what it
      * returns, and a rejection fails it. It is told who asked, as the kernel's admission judged it:
-     * the reader's press, the site's call or an output that follows the code (D123). Used by
-     * `session`.
+     * the reader's press, the site's call or an output that follows the code (D123). The site's
+     * counterpart of `CorePort.beforeRun`, which `session` uses with a question to ask before each
+     * cell it runs first.
      */
     beforeRun(hook: (kind: "reader" | "site" | "auto") => void | Promise<void>): Disposer;
     /**

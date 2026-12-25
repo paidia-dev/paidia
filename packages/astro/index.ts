@@ -260,6 +260,7 @@ export default function paidia(options: Options) {
           ...forFences,
           base: url,
           ...(notes ? { allow: [...new Set([...(forFences.allow ?? []), "notes" as const])] } : {}),
+          ...(options.defaults === undefined ? {} : { defaults: options.defaults }),
         };
         updateConfig({ vite: { plugins: [configModule(plugin)] } } as never);
         const index = createHash("sha256").update(readFileSync(join(options.dir, "index.json")));

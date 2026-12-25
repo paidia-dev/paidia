@@ -37,6 +37,28 @@ const snapshot = {
 };
 
 describe("renderStatic", () => {
+  test("a Run stands in the still picture with `load=click` or by the option, where the playground will have one (D230)", () => {
+    const run = (attributes: Record<string, string>, runButton?: boolean) =>
+      /<button.*?<\/button>/.exec(
+        renderStatic(
+          { language: "echo", code: "a" },
+          {
+            attributes,
+            words: { run: "<Los>" },
+            ...(runButton === undefined ? {} : { runButton }),
+          },
+        ),
+      )?.[0];
+    const button =
+      '<button type="button" class="pg-static-run" data-pg-act="run">&lt;Los&gt;</button>';
+    expect(run({ load: "click" })).toBe(button);
+    expect(run({}, true)).toBe(button);
+    expect(run({ toolbar: "reset run" }, true)).toBe(button);
+    for (const none of [run({}), run({ load: "click" }, false)]) expect(none).toBeUndefined();
+    expect(run({ toolbar: "reset" }, true)).toBeUndefined();
+    expect(run({ chrome: "none" }, true)).toBeUndefined();
+  });
+
   test("writes the wrap form: code, marks, outputs", () => {
     const html = renderStatic(
       {

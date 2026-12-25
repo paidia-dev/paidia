@@ -345,6 +345,7 @@ export const paidiaPlayground: ShellSpec = {
   form: { value: codeOf },
   seen: noteParsed,
   keepsPress: "command",
+  stillRun: true,
   // What the site says of links for all counts here whoever else has the `id`, which is known once the page's
   // playgrounds are there: the element asks for that before it opens the link (D228).
   called: (host) =>

@@ -1100,11 +1100,14 @@ await writeFile(
   join(out, "static-off.html"),
   [
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Playgrounds without scripts</title>',
+    // As a reset has it: what of the still picture is there is not for it to say.
+    "<style>details { display: block } button { display: inline-block }</style>",
     '<link rel="stylesheet" href="/element/static.css">',
     '<script type="module" src="/element/define.js"></script></head><body><main>',
     offOf("off"),
     offOf("off-bare", { chrome: "none" }),
     offOf("off-titled", { title: "Area of a circle" }),
+    offOf("off-run", { load: "click" }),
     // As a build before this one wrote it, or a page by hand: its copy is not drawn.
     '<paidia-playground id="off-hand" language="echo" base="/" chrome="none"><pre><code>x</code></pre><div slot="output-run" class="pg-static-output">ahead</div></paidia-playground>',
     "</main></body></html>",

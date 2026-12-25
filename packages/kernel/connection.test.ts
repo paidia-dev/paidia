@@ -10,6 +10,7 @@ import {
   type Message,
   METHOD,
   notification,
+  PlaygroundError,
   success,
 } from "../protocol/index.ts";
 import { object, type Schema, string } from "../protocol/schema.ts";
@@ -1147,6 +1148,39 @@ describe("the reader's yes to a remote holds for the text agreed to (D115)", () 
 
 // The last: autorun is off from here on, which no later call changes.
 describe("a check or a run", () => {
+  it("asks its caller's guard first, at the call and each time it is sent, and the guard admits nothing", async () => {
+    const { conn, engine } = await connection();
+    let send = () => {};
+    Object.assign(engine, {
+      call: async (_row: unknown, _params: unknown, { admit }: { admit: () => void }) => {
+        send = admit;
+        return { status: "ok", items: [] };
+      },
+    });
+    let stands = true;
+    const guard = vi.fn(() => {
+      if (!stands) throw new PlaygroundError("cancelled", "the caller wants it no longer");
+    });
+    await conn.call(METHOD.produce, produce, { ...asks(reader), guard });
+    expect(guard).toHaveBeenCalledTimes(1);
+    stands = false;
+    expect(send).toThrow("the caller wants it no longer");
+    await expect(conn.call(METHOD.produce, produce, { ...asks(reader), guard })).rejects.toThrow(
+      "the caller wants it no longer",
+    );
+    // To read the state asks no guard.
+    expect(() => conn.remote.consented).not.toThrow();
+    expect(guard).toHaveBeenCalledTimes(3);
+    // A guard that passes lets nothing through that admission refuses.
+    await expect(
+      conn.call(METHOD.produce, produce, {
+        ...asks("site", { provenance: "foreign" }),
+        guard: () => {},
+      }),
+    ).rejects.toThrow(PlaygroundError);
+    conn.close();
+  });
+
   it("is judged again each time it is sent, as at the call (D149, D180)", async () => {
     const { conn, engine } = await connection();
     const judges: (() => void)[] = [];

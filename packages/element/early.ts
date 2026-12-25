@@ -191,6 +191,55 @@ export function codeOf(host: Element): string {
   return templateText(host, "code") ?? codeAs(host, plainText(host));
 }
 
+/** The Run that a build drew in the still picture (D230), if `target` is in it. */
+export function stillRun(host: Element, target: EventTarget | null): HTMLButtonElement | undefined {
+  const found = target instanceof Element ? target.closest("button.pg-static-run") : null;
+  return found?.parentElement === host ? (found as HTMLButtonElement) : undefined;
+}
+
+/** The attributes that say what a run runs, and the properties, which read the page's templates while unset. */
+const PROGRAM = "base scope depends-on shown notes diff argv session remote variant".split(" ");
+const PARTS = "prelude setup tests stdin afterCode files".split(" ");
+
+/** A playground whose code a run takes, as a reader saw it (`programOf`). */
+export interface Seen {
+  /** None: a name in `depends-on` that no playground of the page has. */
+  readonly cell: Element | undefined;
+  /** It was drawn: what the reader saw is what its model held. Else it is the page's own code. */
+  readonly drawn: boolean;
+  /** `programIn()` of it then. */
+  readonly said: string;
+}
+
+/** All of `cell` that a run takes, as one text to compare. */
+export function programIn(cell: Element, drawn: boolean): string {
+  const { playground = {} } = cell as { playground?: object };
+  const from = (drawn ? playground : cell) as Record<string, unknown>;
+  return JSON.stringify([
+    languageOf(cell),
+    drawn ? from["code"] : codeOf(cell),
+    PROGRAM.map((name) => cell.getAttribute(name)),
+    PARTS.map((name) => from[name] ?? null),
+  ]);
+}
+
+/**
+ * What the reader sees that a press of the still picture's Run would run (D230): this playground, then every
+ * one that it builds on, near or far. The press counts for that, and for nothing written since.
+ */
+export function programOf(host: Element): Seen[] {
+  const root = host.getRootNode() as Document | ShadowRoot;
+  const cells = new Set<Element | undefined>([host]);
+  // A set gives what is added while it is read.
+  for (const cell of cells)
+    for (const id of cell?.getAttribute("depends-on")?.match(/\S+/g) ?? [])
+      cells.add(root.querySelector(`paidia-playground[id="${CSS.escape(id)}"]`) ?? undefined);
+  return [...cells].map((cell) => {
+    const drawn = cell?.shadowRoot?.firstChild != null;
+    return { cell, drawn, said: cell ? programIn(cell, drawn) : "" };
+  });
+}
+
 /** What `codeOf()` gives once the page has written `text` where the element's code is. */
 export function codeAs(host: Element, text: string): string {
   // A `<pre>` is exact text; the one newline a generator ends it with is not a line.

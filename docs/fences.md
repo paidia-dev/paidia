@@ -109,11 +109,20 @@ Two options of every plugin, of the Astro integration and of `paidia pages` (`--
   word, the name of a `name=value`, or any other piece as it is written (`"/x/"`). A mark is never another
   tool's: one that marks nothing is said whatever the list holds.
 
-A third, of the plugins and the Astro integration, sets what a page says with scripts off: `words: { prelude:
-"Vorspann" }` names the folded prelude in your site's language ("Prelude" without it).
-
 Astro keeps what it rendered of a content collection, so a later build warns only of the entries that changed.
 After a change of the integration's options, or of the languages, it renders all of them again.
+
+## Before the script
+
+Two more options of the plugins and the Astro integration are about a playground before its script is there:
+
+- `defaults: { load: "click" }` makes every playground wait for the reader: a page of many examples then loads little
+  more than its text. Each has a Run from the start, and the first press runs the code the reader sees; if that changes
+  before it runs, or they had edited it on an earlier visit, nothing runs, and they see the code as it is now with its
+  Run. `"visible"` (the default), `"idle"` and `"eager"` are the attribute's other values
+  ([elements.md](elements.md)). No fence says it.
+- `words: { run: "Ausführen", prelude: "Vorspann" }` are the label of that Run and the name of the folded
+  prelude, which a page with scripts off shows, in your site's language ("Run" and "Prelude" without it).
 
 ## Hints and a solution
 
@@ -383,7 +392,8 @@ them.
   playground's attribute, so the static view has it too. They are the site's own words, and are not held to what a fence
   may write. A fence overrides a default only where it may give that option; `wrap=false`,
   `readonly=false`, `autorun=false` and `inputs=false` turn off what the build has on. A default that only
-  `configure()` says in the page is not known to the build, and a fence's `false` does not reach it.
+  `configure()` says in the page is not known to the build, and a fence's `false` does not reach it. `load` is one
+  that no fence can give ([above](#before-the-script)).
 - In a fence, a name outside both lists, or a value outside its vocabulary, is dropped. In `allow`
   or `defaults`, either is a `TypeError` when the plugin is made.
 
@@ -410,7 +420,8 @@ it unchanged. A block for a language the playgrounds do not have is left as it i
 `solution`, which is removed. A group (`tab`) is one `<paidia-tabs>` around its playgrounds, in the place of
 the last. Every playground has its language's name as `data-pg-name`: a tab without a `label` has it, and with scripts
 off it stands above the code. A prelude that is not `shown` is there a second time, coloured and folded in a
-`<details class="pg-static-prelude">` before the code, which only a page without scripts shows. With outputs
+`<details class="pg-static-prelude">` before the code, which only a page without scripts shows. With `load="click"` a
+`<button type="button" class="pg-static-run" data-pg-act="run">Run</button>` stands first; markup of your own may hold the same. With outputs
 computed in advance, `<template data-outputs>` and a `<div slot="output-<id>">` per output follow (`renderStatic`
 in `@paidia/core/static`); with `chrome="none"`, the editor alone, there is no such `<div>`. For a package that shows a group first, one `<div slot="output-<group>">` with a titled section
 for each of its outputs stands in place of theirs: `precompute` reads the package's manifest, and `renderStatic` takes it from
@@ -457,7 +468,8 @@ notes on.
 
 `parts` (`prelude`, `setup`, `tests`, `stdin`, `expected`), `hints` (a list) and `solution` in the first argument
 are what the fences of these names give. In the second, `words.prelude` names a folded prelude for a page without
-scripts, and `attributes: { "data-pg-name": "Python" }` the language there.
+scripts, `runButton` draws a Run before the element's script (on by itself with the attribute `load="click"`; give `false` for a
+language with nothing to run), whose label is `words.run`, and `attributes: { "data-pg-name": "Python" }` the language there.
 
 Pure: no DOM, no files and no Node API, so it needs neither a browser nor Node. The tests run it
 under Node only; Deno, Bun and edge runtimes are untested. `itemsToHtml(items)` draws text, ANSI,

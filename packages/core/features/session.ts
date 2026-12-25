@@ -24,11 +24,12 @@
  * package has an output that keeps a session reads or is read, and only within the environment,
  * which is the engine and the name with `:foreign`: foreign code is read by foreign code alone.
  *
- * A feature on `FeatureHost`: of the core's port it asks only which engine this is and when the
- * playground moves to another. The table loads it for a playground with `session`, so a page without
+ * A feature on `FeatureHost`: of the core's port it asks only which engine this is, when the
+ * playground moves to another, and before each cell it runs for a run whether that run is still to be, a
+ * question the cell's own run takes with it (D230). The table loads it for a playground with `session`, so a page without
  * one downloads none of it, nor the chip (`view/session-chip.ts`).
  */
-import type { ItemsDetail } from "../../data/snapshot.ts";
+import type { ItemsDetail, RunResult } from "../../data/snapshot.ts";
 import type { By } from "../../kernel/index.ts";
 import { keepsSession, METHOD, PlaygroundError } from "../../protocol/index.ts";
 import { type Cell, CELL, cellOf, cellsOf, chainOf } from "../cells.ts";
@@ -80,6 +81,8 @@ interface Member {
   readonly element: Node | undefined;
   /** What it contributes to the language server's document is to be asked again. */
   rereads(): void;
+  /** Runs it as the site's call, for a run that builds on it and asks `check` (`CorePort.runFor`). */
+  runFor(check: () => void): Promise<RunResult>;
 }
 
 /** The environment the playgrounds of one session share. */
@@ -161,6 +164,7 @@ export const session = coreFeature<SessionApi>({
       current: () => key !== undefined && key === keyOf(host.run.session()),
       element: nodeOf(host.options().element),
       rereads: () => reads.invalidate(),
+      runFor: (check) => core.runFor(sessionOutputs(model), check),
     };
 
     const slice = host.slice<SessionKeys>({ session: undefined }, () => {
@@ -341,15 +345,18 @@ export const session = coreFeature<SessionApi>({
     // there since their last edit. An output that follows the code waits for the reader's run.
     // In a foreign environment none runs by itself: the site may not run foreign code, so what has
     // not run there goes whole in this run's text (`ran()` leaves it in), which the press that
-    // runs this one admits with it.
-    host.run.beforeRun(async (kind) => {
+    // runs this one admits with it. A press for one program (D230) is asked before each cell, since the one
+    // before it took its time, and goes with the cell's own run, which waits for its editor before it is sent:
+    // no cell runs for a program that is there no more, and the refusal ends this run too.
+    core.beforeRun(async (kind, check) => {
       join();
       if (!env || kind === "auto" || host.document.composed().provenance === "foreign") return;
       for (const c of chainOf(cell, registry).cells) {
         const member = c === cell ? undefined : env.members.get(c);
         if (!member) continue;
         if (!env.lost && member.run !== undefined && member.hash === member.now()) continue;
-        const result = await member.model.run(sessionOutputs(member.model), { by: "site" });
+        check();
+        const result = await member.runFor(check);
         for (const output of Object.values(result.outputs)) {
           const { error } = output;
           if ((output.status === "timeout" || output.status === "failed") && error)

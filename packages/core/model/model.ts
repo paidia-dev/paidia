@@ -51,12 +51,14 @@ import type {} from "../features/input.ts";
 import type { Token } from "../highlight.ts";
 import { checkOptions, keep, same } from "../options.ts";
 import { onPreference, preferences } from "../preferences.ts";
+import { trackBeside } from "../pressed-for.ts";
 import type { Provenance } from "../storage.ts";
 import type { Selected } from "../store.ts";
 import { tell } from "../tell.ts";
 import {
   applyChanges,
   type BeforeReset,
+  besideCode,
   DocumentState,
   documentLayout,
   insertText,
@@ -204,6 +206,7 @@ export class ModelCore extends EventTarget implements Model {
     // The reader typed in a field: an edit, as one of the code is (D171).
     this.addEventListener("playground-input", () => resetStands(me));
     trackSince(this, () => me.document.since);
+    trackBeside(this, () => besideCode(me));
     me.hosts.disposers.push(onPreference((change) => this.update(change)));
     chooseLanguage(me);
     me.hosts.disposers.push(

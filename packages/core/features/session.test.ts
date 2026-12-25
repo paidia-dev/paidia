@@ -14,6 +14,7 @@ import type { Model } from "../facade.ts";
 import { createModel } from "../model/model.ts";
 import type { PlaygroundOptions, SessionKeys } from "../model/types.ts";
 import { cells } from "./cells.ts";
+import { pressFor } from "../pressed-for.ts";
 import { echoLanguage } from "./node-rig.ts";
 import { session } from "./session.ts";
 
@@ -130,6 +131,81 @@ describe("the session feature", () => {
     a.model.code = "def a\ndef c";
     expect(await said(b.model)).toBe("session nb: run 5\na: defined");
     expect(state(a.model)).toMatchObject({ run: 4, edited: false });
+  }, 30000);
+
+  it("runs no further cell for a press whose program is another by then (D230)", async () => {
+    const cell = page();
+    const a = cell({ code: "def a", id: "a", session: "nb" });
+    const b = cell({ code: "def b", id: "b", session: "nb" });
+    const c = cell({ code: "use a", id: "c", session: "nb", dependsOn: ["a", "b"] });
+    await Promise.all([a.model.ready, b.model.ready, c.model.ready]);
+    // The press is for the program as it was: the first cell's run takes time, and something is written in it.
+    const press = readerToken();
+    pressFor(c.model, press as never, () => state(a.model)?.run === undefined);
+    const done = await c.model.run("session", { by: press });
+    expect(state(a.model)).toMatchObject({ runs: 1, run: 1 });
+    expect(state(b.model)?.run).toBeUndefined();
+    expect(done.outputs["session"]).toMatchObject({ status: "cancelled", items: [] });
+    // The next press, for what is there now, runs the rest.
+    expect(await said(c.model, readerToken())).toBe("session nb: run 3\na: defined");
+  }, 30000);
+
+  it("sends no cell for a press whose program is another by the turn the cell is sent (D230)", async () => {
+    const cell = page();
+    let go = () => {};
+    const gate = new Promise<void>((resolve) => {
+      go = resolve;
+    });
+    let reached = () => {};
+    const waits = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    // The cell's own run waits before it is sent, as it does for its editor.
+    const slow: Feature = {
+      name: "test.slow",
+      install: (host) => {
+        host.run.beforeRun(async () => {
+          reached();
+          await gate;
+        });
+      },
+    };
+    const a = cell({ code: "def a", id: "a", session: "nb" }, [slow]);
+    const c = cell({ code: "use a", id: "c", session: "nb", dependsOn: ["a"] });
+    const asks = cell({ code: "use a\nuse planted", session: "nb" });
+    await Promise.all([a.model.ready, c.model.ready, asks.model.ready]);
+    const press = readerToken();
+    pressFor(c.model, press as never, () => a.model.code === "def a");
+    const done = c.model.run("session", { by: press });
+    await waits;
+    a.model.code = "def planted";
+    go();
+    expect((await done).outputs["session"]).toMatchObject({ status: "cancelled", items: [] });
+    // Nothing ran: the environment holds neither what the reader saw nor what was written since.
+    expect(await said(asks.model)).toBe("session nb: run 1\na: undefined\nplanted: undefined");
+  }, 30000);
+
+  it("counts a run that was refused as none, whatever the output showed before (D230)", async () => {
+    const cell = page();
+    const a = cell({ code: "def a", id: "a", session: "nb" });
+    const c = cell({ code: "use a", id: "c", session: "nb", dependsOn: ["a"] });
+    await Promise.all([a.model.ready, c.model.ready]);
+    // A build's copy of the output, which a refusal puts back.
+    a.model.seed({
+      snapshot: 1,
+      output: "session",
+      language: "echo",
+      status: "ok",
+      items: [{ kind: "text/plain", data: "drawn by the build" }],
+    });
+    // The press stands as the run begins, and no more as it is sent.
+    let asked = 0;
+    const press = readerToken();
+    pressFor(a.model, press as never, () => ++asked < 2);
+    await a.model.run("session", { by: press });
+    expect(state(a.model)).toEqual({ name: "nb", runs: 0, edited: false });
+    // So the cell that builds on it runs it first.
+    expect(await said(c.model)).toBe("session nb: run 2\na: defined");
   }, 30000);
 
   it("keeps the cells it builds on in the language server's document, and out of what a run sends", async () => {

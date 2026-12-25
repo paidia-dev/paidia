@@ -28,7 +28,7 @@ import type {
 import type { HeldDocument, LspLink } from "../lsp-session.ts";
 import type { Provenance } from "../storage.ts";
 import type { Disposer, Feature, FeatureHost, StartQuestion } from "./feature.ts";
-import type { RemoteState } from "./types.ts";
+import type { RemoteState, RunResult } from "./types.ts";
 
 /**
  * A start about to happen as a feature of the core's own sees it (`CorePort.hold`): also who asks,
@@ -297,6 +297,23 @@ export interface CorePort {
    * holds the start back; admission still decides.
    */
   hold(question: (start: CoreStartQuestion) => boolean): Disposer;
+  /**
+   * `FeatureHost.run.beforeRun` with a question for a hook that itself runs something first, as the
+   * session runs the cells a playground builds on: `check()` throws once the run is not to be, since its
+   * press was for another program than the one that is there by then (D230). The hook asks it before
+   * each thing it runs, and hands it to what it runs (`runFor`). The press stays with the model.
+   */
+  beforeRun(
+    hook: (kind: "reader" | "site" | "auto", check: () => void) => void | Promise<void>,
+  ): Disposer;
+  /**
+   * `model.run(outputs)` as the site's call, for a run of another playground that waits for it, as a cell runs
+   * before the one that builds on it: `check` is the question of that run (`beforeRun`), and this run asks it
+   * wherever that one asks: as it begins, before each thing it runs first itself, and with the kernel's judging,
+   * the last time in the turn it is sent. A run that it refuses leaves the output as it was and rejects with
+   * what `check` threw. It can only hold the run back: admission decides as for `model.run()`.
+   */
+  runFor(outputs: readonly string[], check: () => void): Promise<RunResult>;
   /**
    * Serves the canvas of each run whose connection hands one over (D203): never foreign code's, none on a
    * remote, none while `sandbox.canvas` is off. While it is registered the host names `canvas` at

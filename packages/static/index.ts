@@ -135,13 +135,21 @@ export interface StaticInput {
 
 /** The words the page has before the element's script, in the page's language: a copy's, and these. */
 export interface StaticWords extends ItemWords {
-  /** The name of the folded prelude, which a reader without scripts opens; English by default. */
+  /** The name of the folded prelude, which a reader without scripts opens. */
   prelude: string;
+  /** Run's label (`runButton`). */
+  run: string;
 }
 
 export interface StaticOptions extends Omit<ItemsHtmlOptions, "words"> {
   /** The words before the element's script is there; English by default. */
   words?: Partial<StaticWords>;
+  /**
+   * Draw a Run in the bar, whose press the element keeps while it loads (D230). Default: with
+   * `attributes: { load: "click" }`, which leaves the bar empty until then. Not with a `toolbar` that names no
+   * `run`, or with `chrome="none"`.
+   */
+  runButton?: boolean;
   /** The tokens of a language's grammar for `code`; none: the code stays plain text. */
   highlight?: (language: string, code: string) => readonly CodeToken[] | undefined;
   /** Where the packages are served from: the element's `base`. */
@@ -424,8 +432,15 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
               tabs: tabs === undefined ? undefined : String(tabs),
             }));
 
+  const toolbar = String(options.attributes?.["toolbar"] ?? "run");
+  const run =
+    (options.runButton ?? options.attributes?.["load"] === "click") &&
+    !bare &&
+    /(^|\s)run(\s|$)/.test(toolbar || "run")
+      ? `<button type="button" class="pg-static-run" data-pg-act="run">${escapeText(options.words?.run ?? "Run")}</button>`
+      : "";
   return (
-    `<paidia-playground${attrs}>` +
+    `<paidia-playground${attrs}>${run}` +
     fixedBlock("prelude") +
     folded() +
     `<pre class="pg-static"><code>${codeHtml(`${code}\n`, { tokens, lines: marks.lines, words: marks.words, hidden: cutLines, labels: labels() })}</code></pre>` +

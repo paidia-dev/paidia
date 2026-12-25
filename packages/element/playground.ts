@@ -9,7 +9,7 @@
  * change of an `update` row goes to the model's `update()`, of a `remake` row makes a new model
  * with the code as it is, of a `view` row draws the view again.
  */
-import { cellsOf } from "../core/cells.ts";
+import { cellOf, cellsOf } from "../core/cells.ts";
 import { controlNamed, isBuiltIn, pressControl } from "../core/controls/index.ts";
 import { lineFeeds } from "../core/dedent.ts";
 import { warnUnknownKeys } from "../core/message-keys.ts";
@@ -41,6 +41,7 @@ import {
   type PlaygroundView,
   type PlaygroundViewOptions,
 } from "../view/playground.ts";
+import { pressFor } from "../core/pressed-for.ts";
 import { sharedPart } from "../core/share-address.ts";
 import { announce, modelOf } from "./bind.ts";
 import { bringShared } from "./bring.ts";
@@ -57,6 +58,9 @@ import {
   preOf,
   templateContent,
   type TEMPLATES,
+  programIn,
+  programOf,
+  type Seen,
 } from "./early.ts";
 import type { Held } from "./held.ts";
 import { attributeValue, tell } from "./read.ts";
@@ -127,6 +131,9 @@ const REMAKE = Object.entries(ATTRIBUTES).flatMap(([name, row]) =>
 
 /** How long a disconnected element keeps its model, for a move in the DOM done by removing and inserting. */
 const GRACE_MS = 30_000;
+/** The hidden texts of a playground that a run of it, or of one that builds on it, takes. */
+const HIDDEN = ["setup", "prelude", "tests"] as const;
+type Hidden = (typeof HIDDEN)[number];
 
 /** `tabs`: the outputs' ids, `all` (also empty, and `tabs`) or `none`. */
 function tabsOf(list: readonly string[] = []): "all" | "none" | string[] {
@@ -1026,11 +1033,14 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
 
   #mount(): void {
     const model = this.#model as PlaygroundModel;
+    // The still picture goes, and the focus on its Run with it, unless the drawn one takes it (D230).
+    const focused = this.#host.querySelector(":scope > .pg-static-run:focus") !== null;
     const root = this.#host.shadowRoot ?? this.#makeRoot();
     adoptElementStyles(root, this.#host);
     const mount = document.createElement("div");
     root.replaceChildren(mount);
     this.#view = mountPlayground(mount, model, this.#viewOptions());
+    if (focused) mount.querySelector<HTMLElement>(".pg-run")?.focus({ preventScroll: true });
     announce(this.#host, model);
     this.#sync(model);
   }
@@ -1071,15 +1081,46 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
    * A command, also the one the shell kept from before this was there (D61, D110): pressed once the
    * model is made, unless it is older than a press may be by then (D115). The control presses with
    * the event and decides nothing here: whether it is the reader's act is the kernel's, which
-   * judged it as it was dispatched (D153).
+   * judged it as it was dispatched (D153). With `saw`, a press of the still picture's Run, which is for that
+   * program alone, and for a playground that is not disabled since.
    */
-  press(event: Event): void {
-    const name = commandControl((event as Event & { command?: unknown }).command);
+  press(event: Event, saw?: readonly Seen[]): void {
+    const name = saw ? "run" : commandControl((event as Event & { command?: unknown }).command);
     if (name === undefined) return;
     this.#later((model) => {
+      if (saw) pressFor(model, event, () => !this.#disabled && this.#stands(saw));
       if (performance.now() - event.timeStamp < PRESS_MS)
         void pressControl(model, name, event, { title: this.#title() }).catch(() => {});
     });
+  }
+
+  /**
+   * Whether a run would still take what the reader saw in the still picture (D230). Not what the page wrote
+   * since, nor a stored edit, a shared program or a `value` that the picture did not show: the reader sees
+   * that one now, with a Run of its own.
+   */
+  #stands(saw: readonly Seen[]): boolean {
+    const cells = cellsOf(this.#host.getRootNode());
+    return (
+      programOf(this.#host).every(({ cell }, i) => cell === saw[i]?.cell) &&
+      saw.every(({ cell, drawn, said }) => {
+        if (!cell || programIn(cell, drawn) !== said) return false;
+        const page = cell as Element & PlaygroundMembers & Partial<Record<Hidden, string>>;
+        const { playground } = page;
+        // Another playground may have taken its name.
+        if (cell !== this.#host && cells.get(cell.id) !== (playground && cellOf(playground)))
+          return false;
+        // The model holds what the page says, which the text above is of.
+        return (
+          drawn ||
+          !playground ||
+          (playground.code === page.defaultValue &&
+            HIDDEN.every(
+              (part) => lineFeeds(playground[part] ?? "") === lineFeeds(page[part] ?? ""),
+            ))
+        );
+      })
+    );
   }
 
   connected(): void {

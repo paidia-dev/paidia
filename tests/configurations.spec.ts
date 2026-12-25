@@ -471,6 +471,26 @@ for (const name of ["run", "parts", "plain", "basic", "full"] as const)
     reportScript(name, scripts);
   });
 
+test(`run-click: ${CONFIGURATIONS["run-click"].page}`, async ({ browser, browserName }) => {
+  const found: Record<string, Record<string, string[]>> = {};
+  const scripts: number[] = [];
+  for (const [language, { prints }] of Object.entries(languages())) {
+    const { phases, script, first } = await record(
+      browser,
+      `${site.url}/run-click-${language}.html`,
+      [siteSource],
+      [{ phase: "parse" }, run("p", prints, "#p > .pg-static-run")],
+      "p",
+    );
+    expect(beyond(phases["parse"], scriptOf("define"))).toEqual([]);
+    console.log(`configuration run-click, ${language}: ${script} B, ${first} B before the press`);
+    found[language] = phases;
+    scripts.push(script);
+  }
+  golden("run-click", browserName, found);
+  reportScript("run-click", scripts);
+});
+
 test("headless: `createModel` and one run, bundled", async ({ browser, browserName }) => {
   const { phases, script } = await record(
     browser,

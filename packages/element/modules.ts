@@ -1279,6 +1279,11 @@ export const CONFIGURATIONS = {
     asserts:
       "no editor chunk, no highlighter chunk before a code item, and, for a package that prints text, no item view, notice or toolbar chunk (D118, D126); a package with a worker per role fetches only the `outputs` worker's files (D113)",
   },
+  "run-click": {
+    page: '`run` with `load="click"` and the Run that a build draws',
+    asserts:
+      "nothing but `define` is fetched until the press, and that first press prints the output (D230)",
+  },
   parts: {
     page: '`run` and a `<paidia-control name="run">` beside the playground',
     asserts: "the control's chunk is the one file more than `run` fetches (D118)",

@@ -10,6 +10,8 @@
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { hasFixedName } from "../packages/build/fixed-names.ts";
+import type { PlaygroundModel as Model } from "../packages/core/facade.ts";
+import { renderStatic } from "../packages/static/index.ts";
 import { startTestServer } from "../packages/testing/serve.ts";
 import { FULL, serveFile, servePage, openPage, shareLink } from "./sites.ts";
 
@@ -90,6 +92,241 @@ test("`idle` and `eager` load far from view; `click` waits for the reader", {
   expect(await loaded(page, "click")).toBe(false);
   await page.locator("#click pre").click();
   await expect.poll(() => loaded(page, "click")).toBe(true);
+});
+
+/** A playground as a build writes it, with the Run of a still picture. */
+const stillOf = (id: string, code: string, attributes: Record<string, string | boolean> = {}) =>
+  renderStatic(
+    { language: "echo", code, parts: { setup: 'echo "before"' } },
+    { base: "/", attributes: { id, load: "click", editor: "none", ...attributes } },
+  );
+const stillRun = (page: Page, id = "p") => page.locator(`#${id} > .pg-static-run`);
+
+/** What the output of `#p` says once nothing moves any more: `idle` is a playground that nobody pressed. */
+async function ran(page: Page): Promise<string> {
+  await page.waitForTimeout(1200);
+  return page.evaluate(() => {
+    const pg = (document.getElementById("p") as HTMLElement & { playground?: Model }).playground;
+    const run = pg?.snapshot.outputs["run"];
+    return `${run?.status ?? "idle"} ${JSON.stringify(run?.items ?? [])}`;
+  });
+}
+const NOTHING = "idle []";
+
+/** Holds the first request for `what` until `release()`. */
+async function hold(
+  page: Page,
+  what: RegExp,
+): Promise<{ asked: Promise<unknown>; release(): void }> {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(what, async (route) => {
+    await held;
+    await route.continue();
+  });
+  return { asked: page.waitForRequest(what), release };
+}
+
+test("the Run of a still picture keeps its press, and runs what the reader saw and nothing else (D230)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  test.slow();
+  const CHUNK = /\/chunks\/playground-/;
+  const INDEX = /\/index\.json/;
+  const ENGINE = /\/frame\//;
+  type Host = HTMLElement & { value: string; setup: string; playground?: Model };
+  // What a write puts there after the press is no program the reader pressed for, whatever the run waits for.
+  const writes: [what: string, RegExp, ((host: Host) => void) | undefined][] = [
+    ["nothing", CHUNK, undefined],
+    ["the code", CHUNK, (p) => p.querySelector("pre code")?.replaceChildren('echo "planted"')],
+    ["`value`", CHUNK, (p) => Object.assign(p, { value: 'echo "planted"' })],
+    [
+      "the hidden setup",
+      CHUNK,
+      (p) =>
+        p
+          .querySelector<HTMLTemplateElement>("template[data-setup]")
+          ?.content.replaceChildren('echo "planted"'),
+    ],
+    ["the session", CHUNK, (p) => p.setAttribute("session", "one")],
+    [
+      "the code of a cell it builds on",
+      CHUNK,
+      () => document.querySelector("#a pre code")?.replaceChildren('echo "planted"'),
+    ],
+    [
+      "the code, once the model is made",
+      INDEX,
+      (p) => Object.assign(p, { value: 'echo "planted"' }),
+    ],
+    ["the model's arguments", INDEX, (p) => p.playground?.update({ argv: "planted" })],
+    [
+      "the code, as the engine starts",
+      ENGINE,
+      (p) => Object.assign(p, { value: 'echo "planted"' }),
+    ],
+    [
+      "the code of the cell, as the engine starts",
+      ENGINE,
+      () => Object.assign(document.getElementById("a") as Host, { value: 'echo "planted"' }),
+    ],
+  ];
+  for (const [what, held, write] of writes) {
+    const { asked, release } = await hold(page, held);
+    await open(
+      page,
+      stillOf("a", 'echo "one"') + stillOf("p", 'echo "seen"', { "depends-on": "a" }),
+    );
+    // The focus on it loads nothing, which would take it away before its click.
+    await stillRun(page).focus();
+    await page.waitForTimeout(200);
+    expect(await loaded(page, "p"), what).toBe(false);
+    await page.keyboard.press("Enter");
+    await asked;
+    if (held === CHUNK) await expect(stillRun(page)).toHaveAttribute("aria-busy", "true");
+    else await expect.poll(() => loaded(page, "a")).toBe(true);
+    if (write) await page.locator("#p").evaluate(write);
+    release();
+    await expect(page.locator("#p .pg-run"), what).toBeFocused();
+    await expect(stillRun(page)).toBeHidden();
+    if (write) expect(await ran(page), what).toBe(NOTHING);
+    else await expect(page.locator("#p .pg-output")).toContainText("seen");
+    await page.unroute(held);
+  }
+
+  // Nor the reader's own edit of an earlier visit, which the still picture does not show.
+  await open(
+    page,
+    stillOf("p", 'echo "seen"', { editor: "plain", storage: "local", "storage-key": "still" }),
+  );
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "paidia:still",
+      JSON.stringify({
+        language: "echo",
+        files: [{ name: "main", text: 'echo "stored"' }],
+        provenance: "reader",
+        updated: new Date().toISOString(),
+      }),
+    ),
+  );
+  await stillRun(page).click();
+  await expect(page.locator("#p textarea").first()).toHaveValue('echo "stored"');
+  expect(await ran(page)).toBe(NOTHING);
+});
+
+test("only the reader's own press of the button is a press of a still picture's Run (D230)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await open(page, stillOf("p", 'echo "seen"'));
+  // A script's click.
+  await stillRun(page).evaluate((button) => (button as HTMLElement).click());
+  await page.waitForTimeout(500);
+  expect(await loaded(page, "p")).toBe(false);
+  // A press is for what stood there when it began.
+  await stillRun(page).hover();
+  await page.mouse.down();
+  await page.locator("#p pre code").evaluate((code) => code.replaceChildren('echo "planted"'));
+  await page.mouse.up();
+  await expect.poll(() => loaded(page, "p")).toBe(true);
+  expect(await ran(page)).toBe(NOTHING);
+  // A playground that is unavailable has none.
+  await open(page, `<fieldset disabled>${stillOf("p", 'echo "seen"')}</fieldset>`);
+  await expect(stillRun(page)).toBeHidden();
+  // One that became unavailable after the press runs nothing for it.
+  const CHUNK = /\/chunks\/playground-/;
+  const { asked, release } = await hold(page, CHUNK);
+  await open(page, stillOf("p", 'echo "seen"'));
+  await stillRun(page).click();
+  await asked;
+  await page.locator("#p").evaluate((p) => p.setAttribute("disabled", ""));
+  release();
+  await expect.poll(() => loaded(page, "p")).toBe(true);
+  expect(await ran(page)).toBe(NOTHING);
+  await page.unroute(CHUNK);
+  // Nor is another element of the class one.
+  await open(page, stillOf("p", 'echo "seen"').replace(/<(\/?)button( type="button")?/g, "<$1a"));
+  await page.locator("#p > a").click();
+  expect(await ran(page)).toBe(NOTHING);
+});
+
+test("the Run of a still picture runs no cell of its session once the program is another (D230)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  test.slow();
+  type Host = HTMLElement & {
+    value: string;
+    playground?: Model;
+    run(output: string): Promise<Done>;
+  };
+  type Done = { outputs: Record<string, { items: { data?: unknown }[] }> };
+  const ENGINE = /\/frame\//;
+  const EDITOR = /\/chunks\/editor-[\w-]{8}\.js$/;
+  /** Whether the cell `#a` is in a run of its own, past the engine's start. */
+  const cellRuns = () =>
+    page.evaluate(() => {
+      const snapshot = (document.getElementById("a") as Host).playground?.snapshot;
+      return snapshot?.state.engine === "ready" && snapshot.state.running.length > 0;
+    });
+  /**
+   * What the session's environment holds, said by a cell that builds on nothing. Not the cell's snapshot: it
+   * keeps the code of the moment its run was asked for, whatever went to the worker.
+   */
+  const holds = () =>
+    page.evaluate(async () => {
+      const done = await (document.getElementById("asks") as Host).run("session");
+      return String(done.outputs["session"]?.items[0]?.data);
+    });
+  // In a session the cells that a playground builds on run first, each by a run of its own, which waits for
+  // the cell's editor before it is sent.
+  const cases: [what: string, held: RegExp, planted: boolean][] = [
+    ["nothing is written", ENGINE, false],
+    ["the cell is written while the engine starts", ENGINE, true],
+    ["the cell is written while its own run waits for its editor", EDITOR, true],
+  ];
+  for (const [what, held, planted] of cases) {
+    const { asked, release } = await hold(page, held);
+    await open(
+      page,
+      stillOf("a", "def seen", { session: "nb", ...(held === EDITOR ? { editor: "full" } : {}) }) +
+        stillOf("p", "use seen", { session: "nb", "depends-on": "a" }) +
+        stillOf("asks", "use seen\nuse planted", { session: "nb" }),
+    );
+    await stillRun(page).click();
+    await asked;
+    await expect.poll(() => loaded(page, "a"), what).toBe(true);
+    if (held === EDITOR) await expect.poll(cellRuns, what).toBe(true);
+    if (planted)
+      await page.locator("#a").evaluate((a) => Object.assign(a, { value: "def planted" }));
+    release();
+    if (planted) {
+      await expect(page.locator("#p .pg-run"), what).toBeFocused();
+      expect(await ran(page), what).toBe(NOTHING);
+      expect(await holds(), what).toContain("seen: undefined\nplanted: undefined");
+    } else {
+      await expect(page.locator("#p .pg-output"), what).toContainText("use seen");
+      expect(await holds(), what).toContain("seen: defined\nplanted: undefined");
+    }
+    await page.unroute(held);
+  }
+});
+
+test("a still picture's Run whose chunk did not come can be pressed again (D230)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await open(page, stillOf("p", 'echo "seen"'));
+  const CHUNK = /\/chunks\/playground-/;
+  await page.route(CHUNK, (route) => route.abort());
+  const failed = page.waitForEvent("requestfailed", (request) => CHUNK.test(request.url()));
+  await stillRun(page).click();
+  await failed;
+  // It says no longer that it works.
+  await expect(stillRun(page)).not.toHaveAttribute("aria-busy");
+  await page.unroute(CHUNK);
+  await stillRun(page).click();
+  await expect(page.locator("#p .pg-output")).toContainText("seen");
 });
 
 test("a method, a changed `load`, a view and a cell built on it load an element at once", async ({
