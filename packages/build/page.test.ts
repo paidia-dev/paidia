@@ -56,6 +56,14 @@ describe("the playgrounds of a page", () => {
     },
   );
 
+  it("is the reader's code beside a prelude the page shows", () => {
+    const parts = { prelude: "given", after: "check" };
+    for (const shown of [[], ["prelude", "after"]] as const)
+      expect(read(renderStatic({ language: "x", code: "a", parts, shown }))).toEqual([
+        [undefined, "a"],
+      ]);
+  });
+
   it.each([
     ["untested", { untested: true, fails: false, states: false }],
     ["fails states", { untested: false, fails: true, states: true }],

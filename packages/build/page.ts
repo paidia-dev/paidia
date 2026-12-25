@@ -138,7 +138,13 @@ function playground(host: ElementNode, number: number, tree: number, lang: strin
     return found && { text: heldBy(found), from: found.from, to: found.to };
   };
   const dedented = (role: string) => dedent(template(role)?.text ?? "") || undefined;
-  const pre = childOf(host, "pre");
+  // Not a part the page shows beside the code (D197), as `preOf` of the element.
+  const pre = host.children.find(
+    (child): child is ElementNode =>
+      isElement(child) &&
+      child.tag === "pre" &&
+      !(child.attributes.get("class")?.text ?? "").split(/\s+/).includes("pg-fixed"),
+  );
   const slots = new Set<string>();
   const own: ElementNode["children"] = [];
   for (const child of host.children) {
