@@ -7,6 +7,7 @@ import { FIXED_SHARE, HUES, percent, SELECTION_SHARE, TINT_SHARE } from "./token
 import {
   readBy,
   sameCss,
+  staticCss,
   withDefaults,
   withHostDefaults,
   withReference,
@@ -38,6 +39,14 @@ describe("tokens", () => {
     for (const [, name] of css.matchAll(/var\(--pg-([a-z0-9-]+),/g))
       if (!/^(x|red|orange|yellow|green|cyan|blue|purple)$/.test(name as string))
         expect(known.has(name as string), name).toBe(true);
+  });
+
+  test("the static view's sheet holds the view's rules for the items of an output, and its tokens (D230)", () => {
+    const css = read("packages/element/static.css");
+    expect(sameCss(staticCss(css, root), css)).toBe(true);
+    // Only what a copy draws: no class of a control, a frame or a link.
+    expect(css).toMatch(/\.pg-ansi-bold \{/);
+    expect(css).not.toMatch(/pg-(linkable|button|table-sort|item-frame)/);
   });
 
   test("the editor's and the static view's sheets hold the defaults of what they read, and the roles' colours", () => {

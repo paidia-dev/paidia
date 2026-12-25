@@ -3,6 +3,10 @@
  * its cascade layer. The colours of its syntax are the base sheet's, for `highlight()`'s HTML has them too.
  */
 @layer paidia {
+  /* As large as every other item: a browser's own `code` is smaller. */
+  .pg-item-code > code {
+    font: inherit;
+  }
   /* A piece that maps to the document. */
   .pg-map {
     cursor: pointer;

@@ -3,13 +3,17 @@
  * `marks.css`, the token roles' colours in the first, both in the editor's sheets (`editor.css`,
  * `editor/plain.css`, `editor/markers.css`, `editor/stepper.css`, docs/plan.md D138), in the marks'
  * on the static code (`features/marks.css`, D188), in the notes' buttons
- * (`features/notes.button.css`, D206) and in the static view's (`packages/element/static.css`), and
+ * (`features/notes.button.css`, D206) and in the static view's (`packages/element/static.css`), which
+ * gets the view's rules for the items of an output too (`items-css.ts`, D230), and
  * the table in `docs/styling.md`.
  *
  *   node packages/core/tokens-gen.ts          check them
  *   node packages/core/tokens-gen.ts --write  rewrite them
  */
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { ROLES } from "./token-roles.ts";
+import { withItems } from "./items-css.ts";
 import { defaultOf, type Token } from "./tokens.ts";
 import { ALL } from "./tokens-all.ts";
 
@@ -94,6 +98,15 @@ export function withRoles(css: string, indent = "  "): string {
   return between(css, ROLES_BEGIN, ROLES_END, body, indent);
 }
 
+/** `static.css` with everything that is printed into it: the items' rules first, whose tokens it then reads. */
+export function staticCss(css: string, root: string): string {
+  const view = join(root, "packages", "view");
+  const items = readdirSync(join(view, "items")).filter((name) => name.endsWith(".css"));
+  const sheets = ["playground.css", ...items.sort().map((name) => join("items", name))];
+  const all = sheets.map((name) => readFileSync(join(view, name), "utf8"));
+  return withHostDefaults(withRoles(withItems(css, all), "    "), "    ");
+}
+
 /**
  * Whether two stylesheets are the same but for the line breaks the formatter
  * puts inside a long value.
@@ -123,8 +136,7 @@ export function withReference(md: string): string {
 }
 
 if (import.meta.main) {
-  const { readFileSync, writeFileSync } = await import("node:fs");
-  const { join } = await import("node:path");
+  const { writeFileSync } = await import("node:fs");
   const root = join(import.meta.dirname, "..", "..");
   const files: [string, (s: string) => string][] = [
     ["packages/view/playground.css", (css) => withDefaults(withRoles(css))],
@@ -135,7 +147,7 @@ if (import.meta.main) {
     ["packages/core/editor/stepper.css", withHostDefaults],
     ["packages/core/features/marks.css", withHostDefaults],
     ["packages/core/features/notes.button.css", withHostDefaults],
-    ["packages/element/static.css", (css) => withHostDefaults(withRoles(css, "    "), "    ")],
+    ["packages/element/static.css", (css) => staticCss(css, root)],
     ["docs/styling.md", withReference],
   ];
   for (const [file, make] of files) {

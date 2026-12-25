@@ -1079,6 +1079,79 @@ await writeFile(
     "",
   ].join("\n"),
 );
+// Each kind of item that a copy draws with rules of its own (D230): the copy and the pane look the same.
+await writeFile(
+  join(out, "static-items.html"),
+  [
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Playgrounds static items</title>',
+    "<style>body { margin: 0 } #kinds { --pg-output-max-height: none }</style>",
+    '<link rel="stylesheet" href="/element/static.css">',
+    '<script type="module" src="/element/define.js"></script></head><body><main>',
+    renderStatic(
+      {
+        language: "echo",
+        code: 'echo "kinds"',
+        outputs: [
+          outputRun([
+            { kind: "text/plain", data: "plainly" },
+            {
+              kind: "text/x-ansi",
+              data: {
+                stream: "stdout",
+                text: "\u001b[1mboldly\u001b[0m \u001b[31mredly\u001b[0m \u001b[2mdimly\u001b[0m \u001b[3mslanted\u001b[0m\n",
+              },
+            },
+            { kind: "text/x-ansi", data: { stream: "stderr", text: "complained\n" } },
+            {
+              kind: "application/vnd.playground.diagnostics+json",
+              data: [1, 2].map((severity) => ({
+                range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } },
+                severity,
+                message: severity === 1 ? "mistaken" : "doubtful",
+              })),
+            },
+            {
+              kind: "application/vnd.playground.verdicts+json",
+              data: [
+                { name: "holding", ok: true },
+                {
+                  name: "breaking",
+                  ok: false,
+                  message: "because",
+                  expected: "wanted",
+                  got: "gotten",
+                },
+              ],
+            },
+            {
+              kind: "application/vnd.playground.tree+json",
+              data: {
+                label: "rooted",
+                children: [{ label: "branched", children: [{ label: "leafed" }] }],
+              },
+            },
+            {
+              kind: "application/vnd.playground.table+json",
+              data: { columns: ["headed"], rows: [["celled"]] },
+            },
+            {
+              kind: "application/vnd.playground.code+json",
+              data: { language: "echo", text: "coded" },
+            },
+            {
+              kind: "application/vnd.playground.file+json",
+              data: { name: "filed.csv", base64: "" },
+            },
+            { kind: "text/plain", data: "lastly" },
+          ]),
+        ],
+        attributes: { id: "kinds" },
+      },
+      { base: "/" },
+    ),
+    "</main></body></html>",
+  ].join("\n"),
+);
 // What a reader without scripts has of a build's playground (D230), as a Markdown fence is written.
 const offOf = (id: string, attributes: Record<string, string> = {}) =>
   renderStatic(

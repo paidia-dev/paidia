@@ -675,6 +675,48 @@ const readHeights = (page: Page) =>
     ),
   );
 
+/** How each word of the outputs of `static-items.html` looks and where it stands, in the copy or in the pane. */
+const readItems = (page: Page, phase: Phase) =>
+  page.locator("#kinds").evaluate((host, copy) => {
+    const pane = copy
+      ? host.querySelector(".pg-static-output")
+      : host.shadowRoot?.querySelector(".pg-output");
+    if (!pane) throw new Error("no output");
+    const words =
+      "plainly boldly redly dimly slanted complained mistaken doubtful holding breaking because wanted gotten rooted branched leafed headed celled coded filed.csv lastly";
+    const walker = document.createTreeWalker(pane, NodeFilter.SHOW_TEXT);
+    const found: Record<string, object> = {};
+    const from = host.getBoundingClientRect();
+    for (let node = walker.nextNode(); node; node = walker.nextNode())
+      for (const word of words.split(" ")) {
+        const at = node.nodeValue?.indexOf(word) ?? -1;
+        const parent = node.parentElement;
+        if (at < 0 || !parent || word in found) continue;
+        const range = document.createRange();
+        range.setStart(node, at);
+        range.setEnd(node, at + word.length);
+        const box = range.getBoundingClientRect();
+        const { color, fontWeight, fontStyle } = getComputedStyle(parent);
+        const row = parent.closest("li, tr");
+        found[word] = {
+          left: Math.round(box.left - from.left),
+          top: Math.round(box.top - from.top),
+          high: Math.round(box.height),
+          ...{ color, fontWeight, fontStyle },
+          list: row && getComputedStyle(row).listStyleType,
+        };
+      }
+    return { count: Object.keys(found).length, of: words.split(" ").length, found };
+  }, phase === "before");
+
+test("an item looks the same in the copy a build wrote and in the pane, and stands at the same place (D230)", {
+  tag: "@cross-browser",
+}, async ({ browser }) => {
+  const seen = await phases(browser, 700, "static-items.html", readItems);
+  expect(seen.before.count).toBe(seen.before.of);
+  expect(seen.after).toEqual(seen.before);
+});
+
 /** The height of each playground of `static-height.html` at a viewport width, in each phase. */
 const heights = (browser: Browser, width: number, path = "static-height.html") =>
   phases(browser, width, path, readHeights);
