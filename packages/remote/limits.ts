@@ -197,8 +197,18 @@ export const CONSTANTS = {
   /** The largest frame from the page, and to it. */
   upBytes: 1 * MiB,
   downBytes: 4 * MiB,
-  /** Frames a second from the page. */
+  /**
+   * Frames a second from the page, pings and pongs among them. A message may come in several, which
+   * `ws` does not tell of: Chromium sends 1 MiB in 17, Firefox and WebKit in one.
+   */
   framesPerSecond: 100,
+  messageFrames: 256,
+  /**
+   * The pieces that the network may bring without a whole message among them, however many frames
+   * they are, pings and pongs too: `ws` counts those of one frame alone. A packet holds 500 bytes and
+   * more, so 1 MiB comes in some 2,000 at most.
+   */
+  messagePieces: 4096,
   /**
    * How long the one thread that serves every session may work for one reader in each second, over
    * all of that reader's sessions, and how much of it may be saved up: once for reading the page's
@@ -214,12 +224,20 @@ export const CONSTANTS = {
    * bytes keeps the thread busy and uses nothing of the share.
    */
   pieceMs: 0.05,
-  /** The hello's deadline after the handshake, and its largest size: it is parsed for anybody. */
+  /**
+   * The same for a piece of what a page sends: one of a single byte takes 3 to 10 µs. The packets of
+   * a megabyte add 7 ms.
+   */
+  packetMs: 0.01,
+  /**
+   * The hello's deadline after the handshake, and all that a connection may send before its welcome:
+   * anybody may connect.
+   */
   helloMs: 5000,
   helloBytes: 16 * 1024,
   /** Two pings missed end a session: a pong has two of these to come back. */
   pingMs: 25_000,
-  /** The connections with no hello yet, of one address and in all. */
+  /** The connections with no session yet, of one address and in all. */
   greetingsPerAddress: 8,
   greetings: 256,
   /**

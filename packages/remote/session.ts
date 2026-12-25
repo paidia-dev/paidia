@@ -5,7 +5,8 @@
  * the limits that are the supervisor's. Of what the page sends it reads each message, to hold a run
  * to the manifest (./inputs.ts); what the worker sends is text it does not read. Each is done on its
  * reader's share of the thread (./admission.ts): a page that sends beyond it is ended, a worker that
- * writes beyond it waits (D221).
+ * writes beyond it waits (D221). Whatever else a connection sends is counted too, from the handshake
+ * until its socket is gone (D238).
  */
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage } from "node:http";
@@ -27,8 +28,9 @@ import {
   validate,
   verifyRemoteTicket,
 } from "../protocol/index.ts";
-import { type Admission, type Entry, QueueTimeout, type Share } from "./admission.ts";
+import { type Admission, type Entry, QueueTimeout } from "./admission.ts";
 import { clientAddress, clientKey, isLoopbackAddress } from "./address.ts";
+import { type Bucket, bucketOf } from "./bucket.ts";
 import type { Engine } from "./engines.ts";
 import { readFrame } from "./inputs.ts";
 import { type Constants, jailLimits, mostPids, type RemoteLimits } from "./limits.ts";
@@ -40,12 +42,14 @@ const MiB = 1024 * 1024;
 const HOLD_POLL_MS = 20;
 const STDERR_CAP = 4096;
 const ERROR_CAP = 1024;
+/** The close code of a message that comes in too many pieces, as `ws` has it for too many frames. */
+const CLOSE_POLICY = 1008;
 /** The close code `ws` sends for a frame it refuses, by the error's code; 1002 for every other. */
 const REFUSED_FRAMES: Record<string, number> = {
   WS_ERR_UNSUPPORTED_MESSAGE_LENGTH: CloseCodes.tooBig,
   WS_ERR_UNSUPPORTED_DATA_PAYLOAD_LENGTH: CloseCodes.tooBig,
   WS_ERR_INVALID_UTF8: 1007,
-  WS_ERR_TOO_MANY_BUFFERED_PARTS: 1008,
+  WS_ERR_TOO_MANY_BUFFERED_PARTS: CLOSE_POLICY,
 };
 /** Exit status of a hosted worker that has no variant this Node.js can run (`worker world`). */
 const EXIT_NO_RUNTIME = 3;
@@ -114,8 +118,14 @@ export class Session implements SessionHandle {
   #framesUp = 0;
   #bytesUp = 0;
   #bytesDown = 0;
-  /** The frames the page sent in this second. */
-  #window = { start: 0, count: 0 };
+  /** The frames it may send, of whatever kind (`framesPerSecond`). */
+  #frames: Bucket;
+  /** Whether the page was welcomed: until then it has its hello to send, and nothing else. */
+  #welcomed = false;
+  /** The pieces that came since its last whole message. */
+  #pieces = 0;
+  /** The bytes it may still send before its welcome, and once welcomed after its end. */
+  #spare: number;
   /** The end of what the worker wrote there: a program that fails says why last. */
   #stderr = Buffer.alloc(0);
   #stderrBytes = 0;
@@ -133,12 +143,18 @@ export class Session implements SessionHandle {
     this.#remote = remote;
     this.ws = ws;
     this.version = remoteVersion(ws.protocol) ?? 1;
+    this.#frames = this.#fullFrames();
+    this.#spare = remote.constants.helloBytes;
     remote.open.add(this);
+    // Before `ws` has them: it keeps an unfinished message, and tells of whole ones alone.
+    request.socket.prependListener("data", (piece: Buffer) => this.#onBytes(piece.byteLength));
     ws.on("close", (code, reason) => this.#onClose(code, reason.toString("utf8")));
     ws.on("error", (error: Error & { code?: string }) => this.#onError(error.code));
     ws.on("message", (data, isBinary) => this.#onMessage(data, isBinary));
+    ws.on("ping", () => this.#counted());
     ws.on("pong", () => {
       this.#missed = 0;
+      this.#counted();
     });
 
     if (remote.maintenance()) {
@@ -175,12 +191,51 @@ export class Session implements SessionHandle {
     return this.#state === "closed";
   }
 
+  #fullFrames(): Bucket {
+    const { framesPerSecond } = this.#remote.constants;
+    return bucketOf(framesPerSecond, framesPerSecond);
+  }
+
+  /** Counts a frame. False for one too many: it ends the connection, and after its end cuts it. */
+  #counted(): boolean {
+    if (this.#frames.left()) {
+      this.#frames.took(1);
+      return true;
+    }
+    if (this.#isClosed()) this.ws.terminate();
+    else if (this.#entry) this.#close(CloseCodes.clientLimit, "rate", 5);
+    else this.#refuse(CloseCodes.clientLimit, "rate", 5);
+    return false;
+  }
+
+  /**
+   * A piece of what the connection sends, whatever is in it: it counts against its reader's share as
+   * it comes, and so many may pass without a whole message, in however many frames. Its bytes count
+   * while no message is due: before the welcome, where a page sends its hello, and after the end,
+   * where it may have had a message on its way. Past that nothing more is read.
+   */
+  #onBytes(size: number): undefined {
+    const { messagePieces, packetMs } = this.#remote.constants;
+    const many = ++this.#pieces > messagePieces;
+    this.#entry?.reading.took(packetMs);
+    if (this.#welcomed && this.ws.readyState === this.ws.OPEN)
+      return many ? this.#wrong(CLOSE_POLICY) : undefined;
+    this.#spare -= size;
+    if (this.#spare >= 0 && !many) return;
+    if (this.#state === "hello") this.#refuse(CloseCodes.badHello, "bad-hello");
+    else if (!this.#isClosed()) this.#wrong(CloseCodes.badHello);
+    this.ws.terminate();
+  }
+
   /** Ends the socket with a code and a word from the fixed list. */
   #close(code: number, word: CloseWord | "", retrySeconds?: number): undefined {
     if (this.ws.readyState === this.ws.OPEN || this.ws.readyState === this.ws.CONNECTING) {
       this.#closeCode = code;
       this.#closeReason = word === "" ? "" : closeReason(word, retrySeconds);
       this.ws.close(code, this.#closeReason);
+      // What was on its way is still read, so that the page sees the code and no broken connection.
+      this.#frames = this.#fullFrames();
+      this.#pieces = 0;
     }
     this.#ending ??= this.#end();
   }
@@ -219,7 +274,8 @@ export class Session implements SessionHandle {
   }
 
   #onMessage(data: RawData, isBinary: boolean): undefined {
-    if (this.#isClosed()) return;
+    this.#pieces = 0;
+    if (!this.#counted() || this.#isClosed()) return;
     if (isBinary) return this.#wrong(CloseCodes.unsupported);
     const text = Array.isArray(data)
       ? Buffer.concat(data).toString("utf8")
@@ -238,13 +294,8 @@ export class Session implements SessionHandle {
     if (this.#state !== "open" || !this.#jail || !this.#entry)
       return this.#wrong(CloseCodes.badHello);
     const now = Date.now();
-    if (now - this.#window.start >= 1000) this.#window = { start: now, count: 0 };
-    // Too many, or its reader's share of the thread is used up: this one is not read.
-    if (
-      ++this.#window.count > this.#remote.constants.framesPerSecond ||
-      !this.#entry.reading.left(now)
-    )
-      return this.#close(CloseCodes.clientLimit, "rate", 5);
+    // Its reader's share of the thread is used up: this one is not read.
+    if (!this.#entry.reading.left(now)) return this.#close(CloseCodes.clientLimit, "rate", 5);
     const began = performance.now();
     const read = readFrame((this.#engine as Engine).manifest, text);
     this.#entry.reading.took(performance.now() - began);
@@ -285,11 +336,6 @@ export class Session implements SessionHandle {
   async #onHello(text: string): Promise<void> {
     const { tickets, engines, limits, constants, sandbox, source, admission } = this.#remote;
     this.#state = "starting";
-    this.#releasePreauth?.();
-    this.#releasePreauth = undefined;
-    // A hello is a few names and a ticket: a long one is not parsed.
-    if (Buffer.byteLength(text) > constants.helloBytes)
-      return this.#refuse(CloseCodes.badHello, "bad-hello");
     let parsed: unknown;
     try {
       parsed = JSON.parse(text);
@@ -336,6 +382,7 @@ export class Session implements SessionHandle {
         asks,
       );
     this.#entry = entry;
+    this.#releasePreauth?.();
     this.#taken = Date.now();
     if (this.#state !== "starting") return entry.release();
     if (entry.place() > 0) {
@@ -399,6 +446,8 @@ export class Session implements SessionHandle {
       ...(source === undefined ? {} : { source }),
     };
     this.#state = "open";
+    this.#welcomed = true;
+    this.#spare = constants.upBytes + constants.helloBytes;
     this.#send(JSON.stringify(welcome));
     this.#idleMs = jailed.idleSeconds * 1000;
     this.#touch();
@@ -422,7 +471,7 @@ export class Session implements SessionHandle {
    * Reads what the worker writes, a piece at a time: while its reader's share of the thread is used
    * up, or the page has too much to read, the pipes fill and the program waits.
    */
-  #attach(jail: Jail, relaying: Share): void {
+  #attach(jail: Jail, relaying: Bucket): void {
     const { constants } = this.#remote;
     const decoder = new FrameDecoder(constants.downBytes);
     const hold = () => {
@@ -557,6 +606,8 @@ export class Session implements SessionHandle {
   }
 
   #onClose(code: number, reason: string): void {
+    // A connection that was turned away has its place until now: till then the remote reads it.
+    this.#releasePreauth?.();
     // Our own close stands; a page's is logged as it sent it.
     if (this.#closeReason === "" && this.#closeCode === 1006) {
       this.#closeCode = code;
@@ -576,7 +627,6 @@ export class Session implements SessionHandle {
     clearInterval(this.#pinger);
     clearInterval(this.#poll);
     clearInterval(this.#monitor);
-    this.#releasePreauth?.();
     const jail = await this.#spawned?.catch(() => undefined);
     let usage = { cpuMs: 0, memoryBytes: 0 };
     if (jail) {

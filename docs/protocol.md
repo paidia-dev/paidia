@@ -1628,7 +1628,10 @@ closing ends it. Text frames only, no compression.
    the session ends with 4429 `rate`. A client's frame that is no JSON-RPC message is a protocol error.
 
 A binary frame ends the connection (1003), and so does a frame over the limit (1009). A frame
-between the hello and the welcome is a protocol error, and each ends it with 4400 `protocol`.
+between the hello and the welcome is a protocol error, and each ends it with 4400 `protocol`. Before
+the welcome a client sends 16 KiB in all. It sends 100 frames a second at most, its pings and pongs
+among them: beyond that the connection ends with 4429 `rate`. A message comes in at most 256 frames
+and 4,096 pieces of the network, or the connection ends with 1008.
 
 | Close code | Means | Reason words |
 |---|---|---|
@@ -1636,6 +1639,7 @@ between the hello and the welcome is a protocol error, and each ends it with 440
 | 1001, 4001 | the page went away, or is hidden | |
 | 4002 | the page ended the worker: the remote sent a binary frame, spoke out of turn or chose a protocol the page did not offer, or a message of the page's was over the welcome's `upBytes` | |
 | 1003, 1009 | a binary frame; a frame over the size | |
+| 1008 | a message in too many frames or pieces | |
 | 1011 | the remote's own program failed over a message of the client or of its worker; its log says why | |
 | 4400 | a bad or late hello, a message out of turn | `bad-hello`, `late-hello`, `protocol` |
 | 4401 | the ticket is missing, expired or wrong | `ticket` |

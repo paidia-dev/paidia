@@ -264,6 +264,7 @@ export async function serveWith(
     // A peer that does not finish the closing handshake is cut off, whoever began it.
     ...{ closeTimeout: CLOSE_MS },
     maxPayload: constants.upBytes,
+    maxFragments: constants.messageFrames,
     perMessageDeflate: false,
     // The newest version both sides know.
     handleProtocols: (protocols) => REMOTE_SUBPROTOCOLS.find((p) => protocols.has(p)) ?? false,

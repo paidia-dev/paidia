@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { once } from "node:events";
 import { createServer as createHttpServer } from "node:http";
-import { type AddressInfo, connect, createServer } from "node:net";
+import { type AddressInfo, connect, createServer, type Socket } from "node:net";
 import { cp, mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
@@ -189,6 +189,61 @@ class Client {
       if (done && this.frames.length <= n) throw new Error(`closed before frame ${n}`);
     }
     return this.frames[n] as string;
+  }
+}
+
+/** A connection that keeps to no protocol: what a script may send, and what it does after a close. */
+class Raw {
+  readonly socket: Socket;
+  /** The close frame that the remote sent, and the end of the connection. */
+  readonly told: Promise<{ code: number; reason: string }>;
+  readonly gone: Promise<void>;
+  #seen = Buffer.alloc(0);
+
+  constructor(url: string) {
+    const { host, port, hostname } = new URL(url);
+    this.socket = connect(Number(port), hostname);
+    this.socket.on("error", () => {});
+    this.socket.write(
+      `GET / HTTP/1.1\r\nHost: ${host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: ${REMOTE_SUBPROTOCOL}\r\n\r\n`,
+    );
+    this.gone = new Promise((resolve) => this.socket.on("close", () => resolve()));
+    this.told = new Promise((resolve) =>
+      this.socket.on("data", (piece: Buffer) => {
+        this.#seen = Buffer.concat([this.#seen, piece]);
+        const close = this.frames().find((f) => f.opcode === 8);
+        if (close)
+          resolve({ code: close.body.readUInt16BE(0), reason: close.body.toString("utf8", 2) });
+      }),
+    );
+  }
+
+  /** What the remote sent, frame by frame; it sends none over 64 KiB here. */
+  frames(): { opcode: number; body: Buffer }[] {
+    const found = [];
+    const head = this.#seen.indexOf("\r\n\r\n");
+    for (let at = head + 4; head >= 0 && at + 2 <= this.#seen.length; ) {
+      const short = this.#seen.readUInt8(at + 1);
+      const from = short === 126 ? at + 4 : at + 2;
+      const size = short === 126 ? this.#seen.readUInt16BE(at + 2) : short;
+      found.push({
+        opcode: this.#seen.readUInt8(at) & 15,
+        body: this.#seen.subarray(from, from + size),
+      });
+      at = from + size;
+    }
+    return found;
+  }
+
+  /** Frames of one kind in one piece, masked with zeros; `size` promises more than is sent. */
+  send(opcode: number, body: string | Buffer = "", { times = 1, size = body.length } = {}): void {
+    const head = Buffer.alloc(14);
+    head.writeUInt8(0x80 | opcode, 0);
+    head.writeUInt8(0x80 | 127, 1);
+    head.writeBigUInt64BE(BigInt(size), 2);
+    const short = Buffer.from([0x80 | opcode, 0x80 | size, 0, 0, 0, 0]);
+    const frame = Buffer.concat([size < 126 ? short : head, Buffer.from(body)]);
+    this.socket.write(Buffer.concat(Array(times).fill(frame)));
   }
 }
 
@@ -788,6 +843,87 @@ describe("limits", () => {
     await small.close();
   });
 
+  it.each(["before its hello", "after its welcome"])(
+    "ends a flood of pongs, and of pings whose pongs are awaited, %s with 4429 rate, and cuts it if it goes on",
+    async (when) => {
+      for (const [opcode, lot] of [
+        [10, 200],
+        [9, 50],
+      ] as const) {
+        const raw = new Raw(server.url);
+        if (when === "after its welcome") raw.send(1, await helloFor({ worker: "silent" }));
+        const opened = when === "after its welcome" ? 1 : 0;
+        await vi.waitFor(() => expect(raw.frames().length).toBe(opened));
+        const began = Date.now();
+        for (let sent = lot; sent <= 200; sent += lot) {
+          raw.send(opcode, "", { times: lot });
+          if (opcode === 9)
+            await Promise.race([
+              raw.told,
+              vi.waitFor(() => expect(raw.frames().length).toBe(opened + sent), { interval: 1 }),
+            ]);
+        }
+        expect(await raw.told).toEqual({ code: 4429, reason: "rate; retry=5" });
+        // It does not answer the close, and goes on: it is cut.
+        raw.send(10, "", { times: 200 });
+        await raw.gone;
+        expect(Date.now() - began).toBeLessThan(1000);
+      }
+    },
+  );
+
+  it("holds no more than a hello of a connection that has no session, and reads no more of a refused one", async () => {
+    const lines: LogEvent[] = [];
+    const small = await startEngineServer({
+      engines: [engines],
+      constants: { greetingsPerAddress: 1 },
+      log: (line) => lines.push(line),
+    });
+    const refused = () => lines.flatMap((line) => (line.event === "refused" ? line.reason : []));
+    const half = new Raw(small.url);
+    half.send(1, "x".repeat(100 * 1024), { size: 1024 * 1024 });
+    await half.gone;
+    expect(refused()).toEqual(["bad-hello"]);
+    // Turned away, it neither answers the close nor ends: it keeps its place, until it sends on.
+    const wrong = new Raw(small.url);
+    wrong.send(1, "nope");
+    expect(await wrong.told).toEqual({ code: 4400, reason: "bad-hello" });
+    expect(await new Client(small.url).closed).toMatchObject({ reason: "busy-sockets; retry=5" });
+    const began = Date.now();
+    wrong.send(1, "x".repeat(20 * 1024));
+    await wrong.gone;
+    expect(Date.now() - began).toBeLessThan(1000);
+    const next = new Client(small.url);
+    await next.opened();
+    next.send(await helloFor({ worker: "silent", ticket: await small.ticket() }));
+    await next.frame(0);
+    await small.close();
+  });
+
+  it("tells a page that was just sending why its session ended, and cuts one that sends on", async () => {
+    const small = await startEngineServer({ engines: [engines] });
+    const hello = await helloFor({ worker: "silent", ticket: await small.ticket() });
+    const page = new Client(small.url);
+    await page.opened();
+    page.send(hello);
+    await page.frame(0);
+    const raw = new Raw(small.url);
+    raw.send(1, hello);
+    await vi.waitFor(() => expect(raw.frames().length).toBe(1));
+    page.send("x".repeat(1024 * 1024));
+    const closing = small.close();
+    expect(await page.closed).toEqual({ code: 1001, reason: "" });
+    expect(await raw.told).toMatchObject({ code: 1001 });
+    const began = Date.now();
+    raw.send(1, "x".repeat(1024 * 1024));
+    await sleep(200);
+    expect(raw.socket.closed).toBe(false);
+    raw.send(1, "x".repeat(100 * 1024));
+    await raw.gone;
+    expect(Date.now() - began).toBeLessThan(1000);
+    await closing;
+  });
+
   it("keeps no answer of its own for a page that does not read (4429 rate)", async () => {
     let ended: SessionEvent | undefined;
     const small = await startEngineServer({
@@ -826,7 +962,7 @@ describe("limits", () => {
     // A share that the first message uses up, and that does not come back.
     const small = await startEngineServer({
       engines: [engines],
-      constants: { shareMsPerSecond: 0, shareBurstMs: 1e-6 },
+      constants: { shareMsPerSecond: 0, shareBurstMs: 1e-6, packetMs: 0 },
     });
     const open = async (subject: string) => {
       const client = new Client(small.url);
@@ -854,11 +990,82 @@ describe("limits", () => {
     await small.close();
   });
 
+  it("counts the packets that a message came in against the share, however fast it is read (4429 rate)", async () => {
+    const small = await startEngineServer({
+      engines: [engines],
+      constants: { shareMsPerSecond: 0, shareBurstMs: 20, packetMs: 1 },
+    });
+    const raw = new Raw(small.url);
+    raw.socket.setNoDelay(true);
+    raw.send(1, await helloFor({ worker: "silent", ticket: await small.ticket() }));
+    await vi.waitFor(() => expect(raw.frames().length).toBe(1));
+    const text = JSON.stringify({ jsonrpc: "2.0", method: "x" });
+    for (const byte of [0x81, 0x80 | text.length, 0, 0, 0, 0, ...Buffer.from(text)]) {
+      raw.socket.write(Buffer.from([byte]));
+      await sleep(1);
+    }
+    raw.send(1, text);
+    expect(await raw.told).toEqual({ code: 4429, reason: "rate; retry=5" });
+    await small.close();
+  });
+
+  it.each([
+    ["in one frame", 1000, { messagePieces: 40 }, 1008],
+    ["in frames of 10 bytes", 10, { messagePieces: 40 }, 1008],
+    // Pings of 125 bytes, and no message.
+    ["in pings", 0, { messagePieces: 40 }, 1008],
+    // The share counts them as they come: it is used up when the next message is due.
+    ["of another session", 10, { shareMsPerSecond: 0, shareBurstMs: 20, packetMs: 1 }, 4429],
+  ])("counts the packets of a message that never ends: %s", async (_, size, constants, code) => {
+    const small = await startEngineServer({ engines: [engines], constants });
+    const open = async () => {
+      const raw = new Raw(small.url);
+      raw.socket.setNoDelay(true);
+      raw.send(1, await helloFor({ worker: "silent", ticket: await small.ticket() }));
+      await vi.waitFor(() => expect(raw.frames().length).toBe(1));
+      return raw;
+    };
+    const raw = await open();
+    const other = code === 4429 ? await open() : raw;
+    const frame = (first: number, length: number) =>
+      Buffer.concat([
+        length < 126
+          ? Buffer.from([first, 0x80 | length])
+          : Buffer.from([first, 0x80 | 126, length >> 8, length & 255]),
+        Buffer.alloc(4),
+        Buffer.alloc(length, "x"),
+      ]);
+    const bytes =
+      size === 0
+        ? frame(0x89, 125)
+        : Buffer.concat([frame(0x01, size), ...Array(5).fill(frame(0x00, size))]);
+    for (const byte of bytes.subarray(0, 60)) {
+      raw.socket.write(Buffer.from([byte]));
+      await sleep(1);
+    }
+    if (other !== raw) other.send(1, JSON.stringify({ jsonrpc: "2.0", method: "x" }));
+    expect(await other.told).toMatchObject({ code });
+    await small.close();
+  });
+
+  it("takes a message in 256 frames at most (1008)", async () => {
+    const raw = new Raw(server.url);
+    raw.send(1, await helloFor({ worker: "silent" }));
+    await vi.waitFor(() => expect(raw.frames().length).toBe(1));
+    // The first of a message, then more of it, each with nothing in it.
+    const more = (times: number) => Array(times).fill([0x00, 0x80, 0, 0, 0, 0]).flat();
+    raw.socket.write(Buffer.from([0x01, 0x80, 0, 0, 0, 0, ...more(255)]));
+    await sleep(100);
+    expect(raw.frames().length).toBe(1);
+    raw.socket.write(Buffer.from(more(1)));
+    expect(await raw.told).toMatchObject({ code: 1008 });
+  });
+
   it("relays no more of a reader whose workers' output took its share of the thread, in any of its sessions", async () => {
     // A share that the first piece uses up, and that does not come back.
     const small = await startEngineServer({
       engines: [engines],
-      constants: { shareMsPerSecond: 0, shareBurstMs: 1e-6 },
+      constants: { shareMsPerSecond: 0, shareBurstMs: 1e-6, packetMs: 0 },
     });
     const open = async (worker: string, subject: string) => {
       const client = new Client(small.url);

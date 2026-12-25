@@ -384,10 +384,12 @@ Two end nothing, and the write or the open fails inside the jail: the disk, and 
 engine that needs more processes than `caps.pids` is refused before a jail starts (4507
 `processes`), since fewer would fail inside it, and the start warns of each such engine.
 
-**What is fixed.** A page sends messages of at most 1 MiB and 100 a second, and gets ones of at most
-4 MiB. Output over 1 MiB a second for 5 seconds, or over 32 MiB in one, ends the session
-(`output`). `/tmp` in a jail is 16 MiB. A hello is at most 16 KiB and comes within 5 seconds of the
-connection, and an address has 8 connections with none, all addresses together 256.
+**What is fixed.** A page sends messages of at most 1 MiB, and 100 frames a second with its pings and
+pongs, and gets messages of at most 4 MiB. One message may come in 256 frames and in
+4,096 pieces of the network. Output over 1 MiB a second for 5 seconds, or over 32 MiB in one, ends the session
+(`output`). `/tmp` in a jail is 16 MiB. A hello comes within 5 seconds of the
+connection, which may send 16 KiB in all before its welcome. An address has 8 connections with no
+session yet, all addresses together 256; one that was refused counts until it is closed.
 
 **One reader's share.** One thread serves every session. What it does for one reader, in all of that
 reader's sessions, may take 50 ms of each second to read the page's messages and as much to pass on
@@ -397,8 +399,8 @@ the system's own copies are not in that time.
 
 - **From the page.** The remote reads each message, to hold a run to the manifest. A megabyte of
   program text takes about 3 ms to read and one of short keys 40 to 70, the slowest that was found, so
-  no page of Paidia's comes near the share. A session that sends once it is used up ends with 4429
-  `rate`.
+  no page of Paidia's comes near the share. Each packet counts 0.01 ms beside that, as it comes and
+  however little is in it. A session that sends a message once the share is used up ends with 4429 `rate`.
 - **From a worker,** its stderr too. Once the share is used up the worker waits, as any program does whose
   pipe is full, and goes on when some has come back: nothing is lost and no session ends for it. The
   4 MiB of the largest message, 3,000 messages of a language server at once or a long print take less
@@ -406,6 +408,10 @@ the system's own copies are not in that time.
   once wait a few seconds. A worker that writes small messages without end is held to about 1 MB a
   second, so the limit of output above may never end it: its CPU time or `wallSeconds` does, and until
   then that reader's other sessions answer more slowly.
+
+**A connection that was ended or refused** is read for 3 seconds at most, until it answers the close. A
+session's page may have been sending: after 1 MiB, or 100 frames, it is cut off. One that had no
+session is cut off once it has sent 16 KiB in all.
 
 **A page that does not read.** Once 256 KiB wait for the page, its worker is made to wait with what
 it writes, on stderr too. A run that the remote refuses itself (it brings what its output does not
