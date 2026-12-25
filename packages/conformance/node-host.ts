@@ -47,6 +47,8 @@ export function startNodeWorker(dir: string, variant: Variant): NodeWorker {
   };
   const worker = new Worker(beside("node-worker"), {
     workerData: data,
+    // The environment of whoever starts it may hold keys. The workers it starts inherit this one (D243).
+    env: {},
     resourceLimits: LIMITS,
     stdout: true,
   });

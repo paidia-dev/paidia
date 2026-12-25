@@ -7,6 +7,19 @@ import { MAX_FAILURE } from "../frame/failure.ts";
 import type { Variant } from "../protocol/index.ts";
 import { startNodeWorker } from "./node-host.ts";
 
+/** The environment that each thread was started with. */
+const environments = vi.hoisted((): unknown[] => []);
+vi.mock("node:worker_threads", async (original) => {
+  const threads = await original<typeof import("node:worker_threads")>();
+  class Worker extends threads.Worker {
+    constructor(...[file, options]: ConstructorParameters<typeof threads.Worker>) {
+      super(file, options);
+      environments.push(options?.env);
+    }
+  }
+  return { ...threads, Worker };
+});
+
 /** Runs what it is sent, and says what comes of it; it takes an error that says so. */
 const WORKER = `
 for (const type of ["error", "unhandledrejection"])
@@ -64,6 +77,13 @@ it("has what a worker of the sandbox frame has, and not what it lacks", async ()
     await says(`WebAssembly.${compile}(fetch("empty.wasm")).then(() => "compiled")`, "compiled");
     await says(`WebAssembly.${compile}(fetch("empty.txt"))`, expect.stringContaining("TypeError"));
   }
+  await worker.terminate();
+});
+
+it("starts with an empty environment, which may hold keys of whoever starts it (D243)", async () => {
+  environments.length = 0;
+  const { worker } = await started();
+  expect(environments).toEqual([{}]);
   await worker.terminate();
 });
 
