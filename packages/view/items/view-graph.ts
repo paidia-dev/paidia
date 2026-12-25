@@ -2,7 +2,8 @@
 /// <reference types="vite/client" />
 /**
  * A graph (docs/plan.md D14, D126), laid out by the host (`core/graph.ts`, which loads dagre
- * on the first graph) and drawn as SVG with classes. It shrinks to fit down to three quarters
+ * on the first graph) and drawn as SVG with classes. The whole picture grows with the text around it
+ * (D241). It shrinks to fit down to three quarters
  * of its size; a wider one scrolls in its own box (`pg-graph-wide`), so its labels stay
  * readable on a phone (D34), and is a tab stop while it does. To a screen reader that box is an image,
  * with a hidden list beside it: each node, and what its edges go to. Where nodes are buttons it is a
@@ -14,6 +15,7 @@ import { classToken } from "../../data/items-html.ts";
 import {
   edgeLines,
   edgePath,
+  FONT_SIZE,
   graphSvg,
   type Layout,
   layoutGraph,
@@ -57,6 +59,7 @@ export function graphNode(n: Layout["nodes"][number]): SVGGElement {
           y,
           "text-anchor": anchor,
           "dominant-baseline": "central",
+          "unicode-bidi": "plaintext",
           fill: "currentColor",
         },
         text,
@@ -121,6 +124,8 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   /** In place of the picture of a graph that is too large. */
   const tooLarge = h("p", {});
   host.replaceChildren(loading);
+  /** As wide as 1em of the picture's text: it grows with it, where a picture that shrank to fit its box does not. */
+  const em = h("span", { class: "pg-graph-em" });
   const observer = new ResizeObserver((entries) => {
     space = entries.find((entry) => entry.target === box)?.contentRect.width ?? space;
     resize();
@@ -128,7 +133,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   const named = () => ctx.translator()("graphLabel", { count: layout?.nodes.length ?? 0 });
   /** Wider than its place it scrolls, and takes the focus so that the arrow keys scroll it. */
   const resize = () => {
-    const wide = !!svg && svg.viewBox.baseVal.width * 0.75 > space;
+    const wide = !!svg && svg.width.baseVal.value * 0.75 > space;
     box.classList.toggle("pg-graph-wide", wide);
     set(box, "tabindex", wide && 0);
   };
@@ -153,7 +158,9 @@ const view: ItemViewFactory = (host, _first, ctx) => {
           "stroke-opacity": 0.6,
           "marker-end": `url(#${arrow})`,
         }),
-        ...edgeLines(e).map(({ text, x, y }) => s("text", { x, y, fill: "currentColor" }, text)),
+        ...edgeLines(e).map(({ text, x, y }) =>
+          s("text", { x, y, "unicode-bidi": "plaintext", fill: "currentColor" }, text),
+        ),
       ),
     );
     const described = (index: number) =>
@@ -164,18 +171,27 @@ const view: ItemViewFactory = (host, _first, ctx) => {
       links.add(g, n.range);
       const id = described(index);
       if (id && starts.has(n.id)) set(g, "aria-describedby", id);
+      // Firefox scrolls to no part of an SVG that takes the focus, and of a group (`g`) to the whole picture:
+      // so to the node's box. A press of the mouse moves nothing.
+      if (id)
+        g.addEventListener("focus", () => {
+          if (g.matches(":focus-visible"))
+            g.querySelector("rect")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+        });
       return g;
     });
     // An image has no parts to a screen reader: nodes that are buttons need a group.
     set(box, "role", laid.nodes.some((_, index) => described(index)) ? "group" : "img");
     set(box, "aria-label", named());
+    // In the size of the text around it: the labels are `FONT_SIZE` of the picture's own units, and so is 1em.
     svg = s(
       "svg",
       {
         class: "pg-item-graph",
         viewBox: `0 0 ${laid.width} ${laid.height}`,
-        width: laid.width,
-        height: laid.height,
+        width: `${laid.width / FONT_SIZE}em`,
+        height: `${laid.height / FONT_SIZE}em`,
+        direction: "ltr",
         role: "none",
       },
       s(
@@ -200,16 +216,16 @@ const view: ItemViewFactory = (host, _first, ctx) => {
           }),
         ),
       ),
-      ...edges,
-      ...nodes,
+      s("g", { "font-size": FONT_SIZE }, ...edges, ...nodes),
     );
-    box.replaceChildren(svg);
+    box.replaceChildren(svg, em);
     const list = graphList(laid, described);
     list.classList.add("pg-sr");
     host.replaceChildren(save, box, list);
     resize();
     observer.disconnect();
     observer.observe(box);
+    observer.observe(em);
   }
 
   function list(data: ListedGraph): void {

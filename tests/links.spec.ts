@@ -397,6 +397,138 @@ test("a graph downloads as one SVG file", async ({ page }) => {
   expect(svg).toContain(">gamma</text>");
 });
 
+test("a graph is one picture on every page: read from the right, with larger text, by keyboard, or a list when it is too large (D241)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const el = await run(page);
+  const svg = el.locator("svg.pg-item-graph");
+  /** The width of the picture, and where each label stands in it, in the picture's own units. */
+  const drawn = () =>
+    svg.evaluate((picture) => {
+      const box = picture.getBoundingClientRect();
+      const unit = box.width / (picture as SVGSVGElement).viewBox.baseVal.width;
+      return {
+        width: box.width,
+        labels: [...picture.querySelectorAll("text")].map((label) => {
+          const { left, right } = label.getBoundingClientRect();
+          return [
+            label.textContent,
+            ...[left, right].map((x) => Math.round((x - box.left) / unit)),
+          ];
+        }),
+      };
+    });
+  await expect(svg).toBeVisible();
+  const before = await drawn();
+  expect(before.labels).toHaveLength(5);
+
+  await test.step("read from the right, each label stands where it stood", async () => {
+    await page.evaluate(() => Object.assign(document.documentElement, { dir: "rtl" }));
+    await expect(svg).toHaveCSS("margin-left", /^[1-9]/);
+    expect(await drawn()).toEqual(before);
+    await page.evaluate(() => Object.assign(document.documentElement, { dir: "ltr" }));
+  });
+
+  await test.step("text twice as large makes the whole picture so (WCAG 1.4.4)", async () => {
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+    });
+    await expect.poll(async () => (await drawn()).width / before.width).toBeCloseTo(2);
+    for (const [i, [, left, right]] of (await drawn()).labels.entries()) {
+      const [, was, end] = before.labels[i] as [string, number, number];
+      expect(Math.abs((left as number) - was)).toBeLessThanOrEqual(1);
+      expect(Math.abs((right as number) - end)).toBeLessThanOrEqual(1);
+    }
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "";
+    });
+  });
+
+  await test.step("a picture that shrank to fit its box keeps three quarters of its size when its text grows, with the save button hidden", async () => {
+    // How wide it stands to its full size, and whether its box scrolls.
+    const fit = () =>
+      svg.evaluate((picture) => {
+        const full = (picture as SVGSVGElement).width.baseVal.value;
+        return {
+          ratio: Math.round((100 * picture.getBoundingClientRect().width) / full) / 100,
+          scrolls: picture.parentElement?.tabIndex === 0,
+        };
+      });
+    await el.evaluate((e, width) => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync("::part(graph-save) { display: none }");
+      document.adoptedStyleSheets.push(sheet);
+      // A box a little narrower than the picture: its size stays when the text grows.
+      const box = e.shadowRoot?.querySelector(".pg-graph") as HTMLElement;
+      e.style.width = `${e.getBoundingClientRect().width - box.clientWidth + 0.9 * width}px`;
+    }, before.width);
+    await expect.poll(fit).toEqual({ ratio: 0.9, scrolls: false });
+    for (const [property, value] of [
+      ["font-size", "200%"],
+      ["--pg-font-size-code", "2em"],
+    ] as const) {
+      const set = (to: string) =>
+        el.evaluate(
+          (e, [name, size]) =>
+            (name.startsWith("--") ? e : document.documentElement).style.setProperty(name, size),
+          [property, to] as const,
+        );
+      await set(value);
+      await expect.poll(fit).toEqual({ ratio: 1, scrolls: true });
+      await set("");
+      await expect.poll(fit).toEqual({ ratio: 0.9, scrolls: false });
+    }
+    await el.evaluate((e) => {
+      e.style.width = "";
+      document.adoptedStyleSheets.pop();
+    });
+  });
+
+  await test.step("the node that Tab reaches comes into the window, and a press moves nothing (WCAG 2.4.7)", async () => {
+    await page.setViewportSize({ width: 800, height: 200 });
+    const node = (name: string) =>
+      el.locator(".pg-graph").getByRole("button", { name, exact: true });
+    await el.locator(".pg-graph-save").focus();
+    // WebKit's Tab goes to fields alone, as Safari's; with Alt to everything.
+    const tab = test.info().project.name === "webkit" ? "Alt+Tab" : "Tab";
+    for (const name of ["alpha", "beta", "gamma"]) {
+      await page.keyboard.press(tab);
+      await expect(node(name)).toBeFocused();
+      await expect(node(name)).toBeInViewport({ ratio: 0.99 });
+    }
+    const beta = node("beta");
+    await beta.evaluate((part) => {
+      const box = part.querySelector("rect") as SVGRectElement;
+      box.scrollIntoView = () => part.setAttribute("data-scrolled", "");
+    });
+    await beta.click();
+    await expect(beta).toBeFocused();
+    await expect(beta).not.toHaveAttribute("data-scrolled");
+  });
+
+  await test.step("one that would hold the page is a sentence and a list, in sight", async () => {
+    await page.setViewportSize({ width: 800, height: 600 });
+    await page.evaluate(() => {
+      const names = Array.from({ length: 200 }, (_, i) => `n${i}`);
+      const next = names.slice(1).map((to, i) => ({ from: `n${i}`, to }));
+      const far = names.slice(100).map((to) => ({ from: "n0", to, label: "far" }));
+      const out = document.createElement("paidia-output") as HTMLElement & { items: unknown };
+      out.items = [
+        {
+          kind: "application/vnd.playground.graph+json",
+          data: { nodes: names.map((id) => ({ id, label: id })), edges: [...next, ...far] },
+        },
+      ];
+      document.querySelector("main")?.append(out);
+    });
+    const out = page.locator("paidia-output");
+    await expect(out.getByText("This graph is too large to draw")).toBeVisible();
+    await expect(out.locator("svg")).toHaveCount(0);
+    await expect(out.getByRole("listitem").filter({ hasText: "→ n199 far" }).first()).toBeVisible();
+    await expect(out.getByText("Laying out the graph…")).toHaveCount(0);
+  });
+});
+
 test("an error that the program printed is told once: the row below it goes to its line", async ({
   page,
 }) => {

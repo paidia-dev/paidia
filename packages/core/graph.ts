@@ -47,6 +47,8 @@ export interface Layout {
   edges: LaidOutEdge[];
 }
 
+/** The size of a label's letters, in the picture's own units; `CHAR` is how wide one is. */
+export const FONT_SIZE = 13;
 const CHAR = 7.8;
 const PAD = 12;
 const HEIGHT = 28;
@@ -363,7 +365,8 @@ export function edgePath(points: readonly { x: number; y: number }[]): string {
  * A laid-out graph as one SVG document that stands on its own (D37): the
  * geometry the UI draws, with presentation attributes instead of classes,
  * in `currentColor`. As markup in a page it takes the page's text colour;
- * as an `<img>` it is black on transparent.
+ * as an `<img>` it is black on transparent. A page that reads from the right moves nothing in it,
+ * and each line of a label reads in the direction of its first letter.
  */
 export function graphSvg(layout: Layout): string {
   const w = num(layout.width);
@@ -372,7 +375,7 @@ export function graphSvg(layout: Layout): string {
     const label = edgeLines(e)
       .map(
         ({ text, x, y }) =>
-          `<text x="${num(x)}" y="${num(y)}" fill="currentColor" stroke="none">${escapeXml(text)}</text>`,
+          `<text x="${num(x)}" y="${num(y)}" unicode-bidi="plaintext" fill="currentColor" stroke="none">${escapeXml(text)}</text>`,
       )
       .join("");
     return `<g><path d="${edgePath(e.points)}" fill="none" stroke="currentColor" stroke-opacity="0.6" marker-end="url(#a)"/>${label}</g>`;
@@ -381,12 +384,12 @@ export function graphSvg(layout: Layout): string {
     const { anchor, lines } = nodeLines(n);
     const label = lines.map(
       ({ text, x, y }) =>
-        `<text x="${num(x)}" y="${num(y)}" text-anchor="${anchor}" dominant-baseline="central" fill="currentColor">${escapeXml(text)}</text>`,
+        `<text x="${num(x)}" y="${num(y)}" text-anchor="${anchor}" dominant-baseline="central" unicode-bidi="plaintext" fill="currentColor">${escapeXml(text)}</text>`,
     );
     return `<g><rect x="${num(n.x - n.width / 2)}" y="${num(n.y - n.height / 2)}" width="${num(n.width)}" height="${num(n.height)}" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.4"/>${label.join("")}</g>`;
   });
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="ui-monospace, monospace" font-size="13" xml:space="preserve">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="ui-monospace, monospace" font-size="${FONT_SIZE}" direction="ltr" xml:space="preserve">` +
     `<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">` +
     `<path d="M0,0 L10,5 L0,10 z" fill="currentColor" fill-opacity="0.6"/></marker></defs>` +
     `${edges.join("")}${nodes.join("")}</svg>`
