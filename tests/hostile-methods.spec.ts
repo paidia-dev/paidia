@@ -4,7 +4,8 @@
  * again for it, and the next Run works. Its requests for a line (D97) are held to the run that
  * asks, one at a time, a plain-text prompt of a bounded length, and the run's hold. Its items'
  * tags are refused unless they lie inside their text, and a tag's detail about foreign code is
- * words only (D95). A run that prints without end is stopped. A failure nothing catches restarts the
+ * words only (D95). A run that prints without end is stopped, and so is a worker that sends more than the
+ * page can read (D240). A failure nothing catches restarts the
  * worker, unless the worker's own listener takes it (D147); its words are the reader's and its stack the
  * console's, also of a worker that does not start (D233).
  */
@@ -72,17 +73,19 @@ interface El extends HTMLElement {
   run(output: string, options?: { timeoutMs?: number | undefined }): Promise<unknown>;
 }
 
-/** Each way, with what the run that tried it prints: the code of a refusal, or `done`. */
-const WAYS = {
+/** Each way, with what the run that tried it prints (the code of a refusal, or `done`), or why it failed. */
+const WAYS: Record<string, string | RegExp> = {
   "unknown request": "-32601",
   "the page's methods": "-32601",
   "another request": "done",
   "a settled request": "done",
-  "a wrong answer": undefined,
-  "a deep answer": undefined,
+  "a wrong answer": /status: expected one of/,
+  "a deep answer": /status: expected one of/,
   "before its session": "-32600",
   "a flood": "done",
-  "a long message": "done",
+  // Its lines would be missing, so it does not count as done (D240).
+  "a long message": /of 180\d+ characters is longer than/,
+  "a long answer": /of 180\d+ characters is longer than/,
   "bad tags": "done",
 };
 
@@ -122,6 +125,8 @@ const runOn = (page: Page, code: string, output = "run", timeoutMs?: number) =>
 test("a worker that breaks the protocol shows nothing on the page, and the next Run works", {
   tag: "@cross-browser",
 }, async ({ page }) => {
+  const written: string[] = [];
+  page.on("console", (m) => written.push(m.text()));
   await hostilePage(page);
   const run = (code: string) => runOn(page, code);
 
@@ -130,10 +135,10 @@ test("a worker that breaks the protocol shows nothing on the page, and the next 
   for (const [way, printed] of Object.entries(WAYS))
     await test.step(way, async () => {
       const tried = await run(way);
-      if (printed !== undefined) expect(tried).toMatchObject({ status: "ok", printed });
+      if (typeof printed === "string") expect(tried).toMatchObject({ status: "ok", printed });
       else {
         expect(tried.status).toBe("failed");
-        expect(tried.error).toMatch(/status: expected one of/);
+        expect(tried.error).toMatch(printed);
       }
       runs += 2;
       expect(await run("fine")).toMatchObject({ status: "ok", printed: `run ${runs}` });
@@ -145,7 +150,107 @@ test("a worker that breaks the protocol shows nothing on the page, and the next 
   expect(said).not.toContain("forged");
   expect(said).not.toContain("restarting");
   await expect(page.locator("body")).not.toContainText("forged");
+  // Once for the two, with the worker's name.
+  expect(written.filter((text) => /worker server .*is longer than/.test(text))).toHaveLength(1);
 });
+
+test("a worker whose run goes on after a message that is too long is stopped, also one that listens, and the next Run waits for that alone (D240)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await hostilePage(page);
+  const restarts = () =>
+    page.evaluate(
+      () => (window as unknown as { said: string[] }).said.join().split("restarting").length - 1,
+    );
+  for (const [i, then] of ["a loop", "a wait"].entries())
+    await test.step(then, async () => {
+      expect(await runOn(page, "fine")).toMatchObject({ status: "ok" });
+      expect(await runOn(page, `a long message, then ${then}`)).toMatchObject({
+        status: "failed",
+        error: expect.stringMatching(/is longer than/),
+      });
+      const before = i === 0 ? 0 : await restarts();
+      const began = Date.now();
+      expect(await runOn(page, "fine")).toMatchObject({ status: "ok" });
+      await expect.poll(restarts).toBeGreaterThan(before);
+      expect(await runOn(page, "fine")).toMatchObject({ status: "ok" });
+      expect(Date.now() - began).toBeLessThan(5000);
+    });
+});
+
+/**
+ * A worker that sends the page more than it can read is stopped, or what it sends is cut (`stops` false), and
+ * the page keeps its turns meanwhile.
+ */
+async function floodsOnce(
+  page: Page,
+  way: string,
+  ends: Record<string, unknown>,
+  stops = true,
+): Promise<void> {
+  await hostilePage(page);
+  expect(await runOn(page, "fine")).toMatchObject({ status: "ok", printed: "run 1" });
+  await page.evaluate(() => {
+    const began = performance.now();
+    const seen = { turns: 0, stopped: 0 };
+    Object.assign(window, { seen });
+    setInterval(() => seen.turns++, 20);
+    document.getElementById("a")?.addEventListener("playground-state", (e) => {
+      if (JSON.stringify((e as CustomEvent).detail).includes("restarting"))
+        seen.stopped ||= performance.now() - began;
+    });
+  });
+  expect(await runOn(page, way)).toMatchObject(ends);
+  await page.waitForTimeout(10_000);
+  const { turns, stopped } = await page.evaluate(
+    () => (window as unknown as { seen: { turns: number; stopped: number } }).seen,
+  );
+  expect(turns).toBeGreaterThan(250);
+  if (stops) expect(stopped).toBeGreaterThan(0);
+  expect(stopped).toBeLessThan(3000);
+  const printed = stops ? "run 1" : "run 3";
+  expect(await runOn(page, "fine")).toMatchObject({ status: "ok", printed });
+}
+
+for (const [way, stops] of [
+  ["long addresses after its run", false],
+  ["long lists of options after its run", false],
+  ["a map in place of its options after its run", false],
+  ["values that are no string after its run", true],
+  ["ports beside a text after its run", false],
+  ["streams beside a text after its run", false],
+  ["ports beside an address and a picture after its run", false],
+] as const)
+  test(`a worker that sends ${way} does not hold the page (D240)`, {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    await floodsOnce(page, way, { status: "ok", printed: "done" }, stops);
+  });
+
+for (const [way, ends] of [
+  ["long messages after its run", { status: "ok", printed: "done" }],
+  [
+    "long messages beside its run",
+    { status: "failed", error: expect.stringMatching(/belong to no run/) },
+  ],
+] as const)
+  test(`a worker that sends ${way} is stopped, and the page goes on (D240)`, {
+    tag: "@cross-browser",
+  }, async ({ page, playwright, browserName, launchOptions }) => {
+    test.setTimeout(90_000);
+    await floodsOnce(page, way, ends);
+    if (browserName !== "chromium") return;
+    // Where the frame has a process of its own, the page alone sees that it gets no turn.
+    const browser = await playwright.chromium.launch({
+      ...launchOptions,
+      args: ["--site-per-process", "--enable-features=IsolateSandboxedIframes"],
+    });
+    try {
+      await floodsOnce(await browser.newPage(), way, ends);
+    } finally {
+      await browser.close();
+    }
+  });
 
 // Gathered lines, and a message for each: those the sandbox frame gathers and counts too (D133). The
 // time limit is far off, so that it is the bound that ends the run on a busy machine as well.

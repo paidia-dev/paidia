@@ -28,6 +28,10 @@ With nothing set, a program runs like this, in Chromium, Firefox and WebKit:
 - **Until it is stopped.** Stop ends a run at once, and its worker a second later if the worker did not
   end the run itself. In Chromium a worker that computes goes on for 2 s after that, and for 2 s more for
   each worker that a worker of it made.
+- **Within a bound on what your page reads.** What a run prints has a limit. Of anything else a worker may send
+  about 20 million characters, and a package's workers together about 4 million more each second. One that sends more
+  is stopped, as one that failed, and none of it is read after that. To read 4 million took a laptop at most 0.17 s; a slow phone may
+  take four times as long.
 - **With every message checked.** Both sides validate what the other sends, and output is text,
   never markup. A formula's MathML is read into a closed list of elements that hold text and lay it
   out, with no link, style or handler. Renderers and `text/html` output run in a sandboxed

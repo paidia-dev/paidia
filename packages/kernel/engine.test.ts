@@ -2825,6 +2825,112 @@ describe("a run that is stopped, and those behind it (D180)", () => {
     },
   );
 
+  it("stops a worker that sends too much that belongs to no run, and says so to the run and the console (D240)", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const rig = spoken((message, say) => {
+      if (message.method === "initialize") say({ id: message.id, result: { capabilities: {} } });
+      const long = { method: "x/none", params: "x".repeat(12 * 1024 * 1024) };
+      if (message.method === "playground/produce") for (let i = 0; i < 4; i++) say(long);
+    });
+    const { engine, log } = rig;
+    await engine.activate();
+    await engine.initialize({ capabilities: {} });
+    const run = engine.produce({ output: "run", textDocument: { uri }, trigger: "run" });
+    await expect(run).rejects.toMatchObject({ code: "output-too-long" });
+    await vi.waitFor(() => expect(engine.state.kind).toBe("ready"));
+    expect(log).toEqual(["start", "start"]);
+    expect(error.mock.calls.flat().map(String)).toEqual([
+      expect.stringMatching(/^paidia: Toy: its worker server was stopped: it sent more than/),
+    ]);
+    error.mockRestore();
+  });
+
+  it("ends a run whose answer is longer than a message may be, at once and in the same worker (D240)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { engine, log } = spoken((message, say) => {
+      if (message.method === "initialize") say({ id: message.id, result: { capabilities: {} } });
+      const items = [{ kind: "text/plain", data: "x".repeat(17 * 1024 * 1024) }];
+      if (message.method === "playground/produce")
+        say({ id: message.id, result: { status: "ok", items } });
+    });
+    vi.useFakeTimers();
+    await engine.activate();
+    await engine.initialize({ capabilities: {} });
+    for (let i = 0; i < 4; i++) {
+      const run = engine.produce({ output: "run", textDocument: { uri }, trigger: "run" });
+      await expect(run).rejects.toMatchObject({ code: "output-too-long" });
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    await vi.advanceTimersByTimeAsync(60_000);
+    vi.useRealTimers();
+    expect([engine.state.kind, log]).toEqual(["ready", ["start"]]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it.each(["loops", "waits, and answers all but a run, which has its turn after that one"])(
+    "restarts a worker whose program goes on after a message that is too long, and the next run pays nothing for it: it %s (D240)",
+    async (way) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      vi.useFakeTimers();
+      let runs = 0;
+      let loops = false;
+      const { engine, log } = spoken((message, say) => {
+        const { id, method } = message;
+        if (method === "initialize") {
+          loops = false;
+          return say({ id, result: { capabilities: {} } });
+        }
+        if (loops && way !== "loops" && id !== undefined && method !== "playground/produce")
+          return say({ id, error: { code: -32601, message: "" } });
+        if (loops || method !== "playground/produce") return;
+        if (++runs > 1) return say({ id, result: { status: "ok", items: [] } });
+        loops = true;
+        say({ method: "x/none", params: "x".repeat(17 * 1024 * 1024) });
+      });
+      await engine.activate();
+      await engine.initialize({ capabilities: {} });
+      const produce = () =>
+        engine.produce({ output: "run", textDocument: { uri }, trigger: "run" }).then(
+          ({ status }) => status,
+          ({ code }) => code,
+        );
+      const began = performance.now();
+      // The reader hears at once; the worker has its second, as after any other output that is too long.
+      expect(await produce()).toBe("output-too-long");
+      expect(performance.now() - began).toBe(0);
+      const next = produce();
+      await vi.advanceTimersByTimeAsync(900);
+      expect(log).toEqual(["start"]);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(await next).toBe("ok");
+      expect([engine.state.kind, log]).toEqual(["ready", ["start", "start"]]);
+      vi.useRealTimers();
+      warn.mockRestore();
+    },
+  );
+
+  it("watches a request that is no run on, after a message that is too long: 60 s, as at its limit (D240)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.useFakeTimers();
+    const { engine, log } = spoken(({ id, method }, say) => {
+      if (method === "initialize") say({ id, result: { capabilities: {} } });
+      if (method === "textDocument/hover")
+        say({ method: "x/none", params: "x".repeat(17 * 1024 * 1024) });
+    });
+    await engine.activate();
+    await engine.initialize({ capabilities: {} });
+    await expect(engine.call(METHOD.hover, start)).rejects.toThrow(/is longer than/);
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(log).toEqual(["start"]);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(log).toEqual(["start", "start"]);
+    vi.useRealTimers();
+    warn.mockRestore();
+    error.mockRestore();
+  });
+
   it("sends nothing again after a crash at a run", async () => {
     const { engine, sent, say, fail } = await inTurn();
     // The texts were checked: the worker is at the run.

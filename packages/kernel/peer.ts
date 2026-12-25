@@ -510,6 +510,8 @@ interface Waiting {
   /** The worker's answer, which `from` sent, its JSON of `length`. */
   answer(message: ResponseMessage, from?: Speaker, length?: number): void;
   fail(error: Error): void;
+  /** What came of it cannot be read, so it fails with `error` now. A run's worker has `STOP_MS` to end it (D240). */
+  lose(error: Error): void;
 }
 
 /** A worker's request that a handler answers. */
@@ -706,6 +708,16 @@ export class Peer {
       past,
       cut,
       fail: (error) => fail(given() ?? error),
+      lose: (error) => {
+        if (runs === undefined) return fail(given() ?? error);
+        over ??= error;
+        if (!gone.signal.aborted) for (const it of during.values()) it.pace?.flush();
+        gone.abort();
+        reject(given() ?? error);
+        // It may have ended the run just now: it has the second whole, whatever its limit left.
+        clock.cap(STOP_MS);
+        clock.last(STOP_MS);
+      },
       answer: ({ result: value, error }, from, more = 0) => {
         if (error && grace) return fail(late());
         const why = given();
@@ -833,6 +845,14 @@ export class Peer {
     };
   }
 
+  /**
+   * What the worker sent for the request `id` cannot be read (D240): who asked hears `error` at once. A run's
+   * worker is stuck, as after too much output, unless an answer to it still comes within `STOP_MS`.
+   */
+  lose(id: Id, error: Error): void {
+    this.#waiting.get(id)?.lose(error);
+  }
+
   /** The workers stopped: every request that waits fails with `error`, and no request of theirs is answered. */
   stop(error: Error): void {
     this.#fast.clear();
@@ -900,6 +920,9 @@ export class Peer {
       const reason = told(params.issues);
       if (!asks) this.#options.malformed(`${row.name}: ${reason}`, from);
       refuse(ErrorCodes.InvalidParams, reason);
+      // It was read all the same, so a run's counts (D240).
+      const over = row.entries && of?.past(row, said, length);
+      if (over) of?.cut(over);
       return true;
     }
     const over = row.entries && of?.past(row, params.value, length);

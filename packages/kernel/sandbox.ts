@@ -30,11 +30,16 @@ export interface Launched {
   ready: Promise<void>;
   /**
    * Called when the worker fails after it started. `error` is a remote's (`PlaygroundError`), with what
-   * its close said, or the worker's own, whose `stack` is the worker's (`workerError`).
+   * its close said; the frame's, which stopped it for what it sent (`output-too-long`, D240); or the worker's own, whose `stack` is the worker's (`workerError`).
    */
   onFailed(handler: (message: string, error?: Error) => void): void;
   /** What the worker tried to reach outside its files. */
   refused: readonly string[];
+  /**
+   * Called with the length of each message longer than one may be, in place of its text, and the id of the request
+   * that it answers, if it does (D240). None where the text comes.
+   */
+  onTooLong?: (handler: (length: number, answers?: number) => void) => void;
   /**
    * Says what the worker may send for a run about to be sent to it: past it the frame stops the
    * worker (D133). None on a remote, whose own limits hold it.
@@ -277,6 +282,9 @@ async function openFrameOnce(
     started(): void;
     unavailable(why: Error): void;
     failed(why: Error): void;
+    /** The frame stopped it, before it had started or after. */
+    past(why: PlaygroundError): void;
+    tooLong(length: number, answers?: number): void;
     refused: string[];
     /** The worker asks for the file at `path`. */
     wants(path: string): void;
@@ -304,6 +312,12 @@ async function openFrameOnce(
       case "failed":
         worker.failed(workerError(message.message, message.stack));
         break;
+      case "past":
+        worker.past(new PlaygroundError("output-too-long", message.message));
+        break;
+      case "too-long":
+        worker.tooLong(message.length, message.answers);
+        break;
       case "message":
         worker.listeners.emit(message.message);
         break;
@@ -316,7 +330,7 @@ async function openFrameOnce(
         break;
       case "refused":
         // A worker can repeat a refused request without end: keep the first few.
-        if (worker.refused.length < MAX_REFUSED) worker.refused.push(message.what.slice(0, 500));
+        if (worker.refused.length < MAX_REFUSED) worker.refused.push(message.what);
         break;
       case "wants":
         worker.wants(message.path);
@@ -329,6 +343,7 @@ async function openFrameOnce(
       const listeners = new Listeners();
       const refused: string[] = [];
       const failedHandlers: ((message: string, error: Error) => void)[] = [];
+      const tooLongHandlers: ((length: number, answers?: number) => void)[] = [];
       let settle!: { resolve(): void; reject(e: Error): void };
       const ready = new Promise<void>((resolve, reject) => {
         settle = { resolve, reject };
@@ -346,6 +361,14 @@ async function openFrameOnce(
         unavailable: (why) => settle.reject(why),
         failed: (why) => {
           for (const h of failedHandlers) h(why.message, why);
+        },
+        // The one that does not hold does nothing: a promise settles once, and who hears a failure waits for the start.
+        past: (why) => {
+          settle.reject(why);
+          running.failed(why);
+        },
+        tooLong: (...said) => {
+          for (const h of tooLongHandlers) h(...said);
         },
         wants: (path) => {
           if (!lazy?.paths.includes(path) || coming.has(path)) return;
@@ -385,6 +408,7 @@ async function openFrameOnce(
           ? { interrupt: (run) => port.postMessage({ type: "interrupt", worker: id, id: run }) }
           : {}),
         onFailed: (handler) => failedHandlers.push(handler),
+        onTooLong: (handler) => tooLongHandlers.push(handler),
         // Only this start's own worker: a later start under the same id is left running.
         stop: () => {
           if (workers.get(id) !== running) return;

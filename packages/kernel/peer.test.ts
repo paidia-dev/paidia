@@ -540,6 +540,18 @@ describe("what the peer sends", () => {
     expect(shown).toHaveBeenCalledTimes(1);
   });
 
+  it("counts what does not fit towards its run too (D240)", async () => {
+    const { peer } = rig();
+    const { id, result } = peer.call(METHOD.produce, run, { stuck: () => {} });
+    const over = expect(result).rejects.toMatchObject({ code: "output-too-long" });
+    const { runLength } = METHOD.produce.limits;
+    const unfit = notification("playground/items", { request: id, items: {} });
+    peer.receive(unfit, ready, runLength);
+    peer.receive(unfit, ready, 1);
+    await vi.advanceTimersByTimeAsync(2 * STOP_MS);
+    await over;
+  });
+
   it("nothing that needs a feature the worker did not name", () => {
     const { peer, sent } = rig();
     expect(() => peer.call(step, { to: "next" })).toThrow(RpcError);

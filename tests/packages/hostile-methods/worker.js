@@ -81,6 +81,55 @@ function throws() {
 function rejects() {
   Promise.reject(new Error("rejected"));
 }
+function floods() {
+  var head = '{"jsonrpc":"2.0","method":"x/none","params":[{}';
+  var text = head + ",{}".repeat((16 * 1024 * 1024 - head.length - 2) / 3) + "]}";
+  setInterval(function () {
+    postMessage(text);
+  }, 400);
+}
+/** Compiles without end, with the option `builtins` that `make` gives. */
+function compiles(make) {
+  return function (id, print) {
+    fetch("worker.js")
+      .then(function (file) {
+        return file.arrayBuffer();
+      })
+      .then(function (bytes) {
+        var options = { builtins: make() };
+        (function next() {
+          WebAssembly.compile(bytes, options).catch(function () {});
+          setTimeout(next, 0);
+        })();
+        print("done");
+      });
+  };
+}
+/** Both ends of `count` new channels. */
+function channels(count) {
+  for (var ports = []; ports.length < 2 * count; ) {
+    var made = new MessageChannel();
+    ports.push(made.port1, made.port2);
+  }
+  return ports;
+}
+/** Hands over what `make` gives beside a text, `times` in each turn without end, by each `postMessage` that the worker's scope has or inherits. */
+function hands(times, make) {
+  return function (id, print) {
+    for (var posts = [], on = self; on; on = Object.getPrototypeOf(on)) {
+      var own = Object.getOwnPropertyDescriptor(on, "postMessage");
+      if (own) posts.push(own.value);
+    }
+    print("done");
+    (function next() {
+      for (var i = 0; i < times; i++)
+        posts.forEach(function (post) {
+          post.call(self, "", make());
+        });
+      setTimeout(next, 0);
+    })();
+  };
+}
 function goesOn(print) {
   print("went on");
 }
@@ -267,6 +316,85 @@ var WAYS = {
       request: id,
       items: [{ kind: "text/plain", data: "forged".repeat(3000000) }],
     });
+    print("done");
+  },
+  "a long answer": function (id, print) {
+    print("forged".repeat(3000000));
+  },
+  "a long message, then a loop": function () {
+    postMessage("forged".repeat(3000000));
+    for (;;);
+  },
+  // It gives every other request its turn, and never ends.
+  "a long message, then a wait": function () {
+    postMessage("forged".repeat(3000000));
+  },
+  // Messages of no method, each as long as one may be and of the shape that takes longest to read, a few
+  // a second for as long as the worker lives: beside a run that goes on, and after one that is over.
+  "long messages beside its run": floods,
+  "long messages after its run": function (id, print) {
+    floods();
+    print("done");
+  },
+  // What the control port of the sandbox frame brings: the address of each request that is refused.
+  "long addresses after its run": function (id, print) {
+    var address = "https://x.invalid/" + "a".repeat(16000000);
+    setInterval(function () {
+      fetch(address).catch(function () {});
+    }, 20);
+    print("done");
+  },
+  // And the options of a compilation, for bytes as long as one of its files: a list of texts that have no
+  // character, and what a method that it replaced gives in the list's place.
+  "long lists of options after its run": compiles(function () {
+    return new Array(1000000).fill("");
+  }),
+  "a map in place of its options after its run": compiles(function () {
+    var map = new Map();
+    for (var i = 0; i < 300000; i++) map.set(i, {});
+    Array.from = function () {
+      return map;
+    };
+    return [];
+  }),
+  "values that are no string after its run": function (id, print) {
+    var values = [];
+    while (values.length < 1000000) values.push({});
+    (function next() {
+      postMessage(values);
+      setTimeout(next, 0);
+    })();
+    print("done");
+  },
+  // What is handed over beside a text, which the browser makes anew where it arrives: both ends of many
+  // channels, and streams, which the frame does not see.
+  "ports beside a text after its run": hands(10, function () {
+    return channels(500);
+  }),
+  "streams beside a text after its run": hands(1, function () {
+    for (var streams = []; streams.length < 1000; ) streams.push(new WritableStream());
+    return streams;
+  }),
+  // And beside what the sandbox's own code sends, an address and a canvas's picture: some browsers read the list of what
+  // it hands over by an iterator that the package gave.
+  "ports beside an address and a picture after its run": function (id, print) {
+    var own = Array.prototype[Symbol.iterator];
+    var canvas = new OffscreenCanvas(1, 1);
+    canvas.getContext("2d");
+    (function next() {
+      var picture = canvas.transferToImageBitmap();
+      var ports = channels(2500);
+      Array.prototype[Symbol.iterator] = function () {
+        var given = this.length < 2 ? ports : this;
+        ports = [];
+        return own.call(given);
+      };
+      fetch("https://x.invalid/").catch(function () {});
+      ports = channels(2500);
+      self.playground.picture(1, picture);
+      Array.prototype[Symbol.iterator] = own;
+      setTimeout(next, 0);
+    })();
     print("done");
   },
 };

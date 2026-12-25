@@ -60,6 +60,8 @@ export class Generation {
   readonly launched: (Launched | undefined)[] = [];
   /** Those that run: ready, and joined to the router. */
   readonly running = new Set<number>();
+  /** Ends each of them as one that failed, for what it sent (D240). */
+  readonly fail: ((why: PlaygroundError) => void)[] = [];
   router: Router | undefined;
   /**
    * A restart replays `initialize` and the open documents to these workers: until it is done,

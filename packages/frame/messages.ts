@@ -11,7 +11,7 @@
  *   parent → frame  { type: "connect", protocol: 1 }, with the port
  * Port messages:
  *   page → frame    start, run, send, interrupt, canvas, file, no-file, stop, alive
- *   frame → page    started, unavailable, failed, message, messages, refused, wants, alive
+ *   frame → page    started, unavailable, failed, past, message, messages, too-long, refused, wants, alive
  */
 import {
   array,
@@ -32,9 +32,24 @@ import { MAX_FAILURE } from "./failure.ts";
 export const FRAME_PROTOCOL = 1;
 
 const workerId = string({ pattern: /^[a-z][a-z0-9-]{0,63}$/ });
-/** The longest text a message carries: the page drops a longer one. */
+/** The longest text a message carries. Of a longer one the page hears its length (docs/plan.md D240). */
 export const MAX_TEXT = 16 * 1024 * 1024;
 const text = string({ maxLength: MAX_TEXT });
+
+/**
+ * The id of the request that a message begins to answer, for one that is too long to be read (docs/plan.md D240):
+ * an answer whose `id` stands before its result, as JSON-RPC's own examples write it. One that only says so gains nothing:
+ * its worker can as well send a short answer.
+ */
+export function answeredIn(message: string): number | undefined {
+  const answer =
+    /^\s*\{\s*(?:"jsonrpc"\s*:\s*"2\.0"\s*,\s*)?"id"\s*:\s*([1-9]\d{0,14})\s*,\s*(?:"jsonrpc"\s*:\s*"2\.0"\s*,\s*)?"(?:result|error)"\s*:/;
+  const id = answer.exec(message.slice(0, 200))?.[1];
+  return id === undefined ? undefined : Number(id);
+}
+
+/** The longest address of a refused request that is told: a longer one is cut. */
+export const MAX_ADDRESS = 500;
 const words = string({ maxLength: MAX_FAILURE });
 const count = number({ integer: true, minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
 
@@ -137,10 +152,20 @@ export const fromFrame = union([
     { type: literal("failed"), worker: workerId, message: words, stack: optional(words) },
     { strict: true },
   ),
+  // The frame stopped the worker for what it sent, and why, in the frame's own words (docs/plan.md D240).
+  object({ type: literal("past"), worker: workerId, message: words }, { strict: true }),
   object({ type: literal("message"), worker: workerId, message: text }, { strict: true }),
   // What the worker said since the last one, in order, each a `message` of its own (D133).
   object({ type: literal("messages"), worker: workerId, messages: array(text) }, { strict: true }),
-  object({ type: literal("refused"), worker: workerId, what: text }, { strict: true }),
+  // The worker sent a message longer than one may be: its length, and the request it answers, if it does (docs/plan.md D240).
+  object(
+    { type: literal("too-long"), worker: workerId, length: count, answers: optional(count) },
+    { strict: true },
+  ),
+  object(
+    { type: literal("refused"), worker: workerId, what: string({ maxLength: MAX_ADDRESS }) },
+    { strict: true },
+  ),
   // The worker asks for one of the lazy files its start named, by its path alone (D189).
   object({ type: literal("wants"), worker: workerId, path: packagePath }, { strict: true }),
   alive,

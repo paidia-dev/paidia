@@ -31,6 +31,14 @@
  * while it is on its way: `file` with the path. The frame answers `file` with the
  * path and the Blob, or with a `message` that says why it did not come.
  *
+ * Whatever goes to the frame there is bounded first (docs/plan.md D240): the frame has to read a message to
+ * know how large it is, and in some browsers it reads on the page's thread. The world's own code may give anything, since it
+ * calls methods that the package can replace, so the bounds use none of these. What is handed over beside a message is in a list
+ * with an iterator of its own, or there is no list: some browsers read one, an empty one too, by the array's, which the package can replace.
+ *
+ * The package's own `postMessage` sends the message alone (D240): in some browsers a `MessagePort` or a stream beside one is
+ * made anew on the page's thread, and of a stream the frame sees nothing.
+ *
  * The canvas of a run (docs/plan.md D203) comes there: `canvas` with the run's `id` and the
  * `OffscreenCanvas`. The world gives it to whoever asks for that run's, before it came or after, once.
  * Its last picture goes back beside the worker's own messages, `picture` with the `id` and an `ImageBitmap`:
@@ -69,27 +77,41 @@ export function bootstrap(install: typeof InstallWorld): void {
     // Taken once, before the package runs: a call goes through no method the package can replace
     // (`MessagePort.prototype.postMessage`, `MessageEvent.prototype.data`, `Function.prototype.call`),
     // so none of them is ever handed the port.
-    const post = control.postMessage.bind(control) as (m: unknown, t: Transferable[]) => void;
+    const post = control.postMessage.bind(control) as (m: unknown, t?: Transferable[]) => void;
     const dataOf = Object.getOwnPropertyDescriptor(MessageEvent.prototype, "data")?.get;
-    const apply = Reflect.apply;
-    const say = (message: object) => post(message, []);
+    const { apply, defineProperty } = Reflect;
+    const { slice } = String.prototype;
+    const { iterator } = Symbol;
+    const lengthOf = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, "byteLength")?.get;
+    /** The first `most` characters of a text, or of what anything else is as one. */
+    const cut = (text: unknown, most: number): string => apply(slice, text, [0, most]);
+    const say = (message: object) => post(message);
     const listen = scope.addEventListener.bind(scope);
     const dispatch = self.dispatchEvent.bind(self);
-    const send = self.postMessage.bind(self) as (m: unknown, t: Transferable[]) => void;
+    const send = self.postMessage.bind(self) as (m: unknown, t?: Transferable[]) => void;
+    // Wherever the browser has it: on the scope itself, or on what it inherits from.
+    const alone = {
+      ...{ configurable: true, enumerable: true, writable: true },
+      value: (message: unknown) => send(message),
+    };
+    for (let on: object | null = self; on !== null; on = Object.getPrototypeOf(on) as object | null)
+      if (Object.hasOwn(on, "postMessage")) defineProperty(on, "postMessage", alone);
     let ready = false;
     /** Tells the frame that the worker failed: what the error says, and its stack apart. */
     const fail = (error: unknown) => {
       let message = "the worker failed";
-      let stack: unknown;
+      let stack: string | undefined;
       // The package makes what it throws: to read it may throw too.
       try {
-        message = String(error);
-        if (error instanceof Error) stack = error.stack;
+        // Cut to what the page keeps (`MAX_FAILURE`).
+        message = cut(String(error), 65_536);
+        if (error instanceof Error && typeof error.stack === "string")
+          stack = cut(error.stack, 65_536);
       } catch {}
-      const said = { message, ...(typeof stack === "string" && stack !== "" ? { stack } : {}) };
+      const said = { message, ...(stack ? { stack } : {}) };
       // Once it runs, the way that the package's messages go: so the frame hears of the crash after all
       // that came before it and before all that comes after, for the worker goes on (D233).
-      if (ready) send({ type: "crashed", ...said }, []);
+      if (ready) send({ type: "crashed", ...said });
       else say({ type: "unavailable", ...said });
     };
 
@@ -145,25 +167,66 @@ export function bootstrap(install: typeof InstallWorld): void {
         if (came) resolve(came);
         else drawers.set(request, resolve);
       });
+    /** `one` as the list of what is handed over, which is read by the list's own iterator alone. */
+    const handing = (one: Transferable) => {
+      let given = false;
+      const next = () => {
+        const done = given;
+        given = true;
+        return { done, value: one };
+      };
+      return { [iterator]: () => ({ next }) } as unknown as Transferable[];
+    };
     const picture = (id: number, picture: ImageBitmap) =>
-      send({ type: "picture", id, picture }, [picture]);
-    const compiled = (
+      send({ type: "picture", id, picture }, handing(picture));
+    type Options = WebAssembly.WebAssemblyCompileOptions;
+    /**
+     * The options of a compilation, copied, if the frame takes them (its `compileOptions`). The copy is made with
+     * no assignment to a list, which a setter of `Array.prototype` would be handed.
+     */
+    const bounded = (given: Options): Options | undefined => {
+      const { builtins: names, importedStringConstants: constants } = given;
+      const builtins: string[] = [];
+      if (names !== undefined)
+        for (let i = 0; i < names.length; i++) {
+          const value: unknown = names[i];
+          if (i === 16 || typeof value !== "string" || value.length > 64) return undefined;
+          defineProperty(builtins, i, { value, enumerable: true });
+        }
+      if (typeof constants === "string" ? constants.length > 1024 : constants != null)
+        return undefined;
+      return {
+        ...(names === undefined ? {} : { builtins }),
+        ...(constants === undefined ? {} : { importedStringConstants: constants }),
+      };
+    };
+    /** Answers as the frame does that has no Module, where the request is none that the frame takes: the worker compiles. */
+    const compiled = async (
       of: { file: string } | { bytes: ArrayBuffer },
-      options: WebAssembly.WebAssemblyCompileOptions | undefined,
-    ) => {
+      options: Options | undefined,
+    ): Promise<Answer> => {
+      const opts = options === undefined ? undefined : bounded(options);
+      if (options !== undefined && opts === undefined) return "bytes" in of ? of : {};
       const id = ++asked;
+      const about = { ...(opts === undefined ? {} : { options: opts }), type: "module", id };
       const answer = new Promise<Answer>((resolve) => answers.set(id, resolve));
-      post(
-        // The type and the number last: whatever `of` is, this is a module's request.
-        { ...of, ...(options === undefined ? {} : { options }), type: "module", id },
-        "bytes" in of ? [of.bytes] : [],
-      );
+      if ("bytes" in of) {
+        const { bytes } = of;
+        // Throws for what is no `ArrayBuffer`.
+        apply(lengthOf as () => number, bytes, []);
+        post({ ...about, bytes }, handing(bytes));
+      } else {
+        const { file } = of;
+        if (typeof file !== "string" || file.length > 512) return {};
+        post({ ...about, file });
+      }
       return answer;
     };
     const get = (path: string) =>
       new Promise<Blob>((come, not) => {
+        if (typeof path !== "string" || path.length > 512) throw new TypeError("no file's path");
         coming.set(path, { come, not });
-        post({ type: "file", path }, []);
+        post({ type: "file", path });
       });
 
     // Measured here, in the worker: a frame's own flag may say no while its workers share (D160).
@@ -185,7 +248,8 @@ export function bootstrap(install: typeof InstallWorld): void {
       picture,
       url: (path) => URL.createObjectURL(files.get(path) as Blob),
       ...(native ? { importScripts: (url: string) => native(url) } : {}),
-      refused: (what) => say({ type: "refused", what }),
+      // Cut to what the page keeps (`MAX_ADDRESS`).
+      refused: (what) => say({ type: "refused", what: cut(what, 500) }),
     });
     /**
      * Tells the frame of an error or a rejection that nothing catches, unless a listener of the package

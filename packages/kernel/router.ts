@@ -25,6 +25,11 @@
  * broadcast before; and a later `initialize` from a client is answered per worker, from what
  * each answered, so no worker is initialized twice.
  *
+ * What a worker sends that belongs to no run is counted before it is read (D240): one that sends more
+ * than `frame/others.ts` lets it is heard no more, and the engine stops it. Of a message longer than
+ * one may be, how it begins says whether it is an answer, and then that request is over. If it is none, the only
+ * request that its worker had to answer ends for the host, and for the router goes on until the worker answers it.
+ *
  * Of the worker that checks the texts, the one serving `lsp`, it keeps what that was given and has
  * not finished (`line.ts`), which tells what it is at when it falls silent (D208) or crashes (D233).
  */
@@ -41,13 +46,15 @@ import {
   type NotificationMessage,
   notification,
   PlaygroundError,
+  MAX_MESSAGE_LENGTH,
   parseMessage,
   type RequestMessage,
   type ResponseMessage,
   request,
 } from "../protocol/index.ts";
 import { member, own } from "../protocol/freeze.ts";
-import type { RunBound } from "../frame/messages.ts";
+import { answeredIn, type RunBound } from "../frame/messages.ts";
+import { Others, TOO_MANY } from "../frame/others.ts";
 import type { GivenCanvas } from "../sandbox/switch.ts";
 import { type Channel, Listeners, textOf } from "./channel.ts";
 import { rowOf } from "./engine/rows.ts";
@@ -64,6 +71,10 @@ export interface RoutedWorker {
   interrupt?(id: number): void;
   /** Hands the worker the canvas that its run `id` asked for (D203); none on a remote. */
   canvas?(id: number, given: GivenCanvas): void;
+  /** Tells the length of each message longer than one may be, and what it answers, where its text does not come (D240). */
+  onTooLong?(handler: (length: number, answers?: number) => void): void;
+  /** Ends the worker, for what it sent (D240). */
+  fail?(why: PlaygroundError): void;
 }
 
 type Collect = {
@@ -87,6 +98,8 @@ type Routed = {
   run: boolean;
   /** Its worker has a canvas for it: who hears that the run is over (`Router.canvas`, D203). */
   drawn?: CanvasOver;
+  /** The host waits for it no more: a message of its worker's was too long (D240). */
+  lost?: true;
 };
 
 /** Told once that a run with a canvas is over; `cut`: its worker ended with it. */
@@ -123,6 +136,8 @@ export class Router implements Channel {
   /** The router's ids for the workers' requests to the host. */
   readonly #fromWorkers = new Map<string, { worker: RoutedWorker; id: Id }>();
   #nextServerId = 1;
+  /** What the workers may still send that belongs to no run (D240). */
+  readonly #room = new Others<RoutedWorker>();
   /** What the worker that serves `lsp` was given and has not finished (D208). */
   line = new Line();
   readonly #handlers = new Map<RoutedWorker, (m: string) => void>();
@@ -130,6 +145,11 @@ export class Router implements Channel {
   onMessage: (message: Message, from?: Speaker, length?: number) => void = () => {};
   /** Malformed messages, for the host to report. */
   onMalformed: (worker: string, reason: string) => void = () => {};
+  /**
+   * The host's request `id` ends with `error`: its answer cannot be read. Its worker may still be at it. Once
+   * it is not, an answer comes.
+   */
+  onLost: (id: Id, error: PlaygroundError) => void = () => {};
 
   constructor(workers: RoutedWorker[]) {
     this.#workers = [...workers];
@@ -139,7 +159,11 @@ export class Router implements Channel {
   #listen(worker: RoutedWorker): void {
     const handler = (text: string) => this.#fromWorker(worker, text);
     this.#handlers.set(worker, handler);
+    this.#room.join(worker);
     worker.channel.subscribe(handler);
+    worker.onTooLong?.((length, answers) => {
+      if (this.#handlers.has(worker)) this.#tooLong(worker, length, answers);
+    });
   }
 
   /** `initialize` requests that came while a worker joined: sent once it has, so they see it. */
@@ -228,11 +252,17 @@ export class Router implements Channel {
     return sent && this.line.before(sent.id);
   }
 
-  /** Forgets a worker that failed to join. */
-  drop(worker: RoutedWorker): void {
+  /** Hears a worker no more. */
+  #leave(worker: RoutedWorker): void {
     const handler = this.#handlers.get(worker);
     if (handler) worker.channel.unsubscribe(handler);
     this.#handlers.delete(worker);
+    this.#room.leave(worker);
+  }
+
+  /** Forgets a worker that failed to join. */
+  drop(worker: RoutedWorker): void {
+    this.#leave(worker);
     this.#pending.delete(worker);
     if (checks(worker)) this.line = new Line();
     this.#initResults.delete(worker.id);
@@ -384,9 +414,90 @@ export class Router implements Channel {
     this.sendTo(told, message);
   }
 
+  /** The host's requests that `worker` has to answer. */
+  *#at(worker: RoutedWorker): Iterable<[number, Routed]> {
+    for (const entry of this.#routed) if (entry[1].worker === worker) yield entry;
+  }
+
+  /** Whether `message` is a run's own, which has a bound of its own (D133): a list of items, or its answer. */
+  #ofRun(worker: RoutedWorker, message: Message): boolean {
+    const row = "method" in message ? rowOf(message.method) : undefined;
+    const id = isResponse(message)
+      ? message.id
+      : row?.entries && row.during && member(member(message, "params"), "request");
+    const routed = typeof id === "number" ? this.#routed.get(id) : undefined;
+    return routed?.run === true && routed.worker === worker;
+  }
+
+  /** Counts a message of `length` that belongs to no run. False past what `worker` may send: it is over then (D240). */
+  #takes(worker: RoutedWorker, length: number): boolean {
+    if (this.#room.take(worker, length)) return true;
+    this.#leave(worker);
+    worker.fail?.(new PlaygroundError("output-too-long", TOO_MANY));
+    return false;
+  }
+
+  /**
+   * `worker` sent a message of `length`, longer than one may be: nobody reads it (D240). The request that it
+   * `answers` is over. If it answers none, and its worker had one request alone to answer, that ends for the host,
+   * for a run's items would be missing, and the worker is told, for it is still at it. Whether one ended.
+   */
+  #tooLong(worker: RoutedWorker, length: number, answers: number | undefined): boolean {
+    const most = `the ${MAX_MESSAGE_LENGTH} characters one may have`;
+    // Without its length: the console says each reason once.
+    this.onMalformed(worker.id, `it is longer than ${most}`);
+    const why = `a message of ${length} characters is longer than ${most}`;
+    const lose = (routed: Routed): boolean => {
+      if (routed.lost) return false;
+      routed.lost = true;
+      this.onLost(routed.id, new PlaygroundError("output-too-long", why));
+      return true;
+    };
+    if (answers !== undefined) {
+      const routed = this.#routed.get(answers);
+      if (routed?.worker !== worker) return false;
+      const first = lose(routed);
+      const answer = failure(answers, ErrorCodes.InternalError, why);
+      if (checks(worker)) this.line.heard(answer);
+      this.#answered(worker, answers, routed, answer);
+      return first;
+    }
+    const [only, another] = this.#at(worker);
+    if (!only || another || this.#collecting.size > 0 || this.#direct.size > 0) return false;
+    const [id, routed] = only;
+    if (!lose(routed)) return false;
+    if (routed.run) worker.interrupt?.(id);
+    this.sendTo([worker], notification(METHOD.cancelRequest.name, { id }));
+    return true;
+  }
+
+  /** The worker's answer to one of the host's requests, `length` its JSON's. */
+  #answered(
+    worker: RoutedWorker,
+    id: number,
+    routed: Routed,
+    answer: ResponseMessage,
+    length?: number,
+  ): void {
+    this.#routed.delete(id);
+    this.#sent.delete(routed.id);
+    this.#emit({ ...answer, id: routed.id }, worker, length);
+    routed.drawn?.(false);
+  }
+
   #fromWorker(worker: RoutedWorker, text: string): void {
+    const { length } = text;
+    if (length > MAX_MESSAGE_LENGTH) {
+      if (!this.#tooLong(worker, length, answeredIn(text))) this.#takes(worker, MAX_MESSAGE_LENGTH);
+      return;
+    }
+    // While no run goes on, nothing past the bound is read. Meanwhile only its text says whose a message is.
+    const runs = [...this.#at(worker)].some(([, { run }]) => run);
+    if (!runs && !this.#takes(worker, length)) return;
     const parsed = parseMessage(text);
-    if (parsed instanceof Error) {
+    const wrong = parsed instanceof Error;
+    if (runs && (wrong || !this.#ofRun(worker, parsed)) && !this.#takes(worker, length)) return;
+    if (wrong) {
       this.onMalformed(worker.id, parsed.message);
       return;
     }
@@ -420,11 +531,8 @@ export class Router implements Channel {
       // Only the worker the request went to may answer it.
       const routed = this.#routed.get(id);
       if (routed?.worker !== worker) return;
-      this.#routed.delete(id);
-      this.#sent.delete(routed.id);
       const answer = routed.initialize ? this.#judged(worker, message) : message;
-      this.#emit({ ...answer, id: routed.id }, worker, text.length);
-      routed.drawn?.(false);
+      this.#answered(worker, id, routed, answer, text.length);
     } else if (isRequest(message)) {
       const asked = this.#during(worker, message);
       if (!asked) {

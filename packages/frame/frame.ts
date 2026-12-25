@@ -18,9 +18,13 @@
  *   run and tells the worker, which may stop by itself (D186). One that sends
  *   more for that run is stopped here, for a page that draws after each message
  *   hardly gets to its own count while a loop posts one a line.
- * - It stops a worker that sends more than `MAX_OTHERS` messages with no item, or
- *   fewer long ones, in a second (docs/plan.md D180): behind a loop of them, neither the page's word
- *   to stop it nor the reader's press gets its turn.
+ * - It stops a worker that sends more than `MAX_OTHERS` messages with no item in a second, or more
+ *   characters in them than `./others.ts` lets it (docs/plan.md D180, D240): behind a loop of them,
+ *   neither the page's word to stop it nor the reader's press gets its turn. So it does one that sends more than
+ *   `MAX_VALUES` values that are no string: how large one is, nobody knows before it is read. And one that hands
+ *   over a port, at the first: its bootstrap lets none through.
+ * - Of a message longer than one may be it tells the page the length, and which request it answers if it
+ *   begins as an answer, and not the text (D240).
  * - It writes a worker's interrupt word when the page stops a run (docs/plan.md
  *   D165) and the worker says, in the same word, that it computes that run: 2,
  *   in a word that only this worker and the frame hold. What the worker says
@@ -54,13 +58,16 @@ import {
 import { bootstrap } from "./bootstrap.ts";
 import { MAX_FAILURE } from "./failure.ts";
 import {
+  answeredIn,
   connect,
   FRAME_PROTOCOL,
   type FromFrame,
+  MAX_ADDRESS,
   MAX_TEXT,
   policyOf,
   toFrame,
 } from "./messages.ts";
+import { Others, TOO_MANY } from "./others.ts";
 import { networkOf } from "../sandbox/network/policy.ts";
 import { installWorld } from "./world.ts";
 
@@ -91,7 +98,7 @@ const crashed = object(
 /** Any request for a Module: each is answered, with `null` when the frame cannot serve it. */
 const moduleAsk = object({ type: literal("module"), id: askId });
 
-/** `WebAssemblyCompileOptions`, as far as a request may carry them. */
+/** `WebAssemblyCompileOptions`, as far as a request may carry them: the bootstrap asks with no other. */
 const compileOptions = optional(
   object(
     {
@@ -146,11 +153,15 @@ const MAX_ASKED = 64;
 
 /**
  * The most messages of one worker in a second that hold no item of a run (docs/protocol.md §4.5),
- * but for the empty list that says that one begins. A long one counts again for each `OTHER_LENGTH`
- * of its text.
+ * but for the empty list that says that one begins.
  */
 const MAX_OTHERS = 5000;
-const OTHER_LENGTH = 16 * 1024;
+
+/**
+ * The most values that are no string of one worker, as long as it lives, but for pictures, which are small to read
+ * (`lastPicture`). The protocol has one: the bootstrap's word that the worker failed, which ends it.
+ */
+const MAX_VALUES = 3;
 
 /**
  * How long the frame gathers a run's items before it hands them on, in milliseconds: longer the
@@ -169,6 +180,8 @@ interface Left {
   idle: boolean;
   /** Whether it went past what it may send. */
   over: boolean;
+  /** Whether a message too long to be read is taken for its own (D240): one for each run. */
+  long: boolean;
   /** Where its canvas's last picture goes, until it went (D203). */
   last?: MessagePort | undefined;
 }
@@ -221,6 +234,8 @@ interface Running {
   /** How many messages came since `since`, a second ago at most, that `MAX_OTHERS` counts. */
   others: number;
   since: number;
+  /** How many values that are no string came (D240). */
+  values: number;
   /** Its interrupt word, made by its bootstrap before the package's code ran (D165). */
   word: Int32Array | undefined;
   /** The runs the page stopped, each until it was interrupted or answered, and the timer for them. */
@@ -281,39 +296,65 @@ function interruptStopped(running: Running): void {
 
 /**
  * Hands the last picture of a run's canvas to the frame that shows it, if `said` is one (D203): one for each
- * run, which has a canvas and is not answered, of no more pixels than a canvas may have.
+ * run, which has a canvas and is not answered, of no more pixels than a canvas may have. False for what is no picture.
  */
-function keepPicture({ runs }: Running, said: unknown): void {
-  if (!is(lastPicture, said)) return;
+function keepPicture({ runs }: Running, said: unknown): boolean {
+  if (!is(lastPicture, said)) return false;
   const { id, picture } = said;
   const left = runs.get(id);
   if (left?.last && picture.width * picture.height <= MAX_CANVAS_PIXELS) {
     left.last.postMessage(picture, [picture]);
     left.last = undefined;
   } else picture.close();
+  return true;
+}
+
+/** The run `id` is over: the frame that shows its canvas gets no picture any more (D203). False for none. */
+function runOver({ runs, stopped }: Running, id: number): boolean {
+  runs.get(id)?.last?.postMessage(null);
+  stopped.delete(id);
+  return runs.delete(id);
+}
+
+/** What costs next to nothing to receive, however much it holds: bytes, the interrupt word, and a Module, which is refused. */
+const CHEAP = [ArrayBuffer, Int32Array, globalThis.WebAssembly?.Module ?? ArrayBuffer];
+
+/** How deep what a bootstrap says on the control port goes: a request's options, and their list. */
+const DEEPEST = 3;
+
+/**
+ * How many characters `said` holds, and one more for each of its values. The bootstrap bounds what it says
+ * (./bootstrap.ts); this stands behind it: what goes deeper than its own, or is of another kind than a plain object or
+ * a list (a `Map` hides what it holds), counts as the longest text.
+ */
+function charactersIn(said: unknown, depth = 0): number {
+  if (typeof said === "string") return 1 + said.length;
+  if (typeof said !== "object" || said === null) return 1;
+  if (CHEAP.some((kind) => said instanceof kind)) return 1;
+  const plain = Array.isArray(said) || Object.getPrototypeOf(said) === Object.prototype;
+  if (!plain || depth > DEEPEST) return MAX_TEXT;
+  let length = 1;
+  for (const value of Object.values(said)) length += charactersIn(value, depth + 1);
+  return length;
 }
 
 /**
  * Takes the items a worker sent off what their run may send, and returns what is left of it;
- * undefined for any other message. It reads the items' messages as the page does: a request's id in
+ * `answer` for a run's answer, undefined for any other message. It reads the items' messages as the page does: a request's id in
  * `request`, and the list `items`. A run is over for the count once the worker answered it with what
  * the page takes for an answer. What is wrong or too long is the page's to refuse.
  */
-function counted({ runs, stopped }: Running, text: string): Left | undefined {
-  if (runs.size === 0 || text.length > MAX_TEXT) return undefined;
+function counted(running: Running, text: string): Left | "answer" | undefined {
+  const { runs } = running;
+  if (runs.size === 0) return undefined;
   let said: { params?: { request?: unknown; items?: unknown } };
   try {
     said = JSON.parse(text) ?? {};
   } catch {
     return undefined;
   }
-  if (isResponse(said)) {
-    // It handed over no picture of its canvas, and one that comes later is none (D203).
-    runs.get(said.id as number)?.last?.postMessage(null);
-    runs.delete(said.id as number);
-    stopped.delete(said.id as number);
-    return undefined;
-  }
+  // It handed over no picture of its canvas, and one that comes later is none (D203).
+  if (isResponse(said)) return runOver(running, said.id as number) ? "answer" : undefined;
   const items = said.params?.items;
   const left = runs.get(said.params?.request as number);
   if (left === undefined || !Array.isArray(items)) return undefined;
@@ -342,6 +383,8 @@ export function serve(frame: Window): void {
   // Whether this frame may compile WebAssembly, and hash what it compiles (a secure context).
   const compiles = COMPILES.test(policy) && globalThis.crypto?.subtle !== undefined;
   const workers = new Map<string, Running>();
+  /** What the workers may still send that belongs to no run (D240). */
+  const others = new Others<Running>();
   let port: MessagePort | undefined;
 
   // The frame's compilations (D161): one per file, the last options it was asked with. They go
@@ -526,21 +569,35 @@ export function serve(frame: Window): void {
     running.worker.onmessage = null;
     URL.revokeObjectURL(running.url);
     workers.delete(id);
+    others.leave(running);
   };
 
-  /** Counts a message that holds no item of a run. True past the bound: the worker is stopped then. */
-  const floods = (id: string, running: Running, length = 0): boolean => {
+  /** Stops a worker for what it sent, and tells the page why. */
+  const past = (id: string, running: Running, message: string) => {
+    handOn(id, running);
+    stop(id);
+    tell({ type: "past", worker: id, message });
+  };
+
+  /** Counts a message that holds no item of a run. True past what a worker may send: it is stopped then. */
+  const floods = (id: string, running: Running, length: number): boolean => {
     const now = performance.now();
     if (now - running.since >= 1000) {
       running.since = now;
       running.others = 0;
     }
-    running.others += 1 + Math.floor(length / OTHER_LENGTH);
-    if (running.others <= MAX_OTHERS) return false;
-    handOn(id, running);
-    stop(id);
-    const message = `it sent more than ${MAX_OTHERS} messages in a second`;
-    tellFailed(running.ready ? "failed" : "unavailable", id, message);
+    if (++running.others > MAX_OTHERS)
+      past(id, running, `it sent more than ${MAX_OTHERS} messages in a second`);
+    else if (!others.take(running, length)) past(id, running, TOO_MANY);
+    else return false;
+    return true;
+  };
+
+  /** Whether a message goes unread: the worker is stopped already, or is now, since a port came with it (D240). */
+  const unread = (id: string, running: Running, { ports }: MessageEvent): boolean => {
+    if (workers.get(id) !== running) return true;
+    if (ports.length === 0) return false;
+    past(id, running, "it handed over a MessagePort");
     return true;
   };
 
@@ -578,6 +635,7 @@ export function serve(frame: Window): void {
       gathered: [],
       others: 0,
       since: performance.now(),
+      values: 0,
       length: 0,
       handed: -Infinity,
       timer: undefined,
@@ -586,6 +644,7 @@ export function serve(frame: Window): void {
       looking: undefined,
     };
     workers.set(id, running);
+    others.join(running);
     // A worker started again: its files of a size the frame compiled are hashed now, one after
     // another, while it boots, so that its requests find their Modules without waiting.
     if (compiles) {
@@ -601,7 +660,7 @@ export function serve(frame: Window): void {
           );
     }
     control.onmessage = (event: MessageEvent) => {
-      if (workers.get(id) !== running || floods(id, running)) return;
+      if (unread(id, running, event) || floods(id, running, charactersIn(event.data))) return;
       const said = event.data as {
         type?: unknown;
         message?: unknown;
@@ -624,24 +683,45 @@ export function serve(frame: Window): void {
         tellFailed("unavailable", id, said.message, said.stack);
         stop(id);
       } else if (said.type === "refused") {
-        tell({ type: "refused", worker: id, what: String(said.what) });
+        tell({ type: "refused", worker: id, what: String(said.what).slice(0, MAX_ADDRESS) });
       }
     };
     worker.onmessage = (event: MessageEvent) => {
-      if (workers.get(id) !== running) return;
+      if (unread(id, running, event)) return;
       const text: unknown = event.data;
-      const left = typeof text === "string" ? counted(running, text) : undefined;
-      const length = typeof text === "string" ? text.length : 0;
-      if ((left === undefined || left.idle) && floods(id, running, length)) return;
       if (typeof text !== "string") {
-        if (is(crashed, text)) {
+        if (floods(id, running, 0) || keepPicture(running, text)) return;
+        if (++running.values > MAX_VALUES)
+          past(id, running, `it sent more than ${MAX_VALUES} values that are no string`);
+        else if (is(crashed, text)) {
           handOn(id, running);
           tellFailed(running.ready ? "failed" : "unavailable", id, text.message, text.stack);
           // Its word that it runs is still on its way.
           if (!running.ready) stop(id);
-        } else keepPicture(running, text);
+        }
         return;
       }
+      const { length } = text;
+      if (length > MAX_TEXT) {
+        // Whose it is, only its text says, of which nobody reads more than how it begins. It counts as one of the longest that belong
+        // to no run, but for one of each run that goes on.
+        const its = [...running.runs.values()].find(({ long }) => !long);
+        if (its) its.long = true;
+        else if (floods(id, running, MAX_TEXT)) return;
+        handOn(id, running);
+        const answers = answeredIn(text);
+        if (answers !== undefined) runOver(running, answers);
+        tell({
+          type: "too-long",
+          worker: id,
+          length,
+          ...(answers === undefined ? {} : { answers }),
+        });
+        return;
+      }
+      const its = counted(running, text);
+      const left = its === "answer" ? undefined : its;
+      if (its !== "answer" && (!left || left.idle) && floods(id, running, length)) return;
       if (running.stopped.size > 0) interruptStopped(running);
       if (left === undefined) {
         // In order: what was gathered goes first.
@@ -653,23 +733,21 @@ export function serve(frame: Window): void {
       if (running.length + text.length > MAX_TEXT) handOn(id, running);
       running.gathered.push(text);
       running.length += text.length;
-      const past = left.items < 0 || left.lines < 0 || left.length < 0;
+      const over = left.items < 0 || left.lines < 0 || left.length < 0;
       const wait = gatherMs(left.sent);
       // A loop leaves the timer no turn, so the time is looked at with each message too.
-      if (past || performance.now() - running.handed >= wait) handOn(id, running);
+      if (over || performance.now() - running.handed >= wait) handOn(id, running);
       else running.timer ??= setTimeout(() => handOn(id, running), wait);
       // A first empty list says that the run begins (docs/protocol.md §4.4): its first items wait for nothing.
       if (left.sent === 0 && !left.idle) running.handed = -Infinity;
-      if (!past) return;
+      if (!over) return;
       // The page ends the run by its own count, at the message that goes past. A worker that sends
-      // more of it is stopped; where the page counts less (an item that does not fit), it hears of
-      // a worker that failed.
+      // more of it is stopped.
       if (!left.over) {
         left.over = true;
         return;
       }
-      stop(id);
-      tellFailed("failed", id, "it sent more for a run than it may");
+      past(id, running, "it sent more for a run than it may");
     };
     worker.onerror = (event: ErrorEvent) => {
       event.preventDefault();
@@ -724,8 +802,8 @@ export function serve(frame: Window): void {
       }
       case "run": {
         const { items, lines, length } = data;
-        const left = { items, lines, length, sent: 0, begun: false, idle: false, over: false };
-        workers.get(data.worker)?.runs.set(data.id, left);
+        const said = { sent: 0, begun: false, idle: false, over: false, long: false };
+        workers.get(data.worker)?.runs.set(data.id, { items, lines, length, ...said });
         break;
       }
       case "send":

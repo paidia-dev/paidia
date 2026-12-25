@@ -381,6 +381,178 @@ describe("the router", () => {
   });
 });
 
+describe("what a worker sends that belongs to no run (D240)", () => {
+  const longest = (message: object) => JSON.stringify(message).padEnd(MAX_MESSAGE_LENGTH);
+  const other = longest(notification("x/none"));
+
+  /** A router over one worker, with its own words, and why it ended the worker. */
+  function one() {
+    const told: string[] = [];
+    const listeners = new Listeners();
+    const failed: string[] = [];
+    const lost: [unknown, string][] = [];
+    const channel: Channel = {
+      send: vi.fn(),
+      subscribe: listeners.add,
+      unsubscribe: listeners.delete,
+    };
+    const fail = ({ code }: { code: string }) => void failed.push(code);
+    const router = new Router([
+      {
+        id: "w",
+        serves: ["lsp", "outputs"],
+        channel,
+        fail,
+        interrupt: (id) => told.push(`interrupt ${id}`),
+      },
+    ]);
+    router.onLost = (id, { code }) => void lost.push([id, code]);
+    const malformed = vi.fn();
+    router.onMalformed = malformed;
+    return {
+      router,
+      say: (text: string) => listeners.emit(text),
+      failed,
+      lost,
+      malformed,
+      send: channel.send,
+      told,
+    };
+  }
+
+  it("is read once where it is as long as a message may be, and the next one ends the worker unread", () => {
+    const { say, failed } = one();
+    const parse = vi.spyOn(JSON, "parse");
+    try {
+      say(other);
+      expect([parse.mock.calls.length, failed]).toEqual([1, []]);
+      for (let i = 0; i < 3; i++) say(other);
+      expect([parse.mock.calls.length, failed]).toEqual([1, ["output-too-long"]]);
+    } finally {
+      parse.mockRestore();
+    }
+  });
+
+  it("counts while a run goes on too, and a run's items and its answer do not", () => {
+    const { router, say, failed } = one();
+    router.post(request("a", "playground/produce", {}));
+    say(other);
+    say(longest(notification("playground/items", { request: 1, items: [] })));
+    say(longest(success(1, { status: "ok" })));
+    expect(failed).toEqual([]);
+    router.post(request("b", "playground/produce", {}));
+    // A run that is over, and one nobody sent.
+    say(longest(notification("playground/items", { request: 1, items: [] })));
+    expect(failed).toEqual(["output-too-long"]);
+  });
+
+  it("ends the one request a worker had to answer when it sent more than a message may hold", () => {
+    const long = `${other} `;
+    for (const [asked, over] of [
+      [["playground/produce"], [["0", "output-too-long"]]],
+      [["textDocument/hover"], [["0", "output-too-long"]]],
+      // Whose it was, nobody knows.
+      [["playground/produce", "textDocument/hover"], []],
+    ] as const) {
+      const { router, say, lost, failed, malformed, send } = one();
+      for (const [i, method] of asked.entries()) router.post(request(String(i), method, {}));
+      say(long);
+      expect([lost, failed]).toEqual([over, []]);
+      expect(malformed.mock.calls).toEqual([["w", expect.stringContaining("is longer than")]]);
+      const cancel = JSON.stringify(notification("$/cancelRequest", { id: 1 }));
+      const sent = vi.mocked(send).mock.calls.flat().slice(asked.length);
+      expect(sent).toEqual(over.length > 0 ? [cancel] : []);
+    }
+  });
+
+  it("goes on with that request until the worker answers it", () => {
+    const { router, say, told, lost } = one();
+    const heard = vi.fn();
+    router.onMessage = heard;
+    router.post(request("a", "playground/produce", {}));
+    say(`${other} `);
+    // More of it ends nothing else.
+    router.post(request("b", "playground/produce", {}));
+    say(`${other} `);
+    expect([lost, heard.mock.calls, told]).toEqual([
+      [["a", "output-too-long"]],
+      [],
+      ["interrupt 1"],
+    ]);
+    say(JSON.stringify(success(1, null)));
+    expect(heard.mock.calls.map(([{ id }]) => id)).toEqual(["a"]);
+  });
+
+  it("ends the request that a message too long begins to answer, whatever else waits, and tells the worker nothing", () => {
+    const [ok, no] = ['"result":{', '"error":{'];
+    for (const [text, over] of [
+      [`{"jsonrpc":"2.0","id":2,${ok}`, ["b"]],
+      [`{ "id": 2, "jsonrpc": "2.0", ${no}`, ["b"]],
+      // A request of the worker's own, an answer to nothing, and a text that only holds an answer.
+      [`{"jsonrpc":"2.0","id":2,"method":"x"`, []],
+      [`{"jsonrpc":"2.0","id":9,${ok}`, []],
+      [`{"params":{"jsonrpc":"2.0","id":2,${ok}`, []],
+    ] as const) {
+      const { router, say, told, lost, send } = one();
+      const heard = vi.fn();
+      router.onMessage = heard;
+      for (const id of ["a", "b"]) router.post(request(id, "playground/produce", {}));
+      say(text.padEnd(MAX_MESSAGE_LENGTH + 1));
+      expect([lost.map(([id]) => id), heard.mock.calls.map(([{ id }]) => id)]).toEqual([
+        over,
+        over,
+      ]);
+      expect([told, vi.mocked(send).mock.calls.length]).toEqual([[], 2]);
+    }
+  });
+
+  it("takes an answer that is too long as the end of a run that had one such message before", () => {
+    const { router, say, lost } = one();
+    const heard = vi.fn();
+    router.onMessage = heard;
+    router.post(request("a", "playground/produce", {}));
+    say(`${other} `);
+    say('{"jsonrpc":"2.0","id":1,"result":{'.padEnd(MAX_MESSAGE_LENGTH + 1));
+    expect([lost.length, heard.mock.calls.map(([{ id }]) => id)]).toEqual([1, ["a"]]);
+  });
+
+  it("shares one rate among the workers, and none of them loses what the others do not need", () => {
+    vi.useFakeTimers();
+    const failed: string[] = [];
+    const says = new Map<string, (text: string) => void>();
+    new Router(
+      ["a", "b", "c"].map((id) => ({
+        id,
+        serves: ["outputs"] as const,
+        channel: {
+          send: () => {},
+          subscribe: (h) => says.set(id, h),
+          unsubscribe: () => says.delete(id),
+        },
+        fail: () => failed.push(id),
+      })),
+    );
+    const mi = (n: number) =>
+      JSON.stringify(notification("x/none")).padEnd(Math.floor(n * 1024 * 1024));
+    const [large, small] = [mi(3.9), mi(0.01)];
+    // One at nearly the whole rate, beside one that says little, for as long as it likes.
+    for (let second = 0; second < 60; second++) {
+      says.get("a")?.(large);
+      says.get("b")?.(small);
+      vi.advanceTimersByTime(1000);
+    }
+    expect(failed).toEqual([]);
+    // A second one like it uses up what each may hold at once, and then one of them is over.
+    for (let second = 0; second < 12; second++) {
+      says.get("a")?.(large);
+      says.get("c")?.(large);
+      vi.advanceTimersByTime(1000);
+    }
+    expect(failed).toHaveLength(1);
+    vi.useRealTimers();
+  });
+});
+
 describe("listeners", () => {
   it("give every handler the message even if one throws", () => {
     const listeners = new Listeners();

@@ -350,7 +350,8 @@ One JSON-RPC 2.0 connection per page and language, with LSP's conventions:
   server may take no other;
 - `$/cancelRequest` cancels a request. The editor sends one for each question about the code (a hover, a signature, the
   highlights, the tokens) that a newer one of its kind replaced: answer as usual or as cancelled, the answer is dropped;
-- errors use LSP's codes (`RequestCancelled` -32800, `MethodNotFound` -32601, and so on).
+- errors use LSP's codes (`RequestCancelled` -32800, `MethodNotFound` -32601, and so on);
+- answer every request, one of a method you do not know with `MethodNotFound`.
 
 The methods of the connection and of the language server that version 1 knows, printed from
 `packages/protocol/methods.ts` (their schemas are in `schemas/methods.v1.json`). "Worker" is the
@@ -748,11 +749,15 @@ and judges each message a worker sends before it uses it.
 | more than 1000 `playground/items` a second for one run | holds the rest and hands them on together in the next second, or before the run's answer; past 16 MiB held, ends the run as too much output does |
 | more than 20,000 items, 524,288 lines (the line breaks in the texts of `text/plain`, `text/x-ansi` and code items, and in the `text` of an item of any kind), or 33,554,432 characters of JSON (twice `MAX_MESSAGE_LENGTH`), for one `produce` or `action`, its answer included | fails the run (`output-too-long`; a cancelled one stays cancelled): what it showed stays, and the message that went past the bound is not shown. Unless it was the answer, the worker has a second to end the run (§4.4). A worker that counts for itself ends it with the error -32010 (`OutputTooLong`), as `serve()` does. It first sends what still fits of a text, cut between lines, so that the reader sees the output up to the bound |
 | more than 100 `playground/progress` a second for one run, or 30 `textDocument/publishDiagnostics` for one document | keeps the newest for the next second and drops the rest |
-| more than 5000 messages in a second that hold no item of a run (a `playground/items` with none counts too, but for a run's first), or values that are no string; a long one counts again for each 16 KiB | stops the worker, as one that failed (§4.4) |
+| more than 5000 messages in a second that hold no item of a run (a `playground/items` with none counts too, but for a run's first) | stops the worker, as one that failed (§4.4) |
+| more than 3 values that are no string, but for those of `self.playground.picture`, as long as the worker lives | stops the worker, as one that failed (§4.4): send JSON, as text |
+| what `postMessage` is to hand over beside a message (its `transfer`: ports, streams, buffers) | none of it leaves the worker: the message goes alone |
+| more characters than 20,971,520 at once, and 4,194,304 more each second for all your workers together, in messages that are neither a run's items nor its answer | reads none of them any more and stops the worker, as one that failed (§4.4): the runs that wait for it end with `output-too-long` |
 | more requests of one method waiting at once than it may have: 16 of each of a language server's own, 4 `workspace/applyEdit`, 1 `playground/input`, 1 `playground/canvas` | answers `InvalidRequest` (-32600) |
 | an answer to `initialize`, `produce`, `action` or `reset` that does not fit | fails the request, with the reason; of several workers' answers to `initialize`, each is judged |
 | an item that does not fit its kind (§5.3) | leaves out that item and keeps the others |
-| a message longer than 16,777,216 characters of JSON (`MAX_MESSAGE_LENGTH`), or that is no JSON-RPC message (an `id` is a string of at most 256 characters, or an integer from −(2^53 − 1) to 2^53 − 1) | drops it |
+| a message longer than 16,777,216 characters of JSON (`MAX_MESSAGE_LENGTH`) | does not read it, and reports its length. If it begins as an answer, with `id` before `result` or `error` (`{"jsonrpc":"2.0","id":7,"result":`), that request is over, a run with `output-too-long`. Any other, where the worker had one request alone to answer, ends that request for the page in the same way, and the worker is sent `$/cancelRequest` for it: it is restarted if it has not answered a run within a second, or another request within 60 s, whatever else it answers meanwhile (§4.4) |
+| a message that is no JSON-RPC message (an `id` is a string of at most 256 characters, or an integer from −(2^53 − 1) to 2^53 − 1) | drops it |
 
 A request gets one answer. Members the schemas do not name are ignored, as everywhere in version 1.
 

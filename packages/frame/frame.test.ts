@@ -114,7 +114,7 @@ interface Boot {
   compiles: boolean;
   interrupt: boolean;
   control: MessagePort;
-  say(message: unknown): void;
+  say(message: unknown, ports?: MessagePort[]): void;
   stopped: boolean;
 }
 
@@ -127,11 +127,12 @@ function connectedFrame(policy: string) {
   vi.stubGlobal(
     "Worker",
     class {
-      onmessage: ((event: { data: unknown }) => void) | null = null;
+      onmessage: ((event: { data: unknown; ports: MessagePort[] }) => void) | null = null;
       #boot: Boot | undefined;
       postMessage(message: Omit<Boot, "say" | "stopped"> | string) {
         if (typeof message === "string") return;
-        this.#boot = { ...message, say: (data) => this.onmessage?.({ data }), stopped: false };
+        const say = (data: unknown, ports: MessagePort[] = []) => this.onmessage?.({ data, ports });
+        this.#boot = { ...message, say, stopped: false };
         boots.push(this.#boot);
         ports.push(message.control);
       }
@@ -332,7 +333,7 @@ describe("the frame's count of a run (D133)", () => {
       expect(worker.stopped).toBe(true);
       // What the worker still had on its way goes nowhere.
       worker.say(items(1, 1));
-      await vi.waitFor(() => expect(heard.at(-1)?.type).toBe("failed"));
+      await vi.waitFor(() => expect(heard.at(-1)?.type).toBe("past"));
       expect(handed().slice(0, -1)).toEqual(said);
     }
   });
@@ -380,13 +381,9 @@ describe("the frame's count of a run (D133)", () => {
       method: "playground/progress",
       params: { request: 1, step: "x" },
     });
-    // Long ones count for more: four of the longest a second, and no fifth.
-    const long = step.padEnd(16 * 1024 * 1024);
     for (const [flood, most] of [
       [step, 5000],
-      [{ any: "value" }, 5000],
       [items(2, 0), 5000],
-      [long, 4],
     ] as const) {
       const { worker, heard, handed } = await running(MAX_TEXT);
       // The empty list that says that a run begins is counted with its run.
@@ -404,7 +401,7 @@ describe("the frame's count of a run (D133)", () => {
       worker.say(flood);
       expect(worker.stopped).toBe(true);
       worker.say(flood);
-      await vi.waitFor(() => expect(heard.at(-1)?.type).toBe("unavailable"));
+      await vi.waitFor(() => expect(heard.at(-1)?.type).toBe("past"));
       // What came before is handed on.
       expect(handed().filter((message) => message === items(1, 1))).toHaveLength(2);
     }
@@ -414,8 +411,106 @@ describe("the frame's count of a run (D133)", () => {
     await vi.waitFor(() => expect(heard.filter((m) => m.type === "refused")).toHaveLength(5000));
     expect(worker.stopped).toBe(false);
     worker.control.postMessage({ type: "refused", what: "/x" });
-    await vi.waitFor(() => expect(heard.at(-1)?.type).toBe("unavailable"));
+    await vi.waitFor(() => expect(heard.at(-1)?.type).toBe("past"));
     expect(worker.stopped).toBe(true);
+  });
+
+  it("stops a worker that sends more than a few values that are no string, however slowly (D240)", async () => {
+    const { worker, heard } = await running();
+    let now = 0;
+    for (let i = 0; i < 4; i++) {
+      expect(worker.stopped).toBe(false);
+      now += 60_000;
+      vi.spyOn(performance, "now").mockReturnValue(now);
+      worker.say([{}]);
+    }
+    expect(worker.stopped).toBe(true);
+    await vi.waitFor(() => expect(heard.at(-1)?.type).toBe("past"));
+  });
+
+  it("stops a worker at the first message that hands over a port, on either port (D240)", async () => {
+    for (const own of [true, false]) {
+      const { worker, heard, handed } = await running();
+      const { port1, port2 } = new MessageChannel();
+      ports.push(port1);
+      if (own) worker.say(items(1, 1), [port2]);
+      else worker.control.postMessage({ type: "refused", what: "/x" }, [port2]);
+      await vi.waitFor(() => expect(heard.at(-1)?.type).toBe("past"));
+      expect(worker.stopped).toBe(true);
+      expect([...handed(), ...heard.filter((m) => m.type === "refused")]).toEqual([
+        heard.at(-1)?.message,
+      ]);
+    }
+  });
+
+  it("cuts the address of a refused request, and counts what the control port brings by its length (D240)", async () => {
+    const { worker, heard } = await running();
+    const what = "x".repeat(MAX_TEXT);
+    worker.control.postMessage({ type: "refused", what });
+    await vi.waitFor(() =>
+      expect(heard.at(-1)).toEqual({ type: "refused", worker: "w", what: "x".repeat(500) }),
+    );
+    expect(worker.stopped).toBe(false);
+    // Whatever it is: an option of a compilation, in a list.
+    worker.control.postMessage({ type: "module", id: 1, options: { builtins: [what] } });
+    await vi.waitFor(() => expect(heard.at(-1)?.type).toBe("past"));
+    expect(worker.stopped).toBe(true);
+  });
+
+  it("counts each value that the control port brings, an empty text too, and one of no kind that the bootstrap sends as the longest (D240)", async () => {
+    for (const builtins of [new Array(MAX_TEXT / 8).fill(""), new Map([[1, 1]]), new Set([1])]) {
+      const { worker, heard } = await running();
+      const ask = { type: "module", id: 1, options: { builtins } };
+      // One is within what a worker may hold at once, as a longest message is.
+      for (let i = 0; i < 12 && !worker.stopped; i++) {
+        worker.control.postMessage(ask);
+        await new Promise((r) => setTimeout(r));
+      }
+      await vi.waitFor(() => expect(heard.at(-1)?.type).toBe("past"));
+      expect(worker.stopped).toBe(true);
+    }
+  });
+
+  it("forgets a run whose answer was too long, and tells the page whose it was (D240)", async () => {
+    const { worker, heard } = await running();
+    const parse = vi.spyOn(JSON, "parse");
+    for (const id of [1, 2])
+      worker.say(`{"jsonrpc":"2.0","id":${id},"result":{`.padEnd(MAX_TEXT + 1));
+    worker.say(items(1, 1));
+    expect(parse).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(heard.at(-1)?.type).toBe("message"));
+    expect(heard.slice(-3, -1)).toEqual(
+      [1, 2].map((answers) => ({ type: "too-long", worker: "w", length: MAX_TEXT + 1, answers })),
+    );
+  });
+
+  it("lets a worker send one longest message that belongs to no run, and no second soon after (D240)", async () => {
+    const longest = JSON.stringify({ method: "x/none" }).padEnd(MAX_TEXT);
+    const answer = JSON.stringify(success(1, { status: "ok" })).padEnd(MAX_TEXT);
+    const { worker, heard, handed } = await running(MAX_TEXT * 2);
+    // A run's answer and its items have the run's bound.
+    for (const said of [longest, items(2, 1).padEnd(MAX_TEXT), answer]) worker.say(said);
+    expect(worker.stopped).toBe(false);
+    vi.spyOn(performance, "now").mockReturnValue(1000);
+    worker.say(longest);
+    expect(worker.stopped).toBe(true);
+    await vi.waitFor(() => expect(heard.at(-1)).toMatchObject({ type: "past", worker: "w" }));
+    // With the reason, which is the last.
+    expect(handed()).toHaveLength(4);
+  });
+
+  it("tells the length of a message that is too long, and not its text; one for each run is free (D240)", async () => {
+    const { worker, heard } = await running();
+    const long = "x".repeat(MAX_TEXT + 1);
+    // One each for the runs 1 and 2, and one that is nobody's.
+    for (let i = 0; i < 3; i++) worker.say(long);
+    expect(worker.stopped).toBe(false);
+    worker.say(long);
+    expect(worker.stopped).toBe(true);
+    await vi.waitFor(() => expect(heard.at(-1)?.type).toBe("past"));
+    expect(heard.slice(-4, -1)).toEqual(
+      Array(3).fill({ type: "too-long", worker: "w", length: MAX_TEXT + 1 }),
+    );
   });
 
   it("hands on no more together than one message may carry", async () => {

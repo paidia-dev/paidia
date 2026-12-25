@@ -24,7 +24,8 @@
  *   a text yet (`workerFailed`).
  * - **A fault has its own code** (D226). A run that its workers stopped under ends with what a remote
  *   or a worker said as it ended: the remote's error, or the worker's words (`worker-failed`, the one
- *   code whose message a reader is shown as a program's words). What the kernel itself says has the
+ *   code whose message a reader is shown as a program's words). One that the frame or the router stopped for
+ *   what it sent is a crash as well (D240), and ends them with `output-too-long`. What the kernel itself says has the
  *   code of what happened: `timeout` for whose limit was over, `engine-restarted` for a run that
  *   another's limit ended, `cancelled`.
  * - **What a start holds to.** `startWorkers` freezes the page's sandbox settings (D105), and
@@ -520,7 +521,7 @@ async function startWorkers(
       for (const [k, l] of launched.entries()) {
         const i = wanted[k] as number;
         let over = false;
-        l.onFailed((message, error) => {
+        const end = (message: string, error?: Error) => {
           // Its first failure ends it: what it throws until it is stopped is no other.
           if (over) return;
           over = true;
@@ -529,9 +530,12 @@ async function startWorkers(
             error instanceof PlaygroundError
               ? error
               : crashed(me, i, "failed", `a worker failed: ${message}`, error);
+          if (fault.code === "output-too-long") say(me, i, "was stopped", fault, message);
           if (mine.running.has(i)) workerFailed(me, mine, i, fault);
           else reject(fault);
-        });
+        };
+        l.onFailed(end);
+        mine.fail[i] = (why) => end(why.message, why);
       }
     });
     failed.catch(() => {});
@@ -558,7 +562,10 @@ async function startWorkers(
  * worker's own words as it would not start, which are `worker-failed` as a crash's are (D226).
  */
 function unstarted(me: EngineParts, i: number, error: unknown): PlaygroundError {
-  if (error instanceof PlaygroundError) return error;
+  if (error instanceof PlaygroundError) {
+    if (error.code === "output-too-long") say(me, i, "was stopped", error, error.message);
+    return error;
+  }
   const words = error instanceof Error ? error.message : String(error);
   return crashed(me, i, "did not start", words, error);
 }
@@ -575,10 +582,14 @@ function crashed(
   cause: unknown,
 ): PlaygroundError {
   const fault = new PlaygroundError("worker-failed", message, {}, { cause });
-  const { name, workers } = me.engine.manifest;
-  const trace = (cause instanceof Error && cause.stack) || message;
-  logOnce(fault, `paidia: ${name}: its worker ${workers[i]?.id} ${how}: ${trace}`);
+  say(me, i, how, fault, (cause instanceof Error && cause.stack) || message);
   return fault;
+}
+
+/** Tells the console what became of the worker `i`, once for each `fault`. */
+function say(me: EngineParts, i: number, what: string, fault: Error, why: string): void {
+  const { name, workers } = me.engine.manifest;
+  logOnce(fault, `paidia: ${name}: its worker ${workers[i]?.id} ${what}: ${why}`);
 }
 
 /**
@@ -611,7 +622,7 @@ function inTime(mine: Generation, ready: Promise<void>, id: string): Promise<voi
 /** A worker of the manifest as the router sees it. */
 function routed(me: EngineParts, mine: Generation, i: number): RoutedWorker {
   const w = me.engine.manifest.workers[i] as Manifest["workers"][number];
-  const { channel, bound, interrupt, canvas } = mine.launched[i] as Launched;
+  const { channel, bound, interrupt, canvas, onTooLong } = mine.launched[i] as Launched;
   return {
     id: w.id,
     serves: w.serves,
@@ -619,6 +630,8 @@ function routed(me: EngineParts, mine: Generation, i: number): RoutedWorker {
     ...(bound ? { bound } : {}),
     ...(interrupt ? { interrupt } : {}),
     ...(canvas ? { canvas } : {}),
+    ...(onTooLong ? { onTooLong } : {}),
+    fail: (why) => mine.fail[i]?.(why),
   };
 }
 
@@ -670,6 +683,8 @@ function connectWorkers(me: EngineParts, mine: Generation): void {
   );
   router.onMalformed = (worker, reason) => me.engine.onMalformed(reason, worker);
   router.onMessage = (...said) => receive(me, ...said);
+  // A client on `channel` and the watchdog hear of it once the worker answered it, or is stopped.
+  router.onLost = (id, error) => me.peer.lose(id, error);
   mine.router = router;
 }
 
@@ -785,7 +800,9 @@ function workerFailed(me: EngineParts, mine: Generation, i: number, fault: Playg
   // A worker of a generation that ended is no news: a restart or `close()` stopped it.
   if (me.workers.generation !== mine) return;
   askAgain(me, fault, (taken) => void reconnect(me, taken));
-  const crash = fault.code === "worker-failed" || ITS_END.has(member(fault, "word"));
+  const { code } = fault;
+  const crash =
+    code === "worker-failed" || code === "output-too-long" || ITS_END.has(member(fault, "word"));
   const worker = me.engine.manifest.workers[i] as Manifest["workers"][number];
   if (!crash || !checks(worker) || !blameCrash(me, fault) || mine.edits) {
     workersFaulted(me, fault, "worker");
@@ -828,9 +845,9 @@ export function workersFaulted(
   }
   noneAgain(me);
   me.workers.failures = 0;
-  // The console has a crash already, by its stack: that the restarts end is news of its own.
+  // The console has a crash already: that the restarts end is news of its own.
   logOnce(
-    fault.code === "worker-failed" ? new Error(fault.message) : fault,
+    by === "worker" || by === "text" ? new Error(fault.message) : fault,
     `${fault.message}; it failed ${failures} times without running ${STAYED_UP_MS / 1000} s between and is not restarted until the next run`,
   );
   stopWorkers(me, again ? new Restarted(fault.message, true) : fault, said);
