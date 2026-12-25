@@ -62,11 +62,12 @@ export interface ThemeWatch {
  * Calls `changed` when `element` stands in another look than before, whatever switched it: an attribute,
  * a sheet that came later, the reader's system, a script. A hidden element beside it inherits the
  * values, each with a transition of a millisecond, and the browser tells when one begins, also where
- * the reader asked for less motion. Three things that does not tell are looked for:
+ * the reader asked for less motion. Four things that does not tell are looked for:
  *
  * - The colour behind (`groundAt`) is not inherited: an attribute that sites switch a theme with
  *   changes on an element around.
  * - What is not drawn (a closed `<details>`, another tab) begins no transition: it comes into view.
+ * - The reader's system changes its scheme: a busy Firefox now and then begins no transition for it.
  * - A page that fades from one look to the other: the values are read again as the fade ends.
  */
 export function watchTheme(element: Element, changed: () => void): ThemeWatch {
@@ -110,6 +111,8 @@ export function watchTheme(element: Element, changed: () => void): ThemeWatch {
     if (entries.at(-1)?.isIntersecting) soon();
   });
   seen.observe(element);
+  const system = matchMedia("(prefers-color-scheme: dark)");
+  system.addEventListener("change", soon);
 
   // An item drawn with its pane may not be in the page yet: look again once it is.
   const settle = (tries: number) => {
@@ -140,6 +143,7 @@ export function watchTheme(element: Element, changed: () => void): ThemeWatch {
       stopped = true;
       cancelAnimationFrame(frame);
       cancelAnimationFrame(due);
+      system.removeEventListener("change", soon);
       seen.disconnect();
       observer.disconnect();
       probe.remove();
