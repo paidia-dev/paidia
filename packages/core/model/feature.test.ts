@@ -678,6 +678,7 @@ function spokenModel(
   hear: (message: Said, say: (message: object) => void) => void,
   output: object = { session: true },
   features: readonly string[] = [],
+  declared: Partial<Manifest> = {},
 ) {
   const heard: Said[] = [];
   const body = "worker";
@@ -687,7 +688,7 @@ function spokenModel(
   ];
   const file = { path: "w.js", hash, bytes: 6, compressed: 6 };
   const spoken = {
-    ...manifest,
+    ...{ ...manifest, readsFiles: true, ...declared },
     workers: [
       {
         id: "w",
@@ -980,6 +981,25 @@ describe("the files beside the code, told with the document (D179)", () => {
     };
   }
   const lib = (text: string) => [{ name: "lib.toy", text }];
+
+  it("have the site's author told, once, that a language works on one file (D237)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const [id, readsFiles] of [
+      ["reads", true],
+      ["one", false],
+      ["one", false],
+    ] as const) {
+      const { model } = spokenModel({}, answers, {}, [], { id, readsFiles });
+      model.use(suffixed({ provenance: "site" }, { text: "lib()" }));
+      await model.run("run");
+    }
+    expect(warn.mock.calls).toEqual([
+      [
+        "paidia: Toy works on one file: its runs and its editor do not read the files beside the code (lib.toy)",
+      ],
+    ]);
+    warn.mockRestore();
+  });
 
   it("are told before the text, with where the code is, and again with the same text when one changes", async () => {
     const file = { text: "lib()" };

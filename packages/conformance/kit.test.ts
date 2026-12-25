@@ -183,7 +183,35 @@ describe.concurrent("the conformance kit", () => {
       });
     // No code to check it with is said.
     const { documentContext: _, ...bare } = options;
-    expect(await of(await echo(), bare)).toMatchObject({ ok: true, message: /^skipped/ });
+    const said = (message: RegExp) => ({ ok: true, message: expect.stringMatching(message) });
+    expect(await of(await echo(), bare)).toMatchObject(said(/^not proved: .*`documentContext`/));
+    // A package that does not say that it reads files: it works on one, unless its checks say more.
+    const one = await echo((s, source) => {
+      delete source.readsFiles;
+      source.examples.pop();
+      return s;
+    });
+    expect(await of(one, bare)).toMatchObject(said(/^skipped: the language works on one file/));
+    expect(await of(one)).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/say `readsFiles: true`$/),
+    });
+  });
+
+  it("asks a package that reads files for an example with one, and the other way round (D237)", async () => {
+    const dir = await echo((s, source) => {
+      source.examples.pop();
+      return s;
+    });
+    expect(report(await checkPackage(dir, options))).toMatch(
+      /FAIL files beside the code: the manifest says `readsFiles`, and no example has `files`/,
+    );
+    await expect(
+      echo((s, source) => {
+        delete source.readsFiles;
+        return s;
+      }),
+    ).rejects.toThrow(/example a file beside has files beside its code: say `readsFiles: true`/);
   });
 
   it("gives an example its files, with its document (D179)", async () => {
@@ -570,6 +598,10 @@ describe.concurrent("the conformance kit", () => {
           kinds: ["text/plain"],
         } as never;
         source.outputs.unshift(output);
+        source.examples.splice(1, 1, {
+          ...(source.examples[1] as ManifestSource["examples"][number]),
+          expected: { run: "examples/beside.out" },
+        });
         return server
           .replace("var OUTPUTS = [", `var OUTPUTS = [${JSON.stringify(output)}, `)
           .replace(
@@ -640,8 +672,11 @@ function whole(uri) {`,
   describe("a program that asks for input (D97)", () => {
     /** The echo worker, whose Run asks for lines until the end of input: ok only if it heard alpha and beta. */
     const asking = () =>
-      echo((server) =>
-        server
+      echo((server, source) => {
+        // The lines are the first example's: the other would meet the end of input.
+        source.examples.pop();
+        delete source.readsFiles;
+        return server
           .replace(
             "var documents = {};",
             `var documents = {};
@@ -675,12 +710,13 @@ function hear(id, got) {
           .replace(
             '\n      });\n    }\n    if (m.params.output === "session")',
             '\n      }); });\n    }\n    if (m.params.output === "session")',
-          ),
-      );
+          );
+      });
 
     it("answers each request from the `input` option, then with the end of input", async () => {
+      const { documentContext: _, ...rest } = options;
       expect(
-        report(await checkPackage(await asking(), { ...options, input: ["alpha", "beta"] })),
+        report(await checkPackage(await asking(), { ...rest, input: ["alpha", "beta"] })),
       ).not.toContain("FAIL");
     });
 
@@ -793,6 +829,7 @@ describe.concurrent("the kit's checks of D67", () => {
         prelude: "examples/world.prelude",
         tests: "examples/world.tests",
       });
+      delete source.examples[1]?.expected;
       return server.replace(
         "text: text }",
         'text: text + "|" + (own === undefined ? contexts[m.params.textDocument.uri] : m.params.textDocument).firstLine + "|tests:" + m.params.tests }',

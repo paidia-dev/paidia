@@ -1,0 +1,3 @@
+hello, include lib/a.echo
+
+[file lib/a.echo: 6]

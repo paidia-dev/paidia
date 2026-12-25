@@ -563,6 +563,15 @@ in
           character = 5;
           contains = "echo(text)";
         };
+        documentContext = {
+          text = "include lib/a.echo";
+          files = [
+            {
+              name = "lib/a.echo";
+              text = "fine";
+            }
+          ];
+        };
         definition = {
           text = "a\nb";
           line = 1;

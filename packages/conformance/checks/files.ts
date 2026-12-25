@@ -1,7 +1,9 @@
 /**
- * The files beside the code in the conformance kit: an example as a host sends it, and two checks.
+ * The files beside the code in the conformance kit: an example as a host sends it, and the checks.
+ * A package whose runs and language server read them says so (`readsFiles`, D237), shows it with an
+ * example, and proves it with the option `documentContext`; one that proves it says it.
  *
- * Both are of `playground/documentContext` (docs/plan.md D179, docs/protocol.md §4.2), by which a
+ * Two are of `playground/documentContext` (docs/plan.md D179, docs/protocol.md §4.2), by which a
  * worker is told, with the document, the files beside the reader's code and where that code is:
  *
  * - a run of a document told with a file and with hidden text after the code answers as it does
@@ -73,6 +75,18 @@ export interface FilesCheck {
     text: string,
     beside: DocumentContext,
   ) => Promise<void>;
+}
+
+/** Checks that a package that reads files has an example with one, whose run the kit then judges. */
+export function checkReadsFiles(
+  { readsFiles, examples }: Manifest,
+  note: (ok: boolean, message?: string) => void,
+): void {
+  if (readsFiles && !examples.some((e) => (e.files ?? []).length > 0))
+    note(
+      false,
+      "the manifest says `readsFiles`, and no example has `files`: add one that uses a file",
+    );
 }
 
 /** Checks a run with files: the output that runs on Run (or the first), once. */
@@ -165,7 +179,17 @@ export async function checkContext(
   note: (ok: boolean, message?: string) => void,
 ): Promise<void> {
   if (!probe)
-    return note(true, "skipped: the package gives no code that uses a file (`documentContext`)");
+    return manifest.readsFiles
+      ? note(
+          true,
+          "not proved: the manifest says `readsFiles`; give the option `documentContext`, code that uses a file",
+        )
+      : note(true, "skipped: the language works on one file (no `readsFiles` in the manifest)");
+  if (!manifest.readsFiles)
+    return note(
+      false,
+      "the option `documentContext` says that the language reads files, and the manifest does not: say `readsFiles: true`",
+    );
   const { text: code, files, setup, prelude } = probe;
   const doc = composeDocument({ setup, prelude, code }, manifest);
   const other = { name: `conformance/other${manifest.extensions[0] ?? ""}`, text: broken };

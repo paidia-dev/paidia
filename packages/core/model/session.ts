@@ -28,7 +28,14 @@ import {
 } from "../../protocol/index.ts";
 import type { HeldDocument, LspLink } from "../lsp-session.ts";
 import type { RemoteNow, ServerEngine } from "./core-port.ts";
-import { besideKeys, composedDocument, documentContext, makeWhy, trust } from "./document.ts";
+import {
+  besideKeys,
+  composedDocument,
+  documentContext,
+  makeWhy,
+  trust,
+  unreadFiles,
+} from "./document.ts";
 import { editorRung, needEditor } from "./editor-attach.ts";
 import { asError, disposedError } from "./errors.ts";
 import { offeredExamples } from "../examples.ts";
@@ -728,6 +735,7 @@ export function sync(me: Parts, l: Connection, message: DocumentSync, text?: str
   me.session.told =
     "version" in message.params.textDocument ? message.params.textDocument.version : undefined;
   me.session.heard = JSON.stringify(context);
+  unreadFiles(me, context?.files ?? []);
   return true;
 }
 

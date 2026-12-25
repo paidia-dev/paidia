@@ -101,6 +101,9 @@ describe("manifest", () => {
       argv: ["-v", ""],
       files: [{ path: "lib/my file.x", source: "examples/id.x" }],
     });
+    // One with files is of a package that reads them (D237).
+    expect(check(m)).toMatch(/example identity has files beside its code: say `readsFiles: true`/);
+    m.readsFiles = true;
     expect(check(m)).toBe("ok");
   });
 

@@ -214,9 +214,10 @@ reader's code; a selection with the keys copies what is selected. In Markdown, a
 
 Files that the code uses, such as a header, a module or data, go in children `<template
 data-file="lib/util.h">` of a playground with the attribute `notes`, or in the property `files`
-(`{ name, text }[]`). The reader sees each folded above the code. A run and the editor's checks have them,
-if the language can use files: then code that uses one is not marked for it, and going to the definition of
-a name from a file opens the file.
+(`{ name, text }[]`). The reader sees each folded above the code. If the language reads files, a run and the editor's
+checks have them: code that uses one is not marked for it, and going to the definition of
+a name from a file opens the file. Some languages work on one file: the browser's console says so on a page that gives
+them more.
 
 ## Notes on lines
 

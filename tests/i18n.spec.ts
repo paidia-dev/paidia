@@ -297,8 +297,8 @@ test("a title is the same wherever it is said: none is the manifest's where the 
       await listen();
     }
   expect([...past]).toEqual([]);
-  // What a page never says: the parts that no place names.
-  const quiet = ["Errors", "Problems"];
+  // What a page never says: the parts that no place names, and an example that its menu leaves out (D236).
+  const quiet = ["Errors", "Problems", "a file beside"];
   expect(raw.filter((title) => !heard.has(title) && !quiet.includes(title))).toEqual([]);
 
   // Another language: the package's own again, and the fields keep what the reader chose.

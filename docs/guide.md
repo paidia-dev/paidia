@@ -107,11 +107,12 @@ manifest does not declare.
 
 **Files beside the code** (D179, protocol §4.2). A page may put files beside the reader's code (a header, a
 module, data). If your language can use one, read them where the code runs and in the language server, which
-then does not mark the code that uses one. With `serve()` the document each function gets, a run's too, has
+then does not mark the code that uses one, and say `"readsFiles": true` in the manifest. Without that word your language works
+on one file, and a page that gives it more tells the site's author so in the console. With `serve()` the document each function gets, a run's too, has
 `files` (`{ name, text }`), `firstLine`, `codeStart` and `codeEnd`. By hand, keep the last
 `playground/documentContext` of each document and read it when its text comes and when it runs. Say what is wrong in a file at the place that names it, or
-at `firstLine`, with the file's name first; answer a definition in a file with the file's URI. Give the kit
-the option `documentContext`, and an example `files`.
+at `firstLine`, with the file's name first; answer a definition in a file with the file's URI. The kit asks for
+an example with `files`, and for the option `documentContext`.
 
 **Sessions** (D98, protocol §5.2). An output with `session: true` keeps an environment from one
 run to the next, as a toplevel or a notebook does. A run that continues one carries
@@ -609,7 +610,7 @@ and its statuses (`server:js#1: as server:js`).
 | `signatureHelp` | `text`, `line`, `character`, `contains` | a signature's label contains `contains` |
 | `definition` | `text`, `line`, `character`, `target?` | the server gives a place, starting at `target` (`{ line, character? }`) if given |
 | `wordCompletion` | `text`, `line`, `character`, `label` | the manifest has `editor.wordChars`, `label` has one of them, and completion offers `label` |
-| `documentContext` | `text`, `files` (`{ name, text }[]`), `setup?`, `prelude?` | `text` uses the files, after the hidden parts. The kit tells it three times, the text unchanged: with another file in place of these the server reports an error, with them none, with no file one again, and none in a hidden line. For a language that can use a file; without the option the kit says that it skipped the check |
+| `documentContext` | `text`, `files` (`{ name, text }[]`), `setup?`, `prelude?` | `text` uses the files, after the hidden parts. The kit tells it three times, the text unchanged: with another file in place of these the server reports an error, with them none, with no file one again, and none in a hidden line. For a language that `readsFiles`: without the option the kit says that it is not proved, and with it the manifest must say the word |
 | `input` | a list of lines | each `playground/input` names a running produce and fits the row; the kit names the host feature `input` and answers the lines in turn, then the end of input. Without it a worker reads `stdin`. |
 | `waits` | `text` | the program prints, waits (a timer, an `await`) and prints again, and two of it at the same time each give what one gives alone. For a language that can wait and has no example that does |
 | `endless` | `text` | the program prints and has no end. The kit stops it once it printed; the first example must then run in the same worker, also after a program so fast that it met the bound on output (§2) first. A worker that computes on is no failure: the kit says that a host restarts it |
@@ -1030,8 +1031,8 @@ engines directory) or `--remote <url>` (with `--ticket-secret-file`).
       each step, and a timeout names it. One that reads `firstLine` counts its own line numbers
       from the reader's code.
 - [ ] Positions are UTF-16 code units, as LSP and the editor count.
-- [ ] A language whose code can use a file beside it reads the files, and gives the kit the option
-      `documentContext`.
+- [ ] A language whose code can use a file beside it reads the files where it runs and in the language server, says
+      `readsFiles`, has an example with `files`, and gives the kit the option `documentContext`.
 - [ ] The grammar passes the kit; examples cover an error (`"status": "error"`).
 - [ ] No file in the built package is over 16 MiB: the build stores a larger one as parts
       (`partBytes` changes the size), which the host joins, so the worker sees it whole.

@@ -17,6 +17,7 @@
     "scopeName": "source.echo",
     "path": "echo.tmLanguage.json"
   },
+  "readsFiles": true,
   "workers": [
     {
       "id": "server",
@@ -140,6 +141,17 @@
       "path": "examples/world.echo",
       "expected": "examples/world.out",
       "tests": "examples/world.tests"
+    },
+    {
+      "name": "a file beside",
+      "path": "examples/beside.echo",
+      "expected": "examples/beside.out",
+      "files": [
+        {
+          "path": "lib/a.echo",
+          "source": "examples/a.echo"
+        }
+      ]
     }
   ],
   "license": "0BSD",

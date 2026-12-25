@@ -352,6 +352,7 @@ These hold for a language package. `paidia check` fails a worker that runs the w
 | a worker put the files of the roles `prelude` and `setup` before the document | the document holds both already (D49) | none: delete it |
 | the roles `file` and `after` in `produce.context` | the files are told with the document; the hidden text after the code is the last `afterLength` units of the text, which `serve()` gives as `ctx.after` | none |
 | `paidia pages` refused files beside the code for a package that did not name the feature | it tells every package the files | none |
+| an example with `files`, or the kit's option `documentContext`, and nothing in the manifest | `"readsFiles": true` in `source.json`, where the runs and the language server read the files (D237) | none |
 
 ## Titles in the page's language (D205)
 

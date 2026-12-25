@@ -458,6 +458,11 @@ const written = refine(
         terminator: optional(string({ minLength: 1, maxLength: 16, pattern: /^[^\r\n]+$/ })),
       }),
     ),
+    /**
+     * The runs and the language server read the files beside the code (docs/protocol.md §4.2,
+     * D237). Absent, the language works on one file, and a page that gives it others says so to its author.
+     */
+    readsFiles: optional(boolean()),
     workers: array(workerDecl, { maxItems: 8 }),
     outputs: array(outputDecl, { maxItems: MAX_OUTPUTS }),
     /** Outputs that one name shows together (D174). */
@@ -607,16 +612,25 @@ function testsProblem({ outputs }: Manifest): string | undefined {
     : undefined;
 }
 
+/** An example with files beside its code, in a package that does not say it reads them (D237). */
+function filesProblem({ examples, readsFiles }: Manifest): string | undefined {
+  const example = readsFiles ? undefined : examples.find((e) => (e.files ?? []).length > 0);
+  return (
+    example &&
+    `example ${example.name} has files beside its code: say \`readsFiles: true\` if the runs and the language server read them`
+  );
+}
+
 /**
  * A manifest as a package must be written (D2): every word one that this version knows, and the
- * parts, groups and tests such that they hold together (`arrangementProblem`, D174, D193), and `editor`
- * without what is no part of it (D9).
+ * parts, groups and tests such that they hold together (`arrangementProblem`, D174, D193), files only
+ * where they are read (D237), and `editor` without what is no part of it (D9).
  * `assemble`, the conformance kit and the build tools refuse a package against it, so that its author
  * hears of a misspelt word. Marked pure: no page checks a package so, and none downloads it.
  */
 export const manifestSchema: Schema<Manifest> = /* @__PURE__ */ refine(
   written,
-  (m) => editorProblem(m) ?? testsProblem(m) ?? arrangementProblem(m),
+  (m) => editorProblem(m) ?? testsProblem(m) ?? filesProblem(m) ?? arrangementProblem(m),
 );
 
 /** What the reader would download for a variant, compressed. */

@@ -524,6 +524,22 @@ export function documentContext(me: Parts, text: string): DocumentContext {
   };
 }
 
+/** The languages whose page was told that they read no files: once each, however many playgrounds. */
+const oneFile = new Set<string>();
+
+/**
+ * Says to the site's author that the language does not read the files beside the code (`readsFiles`,
+ * D237): it works on one file, and code that uses another fails for no reason the page shows.
+ */
+export function unreadFiles({ session }: Parts, files: DocumentContext["files"]): void {
+  const manifest = session.conn?.package.manifest;
+  if (!manifest || manifest.readsFiles || files.length === 0 || oneFile.has(manifest.id)) return;
+  oneFile.add(manifest.id);
+  console.warn(
+    `paidia: ${manifest.name} works on one file: its runs and its editor do not read the files beside the code (${files.map((file) => file.name).join(", ")})`,
+  );
+}
+
 /** The document as it is, or with another text as the reader's `code`. */
 export function composedDocument(me: Parts, code?: string): ComposedDocument {
   const parts = contributed(me);

@@ -76,6 +76,7 @@ const full = (): Loose =>
       { name: "One", path: "1.toy", status: "error" },
       { name: "Two", path: "2.toy" },
     ],
+    readsFiles: true,
     license: "MIT",
   });
 

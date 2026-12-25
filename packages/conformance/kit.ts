@@ -104,6 +104,7 @@ import {
   checkContext,
   checkFiles,
   checkOwnText,
+  checkReadsFiles,
   type ContextProbe,
   contextProbe,
   exampleSent,
@@ -175,7 +176,7 @@ export interface KitOptions {
   /**
    * For a language whose code can use a file beside it (docs/protocol.md §4.2, D179): code that uses
    * `files`, after its hidden `setup` and `prelude`. The server must report no error for it, and one
-   * for the same code while the files are not there.
+   * for the same code while the files are not there. The manifest says `readsFiles` (D237).
    */
   documentContext?: ContextProbe;
   /**
@@ -423,6 +424,7 @@ export async function checkPackage(dir: string, options: KitOptions = {}): Promi
       if (e[kind] !== undefined && !manifest.outputs.some((o) => o.takes?.includes(kind)))
         note(`example ${e.name}`, false, `it brings ${kind}, which no output takes`);
   }
+  checkReadsFiles(manifest, (ok, message) => note("files beside the code", ok, message));
   // The files `project` and `l10n` name (D84).
   for (const f of manifest.project?.files ?? []) paths.add(f.source);
   for (const l of Object.values(manifest.l10n ?? {})) paths.add(l.path);
