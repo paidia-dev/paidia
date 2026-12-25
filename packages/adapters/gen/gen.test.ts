@@ -6,7 +6,7 @@ import { readHeading } from "./decisions.ts";
 import { attributeType, liveSentence } from "../../element/api.ts";
 import { elements, newImports, tsType } from "./model.ts";
 import { FRAMEWORKS, type Framework, surface } from "./baseline.ts";
-import { generatedFiles } from "./index.ts";
+import { forUsers, generatedFiles } from "./index.ts";
 import { SWITCHES } from "./switches.ts";
 
 const root = join(import.meta.dirname, "..", "..", "..");
@@ -125,6 +125,16 @@ describe("files printed from the elements' API (docs/plan.md D87)", () => {
       }
     }
   });
+});
+
+test.each([
+  "Shown once (D95).",
+  "The goals of a proof (D5).",
+  "See docs/plan.md.",
+  "A `remake` attribute.",
+])("a text for users is refused with a word of ours: %s", (text) => {
+  expect(() => forUsers(["docs/elements.md", `First.\n${text}`])).toThrow("docs/elements.md");
+  expect(forUsers(["docs/elements.md", "First."])).toEqual(["docs/elements.md", "First."]);
 });
 
 test("a decision's file opens with its own number (docs/plan.md D144)", () => {

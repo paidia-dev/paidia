@@ -80,8 +80,7 @@ describe("the links a document makes (docs/plan.md D144)", () => {
   });
 });
 
-// What a site's author reads names only what they have (docs/plan.md D217). `elements.md` is printed
-// from packages/element/api.ts and not held to it yet; the rows of accessibility.md that name a
+// What a site's author reads names only what they have (docs/plan.md D217). The rows of accessibility.md that name a
 // test are its proofs; a full address opens anywhere.
 const INSIDE = /\bD\d+\b|\b(?:packages|tests)\/|(?<![\w/.])docs\/[a-z-]+\.md/;
 const inside = (text: string) =>
@@ -97,7 +96,7 @@ describe("texts for people who have no checkout", () => {
     (m) => m[1] as string,
   );
 
-  test.each(["sites.md", ...pages.filter((page) => page !== "elements.md")])("docs/%s", (page) => {
+  test.each(["sites.md", ...pages])("docs/%s", (page) => {
     expect(inside(read(`docs/${page}`))).toEqual([]);
   });
 

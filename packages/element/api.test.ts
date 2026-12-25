@@ -6,7 +6,7 @@ import type { PlaygroundEventMap } from "../core/model/events.ts";
 import type { PlaygroundModel } from "../core/facade.ts";
 import { CONTROLS } from "../core/controls/builtin.ts";
 import { OUTPUT_STATUSES } from "../data/snapshot.ts";
-import { API, attributesOf, implemented, manifest, markdown, reflectedType } from "./api.ts";
+import { API, attributesOf, implemented, manifest, reflectedType } from "./api.ts";
 import type * as Define from "./define.ts";
 import type * as Entry from "./index.ts";
 import type {
@@ -272,10 +272,6 @@ describe("the elements' documented API", () => {
     for (const e of API) for (const p of e.parts) expect(text).toContain(`"name":"${p.name}"`);
     expect(text).toContain('"cssProperties"');
     expect(text).toContain('"--pg-pad"');
-  });
-
-  test("docs/elements.md is what api.ts generates", () => {
-    expect(readFileSync(join(root, "docs/elements.md"), "utf8")).toBe(markdown());
   });
 
   test("custom-elements.json is what api.ts generates", () => {

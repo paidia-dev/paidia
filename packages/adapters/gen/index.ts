@@ -45,19 +45,30 @@ function shared(framework: string, file: string): [string, string] {
   ];
 }
 
-/** Path from the repository's root, and the file's text. */
-export function generatedFiles(): [string, string][] {
+/**
+ * What a text for the framework's users does not say: the number of a decision or where they are
+ * kept, and the tables' own word for an attribute whose change makes a new playground.
+ */
+const INSIDE = /\bD\d+\b|docs\/(?:plan\.md|decisions)|\bremake\b/;
+
+/** A file that users of the framework read, also as the tooltips of their editor; it throws for a word of `INSIDE`. */
+export function forUsers([file, text]: [string, string]): [string, string] {
+  const line = text.split("\n").find((l) => INSIDE.test(l));
+  if (line !== undefined)
+    throw new Error(
+      `${file}: ${JSON.stringify(INSIDE.exec(line)?.[0])} means nothing to its reader; say it in packages/element/api.ts in the reader's words: ${line.trim().slice(0, 200)}`,
+    );
+  return [file, text];
+}
+
+/** The help and the tooltips name a document by its full address; beside the others a link is enough. */
+const besideTheOthers = (text: string) =>
+  text.replace(/https:\S+\/blob\/main\/docs\/([a-z-]+\.md)(#[a-z-]+)?/g, "[$1]($1$2)");
+
+/** What is printed from `api.ts`: the reference, the types, the editors' data and the wrappers. */
+function printedFromTheApi(): [string, string][] {
   return [
-    // The help names a document by its full address; beside the others a link is enough.
-    [
-      "docs/cli.md",
-      cliReference().replace(/https:\S+\/blob\/main\/docs\/([a-z-]+\.md)/g, "[$1]($1)"),
-    ],
-    ["docs/elements.md", markdown()],
-    ["docs/modules.md", modulesMarkdown()],
-    ["docs/plan.md", decisionsIndex()],
-    ["docs/playgrounds.md", playgroundsMarkdown()],
-    ["docs/protocol.md", protocolMarkdown()],
+    ["docs/elements.md", besideTheOthers(markdown())],
     ["packages/element/custom-elements.json", `${JSON.stringify(manifest(), null, 2)}\n`],
     ["packages/element/html-custom-data.json", htmlCustomData()],
     ["packages/element/web-types.json", webTypes()],
@@ -65,8 +76,6 @@ export function generatedFiles(): [string, string][] {
     ["packages/adapters/solid/generated/elements.d.ts", solidJsx()],
     ["packages/adapters/vue/generated/elements.d.ts", vueTypes()],
     ["packages/adapters/svelte/generated/elements.d.ts", svelteTypes()],
-    ...["react", "preact", "vue", "svelte", "solid", "angular"].map((f) => shared(f, "host.ts")),
-    ...["react", "preact"].map((f) => shared(f, "use-host.ts")),
     ["packages/adapters/react/generated/components.ts", wrapperComponents("react")],
     ["packages/adapters/react/generated/jsx.ts", reactJsx()],
     ["packages/adapters/preact/generated/components.ts", wrapperComponents("preact")],
@@ -78,5 +87,19 @@ export function generatedFiles(): [string, string][] {
       `packages/adapters/svelte/generated/${file}`,
       text,
     ]),
+  ];
+}
+
+/** Path from the repository's root, and the file's text. */
+export function generatedFiles(): [string, string][] {
+  return [
+    ...printedFromTheApi().map(forUsers),
+    ["docs/cli.md", besideTheOthers(cliReference())],
+    ["docs/modules.md", modulesMarkdown()],
+    ["docs/plan.md", decisionsIndex()],
+    ["docs/playgrounds.md", playgroundsMarkdown()],
+    ["docs/protocol.md", protocolMarkdown()],
+    ...["react", "preact", "vue", "svelte", "solid", "angular"].map((f) => shared(f, "host.ts")),
+    ...["react", "preact"].map((f) => shared(f, "use-host.ts")),
   ];
 }
