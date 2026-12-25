@@ -609,15 +609,16 @@ export function mountPlayground(
         toolbarSlot.assignedNodes().length === 0 &&
         !agrees,
     );
-    const f = pg.state.fallback;
-    if (f) {
-      setText(note, tr("jsFallback"));
-      // Why a variant did not start is the developer's to read: the console has it (D226).
-      set(
-        note,
-        "title",
-        f.kind === "missing" ? tr("missingFeatures", { features: tr.list(f.probes) }) : null,
-      );
+    // What runs is the running variant's own word: a second one can be WebAssembly too, and then
+    // there is only what the browser lacks to say (D8). Why a variant did not start is the
+    // developer's to read: the console has it (D226).
+    const { fallback: f, runtime } = pg.state;
+    const lacks =
+      f?.kind === "missing" ? tr("missingFeatures", { features: tr.list(f.probes) }) : null;
+    const said = f && runtime === "js" ? tr("jsFallback") : lacks;
+    if (said) {
+      setText(note, said);
+      set(note, "title", said === lacks ? null : lacks);
       if (!note.parentNode) toolbar.append(note);
     } else note.remove();
   }

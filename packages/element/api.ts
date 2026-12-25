@@ -846,7 +846,11 @@ export const API: ElementApi[] = [
         'The Wrap lines button, where the page names `wrap` in `toolbar` (D191): pressed while long lines wrap. Not there with `editor="plain"` or `"none"`, which always wrap.',
       ),
       m("wrap-label", "", "Wrap lines' label."),
-      m("note", "", "A note in the toolbar (`JavaScript fallback`)."),
+      m(
+        "note",
+        "",
+        "A note in the toolbar: `JavaScript fallback`, or `This browser lacks jspi` where the variant that runs is WebAssembly too.",
+      ),
       m(
         "status",
         "",

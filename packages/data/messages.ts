@@ -116,7 +116,7 @@ export interface Messages {
   inputCannotPause: string;
   /** Note: the engine runs as plain JavaScript because this browser lacks something. @max 36 */
   jsFallback: string;
-  /** Tooltip of that note: {features} is a list of browser features. */
+  /** Tooltip of that note, and the note itself where another WebAssembly build runs instead: {features} is a list of browser features. */
   missingFeatures: string;
   /** Note above an output when the build of the language that runs here lacks features a better build has: {name} is the language, {features} a list of the package's own feature names ("input"); keep a word or a sign between the two. "Here" names no cause: the page, its settings or the browser may be why, so do not blame the browser. */
   degraded: string;

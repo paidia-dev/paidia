@@ -5,6 +5,7 @@
  * folding, references, rename and code actions, and the note when a fallback variant lacks
  * a feature; a completion's import and the definitions a click or F12 goes to (D187).
  */
+import { createHash } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { FULL, servePage, openPage } from "./sites.ts";
 
@@ -378,4 +379,24 @@ test("a browser that runs the fallback variant is told what it lacks, once, belo
   await expect(d.locator("[part=stdin]")).toHaveAttribute("placeholder", "");
   // Below the code: the editor's box did not move.
   expect(await d.locator(".pg-editor").boundingBox()).toEqual(code);
+  const note = d.locator("[part=note]");
+  await expect(note).toHaveText("JavaScript fallback");
+  await expect(note).toHaveAttribute("title", "This browser lacks jspi");
+
+  // The same package with a second variant of WebAssembly: the note says only what is true of it (D8).
+  // The index names the manifest by its hash.
+  const files = `${FULL}/packages/degrade.*/manifest.json`;
+  const index = await (await page.request.get(`${FULL}/index.json`)).json();
+  const entry = index.packages.find((p: { id: string }) => p.id === "degrade");
+  const manifest = await page.request.get(`${FULL}/${entry.path}manifest.json`);
+  const text = (await manifest.text()).replace(/"runtime":\s*"js"/, '"runtime":"wasm"');
+  entry.hash = createHash("sha256").update(text).digest("hex");
+  await page.route(files, (route) =>
+    route.fulfill({ contentType: "application/json", body: text }),
+  );
+  await page.route(`${FULL}/index.json`, (route) => route.fulfill({ json: index }));
+  await openPage(page, `${FULL}/degrade.html`);
+  await d.locator(".pg-run").click();
+  await expect(d.locator(".pg-output")).toContainText("print");
+  await expect(note).toHaveText("This browser lacks jspi");
 });

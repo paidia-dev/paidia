@@ -57,6 +57,7 @@ export const toolbarSlice =
       examples: s.language?.examples,
       uses: s.uses,
       fallback: s.state.fallback,
+      runtime: s.state.runtime,
       controls: CONTROL_READS.map((key) => read[key]),
       site: site(),
     };
