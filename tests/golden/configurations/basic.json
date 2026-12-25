@@ -3,6 +3,7 @@
     "parse": [
       "/basic-echo.html",
       "/chunks/core.controls.hold-*.js",
+      "/chunks/data.foreign-items-*.js",
       "/chunks/editor-*.js",
       "/chunks/element.bind-*.js",
       "/chunks/element.common-*.js",
@@ -45,6 +46,7 @@
     "parse": [
       "/basic-roles.html",
       "/chunks/core.controls.hold-*.js",
+      "/chunks/data.foreign-items-*.js",
       "/chunks/editor-*.js",
       "/chunks/element.bind-*.js",
       "/chunks/element.common-*.js",
@@ -86,6 +88,7 @@
     "parse": [
       "/basic-lambda-template.html",
       "/chunks/core.controls.hold-*.js",
+      "/chunks/data.foreign-items-*.js",
       "/chunks/editor-*.js",
       "/chunks/element.bind-*.js",
       "/chunks/element.common-*.js",
@@ -128,6 +131,7 @@
     "parse": [
       "/basic-lambda-template-rust.html",
       "/chunks/core.controls.hold-*.js",
+      "/chunks/data.foreign-items-*.js",
       "/chunks/editor-*.js",
       "/chunks/element.bind-*.js",
       "/chunks/element.common-*.js",

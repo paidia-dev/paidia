@@ -8,7 +8,7 @@
       "elements": [
         {
           "name": "paidia-playground",
-          "description": "An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` (the browser parses what is in a template, and only its text is read: write `<` as `&lt;`) or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class=\"language-x\"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's text while the reader has typed nothing there, otherwise the standard input each run sends; live; D152), an exercise's `hint`s and `solution` (live; D172) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show.",
+          "description": "An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` (the browser parses what is in a template, and only its text is read: write `<` as `&lt;`) or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class=\"language-x\"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's text while the reader has typed nothing there, otherwise the standard input each run sends; D152), an exercise's `hint`s and `solution` (D172) and `example`s (`<template data-setup>`, …); each is live, and each is a property too, which wins while it is set. It makes a model (`playground`) that the other two elements can show.",
           "attributes": [
             {
               "name": "name",
@@ -138,7 +138,7 @@
             },
             {
               "name": "label",
-              "description": "The accessible name of the editor.",
+              "description": "The accessible name of the editor. The element is then also a group of this name for a screen reader, unless the page gave it a `role` of its own.",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -202,7 +202,7 @@
             },
             {
               "name": "share",
-              "description": "A link can carry this playground's code: `#pg.<id>=…` in the page's address fills it (`#pg=…` where the element has no `id`), and `feature(\"share\")` makes such a link. A page with more than one gives each an `id`.",
+              "description": "A link can carry this playground's code: `#pg.<id>=…` in the page's address fills it (`#pg=…` where the element has no `id`), and `feature(\"share\")` makes such a link. A page with more than one gives each an `id`. A page opened by such a link brings that playground into the window once, as a link to an `id` does: out of a closed `<details>` and a tab that is not shown, not after the reader has scrolled, and without moving the focus.",
               "value": {
                 "kind": "no-value"
               }
@@ -284,7 +284,7 @@
             },
             {
               "name": "load",
-              "description": "When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once.",
+              "description": "When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. So do, whatever the word is, a page address that has a program for it (a share link, with `share`) and a press of a button that names it with `command`. Loading runs nothing.",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -295,12 +295,12 @@
             "properties": [
               {
                 "name": "value",
-                "description": "The program: what a form submits, as a `<textarea>`'s `value`, each line break `\\n`. Setting it from the page replaces the code (the site's text), whatever the reader has typed; the text that is there already changes nothing.",
+                "description": "The program: what a form submits, as a `<textarea>`'s `value`, each line break `\\n`. Setting it from the page replaces the code (the site's text), whatever the reader has typed; the text that is there already changes nothing. `null` and `undefined` bring the page's own text back.",
                 "type": "string"
               },
               {
                 "name": "defaultValue",
-                "description": "The page's own text: the `<pre><code>`, the `<template data-code>` or the text. A form reset and `reset()` return to it.",
+                "description": "The page's own text: the `<pre><code>`, the `<template data-code>` or the text, the last one the page wrote there itself: not one it heard from the element, nor a stranger's. A form reset, `reset()` and `value = null` return to it.",
                 "type": "string"
               },
               {
@@ -340,7 +340,7 @@
               },
               {
                 "name": "hints",
-                "description": "An exercise's hints, in order, as the `<template data-hint>`s give them (D172): the reader opens one after the other with the `hint` control. The page's words, shown as text and never part of the program. Set, they win over the templates and are read back as a frozen copy.",
+                "description": "An exercise's hints, in order, as the `<template data-hint>`s give them (D172): the reader opens one after the other with the `hint` control. The page's words, in Markdown, and never part of the program. Set, they win over the templates and are read back as a frozen copy.",
                 "type": "readonly string[] | undefined"
               },
               {
@@ -365,7 +365,7 @@
               },
               {
                 "name": "examples",
-                "description": "The page's own examples; the package's are the model's: `(await element.ready).feature(\"examples\")`.",
+                "description": "The page's own examples, as the `<template data-example>`s give them (`data-label`, `data-id`); one with no `label` is called \"Example 1\" by its place in the menu, in the language of the playground (the text `exampleN`). Set, they win over the templates and are read back as a frozen copy. The package's are the model's: `(await element.ready).feature(\"examples\")`.",
                 "type": "readonly Example[]"
               },
               {
@@ -387,6 +387,11 @@
                 "name": "editorExtensions",
                 "description": "CodeMirror extensions for this playground's editor (the `basic` and `full` rungs), after the site's `configure({ editorExtensions })`: an array, or a lazy `() => import(...)` of a module whose default export or `extensions` are them. Set before the editor is made; the `plain` rung ignores them. Needs a bundler that gives the site and Paidia one copy of `@codemirror/state` and `@codemirror/view` (docs/elements.md, \"Extending\").",
                 "type": "readonly unknown[] | (() => Promise<unknown>) | undefined"
+              },
+              {
+                "name": "editorFactory",
+                "description": "Makes an editor of the site's own in place of the built-in one: `({ host, doc, onLocalChange, … }) => adapter`, as `pg.attach(host, { editor })` takes it (docs/model.md, \"An editor of your own\"). Set before the editor is made; `editor=\"none\"` has no editor, and `editorExtensions` are for the built-in one.",
+                "type": "EditorFactory | undefined"
               },
               {
                 "name": "playground",
@@ -791,13 +796,18 @@
               },
               {
                 "name": "snapshot",
-                "description": "What is shown: the output's snapshot, `idle` while unbound. Of a part it is the whole output's (`partItems` of `@paidia/core/items` gives the part's items), of several outputs the first one's. Set it (a `playground-items` detail, a stored snapshot) to show that instead; its items' buttons work while it is what the playground shows now. `undefined` or `null` takes it back. One that does not fit is a `TypeError`.",
+                "description": "What is shown: the output's snapshot, `idle` while unbound. Of a part it is the whole output's (`partItems` of `@paidia/core/items` gives the part's items), of several outputs the first one's. Set it (a `playground-items` detail, a stored snapshot) to show that instead, as foreign (`provenance`); its items' buttons work while it is what the playground shows now. `undefined` or `null` takes it back. One that does not fit is a `TypeError`.",
                 "type": "OutputSnapshot"
               },
               {
                 "name": "items",
-                "description": "The items of `snapshot`. Set it to show bare items instead, in place of a `snapshot` set before; their buttons do nothing. `undefined` or `null` takes them back. An item that does not fit is a `TypeError`.",
+                "description": "The items of `snapshot`. Set it to show bare items instead, in place of a `snapshot` set before, as foreign (`provenance`); their buttons do nothing. `undefined` or `null` takes them back. An item that does not fit is a `TypeError`.",
                 "type": "Item[]"
+              },
+              {
+                "name": "provenance",
+                "description": "Whose the `items` or the `snapshot` set last are: `foreign`, the default, or `site`, which lets the site's own item views (`defineItemView`) draw them, and nothing else. Set it after them, once the element is defined (before that it does not count, with one console warning); the next ones are foreign again. Say `site` only of items your site made itself, never of what a program printed or a reader sent; items that a playground made from foreign code stay foreign whatever it says. From a script only: no attribute, page setting or message has it. Any other word is a `TypeError`. docs/model.md, \"Items of your own\".",
+                "type": "\"site\" | \"foreign\""
               },
               {
                 "name": "htmlFor",

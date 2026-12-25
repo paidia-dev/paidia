@@ -2,8 +2,7 @@
  * packages/core/tokens.ts; do not edit. Sets --pgt-* (never --pg-*): a page's own
  * --pg-* tokens win. See docs/styling.md. */
 @layer paidia.themes {
-  [data-pg-theme="native"],
-  .pg-theme-native {
+  [data-pg-theme="native"] {
     --pgt-red: light-dark(#97423e, #eea099);
     --pgt-orange: light-dark(#914b0e, #e7a77c);
     --pgt-yellow: light-dark(#7a5b00, #d3b36e);
@@ -36,8 +35,7 @@
 }
 
 @layer paidia.themes {
-  [data-pg-theme="paper"],
-  .pg-theme-paper {
+  [data-pg-theme="paper"] {
     --pgt-red: light-dark(#a23b2f, #e29a8c);
     --pgt-orange: light-dark(#905215, #e5a870);
     --pgt-yellow: light-dark(#795e06, #d9bd6a);
@@ -76,8 +74,7 @@
 }
 
 @layer paidia.themes {
-  [data-pg-theme="ink"],
-  .pg-theme-ink {
+  [data-pg-theme="ink"] {
     --pgt-red: light-dark(#b3261e, #ff8a80);
     --pgt-orange: light-dark(#a8480a, #ffa766);
     --pgt-yellow: light-dark(#7c5a00, #e8c25a);
@@ -110,8 +107,7 @@
 }
 
 @layer paidia.themes {
-  [data-pg-theme="contrast"],
-  .pg-theme-contrast {
+  [data-pg-theme="contrast"] {
     --pgt-red: light-dark(#8c0000, #ff9d94);
     --pgt-orange: light-dark(#7a3300, #ffb36b);
     --pgt-yellow: light-dark(#5c4400, #ffe066);
@@ -150,8 +146,7 @@
 }
 
 @layer paidia.themes {
-  [data-pg-theme="mono"],
-  .pg-theme-mono {
+  [data-pg-theme="mono"] {
     --pgt-red: light-dark(#404040, #bdbdbd);
     --pgt-orange: light-dark(#4d4d4d, #c9c9c9);
     --pgt-yellow: light-dark(#595959, #d4d4d4);
@@ -184,8 +179,7 @@
 }
 
 @layer paidia.themes {
-  [data-pg-theme="solarized"],
-  .pg-theme-solarized {
+  [data-pg-theme="solarized"] {
     --pgt-red: light-dark(#c8161c, #ff6e61);
     --pgt-orange: light-dark(#b73800, #f97547);
     --pgt-yellow: light-dark(#875d00, #c2961e);
@@ -227,8 +221,7 @@
 }
 
 @layer paidia.themes {
-  [data-pg-theme="nord"],
-  .pg-theme-nord {
+  [data-pg-theme="nord"] {
     --pgt-red: light-dark(#9e444f, #fc979e);
     --pgt-orange: light-dark(#914f3a, #eda189);
     --pgt-yellow: light-dark(#795c1a, #ebcb8b);
@@ -261,8 +254,7 @@
 }
 
 @layer paidia.themes {
-  [data-pg-theme="dracula"],
-  .pg-theme-dracula {
+  [data-pg-theme="dracula"] {
     --pgt-red: light-dark(#ba3729, #fc908e);
     --pgt-orange: light-dark(#a34d14, #ffb86c);
     --pgt-yellow: light-dark(#786516, #f1fa8c);
@@ -295,8 +287,7 @@
 }
 
 @layer paidia.themes {
-  [data-pg-theme="gruvbox"],
-  .pg-theme-gruvbox {
+  [data-pg-theme="gruvbox"] {
     --pgt-red: light-dark(#9d0006, #f48669);
     --pgt-orange: light-dark(#aa3a05, #fd841f);
     --pgt-yellow: light-dark(#7b5824, #fabd2f);
@@ -338,8 +329,7 @@
 }
 
 @layer paidia.themes {
-  [data-pg-theme="catppuccin"],
-  .pg-theme-catppuccin {
+  [data-pg-theme="catppuccin"] {
     --pgt-red: light-dark(#bf1840, #f38ba8);
     --pgt-orange: light-dark(#81554d, #fab387);
     --pgt-yellow: light-dark(#6f5e57, #f9e2af);
@@ -381,8 +371,7 @@
 }
 
 @layer paidia.themes {
-  [data-pg-theme="tokyo-night"],
-  .pg-theme-tokyo-night {
+  [data-pg-theme="tokyo-night"] {
     --pgt-red: light-dark(#98325f, #f7768e);
     --pgt-orange: light-dark(#7d4e25, #ff9e64);
     --pgt-yellow: light-dark(#655649, #e0af68);
@@ -424,8 +413,7 @@
 }
 
 @layer paidia.themes {
-  [data-pg-theme="one"],
-  .pg-theme-one {
+  [data-pg-theme="one"] {
     --pgt-red: light-dark(#a34b46, #b9a0ac);
     --pgt-orange: light-dark(#855f0e, #cb9e74);
     --pgt-yellow: light-dark(#7f6020, #e5c07b);

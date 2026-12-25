@@ -265,6 +265,7 @@ name . CloseCodes.draining	readonly draining: 4512;
 name . CloseCodes.full	readonly full: 4503;
 name . CloseCodes.goingAway	readonly goingAway: 1001;
 name . CloseCodes.hidden	readonly hidden: 4001;
+name . CloseCodes.internalError	readonly internalError: 1011;
 name . CloseCodes.limit	readonly limit: 4507;
 name . CloseCodes.normal	readonly normal: 1000;
 name . CloseCodes.notFound	readonly notFound: 4404;

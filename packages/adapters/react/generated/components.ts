@@ -4,7 +4,7 @@
 // Do not edit: `node packages/adapters/gen/write.ts --write`.
 
 import type { HTMLAttributes, ReactElement, ReactNode, Ref } from "react";
-import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaTabsElement, PaidiaTabsEventMap, AskDetail, CodeRange, ControlName, Diagnostic, ExampleItem, Item, ItemsDetail, Live, Marker, MessageOverrides, Note, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RunOptions, RunResult, SiblingFile, StorageOption, TextChange } from "@paidia/core/element";
+import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaTabsElement, PaidiaTabsEventMap, AskDetail, CodeRange, ControlName, Diagnostic, EditorFactory, ExampleItem, Item, ItemsDetail, Live, Marker, MessageOverrides, Note, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RunOptions, RunResult, SiblingFile, StorageOption, TextChange } from "@paidia/core/element";
 import { type Spec, useHost } from "../host.ts";
 
 /** The props of `Playground`: HTML's own go to the element too, but `style`, which the page's policy refuses. */
@@ -41,7 +41,7 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   keymap?: "default" | "vim";
   /** `edit` or `focus` starts the language and its server on the reader's first edit or focus, without waiting for Run. */
   start?: "run" | "edit" | "focus";
-  /** The accessible name of the editor. */
+  /** The accessible name of the editor. The element is then also a group of this name for a screen reader, unless the page gave it a `role` of its own. */
   label?: string;
   /** The command line a run sends an output that takes `argv`, and the text of the arguments field while the reader has typed nothing there, when `inputs` shows it: words split at spaces, `'…'` and `"…"` for words with spaces. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments (docs/plan.md D91). Live: the next run sends it. */
   argv?: string;
@@ -57,7 +57,7 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   session?: string;
   /** The code carries notes (docs/fences.md "Notes", D96): the answers a build wrote (`paidia pages`) in `<template data-notes>`, the text after the code in `<template data-after>` and the files beside it in `<template data-file="<path>">`; and its author's notes on lines (`@note:`, D206), each a numbered button at the end of its line that opens the text. The static view and every editor show each answer as text in a box under its line (with `editor="plain"`, at the line's end) and hide the code's hidden spans (none while the document is foreign); a hover asks the language server again once it runs and 500 ms after the reader stops typing. The notes follow the reader's edits and are drawn only for the page's own code, not a stored or shared program. Run and the language server read the whole program: the hidden spans, the text after the code, and the files (D179). An edit that touches a hidden span (enters it, crosses its edge, covers it or takes a line break beside it) is made whole and shows the span from then on. In CodeMirror the cursor steps over a hidden span, the gutter counts the lines shown, and the files are folded above the code; with `editor="plain"` or `"none"` a row above the code holds a button per file, which shows its text. A fence sets it only where the site's build allows it (`allow: ["notes"]`), `upgrade()` never. */
   notes?: boolean;
-  /** A link can carry this playground's code: `#pg.<id>=…` in the page's address fills it (`#pg=…` where the element has no `id`), and `feature("share")` makes such a link. A page with more than one gives each an `id`. */
+  /** A link can carry this playground's code: `#pg.<id>=…` in the page's address fills it (`#pg=…` where the element has no `id`), and `feature("share")` makes such a link. A page with more than one gives each an `id`. A page opened by such a link brings that playground into the window once, as a link to an `id` does: out of a closed `<details>` and a tab that is not shown, not after the reader has scrolled, and without moving the focus. */
   share?: boolean;
   /** Where edits are kept: `none` (default), `local`, `session`, `indexeddb`. */
   storage?: StorageOption;
@@ -79,7 +79,7 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   diff?: boolean;
   /** Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md). */
   unstyled?: boolean;
-  /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
+  /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. So do, whatever the word is, a page address that has a program for it (a share link, with `share`) and a press of a button that names it with `command`. Loading runs nothing. */
   load?: "visible" | "idle" | "click" | "eager";
   /** The program: the element shows it, and `onChange` tells every change of it that the page did not make. Give that text back and nothing happens; give another and the element shows that. The server's HTML has the first one as the static view. */
   value?: string;
@@ -93,7 +93,7 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   tests?: string | undefined;
   /** The input text, as `<template data-stdin>` gives it (D152): the text of the input field while the reader has typed nothing there, with `inputs`; otherwise the standard input each run sends. Set, it wins over the template. */
   stdin?: string | undefined;
-  /** An exercise's hints, in order, as the `<template data-hint>`s give them (D172): the reader opens one after the other with the `hint` control. The page's words, shown as text and never part of the program. Set, they win over the templates and are read back as a frozen copy. */
+  /** An exercise's hints, in order, as the `<template data-hint>`s give them (D172): the reader opens one after the other with the `hint` control. The page's words, in Markdown, and never part of the program. Set, they win over the templates and are read back as a frozen copy. */
   hints?: readonly string[] | undefined;
   /** An exercise's solution, as `<template data-solution>` gives it (D172): the `solution` control opens it as the lines it changes in the reader's code. In the page's source for anyone who looks. Only a text of the page's own: another reader's program is shown with `loadText(text, { provenance: 'foreign' })`. Set, it wins over the template. */
   solution?: string | undefined;
@@ -103,12 +103,14 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   files?: readonly SiblingFile[] | undefined;
   /** The notes a build answered (`paidia pages`) and the author's own (`kind: "note"`, a range on one line, `text` in Markdown, `part` for a line of `prelude` or `after` that is shown; D206), set by the page: they win over `<template data-notes>`, which counts while `notes` is on (D96), and count with or without `notes`. Undefined until the page sets them, then a frozen copy: the template's notes are not read back here. */
   noteList?: readonly Note[] | undefined;
-  /** The page's own examples; the package's are the model's: `(await element.ready).feature("examples")`. */
+  /** The page's own examples, as the `<template data-example>`s give them (`data-label`, `data-id`); one with no `label` is called "Example 1" by its place in the menu, in the language of the playground (the text `exampleN`). Set, they win over the templates and are read back as a frozen copy. The package's are the model's: `(await element.ready).feature("examples")`. */
   examples?: readonly ExampleItem[];
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   messages?: MessageOverrides | undefined;
   /** CodeMirror extensions for this playground's editor (the `basic` and `full` rungs), after the site's `configure({ editorExtensions })`: an array, or a lazy `() => import(...)` of a module whose default export or `extensions` are them. Set before the editor is made; the `plain` rung ignores them. Needs a bundler that gives the site and Paidia one copy of `@codemirror/state` and `@codemirror/view` (docs/elements.md, "Extending"). */
   editorExtensions?: readonly unknown[] | (() => Promise<unknown>) | undefined;
+  /** Makes an editor of the site's own in place of the built-in one: `({ host, doc, onLocalChange, … }) => adapter`, as `pg.attach(host, { editor })` takes it (docs/model.md, "An editor of your own"). Set before the editor is made; `editor="none"` has no editor, and `editorExtensions` are for the built-in one. */
+  editorFactory?: EditorFactory | undefined;
   /** Slot `toolbar`. Your own controls, at the end of the toolbar. */
   toolbarSlot?: ReactNode;
   /** Slot `run-icon`. An icon or any content before Run's label. Run keeps its name and tooltip. */
@@ -266,7 +268,7 @@ const playgroundSpec = {
   flags: {
     inputs: "stdin argv options",
   },
-  properties: ["setup", "prelude", "tests", "stdin", "hints", "solution", "afterCode", "files", "noteList", "examples", "messages", "editorExtensions"],
+  properties: ["setup", "prelude", "tests", "stdin", "hints", "solution", "afterCode", "files", "noteList", "examples", "messages", "editorExtensions", "editorFactory"],
   objects: ["storage", "markers"],
   events: {
     onChange: "playground-change",
@@ -329,7 +331,7 @@ const playgroundSpec = {
   },
 } satisfies Spec<PlaygroundProps>;
 
-/** <paidia-playground>. An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` (the browser parses what is in a template, and only its text is read: write `<` as `&lt;`) or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's text while the reader has typed nothing there, otherwise the standard input each run sends; live; D152), an exercise's `hint`s and `solution` (live; D172) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show. */
+/** <paidia-playground>. An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` (the browser parses what is in a template, and only its text is read: write `<` as `&lt;`) or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's text while the reader has typed nothing there, otherwise the standard input each run sends; D152), an exercise's `hint`s and `solution` (D172) and `example`s (`<template data-setup>`, …); each is live, and each is a property too, which wins while it is set. It makes a model (`playground`) that the other two elements can show. */
 export function Playground(props: PlaygroundProps & { ref?: Ref<PaidiaPlaygroundElement> }): ReactElement {
   return useHost(playgroundSpec, props, props.ref);
 }
@@ -414,10 +416,12 @@ export interface PlaygroundOutputProps extends Omit<HTMLAttributes<PaidiaOutputE
   playground?: PlaygroundModel | Element | null | undefined;
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   messages?: MessageOverrides | undefined;
-  /** What is shown: the output's snapshot, `idle` while unbound. Of a part it is the whole output's (`partItems` of `@paidia/core/items` gives the part's items), of several outputs the first one's. Set it (a `playground-items` detail, a stored snapshot) to show that instead; its items' buttons work while it is what the playground shows now. `undefined` or `null` takes it back. One that does not fit is a `TypeError`. */
+  /** What is shown: the output's snapshot, `idle` while unbound. Of a part it is the whole output's (`partItems` of `@paidia/core/items` gives the part's items), of several outputs the first one's. Set it (a `playground-items` detail, a stored snapshot) to show that instead, as foreign (`provenance`); its items' buttons work while it is what the playground shows now. `undefined` or `null` takes it back. One that does not fit is a `TypeError`. */
   snapshot?: OutputSnapshot | ItemsDetail | null | undefined;
-  /** The items of `snapshot`. Set it to show bare items instead, in place of a `snapshot` set before; their buttons do nothing. `undefined` or `null` takes them back. An item that does not fit is a `TypeError`. */
+  /** The items of `snapshot`. Set it to show bare items instead, in place of a `snapshot` set before, as foreign (`provenance`); their buttons do nothing. `undefined` or `null` takes them back. An item that does not fit is a `TypeError`. */
   items?: Item[] | null | undefined;
+  /** Whose the `items` or the `snapshot` set last are: `foreign`, the default, or `site`, which lets the site's own item views (`defineItemView`) draw them, and nothing else. Set it after them, once the element is defined (before that it does not count, with one console warning); the next ones are foreign again. Say `site` only of items your site made itself, never of what a program printed or a reader sent; items that a playground made from foreign code stay foreign whatever it says. From a script only: no attribute, page setting or message has it. Any other word is a `TypeError`. docs/model.md, "Items of your own". */
+  provenance?: "site" | "foreign" | null | undefined;
   /** Slot `run-icon`. An icon or any content before Run's label. */
   runIcon?: ReactNode;
   /** Slot `run-label`. Replaces Run's label, and Refresh's; its name stays the words. */
@@ -451,7 +455,7 @@ const playgroundOutputSpec = {
   },
   booleans: ["controls", "unstyled"],
   flags: {},
-  properties: ["playground", "messages", "snapshot", "items"],
+  properties: ["playground", "messages", "snapshot", "items", "provenance"],
   objects: [],
   events: {
     onBind: "playground-bind",

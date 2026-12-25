@@ -347,6 +347,12 @@
     "placeholders": [],
     "flags": "max-length:50"
   },
+  "networkFailed": {
+    "note": "A download failed: the language, its code or one of its files could not be fetched, most often because the reader is offline. Said beside Run and in the output. The reader can press Run again.",
+    "max": 115,
+    "placeholders": [],
+    "flags": "max-length:115"
+  },
   "downloading": {
     "note": "The language downloads: {name} is the language.",
     "max": 40,
@@ -485,6 +491,18 @@
     "placeholders": ["host", "seconds"],
     "flags": "max-length:115, placeholders:\"{host}\":\"{seconds}\""
   },
+  "remoteFailed": {
+    "note": "The site's server, which runs the code or checks it, was not reached, refused or went away, for a reason the reader can do nothing about.",
+    "max": 110,
+    "placeholders": [],
+    "flags": "max-length:110"
+  },
+  "remoteAgain": {
+    "note": "The server went away for now, as while it is updated, and the page asks it again by itself: {host} is its address, {seconds} about how many seconds after this is first said. The number does not count down.",
+    "max": 140,
+    "placeholders": ["host", "seconds"],
+    "flags": "max-length:140, placeholders:\"{host}\":\"{seconds}\""
+  },
   "running": {
     "note": "The step a run is in when it has not named one.",
     "max": 40,
@@ -594,7 +612,7 @@
     "flags": "max-length:40, placeholders:\"{n}\":\"{text}\""
   },
   "srTests": {
-    "note": "What a screen reader hears when an exercise's tests ran: {passed} of them passed, {total} is how many there are. Each may be any number, 0 and 1 too, so choose words that fit every number.",
+    "note": "Above the results of three tests or more, and what a screen reader hears when an exercise's tests ran: {passed} of them passed, {total} is how many there are. Each may be any number, 0 and 1 too, so choose words that fit every number.",
     "max": 70,
     "placeholders": ["passed", "total"],
     "flags": "max-length:70, placeholders:\"{passed}\":\"{total}\""
@@ -618,7 +636,7 @@
     "flags": "max-length:40"
   },
   "nothingToShow": {
-    "note": "Shown in the place of a part of a program's result, such as its figures or its error messages, when a run gave none. It is no failure.",
+    "note": "Shown in the place of a program's result when a run gave none: the program printed nothing, or a part of its result, such as its figures or its error messages, is empty. It is no failure.",
     "max": 40,
     "placeholders": [],
     "flags": "max-length:40"
@@ -695,11 +713,17 @@
     "placeholders": [],
     "flags": "max-length:16"
   },
+  "goToLine": {
+    "note": "Below an error that the program printed: what a press on it does, which is to show the line of the code that the error is about. {line} is its number.",
+    "max": 40,
+    "placeholders": ["line"],
+    "flags": "max-length:40, placeholders:\"{line}\""
+  },
   "needsRenderer": {
-    "note": "An output of a kind the page cannot draw: {kind} is the kind (a MIME type).",
-    "max": 125,
+    "note": "In the place of an output that the page does not draw: it knows no way to draw this kind, or may not use it for an output that comes from outside the site. {kind} is the kind (a MIME type).",
+    "max": 85,
     "placeholders": ["kind"],
-    "flags": "max-length:125, placeholders:\"{kind}\""
+    "flags": "max-length:85, placeholders:\"{kind}\""
   },
   "couldNotDraw": {
     "note": "Shown in an output's frame when its renderer failed: {message} is the renderer's error.",

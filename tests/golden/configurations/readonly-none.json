@@ -3,6 +3,7 @@
     "parse": [
       "/chunks/control-*.js",
       "/chunks/core.controls.hold-*.js",
+      "/chunks/data.foreign-items-*.js",
       "/chunks/element.bind-*.js",
       "/chunks/element.bound-*.js",
       "/chunks/element.common-*.js",
@@ -39,7 +40,7 @@
     ],
     "edit": [
       "/chunks/core.diff-*.js",
-      "/chunks/core.queries.markup-*.js",
+      "/chunks/core.note-nodes-*.js",
       "/chunks/editor-*.js",
       "/chunks/editor-lsp-*.js",
       "/chunks/highlight-*.js",
@@ -54,6 +55,7 @@
     "parse": [
       "/chunks/control-*.js",
       "/chunks/core.controls.hold-*.js",
+      "/chunks/data.foreign-items-*.js",
       "/chunks/element.bind-*.js",
       "/chunks/element.bound-*.js",
       "/chunks/element.common-*.js",
@@ -90,7 +92,7 @@
     "edit": [
       "/blobs/*.js",
       "/chunks/core.diff-*.js",
-      "/chunks/core.queries.markup-*.js",
+      "/chunks/core.note-nodes-*.js",
       "/chunks/editor-*.js",
       "/chunks/editor-lsp-*.js",
       "/chunks/highlight-*.js",
@@ -105,6 +107,7 @@
     "parse": [
       "/chunks/control-*.js",
       "/chunks/core.controls.hold-*.js",
+      "/chunks/data.foreign-items-*.js",
       "/chunks/element.bind-*.js",
       "/chunks/element.bound-*.js",
       "/chunks/element.common-*.js",
@@ -143,7 +146,7 @@
     ],
     "edit": [
       "/chunks/core.diff-*.js",
-      "/chunks/core.queries.markup-*.js",
+      "/chunks/core.note-nodes-*.js",
       "/chunks/editor-*.js",
       "/chunks/editor-lsp-*.js",
       "/chunks/keys-*.js",
@@ -156,6 +159,7 @@
     "parse": [
       "/chunks/control-*.js",
       "/chunks/core.controls.hold-*.js",
+      "/chunks/data.foreign-items-*.js",
       "/chunks/element.bind-*.js",
       "/chunks/element.bound-*.js",
       "/chunks/element.common-*.js",
@@ -195,7 +199,7 @@
     ],
     "edit": [
       "/chunks/core.diff-*.js",
-      "/chunks/core.queries.markup-*.js",
+      "/chunks/core.note-nodes-*.js",
       "/chunks/editor-*.js",
       "/chunks/editor-lsp-*.js",
       "/chunks/keys-*.js",

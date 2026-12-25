@@ -10,11 +10,14 @@ diff-fence.js
 encoding.js
 fence.js
 file-name.js
+foreign-items.js
 formula.js
 images.js
 index.js
 items-html.js
+link.js
 locale-chain.js
+log-once.js
 long-table.js
 markdown.js
 messages-base.js

@@ -101,6 +101,7 @@ catalogue fixedAfter	key
 catalogue fixedBefore	key
 catalogue format	key
 catalogue goToDefinition	key
+catalogue goToLine	key
 catalogue goalN	key
 catalogue got	key
 catalogue graphLabel_one	key
@@ -140,6 +141,7 @@ catalogue missingFeatures	key
 catalogue modCommand	key
 catalogue modControl	key
 catalogue needsRenderer	key
+catalogue networkFailed	key
 catalogue noGoals	key
 catalogue noVariant	key
 catalogue noteN	key
@@ -191,12 +193,14 @@ catalogue progress	key
 catalogue progressTime	key
 catalogue redo	key
 catalogue refresh	key
+catalogue remoteAgain	key
 catalogue remoteCancel	key
 catalogue remoteCheckCancel	key
 catalogue remoteCheckConsent	key
 catalogue remoteCheckSend	key
 catalogue remoteCheckTitle	key
 catalogue remoteConsent	key
+catalogue remoteFailed	key
 catalogue remoteMaintenance	key
 catalogue remoteQueued	key
 catalogue remoteSend	key
@@ -333,6 +337,7 @@ element paidia-control css-property --pg-mark
 element paidia-control css-property --pg-muted	
 element paidia-control css-property --pg-ok	
 element paidia-control css-property --pg-orange	
+element paidia-control css-property --pg-output-max-height	
 element paidia-control css-property --pg-pad	
 element paidia-control css-property --pg-pointed	
 element paidia-control css-property --pg-purple	
@@ -499,6 +504,7 @@ element paidia-output css-property --pg-mark
 element paidia-output css-property --pg-muted	
 element paidia-output css-property --pg-ok	
 element paidia-output css-property --pg-orange	
+element paidia-output css-property --pg-output-max-height	
 element paidia-output css-property --pg-pad	
 element paidia-output css-property --pg-pointed	
 element paidia-output css-property --pg-purple	
@@ -551,6 +557,7 @@ element paidia-output member load	field string
 element paidia-output member messages	field MessageOverrides | undefined
 element paidia-output member output	field string
 element paidia-output member playground	field PlaygroundModel | undefined
+element paidia-output member provenance	field "site" | "foreign"
 element paidia-output member snapshot	field OutputSnapshot
 element paidia-output member unstyled	field boolean
 element paidia-output part action	
@@ -611,6 +618,7 @@ element paidia-output part trace-bar
 element paidia-output part trace-body	
 element paidia-output part trace-place	
 element paidia-output part trace-slider	
+element paidia-output part verdicts-count	
 element paidia-output slot run-icon	
 element paidia-output slot run-label	
 element paidia-output slot stop-icon	
@@ -731,6 +739,7 @@ element paidia-playground css-property --pg-mark
 element paidia-playground css-property --pg-muted	
 element paidia-playground css-property --pg-ok	
 element paidia-playground css-property --pg-orange	
+element paidia-playground css-property --pg-output-max-height	
 element paidia-playground css-property --pg-pad	
 element paidia-playground css-property --pg-pointed	
 element paidia-playground css-property --pg-purple	
@@ -791,6 +800,7 @@ element paidia-playground member diff	field boolean
 element paidia-playground member disable	field string
 element paidia-playground member editor	field string
 element paidia-playground member editorExtensions	field readonly unknown[] | (() => Promise<unknown>) | undefined
+element paidia-playground member editorFactory	field EditorFactory | undefined
 element paidia-playground member examples	field readonly Example[]
 element paidia-playground member files	field readonly SiblingFile[] | undefined
 element paidia-playground member focus	method
@@ -979,6 +989,7 @@ element paidia-playground part undo-reset-label
 element paidia-playground part use-solution	
 element paidia-playground part uses	
 element paidia-playground part uses-link	
+element paidia-playground part verdicts-count	
 element paidia-playground part wrap	
 element paidia-playground part wrap-label	
 element paidia-playground slot check-icon	
@@ -1119,6 +1130,7 @@ element paidia-tabs css-property --pg-mark
 element paidia-tabs css-property --pg-muted	
 element paidia-tabs css-property --pg-ok	
 element paidia-tabs css-property --pg-orange	
+element paidia-tabs css-property --pg-output-max-height	
 element paidia-tabs css-property --pg-pad	
 element paidia-tabs css-property --pg-pointed	
 element paidia-tabs css-property --pg-purple	

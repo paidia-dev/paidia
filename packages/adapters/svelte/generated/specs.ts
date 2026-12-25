@@ -49,7 +49,7 @@ export const playgroundSpec = {
   flags: {
     inputs: "stdin argv options",
   },
-  properties: ["setup", "prelude", "tests", "stdin", "hints", "solution", "afterCode", "files", "noteList", "examples", "messages", "editorExtensions"],
+  properties: ["setup", "prelude", "tests", "stdin", "hints", "solution", "afterCode", "files", "noteList", "examples", "messages", "editorExtensions", "editorFactory"],
   objects: ["storage", "markers"],
   events: {
     oninput: "playground-change",
@@ -151,7 +151,7 @@ export const playgroundOutputSpec = {
   },
   booleans: ["controls", "unstyled"],
   flags: {},
-  properties: ["playground", "messages", "snapshot", "items"],
+  properties: ["playground", "messages", "snapshot", "items", "provenance"],
   objects: [],
   events: {
     onbind: "playground-bind",

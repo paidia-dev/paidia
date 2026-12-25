@@ -328,8 +328,8 @@ Prints the CSS of a theme: a preset with tokens of your own.
 
 A preset (default `native`; --list names them) with tokens set from --set or --values. It sets
 `--pgt-*` in the layer `paidia.themes`, for the whole page, or with --name behind
-`[data-pg-theme="<name>"]` and `.pg-theme-<name>`. A value that is not a colour, a length, a
-number or a font-family list is refused ([styling.md](styling.md)).
+`[data-pg-theme="<name>"]`. A value that is not a colour, a length, a number or a font-family
+list is refused ([styling.md](styling.md)).
 
 | Option | Does |
 |---|---|

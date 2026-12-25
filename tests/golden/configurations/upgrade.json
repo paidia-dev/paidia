@@ -15,6 +15,7 @@
     ],
     "near": [
       "/chunks/core.controls.hold-*.js",
+      "/chunks/data.foreign-items-*.js",
       "/chunks/editor-*.js",
       "/chunks/element.bind-*.js",
       "/chunks/element.common-*.js",
@@ -38,7 +39,7 @@
       "/blobs/*.js",
       "/blobs/*.txt",
       "/chunks/core.diff-*.js",
-      "/chunks/core.queries.markup-*.js",
+      "/chunks/core.note-nodes-*.js",
       "/chunks/editor-lsp-*.js",
       "/chunks/kernel.diagnosis-*.js",
       "/chunks/kernel.sink-*.js",

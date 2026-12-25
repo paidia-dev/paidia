@@ -2,7 +2,7 @@
  * packages/core/tokens.ts; do not edit. Sets --pgt-* (never --pg-*): a page's own
  * --pg-* tokens win. See docs/styling.md. */
 @layer paidia.themes {
-  :where(paidia-playground, paidia-output, .pg, .pg-code, .pg-static, .pg-theme-one) {
+  :where(:root, :host) {
     --pgt-red: light-dark(#a34b46, #b9a0ac);
     --pgt-orange: light-dark(#855f0e, #cb9e74);
     --pgt-yellow: light-dark(#7f6020, #e5c07b);

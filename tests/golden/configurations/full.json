@@ -2,6 +2,7 @@
   "echo": {
     "parse": [
       "/chunks/core.controls.hold-*.js",
+      "/chunks/data.foreign-items-*.js",
       "/chunks/editor-*.js",
       "/chunks/element.bind-*.js",
       "/chunks/element.common-*.js",
@@ -35,7 +36,7 @@
       "/blobs/*.js",
       "/blobs/*.txt",
       "/chunks/core.diff-*.js",
-      "/chunks/core.queries.markup-*.js",
+      "/chunks/core.note-nodes-*.js",
       "/chunks/editor-lsp-*.js",
       "/chunks/kernel.diagnosis-*.js",
       "/chunks/kernel.sink-*.js",
@@ -50,6 +51,7 @@
   "roles": {
     "parse": [
       "/chunks/core.controls.hold-*.js",
+      "/chunks/data.foreign-items-*.js",
       "/chunks/editor-*.js",
       "/chunks/element.bind-*.js",
       "/chunks/element.common-*.js",
@@ -90,7 +92,7 @@
     "edit": [
       "/blobs/*.js",
       "/chunks/core.diff-*.js",
-      "/chunks/core.queries.markup-*.js",
+      "/chunks/core.note-nodes-*.js",
       "/chunks/editor-lsp-*.js",
       "/chunks/lsp-*.js",
       "/chunks/lsp.editor-*.js"
@@ -99,6 +101,7 @@
   "lambda-template": {
     "parse": [
       "/chunks/core.controls.hold-*.js",
+      "/chunks/data.foreign-items-*.js",
       "/chunks/editor-*.js",
       "/chunks/element.bind-*.js",
       "/chunks/element.common-*.js",
@@ -130,7 +133,7 @@
     "active": [
       "/blobs/*.js",
       "/chunks/core.diff-*.js",
-      "/chunks/core.queries.markup-*.js",
+      "/chunks/core.note-nodes-*.js",
       "/chunks/editor-lsp-*.js",
       "/chunks/host-*.js",
       "/chunks/kernel.diagnosis-*.js",
@@ -147,6 +150,7 @@
   "lambda-template-rust": {
     "parse": [
       "/chunks/core.controls.hold-*.js",
+      "/chunks/data.foreign-items-*.js",
       "/chunks/editor-*.js",
       "/chunks/element.bind-*.js",
       "/chunks/element.common-*.js",
@@ -179,7 +183,7 @@
       "/blobs/*.js",
       "/blobs/*.wasm",
       "/chunks/core.diff-*.js",
-      "/chunks/core.queries.markup-*.js",
+      "/chunks/core.note-nodes-*.js",
       "/chunks/editor-lsp-*.js",
       "/chunks/host-*.js",
       "/chunks/kernel.diagnosis-*.js",

@@ -3,6 +3,7 @@
     "parse": [
       "/chunks/control-*.js",
       "/chunks/core.controls.hold-*.js",
+      "/chunks/data.foreign-items-*.js",
       "/chunks/element.bind-*.js",
       "/chunks/element.bound-*.js",
       "/chunks/element.common-*.js",
@@ -42,6 +43,7 @@
     "parse": [
       "/chunks/control-*.js",
       "/chunks/core.controls.hold-*.js",
+      "/chunks/data.foreign-items-*.js",
       "/chunks/element.bind-*.js",
       "/chunks/element.bound-*.js",
       "/chunks/element.common-*.js",
@@ -80,6 +82,7 @@
     "parse": [
       "/chunks/control-*.js",
       "/chunks/core.controls.hold-*.js",
+      "/chunks/data.foreign-items-*.js",
       "/chunks/element.bind-*.js",
       "/chunks/element.bound-*.js",
       "/chunks/element.common-*.js",
@@ -121,6 +124,7 @@
     "parse": [
       "/chunks/control-*.js",
       "/chunks/core.controls.hold-*.js",
+      "/chunks/data.foreign-items-*.js",
       "/chunks/element.bind-*.js",
       "/chunks/element.bound-*.js",
       "/chunks/element.common-*.js",
