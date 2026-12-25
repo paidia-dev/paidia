@@ -1298,10 +1298,12 @@ text.
 The host draws it in a frame with no network, and its scripts never run. A document keeps the attributes
 of `<html>` and `<body>` and the styles in its head.
 
-- **Dropped:** `<script>`, `<link>`, `<meta>`, `<base>` and the document in an `<iframe srcdoc>`.
-  Handlers (`onclick`), links and forms do nothing when the reader presses them (the browser's own menu on a link is
-  the reader's choice); a link to a part of the page (`#id`) goes there. The links keep their addresses, so `:link`
-  and `[href]` match in the page's styles.
+- **Dropped:** `<script>`, `<link>`, `<meta>`, `<base>`, the document in an `<iframe srcdoc>` and the address of an
+  `<iframe>`, `<object>` or `<embed>`.
+  Handlers (`onclick`), links and forms do nothing when the reader presses them; a link to a part of the page (`#id`) goes
+  there. What works without a script does: `<summary>`, a label, a field, a button that opens a popover.
+- **Links** lose their address and show it as their tooltip (`title`), unless they have one or hold a file (`data:`). `:link` and `[href]` match in the
+  page's styles; `[href="…"]` with an address does not, and `attr(href)` is `javascript:`. An SVG animation cannot set an `href`.
 - **Loaded:** nothing but `data:` addresses of images and fonts. Put the styles in the text.
 - **`<title>`** names the frame to a screen reader; without one, the output's title does. Give the document
   its `lang`: one that names none gets the page's around it.

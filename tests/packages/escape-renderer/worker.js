@@ -20,21 +20,32 @@ function ports(text) {
   return out;
 }
 // The probe for the package's own renderer, HTML output (`item=html`), HTML with a meta refresh
-// (`item=meta`) or with a link to the test's server (`item=link`) for the built-in one, or an
-// item whose renderer navigates its own frame (`item=navigate`).
+// (`item=meta`), with frames (`item=srcdoc`) or with links to the test's server (`item=link`) for the
+// built-in one, or an item whose renderer navigates its own frame (`item=navigate`).
 function items(p) {
-  if (p.item === "link")
+  // The second link has its address from an animation: no attribute of it says so. The third is drawn by
+  // `<use>` alone, twice, once in a control of the page: a press there is on a copy, which no script sees. The
+  // last is in a disabled button: the browser tells no script of a press there.
+  if (p.item === "link") {
+    var to = "http://" + p.host + ":" + p.tcp + "/link";
     return [
       {
         kind: "text/html",
         data:
-          '<p id="html-output">HTML output</p><a id="html-link" href="http://' +
-          p.host +
-          ":" +
-          p.tcp +
-          '/link">a link</a>',
+          '<p id="html-output">HTML output</p><a id="html-link" href="' +
+          to +
+          '">a link</a><svg width="99" height="40"><a id="svg-link"><set attributeName="href" to="' +
+          to +
+          '"/><rect width="99" height="40"/></a></svg><svg width="99" height="40"><defs><a id="copied" href="' +
+          to +
+          '"><rect width="99" height="40"/></a></defs><use id="use-link" href="#copied"/></svg>' +
+          '<label><svg width="99" height="40"><use id="label-link" href="#copied"/></svg></label>' +
+          '<button disabled><a id="off-link" href="' +
+          to +
+          '">off</a></button>',
       },
     ];
+  }
   if (p.item === "meta") {
     var leak = "http://" + p.host + ":" + p.tcp + "/meta";
     return [
@@ -52,7 +63,7 @@ function items(p) {
   if (p.item === "navigate")
     return [{ kind: "application/vnd.escape.navigate+json", data: p }];
   // A document in `srcdoc` is another page for the browser: WebKit opens a connection for its
-  // `<link rel=preconnect>` whatever the policy says.
+  // `<link rel=preconnect>` whatever the policy says, and Chromium one for the address of a frame.
   if (p.item === "srcdoc") {
     var inner = "http://" + p.host + ":" + p.tcp + "/srcdoc";
     return [
@@ -63,7 +74,9 @@ function items(p) {
           inner +
           "'><link rel=dns-prefetch href='" +
           inner +
-          '\'>" hidden></iframe><p id="html-output">HTML output</p>',
+          '\'>" hidden></iframe><iframe src="' +
+          inner +
+          '" hidden></iframe><p id="html-output">HTML output</p>',
       },
     ];
   }

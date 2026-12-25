@@ -352,8 +352,9 @@ reader presses in `text/html` (with any button, or a key) reach no host, whateve
 `renderers` lowered. The page removes a renderer frame that loads a second document and shows the
 item's text alternative.
 
-The menu a browser offers on a link ("open in a new tab") is the reader's own choice. The built-in renderer also takes out `<script>`, `<link>`, `<meta>`, `<base>` and the document in an
-`<iframe srcdoc>`. A drawn page brings to the page around it its title as text, a Pause button, a slider
+The built-in renderer takes out `<script>`, `<link>`, `<meta>`, `<base>`, the document in an `<iframe srcdoc>`, and every
+address that a browser could go to: that of an `<iframe>`, `<object>` or `<embed>`, and that of a link, which it shows as the
+link's tooltip. So no press and no menu of the browser follows a link, however it is drawn. A drawn page brings to the page around it its title as text, a Pause button, a slider
 for its width and, when the reader presses a link to a part of it, a scroll to that part.
 
 ## Autorun

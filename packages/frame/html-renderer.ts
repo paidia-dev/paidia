@@ -73,12 +73,16 @@ const attributes = get(Element, "attributes");
 const hasAttribute = fn(Element, "hasAttribute");
 const getAttribute = fn(Element, "getAttribute");
 const removeAttribute = fn(Element, "removeAttribute");
+const removeAttributeNode = fn(Element, "removeAttributeNode");
+const setAttribute = fn(Element, "setAttribute");
 const setAttributeNode = fn(Element, "setAttributeNode");
 const closest = fn(Element, "closest");
+const matches = fn(Element, "matches");
 const boxOf = fn(Element, "getBoundingClientRect");
 const scrollOn = fn(Element, "scrollBy");
 const childNodes = get(Node, "childNodes");
 const parentOf = get(Node, "parentElement");
+const namespaceOf = get(Element, "namespaceURI");
 const nodeName = get(Node, "nodeName");
 const nodeType = get(Node, "nodeType");
 const nodeValue = get(Node, "nodeValue");
@@ -103,17 +107,45 @@ const focusOn = fn(HTMLElement, "focus");
 
 /**
  * Parsed inertly: a script in the text never runs, and a `<link>` is removed before it is in this
- * document, where WebKit would open a connection for `rel=preconnect` whatever the policy says (D105).
+ * document, where WebKit and Firefox would open a connection for `rel=preconnect` whatever the policy says (D105).
  * A `<meta>` (refresh) and a `<base>` would navigate the frame or redirect what it loads; two metas are
  * read for what they say of the page. A document in `srcdoc` could hold all of these, so none is drawn.
+ *
+ * Nothing in the page has an address that a browser could go to. The policy of the frame around this one refuses
+ * every navigation, but Chromium has connected to the host by then, and Firefox connects as the button of the
+ * mouse goes down. A press cannot be stopped in every case: a browser follows a link in a disabled button and
+ * tells nobody, and `<use>` draws a copy that works and that the page cannot look into. So the addresses go:
+ * - A frame has none.
+ * - A link has the empty script in its place: it is a link still, for the focus, a screen reader and `:link`, and
+ *   a browser that follows it does nothing. An address that no browser can read had Chromium empty the page, and
+ *   one within the document had Firefox open a tab. The address that was there is its `title`, but that of a file (`data:`)
+ *   tells a reader nothing. A part of the page is in `data-pg-part`, for `FOLLOW`: no text of the page is in the script.
+ * - What else has an `href` keeps it only where it names a part of the page. A picture's is the policy's to judge.
+ * - No animation of SVG sets an `href`.
  */
 const PARSE = `
+const isLink = (node) => matches(node, "a, area") || namespaceOf(node) === "http://www.w3.org/1998/Math/MathML";
+function unlink(page) {
+  for (const node of queryAll(page, "[*|href]"))
+    for (const given of [...attributes(node)].filter((one) => one.localName === "href")) {
+      const to = given.value.trim();
+      if (isLink(node)) {
+        given.value = "javascript:";
+        if (to[0] === "#") setAttribute(node, "data-pg-part", to);
+        else if (to && !/^data:/i.test(to) && !hasAttribute(node, "title")) setAttribute(node, "title", to);
+      } else if (to[0] !== "#" && !/^(fe)?image$/i.test(nodeName(node))) removeAttributeNode(node, given);
+    }
+  for (const node of queryAll(page, "[attributeName]"))
+    if (/href/i.test(getAttribute(node, "attributeName"))) removeAttribute(node, "attributeName");
+}
 function parse(html) {
   const page = new DOMParser().parseFromString(html, "text/html");
   const adapts = queryOne(page, "meta[name=viewport i]") !== null;
   const schemes = queryOne(page, "meta[name=color-scheme i]")?.content ?? "";
   for (const node of queryAll(page, "link, meta, base, script")) removeChild(node.parentNode, node);
-  for (const frame of queryAll(page, "[srcdoc]")) removeAttribute(frame, "srcdoc");
+  for (const frame of queryAll(page, "iframe, frame, object, embed"))
+    for (const name of ["srcdoc", "src", "data"]) removeAttribute(frame, name);
+  unlink(page);
   return { page, adapts, schemes };
 }`;
 
@@ -284,23 +316,22 @@ function show(next) {
 }`;
 
 /**
- * A link to a part of the page scrolls to it (`PageJump`), and no other goes anywhere: the policy of
- * the frame around this one refuses it, and a browser may show an error in the page's place. A press
- * of another button (`auxclick`) would have a browser open the address in a page of its own: it is stopped
- * as `click` is, and the link keeps its address, so that `:link` and `[href]` match. The browser's own
- * menu is the reader's.
+ * A link to a part of the page scrolls to it (`PageJump`). Each box that scrolls is scrolled until the place
+ * is at its top, from the inside out, the document last. `scrollIntoView()` would also scroll the page around
+ * the frame, and in a browser that gives the frame a process of its own that comes after the page went where
+ * `PageJump` says.
  *
- * Each box that scrolls is scrolled until the place is at its top, from the inside out, the document last.
- * `scrollIntoView()` would also scroll the page around the frame, and in a browser that gives the frame a
- * process of its own that comes after the page went where `PageJump` says.
+ * No other link has an address to go to (`PARSE`), but for one that the reader pasted into a text of the page's
+ * that they may edit: the press on it is stopped here.
  */
 const FOLLOW = `
 const follow = (event) => {
-  const link = event.target instanceof Element ? closest(event.target, "a, area") : null;
-  const to = link && (getAttribute(link, "href") ?? getAttribute(link, "xlink:href"));
-  if (typeof to !== "string") return;
+  const { target } = event;
+  const link = target instanceof Element && closest(target, "a[*|href], area[*|href], math[*|href], math [*|href]");
+  if (!link) return;
   event.preventDefault();
-  if (to[0] !== "#" || event.type !== "click") return;
+  const to = getAttribute(link, "data-pg-part");
+  if (event.type !== "click" || !to) return;
   // The text as it stands, then decoded, as a browser looks for it.
   let place = byId(document, to.slice(1));
   if (!place)

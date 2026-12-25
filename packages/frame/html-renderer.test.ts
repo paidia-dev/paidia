@@ -10,6 +10,9 @@ describe("the built-in renderer of text/html (D13, D202)", () => {
     expect(parsed).toBeGreaterThan(-1);
     expect(taken).toBeGreaterThan(parsed);
     expect(drawn).toBeGreaterThan(taken);
+    const unlinked = HTML_RENDERER.indexOf("  unlink(page);");
+    expect(unlinked).toBeGreaterThan(taken);
+    expect(drawn).toBeGreaterThan(unlinked);
     expect(HTML_RENDERER).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
   });
 

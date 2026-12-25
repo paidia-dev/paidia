@@ -122,7 +122,10 @@ test("a whole document stays one, and what could act in it is taken out", {
     <body class="b" onload="${act}" onfocusin="${act}" a"b="1"><p id="x" tabindex="0">whole</p>
     <script>${act}</script><img src="x" onerror="${act}" alt="">
     <a id="out" href="${away}">away</a><a id="js" href="javascript:${act}">script</a>
+    <a id="file" href="data:text/csv,a" download>table</a>
     <iframe srcdoc="<link rel=preconnect href=${away}>" hidden></iframe><form action="${away}"><button id="send">send</button></form>
+    <svg width="9" height="9"><a xlink:href="${away}"><set attributeName="href" to="${away}"></set></a>
+    <use href="${away}#a"></use></svg><math href="${away}"><mi>x</mi></math><map><area href=" ${away}"></map>
     <a id="down" href="#end">down</a><p style="height: 3000px"></p><h2 id="end">end</h2></body></html>`,
   );
   await expect(frame).toHaveAttribute("title", "Page entière");
@@ -133,6 +136,21 @@ test("a whole document stays one, and what could act in it is taken out", {
   await expect(
     drawn(page).locator("script, link, base, meta[http-equiv=refresh], [srcdoc]"),
   ).toHaveCount(0);
+  // No link has an address to go to, nor can an animation give it one: some presses follow a link and tell the
+  // page nothing. It says where it went to, and is a link still.
+  expect(
+    await root.evaluate(() =>
+      [...document.querySelectorAll("*")].flatMap((node) =>
+        [...node.attributes]
+          .filter((a) => a.localName === "href" && a.value !== "javascript:")
+          .map((a) => `${node.nodeName} ${a.value}`),
+      ),
+    ),
+  ).toEqual([]);
+  await expect(drawn(page).locator("[attributeName]")).toHaveCount(0);
+  await expect(drawn(page).locator("#out")).toHaveAttribute("title", away);
+  await expect(drawn(page).locator("#file:not([title])")).toHaveCount(1);
+  await expect(drawn(page).locator("#out:link")).toHaveCount(1);
   for (const id of ["x", "out", "js", "send"]) await drawn(page).locator(`#${id}`).click();
   // Another button, or a key with it, opens no page and asks no server either, in a fragment's link too.
   for (const id of ["out", "js", "down"]) {
@@ -141,6 +159,7 @@ test("a whole document stays one, and what could act in it is taken out", {
     for (const modifier of ["Control", "Shift", "Meta"] as const)
       await link.click({ modifiers: [modifier] });
     await link.focus();
+    await expect(link).toBeFocused();
     await page.keyboard.press("Enter");
   }
   await page.waitForTimeout(500);

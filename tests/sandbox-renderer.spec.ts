@@ -27,8 +27,31 @@ const host =
     .flat()
     .find((a) => a?.family === "IPv4" && !a.internal)?.address ?? "127.0.0.1";
 
-/** A UDP socket and a TCP server: what each was sent. */
-async function listeners() {
+/** Where links go in these tests: Firefox opens no connection ahead to an address of the local network. */
+const LOOPBACK = "127.0.0.1";
+
+/**
+ * `test` with a Firefox that connects ahead, as readers' does: as a link is pressed, before it follows it. Playwright
+ * turns that off. The other tests here keep Playwright's value: with Firefox's own a `<link rel=preconnect>` connects
+ * too, but only to loopback, so what they see would depend on whether the machine has another address (D105).
+ */
+const aheadTest = test.extend({
+  page: async ({ page, playwright, browserName, launchOptions }, use) => {
+    if (browserName !== "firefox") {
+      await use(page);
+      return;
+    }
+    const browser = await playwright.firefox.launch({
+      ...launchOptions,
+      firefoxUserPrefs: { "network.http.speculative-parallel-limit": 20 },
+    });
+    await use(await browser.newPage());
+    await browser.close();
+  },
+});
+
+/** A UDP socket and a TCP server at an address: what each was sent. */
+async function listeners(host: string) {
   const udp: { bytes: number; stun: boolean }[] = [];
   const tcp: string[] = [];
   const socket = createSocket("udp4");
@@ -77,7 +100,8 @@ async function probe(
   options: { only?: string; item?: string; act?: (frame: FrameLocator) => Promise<void> } = {},
 ) {
   const { only = "", item = "probe" } = options;
-  const heard = await listeners();
+  const address = item === "link" ? LOOPBACK : host;
+  const heard = await listeners(address);
   try {
     await openPage(page, `${site}/escape-renderer.html`);
     await page.evaluate(
@@ -85,7 +109,7 @@ async function probe(
         (document.getElementById("p") as HTMLElement & { value: string }).value =
           `host=${address} udp=${udp} tcp=${tcp} only=${one} item=${kind}`;
       },
-      [heard.udpPort, heard.tcpPort, host, only, item] as const,
+      [heard.udpPort, heard.tcpPort, address, only, item] as const,
     );
     await page.locator("#p .pg-run").click();
     const frame = renderer(page);
@@ -116,7 +140,7 @@ async function probe(
 // refused, and a frame it nests is another opaque origin, where no script of its own loads. WebKit opens a TCP
 // connection for `<link rel=preconnect>` whatever the policy says: nothing in a header or
 // meta tag stops that for a package's own renderer, so it stays open there (the built-in
-// `text/html` renderer drops `<link>`). `rel=dns-prefetch` cannot be seen from a test server.
+// `text/html` renderer drops `<link>`). Firefox does too with its own settings, which Playwright changes: these tests do not see it. `rel=dns-prefetch` cannot be seen from a test server.
 for (const [mode, site] of Object.entries(SITES)) {
   test(`${mode}: a hostile renderer reaches no address but WebKit's preconnect`, {
     tag: "@cross-browser",
@@ -156,8 +180,9 @@ for (const [mode, site] of Object.entries(SITES)) {
   });
 
   // A `<link>` inside the `srcdoc` of an `<iframe>` of the page is out of the drawn document's
-  // reach until the attribute is: the drawn page takes `srcdoc` out (D202).
-  test(`${mode}: a <link> in an iframe's srcdoc of text/html opens no connection`, {
+  // reach until the attribute is, and Chromium connects for a frame's address before the policy refuses
+  // it: the drawn page takes both out (D202).
+  test(`${mode}: an iframe of text/html opens no connection, by its address or a <link> in its srcdoc`, {
     tag: "@cross-browser",
   }, async ({ page, browserName }) => {
     const seen = await probe(page, site, { item: "srcdoc" });
@@ -187,12 +212,17 @@ for (const [mode, site] of Object.entries(SITES)) {
     await expect(page.locator("#p iframe.pg-render-frame")).toHaveCount(1);
   });
 
-  test(`${mode}: a link the reader clicks in text/html reaches no server`, {
+  aheadTest(`${mode}: a link the reader clicks in text/html reaches no server`, {
     tag: "@cross-browser",
   }, async ({ page, browserName }) => {
     const seen = await probe(page, site, {
       item: "link",
-      act: (frame) => frame.locator("#html-link").click(),
+      act: async (frame) => {
+        for (const id of ["html-link", "svg-link", "use-link", "label-link", "off-link"])
+          for (const button of ["left", "middle"] as const)
+            await frame.locator(`#${id}`).click({ button, force: true });
+        await expect(frame.locator("#html-output")).toHaveText("HTML output");
+      },
     });
     console.log(`LINK ${browserName} ${mode} ${JSON.stringify({ host, ...seen })}`);
     expect(seen.tcp).toEqual([]);
@@ -216,6 +246,27 @@ for (const [mode, site] of Object.entries(SITES)) {
     await expect(page.locator("#p iframe.pg-render-frame")).toHaveCount(0);
   });
 }
+
+// Without this, the test of a link's press above would hold in a Firefox that never connects ahead.
+aheadTest("a press on a plain link has Firefox connect before the click", {
+  tag: "@cross-browser",
+}, async ({ page, browserName }) => {
+  aheadTest.skip(browserName !== "firefox", "the others connect when they follow the link");
+  const heard = await listeners(LOOPBACK);
+  try {
+    await openPage(page, `${RENDERERS_NONE}/escape-renderer.html`);
+    await page.evaluate((to) => {
+      const link = Object.assign(document.createElement("a"), { id: "plain", href: to });
+      link.textContent = "a plain link";
+      link.addEventListener("click", (event) => event.preventDefault());
+      document.body.prepend(link);
+    }, `http://${LOOPBACK}:${heard.tcpPort}/`);
+    await page.locator("#plain").click();
+    await expect.poll(() => heard.tcp).toEqual(["connection"]);
+  } finally {
+    await heard.close();
+  }
+});
 
 test("measure: each resource hint alone, in a package's own renderer", {
   tag: "@cross-browser",
