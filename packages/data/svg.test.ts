@@ -31,6 +31,13 @@ describe("themeSvg", () => {
     );
   });
 
+  it("takes time in proportion to the length, also for a token that never closes", () => {
+    const svg = `<p fill="var(--pg-a,${" ".repeat(200_000)}"/>`;
+    const start = performance.now();
+    expect(themeSvg(svg, token, undefined)).toBe(svg);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
   it("escapes a value that could end an attribute or start markup", () => {
     expect(
       themeSvg('<p fill="var(--pg-x)"/>', () => '"/><script>alert(1)</script>', undefined),

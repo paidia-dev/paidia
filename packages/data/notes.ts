@@ -200,7 +200,7 @@ export function parseNotation(text: string, comment: string): Notation {
     names.add(segment.name);
   }
   for (const segment of segments.slice(0, -1)) {
-    const body = segment.lines.join("\n").replace(/^\n+|\n+$/g, "");
+    const body = segment.lines.join("\n").replace(/^\n+|(?<!\n)\n+$/g, "");
     files.push({ name: segment.name as string, text: body === "" ? "" : `${body}\n` });
   }
   const last = segments[segments.length - 1] as (typeof segments)[number];

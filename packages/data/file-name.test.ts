@@ -42,4 +42,10 @@ describe("fileName (D194)", () => {
     expect([...fileName("\u{1f600}".repeat(200))]).toHaveLength(80);
     expect(fileName(`${"a".repeat(75)} ${"b".repeat(80)}.csv`)).toBe(`${"a".repeat(75)}.csv`);
   });
+
+  it("takes time in proportion to the length", () => {
+    const start = performance.now();
+    expect(fileName(`a${".".repeat(300_000)}b`)).toHaveLength(80);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
 });

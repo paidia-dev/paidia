@@ -38,38 +38,164 @@ export interface NotePiece {
   readonly link?: { readonly href: string; readonly host: string };
 }
 
-/** A character of an address by itself: a star or an underscore, only with more of the address after it. */
-const OF_ADDRESS = String.raw`(?:[^\s<*_]|[*_]+(?=[^\s<*_?!.,:;'")]))`;
-
-/** What emphasis goes round, each as a whole: code, the address of a link, one by itself, a character. */
-const INSIDE = String.raw`(?:\x60[^\x60]*\x60|\]\([^\s)]*\)|https?://${OF_ADDRESS}*(?!${OF_ADDRESS})|(?!\]\(|https?://)[^\x60])+?`;
-
 /** What the pieces are told by (`\x60` is a backtick). An underscore within a word is a character. */
 const INLINE = new RegExp(
   [
     // A character after a backslash.
     String.raw`\\(?<escaped>[!-/:-@[-\x60{-~])`,
-    // Code, between as many backticks on both sides.
-    String.raw`(?<!\x60)(?<ticks>\x60+)(?!\x60)(?<code>[\s\S]*?[^\x60])\k<ticks>(?!\x60)`,
-    // A link with words. Its address may hold pairs of parentheses, and a title may follow, which is left out.
-    String.raw`(?<!!)\[(?<words>(?:\\.|[^\\\][]|\[[^\][]*\])+)\]\(\s*(?:<(?<angled>https?://[^\s<>]+)>|(?<target>https?://(?:[^\s<>()]|\((?:[^\s<>()]|\([^\s<>()]*\))*\))+))(?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?\s*\)`,
+    // Backticks, which open code if as many follow (`partners`).
+    String.raw`(?<!\x60)(?<ticks>\x60+)`,
+    // The words of a link, if they end in its address (`linkEnds`).
+    String.raw`(?<!!)(?<open>\[)`,
     String.raw`<(?<address>https?://[^\s<>]+)>`,
     // Not read here, and so as written: a tag, a picture, and the address of a link that is none of the above.
     String.raw`(?<written></?[A-Za-z][\w-]*(?:\s+[\w:@.-]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>\x60]+))?)*\s*/?>|\]\(\s*<?https?://[^\s<>]*)`,
     // An address by itself, with what may only follow it (`bareAddress`).
     String.raw`(?<![\p{L}\p{N}_])(?<bare>https?://[A-Za-z0-9-][^\s<]*)`,
-    String.raw`(?<two>\*\*|(?<![\p{L}\p{N}_])__)(?=\S)(?<strong>${INSIDE})(?<=\S)\k<two>(?!\*)`,
-    String.raw`(?<one>\*|(?<![\p{L}\p{N}_])_)(?=[^\s*_])(?<em>${INSIDE})(?<=[^\s*])\k<one>(?![\p{L}\p{N}_]*_)`,
+    // Emphasis, if it is closed (`closers`).
+    String.raw`(?<mark>(?:\*\*|(?<![\p{L}\p{N}_])__)(?=\S)|(?:\*|(?<![\p{L}\p{N}_])_)(?=[^\s*_]))`,
   ].join("|"),
   "gu",
 );
 
+/** Where each run of backticks that has a partner finds it: the next run of the same length. */
+function partners(text: string): Map<number, number> {
+  const last = new Map<number, number>();
+  const next = new Map<number, number>();
+  for (const { 0: run, index } of text.matchAll(/\x60+/g)) {
+    const before = last.get(run.length);
+    if (before !== undefined) next.set(before, index);
+    last.set(run.length, index);
+  }
+  return next;
+}
+
+/**
+ * The end of a link's words and its address, which may hold pairs of parentheses; a title may follow,
+ * which is left out.
+ */
+const TARGET =
+  /\]\(\s*(?:<(?<angled>https?:\/\/[^\s<>]+)>|(?<plain>https?:\/\/(?:[^\s<>()]|\((?:[^\s<>()]|\([^\s<>()]*\))*\))+))(?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?\s*\)/uy;
+
+const targetAt = (text: string, at: number) => {
+  TARGET.lastIndex = at;
+  return TARGET.exec(text) ?? undefined;
+};
+
+const ADDRESS = /https?:\/\//y;
+/** The end of an address by itself: a star or an underscore belongs to it only with more of the address after it. */
+const ADDRESS_END = /(?<![*_])(?:[*_]*(?:[\s<]|$)|[*_]+[?!.,:;'")])/g;
+const PARENTHESES_END = /[\s)]|$/g;
+
+/** The first place from `at` on where `end` matches, which it does for every `at`; one run is read once. */
+function endOf(end: RegExp, text: string): (at: number) => number {
+  let from = 0;
+  let to = -1;
+  return (at) => {
+    if (at < from || at > to) {
+      end.lastIndex = at;
+      from = at;
+      to = end.exec(text)?.index ?? text.length;
+    }
+    return to;
+  };
+}
+
+/** The place after the piece of a text at `at`; past the text for a piece that does not end. */
+type After = (at: number) => number;
+
+/** What emphasis goes round, each as a whole: code, the address of a link and one by itself, a character. */
+function emphasized(text: string): After {
+  const addressEnd = endOf(ADDRESS_END, text);
+  const parenthesesEnd = endOf(PARENTHESES_END, text);
+  return (at) => {
+    const char = text[at];
+    if (char === "`") return text.indexOf("`", at + 1) + 1 || Infinity;
+    if (char === "]" && text[at + 1] === "(") {
+      const end = parenthesesEnd(at + 2);
+      return text[end] === ")" ? end + 1 : Infinity;
+    }
+    ADDRESS.lastIndex = at;
+    return char === "h" && ADDRESS.test(text) ? addressEnd(ADDRESS.lastIndex) : at + 1;
+  };
+}
+
+const BRACKETS = /\[[^\][]*\]/y;
+
+/** What the words of a link are: a pair of brackets with none inside, a character after a backslash, a character. */
+const linkWords =
+  (text: string): After =>
+  (at) => {
+    const char = text[at];
+    if (char === "]") return Infinity;
+    if (char === "\\") return /[^\n\r\u2028\u2029]/.test(text[at + 1] ?? "\n") ? at + 2 : Infinity;
+    BRACKETS.lastIndex = at;
+    if (char === "[") return BRACKETS.test(text) ? BRACKETS.lastIndex : Infinity;
+    return at + 1;
+  };
+
+/**
+ * Searches from the piece at a place, piece by piece, for one after it that `ends`. What a search went
+ * over in vain ends no later one either, which stops there: all searches together read the text once.
+ */
+function search(text: string, after: After, ends: (at: number) => boolean) {
+  const passed = new Set<number>();
+  return (start: number): number | undefined => {
+    for (let at = after(start); at < text.length && !passed.has(at); at = after(at)) {
+      if (ends(at)) return at;
+      passed.add(at);
+    }
+    return undefined;
+  };
+}
+
+/** The searches for what closes each kind of emphasis, by its mark. */
+function closers(text: string): Readonly<Record<string, (start: number) => number | undefined>> {
+  const after = emphasized(text);
+  const closer = (close: RegExp, first: string) =>
+    search(text, after, (at) => {
+      close.lastIndex = at;
+      return text[at] === first && close.test(text);
+    });
+  return {
+    "**": closer(/(?<=\S)\*\*(?!\*)/y, "*"),
+    __: closer(/(?<=\S)__(?!\*)/y, "_"),
+    "*": closer(/(?<=[^\s*])\*(?![\p{L}\p{N}]*_)/uy, "*"),
+    _: closer(/(?<=[^\s*])_(?![\p{L}\p{N}]*_)/uy, "_"),
+  };
+}
+
+/** The words of strong text without the pairs of stars that all of it stands in again: they say no more. */
+function unwrapped(words: string, mark: string): string {
+  let cut = 0;
+  const inWords = (at: number) => /\S/.test(words.at(at) ?? "");
+  while (
+    mark === "**" &&
+    words.length - 2 * cut > 4 &&
+    words.startsWith("**", cut) &&
+    words.endsWith("**", words.length - cut) &&
+    inWords(cut + 2) &&
+    inWords(-cut - 3)
+  )
+    cut += 2;
+  return words.slice(cut, words.length - cut);
+}
+
 /** The address at the start of `text`, without the punctuation after it and a parenthesis it does not open. */
 function bareAddress(text: string): string {
-  const address = text.replace(/(?:[?!.,:;*_'"~]|&\w+;)+$/, "");
-  const open = address.endsWith(")") && address.split(")").length > address.split("(").length;
-  if (open) return bareAddress(address.slice(0, -1));
-  return address;
+  let end = text.length;
+  let unopened = text.split(")").length - text.split("(").length;
+  for (;;) {
+    const char = text[end - 1] ?? "";
+    if (char === ")" && unopened > 0) unopened -= 1;
+    else if (!/[?!.,:;*_'"~]/.test(char)) return text.slice(0, end);
+    end -= 1;
+    if (char !== ";") continue;
+    // An entity goes as a whole.
+    let name = end;
+    while (/\w/.test(text[name - 1] ?? "")) name -= 1;
+    if (name < end && text[name - 1] === "&") end = name - 1;
+  }
 }
 
 /**
@@ -88,47 +214,73 @@ function inline(text: string, marks: Marks): NotePiece[] {
     if (words !== "") pieces.push({ text: words, ...marks });
     words = "";
   };
+  // One by one: a call takes only so many arguments.
+  const add = (more: readonly NotePiece[]) => {
+    for (const piece of more) pieces.push(piece);
+  };
+  const closer = closers(text);
+  const linkEnd = search(text, linkWords(text), (at) => targetAt(text, at) !== undefined);
+  let codes: Map<number, number> | undefined;
   let at = 0;
   for (;;) {
     INLINE.lastIndex = at;
     const found = INLINE.exec(text);
     if (!found) break;
-    const {
-      escaped,
-      code,
-      words: linked,
-      angled,
-      target,
-      address,
-      bare,
-      strong,
-      em,
-    } = found.groups as Partial<Record<string, string>>;
-    const its = bare === undefined ? found[0] : bareAddress(bare);
+    const { escaped, ticks, open, address, bare, mark } = found.groups as Partial<
+      Record<string, string>
+    >;
     words += text.slice(at, found.index);
+    const its = bare === undefined ? found[0] : bareAddress(bare);
     at = found.index + its.length;
-    const to = angled ?? target ?? address ?? (bare && its);
+    /** The words `its` as what links to `to`, whose own pieces are `inner`; as written if that is not told for sure. */
+    const link = (its: string, to: string, inner: (own: Marks) => NotePiece[]) => {
+      if (!isPlain(to, bare !== undefined)) {
+        words += its;
+        return;
+      }
+      flush();
+      // As the page's sink does, a link that may not be one is its words (D115).
+      const url = marks.link ? undefined : linkOf(to);
+      add(inner(url ? { ...marks, link: url } : marks));
+    };
     if (escaped !== undefined) words += escaped;
-    else if (to !== undefined) {
-      const link = marks.link ? undefined : linkOf(to);
-      if (!isPlain(to, bare !== undefined)) words += its;
+    else if (address !== undefined || bare !== undefined) {
+      const to = address ?? its;
+      link(its, to, (own) => [{ text: to, ...own }]);
+    } else if (open !== undefined) {
+      const end = linkEnd(at);
+      const target = end === undefined ? undefined : targetAt(text, end);
+      if (end === undefined || !target) words += its;
+      else {
+        const linked = text.slice(at, end);
+        at = end + target[0].length;
+        const { angled, plain } = target.groups as Partial<Record<string, string>>;
+        link(text.slice(found.index, at), angled ?? plain ?? "", (own) => inline(linked, own));
+      }
+    } else if (ticks !== undefined) {
+      codes ??= partners(text);
+      const end = codes.get(found.index);
+      if (end === undefined) words += its;
       else {
         flush();
-        // As the page's sink does, a link that may not be one is its words (D115).
-        const own = link ? { ...marks, link } : marks;
-        pieces.push(...(linked === undefined ? [{ text: to, ...own }] : inline(linked, own)));
+        const code = text.slice(at, end);
+        // Spaces beside the backticks are there to hold one that belongs to the code.
+        const held = code.startsWith(" ") && code.endsWith(" ") && /[^ ]/.test(code);
+        pieces.push({ text: held ? code.slice(1, -1) : code, ...marks, code: true });
+        at = end + ticks.length;
       }
-    } else if (code !== undefined) {
-      flush();
-      // Spaces beside the backticks are there to hold one that belongs to the code.
-      const inner = /^ [\s\S]*[^ ][\s\S]* $/.test(code) ? code.slice(1, -1) : code;
-      pieces.push({ text: inner, ...marks, code: true });
-    } else if (strong !== undefined) {
-      flush();
-      pieces.push(...inline(strong, { ...marks, strong: true }));
-    } else if (em !== undefined) {
-      flush();
-      pieces.push(...inline(em, { ...marks, em: true }));
+    } else if (mark !== undefined) {
+      const end = closer[mark]?.(at);
+      if (end === undefined) {
+        // The second star of two may open emphasis of its own.
+        words += mark[0];
+        at = found.index + 1;
+      } else {
+        flush();
+        const own = mark.length === 2 ? { strong: true as const } : { em: true as const };
+        add(inline(unwrapped(text.slice(at, end), mark), { ...marks, ...own }));
+        at = end + mark.length;
+      }
     } else words += its;
   }
   words += text.slice(at);

@@ -31,7 +31,7 @@ export function fileName(name: string): string {
     .replace(/[<>:"|?*]/g, "_")
     .replace(/\s+/g, " ")
     // Hidden on one system with a dot before it; cut by another where a dot or a space ends it.
-    .replace(/^[ .]+|[ .]+$/g, "");
+    .replace(/^[ .]+|(?<![ .])[ .]+$/g, "");
   const letters = [...(RESERVED.test(plain) ? `_${plain}` : plain)];
   if (letters.length <= MAX_NAME) return letters.join("");
   // What it is stays: the ending, with which a system opens it.

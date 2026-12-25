@@ -9,7 +9,8 @@
  * are the view's to read (`view/tokens.ts`): this module takes no DOM node.
  */
 
-const TOKEN = /var\(\s*--pg-([a-z0-9-]+)\s*(?:,\s*([^()]*(?:\([^()]*\)[^()]*)*))?\)/gi;
+/** The blanks before a fallback are in its group: two repetitions beside each other would share them out in every way. */
+const TOKEN = /var\(\s*--pg-([a-z0-9-]+)\s*(?:,([^()]*(?:\([^()]*\)[^()]*)*))?\)/gi;
 
 /** A value as attribute text: what could end an attribute or start markup is escaped. */
 const escapeValue = (value: string) =>
