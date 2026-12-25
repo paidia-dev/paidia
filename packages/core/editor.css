@@ -298,7 +298,9 @@
   border: none;
   padding: 0;
   cursor: pointer;
-  /* A target of 24 px (WCAG 2.5.8): `static.css` and `playground.css` keep a line as high for it (D106). */
+  /* A target of 24 px (WCAG 2.5.8), else a line of the code, whatever its own size: `static.css` and
+     `playground.css` keep a place as high for it (D106). */
+  line-height: 1lh;
   min-block-size: 24px;
   vertical-align: top;
 }
@@ -580,6 +582,9 @@
   align-items: center;
   min-height: 24px;
   font-size: inherit;
+}
+.cm-editor .cm-panel.cm-search :is(label, .cm-textfield, .cm-button) {
+  vertical-align: middle;
 }
 .cm-editor .cm-panel .cm-textfield,
 .cm-editor .cm-panel .cm-button {
