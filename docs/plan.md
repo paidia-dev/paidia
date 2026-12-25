@@ -245,3 +245,5 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D228](decisions/D228.md). One table says what an attribute takes, from whom, and for whom (2026-12-24)
 - [D229](decisions/D229.md). The model when something goes wrong: the page's own code, a run, a result that was there (2026-12-24)
 - [D230](decisions/D230.md). The still picture is the playground (2026-12-25)
+- [D231](decisions/D231.md). A sandbox frame whose process ended gets a new one, and its run ends at once (2026-12-25)
+- [D232](decisions/D232.md). The renderer's frame is sent that it opens no connection (2026-12-25) *(approved by the author)*

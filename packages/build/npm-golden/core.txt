@@ -633,6 +633,7 @@ dist/kernel/diagnosis.js
 dist/kernel/engine.js
 dist/kernel/engine/again.js
 dist/kernel/engine/ahead.js
+dist/kernel/engine/alive.js
 dist/kernel/engine/documents.js
 dist/kernel/engine/early.js
 dist/kernel/engine/files.js

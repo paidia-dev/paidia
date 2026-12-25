@@ -160,6 +160,7 @@ internal Launched.ready	ready: Promise<void>;
 internal Launched.refused	refused: readonly string[];
 internal Launched.stop	stop(): void;
 internal Launcher	interface Launcher { }
+internal Launcher.alive	readonly alive?: (ms: number) => Promise<boolean>;
 internal Launcher.close	close(): void;
 internal Launcher.start	start(id: string, entry: string, module: boolean, files: Record<string, Blob>, options?: StartOptions): Launched;
 internal LazyFiles	interface LazyFiles { }
