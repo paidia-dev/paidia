@@ -825,10 +825,19 @@ console.log(steps.length + " exports resolve");
   writeFileSync(
     join(consumer, "node-test.ts"),
     `import { Engine, type EngineOptions, readerToken } from "${names.core}/testing/node";
-import { checkPackage, startPackage } from "${names.core}/conformance";
+import { checkPackage, type RunError, startPackage } from "${names.core}/conformance";
 import { startTestServer } from "${names.core}/testing";
 type IsAny<T> = 0 extends 1 & T ? true : false;
 export const typed: [IsAny<typeof Engine>, IsAny<typeof readerToken>, IsAny<EngineOptions>, IsAny<typeof startTestServer>, IsAny<typeof startPackage>, IsAny<typeof checkPackage>] = [false, false, false, false, false, false];
+// A language's own check, as docs/guide.md has it.
+export async function check(dir: string): Promise<string[]> {
+  const pkg = await startPackage(dir);
+  const { status, stdout, stderr, diagnostics, verdicts, items } = await pkg.run("a", { stdin: "b", argv: ["c"], timeoutMs: 1000 });
+  const failed = await pkg.run("b").then(() => undefined, (error: RunError) => error);
+  await pkg.close();
+  const messages = [...diagnostics.map((d) => d.message), ...verdicts.map((v) => v.name), ...items.map((i) => i.kind)];
+  return [status, stdout, stderr, failed?.shown.stdout ?? "", ...messages];
+}
 `,
   );
   const tsc = join(modules, "typescript", "bin", "tsc");

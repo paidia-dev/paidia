@@ -14,6 +14,8 @@ import {
   type RemoteOptions,
   type ProduceOptions,
   RpcError,
+  type RunError,
+  type RunTextOptions,
   type StartOptions,
   startPackage,
 } from "./index.ts";
@@ -160,6 +162,76 @@ describe.concurrent("a language's own checks, through @paidia/core/conformance",
     await expect(pkg.request("textDocument/hover", {})).rejects.toThrow();
     const findings = await checkPackage(dir, { patienceMs: 5000 });
     expect(findings.filter((f) => !f.ok)).toEqual([]);
+  });
+
+  it("runs a text in one call, and a run that fails carries what it showed until then", async () => {
+    // A run of `hang` prints on both streams, and never ends.
+    const dir = await built(join(import.meta.dirname, "fixtures", "echo"), undefined, (server) =>
+      server.replace(
+        'if (m.params.output === "run") {',
+        `if (m.params.output === "run") {
+      var ansi = function (stream, text) { return { kind: "text/x-ansi", data: { stream: stream, text: text } }; };
+      var said = [ansi("stdout", "\\u001b[31mred"), ansi("stderr", "oh"), ansi("stdout", "\\u001b[0m.\\n")];
+      if (text === "hang") return send({ jsonrpc: "2.0", method: "playground/items", params: { request: m.id, items: said } });`,
+      ),
+    );
+    const pkg = await startPackage(dir);
+    try {
+      const ran = await pkg.run("own\nreader", {
+        stdin: "<in>",
+        argv: ["a", "b"],
+        options: { mode: "upper" },
+        files: [{ name: "x.txt", text: "abc" }],
+        firstLine: 1,
+      });
+      expect(ran).toMatchObject({ status: "ok", stderr: "", diagnostics: [], verdicts: [] });
+      expect(ran.stdout).toBe("OWN\nREADER\n[file x.txt: 3]<in>a b");
+      expect(itemsToText(ran.items)).toBe(`hello, ${ran.stdout}`);
+      expect((await pkg.run("a", { tests: "a\nb" })).verdicts.map((v) => v.ok)).toEqual([
+        true,
+        false,
+      ]);
+      // An output that Run does not start, by its name.
+      const lines = await pkg.run("!no", { output: "lines" });
+      expect([lines.status, lines.diagnostics[0]?.message]).toEqual(["error", "a bang"]);
+      const session = { output: "session", session: "one" };
+      await pkg.run("def x", session);
+      expect(itemsToText((await pkg.run("use x", session)).items)).toContain("x: defined");
+
+      const failed = await pkg.run("hang", { timeoutMs: 300 }).then(
+        () => undefined,
+        (error: RunError) => error,
+      );
+      expect(failed).toMatchObject({ name: "PlaygroundError", code: "timeout", output: "run" });
+      expect(failed?.shown).toMatchObject({ stdout: "red.\n", stderr: "oh" });
+      expect((await pkg.run("again")).status).toBe("ok");
+
+      // An abort rejects with the caller's own reason, untouched.
+      const stop = new AbortController();
+      const mine = new Error("mine");
+      const { signal } = stop;
+      const onItems = () => stop.abort(mine);
+      const stopped = await pkg.run("hang", { signal, onItems }).catch((error: unknown) => error);
+      expect(stopped).toBe(mine);
+      expect(stopped).not.toHaveProperty("shown");
+      await expect(pkg.run("a", { signal })).rejects.toBe(mine);
+
+      for (const [wrong, named] of [
+        [{ firstLine: -1 }, "firstLine"],
+        [{ firstLine: 1.5 }, "firstLine"],
+        [{ stdinn: "a" }, "stdinn"],
+      ] as const)
+        await expect(pkg.run("a", wrong as RunTextOptions)).rejects.toThrow(
+          expect.objectContaining({
+            name: "TypeError",
+            message: expect.stringMatching(`^run: options: .*${named}`),
+          }),
+        );
+      await expect(pkg.run("a", { output: "none" })).rejects.toThrow("no output none");
+      await expect(pkg.run("a", { firstLine: 1 })).rejects.toThrow("the text has no line 1");
+    } finally {
+      await pkg.close();
+    }
   });
 
   it("starts the variant asked for, whatever this Node.js lacks, and refuses one it lacks", async () => {

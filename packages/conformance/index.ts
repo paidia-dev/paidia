@@ -19,9 +19,14 @@ export {
 export {
   type PackageClient,
   type Produced,
+  type Ran,
   RpcError,
   type ProduceOptions,
+  type RunError,
+  type RunTextOptions,
+  type Shown,
   type StartFeatures,
   type StartOptions,
   startPackage,
 } from "./language.ts";
+export type { Verdict } from "./verdicts.ts";

@@ -36,7 +36,7 @@ export interface RemoteOptions {
 }
 
 /** A function, such as `remote.ticket` or `remote.WebSocket`. */
-const fn = make("function", (value, path, issues) => {
+export const fn = make("function", (value, path, issues) => {
   if (typeof value === "function") return true;
   issues.push({ path, message: "expected a function" });
   return false;

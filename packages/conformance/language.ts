@@ -6,9 +6,8 @@
  * worker says.
  *
  *   const pkg = await startPackage("result");
- *   const uri = pkg.open("print(1)");
- *   const run = await pkg.produce({ output: "run", textDocument: { uri }, trigger: "run" });
- *   assert.equal(itemsToText(run.items), "1\n");
+ *   const { status, stdout } = await pkg.run("print(1)");
+ *   assert.deepEqual([status, stdout], ["ok", "1\n"]);
  *   await pkg.close();
  *
  * Exported as `@paidia/core/conformance` (./index.ts), under the semver guarantee. The engine,
@@ -21,18 +20,22 @@ import { asTimeout, Client, Engine, NODE_REQUIREMENTS, RpcError } from "../kerne
 import { own } from "../protocol/freeze.ts";
 import {
   type ActionParams,
+  applyItems,
   type Diagnostic,
   diagnostic,
   type DocumentContext,
   formatIssues,
   type Infer,
   type Item,
+  type KindData,
+  type KnownKind,
   localeTag,
   type Manifest,
   METHOD,
   manifestSchema,
   NO_CONTEXT,
   PAGE_KINDS,
+  parseAnsi,
   PlaygroundError,
   type ProduceParams,
   type ProduceResult,
@@ -40,13 +43,25 @@ import {
   ROLES,
   type Role,
   sha256Hex,
+  type Trigger,
   validate,
   variantCount,
   variantsAt,
 } from "../protocol/index.ts";
-import { array, boolean, number, object, oneOf, optional, string } from "../protocol/schema.ts";
+import {
+  array,
+  boolean,
+  instance,
+  number,
+  object,
+  oneOf,
+  optional,
+  record,
+  string,
+} from "../protocol/schema.ts";
 import { nodeLauncher } from "./node-host.ts";
-import { type RemoteOptions, remoteLauncher, remoteOptions } from "./remote-host.ts";
+import { fn, type RemoteOptions, remoteLauncher, remoteOptions } from "./remote-host.ts";
+import type { Verdict } from "./verdicts.ts";
 
 export { RpcError };
 
@@ -99,7 +114,7 @@ export interface StartFeatures {
 export interface ProduceOptions {
   /** Its limit in ms, for each step a worker names (default the output's `timeoutMs`, as a page). */
   timeoutMs?: number;
-  /** Cancels the run: it rejects with the signal's reason. */
+  /** Cancels the run: it rejects with the signal's own reason, which has no `shown`. */
   signal?: AbortSignal;
   /** Told each batch of items the worker streams before its answer. */
   onItems?: (items: Item[]) => void;
@@ -113,6 +128,71 @@ export interface Produced {
   /** Every item, in the order the host gets them: the streamed ones, then the answer's. */
   items: Item[];
 }
+
+/** What a text is run with (`PackageClient.run`). */
+export interface RunTextOptions extends ProduceOptions {
+  /**
+   * The output (default: the first that Run starts; with `tests`, the first of those that answers
+   * tests).
+   */
+  output?: string;
+  /** The program's input and its arguments, for an output that `takes` them. */
+  stdin?: string;
+  argv?: readonly string[];
+  /** The reader's choices, by option; an option left out has its default. */
+  options?: Record<string, string>;
+  /** The files beside the code. */
+  files?: readonly { name: string; text: string }[];
+  /** The tests a page wrote. */
+  tests?: string;
+  /** The environment the run belongs to, for an output that keeps one. */
+  session?: string;
+  /** How many lines at the start of the text are the page's own (default 0). */
+  firstLine?: number;
+}
+
+/** What a run showed at its end, or until it failed. */
+export interface Shown {
+  /** Its items. One with the `id` of an earlier one took its place. */
+  items: Item[];
+  /** What the program printed on each stream, as plain text. */
+  stdout: string;
+  stderr: string;
+  /** What it found wrong in the code. */
+  diagnostics: Diagnostic[];
+  /** How the page's tests went. */
+  verdicts: Verdict[];
+}
+
+/** What a text gave (`PackageClient.run`). */
+export interface Ran extends Shown {
+  status: ProduceResult["status"];
+}
+
+/**
+ * What a run rejects with: the page's error, or the worker's. `shown` is what it showed until then. A run
+ * that its caller aborts rejects with the signal's own reason, which has none.
+ */
+export type RunError = (PlaygroundError | RpcError) & { readonly shown: Shown };
+
+const shownBy = (all: readonly Item[]): Shown => {
+  const items = applyItems([], all);
+  const of = <K extends KnownKind>(kind: K) =>
+    items.filter((i) => i.kind === kind).map((i) => i.data as KindData<K>);
+  const printed = (stream: string) => {
+    const texts = of("text/x-ansi").filter((d) => (d.stream ?? "stdout") === stream);
+    return parseAnsi(texts.map((d) => d.text).join(""))
+      .map((part) => part.text)
+      .join("");
+  };
+  return {
+    items,
+    stdout: printed("stdout"),
+    stderr: printed("stderr"),
+    diagnostics: of("application/vnd.playground.diagnostics+json").flat(),
+    verdicts: of("application/vnd.playground.verdicts+json").flat(),
+  };
+};
 
 /** A built package's workers, running under Node.js. */
 export interface PackageClient {
@@ -145,9 +225,14 @@ export interface PackageClient {
    */
   unchecked(uri: string): boolean;
   /**
-   * Produces an output for a document (`playground/produce`). Rejects with a `PlaygroundError`
-   * `timeout` past the limit (with `output`, `step`, `ms`), as a page's run does; with `RpcError`
-   * if the worker refused.
+   * Runs `text` as a document of its own, and closes that: what a check asks most. It rejects as
+   * `produce` does.
+   */
+  run(text: string, options?: RunTextOptions): Promise<Ran>;
+  /**
+   * Produces an output for a document (`playground/produce`). Rejects with a `RunError`: a
+   * `PlaygroundError` `timeout` past the limit (with `output`, `step`, `ms`), as a page's run does, or an
+   * `RpcError` if the worker refused.
    */
   produce(params: ProduceParams, options?: ProduceOptions): Promise<Produced>;
   /** Presses a button an item offered (`playground/action`). */
@@ -177,6 +262,25 @@ const startOptions = object({
     object({ checking: optional(boolean()), input: optional(array(string())) }, { strict: true }),
   ),
 });
+
+/** `RunTextOptions`, checked at the call: every key it has, and no other. */
+const runTextOptions = object(
+  {
+    output: optional(string()),
+    stdin: optional(string()),
+    argv: optional(array(string())),
+    options: optional(record(string())),
+    files: optional(array(object({ name: string(), text: string() }))),
+    tests: optional(string()),
+    session: optional(string()),
+    firstLine: optional(number({ integer: true, minimum: 0 })),
+    timeoutMs: optional(number({ minimum: 0 })),
+    signal: optional(instance(AbortSignal, "AbortSignal")),
+    onItems: optional(fn),
+    onStep: optional(fn),
+  },
+  { strict: true },
+);
 
 /** One `diagnostics()` call that waits. */
 interface Waiter {
@@ -455,7 +559,7 @@ export async function startPackage(
       limits: Pick<ProduceOptions, "timeoutMs" | "onStep">,
     ) => Promise<ProduceResult>,
   ): Promise<Produced> => {
-    const { timeoutMs, onItems, onStep } = own(given);
+    const { timeoutMs, signal, onItems, onStep } = own(given);
     const items: Item[] = [];
     const result = await call(
       (streamed) => {
@@ -465,9 +569,87 @@ export async function startPackage(
       },
       { ...(timeoutMs === undefined ? {} : { timeoutMs }), ...(onStep ? { onStep } : {}) },
     ).catch((error: unknown) => {
-      throw asTimeout(error, output);
+      if (signal?.aborted && error instanceof DOMException) throw signal.reason;
+      const failed = asTimeout(error, output);
+      // Not enumerable: an assertion that prints the error need not print the output.
+      if (failed instanceof PlaygroundError || failed instanceof RpcError)
+        Object.defineProperty(failed, "shown", { value: shownBy(items) });
+      throw failed;
     });
     return { status: result.status, items: [...items, ...(result.items ?? [])] };
+  };
+  const open: PackageClient["open"] = (text, given = {}) => {
+    const { context = NO_CONTEXT } = own(given);
+    const uri =
+      own(given).uri ?? `playground:///check/document-${++opened}${manifest.extensions[0] ?? ""}`;
+    const now = ++version;
+    checked.opened(uri, now);
+    hear(uri);
+    // Open or not as the engine's record says, which a `didClose` sent with `notify` updates.
+    const textDocument = { uri, version: now };
+    if (engine.text(uri) === undefined) {
+      const languageId = manifest.languageId ?? manifest.id;
+      const params = { textDocument: { ...textDocument, languageId, text } };
+      engine.sync(METHOD.didOpen, params, undefined, context);
+    } else {
+      const params = { textDocument, contentChanges: [{ text }] };
+      engine.sync(METHOD.didChange, params, undefined, context);
+    }
+    return uri;
+  };
+  const produce: PackageClient["produce"] = (params, given = {}) =>
+    run(params.output, given, (onItems, limits) =>
+      engine.produce(params, onItems, own(given).signal, limits),
+    );
+  const runText = async (text: string, given: RunTextOptions = {}): Promise<Ran> => {
+    const known = validate(runTextOptions, given);
+    if (!known.ok) throw new TypeError(`run: options: ${formatIssues(known.issues)}`);
+    const {
+      output,
+      stdin,
+      argv,
+      options,
+      files,
+      tests,
+      session,
+      firstLine = 0,
+      ...limits
+    } = own(given);
+    const decl = manifest.outputs.find((o) =>
+      output === undefined
+        ? o.triggers.includes("run") && (o.tests ?? false) === (tests !== undefined)
+        : o.id === output,
+    );
+    if (decl === undefined)
+      throw new TypeError(
+        `run: the package has no output ${output ?? (tests === undefined ? "that Run starts" : "that answers tests")}`,
+      );
+    const lines = text.split("\n");
+    if (lines.length <= firstLine) throw new TypeError(`run: the text has no line ${firstLine}`);
+    const codeStart = lines.slice(0, firstLine).reduce((sum, line) => sum + line.length + 1, 0);
+    const context = {
+      ...{ firstLine, codeStart, afterLength: 0 },
+      files: (files ?? []).map(({ name, text }) => ({ name, text })),
+    };
+    const uri = open(text, { context });
+    try {
+      const { status, items } = await produce(
+        {
+          output: decl.id,
+          textDocument: { uri },
+          trigger: decl.triggers.includes("run") ? "run" : (decl.triggers[0] as Trigger),
+          ...(options === undefined ? {} : { options }),
+          ...(stdin === undefined ? {} : { stdin }),
+          ...(argv === undefined ? {} : { argv: [...argv] }),
+          ...(tests === undefined ? {} : { tests }),
+          ...(session === undefined ? {} : { session }),
+        },
+        limits,
+      );
+      return { status, ...shownBy(items) };
+    } finally {
+      client.notify(METHOD.didClose.name, { textDocument: { uri } });
+    }
   };
 
   return Object.freeze({
@@ -477,25 +659,8 @@ export async function startPackage(
     get restarts() {
       return restarts;
     },
-    open: (text: string, given: { uri?: string; context?: DocumentContext } = {}) => {
-      const { context = NO_CONTEXT } = own(given);
-      const uri =
-        own(given).uri ?? `playground:///check/document-${++opened}${manifest.extensions[0] ?? ""}`;
-      const now = ++version;
-      checked.opened(uri, now);
-      hear(uri);
-      // Open or not as the engine's record says, which a `didClose` sent with `notify` updates.
-      const textDocument = { uri, version: now };
-      if (engine.text(uri) === undefined) {
-        const languageId = manifest.languageId ?? manifest.id;
-        const params = { textDocument: { ...textDocument, languageId, text } };
-        engine.sync(METHOD.didOpen, params, undefined, context);
-      } else {
-        const params = { textDocument, contentChanges: [{ text }] };
-        engine.sync(METHOD.didChange, params, undefined, context);
-      }
-      return uri;
-    },
+    open,
+    run: runText,
     diagnostics: (uri: string, given: { timeoutMs?: number } = {}) => {
       if (closed)
         return Promise.reject(
@@ -537,10 +702,7 @@ export async function startPackage(
       });
     },
     unchecked: (uri: string) => checked.unchecked(uri),
-    produce: (params: ProduceParams, given: ProduceOptions = {}) =>
-      run(params.output, given, (onItems, limits) =>
-        engine.produce(params, onItems, own(given).signal, limits),
-      ),
+    produce,
     action: (params: ActionParams, given: ProduceOptions = {}) =>
       run(params.output, given, (onItems, limits) =>
         engine.action(params, onItems, own(given).signal, limits),

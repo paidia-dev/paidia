@@ -335,6 +335,10 @@ types from `@paidia/protocol`: npm packages, installed as
   output; `action` and `release` serve items with `ref` and `actions`; `reset` and `release`
   forget sessions (above). An error that `diagnose` throws, or a list of it that does not fit the
   protocol, is shown as one diagnostic, "The checker failed", and the kit fails on it.
+- **A check that takes longer than a key** sets `diagnoseAfter: 250`: a changed text is checked once the reader has
+  stopped typing for that many ms, and only the last one. A document that opens is checked at once. `diagnose(document, signal)`
+  gets a signal that is aborted when a newer text comes: call `signal.throwIfAborted()` once your compiler is
+  free, if it does one thing at a time.
 - What else the editor asks (inlay hints, signature help, definition, semantic tokens) goes in
   `requests`, by LSP's method: `"textDocument/definition": (params, signal, document) => …`, the
   document as the other functions get it. Parameters and answer are typed, and checked by the table of
@@ -636,13 +640,18 @@ follows semver:
 
 ```ts
 import assert from "node:assert/strict";
-import { hoverText, itemsToText, startPackage } from "@paidia/core/conformance";
+import { hoverText, startPackage } from "@paidia/core/conformance";
 
 const pkg = await startPackage(process.argv[2]); // the built package's directory
 try {
+  const { status, stdout } = await pkg.run("print(input())", { stdin: "hi\n" });
+  assert.deepEqual([status, stdout], ["ok", "hi\n"]);
+  // A run past its limit rejects, with what it printed until then.
+  await assert.rejects(pkg.run('print("a")\nwhile True: pass', { timeoutMs: 1000 }), (error) => {
+    assert.deepEqual([error.code, error.shown.stdout], ["timeout", "a\n"]);
+    return true;
+  });
   const uri = pkg.open('print("hi")');
-  const run = await pkg.produce({ output: "run", textDocument: { uri }, trigger: "run" });
-  assert.equal(itemsToText(run.items), "hi\n");
   const hover = (await pkg.request("textDocument/hover", {
     textDocument: { uri },
     position: { line: 0, character: 1 },
@@ -656,8 +665,9 @@ try {
 | Name | What |
 |---|---|
 | `startPackage(dir, { variant?, roles?, locale?, timeoutMs?, remote?, features? })` | starts the workers of the package in `dir` and initializes them; `variant` runs that variant whatever this Node.js lacks, and rejects if it does not start (by default the first whose requirements hold, as in Node's worker threads, where `threads` does, and whose probes pass, with the page's fallback); `remote` (`{ url, ticket? }`, as the kit's) runs every worker through that remote instead (a loopback one over an engines directory: `startEngineServer` of `@paidia/remote/testing`, `{ url, ticket: () => server.ticket() }`); a worker with no browser variant runs only so; `features` names the host features a page would and serves them: `checking: true` (`playground/checking`: `pkg.diagnostics` waits while a variant that declares `checking`, or a remote-only worker whose `remote.features` does, says it has ranges left) and `input: [lines]` (each `playground/input` answered with the next line of the one list, shared by every run, then the end of input); without it the host names none |
+| `pkg.run(text, { output?, stdin?, argv?, options?, files?, tests?, session?, firstLine?, timeoutMs?, signal?, … })` | runs a text as a document of its own and closes that; resolves `{ status, stdout, stderr, diagnostics, verdicts, items }`, the two streams as plain text. `output` is by default the first that Run starts, and with `tests` the first that answers tests. `firstLine` says how many lines at the start are the page's own |
 | `pkg.open(text, { uri?, context? })` | opens a document and returns its URI; under a URI already open, replaces its text; `context` is what goes with it (`{ files, firstLine, codeStart, afterLength }`) |
-| `pkg.produce(params, { timeoutMs?, signal?, onItems?, onStep? })`, `pkg.action(…)` | a run, with the page's limit (the output's `timeoutMs`, for each step the worker names) and its restart after a timeout; resolves `{ status, items }`, the streamed items first |
+| `pkg.produce(params, { timeoutMs?, signal?, onItems?, onStep? })`, `pkg.action(…)` | a run, with the page's limit (the output's `timeoutMs`, for each step the worker names) and its restart after a timeout; resolves `{ status, items }`, the streamed items first. One that fails rejects (a `RunError`), and so does `pkg.run`: `error.shown` has what it showed until then, by the names of `pkg.run`. One that `signal` aborts rejects with the signal's own reason, which has no `shown` |
 | `pkg.diagnostics(uri)` | the diagnostics published since the document was opened, or the next; with `features: { checking: true }` and a variant that declares `checking`, those published once the worker said nothing is left to check |
 | `pkg.unchecked(uri)` | whether the worker's last `playground/checking` of the document names ranges left: what `diagnostics` waits for there. After a `timeout` it tells a worker that still checks from one that published nothing |
 | `pkg.request(method, params, { timeoutMs? })`, `pkg.notify`, `pkg.onNotification` | any other message, by its JSON-RPC method; answers are not checked |
