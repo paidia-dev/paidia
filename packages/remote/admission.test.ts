@@ -23,8 +23,8 @@ const admission = (over: Partial<AdmissionLimits> = {}) =>
   new Admission(limits(over), {
     greetings: 3,
     greetingsPerAddress: 2,
-    readMsPerSecond: 50,
-    readBurstMs: 100,
+    shareMsPerSecond: 50,
+    shareBurstMs: 100,
   });
 
 const small: Need = { memoryMiB: 1, pids: 1 };
@@ -157,20 +157,26 @@ describe("a client's share of the thread", () => {
   it("is used up by what reading its messages took in all its sessions, and comes back with time", () => {
     const a = admission({ jails: 4 });
     const [one, two, other] = [entry(a, "a"), entry(a, "a"), entry(a, "b")];
-    one.tookMs(50);
-    expect(two.mayRead()).toBe(true);
+    one.reading.took(50);
+    expect(two.reading.left()).toBe(true);
     // A message is read whole: the share is overdrawn, by 40 ms.
-    two.tookMs(90);
-    expect([one.mayRead(), two.mayRead(), other.mayRead()]).toEqual([false, false, true]);
+    two.reading.took(90);
+    expect([one.reading.left(), two.reading.left(), other.reading.left()]).toEqual([
+      false,
+      false,
+      true,
+    ]);
     vi.advanceTimersByTime(800);
-    expect(one.mayRead()).toBe(false);
+    expect(one.reading.left()).toBe(false);
     vi.advanceTimersByTime(201);
-    expect(one.mayRead()).toBe(true);
-    // No more is saved up than `readBurstMs`.
+    expect(one.reading.left()).toBe(true);
+    // No more is saved up than `shareBurstMs`.
     vi.advanceTimersByTime(60_000);
-    one.tookMs(99);
-    expect(two.mayRead()).toBe(true);
-    two.tookMs(1);
-    expect(one.mayRead()).toBe(false);
+    one.reading.took(99);
+    expect(two.reading.left()).toBe(true);
+    two.reading.took(1);
+    expect(one.reading.left()).toBe(false);
+    // What its workers write is counted apart.
+    expect(one.relaying.left()).toBe(true);
   });
 });

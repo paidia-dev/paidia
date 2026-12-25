@@ -11,9 +11,9 @@
  * - Jails are limited in all, and by the memory and the tasks each applies for (`Need`):
  *   a hello that would take the running jails over one of the three waits in a bounded queue,
  *   first in, first out, until `queueSeconds` pass.
- * - Reading what a client sends is limited too: the supervisor parses each message on the one
- *   thread that serves every session, so a client has a share of that thread (`readMsPerSecond`)
- *   over all its sessions, and what it sends beyond is not read.
+ * - The one thread that serves every session is limited too (D221): reading what a client sends and
+ *   relaying what its workers write each have a share of it (`shareMsPerSecond`), over all the
+ *   client's sessions. What it does beyond is for the session to say (./session.ts).
  */
 import type { Constants } from "./limits.ts";
 import type { JailLimits } from "./sandbox.ts";
@@ -44,8 +44,16 @@ export type Refusal =
 /** The constants that admission counts by. */
 export type AdmissionConstants = Pick<
   Constants,
-  "greetings" | "greetingsPerAddress" | "readMsPerSecond" | "readBurstMs"
+  "greetings" | "greetingsPerAddress" | "shareMsPerSecond" | "shareBurstMs"
 >;
+
+/** What one kind of work for a client, in all its sessions, may take of the thread. */
+export interface Share {
+  /** Whether some of it is left: work is done whole, so the last piece may overdraw it. */
+  left(now?: number): boolean;
+  /** Counts the milliseconds that a piece took. */
+  took(ms: number, now?: number): void;
+}
 
 /** A hello's place in the line; `ready` resolves when a jail may start. */
 export interface Entry {
@@ -56,13 +64,9 @@ export interface Entry {
   onPlace(handler: (place: number) => void): void;
   /** Ends the entry, whatever its state: frees its slot or leaves the queue. */
   release(): void;
-  /**
-   * Whether a message of its client may be read now: not once reading that client's messages, in
-   * all its sessions, took more of the thread than its share.
-   */
-  mayRead(now?: number): boolean;
-  /** Counts the milliseconds that reading one took. */
-  tookMs(ms: number, now?: number): void;
+  /** Its client's shares of the thread: for the messages it sends, and for what its workers write. */
+  readonly reading: Share;
+  readonly relaying: Share;
 }
 
 export class QueueTimeout extends Error {}
@@ -74,8 +78,25 @@ interface Client {
   /** Its queued and running hellos, and when those of the last minute came. */
   active: number;
   hellos: number[];
-  /** What is left of its share of the thread, in milliseconds, and when that was counted. */
-  read: { left: number; at: number };
+  reading: Share;
+  relaying: Share;
+}
+
+/** `shareMsPerSecond` come back each second, up to `shareBurstMs`. */
+function shareOf({ shareMsPerSecond, shareBurstMs }: AdmissionConstants): Share {
+  let left = shareBurstMs;
+  let at = Date.now();
+  const count = (now: number): number => {
+    left = Math.min(shareBurstMs, left + (Math.max(0, now - at) * shareMsPerSecond) / 1000);
+    at = now;
+    return left;
+  };
+  return {
+    left: (now = Date.now()) => count(now) > 0,
+    took: (ms, now = Date.now()) => {
+      left = count(now) - ms;
+    },
+  };
 }
 
 interface Waiter {
@@ -161,7 +182,8 @@ export class Admission {
     const state: Client = this.#clients.get(client) ?? {
       active: 0,
       hellos: [],
-      read: { left: this.#constants.readBurstMs, at: now },
+      reading: shareOf(this.#constants),
+      relaying: shareOf(this.#constants),
     };
     state.hellos = state.hellos.filter((t) => now - t < MINUTE);
     this.#clients.set(client, state);
@@ -233,23 +255,9 @@ export class Admission {
         handler = h;
       },
       release,
-      mayRead: (at = Date.now()) => this.#share(state, at) > 0,
-      tookMs: (ms, at = Date.now()) => {
-        state.read.left = this.#share(state, at) - ms;
-      },
+      reading: state.reading,
+      relaying: state.relaying,
     };
-  }
-
-  /**
-   * What is left of a client's share now: `readMsPerSecond` come back each second, up to
-   * `readBurstMs`. A message is read whole, so the share can be overdrawn by one.
-   */
-  #share({ read }: Client, now: number): number {
-    const { readMsPerSecond, readBurstMs } = this.#constants;
-    const back = (Math.max(0, now - read.at) * readMsPerSecond) / 1000;
-    read.left = Math.min(readBurstMs, read.left + back);
-    read.at = now;
-    return read.left;
   }
 
   #drain(): void {

@@ -6,13 +6,18 @@
  * `unsafeProcess` is a plain child process, for tests and builds
  * (docs/plan.md D71).
  */
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, spawn, type SpawnOptions } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Readable, Writable } from "node:stream";
+import {
+  getDefaultHighWaterMark,
+  type Readable,
+  setDefaultHighWaterMark,
+  type Writable,
+} from "node:stream";
 import type { ServiceBudget } from "./limits.ts";
 
 /** What a jail may use; the sandbox enforces what it can. */
@@ -85,6 +90,24 @@ export interface Sandbox {
    */
   budget?(): Promise<ServiceBudget>;
   spawn(spec: JailSpec, limits: JailLimits): Promise<Jail>;
+}
+
+/** What a pipe that nobody reads on still takes in, in bytes. */
+const PIPE_BYTES = 4096;
+
+/**
+ * Starts a program whose pipes stop reading soon after a caller pauses them. Node reads on until 64 KiB
+ * wait, each piece an object of its own: some 30 MB for a program that writes single bytes. The pipes
+ * that `spawn` makes take no option, only the default that holds while it makes them.
+ */
+export function startProgram(file: string, args: string[], options: SpawnOptions): ChildProcess {
+  const usual = getDefaultHighWaterMark(false);
+  setDefaultHighWaterMark(false, PIPE_BYTES);
+  try {
+    return spawn(file, args, options);
+  } finally {
+    setDefaultHighWaterMark(false, usual);
+  }
 }
 
 /** How long a plain process has to end what it started, once asked, before it is killed. */
@@ -185,7 +208,7 @@ export function unsafeProcess(): Sandbox {
       };
       let child: ChildProcess;
       try {
-        child = spawn(file, args, {
+        child = startProgram(file, args, {
           cwd: work,
           env: { ...spec.env, PAIDIA_WORK: work },
           detached: true,

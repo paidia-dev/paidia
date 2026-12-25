@@ -26,7 +26,7 @@ import {
 import { checkMounts, loadEngines } from "./engines.ts";
 import { listen } from "./listen.ts";
 import type { LogEvent, SessionEvent } from "./log.ts";
-import { type Sandbox, unsafeProcess } from "./sandbox.ts";
+import { type Jail, type Sandbox, unsafeProcess } from "./sandbox.ts";
 import { serveEngines, type Tickets } from "./server.ts";
 import { type EngineServer, startEngineServer } from "./testing.ts";
 
@@ -71,10 +71,22 @@ const workers: Record<string, RemoteWorker> = {
     'const b = "x".repeat(600); process.stdout.write("Content-Length: " + b.length + "\\r\\n\\r\\n" + b); setInterval(() => {}, 1000)',
   ),
 };
+/** A package more, of workers that write much. */
+const writers: Record<string, RemoteWorker> = {
+  // Writes messages with nothing in them for as long as it runs, or the numbers to 9,999 and
+  // much on stderr, and ends.
+  empty: script(
+    'const b = "Content-Length: 0\\r\\n\\r\\n".repeat(3000); const go = () => process.stdout.write(b, go); go()',
+  ),
+  count: script(
+    'let out = ""; for (let i = 0; i < 10000; i++) out += "Content-Length: 4\\r\\n\\r\\n" + String(i).padStart(4, "0"); process.stdout.write(out); process.stderr.write("e".repeat(300000))',
+  ),
+};
 
 let engines: string;
 let echoBuild: string;
 let nativeBuild: string;
+let writersBuild: string;
 let server: EngineServer;
 
 async function assembled(edit: (source: ManifestSource) => void): Promise<string> {
@@ -92,23 +104,24 @@ beforeAll(async () => {
   const hosted = [process.execPath, cli];
   const echo = await writeEngine(await assembled(() => {}), engines, { hosted, closure });
   echoBuild = echo.build;
-  const native: Record<string, RemoteWorker> = {};
-  // The manifest lists each entry's hash, so the entries come first.
-  const declared: ManifestSource["workers"] = [];
-  for (const [id, entry] of Object.entries(workers)) {
-    native[id] = entry;
-    declared.push({
-      id,
-      serves: id === "stdio" ? ["lsp", "outputs"] : [],
-      variants: [],
-      remote: { build: await workerBuild(entry) },
+  const engineOf = async (name: string, native: Record<string, RemoteWorker>) => {
+    // The manifest lists each entry's hash, so the entries come first.
+    const declared: ManifestSource["workers"] = [];
+    for (const [id, entry] of Object.entries(native))
+      declared.push({
+        id,
+        serves: declared.length === 0 ? ["lsp", "outputs"] : [],
+        variants: [],
+        remote: { build: await workerBuild(entry) },
+      });
+    const dir = await assembled((source) => {
+      source.id = name;
+      source.workers = declared;
     });
-  }
-  const dir = await assembled((source) => {
-    source.id = "native";
-    source.workers = declared;
-  });
-  nativeBuild = (await writeEngine(dir, engines, { hosted, native })).build;
+    return (await writeEngine(dir, engines, { hosted, native })).build;
+  };
+  nativeBuild = await engineOf("native", workers);
+  writersBuild = await engineOf("writers", writers);
   // The worker `threaded` needs more processes than the default cap, and asks for a limit that is none: the start says so.
   const notices: string[] = [];
   server = await startEngineServer({
@@ -370,7 +383,7 @@ describe("a worker through the remote", () => {
       version: string;
     };
     expect(info["paidia-remote" as never]).toBe(1);
-    expect(info.engines.map((e) => e.id).sort()).toEqual(["echo", "native"]);
+    expect(info.engines.map((e) => e.id).sort()).toEqual(["echo", "native", "writers"]);
     expect(info.source).toBe("https://github.com/paidia-dev/paidia");
     const root = JSON.parse(
       await readFile(join(import.meta.dirname, "../../package.json"), "utf8"),
@@ -801,7 +814,7 @@ describe("limits", () => {
     // A share that the first message uses up, and that does not come back.
     const small = await startEngineServer({
       engines: [engines],
-      constants: { readMsPerSecond: 0, readBurstMs: 1e-6 },
+      constants: { shareMsPerSecond: 0, shareBurstMs: 1e-6 },
     });
     const open = async (subject: string) => {
       const client = new Client(small.url);
@@ -828,6 +841,54 @@ describe("limits", () => {
     expect(JSON.parse(await other.frame(1))).toMatchObject({ id: 1 });
     await small.close();
   });
+
+  it("relays no more of a reader whose workers' output took its share of the thread, in any of its sessions", async () => {
+    // A share that the first piece uses up, and that does not come back.
+    const small = await startEngineServer({
+      engines: [engines],
+      constants: { shareMsPerSecond: 0, shareBurstMs: 1e-6 },
+    });
+    const open = async (worker: string, subject: string) => {
+      const client = new Client(small.url);
+      await client.opened();
+      const writer = worker in writers ? { package: "writers", build: writersBuild } : {};
+      client.send(await helloFor({ worker, ...writer, ticket: await small.ticket({ subject }) }));
+      await client.frame(0);
+      return client;
+    };
+    const flood = await open("empty", "a");
+    await flood.frame(1);
+    const same = await open("empty", "a");
+    await sleep(300);
+    // One piece of a pipe, 64 KiB, holds some 3,100 of them.
+    expect(flood.frames.length).toBeLessThan(4000);
+    expect(same.frames.length).toBe(1);
+    const other = await open("stdio", "b");
+    other.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }));
+    expect(JSON.parse(await other.frame(1))).toMatchObject({ id: 1 });
+    flood.ws.close(1000);
+    await vi.waitFor(() => expect(small.sessions()).toBe(2));
+    await small.close();
+  });
+
+  it("loses nothing of an output that had to wait, though its worker has ended", async () => {
+    let ended: SessionEvent | undefined;
+    const small = await startEngineServer({
+      engines: [engines],
+      constants: { shareMsPerSecond: 20, shareBurstMs: 0.1 },
+      log: (event) => {
+        if (event.event === "session") ended = event;
+      },
+    });
+    const client = new Client(small.url);
+    await client.opened();
+    const count = { package: "writers", build: writersBuild, worker: "count" };
+    client.send(await helloFor({ ...count, ticket: await small.ticket() }));
+    expect(await client.closed).toEqual({ code: 4500, reason: "exited" });
+    expect(client.frames.slice(1).map(Number)).toEqual(Array.from({ length: 10_000 }, (_, i) => i));
+    await small.close();
+    expect(ended).toMatchObject({ stderrBytes: 300_000 });
+  }, 20_000);
 
   it("closes a frame over the size with 1009, and the log says so, also before a hello", async () => {
     const lines: LogEvent[] = [];
@@ -1015,45 +1076,71 @@ describe("setup", () => {
     await remote.close();
   });
 
-  it("ends the one session over whose message its own program fails, and the log says why", async () => {
-    const lines: SessionEvent[] = [];
-    const base = unsafeProcess();
-    let broken = true;
-    const remote = await startEngineServer({
-      engines: [engines],
-      sandbox: {
-        ...base,
-        // The first jail takes no message.
-        spawn: async (spec, limits) => {
-          const jail = await base.spawn(spec, limits);
-          if (broken)
-            jail.stdin.write = () => {
-              throw new Error("no pipe");
-            };
-          broken = false;
-          return jail;
+  it.each([
+    [
+      "of the page",
+      "no pipe",
+      (jail: Jail) => {
+        jail.stdin.write = () => {
+          throw new Error("no pipe");
+        };
+      },
+    ],
+    [
+      "of its worker",
+      "no piece",
+      (jail: Jail) => {
+        const piece = Buffer.from("Content-Length: 2\r\n\r\n{}");
+        piece.subarray = () => {
+          throw new Error("no piece");
+        };
+        const write = jail.stdin.write.bind(jail.stdin) as (frame: Uint8Array) => boolean;
+        jail.stdin.write = ((frame: Uint8Array) => {
+          // In a turn of its own, as a piece of a pipe comes, and not inside the page's message.
+          setImmediate(() => jail.stdout.emit("data", piece));
+          return write(frame);
+        }) as typeof jail.stdin.write;
+      },
+    ],
+  ])(
+    "ends the one session over whose message %s its own program fails, and the log says why",
+    async (_, why, breakIt) => {
+      const lines: SessionEvent[] = [];
+      const base = unsafeProcess();
+      let broken = true;
+      const remote = await startEngineServer({
+        engines: [engines],
+        sandbox: {
+          ...base,
+          // The first jail fails over a message.
+          spawn: async (spec, limits) => {
+            const jail = await base.spawn(spec, limits);
+            if (broken) breakIt(jail);
+            broken = false;
+            return jail;
+          },
         },
-      },
-      log: (event) => {
-        if (event.event === "session") lines.push(event);
-      },
-    });
-    const open = async () => {
-      const client = new Client(remote.url);
-      await client.opened();
-      client.send(await helloFor({ ticket: await remote.ticket() }));
-      await client.frame(0);
-      return client;
-    };
-    const [failing, other] = [await open(), await open()];
-    const ask = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
-    failing.send(ask);
-    expect(await failing.closed).toEqual({ code: 1011, reason: "" });
-    other.send(ask);
-    expect(JSON.parse(await other.frame(1))).toMatchObject({ id: 1 });
-    await remote.close();
-    expect(lines[0]).toMatchObject({ code: 1011, error: "no pipe" });
-  });
+        log: (event) => {
+          if (event.event === "session") lines.push(event);
+        },
+      });
+      const open = async () => {
+        const client = new Client(remote.url);
+        await client.opened();
+        client.send(await helloFor({ ticket: await remote.ticket() }));
+        await client.frame(0);
+        return client;
+      };
+      const [failing, other] = [await open(), await open()];
+      const ask = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
+      failing.send(ask);
+      expect(await failing.closed).toEqual({ code: 1011, reason: "" });
+      other.send(ask);
+      expect(JSON.parse(await other.frame(1))).toMatchObject({ id: 1 });
+      await remote.close();
+      expect(lines[0]).toMatchObject({ code: 1011, error: why });
+    },
+  );
 
   it("tells the page that its hello could not be taken, and the log why", async () => {
     const lines: LogEvent[] = [];
@@ -1121,7 +1208,7 @@ describe("setup", () => {
   it("holds a directory it was given relatively as an absolute path: a jail starts elsewhere", async () => {
     const found = await loadEngines([relative(process.cwd(), engines)]);
     expect([...found.values()].every((e) => isAbsolute(e.dir))).toBe(true);
-    expect(found.size).toBe(2);
+    expect(found.size).toBe(3);
   });
 
   it("follows a link to an engine, names what it does not serve, and refuses a directory that has none", async () => {

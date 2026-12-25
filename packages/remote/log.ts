@@ -77,7 +77,7 @@ export interface SessionEvent {
   reason: string;
   /**
    * What the remote's own program said, where its failure ended the session: the jail could not be
-   * started (the page is told `start` alone), or reading a message failed (1011).
+   * started (the page is told `start` alone), or reading or passing on a message failed (1011).
    */
   error?: string;
   /** How much the engine wrote to stderr. */

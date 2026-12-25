@@ -5,8 +5,10 @@ import { mkdtemp, readdir } from "node:fs/promises";
 import { type AddressInfo, createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { getDefaultHighWaterMark } from "node:stream";
 import { pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
+import { type JailLimits, unsafeProcess } from "./sandbox.ts";
 
 it("a plain process ends with the program that an error ends, and so do what it started and its folder", async () => {
   // What the worker starts holds a connection to this test while it lives, half a minute at most. It
@@ -44,3 +46,12 @@ it("a plain process ends with the program that an error ends, and so do what it 
   expect(await readdir(folders)).toEqual([]);
   lifeline.close();
 }, 20_000);
+
+it("a pipe that nobody reads on takes little in, and other streams keep their size", async () => {
+  const usual = getDefaultHighWaterMark(false);
+  const spec = { command: [process.execPath, "-e", ""], env: {}, closure: [], engine: "" };
+  const jail = await unsafeProcess().spawn(spec, {} as JailLimits);
+  expect(jail.stdout.readableHighWaterMark).toBe(4096);
+  expect(getDefaultHighWaterMark(false)).toBe(usual);
+  await jail.kill();
+});

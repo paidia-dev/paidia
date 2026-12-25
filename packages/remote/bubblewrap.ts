@@ -25,7 +25,7 @@
  * A supervisor needs a delegated cgroup (`./cgroup.ts`) and unprivileged user
  * namespaces; `docs/remote.md` has the host's side.
  */
-import { type ChildProcess, execFile, spawn } from "node:child_process";
+import { type ChildProcess, execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { closeSync, openSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -34,7 +34,15 @@ import { join } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { promisify } from "node:util";
 import { JailCgroup, prepareCgroupRoot, serviceBudget } from "./cgroup.ts";
-import type { Jail, JailExit, JailLimits, JailSpec, Limit, Sandbox } from "./sandbox.ts";
+import {
+  type Jail,
+  type JailExit,
+  type JailLimits,
+  type JailSpec,
+  type Limit,
+  type Sandbox,
+  startProgram,
+} from "./sandbox.ts";
 
 const MiB = 1024 * 1024;
 
@@ -269,7 +277,7 @@ export function bubblewrap(options: BubblewrapOptions): Sandbox {
           seccompFd = openSync(options.seccomp, "r");
           // The shell puts itself in the cgroup, then becomes prlimit, then bubblewrap:
           // every process of the jail is counted from its first instruction.
-          const shell = spawn(
+          const shell = startProgram(
             sh,
             [
               "-c",

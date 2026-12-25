@@ -200,13 +200,20 @@ export const CONSTANTS = {
   /** Frames a second from the page. */
   framesPerSecond: 100,
   /**
-   * How long reading one reader's messages may take in each second, over all of that reader's
-   * sessions, and how much of it may be saved up. Each message is parsed on the one thread that
-   * serves every session: a megabyte of text in about 3 ms, one of short keys, the slowest that was
-   * found, in 40 to 70. So one reader takes a twentieth of the thread at most, whatever it sends.
+   * How long the one thread that serves every session may work for one reader in each second, over
+   * all of that reader's sessions, and how much of it may be saved up: once for reading the page's
+   * messages and once for relaying what the workers write (D221). A megabyte of text is read in
+   * about 3 ms, one of short keys, the slowest that was found, in 40 to 70. So each way takes
+   * about a twentieth of the thread, whatever is sent.
    */
-  readMsPerSecond: 50,
-  readBurstMs: 100,
+  shareMsPerSecond: 50,
+  shareBurstMs: 100,
+  /**
+   * What a piece of a worker's output counts beside the time that relaying it took: Node read it
+   * before, in 3 µs for a byte and 20 to 60 for a full pipe. Without it a worker that writes single
+   * bytes keeps the thread busy and uses nothing of the share.
+   */
+  pieceMs: 0.05,
   /** The hello's deadline after the handshake, and its largest size: it is parsed for anybody. */
   helloMs: 5000,
   helloBytes: 16 * 1024,

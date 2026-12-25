@@ -1606,7 +1606,7 @@ between the hello and the welcome is a protocol error, and each ends it with 440
 | 1001, 4001 | the page went away, or is hidden | |
 | 4002 | the page ended the worker: the remote sent a binary frame, spoke out of turn or chose a protocol the page did not offer, or a message of the page's was over the welcome's `upBytes` | |
 | 1003, 1009 | a binary frame; a frame over the size | |
-| 1011 | the remote's own program failed over a message of the client; its log says why | |
+| 1011 | the remote's own program failed over a message of the client or of its worker; its log says why | |
 | 4400 | a bad or late hello, a message out of turn | `bad-hello`, `late-hello`, `protocol` |
 | 4401 | the ticket is missing, expired or wrong | `ticket` |
 | 4403 | the page's `Origin` is not allowed | `origin` |
@@ -1628,9 +1628,9 @@ after 10 minutes with no frame either way (4507 `idle`), after 30 minutes in all
 of more than half a CPU with no frame sent (`busySeconds`; both 4507 `time`). Limits an engine asks
 for in `remote.json` are held to the operator's caps, except `pids`: a need above the cap is
 refused (4507 `processes`). A remote closes a worker that writes a frame over `downBytes`, that breaks
-the framing, or that writes too much (4507 `output`). The limits of the disk and of open files end no session:
-a write or an open past them fails inside the jail, and the session goes on (`docs/remote.md`,
-"Limits").
+the framing, or that writes too much (4507 `output`); one that writes faster than its share of the
+remote allows is made to wait. The limits of the disk and of open files end no session: a write or an
+open past them fails inside the jail, and the session goes on (`docs/remote.md`, "Limits").
 
 ### 8.2 What a remote holds: `remote.json`
 

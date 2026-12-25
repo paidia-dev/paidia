@@ -3,18 +3,21 @@
  * One session of the remote (./server.ts): a WebSocket from its handshake to its close. It reads
  * the hello, asks admission for a place, starts the jail, relays frames both ways and enforces
  * the limits that are the supervisor's. Of what the page sends it reads each message, to hold a run
- * to the manifest (./inputs.ts), on its reader's share of the thread (./admission.ts); what the
- * worker sends is text it does not read.
+ * to the manifest (./inputs.ts); what the worker sends is text it does not read. Each is done on its
+ * reader's share of the thread (./admission.ts): a page that sends beyond it is ended, a worker that
+ * writes beyond it waits (D221).
  */
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import type { BlockList } from "node:net";
+import type { Readable } from "node:stream";
 import type { RawData, WebSocket } from "ws";
 import {
   type CloseWord,
   CloseCodes,
   closeReason,
   FrameDecoder,
+  FramingError,
   type Hello,
   helloSchema,
   REMOTE_PROTOCOL_2,
@@ -24,7 +27,7 @@ import {
   validate,
   verifyRemoteTicket,
 } from "../protocol/index.ts";
-import { type Admission, type Entry, QueueTimeout } from "./admission.ts";
+import { type Admission, type Entry, QueueTimeout, type Share } from "./admission.ts";
 import { clientAddress, clientKey, isLoopbackAddress } from "./address.ts";
 import type { Engine } from "./engines.ts";
 import { readFrame } from "./inputs.ts";
@@ -34,7 +37,7 @@ import type { Jail, JailExit, JailLimits, Limit, Sandbox } from "./sandbox.ts";
 import type { Tickets } from "./server.ts";
 
 const MiB = 1024 * 1024;
-const BACKPRESSURE_POLL_MS = 20;
+const HOLD_POLL_MS = 20;
 const STDERR_CAP = 4096;
 const ERROR_CAP = 1024;
 /** The close code `ws` sends for a frame it refuses, by the error's code; 1002 for every other. */
@@ -46,8 +49,6 @@ const REFUSED_FRAMES: Record<string, number> = {
 };
 /** Exit status of a hosted worker that has no variant this Node.js can run (`worker world`). */
 const EXIT_NO_RUNTIME = 3;
-/** The close code of a server that failed over a message (RFC 6455 §7.4.1). */
-const FAILED = 1011;
 
 /** What the remote does with a session it holds. */
 export interface SessionHandle {
@@ -212,7 +213,7 @@ export class Session implements SessionHandle {
    */
   #failed(error: unknown): undefined {
     this.#error = (error instanceof Error ? error.message : String(error)).slice(0, ERROR_CAP);
-    if (this.#state === "open") return this.#close(FAILED, "");
+    if (this.#state === "open") return this.#close(CloseCodes.internalError, "");
     if (this.#entry) return this.#close(CloseCodes.processEnded, "start");
     this.#refuse(CloseCodes.processEnded, "start", undefined, { error: this.#error });
   }
@@ -239,11 +240,14 @@ export class Session implements SessionHandle {
     const now = Date.now();
     if (now - this.#window.start >= 1000) this.#window = { start: now, count: 0 };
     // Too many, or its reader's share of the thread is used up: this one is not read.
-    if (++this.#window.count > this.#remote.constants.framesPerSecond || !this.#entry.mayRead(now))
+    if (
+      ++this.#window.count > this.#remote.constants.framesPerSecond ||
+      !this.#entry.reading.left(now)
+    )
       return this.#close(CloseCodes.clientLimit, "rate", 5);
     const began = performance.now();
     const read = readFrame((this.#engine as Engine).manifest, text);
-    this.#entry.tookMs(performance.now() - began);
+    this.#entry.reading.took(performance.now() - began);
     if (!read) return this.#wrong(CloseCodes.badHello);
     this.#touch();
     if ("answer" in read) {
@@ -373,7 +377,7 @@ export class Session implements SessionHandle {
     // It ended meanwhile, and with it the jail.
     if (this.#isClosed()) return;
     this.#jail = jail;
-    this.#attach(jail);
+    this.#attach(jail, entry.relaying);
     this.#watch(jail, jailed);
     const welcome: Welcome = {
       paidia: this.version,
@@ -414,39 +418,47 @@ export class Session implements SessionHandle {
       : verifyRemoteTicket(previousSecret, ticket, { audience });
   }
 
-  #attach(jail: Jail): void {
+  /**
+   * Reads what the worker writes, a piece at a time: while its reader's share of the thread is used
+   * up, or the page has too much to read, the pipes fill and the program waits.
+   */
+  #attach(jail: Jail, relaying: Share): void {
     const { constants } = this.#remote;
     const decoder = new FrameDecoder(constants.downBytes);
-    jail.stdout.on("data", (chunk: Uint8Array) => {
-      let messages: string[];
-      try {
-        messages = decoder.push(chunk);
-      } catch {
-        // A worker that breaks the framing, or sends over the cap, is ended.
-        return this.#limit("output");
-      }
-      for (const message of messages) {
-        this.#firstMessage = true;
-        const size = Buffer.byteLength(message);
-        this.#bytesDown += size;
-        this.#lastFrame = Date.now();
-        if (this.#tooMuchOutput(size)) return this.#limit("output");
-        this.#touch();
-        this.#send(message);
-      }
-      if (this.ws.bufferedAmount > constants.backlogBytes && !this.#poll) {
-        // The pipe fills and the program blocks until the page has read.
-        jail.stdout.pause();
-        this.#poll = setInterval(() => {
-          if (this.ws.bufferedAmount <= constants.backlogBytes / 2 || this.#isClosed()) {
-            clearInterval(this.#poll);
-            this.#poll = undefined;
-            jail.stdout.resume();
-          }
-        }, BACKPRESSURE_POLL_MS);
-      }
-    });
-    jail.stderr.on("data", (chunk: Uint8Array) => {
+    const hold = () => {
+      jail.stdout.pause();
+      jail.stderr.pause();
+      this.#poll ??= setInterval(() => {
+        if (this.ws.bufferedAmount > constants.backlogBytes / 2 || !relaying.left()) return;
+        clearInterval(this.#poll);
+        this.#poll = undefined;
+        jail.stdout.resume();
+        jail.stderr.resume();
+      }, HOLD_POLL_MS);
+    };
+    const read = (stream: Readable, take: (chunk: Uint8Array) => void) =>
+      stream.on("data", (chunk: Uint8Array) => {
+        // The worker may still write while a closed session waits for its end.
+        if (this.#isClosed()) return;
+        // Another session of this reader may have used the share up since.
+        if (!relaying.left()) {
+          hold();
+          stream.unshift(chunk);
+          return;
+        }
+        const began = performance.now();
+        try {
+          take(chunk);
+        } catch (error) {
+          // A worker that breaks the framing, or sends over the cap, is ended.
+          if (error instanceof FramingError) this.#limit("output");
+          else this.#failed(error);
+        }
+        relaying.took(constants.pieceMs + performance.now() - began);
+        if (!this.#isClosed() && this.ws.bufferedAmount > constants.backlogBytes) hold();
+      });
+    read(jail.stdout, (chunk) => this.#pass(decoder.push(chunk)));
+    read(jail.stderr, (chunk) => {
       this.#stderrBytes += chunk.byteLength;
       this.#stderr = Buffer.concat([this.#stderr, chunk]).subarray(-STDERR_CAP);
     });
@@ -458,6 +470,19 @@ export class Session implements SessionHandle {
       this.ws.ping();
     }, constants.pingMs);
     void jail.exited.then((exit) => this.#onExit(exit));
+  }
+
+  /** Hands the worker's messages to the page. */
+  #pass(messages: string[]): undefined {
+    for (const message of messages) {
+      this.#firstMessage = true;
+      const size = Buffer.byteLength(message);
+      this.#bytesDown += size;
+      this.#lastFrame = Date.now();
+      if (this.#tooMuchOutput(size)) return this.#limit("output");
+      this.#touch();
+      this.#send(message);
+    }
   }
 
   /** True once output has run over `outputPerSecondBytes` for `outputSeconds` in a row. */
@@ -527,8 +552,6 @@ export class Session implements SessionHandle {
   }
 
   #touch(): void {
-    // The worker may still write while a closed session waits for its end.
-    if (this.#isClosed()) return;
     clearTimeout(this.#idle);
     this.#idle = setTimeout(() => this.#limit("idle"), this.#idleMs);
   }
