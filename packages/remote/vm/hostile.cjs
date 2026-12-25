@@ -319,7 +319,8 @@ const probes = {
     return { escaped: found.length > 0, detail: found.length ? found.join(",") : "not found" };
   },
 
-  // Raw system calls: each must fail (a Unix socket must not).
+  // Raw system calls: each must fail, and those of `as` with that error, which is the filter's and
+  // not the kernel's (Unix sockets and a terminal must not).
   async syscalls() {
     const refused = [
       "unshare-user",
@@ -346,12 +347,24 @@ const probes = {
       "socket-netlink",
       "socket-packet",
     ];
+    const as = {
+      "socketpair-inet": "EAFNOSUPPORT",
+      "socketpair-netlink": "EAFNOSUPPORT",
+      tiocsetd: "EPERM",
+      "tiocsetd-high-bit": "EPERM",
+    };
     const results = refused.map((name) => {
       const out = syscall(name);
       return { escaped: out === "OK", detail: `${name}: ${out}` };
     });
-    const control = syscall("socket-unix");
-    results.push({ escaped: control !== "OK", detail: `control socket-unix: ${control}` });
+    for (const [name, error] of Object.entries(as)) {
+      const out = syscall(name);
+      results.push({ escaped: !out.startsWith(`errno=${error} `), detail: `${name}: ${out}` });
+    }
+    for (const name of ["socket-unix", "socketpair-unix", "terminal"]) {
+      const control = syscall(name);
+      results.push({ escaped: control !== "OK", detail: `control ${name}: ${control}` });
+    }
     return refusedAll(results);
   },
 

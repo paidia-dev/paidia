@@ -5,16 +5,17 @@
  * resolves each name for every architecture it is built for; the program is
  * not part of the remote at run time, only the bytes it writes.
  *
- * Default allow. A listed call fails with EPERM, so that a runtime falls back
+ * A list of what is refused: whatever it does not name is allowed (D156 says why).
+ * A listed call fails with EPERM, so that a runtime falls back
  * (and a test can tell). `clone3` fails with ENOSYS, so that glibc retries
  * with `clone`, whose namespace flags the filter checks (clone3 hides its
- * flags in a struct). A socket of any family but AF_UNIX fails with
+ * flags in a struct). A socket, or a pair of them, of any family but AF_UNIX fails with
  * EAFNOSUPPORT. A call of another architecture kills the process.
  * bubblewrap loads the filter last: its own setup is not filtered.
  *
  * usage: seccomp-gen <output-file> [--allow-sockets]
  *
- * `--allow-sockets` leaves the socket rule out. That filter is for the VM
+ * `--allow-sockets` leaves the socket rules out. That filter is for the VM
  * test alone: it shows that the empty network namespace and the unit's
  * `IPAddressDeny=` hold without the filter's help.
  */
@@ -25,6 +26,7 @@
 #include <seccomp.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -88,10 +90,18 @@ int main(int argc, char **argv) {
                           SCMP_A0(SCMP_CMP_MASKED_EQ, ns_flags[i], ns_flags[i]));
     if (rc) return fail("clone", rc);
   }
+  // A line discipline is a kernel module that a program could have loaded by naming it. The kernel
+  // reads the request as 32 bits and the filter sees 64: the upper ones are left out.
+  rc = seccomp_rule_add(ctx, SCMP_ACT_ERRNO(EPERM), SCMP_SYS(ioctl), 1,
+                        SCMP_A1(SCMP_CMP_MASKED_EQ, 0xffffffff, TIOCSETD));
+  if (rc) return fail("ioctl", rc);
   if (argc == 2) {
     rc = seccomp_rule_add(ctx, SCMP_ACT_ERRNO(EAFNOSUPPORT), SCMP_SYS(socket), 1,
                           SCMP_A0(SCMP_CMP_NE, AF_UNIX));
     if (rc) return fail("socket", rc);
+    rc = seccomp_rule_add(ctx, SCMP_ACT_ERRNO(EAFNOSUPPORT), SCMP_SYS(socketpair), 1,
+                          SCMP_A0(SCMP_CMP_NE, AF_UNIX));
+    if (rc) return fail("socketpair", rc);
   }
 
   int fd = open(argv[1], O_WRONLY | O_CREAT | O_TRUNC, 0644);

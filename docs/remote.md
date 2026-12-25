@@ -542,11 +542,13 @@ without Landlock (the call fails with `ENOSYS` or `EOPNOTSUPP`) the remote logs 
 A host that refuses Landlock's calls some other way (a systemd unit with
 `SystemCallFilter=~@sandbox`, say) stops the start: the launcher prints the error.
 
-Then a seccomp filter (`seccomp-gen.c`) that allows what Node, WebAssembly and native
-compilers use and refuses the rest: namespaces (`unshare`, `setns`, `clone` with namespace
-flags, `clone3`), `mount` and its relatives, `ptrace`, `bpf`, `perf_event_open`,
-`io_uring`, `keyctl`, `reboot`, module and kexec calls, Landlock's own calls, and every socket
-family except `AF_UNIX`. bubblewrap loads it last; with Landlock, the launcher loads the same
+Then a seccomp filter (`seccomp-gen.c`). It is a list of what is refused, and allows every call that it
+does not name: Node, WebAssembly runtimes and native compilers use different ones from release to release,
+and a list of what is allowed would break them without a word. It refuses namespaces (`unshare`, `setns`, `clone` with
+namespace flags, `clone3`), `mount` and its relatives, `ptrace`, `bpf`, `perf_event_open`,
+`io_uring`, `keyctl`, `reboot`, module and kexec calls, Landlock's own calls, a line discipline for a
+terminal (`TIOCSETD`, which can load a kernel module), and sockets and pairs of
+sockets of every family except `AF_UNIX`. bubblewrap loads it last; with Landlock, the launcher loads the same
 filter right after its ruleset, so the worker's command starts under both. Then a cgroup per jail
 that the supervisor owns (the jail cannot write it).
 
@@ -704,7 +706,7 @@ The attempts: gaining capabilities or privileges; reading the host's files, `/pr
 the supervisor's process, the store beyond the closure, the supervisor's environment and open
 file descriptors, the cgroup files; seeing another process, the machine's name or its kernel's command line; writing outside `/work` and
 `/tmp`; following a symlink out; a socket to the outside, to the supervisor's port, to an
-abstract Unix socket, or to DNS; seeing a network interface; 23 system
+abstract Unix socket, or to DNS; seeing a network interface; 27 system
 calls the filter refuses; and what Landlock alone refuses on the machine's kernel (writing
 `/proc/self/comm`, listing `/` and the store, signalling the jail's first process, Landlock's
 calls), while `/work`, `/tmp`, `/dev/null`

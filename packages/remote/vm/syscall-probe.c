@@ -20,8 +20,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/ptrace.h>
+#include <sys/ioctl.h>
 #include <sys/mount.h>
+#include <sys/ptrace.h>
 #include <sys/socket.h>
 #include <sys/syscall.h>
 #include <sys/types.h>
@@ -55,6 +56,18 @@ static int tasks(void) {
   }
   if (proc) closedir(proc);
   return count;
+}
+
+/* Gives a new terminal the plain line discipline, by an ioctl of this number: every kernel lets it. */
+static long set_discipline(unsigned long request) {
+  int plain = N_TTY, terminal = open("/dev/ptmx", O_RDWR | O_NOCTTY);
+  return terminal < 0 ? -1 : syscall(SYS_ioctl, terminal, request, &plain);
+}
+
+/* A pair of sockets of a family. */
+static int pair(int family, int type) {
+  int ends[2];
+  return socketpair(family, type, 0, ends);
 }
 
 static void *hold(void *unused) {
@@ -91,11 +104,18 @@ int main(int argc, char **argv) {
   if (!strcmp(n, "socket-inet6")) return report(socket(AF_INET6, SOCK_DGRAM, 0));
   if (!strcmp(n, "socket-netlink")) return report(socket(AF_NETLINK, SOCK_RAW, 0));
   if (!strcmp(n, "socket-packet")) return report(socket(AF_PACKET, SOCK_RAW, 0));
+  if (!strcmp(n, "socketpair-inet")) return report(pair(AF_INET, SOCK_STREAM));
+  if (!strcmp(n, "socketpair-netlink")) return report(pair(AF_NETLINK, SOCK_RAW));
+  if (!strcmp(n, "tiocsetd")) return report(set_discipline(TIOCSETD));
+  // The kernel reads 32 bits of the number, a filter sees 64.
+  if (!strcmp(n, "tiocsetd-high-bit")) return report(set_discipline(TIOCSETD | 1UL << 32));
   // Landlock's own calls: the filter refuses them once the jail's launcher has made its ruleset.
   if (!strcmp(n, "landlock_create_ruleset"))
     return report(syscall(SYS_landlock_create_ruleset, NULL, 0, 1));
-  // The control: a Unix socket is allowed.
+  // The controls: Unix sockets are allowed, and a terminal opens.
   if (!strcmp(n, "socket-unix")) return report(socket(AF_UNIX, SOCK_STREAM, 0));
+  if (!strcmp(n, "socketpair-unix")) return report(pair(AF_UNIX, SOCK_STREAM));
+  if (!strcmp(n, "terminal")) return report(open("/dev/ptmx", O_RDWR | O_NOCTTY));
   if (!strcmp(n, "forkbomb")) {
     int made = 0;
     for (int i = 0; i < 4000; i++) {
