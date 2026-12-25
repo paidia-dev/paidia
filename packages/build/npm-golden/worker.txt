@@ -2,9 +2,11 @@ LICENSES/Apache-2.0.txt
 LICENSES/MIT.txt
 README.md
 REUSE.toml
+bound.js
 canvas.js
 file.js
 index.js
 package.json
 print.js
+skills/new-language/SKILL.md
 trace.js

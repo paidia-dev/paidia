@@ -3,6 +3,7 @@ name . ActionContext	interface ActionContext extends Omit<ProduceContext, "trigg
 name . ActionContext.action	action: string;
 name . ActionContext.args	args: unknown;
 name . ActionContext.item	item: string;
+name . Answer	type Answer<T> = T | (null extends T ? undefined : never);
 name . Canvas	interface Canvas { }
 name . Canvas.animate	animate(draw: (time: number) => unknown): Promise<void>;
 name . Canvas.context	readonly context: OffscreenCanvasRenderingContext2D;
@@ -93,7 +94,7 @@ name . ProduceContext.step	step(name: string): void;
 name . ProduceContext.tests	tests?: string;
 name . ProduceContext.trigger	trigger: Trigger;
 name . Produced	type Produced = Status | { status: Status; items?: Item[]; };
-name . Requests	type Requests = { [K in keyof typeof QUERIES as (typeof PUBLISHED)[K]["name"]]?: (params: Asked<K>, signal: AbortSignal, document: (typeof PUBLISHED)[K] extends { readonly document: unknown; } ? TextDocument : undefined) => Answered<K> | Promise<Answered<K>>; };
+name . Requests	type Requests = { [K in keyof typeof QUERIES as (typeof PUBLISHED)[K]["name"]]?: (params: (typeof QUERIES)[K] extends { readonly asks: infer S; } ? Infer<S> : Infer<(typeof PUBLISHED)[K]["params"]>, signal: AbortSignal, document: (typeof PUBLISHED)[K] extends { readonly document: unknown; } ? TextDocument : undefined) => Answer<Infer<(typeof QUERIES)[K]["answer"]>> | Promise<Answer<Infer<(typeof QUERIES)[K]["answer"]>>>; };
 name . RpcError	class RpcError extends Error { }
 name . RpcError.code	readonly code: number;
 name . RpcError.data	readonly data: unknown;
@@ -102,7 +103,8 @@ name . Server	interface Server { }
 name . Server.action	action?(ctx: ActionContext): Produced | Promise<Produced>;
 name . Server.capabilities	capabilities?: Record<string, unknown>;
 name . Server.completion	completion?(document: TextDocument, position: Position): CompletionItem[] | Promise<CompletionItem[]>;
-name . Server.diagnose	diagnose?(document: TextDocument): Diagnostic[] | Promise<Diagnostic[]>;
+name . Server.diagnose	diagnose?(document: TextDocument, signal: AbortSignal): Diagnostic[] | Promise<Diagnostic[]>;
+name . Server.diagnoseAfter	diagnoseAfter?: number;
 name . Server.features	features?: string[];
 name . Server.hover	hover?(document: TextDocument, position: Position): string | null | Promise<string | null>;
 name . Server.inspect	inspect?(ctx: InspectContext): InspectResult | null | Promise<InspectResult | null>;
@@ -144,8 +146,6 @@ name . World	interface World { }
 name . World.canvas	canvas?(request: number): Promise<OffscreenCanvas>;
 name . World.files	readonly files: readonly string[];
 name . World.interrupt	readonly interrupt?: Int32Array;
-name . World.node	readonly node?: {};
-name . World.node.getBuiltinModule	getBuiltinModule(id: string): unknown;
 name . World.picture	picture?(request: number, picture: ImageBitmap): void;
 name . World.starting	starting(promise: PromiseLike<unknown>): void;
 name . World.url	url(path: string): string;

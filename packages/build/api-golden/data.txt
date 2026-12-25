@@ -1,10 +1,4 @@
 export .	{"types":"./index.d.ts","default":"./index.js"}
-internal ExtraCategory	type ExtraCategory = "zero" | "two" | "few" | "many";
-internal ImageKind	type ImageKind = "image/png" | "image/jpeg" | "image/webp";
-internal KeyOf	type KeyOf<K extends string> = Exclude<K, `${string}_${"one" | "other"}`> | PluralBase<K>;
-internal PluralBase	type PluralBase<K extends string> = K extends `${infer B}_${"one" | "other"}` ? B : never;
-internal ShownPart	type ShownPart = "after" | "prelude";
-internal Texts	type Texts = Readonly<Record<string, string | undefined>>;
 name . ALLOWABLE_FENCE_ATTRIBUTES	const ALLOWABLE_FENCE_ATTRIBUTES: readonly AllowableFenceAttribute[]
 name . ATTRIBUTES	const ATTRIBUTES: Attributes
 name . AllowableFenceAttribute	type AllowableFenceAttribute = "toolbar" | "keymap" | "live" | "start" | "disable" | "session" | "notes";
@@ -67,6 +61,7 @@ name . Fence.wrap	wrap: boolean;
 name . FenceAttribute	type FenceAttribute = "id" | "title" | "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs";
 name . FenceRole	type FenceRole = "after" | "expected" | "hint" | "prelude" | "setup" | "solution" | "stdin" | "tests";
 name . HiddenPart	type HiddenPart = "setup" | "prelude";
+name . ImageKind	type ImageKind = "image/png" | "image/jpeg" | "image/webp";
 name . ItemImage	interface ItemImage { }
 name . ItemImage.base64	base64: string;
 name . ItemImage.kind	kind: ImageKind;
@@ -80,6 +75,7 @@ name . ItemWords.hint	hint: string;
 name . ItemWords.imageTooLarge	imageTooLarge: string;
 name . ItemWords.information	information: string;
 name . ItemWords.passed	passed: string;
+name . ItemWords.skipped	skipped: string;
 name . ItemWords.tableRows	tableRows: string;
 name . ItemWords.testsPassed	testsPassed: string;
 name . ItemWords.traceLabel	traceLabel: string;
@@ -102,7 +98,7 @@ name . LineMark.to	to: number;
 name . LineMark.type	type: MarkType;
 name . MarkType	type MarkType = "del" | "ins" | "mark";
 name . Marker	type Marker = { lines: [ number, number ]; type?: "ins" | "del"; label?: string; } | { text: string | RegExp; type?: "ins" | "del"; };
-name . MessageKey	type MessageKey = KeyOf<keyof Messages>;
+name . MessageKey	type MessageKey<K extends string = keyof Messages> = Exclude<K, `${string}_${"one" | "other"}`> | PluralKey<K>;
 name . MessageOverrides	type MessageOverrides = Partial<Omit<Catalogue, "$lang" | "@name" | "@dir">>;
 name . Messages	interface Messages { }
 name . Messages.activate	activate: string;
@@ -276,6 +272,7 @@ name . Messages.share	share: string;
 name . Messages.sizeB	sizeB: string;
 name . Messages.sizeKB	sizeKB: string;
 name . Messages.sizeMB	sizeMB: string;
+name . Messages.skipped	skipped: string;
 name . Messages.solution	solution: string;
 name . Messages.solutionUsed	solutionUsed: string;
 name . Messages.srError	srError: string;
@@ -357,7 +354,7 @@ name . OutputSnapshot.snapshot	snapshot: 1;
 name . OutputSnapshot.status	status: OutputStatus;
 name . OutputStatus	type OutputStatus = "cancelled" | "error" | "failed" | "idle" | "ok" | "running" | "timeout";
 name . PlaygroundAttribute	type PlaygroundAttribute = "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs" | "readonly" | "autorun" | "wrap" | "diff" | "bands" | "shown" | "precompute" | "markers" | "toolbar" | "keymap" | "live" | "start" | "disable" | "session" | "notes" | "name" | "language" | "base" | "scope" | "remote" | "variant" | "preload" | "chrome" | "share" | "storage" | "storage-key" | "run-timeout" | "follow-delay" | "unstyled" | "load";
-name . PluralKey	type PluralKey = PluralBase<keyof Messages>;
+name . PluralKey	type PluralKey<K extends string = keyof Messages> = K extends `${infer B}_${"one" | "other"}` ? B : never;
 name . RangeInput	type RangeInput = ({ from: number; to: number; } | { start: Position; end: Position; }) & { part?: HiddenPart; };
 name . RemovedLine	interface RemovedLine { }
 name . RemovedLine.before	before: number;
@@ -375,6 +372,7 @@ name . RunInfo.trigger	trigger: "run" | "change" | "demand";
 name . RunResult	interface RunResult { }
 name . RunResult.outputs	outputs: Record<string, OutputSnapshot>;
 name . RunResult.run	run: RunInfo;
+name . ShownPart	type ShownPart = "after" | "prelude";
 name . SiblingFile	interface SiblingFile { }
 name . SiblingFile.name	name: string;
 name . SiblingFile.text	text: string;
@@ -384,8 +382,9 @@ name . SplitDiff	interface SplitDiff { }
 name . SplitDiff.code	code: string;
 name . SplitDiff.markers	markers: Marker[];
 name . SplitDiff.removed	removed: RemovedLine[];
+name . Texts	type Texts = Readonly<Record<string, string | undefined>>;
 name . Tokenizer	type Tokenizer = (language: string, code: string) => readonly CodeToken[] | undefined;
-name . Translation	type Translation<K extends string> = Partial<Record<K | `${PluralBase<K>}_${ExtraCategory}`, string>>;
+name . Translation	type Translation<K extends string> = Partial<Record<K | `${PluralKey<K>}_${"zero" | "two" | "few" | "many"}`, string>>;
 name . WordMark	interface WordMark { }
 name . WordMark.end	end: number;
 name . WordMark.line	line: number;

@@ -228,6 +228,7 @@ catalogue share	key
 catalogue sizeB	key
 catalogue sizeKB	key
 catalogue sizeMB	key
+catalogue skipped	key
 catalogue solution	key
 catalogue solutionUsed	key
 catalogue srError	key

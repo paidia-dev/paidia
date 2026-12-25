@@ -1,7 +1,7 @@
 {
   "echo": {
     "parse": [
-      "/chunks/core.controls.hold-*.js",
+      "/chunks/core.controls.status-*.js",
       "/chunks/data.foreign-items-*.js",
       "/chunks/editor-*.js",
       "/chunks/element.bind-*.js",
@@ -50,7 +50,7 @@
   },
   "roles": {
     "parse": [
-      "/chunks/core.controls.hold-*.js",
+      "/chunks/core.controls.status-*.js",
       "/chunks/data.foreign-items-*.js",
       "/chunks/editor-*.js",
       "/chunks/element.bind-*.js",
@@ -100,7 +100,7 @@
   },
   "lambda-template": {
     "parse": [
-      "/chunks/core.controls.hold-*.js",
+      "/chunks/core.controls.status-*.js",
       "/chunks/data.foreign-items-*.js",
       "/chunks/editor-*.js",
       "/chunks/element.bind-*.js",
@@ -149,7 +149,7 @@
   },
   "lambda-template-rust": {
     "parse": [
-      "/chunks/core.controls.hold-*.js",
+      "/chunks/core.controls.status-*.js",
       "/chunks/data.foreign-items-*.js",
       "/chunks/editor-*.js",
       "/chunks/element.bind-*.js",

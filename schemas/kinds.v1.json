@@ -569,6 +569,9 @@
           "ok": {
             "type": "boolean"
           },
+          "skipped": {
+            "type": "string"
+          },
           "message": {
             "type": "string"
           },

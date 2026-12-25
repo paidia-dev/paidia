@@ -366,10 +366,10 @@ msgstr "Starting the language server…"
 msgid "serverFailed"
 msgstr "The language server failed."
 
-#. Said below the code when the check for errors, which goes on by itself while the reader writes, ran too long and was stopped: some languages compute the program in order to check it, and this one has no end. The other playgrounds of the page go on. The last sentence says when it is checked again.
-#, max-length:185
+#. Said below the code when the check for errors, which goes on by itself while the reader writes, did not come to an end: some languages compute the program in order to check it, and this one runs on and was stopped, or it broke the checker (it took all memory, say). Name neither cause: the sentence stands for both. The other playgrounds of the page go on. The last sentence says when it is checked again.
+#, max-length:155
 msgid "checkingStopped"
-msgstr "Checking the code took too long and was stopped. The code is checked again when it changes."
+msgstr "Checking the code did not finish. The code is checked again when it changes."
 
 #. Accessible name of the box that asks before the code goes to the site's server.
 #, max-length:50
@@ -592,6 +592,11 @@ msgstr "Passed:"
 #, max-length:14
 msgid "failed"
 msgstr "Failed:"
+
+#. A test that did not run, since its author switched it off: before its name, "Skipped: sorts a list".
+#, max-length:14
+msgid "skipped"
+msgstr "Skipped:"
 
 #. Before the value that a test expected, on the line above `got`: "Expected: 4".
 #, max-length:20

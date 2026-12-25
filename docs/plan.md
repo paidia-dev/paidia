@@ -247,5 +247,8 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D230](decisions/D230.md). The still picture is the playground (2026-12-25)
 - [D231](decisions/D231.md). A sandbox frame whose process ended gets a new one, and its run ends at once (2026-12-25)
 - [D232](decisions/D232.md). The renderer's frame is sent that it opens no connection (2026-12-25) *(approved by the author)*
+- [D233](decisions/D233.md). A text that ends its worker is held back at the first crash; the crash's words go to the reader, its stack to the console (2026-12-25)
+- [D234](decisions/D234.md). The kit's world is a worker's world, and what a language's author wrote again and again (2026-12-25)
 - [D235](decisions/D235.md). A built site carries the licences of what it holds (2026-12-25)
 - [D236](decisions/D236.md). Whole examples, open brackets, wide pictures and NULL (2026-12-25)
+- [D237](decisions/D237.md). A language says whether it reads files, and a verdict that a test was skipped (2026-12-25)

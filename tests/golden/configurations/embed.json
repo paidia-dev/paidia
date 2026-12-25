@@ -5,7 +5,7 @@
       "/echo/cdn/packages/echo.*/echo.tmLanguage.compiled.json",
       "/echo/cdn/packages/echo.*/manifest.json",
       "/paidia/cdn/embed.js",
-      "/paidia/cdn/mapped/core.controls.hold-*.js",
+      "/paidia/cdn/mapped/core.controls.status-*.js",
       "/paidia/cdn/mapped/data.foreign-items-*.js",
       "/paidia/cdn/mapped/define.js",
       "/paidia/cdn/mapped/editor-*.js",

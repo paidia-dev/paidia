@@ -11,7 +11,7 @@
     "active": [
       "/blobs/*.js",
       "/blobs/*.txt",
-      "/chunks/core.controls.hold-*.js",
+      "/chunks/core.controls.status-*.js",
       "/chunks/data.foreign-items-*.js",
       "/chunks/element.bind-*.js",
       "/chunks/element.common-*.js",
@@ -49,7 +49,7 @@
     "active": [
       "/blobs/*.js",
       "/blobs/*.txt",
-      "/chunks/core.controls.hold-*.js",
+      "/chunks/core.controls.status-*.js",
       "/chunks/data.foreign-items-*.js",
       "/chunks/element.bind-*.js",
       "/chunks/element.common-*.js",
@@ -85,7 +85,7 @@
     ],
     "active": [
       "/blobs/*.js",
-      "/chunks/core.controls.hold-*.js",
+      "/chunks/core.controls.status-*.js",
       "/chunks/data.foreign-items-*.js",
       "/chunks/element.bind-*.js",
       "/chunks/element.common-*.js",
@@ -126,7 +126,7 @@
     "active": [
       "/blobs/*.js",
       "/blobs/*.wasm",
-      "/chunks/core.controls.hold-*.js",
+      "/chunks/core.controls.status-*.js",
       "/chunks/data.foreign-items-*.js",
       "/chunks/element.bind-*.js",
       "/chunks/element.common-*.js",

@@ -13,14 +13,11 @@ export ./schemas/produce.v1.json	"./schemas/produce.v1.json"
 export ./schemas/progress.v1.json	"./schemas/progress.v1.json"
 export ./schemas/remote.v1.json	"./schemas/remote.v1.json"
 export ./schemas/source.v1.json	"./schemas/source.v1.json"
-internal Answered	type Answered<K extends keyof typeof QUERIES> = Infer<(typeof QUERIES)[K]["answer"]> | (null extends Infer<(typeof QUERIES)[K]["answer"]> ? undefined : never);
-internal Asked	type Asked<K extends keyof typeof QUERIES> = (typeof QUERIES)[K] extends { readonly asks: infer S; } ? Infer<S> : Infer<(typeof METHOD)[K]["params"]>;
 internal InferObject	type InferObject<S extends Shape> = Simplify<{ [K in RequiredKeys<S>]: Infer<S[K]>; } & { [K in OptionalKeys<S>]?: Infer<S[K]>; }>;
 internal LeftOut	interface LeftOut { }
 internal LeftOut.path	readonly path: string;
 internal LeftOut.word	readonly word: string;
 internal OptionalKeys	type OptionalKeys<S extends Shape> = { [K in keyof S]: S[K] extends Optional<unknown> ? K : never; }[keyof S];
-internal Pos	type Pos = Position;
 internal QUERIES	const QUERIES: {}
 internal QUERIES.codeAction	readonly codeAction: {};
 internal QUERIES.codeAction.answer	readonly answer: Schema<({ title: string; command: string; } | { title: string; kind?: string; data?: unknown; edit?: { changes?: Record<string, { range: { start: { line: number; character: number; }; end: { line: number; character: number; }; }; newText: string; }[]>; documentChanges?: ({ textDocument: { uri: string; version?: number | null; }; edits: { range: { start: { line: number; character: number; }; end: { line: number; character: number; }; }; newText: string; }[]; } | { kind: "rename" | "create" | "delete"; })[]; }; command?: { title: string; command: string; }; isPreferred?: boolean; })[] | null>;
@@ -198,17 +195,6 @@ internal Shown.items	items(all: readonly Item[]): readonly Item[];
 internal Shown.output	readonly output: string;
 internal Shown.parts	readonly parts?: readonly OutputPart[] | undefined;
 internal Simplify	type Simplify<T> = { [K in keyof T]: T[K]; } & {};
-internal StepItem	interface StepItem { }
-internal StepItem.data	data: unknown;
-internal StepItem.kind	kind: string;
-internal StepItem.source	source?: Range | undefined;
-internal StepItem.text	text?: string | undefined;
-internal Trace	interface Trace { }
-internal Trace.more	more?: true | undefined;
-internal Trace.steps	steps: {}[];
-internal Trace.steps.items	items: StepItem[];
-internal Trace.steps.range	range?: Range | undefined;
-internal Trace.steps.title	title?: string | undefined;
 internal array	function array<T>(item: Schema<T>, options?: { maxItems?: number; unique?: boolean; whole?: boolean; some?: boolean; standIn?: (left: readonly LeftOut[], given: unknown) => T; }): Schema<T[]>;
 internal boolean	function boolean(): Schema<boolean>;
 internal literal	function literal<const T extends string | number | boolean | null>(expected: T): Schema<T>;
@@ -228,9 +214,7 @@ name . ActionParams.output	output: string;
 name . ActionParams.textDocument	textDocument: {};
 name . ActionParams.textDocument.uri	uri: string;
 name . Admits	type Admits = "none" | "check" | "run";
-name . Before	type Before = Queued | Welcome;
 name . CANVAS_KIND	const CANVAS_KIND = "application/vnd.playground.canvas+json"
-name . CHECKER_FAILED	const CHECKER_FAILED = "checker-failed"
 name . CanvasData	type CanvasData = Infer<typeof canvasData>;
 name . CanvasData.alt	alt: string;
 name . CanvasData.height	height: number;
@@ -252,39 +236,7 @@ name . CheckingParams.ranges.start.line	line: number;
 name . CheckingParams.textDocument	textDocument: {};
 name . CheckingParams.textDocument.uri	uri: string;
 name . CheckingParams.textDocument.version	version?: number;
-name . ClientCapability	type ClientCapability = Infer<typeof clientCapability>;
-name . ClientCapability.features	features?: string[];
-name . ClientCapability.kinds	kinds: string[];
-name . ClientCapability.version	version: 1;
-name . CloseCodes	const CloseCodes: {}
-name . CloseCodes.badHello	readonly badHello: 4400;
-name . CloseCodes.badOrigin	readonly badOrigin: 4403;
-name . CloseCodes.badTicket	readonly badTicket: 4401;
-name . CloseCodes.clientLimit	readonly clientLimit: 4429;
-name . CloseCodes.draining	readonly draining: 4512;
-name . CloseCodes.full	readonly full: 4503;
-name . CloseCodes.goingAway	readonly goingAway: 1001;
-name . CloseCodes.hidden	readonly hidden: 4001;
-name . CloseCodes.internalError	readonly internalError: 1011;
-name . CloseCodes.limit	readonly limit: 4507;
-name . CloseCodes.normal	readonly normal: 1000;
-name . CloseCodes.notFound	readonly notFound: 4404;
-name . CloseCodes.processEnded	readonly processEnded: 4500;
-name . CloseCodes.tooBig	readonly tooBig: 1009;
-name . CloseCodes.unsupported	readonly unsupported: 1003;
 name . CloseWord	type CloseWord = "bad-hello" | "busy-sockets" | "client-limit" | "cpu" | "draining" | "exited" | "idle" | "late-hello" | "maintenance" | "memory" | "no-runtime" | "origin" | "output" | "processes" | "protocol" | "queue-full" | "queue-timeout" | "rate" | "start" | "ticket" | "time" | "unknown-build" | "unknown-worker";
-name . CompiledGrammar	type CompiledGrammar = Infer<typeof compiledGrammarSchema>;
-name . CompiledGrammar.compiled	compiled: 1;
-name . CompiledGrammar.definition	definition: Record<string, unknown>;
-name . CompiledGrammar.grammar	grammar: string;
-name . CompiledGrammar.patterns	patterns: Record<string, {}>;
-name . CompiledGrammar.patterns.flags	flags: string;
-name . CompiledGrammar.patterns.source	source: string;
-name . CompiledGrammar.templates	templates: {}[];
-name . CompiledGrammar.templates.flags	flags: string;
-name . CompiledGrammar.templates.parts	parts: string[];
-name . CompiledGrammar.templates.refs	refs: number[];
-name . CompiledGrammar.templates.segments	segments: string[];
 name . CompletionItem	type CompletionItem = Infer<typeof completionItem>;
 name . CompletionItem.additionalTextEdits	additionalTextEdits?: {}[];
 name . CompletionItem.additionalTextEdits.newText	newText: string;
@@ -386,7 +338,6 @@ name . DocumentContextParams.firstLine	firstLine: number;
 name . DocumentContextParams.textDocument	textDocument: {};
 name . DocumentContextParams.textDocument.uri	uri: string;
 name . DocumentContextParams.textDocument.version	version: number;
-name . Encoding	type Encoding = "gzip";
 name . ErrorCodes	const ErrorCodes: Readonly<{}>
 name . ErrorCodes.ContentModified	readonly ContentModified: -32801;
 name . ErrorCodes.InternalError	readonly InternalError: -32603;
@@ -398,19 +349,6 @@ name . ErrorCodes.ParseError	readonly ParseError: -32700;
 name . ErrorCodes.RequestCancelled	readonly RequestCancelled: -32800;
 name . ErrorCodes.RequestFailed	readonly RequestFailed: -32803;
 name . ErrorCodes.ServerNotInitialized	readonly ServerNotInitialized: -32002;
-name . FileEntry	type FileEntry = Infer<typeof fileEntry>;
-name . FileEntry.bytes	bytes: number;
-name . FileEntry.compressed	compressed: number;
-name . FileEntry.decoded	decoded?: number;
-name . FileEntry.encoding	encoding?: "gzip";
-name . FileEntry.hash	hash: string;
-name . FileEntry.lazy	lazy?: boolean;
-name . FileEntry.parts	parts?: {}[];
-name . FileEntry.parts.bytes	bytes: number;
-name . FileEntry.parts.compressed	compressed: number;
-name . FileEntry.parts.hash	hash: string;
-name . FileEntry.parts.path	path: string;
-name . FileEntry.path	path: string;
 name . FrameDecoder	class FrameDecoder { }
 name . FrameDecoder.#private	#private;
 name . FrameDecoder.new()	constructor(maxBytes: number);
@@ -451,23 +389,6 @@ name . Goals.goals.hypotheses.type.tags.id	id: string;
 name . Goals.goals.hypotheses.type.tags.to	to: number;
 name . Goals.goals.hypotheses.type.text	text: string;
 name . Goals.goals.name	name?: string;
-name . HOST_FEATURES	const HOST_FEATURES: readonly [ "canvas", "checking", "input" ]
-name . Hello	type Hello = Infer<typeof helloSchema>;
-name . Hello.build	build: string;
-name . Hello.limits	limits?: {};
-name . Hello.limits.cpuSeconds	cpuSeconds?: number;
-name . Hello.limits.idleSeconds	idleSeconds?: number;
-name . Hello.limits.memoryMiB	memoryMiB?: number;
-name . Hello.limits.wallSeconds	wallSeconds?: number;
-name . Hello.package	package: string;
-name . Hello.paidia	paidia: 1 | 2;
-name . Hello.resume	resume?: {};
-name . Hello.resume.received	received: number;
-name . Hello.resume.session	session: string;
-name . Hello.ticket	ticket?: string;
-name . Hello.worker	worker: string;
-name . HostFeature	type HostFeature = "canvas" | "checking" | "input";
-name . Id	type Id = number | string;
 name . IndexPackage	type IndexPackage = Infer<typeof indexPackage>;
 name . IndexPackage.aliases	aliases: string[];
 name . IndexPackage.hash	hash?: string;
@@ -492,14 +413,6 @@ name . IndexPackage.variants.roles.outputs	outputs?: number;
 name . IndexPackage.variants.runBytes	runBytes: number;
 name . IndexPackage.variants.runtime	runtime: "js" | "wasm";
 name . Infer	type Infer<S> = S extends Schema<infer T> ? T : never;
-name . Info	type Info = Infer<typeof infoSchema>;
-name . Info."paidia-remote"	"paidia-remote": 1;
-name . Info.engines	engines: {}[];
-name . Info.engines.build	build: string;
-name . Info.engines.id	id: string;
-name . Info.maintenance	maintenance?: boolean;
-name . Info.source	source?: string;
-name . Info.version	version: string;
 name . InputResult	type InputResult = { eof: true; } | { text: string; };
 name . InspectParams	type InspectParams = Infer<typeof inspectParams>;
 name . InspectParams.item	item: string;
@@ -659,6 +572,7 @@ name . KINDS."application/vnd.playground.verdicts+json".got	got?: string;
 name . KINDS."application/vnd.playground.verdicts+json".message	message?: string;
 name . KINDS."application/vnd.playground.verdicts+json".name	name: string;
 name . KINDS."application/vnd.playground.verdicts+json".ok	ok: boolean;
+name . KINDS."application/vnd.playground.verdicts+json".skipped	skipped?: string;
 name . KINDS."image/jpeg"	readonly "image/jpeg": Schema<{}>;
 name . KINDS."image/jpeg".alt	alt: string;
 name . KINDS."image/jpeg".base64	base64: string;
@@ -680,12 +594,6 @@ name . KINDS."text/plain"	readonly "text/plain": Schema<string>;
 name . KINDS."text/x-ansi"	readonly "text/x-ansi": Schema<{}>;
 name . KINDS."text/x-ansi".stream	stream: "stdout" | "stderr";
 name . KINDS."text/x-ansi".text	text: string;
-name . KernelMethod	interface KernelMethod<P, R> extends Method<P, R> { }
-name . KernelMethod.admits	readonly admits?: never;
-name . KernelMethod.during	readonly during?: never;
-name . KernelMethod.from	readonly from: "host";
-name . KernelMethod.idle	readonly idle?: never;
-name . KernelMethod.sender	readonly sender: "kernel";
 name . KindData	type KindData<K extends KnownKind> = Infer<(typeof KINDS)[K]>;
 name . KnownKind	type KnownKind = "application/mathml+xml" | "application/vnd.playground.canvas+json" | "application/vnd.playground.code+json" | "application/vnd.playground.diagnostics+json" | "application/vnd.playground.file+json" | "application/vnd.playground.goals+json" | "application/vnd.playground.graph+json" | "application/vnd.playground.table+json" | "application/vnd.playground.trace+json" | "application/vnd.playground.tree+json" | "application/vnd.playground.verdicts+json" | "image/jpeg" | "image/png" | "image/svg+xml" | "image/webp" | "text/html" | "text/plain" | "text/x-ansi";
 name . L10nFile	type L10nFile = Infer<typeof l10nFile>;
@@ -709,14 +617,6 @@ name . Limits.runItems	readonly runItems?: number;
 name . Limits.runLength	readonly runLength?: number;
 name . Limits.runLines	readonly runLines?: number;
 name . Limits.timeoutMs	readonly timeoutMs?: number;
-name . LimitsDecl	type LimitsDecl = Infer<typeof limitsSchema>;
-name . LimitsDecl.busySeconds	busySeconds?: number;
-name . LimitsDecl.cpuSeconds	cpuSeconds?: number;
-name . LimitsDecl.diskMiB	diskMiB?: number;
-name . LimitsDecl.idleSeconds	idleSeconds?: number;
-name . LimitsDecl.memoryMiB	memoryMiB?: number;
-name . LimitsDecl.pids	pids?: number;
-name . LimitsDecl.wallSeconds	wallSeconds?: number;
 name . MAX_CANVAS_ALT_LENGTH	const MAX_CANVAS_ALT_LENGTH: number
 name . MAX_CANVAS_EVENTS	const MAX_CANVAS_EVENTS: number
 name . MAX_CANVAS_PIXELS	const MAX_CANVAS_PIXELS: number
@@ -1729,6 +1629,7 @@ name . Manifest.project.files.hash	hash?: string;
 name . Manifest.project.files.path	path: string;
 name . Manifest.project.files.source	source: string;
 name . Manifest.project.main	main?: string;
+name . Manifest.readsFiles	readsFiles?: boolean;
 name . Manifest.renderers	renderers?: {}[];
 name . Manifest.renderers.hash	hash?: string;
 name . Manifest.renderers.kind	kind: string;
@@ -1764,7 +1665,6 @@ name . Manifest.workers.variants.policy	policy: "eval" | "plain" | "wasm";
 name . Manifest.workers.variants.probes	probes?: ("exceptions" | "exnref" | "gc" | "js-string" | "jspi" | "memory64" | "multi-memory" | "simd" | "tail-calls")[];
 name . Manifest.workers.variants.requires	requires?: string[];
 name . Manifest.workers.variants.runtime	runtime: "js" | "wasm";
-name . Message	type Message = RequestMessage | NotificationMessage | ResponseMessage;
 name . Method	interface Method<P = unknown, R = unknown> { }
 name . Method.admits	readonly admits?: Admits;
 name . Method.document	document?(params: NoInfer<P>): string;
@@ -1785,10 +1685,6 @@ name . Method.result	readonly result?: Schema<R>;
 name . Method.role	readonly role: Role | "every";
 name . Method.sender	readonly sender?: "kernel" | "page";
 name . Method.serverFile	readonly serverFile?: true;
-name . NotificationMessage	interface NotificationMessage { }
-name . NotificationMessage.jsonrpc	jsonrpc: "2.0";
-name . NotificationMessage.method	method: string;
-name . NotificationMessage.params	params?: unknown;
 name . OutputDecl	type OutputDecl = Infer<typeof outputDecl>;
 name . OutputDecl.follow	follow?: "cursor";
 name . OutputDecl.id	id: string;
@@ -1817,13 +1713,6 @@ name . OutputGroup	type OutputGroup = Infer<typeof outputGroup>;
 name . OutputGroup.id	id: string;
 name . OutputGroup.shows	shows: string[];
 name . OutputGroup.title	title: string;
-name . OutputOption	type OutputOption = Infer<typeof outputOption>;
-name . OutputOption.default	default?: string;
-name . OutputOption.id	id: string;
-name . OutputOption.title	title: string;
-name . OutputOption.values	values: {}[];
-name . OutputOption.values.id	id: string;
-name . OutputOption.values.title	title: string;
 name . OutputPart	type OutputPart = Infer<typeof outputPart>;
 name . OutputPart.id	id: string;
 name . OutputPart.kinds	kinds: string[];
@@ -1849,11 +1738,6 @@ name . PageRequest.from	readonly from: "host";
 name . PageRequest.kind	readonly kind: "request";
 name . PageRequest.result	readonly result: Schema<R>;
 name . PageRequest.sender	readonly sender?: "page";
-name . PartEntry	type PartEntry = Infer<typeof partEntry>;
-name . PartEntry.bytes	bytes: number;
-name . PartEntry.compressed	compressed: number;
-name . PartEntry.hash	hash: string;
-name . PartEntry.path	path: string;
 name . PlaygroundError	class PlaygroundError extends Error { }
 name . PlaygroundError.code	readonly code: PlaygroundErrorCode;
 name . PlaygroundError.ms	readonly ms?: number;
@@ -1924,21 +1808,7 @@ name . ProduceResult.status	status: "error" | "ok";
 name . ProgressParams	type ProgressParams = Infer<typeof progressParams>;
 name . ProgressParams.request	request: number | string;
 name . ProgressParams.step	step: string;
-name . ProjectDecl	type ProjectDecl = Infer<typeof projectDecl>;
-name . ProjectDecl.files	files?: {}[];
-name . ProjectDecl.files.hash	hash?: string;
-name . ProjectDecl.files.path	path: string;
-name . ProjectDecl.files.source	source: string;
-name . ProjectDecl.main	main?: string;
 name . Published	type Published<T> = { readonly [N in keyof T]: { readonly [K in keyof T[N]]: K extends "admits" ? T[N][K] extends "run" ? "run" : T[N] extends { readonly kind: "notification"; } ? T[N][K] : "none" | "check" : T[N][K]; }; };
-name . Queued	type Queued = Infer<typeof queuedSchema>;
-name . Queued.paidia	paidia: 1 | 2;
-name . Queued.queued	queued: number;
-name . REMOTE_PROTOCOL	const REMOTE_PROTOCOL = 1
-name . REMOTE_PROTOCOL_2	const REMOTE_PROTOCOL_2 = 2
-name . REMOTE_SUBPROTOCOL	const REMOTE_SUBPROTOCOL = "paidia-remote.1"
-name . REMOTE_SUBPROTOCOLS	const REMOTE_SUBPROTOCOLS: readonly [ "paidia-remote.2", "paidia-remote.1" ]
-name . REMOTE_SUBPROTOCOL_2	const REMOTE_SUBPROTOCOL_2 = "paidia-remote.2"
 name . Range	type Range = Infer<typeof range>;
 name . Range.end	end: {};
 name . Range.end.character	character: number;
@@ -1949,26 +1819,6 @@ name . Range.start.line	line: number;
 name . Reader	interface Reader<I, O> { }
 name . Reader.read	read(value: unknown): Result<O>;
 name . Reader.schema	readonly schema: Schema<I>;
-name . RemoteDecl	type RemoteDecl = Infer<typeof remoteDecl>;
-name . RemoteDecl.build	build: string;
-name . RemoteDecl.features	features?: string[];
-name . RemoteDecl.startMs	startMs?: number;
-name . RemoteSpec	type RemoteSpec = Infer<typeof remoteSpecSchema>;
-name . RemoteSpec.build	build: string;
-name . RemoteSpec.id	id: string;
-name . RemoteSpec.remote	remote: 1;
-name . RemoteSpec.workers	workers: Record<string, {}>;
-name . RemoteSpec.workers.closure	closure: string[];
-name . RemoteSpec.workers.command	command: string[];
-name . RemoteSpec.workers.env	env?: Record<string, string>;
-name . RemoteSpec.workers.limits	limits?: {};
-name . RemoteSpec.workers.limits.busySeconds	busySeconds?: number;
-name . RemoteSpec.workers.limits.cpuSeconds	cpuSeconds?: number;
-name . RemoteSpec.workers.limits.diskMiB	diskMiB?: number;
-name . RemoteSpec.workers.limits.idleSeconds	idleSeconds?: number;
-name . RemoteSpec.workers.limits.memoryMiB	memoryMiB?: number;
-name . RemoteSpec.workers.limits.pids	pids?: number;
-name . RemoteSpec.workers.limits.wallSeconds	wallSeconds?: number;
 name . RemoteWorker	type RemoteWorker = Infer<typeof remoteWorkerSchema>;
 name . RemoteWorker.closure	closure: string[];
 name . RemoteWorker.command	command: string[];
@@ -1981,21 +1831,6 @@ name . RemoteWorker.limits.idleSeconds	idleSeconds?: number;
 name . RemoteWorker.limits.memoryMiB	memoryMiB?: number;
 name . RemoteWorker.limits.pids	pids?: number;
 name . RemoteWorker.limits.wallSeconds	wallSeconds?: number;
-name . RequestMessage	interface RequestMessage { }
-name . RequestMessage.id	id: Id;
-name . RequestMessage.jsonrpc	jsonrpc: "2.0";
-name . RequestMessage.method	method: string;
-name . RequestMessage.params	params?: unknown;
-name . Requirement	type Requirement = "threads";
-name . ResponseError	interface ResponseError { }
-name . ResponseError.code	code: number;
-name . ResponseError.data	data?: unknown;
-name . ResponseError.message	message: string;
-name . ResponseMessage	interface ResponseMessage { }
-name . ResponseMessage.error	error?: ResponseError;
-name . ResponseMessage.id	id: Id | null;
-name . ResponseMessage.jsonrpc	jsonrpc: "2.0";
-name . ResponseMessage.result	result?: unknown;
 name . Result	type Result<T> = { ok: true; value: T; } | { ok: false; issues: Issue[]; };
 name . Run	interface Run { }
 name . Run.classes	classes: string;
@@ -2008,9 +1843,11 @@ name . Schema.check	check(value: unknown, path: string, issues: Issue[]): boolea
 name . Schema.kind	readonly kind: string;
 name . Schema.rule	readonly rule?: (value: never) => string | undefined;
 name . Schema.word	readonly word?: true;
-name . ServerCapability	type ServerCapability = Infer<typeof serverCapability>;
-name . ServerCapability.features	features?: string[];
-name . ServerCapability.version	version: 1;
+name . StepItem	interface StepItem { }
+name . StepItem.data	data: unknown;
+name . StepItem.kind	kind: string;
+name . StepItem.source	source?: Range | undefined;
+name . StepItem.text	text?: string | undefined;
 name . StepParams	type StepParams = Infer<typeof stepParams>;
 name . StepParams.from	from?: {};
 name . StepParams.from.character	character: number;
@@ -2023,23 +1860,18 @@ name . StepResult.position	position: {};
 name . StepResult.position.character	character: number;
 name . StepResult.position.line	line: number;
 name . TRACE_KIND	const TRACE_KIND = "application/vnd.playground.trace+json"
-name . Tag	type Tag = Infer<typeof tag>;
-name . Tag.from	from: number;
-name . Tag.id	id: string;
-name . Tag.to	to: number;
-name . TaggedText	type TaggedText = Infer<typeof taggedText>;
-name . TaggedText.tags	tags?: {}[];
-name . TaggedText.tags.from	from: number;
-name . TaggedText.tags.id	id: string;
-name . TaggedText.tags.to	to: number;
-name . TaggedText.text	text: string;
-name . Takes	type Takes = "argv" | "stdin";
 name . TextUnit	type TextUnit = "utf-16" | "utf-8";
 name . TicketClaims	interface TicketClaims { }
 name . TicketClaims.aud	aud: string;
 name . TicketClaims.exp	exp: number;
 name . TicketClaims.sub	sub?: string;
 name . TicketResult	type TicketResult = { ok: true; claims: TicketClaims; } | { ok: false; reason: "malformed" | "signature" | "expired" | "audience"; };
+name . Trace	interface Trace { }
+name . Trace.more	more?: true | undefined;
+name . Trace.steps	steps: {}[];
+name . Trace.steps.items	items: StepItem[];
+name . Trace.steps.range	range?: Range | undefined;
+name . Trace.steps.title	title?: string | undefined;
 name . Tree	interface Tree { }
 name . Tree.children	children?: Tree[];
 name . Tree.kind	kind?: string;
@@ -2078,84 +1910,24 @@ name . ViewRangeParams.range.start.character	character: number;
 name . ViewRangeParams.range.start.line	line: number;
 name . ViewRangeParams.textDocument	textDocument: {};
 name . ViewRangeParams.textDocument.uri	uri: string;
-name . WORKER_FEATURES	const WORKER_FEATURES: readonly [ "inspect", "interrupt", "steps", "viewRange" ]
-name . Welcome	type Welcome = Infer<typeof welcomeSchema>;
-name . Welcome.features	features: string[];
-name . Welcome.limits	limits: {};
-name . Welcome.limits.cpuSeconds	cpuSeconds?: number;
-name . Welcome.limits.downBytes	downBytes: number;
-name . Welcome.limits.idleSeconds	idleSeconds: number;
-name . Welcome.limits.memoryMiB	memoryMiB?: number;
-name . Welcome.limits.resumeSeconds	resumeSeconds: number;
-name . Welcome.limits.upBytes	upBytes: number;
-name . Welcome.limits.wallSeconds	wallSeconds: number;
-name . Welcome.paidia	paidia: 1 | 2;
-name . Welcome.received	received: number;
-name . Welcome.resumed	resumed: boolean;
-name . Welcome.session	session: string;
-name . Welcome.source	source?: string;
-name . WorkerDecl	type WorkerDecl = Infer<typeof workerDecl>;
-name . WorkerDecl.id	id: string;
-name . WorkerDecl.remote	remote?: {};
-name . WorkerDecl.remote.build	build: string;
-name . WorkerDecl.remote.features	features?: string[];
-name . WorkerDecl.remote.startMs	startMs?: number;
-name . WorkerDecl.serves	serves: ("lsp" | "outputs")[];
-name . WorkerDecl.variants	variants: {}[];
-name . WorkerDecl.variants.entry	entry: string;
-name . WorkerDecl.variants.features	features?: string[];
-name . WorkerDecl.variants.files	files: {}[];
-name . WorkerDecl.variants.files.bytes	bytes: number;
-name . WorkerDecl.variants.files.compressed	compressed: number;
-name . WorkerDecl.variants.files.decoded	decoded?: number;
-name . WorkerDecl.variants.files.encoding	encoding?: "gzip";
-name . WorkerDecl.variants.files.hash	hash: string;
-name . WorkerDecl.variants.files.lazy	lazy?: boolean;
-name . WorkerDecl.variants.files.parts	parts?: {}[];
-name . WorkerDecl.variants.files.parts.bytes	bytes: number;
-name . WorkerDecl.variants.files.parts.compressed	compressed: number;
-name . WorkerDecl.variants.files.parts.hash	hash: string;
-name . WorkerDecl.variants.files.parts.path	path: string;
-name . WorkerDecl.variants.files.path	path: string;
-name . WorkerDecl.variants.lacks	lacks?: string[];
-name . WorkerDecl.variants.module	module?: boolean;
-name . WorkerDecl.variants.policy	policy: "eval" | "plain" | "wasm";
-name . WorkerDecl.variants.probes	probes?: ("exceptions" | "exnref" | "gc" | "js-string" | "jspi" | "memory64" | "multi-memory" | "simd" | "tail-calls")[];
-name . WorkerDecl.variants.requires	requires?: string[];
-name . WorkerDecl.variants.runtime	runtime: "js" | "wasm";
-name . WorkerFeature	type WorkerFeature = "inspect" | "interrupt" | "steps" | "viewRange";
 name . WorkerMethod	interface WorkerMethod<P, R> extends Method<P, R> { }
 name . WorkerMethod.admits	readonly admits?: never;
 name . WorkerMethod.from	readonly from: "worker";
 name . WorkerMethod.idle	readonly idle?: never;
 name . WorkerMethod.sender	readonly sender?: never;
-name . applyChanges	function applyChanges(text: string, changes: readonly { text: string; range?: { start: Pos; end: Pos; }; }[]): string;
+name . applyChanges	function applyChanges(text: string, changes: readonly { text: string; range?: { start: Position; end: Position; }; }[]): string;
 name . checkItem	function checkItem(value: unknown): Item | string;
-name . checkRemoteSpec	function checkRemoteSpec(manifest: { id: string; workers: readonly { id: string; remote?: { build: string; } | undefined; }[]; }, manifestBuild: string | undefined, spec: RemoteSpec): Promise<string[]>;
-name . closeReason	function closeReason(word: CloseWord, retrySeconds?: number): string;
 name . downloadSize	const downloadSize: (v: Variant) => number
 name . encodeFrame	function encodeFrame(text: string): Uint8Array;
-name . failure	const failure: (id: Id | null, code: number, message: string, data?: unknown) => ResponseMessage
 name . formatIssues	function formatIssues(issues: readonly Issue[], most?: number): string;
-name . is	function is<T>(schema: Schema<T>, value: unknown): value is T;
-name . isNotification	const isNotification: (m: unknown) => m is NotificationMessage
-name . isRemoteCloseCode	const isRemoteCloseCode: (code: number) => boolean
-name . isRequest	const isRequest: (m: unknown) => m is RequestMessage
-name . isResponse	const isResponse: (m: unknown) => m is ResponseMessage
 name . itemsToText	function itemsToText(items: readonly Item[]): string;
 name . manifestSchema	const manifestSchema: Schema<Manifest>
-name . notification	const notification: (method: string, params?: unknown) => NotificationMessage
-name . offsetAt	function offsetAt(text: string, pos: Pos): number;
+name . offsetAt	function offsetAt(text: string, pos: Position): number;
 name . parseAnsi	function parseAnsi(text: string): Run[];
-name . parseCloseReason	function parseCloseReason(code: number, reason: string): { word: CloseWord; retrySeconds?: number; } | undefined;
-name . parseMessage	function parseMessage(text: unknown): Message | Error;
 name . partItems	const partItems: (parts: readonly OutputPart[] | undefined, items: readonly Item[]) => readonly Item[]
 name . positionAt	function positionAt(text: string, offset: number, { unit }?: { unit?: TextUnit; }): Position;
-name . remoteVersion	function remoteVersion(subprotocol: string | false | undefined): 1 | 2 | undefined;
 name . renameUris	function renameUris<T>(message: T, rename: (uri: string) => string): T;
-name . request	const request: (id: Id, method: string, params?: unknown) => RequestMessage
 name . signRemoteTicket	function signRemoteTicket(secret: Uint8Array, options: { ttlSeconds: number; audience: string; subject?: string; now?: number; }): Promise<string>;
-name . success	const success: (id: Id, result: unknown) => ResponseMessage
 name . validate	function validate<T>(schema: Schema<T>, value: unknown): Result<T>;
 name . validateIndex	function validateIndex(value: unknown): DirectoryIndex;
 name . validateItems	function validateItems(value: unknown, path?: string): ItemsCheck;

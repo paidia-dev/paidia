@@ -9,7 +9,7 @@
       "/element/static.css"
     ],
     "near": [
-      "/chunks/core.controls.hold-*.js",
+      "/chunks/core.controls.status-*.js",
       "/chunks/data.foreign-items-*.js",
       "/chunks/editor-*.js",
       "/chunks/element.bind-*.js",

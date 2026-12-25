@@ -1,40 +1,21 @@
 export .	{"types":"./dist/index.d.ts","node":"./dist/index.js"}
 export ./Playground.astro	"./dist/Playground.astro"
-internal BuildDoneContext	interface BuildDoneContext { }
-internal BuildDoneContext.dir	dir: URL;
-internal BuildDoneContext.logger	logger?: Logger;
-internal Logger	interface Logger { }
-internal Logger.info	info(message: string): void;
-internal Logger.warn	warn(message: string): void;
-internal OwnOptions	interface OwnOptions { }
-internal OwnOptions.base	base?: string;
-internal OwnOptions.frameAncestors	frameAncestors?: string;
-internal OwnOptions.headers	headers?: boolean;
-internal OwnOptions.host	host?: Host;
-internal OwnOptions.inlineScripts	inlineScripts?: readonly string[];
-internal OwnOptions.notes	notes?: boolean;
-internal OwnOptions.runs	runs?: boolean;
-internal OwnOptions.sandbox	sandbox?: SandboxBuild;
-internal OwnOptions.verify	verify?: boolean | "warn";
-internal OwnOptions.xFrameOptions	xFrameOptions?: "keep" | "detach";
-internal ServerContext	interface ServerContext { }
-internal ServerContext.server	server: {};
-internal ServerContext.server.middlewares	middlewares: {};
-internal ServerContext.server.middlewares.use	use(...handler: never[]): unknown;
-internal SetupContext	interface SetupContext { }
-internal SetupContext.command	command?: "dev" | "build" | "preview" | "sync";
-internal SetupContext.config	config: {};
-internal SetupContext.config.base	base?: string;
-internal SetupContext.config.markdown	markdown?: {};
-internal SetupContext.config.markdown.processor	processor?: {};
-internal SetupContext.config.markdown.processor.name	name?: string;
-internal SetupContext.config.markdown.processor.options	options?: {};
-internal SetupContext.config.markdown.processor.options.mdastPlugins	mdastPlugins?: unknown;
-internal SetupContext.config.markdown.processor.options.remarkPlugins	remarkPlugins?: unknown;
-internal SetupContext.config.security	security?: {};
-internal SetupContext.config.security.csp	csp?: unknown;
-internal SetupContext.logger	logger?: Logger;
-internal SetupContext.updateConfig	updateConfig(config: never): unknown;
-name . Options	interface Options extends Omit<MarkdownOptions, "base">, OwnOptions { }
-name . default	function paidia(options: Options): { name: string; hooks: { "astro:config:setup": (context: SetupContext) => Promise<void>; "astro:server:setup": ({ server }: ServerContext) => void; "astro:build:done": ({ dir, logger }: BuildDoneContext) => Promise<void>; }; };
+name . Integration	interface Integration { }
+name . Integration.hooks	hooks: {};
+name . Integration.hooks."astro:build:done"	"astro:build:done"(context: unknown): Promise<void>;
+name . Integration.hooks."astro:config:setup"	"astro:config:setup"(context: unknown): Promise<void>;
+name . Integration.hooks."astro:server:setup"	"astro:server:setup"(context: unknown): void;
+name . Integration.name	name: string;
+name . Options	interface Options extends Omit<MarkdownOptions, "base"> { }
+name . Options.base	base?: string;
+name . Options.frameAncestors	frameAncestors?: string;
+name . Options.headers	headers?: boolean;
+name . Options.host	host?: Host;
+name . Options.inlineScripts	inlineScripts?: readonly string[];
+name . Options.notes	notes?: boolean;
+name . Options.runs	runs?: boolean;
+name . Options.sandbox	sandbox?: SandboxBuild;
+name . Options.verify	verify?: boolean | "warn";
+name . Options.xFrameOptions	xFrameOptions?: "keep" | "detach";
+name . default	function paidia(options: Options): Integration;
 name ./Playground.astro *	no types

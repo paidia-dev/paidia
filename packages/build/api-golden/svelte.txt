@@ -297,7 +297,8 @@ name . PlaygroundTabsProps.unstyled	unstyled?: boolean;
 name . Selectable	interface Selectable<S> { }
 name . Selectable.select	select<T>(pick: (snapshot: S) => T): { get(): T; subscribe(listener: () => void): () => void; };
 name . SiteItem	type SiteItem<T> = Readonly<Omit<Item, "data">> & { readonly data: Readonly<T>; };
-name . SiteItemViewHandle	interface SiteItemViewHandle<T> extends Omit<ItemView, "update"> { }
+name . SiteItemViewHandle	interface SiteItemViewHandle<T> { }
+name . SiteItemViewHandle.destroy	destroy(): void;
 name . SiteItemViewHandle.update	update(item: SiteItem<T>): void;
 name . controlView	function controlView<Control = BoundControl, Context = ControlViewContext>(component: Component<ControlViewProps<Control, Context>>): (host: HTMLElement, control: Control, context: Context) => { update(): void; destroy(): void; };
 name . defineElements	function defineElements(): Promise<void>;

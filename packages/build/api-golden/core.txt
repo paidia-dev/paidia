@@ -11,10 +11,10 @@ export ./embed	"./cdn/embed.js"
 export ./embed-frame	"./dist/element/embed-frame.js"
 export ./exercises	{"types":"./dist/conformance/exercises.d.ts","node":"./dist/conformance/exercises.js"}
 export ./fences	{"types":"./dist/markdown/fences.d.ts","node":"./dist/markdown/fences.js"}
-export ./headers	"./dist/headers/index.js"
+export ./headers	"./dist/headers/public.js"
 export ./highlight	"./dist/element/highlight-build.js"
 export ./html-custom-data.json	"./dist/element/html-custom-data.json"
-export ./i18n	"./dist/core/i18n.js"
+export ./i18n	"./dist/core/i18n-api.js"
 export ./items	"./dist/element/items-api.js"
 export ./loader	"./dist/element/loader.js"
 export ./locales/af	{"types":"./locales/af.d.ts","default":"./locales/af.js"}
@@ -48,7 +48,7 @@ export ./locales/zh-Hant	{"types":"./locales/zh-Hant.d.ts","default":"./locales/
 export ./markdown-it	{"types":"./dist/markdown/markdown-it.d.ts","node":"./dist/markdown/markdown-it.js"}
 export ./rehype	{"types":"./dist/markdown/rehype.d.ts","node":"./dist/markdown/rehype.js"}
 export ./remark	{"types":"./dist/markdown/remark.d.ts","node":"./dist/markdown/remark.js"}
-export ./serve	{"types":"./dist/serve/index.d.ts","node":"./dist/serve/index.js"}
+export ./serve	{"types":"./dist/serve/public.d.ts","node":"./dist/serve/public.js"}
 export ./shared	"./dist/core/shared.js"
 export ./static	"./dist/static/index.js"
 export ./static.css	"./dist/element/static.css"
@@ -69,194 +69,14 @@ export ./themes/solarized.css	"./themes/solarized.css"
 export ./themes/tokyo-night.css	"./themes/tokyo-night.css"
 export ./vite	{"types":"./dist/markdown/vite.d.ts","node":"./dist/markdown/vite.js"}
 export ./web-types.json	"./dist/element/web-types.json"
-internal AnyRules	type AnyRules = readonly SwitchRules<unknown>[];
-internal Autorun	interface Autorun { }
-internal Autorun.enlist	enlist(entry: AutorunEntry): () => void;
-internal Autorun.permits	permits(facts: AutorunFacts): boolean;
-internal AutorunEntry	interface AutorunEntry { }
-internal AutorunEntry.facts	facts(): AutorunFacts;
-internal AutorunEntry.near	readonly near: Element;
-internal AutorunEntry.start	start(by: By): Promise<unknown>;
-internal AutorunFacts	interface AutorunFacts { }
-internal AutorunFacts.original	readonly original: string;
-internal AutorunFacts.provenances	readonly provenances: readonly ("site" | "reader" | "foreign")[];
-internal AutorunFacts.text	readonly text: string;
-internal CanvasFrame	interface CanvasFrame { }
-internal CanvasFrame.read	read(said: unknown): CanvasSaid | undefined;
-internal CanvasFrame.source	source(): string;
-internal CanvasSaid	type CanvasSaid = ({ readonly type: "canvas"; } & GivenCanvas) | { readonly type: "input"; readonly events: CanvasInput[]; } | { readonly type: "leave"; };
-internal Channel	interface Channel { }
-internal Channel.send	send(message: string): void;
-internal Channel.subscribe	subscribe(handler: (message: string) => void): void;
-internal Channel.unsubscribe	unsubscribe(handler: (message: string) => void): void;
-internal DeclaredOutputs	type DeclaredOutputs = Pick<Manifest, "outputs" | "groups">;
-internal DirectoryOptions	interface DirectoryOptions { }
-internal DirectoryOptions.base	base?: string;
-internal DirectoryOptions.connectSrc	connectSrc?: string[];
-internal DirectoryOptions.element	element?: string;
-internal DirectoryOptions.embedPage	embedPage?: string;
-internal DirectoryOptions.frames	frames: string;
-internal DirectoryOptions.headers	headers?: boolean;
-internal DirectoryOptions.messages	messages?: string | false;
-internal DirectoryOptions.out	out: string;
-internal DirectoryOptions.packages	packages: string[];
-internal DirectoryOptions.precompress	precompress?: boolean;
-internal DirectoryOptions.titles	titles?: string;
-internal DirectoryOptions.version	version?: string;
 internal EMBED_EVENTS	const EMBED_EVENTS: {}
 internal EMBED_EVENTS.input	input: Schema<{}>;
 internal EMBED_EVENTS.input.value	value: string;
 internal EMBED_EVENTS.output	output: Schema<{}>;
 internal EMBED_EVENTS.output.output	output: string;
-internal EMBED_EVENTS.output.status	status: "error" | "ok" | "timeout" | "cancelled" | "idle" | "failed" | "running";
+internal EMBED_EVENTS.output.status	status: "error" | "ok" | "timeout" | "cancelled" | "idle" | "running" | "failed";
 internal EMBED_EVENTS.resize	resize: Schema<{}>;
 internal EMBED_EVENTS.resize.height	height: number;
-internal Entry	interface Entry<T> { }
-internal Entry.destroy	destroy?(): void;
-internal Entry.node	readonly node: Node;
-internal Entry.update	update(item: T): void;
-internal Environment	interface Environment { }
-internal Environment.config	config: {};
-internal Environment.config.build	build: {};
-internal Environment.config.build.outDir	outDir: string;
-internal Environment.config.consumer	consumer: "client" | "server";
-internal ExtraCategory	type ExtraCategory = "zero" | "two" | "few" | "many";
-internal FrameOpener	type FrameOpener = (policy: Policy) => Promise<Launcher>;
-internal GrammarState	type GrammarState = LineTokens["ruleStack"];
-internal Highlighter	class Highlighter { }
-internal Highlighter.#private	#private;
-internal Highlighter.language	language(nameOrScope: string): string | undefined;
-internal Highlighter.new()	constructor(grammars: readonly Grammar[], options?: { strict?: boolean; compiled?: ((pattern: string) => RegExp | undefined) | undefined; translate?: Translate | undefined; onPattern?: ((pattern: string) => void) | undefined; tokenizeTimeLimit?: number | undefined; });
-internal Highlighter.spans	spans(language: string, code: string, doc?: Document): DocumentFragment;
-internal Highlighter.toHtml	toHtml(language: string, code: string): string;
-internal Highlighter.tokenize	tokenize(language: string, code: string): Token[];
-internal Highlighter.tokenizeLine	tokenizeLine(language: string, line: string, state: GrammarState | undefined): { tokens: Token[]; literals: { from: number; to: number; }[]; state: GrammarState | undefined; };
-internal Hook	type Hook = keyof PageHooks;
-internal ImageKind	type ImageKind = "image/png" | "image/jpeg" | "image/webp";
-internal ItemCtx	interface ItemCtx { }
-internal ItemCtx.act	readonly act: ((action: string, args?: unknown, event?: Event) => void) | undefined;
-internal ItemCtx.entry	readonly entry: (first: Item, among: () => readonly Item[], linker: () => Linker | undefined, drawn: () => void) => Entry<Item>;
-internal ItemCtx.feature	readonly feature: <K extends keyof FeatureApis>(name: K) => FeatureApis[K] | undefined;
-internal ItemCtx.foreign	readonly foreign: boolean;
-internal ItemCtx.items	readonly items: readonly Item[];
-internal ItemCtx.language	readonly language: string | undefined;
-internal ItemCtx.linker	readonly linker: Linker | undefined;
-internal ItemCtx.output	readonly output: string | undefined;
-internal ItemCtx.packages	readonly packages: PackageIndex;
-internal ItemCtx.stale	readonly stale: boolean;
-internal ItemCtx.title	readonly title: string | undefined;
-internal ItemCtx.translator	translator(): Translator;
-internal ItemView	interface ItemView { }
-internal ItemView.destroy	destroy(): void;
-internal ItemView.update	update(item: Item): void;
-internal KeyOf	type KeyOf<K extends string> = Exclude<K, `${string}_${"one" | "other"}`> | PluralBase<K>;
-internal Launched	interface Launched { }
-internal Launched.bound	bound?: (run: RunBound) => void;
-internal Launched.canvas	canvas?: (id: number, given: GivenCanvas) => void;
-internal Launched.channel	channel: Channel;
-internal Launched.interrupt	interrupt?: (id: number) => void;
-internal Launched.onFailed	onFailed(handler: (message: string, error?: PlaygroundError) => void): void;
-internal Launched.ready	ready: Promise<void>;
-internal Launched.refused	refused: readonly string[];
-internal Launched.stop	stop(): void;
-internal Launcher	interface Launcher { }
-internal Launcher.alive	readonly alive?: (ms: number) => Promise<boolean>;
-internal Launcher.close	close(): void;
-internal Launcher.start	start(id: string, entry: string, module: boolean, files: Record<string, Blob>, options?: StartOptions): Launched;
-internal LazyFiles	interface LazyFiles { }
-internal LazyFiles.get	get(path: string): Promise<Blob>;
-internal LazyFiles.paths	readonly paths: readonly string[];
-internal LineTokens	type LineTokens = ReturnType<ReturnType<ShikiPrimitive["getLanguage"]>["tokenizeLine2"]>;
-internal Linker	interface Linker { }
-internal Linker.bands	bands?(): readonly { n: number; range: Range; }[];
-internal Linker.hovered	hovered(): { line: number; character: number; } | undefined;
-internal Linker.lineOffset	lineOffset?(): number;
-internal Linker.linked	linked?(): readonly Range[];
-internal Linker.marked	marked?(): readonly Range[];
-internal Linker.numbered	numbered?(): number;
-internal Linker.show	show(ranges: readonly Range[], scroll?: boolean): void;
-internal MarkdownIt	interface MarkdownIt { }
-internal MarkdownIt.core	core: {};
-internal MarkdownIt.core.ruler	ruler: {};
-internal MarkdownIt.core.ruler.push	push(name: string, rule: (state: State) => void): void;
-internal MarkdownIt.utils	utils: {};
-internal MarkdownIt.utils.unescapeAll	unescapeAll(text: string): string;
-internal MarkupText	type MarkupText = (parts: readonly { readonly value: string; }[]) => { text: string; nodes: DocumentFragment; html: string; };
-internal Node (@paidia/core/rehype rehypePlaygrounds)	interface Node { }
-internal Node (@paidia/core/rehype rehypePlaygrounds).children	children?: Node[];
-internal Node (@paidia/core/rehype rehypePlaygrounds).data	data?: {};
-internal Node (@paidia/core/rehype rehypePlaygrounds).data.[]	[name: string]: unknown;
-internal Node (@paidia/core/rehype rehypePlaygrounds).data.meta	meta?: unknown;
-internal Node (@paidia/core/rehype rehypePlaygrounds).properties	properties?: Record<string, unknown>;
-internal Node (@paidia/core/rehype rehypePlaygrounds).tagName	tagName?: string;
-internal Node (@paidia/core/rehype rehypePlaygrounds).type	type: string;
-internal Node (@paidia/core/rehype rehypePlaygrounds).value	value?: string;
-internal Node (@paidia/core/remark remarkPlaygrounds)	interface Node { }
-internal Node (@paidia/core/remark remarkPlaygrounds).children	children?: Node[];
-internal Node (@paidia/core/remark remarkPlaygrounds).lang	lang?: string | null;
-internal Node (@paidia/core/remark remarkPlaygrounds).meta	meta?: string | null;
-internal Node (@paidia/core/remark remarkPlaygrounds).type	type: string;
-internal Node (@paidia/core/remark remarkPlaygrounds).value	value?: string;
-internal PageHooks	interface PageHooks { }
-internal PageHooks.autorun	autorun?: Autorun;
-internal PageHooks.canvas	canvas?: CanvasFrame;
-internal PageHooks.isolated	isolated?: FrameOpener;
-internal PageHooks.launcher	launcher?(inner: FrameOpener): FrameOpener;
-internal PageHooks.markup	markup?: MarkupText;
-internal PageHooks.renderer	renderer?(packageId: string): boolean;
-internal PluralBase	type PluralBase<K extends string> = K extends `${infer B}_${"one" | "other"}` ? B : never;
-internal ResolvedConfig	interface ResolvedConfig { }
-internal ResolvedConfig.base	base: string;
-internal ResolvedConfig.command	command: "build" | "serve";
-internal ResolvedConfig.root	root: string;
-internal RunBound	type RunBound = Omit<Infer<typeof run>, "type" | "worker">;
-internal RunBound.id	id: number;
-internal RunBound.items	items: number;
-internal RunBound.length	length: number;
-internal RunBound.lines	lines: number;
-internal Sent	type Sent = Readonly<Record<string, string>>;
-internal Served	interface Served { }
-internal Served.headers	headers: Sent | undefined;
-internal Served.path	path: string;
-internal Served.problem	problem?: string | undefined;
-internal Served.product	product?: string;
-internal ServedDocument	interface ServedDocument extends Served { }
-internal ServedDocument.added	added?: boolean;
-internal ServedDocument.guarded	guarded: readonly string[];
-internal ServedDocument.name	name: string;
-internal ServedPage	interface ServedPage extends Served { }
-internal ServedPage.file	file: Sent | undefined;
-internal ServedPage.first	first: string | undefined;
-internal ServedPage.languages	languages: readonly string[];
-internal ServedPage.metas	metas: readonly string[];
-internal ServedPage.runs	runs: boolean;
-internal ServedPage.stray	stray: boolean;
-internal Server	interface Server { }
-internal Server.middlewares	middlewares: {};
-internal Server.middlewares.use	use(...handler: never[]): unknown;
-internal StartOptions	interface StartOptions { }
-internal StartOptions.interrupt	readonly interrupt?: boolean;
-internal StartOptions.lazy	readonly lazy?: LazyFiles;
-internal State	interface State { }
-internal State.env	env?: {};
-internal State.env.path	path?: unknown;
-internal State.tokens	tokens: Token[];
-internal SwitchRules	interface SwitchRules<S, H extends Hook = Hook> { }
-internal SwitchRules.at	readonly at: "engine" | "use";
-internal SwitchRules.default	readonly default: S;
-internal SwitchRules.describe	describe(value: S): string;
-internal SwitchRules.hook	readonly hook: H;
-internal SwitchRules.id	readonly id: string;
-internal SwitchRules.loads	loads(value: S): boolean;
-internal SwitchRules.remedy	readonly remedy: string;
-internal SwitchRules.stricter	stricter(next: S, current: S): boolean;
-internal SwitchRules.validate	validate(value: unknown, what?: string): S;
-internal Texts	type Texts = Readonly<Record<string, string | undefined>>;
-internal Token	interface Token { }
-internal Token.content	content: string;
-internal Token.info	info: string;
-internal Token.type	type: string;
-internal Translate	type Translate = (pattern: string) => RegExp;
 name . ActOptions	interface ActOptions { }
 name . ActOptions.action	action: string;
 name . ActOptions.args	args?: unknown;
@@ -320,7 +140,7 @@ name . Cell.languageId	readonly languageId: string | undefined;
 name . Cell.prelude	readonly prelude: string | undefined;
 name . Cell.session	readonly session: string | undefined;
 name . Cell.setup	readonly setup: string | undefined;
-name . Cells	class Cells { }
+name . Cells	type class Cells { }
 name . Cells.#private	#private;
 name . Cells.get	get(id: string): Cell | undefined;
 name . Cells.register	register(id: string, cell: Cell): () => void;
@@ -2039,12 +1859,9 @@ name . checksFeature	const checks: Feature<ChecksApi>
 name . configure	function configure(given: ConfigureOptions): void;
 name . createModel	function createModel(options: PlaygroundOptions): Model;
 name . createPlayground	function createPlayground(options: PlaygroundOptions): PlaygroundModel;
-name . decodeProgram	function decodeProgram(value: string): Promise<Program | undefined>;
-name . defaultBase	function defaultBase(): string;
 name . degradationsFeature	const degradations: Feature<DegradationsApi>
 name . diagnoseSandbox	const diagnoseSandbox: (url: string) => Promise<PlaygroundError>
 name . diffFeature	const diff: Feature<DiffApi>
-name . encodeProgram	function encodeProgram(program: Program): Promise<string>;
 name . examplesFeature	const examples: Feature<ExamplesApi>
 name . followFeature	const follow: Feature<FollowApi>
 name . hintsFeature	const hints: Feature<HintsApi>
@@ -2053,7 +1870,6 @@ name . inputFeature	const input: Feature<InputApi>
 name . inputLiveFeature	const inputLive: Feature<InputLiveApi>
 name . lspFeature	const lsp: Feature<LspApi>
 name . marksFeature	const marks: Feature<MarksApi>
-name . noStorage	function noStorage(): ProgramStorage;
 name . notesFeature	const notes: Feature<NotesApi>
 name . packageIndex	function packageIndex(base?: string | URL): PackageIndex;
 name . preloadFeature	const preload: Feature<PreloadApi>
@@ -2061,7 +1877,6 @@ name . remoteFeature	const remote: Feature<RemoteApi>
 name . sessionFeature	const session: Feature<SessionApi>
 name . setDefaultStyles	function setDefaultStyles(on: boolean): void;
 name . shareFeature	const share: Feature<ShareApi>
-name . splitArgv	function splitArgv(line: string): string[];
 name . stepsFeature	const steps: Feature<StepsApi>
 name . storageFeature	const storage: Feature<StorageApi>
 name . webStorage	function webStorage(options?: WebStorageOptions): ProgramStorage;
@@ -2069,26 +1884,6 @@ name ./build AssembleOptions	interface AssembleOptions { }
 name ./build AssembleOptions.compileGrammar	compileGrammar?: boolean;
 name ./build AssembleOptions.native	native?: Record<string, RemoteWorker>;
 name ./build AssembleOptions.partBytes	partBytes?: number;
-name ./build Check	type Check = (loaded: LoadedSite) => Promise<Finding[]> | Finding[];
-name ./build ImportMap	interface ImportMap { }
-name ./build ImportMap.element	element: string;
-name ./build ImportMap.hash	hash: string;
-name ./build ImportMap.text	text: string;
-name ./build LoadedSite	interface LoadedSite { }
-name ./build LoadedSite.base	base: string;
-name ./build LoadedSite.data	data: HeadersData;
-name ./build LoadedSite.dir	dir: string;
-name ./build LoadedSite.documents	documents: readonly ServedDocument[];
-name ./build LoadedSite.host	host: Host;
-name ./build LoadedSite.index	index: DirectoryIndex;
-name ./build LoadedSite.manifests	manifests: {}[];
-name ./build LoadedSite.manifests.build	build: string;
-name ./build LoadedSite.manifests.manifest	manifest: Manifest;
-name ./build LoadedSite.manifests.path	path: string;
-name ./build LoadedSite.options	options: VerifyOptions;
-name ./build LoadedSite.pages	pages: readonly ServedPage[];
-name ./build LoadedSite.prefix	prefix: string;
-name ./build LoadedSite.site	site: string;
 name ./build ManifestSource	type ManifestSource = Infer<typeof sourceSchema>;
 name ./build ManifestSource.$schema	$schema?: string;
 name ./build ManifestSource.aliases	aliases?: string[];
@@ -2164,6 +1959,7 @@ name ./build ManifestSource.project.files.hash	hash?: string;
 name ./build ManifestSource.project.files.path	path: string;
 name ./build ManifestSource.project.files.source	source: string;
 name ./build ManifestSource.project.main	main?: string;
+name ./build ManifestSource.readsFiles	readsFiles?: boolean;
 name ./build ManifestSource.renderers	renderers?: Omit<{}, "hash">[];
 name ./build ManifestSource.renderers.hash	hash?: string;
 name ./build ManifestSource.renderers.kind	kind: string;
@@ -2210,7 +2006,19 @@ name ./build PoliciesFirst	interface PoliciesFirst { }
 name ./build PoliciesFirst.moved	moved: string[];
 name ./build PoliciesFirst.notUtf8	notUtf8: string[];
 name ./build SandboxBuild	type SandboxBuild = SwitchOptions;
-name ./build SiteOptions	interface SiteOptions extends DirectoryOptions, SwitchOptions { }
+name ./build SiteOptions	interface SiteOptions extends SwitchOptions { }
+name ./build SiteOptions.base	base?: string;
+name ./build SiteOptions.connectSrc	connectSrc?: string[];
+name ./build SiteOptions.element	element?: string;
+name ./build SiteOptions.embedPage	embedPage?: string;
+name ./build SiteOptions.frames	frames: string;
+name ./build SiteOptions.headers	headers?: boolean;
+name ./build SiteOptions.messages	messages?: string | false;
+name ./build SiteOptions.out	out: string;
+name ./build SiteOptions.packages	packages: string[];
+name ./build SiteOptions.precompress	precompress?: boolean;
+name ./build SiteOptions.titles	titles?: string;
+name ./build SiteOptions.version	version?: string;
 name ./build VerifyOptions	interface VerifyOptions extends Pick<RenderOptions, "frameAncestors" | "xFrameOptions" | "embedAncestors" | "threads"> { }
 name ./build VerifyOptions.base	base?: string;
 name ./build VerifyOptions.directory	directory?: string;
@@ -2220,10 +2028,9 @@ name ./build VerifyOptions.origin	origin?: string;
 name ./build VerifyOptions.remote	remote?: string;
 name ./build assembleSite	function assembleSite(options: SiteOptions): Promise<void>;
 name ./build buildPages	function buildPages(site: string, options: PagesOptions): Promise<PagesReport>;
-name ./build checkSandboxRecord	function checkSandboxRecord(dir: string, expected: SandboxBuild | undefined, rules?: AnyRules): void;
+name ./build checkSandboxRecord	function checkSandboxRecord(dir: string, expected: SandboxBuild | undefined): void;
 name ./build copyInto	function copyInto(from: string, site: string, base: string, headers: boolean, render?: Partial<RenderOptions> & { host?: Host; }): Promise<void>;
 name ./build formatFindings	function report(findings: Finding[]): string;
-name ./build importMap	function importMap(packageRoot: string, prefix: string): ImportMap;
 name ./build inlineScriptHashes	function inlineScriptHashes(scripts: unknown, label?: string): string[];
 name ./build joinUrlPath	function joinBase(...parts: string[]): string;
 name ./build packageLanguage	function packageLanguage(from: string, out: string, options?: AssembleOptions & { source?: ManifestSource; }): Promise<Manifest>;
@@ -2302,6 +2109,7 @@ name ./conformance PackageClient.open	open(text: string, options?: { uri?: strin
 name ./conformance PackageClient.produce	produce(params: ProduceParams, options?: ProduceOptions): Promise<Produced>;
 name ./conformance PackageClient.request	request(method: string, params?: unknown, options?: { timeoutMs?: number; }): Promise<unknown>;
 name ./conformance PackageClient.restarts	readonly restarts: number;
+name ./conformance PackageClient.run	run(text: string, options?: RunTextOptions): Promise<Ran>;
 name ./conformance PackageClient.unchecked	unchecked(uri: string): boolean;
 name ./conformance PackageClient.variant	readonly variant: number;
 name ./conformance Position	interface Position { }
@@ -2315,6 +2123,8 @@ name ./conformance ProduceOptions.timeoutMs	timeoutMs?: number;
 name ./conformance Produced	interface Produced { }
 name ./conformance Produced.items	items: Item[];
 name ./conformance Produced.status	status: ProduceResult["status"];
+name ./conformance Ran	interface Ran extends Shown { }
+name ./conformance Ran.status	status: ProduceResult["status"];
 name ./conformance RemoteOptions	interface RemoteOptions { }
 name ./conformance RemoteOptions.WebSocket	WebSocket?: typeof WebSocket;
 name ./conformance RemoteOptions.engines	engines?: string;
@@ -2325,6 +2135,22 @@ name ./conformance RpcError	class RpcError extends Error { }
 name ./conformance RpcError.code	readonly code: number;
 name ./conformance RpcError.data	readonly data: unknown;
 name ./conformance RpcError.new()	constructor(code: number, message: string, data?: unknown);
+name ./conformance RunError	type RunError = (PlaygroundError | RpcError) & { readonly shown: Shown; };
+name ./conformance RunTextOptions	interface RunTextOptions extends ProduceOptions { }
+name ./conformance RunTextOptions.argv	argv?: readonly string[];
+name ./conformance RunTextOptions.files	files?: readonly { name: string; text: string; }[];
+name ./conformance RunTextOptions.firstLine	firstLine?: number;
+name ./conformance RunTextOptions.options	options?: Record<string, string>;
+name ./conformance RunTextOptions.output	output?: string;
+name ./conformance RunTextOptions.session	session?: string;
+name ./conformance RunTextOptions.stdin	stdin?: string;
+name ./conformance RunTextOptions.tests	tests?: string;
+name ./conformance Shown	interface Shown { }
+name ./conformance Shown.diagnostics	diagnostics: Diagnostic[];
+name ./conformance Shown.items	items: Item[];
+name ./conformance Shown.stderr	stderr: string;
+name ./conformance Shown.stdout	stdout: string;
+name ./conformance Shown.verdicts	verdicts: Verdict[];
 name ./conformance StartFeatures	interface StartFeatures { }
 name ./conformance StartFeatures.checking	checking?: boolean;
 name ./conformance StartFeatures.input	input?: readonly string[];
@@ -2335,19 +2161,15 @@ name ./conformance StartOptions.remote	remote?: RemoteOptions;
 name ./conformance StartOptions.roles	roles?: readonly Role[];
 name ./conformance StartOptions.timeoutMs	timeoutMs?: number;
 name ./conformance StartOptions.variant	variant?: number;
+name ./conformance Verdict	type Verdict = KindData<"application/vnd.playground.verdicts+json">[number];
 name ./conformance checkPackage	function checkPackage(dir: string, options?: KitOptions): Promise<Finding[]>;
 name ./conformance hoverText	function hoverText(contents: unknown): string;
 name ./conformance itemsToText	function itemsToText(items: readonly Item[]): string;
 name ./conformance startPackage	function startPackage(dir: string, options?: StartOptions): Promise<PackageClient>;
-name ./controls ACKNOWLEDGED_MS	const ACKNOWLEDGED_MS: number
 name ./controls Acknowledgement	interface Acknowledgement { }
 name ./controls Acknowledgement.control	readonly control: string;
 name ./controls Acknowledgement.output	readonly output: string | undefined;
 name ./controls Acknowledgement.said	readonly said: MessageKey | RegisteredKey;
-name ./controls Activity	interface Activity { }
-name ./controls Activity.fraction	fraction?: number;
-name ./controls Activity.kind	kind: "none" | "busy" | "failed";
-name ./controls Activity.text	text: string;
 name ./controls BoundControl	interface BoundControl { }
 name ./controls BoundControl.name	readonly name: string;
 name ./controls BoundControl.press	press(event?: Event): Promise<void>;
@@ -2380,16 +2202,6 @@ name ./controls ControlViewContext.translator	translator(): Translator;
 name ./controls ControlViewHandle	interface ControlViewHandle { }
 name ./controls ControlViewHandle.destroy	destroy(): void;
 name ./controls ControlViewHandle.update	update(): void;
-name ./controls Hold	interface Hold { }
-name ./controls Hold.dispose	dispose(): void;
-name ./controls Hold.set	set(activity: Activity): void;
-name ./controls INDICATOR_DELAY_MS	const INDICATOR_DELAY_MS = 500
-name ./controls INDICATOR_MINIMUM_MS	const INDICATOR_MINIMUM_MS = 600
-name ./controls KeyedControl	interface KeyedControl { }
-name ./controls KeyedControl.key	readonly key: string;
-name ./controls KeyedControl.name	readonly name: string;
-name ./controls KeyedControl.when	readonly when?: (pg: Model) => boolean;
-name ./controls NO_ACTIVITY	const NO_ACTIVITY: Activity
 name ./controls PressResult	interface PressResult { }
 name ./controls PressResult.said	readonly said: MessageKey | RegisteredKey;
 name ./controls ViewFacts	interface ViewFacts { }
@@ -2400,27 +2212,13 @@ name ./controls ViewFacts.readOnly	readonly readOnly?: boolean | undefined;
 name ./controls ViewFacts.title	readonly title?: string | undefined;
 name ./controls acknowledgement	function acknowledgement(pg: Model): Acknowledgement | undefined;
 name ./controls control	function control(pg: Model, name: string, view?: () => ViewFacts): BoundControl;
-name ./controls controlNamed	function controlNamed(name: string): Control | undefined;
-name ./controls controlNames	function controlNames(): string[];
-name ./controls controlSnapshot	function controlSnapshot(pg: Model, view?: ViewFacts): ControlSnapshot;
-name ./controls createHold	function createHold(show: (activity: Activity) => void, { delayMs, minimumMs }?: { delayMs?: number | undefined; minimumMs?: number | undefined; }): Hold;
 name ./controls defineControl	function defineControl(control: Control): void;
 name ./controls failureText	function failureText(snapshot: { status: string; error?: { code?: string; message: string; step?: string; ms?: number; }; }, t?: Translator): string | undefined;
-name ./controls formatBytes	function formatBytes(bytes: number, t?: Translator): string;
-name ./controls formatSeconds	function formatSeconds(ms: number, t?: Translator): string;
-name ./controls isBuiltIn	const isBuiltIn: (name: string) => boolean
 name ./controls isReaderPress	function isReaderPress(by: unknown): boolean;
-name ./controls keyOf	function keyOf(name: string): string | undefined;
-name ./controls keyed	function keyed(): readonly KeyedControl[];
 name ./controls loadControl	function loadControl(name: string): Promise<Control | undefined>;
 name ./controls onAcknowledgement	function onAcknowledgement(pg: Model, listener: () => void): () => void;
-name ./controls onKeyed	function onKeyed(listener: () => void): () => void;
-name ./controls outputActivity	function outputActivity(pg: PlaygroundModel, output: string, now?: number, t?: Translator): Activity;
-name ./controls playgroundActivity	function playgroundActivity(pg: PlaygroundModel, now?: number, t?: Translator): Activity;
-name ./controls playgroundFailure	function playgroundFailure(pg: PlaygroundModel, t?: Translator): string | undefined;
 name ./controls playgroundStatus	function playgroundStatus(pg: PlaygroundModel, t?: Translator): string;
 name ./controls pressControl	function pressControl(pg: Model, name: string, event: Event, facts?: ViewFacts): Promise<void>;
-name ./controls runningStatus	function runningStatus(pg: PlaygroundModel, output: string, now: number, t?: Translator): string;
 name ./custom-elements.json *	no types
 name ./data ALLOWABLE_FENCE_ATTRIBUTES	const ALLOWABLE_FENCE_ATTRIBUTES: readonly AllowableFenceAttribute[]
 name ./data ATTRIBUTES	const ATTRIBUTES: Attributes
@@ -2484,6 +2282,7 @@ name ./data Fence.wrap	wrap: boolean;
 name ./data FenceAttribute	type FenceAttribute = "id" | "title" | "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs";
 name ./data FenceRole	type FenceRole = "after" | "expected" | "hint" | "prelude" | "setup" | "solution" | "stdin" | "tests";
 name ./data HiddenPart	type HiddenPart = "setup" | "prelude";
+name ./data ImageKind	type ImageKind = "image/png" | "image/jpeg" | "image/webp";
 name ./data ItemImage	interface ItemImage { }
 name ./data ItemImage.base64	base64: string;
 name ./data ItemImage.kind	kind: ImageKind;
@@ -2497,6 +2296,7 @@ name ./data ItemWords.hint	hint: string;
 name ./data ItemWords.imageTooLarge	imageTooLarge: string;
 name ./data ItemWords.information	information: string;
 name ./data ItemWords.passed	passed: string;
+name ./data ItemWords.skipped	skipped: string;
 name ./data ItemWords.tableRows	tableRows: string;
 name ./data ItemWords.testsPassed	testsPassed: string;
 name ./data ItemWords.traceLabel	traceLabel: string;
@@ -2519,7 +2319,7 @@ name ./data LineMark.to	to: number;
 name ./data LineMark.type	type: MarkType;
 name ./data MarkType	type MarkType = "del" | "ins" | "mark";
 name ./data Marker	type Marker = { lines: [ number, number ]; type?: "ins" | "del"; label?: string; } | { text: string | RegExp; type?: "ins" | "del"; };
-name ./data MessageKey	type MessageKey = KeyOf<keyof Messages>;
+name ./data MessageKey	type MessageKey<K extends string = keyof Messages> = Exclude<K, `${string}_${"one" | "other"}`> | PluralKey<K>;
 name ./data MessageOverrides	type MessageOverrides = Partial<Omit<Catalogue, "$lang" | "@name" | "@dir">>;
 name ./data Messages	interface Messages { }
 name ./data Messages.activate	activate: string;
@@ -2693,6 +2493,7 @@ name ./data Messages.share	share: string;
 name ./data Messages.sizeB	sizeB: string;
 name ./data Messages.sizeKB	sizeKB: string;
 name ./data Messages.sizeMB	sizeMB: string;
+name ./data Messages.skipped	skipped: string;
 name ./data Messages.solution	solution: string;
 name ./data Messages.solutionUsed	solutionUsed: string;
 name ./data Messages.srError	srError: string;
@@ -2774,7 +2575,7 @@ name ./data OutputSnapshot.snapshot	snapshot: 1;
 name ./data OutputSnapshot.status	status: OutputStatus;
 name ./data OutputStatus	type OutputStatus = "cancelled" | "error" | "failed" | "idle" | "ok" | "running" | "timeout";
 name ./data PlaygroundAttribute	type PlaygroundAttribute = "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs" | "readonly" | "autorun" | "wrap" | "diff" | "bands" | "shown" | "precompute" | "markers" | "toolbar" | "keymap" | "live" | "start" | "disable" | "session" | "notes" | "name" | "language" | "base" | "scope" | "remote" | "variant" | "preload" | "chrome" | "share" | "storage" | "storage-key" | "run-timeout" | "follow-delay" | "unstyled" | "load";
-name ./data PluralKey	type PluralKey = PluralBase<keyof Messages>;
+name ./data PluralKey	type PluralKey<K extends string = keyof Messages> = K extends `${infer B}_${"one" | "other"}` ? B : never;
 name ./data RangeInput	type RangeInput = ({ from: number; to: number; } | { start: Position; end: Position; }) & { part?: HiddenPart; };
 name ./data RemovedLine	interface RemovedLine { }
 name ./data RemovedLine.before	before: number;
@@ -2792,6 +2593,7 @@ name ./data RunInfo.trigger	trigger: "run" | "change" | "demand";
 name ./data RunResult	interface RunResult { }
 name ./data RunResult.outputs	outputs: Record<string, OutputSnapshot>;
 name ./data RunResult.run	run: RunInfo;
+name ./data ShownPart	type ShownPart = "after" | "prelude";
 name ./data SiblingFile	interface SiblingFile { }
 name ./data SiblingFile.name	name: string;
 name ./data SiblingFile.text	text: string;
@@ -2801,8 +2603,9 @@ name ./data SplitDiff	interface SplitDiff { }
 name ./data SplitDiff.code	code: string;
 name ./data SplitDiff.markers	markers: Marker[];
 name ./data SplitDiff.removed	removed: RemovedLine[];
+name ./data Texts	type Texts = Readonly<Record<string, string | undefined>>;
 name ./data Tokenizer	type Tokenizer = (language: string, code: string) => readonly CodeToken[] | undefined;
-name ./data Translation	type Translation<K extends string> = Partial<Record<K | `${PluralBase<K>}_${ExtraCategory}`, string>>;
+name ./data Translation	type Translation<K extends string> = Partial<Record<K | `${PluralKey<K>}_${"zero" | "two" | "few" | "many"}`, string>>;
 name ./data WordMark	interface WordMark { }
 name ./data WordMark.end	end: number;
 name ./data WordMark.line	line: number;
@@ -2929,6 +2732,14 @@ name ./element L10nFile.outputs.options.title	title?: string;
 name ./element L10nFile.outputs.options.values	values?: Record<string, string>;
 name ./element L10nFile.outputs.parts	parts?: Record<string, string>;
 name ./element L10nFile.outputs.title	title?: string;
+name ./element Linker	interface Linker { }
+name ./element Linker.bands	bands?(): readonly { n: number; range: Range; }[];
+name ./element Linker.hovered	hovered(): { line: number; character: number; } | undefined;
+name ./element Linker.lineOffset	lineOffset?(): number;
+name ./element Linker.linked	linked?(): readonly Range[];
+name ./element Linker.marked	marked?(): readonly Range[];
+name ./element Linker.numbered	numbered?(): number;
+name ./element Linker.show	show(ranges: readonly Range[], scroll?: boolean): void;
 name ./element Live	type Live = "shown" | "all" | "none" | readonly string[];
 name ./element Marker	type Marker = { lines: [ number, number ]; type?: "ins" | "del"; label?: string; } | { text: string | RegExp; type?: "ins" | "del"; };
 name ./element MessageOverrides	type MessageOverrides = Partial<Omit<Catalogue, "$lang" | "@name" | "@dir">>;
@@ -3200,8 +3011,15 @@ name ./element SiteFeatureWhen.manifest	manifest?(manifest: Manifest, declaratio
 name ./element SiteFeatureWhen.option	option?(declarations: FeatureDeclarations): boolean;
 name ./element SiteFeatureWhen.placement	placement?(placement: Placement, declarations: FeatureDeclarations): boolean;
 name ./element SiteItem	type SiteItem<T> = Readonly<Omit<Item, "data">> & { readonly data: Readonly<T>; };
-name ./element SiteItemCtx	type SiteItemCtx = Pick<ItemCtx, "language" | "translator" | "linker" | "output" | "act" | "feature">;
-name ./element SiteItemViewHandle	interface SiteItemViewHandle<T> extends Omit<ItemView, "update"> { }
+name ./element SiteItemCtx	interface SiteItemCtx { }
+name ./element SiteItemCtx.act	readonly act: ((action: string, args?: unknown, event?: Event) => void) | undefined;
+name ./element SiteItemCtx.feature	readonly feature: <K extends keyof FeatureApis>(name: K) => FeatureApis[K] | undefined;
+name ./element SiteItemCtx.language	readonly language: string | undefined;
+name ./element SiteItemCtx.linker	readonly linker: Linker | undefined;
+name ./element SiteItemCtx.output	readonly output: string | undefined;
+name ./element SiteItemCtx.translator	translator(): Translator;
+name ./element SiteItemViewHandle	interface SiteItemViewHandle<T> { }
+name ./element SiteItemViewHandle.destroy	destroy(): void;
 name ./element SiteItemViewHandle.update	update(item: SiteItem<T>): void;
 name ./element Source	interface Source { }
 name ./element Source.base	base: string;
@@ -3449,56 +3267,23 @@ name ./embed-frame EmbedOutputResult.status	status: OutputStatus;
 name ./embed-frame EmbedRunResult	interface EmbedRunResult { }
 name ./embed-frame EmbedRunResult.outputs	outputs: Record<string, EmbedOutputResult>;
 name ./embed-frame embedFrame	function embedFrame(target: Element | string, options: EmbedFrameOptions): EmbedFrame;
-name ./exercises Answer	interface Answer { }
-name ./exercises Answer.items	items: Item[];
-name ./exercises Answer.status	status: string;
 name ./exercises ExerciseMode	type ExerciseMode = "tests" | "gaps";
 name ./exercises ExerciseOptions	interface ExerciseOptions { }
 name ./exercises ExerciseOptions.checkOutput	checkOutput?: string;
 name ./exercises ExerciseOptions.mode	mode?: ExerciseMode;
 name ./exercises ExerciseOptions.patienceMs	patienceMs?: number;
 name ./exercises ExerciseOptions.remote	remote?: RemoteOptions;
-name ./exercises Found	interface Found { }
-name ./exercises Found.cells	cells: string[];
-name ./exercises Found.exercises	exercises: {}[];
-name ./exercises Found.exercises.files	files: Record<string, string | undefined>;
-name ./exercises Found.exercises.path	path: string;
 name ./exercises RemoteOptions	interface RemoteOptions { }
 name ./exercises RemoteOptions.WebSocket	WebSocket?: typeof WebSocket;
 name ./exercises RemoteOptions.engines	engines?: string;
 name ./exercises RemoteOptions.ticket	ticket?: () => Promise<string>;
 name ./exercises RemoteOptions.url	url: string;
 name ./exercises checkExercises	function checkExercises(dir: string, src: string, options?: ExerciseOptions): Promise<Finding[]>;
-name ./exercises discover	function discover(dir: string, extensions: string[]): Promise<Found>;
-name ./exercises judgeCell	function judgeCell(answer: Answer): string | undefined;
-name ./exercises judgeGapTemplate	function judgeGapTemplate(answer: Answer): string | undefined;
-name ./exercises judgeSolution	function judgeSolution(answer: Answer): string | undefined;
-name ./exercises judgeTemplate	function judgeTemplate(answer: Answer): string | undefined;
-name ./headers CdnOptions	interface CdnOptions { }
-name ./headers CdnOptions.cdn	cdn: string[];
-name ./headers CdnOptions.connect	connect?: string[];
-name ./headers CdnOptions.importMap	importMap?: {};
-name ./headers CdnOptions.importMap.hash	hash: string;
-name ./headers CdnOptions.network	network?: string[];
-name ./headers CdnOptions.servedFrames	servedFrames?: boolean;
-name ./headers CdnOptions.styles	styles?: boolean;
-name ./headers DENY_ALL_FEATURES	const DENY_ALL_FEATURES: string[]
-name ./headers DataOptions	interface DataOptions { }
-name ./headers DataOptions.connectSrc	connectSrc?: string[];
-name ./headers DataOptions.embed	embed?: {};
-name ./headers DataOptions.embed.header	header: string;
-name ./headers DataOptions.frames	frames: Record<string, {}>;
-name ./headers DataOptions.frames.header	header: string;
-name ./headers DataOptions.frames.headers	headers?: Readonly<Record<string, string>>;
-name ./headers DataOptions.precompressed	precompressed?: boolean;
-name ./headers HOSTS	const HOSTS: readonly [ "cloudflare", "netlify", "nginx", "caddy", "apache", "none" ]
 name ./headers HeadersData	interface HeadersData { }
 name ./headers HeadersData.headers	headers: 1;
 name ./headers HeadersData.page	page: Record<string, string[]>;
 name ./headers HeadersData.rules	rules: Rule[];
 name ./headers Host	type Host = "apache" | "caddy" | "cloudflare" | "netlify" | "nginx" | "none";
-name ./headers PageOptions	interface PageOptions { }
-name ./headers PageOptions.connectSrc	connectSrc?: string[];
 name ./headers RenderOptions	interface RenderOptions { }
 name ./headers RenderOptions.base	base: string;
 name ./headers RenderOptions.embedAncestors	embedAncestors?: string;
@@ -3512,45 +3297,40 @@ name ./headers Rule.frame	frame?: boolean;
 name ./headers Rule.pattern	pattern: string;
 name ./headers Rule.precompressed	precompressed?: boolean;
 name ./headers Rule.set	set: Record<string, string>;
-name ./headers SERVER_FILES	const SERVER_FILES: Readonly<Partial<Record<Host, string>>>
-name ./headers TRUSTED_TYPES_POLICIES	const TRUSTED_TYPES_POLICIES: readonly [ "paidia", "paidia-loader" ]
-name ./headers cdnAdditions	function cdnAdditions(options: CdnOptions): Record<string, string[]>;
-name ./headers headerFiles	const headerFiles: () => [ file: string, host: Host ][]
 name ./headers headersAt	function headersAt(path: string, rules: readonly Rule[], site?: Record<string, string>): Record<string, string>;
-name ./headers headersData	function headersData(options: DataOptions): HeadersData;
 name ./headers mergeCsp	function mergeCsp(policy: string, additions: Record<string, string[]>): string;
-name ./headers normaliseBase	function normaliseBase(base: string): string;
-name ./headers pageAdditions	function pageAdditions(options?: PageOptions): Record<string, string[]>;
 name ./headers pagePolicy	function pagePolicy(page?: Record<string, string[]>): string;
-name ./headers patternMatches	function patternMatches(pattern: string, path: string): boolean;
 name ./headers renderFor	function renderFor(host: Host, data: HeadersData, options: RenderOptions): string;
 name ./headers rulesFor	function rulesFor(data: HeadersData, options: RenderOptions): Rule[];
-name ./headers toApache	function toApache(list: Rule[]): string;
-name ./headers toCaddy	function toCaddy(list: Rule[]): string;
-name ./headers toHeadersFile	function toHeadersFile(list: Rule[]): string;
-name ./headers toJson	function toJson(list: Rule[]): string;
-name ./headers toNginx	function toNginx(list: Rule[]): string;
-name ./headers trustedTypesAdditions	function trustedTypesAdditions(policies?: readonly string[]): Record<string, string[]>;
 name ./headers validateHeadersData	function validateHeadersData(value: unknown): HeadersData;
 name ./highlight Grammar	interface Grammar { }
 name ./highlight Grammar.[]	[key: string]: unknown;
 name ./highlight Grammar.name	name: string;
 name ./highlight Grammar.scopeName	scopeName: string;
-name ./highlight Highlighter	class Highlighter extends PageHighlighter { }
-name ./highlight Highlighter.new()	constructor(...[grammars, options]: ConstructorParameters<typeof PageHighlighter>);
+name ./highlight GrammarState	type GrammarState = ReturnType<ReturnType<ShikiPrimitive["getLanguage"]>["tokenizeLine2"]>["ruleStack"];
+name ./highlight Highlighter	const Highlighter: new (grammars: readonly Grammar[], options?: HighlighterOptions) => Highlighter ; interface Highlighter { }
+name ./highlight Highlighter.language	language(nameOrScope: string): string | undefined;
+name ./highlight Highlighter.spans	spans(language: string, code: string, doc?: Document): DocumentFragment;
+name ./highlight Highlighter.toHtml	toHtml(language: string, code: string): string;
+name ./highlight Highlighter.tokenize	tokenize(language: string, code: string): Token[];
+name ./highlight Highlighter.tokenizeLine	tokenizeLine(language: string, line: string, state: GrammarState | undefined): { tokens: Token[]; literals: { from: number; to: number; }[]; state: GrammarState | undefined; };
+name ./highlight HighlighterOptions	interface HighlighterOptions { }
+name ./highlight HighlighterOptions.compiled	compiled?: ((pattern: string) => RegExp | undefined) | undefined;
+name ./highlight HighlighterOptions.onPattern	onPattern?: ((pattern: string) => void) | undefined;
+name ./highlight HighlighterOptions.strict	strict?: boolean;
+name ./highlight HighlighterOptions.tokenizeTimeLimit	tokenizeTimeLimit?: number | undefined;
+name ./highlight HighlighterOptions.translate	translate?: Translate | undefined;
 name ./highlight Token	interface Token { }
 name ./highlight Token.classes	classes: string;
 name ./highlight Token.from	from: number;
 name ./highlight Token.to	to: number;
+name ./highlight Translate	type Translate = (pattern: string) => RegExp;
 name ./highlight escapeHtml	function escapeHtml(text: string): string;
 name ./highlight highlight	function highlight(language: string, code: string, options?: { base?: string; }): Promise<string>;
 name ./highlight highlightRanges	function highlightRanges(language: string, code: string, options?: { base?: string; }): Promise<Token[]>;
-name ./highlight highlighterOf	function highlighterOf(entry: { manifest: { id: string; }; grammarSource: () => Promise<GrammarSource>; }): Promise<Highlighter>;
 name ./html-custom-data.json *	no types
 name ./i18n Catalogue	type Catalogue = Translation<keyof Messages> & { $lang: string; "@name"?: string; "@dir"?: "ltr" | "rtl"; };
-name ./i18n CatalogueSource	interface CatalogueSource { }
-name ./i18n CatalogueSource.messages	messages(tag: string): Promise<Catalogue | undefined>;
-name ./i18n MessageKey	type MessageKey = KeyOf<keyof Messages>;
+name ./i18n MessageKey	type MessageKey<K extends string = keyof Messages> = Exclude<K, `${string}_${"one" | "other"}`> | PluralKey<K>;
 name ./i18n MessageOverrides	type MessageOverrides = Partial<Omit<Catalogue, "$lang" | "@name" | "@dir">>;
 name ./i18n Messages	interface Messages { }
 name ./i18n Messages.activate	activate: string;
@@ -3724,6 +3504,7 @@ name ./i18n Messages.share	share: string;
 name ./i18n Messages.sizeB	sizeB: string;
 name ./i18n Messages.sizeKB	sizeKB: string;
 name ./i18n Messages.sizeMB	sizeMB: string;
+name ./i18n Messages.skipped	skipped: string;
 name ./i18n Messages.solution	solution: string;
 name ./i18n Messages.solutionUsed	solutionUsed: string;
 name ./i18n Messages.srError	srError: string;
@@ -3767,7 +3548,7 @@ name ./i18n RegisteredLocale	interface RegisteredLocale<K extends string> { }
 name ./i18n RegisteredLocale.tag	readonly tag: string;
 name ./i18n RegisteredLocale.texts	readonly texts: Readonly<Translation<K>>;
 name ./i18n RegisteredMessages	interface RegisteredMessages<N extends string, K extends string> { }
-name ./i18n RegisteredMessages.key	key<const Key extends KeyOf<K>>(key: Key): RegisteredKey<N, Key>;
+name ./i18n RegisteredMessages.key	key<const Key extends MessageKey<K>>(key: Key): RegisteredKey<N, Key>;
 name ./i18n Translator	interface Translator { }
 name ./i18n Translator.()	(key: MessageKey | RegisteredKey, params?: Params): string;
 name ./i18n Translator.bytes	bytes(count: number): string;
@@ -3777,19 +3558,10 @@ name ./i18n Translator.lang	readonly lang: string;
 name ./i18n Translator.list	list(items: readonly string[]): string;
 name ./i18n Translator.locale	readonly locale: string;
 name ./i18n Translator.number	number(value: number, options?: Intl.NumberFormatOptions): string;
-name ./i18n clearLocales	function clearLocales(): void;
 name ./i18n createTranslator	function createTranslator(tag: string, overrides?: MessageOverrides): Translator;
-name ./i18n directionOf	function directionOf(tag: string): "ltr" | "rtl";
-name ./i18n ensureLocale	function ensureLocale(tag: string, source: CatalogueSource): Promise<void>;
-name ./i18n formatMessage	function formatMessage(text: string, params: Params | undefined, locale: string, dir?: "ltr" | "rtl"): string;
-name ./i18n isMessageKey	function isMessageKey(key: unknown): key is MessageKey | RegisteredKey;
-name ./i18n localeChain	function localeChain(tag: string): string[];
-name ./i18n onLocales	function onLocales(listener: () => void): () => void;
 name ./i18n registerLocale	function registerLocale(catalogue: Catalogue): void;
 name ./i18n registerMessages	function registerMessages<const N extends string, const M extends Readonly<Record<string, string>>>(namespace: N, english: M, locale?: RegisteredLocale<keyof M & string>): RegisteredMessages<N, keyof M & string>;
-name ./i18n registeredLocales	function registeredLocales(): string[];
 name ./i18n resolveLanguage	function resolveLanguage(node?: Node | null): string;
-name ./i18n sameLanguage	function sameLanguage(a: string, b: string): boolean;
 name ./i18n watchLanguage	function watchLanguage(node: Node, onChange: (language: string) => void): () => void;
 name ./items Infer	type Infer<S> = S extends Schema<infer T> ? T : never;
 name ./items Item	type Item = Infer<typeof item>;
@@ -3873,20 +3645,8 @@ name ./items schema.unknown	unknown: typeof unknown;
 name ./items toStorable	function toStorable(detail: OutputSnapshot | ItemsDetail): OutputSnapshot;
 name ./items validateItems	function validateItems(value: unknown, path?: string): ItemsCheck;
 name ./items validateSnapshot	function validateSnapshot(value: unknown): SnapshotCheck;
-name ./loader Asset	interface Asset { }
-name ./loader Asset.hash	hash: string;
-name ./loader Asset.path	path: string;
-name ./loader ChunkEntry	interface ChunkEntry { }
-name ./loader ChunkEntry.hash	hash: string;
-name ./loader ChunkEntry.imports	imports: string[];
 name ./loader ChunkError	class ChunkError extends Error { }
 name ./loader ChunkError.code	readonly code = "integrity";
-name ./loader ChunkTable	interface ChunkTable { }
-name ./loader ChunkTable.chunks	chunks: Record<string, ChunkEntry>;
-name ./loader ChunkTable.frames	frames?: Record<string, Asset>;
-name ./loader ChunkTable.locales	locales?: Record<string, Asset>;
-name ./loader ChunkTable.prefix	prefix?: string;
-name ./loader ChunkTable.styles	styles?: Record<string, Asset>;
 name ./loader DefineModule	interface DefineModule { }
 name ./loader DefineModule.addStyleSheet	addStyleSheet: typeof addStyleSheet;
 name ./loader DefineModule.configure	configure: typeof configure;
@@ -3896,9 +3656,7 @@ name ./loader Loaded	interface Loaded extends DefineModule { }
 name ./loader Loaded.entry	entry<T = unknown>(file: string): Promise<T>;
 name ./loader Loaded.language	language(tag: string): Promise<void>;
 name ./loader Loaded.theme	theme(name: string): Promise<void>;
-name ./loader catalogueOf	function catalogueOf(text: string): Record<string, string>;
 name ./loader defineFrom	function defineFrom(base: string | URL, options: { integrity: string; }): Promise<Loaded>;
-name ./loader defineWith	function defineWith(base: string | URL, table: ChunkTable): Promise<Loaded>;
 name ./locales/af default	const catalogue: Catalogue
 name ./locales/ar default	const catalogue: Catalogue
 name ./locales/de default	const catalogue: Catalogue
@@ -3958,8 +3716,8 @@ name ./markdown-it MarkdownOptions.precompute	precompute?: boolean | "all";
 name ./markdown-it MarkdownOptions.script	script?: boolean;
 name ./markdown-it MarkdownOptions.tabGroups	tabGroups?: boolean | FenceTabs;
 name ./markdown-it MarkdownOptions.words	words?: Pick<Partial<StaticWords>, "prelude" | "run">;
-name ./markdown-it default	function playgroundsPlugin(md: MarkdownIt, options: MarkdownOptions): void;
-name ./markdown-it playgroundsPlugin	function playgroundsPlugin(md: MarkdownIt, options: MarkdownOptions): void;
+name ./markdown-it default	function playgroundsPlugin(parser: unknown, options: MarkdownOptions): void;
+name ./markdown-it playgroundsPlugin	function playgroundsPlugin(parser: unknown, options: MarkdownOptions): void;
 name ./rehype FenceDefaults	interface FenceDefaults { }
 name ./rehype FenceDefaults.autorun	autorun?: boolean | undefined;
 name ./rehype FenceDefaults.chrome	chrome?: "full" | "none" | undefined;
@@ -3991,8 +3749,8 @@ name ./rehype MarkdownOptions.precompute	precompute?: boolean | "all";
 name ./rehype MarkdownOptions.script	script?: boolean;
 name ./rehype MarkdownOptions.tabGroups	tabGroups?: boolean | FenceTabs;
 name ./rehype MarkdownOptions.words	words?: Pick<Partial<StaticWords>, "prelude" | "run">;
-name ./rehype default	function rehypePlaygrounds(this: unknown, options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;
-name ./rehype rehypePlaygrounds	function rehypePlaygrounds(this: unknown, options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;
+name ./rehype default	function rehypePlaygrounds(this: unknown, options: MarkdownOptions): (tree: unknown, file?: { path?: string; }) => void;
+name ./rehype rehypePlaygrounds	function rehypePlaygrounds(this: unknown, options: MarkdownOptions): (tree: unknown, file?: { path?: string; }) => void;
 name ./remark FenceDefaults	interface FenceDefaults { }
 name ./remark FenceDefaults.autorun	autorun?: boolean | undefined;
 name ./remark FenceDefaults.chrome	chrome?: "full" | "none" | undefined;
@@ -4024,8 +3782,8 @@ name ./remark MarkdownOptions.precompute	precompute?: boolean | "all";
 name ./remark MarkdownOptions.script	script?: boolean;
 name ./remark MarkdownOptions.tabGroups	tabGroups?: boolean | FenceTabs;
 name ./remark MarkdownOptions.words	words?: Pick<Partial<StaticWords>, "prelude" | "run">;
-name ./remark default	function remarkPlaygrounds(this: unknown, options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;
-name ./remark remarkPlaygrounds	function remarkPlaygrounds(this: unknown, options: MarkdownOptions): (tree: Node, file?: { path?: string; }) => void;
+name ./remark default	function remarkPlaygrounds(this: unknown, options: MarkdownOptions): (tree: unknown, file?: { path?: string; }) => void;
+name ./remark remarkPlaygrounds	function remarkPlaygrounds(this: unknown, options: MarkdownOptions): (tree: unknown, file?: { path?: string; }) => void;
 name ./serve Handler	type Handler = (request: Request) => Promise<Response | undefined>;
 name ./serve ServeOptions	interface ServeOptions { }
 name ./serve ServeOptions.base	base?: string;
@@ -4036,7 +3794,6 @@ name ./serve ServeOptions.htmlHandling	htmlHandling?: "none" | "cloudflare";
 name ./serve ServeOptions.precompressed	precompressed?: boolean;
 name ./serve ServeOptions.siteHeaders	siteHeaders?: (pathname: string) => Record<string, string>;
 name ./serve ServeOptions.xFrameOptions	xFrameOptions?: "keep" | "detach";
-name ./serve contentType	function contentType(file: string): string;
 name ./serve serveDirectory	function serveDirectory(directory: string, options?: ServeOptions): Handler;
 name ./serve toNodeHandler	function toNodeHandler(handler: Handler): (request: IncomingMessage, response: ServerResponse, next?: () => void) => void;
 name ./shared SharedDocument	interface SharedDocument { }
@@ -4063,7 +3820,7 @@ name ./shared SharedText.unobserve	unobserve(listener: (event: SharedTextEvent) 
 name ./shared SharedTextEvent	interface SharedTextEvent { }
 name ./shared SharedTextEvent.delta	readonly delta: readonly { readonly insert?: unknown; readonly delete?: number | undefined; readonly retain?: number | undefined; }[];
 name ./shared bindShared	function bindShared(playground: Model, parts: SharedParts): Disposer;
-name ./static Declarations	type Declarations = Partial<Pick<Manifest, "name" | "description" | "groups" | "examples">> & Pick<Manifest, "outputs">;
+name ./static DeclaredOutputs	type DeclaredOutputs = Pick<Manifest, "outputs" | "groups">;
 name ./static L10nFile	type L10nFile = Infer<typeof l10nFile>;
 name ./static L10nFile.description	description?: string;
 name ./static L10nFile.examples	examples?: Record<string, string>;
@@ -4115,11 +3872,8 @@ name ./static StaticOptions.words	words?: Partial<StaticWords>;
 name ./static StaticWords	interface StaticWords extends ItemWords { }
 name ./static StaticWords.prelude	prelude: string;
 name ./static StaticWords.run	run: string;
-name ./static Titles	type Titles = Readonly<Record<string, L10nFile>>;
 name ./static itemsToHtml	function itemsToHtml(items: readonly unknown[], options?: ItemsHtmlOptions): string;
 name ./static renderStatic	function renderStatic(input: StaticInput, options?: StaticOptions): string;
-name ./static templateJson	const templateJson: (value: unknown) => string
-name ./static titledIn	const titledIn: <T extends Declarations>(declared: T, lang: string, layers: readonly Titles[]) => T
 name ./static.css *	no types
 name ./testing BrowserPage	interface BrowserPage { }
 name ./testing BrowserPage.evaluate	evaluate<R, A>(fn: (arg: A) => R | Promise<R>, arg: A): Promise<R>;
@@ -4158,7 +3912,6 @@ name ./testing TestServerOptions.remote	remote?: Pick<RemoteOptions, "url" | "ti
 name ./testing TestServerOptions.trustedTypes	trustedTypes?: readonly string[] | true;
 name ./testing openPage	function openPage(page: OpeningPage, url: string, until?: "load" | "commit"): Promise<void>;
 name ./testing playground	function playground(page: BrowserPage, selector?: string): PlaygroundHandle;
-name ./testing requestsOf	function requestsOf(url: string): Promise<string[]>;
 name ./testing startTestServer	function startTestServer(options: TestServerOptions): Promise<TestServer>;
 name ./themes/all.css *	no types
 name ./themes/catppuccin.css *	no types
@@ -4181,7 +3934,13 @@ name ./vite ViteOptions.headers	headers?: boolean;
 name ./vite ViteOptions.host	host?: Host;
 name ./vite ViteOptions.sandbox	sandbox?: SandboxBuild;
 name ./vite ViteOptions.xFrameOptions	xFrameOptions?: "keep" | "detach";
-name ./vite default	function paidia(options: ViteOptions): { name: string; configResolved(resolved: ResolvedConfig): void; configureServer: ({ middlewares }: Server) => void; configurePreviewServer: ({ middlewares }: Server) => void; closeBundle(this: { environment: Environment; }): Promise<void>; };
+name ./vite VitePlugin	interface VitePlugin { }
+name ./vite VitePlugin.closeBundle	closeBundle(this: unknown): Promise<void>;
+name ./vite VitePlugin.configResolved	configResolved(config: unknown): void;
+name ./vite VitePlugin.configurePreviewServer	configurePreviewServer(server: unknown): void;
+name ./vite VitePlugin.configureServer	configureServer(server: unknown): void;
+name ./vite VitePlugin.name	name: string;
+name ./vite default	function paidia(options: ViteOptions): VitePlugin;
 name ./web-types.json *	no types
 subpath ./fences	outside the semver guarantee
 subpath ./testing/node	outside the semver guarantee
