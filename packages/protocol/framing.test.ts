@@ -32,10 +32,12 @@ describe("LSP framing", () => {
             got.push(...decoder.push(bytes.subarray(at, at + size)));
             at += size;
           }
-          expect(got).toEqual(messages);
+          // No JSON text begins with a byte order mark (RFC 8259 §8.1): the decoder leaves one out.
+          expect(got).toEqual(messages.map((m) => m.replace(/^\ufeff/, "")));
           expect(decoder.pending).toBe(0);
         },
       ),
+      { examples: [[["\ufeff{}"], [1]]] },
     );
   });
 

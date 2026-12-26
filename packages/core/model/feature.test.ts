@@ -1300,14 +1300,16 @@ describe("a run's request, served by a feature (D145)", () => {
   });
 
   it("holds the run's clock for the reader up to the row's hold, then times out; the run's own ceiling is never held", async () => {
-    const worker = asking();
-    const { model } = spokenModel({}, worker.hear);
-    const { feature, told } = answering(() => new Promise(() => {}));
-    model.use(feature);
-    await model.ready;
-    await model.activate().catch(() => {});
+    // Before the engine starts: a false clock begins at zero, and an engine that knew the real one would find
+    // that time went backwards.
     vi.useFakeTimers();
     try {
+      const worker = asking();
+      const { model } = spokenModel({}, worker.hear);
+      const { feature, told } = answering(() => new Promise(() => {}));
+      model.use(feature);
+      await model.ready;
+      await model.activate().catch(() => {});
       const run = model.run("run");
       // The hold is ten minutes; then the output's own limit (5 s) runs on.
       await vi.advanceTimersByTimeAsync(600_000);
