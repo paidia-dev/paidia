@@ -3851,7 +3851,6 @@ name ./serve ServeOptions.embedAncestors	embedAncestors?: string;
 name ./serve ServeOptions.frameAncestors	frameAncestors?: string;
 name ./serve ServeOptions.headers	headers?: false;
 name ./serve ServeOptions.htmlHandling	htmlHandling?: "none" | "cloudflare";
-name ./serve ServeOptions.precompressed	precompressed?: boolean;
 name ./serve ServeOptions.siteHeaders	siteHeaders?: (pathname: string) => Record<string, string>;
 name ./serve ServeOptions.xFrameOptions	xFrameOptions?: "keep" | "detach";
 name ./serve serveDirectory	function serveDirectory(directory: string, options?: ServeOptions): Handler;

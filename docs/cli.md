@@ -254,9 +254,10 @@ paidia serve <dir> [options]
 
 Serves a playgrounds directory with its headers.
 
-The directory is one that `paidia site` or Nix built. It is served to this machine alone, unless
---listen names another address. To try engines beside a site, `paidia-remote --site <dir>` of
-@paidia/remote serves both ([remote.md](remote.md)).
+The directory is one that `paidia site` or Nix built; with --precompress, a client gets the compressed
+files that it takes. It is served to this machine alone, unless --listen names another address.
+To try engines beside a site, `paidia-remote --site <dir>` of @paidia/remote serves both
+([remote.md](remote.md)).
 
 | Option | Does |
 |---|---|
@@ -264,7 +265,6 @@ The directory is one that `paidia site` or Nix built. It is served to this machi
 | `--port <n>` | The port on this machine (default 8080; 0 is any free one). |
 | `--listen <host:port>` | The address to listen on, in place of `127.0.0.1` and --port: `0.0.0.0:8080` is every network the machine is on. |
 | `--html-handling none\|cloudflare` | `cloudflare` serves `<name>.html` at `<name>` as Cloudflare does (default `none`). |
-| `--precompressed` | Serve the `<file>.br` or `<file>.gz` beside a file to a client that takes it (`paidia site --precompress`). |
 
 ## paidia site
 
@@ -361,19 +361,20 @@ that the packages, the frame documents and the translations are sound. A header 
 `paidia headers` wrote there is not looked at, and a file that no build wrote is a warning.
 
 With --base it reads a whole site as well: it takes the site's header file and applies it as the host does
-([hosts.md](hosts.md)). It fails on a frame with no policy or two, a frame document that is not the
-framework's, a page policy that does not allow the sources `headers.json` lists for pages or that
-limits no frame (no `frame-src`, `child-src` or `default-src`, or one that allows any host), and a
-rule the host would refuse; a page with no policy at all is a warning, except with `--host none`.
-So is a site none of whose pages shows a playground in its HTML, since no page's policy was checked then:
-`--page` names those to check. With --online it asks the live site instead of reading the header file,
-and also fails on a document that is not the directory's.
+([hosts.md](hosts.md)).
+It fails on a frame with no policy or two, a frame document that is not the framework's, a file cached
+otherwise than the build says, a page policy that does not allow the sources `headers.json` lists for
+pages or that limits no frame (no `frame-src`, `child-src` or `default-src`, or one that allows any host),
+and a rule the host would refuse; a page with no policy at all is a warning, except with
+`--host none`. So is a site none of whose pages shows a playground in its HTML, since no page's
+policy was checked then: `--page` names those to check. With --online it asks the live site instead of
+reading the header file, and also fails on a document that is not the directory's.
 
 | Option | Does |
 |---|---|
 | `--base <base>` | The URL path the site serves the directory under. Every option but --json goes with it. |
 | `--host cloudflare\|netlify\|nginx\|caddy\|apache\|none` | The host (default `cloudflare`); `none` sends no headers, so each page carries its policy in a meta element. |
-| `--online <origin>` | Ask the live site at &lt;origin> (`https://example.org`) for `index.json`, each frame document, the framed embed's page and each page with a playground: the same checks read the headers it answers, and `index.json` and the framework's documents must be the directory's, byte for byte. Only `GET` requests with no cookie, to that origin alone, for 10 minutes at most. |
+| `--online <origin>` | Ask the live site at &lt;origin> (`https://example.org`) for `index.json`, each frame document, the framed embed's page, each page with a playground and four files for how they are cached: the same checks read the headers it answers, and `index.json` and the framework's documents must be the directory's, byte for byte. Only `GET` requests with no cookie, to that origin alone, for 10 minutes at most. |
 | `--remote <url>` | Ask the site's remote at &lt;url> (`wss://…`, as the page's `configure` has it) what it serves (`GET <url>info`). It fails for each package that only a remote runs and whose build in this directory the remote lacks, warns of one that has a browser variant too, and fails for a page whose policy does not let it reach the remote ([remote.md](remote.md)). |
 | `--origin <origin>` | With --remote and without --online: the site's origin, whose `'self'` in a page's policy reaches a remote there. |
 | `--page <path>…` | Judge this page as one with a playground, by its file's path in &lt;site-dir> (`play/index.html`): a page on which only a script makes the playgrounds, which its HTML does not say. A page that is not there is an error. |

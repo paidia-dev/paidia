@@ -453,6 +453,7 @@ dist/core/editor-required.css.js
 dist/core/editor.css.js
 dist/core/editor.js
 dist/core/editor/actions.js
+dist/core/editor/brought.js
 dist/core/editor/capable.js
 dist/core/editor/code.js
 dist/core/editor/completion.js
@@ -561,6 +562,7 @@ dist/core/page-language.js
 dist/core/preferences.js
 dist/core/pressed-for.js
 dist/core/queries/capabilities.js
+dist/core/queries/client.js
 dist/core/queries/edits.js
 dist/core/queries/markup.js
 dist/core/queries/shape.js

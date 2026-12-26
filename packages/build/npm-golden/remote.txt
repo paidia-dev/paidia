@@ -24,6 +24,7 @@ log.js
 package.json
 public.js
 sandbox.js
+scratch.js
 server.js
 session.js
 settings.js
