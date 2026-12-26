@@ -10,9 +10,7 @@ paths:
 
 ## Designing a change
 
-These rules bind each change from D131 on; the reasons are in `docs/decisions/D131.md`. Code older
-than a rule may still break it, until the decision that builds the rule's check brings it there.
-A change adds no new case.
+These rules bind each change; the reasons are in `docs/decisions/D131.md`.
 
 - **Seams before features.** A feature uses the seams as they are. A hook, a member of a shared
   interface or a column of a table that is missing is a commit of its own, before the code that
@@ -72,7 +70,7 @@ A change adds no new case.
   (`experimentalDecorators`; the root config leaves it out) and `ngc` compiles (D127).
 - **A file in `packages/protocol`, `packages/data` or `packages/worker`** starts with the SPDX
   header of an MIT OR Apache-2.0 file (copy one).
-- **The layers** (`docs/plan.md` D132). Biome fails an import that leaves its layer: `protocol`
+- **The layers** (`docs/decisions/D132.md`). Biome fails an import that leaves its layer: `protocol`
   imports nothing of this repository; `data`, `worker` and `sandbox` only `protocol`; `frame` also the
   sandbox's two policies; `kernel` `protocol`, `data`, `frame` and `sandbox`; `core` `protocol`,
   `data` and the kernel's entry; `view` also `core`; `element` also `view`. A path is written one way:
@@ -88,18 +86,18 @@ A change adds no new case.
   (React, Preact, Vue, Svelte, Solid, Angular) lives only in `packages/adapters/<name>` (the Solid
   wrapper is `packages/adapters/solid`, `@paidia/solid`), and each adapter has a Biome
   `noRestrictedImports` rule: it may import its framework, `@paidia/core/element`, `@paidia/core/element/define`,
-  `@paidia/core/loader` and the generated types, nothing else (`docs/plan.md` D78, D127). A build fails a chunk that holds Solid or
+  `@paidia/core/loader` and the generated types, nothing else (`docs/decisions/D78.md`, `D127.md`). A build fails a chunk that holds Solid or
   `axe-core` (`packages/element/no-framework.ts`; `npm-check.ts` for the npm packages).
   What a wrapper runs is in ordinary files: `packages/adapters/shared/`, which `gen/` copies into each
   package's `generated/`, and `<framework>/host.ts`; `gen/` prints types, comments and tables, never a
   function's body (D219).
   **No HTML sink in a wrapper:** no `dangerouslySetInnerHTML`, `{@html}`, `innerHTML`, `v-html`
   or `createStaticVNode`; it builds nodes, and `StaticCode` takes tokens.
-- **Solid 2, not 1** (`docs/plan.md` D55), in the Solid wrapper only. Check an API against
+- **Solid 2, not 1** (`docs/decisions/D55.md`), in the Solid wrapper only. Check an API against
   `node_modules/solid-js/CHEATSHEET.md` before using it: effects take a compute and an apply
   function, writes never happen in a component body or a compute, async is a memo under
   `<Loading>`, and `solid-js/web` is `@solidjs/web`.
-- **Views are plain DOM** (`packages/view`, `docs/plan.md` D118). Build nodes with `h()` and `s()`
+- **Views are plain DOM** (`packages/view`, `docs/decisions/D118.md`). Build nodes with `h()` and `s()`
   of `dom.ts`, never markup; set an attribute or text only through `set()` and `setText()`
   (a value is written only when it differs); keep a list of nodes with `keyedList()` and a
   text that grows in blocks with `blocksIn()`; subscribe to the model's `select()` slices. A view that a
@@ -110,9 +108,9 @@ A change adds no new case.
   translators) said through the translator: `t("run")`. Biome plugins (`biome-plugins/`) fail a
   literal text where the view writes one (`setText`, `textContent`, a child of `h()`, `aria-label`,
   `title`, `placeholder`, `alt`) and a key built from strings. A new key goes in `Messages` and
-  `english`, which is frozen; then print the files made from it (`.claude/rules/printed.md`)
-  (`docs/plan.md` D81, D136).
-- **The kernel's wall** (`docs/plan.md` D111). Outside `packages/kernel`, import only
+  `english`, which is frozen; then print the files made from it (`.claude/rules/printed.md`;
+  `docs/decisions/D81.md`, `D136.md`).
+- **The kernel's wall** (`docs/decisions/D111.md`). Outside `packages/kernel`, import only
   `kernel/index.ts`; `packages/conformance` and `packages/testing` may also import
   `kernel/node.ts`, and no browser code may (the element build fails a chunk that holds it).
   A page reaches an engine only through a `Connection` from `open()`, whose paths admit what
@@ -130,13 +128,13 @@ A change adds no new case.
   `feature.ts`, `events.ts` and `types.ts`; a feature (`core/features/`) also `core-port.ts`, and
   `features/cells.ts` also `since.ts`. A `Why` or a `provenance:` is written only in
   `core/model/document.ts` (`no-why.grit`).
-- **A method is a row** (`docs/plan.md` D133). Between the page and a worker, send and serve by
+- **A method is a row** (`docs/decisions/D133.md`). Between the page and a worker, send and serve by
   the rows of `METHOD`, through `call`, `tell` and `on` of a connection. Its sender, admission,
   limits and schemas are read from the row. Two Biome plugins fail a comparison with a method's
   name (`no-method-compare.grit`) and a `JSON.parse` in the kernel (`no-message-parse.grit`).
-- **One door saves a file** (`docs/plan.md` D194). `saveFile(event, make)` (`packages/core/save.ts`)
+- **One door saves a file** (`docs/decisions/D194.md`). `saveFile(event, make)` (`packages/core/save.ts`)
   asks for the reader's press, cleans the name and gives the browser bytes, never a type it would open.
-- **One HTML sink** (`docs/plan.md` D111). Markup becomes nodes only through the kernel's
+- **One HTML sink** (`docs/decisions/D111.md`). Markup becomes nodes only through the kernel's
   `toNodes`, or `linkTo` for a text and its URL (`packages/kernel/html.ts`; outside the kernel,
   from `htmlSink()`, which loads it);
   text goes in with `textContent`. A Biome plugin
@@ -148,7 +146,7 @@ A change adds no new case.
 - **Untrusted data is validated before use** with `packages/protocol/schema.ts`: every
   message from a frame or worker, every output item, every manifest. Never zod (it probes
   `new Function`, which the CSP reports).
-- **No language name in the core, frame or UI** (`docs/plan.md` D1). Languages are packages.
+- **No language name in the core, frame or UI** (`docs/decisions/D1.md`). Languages are packages.
 - **Tests sit beside the code** as `*.test.ts` (Vitest, fast-check for properties). A
   protocol change gets a test of what it accepts and what it refuses. How many, and in
   which browsers: `.claude/rules/tests.md`.

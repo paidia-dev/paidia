@@ -7,7 +7,7 @@ paths:
 # Tests
 
 The author's standing instruction (2026-12-06): as few tests as possible that still prove
-every feature works as `docs/plan.md` decides it.
+every feature works as its decision says (`docs/decisions/`).
 
 - **One test per behaviour**, at the cheapest level that proves it: a Vitest test (Node,
   `kernel/node.ts` and the fakes) before a Playwright test. Go to the browser only for what
@@ -25,10 +25,10 @@ every feature works as `docs/plan.md` decides it.
 - **A new test names the behaviour no other test covers** (a comment or its title). Before
   adding, search the unit and browser tests for the same assertion. A change that keeps the
   behaviour adds no test and changes none. The tests of a removed mechanism go with it.
-- **From D131 on, one contract test per new seam** (a hook, a registry, a shared interface),
+- **One contract test per new seam** (a hook, a registry, a shared interface),
   written as a site's code would use it, on the fakes. A row added to a table needs no test of the
   table.
-- **From D131 on, a consumer page per new public claim.** What a change lets the README or a
+- **A consumer page per new public claim.** What a change lets the README or a
   document say a site can do is done by a page under `tests/consumers`, built from the npm package
   as published. Older claims may have none.
 - **Fakes over mocks:** the echo fixture, the Node launcher and the test packages. A test that
