@@ -237,7 +237,7 @@ describe("an author's notes (D206)", () => {
   });
 
   test("without a renderer take time in proportion to the length", () => {
-    const start = performance.now();
+    const start = process.threadCpuUsage();
     for (const open of ["*a ", "**a ", "_a ", "__a ", "[a ", "`a``b "]) {
       const text = open.repeat(100_000).trimEnd();
       expect(noteWords(text).length).toBeGreaterThan(100_000);
@@ -246,6 +246,6 @@ describe("an author's notes (D206)", () => {
     expect(noteWords("*".repeat(100_001))).toMatch(/^\*+$/);
     expect(noteWords(`https://a.org/${")!".repeat(100_000)}`)).toHaveLength(200_014);
     expect(notePieces(`\` ${"a".repeat(100_000)}\``)[0]).toHaveLength(1);
-    expect(performance.now() - start).toBeLessThan(5000);
+    expect(process.threadCpuUsage(start).user).toBeLessThan(5_000_000);
   });
 });

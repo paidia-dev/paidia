@@ -131,9 +131,10 @@ describe("a snippet of any server", () => {
       "$1",
       `\${1|a,|}`,
     ]) {
-      const started = performance.now();
+      const started = process.threadCpuUsage();
       readSnippet(part.repeat(200_000));
-      expect(performance.now() - started, part).toBeLessThan(2000);
+      // In microseconds of work, not of waiting for a busy machine.
+      expect(process.threadCpuUsage(started).user, part).toBeLessThan(2_000_000);
     }
   });
 

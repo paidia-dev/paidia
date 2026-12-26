@@ -12,17 +12,18 @@ describe("saidIn (D169)", () => {
 
   it("looks for each message once, and stops at a bound", () => {
     const stream = "a".repeat(400_000);
-    const start = performance.now();
+    const start = process.threadCpuUsage();
     const same = saidIn(stream);
     for (let i = 0; i < 10_000; i++) expect(same("a")).toBe(false);
     const others = saidIn(`${stream} last`);
     for (let i = 1; i <= 10_000; i++) others("a".repeat((i % 5000) + 1));
     expect(others("last")).toBe(false);
-    expect(performance.now() - start).toBeLessThan(5000);
+    // In microseconds of work, not of waiting for a busy machine.
+    expect(process.threadCpuUsage(start).user).toBeLessThan(5_000_000);
   });
 
   it("stops in time whatever the messages are, and searches an honest stream whole", () => {
-    const [a, start] = ["a".repeat(400_000), performance.now()];
+    const [a, start] = ["a".repeat(400_000), process.threadCpuUsage()];
     const rows: [stream: string, count: number, message: (i: number) => string][] = [
       [a, 250, (i) => `${"a".repeat(1050 + i)}b${"a".repeat(1050)}`],
       [a, 10, (i) => `${"a".repeat(40_000 + i)}b${"a".repeat(40_000)}`],
@@ -33,7 +34,8 @@ describe("saidIn (D169)", () => {
       expect(said("first")).toBe(true);
       for (let i = 0; i < count; i++) expect(said(message(i))).toBe(false);
     }
-    expect(performance.now() - start).toBeLessThan(5000);
+    // In microseconds of work, not of waiting for a busy machine.
+    expect(process.threadCpuUsage(start).user).toBeLessThan(5_000_000);
 
     const warnings = Array.from(
       { length: 20_000 },
