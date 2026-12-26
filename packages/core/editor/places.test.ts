@@ -321,10 +321,11 @@ describe("a closing character that a snippet brought", () => {
 
   it("is what closes in the language", () => {
     const language = EditorState.languageData.of(() => [
-      { closeBrackets: { brackets: ["(", '"', '"""', "«"] } },
+      { closeBrackets: { brackets: ["(", '"', '"""', "«", "»"] } },
     ]);
     expect(reader("", language).accept(`f("""$1""")`).keys('a""")').code()).toBe('f("""a""")|');
     expect(reader("", language).accept("«$1»").keys("»").code()).toBe("«»|");
+    expect(reader("", language).accept("»$1«").keys("«").code()).toBe("»«|");
     expect(reader("", language).accept("[$1]").keys("]").code()).toBe("[]|]");
   });
 });

@@ -8,6 +8,7 @@
  */
 import { type EditorState, MapMode, Prec, StateEffect, StateField } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
+import { closing } from "./typing.ts";
 
 /** A snippet in the document, and where its closing characters are. */
 interface Brought {
@@ -45,14 +46,6 @@ function pairsAt(state: EditorState, pos: number): (readonly [string, string])[]
   const opening = data?.brackets ?? ["(", "[", "{", "'", '"'];
   // The longest first: `"""` is no three quotes.
   return [...opening].sort((a, b) => b.length - a.length).map((open) => [open, closing(open)]);
-}
-
-const PAIRS = "()[]{}<>«»»«［］｛｝";
-/** What closes `open`, as `closeBrackets` has it. */
-function closing(open: string): string {
-  const at = PAIRS.indexOf(open);
-  if (open.length === 1 && at % 2 === 0) return PAIRS.charAt(at + 1);
-  return open < "\x80" ? open : String.fromCodePoint((open.codePointAt(0) as number) + 1);
 }
 
 /** Where in `text` a character closes what `text` opens. */

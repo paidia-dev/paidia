@@ -24,12 +24,15 @@ import { CharCategory, EditorState, type Extension, findClusterBreak } from "@co
 import type { Manifest } from "../../protocol/index.ts";
 import { LITERAL, TEXT } from "../token-roles.ts";
 
-/** What closes itself with its own partner in CodeMirror's `closeBrackets`; beyond ASCII also a character and the next. */
-const CLOSES = "()[]{}<>«»»«［］｛｝";
+const PAIRS = "()[]{}<>«»»«［］｛｝";
+/** What CodeMirror's `closeBrackets` closes `open` with: its partner; without one, itself in ASCII, else the next character. */
+export function closing(open: string): string {
+  for (let i = 0; i < PAIRS.length; i += 2) if (PAIRS[i] === open) return PAIRS.charAt(i + 1);
+  return open < "\x80" ? open : String.fromCodePoint((open.codePointAt(0) as number) + 1);
+}
+/** Whether `closeBrackets` writes a pair of the language as it is. */
 const closes = ([open, close]: readonly [string, string]) =>
-  open.length === 1 &&
-  (CLOSES.includes(open + close) ||
-    (open > "\x7f" && close === String.fromCharCode(open.charCodeAt(0) + 1)));
+  open.length === 1 && open !== close && closing(open) === close;
 
 const BRACKETS: [string, string][] = [
   ["(", ")"],
