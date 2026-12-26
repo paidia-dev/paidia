@@ -6,7 +6,9 @@
  * A text has no answer. The worker is through with it when it publishes the diagnostics of that version
  * or a later one. When it answers, or says something of, a request that was sent after it, it has only
  * left the text: it may check it later (`diagnoseAfter` of `serve()`), or beside its other work. So
- * such a text is what the worker is at where nothing else on the line can be.
+ * such a text is what the worker is at where nothing else on the line can be, or only a newer text of
+ * its document: the check of the old one may have begun before that came. It goes once the worker is
+ * past the newer one.
  */
 import { type Id, isRequest, isResponse, type Message, METHOD } from "../protocol/index.ts";
 import { member } from "../protocol/freeze.ts";
@@ -17,7 +19,8 @@ interface Item {
   readonly text: boolean;
   readonly run: boolean;
   readonly uri: string | undefined;
-  readonly version: number;
+  /** -1 once its document was closed: one that is opened again under the name counts from anew. */
+  version: number;
   /** A run the worker said something of: its program is under way. */
   begun?: boolean;
   /** A text that the worker went on from without its diagnostics. */
@@ -60,10 +63,13 @@ export class Line {
     const document = member(message.params, "textDocument");
     const uri = member(document, "uri") as string | undefined;
     const text = row === METHOD.didOpen || row === METHOD.didChange;
-    // Nobody waits for the check of an older text, or of a closed document.
-    if (text || row === METHOD.didClose)
-      for (const [key, its] of this.#given)
-        if (its.left && its.uri === uri) this.#given.delete(key);
+    if (row === METHOD.didClose)
+      for (const [key, its] of this.#given) {
+        if (its.uri !== uri) continue;
+        its.version = -1;
+        // Nobody waits for its check.
+        if (its.left) this.#given.delete(key);
+      }
     if (text) this.#versions.set(uri, (member(document, "version") as number | undefined) ?? 0);
     else if (!isRequest(message)) return;
     if (![...this.#given.values()].some(({ left }) => !left)) this.woke();
@@ -86,7 +92,9 @@ export class Line {
           its.text &&
           its.uri === uri &&
           // Without a version they may be those of the first text that waits, and of no later one.
-          (typeof version === "number" ? its.version <= version : last === undefined)
+          (typeof version === "number"
+            ? its.version <= version
+            : last === undefined || this.#given.get(last)?.left)
         )
           last = key;
       this.#past(last, true);
@@ -103,6 +111,8 @@ export class Line {
     // Nothing waits, or a run that has not begun: a text it left may be what it checks now.
     if (!first || (first.run && !given.some(({ begun }) => begun)))
       first = given.find(({ left }) => left);
+    // A newer text waits: the worker may be at the one before it, which it left.
+    else if (first.text) first = given.find(({ left, uri }) => left && uri === first?.uri) ?? first;
     return first && !first.run && first.uri !== undefined ? (first as Given) : undefined;
   }
 
@@ -119,18 +129,32 @@ export class Line {
     return this.#given.has(id) ? this.at : undefined;
   }
 
-  /** The worker came to `key`, and is through with it if `done`: it has left each text before it. */
+  /**
+   * Whether what the worker is `at` came before the text that its document has since the version `since`, and that
+   * text still waits: the worker cannot have begun a run of it, which was sent later.
+   */
+  overtaken({ uri, version }: Given, since: number): boolean {
+    const waits = (its: Item) => its.text && !its.left && its.uri === uri && its.version >= since;
+    return version < since && [...this.#given.values()].some(waits);
+  }
+
+  /**
+   * The worker came to `key`, and is through with it if `done`: it has left each text before it, and is
+   * through with those that a newer one of their document followed.
+   */
   #past(key: unknown, done = false): void {
     this.woke();
     const item = this.#given.get(key);
     if (!item) return;
-    for (const [its, before] of this.#given) {
+    const texts = new Map<string | undefined, unknown>();
+    for (const [its, { text, uri }] of this.#given) {
+      if (text) {
+        this.#given.delete(texts.get(uri));
+        texts.set(uri, its);
+      }
       if (its === key) break;
-      if (!before.text) continue;
-      // The diagnostics of a later version are those of this one too.
-      if (item.text && before.uri === item.uri) this.#given.delete(its);
-      else before.left = true;
     }
+    for (const its of texts.values()) (this.#given.get(its) as Item).left = its !== key;
     if (!done) {
       item.begun = item.run;
       return;

@@ -28,8 +28,8 @@
  *   workers' memory.
  * - **A text the language did not come out of** (D208, D233, `stuck.ts`). A request that is over, or the
  *   worker's crash, tells which text that is, if it is one, and the restart holds it back. A run that
- *   waited behind another document's is sent again, also when it was its own limit that was over; one of
- *   the held document ends with why.
+ *   waited behind another document's, or behind an older one of its own, is sent again, also when it was its
+ *   own limit that was over; one of the held document ends with why.
  */
 
 import { logOnce } from "../../data/log-once.ts";
@@ -58,7 +58,7 @@ import { RpcError, rowOf, Timeout } from "./rows.ts";
 import { type Generation, Restarted, Stopped, until } from "./generation.ts";
 import type { EngineParts } from "./parts.ts";
 import { placementOf } from "./placement.ts";
-import { behind, blame, CHECK_MS, give } from "./stuck.ts";
+import { ahead, behind, blame, CHECK_MS, give } from "./stuck.ts";
 import {
   checkFrame,
   closeLauncher,
@@ -260,7 +260,9 @@ export async function runRequest<P extends { output: string }>(
   let step: string | undefined;
   let sent: Sent<ProduceResult>;
   const uri = (row as Method).document?.(params as never);
-  /** It was sent before; since it was sent last, it had more time for another document's text, and that text was at fault. */
+  /** The version its document's text came with. */
+  let since = 0;
+  /** It was sent before; since it was sent last, it had more time for a text that is not its own, and that text was at fault. */
   let before = false;
   let longer = false;
   let behindText = false;
@@ -268,7 +270,7 @@ export async function runRequest<P extends { output: string }>(
     ...options,
     timeoutMs,
     longer: () => {
-      const more = longer ? 0 : behind(me, sent.id, uri);
+      const more = longer ? 0 : behind(me, sent.id, uri, since);
       longer = true;
       return more;
     },
@@ -296,7 +298,7 @@ export async function runRequest<P extends { output: string }>(
       if (loud && (tooLong || stopped)) closeLauncher(me);
       // Who stops a run sooner than it was over says nothing of the text before it.
       const text = blame(me, sent.id, stopped ? Math.max(CHECK_MS, timeoutMs) : CHECK_MS);
-      behindText = text !== undefined && text !== uri;
+      behindText = text !== undefined && ahead(me, sent.id, uri, since) !== undefined;
       if (stopped) void restartEngine(me, "a run did not end when it was stopped", true);
       else if (text !== undefined) void restartEngine(me, "a check did not end", true);
       else
@@ -326,6 +328,7 @@ export async function runRequest<P extends { output: string }>(
   const admit = () => {
     changed ??= watchDocument(me, row as Method, params);
     if (changed() || (remembers && asked !== me.workers.generation)) throw restarted();
+    since = (uri === undefined ? undefined : me.documents.open.get(uri))?.since ?? 0;
     options.admit?.();
   };
   /** What asks the frame that the run goes to (D231); none for a run on a remote. */

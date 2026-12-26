@@ -681,7 +681,8 @@ the host looks at what it gave the language server's worker and what of it is no
 that begins with a document's text, or with a question about it, and the worker said nothing for 30 s, the
 restarted worker is not told that document. The others go on. It is told again, with a `didOpen` of the whole
 text, once the text or what goes with it (`playground/documentContext`) changes, or when the reader runs it.
-Where the text changed before the restart, the worker is told the new one at once.
+Where the text changed before the restart, the worker is told the new one at once, and a run of the new one that waited is
+sent again, as the runs behind it are (above).
 A text whose check ends your worker is treated the same, at the first crash: the host looks at what of the worker's
 messages is not finished, and holds the text back if that begins with one, or with a question about it. A text counts as
 finished once its diagnostics are there. One whose diagnostics are still to come though you answered something later (you check

@@ -8,9 +8,11 @@
  *   is given up, the worker is at the first text or question before it, or at the request itself.
  *   Where that is a run, the program is at fault and no text. A crash is judged by the same line, at
  *   the first one: a wrong guess costs one playground its marks until the next key, and waiting for a
- *   second crash would cost every playground of the page a restart.
+ *   second crash would cost every playground of the page a restart. The exception is an older text that the
+ *   worker left, before a newer one of its document: no text is held back then, and the second restart finds it.
  * - **When.** At a crash; else only where the workers restart anyway, for a request that is over, and only if the
- *   worker said nothing for `CHECK_MS`. A run that waits behind another document's text has that long.
+ *   worker said nothing for `CHECK_MS`. A run that waits behind another document's text, or behind an older one of
+ *   its own document, has that long.
  *   A text that was given again needs no such time: it was judged before.
  * - **Until when.** A change of the text or the files beside it, or a request with `anew`, tells the
  *   worker the document as one that it has not got. Until then a query about it ends with
@@ -109,11 +111,26 @@ function hold(me: EngineParts, { uri, version }: Given, crash?: PlaygroundError)
   doc.crash = crash;
 }
 
-/** How much longer the run `id` of the document `uri` waits for the text of another one, in ms. */
-export function behind(me: EngineParts, id: Id, uri: string | undefined): number {
+/**
+ * What the run `id` of the document `uri` waits behind though it is not the run's own: another document's text, or
+ * an older one than the run's, which its document has since the version `since`.
+ */
+export function ahead(
+  me: EngineParts,
+  id: Id,
+  uri: string | undefined,
+  since: number,
+): Given | undefined {
   const { router } = me.workers.generation;
   const at = router?.before(id);
-  if (!router || !at || at.uri === uri || me.documents.open.get(at.uri)?.stuck) return 0;
+  return at && (at.uri !== uri || router?.line.overtaken(at, since)) ? at : undefined;
+}
+
+/** How much longer that run waits for it, in ms. */
+export function behind(me: EngineParts, id: Id, uri: string | undefined, since: number): number {
+  const at = ahead(me, id, uri, since);
+  const { router } = me.workers.generation;
+  if (!router || !at || me.documents.open.get(at.uri)?.stuck) return 0;
   return CHECK_MS - router.line.silent;
 }
 

@@ -3134,9 +3134,10 @@ describe("a text its language does not come out of (D208)", () => {
    * Workers that take their messages up one after the other. The one that checks computes a text for
    * as many ms as it says (`endless`: for ever; `crash …`: it dies of it), then gives its diagnostics. A
    * run says the text; that of `loop` has no end, nor has a question, and that of `dies` ends the worker. `apart`: the outputs have a worker of their own, which
-   * checks nothing. `early`: each asks for an edit before it is initialized.
+   * checks nothing. `early`: each asks for an edit before it is initialized. `late`: it checks a text 250 ms after
+   * the last edit (`diagnoseAfter`), and answers a question at once.
    */
-  async function checking(apart = false, early = false) {
+  async function checking(apart = false, early = false, late = false) {
     const one = manifest();
     const [server] = one.workers as [Manifest["workers"][number]];
     const out = { ...server, id: "out", serves: ["outputs" as const] };
@@ -3167,13 +3168,18 @@ describe("a text its language does not come out of (D208)", () => {
           say({ method: "textDocument/publishDiagnostics", params });
           next(id, mine, say);
         };
-        if (id !== "out") {
+        const check = () => {
           const ms = said === "endless" || said.startsWith("crash") ? Infinity : Number(said) || 0;
           if (said.startsWith("crash")) rig.fail("RuntimeError: unreachable");
           mine.busy = ms > 0;
           if (ms === 0) done();
           else if (ms < Infinity) setTimeout(done, ms);
-        }
+        };
+        const { uri } = textDocument;
+        const pause = () => {
+          if (its.get(id) === mine && !mine.busy && mine.texts.get(uri) === said) check();
+        };
+        if (id !== "out") late ? setTimeout(pause, 250) : check();
       } else if (message.method === METHOD.produce.name) {
         const data = mine.texts.get(textDocument.uri) ?? "unknown";
         mine.busy = data === "loop" || data === "dies";
@@ -3181,7 +3187,10 @@ describe("a text its language does not come out of (D208)", () => {
           say({ method: METHOD.items.name, params: { request: message.id, items: [] } });
         if (data === "dies") rig.fail("RuntimeError: unreachable");
         if (!mine.busy) answer([{ kind: "text/plain", data }]);
-      } else mine.busy = message.method === METHOD.hover.name;
+      } else if (message.method === METHOD.hover.name) {
+        mine.busy = !late;
+        if (late) say({ id: message.id, result: null });
+      }
       next(id, mine, say);
     };
     const rig = spoken(
@@ -3295,6 +3304,118 @@ describe("a text its language does not come out of (D208)", () => {
       expect(await run(slow)).toBe("typed on");
     }
     expect(engine.state.kind).toBe("ready");
+    engine.close();
+  });
+
+  it("is no fault of a run that was asked for once it changed: that is sent again, unless its own program hangs", async () => {
+    const { engine, log, open, change, run } = await checking();
+    open(slow, "fine");
+    await vi.advanceTimersByTimeAsync(0);
+    for (let round = 1; round <= FAILURES_BEFORE_PAUSE + 1; round++) {
+      change(slow, 2 * round, "endless");
+      await vi.advanceTimersByTimeAsync(3000);
+      change(slow, 2 * round + 1, "mended");
+      const own = run(slow);
+      await vi.advanceTimersByTimeAsync(CHECK_MS + GRACE_MS);
+      expect(await own).toBe("mended");
+      expect(log).toHaveLength(round + 1);
+    }
+    expect(engine.state.kind).toBe("ready");
+    // The mended text runs for ever: sent again it is under way, so it ends at its limit and counts.
+    change(slow, 20, "endless");
+    change(slow, 21, "loop");
+    for (let fault = 1; fault <= FAILURES_BEFORE_PAUSE; fault++) {
+      expect(engine.state.kind).toBe("ready");
+      const loop = run(slow);
+      await vi.advanceTimersByTimeAsync((fault === 1 ? CHECK_MS : 0) + 100 + 2 * GRACE_MS);
+      expect(await loop).toBe("Timeout");
+    }
+    expect(engine.state.kind).toBe("failed");
+    engine.close();
+  });
+
+  it("is the old one too where the check began after a pause in which the worker answered a question", async () => {
+    const { engine, log, open, change, run, hover } = await checking(false, false, true);
+    open(slow, "fine");
+    open(uri, "fine");
+    await vi.advanceTimersByTimeAsync(1000);
+    for (let round = 1; round <= FAILURES_BEFORE_PAUSE + 1; round++) {
+      change(slow, 2 * round, "endless");
+      expect(await hover(slow)).toBe("answered");
+      await vi.advanceTimersByTimeAsync(3000);
+      change(slow, 2 * round + 1, "mended");
+      // Its own run, or first that of another playground: the mended text is not held back.
+      const runs = round % 2 ? [run(slow)] : [run(uri), run(slow)];
+      await vi.advanceTimersByTimeAsync(CHECK_MS + GRACE_MS);
+      expect(await Promise.all(runs)).toEqual(round % 2 ? ["mended"] : ["fine", "mended"]);
+      expect([engine.stuck(slow), engine.state.kind]).toEqual([false, "ready"]);
+      expect(log).toHaveLength(round + 1);
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    engine.close();
+  });
+
+  it("is found at the second crash where an older one was left: the first may have been that one's", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { engine, log, open, change, hover } = await checking(false, false, true);
+    open(slow, "fine");
+    await vi.advanceTimersByTimeAsync(1000);
+    for (let round = 1; round <= FAILURES_BEFORE_PAUSE + 1; round++) {
+      change(slow, 2 * round, "typed");
+      expect(await hover(slow)).toBe("answered");
+      change(slow, 2 * round + 1, `crash ${round}`);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect([engine.stuck(slow), engine.state.kind]).toEqual([true, "ready"]);
+      expect(log).toHaveLength(2 * round + 1);
+    }
+    engine.close();
+  });
+
+  it("is none of the document that is opened again under the same name", async () => {
+    const { engine, log, open, run } = await checking();
+    open(slow, "endless");
+    await vi.advanceTimersByTimeAsync(3000);
+    engine.sync(METHOD.didClose, { textDocument: { uri: slow } });
+    open(slow, "mended");
+    const own = run(slow);
+    await vi.advanceTimersByTimeAsync(CHECK_MS + GRACE_MS);
+    expect([await own, engine.stuck(slow)]).toEqual(["mended", false]);
+    expect(log).toHaveLength(2);
+    engine.close();
+  });
+
+  it("is not what a run waited behind once the worker checked the new text: that run is not sent again", async () => {
+    // Its question about the old text has no end, and it says nothing of a run.
+    const { engine, heard } = spoken(({ id, method, params }, say) => {
+      if (method === "initialize") say({ id, result: { capabilities: {} } });
+      if (!method?.startsWith("textDocument/did")) return;
+      const { uri, version } = (params as { textDocument: { uri: string; version: number } })
+        .textDocument;
+      say({
+        method: "textDocument/publishDiagnostics",
+        params: { uri, version, diagnostics: [] },
+      });
+    });
+    await engine.activate();
+    await engine.initialize({ capabilities: {} });
+    engine.sync(METHOD.didOpen, {
+      textDocument: { uri, languageId: "toy", version: 1, text: "old" },
+    });
+    engine.call(METHOD.hover, start).catch(() => {});
+    engine.sync(METHOD.didChange, {
+      textDocument: { uri, version: 2 },
+      contentChanges: [{ text: "new" }],
+    });
+    const over = expect(
+      engine.call(
+        METHOD.produce,
+        { output: "run", textDocument: { uri }, trigger: "run" },
+        { timeoutMs: CHECK_MS },
+      ),
+    ).rejects.toThrow(Timeout);
+    await vi.advanceTimersByTimeAsync(2 * CHECK_MS);
+    await over;
+    expect(heard.filter(({ method }) => method === METHOD.produce.name)).toHaveLength(1);
     engine.close();
   });
 
