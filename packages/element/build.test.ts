@@ -104,6 +104,20 @@ test.each([
   expect(closure(holding(start), graph)).not.toContain(holding("element/playground.ts"));
 });
 
+test("nothing is preloaded: a preload would answer the checked load unchecked", () => {
+  const scripts = [element, join(dir, "chunks")].flatMap((at) =>
+    readdirSync(at)
+      .filter((name) => name.endsWith(".js"))
+      .map((name) => join(at, name)),
+  );
+  expect(scripts).toContain(join(element, "define.js"));
+  // The loader alone names it: it refuses a page's preload without the table's hash.
+  const preloads = scripts.filter((file) =>
+    /modulepreload|__vitePreload/.test(readFileSync(file, "utf8")),
+  );
+  expect(preloads).toEqual([join(element, "loader.js")]);
+});
+
 // `kernel/frozen.test.ts` holds it for the sources; the bundler could drop a freeze.
 test("the protocol's schemas and lists are frozen as the page's file makes them", () => {
   const run = join(root, `${basename(dir)}.mjs`);

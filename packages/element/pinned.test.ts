@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
 import {
+  cpSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -13,7 +13,6 @@ import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "vite";
 import { afterAll, describe, expect, test } from "vitest";
-import { buildElement } from "./build.ts";
 import { type ChunkTable, GUARD, sri } from "./chunks.ts";
 import { checkPinned, pinned, writeMapped } from "./pinned.ts";
 
@@ -31,7 +30,7 @@ const FILES: Record<string, string> = {
 };
 
 /** Builds `FILES` and `files`, minified as the elements are; returns what holds `element/` and `chunks/`. */
-async function built(files: Record<string, string> = {}): Promise<string> {
+async function builtWith(files: Record<string, string>): Promise<string> {
   const dir = mkdtempSync(join(root, "build-"));
   for (const [name, text] of Object.entries({ ...FILES, ...files })) {
     mkdirSync(dirname(join(dir, "src", name)), { recursive: true });
@@ -56,6 +55,16 @@ async function built(files: Record<string, string> = {}): Promise<string> {
     },
   });
   return join(dir, "out");
+}
+
+let plain: Promise<string> | undefined;
+/** The same; without `files`, a copy of one build, which a test may edit. */
+async function built(files?: Record<string, string>): Promise<string> {
+  if (files) return builtWith(files);
+  plain ??= builtWith({});
+  const dir = join(mkdtempSync(join(root, "copy-")), "out");
+  cpSync(await plain, dir, { recursive: true });
+  return dir;
 }
 
 const tableOf = (dir: string) =>
@@ -308,18 +317,4 @@ test("a file with a hash in its name is in chunks/ alone, and no other is there"
   expect(() => checkPinned(dir)).toThrow(
     /lazy-AAAAAAAA\.js belongs in chunks\/[\s\S]*\.\.\/chunks\/loader\.js has no hash in its name/,
   );
-});
-
-test("the elements' build preloads nothing: a preload would answer the checked load unchecked", async () => {
-  const dir = join(root, "cdn");
-  await buildElement(dir);
-  const scripts = readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((name) =>
-    name.endsWith(".js"),
-  );
-  expect(scripts).toContain("element/define.js");
-  // The loader alone names it: it refuses a page's preload without the table's hash.
-  const preloads = scripts.filter((name) =>
-    /modulepreload|__vitePreload/.test(readFileSync(join(dir, name), "utf8")),
-  );
-  expect(preloads).toEqual(["element/loader.js"]);
 });
