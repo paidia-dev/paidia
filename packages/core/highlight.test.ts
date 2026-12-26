@@ -46,6 +46,23 @@ describe("highlighting", () => {
     expect(whole.find((t) => t.from === 7)?.classes).toMatch(/pg-t-comment/);
   });
 
+  it("leaves plain text without colours, and throws for any other name that is not loaded", () => {
+    for (const name of ["text", "plaintext", "txt", "plain"])
+      expect(h.toHtml(name, "a <b>\n\nc"), name).toBe("a &lt;b&gt;\n\nc");
+    const { state } = h.tokenizeLine("ocaml", "(*", undefined);
+    expect(h.tokenizeLine("text", "a 1", state)).toEqual({
+      tokens: [{ from: 0, to: 3, classes: "" }],
+      literals: [],
+      state,
+    });
+    expect(h.language("text")).toBeUndefined();
+    expect(() => h.toHtml("cobol", "a")).toThrow(/cobol/);
+    const own = new Highlighter([{ ...ocaml[0], name: "text" } as unknown as Grammar], {
+      translate,
+    });
+    expect(own.toHtml("text", "let x = 1")).toBe(h.toHtml("ocaml", "let x = 1"));
+  });
+
   it("says where a line's text is a character's, and cuts no token there", () => {
     const parts = (language: string, line: string) => {
       const { tokens, literals } = h.tokenizeLine(language, line, undefined);

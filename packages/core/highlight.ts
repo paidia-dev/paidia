@@ -12,7 +12,7 @@
  * (`toHtml`) and code items.
  */
 import { createCssVariablesTheme } from "@shikijs/core";
-import { createShikiPrimitive, type ShikiPrimitive } from "@shikijs/primitive";
+import { createShikiPrimitive, isPlainLang, type ShikiPrimitive } from "@shikijs/primitive";
 import type { Grammar, GrammarSource } from "../kernel/index.ts";
 import { turnsHtml } from "../data/turns.ts";
 import { codeText } from "./code-text.ts";
@@ -146,6 +146,8 @@ export class Highlighter {
    * One line's tokens, from the state after the previous line (none for the
    * first), and the state after this one. Lines never contain "\n". `literals`: where the line's text is a
    * character's, a number's or a string's mark, so that a bracket there is none.
+   * A name that no loaded grammar has throws, but for those of plain text (`text`, `plaintext`, `txt`,
+   * `plain`, and no name, ""): such a line is one token without a class.
    */
   tokenizeLine(
     language: string,
@@ -159,7 +161,10 @@ export class Highlighter {
     const tokens: Token[] = [];
     const literals: { from: number; to: number }[] = [];
     if (line === "") return { tokens, literals, state };
-    const grammar = this.#shiki.getLanguage(this.#names.get(language) ?? language);
+    const name = this.#names.get(language) ?? language;
+    if (isPlainLang(name) && !this.#shiki.getLoadedLanguages().includes(name))
+      return { tokens: [{ from: 0, to: line.length, classes: "" }], literals, state };
+    const grammar = this.#shiki.getLanguage(name);
     const found = grammar.tokenizeLine2(line, state ?? null, this.#timeLimit ?? 500);
     // Two numbers for each token: where it starts, and what it is.
     const read = found.tokens;

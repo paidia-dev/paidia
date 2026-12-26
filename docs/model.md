@@ -472,7 +472,8 @@ that turn the letters after them
 `highlightRanges(language, code)` gives the same as ranges, for a page's
 own editor. A build makes its own from a TextMate grammar, the playgrounds directory's
 ([fences.md](fences.md#static-html-without-a-plugin)) or another: `new Highlighter([grammar])`
-has `toHtml(language, code)` and `tokenize(language, code)`. `escapeHtml(text)` is for the text beside it.
+has `toHtml(language, code)` and `tokenize(language, code)`. For `text`, `plaintext`, `txt`, `plain` and an empty name both leave the
+code without colours; any other language whose grammar it was not given throws. `escapeHtml(text)` is for the text beside it.
 
 `bindShared()` binds the code and the outputs to a document of Yjs that several people edit
 ([shared.md](shared.md)). A host with a shared document of another kind listens for `playground-change`,
