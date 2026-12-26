@@ -1018,11 +1018,10 @@ describe("engine", () => {
     const stop = new AbortController();
     const got: string[] = [];
     const onStep = (step: string) => got.push(step);
-    const restarted = new Promise<void>((resolve) =>
-      engine.onState(({ kind }) => {
-        if (kind === "restarting") resolve();
-      }),
-    );
+    const states: string[] = [];
+    engine.onState(({ kind }) => states.push(kind));
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
     const run = engine.produce(
       { output: "run", textDocument: { uri }, trigger: "run" },
       (items) => got.push(...items.map((item) => String(item.data))),
@@ -1030,14 +1029,20 @@ describe("engine", () => {
       { onStep },
     );
     const over = expect(run).rejects.toMatchObject({ name: "AbortError" });
-    await vi.waitFor(() => expect(got).toContain("more"));
+    // The last step before the cancel, at 50 ms, began the run's limit of 100 ms again.
+    await vi.advanceTimersByTimeAsync(55);
+    expect(got).toContain("more");
     stop.abort(SUPERSEDED);
     const before = got.length;
-    const since = performance.now();
-    await Promise.all([over, restarted]);
+    await over;
+    // No step after the cancel begins it once more: it ends the worker as it is over, and not sooner.
+    await vi.advanceTimersByTimeAsync(94);
+    expect(states).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(states[0]).toBe("restarting");
     clearInterval(turn);
+    vi.useRealTimers();
     expect(got).toHaveLength(before);
-    expect(performance.now() - since).toBeLessThan(1000);
     await vi.waitFor(() => expect(engine.state.kind).toBe("ready"));
     expect(log).toEqual(["start", "start"]);
     engine.close();
@@ -1954,7 +1959,7 @@ describe("workers by role (D113)", () => {
   it.each(["download", "ready", "initialize"] as const)(
     "waits for nothing a restart stopped: the language server's start was at its %s",
     async (at) => {
-      const { engine, started, opened, hold } = rig();
+      const { engine, started, fetched, opened, hold } = rig();
       await engine.activate(["outputs"]);
       await engine.initialize({ capabilities: {} });
       engine.sync(METHOD.didOpen, {
@@ -1962,6 +1967,8 @@ describe("workers by role (D113)", () => {
       });
       const release = hold(at);
       const late = engine.activate(["lsp"]);
+      const [came, what] = at === "download" ? [fetched, "lsp.js"] : [started, "lsp"];
+      await vi.waitFor(() => expect(came).toContain(what));
       await settled();
       // The next server is not held, but its file may still be on its way.
       if (at !== "download") release();
@@ -2028,13 +2035,14 @@ describe("workers by role (D113)", () => {
     engine.onState((state) => states.push(state));
     const release = hold("download");
     const first = engine.activate(["lsp"]);
-    await settled();
+    // Its own file is held; the shared one came.
+    const half = { kind: "loading", loaded: 1000, total: 1020 };
+    await vi.waitFor(() => expect(states.at(-1)).toEqual(half));
     engine.close();
     await expect(first).rejects.toThrow("the connection closed");
     states.length = 0;
     const second = engine.activate(["lsp"]);
-    await settled();
-    expect(states).toEqual([{ kind: "loading", loaded: 1000, total: 1020 }]);
+    await vi.waitFor(() => expect(states).toEqual([half]));
     release();
     await second;
     expect(states.at(-1)).toMatchObject({ kind: "ready" });
@@ -2049,7 +2057,7 @@ describe("workers by role (D113)", () => {
     engine.onState(({ kind }) => states.push(kind));
     hold("initialize");
     const late = engine.activate(["lsp"]);
-    await settled();
+    await vi.waitFor(() => expect(started).toContain("lsp"));
     fail["lsp"]?.("out of memory");
     await expect(late).rejects.toThrow("a worker failed: out of memory");
     await settled();
@@ -4111,11 +4119,12 @@ describe("a worker's faults and the restarts (D147)", () => {
     await engine.initialize({ capabilities: {} });
     starting.ready = () => new Promise<void>(() => {});
     void engine.restart("a worker failed");
-    const asked = performance.now();
-    await expect(engine.call(METHOD.hover, start, { timeoutMs: 300 })).rejects.toBeInstanceOf(
-      Timeout,
-    );
-    expect(performance.now() - asked).toBeLessThan(1000);
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const late = expect(engine.call(METHOD.hover, start, { timeoutMs: 300 })).rejects;
+    const failed = late.toBeInstanceOf(Timeout);
+    await vi.advanceTimersByTimeAsync(300);
+    await failed;
     const stop = new AbortController();
     const given = engine.call(METHOD.hover, start, { signal: stop.signal });
     stop.abort();

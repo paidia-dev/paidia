@@ -841,10 +841,12 @@ describe("input during a run (D97)", () => {
       trigger: "run",
       stdin: "x\n".repeat(2e5),
     };
-    const start = performance.now();
+    // The processor's time, in microseconds: a busy machine makes a test wait, not compute.
+    const start = process.threadCpuUsage();
     send({ id: 2, method: "playground/produce", params });
     await vi.waitFor(() => expect(out.find((m) => m["id"] === 2)).toHaveProperty("result"));
-    expect(performance.now() - start).toBeLessThan(1000);
+    const { user, system } = process.threadCpuUsage(start);
+    expect(user + system).toBeLessThan(1e6);
   });
 
   it("ends a wait at Stop", async () => {

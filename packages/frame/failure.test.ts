@@ -18,7 +18,9 @@ it("takes no longer for texts that nearly repeat each other", () => {
   // To look for the one in the other takes a third of a second in V8.
   const message = `${"a".repeat(8192)}b${"a".repeat(16_384)}`;
   const stack = "a".repeat(MAX_FAILURE);
-  const began = performance.now();
+  // The processor's time, in microseconds: a busy machine makes a test wait, not compute.
+  const began = process.threadCpuUsage();
   for (let i = 0; i < 10; i++) workerError(message, stack);
-  expect(performance.now() - began).toBeLessThan(200);
+  const { user, system } = process.threadCpuUsage(began);
+  expect(user + system).toBeLessThan(200_000);
 });
