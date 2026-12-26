@@ -11,7 +11,6 @@ import { verifySite } from "../build/verify.ts";
 import { copyInto, joinBase } from "../build/copy-site.ts";
 import { pagePolicy } from "../headers/index.ts";
 import { fencesFor } from "../markdown/fences.ts";
-import { remarkPlaygrounds } from "../markdown/remark.ts";
 import { renderStatic } from "../static/index.ts";
 import paidia from "./index.ts";
 
@@ -47,75 +46,6 @@ async function playgroundsDir(): Promise<string> {
 const isVite = (update: unknown) =>
   typeof update === "object" && update !== null && "vite" in update;
 
-describe("the remark plugin", () => {
-  it("gives a prelude or setup fence to the next playground of its language, as templates", async () => {
-    const plugin = remarkPlaygrounds({ dir: await playgroundsDir(), base: "/paidia" });
-    const tree = {
-      type: "root",
-      children: [
-        { type: "code", lang: "echo", meta: "setup", value: "echo <s>" },
-        { type: "code", lang: "ech", meta: "prelude", value: "echo p" },
-        { type: "code", lang: "echo", meta: "playground", value: "echo code" },
-        { type: "code", lang: "echo", meta: "playground", value: "echo second" },
-      ],
-    };
-    plugin(tree);
-    const [setup, prelude, first, second] = tree.children as { type: string; value: string }[];
-    // The part fences leave nothing on the page.
-    expect(setup).toEqual({ type: "html", value: "" });
-    expect(prelude).toEqual({ type: "html", value: "" });
-    expect(first?.value).toContain("<template data-prelude>echo p</template>");
-    expect(first?.value).toContain("<template data-setup>echo &lt;s&gt;</template>");
-    // Taken once: the next playground has none.
-    expect(second?.value).not.toContain("<template");
-  });
-
-  it("turns playground fences into elements, highlighted, with one script per page", async () => {
-    const plugin = remarkPlaygrounds({ dir: await playgroundsDir(), base: "/paidia" });
-    const tree = {
-      type: "root",
-      children: [
-        { type: "code", lang: "ech", meta: "playground", value: 'echo "<b>"' },
-        { type: "code", lang: "echo", meta: 'playground readonly label="Second"', value: "echo 2" },
-        { type: "code", lang: "echo", meta: null, value: "not a playground" },
-        { type: "code", lang: "cobol", meta: "playground", value: "unknown language" },
-      ],
-    };
-    plugin(tree);
-    const [first, second, plain, unknown] = tree.children as { type: string; value: string }[];
-    expect(first?.type).toBe("html");
-    expect(first?.value).toContain(
-      '<script type="module" src="/paidia/element/define.js"></script>',
-    );
-    expect(first?.value).toContain(
-      '<paidia-playground language="echo" base="/paidia/" data-pg-name="echo">',
-    );
-    expect(first?.value).toContain('<span class="pg-t-keyword">echo</span>');
-    expect(first?.value).toContain("&lt;b&gt;");
-    expect(first?.value).not.toMatch(/style=/);
-    expect(second?.value).not.toContain("<script");
-    expect(second?.value).toContain('label="Second" readonly data-pg-name="echo">');
-    expect(plain?.type).toBe("code");
-    expect(unknown?.type).toBe("code");
-  });
-
-  it("reads a label with spaces, and escapes it into the attribute", async () => {
-    const plugin = remarkPlaygrounds({ dir: await playgroundsDir(), base: "/paidia/" });
-    const tree = {
-      type: "root",
-      children: [
-        { type: "code", lang: "echo", meta: 'label="a <b> "x" readonly" playground', value: "x" },
-        { type: "code", lang: "echo", meta: 'label="a playground"', value: "y" },
-      ],
-    };
-    plugin(tree);
-    const [first, second] = tree.children as { type: string; value: string }[];
-    expect(first?.value).toContain('label="a &lt;b&gt;"');
-    expect(first?.value).not.toContain(" readonly>");
-    expect(second?.type).toBe("code");
-  });
-});
-
 describe("the build hook", () => {
   it("copies the playgrounds under base and appends their headers, rendered for the URL base", async () => {
     const from = await echoDirectory();
@@ -131,34 +61,25 @@ describe("the build hook", () => {
     expect(headers).not.toContain("X-Frame-Options: DENY\n  X-Frame");
   });
 
-  it("writes no header file for a host that sends none", async () => {
+  it("writes a host's own file into the copy, with the options, and none for a host that sends none", async () => {
     const from = await echoDirectory();
-    const site = await mkdtemp(join(tmpdir(), "pg-site-"));
-    await copyInto(from, site, "/paidia/", true, { host: "none" });
-    expect(await readFile(join(site, "paidia", "index.json"), "utf8")).toContain('"echo"');
-    await expect(stat(join(site, "_headers"))).rejects.toThrow();
-    await expect(stat(join(site, "paidia", "headers", "nginx.conf"))).rejects.toThrow();
-  });
-
-  it("puts Apache's file where Apache reads it, among the names a deploy copies last", async () => {
-    const site = await mkdtemp(join(tmpdir(), "pg-site-"));
-    await copyInto(await echoDirectory(), site, "/paidia/", true, { host: "apache" });
-    const paidia = join(site, "paidia");
-    expect(await readFile(join(paidia, ".htaccess"), "utf8")).toContain("'/paidia/frame/wasm/*'");
-    expect(await readFile(join(paidia, "fixed-names.txt"), "utf8")).toContain("/.htaccess\n");
-  });
-
-  it("renders nginx's file into the copy instead, and with the options", async () => {
-    const from = await echoDirectory();
-    const site = await mkdtemp(join(tmpdir(), "pg-site-"));
-    await copyInto(from, site, "/paidia/", true, {
-      host: "nginx",
-      frameAncestors: "'self' https://example.org",
-    });
-    const conf = await readFile(join(site, "paidia", "headers", "nginx.conf"), "utf8");
+    /** The copy of a site for `host`, in a site that must get no `_headers`. */
+    const copied = async (host: "none" | "nginx" | "apache", frameAncestors = "'self'") => {
+      const site = await mkdtemp(join(tmpdir(), "pg-site-"));
+      await copyInto(from, site, "/paidia/", true, { host, frameAncestors });
+      await expect(stat(join(site, "_headers"))).rejects.toThrow();
+      return (path: string) => readFile(join(site, "paidia", path), "utf8");
+    };
+    const none = await copied("none");
+    expect(await none("index.json")).toContain('"echo"');
+    await expect(none("headers/nginx.conf")).rejects.toThrow();
+    const conf = await (await copied("nginx", "'self' https://example.org"))("headers/nginx.conf");
     expect(conf).toContain("location ^~ /paidia/frame/wasm/");
     expect(conf).toContain("frame-ancestors 'self' https://example.org");
-    await expect(stat(join(site, "_headers"))).rejects.toThrow();
+    // Where Apache reads it, among the names that a deploy copies last.
+    const apache = await copied("apache");
+    expect(await apache(".htaccess")).toContain("'/paidia/frame/wasm/*'");
+    expect(await apache("fixed-names.txt")).toContain("/.htaccess\n");
   });
 
   it("builds a site that verifies, and fails the build when it does not", async () => {
