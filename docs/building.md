@@ -1,14 +1,46 @@
 # Building the playgrounds directory
 
 For a site's author: how to build the directory a page's playgrounds come from (the language
-packages, the sandbox frames, the elements and the headers as data), with Nix or with the
-`paidia` command, how to finish the playgrounds in the pages of a built site, and how to get the
-directory's headers for a host. Serving it, per host, is in
-[hosts.md](hosts.md).
+packages, the sandbox frames, the elements and the headers as data), with the `paidia` command or
+with Nix, how to finish the playgrounds in the pages of a built site, and how to check cells and exercises that are
+files. Serving the directory, per host, is in [hosts.md](hosts.md).
+
+## With the `paidia` command
+
+`paidia` is the command of the npm package `@paidia/core`: `npx paidia` in a project that installed the package, and
+[frameworks.md](frameworks.md#the-npm-packages) has the other ways to run it. It takes npm language packages and built ones, as
+`paidia package` or Nix writes them, side by side:
+
+```sh
+npm install @paidia/core @paidia/lang-python @paidia/lang-ocaml
+npx paidia site public/paidia --base /paidia/ node_modules/@paidia/lang-python node_modules/@paidia/lang-ocaml ../my-language/dist
+npx paidia verify public/paidia    # that every file the build wrote is there and unchanged
+```
+
+<!-- unpublished -->
+The npm packages of the framework and of the languages come out with 1.0.0.
+<!-- /unpublished -->
+
+The directory gets the framework's frame documents and elements beside the languages. With `--base`, where your site serves
+it, it also gets `headers/`: the header rules for each host ([hosts.md](hosts.md)).
+
+`<out>` is new or empty, or an earlier build's, which the new one replaces as a whole once it is complete.
+The build lists what it wrote in `files.json`, each file with its hash. A directory that holds any other file, or one
+that you changed, is refused at any depth, so keep files of your own outside it. The header file that
+`paidia headers` wrote into it (`_headers`, `.htaccess`, `headers/nginx.conf` or `headers/Caddyfile`) stays, unless
+`--base` has the build write that file itself: run `paidia headers` again after each build.
+
+The directory holds every shipped message catalogue. `--precompress` writes the compressed files,
+`--messages <dir>` lays the site's own texts over them ([styling.md](styling.md#your-own-labels)),
+`--titles <dir>` its own titles over the packages' ([styling.md](styling.md#titles-of-tabs-options-and-examples)), and
+`--network`, `--renderers`, `--autorun`, `--markup`, `--threads` and `--canvas` build for a sandbox other than the default
+([sandbox.md](sandbox.md#the-sandbox-setting)). `--embed-page` adds the framed embed's page
+([framed-embed.md](framed-embed.md)). `--settings <file.json>` reads the options from a file, by the names that Nix has, with relative paths from the file's own directory. `--modules` prints, for each package, the
+modules of the elements a playground loads and their sizes.
 
 ## With Nix
 
-In a flake built with flake-parts, import the module and choose languages:
+Nix builds the same directory, and is the way to a language with libraries of your own. In a flake built with flake-parts, import the module and choose languages:
 
 ```nix
 {
@@ -59,32 +91,6 @@ The flake keeps a consumer's lock small: its own inputs are `nixpkgs` and `flake
 site that follows both locks one more node, `paidia`. The inputs of development (the
 formatter, the Rust toolchain for the template) belong to a partition with a lock of its own
 (`nix/inputs/`), which Nix reads only for this repository's own checks and dev shell.
-
-## With the `paidia` command
-
-The `paidia` command of the npm package `@paidia/core` ([frameworks.md](frameworks.md#the-npm-packages)
-says how to run it, also with Nix alone) builds the same directory from built language packages and
-from npm language packages (a directory whose `cdn/` holds an `index.json`), with the framework's frame
-documents and elements:
-
-```sh
-paidia site dist/paidia --base /paidia/ <package>…
-paidia verify dist/paidia    # that every file the build wrote is there and unchanged
-```
-
-`<out>` is new or empty, or an earlier build's, which the new one replaces as a whole once it is complete.
-The build lists what it wrote in `files.json`, each file with its hash. A directory that holds any other file, or one
-that you changed, is refused at any depth, so keep files of your own outside it. The header file that
-`paidia headers` wrote into it (`_headers`, `.htaccess`, `headers/nginx.conf` or `headers/Caddyfile`) stays, unless
-`--base` has the build write that file itself: run `paidia headers` again after each build.
-
-The directory holds every shipped message catalogue. `--precompress` writes the compressed files,
-`--messages <dir>` lays the site's own texts over them ([styling.md](styling.md#your-own-labels)),
-`--titles <dir>` its own titles over the packages' ([styling.md](styling.md#titles-of-tabs-options-and-examples)), and
-`--network`, `--renderers`, `--autorun`, `--markup`, `--threads` and `--canvas` build for a sandbox other than the default
-([sandbox.md](sandbox.md#the-sandbox-setting)). `--embed-page` adds the framed embed's page
-([framed-embed.md](framed-embed.md)). `--settings <file.json>` reads the options from a file, by the names that Nix has, with relative paths from the file's own directory. `--modules` prints, for each package, the
-modules of the elements a playground loads and their sizes.
 
 ## A built site's pages
 
@@ -166,6 +172,58 @@ broken playground is not found either. They run in the reader's browser as ever,
 plugins run no playground's code and need no setting. An `.mdx` page is a program of its own, which your generator runs: this setting does not
 change that.
 
+## Cells and exercises that are files
+
+A site that keeps its code cells and exercises in files of their own can prove that they behave, in each worker
+variant of a built language package, under Node.js:
+
+```sh
+paidia exercises <package-dir> cells
+```
+
+The command names each failing cell or exercise and why, and exits 1. A run in which no cell and no exercise ran
+fails too. In a flake it is a check:
+
+```nix
+checks.cells = inputs.paidia.lib.checkExercises pkgs {
+  package = config.packages.my-language; # a built language package
+  src = ./cells;
+};
+```
+
+In a test of your own, `await checkExercises(packageDir, dir, { mode: "gaps" })` of `@paidia/core/exercises` resolves with a
+list of what it found (`{ check, ok, message? }`).
+
+In that directory a file with one of the package's extensions is a **cell**: every output that runs
+on Run must answer `ok` with no error or warning item. A directory holding `template.<ext>` and
+`solution.<ext>`, and optionally `setup.<ext>`, `prelude.<ext>` and `tests.<ext>`, is an
+**exercise**. The mode (`--mode`, `mode`) says what is checked, and is never guessed from a file that is
+missing:
+
+- `tests` (the default): a `tests` file is required. The template must compile and pass
+  no verdict, the solution must pass every one (a skipped test counts for neither), by the outputs that declare `tests` (default) or the
+  one you name with `--output` or `output` (`check` where a package declares none). The tests are the run's `tests`.
+- `gaps`: no tests file. The template must run (its Run outputs answer `ok`, even with
+  warnings), and the solution must run clean, as a cell does.
+
+A page can give the reader the solution too, in `<template data-solution>`
+([playgrounds.md](playgrounds.md#exercises)). Write that template from `solution.<ext>`: the text the
+reader opens is then the one this check ran. Code that is in the pages and in no file of its own is
+checked there, by `paidia pages` ([above](#a-built-sites-pages)).
+
+A cell or an exercise may build on other cells, as a page's `depends-on` does: a file
+`<cell file>.depends-on` beside a cell, or `depends-on` in an exercise's directory, lists cells
+(paths in the same directory, separated by white space) whose documents come first, in dependency order,
+each once. A cycle or a path that is no cell fails the check. `precompute` of
+a page does the same with the `id`s of its elements, and runs those of one `session` together.
+
+Setup and prelude go at the start of the document, as on a page ([protocol.md](protocol.md#42-documents)).
+`paidia compose <package-dir> --exercise <dir> [--part solution]` prints that document, so a failing exercise can be
+run by hand.
+
+A native language's cells and exercises run through a remote: `--engines <dir>` (a loopback remote over the engines
+directory) or `--remote <url>` (with `--ticket-secret-file`).
+
 ## In a Vite site
 
 `@paidia/core/vite` (Vite 6 and later) serves the built directory from Vite's dev server and from
@@ -199,31 +257,3 @@ configure({ base: "/docs/paidia/" });
 ```
 
 An option that is not in the table, and a `dir` that is no directory, end the build before anything is bundled.
-
-## Subpaths outside the semver guarantee
-
-Every export of the npm packages follows semver, except these. Any release may change
-them, a patch too; the API baseline records each as a subpath, with none of its names. Each is a
-tool for a package's own tests, or a name the framework's own packages import. A package of the
-framework that imports one depends on that sibling's exact version (`@paidia/core` and
-`@paidia/worker` on `@paidia/protocol`, `@paidia/astro` on `@paidia/core`), as Angular's and Vue's
-packages pin theirs, and `npm-check.ts` fails any other range.
-
-| Subpath | What | Use it for |
-|---|---|---|
-| `@paidia/core/testing/node` | an engine with an injected launcher, and the reader's token | a test that drives the kernel's engine itself, under Node.js |
-| `@paidia/core/fences` | the one transform from a fenced code block to an element | nothing: `@paidia/astro` is built on it; a site uses `/remark`, `/rehype`, `/markdown-it` or `/vite` |
-| `@paidia/protocol/internal` | every module of the protocol layer whole | nothing: the framework's own packages import it; a language package imports `@paidia/protocol` |
-| `@paidia/remote/testing` | a remote on a loopback port with the unsafe sandbox | a package's own tests, never a public listener |
-
-Each function, class and constant within the guarantee is in a document, and each type that a signature names can be
-imported. A name for the framework's own code alone is behind one of these subpaths, or not exported.
-
-Within the guarantee, a minor release may add a member to a union or a record (an item kind, a
-trigger, a status, a feature) and change the kernel's policy (`METHOD`'s `limits` and
-`admits`): code that reads one keeps a default branch, and reads a limit at run time. The wire's
-own limits are fixed for its version 1, raised or lowered ([protocol.md](protocol.md#7-versioning)).
-
-A language package's own checks use `@paidia/core/conformance`, which the guarantee covers
-([guide.md](guide.md#a-languages-own-checks)); a test that drives the kernel's engine itself uses
-`@paidia/core/testing/node`.

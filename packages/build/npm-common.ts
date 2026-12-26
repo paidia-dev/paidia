@@ -307,8 +307,8 @@ export function row(id: PackageId): PackageRow {
 }
 
 /**
- * The subpaths outside the semver guarantee (D150): each is documented as such (`docs/building.md`,
- * `docs/guide.md`), and the API baseline records their names, not their members. A subpath is
+ * The subpaths outside the semver guarantee (D150): each is documented as such
+ * (`docs/frameworks.md`), and the API baseline records their names, not their members. A subpath is
  * here for a reason: a tool for a package's own tests or a name the framework's own packages
  * import, never a name a site or a language package's runtime code needs.
  */

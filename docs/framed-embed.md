@@ -22,7 +22,7 @@ the elements either way.
 The framed embed is for a page that cannot run the elements itself (a platform that allows no script,
 a strict policy that lists no CDN), or a site that wants the playgrounds on a host of their own.
 
-| | `embed.js` ([sites.md](sites.md#from-a-cdn-with-no-build)) | the framed embed |
+| | `embed.js` ([cdn.md](cdn.md)) | the framed embed |
 |---|---|---|
 | Runs on the page | the elements, from a CDN, every file pinned by hash | nothing, or `embed-frame.js` (8 KB compressed) |
 | The page's policy | the CDN's origin in `script-src`, the import map | `frame-src` for the playgrounds' host |

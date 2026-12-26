@@ -52,7 +52,7 @@ the policy your site has. What each part is for:
 | `img-src blob:` | the images a program draws. `'self'` is for your own |
 
 A page that loads the elements from another origin needs other lines
-([sites.md](sites.md#files-from-a-cdn)).
+([cdn.md](cdn.md#the-pages-policy)).
 
 ## Cloudflare and Netlify
 

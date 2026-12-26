@@ -62,7 +62,7 @@ export { ChunkError, type DefineModule, type Loaded } from "./loader-core.ts";
  * says, every module checked, from the directory the table came from after redirects, where the page's
  * import map must put the table's prefix.
  * `integrity` is required, as the release's text gives it for `cdn/mapped/chunks.json`
- * (docs/sites.md): one whole `sha384-<base64>`. A table nobody checked would pin nothing, and a
+ * (docs/cdn.md): one whole `sha384-<base64>`. A table nobody checked would pin nothing, and a
  * browser checks nothing for some other spellings (`SHA384-…`).
  */
 export async function defineFrom(
@@ -71,7 +71,7 @@ export async function defineFrom(
 ): Promise<Loaded> {
   if (!/^sha384-[A-Za-z0-9+/]{64}$/.test(String(options?.integrity)))
     throw new TypeError(
-      'defineFrom needs { integrity: "sha384-<base64>" } of chunks.json, as the release notes give it (docs/sites.md)',
+      'defineFrom needs { integrity: "sha384-<base64>" } of chunks.json, as the release notes give it (docs/cdn.md)',
     );
   const root = new URL(base, globalThis.location?.href);
   if (!root.pathname.endsWith("/")) root.pathname += "/";

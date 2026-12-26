@@ -373,7 +373,7 @@ describe("the exports of each package (D150)", () => {
     for (const { id, subpath } of OUTSIDE_SEMVER) {
       const exported = id === "core" ? Object.keys(EXPORTS) : Object.keys(row(id).exports ?? {});
       expect(exported).toContain(subpath);
-      const doc = readFileSync(join(root, "docs", "building.md"), "utf8");
+      const doc = readFileSync(join(root, "docs", "frameworks.md"), "utf8");
       expect(doc).toContain(`${names[id]}${subpath.slice(1)}`);
     }
   });

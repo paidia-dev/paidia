@@ -256,7 +256,7 @@ export async function integrityOf(dir: string): Promise<Record<string, string>> 
  * The text of a release on GitHub: the section of `changes` (`CHANGES.md`) for the tag's version, its
  * relative links made absolute at the tag, and for the framework train the integrity of each file that
  * a page pins by hand, from the core's tarball in `tarballs`: the one place a site takes them from
- * (docs/sites.md). Where that is longer than GitHub takes, a link to `CHANGES.md` stands for the section.
+ * (docs/cdn.md). Where that is longer than GitHub takes, a link to `CHANGES.md` stands for the section.
  */
 export async function releaseText(changes: string, tag: string, tarballs: string): Promise<string> {
   const [, protocol, version = ""] = /^(protocol-)?v(.*)$/.exec(tag) ?? [];

@@ -492,7 +492,7 @@ const EXERCISES = command({
   summary: "Checks a site's cells and exercises on a built package.",
   args: ["<package-dir> <dir>"],
   details:
-    "Each cell (a file with one of the package's extensions) and each exercise (a directory with\n`template`, `solution` and `tests` files) under `<dir>`, in each browser variant of the package's\nworkers, or through a remote with --engines or --remote (https://github.com/paidia-dev/paidia/blob/main/docs/guide.md). It names each failure and\nexits 1.",
+    "Each cell (a file with one of the package's extensions) and each exercise (a directory with\n`template`, `solution` and `tests` files) under `<dir>`, in each browser variant of the package's\nworkers, or through a remote with --engines or --remote (https://github.com/paidia-dev/paidia/blob/main/docs/building.md). It names each failure and\nexits 1.",
   options: {
     output: {
       type: "string",

@@ -1,8 +1,7 @@
 # Paidia on a site
 
-For a site's author: how to put playgrounds on a page (from a script tag, from npm or from a CDN),
-the elements, buttons and commands, what a playground can do, the wrappers, the look and the
-security settings. Then recipes by kind of site: content written by others, forms, pages that
+For a site's author: how to put playgrounds on a page, the elements, buttons and commands, what a
+playground can do, the look and the security settings. Then recipes by kind of site: content written by others, forms, pages that
 morph their HTML, docs generators, server frameworks and front ends in other languages.
 
 The rest of a site author's pages:
@@ -13,6 +12,7 @@ The rest of a site author's pages:
 | [model.md](model.md) | playgrounds from a script: the model, its features, queries without a view, controls, a site's own item views and features |
 | [frameworks.md](frameworks.md) | the wrappers for React, Preact, Vue, Svelte, Solid and Angular, the Astro integration, the npm packages |
 | [building.md](building.md) | the playgrounds directory: building it with Nix or `paidia site`, its headers, outputs computed at build time |
+| [cdn.md](cdn.md) | the elements and the languages from a CDN, each file checked by its hash |
 | [elements.md](elements.md) | every attribute, property, method, event, part and slot of the elements |
 | [styling.md](styling.md) | the look: tokens, theme presets, parts, a stylesheet of your own, languages of the page |
 | [fences.md](fences.md) | the notation of a Markdown fence |
@@ -27,31 +27,83 @@ The rest of a site author's pages:
 
 ## Install
 
-A page needs the elements' script and a **playgrounds directory**: the language packages, the
-sandbox frames and the elements, served with its headers ([building.md](building.md) builds it).
+A page needs the elements' script and a **playgrounds directory**: the languages, the frames that their programs run
+in and the elements, served with its headers.
+
+| The site | Where to go on |
+|---|---|
+| has a web server, and Node.js on the machine that builds it | [below](#with-npm-and-a-web-server) |
+| is built with a framework or a bundler (Astro, Vite, React, Vue, …) | the same directory (step 1 below), then [frameworks.md](frameworks.md) |
+| is built with Nix | [building.md](building.md#with-nix) |
+| serves nothing of its own, and loads all from a CDN | [cdn.md](cdn.md) |
+| allows no script, or only a frame | [framed-embed.md](framed-embed.md) |
+
+### With npm and a web server
+
+1. In the site's project, install the framework and a language, and write the directory. `public/` stands for what your web server
+   serves at `/`:
+
+   ```sh
+   npm install @paidia/core @paidia/lang-python
+   npx paidia site public/paidia --base /paidia/ node_modules/@paidia/lang-python
+   ```
+
+   Each ready-made language that runs in a browser is a package `@paidia/lang-<id>`
+   ([the list](https://github.com/paidia-dev/languages#languages)). Name all that the site uses in the one
+   command.
+2. Put a playground on a page, `public/index.html`:
+
+   ```html
+   <!doctype html>
+   <html lang="en">
+     <head>
+       <meta charset="utf-8">
+       <title>Squares</title>
+       <link rel="stylesheet" href="/paidia/element/static.css">
+       <script type="module" src="/paidia/element/define.js"></script>
+     </head>
+     <body>
+       <paidia-playground language="python">
+         <pre><code>squares = [n * n for n in range(6)]
+   print(squares)</code></pre>
+       </paidia-playground>
+     </body>
+   </html>
+   ```
+
+3. Open it through a web server, not as a file: any will do to try it, such as `python3 -m http.server -d public`. Before
+   the site is public, give your server the headers from `public/paidia/headers/`: [hosts.md](hosts.md) says how for each
+   host, and what is lost on one that sends none.
+
+<!-- unpublished -->
+The npm packages of the framework and of the languages come out with 1.0.0. Until then the directory is built with
+[Nix](building.md#with-nix).
+<!-- /unpublished -->
+
+**The short form** leaves out the `<link>` and the `<pre><code>`:
+
+```html
+<script type="module" src="/paidia/element/define.js"></script>
+<paidia-playground language="python">print("Hello")</paidia-playground>
+```
+
+Its price: until the script has run, and for a reader without scripts, the code stands there as running text, all its lines
+in one, and the page moves when the playground takes its place.
+
+### Which files a page loads
+
 The npm package `@paidia/core` holds the elements twice, and a page uses one of the two:
 
 | The site | Uses | How |
 |---|---|---|
-| serves its own playgrounds directory | the directory's `element/` | a script tag for `/paidia/element/define.js` (below) |
+| serves its own playgrounds directory | the directory's `element/` | a script tag for `/paidia/element/define.js`, as above |
 | builds its scripts with a bundler (Vite, webpack, esbuild, a framework's own build) | `dist/` of the npm package | `import "@paidia/core/element/define"`, or a wrapper (`@paidia/react`, …, [frameworks.md](frameworks.md)); the exports of the model, the elements and the tools point there, and the wrappers import them |
 | loads files as they are, from its own origin | `cdn/` of the npm package: serve `cdn/element/` and `cdn/chunks/` side by side | a script tag for `cdn/element/define.js` of the package |
-| loads files as they are, from another origin (a CDN) | `cdn/mapped/` of the npm package, at `https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/mapped/`, with the page's import map | `embed.js` ([below](#from-a-cdn-with-no-build)), or `defineFrom()` of `@paidia/core/loader` |
-
-```html
-<script type="module" src="/paidia/element/define.js"></script>
-<paidia-playground language="my-language">
-  print("Hello")
-</paidia-playground>
-```
-
-The elements need no build step and no framework. [hosts.md](hosts.md) has the policy your pages
-need ([one line](hosts.md#the-pages-policy)) and each host's recipe for the headers.
+| loads files as they are, from another origin (a CDN) | `cdn/mapped/` of the npm package, with the page's import map | `embed.js` or `defineFrom()` ([cdn.md](cdn.md)) |
 
 - **Never load `dist/` from a CDN.** It has no table of hashes, so nothing checks its files, and a browser
-  cannot find the packages it imports by name. `cdn/` holds everything, and the loader checks each
-  file of `cdn/mapped/` before it runs. `cdn/element/` is for the page's own origin: its modules
-  import each other by relative paths, and the loader refuses it.
+  cannot find the packages it imports by name. `cdn/element/` is for the page's own origin: its modules
+  import each other by relative paths, and the loader for a CDN refuses it.
 - **Not both on one page.** The second copy does not start: its `configure()` and its playgrounds fail
   with the error `two-copies`. The exception is a wrapper (`@paidia/react`, …) beside the script tag: it uses the elements
   the page has, and the console says once that its own copy is not used. Such a page calls
@@ -61,63 +113,7 @@ need ([one line](hosts.md#the-pages-policy)) and each host's recipe for the head
 - **A bundled site keeps its playgrounds directory** (frames, packages) on its own origin, at `/paidia/` or
   where the Vite plugin, the Astro integration or `configure({ base })` says.
 
-### From a CDN, with no build
-
-<!-- unpublished -->
-Nothing is published yet: this is how it will work, and it works today from a local build of
-`@paidia/core`.
-<!-- /unpublished -->
-
-A page adds an import map and one script from a CDN that mirrors npm, pinned by its hash, and the
-code blocks it names become playgrounds:
-
-```html
-<script type="importmap">{"imports":{"@paidia/core/":"https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/"}}</script>
-<link rel="stylesheet" crossorigin="anonymous" integrity="sha384-…"
-  href="https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/element/static.css">
-<script type="module" crossorigin="anonymous" integrity="sha384-…"
-  src="https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/embed.js"
-  data-sources="https://cdn.jsdelivr.net/npm/@scope/language@VERSION/cdn/ sha256-…"
-  data-upgrade="pre > code[class*='language-']"></script>
-<pre><code class="language-x">…</code></pre>
-```
-
-Each release states the SHA-384 of the files a page pins by hand, `cdn/embed.js`,
-`cdn/mapped/chunks.json` (`defineFrom`'s `integrity`), `cdn/element/static.css` and
-`cdn/embed-frame.js` ([the framed embed's client](framed-embed.md#the-client)), computed from the tarball; `openssl dgst -sha384 -binary <file> | openssl base64 -A` on an installed
-`@paidia/core` gives the same, prefixed with `sha384-`.
-
-The import map comes first in `<head>`, before any module script: the modules of `cdn/mapped/`
-import each other through it (`@paidia/core/cdn/mapped/<file>`), so each import is the module
-the loader checked, whatever a CDN redirects. Without it nothing from the CDN runs, and the console
-names the line. The `<link>` draws the code block before any script runs, so the page links it
-itself. `data-sources`
-is a list: the directory of a language's packages and, after a space, the hash of its `index.json`,
-repeated for each language package (a name two have is the first's). A language's npm package has the line in
-its README, with the hash of that version; for a directory of your own, `paidia site` prints the hash when it builds.
-Without one nothing of the package is read. `data-frames`, `data-lang` (message catalogues) and `data-theme` (a preset) are the
-other attributes. The script holds the SHA-384 of every module, so one `integrity` pins the whole graph; a
-changed byte anywhere runs nothing. Under a strict page policy, `paidia headers --importmap … --cdn …`
-prints the map and the lines to add, the map's hash among them; the sandbox frame is made inline. A page that serves copies
-(`paidia frames`) loads the elements with `defineFrom()` and calls `configure({ frames })`, see
-[below](#files-from-a-cdn). The script's `data-*` are read only from its one tag in `<head>`. The same loader is `defineFrom(base, { integrity })`
-of `@paidia/core/loader`, with the same import map:
-
-```js
-import { defineFrom } from "@paidia/core/loader"; // in the site's bundle
-const { configure } = await defineFrom("https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/mapped/", {
-  integrity: "sha384-…", // of cdn/mapped/chunks.json
-});
-```
-
-A file that did not come, or is not the one the table lists, rejects with a `ChunkError`, and nothing of it runs: show the
-code without the elements then.
-
-A page that may not load the elements at all frames a page of the playgrounds directory instead,
-with an `<iframe>` alone, or with a client of 8 KB: [framed-embed.md](framed-embed.md).
-
-A language's own embed, which names its languages, belongs to the
-languages repository.
+[hosts.md](hosts.md#the-pages-policy) has the one line that your pages' policy needs, if they have one.
 
 ## The elements
 
@@ -454,25 +450,9 @@ page's `color-scheme`. It fits any width down to 320 px and is sized for touch.
 
 ## Wrappers and Astro
 
-Each wrapper is the elements as components with typed props and events, printed from the
-elements' API:
-
-| Framework | Install | Use |
-|---|---|---|
-| React 19; Next.js, React Router | `npm i @paidia/core @paidia/react` | `import { Playground, PlaygroundOutput } from "@paidia/react"` |
-| Preact 11 | `npm i @paidia/core @paidia/preact` | `import { Playground } from "@paidia/preact"` |
-| Solid 2 | `npm i @paidia/core @paidia/solid` | `import { Playground } from "@paidia/solid"` |
-| Vue 3.5; Nuxt | `npm i @paidia/core @paidia/vue` | `import { Playground } from "@paidia/vue"` |
-| Svelte 5.7 and later; SvelteKit | `npm i @paidia/core @paidia/svelte` | `import { Playground } from "@paidia/svelte"` |
-| Angular 22 and later | `npm i @paidia/core @paidia/angular` | `import { Playground } from "@paidia/angular"` |
-| Astro | `npm i @paidia/core @paidia/astro` | the integration `paidia()` from `@paidia/astro`: fences become playgrounds |
-| a bundled page with no framework | `npm i @paidia/core` | `import "@paidia/core/element/define"` |
-| any HTML (Hugo, MkDocs, Sphinx, Jekyll, Zola, mdBook, Pandoc; Rails, Django, Phoenix, Laravel, ASP.NET Core; htmx, Turbo; Leptos, Blazor, Elm) | the script tag, no package | [below](#content-and-configuration) |
-
-[frameworks.md](frameworks.md) has each wrapper, the Astro integration and the npm packages. A
-site on Astro with `security.csp` and an inline script Astro does not hash, such as the hydration
-script of `@astrojs/solid-js`, names its text (or its `sha256-` hash) in the integration's
-`inlineScripts`, and its hash joins the policy.
+React, Preact, Vue, Svelte, Solid and Angular each have a package with the elements as components, with typed props and
+events, and Astro has an integration that makes playgrounds of a page's fences. [frameworks.md](frameworks.md) has the
+table, what to install and how to use each.
 
 ## Which variant runs
 
@@ -541,137 +521,13 @@ framework makes two policies, `paidia` (its one HTML sink) and `paidia-loader` (
 script URLs), and never a `default` policy; `paidia headers --trusted-types` prints the
 directives. A site whose own framework writes strings to `innerHTML` cannot enforce Trusted
 Types without a `default` policy of its own, which Paidia does not make for it. An inline frame
-cannot run under them: serve the frame documents ([sandbox.md](sandbox.md#trusted-types),
-[below](#enforcing-trusted-types)).
+cannot run under them: serve the frame documents ([sandbox.md](sandbox.md#trusted-types)).
 
 **Engines on a remote.** A package's workers can run on a remote the site operates instead of in
 the reader's browser. A site names its remotes in `configure({ remotes })` and a
 playground chooses one with `remote="name"` (never a URL); the reader agrees before their code is
 sent, and a playground the page marks `autorun` sends its own text without asking
 ([sandbox.md](sandbox.md#running-on-a-remote), [remote.md](remote.md)).
-
-## Files from a CDN
-
-A page with no build adds an import map and one script
-([above](#from-a-cdn-with-no-build)). The files come from a CDN that mirrors npm, from
-the package's `cdn/mapped/`; each is checked by hash.
-
-**The import map.** The modules of `cdn/mapped/` import each other by a bare specifier,
-`@paidia/core/cdn/mapped/<file>`, and the page's import map resolves it to the package's address on
-the CDN:
-
-```html
-<script type="importmap">{"imports":{"@paidia/core/":"https://cdn.jsdelivr.net/npm/@paidia/core@1.0.0/"}}</script>
-```
-
-Put it in `<head>`, before the first module script. The loader (`embed.js`, `defineFrom()`) loads
-each module as a script with its `integrity` from the pinned table, imports before importers, so a
-module's imports are the checked modules whatever address a CDN answered it from: a redirect runs
-no other bytes. Without the map, or with a map that sends the prefix or a file elsewhere (a scope
-for it included), the loader refuses and names the line to add. `cdn/element/` imports by relative
-specifiers, for a page that serves the files from its own origin; the loader refuses its table.
-
-**Never preload or import a chunk URL yourself.** The browser keeps one module per URL and
-answers a later request for it without looking at its hash, so a chunk loaded first by a
-`<link rel="modulepreload">` or an `import()` of the page's would run unchecked. The loader
-refuses to start when it finds a `modulepreload` of a listed chunk that lacks the table's
-hash, and writes no preload itself. With a loader on the page, a lazy import of a URL that
-no chunk table lists is refused unless it is on the page's own origin. `defineFrom()` loads from
-the directory `chunks.json` came from after redirects, and the map must name that directory.
-
-What the page's policy needs:
-
-```sh
-paidia headers --importmap https://cdn.jsdelivr.net/npm/@paidia/core@1.0.0/ \
-  --cdn https://cdn.jsdelivr.net/npm/@paidia/core@1.0.0/ \
-  --cdn https://cdn.jsdelivr.net/npm/@scope/language@1.0.0/
-```
-
-prints the import map in one spelling, then the lines the page's policy adds: `script-src` (with the
-map's `'sha256-…'`: an inline map is an inline script) and `connect-src` for those prefixes, and
-`img-src blob:` for the images a program draws (`connect-src` for `chunks.json` and the languages' files; `--connect` replaces the prefixes in it: give them again with `wss://…`
-for a remote the site operates; `--styles` for a theme preset linked from the CDN,
-`--served-frames` for `frame-src 'self'`). Copy the map as printed: another spelling has another
-hash. It never holds `'unsafe-eval'` or `'wasm-unsafe-eval'`, a `blob:` for scripts, or `worker-src`. Under host mode
-`none` put the same in a `<meta>` first in `<head>`.
-
-A page with an import map of its own adds the `@paidia/core/` entry to that map, not a second map
-(Firefox before 162 and Safari before 18.4 take only the first), and lists the `'sha256-…'` of the
-merged text in `script-src`.
-
-**`Integrity-Policy`** (a response header that blocks scripts loaded without integrity metadata)
-is neither needed nor sent: the map closes the redirect case on every host, with headers or none. A
-site may send it for its own scripts. Safari 26 blocks a module the import map resolves under it,
-even one the map gives `integrity` (WebKit bug 326340, read 2026-12-17).
-
-### Enforcing Trusted Types
-
-```sh
-paidia headers --trusted-types
-paidia headers --cdn https://cdn.jsdelivr.net/npm/@paidia/core@1.0.0/ --trusted-types
-```
-
-adds `require-trusted-types-for 'script'` and `trusted-types paidia paidia-loader` to the page's
-policy (the second form with the CDN's lines). Every other script on the page must then pass
-typed values to the DOM's sinks, or list its own policy after `paidia-loader`. An inline frame
-inherits the page's policy and its worker cannot start under it: serve the frames
-(`--served-frames`, `paidia frames`, `configure({ frames })`). The frame documents keep their own
-policy, which the directory's headers set; nothing there changes. See
-[sandbox.md](sandbox.md#trusted-types).
-
-A page that lists origins for its programs (`sandbox.network`, [sandbox.md](sandbox.md#the-sandbox-setting)) adds them to the
-frames' `connect-src`. If the site serves the frames, `paidia site --network <origin>` writes
-frames for the list under `frame/network/<kind>/` (the default's stay, for code from links),
-with header rules `network/wasm`, `network/eval` and `network/plain`; `paidia verify` checks
-that each carries exactly the recorded list and no `*`. If a CDN serves them, pass the list to
-`paidia headers --cdn … --network <origin>` and make the inline frames from it. `paidia frames
-<dir> --network <origin>` writes just the documents.
-
-**The sandbox frame.** No CDN can be relied on to serve a frame document: jsDelivr serves `.html`
-as `text/plain`, and a CDN may add a policy that forbids scripts. So `configure({ frames })`
-chooses (`data-frames` on the embed's script takes `inline` or `auto` only):
-
-| `frames` | The frame document | Works when |
-|---|---|---|
-| `"inline"` | `srcdoc` of `<iframe sandbox="allow-scripts">`, its text fetched from the CDN with its hash | the page's policy does not restrict scripts or `default-src`: an inline frame inherits it |
-| a URL | `<url><policy>/<hash>.html`: a copy that the site serves (`paidia frames <dir>`) or a frame host serves as `text/html`; set by the site's own script, never an attribute (with no build: `defineFrom()`, then `configure({ frames })`) | always; the page's policy adds `frame-src 'self'` (or the host) |
-| `"auto"` (default) | the URL form when the elements' own directory is on the page's own origin, else inline; with no pinned text, the error `frame-policy` | |
-
-The frame documents are always the elements' own: those of the default base (the built directory
-beside the elements, `configure({ base })` or the first of `sources`), the copies `frames` names,
-or the text `embed.js` and `defineFrom()` pin. They and the elements are of one release: a base built
-by another is not supported, and the page does not compare the two. A language package's
-`index.json` never chooses them, so a package from a third party, or from a `base` attribute, runs
-in your frames. A page never opens a frame document from another origin by URL unless `frames` names
-that host: it cannot check it, since a fetch and the frame's own request are two requests.
-
-**The embed's own tag.** `embed.js` reads its `data-*` only when exactly one script in the
-document loads it and that script is in `<head>`. A second tag that loads it, or its tag in
-`<body>`, configures nothing and logs why: content placed in a page (Markdown, a comment) can add
-a tag to the body, never to the head. `data-sources` resolve against the page's address, never a
-`<base>` element's.
-
-A frame is never assumed to work inline: it must say `listening` within two seconds, else it is
-removed and the error `frame-policy` names the two fixes and prints this command. `about:srcdoc`
-is not blocked by `frame-src`. A frame document opened as a page does nothing: it runs only with
-an opaque origin and a parent. A renderer runs in a frame nested in the renderer frame, whose own
-policy refuses every navigation of it (a `location` a package's renderer sets, a meta refresh or a
-link the reader clicks in `text/html`, at the default and for foreign code alike), so none of these sends
-a request, whatever the page's policy ([sandbox.md](sandbox.md), "Residual risks", has what a package's own
-renderer can still reach); the page also removes a renderer frame that loads a second
-document. The page's `frame-src` (or `child-src` or `default-src`) is a second guard for every
-frame on it: keep it.
-
-Frame documents are also sent with a `Permissions-Policy` that denies each browser feature it
-names, and the renderer's frame with `Connection-Allowlist: ()`, by which Chrome and Edge open no connection from it
-([sandbox.md](sandbox.md));
-a host with no headers does without both. The frame reports its own policy in `listening`, and a frame whose policy is not the page's expectation is refused
-(`sandbox-mismatch`). What the sandbox holds, and the setting, is in [sandbox.md](sandbox.md).
-
-`paidia site <out> node_modules/@scope/language …` builds a playgrounds directory from npm
-language packages (a package's `cdn/` is a one-package built directory; `paidia package --npm`
-makes it) with the framework's frames and elements; `paidia frames <dir>` copies the frame
-documents alone.
 
 ## Licences
 
@@ -870,11 +726,21 @@ print(0)
 
 ## Server frameworks and headers
 
-The sandbox frames need headers of their own, on their paths. A site on a host with a file
-format uses `paidia headers <dir> --base /paidia/ --host <host>` ([hosts.md](hosts.md)). A framework that sets headers in code takes the same rules as data:
+The sandbox frames need headers of their own, on their paths. Who sets them is whoever sends the files of the
+playgrounds directory:
+
+- **A web server or a CDN in front** sends `public/` itself, as nginx, Apache or Caddy do for most deployed sites. No
+  middleware of the framework sees those files: the rules go into that server's file, `paidia headers <dir> --base /paidia/
+  --host nginx|apache|caddy` ([hosts.md](hosts.md)).
+- **The framework** sends them, as Rails, Django with WhiteNoise, Phoenix and ASP.NET Core can. Then a middleware sets
+  the same rules, and it must stand before the one that sends static files: that one answers without
+  asking any middleware after it.
+
+For a middleware the rules are data, written again whenever the directory is built (`public/` stands for the framework's
+own directory of static files):
 
 ```sh
-paidia headers dist/paidia --base /paidia/ --json > config/paidia-headers.json
+paidia headers public/paidia --base /paidia/ --json > config/paidia-headers.json
 ```
 
 The file is a list of `{ "path", "name", "value" }`: a `path` is exact, or ends in `*`
@@ -886,34 +752,52 @@ paths last), each one whose path matches the request:
   documents' `Content-Security-Policy` replaces the site's own, and with `--x-frame-options
   detach` an `X-Frame-Options: DENY` the site sends is removed from them.
 
-| Framework | Checked | Where |
-|---|---|---|
-| Rails | 8.1.4.1, 2026-12-06 | a Rack middleware |
-| Django | 6.1.4, 2026-12-06 | a middleware class |
-| Phoenix | 1.8.17, 2026-12-06 | a plug in the endpoint |
-| Laravel | 13.45.0, 2026-12-06 | a middleware |
-| ASP.NET Core | 11.0, 2026-12-06 | a middleware in `Program.cs` |
+| Framework | Who sends the files | Where the rules go | Run with this recipe |
+|---|---|---|---|
+| Rails | its `ActionDispatch::Static`, from `public/` | a Rack middleware, first in the stack | 7.2.3, 2026-12-26 |
+| Django | WhiteNoise, from `WHITENOISE_ROOT` | a middleware, above WhiteNoise's line | 5.2.19 with WhiteNoise 6.12, 2026-12-26 |
+| ASP.NET Core | `UseStaticFiles`, from `wwwroot/` | a middleware in `Program.cs`, before it | 10.0, 2026-12-26 |
+| Phoenix | `Plug.Static`, from `priv/static/` | a plug in the endpoint, before `plug Plug.Static` | not run; written from the documents of 1.8.17 |
+| Laravel | the web server, from `public/` | the web server's file (above). A middleware of Laravel's never sees them | |
+
+**Then ask the server.** This works for each of them, on your own machine and after a deploy: it asks for every frame
+document and checks the headers of the answer ([hosts.md](hosts.md#the-live-site)). A look at a page's own headers
+does not show whether the frames have theirs.
+
+```sh
+paidia verify public --base /paidia/ --online http://localhost:3000
+```
+
+Rails, in `config/application.rb`. The class goes above the application's, and the line into it:
 
 ```ruby
-# Rails: config/application.rb, config.middleware.use PaidiaHeaders
 class PaidiaHeaders
-  RULES = JSON.parse(File.read(Rails.root.join("config/paidia-headers.json")))
+  RULES = JSON.parse(File.read(File.join(__dir__, "paidia-headers.json")))
   def initialize(app) = @app = app
   def call(env)
     status, headers, body = @app.call(env)
     RULES.each do |r|
       next unless File.fnmatch?(r["path"], env["PATH_INFO"])
-      r["value"].nil? ? headers.delete(r["name"]) : headers[r["name"]] = r["value"]
+      # A header may be there under its name in other letters: "cache-control".
+      headers.delete_if { |name, _| name.casecmp?(r["name"]) }
+      headers[r["name"].downcase] = r["value"] if r["value"]
     end
     [status, headers, body]
   end
 end
+
+    config.middleware.insert_before 0, PaidiaHeaders
 ```
 
+Django:
+
 ```python
-# Django: settings.MIDDLEWARE, last entry
+# settings.py: MIDDLEWARE = ["mysite.paidia.PaidiaHeaders", "whitenoise.middleware.WhiteNoiseMiddleware", …]
+# mysite/paidia.py
 import fnmatch, json
-RULES = json.load(open(BASE_DIR / "config/paidia-headers.json"))
+from django.conf import settings
+
+RULES = json.loads((settings.BASE_DIR / "config/paidia-headers.json").read_text())
 
 class PaidiaHeaders:
     def __init__(self, get_response):
@@ -930,10 +814,59 @@ class PaidiaHeaders:
         return response
 ```
 
+`manage.py runserver` sends what is under `STATIC_URL` by itself, past every middleware, so a directory there has no such
+headers in development: start it with `--nostatic`, and WhiteNoise sends them.
+
+ASP.NET Core:
+
+```csharp
+// Program.cs
+using System.Text.Json;
+using Microsoft.Extensions.FileProviders;
+
+var builder = WebApplication.CreateBuilder(args);
+var app = builder.Build();
+
+var rules = JsonSerializer.Deserialize<Rule[]>(
+    File.ReadAllText(Path.Combine(app.Environment.ContentRootPath, "config/paidia-headers.json")),
+    JsonSerializerOptions.Web)!;
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path.Value!;
+    context.Response.OnStarting(() =>
+    {
+        foreach (var r in rules.Where(r => r.Covers(path)))
+            if (r.Value is null) context.Response.Headers.Remove(r.Name);
+            else context.Response.Headers[r.Name] = r.Value;
+        return Task.CompletedTask;
+    });
+    await next();
+});
+app.UseStaticFiles(new StaticFileOptions
+{
+    RequestPath = "/paidia",
+    FileProvider = new PhysicalFileProvider(Path.Combine(app.Environment.WebRootPath, "paidia")),
+    ServeUnknownFileTypes = true, // else a file such as a Python wheel is answered with 404
+});
+// The rest of the site.
+app.Run();
+
+// At the end of the file: a type comes after every statement.
+record Rule(string Path, string Name, string? Value)
+{
+    public bool Covers(string path) =>
+        Path.EndsWith('*') ? path.StartsWith(Path[..^1], StringComparison.Ordinal) : path == Path;
+}
+```
+
+Phoenix. `Plug.Static` sends only the directories that `static_paths/0` of `MyAppWeb` lists: add `paidia` there.
+
 ```elixir
-# Phoenix: lib/my_app_web/paidia_headers.ex; `plug MyAppWeb.PaidiaHeaders` in the endpoint
+# lib/my_app_web/endpoint.ex: `plug MyAppWeb.PaidiaHeaders` above `plug Plug.Static, …`
+# lib/my_app_web/paidia_headers.ex
 defmodule MyAppWeb.PaidiaHeaders do
   import Plug.Conn
+  @external_resource "config/paidia-headers.json"
   @rules "config/paidia-headers.json" |> File.read!() |> Jason.decode!()
 
   def init(opts), do: opts
@@ -953,50 +886,6 @@ defmodule MyAppWeb.PaidiaHeaders do
   end
 end
 ```
-
-```php
-// Laravel: a middleware in the global stack
-public function handle($request, Closure $next)
-{
-    $response = $next($request);
-    foreach (json_decode(file_get_contents(config_path('paidia-headers.json')), true) as $r) {
-        if (fnmatch($r['path'], '/'.ltrim($request->path(), '/'))) {
-            if ($r['value'] === null) {
-            $response->headers->remove($r['name']);
-        } else {
-            $response->headers->set($r['name'], $r['value']);
-        }
-        }
-    }
-    return $response;
-}
-```
-
-```csharp
-// ASP.NET Core: Program.cs, before the static files
-var rules = JsonSerializer.Deserialize<List<Rule>>(File.ReadAllText("paidia-headers.json"))!;
-app.Use(async (context, next) =>
-{
-    context.Response.OnStarting(() =>
-    {
-        foreach (var r in rules)
-            if (Matches(r.Path, context.Request.Path.Value!))
-            {
-                if (r.Value is null) context.Response.Headers.Remove(r.Name);
-                else context.Response.Headers[r.Name] = r.Value;
-            }
-        return Task.CompletedTask;
-    });
-    await next();
-});
-record Rule(string Path, string Name, string? Value);
-static bool Matches(string pattern, string path) =>
-    pattern.EndsWith('*') ? path.StartsWith(pattern[..^1], StringComparison.Ordinal) : path == pattern;
-```
-
-The JSON keys are `path`, `name` and `value`; configure the deserializer to ignore case.
-After a deploy, run `paidia verify <site-dir> --base <base> --online <origin>`: it asks the server for
-each frame document and checks the headers it answers ([hosts.md](hosts.md#the-live-site)).
 
 ## Front ends in other languages
 

@@ -13,7 +13,8 @@ graph. Any language can plug in through one interface.
   or more workers (WebAssembly, with a JavaScript fallback). Workers speak the Language
   Server Protocol for the editor, and a few `playground/*` methods for running code.
 - **Sandboxed.** Code runs in a Web Worker inside an `<iframe sandbox="allow-scripts">`: an
-  opaque origin, no network, no storage. It runs only when the reader presses Run.
+  opaque origin, no network, no storage. Nothing runs until the reader presses Run, unless your
+  page marks a playground `autorun`.
 - **Nothing large loads early.** Highlighting works at once. The engine downloads when the
   reader activates a playground, on a button that says how much.
 - **One engine per language per page,** shared by every playground on it.
@@ -32,22 +33,43 @@ framework, with the flake module that puts them on a site (D72).
 
 ## A playground on a page
 
+With a web server, and Node.js on the machine that builds the site: install the framework and a language, and write
+the directory that your site serves (`public/` stands for what it serves at `/`).
+
+```sh
+npm install @paidia/core @paidia/lang-python
+npx paidia site public/paidia --base /paidia/ node_modules/@paidia/lang-python
+```
+
 ```html
+<link rel="stylesheet" href="/paidia/element/static.css">
 <script type="module" src="/paidia/element/define.js"></script>
+
 <paidia-playground language="python">
-  print("Hello")
+  <pre><code>squares = [n * n for n in range(6)]
+print(squares)</code></pre>
 </paidia-playground>
 ```
 
-The script and the languages come from a playgrounds directory the site serves
-([docs/building.md](docs/building.md)), from the npm package `@paidia/core`, or from a CDN
-([docs/sites.md](docs/sites.md#install)).
+The `<link>` and the `<pre><code>` show the code before any script runs, and to a reader without scripts. Without
+both, `<paidia-playground language="python">print("Hello")</paidia-playground>` works too, but until the script has run its
+lines stand in one.
 
-## Install
+[docs/sites.md](docs/sites.md#install) goes on from here: the headers your server sends, and the other roads (a framework, a
+documentation site, Nix, a CDN).
+
+<!-- unpublished -->
+The npm packages, the languages' too, come out with 1.0.0. Until then the directory is built with Nix
+([docs/building.md](docs/building.md#with-nix)).
+<!-- /unpublished -->
+
+## With a framework or a bundler
+
+The page's components come from npm. The playgrounds directory above stays: the languages and the frames that
+their programs run in are served from it.
 
 | Site | `npm install` | Import |
 |---|---|---|
-| no build | nothing: the script tag above | |
 | a bundler, no framework | `@paidia/core` | `import "@paidia/core/element/define"` |
 | React | `@paidia/core @paidia/react` | `import { Playground } from "@paidia/react"` |
 | Preact | `@paidia/core @paidia/preact` | `import { Playground } from "@paidia/preact"` |
@@ -80,6 +102,7 @@ store's links.
 - [docs/protocol.md](docs/protocol.md): the language-package protocol.
 - [docs/cli.md](docs/cli.md): every command and option of `paidia` (`paidia --help`).
 - [docs/sandbox.md](docs/sandbox.md): what the sandbox holds, and the `sandbox` setting.
+- [docs/cdn.md](docs/cdn.md): the elements and the languages from a CDN, for a page with no build.
 - [docs/framed-embed.md](docs/framed-embed.md): a playground in a frame of the playgrounds' host,
   for a page that runs no element.
 - [docs/shared.md](docs/shared.md): a playground whose code and outputs several people share.

@@ -49,7 +49,7 @@ A change to one of these updates every place that lists it. `rg` finds the rest.
 | What `paidia-dev/languages` depends on (D72's list) | its `flake.lock` (moved after the push), `docs/decisions/D72.md`, `docs/migrating.md` |
 | A flake input, or where one is declared | `flake.nix` or `nix/inputs/flake.nix` (the header comments), `CONTRIBUTING.md` ("The dev shell"), AGENTS.md (layout), `.claude/rules/nix.md` |
 | A part's licence, or a part added | README ("Licence"), AGENTS.md rule 7 and layout, `REUSE.toml`, `LICENSES/`, `docs/decisions/D73.md`, `packages/build/npm.ts`, the `license` of `package.json` and each `source.json` |
-| A framework wrapper added, or the element's API (`packages/element/api.ts`) | the printed files (`printed.md`, beside this rule), the per-framework install tables of README, `docs/sites.md` and `docs/frameworks.md`, `docs/migrating.md` |
+| A framework wrapper added, or the element's API (`packages/element/api.ts`) | the printed files (`printed.md`, beside this rule), the per-framework install tables of README and `docs/frameworks.md`, `docs/migrating.md` |
 | A theme preset added, or a token | `packages/themes`, `docs/styling.md` (tokens, presets), every preset (a test checks it), the builder |
 | A message key, or a message catalogue | the `Messages` type and the note above the key (`@max N` is its limit), every catalogue (a check compares keys), the printed files |
 | A protocol addition | the table of additions in `docs/protocol.md` and in `docs/decisions/D78.md`, plus the row for "The protocol" above |

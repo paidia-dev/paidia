@@ -983,8 +983,8 @@ export function toApache(list: Rule[]): string {
 /**
  * One entry per header of each rule, in rule order: `path` (a pattern, exact or ending in
  * `*`), `name`, `value`. A rule's detaches come first, each with `value: null`, which means
- * "remove the header"; then its sets. For a server framework that sets headers in code (Rails,
- * Django, Phoenix, Laravel, ASP.NET Core): a loop over the list, not a file in a host's syntax
+ * "remove the header"; then its sets. For a server framework that sends the files itself (Rails,
+ * Django, Phoenix, ASP.NET Core): a loop over the list, not a file in a host's syntax
  * (docs/sites.md).
  */
 export function toJson(list: Rule[]): string {

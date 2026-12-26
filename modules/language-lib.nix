@@ -67,7 +67,7 @@
 #   lib.checkExercises pkgs { package, src, output ? null, mode ? "tests" }
 #       A derivation that runs a site's cells and exercises under `src' on
 #       `package' in every worker variant and fails if one does not behave, or if
-#       none ran (`paidia exercises`, docs/plan.md D60, D67, docs/guide.md).
+#       none ran (`paidia exercises`, docs/plan.md D60, D67, docs/building.md).
 #       `output' is the output that answers an exercise's tests, where not those that say so
 #       in the manifest (`tests', D193); `mode' is
 #       "tests" (the template fails every check, the solution passes them) or

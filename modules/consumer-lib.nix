@@ -17,7 +17,7 @@
 #       pack' makes of `packages.npm-<name>' without its documents (`npmTarballs', npm.nix), which the
 #       install unpacks; `env' is empty, for the caller to pass on. A site's
 #       lock names each package it installs `file:.paidia-<name>'
-#       (docs/guide.md); an entry the lock lacks is ignored.
+#       (docs/frameworks.md); an entry the lock lacks is ignored.
 #   lib.npmWorkerOverrides pkgs
 #       The scoped packages alone (D82): `@paidia/protocol' and
 #       `/worker' (`npmTarballs' too), the node_modules

@@ -729,7 +729,7 @@ a flake it is `lib.mkLanguageNpm pkgs { package; name; }`. Now a site uses it in
 
 - it installs the package and builds it in: `paidia site public/paidia node_modules/@me/my-language`;
 - it has no build, and loads the package from a CDN that mirrors npm, checked by a hash
-  ([sites.md](sites.md#from-a-cdn-with-no-build));
+  ([cdn.md](cdn.md));
 - its flake takes your flake's package, or your module.
 
 ## 6. Put it on a site
@@ -836,40 +836,19 @@ whose `languageId` keeps the id the language server knows the language by.
 
 `paidia-dev/languages` is such a flake, with its engines and what each takes.
 
-### A site's own npm build
+### The packages that bundle your workers
 
-A site built with npm (Astro, say) that takes a commit of the framework which no release has installs
-the npm packages of that commit from the store: the core, the framework packages it uses, and the two
-scoped packages the core depends on.<!-- unpublished --> Until the first release, that is every site: none of
-them is on npm's registry yet.<!-- /unpublished --> They are `"@paidia/core": "file:.paidia-core"`, a framework's package such as
-`"@paidia/astro": "file:.paidia-astro"`, `"@paidia/protocol": "file:.paidia-protocol"` and
-`"@paidia/worker": "file:.paidia-worker"` in its `package.json`, and in the flake
+A project that takes a commit of the framework from its flake input, not from npm, installs `@paidia/protocol` and
+`@paidia/worker` from there, as a site does ([frameworks.md](frameworks.md#installing-from-the-nix-store)) but alone:
 
 ```nix
-nodeModules = inputs.paidia.lib.mkNodeModules pkgs { npmRoot = ./.; };
+nodeModules = inputs.paidia.lib.mkNodeModules pkgs { npmRoot = ./.; core = false; };
 ```
 
-where `npmRoot` holds the site's `package.json` and `package-lock.json`. `lib.npmOverrides
-pkgs` is `{ packageSourceOverrides; env; }` for nixpkgs' `importNpmLock`, if the site builds
-`node_modules` itself: it replaces the lock's `node_modules/@paidia/core` by the `npm pack`
-tarball of `packages.npm-core`, and each other `node_modules/@paidia/<name>` the lock names by
-that of `packages.npm-<name>` (D82, D148): the files of `packages.npm-tarballs`, without the documents that
-the core and the worker package carry there (D150). The install
-unpacks each into `node_modules` (a link into the store would find no `node_modules` for the
-package's own imports); `env` is empty, to pass on as `derivationArgs.env`.
-`lib.npmWorkerOverrides pkgs` installs `@paidia/protocol` and `@paidia/worker` alone, and so does
-`lib.mkNodeModules pkgs { npmRoot; core = false; }`, from a lock that may name `@paidia/core` too: build the
-`node_modules` that bundles a language's workers with it and a framework change to the UI leaves the language's derivation,
-and its binary-cache entry, as it was (docs/plan.md D77, D82).
-`lib.checkLanguageInputs pkgs [ package… ]` is the check that a package reaches no other framework
-file. To refresh the lock, link each package the site names to `.paidia-<name>`
-(`nix build .#npm-core --out-link .paidia-core`, and so `.#npm-astro`, `.#npm-protocol`,
-`.#npm-worker`) and run `npm install --install-links=false`,
-then `npm install --install-links=true` (the lock only): the first reads the linked packages
-again, which a plain `npm install` does not, and the second writes their entries back as copies,
-which `lib.npmOverrides` replaces. The links are build inputs, not source: put them in the
-ignore lists of the site's linters, formatters and version control (Biome: `"!!.paidia*"` in
-`files.includes`; `tsconfig.json`: `"exclude": [".paidia*"]`).
+`npmRoot` holds the project's `package.json` and `package-lock.json`, whose lock may name `@paidia/core` too, for its
+command. With `core = false` a change to the framework's UI leaves the language's derivation, and its entry in a binary cache, as
+it was. `lib.npmWorkerOverrides pkgs` is the same for a project that calls nixpkgs' `importNpmLock` itself, and
+`lib.checkLanguageInputs pkgs [ package… ]` is the check that a package reaches no other file of the framework.
 
 ## 7. A toolchain that runs on a remote
 
@@ -1227,72 +1206,6 @@ tells the harness page (`packages.test-harness`, served beside the directory) wh
 code, remote: true })` draws a playground of the package into a new `#<host>` that runs there,
 every worker on the remote first: its Run names the remote's host, and a press of it is the
 reader's consent (D118). The page names the remote from its server, never from its URL.
-
-## In your own repository
-
-A language of your own lives in your project: its workers, grammar and examples, a flake
-that builds the package with `lib.mkLanguage` and checks it with `lib.checkLanguage` (§5), and a
-flake module a site imports (§6). The ready-made languages are the example, in
-`paidia-dev/languages`: its guide says what each one touches. The framework offers what a
-language's own checks need as `@paidia/core/conformance` (the kit and `startPackage`, see "A
-language's own checks" above), the `paidia` command, and
-`@paidia/core/testing` for the browser (above).
-
-## Checking a site's cells and exercises
-
-A site that keeps its code cells and exercises in files can have its flake prove that they
-behave, in each worker variant of the built package, under Node:
-
-```nix
-checks.cells = inputs.paidia.lib.checkExercises pkgs {
-  package = config.packages.my-language; # a built language package
-  src = ./cells;
-};
-```
-
-Under `src`, a file with one of the package's extensions is a **cell**: every output that runs
-on Run must answer `ok` with no error or warning item. A directory holding `template.<ext>` and
-`solution.<ext>`, and optionally `setup.<ext>`, `prelude.<ext>` and `tests.<ext>`, is an
-**exercise**. The `mode` says what is checked, and is never guessed from a file that is
-missing:
-
-- `mode = "tests"` (the default): a `tests` file is required. The template must compile and pass
-  no verdict, the solution must pass every one (a skipped test counts for neither), by the outputs that declare `tests` (default) or the
-  `output` you name (`check` where a package declares none). The tests are the run's `tests`.
-- `mode = "gaps"`: no tests file. The template must run (its Run outputs answer `ok`, even with
-  warnings), and the solution must run clean, as a cell does.
-
-A page can give the reader the solution too, in `<template data-solution>`
-([playgrounds.md](playgrounds.md#exercises)). Write that template from `solution.<ext>`: the text the
-reader opens is then the one this check ran. Code that is in the pages and in no file of its own is
-checked there, by `paidia pages` ([building.md](building.md#a-built-sites-pages)).
-
-```nix
-checks.gaps = inputs.paidia.lib.checkExercises pkgs {
-  package = config.packages.my-language;
-  src = ./gap-exercises;
-  mode = "gaps";      # output = "verdicts" names another output for the tests
-};
-```
-
-A cell or an exercise may build on other cells, as a page's `depends-on` does (D92): a file
-`<cell file>.depends-on` beside a cell, or `depends-on` in an exercise's directory, lists cells
-(paths under `src`, separated by white space) whose documents come first, in dependency order,
-each once (`composeChain`). A cycle or a path that is no cell fails the check. `precompute` of
-a page does the same with the `id`s of its elements, and runs those of one `session` together.
-
-Setup and prelude go at the start of the document as the host composes it (`composeDocument`,
-protocol §4.2): each closed by the manifest's `document.terminator`, if it has one, and the
-worker is told `firstLine`, the line where the code starts. `paidia compose <package-dir>
---exercise <dir> [--part solution]` prints that document, so a failing exercise can be run by
-hand.
-
-Without Nix: `paidia exercises <package-dir> <dir> [--output <id>] [--mode tests|gaps]`, or in a test of your own
-`await checkExercises(packageDir, dir, { mode: "gaps" })` of `@paidia/core/exercises`, which resolves with a list of what it
-found (`{ check, ok, message? }`). The command names each failing cell or exercise and why, and exits 1. A run
-in which no cell and no exercise ran fails too. A native language's cells and exercises run through
-a remote, as `paidia check` runs its examples: `--engines <dir>` (a loopback remote over the
-engines directory) or `--remote <url>` (with `--ticket-secret-file`).
 
 ## Checklist
 

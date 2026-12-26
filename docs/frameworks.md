@@ -71,6 +71,9 @@ form. Every change that your page did not make by `value` is told, with the text
 | `site` | a script's `reset()` or `insertText()` |
 | `foreign` | a text from a link or the page's storage, and an edit of another person |
 
+`value` is the program as it is, each blank line in it too. A text with a line break at its end shows an
+empty last line in the editor, so give it without one.
+
 So the bound value is always the code on the page. Give another text, also one that was there before, and
 the element shows it.
 
@@ -269,7 +272,7 @@ release, `v<version>` or `protocol-v<version>`.
   or `configure({ base })` says another.
 - `cdn/`, for a page that loads the files as they are, by their address: `cdn/element/` with
   `cdn/chunks/` beside it from its own copy, `cdn/mapped/` from a CDN (`https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/mapped/`)
-  with the page's import map ([sites.md](sites.md#from-a-cdn-with-no-build)). No export names them.
+  with the page's import map ([cdn.md](cdn.md)). No export names them.
 
 The exports of `@paidia/core`: `.` (the framework-free model); `./themes/<name>.css` (theme
 presets) and `./static.css` (the static view); `./static` (`renderStatic`, `itemsToHtml`: a
@@ -306,6 +309,34 @@ project, `npx @paidia/core …`. A bare `npx paidia` elsewhere asks the registry
 for a package named `paidia`, which is not this project's. With Nix the command needs no npm project:
 `nix run github:paidia-dev/paidia -- <command>`, or `packages.paidia` of the flake in a development shell.
 
+### Subpaths outside the semver guarantee
+
+Every export of the npm packages follows semver, except these. Any release may change
+them, a patch too; the API baseline records each as a subpath, with none of its names. Each is a
+tool for a package's own tests, or a name the framework's own packages import. A package of the
+framework that imports one depends on that sibling's exact version (`@paidia/core` and
+`@paidia/worker` on `@paidia/protocol`, `@paidia/astro` on `@paidia/core`), as Angular's and Vue's
+packages pin theirs.
+
+| Subpath | What | Use it for |
+|---|---|---|
+| `@paidia/core/testing/node` | an engine with an injected launcher, and the reader's token | a test that drives the kernel's engine itself, under Node.js |
+| `@paidia/core/fences` | the one transform from a fenced code block to an element | nothing: `@paidia/astro` is built on it; a site uses `/remark`, `/rehype`, `/markdown-it` or `/vite` |
+| `@paidia/protocol/internal` | every module of the protocol layer whole | nothing: the framework's own packages import it; a language package imports `@paidia/protocol` |
+| `@paidia/remote/testing` | a remote on a loopback port with the unsafe sandbox | a package's own tests, never a public listener |
+
+Each function, class and constant within the guarantee is in a document, and each type that a signature names can be
+imported. A name for the framework's own code alone is behind one of these subpaths, or not exported.
+
+Within the guarantee, a minor release may add a member to a union or a record (an item kind, a
+trigger, a status, a feature) and change the kernel's policy (`METHOD`'s `limits` and
+`admits`): code that reads one keeps a default branch, and reads a limit at run time. The wire's
+own limits are fixed for its version 1, raised or lowered ([protocol.md](protocol.md#7-versioning)).
+
+A language package's own checks use `@paidia/core/conformance`, which the guarantee covers
+([guide.md](guide.md#a-languages-own-checks)); a test that drives the kernel's engine itself uses
+`@paidia/core/testing/node`.
+
 ### An integration of your own
 
 For a site generator that has no plugin here, `@paidia/core/build` has what the Astro integration and the Vite plugin
@@ -321,26 +352,12 @@ do around a build. In the order of a build:
 
 ## Installing from the Nix store
 
-This is for a site that takes a commit of this flake which no release has.<!-- unpublished --> Until the
-first release, that is every site.<!-- /unpublished --> For its own npm build (Astro's, say), `lib.npmOverrides pkgs` and
-`lib.mkNodeModules pkgs { npmRoot = ./.; }` give `node_modules` that install this flake's npm
-packages from the store: `@paidia/core` (`packages.npm-core`), the framework packages the site
-uses (`packages.npm-react`, …), and the two scoped packages the core depends on,
-`@paidia/protocol` and `@paidia/worker` (`packages.npm-protocol`, `npm-worker`). The site's lock
-names each as `file:.paidia-<name>`: `file:.paidia-core`, `file:.paidia-react`,
-`file:.paidia-protocol`, `file:.paidia-worker` ([guide.md](guide.md#a-sites-own-npm-build)).
-Name the two as well: a lock that names `@paidia/core` alone has npm look for them on its registry, not in
-this commit.<!-- unpublished --> Nothing is there yet, so that fails.<!-- /unpublished --> `lib.npmWorkerOverrides pkgs` installs `@paidia/protocol` and `/worker`
-alone, for the builds that make a language's workers.
+This is for a site that takes a commit of the framework which no release has.<!-- unpublished --> Until the
+first release, that is every site: nothing is on npm's registry yet.<!-- /unpublished --> Its flake has the framework as an
+input, here `paidia`, and the npm packages come from there (here for a page with React):
 
-A site built with nixpkgs' `importNpmLock` by hand installs them from the store so (here with
-React):
-
-1. Link every package the page needs into the site (git-ignored), add each to its
-   `package.json`, set `install-links=true` in its `.npmrc`, and update the lock with
-   `npm install --install-links=false`, then `npm install`. The first reads the linked packages
-   again (a plain `npm install` keeps the lock's entries from an earlier build); the second
-   writes the entries back as copies.
+1. Link the packages into the site: `@paidia/core`, the framework's package that the site uses, and the two that
+   the core depends on. Without those two npm looks for them on its registry, not in this commit.
 
    ```sh
    nix build paidia#npm-core --out-link .paidia-core
@@ -357,17 +374,34 @@ React):
      "@paidia/worker": "file:.paidia-worker"
    }
    ```
-2. Build `node_modules` with the packages' tarballs in place of those entries (`lib.npmOverrides`
-   gives each package's tarball; an entry the lock lacks is
-   ignored):
+
+   The links are build inputs, not source: put `.paidia-*` into `.gitignore` and the ignore lists of the site's linters
+   and formatters (Biome: `"!!.paidia*"` in `files.includes`; `tsconfig.json`: `"exclude": [".paidia*"]`).
+2. Write the lock, now and whenever the input moves:
+
+   ```sh
+   npm install --install-links=false
+   npm install --install-links=true
+   ```
+
+   The first reads the linked packages again, which a plain `npm install` does not. The second writes their
+   entries back as copies, which step 3 replaces.
+3. Build `node_modules` in the flake, with the tarballs of this commit's packages in place of those entries:
+
+   ```nix
+   nodeModules = inputs.paidia.lib.mkNodeModules pkgs { npmRoot = ./.; };
+   ```
+
+   `npmRoot` holds the site's `package.json` and `package-lock.json`. A site that calls nixpkgs' `importNpmLock`
+   itself passes it what `lib.npmOverrides` gives, which skips a package the lock lacks:
 
    ```nix
    pkgs.importNpmLock.buildNodeModules {
-     npmRoot = ./site;
+     npmRoot = ./.;
      nodejs = pkgs.nodejs;
      derivationArgs = {
        npmDeps = pkgs.importNpmLock {
-         npmRoot = ./site;
+         npmRoot = ./.;
          inherit (inputs.paidia.lib.npmOverrides pkgs) packageSourceOverrides;
        };
      };
@@ -391,8 +425,9 @@ export default defineConfig({
 });
 ```
 
-`dir` is the built playgrounds directory ([building.md](building.md)), and `base` where your site serves
-it. Leave out `mdx()` if you have no `.mdx` pages. Then a page, `src/pages/index.md` or
+`dir` is the playgrounds directory, built before the site by `npx paidia site playgrounds
+node_modules/@paidia/lang-python`<!-- unpublished --> once the languages are on npm, and until then with
+Nix<!-- /unpublished --> ([building.md](building.md)), and `base` is where your site serves it. Leave out `mdx()` if you have no `.mdx` pages. Then a page, `src/pages/index.md` or
 `src/pages/index.mdx`:
 
 ````md
@@ -416,7 +451,7 @@ host's headers in either.
    (Solid 2: `solid-js`, `@solidjs/web` and `@astrojs/solid-js` 8), `<Playground>` of `@paidia/solid`:
    `<Playground client:visible language="my-language" value="…" />`, with the code as `value` (or
    a `<pre><code>` child). Its `base` prop sets where the playgrounds are (default `/paidia/`).
-   The props that make the playground (language, the code, files) are read once.
+   The element follows its props: another `value` is another text, and another `language` a new playground.
    Without Solid, `<Playground language="my-language" code="…" />` from
    `@paidia/astro/Playground.astro` renders the static view at build time ([below](#the-astro-component)).
    Other Markdown pipelines have a plugin each: `@paidia/core/remark`, `/rehype`,

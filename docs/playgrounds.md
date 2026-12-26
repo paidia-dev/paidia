@@ -399,7 +399,7 @@ Markdown, fences marked `hint` and `solution` before the playground's do the sam
 
 In Solid, the same are `<Playground setup="…" prelude="…" tests="…">`. A site's own cells and exercises are checked against a built package in its
 build with `lib.checkExercises` or `paidia exercises <package> <dir> [--mode gaps]`
-([guide.md](guide.md#checking-a-sites-cells-and-exercises)). It runs the solution, so write the same
+([building.md](building.md#cells-and-exercises-that-are-files)). It runs the solution, so write the same
 text in the page: a solution that passes there passes for the reader. `paidia pages` runs the exercises
 that are in the pages themselves: the code the reader starts from must run, or its fence says `fails`, and
 the solution must pass every hidden test ([building.md](building.md#a-built-sites-pages)).
