@@ -20,8 +20,9 @@
 #       check?, maxOutput? }; }` (the reader's code saved as `file`, each step a command whose
 #       output becomes items: `paidia worker exec`), `{ lsp = [ command… ]; }` (a native
 #       language server behind the wire: `paidia worker lsp`) or `{ command = [ … ]; }`
-#       (a program that speaks the protocol on stdio itself), with `closure` (the
-#       packages the jail may read besides Node.js without npm and the framework's worker files),
+#       (a program that speaks the protocol on stdio itself), with `closure` (what
+#       the jail may read besides Node.js without npm, the framework's worker files and all that the
+#       commands and `env` name, which is found by itself: a path that only the program knows),
 #       `env`, `limits` and `startMs`. A step is `{ name, argv, diagnostics? }`; `diagnostics` is
 #       `true`, or `{ unit = "utf-16"; }` for a tool whose columns count UTF-16 units, not bytes.
 #       `check' names the step that a pause in typing runs the steps up to, for their diagnostics: it goes with
@@ -241,6 +242,8 @@ let
               rootPaths = [
                 node
                 config.packages.remote-world
+                # Nix finds every store path in it: the programs and what they need.
+                (pkgs.writeText "command" (builtins.toJSON plain))
               ]
               ++ (w.closure or [ ]);
             };

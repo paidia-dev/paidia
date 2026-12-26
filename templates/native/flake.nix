@@ -44,9 +44,12 @@
           };
           source = lib.importJSON ./source.json;
           remote.exec = {
-            # The reader's code is saved as main.lam in the jail's working directory.
+            # The reader's code is saved as main.lam in a directory of each run's own.
             exec = {
               file = "main.lam";
+              # While the reader types, the steps up to this one run, for their errors. So it must only
+              # look at the code, never run it.
+              check = "build";
               steps = [
                 {
                   name = "build";
@@ -69,12 +72,9 @@
                 }
               ];
             };
-            # What the jail may read, besides Node.js and the framework's worker files.
-            closure = [ tool ];
-            limits = {
-              memoryMiB = 256;
-              cpuSeconds = 20;
-            };
+            # What one reader's session may take of the server. How long one run may take is the
+            # output's `timeoutMs' in source.json.
+            limits.memoryMiB = 256;
           };
         };
     in
@@ -84,7 +84,10 @@
         engines = paidia.lib.mkRemoteEngines pkgs [ (language pkgs) ];
       });
       checks = eachSystem (pkgs: {
-        default = paidia.lib.checkLanguageRemote pkgs (language pkgs) { };
+        default = paidia.lib.checkLanguageRemote pkgs (language pkgs) {
+          # The checker says something of this before Run.
+          diagnostic.text = "\\x x";
+        };
       });
     };
 }

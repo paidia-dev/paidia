@@ -16,6 +16,8 @@ import {
   formatIssues,
   manifestSchema,
   type RemoteSpec,
+  type NativeEntry,
+  nativeEntries,
   type RemoteWorker,
   remoteSpecSchema,
   sha256Hex,
@@ -29,7 +31,7 @@ export interface EngineOptions {
   /** Store paths a hosted worker's jail may read (a later sandbox binds them). */
   closure?: string[];
   /** The entries of workers that declare `remote`, by worker id. */
-  native?: Record<string, RemoteWorker>;
+  native?: Record<string, NativeEntry>;
 }
 
 /**
@@ -49,12 +51,13 @@ export async function writeEngine(
     throw new Error(`${packageDir}/manifest.json:\n${formatIssues(manifest.issues)}`);
   const build = await sha256Hex(bytes);
   const { id } = manifest.value;
+  const native = nativeEntries(options.native ?? {}, manifest.value.workers);
   const workers: Record<string, RemoteWorker> = {};
   for (const worker of manifest.value.workers) {
-    const native = options.native?.[worker.id];
     if (worker.remote) {
-      if (!native) throw new Error(`worker ${worker.id} declares remote: it needs an entry`);
-      workers[worker.id] = native;
+      const entry = native[worker.id];
+      if (!entry) throw new Error(`worker ${worker.id} declares remote: it needs an entry`);
+      workers[worker.id] = entry;
     } else
       workers[worker.id] = {
         command: [...options.hosted, "worker", "world", "{engine}", worker.id],

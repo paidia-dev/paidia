@@ -310,7 +310,7 @@ async function startSession(
   for (const { worker, node } of started)
     void node.exited.then(() => {
       const ended = "closedWith" in node ? (node as RemoteWorker).closedWith() : undefined;
-      const how = ended ? `: the remote ${describeClose(ended.code, ended.reason)}` : "";
+      const how = ended ? `: the remote ${describeClose(ended)}` : "";
       client.close(`the worker ${worker.id} ended${how}`);
     });
   try {

@@ -35,6 +35,7 @@ import {
   type Manifest,
   manifestSchema,
   type RemoteWorker,
+  nativeEntries,
   remoteWorkerSchema,
   sha256Hex,
   validate,
@@ -182,8 +183,11 @@ export interface AssembleOptions {
   partBytes?: number;
   /** `false`: the package ships its grammar alone, and not its compiled form too (D121). */
   compileGrammar?: boolean;
-  /** The entries of the workers that declare `remote`, by worker id: their hashes become `remote.build`. */
-  native?: Record<string, RemoteWorker>;
+  /**
+   * The entries of the workers that declare `remote`, by worker id: their hashes become `remote.build`.
+   * Written out, and not as the protocol's `NativeEntry`: that name is not public, and would be one more to learn.
+   */
+  native?: Record<string, Omit<RemoteWorker, "closure"> & Partial<Pick<RemoteWorker, "closure">>>;
 }
 
 /**
@@ -202,8 +206,9 @@ export async function assemble(
     options.compileGrammar === false || source.grammar.compiled
       ? source.grammar.compiled
       : await compileGrammarStep(dir, source);
+  const native = nativeEntries(options.native ?? {}, source.workers);
   const remoteDecl = async (id: string, remote: NonNullable<SourceWorker["remote"]>) => {
-    const entry = options.native?.[id];
+    const entry = native[id];
     const build = entry ? await workerBuild(entry) : remote.build;
     if (build === undefined)
       throw new Error(`worker ${id} declares remote without a build and has no native entry`);

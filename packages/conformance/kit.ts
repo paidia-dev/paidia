@@ -56,6 +56,7 @@ import {
   checkItem,
   checkRemoteSpec,
   CloseCodes,
+  defaultTimeout,
   distinctBytes,
   type Diagnostic,
   type DocumentContext,
@@ -78,6 +79,7 @@ import {
   optionValues,
   PAGE_KINDS,
   type Position,
+  type RemoteSpec,
   type ProduceParams,
   type ProduceResult,
   REMOTE_PROTOCOL,
@@ -695,6 +697,22 @@ async function checkTranslations(
   }
 }
 
+/** How many runs as long as may be a session should have the CPU time for, at least. */
+const LONG_RUNS = 5;
+
+/** A warning where a worker asks for so little CPU time that a few long runs of a reader use it up. */
+function fewSeconds(manifest: Manifest, { workers }: RemoteSpec): string | undefined {
+  const longest = Math.max(0, ...manifest.outputs.map((o) => defaultTimeout(o, "run"))) / 1000;
+  const few = Object.entries(workers).flatMap(([id, { limits }]) =>
+    limits?.cpuSeconds !== undefined && limits.cpuSeconds < LONG_RUNS * longest
+      ? [`worker ${id} asks for ${limits.cpuSeconds} s`]
+      : [],
+  );
+  return few.length === 0
+    ? undefined
+    : `warning: \`cpuSeconds\` is for all runs of a reader's session together, and one may take ${longest} s (\`timeoutMs\`): ${few.join(", ")}`;
+}
+
 /**
  * Every worker through a remote, as a page would run it (docs/protocol.md §8):
  * the remote's own spec (if its directory is given) against the manifest, the
@@ -720,7 +738,11 @@ async function checkRemote(
       if (!spec.ok) note("remote.json", false, formatIssues(spec.issues));
       else {
         const problems = await checkRemoteSpec(manifest, build, spec.value);
-        note("remote.json", problems.length === 0, problems.join("; ") || undefined);
+        note(
+          "remote.json",
+          problems.length === 0,
+          problems.join("; ") || fewSeconds(manifest, spec.value),
+        );
       }
     } catch (error) {
       note("remote.json", false, String(error));
@@ -737,7 +759,7 @@ async function checkRemote(
       got?.code === code,
       got?.code === code
         ? undefined
-        : `expected ${code}, got ${got ? describeClose(got.code, got.reason) : "no close"}`,
+        : `expected ${code}, got ${got ? describeClose(got) : "no close"}`,
     );
   expectClose("remote: a bad hello", CloseCodes.badHello, await probeClose(target, "not a hello"));
   expectClose(
@@ -798,10 +820,7 @@ async function checkVariant(
       if ("closedWith" in s.node)
         void s.node.exited.then(() => {
           const ended = (s.node as RemoteWorker).closedWith();
-          if (ended)
-            client.close(
-              `worker ${s.worker.id}: the remote ${describeClose(ended.code, ended.reason)}`,
-            );
+          if (ended) client.close(`worker ${s.worker.id}: the remote ${describeClose(ended)}`);
         });
     const malformed: string[] = [];
     client.onMalformed = (r) => malformed.push(r);
@@ -1515,12 +1534,7 @@ async function checkVariant(
     // Over a remote, a worker the remote ended on its own is a failure.
     for (const s of started) {
       const ended = "closedWith" in s.node ? (s.node as RemoteWorker).closedWith() : undefined;
-      if (ended)
-        note(
-          at(`worker ${s.worker.id}`),
-          false,
-          `the remote ${describeClose(ended.code, ended.reason)}`,
-        );
+      if (ended) note(at(`worker ${s.worker.id}`), false, `the remote ${describeClose(ended)}`);
     }
     const dropped = started.reduce((n, s) => n + s.node.dropped, 0);
     note(

@@ -54,7 +54,12 @@ import { hasProbe } from "./findings.ts";
 import type { Finding } from "../protocol/finding.ts";
 import { type Answer, judgeCell, judgeGapTemplate, judgeSolution, judgeTemplate } from "./judge.ts";
 import { type NodeWorker, startNodeWorker } from "./node-host.ts";
-import { type RemoteOptions, startRemoteWorker } from "./remote-host.ts";
+import {
+  describeClose,
+  type RemoteOptions,
+  type RemoteWorker,
+  startRemoteWorker,
+} from "./remote-host.ts";
 
 export type { RemoteOptions };
 
@@ -168,6 +173,15 @@ class Session {
       })),
     );
     const session = new Session(manifest, workers, router, patience);
+    // A worker that ended answers nothing more: what waits for it fails at once, with the reason.
+    for (const [i, { id }] of variants.entries()) {
+      const node = workers[i] as NodeWorker;
+      void node.exited.then((error) => {
+        const ended = "closedWith" in node ? (node as RemoteWorker).closedWith() : undefined;
+        const how = ended ? `the remote ${describeClose(ended)}` : error?.message;
+        session.client.close(`the worker ${id} ended${how ? `: ${how}` : ""}`);
+      });
+    }
     try {
       await session.client.request(
         "initialize",

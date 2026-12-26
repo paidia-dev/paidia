@@ -14,7 +14,7 @@ import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import type { KitOptions, RemoteOptions } from "../conformance/kit.ts";
-import type { Manifest, Policy, RemoteWorker } from "../protocol/index.ts";
+import type { Manifest, NativeEntry, Policy } from "../protocol/index.ts";
 import type { RenderOptions } from "../headers/index.ts";
 import type { ServeOptions } from "../serve/index.ts";
 import type { ImportMap } from "./inline-scripts.ts";
@@ -141,6 +141,19 @@ async function throughRemote<T>(
     return await use(started.remote);
   } finally {
     await started.close();
+  }
+}
+
+/** What the file of `--native` holds, which `nativeEntries` checks against the package. */
+async function nativeFile(
+  file: string | undefined,
+): Promise<Record<string, NativeEntry> | undefined> {
+  const text = await read(file);
+  if (text === undefined) return undefined;
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new Error(`${file} is no JSON: ${messageOf(error)}`);
   }
 }
 
@@ -452,7 +465,7 @@ const ENGINES = command({
       type: "string",
       value: "<file>",
       description:
-        "A JSON file of the entries of the workers that declare `remote` (their command, closure and limits, by worker id), whose hashes the manifest lists.",
+        "A JSON file of the entries of the workers that declare `remote`, by worker id, whose hashes the manifest lists: each a `command`, and if need be `env`, `limits` and `closure` (the paths of the Nix store that a jail may read).",
     },
   },
   async run({ positionals, values }, io) {
@@ -460,13 +473,11 @@ const ENGINES = command({
     if (!dir || !engines)
       throw new UsageError("engines needs a package directory and an engines directory");
     const { writeEngine } = await import("./engines.ts");
-    const native = await read(values.native);
+    const native = await nativeFile(values.native);
     const closure = await read(values.closure);
     const made = await writeEngine(dir, engines, {
       hosted: [values.node ?? process.execPath, values.cli ?? fileURLToPath(import.meta.url)],
-      ...(native === undefined
-        ? {}
-        : { native: JSON.parse(native) as Record<string, RemoteWorker> }),
+      ...(native === undefined ? {} : { native }),
       ...(closure === undefined ? {} : { closure: closure.split("\n").filter((l) => l !== "") }),
     });
     io.out(`${made.dir}`);
@@ -947,13 +958,11 @@ const PACKAGE = command({
       }
     };
     const { "part-bytes": size } = values;
-    const native = await read(values.native);
+    const native = await nativeFile(values.native);
     const options = {
       ...(size === undefined ? {} : { partBytes: usage(() => parseSize(size)) }),
       ...(values["no-compile-grammar"] ? { compileGrammar: false } : {}),
-      ...(native === undefined
-        ? {}
-        : { native: JSON.parse(native) as Record<string, RemoteWorker> }),
+      ...(native === undefined ? {} : { native }),
     };
     if (values.npm === undefined) {
       if (values.frames !== undefined) throw new UsageError("--frames goes with --npm");

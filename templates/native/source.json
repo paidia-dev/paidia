@@ -19,7 +19,7 @@
   "workers": [
     {
       "id": "exec",
-      "serves": ["outputs"],
+      "serves": ["lsp", "outputs"],
       "variants": [],
       "remote": {
         "startMs": 5000

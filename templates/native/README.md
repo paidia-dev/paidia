@@ -8,7 +8,7 @@ message`, as a compiler does. Copy this directory to wrap a tool of your own: it
 
 | File | What to put there |
 |---|---|
-| `flake.nix` | your tool (`tool`), the commands of the two steps (`build`, `run`) and what they may read (`closure`) |
+| `flake.nix` | your tool (`tool`), the commands of the two steps (`build`, `run`), and which of them checks the code before Run (`check`) |
 | `source.json` | your language's name, file extensions and examples; keep the worker and the outputs |
 | `native-template.tmLanguage.json`, `examples/` | its grammar and its programs, each with the output expected |
 

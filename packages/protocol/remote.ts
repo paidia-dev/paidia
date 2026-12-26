@@ -14,6 +14,7 @@
 import {
   array,
   boolean,
+  formatIssues,
   type Infer,
   literal,
   number,
@@ -25,7 +26,7 @@ import {
   union,
   validate,
 } from "./schema.ts";
-import { freeze } from "./freeze.ts";
+import { freeze, own } from "./freeze.ts";
 import { identifier } from "./manifest.ts";
 
 /** The wire's first major version; the subprotocol name carries it. */
@@ -316,6 +317,42 @@ export const remoteWorkerSchema = refine(
   },
 );
 export type RemoteWorker = Infer<typeof remoteWorkerSchema>;
+
+/** A native worker's entry as its author writes it: without `closure` it names no store path. */
+export type NativeEntry = Omit<RemoteWorker, "closure"> & Partial<Pick<RemoteWorker, "closure">>;
+
+const ENTRY_KEYS = ["command", "env", "closure", "limits"];
+
+/**
+ * The entries of the workers that declare `remote`, by worker id, as `paidia package` and `paidia engines` take
+ * them (`--native`): each whole, so that both give it the same hash. Throws, naming the entry, for one that
+ * does not fit, one of a worker that the package lacks or that declares no `remote`, and a key it does not know.
+ */
+export function nativeEntries(
+  given: unknown,
+  workers: readonly { id: string; remote?: unknown }[],
+): Record<string, RemoteWorker> {
+  if (typeof given !== "object" || given === null || Array.isArray(given))
+    throw new Error("the native entries are no object of entries by worker id");
+  const problems: string[] = [];
+  const entries = Object.entries(given).flatMap(([id, entry]): [string, RemoteWorker][] => {
+    const worker = workers.find((w) => w.id === id);
+    const at = `the native entry ${JSON.stringify(id)}`;
+    if (!worker?.remote) {
+      const names = workers.flatMap((w) => (w.remote ? [w.id] : [])).join(", ") || "none";
+      problems.push(`${at} is of no worker that declares \`remote\` (the package's: ${names})`);
+      return [];
+    }
+    const read = validate(remoteWorkerSchema, { closure: [], ...Object(entry) });
+    const unknown = Object.keys(Object(entry)).filter((key) => !ENTRY_KEYS.includes(key));
+    if (unknown.length > 0) problems.push(`${at}: unknown: ${unknown.join(", ")}`);
+    if (!read.ok) problems.push(`${at}: ${formatIssues(read.issues)}`);
+    return read.ok ? [[id, read.value]] : [];
+  });
+  if (problems.length > 0) throw new Error(problems.join("\n"));
+  // Without a prototype: a worker named `constructor` has no entry that nobody gave.
+  return own(Object.fromEntries(entries));
+}
 
 /**
  * What a remote holds for one build of a package: `<engines>/<id>.<build>/remote.json`

@@ -13,7 +13,13 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { remoteSpecSchema, sha256Hex, validate, workerBuild } from "../protocol/index.ts";
+import {
+  type NativeEntry,
+  remoteSpecSchema,
+  sha256Hex,
+  validate,
+  workerBuild,
+} from "../protocol/index.ts";
 import { assemble, type ManifestSource } from "./assemble.ts";
 import { writeEngine } from "./engines.ts";
 
@@ -168,9 +174,37 @@ describe("writeEngine", () => {
     await expect(assemble(dir, source)).rejects.toThrow(/no native entry/);
     // Fewer tasks than a jail starts with is no count a remote could give.
     const few = { ...entry, limits: { pids: 4 } };
-    await assemble(dir, source, { native: { server: few } });
-    await expect(writeEngine(dir, out, { hosted: ["n"], native: { server: few } })).rejects.toThrow(
-      "workers.server.limits.pids: less than 8",
+    await expect(assemble(dir, source, { native: { server: few } })).rejects.toThrow(
+      'the native entry "server": limits.pids: less than 8',
+    );
+  });
+
+  it("reads the entries by one rule in both: the closure may be left out, and a wrong one is named", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "engines-"));
+    await cp(echo, dir, { recursive: true });
+    const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
+    (source.workers[0] as ManifestSource["workers"][number]).remote = {};
+    const entry = { command: ["/bin/run"] };
+    await assemble(dir, source, { native: { server: entry } });
+    const engine = (native: object) =>
+      mkdtemp(join(tmpdir(), "engines-out-")).then((out) =>
+        writeEngine(dir, out, { hosted: ["n"], native: native as Record<string, NativeEntry> }),
+      );
+    const made = await engine({ server: entry });
+    const spec = JSON.parse(await readFile(join(made.dir, "remote.json"), "utf8"));
+    expect(spec.workers.server).toEqual({ ...entry, closure: [] });
+    for (const [wrong, said] of [
+      [{ server: { comand: ["/bin/run"] } }, /"server": unknown: comand\n.*"server": command:/],
+      [{ server: entry, sever: entry }, /"sever" is of no worker .*: server\)/],
+      [[entry], /no object of entries/],
+    ] as const) {
+      const native = wrong as unknown as Record<string, NativeEntry>;
+      await expect(assemble(dir, source, { native })).rejects.toThrow(said);
+      await expect(engine(wrong)).rejects.toThrow(said);
+    }
+    (source.workers[0] as ManifestSource["workers"][number]).id = "constructor";
+    await expect(assemble(dir, source, { native: {} })).rejects.toThrow(
+      "worker constructor declares remote without a build and has no native entry",
     );
   });
 });

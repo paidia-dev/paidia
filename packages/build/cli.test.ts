@@ -549,6 +549,10 @@ describe("the paidia command", () => {
         "exec",
         "--file",
         "main.lam",
+        "--check",
+        "build",
+        "--diagnostics",
+        "build",
         "--step",
         `build=${print}`,
         "--step",
@@ -573,6 +577,20 @@ describe("the paidia command", () => {
       0,
     );
     expect(a.out.join("\n")).toContain("ok   remote: cell identity.lam");
+    // A worker that will not start: the check ends at once, and says what the worker said.
+    const bad = { ...entry, command: entry.command.filter((a) => !a.startsWith("build=")) };
+    bad.command.splice(bad.command.indexOf("--step"), 1);
+    const { remote: _, ...worker } = source.workers[0] as ManifestSource["workers"][number];
+    source.workers[0] = { ...worker, remote: {} };
+    await assemble(pkg, source, { native: { exec: bad } });
+    const wrong = await mkdtemp(join(tmpdir(), "cli-engines-"));
+    await writeEngine(pkg, wrong, {
+      hosted: [process.execPath, join(import.meta.dirname, "cli.ts")],
+      native: { exec: bad },
+    });
+    const c = capture();
+    expect(await run(["exercises", pkg, cells, "--engines", wrong], c.io)).toBe(1);
+    expect(c.out.join("\n")).toMatch(/the worker exec ended: the remote closed .*build/s);
     // Without a remote, nothing runs it.
     const b = capture();
     expect(await run(["exercises", pkg, cells], b.io)).toBe(1);

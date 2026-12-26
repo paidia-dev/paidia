@@ -35,6 +35,29 @@ export interface RemoteOptions {
   engines?: string;
 }
 
+/** A worker, and how its remote ended it. */
+export interface Ended {
+  package: string;
+  build: string;
+  worker: string;
+  code: number;
+  /** The close's reason, as it was sent. */
+  reason: string;
+}
+
+/**
+ * What the log of a remote that this process started (./engines.ts) says of a worker that it ended, by the
+ * remote's URL: it goes into the failure's message. A remote tells its client the code alone.
+ */
+export const LOGS = new Map<string, (ended: Ended) => Promise<string | undefined>>();
+
+/** How a remote closed a socket, and what its log says of it. */
+interface Closed {
+  code: number;
+  reason: string;
+  why?: string | undefined;
+}
+
 /** A function, such as `remote.ticket` or `remote.WebSocket`. */
 export const fn = make("function", (value, path, issues) => {
   if (typeof value === "function") return true;
@@ -55,14 +78,14 @@ export const remoteOptions = object(
 
 export interface RemoteWorker extends NodeWorker {
   /** How the remote ended the worker, once it has. */
-  closedWith(): { code: number; reason: string } | undefined;
+  closedWith(): Closed | undefined;
   /** The places in the line that the remote reported while this worker waited: 1 is the next one in. */
   queued: number[];
 }
 
-/** What a close says, for a message: the code, and the reason's word. */
-export const describeClose = (code: number, reason: string): string =>
-  `closed ${code}${reason ? ` (${parseCloseReason(code, reason)?.word ?? "an unknown reason"})` : ""}`;
+/** What a close says, for a message: the code, the reason's word, `when` it came, and what the log says. */
+export const describeClose = ({ code, reason, why }: Closed, when = ""): string =>
+  `closed ${code}${reason ? ` (${parseCloseReason(code, reason)?.word ?? "an unknown reason"})` : ""}${when}${why ? `: ${why}` : ""}`;
 
 /** Opens one worker: hello, then the welcome; its messages are the worker's own. */
 export function startRemoteWorker(
@@ -75,7 +98,7 @@ export function startRemoteWorker(
   const listeners = new Listeners();
   const state = { dropped: 0, welcomed: false, terminating: false };
   const queued: number[] = [];
-  let closedWith: { code: number; reason: string } | undefined;
+  let closedWith: Closed | undefined;
   let endedNow: () => void = () => {};
   const exited = new Promise<undefined>((resolve) => {
     endedNow = () => resolve(undefined);
@@ -122,10 +145,21 @@ export function startRemoteWorker(
         for (const message of waiting.splice(0)) socket.send(message);
       }
     });
-    socket.addEventListener("close", (event) => {
-      closedWith = { code: event.code, reason: event.reason };
-      reject(new Error(`the remote ${describeClose(event.code, event.reason)} before the welcome`));
-      endedNow();
+    socket.addEventListener("close", ({ code, reason }) => {
+      const closed: Closed = { code, reason };
+      closedWith = closed;
+      const end = () => {
+        reject(new Error(`the remote ${describeClose(closed, " before the welcome")}`));
+        endedNow();
+      };
+      const log = LOGS.get(target.url);
+      if (state.terminating || !log) return end();
+      void log({ ...worker, code, reason })
+        .then((why) => {
+          closed.why = why;
+        })
+        .catch(() => {})
+        .then(end);
     });
     socket.addEventListener("error", () => {
       reject(new Error("the socket did not open"));
@@ -226,9 +260,7 @@ export function remoteLauncher(
           void worker.exited.then(() => {
             if (stopped) return;
             const ended = worker.closedWith();
-            handler(
-              ended ? `the remote ${describeClose(ended.code, ended.reason)}` : "the worker ended",
-            );
+            handler(ended ? `the remote ${describeClose(ended)}` : "the worker ended");
           }),
         refused: worker.refused,
         stop: () => {
