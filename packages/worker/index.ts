@@ -394,8 +394,8 @@ export interface Server {
    * What else the language server answers: `"textDocument/definition": (params, signal, document) => …`.
    * A method the page never asks for is a `TypeError` of `serve()`, and so is one that `hover` or
    * `completion` answers already, and one that goes on from a question with no handler
-   * (`completionItem/resolve` without a completion). An answer that does not fit its method goes out
-   * as an error that names the place, and to the console: the page shows no error of these.
+   * (`completionItem/resolve` without a completion). An error it throws goes out and to the console, and so
+   * does one that names the place where an answer does not fit its method: the page shows no error of these.
    */
   requests?: Requests;
 }
@@ -443,7 +443,7 @@ export function stdioEndpoint(): Endpoint {
         try {
           for (const message of decoder.push(chunk)) handler(message);
         } catch (error) {
-          console.error(error instanceof Error ? error.message : error);
+          console.error(messageOf(error));
           process.exit(1);
         }
       });
@@ -458,6 +458,12 @@ const isCancel = (error: unknown): boolean =>
   error instanceof Cancelled ||
   (error instanceof RpcError && error.code === ErrorCodes.RequestCancelled) ||
   (error instanceof Error && error.name === "AbortError");
+
+/** What an error says. A compiler's runtime may throw an object that is no `Error`, with a `message` all the same. */
+const messageOf = (error: unknown): string => {
+  const said = error instanceof Error ? error.message : member(error, "message");
+  return typeof said === "string" ? said : String(error);
+};
 
 /** The protocol's methods by name: a message is handled by its row (docs/plan.md D133). */
 const ROWS: ReadonlyMap<string, Method> = /* @__PURE__ */ new Map(
@@ -980,7 +986,7 @@ function serveNow(server: Server, endpoint: Endpoint): Serving {
     } catch (error) {
       if (isCancel(error)) return;
       console.error(`${server.name}: diagnose failed:`, error);
-      const message = `The checker failed: ${error instanceof Error ? error.message : error}`;
+      const message = `The checker failed: ${messageOf(error)}`;
       const [line = ""] = text.slice(codeStart).split("\n", 1);
       const start = { line: firstLine, character: 0 };
       const range = { start, end: { line: firstLine, character: line.length } };
@@ -1038,8 +1044,17 @@ function serveNow(server: Server, endpoint: Endpoint): Serving {
     on(
       row,
       true,
-      async (params, { signal }) =>
-        (await answers(params as never, signal, row.document && doc(params))) ?? null,
+      async (params, { signal }) => {
+        const document = row.document && doc(params);
+        try {
+          return (await answers(params as never, signal, document)) ?? null;
+        } catch (error) {
+          // The page shows no error of the editor's questions: the author finds it here.
+          if (!signal.aborted && !isCancel(error))
+            console.error(`${server.name}: ${method} failed:`, error);
+          throw error;
+        }
+      },
       QUESTIONS.get(method),
     );
   }
@@ -1285,11 +1300,7 @@ function serveNow(server: Server, endpoint: Endpoint): Serving {
         ? failure(message.id, ErrorCodes.RequestCancelled, "cancelled")
         : error instanceof RpcError
           ? failure(message.id, error.code, error.message, error.data)
-          : failure(
-              message.id,
-              ErrorCodes.InternalError,
-              error instanceof Error ? error.message : String(error),
-            );
+          : failure(message.id, ErrorCodes.InternalError, messageOf(error));
     void begin(message.id, () =>
       handle(message.method, message.params, message.id, controller.signal),
     )

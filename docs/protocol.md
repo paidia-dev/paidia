@@ -297,7 +297,7 @@ protocol's table: a request whose parameters do not fit the method's schema is a
 `InvalidParams` (-32602) before your handler sees it, and such a notification is dropped. An answer of yours
 that does not fit is answered with an error that names the place (`[1].detail: expected a string, got null`),
 the editor's questions (§4.1.1) included, and each handler of those turns its capability on (D215). The page
-shows no error of such a question, so `serve()` writes it to the console too.
+shows no error of such a question, so `serve()` writes it to the console too, as it does an error that a handler throws.
 `templates/rust` shows it by hand in Rust; in the languages repository
 (`github.com/paidia-dev/languages`), `languages/koka` and `languages/rocq` drive an existing
 server from a worker of their own.
@@ -684,7 +684,7 @@ once the reader pauses, or beside your other work) comes last: it is held back w
 that have not begun. A run of that
 document ends with what the worker said, the other runs that waited are sent again. A crash while a run is under way is
 the program's. Such a restart is no failure of the worker (below), unless the worker that crashed had asked for an edit
-(`workspace/applyEdit`), or none got through a text or a run since the engine started. For the host to find the right text:
+(`workspace/applyEdit`), or the worker that checks the texts got through no text and no run of its own since the engine started. For the host to find the right text:
 
 - **publish the diagnostics of each version** of a document, an empty list too, with its `version`. Where the
   check itself broke, an empty list would say that the code is fine: publish one diagnostic with the `code`

@@ -430,6 +430,9 @@ const below = (from: string, at: string): number =>
  * 2. then the one that goes furthest into the value: it took the form of more of it;
  * 3. then the one with the fewest issues, then the first.
  *
+ * `meant` says which alternative an object is by what it holds, where these three cannot tell: its issues are
+ * the ones given. It changes nothing of what fits.
+ *
  * An alternative that refuses the value itself (an object, where the value is a number) is nearest
  * only if all do. Then one issue there says what was expected: of literals, all of them; else what
  * each alternative found, the same words once.
@@ -438,6 +441,7 @@ const below = (from: string, at: string): number =>
  */
 export function union<const T extends readonly Schema<unknown>[]>(
   alternatives: T,
+  meant?: (value: Readonly<Record<string, unknown>>) => T[number],
 ): Schema<Infer<T[number]>> {
   const literals = alternatives.every((schema) => schema.kind === "literal")
     ? `expected one of ${alternatives.map((schema) => JSON.stringify(schema.args[0])).join(", ")}`
@@ -445,6 +449,7 @@ export function union<const T extends readonly Schema<unknown>[]>(
   return make(
     "union",
     (value, path, issues) => {
+      const found = new Map<Schema<unknown>, Issue[]>();
       const here = new Set<string>();
       let nearest: Issue[] = [];
       let lacks = 0;
@@ -452,6 +457,7 @@ export function union<const T extends readonly Schema<unknown>[]>(
       for (const schema of alternatives) {
         const mine: Issue[] = [];
         if (schema.check(value, path, mine)) return true;
+        found.set(schema, mine);
         let lacking = 0;
         let far = 0;
         for (const issue of mine) {
@@ -470,12 +476,14 @@ export function union<const T extends readonly Schema<unknown>[]>(
           reach = far;
         }
       }
+      if (reach > 0 && meant)
+        nearest = found.get(meant(value as Record<string, unknown>)) as Issue[];
       if (reach > 0) issues.push(...nearest);
       else {
-        const found = [...here].join("; ");
+        const said = [...here].join("; ");
         const message =
           literals ??
-          (here.size === 1 ? found : `fits none of ${alternatives.length} alternatives: ${found}`);
+          (here.size === 1 ? said : `fits none of ${alternatives.length} alternatives: ${said}`);
         issues.push({ path, message });
       }
       return false;

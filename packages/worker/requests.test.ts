@@ -101,10 +101,12 @@ describe("a language server's handlers", () => {
     ).not.toThrow();
   });
 
-  it("get parameters that fit, and answer only what fits: the error names the place, to the console too", async () => {
+  it("get parameters that fit, and answer only what fits: an error goes to the console too, one of an answer names the place", async () => {
     const said = vi.spyOn(console, "error").mockImplementation(() => {});
     const seen: unknown[] = [];
     const wrong = { bogus: true } as never;
+    // As a compiler's runtime throws: no `Error`.
+    const broke = { name: "ExitStatus", message: "the index is gone" };
     const { answers: got } = await answers(
       {
         hover: () => ({ contents: "a", range: null }) as never,
@@ -117,6 +119,9 @@ describe("a language server's handlers", () => {
           "textDocument/definition": (params, _, document) => {
             seen.push(params, document.text);
             return params.position.line === 0 ? undefined : wrong;
+          },
+          "textDocument/rename": () => {
+            throw broke;
           },
           // The server's own object comes back whole.
           "completionItem/resolve": (item) => ({ ...item, detail: String(item.data) }),
@@ -131,6 +136,7 @@ describe("a language server's handlers", () => {
       ["textDocument/completion", { ...at, position: { line: 1, character: 0 } }],
       ["completionItem/resolve", { label: "a", data: 7 }],
       ["textDocument/references", at],
+      ["textDocument/rename", { ...at, newName: "b" }],
     );
     const unfit = (method: string, faults: string) =>
       `${method}: the answer does not fit the protocol: ${faults}`;
@@ -150,11 +156,13 @@ describe("a language server's handlers", () => {
       ...refused.map((message) => ({ code: -32603, message })),
       { label: "a", data: 7, detail: "7" },
       { code: -32601 },
+      { code: -32603, message: broke.message },
     ]);
     // Once each, since the page shows no error of a question.
-    expect(said.mock.calls.flat().sort()).toEqual(
-      refused.map((message) => `toy: ${message}`).sort(),
-    );
+    const thrown = said.mock.calls.filter((args) => args.length > 1);
+    expect(thrown).toEqual([["toy: textDocument/rename failed:", broke]]);
+    const others = said.mock.calls.filter((args) => args.length === 1);
+    expect(others.flat().sort()).toEqual(refused.map((message) => `toy: ${message}`).sort());
     expect(got[2]).toBeNull();
     expect(seen).toEqual([at, "ab", { ...at, position: { line: 1, character: 0 } }, "ab"]);
   });
@@ -270,6 +278,25 @@ it("a question may be answered in every form that LSP has for it", () => {
   expect(
     faults("codeAction", [{ title: "Fix", kind: null, edit: { changes: { [uri]: edits } } }]),
   ).toBe("[0].kind: expected a string, got null");
+  // An action may have a command beside its edit; only a text in `command` makes it a `Command`.
+  const edit = { changes: { [uri]: edits } };
+  const command = { title: "Fix", command: "toy.fix" };
+  const [kind, noEdit, preferred, noCommand] = [
+    "[0].kind: expected a string, got null",
+    "[0].edit: expected an object, got null",
+    "[0].isPreferred: expected a boolean, got null",
+    "[0].command: expected an object, got null",
+  ];
+  for (const [its, ...said] of [
+    [{ kind: null, edit, command }, kind],
+    [{ kind: null, edit: null, isPreferred: null, command }, kind, noEdit, preferred],
+    [{ kind: null, isPreferred: null, edit, command: null }, kind, preferred, noCommand],
+  ] as const)
+    expect(
+      faults("codeAction", [{ title: "Fix", ...its }])
+        .split("\n")
+        .sort(),
+    ).toEqual(said.toSorted());
   expect(faults("codeAction", [{ title: "Fix", edit: null }])).toBe(
     "[0].edit: expected an object, got null",
   );

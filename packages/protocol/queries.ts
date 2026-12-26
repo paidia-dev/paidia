@@ -210,7 +210,15 @@ export const QUERIES = freeze({
   },
   codeAction: {
     offers: { codeActionProvider: true },
-    answer: union([nothing, array(union([command, codeAction]))]),
+    // Both have a title and a `command`: a text in the one, a `Command` in the other.
+    answer: union([
+      nothing,
+      array(
+        union([command, codeAction], (it) =>
+          typeof it["command"] === "string" ? command : codeAction,
+        ),
+      ),
+    ]),
   },
   codeActionResolve: {
     offers: { codeActionProvider: { resolveProvider: true } },
