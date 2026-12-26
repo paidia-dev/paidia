@@ -223,6 +223,7 @@ name . Messages.phraseFind	phraseFind: string;
 name . Messages.phraseHint	phraseHint: string;
 name . Messages.phraseInformation	phraseInformation: string;
 name . Messages.phraseMatchCase	phraseMatchCase: string;
+name . Messages.phraseNameRefused	phraseNameRefused: string;
 name . Messages.phraseNext	phraseNext: string;
 name . Messages.phraseNoCodeActions	phraseNoCodeActions: string;
 name . Messages.phraseNoProblems	phraseNoProblems: string;

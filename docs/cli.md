@@ -103,7 +103,7 @@ Checks a site's cells and exercises on a built package.
 
 Each cell (a file with one of the package's extensions) and each exercise (a directory with
 `template`, `solution` and `tests` files) under `<dir>`, in each browser variant of the package's
-workers, or through a remote with --engines or --remote ([guide.md](guide.md)). It names each failure and
+workers, or through a remote with --engines or --remote ([building.md](building.md)). It names each failure and
 exits 1.
 
 | Option | Does |

@@ -178,6 +178,7 @@ catalogue phraseFind	key
 catalogue phraseHint	key
 catalogue phraseInformation	key
 catalogue phraseMatchCase	key
+catalogue phraseNameRefused	key
 catalogue phraseNext	key
 catalogue phraseNoCodeActions	key
 catalogue phraseNoProblems	key

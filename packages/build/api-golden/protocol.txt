@@ -204,7 +204,7 @@ internal oneOf	function oneOf<const T extends readonly string[]>(values: T): Sch
 internal optional	function optional<T>(schema: Schema<T>): Optional<T>;
 internal record	function record<T>(item: Schema<T>): Schema<Record<string, T>>;
 internal string	function string(options?: { pattern?: RegExp; minLength?: number; maxLength?: number; }): Schema<string>;
-internal union	function union<const T extends readonly Schema<unknown>[]>(alternatives: T): Schema<Infer<T[number]>>;
+internal union	function union<const T extends readonly Schema<unknown>[]>(alternatives: T, meant?: (value: Readonly<Record<string, unknown>>) => T[number]): Schema<Infer<T[number]>>;
 internal unknown	function unknown(): Schema<unknown>;
 name . ActionParams	type ActionParams = Infer<typeof actionParams>;
 name . ActionParams.action	action: string;

@@ -611,6 +611,7 @@ dist/data/one-line.js
 dist/data/online.js
 dist/data/prefix.js
 dist/data/preload.js
+dist/data/printable.js
 dist/data/save-data.js
 dist/data/snapshot.js
 dist/data/states.js
@@ -860,7 +861,9 @@ dist/view/watch.js
 docs/accessibility.md
 docs/browsers.md
 docs/building.md
+docs/cdn.md
 docs/cli.md
+docs/course.md
 docs/elements.md
 docs/fences.md
 docs/framed-embed.md

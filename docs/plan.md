@@ -262,3 +262,5 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D246](decisions/D246.md). What a reader typed is never lost without a word (2026-12-26)
 - [D247](decisions/D247.md). What did not load is asked for again at the reader's next turn, and each cause has a sentence of its own (2026-12-26)
 - [D248](decisions/D248.md). `worker exec`: a directory for each run, output as it comes, errors before Run (2026-12-26)
+- [D249](decisions/D249.md). A playground's text goes to the site's remote once the reader turns to it (2026-12-26)
+- [D250](decisions/D250.md). A security hole is reported in private, on GitHub (2026-12-26)

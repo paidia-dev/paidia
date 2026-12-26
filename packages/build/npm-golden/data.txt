@@ -32,6 +32,7 @@ online.js
 package.json
 prefix.js
 preload.js
+printable.js
 save-data.js
 snapshot.js
 states.js

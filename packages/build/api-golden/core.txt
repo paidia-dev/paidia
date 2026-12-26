@@ -1698,6 +1698,7 @@ name . ReadersCode.from	readonly from: number;
 name . ReadersCode.numberedFrom	readonly numberedFrom: number;
 name . ReadersCode.to	readonly to: number;
 name . RemoteApi	interface RemoteApi { }
+name . RemoteApi.decline	decline(): void;
 name . RemoteApi.nameRemoteHost	nameRemoteHost(element: Element, options?: { question?: boolean; }): () => void;
 name . RemoteConfig	interface RemoteConfig { }
 name . RemoteConfig.limits	limits?: PageLimits;
@@ -1709,8 +1710,10 @@ name . RemoteState	interface RemoteState { }
 name . RemoteState.again	again?: number;
 name . RemoteState.asks	asks?: number;
 name . RemoteState.check	check?: true;
+name . RemoteState.declined	declined?: true;
 name . RemoteState.host	host: string;
 name . RemoteState.name	name: string;
+name . RemoteState.namesHost	namesHost?: true;
 name . RemoteState.queued	queued?: number;
 name . RemoteState.retrySeconds	retrySeconds?: number;
 name . RemoteState.status	status: "unused" | "consent" | "idle" | "connecting" | "queued" | "connected" | "refused";
@@ -2456,6 +2459,7 @@ name ./data Messages.phraseFind	phraseFind: string;
 name ./data Messages.phraseHint	phraseHint: string;
 name ./data Messages.phraseInformation	phraseInformation: string;
 name ./data Messages.phraseMatchCase	phraseMatchCase: string;
+name ./data Messages.phraseNameRefused	phraseNameRefused: string;
 name ./data Messages.phraseNext	phraseNext: string;
 name ./data Messages.phraseNoCodeActions	phraseNoCodeActions: string;
 name ./data Messages.phraseNoProblems	phraseNoProblems: string;
@@ -3490,6 +3494,7 @@ name ./i18n Messages.phraseFind	phraseFind: string;
 name ./i18n Messages.phraseHint	phraseHint: string;
 name ./i18n Messages.phraseInformation	phraseInformation: string;
 name ./i18n Messages.phraseMatchCase	phraseMatchCase: string;
+name ./i18n Messages.phraseNameRefused	phraseNameRefused: string;
 name ./i18n Messages.phraseNext	phraseNext: string;
 name ./i18n Messages.phraseNoCodeActions	phraseNoCodeActions: string;
 name ./i18n Messages.phraseNoProblems	phraseNoProblems: string;
