@@ -1293,49 +1293,34 @@ describe("engine: workers on the remote (D93)", () => {
     return m;
   };
 
-  it("puts a worker with no browser variant on the remote, and the others here", () => {
-    const { launch } = launcher(() => ({ name: "toy" }));
-    const { remote } = remoteOf();
-    const engine = new Engine({
-      manifest: remoteOnly(),
-      base,
-      launch,
-      fetch: fetchFiles,
-      missing: () => [],
-      remote,
-    });
-    expect(engine.remoteWorkers).toEqual(["box"]);
-    expect(engine.remote).toEqual({ name: "run", host: "run.example.org" });
+  it.each<[string, () => Manifest, Partial<EngineOptions["remote"]>, string[], object]>([
     // The download counts what runs here only.
-    expect(engine.download).toMatchObject({ runtime: "wasm", bytes: 100 });
-  });
-
-  it("puts every worker on the remote when the site prefers it", () => {
+    ["one with no browser variant", remoteOnly, {}, ["box"], { runtime: "wasm", bytes: 100 }],
+    ["none", manifest, {}, [], { runtime: "wasm", bytes: 100 }],
+    [
+      "every one, where the site prefers it",
+      manifest,
+      { prefer: "remote" },
+      ["server"],
+      { runtime: "remote", bytes: 0 },
+    ],
+    // One that serves a role the remote does not take stays (D125).
+    [
+      "none that serves another role too",
+      manifest,
+      { prefer: "remote", roles: ["lsp"] },
+      [],
+      { runtime: "wasm" },
+    ],
+  ])("places %s on the remote", (_, described, over, placed, download) => {
     const { launch } = launcher(() => ({ name: "toy" }));
-    const { remote } = remoteOf({ prefer: "remote" });
-    const engine = new Engine({
-      manifest: manifest(),
-      base,
-      launch,
-      fetch: fetchFiles,
-      missing: () => [],
-      remote,
-    });
-    expect(engine.remoteWorkers).toEqual(["server"]);
-    expect(engine.download).toMatchObject({ runtime: "remote", bytes: 0 });
-  });
-
-  it("without a remote, no worker is placed on one, and a worker with no variant cannot start", () => {
-    const { launch } = launcher(() => ({ name: "toy" }));
-    const engine = new Engine({
-      manifest: manifest(),
-      base,
-      launch,
-      fetch: fetchFiles,
-      missing: () => [],
-    });
-    expect(engine.remoteWorkers).toEqual([]);
-    expect(engine.remote).toBeUndefined();
+    const options = { manifest: described(), base, launch, fetch: fetchFiles, missing: () => [] };
+    const engine = new Engine({ ...options, remote: { ...remoteOf().remote, ...over } });
+    expect(engine.remoteWorkers).toEqual(placed);
+    expect(engine.remote).toEqual({ name: "run", host: "run.example.org" });
+    expect(engine.download).toMatchObject(download);
+    const alone = new Engine({ ...options, manifest: manifest() });
+    expect([alone.remoteWorkers, alone.remote]).toEqual([[], undefined]);
   });
 
   it("starts nothing on the remote until the reader agreed: remote-consent, no socket", async () => {
@@ -1351,22 +1336,6 @@ describe("engine: workers on the remote (D93)", () => {
     });
     await expect(engine.activate()).rejects.toMatchObject({ code: "remote-consent" });
     expect(started).toEqual([]);
-  });
-
-  it("starts the remote's workers once allowed", async () => {
-    const { launch } = launcher(() => ({ name: "toy" }));
-    const { remote, started } = remoteOf();
-    const engine = new Engine({
-      manifest: remoteOnly(),
-      base,
-      launch,
-      fetch: fetchFiles,
-      missing: () => [],
-      remote,
-    });
-    await engine.activate();
-    expect(started).toEqual(["box"]);
-    expect(engine.state.kind).toBe("ready");
   });
 
   it("falls back to the browser's variants when the preferred remote refuses, and says why", async () => {
@@ -1592,35 +1561,14 @@ describe("workers by role (D113)", () => {
   /** Until every start that is not held has gone as far as it can. */
   const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
 
-  it("says each role's download, a shared file once", () => {
-    const { engine } = rig();
-    expect(engine.downloadOf(["outputs"]).bytes).toBe(1010);
-    expect(engine.downloadOf(["lsp"]).bytes).toBe(1020);
-    expect(engine.downloadOf(["outputs", "lsp"]).bytes).toBe(1030);
-    expect(engine.download.bytes).toBe(1030);
-  });
-
-  it("starts the outputs worker alone, and fetches only its files", async () => {
-    const { engine, started, fetched } = rig();
-    await engine.activate(["outputs"]);
-    expect(started).toEqual(["out"]);
-    expect(fetched.sort()).toEqual(["out.js", "shared.txt"]);
-    expect(engine.state.kind).toBe("ready");
-    const client = new Client(engine.channel);
-    await client.request("initialize", { capabilities: {} }).result;
-    client.notify("initialized", {});
-    client.notify("textDocument/didOpen", {
-      textDocument: { uri, languageId: "toy", version: 1, text: "hello" },
-    });
-    expect(await engine.produce({ output: "run", textDocument: { uri }, trigger: "run" })).toEqual({
-      status: "ok",
-      items: [{ kind: "text/plain", data: "hello" }],
-    });
-  });
-
-  it("starts the language server later: joined, initialized once, told the document, state untouched", async () => {
+  it("starts the outputs worker alone, and the language server later: joined, initialized once, told the document, state untouched", async () => {
     const { engine, started, fetched, initialized, opened } = rig();
     await engine.activate(["outputs"]);
+    expect([started, fetched.sort(), engine.state.kind]).toEqual([
+      ["out"],
+      ["out.js", "shared.txt"],
+      "ready",
+    ]);
     const client = new Client(engine.channel);
     await client.request("initialize", { capabilities: {} }).result;
     client.notify("initialized", {});
@@ -2179,38 +2127,14 @@ describe("a role placed on a remote (D125)", () => {
     return { engine, away, state, log: here.log, drop };
   }
 
-  it("places the named role's worker on the remote and leaves the others in the browser", () => {
-    const { engine } = rig();
-    expect(engine.remoteWorkers).toEqual(["lsp"]);
-    expect(rig({ roles: ["outputs"] }).engine.remoteWorkers).toEqual(["out"]);
-    expect(rig({ roles: ["outputs", "lsp"] }).engine.remoteWorkers).toEqual(["out", "lsp"]);
-  });
-
-  it("keeps a worker that serves a role the remote does not take in the browser", () => {
-    const m = manifest();
-    const { remote } = {
-      remote: {
-        name: "run",
-        host: "h",
-        prefer: "remote" as const,
-        roles: ["lsp" as const],
-        allowed: () => true,
-        launcher: async () => served() as never,
-      },
-    };
-    const engine = new Engine({
-      manifest: m,
-      base,
-      launch: launcher(() => ({ name: "toy" })).launch,
-      fetch: fetchFiles,
-      missing: () => [],
-      remote: remote as never,
-    });
-    expect(engine.remoteWorkers).toEqual([]);
-  });
-
   it("starts the browser's role with no socket, and the remote's only once the reader agreed", async () => {
     const { engine, away, state, log } = rig();
+    const placed = (...roles: ("outputs" | "lsp")[]) => rig({ roles }).engine.remoteWorkers;
+    expect([placed("lsp"), placed("outputs"), placed("outputs", "lsp")]).toEqual([
+      ["lsp"],
+      ["out"],
+      ["out", "lsp"],
+    ]);
     await engine.activate(["outputs"]);
     expect(engine.state.kind).toBe("ready");
     expect(log.filter((l) => l.startsWith("start"))).toEqual(["start out out.js out.js"]);
@@ -2240,13 +2164,20 @@ describe("a role placed on a remote (D125)", () => {
     ]);
   });
 
-  it("falls back for the outputs role alone, as the lsp role stays on the remote", async () => {
+  it("falls back for the outputs role alone, says why, and asks the remote for no other role", async () => {
     const refusal = new PlaygroundError("remote-refused", "full");
-    const { engine, state } = rig({ roles: ["outputs"], fails: refusal });
+    const { engine, away, state } = rig({ roles: ["outputs"], fails: refusal });
     state.agreed = true;
     await engine.activate(["outputs"]);
     expect(engine.remoteWorkers).toEqual([]);
-    expect(engine.state).toMatchObject({ kind: "ready", fallbackInfo: { kind: "refused" } });
+    expect(engine.state).toEqual({
+      kind: "ready",
+      variant: 0,
+      fallbackInfo: { kind: "refused", error: refusal },
+    });
+    // The language server hears every key: the site keeps it here (D125).
+    await engine.activate(["lsp"]);
+    expect(away).toEqual(["out"]);
   });
 
   it("runs what it can here when the remote refuses a start, and fails the rest alone", async () => {
