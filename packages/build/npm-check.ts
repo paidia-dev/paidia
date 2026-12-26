@@ -13,6 +13,7 @@
  *   of its documents leads to a file and a heading in it (`brokenLinks`); and no address in any file
  *   is on `main`, but on the version's tag (`onMain`, D150),
  * - no document says that nothing is published, once its version is to be (`UNPUBLISHED`, D102),
+ * - it runs nothing at an install and brings no copy of another package (`installProblems`),
  * - its boundaries: no relative import of a `.js`, `.d.ts`, `.svelte` or `.astro` file leaves the
  *   tarball, and every bare import names the package itself, a dependency or peer it declares, or
  *   a module of Node's (`boundaryProblems`), so the core imports no framework and a framework
@@ -438,6 +439,15 @@ const packageOf = (specifier: string) =>
     .slice(0, specifier.startsWith("@") ? 2 : 1)
     .join("/");
 
+/**
+ * What of a manifest acts at a site's install: its scripts (npm runs `postinstall` and its like), and the
+ * packages bundled in its tarball, which no lock names. No package has one; the trial install below runs none.
+ */
+export const installProblems = (manifest: object): string[] =>
+  ["scripts", "bundleDependencies", "bundledDependencies"]
+    .filter((field) => field in manifest)
+    .map((field) => `package.json has ${field}`);
+
 interface Manifest {
   name: string;
   version?: string;
@@ -669,6 +679,7 @@ if (import.meta.main) {
       fail(id, `version ${manifest.version}, its train's is ${versionOf(repo, id)}`);
     if (manifest.license !== licenses[id].expression) fail(id, `license ${manifest.license}`);
     if (!manifest.engines?.node) fail(id, "no engines.node");
+    for (const problem of installProblems(manifest)) fail(id, problem);
     const publish = publishing(id);
     for (const field of ["homepage", "bugs", "repository", "publishConfig"] as const)
       if (JSON.stringify(manifest[field]) !== JSON.stringify(publish[field]))

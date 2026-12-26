@@ -21,6 +21,7 @@ import {
   forbiddenImports,
   goldenList,
   identifiers,
+  installProblems,
   isNodeOnly,
   kernelExports,
   listedExports,
@@ -60,6 +61,14 @@ function fixture(name: string, files: Record<string, string>) {
   }
   return dir;
 }
+
+it("a package runs nothing at an install and bundles no other", () => {
+  expect(installProblems({ name: "a", dependencies: {} })).toEqual([]);
+  expect(installProblems({ scripts: { postinstall: "node x.js" } })).toEqual([
+    "package.json has scripts",
+  ]);
+  expect(installProblems({ bundleDependencies: ["b"], bundledDependencies: true })).toHaveLength(2);
+});
 
 describe("rewriteImports", () => {
   it("names the scoped packages for the protocol layer's relative imports", () => {
