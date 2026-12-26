@@ -1,5 +1,5 @@
 import { execFile, spawn } from "node:child_process";
-import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -106,5 +106,8 @@ it("shows a worker whose other runs go on where the tool writes no step, and loc
     worker.stdin.end();
     worker.kill();
     await ended;
+    // The worker leaves what the tool locked, if it came so far, and nobody could remove the test's directory.
+    for (const run of await readdir(dir))
+      if (run.startsWith("run-")) await chmod(join(dir, run, "locked"), 0o700).catch(() => {});
   }
 }, 30_000);
