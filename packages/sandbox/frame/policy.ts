@@ -11,6 +11,13 @@ import type { Policy } from "../../protocol/manifest.ts";
 /** What a page asks for: a worker policy, or the renderer frame (D13). */
 export type FrameKind = Policy | "render";
 
+/**
+ * What the headers of every frame document come to, as a short hash. A browser keeps a frame document for a year, together
+ * with the headers it came with, so a document's name is the hash of its text and this: a change of a header gives each
+ * a new name, and every reader's browser asks for it. `headers/index.test.ts` holds it to the headers.
+ */
+export const FRAME_HEADERS = "3670c25d86b0";
+
 /** The script hash in a policy: the one part a page cannot know before the frame has spoken. */
 export const SCRIPT_HASH = /'sha256-[A-Za-z0-9+/=]+'/g;
 const PLACEHOLDER = "'sha256-HASH'";

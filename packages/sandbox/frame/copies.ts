@@ -2,12 +2,13 @@
 /**
  * Copies of the default's worker frame documents, for a switch that has frames of its own
  * (docs/plan.md D119): each under the switch's directory, `frame/<directory>/<policy>/`, named by its
- * content. The default's documents stay as they are. Node only.
+ * content and headers (`FRAME_HEADERS`). The default's documents stay as they are. Node only.
  */
 import { createHash } from "node:crypto";
 import { chmod, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { POLICIES, type Policy } from "../../protocol/manifest.ts";
+import { FRAME_HEADERS } from "./policy.ts";
 import type { BuiltFrame, FrameTarget } from "../switch.ts";
 
 /**
@@ -28,7 +29,10 @@ export async function writeFrames(
     const html = text(await readFile(join(out, frames[kind].path), "utf8"));
     const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html)?.[1];
     if (meta === undefined) throw new Error(`${frames[kind].path} has no policy in a <meta>`);
-    const hash = createHash("sha256").update(html).digest("hex").slice(0, 12);
+    const hash = createHash("sha256")
+      .update(html + FRAME_HEADERS)
+      .digest("hex")
+      .slice(0, 12);
     const path = `${prefix}${directory}/${kind}/${hash}.html`;
     await mkdir(join(out, prefix, directory, kind), { recursive: true });
     await writeFile(join(out, path), html);

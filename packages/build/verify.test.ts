@@ -19,6 +19,7 @@ import {
 } from "../headers/index.ts";
 import { serveDirectory, toNodeHandler } from "../serve/index.ts";
 import { echoPackage, fakeElement, fakeFrames, HOST_READING } from "./fixtures.ts";
+import { FRAME_HEADERS } from "../sandbox/frame/policy.ts";
 import { readAt, readingsOf } from "./header-readings.ts";
 import { askSite } from "./online.ts";
 import { writeFiles } from "./built-files.ts";
@@ -1100,7 +1101,7 @@ describe("what the live site answers (--online)", () => {
     // A host may answer its own page for unknown paths with their status.
     const rest = await live(root, (answer) => answer, headers);
     const statuses = await listen((request, response) => {
-      if (!/404|no-such/.test(request.url ?? "")) return rest(request, response);
+      if (!/\/404|no-such/.test(request.url ?? "")) return rest(request, response);
       response.writeHead(404, { "Content-Type": "text/html" });
       readFile(join(root, "404.html")).then((bytes) => response.end(bytes));
     });
@@ -1408,7 +1409,10 @@ describe("the frame documents an index names (D68)", () => {
       frames: Record<string, string>;
     };
     const text = html(await readFile(join(dir, index.frames[kind] ?? ""), "utf8"));
-    const hash = createHash("sha256").update(text).digest("hex").slice(0, 12);
+    const hash = createHash("sha256")
+      .update(text + FRAME_HEADERS)
+      .digest("hex")
+      .slice(0, 12);
     const path = `frame/${kind}/${name?.(text) ?? hash}.html`;
     await writeFile(join(dir, path), text);
     index.frames[kind] = path;
@@ -1460,12 +1464,14 @@ describe("the frame documents an index names (D68)", () => {
     expect(found[0]?.message).toMatch(/is not the framework's frame document/);
   });
 
-  it("fails one not named by its content", async () => {
+  it("fails one not named by its content and headers", async () => {
     const found = await naming(
       (own) => own,
       () => "0123456789ab",
     );
-    expect(found[0]?.message).toMatch(/its name is not its content's hash/);
+    expect(found[0]?.message).toMatch(
+      /its name is not the hash of its content and this version's headers/,
+    );
   });
 });
 

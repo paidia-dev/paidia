@@ -9,6 +9,7 @@ import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { documentFor, NESTED_FRAME, policies, renderPolicy } from "../frame/build.ts";
+import { FRAME_HEADERS } from "../sandbox/frame/policy.ts";
 import type { Rule } from "../headers/index.ts";
 import { NOTICES, OWN_LICENCES } from "../element/notices.ts";
 import { assemble, type ManifestSource } from "./assemble.ts";
@@ -20,7 +21,7 @@ const sha256 = (text: string, encoding: "base64" | "hex") =>
 
 /**
  * A frames directory as `packages/frame/build.ts` writes it, with placeholder scripts: each
- * document named by its content and pinning its script by hash, as the real ones.
+ * document named by its content and headers and pinning its script by hash, as the real ones.
  */
 export async function fakeFrames(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "frames-"));
@@ -34,7 +35,7 @@ export async function fakeFrames(): Promise<string> {
   for (const [policy, c] of Object.entries(csp)) {
     const html =
       policy === "render" ? documentFor(render, c.meta, NESTED_FRAME) : documentFor(worker, c.meta);
-    const path = `frame/${policy}/${sha256(html, "hex").slice(0, 12)}.html`;
+    const path = `frame/${policy}/${sha256(html + FRAME_HEADERS, "hex").slice(0, 12)}.html`;
     await mkdir(join(dir, "frame", policy), { recursive: true });
     await writeFile(join(dir, path), html);
     entries[policy] = { path, ...c };

@@ -20,7 +20,7 @@
  *     feature, the renderer's also with the Connection-Allowlist that opens no connection
  *     (D232); the framed embed's page the same, with its own policy. What is
  *     expected comes from the documents, never from `headers.json`;
- *   - each frame document is the framework's: named by its content, one inline
+ *   - each frame document is the framework's: named by its content and headers, one inline
  *     script that its policy pins by hash, the exact policy of its kind, and no
  *     other element (the page opens only the elements' own frames, D68);
  *   - each package has a variant that can run there: one whose every variant needs `threads` fails
@@ -106,7 +106,7 @@ import {
   variantCount,
   variantsAt,
 } from "../protocol/index.ts";
-import { type FrameKind, policyMatches } from "../sandbox/frame/policy.ts";
+import { FRAME_HEADERS, type FrameKind, policyMatches } from "../sandbox/frame/policy.ts";
 import { connectSrc } from "../sandbox/network/policy.ts";
 import { connectProblem } from "../sandbox/network/verify.ts";
 import { findingsOf, summaryOf } from "../sandbox/node.ts";
@@ -870,8 +870,8 @@ const FRAME_TAGS = new Set(["html", "head", "meta", "title", "body", "script"]);
 const NESTED = /<iframe sandbox="allow-scripts" title="[^"<>&]*"><\/iframe>/g;
 
 /**
- * Each frame document is the framework's (D68): named by its content (the sha256's first
- * 12 hex digits), one inline script that its policy pins by hash, the exact policy of its
+ * Each frame document is the framework's (D68): named by its content and the headers it needs (the
+ * first 12 hex digits of the sha256 of both, `FRAME_HEADERS`), one inline script that its policy pins by hash, the exact policy of its
  * kind (with the recorded list for a network frame), and no other element. The worker
  * frames share one script. An index that names any other document fails: a page opens
  * the frames of its elements' directory, and they must be these.
@@ -886,9 +886,12 @@ const frameReleaseCheck: Check = async ({ dir, index }) => {
     const kind = policy.replace(/^(?:network|threads)\//, "") as FrameKind;
     const html = bytes.toString("utf8");
     const problems: string[] = [];
-    const named = createHash("sha256").update(bytes).digest("hex").slice(0, 12);
+    const both = createHash("sha256").update(bytes).update(FRAME_HEADERS);
+    const named = both.digest("hex").slice(0, 12);
     if (basename(path) !== `${named}.html`)
-      problems.push(`its name is not its content's hash (${named}.html)`);
+      problems.push(
+        `its name is not the hash of its content and this version's headers (${named}.html)`,
+      );
     const blocks = [...html.matchAll(SCRIPT_BLOCK)];
     const script = blocks[0]?.[1];
     if (blocks.length !== 1 || (html.match(/<script/gi) ?? []).length !== 1 || script === undefined)

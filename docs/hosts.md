@@ -445,7 +445,7 @@ minutes; the finding then names what was not read. An answer is read, as it is u
 `verify` reads the site as the host would serve it, and names each finding. It fails on:
 
 - a frame with no policy or two, or with another policy than the build gives it, whatever `headers.json` says;
-- a frame document that is not the framework's: not named by its content, another script or element,
+- a frame document that is not the framework's: not named by its content and headers, another script or element,
   another kind's policy;
 - a page whose policy lacks a source of [the line above](#the-pages-policy), or does not limit its
   frames. A page with no policy at all is a warning, since nothing there stops a playground; with

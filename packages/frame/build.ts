@@ -7,6 +7,7 @@
  *   <out>/frame/render/<hash>.html  draws renderers' output (D13)
  *   <out>/frames.json               their paths and policies, for the site build
  *
+ * `<hash>` is that of the document and of the headers it is served with (`FRAME_HEADERS`).
  * A directory per policy: one header rule ending in `*` covers a policy's
  * documents, with or without `.html` (D68).
  *
@@ -22,7 +23,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { build } from "vite";
 import type { Policy } from "../protocol/manifest.ts";
-import { policies, renderPolicy } from "../sandbox/frame/policy.ts";
+import { FRAME_HEADERS, policies, renderPolicy } from "../sandbox/frame/policy.ts";
 
 export { policies, renderPolicy };
 
@@ -105,7 +106,7 @@ export async function buildFrames(out: string): Promise<Frames> {
     { meta: string; header: string },
   ][]) {
     const html = documentFor(code, csp.meta);
-    const path = `frame/${policy}/${sha256(html, "hex").slice(0, 12)}.html`;
+    const path = `frame/${policy}/${sha256(html + FRAME_HEADERS, "hex").slice(0, 12)}.html`;
     await mkdir(join(out, "frame", policy), { recursive: true });
     await writeFile(join(out, path), html);
     frames[policy] = { path, meta: csp.meta, header: csp.header };
@@ -113,7 +114,7 @@ export async function buildFrames(out: string): Promise<Frames> {
   const renderCode = await bundle("render-main.ts");
   const render = renderPolicy(sha256(renderCode, "base64"));
   const renderHtml = documentFor(renderCode, render.meta, NESTED_FRAME);
-  const renderPath = `frame/render/${sha256(renderHtml, "hex").slice(0, 12)}.html`;
+  const renderPath = `frame/render/${sha256(renderHtml + FRAME_HEADERS, "hex").slice(0, 12)}.html`;
   await mkdir(join(out, "frame", "render"), { recursive: true });
   await writeFile(join(out, renderPath), renderHtml);
   frames.render = { path: renderPath, meta: render.meta, header: render.header };

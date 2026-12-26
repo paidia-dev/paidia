@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { HOST_READING } from "../build/fixtures.ts";
+import { FRAME_HEADERS, policies, renderPolicy } from "../sandbox/frame/policy.ts";
 import { ISOLATION_HEADERS } from "../sandbox/threads/build.ts";
 import {
   DENY_ALL_FEATURES,
@@ -159,6 +161,24 @@ describe("headers", () => {
         detach.includes("Connection-Allowlist") ? [pattern] : [],
       ),
     ).toEqual(["frame/render/*"]);
+  });
+
+  it("are in the name of every frame document, so that a changed one reaches a reader who holds the old", () => {
+    const kinds = policies("HASH");
+    const isolated = Object.entries(kinds).map(([kind, { header }]) => [
+      `threads/${kind}`,
+      { header, headers: ISOLATION_HEADERS },
+    ]);
+    const all = headersData({
+      frames: { ...kinds, render: renderPolicy("HASH"), ...Object.fromEntries(isolated) },
+    });
+    const sent = toHeadersFile(
+      rulesFor(all, { base: "/" }).filter((r) => r.pattern.includes("/frame/")),
+    );
+    expect(
+      FRAME_HEADERS,
+      "a frame's header changed: set FRAME_HEADERS to the hash expected here",
+    ).toBe(createHash("sha256").update(sent).digest("hex").slice(0, 12));
   });
 
   it("take frame-ancestors and X-Frame-Options at render time", () => {
