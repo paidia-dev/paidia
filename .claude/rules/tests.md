@@ -33,6 +33,9 @@ every feature works as its decision says (`docs/decisions/`).
   as published. Older claims may have none.
 - **Fakes over mocks:** the echo fixture, the Node launcher and the test packages. A test that
   only checks that a mock was called gives way to one that checks the outcome.
+- **A unit test makes its directories under `os.tmpdir()` and removes none:** the run has a temporary
+  directory of its own, which goes with it (`tests/unit-temporary.ts`). A test that takes write permission
+  from a directory gives it back, also when it fails: else the run cannot remove it, and ends red.
 - **Web-first assertions** (`expect(locator)…`); no fixed waits.
 - **After Run alone there are no diagnostics** where the language server has a worker of its own
   (D178): click into the code, or call `activate()`, first.

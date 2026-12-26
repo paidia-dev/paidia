@@ -8,6 +8,8 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
     include: ["packages/**/*.test.ts", "biome-plugins/*.test.ts"],
+    // One temporary directory for the run, which goes with it.
+    globalSetup: ["tests/unit-temporary.ts"],
     // `nix flake check` runs this beside VM tests and builds on a loaded machine: five
     // seconds is too tight for a test that starts a process or runs a property.
     testTimeout: 30_000,
