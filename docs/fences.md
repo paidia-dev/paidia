@@ -477,6 +477,11 @@ renderStatic(
 );
 ```
 
+The `attributes` of the first argument are what a fence may say (`id`, `title`, `editor`, `readonly` and the like);
+the site's own (`chrome`, `toolbar`, `load` and the rest) go into the `attributes` of the second, and are a
+`TypeError` in the first. Words that a stranger wrote go through `fenceAttributes()` of `@paidia/core/data` before
+they are the first argument's: it leaves out what a fence may not say.
+
 With `notes: { comment: "//" }` (the language's line comment) in the options, it reads the code's
 notes as a fence's flag `notes` does ("Notes", above), and the `@note:` lines of the parts in `shown`; a
 directive it cannot follow, an empty comment, or a `diff` input is a `TypeError`. The option is the site's: nothing of `input` turns

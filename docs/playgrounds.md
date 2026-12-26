@@ -57,8 +57,16 @@ The wrap itself adds the height of the toolbar, the tabs and the output pane onc
 ### Only a listing
 
 A code block that nobody should run or change is a `<pre>`: leave it out of the playgrounds, and it takes no
-script. To give it the colours of the playgrounds beside it, have a build write it: `renderStatic` with
-`{ attributes: { editor: "none", chrome: "none", readonly: true } }` is the code alone, and a page that
+script. To give it the colours of the playgrounds beside it, have a build write it:
+
+```ts
+renderStatic(
+  { language: "python", code, attributes: { editor: "none", readonly: true } },
+  { highlight, attributes: { chrome: "none" } },
+);
+```
+
+This is the code alone: `chrome` is the site's own attribute, and goes into the second argument. A page that
 links `static.css` and not `define.js` shows it as it is ([fences.md](fences.md#static-html-without-a-plugin)). Beside
 playgrounds, on a page with the script, the same element draws the same code, and starts no engine.
 

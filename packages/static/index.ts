@@ -22,7 +22,8 @@
  * What may become an attribute of the element is the attribute table's `content.static` column
  * (`data/attributes.ts`, D139): its text values (cleaned as a fence's) and flags come from
  * `input`, which may carry text of a stranger (a Markdown fence); `options.attributes` is the
- * site's own and is written as given, its names checked.
+ * site's own and is written as given, its names checked. An attribute that is the site's to give is an
+ * error in `input`: the fence transforms take a stranger's away before they call.
  *
  * Notes (D96, docs/fences.md "Notes") are the site's option, never the input's: with
  * `options.notes`, the code's notation is read in the language's line comment and left out of the
@@ -106,6 +107,14 @@ export type StaticAttributes = {
 
 /** The names `input.attributes` may set, in the order they are written. */
 const STATIC_NAMES = contentNames((c) => c.static === true).filter((name) => name !== "markers");
+
+/**
+ * The names that only the site may give, in `options.attributes`: the table's others. `markers` is a field
+ * of the input and `notes` an option.
+ */
+const SITE_NAMES: readonly string[] = Object.keys(ATTRIBUTES).filter(
+  (name) => !STATIC_NAMES.includes(name) && name !== "markers" && name !== "notes",
+);
 
 export interface StaticInput {
   /** The language package's id: the element's `language`. */
@@ -269,13 +278,22 @@ function diffMarks(
 }
 
 /**
- * The element for `input`, as HTML. Throws on a language that is not a
- * package's name; everything else it is given it cleans or drops.
+ * The element for `input`, as HTML. Throws on a language that is not a package's name, and on an attribute
+ * of the element's in `input.attributes` that is the site's to give (`chrome`): a script that writes it
+ * there meant `options.attributes`. Everything else it is given it cleans or drops. A pipeline passes
+ * no such name on, whatever a fence says: `fenceAttributes` leaves it out.
  */
 export function renderStatic(input: StaticInput, options: StaticOptions = {}): string {
   if (!LANGUAGE.test(input.language))
     throw new TypeError(`renderStatic: ${JSON.stringify(input.language)} is not a language id`);
   const given: Readonly<Record<string, string | boolean | undefined>> = input.attributes ?? {};
+  const misplaced = SITE_NAMES.filter(
+    (name) => Object.hasOwn(given, name) && given[name] !== undefined,
+  );
+  if (misplaced.length > 0)
+    throw new TypeError(
+      `renderStatic: ${misplaced.join(", ")}: the site's own attributes go into the second argument, renderStatic(input, { attributes: { … } })`,
+    );
   // A `diff` fence shows its `+` and `-` lines with their signs; its marks follow the lines.
   const diff = given["diff"] === true;
   if (diff && options.notes)

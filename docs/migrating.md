@@ -30,6 +30,12 @@ For a package whose `remote` has `exec`.
 | `serves` with `lsp` beside `outputs` did nothing | it needs `check = "<step>"`, whose errors then show before Run, or the package is refused | none |
 | `remote` ignored a name that it did not know, and a worker that the source lacks | both are errors, as in the file of `--native` | none |
 
+## The site's attributes in `renderStatic`
+
+| Before | Now | `sed` |
+|---|---|---|
+| `renderStatic({ …, attributes: { chrome: "none" } })`: an attribute of the site's own in the first argument was left out of the HTML | a `TypeError`: it goes into the second, `{ attributes: { chrome: "none" } }` | none |
+
 ## The options of the Vite plugin and the Astro integration
 
 | Before | Now | `sed` |

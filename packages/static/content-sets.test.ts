@@ -277,11 +277,20 @@ describe("what content may set", () => {
     const element = (input: Partial<Parameters<typeof renderStatic>[0]>) =>
       attributesOf(renderStatic({ language: "echo", code: "echo", ...input }));
     const base = element({});
+    /** The element for one attribute. A name that is the site's to give is refused: it sets nothing. */
+    const given = (name: string, value: string | boolean) => {
+      try {
+        return element({ attributes: { [name]: value } });
+      } catch (error) {
+        expect(String(error)).toContain(
+          `TypeError: renderStatic: ${name}: the site's own attributes`,
+        );
+        return base;
+      }
+    };
     const flags = NAMES.flatMap((name) =>
       [true, false].flatMap((flag) =>
-        changed(base, element({ attributes: { [name]: flag } })).map(
-          ([n, v]) => `${name}: ${flag} → {${n}=${shown(v)}}`,
-        ),
+        changed(base, given(name, flag)).map(([n, v]) => `${name}: ${flag} → {${n}=${shown(v)}}`),
       ),
     );
     const marks = PROBES.flatMap((probe) =>
@@ -291,15 +300,10 @@ describe("what content may set", () => {
     );
     golden(
       "static.txt",
-      print(
-        "renderStatic(input): `input.attributes`, text",
-        base,
-        (name, probe) => element({ attributes: { [name]: probe } }),
-        [
-          ["(input.attributes, true and false)", flags],
-          ["(input.markers)", marks],
-        ],
-      ),
+      print("renderStatic(input): `input.attributes`, text", base, given, [
+        ["(input.attributes, true and false)", flags],
+        ["(input.markers)", marks],
+      ]),
     );
   });
 

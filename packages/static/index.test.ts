@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, expectTypeOf, test, vi } from "vitest";
 import type {
   ATTRIBUTES,
@@ -164,12 +166,26 @@ describe("renderStatic", () => {
         language: "echo",
         code: "x",
         // A stranger's data, as a Markdown pipeline hands it: not checked by the type.
-        attributes: { src: "http://evil", onclick: "x", id: "bad id", title: 'a"b' } as never,
+        attributes: { onclick: "x", id: "bad id", title: 'a"b' } as never,
       },
       { attributes: { keymap: 'v"im', "Bad Name": "x" } },
     );
     expect(html).toBe(
       '<paidia-playground language="echo" title="a&quot;b" keymap="v&quot;im"><pre class="pg-static"><code>x\n</code></pre></paidia-playground>',
+    );
+  });
+
+  test("the call of docs/playgrounds.md draws the code alone, and the site's names in the first argument are refused", () => {
+    const page = readFileSync(join(import.meta.dirname, "../../docs/playgrounds.md"), "utf8");
+    const call = /^renderStatic\([\s\S]*?^\);/m.exec(page)?.[0] ?? "";
+    const made = new Function("renderStatic", "code", "highlight", `return ${call}`);
+    const html = made(renderStatic, "x", () => []) as string;
+    expect(html).toMatch(
+      /^<paidia-playground [^>]*editor="none"[^>]* readonly[^>]* chrome="none">/,
+    );
+    const misplaced = { chrome: "none", toolbar: "run", load: undefined, id: "a" } as never;
+    expect(() => renderStatic({ language: "echo", code: "x", attributes: misplaced })).toThrow(
+      "renderStatic: toolbar, chrome: the site's own attributes go into the second argument",
     );
   });
 
