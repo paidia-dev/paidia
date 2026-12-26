@@ -1198,7 +1198,8 @@ canvas that asked for them, only while it has the focus, and the focus is the re
 `code` and `buttons` are those of the browser's events; `x` and `y` are in units, inside the canvas.
 Tab and Escape never come: they leave the canvas. When it loses the focus, a key that is down comes up
 and the buttons are let go. The host sends at most one message for each picture of its own, with the
-pointer's last place.
+pointer's last place. Only a press that waited for the focus comes with what followed it, in several
+messages at once where they are more than 64 events.
 
 ### 5.3 Items
 
