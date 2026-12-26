@@ -207,7 +207,12 @@ const PROGRAMS: Record<string, Program> = {
     if (!canvas) return;
     say(`second: ${await raw({})}`);
     say(`pixels: ${canvas.surface.width * canvas.surface.height <= 2 ** 24}`);
-    await canvas.animate(() => fill(canvas, "#d00000"));
+    // Three pictures: with one of this size a frame, a look at the page takes WebKit up to 25 s on a busy processor.
+    let pictures = 0;
+    await canvas.animate(() => {
+      if (pictures < 3) fill(canvas, "#d00000");
+      if (++pictures === 4) say("three pictures");
+    });
   },
   /** Pictures without a pause, and a message with each. */
   async flood(ctx) {

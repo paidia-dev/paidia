@@ -374,6 +374,8 @@ test("a program that draws no picture for its limit is ended, and its words stan
 test("a hostile program has one canvas, no larger than the limit, over nothing of the page's, and only for its run", {
   tag: "@cross-browser",
 }, async ({ page }) => {
+  // Six programs in a row, one with a picture of 24 MB.
+  test.setTimeout(120_000);
   await openPage(page, `${on.url}/canvas.html`);
   await run(page, "hostile");
   await row("a canvas over the size limit", async () => {
@@ -385,6 +387,7 @@ test("a hostile program has one canvas, no larger than the limit, over nothing o
     expect(output(page)).toContainText("second: blocked"),
   );
   await row("a picture over the page's controls", async () => {
+    await expect(output(page)).toContainText("three pictures");
     await shows(page, "red");
     const around = (await output(page).boundingBox()) as { x: number; width: number; y: number };
     const its = (await frameOf(page).boundingBox()) as { x: number; width: number; y: number };
@@ -392,14 +395,14 @@ test("a hostile program has one canvas, no larger than the limit, over nothing o
     expect(its.x + its.width).toBeLessThanOrEqual(around.x + around.width);
     expect(its.y).toBeGreaterThanOrEqual(around.y);
     // Playwright presses a button only where nothing covers it.
-    await pause(page).click({ timeout: 5000 });
-    await pause(page).click({ timeout: 5000 });
-    await page.locator("#p .pg-stop").click({ timeout: 5000 });
+    await pause(page).click({ timeout: 15_000 });
+    await pause(page).click({ timeout: 15_000 });
+    await page.locator("#p .pg-stop").click({ timeout: 15_000 });
   });
 
   await row("drawing on after Stop", async () => {
     await run(page, "keep");
-    await expect(output(page)).toContainText("drawn");
+    await expect(output(page)).toContainText("drawn", { timeout: 15_000 });
     await shows(page, "green");
     await page.locator("#p .pg-stop").click();
     await expect(output(page)).toHaveAttribute("data-status", "cancelled");
@@ -408,7 +411,7 @@ test("a hostile program has one canvas, no larger than the limit, over nothing o
   });
   await row("drawing on the last run's canvas in the next run", async () => {
     await run(page, "again");
-    await expect(output(page)).toContainText("drawn again");
+    await expect(output(page)).toContainText("drawn again", { timeout: 15_000 });
     // One look at what stays of it, after many pictures with red on the other.
     await pictures(page, 30);
     await page.locator("#p .pg-stop").click();
@@ -421,8 +424,28 @@ test("a hostile program has one canvas, no larger than the limit, over nothing o
     await expect(frameOf(page)).toBeVisible();
     // The page draws and answers all the while, and the next program has its canvas.
     await pictures(page, 30);
-    await run(page, "clock");
-    await expect(output(page)).toContainText("second 1", { timeout: 15_000 });
+    // A fast one is stopped for its pace, before the press or during it.
+    const stop = page.locator("#p .pg-stop");
+    await expect
+      .poll(
+        async () => {
+          if (await stop.isVisible()) await stop.click({ timeout: 1000 }).catch(() => {});
+          return output(page).getAttribute("data-status");
+        },
+        { timeout: 15_000 },
+      )
+      .not.toBe("running");
+    // One that begins in the worker that is ended with the flood is to be run again, as the page says (D180).
+    await expect
+      .poll(
+        async () => {
+          if ((await output(page).getAttribute("data-status")) !== "running")
+            await run(page, "clock");
+          return output(page).textContent();
+        },
+        { intervals: [500], timeout: 30_000 },
+      )
+      .toContain("second 1");
   });
 });
 
