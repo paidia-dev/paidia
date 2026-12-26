@@ -201,6 +201,7 @@
   .cm-editor .pg-marks-label {
     color: var(--pg-muted, var(--pgd-muted));
     font-size: 0.85em;
+    -webkit-user-select: none;
     user-select: none;
   }
   /* Beside the line's bar. */
@@ -222,6 +223,7 @@
     text-decoration: line-through;
   }
   .cm-editor .pg-removed .pg-sign {
+    -webkit-user-select: none;
     user-select: none;
     padding-inline-end: 1ch;
   }

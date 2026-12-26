@@ -665,7 +665,11 @@
     display: contents;
   }
   .pg-examples::after {
-    content: "▾" / "";
+    content: "▾";
+    /* A screen reader skips it, where the browser can be told. */
+    @supports (content: "a" / "b") {
+      content: "▾" / "";
+    }
   }
   .pg-menu {
     --_ink: var(--pg-tooltip-fg, var(--pgd-tooltip-fg));

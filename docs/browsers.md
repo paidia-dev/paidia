@@ -4,6 +4,21 @@ A reader's browser can lack something a package or the host wants. The host neve
 picks another way, and says so where the output goes. This page lists each way, what the reader
 loses, and what was measured. Every measurement is dated; a claim is as old as its date.
 
+## The oldest browsers
+
+A release supports what [Baseline](https://web.dev/baseline) calls widely available on its day: what
+Chrome, Edge, Firefox and Safari have all had for 30 months. An older browser may still run it.
+
+| Release | Everything that all four had by | That is, at least |
+|---|---|---|
+| 1.0.0 (counted on 2026-12-26) | 2024-06-26 | Chrome and Edge 125, Firefox 127, Safari 17.5, on a computer and a phone |
+
+What is newer is used only where the page does without it, as the rows below say. A browser that lacks
+the newest thing that every playground needs downloads no language: the reader reads "This browser is too
+old to run code on this page. Update it or use another one.", and the code stays there to read
+(`browser-too-old` in the state's `error`). One that is older still (before import maps or
+JavaScript modules, say) shows the static page.
+
 ## How the host chooses
 
 - **Variants.** A worker lists its variants in order ([protocol.md](protocol.md)); each names the
@@ -14,7 +29,7 @@ loses, and what was measured. Every measurement is dated; a claim is as old as i
   `Document-Isolation-Policy` isolates the variant's own frame, and in every browser on a page its site
   isolates whole ([hosts.md](hosts.md#threads)); for foreign code and in an inline frame (a CDN page) it never does.
   A browser that skips the first one runs the next. A variant whose worker fails to start gives
-  way to the next one for the rest of the page's life.
+  way to the next one for the rest of the page's life; one whose files or frame did not come does not.
 - **What the fallback lacks.** A variant also lists the features it uses (`features`: `input`,
   `steps`, `checking`). When the variant that runs lacks one the first variant declares, the
   output's pane says it once, below the code: "Here Lang runs without input." The code
@@ -24,8 +39,9 @@ loses, and what was measured. Every measurement is dated; a claim is as old as i
 - **No variant at all.** When every variant needs what the page lacks, the site's remote runs
   the workers it takes, at the reader's consent; with none, the reader reads "This language
   cannot run here." and nothing is downloaded.
-- **No WebAssembly at all** (a browser mode that turns it off): every probe fails, so the host
-  takes the first variant that names none, or the last.
+- **No WebAssembly at all** (a browser mode that turns it off, as Lockdown Mode does): the host
+  takes the first variant whose worker for the code is JavaScript. Where there is none, nothing is
+  downloaded: the site's remote runs it, or the reader reads "This language needs WebAssembly, which is turned off or missing in this browser." (`no-webassembly`).
 - **The language server.** The editor and the toolbar's `format`, `rename` and `code-actions`
   ask only what the server offers. A server without a request has no control for it, no key and
   no panel; a package without a server has none of them.
@@ -66,6 +82,7 @@ The browser's own search takes the same steps as the link by the HTML Standard; 
 | What | Browsers | Effect | Source |
 |---|---|---|---|
 | A module worker started from the frame's `blob:` URL | Chromium does not start it; Firefox and WebKit do | a package's worker is a classic script (`module?` in a variant is for a host that starts one) | [protocol.md](protocol.md) §3 |
+| A script that another one imports, and that did not come once (measured 2026-12-26) | Chromium and Firefox ask for it again; WebKit keeps the failure for as long as the page is open. web-features names Chrome 156 and Firefox 155 as the first that ask again | the playground says to load the page again | web-features, `retriable-module-loading` |
 | What a screen reader is told of a new line in an output (measured 2026-12-22) | Chromium tells the whole output again, Firefox the new line, WebKit nothing | long output is hard to follow while it grows | [accessibility.md](accessibility.md#known-limits) |
 | `currentColor` in a `::selection` rule (measured 2026-12-22) | Firefox and WebKit take the selected text's colour, Chromium black, the page's first | the default of `--pg-selection-fg` is `CanvasText`; one of your own must not be a share of `currentColor` |  |
 | A canvas on which a worker draws (`transferControlToOffscreen`), read with `drawImage` by its document while the worker computes (measured 2026-12-24) | Firefox waits for the worker, up to ten seconds; WebKit gives nothing; Chromium gives the last picture | a program's last picture comes from its worker, and the page never reads the canvas | [sandbox.md](sandbox.md#canvas) |

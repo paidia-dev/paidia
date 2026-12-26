@@ -405,6 +405,8 @@ const underNotes = ViewPlugin.fromClass(
         write: (found) => {
           this.clear();
           this.ranges = found;
+          // Firefox has it since version 140; without it the text under a note is plain.
+          if (!CSS.highlights) return;
           const all = CSS.highlights.get(UNDER_NOTE) ?? new Highlight();
           for (const range of found) all.add(range);
           if (found.length > 0) CSS.highlights.set(UNDER_NOTE, all);

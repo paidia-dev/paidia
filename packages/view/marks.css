@@ -189,6 +189,7 @@
   .pg-compare .pg-diff-sign {
     flex: none;
     width: 2ch;
+    -webkit-user-select: none;
     user-select: none;
     text-align: center;
   }
