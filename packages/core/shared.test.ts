@@ -6,6 +6,7 @@ import * as fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import type { EngineState } from "../kernel/engine.ts";
+import { PlaygroundError } from "../protocol/error.ts";
 import type { Manifest } from "../protocol/index.ts";
 import { applyTextChanges, diffText } from "./changes.ts";
 import { createPlayground, type PlaygroundModel } from "./facade.ts";
@@ -106,8 +107,11 @@ async function meet(...pages: Page[]): Promise<void> {
   for (const { doc: from } of pages)
     for (const { doc: to } of pages)
       Y.applyUpdate(to, Y.encodeStateAsUpdate(from, Y.encodeStateVector(to)), "wire");
-  await Promise.resolve();
+  await shown();
 }
+
+/** Once a page shows what its document holds. */
+const shown = () => new Promise((resolve) => setTimeout(resolve));
 
 afterEach(() => {
   for (const pg of open.splice(0)) pg.dispose();
@@ -244,12 +248,12 @@ describe("the outputs of a shared document", () => {
     await a.pg.run();
     await meet(a, b, late);
     late.bind(outputs);
-    await Promise.resolve();
+    await shown();
     expect(a.pg.output("run")).toMatchObject({ status: "ok", items: [{ data: "3" }] });
     expect(a.pg.output("run").foreign).not.toBe(true);
-    const shown = { status: "ok", items: [{ data: "3" }], foreign: true };
-    expect(b.pg.output("run")).toMatchObject(shown);
-    expect(late.pg.output("run")).toMatchObject(shown);
+    const theirs = { status: "ok", items: [{ data: "3" }], foreign: true };
+    expect(b.pg.output("run")).toMatchObject(theirs);
+    expect(late.pg.output("run")).toMatchObject(theirs);
     // Of the same code, so it is not stale.
     expect(b.pg.isStale(b.pg.output("run"))).toBe(false);
 
@@ -265,12 +269,115 @@ describe("the outputs of a shared document", () => {
     a.bind();
     const said = { snapshot: 1, output: "run", language: "toy", status: "ok", foreign: false };
     a.map.set("run", { ...said, items: [{ kind: "text/plain", data: "theirs" }] });
-    await Promise.resolve();
+    await shown();
     expect(a.pg.output("run")).toMatchObject({ foreign: true, items: [{ data: "theirs" }] });
     for (const wrong of [null, "text", 3, [], { ...said, items: "none" }, new Y.Text("t")])
       a.map.set("run", wrong);
-    await Promise.resolve();
+    await shown();
     expect(a.pg.output("run")).toMatchObject({ items: [{ data: "theirs" }] });
+    // Nor does what it says of itself keep it on the page once it is deleted.
+    const odd = await page("x()");
+    odd.bind((doc) => ({ outputs: doc.getMap("outputs") }));
+    odd.map.set("run", {
+      ...said,
+      foreign: "no",
+      items: [{ kind: "text/plain", data: "odd" }],
+      code: "x()",
+    });
+    await shown();
+    expect(odd.pg.output("run")).toMatchObject({ foreign: true, items: [{ data: "odd" }] });
+    odd.map.delete("run");
+    await shown();
+    await odd.pg.reset();
+    expect(odd.pg.output("run")).toMatchObject({ status: "idle", items: [] });
+  });
+
+  it("are empty on every page once their result is taken out of the map", async () => {
+    const [a, b] = [await page("x()"), await page("x()")];
+    for (const one of [a, b]) one.bind((doc) => ({ outputs: doc.getMap("outputs") }));
+    await a.pg.run();
+    b.map.set("none", "no output has this name");
+    await meet(a, b);
+    const warn = vi.spyOn(console, "warn");
+    b.map.delete("none");
+    const result = b.map.get("run");
+    b.map.delete("run");
+    await meet(a, b);
+    for (const { pg } of [a, b]) {
+      expect(pg.output("run")).toMatchObject({ status: "idle", items: [] });
+      pg.reset();
+      expect(pg.output("run")).toMatchObject({ status: "idle", items: [] });
+    }
+    b.map.set("run", result);
+    await meet(a, b);
+    await a.pg.reset();
+    expect(a.pg.output("run")).toMatchObject({ status: "ok", items: [{ data: "3" }] });
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  /** Two pages on one map, where `a` has run once for each of `said`, and `b` has seen each result. */
+  async function afterRuns(...said: string[]) {
+    const [a, b] = [await page("x()"), await page("x()")];
+    for (const one of [a, b]) one.bind((doc) => ({ outputs: doc.getMap("outputs") }));
+    const run = async (data: string) => {
+      a.engine.result = { status: "ok", items: [{ kind: "text/plain", data }] };
+      await a.pg.run();
+      await meet(a, b);
+    };
+    for (const data of said) await run(data);
+    return { a, b, run };
+  }
+
+  it("show after a Reset what the map holds, and nothing that it held before", async () => {
+    const { a, b } = await afterRuns("first", "second");
+    await b.pg.reset();
+    expect(b.pg.output("run")).toMatchObject({ status: "ok", items: [{ data: "second" }] });
+    // The page whose own run came after the other's.
+    await b.pg.run();
+    await meet(a, b);
+    await b.pg.reset();
+    expect(b.pg.output("run")).toMatchObject({ status: "idle", items: [] });
+    b.map.delete("run");
+    await meet(a, b);
+    for (const { pg } of [a, b]) {
+      await pg.reset();
+      expect(pg.output("run")).toMatchObject({ status: "idle", items: [] });
+    }
+  });
+
+  it("change once for a result that takes another's place, and keep none that Reset would bring back", async () => {
+    const { b, run } = await afterRuns("first");
+    const heard: unknown[] = [];
+    b.pg.subscribe(() => heard.push(b.pg.output("run").items.length));
+    await run("second");
+    expect(new Set(heard)).toEqual(new Set([1]));
+    // An own run that gave nothing is the map's result all the same.
+    vi.spyOn(b.engine, "produce").mockRejectedValueOnce(new PlaygroundError("timeout", "too long"));
+    await b.pg.run();
+    expect(b.map.get("run")).toMatchObject({ status: "timeout" });
+    await b.pg.reset();
+    expect(b.pg.output("run")).toMatchObject({ status: "idle", items: [] });
+  });
+
+  it("show a result that came during a run once that ends with none, also where Run was pressed again", async () => {
+    const { b, run } = await afterRuns("first");
+    const ends: (() => void)[] = [];
+    vi.spyOn(b.engine, "produce").mockImplementation(async () => {
+      await new Promise<void>((resolve) => ends.push(resolve));
+      return { status: "cancelled", items: [] };
+    });
+    b.pg.run();
+    await vi.waitFor(() => expect(ends).toHaveLength(1));
+    await run("second");
+    const mine = b.pg.run();
+    await shown();
+    expect(b.pg.output("run")).toMatchObject({ status: "running", items: [{ data: "first" }] });
+    mine.cancel();
+    await vi.waitFor(() => {
+      for (const end of ends) end();
+      expect(b.pg.output("run")).toMatchObject({ status: "ok", items: [{ data: "second" }] });
+    });
   });
 });
 

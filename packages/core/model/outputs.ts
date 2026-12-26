@@ -736,10 +736,13 @@ export function seed(
         ...(snapshot.earlier ? { next: text } : {}),
         seeded: call,
       };
+      const { stopped } = me.outputs.outs.get(id) ?? {};
       me.outputs.outs.set(id, out);
       // The first one stands: a later one may be a step of the page's, or a result the reader stored.
       if (pages && isPages(me, out) && !isPages(me, me.outputs.page.get(id)))
         me.outputs.page.set(id, { ...out });
+      // A text that was stopped does not start again by itself because a result was given (D180), until a Reset.
+      if (stopped !== undefined) out.stopped = stopped;
       me.outputs.moved.add(id);
     }
     touched(me);
@@ -750,8 +753,10 @@ export function seed(
     for (const [id, out] of me.outputs.outs) {
       if (out.seeded !== call) continue;
       // A run since then that has shown nothing, or ended without a result: it stays, and what it kept goes.
+      const { stopped } = out;
       if (out.run) show(me, id, [], true);
-      else me.outputs.outs.delete(id);
+      else if (stopped === undefined) me.outputs.outs.delete(id);
+      else me.outputs.outs.set(id, { items: [], status: "idle", seeded: false, stopped });
       outputMoved(me, id);
     }
   };

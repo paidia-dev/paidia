@@ -62,6 +62,7 @@ ended, and every reader sees it. The last one stays. It is an `OutputSnapshot`, 
 
 - A run that was stopped, or whose engine failed, leaves the result before it.
 - A result of code that has changed since is marked as outdated, as one's own is.
+- A result that your page deletes from the map (`outputs.delete("run")`) goes from every reader's page.
 - Its buttons do nothing on another reader's page: the engine that made it is not there.
 - Pictures are part of it. Leave `outputs` out where a program gives large ones, or a document keeps many
   playgrounds.

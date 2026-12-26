@@ -1028,6 +1028,17 @@ describe("the model: stale, live and the table of what runs when", () => {
           signal?.addEventListener("abort", () => reject(new DOMException("", "AbortError")));
         });
       await pg.run("lines");
+      // Nor does a result that the site or another reader gave since then lift the mark, or that it is taken back.
+      const back = pg.seed({
+        snapshot: 1,
+        output: "lines",
+        language: "toy",
+        status: "ok",
+        items: [],
+        code: "y",
+      });
+      await settle();
+      back();
       // The restart took what the run came from, a session's memory say: the output is due.
       host.outputs.invalidate(["lines"]);
       pg.showing("lines");

@@ -5,7 +5,12 @@
  *
  *   const unbind = bindShared(playground, { code: doc.getText("code"), outputs: doc.getMap("outputs") });
  */
-import { type OutputSnapshot, type OutputStatus, toStorable } from "../data/snapshot.ts";
+import {
+  type OutputSnapshot,
+  type OutputStatus,
+  toStorable,
+  validateSnapshot,
+} from "../data/snapshot.ts";
 import { own } from "../protocol/freeze.ts";
 import { applyTextChanges, diffText, type TextChange } from "./changes.ts";
 import { lineFeeds } from "./dedent.ts";
@@ -68,7 +73,7 @@ export interface SharedParts {
  *   round. Text that comes from there is foreign (D105): it runs once the reader pressed Run. The
  *   editor's undo takes back the reader's own edits alone.
  * - **The outputs:** a run that ends here puts its result into the map, and a result that somebody else
- *   puts there is shown, as foreign. The later one stays.
+ *   puts there is shown, as foreign. The later one stays. One that is deleted there goes from every page.
  *
  * The transactions made here have the playground as their origin.
  */
@@ -188,18 +193,51 @@ const RESULTS: readonly OutputStatus[] = ["ok", "error", "timeout"];
 
 function bindOutputs(playground: Model, map: SharedMap, signal: AbortSignal): void {
   const shared = changesOf(playground, map);
-  /** Shows a result of the map, foreign whatever it says of itself: another page wrote it. */
-  const show = (result: unknown) =>
-    playground.seed({ ...(result as OutputSnapshot), foreign: true });
-  map.forEach(show);
+  /** By key of the map: what it held when it was last shown or written here, and what takes a shown one back. */
+  const last = new Map<string, { value: unknown; back?: Disposer | undefined }>();
+  /** Shows what the map holds for an output, if that is new. Not while the output runs here: its end asks again. */
+  const follow = (id: string) => {
+    const value = map.get(id);
+    const had = last.get(id) ?? { value: undefined };
+    const { value: before, back } = had;
+    const { snapshot, output, language, status } = playground.output(id);
+    if (signal.aborted || value === before || status === "running") return;
+    // Foreign, whatever it says of itself.
+    const given = { ...(value as OutputSnapshot), foreign: true };
+    // One that is no snapshot leaves the one before; the console says why.
+    const shows = value === undefined || validateSnapshot(given).snapshot !== undefined;
+    // Right before `seed()` works, a microtask after its call: so the output changes once, and the older one is
+    // gone first, since a Reset shows the first it was given. A run that began since keeps both out: its end asks again.
+    queueMicrotask(() => {
+      if (playground.output(id).status === "running") last.set(id, had);
+      else if (shows) back?.();
+    });
+    if (value !== undefined) {
+      const next = playground.seed(given);
+      last.set(id, { value, back: shows ? next : back });
+      return;
+    }
+    last.delete(id);
+    // Somebody took it out of the map: it goes, also on the page that ran it.
+    if (status !== "idle")
+      playground.seed({ snapshot, output, language, status: "idle", items: [], foreign: true });
+  };
+  // Not at once: a run that begins in the same turn, or in the place of another, is under way by then.
+  const soon = (id: string): void => queueMicrotask(() => follow(id));
+  map.forEach((_, id) => void soon(id));
   shared.observe(({ keysChanged }) => {
-    for (const id of keysChanged) if (id !== null) show(map.get(id));
+    for (const id of keysChanged) if (id !== null) soon(id);
   }, signal);
   playground.addEventListener(
     "playground-items",
     ({ detail }) => {
-      if (detail.final && RESULTS.includes(detail.status))
-        shared.write(() => void map.set(detail.output, toStorable(detail)));
+      if (!detail.final) return;
+      const id = detail.output;
+      if (!RESULTS.includes(detail.status)) return soon(id);
+      shared.write(() => void map.set(id, toStorable(detail)));
+      const back = last.get(id)?.back;
+      last.set(id, { value: map.get(id) });
+      back?.();
     },
     { signal },
   );
