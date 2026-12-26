@@ -81,53 +81,73 @@ test("in forced colours the words of every kind of item stand out from their gro
   await expect(out.locator(".pg-graph-node")).toHaveCount(2);
   await expect(out.locator("img.pg-item-svg")).toBeVisible();
 
-  const shot = (await page.screenshot()).toString("base64");
-  const words = await out.evaluate(async (host, data) => {
-    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-    const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
-    const canvas = new OffscreenCanvas(image.width, image.height);
-    const context = canvas.getContext("2d") as OffscreenCanvasRenderingContext2D;
-    context.drawImage(image, 0, 0);
-    /** Between the lightest and the darkest point where a word stands. */
-    const contrast = ({ left, top, width, height }: DOMRect) => {
-      const { data } = context.getImageData(left, top, Math.ceil(width), Math.ceil(height));
-      const light: number[] = [];
-      for (let i = 0; i < data.length; i += 4) {
-        const [r, g, b] = [...data.slice(i, i + 3)].map((v) => {
-          const x = v / 255;
-          return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
-        }) as [number, number, number];
-        light.push(0.2126 * r + 0.7152 * g + 0.0722 * b);
-      }
-      return (Math.max(...light) + 0.05) / (Math.min(...light) + 0.05);
-    };
-    const found: { word: string; contrast: number }[] = [];
-    const walk = document.createTreeWalker(host.shadowRoot as ShadowRoot, NodeFilter.SHOW_TEXT);
-    for (let node = walk.nextNode(); node; node = walk.nextNode()) {
-      const word = node.nodeValue?.trim();
-      const seen = node.parentElement?.checkVisibility({ visibilityProperty: true });
-      if (!word || !seen || node.parentElement?.closest(".pg-sr, title, style")) continue;
-      const text = document.createRange();
-      text.selectNodeContents(node);
-      const box = text.getBoundingClientRect();
-      if (box.width > 1) found.push({ word, contrast: contrast(box) });
-    }
-    // A drawing is an image, given the page's colours.
-    for (const image of (host.shadowRoot as ShadowRoot).querySelectorAll("img.pg-item-svg"))
-      found.push({ word: "an SVG", contrast: contrast(image.getBoundingClientRect()) });
-    return found;
-  }, shot);
-  expect(words.map((w) => w.word)).toEqual(
-    expect.arrayContaining([
-      "plain text",
-      "red",
-      "let x = 1",
-      "leaf",
-      "first",
-      "goes",
-      "cell",
-      "an SVG",
-    ]),
-  );
+  const read = async () =>
+    out.evaluate(
+      async (host, data) => {
+        const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+        const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+        const canvas = new OffscreenCanvas(image.width, image.height);
+        const context = canvas.getContext("2d") as OffscreenCanvasRenderingContext2D;
+        context.drawImage(image, 0, 0);
+        /** Between the lightest and the darkest point where a word stands. */
+        const contrast = ({ left, top, width, height }: DOMRect) => {
+          const { data } = context.getImageData(left, top, Math.ceil(width), Math.ceil(height));
+          const light: number[] = [];
+          for (let i = 0; i < data.length; i += 4) {
+            const [r, g, b] = [...data.slice(i, i + 3)].map((v) => {
+              const x = v / 255;
+              return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+            }) as [number, number, number];
+            light.push(0.2126 * r + 0.7152 * g + 0.0722 * b);
+          }
+          return (Math.max(...light) + 0.05) / (Math.min(...light) + 0.05);
+        };
+        const found: { word: string; top: number; contrast: number }[] = [];
+        const walk = document.createTreeWalker(host.shadowRoot as ShadowRoot, NodeFilter.SHOW_TEXT);
+        for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+          const word = node.nodeValue?.trim();
+          const seen = node.parentElement?.checkVisibility({ visibilityProperty: true });
+          if (!word || !seen || node.parentElement?.closest(".pg-sr, title, style")) continue;
+          const text = document.createRange();
+          text.selectNodeContents(node);
+          const box = text.getBoundingClientRect();
+          if (box.width > 1) found.push({ word, top: box.top, contrast: contrast(box) });
+        }
+        // A drawing is an image, given the page's colours.
+        for (const image of (host.shadowRoot as ShadowRoot).querySelectorAll("img.pg-item-svg")) {
+          const box = image.getBoundingClientRect();
+          found.push({ word: "an SVG", top: box.top, contrast: contrast(box) });
+        }
+        return found;
+      },
+      (await page.screenshot()).toString("base64"),
+    );
+  // The view of each kind is a file of its own and comes in its time: a picture counts where all are there and
+  // nothing moved around it.
+  let words = await read();
+  await expect(async () => {
+    const before = words.map((w) => w.top);
+    words = await read();
+    expect(words.map((w) => w.top)).toEqual(before);
+    expect(words.map((w) => w.word)).toEqual(
+      expect.arrayContaining([
+        "plain text",
+        "red",
+        "let x = 1",
+        "leaf",
+        "first",
+        "goes",
+        "cell",
+        "a problem",
+        "n = n",
+        "adds",
+        "of a step",
+        "report.txt",
+        "a canvas",
+        "x",
+        "an SVG",
+      ]),
+    );
+  }).toPass({ timeout: 10_000 });
   expect(words.filter((w) => w.contrast < 4.5)).toEqual([]);
 });
