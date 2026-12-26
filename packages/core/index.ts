@@ -204,6 +204,7 @@ export { createModel } from "./model/model.ts";
 export { addStyleSheet, setDefaultStyles } from "./styles.ts";
 export {
   browserStorage,
+  Conflict,
   httpStorage,
   type Program,
   type ProgramInput,

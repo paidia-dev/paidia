@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { deflateRawSync } from "node:zlib";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   browserStorage,
   Conflict,
@@ -6,6 +7,7 @@ import {
   encodeProgram,
   httpStorage,
   type Program,
+  type ProgramStorage,
   type WebStore,
   webStorage,
 } from "./storage.ts";
@@ -94,6 +96,31 @@ describe("the HTTP adapter", () => {
     expect(b.seen).toContain('PUT /api/programs/a%2Fb Bearer t "1"');
     expect(b.seen.at(-1)).toBe("GET /api/programs?prefix=a%2F Bearer t");
   });
+
+  it("sends a save that outlives the page where a browser allows its size, and one for a new entry alone", async () => {
+    const sent: RequestInit[] = [];
+    const s = httpStorage("https://example.test/api/", {
+      fetch: async (_url, init = {}) => {
+        sent.push(init);
+        return new Response('{"key":"k","updated":""}', { headers: { ETag: '"7"' } });
+      },
+    });
+    // The version may be in the answer's header alone.
+    expect(await s.save("k", program, null)).toMatchObject({ version: '"7"' });
+    expect(sent[0]).toMatchObject({ keepalive: true, headers: { "If-None-Match": "*" } });
+    const text = "x".repeat(40_000);
+    const long = { ...program, files: [{ name: "main", text }] };
+    // Its body may name one too, without the quotes that a request has to send.
+    const both = httpStorage("https://example.test/api/", {
+      fetch: async () => Response.json({ version: "7" }, { headers: { ETag: '"7"' } }),
+    });
+    expect(await both.save("k", program, null)).toMatchObject({ version: '"7"' });
+    expect(await both.load("k")).toMatchObject({ version: '"7"' });
+    // Two under way at once share what a browser allows.
+    await Promise.all([s.save("k", long), s.save("l", long)]);
+    await s.save("k", long);
+    expect(sent.slice(1).map(({ keepalive }) => keepalive)).toEqual([true, false, true]);
+  });
 });
 
 /** A Web Storage in memory. */
@@ -146,12 +173,15 @@ describe("the Web Storage adapter (D61)", () => {
   });
 });
 
-/** IndexedDB as `browserStorage` uses it: one store in a map, a request answered on the next turn. */
-function fakeIndexedDB(): IDBFactory {
-  const data = new Map<string, unknown>();
+/**
+ * IndexedDB as `browserStorage` uses it: one store in a map, a request answered on the next turn, and none once
+ * the page is `gone`.
+ */
+function fakeIndexedDB(data = new Map<string, unknown>(), gone = () => false): IDBFactory {
   const later = <T>(value: () => T) => {
     const request: { result?: T; onsuccess?: () => void } = {};
     queueMicrotask(() => {
+      if (gone()) return;
       request.result = value();
       request.onsuccess?.();
     });
@@ -170,7 +200,7 @@ function fakeIndexedDB(): IDBFactory {
         abort: () => {},
       };
       // Once its requests, each a turn, are done.
-      setTimeout(() => tx.oncomplete?.());
+      setTimeout(() => gone() || tx.oncomplete?.());
       return tx;
     },
     close: () => {},
@@ -218,6 +248,71 @@ describe("the built-in stores (D91)", () => {
   );
 });
 
+describe("an edit that IndexedDB had no time for as its page was left (D246)", () => {
+  const text = (code: string): Program => ({
+    language: "ocaml",
+    files: [{ name: "main", text: code }],
+  });
+  const codeOf = async (storage: ProgramStorage) => (await storage.load("k"))?.files[0]?.text;
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  /** One browser: each page has the module, and a connection, of its own. */
+  async function browser() {
+    const local = memory();
+    const data = new Map<string, unknown>();
+    vi.stubGlobal("localStorage", local);
+    const visit = async () => {
+      let gone = false;
+      let left = () => {};
+      vi.stubGlobal(
+        "indexedDB",
+        fakeIndexedDB(data, () => gone),
+      );
+      vi.stubGlobal("addEventListener", (name: string, listener: () => void) => {
+        if (name === "pagehide") left = listener;
+      });
+      vi.resetModules();
+      const storage = (await import("./storage.ts")).browserStorage("pages");
+      await storage.load("k");
+      /** Leaves the page as it saves `code` over `version`. */
+      const leave = (code: string, version: string | undefined) => {
+        left();
+        gone = true;
+        void storage.save("k", text(code), version);
+      };
+      return { storage, leave };
+    };
+    const [one, two] = [await visit(), await visit()];
+    const { version } = await one.storage.save("k", text("base"), null);
+    return { local, visit, one, two, version };
+  }
+
+  it("is what another page's later save meets: that one is refused, and the edit stays", async () => {
+    const { local, visit, one, two, version } = await browser();
+    one.leave("the last edit", version);
+    expect(local.all.size).toBe(1);
+    await expect(two.storage.save("k", text("later"), version)).rejects.toMatchObject({
+      name: "Conflict",
+    });
+    expect(await codeOf(two.storage)).toBe("the last edit");
+    expect(local.all.size).toBe(0);
+    expect(await codeOf((await visit()).storage)).toBe("the last edit");
+  });
+
+  it("is not written over by a second page that is left: the console names the one that is lost", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { local, visit, one, two, version } = await browser();
+    one.leave("first", version);
+    two.leave("second", version);
+    expect(await codeOf((await visit()).storage)).toBe("first");
+    expect(warn.mock.calls).toEqual([[expect.stringMatching(/last edit of k was not kept/)]]);
+    expect(local.all.size).toBe(0);
+  });
+});
+
 describe("share links of any size", () => {
   it("carry a program far larger than one call can spread", async () => {
     // Incompressible text, so that the link itself is long.
@@ -231,10 +326,13 @@ describe("share links of any size", () => {
   });
 
   it("are refused when they unpack past a megabyte, however small the link", async () => {
-    const bomb = await encodeProgram({
+    const program = (length: number): Program => ({
       language: "ocaml",
-      files: [{ name: "main.ml", text: " ".repeat(5_000_000) }],
+      files: [{ name: "main.ml", text: " ".repeat(length) }],
     });
+    // The writer makes no link that the reader of it refuses.
+    await expect(encodeProgram(program(5_000_000))).rejects.toThrow(RangeError);
+    const bomb = deflateRawSync(JSON.stringify(program(5_000_000))).toString("base64url");
     expect(bomb.length).toBeLessThan(10_000);
     expect(await decodeProgram(bomb)).toBeUndefined();
   });

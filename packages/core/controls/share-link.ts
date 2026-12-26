@@ -47,7 +47,7 @@ export const share: Control = {
       // The clipboard's own error may stand for the link's.
       const long = await link.then(
         () => false,
-        (why) => why instanceof TooLong,
+        (why) => why instanceof TooLong || why instanceof RangeError,
       );
       if (long) return { said: "linkTooLong" };
       throw error;

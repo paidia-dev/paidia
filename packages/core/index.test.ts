@@ -11,6 +11,7 @@ import * as core from "./index.ts";
  * object, so a site that bundles it and calls `use()` installs the same feature.
  */
 const CORE_EXPORTS = [
+  "Conflict",
   "METHOD",
   "PlaygroundError",
   "addStyleSheet",
