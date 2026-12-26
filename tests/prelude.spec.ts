@@ -72,56 +72,6 @@ test("a setup and a prelude run before the code, folded and read-only, out of th
   await expect(content).toContainText('echo "from the prelude"');
 });
 
-test("the line that unfolds a prelude is 24 px high, and its place is free before the editor is there (D106, D227)", {
-  tag: "@cross-browser",
-}, async ({ page }) => {
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route(/\/chunks\/editor-[\w-]{8}\.js$/, async (route) => {
-    await held;
-    await route.continue();
-  });
-  await servePage(
-    page,
-    `${FULL}/prelude-place.html`,
-    [
-      '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>place</title>',
-      '<link rel="stylesheet" href="/element/static.css">',
-      '<script type="module" src="/element/define.js"></script></head><body><main>',
-      '<paidia-playground id="p" language="echo" base="/">',
-      '<template data-prelude>echo "given"</template>',
-      '<pre><code>echo "own"</code></pre></paidia-playground></main></body></html>',
-    ].join("\n"),
-  );
-  await openPage(page, `${FULL}/prelude-place.html`);
-  const el = page.locator("#p");
-  /** Where the code's first letters are drawn; a line that is just being drawn anew has no place. */
-  const top = async (line: Locator) => {
-    let at = 0;
-    await expect(async () => {
-      at = await line.evaluate((e) => {
-        const range = document.createRange();
-        range.selectNodeContents(e);
-        return Math.round(range.getBoundingClientRect().top);
-      });
-      expect(at).toBeGreaterThan(0);
-    }).toPass();
-    return at;
-  };
-  const drawn = el.locator(".pg-static");
-  await expect(drawn).toContainText("own");
-  const before = await top(drawn.locator(".pg-line").first());
-  const box = await el.locator(".pg-editor").boundingBox();
-  release();
-  const toggle = el.locator(".pg-prelude-toggle");
-  await expect(toggle).toBeVisible();
-  expect((await toggle.boundingBox())?.height).toBeGreaterThanOrEqual(24);
-  expect(Math.abs((await top(el.locator(".cm-line"))) - before)).toBeLessThanOrEqual(1);
-  expect(await el.locator(".pg-editor").boundingBox()).toEqual(box);
-});
-
 test("a place in the folded code unfolds it, in the setup as in the prelude (D213, D242)", async ({
   page,
 }) => {
@@ -182,12 +132,31 @@ test("a place in the folded code unfolds it, in the setup as in the prelude (D21
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
 });
 
+/** Where the letters of the first line are, in a field from its box: its text has no place. */
+async function top(line: Locator): Promise<number> {
+  let at = 0;
+  await expect(async () => {
+    at = await line.evaluate((e) => {
+      if (e instanceof HTMLTextAreaElement)
+        return e.getBoundingClientRect().top + Number.parseFloat(getComputedStyle(e).paddingTop);
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      const box = range.getBoundingClientRect();
+      // The line's box: half of what its height has over the letters' is above them.
+      const { lineHeight } = getComputedStyle(e);
+      return box.top - (Number.parseFloat(lineHeight) - box.height) / 2;
+    });
+    expect(at).toBeGreaterThan(0);
+  }).toPass();
+  return at;
+}
+
 for (const [rung, shown] of [
   ["basic", true],
   ["plain", false],
   ["none", false],
 ] as const)
-  test(`editor="${rung}": a line above the code says that hidden code runs first and shows it, in a place free from the start (D242)`, {
+  test(`editor="${rung}": a line above the code, 24 px high, says that hidden code runs first and shows it, in a place free from the start (D227, D242)`, {
     tag: "@cross-browser",
   }, async ({ page }) => {
     const html = (script: boolean) =>
@@ -205,26 +174,6 @@ for (const [rung, shown] of [
       ].join("\n");
     const el = page.locator("#p");
     const word = shown ? "given" : "own";
-    /** Where the letters of the first line are, in a field from its box: its text has no place. */
-    const top = async (line: Locator) => {
-      let at = 0;
-      await expect(async () => {
-        at = await line.evaluate((e) => {
-          if (e instanceof HTMLTextAreaElement)
-            return (
-              e.getBoundingClientRect().top + Number.parseFloat(getComputedStyle(e).paddingTop)
-            );
-          const range = document.createRange();
-          range.selectNodeContents(e);
-          const box = range.getBoundingClientRect();
-          // The line's box: half of what its height has over the letters' is above them.
-          const { lineHeight } = getComputedStyle(e);
-          return box.top - (Number.parseFloat(lineHeight) - box.height) / 2;
-        });
-        expect(at).toBeGreaterThan(0);
-      }).toPass();
-      return at;
-    };
     await servePage(page, `${FULL}/setup-static.html`, html(false));
     await openPage(page, `${FULL}/setup-static.html`);
     const before = await top(el.locator("pre code", { hasText: word }));
@@ -240,6 +189,8 @@ for (const [rung, shown] of [
     }[rung];
     await expect(line).toBeVisible();
     expect(Math.abs((await top(line)) - before)).toBeLessThanOrEqual(1);
+    // WCAG 2.5.8 (D227).
+    expect((await toggle.boundingBox())?.height).toBeGreaterThanOrEqual(24);
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -256,7 +207,7 @@ for (const [attributes, line] of [
   ['editor="plain" chrome="none"', false],
   ["", true],
 ] as const)
-  test(`a cell that builds on another, ${attributes || "in CodeMirror"}: ${line ? "a line shows that code" : "no line, and no place for one"} (D92, D242)`, async ({
+  test(`a cell that builds on another, ${attributes || "in CodeMirror"}: ${line ? "a line shows that code, and its place is free where there is none to show" : "no line, and no place for one"} (D92, D242)`, async ({
     page,
   }) => {
     const html = (script: boolean) =>
@@ -267,18 +218,31 @@ for (const [attributes, line] of [
         '</head><body><main><paidia-playground id="p" language="echo" base="/" depends-on="a"',
         ` ${attributes}><pre class="pg-static"><code>echo "own"\n</code></pre></paidia-playground>`,
         '<paidia-playground id="a" language="echo" base="/"><pre><code>echo "a"</code></pre>',
-        "</paidia-playground></main></body></html>",
+        "</paidia-playground>",
+        `<paidia-playground id="lost" language="echo" base="/" depends-on="nowhere" ${attributes}>`,
+        '<pre class="pg-static"><code>echo "own"\n</code></pre></paidia-playground></main></body></html>',
       ].join("\n");
     const el = page.locator("#p");
+    const lost = page.locator("#lost");
     const height = async () => (await el.boundingBox())?.height ?? 0;
+    /** Where the code of the cell whose dependency is not there begins, from its own top. */
+    const place = async (code: Locator) =>
+      (await top(code)) - ((await lost.boundingBox())?.y ?? Number.NaN);
     await servePage(page, `${FULL}/cells-static.html`, html(false));
     await openPage(page, `${FULL}/cells-static.html`);
     const before = await height();
+    const kept = await place(lost.locator("pre code"));
     await servePage(page, `${FULL}/cells-drawn.html`, html(true));
     await openPage(page, `${FULL}/cells-drawn.html`);
-    await expect(
-      el.locator(".pg-editor").locator("textarea, .pg-line, .cm-line").first(),
-    ).toBeVisible();
+    const drawn = (cell: Locator) =>
+      cell
+        .locator(".pg-editor")
+        .locator(line ? ".cm-line" : "textarea, .pg-line")
+        .first();
+    await expect(drawn(el)).toBeVisible();
     await expect(el.locator(".pg-prelude-toggle")).toHaveCount(line ? 1 : 0);
     expect(Math.abs((await height()) - before)).toBeLessThanOrEqual(1);
+    await expect(drawn(lost)).toBeVisible();
+    await expect(lost.locator(".pg-prelude-toggle")).toHaveCount(0);
+    expect(Math.abs((await place(drawn(lost))) - kept)).toBeLessThanOrEqual(1);
   });

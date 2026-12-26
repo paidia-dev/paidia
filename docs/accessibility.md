@@ -177,7 +177,7 @@ A change to one of these changes the rows that name it. "Three" is Chromium, Fir
 | T91 | `tests/snippets.spec.ts` | a name that comes twice is typed once, and a choice opens its list, after a prelude (D207) | three |
 | T92 | `tests/themes.spec.ts` | the chosen line of a list reads in every preset, light and dark (WCAG 1.4.3) | Chromium |
 | T93 | `tests/narrow.spec.ts` | line numbers scroll away with long code, the cursor's line is tinted with the focus alone, and the search has targets of 24 px (D227) | three |
-| T94 | `tests/prelude.spec.ts` | the line that unfolds a prelude is 24 px high, and its place is free before the editor is there (D106, D227) | three |
+| T94 | `tests/prelude.spec.ts` | …: a line above the code, 24 px high, says that hidden code runs first and shows it, in a place free from the start (D227, D242) | three |
 | T95 | `tests/access.spec.ts` | a playground with a label is a group of its name, unless the page gave it a role | Chromium |
 | T96 | `tests/load.spec.ts` | a share link brings its playground into the window, once, and leaves the focus | three |
 | T97 | `tests/steps.spec.ts` | a term's detail is in sight in goals longer than their pane, and not over the term the keyboard is on (D224) | three |

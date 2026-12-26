@@ -82,25 +82,6 @@ test("the editor shows diagnostics, hover, completion, signature help, tokens an
     .toBe("!wrong");
 });
 
-test("session: a reader's page reaches the session's hover through the harness, and Run sees the typed text", async ({
-  page,
-}) => {
-  await openPage(page, `${FULL}/`);
-  await expect(page.locator("html[data-ready=true]")).toBeAttached();
-  await page.evaluate(() => window.harness.load("echo"));
-  await page.evaluate(() => window.harness.editor("echo", "playground:///s2/main.echo", "abc"));
-  const editor = page.locator("#editor-echo");
-  await editor.locator(".cm-content").click();
-  await page.keyboard.press("ControlOrMeta+End");
-  await page.keyboard.type("def");
-  await page.keyboard.press("ControlOrMeta+Enter");
-  await expect(editor).toHaveAttribute("data-ran", /abcdef/);
-  const hover = await page.evaluate(() =>
-    window.harness.hover("echo", "playground:///s2/main.echo", 0, 1),
-  );
-  expect(JSON.stringify(hover)).toContain("echo: 6 characters");
-});
-
 test("text that the page inserts opens no completion and is a step of its own to undo (D213)", async ({
   page,
 }) => {

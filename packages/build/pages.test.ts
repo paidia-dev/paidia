@@ -179,10 +179,12 @@ describe("the pages of a built site (D195)", () => {
       // The exercise starts with an error; its solution gives the text and passes the tests.
       ["echo tests", "right"],
       ["echo solution", "right"],
-      ["echo expected", "hello, right"],
+      ["echo setup", "setup"],
+      ["echo prelude", "prelude"],
+      ["echo expected", "hello, setup\nprelude\nright"],
       ["echo playground id=exercise fails", "!"],
-      // Built on the exercise as the reader solved it.
-      ["echo expected", "hello, right\nx"],
+      // Built on the exercise as the reader solved it, with its setup and its prelude.
+      ["echo expected", "hello, setup\nprelude\nright\nx"],
       ["echo playground depends-on=exercise", "x"],
     ]);
     expect(html.match(/ data-build="|<template data-expected>/g)).toHaveLength(6);

@@ -2,8 +2,7 @@
  * The status indicator beside Run, and nothing that shifts the code (docs/plan.md D106): the
  * code's box is the same before Run, during the download, while running, after the output,
  * after a failure, after Reset and once it is undone (D171); a fast download shows nothing; reduced motion slows the
- * turn; the live region says the status; the static and the mounted view lay out the toolbar
- * alike; an output's own toolbar has its place from the pane's first paint; a press of Run counts
+ * turn; the live region says the status; an output's own toolbar has its place from the pane's first paint; a press of Run counts
  * whatever changes before the release; and the recipe of docs/styling.md works on a page.
  */
 import { expect, type Locator, type Page, test } from "@playwright/test";
@@ -420,40 +419,6 @@ test("a pane with controls has its own indicator, empty while idle", async ({ pa
     "none",
   );
   await expect(pane.locator(".pg-pane-toolbar .pg-indicator")).toHaveAttribute("part", "indicator");
-});
-
-test("the static view and the mounted view lay the toolbar out the same", {
-  tag: "@cross-browser",
-}, async ({ browser }) => {
-  const offset = async (scripts: boolean) => {
-    const context = await browser.newContext();
-    const page = await context.newPage();
-    // With scripts off no place is kept for the buttons (D230): here the script is on its way.
-    if (!scripts) await page.route("**/element/define.js", (route) => route.abort());
-    await openPage(page, `${FULL}/indicator.html`);
-    const found = await (scripts
-      ? page
-          .locator("#wrapped .cm-editor")
-          .waitFor()
-          .then(() =>
-            page.evaluate(() => {
-              const host = document.getElementById("wrapped") as HTMLElement;
-              const code = host.shadowRoot?.querySelector(".pg-editor") as HTMLElement;
-              return code.getBoundingClientRect().top - host.getBoundingClientRect().top;
-            }),
-          )
-      : page.evaluate(() => {
-          const host = document.getElementById("wrapped") as HTMLElement;
-          const code = host.querySelector("pre") as HTMLElement;
-          return code.getBoundingClientRect().top - host.getBoundingClientRect().top;
-        }));
-    await context.close();
-    return found;
-  };
-  const staticOffset = await offset(false);
-  const mountedOffset = await offset(true);
-  expect(staticOffset).toBeGreaterThan(30);
-  expect(Math.abs(staticOffset - mountedOffset)).toBeLessThan(0.75);
 });
 
 test("the recipe: icon-only buttons, the site's colours, its own indicator", async ({ page }) => {

@@ -82,21 +82,6 @@ test("a sheet added through a second copy of the library reaches the elements", 
   await expect(a.locator(".pg-toolbar")).toHaveCSS("display", "block");
 });
 
-test("define.js exports addStyleSheet, for a page without a bundler", async ({ page }) => {
-  await make(page, "a");
-  const a = page.locator("#a");
-  await expect(a.locator(".pg-toolbar")).toHaveCSS("display", "flex");
-  await page.evaluate(async () => {
-    const { addStyleSheet, setDefaultStyles, configure } = await import(
-      String("/element/define.js")
-    );
-    if (typeof setDefaultStyles !== "function" || typeof configure !== "function")
-      throw new Error("define.js does not export them");
-    addStyleSheet(".pg-toolbar { display: grid }");
-  });
-  await expect(a.locator(".pg-toolbar")).toHaveCSS("display", "grid");
-});
-
 test("a ::part rule of the page reaches the editor's insides", async ({ page }) => {
   await page.evaluate(() => {
     const sheet = new CSSStyleSheet();

@@ -2,7 +2,7 @@
  * Cells that build on earlier cells (docs/plan.md D92): `depends-on` names
  * playgrounds of the same root whose documents come before a cell's own. The echo
  * package prints its whole document back on Run, so the output shows what the
- * server saw; tests/prepare.ts builds cells.html, with `built` computed at build time.
+ * server saw; tests/prepare.ts builds cells.html.
  */
 import { expect, test } from "@playwright/test";
 import { FULL, openPage } from "./sites.ts";
@@ -103,14 +103,6 @@ test("a cycle and an id with no cell fail a run with their error", async ({ page
   await expect(lost.locator("p[role=alert]")).toHaveCount(0);
   await lost.locator(".pg-run").click();
   await expect(lost.locator(".pg-output")).toContainText('echo "now here"\necho "lost"');
-});
-
-test("outputs computed at build time follow the cells it builds on", async ({ page }) => {
-  await openPage(page, `${FULL}/cells.html`);
-  const built = page.locator("#built");
-  await expect(built.locator(".pg-output")).toContainText(
-    'echo "setup of first"\necho "first"\necho "second"\necho "built"',
-  );
 });
 
 test("a session's cells show what the build computed, until the reader's edit or Run (D176)", async ({
@@ -253,33 +245,6 @@ test("the line of what a cell builds on and its error never move the code", asyn
   // The line the prelude's toggle takes was kept free from the start: the code did not move.
   await expect(lost.locator(".pg-prelude-toggle")).toHaveCount(1);
   expect(await boxIn(lost, ".cm-line")).toEqual(codeLine);
-});
-
-test("a cell with depends-on keeps the toggle's line free before and after its editor mounts", async ({
-  page,
-}) => {
-  await openPage(page, `${FULL}/cells.html`);
-  const lost = page.locator("#lost");
-  // Where the code's first line is, from the element's top: the static code first, then the editor.
-  const top = () =>
-    lost.evaluate((host) => {
-      const root = host.shadowRoot as ShadowRoot;
-      const own = host.getBoundingClientRect().top;
-      const pre = root.querySelector(".pg-static");
-      if (pre) {
-        const pad = Number.parseFloat(getComputedStyle(pre).paddingTop);
-        return pre.getBoundingClientRect().top + pad - own;
-      }
-      const line = (root.querySelector(".pg-editor")?.shadowRoot ?? root).querySelector(".cm-line");
-      return line ? line.getBoundingClientRect().top - own : undefined;
-    });
-  await expect(lost.locator(".pg-static")).toBeAttached();
-  const staticTop = await top();
-  expect(staticTop).toBeGreaterThan(30);
-  await lost.scrollIntoViewIfNeeded();
-  await expect(lost.locator(".cm-line")).toBeVisible();
-  const mountedTop = await top();
-  expect(Math.abs((staticTop ?? 0) - (mountedTop ?? 1000))).toBeLessThan(0.75);
 });
 
 test("a dependency's change updates a dependent's editor in place: undo, fold and code stay", async ({

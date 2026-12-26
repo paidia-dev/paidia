@@ -1485,7 +1485,7 @@ await writeFile(
   ].join("\n"),
 );
 // Cells that build on earlier cells (D92): the echo package prints its whole document, so the
-// output shows what each cell was run with; `built` is computed at build time.
+// output shows what each cell was run with.
 await writeFile(
   join(out, "cells.html"),
   [
@@ -1504,9 +1504,6 @@ await writeFile(
     '<paidia-playground id="third" language="echo" base="/" depends-on="second first">',
     '  <template data-prelude>echo "prelude of third"</template>',
     '  echo "third"',
-    "</paidia-playground>",
-    '<paidia-playground id="built" language="echo" base="/" depends-on="second" precompute>',
-    '  echo "built"',
     "</paidia-playground>",
     '<paidia-playground id="loop-a" language="echo" base="/" depends-on="loop-b">',
     '  echo "a"',
