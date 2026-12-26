@@ -9,6 +9,7 @@ import { serve, type TextDocument } from "../worker/index.ts";
 import { parseCommand } from "./cli-table.ts";
 import { echoPackage } from "./fixtures.ts";
 import { execConfig, execServer, readDiagnostics } from "./native-exec.ts";
+import { matches } from "./native-files.ts";
 import { WORKER_EXEC } from "./worker-commands.ts";
 
 const node = process.execPath;
@@ -66,6 +67,7 @@ describe("parseExecArgs", () => {
 async function pkg(serves: ("lsp" | "outputs")[] = ["outputs"]): Promise<string> {
   return echoPackage((source) => {
     for (const worker of source.workers) worker.serves = serves;
+    for (const output of source.outputs) output.kinds.push("image/svg+xml", "image/png");
   });
 }
 
@@ -499,6 +501,107 @@ describe("worker exec", () => {
     await expect(start([`build=${checker}`], ["--check", "build"])).rejects.toThrow(
       /has --diagnostics/,
     );
+  });
+
+  describe("shows the pictures a step leaves", () => {
+    const png =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==";
+    /** A step that runs the reader's code, as a program would. */
+    const draws = `run=${js("const fs = require('fs'); eval(fs.readFileSync('main.txt', 'utf8'))")}`;
+    const shows = ["--shows", 'run=["*.svg","*.png"]'];
+    /** What a run of `code` shows besides what it prints: a sentence, or a picture as its kind and its text. */
+    const shown = async (code: string, files: { name: string; text: string }[] = []) => {
+      const w = await start([draws], shows);
+      w.open(code, files);
+      w.produce(2);
+      const { result } = await w.answer(2);
+      const said = w
+        .items()
+        .filter((i) => i["data"].stream === undefined)
+        .map(({ kind, data }) =>
+          kind === "text/plain" ? data.trimEnd() : `${kind} ${data.alt ?? data}`,
+        );
+      return [result?.status, ...said];
+    };
+
+    it("in the order of their names, also of a program that failed, and none that lay there before", async () => {
+      const files = [
+        { name: "given.svg", text: "<svg/>" },
+        { name: "changed.svg", text: "<svg/>" },
+      ];
+      const code = `fs.writeFileSync("b.png", Buffer.from("${png}", "base64"));
+        fs.writeFileSync("a.svg", "<svg xmlns='http://www.w3.org/2000/svg'/>");
+        fs.writeFileSync("changed.svg", "<svg id='new'/>");
+        fs.writeFileSync(".svg", "<svg/>");
+        fs.writeFileSync("notes.txt", "");
+        process.exitCode = 3;`;
+      expect(await shown(code, files)).toEqual([
+        "error",
+        "image/svg+xml <svg/>",
+        "image/svg+xml <svg xmlns='http://www.w3.org/2000/svg'/>",
+        "image/png b.png",
+        "image/svg+xml <svg id='new'/>",
+        "run: exit status 3",
+      ]);
+    });
+
+    it("never through a link, from a pipe, past the bounds, or of another kind", async () => {
+      const code = `const { execFileSync } = require("child_process");
+        fs.writeFileSync("real", "<svg/>");
+        fs.symlinkSync("real", "a.svg");
+        execFileSync("mkfifo", ["b.svg"]);
+        fs.mkdirSync("c.svg");
+        fs.writeFileSync("d.svg", "");
+        fs.truncateSync("d.svg", 2 ** 33);
+        fs.writeFileSync("e.png", "GIF89a");
+        fs.writeFileSync("f.svg", "<svg>" + '"'.repeat(7 * 1024 * 1024));`;
+      expect(await shown(code)).toEqual([
+        "ok",
+        "a.svg is not shown: it cannot be read, or is a link",
+        "b.svg is not shown: it is no file",
+        "c.svg is not shown: it is no file",
+        "d.svg is not shown: it is too large",
+        "e.png is not shown: it is too large, or no image/png file",
+        "f.svg is not shown: the run's pictures are too large together",
+      ]);
+      const many = await shown(
+        `for (let i = 10; i < 40; i++) fs.writeFileSync(i + ".svg", "<svg/>");`,
+      );
+      expect(many).toHaveLength(22);
+      expect(many[1]).toBe("image/svg+xml <svg/>");
+      expect(many.at(-1)).toBe("Only 20 pictures of a run are shown.");
+      // The directory itself, as a link to another.
+      const swapped = `fs.mkdirSync("../other"); fs.writeFileSync("../other/a.svg", "<svg/>");
+        const here = process.cwd(); fs.renameSync(here, here + "x"); fs.symlinkSync("other", here);`;
+      expect(await shown(swapped)).toEqual(["ok"]);
+    });
+
+    it("once in a run, and only of kinds that the output names", async () => {
+      const again = ["--shows", 'build=["*.svg"]', "--shows", 'run=["*.svg"]'];
+      const build = `build=${js("require('fs').writeFileSync('a.svg', '<svg/>')")}`;
+      const w = await start([build, 'run=["true"]'], again);
+      w.open("");
+      w.produce(2);
+      await w.answer(2);
+      expect(w.items()).toEqual([{ kind: "image/svg+xml", data: "<svg/>" }]);
+      await expect(start([draws], ["--shows", 'run=["*.webp"]'])).rejects.toThrow(
+        /the output run has to name image\/webp in its `kinds`/,
+      );
+      for (const wrong of ['["out/*.svg"]', '["*"]', "[]", "*.svg"])
+        await expect(start([draws], ["--shows", `run=${wrong}`])).rejects.toThrow(/without a path/);
+    });
+
+    it("by names whose `*` is any characters", () => {
+      const cases = ["*.svg", "plot-*-*.svg", "a.svg", "a*a.svg"].map((p) =>
+        ["x.svg", "plot-1-2.svg", "plot-1.svg", "a.svg", "aa.svg"].filter((n) => matches(p, n)),
+      );
+      expect(cases).toEqual([
+        ["x.svg", "plot-1-2.svg", "plot-1.svg", "a.svg", "aa.svg"],
+        ["plot-1-2.svg"],
+        ["a.svg"],
+        ["aa.svg"],
+      ]);
+    });
   });
 
   it("runs side by side, each on its own document", async () => {

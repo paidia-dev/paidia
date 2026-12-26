@@ -58,6 +58,13 @@ export const WORKER_EXEC = command({
       description:
         "Show that step's `file:line:column: severity: message` lines as diagnostics on the document. Its columns count bytes (`utf-8`, the default) or UTF-16 units.",
     },
+    shows: {
+      type: "string",
+      multiple: true,
+      value: "<step>=<json names>",
+      description:
+        'Show the pictures that a step leaves in its directory, after its output: `run=["*.svg"]`, where `*` is any characters. SVG, PNG, JPEG and WebP; the output names their kinds in `kinds`.',
+    },
     check: {
       type: "string",
       value: "<step>",

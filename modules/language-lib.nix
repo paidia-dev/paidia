@@ -23,8 +23,9 @@
 #       (a program that speaks the protocol on stdio itself), with `closure` (what
 #       the jail may read besides Node.js without npm, the framework's worker files and all that the
 #       commands and `env` name, which is found by itself: a path that only the program knows),
-#       `env`, `limits` and `startMs`. A step is `{ name, argv, diagnostics? }`; `diagnostics` is
-#       `true`, or `{ unit = "utf-16"; }` for a tool whose columns count UTF-16 units, not bytes.
+#       `env`, `limits` and `startMs`. A step is `{ name, argv, diagnostics?, shows? }`; `diagnostics` is
+#       `true`, or `{ unit = "utf-16"; }` for a tool whose columns count UTF-16 units, not bytes;
+#       `shows` lists the pictures that the step leaves in its directory, by name (`[ "*.svg" ]`).
 #       `check' names the step that a pause in typing runs the steps up to, for their diagnostics: it goes with
 #       `lsp' in the worker's `serves', and must not run the reader's program.
 #       The worker is declared in `source' with `remote = { }`; its entry (command and
@@ -217,6 +218,13 @@ let
                     (if d ? unit then "${s.name}=${d.unit}" else s.name)
                   ]
                 ) w.exec.steps
+                ++ lib.concatMap (
+                  s:
+                  lib.optionals (s ? shows) [
+                    "--shows"
+                    "${s.name}=${builtins.toJSON s.shows}"
+                  ]
+                ) w.exec.steps
                 ++ lib.optionals (w.exec ? check) [
                   "--check"
                   w.exec.check
@@ -302,6 +310,7 @@ let
         "name"
         "argv"
         "diagnostics"
+        "shows"
       ]) w.exec.steps;
       marked = s: (s.diagnostics or false) != false;
       inDiagnostics = lib.concatMapStringsSep "" (

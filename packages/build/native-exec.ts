@@ -24,6 +24,8 @@
  * the reader's `stdin` where the output takes them: the remote holds a run to what
  * the manifest declares before it comes here (docs/protocol.md §8.1).
  *
+ * The pictures that a step marked `--shows` leaves in the run's directory are shown after its output.
+ *
  * With `--check <step>` a worker that serves `lsp` too runs the steps up to that one whenever the reader pauses,
  * in a directory of its own, and publishes their diagnostics. The package names the step, since only its author
  * knows which command looks at the code and does not run it.
@@ -34,7 +36,7 @@
  */
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { extname, join, resolve } from "node:path";
 import {
   defaultTimeout,
   type Diagnostic,
@@ -56,13 +58,15 @@ import {
   type TextDocument,
 } from "../worker/index.ts";
 import { UsageError } from "./cli-table.ts";
-import { save, scratch } from "./native-files.ts";
+import { PICTURES, Pictures, save, scratch } from "./native-files.ts";
 
 export interface ExecStep {
   name: string;
   argv: string[];
   /** Show the step's `file:line:column: severity: message` lines as diagnostics: what its columns count. */
   diagnostics?: TextUnit;
+  /** Show the pictures that the step leaves in the run's directory: their names, where `*` is any characters. */
+  shows?: string[];
 }
 
 export interface ExecConfig {
@@ -92,8 +96,22 @@ export interface ExecValues {
   file?: string | undefined;
   step?: string[] | undefined;
   diagnostics?: string[] | undefined;
+  shows?: string[] | undefined;
   check?: string | undefined;
   "max-output"?: string | undefined;
+}
+
+/** The strings of a JSON array of them, which is not empty; else undefined. */
+function strings(json: string): string[] | undefined {
+  let read: unknown;
+  try {
+    read = JSON.parse(json);
+  } catch {
+    return undefined;
+  }
+  return Array.isArray(read) && read.length > 0 && read.every((s) => typeof s === "string")
+    ? read
+    : undefined;
 }
 
 /** The configuration the options give; throws a `UsageError` for a wrong one. */
@@ -106,21 +124,10 @@ export function execConfig(values: ExecValues): ExecConfig {
   const steps: ExecStep[] = (values.step ?? []).map((text) => {
     const at = text.indexOf("=");
     const name = text.slice(0, at);
-    let argv: unknown;
-    try {
-      argv = JSON.parse(text.slice(at + 1));
-    } catch {
-      argv = undefined;
-    }
-    if (
-      at < 1 ||
-      !/^[a-z][a-z0-9-]{0,31}$/.test(name) ||
-      !Array.isArray(argv) ||
-      argv.length === 0 ||
-      !argv.every((a) => typeof a === "string")
-    )
+    const argv = strings(text.slice(at + 1));
+    if (at < 1 || !/^[a-z][a-z0-9-]{0,31}$/.test(name) || !argv)
       throw new UsageError(`--step wants <name>=<JSON array of strings>, not ${text.slice(0, 60)}`);
-    return { name, argv: argv as string[] };
+    return { name, argv };
   });
   if (steps.length === 0) throw new UsageError("worker exec needs at least one --step");
   if (new Set(steps.map((s) => s.name)).size !== steps.length)
@@ -133,6 +140,18 @@ export function execConfig(values: ExecValues): ExecConfig {
       throw new UsageError(`--diagnostics ${text}: columns count utf-8 or utf-16`);
     if (step.diagnostics) throw new UsageError(`--diagnostics names the step ${name} twice`);
     step.diagnostics = unit;
+  }
+  for (const text of values.shows ?? []) {
+    const at = text.indexOf("=");
+    const step = steps.find((s) => s.name === text.slice(0, at));
+    if (!step) throw new UsageError(`--shows ${text}: no such step`);
+    if (step.shows) throw new UsageError(`--shows names the step ${step.name} twice`);
+    const patterns = strings(text.slice(at + 1));
+    if (!patterns?.every((p) => !p.includes("/") && Object.hasOwn(PICTURES, extname(p))))
+      throw new UsageError(
+        `--shows wants <step>=<JSON array of names without a path, each ending in ${Object.keys(PICTURES).join(", ")}>, not ${text.slice(0, 60)}`,
+      );
+    step.shows = patterns;
   }
   const { check } = values;
   if (check !== undefined) {
@@ -406,6 +425,21 @@ export async function execServer(
     }
   }
 
+  /** The steps that a run of `output` is. */
+  const stepsOf = ({ id }: OutputDecl): ExecStep[] => {
+    const stop = config.steps.findIndex((s) => s.name === id);
+    return stop < 0 ? config.steps : config.steps.slice(0, stop + 1);
+  };
+  for (const output of outputs)
+    for (const { name, shows = [] } of stepsOf(output))
+      for (const pattern of shows) {
+        const kind = PICTURES[extname(pattern)] as string;
+        if (!output.kinds.includes(kind))
+          throw new Error(
+            `the step ${name} shows ${pattern}: the output ${output.id} has to name ${kind} in its \`kinds\``,
+          );
+      }
+
   /** Runs the output's steps; `compiled` is called once those that a check does too are done. */
   async function steps(
     output: OutputDecl,
@@ -413,8 +447,11 @@ export async function execServer(
     here: string,
     compiled: () => void,
   ) {
-    const stop = config.steps.findIndex((s) => s.name === output.id);
-    const wanted = stop < 0 ? config.steps : config.steps.slice(0, stop + 1);
+    const wanted = stepsOf(output);
+    const pictures = new Pictures([
+      ...ctx.document.files,
+      { name: config.file, text: ctx.document.text },
+    ]);
     const room = { left: limit };
     const found: Diagnostic[] = [];
     let status: Status = "ok";
@@ -447,6 +484,8 @@ export async function execServer(
         found.push(...diagnostics);
         for (const { stream, text } of rest) ctx.print(stream, text);
       }
+      if (step.shows && !over && !ctx.signal.aborted)
+        await pictures.show(here, step.shows, (item) => ctx.emit([item]));
       if (over) ctx.print("stderr", `\n[output stopped: over ${limit} bytes]\n`);
       else if (signal !== null)
         ctx.emit([{ kind: "text/plain", data: `${step.name}: ended by ${signal}\n` }]);
