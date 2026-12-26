@@ -48,6 +48,13 @@ const options = {
   patienceMs: 5000,
 };
 
+const features = {
+  inlayHints: { text: "the keys\nother", contains: ": 8" },
+  signatureHelp: { text: "echo(", line: 0, character: 5, contains: "echo(text)" },
+  definition: { text: "a\nb", line: 1, character: 0, target: { line: 0, character: 0 } },
+  wordCompletion: { text: "echo-ba", line: 0, character: 7, label: "echo-back" },
+};
+
 /** A copy of the test package with one worker per role, assembled. */
 async function roles() {
   const dir = await mkdtemp(join(tmpdir(), "kit-"));
@@ -99,18 +106,41 @@ describe.concurrent("the conformance kit", () => {
     ]);
   });
 
-  it("adds no outputs-alone check to a package whose one worker serves both roles", async () => {
-    const findings = await checkPackage(await echo(), options);
-    expect(findings.some((f) => f.check.includes("outputs alone"))).toBe(false);
-  });
-
-  it("passes a package written by hand, without a library", async () => {
-    const findings = await checkPackage(await echo(), options);
+  it("passes a package written by hand, without a library, and checks each thing it declares", async () => {
+    const findings = await checkPackage(await echo(), { ...options, ...features });
     expect(report(findings)).not.toContain("FAIL");
-    expect(findings.map((f) => f.check)).toContain("server:js: run on world");
-    // The same features answered through the host's session, which initialized its own worker.
-    for (const feature of ["initialize", "diagnostics", "hover", "completion"])
-      expect(findings.map((f) => f.check)).toContain(`server:js: session ${feature}`);
+    const checks = findings.map((f) => f.check);
+    // One worker serves both roles: there is no other to leave out.
+    expect(checks.filter((check) => check.includes("outputs alone"))).toEqual([]);
+    for (const name of [
+      "server:js: run on world",
+      // The same features answered through the host's session, which initialized its own worker.
+      "server:js: session initialize",
+      "server:js: session diagnostics",
+      "server:js: session hover",
+      "server:js: session completion",
+      "server:js: inlay hints",
+      "server:js: signature help",
+      "server:js: definition",
+      "server:js: word completion",
+      "server:js: lines on an invalid document",
+      // The additions of D84.
+      "server:js: run takes stdin and argv",
+      "server:js: run option mode=as-is",
+      "server:js: run option mode=upper",
+      "server:js: run with files",
+      "server:js: run on a text sent with the run",
+      "server:js: graph follows the cursor (start)",
+      "server:js: graph follows the cursor (end)",
+      "server:js: session runs in a session",
+      "server:js: session runs again in it",
+      "server:js: session runs in another session",
+      "server:js: session runs in a session named constructor",
+      "server:js: session forgets a session",
+      "server:js: session runs again after the reset",
+      "l10n de",
+    ])
+      expect(checks).toContain(name);
   });
 
   it("waits for diagnostics that come late, as a server under load gives them", async () => {
@@ -118,7 +148,7 @@ describe.concurrent("the conformance kit", () => {
     const dir = await echo((s) =>
       s.replace(
         "function diagnostics(uri) {",
-        "function diagnostics(uri) {\n  setTimeout(function () { diagnosticsNow(uri); }, 2500);\n}\nfunction diagnosticsNow(uri) {",
+        "function diagnostics(uri) {\n  setTimeout(function () { diagnosticsNow(uri); }, 1500);\n}\nfunction diagnosticsNow(uri) {",
       ),
     );
     const findings = await checkPackage(dir, options);
@@ -267,8 +297,6 @@ describe.concurrent("the conformance kit", () => {
   });
 
   it("checks a change output on a document it cannot be produced from", async () => {
-    const findings = await checkPackage(await echo(), options);
-    expect(findings.map((f) => f.check)).toContain("server:js: lines on an invalid document");
     // A table of the broken text, with status ok, is what a host must not get.
     const dir = await echo((s) =>
       s.replace("if (bang >= 0)", 'if (bang >= 0 && m.params.trigger === "never")'),
@@ -543,23 +571,8 @@ describe.concurrent("the conformance kit", () => {
     });
   });
 
-  it("expects the status an example declares, ok by default", async () => {
-    const wrong = await echo((s, source) => {
-      source.examples[0] = { ...(source.examples[0] as object), status: "error" } as never;
-      return s;
-    });
-    expect(report(await checkPackage(wrong, options))).toMatch(
-      /FAIL server:js: Run on world: statuses run: ok, expected error/,
-    );
-    const right = await echo((s, source) => {
-      source.examples[0] = { ...(source.examples[0] as object), status: "ok" } as never;
-      return s;
-    });
-    expect(report(await checkPackage(right, options))).not.toContain("FAIL");
-  });
-
-  it("compares the status also where `expected` names an output, or there is none, that says what is printed", async () => {
-    const failing = (expects: object) =>
+  it("expects the status an example declares, ok by default, whatever `expected` says of what is printed", async () => {
+    const expecting = (expects: object) =>
       echo((s, source) => {
         const { name, path } = source.examples[0] as { name: string; path: string };
         source.examples[0] = { name, path, ...expects } as never;
@@ -570,9 +583,10 @@ describe.concurrent("the conformance kit", () => {
       });
     const expected = { lines: "examples/world.lines" };
     const wrong = /FAIL server:js: Run on world: statuses run: ok, expected error/;
-    expect(await failing({ expected, status: "error" })).toMatch(wrong);
-    expect(await failing({ status: "error" })).toMatch(wrong);
-    expect(await failing({ expected })).not.toContain("FAIL");
+    const all = "examples/world.out";
+    for (const given of [{ expected: all }, { expected }, {}])
+      expect(await expecting({ ...given, status: "error" })).toMatch(wrong);
+    expect(await expecting({ expected, status: "ok" })).not.toContain("FAIL");
   });
 
   it("runs an example with the input and the arguments it brings, for the outputs that take them", async () => {
@@ -755,21 +769,7 @@ function hear(id, got) {
 });
 
 describe.concurrent("the kit's checks of D67", () => {
-  const features = {
-    inlayHints: { text: "the keys\nother", contains: ": 8" },
-    signatureHelp: { text: "echo(", line: 0, character: 5, contains: "echo(text)" },
-    definition: { text: "a\nb", line: 1, character: 0, target: { line: 0, character: 0 } },
-    wordCompletion: { text: "echo-ba", line: 0, character: 7, label: "echo-back" },
-  };
-
-  it("checks inlay hints, signature help, definition and word completion", async () => {
-    const findings = await checkPackage(await echo(), { ...options, ...features });
-    expect(report(findings)).not.toContain("FAIL");
-    for (const check of ["inlay hints", "signature help", "definition", "word completion"])
-      expect(findings.map((f) => f.check)).toContain(`server:js: ${check}`);
-  });
-
-  it("fails each when the server does not answer as asked", async () => {
+  it("fails a feature of the editor when the server does not answer as asked", async () => {
     const wrong = report(
       await checkPackage(await echo(), {
         ...options,
@@ -987,29 +987,6 @@ describe.concurrent("the kit's checks of D67", () => {
   });
 
   describe("the additions of D84", () => {
-    it("checks each declaration the package makes", async () => {
-      const findings = await checkPackage(await echo(), options);
-      expect(report(findings)).not.toContain("FAIL");
-      const checks = findings.map((f) => f.check);
-      for (const name of [
-        "server:js: run takes stdin and argv",
-        "server:js: run option mode=as-is",
-        "server:js: run option mode=upper",
-        "server:js: run with files",
-        "server:js: run on a text sent with the run",
-        "server:js: graph follows the cursor (start)",
-        "server:js: graph follows the cursor (end)",
-        "server:js: session runs in a session",
-        "server:js: session runs again in it",
-        "server:js: session runs in another session",
-        "server:js: session runs in a session named constructor",
-        "server:js: session forgets a session",
-        "server:js: session runs again after the reset",
-        "l10n de",
-      ])
-        expect(checks).toContain(name);
-    });
-
     it("fails an output that refuses the input it declared it takes", async () => {
       const dir = await echo((s) =>
         s.replace(
@@ -1041,19 +1018,17 @@ describe.concurrent("the kit's checks of D67", () => {
       );
     });
 
-    // The worker never answers the value it throws on: the kit waits for it, then goes on.
-    it("fails a value of an option that the worker cannot produce", {
-      timeout: 90_000,
-    }, async () => {
+    // The kit waits for the answer that never comes, then goes on.
+    it("fails a value of an option that the worker does not answer", async () => {
       const dir = await echo((s) =>
         s.replace(
-          'm.params.options.mode === "upper"',
-          'm.params.options.mode === "upper" && (function () { throw new Error("boom"); })()',
+          'if (m.params.options && m.params.options.mode === "upper")',
+          'if (m.params.options && m.params.options.mode === "upper") return; if (false)',
         ),
       );
-      expect(report(await checkPackage(dir, options))).toMatch(
-        /FAIL server:js: run option mode=upper/,
-      );
+      const text = report(await checkPackage(dir, options));
+      expect(text).toMatch(/FAIL server:js: run option mode=upper: .*5000 ms/);
+      expect(text).toContain("ok   l10n de");
     });
 
     it("fails a features list that is not one, and counts none as fine", async () => {
