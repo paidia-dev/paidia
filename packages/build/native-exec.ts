@@ -24,6 +24,10 @@
  * the reader's `stdin` where the output takes them: the remote holds a run to what
  * the manifest declares before it comes here (docs/protocol.md §8.1).
  *
+ * With `--check <step>` a worker that serves `lsp` too runs the steps up to that one whenever the reader pauses,
+ * in a directory of its own, and publishes their diagnostics. The package names the step, since only its author
+ * knows which command looks at the code and does not run it.
+ *
  * Commands are data: nothing here names a language. Imports only the protocol
  * layer and the worker library (D77); the remote, which is AGPL, is not
  * imported, so the `paidia` command can carry it.
@@ -32,6 +36,7 @@ import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import {
+  defaultTimeout,
   type Diagnostic,
   formatIssues,
   type OutputDecl,
@@ -64,6 +69,8 @@ export interface ExecConfig {
   /** The name the document is saved as, in the run's directory. */
   file: string;
   steps: ExecStep[];
+  /** The step that a check runs the steps up to, once the reader pauses: for a worker that serves `lsp`. */
+  check?: string;
   /** What a run may print in all before it is stopped (default 256 KiB). */
   maxOutputBytes?: number;
 }
@@ -73,12 +80,19 @@ const DEFAULT_MAX_OUTPUT = 256 * 1024;
 const MAX_DRAWN = 1000;
 /** How often a program that has ended is looked at while something still holds its output open. */
 const LOOK_AGAIN_MS = 100;
+/** How long the reader has to stop typing before a check begins. */
+const CHECK_AFTER_MS = 250;
+/** How long a check may take where the package has no output that says how long a run may. */
+const LONGEST_CHECK_MS = 5000;
+/** How much of what a checker printed is shown where it names no place in the code, in characters. */
+const MAX_SAID = 2000;
 
 /** The options of `worker exec` as `parseArgs` read them (./worker-commands.ts). */
 export interface ExecValues {
   file?: string | undefined;
   step?: string[] | undefined;
   diagnostics?: string[] | undefined;
+  check?: string | undefined;
   "max-output"?: string | undefined;
 }
 
@@ -120,10 +134,22 @@ export function execConfig(values: ExecValues): ExecConfig {
     if (step.diagnostics) throw new UsageError(`--diagnostics names the step ${name} twice`);
     step.diagnostics = unit;
   }
+  const { check } = values;
+  if (check !== undefined) {
+    const until = steps.findIndex((s) => s.name === check);
+    if (until < 0) throw new UsageError(`--check ${check}: no such step`);
+    if (!steps.slice(0, until + 1).some((s) => s.diagnostics))
+      throw new UsageError(`--check ${check}: neither it nor a step before it has --diagnostics`);
+  }
   const max = values["max-output"];
   if (max !== undefined && !/^[1-9]\d*$/.test(max))
     throw new UsageError(`--max-output wants a number of bytes, not ${max}`);
-  return { file, steps, ...(max === undefined ? {} : { maxOutputBytes: Number(max) }) };
+  return {
+    file,
+    steps,
+    ...(check === undefined ? {} : { check }),
+    ...(max === undefined ? {} : { maxOutputBytes: Number(max) }),
+  };
 }
 
 // An optional `prog: ` prefix, the file, the line, an optional column, an optional severity
@@ -343,6 +369,13 @@ export async function execServer(
   if (!manifest.ok) throw new Error(`${dir}/manifest.json:\n${formatIssues(manifest.issues)}`);
   const worker = manifest.value.workers.find((w) => w.id === workerId);
   if (!worker) throw new Error(`${dir}: no worker ${workerId}`);
+  const { check } = config;
+  if (worker.serves.includes("lsp") !== (check !== undefined))
+    throw new Error(
+      check === undefined
+        ? `worker ${workerId} serves \`lsp\`: name the step that checks the code (--check <step>), or leave \`lsp\` out of \`serves\``
+        : `worker ${workerId}: --check ${check} needs \`lsp\` in the worker's \`serves\`, or nobody asks for the errors`,
+    );
   const outputs: OutputDecl[] = worker.serves.includes("outputs") ? manifest.value.outputs : [];
   const work = resolve(process.env["PAIDIA_WORK"] ?? process.cwd());
   const limit = config.maxOutputBytes ?? DEFAULT_MAX_OUTPUT;
@@ -373,7 +406,13 @@ export async function execServer(
     }
   }
 
-  async function steps(output: OutputDecl, ctx: ProduceContext, here: string) {
+  /** Runs the output's steps; `compiled` is called once those that a check does too are done. */
+  async function steps(
+    output: OutputDecl,
+    ctx: ProduceContext,
+    here: string,
+    compiled: () => void,
+  ) {
     const stop = config.steps.findIndex((s) => s.name === output.id);
     const wanted = stop < 0 ? config.steps : config.steps.slice(0, stop + 1);
     const room = { left: limit };
@@ -417,12 +456,145 @@ export async function execServer(
         status = "error";
         break;
       }
+      if (step.name === check) compiled();
     }
     if (found.length > 0)
       ctx.emit([
         { id: "diagnostics", kind: "application/vnd.playground.diagnostics+json", data: found },
       ]);
     return status;
+  }
+
+  /** How long a check may take, in ms: as long as a run of the output named as its step, else of the longest. */
+  const patience = (() => {
+    const all = manifest.value.outputs;
+    const own = all.filter(({ id }) => id === check);
+    const times = (own.length > 0 ? own : all).map((o) => defaultTimeout(o, "run"));
+    return times.length > 0 ? Math.max(...times) : LONGEST_CHECK_MS;
+  })();
+
+  /**
+   * What the steps up to `check` say of the document. An error that names no place is said on the first line
+   * of the reader's code; what is no word on the code (the program is missing, or takes too long) is thrown.
+   * An abort of `stop` ends it, and is thrown.
+   */
+  async function checks(document: TextDocument, stop: AbortSignal): Promise<Diagnostic[]> {
+    return inDirectory("check-", document, async (here) => {
+      const late = AbortSignal.timeout(patience);
+      const room = { left: limit };
+      const found: Diagnostic[] = [];
+      for (const step of config.steps.slice(
+        0,
+        config.steps.findIndex((s) => s.name === check) + 1,
+      )) {
+        const printed = new Printed();
+        const { code, signal, over } = await run(argvOf(step), {
+          cwd: here,
+          env: envOf(here),
+          stdin: undefined,
+          signal: AbortSignal.any([stop, late]),
+          room,
+          say(stream, text) {
+            printed.add(stream, text);
+            return true;
+          },
+        });
+        stop.throwIfAborted();
+        if (late.aborted) throw new Error(`${step.name} did not end within ${patience / 1000} s`);
+        printed.end();
+        let { lines } = printed;
+        if (step.diagnostics) {
+          const { file } = config;
+          const read = readDiagnostics(lines, document, { here, file, unit: step.diagnostics });
+          found.push(...read.diagnostics);
+          lines = read.rest;
+        }
+        if (code === 0 && !over) continue;
+        if (found.some(({ severity }) => severity === 1)) break;
+        if (over) throw new Error(`${step.name} printed more than ${limit} bytes`);
+        if (signal !== null) throw new Error(`${step.name} was ended by ${signal}`);
+        const said = placeless(lines.map(({ text }) => text).join(""), here).trim();
+        const message = said.slice(0, MAX_SAID) || `${step.name}: exit status ${code}`;
+        found.push({ range: firstLineOf(document), severity: 1, message, source: "exec" });
+        break;
+      }
+      return found;
+    });
+  }
+
+  /** A check that waits, or is under way. */
+  interface Check {
+    document: TextDocument;
+    asked: AbortSignal;
+    /** Its text is another than the document was opened with: somebody types there. */
+    changed: boolean;
+    settle(found: Promise<Diagnostic[]>): void;
+  }
+  const waiting: Check[] = [];
+  const seen = new Set<string>();
+  /** Ends the check under way, which begins again later. */
+  let underWay: AbortController | undefined;
+  /** How many runs still do what a check does. */
+  let compiling = 0;
+
+  /**
+   * Begins the next check. One at a time: a page may open twenty documents at once, and a compiler for each
+   * fills the jail. For the same reason none goes beside a run that compiles, whose reader waits.
+   */
+  function next(): void {
+    if (underWay || compiling > 0) return;
+    const [first] = waiting.splice(
+      Math.max(
+        0,
+        waiting.findIndex((c) => c.changed),
+      ),
+      1,
+    );
+    if (!first) return;
+    const { document, asked, settle } = first;
+    const mine = new AbortController();
+    underWay = mine;
+    const stop = AbortSignal.any([asked, mine.signal, ...(ended ? [ended] : [])]);
+    const found = asked.aborted ? Promise.reject(asked.reason) : checks(document, stop);
+    void found
+      .then(
+        () => settle(found),
+        () => {
+          // A run came first.
+          if (mine.signal.aborted && !asked.aborted && !ended?.aborted) waiting.unshift(first);
+          else settle(found);
+        },
+      )
+      .then(() => {
+        underWay = undefined;
+        next();
+      });
+  }
+
+  const diagnose = (document: TextDocument, asked: AbortSignal): Promise<Diagnostic[]> =>
+    new Promise((settle) => {
+      const { uri } = document;
+      waiting.push({ document, asked, changed: seen.has(uri), settle });
+      seen.add(uri);
+      next();
+    });
+
+  /** A run of `output`. Until it has compiled, no check goes: one that is under way begins again after it. */
+  async function produce(output: OutputDecl, ctx: ProduceContext): Promise<Status> {
+    compiling++;
+    underWay?.abort();
+    let done = false;
+    const compiled = () => {
+      if (done) return;
+      done = true;
+      compiling--;
+      next();
+    };
+    try {
+      return await inDirectory("run-", ctx.document, (here) => steps(output, ctx, here, compiled));
+    } finally {
+      compiled();
+    }
   }
 
   /** The step's command, on the document's name. */
@@ -435,11 +607,9 @@ export async function execServer(
     name: "exec",
     // Each run has its own directory and programs.
     sideBySide: outputs.map(({ id }) => id),
+    ...(check === undefined ? {} : { diagnose, diagnoseAfter: CHECK_AFTER_MS }),
     produce: Object.fromEntries(
-      outputs.map((o) => [
-        o.id,
-        (ctx: ProduceContext) => inDirectory("run-", ctx.document, (here) => steps(o, ctx, here)),
-      ]),
+      outputs.map((o) => [o.id, (ctx: ProduceContext) => produce(o, ctx)]),
     ),
   };
 }

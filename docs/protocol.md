@@ -337,7 +337,8 @@ these (`packages/build/native-cli.ts`, `docs/guide.md` §7); neither adds a meth
   any other runs all. What a step prints is shown as it comes (`text/x-ansi`); its two streams are two pipes, so writes to both at the
   same moment may come in either order. A step marked
   `--diagnostics` also gives its `file:line:column: severity: message` lines as diagnostics, its columns counted in bytes or in the unit that it names (`--diagnostics <step>=utf-16`), a step
-  that fails stops the run with status `error`.
+  that fails stops the run with status `error`. With `--check <step>`, for a worker that serves `lsp` too, a pause in typing
+  runs the steps up to that one, for their diagnostics (§4.4).
 - `paidia worker lsp <package-dir> <worker> -- <server command…>` is a bridge to a native language
   server: it keeps each open document as a file in the working directory and rewrites the URIs of
   documents and places (`playground:///…` to `file:///…` and back; docs/plan.md D99 lists the

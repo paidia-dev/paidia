@@ -7,6 +7,9 @@
 #                               checks.native-template-conformance. Both forms start the same
 #                               program, written on `@paidia/worker' from the node_modules that
 #                               `lib.npmWorkerOverrides' gives (D82), as a language's own would be.
+#   checks.native-refused       what `mkLanguage's `remote' refuses while Nix evaluates it: `exec' with
+#                               `lsp' and no `check', and the other way round (D248), a name it does not know, a
+#                               worker that the source lacks
 #   checks.engines-closure      what the engines of `lib.mkRemoteEngines' let a jail read, one
 #                               hosted and one native: no npm, no Corepack
 #   checks.template-exercises   `lib.checkExercises' on the TypeScript template: its examples as
@@ -80,62 +83,65 @@ in
       closure = [ server ];
       grammar = "native-template.tmLanguage.json";
       example = "examples/identity.lam";
-      native-forms = flakeLib.mkLanguage pkgs {
-        id = "native-forms";
-        src = lib.fileset.toSource {
-          root = native;
-          fileset = lib.fileset.unions [
-            (native + "/${grammar}")
-            (native + "/${example}")
-          ];
-        };
-        source = {
-          name = "Native forms";
-          version = "1.0.0";
-          aliases = [ ];
-          extensions = [ ".lam" ];
-          grammar = {
-            scopeName = "source.native-template";
-            path = grammar;
-          };
-          workers = [
-            {
-              id = "runner";
-              serves = [ "outputs" ];
-              variants = [ ];
-            }
-            {
-              id = "server";
-              serves = [ "lsp" ];
-              variants = [ ];
-            }
-          ];
-          outputs = [
-            {
-              id = "run";
-              title = "Output";
-              triggers = [ "run" ];
-              kinds = [ "text/plain" ];
-            }
-          ];
-          # The runner prints the code back.
-          examples = [
-            {
-              name = "Identity";
-              path = example;
-              expected = example;
-            }
-          ];
-          license = "0BSD";
-        };
-        remote = {
-          runner = { inherit command closure; };
-          server = {
-            lsp = command;
-            inherit closure;
-          };
+      native-forms = nativeForms {
+        runner = { inherit command closure; };
+        server = {
+          lsp = command;
+          inherit closure;
         };
       };
+      nativeForms =
+        remote:
+        flakeLib.mkLanguage pkgs {
+          inherit remote;
+          id = "native-forms";
+          src = lib.fileset.toSource {
+            root = native;
+            fileset = lib.fileset.unions [
+              (native + "/${grammar}")
+              (native + "/${example}")
+            ];
+          };
+          source = {
+            name = "Native forms";
+            version = "1.0.0";
+            aliases = [ ];
+            extensions = [ ".lam" ];
+            grammar = {
+              scopeName = "source.native-template";
+              path = grammar;
+            };
+            workers = [
+              {
+                id = "runner";
+                serves = [ "outputs" ];
+                variants = [ ];
+              }
+              {
+                id = "server";
+                serves = [ "lsp" ];
+                variants = [ ];
+              }
+            ];
+            outputs = [
+              {
+                id = "run";
+                title = "Output";
+                triggers = [ "run" ];
+                kinds = [ "text/plain" ];
+              }
+            ];
+            # The runner prints the code back.
+            examples = [
+              {
+                name = "Identity";
+                path = example;
+                expected = example;
+              }
+            ];
+            license = "0BSD";
+          };
+        };
       examples = ../../templates/typescript/examples;
     in
     {
@@ -148,6 +154,38 @@ in
           contains = "file: 3 characters";
         };
       };
+      checks.native-refused =
+        let
+          exec = more: {
+            exec = {
+              file = "main.lam";
+              steps = [ (step { diagnostics = true; }) ];
+            }
+            // more;
+          };
+          step =
+            more:
+            {
+              name = "build";
+              argv = [ "x" ];
+            }
+            // more;
+          evaluates = remote: (builtins.tryEval (nativeForms remote).drvPath).success;
+          check.check = "build";
+        in
+        assert evaluates {
+          runner = exec { };
+          server = exec check;
+        };
+        assert !evaluates { runner = exec check; };
+        assert !evaluates { server = exec { }; };
+        assert !evaluates { runner = exec { chekc = "build"; }; };
+        assert !evaluates { server = exec { check = "biuld"; }; };
+        assert !evaluates { server = lib.recursiveUpdate (exec check) { exec.steps = [ (step { }) ]; }; };
+        assert !evaluates { runner = exec { steps = [ (step { diagnostics.units = "utf-16"; }) ]; }; };
+        assert evaluates { runner = exec { steps = [ (step { diagnostics.unit = "utf-16"; }) ]; }; };
+        assert !evaluates { runer = exec { }; };
+        pkgs.runCommand "check-native-refused" { } "touch $out";
       checks.engines-closure =
         let
           engines = flakeLib.mkRemoteEngines pkgs [

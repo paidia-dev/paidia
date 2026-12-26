@@ -58,6 +58,12 @@ export const WORKER_EXEC = command({
       description:
         "Show that step's `file:line:column: severity: message` lines as diagnostics on the document. Its columns count bytes (`utf-8`, the default) or UTF-16 units.",
     },
+    check: {
+      type: "string",
+      value: "<step>",
+      description:
+        "Run the steps up to this one when the reader pauses, and show their diagnostics: for a worker that serves `lsp`. The step must not run the reader's program.",
+    },
     "max-output": {
       type: "string",
       value: "<bytes>",

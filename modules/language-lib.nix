@@ -17,13 +17,15 @@
 #       the protocol layer and the builder only (D77).
 #   `remote' (D99, for mkLanguage): the workers that run natively on a remote the site
 #       operates, an attribute set by worker id: each is `{ exec = { file, steps,
-#       maxOutput? }; }` (the reader's code saved as `file`, each step a command whose
+#       check?, maxOutput? }; }` (the reader's code saved as `file`, each step a command whose
 #       output becomes items: `paidia worker exec`), `{ lsp = [ command… ]; }` (a native
 #       language server behind the wire: `paidia worker lsp`) or `{ command = [ … ]; }`
 #       (a program that speaks the protocol on stdio itself), with `closure` (the
 #       packages the jail may read besides Node.js without npm and the framework's worker files),
 #       `env`, `limits` and `startMs`. A step is `{ name, argv, diagnostics? }`; `diagnostics` is
 #       `true`, or `{ unit = "utf-16"; }` for a tool whose columns count UTF-16 units, not bytes.
+#       `check' names the step that a pause in typing runs the steps up to, for their diagnostics: it goes with
+#       `lsp' in the worker's `serves', and must not run the reader's program.
 #       The worker is declared in `source' with `remote = { }`; its entry (command and
 #       closure: store paths, so never in the package, D74) goes to `passthru.native`,
 #       a file beside the package that `assemble' hashes into the manifest's
@@ -214,6 +216,10 @@ let
                     (if d ? unit then "${s.name}=${d.unit}" else s.name)
                   ]
                 ) w.exec.steps
+                ++ lib.optionals (w.exec ? check) [
+                  "--check"
+                  w.exec.check
+                ]
                 ++ lib.optionals (w.exec ? maxOutput) [
                   "--max-output"
                   (toString w.exec.maxOutput)
@@ -265,6 +271,68 @@ let
       ''
     );
 
+  # The entry `w' of the worker `id' as `mkLanguage' was given it, or what is wrong with it.
+  checkedRemote =
+    source: id: w:
+    let
+      worker = lib.findFirst (x: x.id == id) null source.workers;
+      lsp = lib.elem "lsp" worker.serves;
+      wrong = message: throw "mkLanguage: remote.${id}: ${message}";
+      unknown = known: given: lib.concatStringsSep ", " (lib.subtractLists known (lib.attrNames given));
+      ways = lib.intersectLists [ "exec" "lsp" "command" ] (lib.attrNames w);
+      others = unknown [
+        "exec"
+        "lsp"
+        "command"
+        "closure"
+        "env"
+        "limits"
+        "startMs"
+      ] w;
+      inExec = unknown [
+        "file"
+        "steps"
+        "check"
+        "maxOutput"
+      ] w.exec;
+      inSteps = lib.concatMapStringsSep "" (unknown [
+        "name"
+        "argv"
+        "diagnostics"
+      ]) w.exec.steps;
+      marked = s: (s.diagnostics or false) != false;
+      inDiagnostics = lib.concatMapStringsSep "" (
+        s: lib.optionalString (lib.isAttrs (s.diagnostics or false)) (unknown [ "unit" ] s.diagnostics)
+      ) w.exec.steps;
+      # The steps that a check runs: those up to the one that `check' names.
+      names = map (s: s.name) w.exec.steps;
+      checked = lib.take (1 + lib.lists.findFirstIndex (n: n == w.exec.check) (-1) names) w.exec.steps;
+    in
+    if worker == null then
+      wrong "the source has no worker of this name"
+    else if others != "" then
+      wrong "unknown: ${others}"
+    else if lib.length ways != 1 then
+      wrong "give one of `exec', `lsp' and `command'"
+    else if !(w ? exec) then
+      w
+    else if inExec != "" then
+      wrong "exec: unknown: ${inExec}"
+    else if inSteps != "" then
+      wrong "exec: a step: unknown: ${inSteps}"
+    else if inDiagnostics != "" then
+      wrong "exec: a step: diagnostics: unknown: ${inDiagnostics}"
+    else if lsp && !(w.exec ? check) then
+      wrong "the worker serves `lsp': name the step that checks the code (exec.check), or leave `lsp' out of `serves'"
+    else if !lsp && w.exec ? check then
+      wrong "exec.check needs `lsp' in the worker's `serves'"
+    else if w.exec ? check && checked == [ ] then
+      wrong "exec.check names no step: ${w.exec.check}"
+    else if w.exec ? check && !lib.any marked checked then
+      wrong "exec.check: neither ${w.exec.check} nor a step before it has `diagnostics'"
+    else
+      w;
+
   mkLanguage =
     pkgs:
     {
@@ -283,7 +351,7 @@ let
       remote ? { },
     }:
     let
-      native = nativeEntries pkgs id remote;
+      native = nativeEntries pkgs id (lib.mapAttrs (checkedRemote source) remote);
       # A worker that runs natively declares it in the manifest (its entry's hash is added
       # by `assemble'); one with no browser variant runs nowhere else.
       declared = source // {

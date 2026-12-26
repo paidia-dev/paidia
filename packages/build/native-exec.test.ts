@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { cp, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { serve, type TextDocument } from "../worker/index.ts";
-import { assemble, type ManifestSource } from "./assemble.ts";
 import { parseCommand } from "./cli-table.ts";
+import { echoPackage } from "./fixtures.ts";
 import { execConfig, execServer, readDiagnostics } from "./native-exec.ts";
 import { WORKER_EXEC } from "./worker-commands.ts";
 
-const echo = join(import.meta.dirname, "../conformance/fixtures/echo");
 const node = process.execPath;
 const home = process.env["HOME"];
 const js = (code: string) => JSON.stringify([node, "-e", code]);
@@ -63,14 +62,16 @@ describe("parseExecArgs", () => {
   });
 });
 
+/** The echo package in a new directory, its worker serving `serves`. */
+async function pkg(serves: ("lsp" | "outputs")[] = ["outputs"]): Promise<string> {
+  return echoPackage((source) => {
+    for (const worker of source.workers) worker.serves = serves;
+  });
+}
+
 describe("worker exec as a program", () => {
   it("exits 0 with nothing on stderr when its standard input ends", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "exec-pkg-"));
-    await cp(echo, dir, { recursive: true });
-    await assemble(
-      dir,
-      JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource,
-    );
+    const dir = await pkg();
     const child = spawn(
       node,
       [
@@ -172,13 +173,12 @@ describe("readDiagnostics", () => {
 type Message = Record<string, Json>;
 
 /** The exec worker on the echo package's outputs, driven in process. */
-async function start(steps: string[], extra: string[] = []) {
-  const dir = await mkdtemp(join(tmpdir(), "exec-pkg-"));
-  await cp(echo, dir, { recursive: true });
-  await assemble(
-    dir,
-    JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource,
-  );
+async function start(
+  steps: string[],
+  extra: string[] = [],
+  serves: ("lsp" | "outputs")[] = ["outputs"],
+) {
+  const dir = await pkg(serves);
   const work = await mkdtemp(join(tmpdir(), "exec-work-"));
   process.env["PAIDIA_WORK"] = work;
   // As in a jail.
@@ -240,10 +240,16 @@ async function start(steps: string[], extra: string[] = []) {
     items()
       .map((i) => (i["data"]?.stream === stream ? i["data"].text : ""))
       .join("");
-  return { send, open, produce, answer, items, said, work };
+  /** Each list of diagnostics that was published. */
+  const published = (): Json[] =>
+    out
+      .filter((m) => m["method"] === "textDocument/publishDiagnostics")
+      .map((m) => m["params"].diagnostics);
+  return { send, open, produce, answer, items, said, published, work };
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   delete process.env["PAIDIA_WORK"];
   process.env["HOME"] = home;
 });
@@ -347,6 +353,152 @@ describe("worker exec", () => {
     w.open("code", [{ name: "./main.txt", text: "other" }]);
     w.produce(3);
     expect((await w.answer(3))["error"].message).toMatch(/^main\.txt: a file beside the code/);
+  });
+
+  /** A checker that notes its start, waits where the code says so, and finds what the code names. */
+  const checker = js(`
+    const fs = require("fs");
+    const code = fs.readFileSync("main.txt", "utf8");
+    fs.appendFileSync(process.env.PAIDIA_WORK + "/began", code + ";");
+    if (code === "fine") process.exit(0);
+    if (code === "place") console.error("main.txt:1:1: error: broken");
+    if (code === "none") console.error("no main in " + process.cwd() + "/main.txt");
+    if (code === "path") console.error("main.txt:1:1: error: see " + process.cwd() + "/main.txt:1");
+    if (code !== "slow") process.exit(1);
+    setTimeout(() => {}, 60000);
+  `);
+  const both = ["--diagnostics", "build", "--check", "build"];
+  const ran = `run=${js("require('fs').appendFileSync(process.env.PAIDIA_WORK + '/began', 'RAN')")}`;
+
+  it("checks the code before Run with the steps up to `--check`, and no further", async () => {
+    const w = await start([`build=${checker}`, ran], both, ["lsp", "outputs"]);
+    const says = async (code: string) => {
+      const before = w.published().length;
+      w.open(code);
+      await expect.poll(() => w.published().length, { timeout: 5000 }).toBe(before + 1);
+      return w
+        .published()
+        .at(-1)
+        ?.map((d: Json) => d.message);
+    };
+    expect(await says("place")).toEqual(["broken"]);
+    expect(await says("fine")).toEqual([]);
+    // An error with no place is no reason to call the code fine.
+    expect(await says("none")).toEqual(["no main in main.txt"]);
+    expect(await says("silent")).toEqual(["build: exit status 1"]);
+    expect(await readFile(join(w.work, "began"), "utf8")).toBe("place;fine;none;silent;");
+    // A run says the same, word for word, so that the editor draws one error and not two.
+    expect(await says("path")).toEqual(["see main.txt:1"]);
+    w.produce(2);
+    await w.answer(2);
+    const its = w.items().find((i) => i["id"] === "diagnostics");
+    expect(its?.["data"][0].message).toBe("see main.txt:1");
+  });
+
+  /** A step that leaves a process of a session of its own, which holds the output open, where the code says so. */
+  const leaves = js(`
+    const code = require("fs").readFileSync("main.txt", "utf8");
+    if (code.startsWith("leaves"))
+      require("child_process").spawn("sleep", ["8"], { detached: true, stdio: "inherit" }).unref();
+    console.error("main.txt:1:1: error: " + code);
+    if (code === "leaves, slow") setTimeout(() => {}, 60000);
+  `);
+
+  it("ends a check with its program, whatever that left running, and begins the next", async () => {
+    const w = await start([`build=${leaves}`], both, ["lsp", "outputs"]);
+    const said = () => w.published().map((d) => d[0].message);
+    w.open("leaves");
+    await expect.poll(said, { timeout: 4000 }).toEqual(["leaves"]);
+    w.open("leaves, slow");
+    await new Promise((r) => setTimeout(r, 500));
+    w.open("next");
+    await expect.poll(said, { timeout: 4000 }).toEqual(["leaves", "next"]);
+  });
+
+  it("ends a run with its program too, whatever that left running", async () => {
+    const w = await start([`run=${leaves}`]);
+    const began = performance.now();
+    w.open("leaves");
+    w.produce(2);
+    expect((await w.answer(2))["result"]).toEqual({ status: "ok" });
+    expect(w.said("stderr")).toBe("main.txt:1:1: error: leaves\n");
+    w.open("leaves, slow");
+    w.produce(3);
+    await expect.poll(() => w.said("stderr")).toMatch(/slow/);
+    w.send({ jsonrpc: "2.0", method: "$/cancelRequest", params: { id: 3 } });
+    expect((await w.answer(3))["error"]).toMatchObject({ code: -32800 });
+    expect(performance.now() - began).toBeLessThan(5000);
+  });
+
+  it("compiles for a run first, and checks once that is done, also while the program runs", async () => {
+    const step = (name: string, more = "") =>
+      `${name}=${js(`
+        const fs = require("fs");
+        const say = (what) => fs.appendFileSync(process.env.PAIDIA_WORK + "/log",
+          process.cwd().split("/").pop().split("-")[0] + " ${name} " + what + ";");
+        process.on("exit", () => say("ended"));
+        say("began");
+        setTimeout(() => {}, ${more || "300"});
+      `)}`;
+    const w = await start([step("build"), step("run", "60000")], both, ["lsp", "outputs"]);
+    w.open("x");
+    w.produce(2);
+    await expect.poll(() => w.published().length, { timeout: 5000 }).toBe(1);
+    const log = (await readFile(join(w.work, "log"), "utf8")).split(";");
+    const at = (what: string) => log.lastIndexOf(what);
+    expect(at("run build ended")).toBeGreaterThanOrEqual(0);
+    expect(at("check build began")).toBeGreaterThan(at("run build ended"));
+    expect(at("run run ended")).toBe(-1);
+  });
+
+  it("checks a text that changed before those that only opened", async () => {
+    const w = await start([`build=${leaves}`], both, ["lsp", "outputs"]);
+    const uris = ["a", "b", "c"].map((name) => `playground:///${name}/main.txt`);
+    const tell = (uri: string | undefined, version: number, text: string) =>
+      w.send({
+        jsonrpc: "2.0",
+        method: "textDocument/didOpen",
+        params: { textDocument: { uri, languageId: "x", version, text } },
+      });
+    for (const uri of uris) tell(uri, 1, "opened");
+    tell(uris[2], 2, "changed");
+    await expect
+      .poll(() => w.published().map((d) => d[0].message), { timeout: 5000 })
+      .toEqual(["opened", "changed", "opened"]);
+  });
+
+  it("ends a check that a newer text overtook, and says nothing of it", async () => {
+    const w = await start([`build=${checker}`], both, ["lsp", "outputs"]);
+    const began = () => readFile(join(w.work, "began"), "utf8").catch(() => "");
+    w.open("slow");
+    await expect.poll(began).toBe("slow;");
+    w.open("place");
+    await expect.poll(() => w.published().length, { timeout: 5000 }).toBe(1);
+    expect(w.published()[0][0].message).toBe("broken");
+    await expect.poll(() => readdir(w.work)).toEqual(["began"]);
+  });
+
+  it("says that the checker failed where it does not end in the time of a run, or is not there", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const w = await start([`build=${checker}`], both, ["lsp", "outputs"]);
+    w.open("slow");
+    await expect.poll(() => w.published().length, { timeout: 9000 }).toBe(1);
+    expect(w.published()[0][0]).toMatchObject({
+      code: "checker-failed",
+      message: expect.stringMatching(/build did not end within \d+ s/),
+    });
+    const none = await start([`build=${JSON.stringify(["/no/such"])}`], both, ["lsp", "outputs"]);
+    none.open("x");
+    await expect.poll(() => none.published().length).toBe(1);
+    expect(none.published()[0][0]).toMatchObject({ code: "checker-failed" });
+  }, 15_000);
+
+  it("refuses `lsp` without a step that checks, and such a step without `lsp`", async () => {
+    await expect(start([`build=${checker}`], [], ["lsp", "outputs"])).rejects.toThrow(/--check/);
+    await expect(start([`build=${checker}`], both)).rejects.toThrow(/needs `lsp`/);
+    await expect(start([`build=${checker}`], ["--check", "build"])).rejects.toThrow(
+      /has --diagnostics/,
+    );
   });
 
   it("runs side by side, each on its own document", async () => {
