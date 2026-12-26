@@ -193,7 +193,8 @@ describe("the session's document", () => {
     const server = fake({ textDocumentSync: 1 });
     const session = await sessionOver(server.channel, URI, "toy", "a");
     session.update("b");
-    const waiting = session.diagnosticsSettled();
+    let settled = false;
+    const waiting = session.diagnosticsSettled().finally(() => (settled = true));
     server.push({
       method: "textDocument/publishDiagnostics",
       params: { uri: URI, version: 99, diagnostics: [] },
@@ -217,9 +218,10 @@ describe("the session's document", () => {
         ],
       },
     });
-    const started = Date.now();
+    // A turn of the event loop, not a time: the wait would end by itself too, a second later.
+    await new Promise((turn) => setImmediate(turn));
+    expect(settled).toBe(true);
     const result = await waiting;
-    expect(Date.now() - started).toBeLessThan(500);
     expect(result).toMatchObject({ version: 2, items: [{ message: "m", severity: 2 }] });
     expect(result.items).toHaveLength(1);
   });
