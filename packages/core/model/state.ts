@@ -117,6 +117,10 @@ function computeState(me: Parts): PlaygroundState {
     ...(engine && l?.stuck ? { stuck: true } : {}),
     ...workState(me),
     ...(error ? { error } : {}),
+    // Without its package there is no editor either, which `error` says.
+    ...(me.attach.editorMissed && !me.session.packageError
+      ? { editorError: me.attach.editorMissed }
+      : {}),
     ...(remote ? { remote } : {}),
   };
 }

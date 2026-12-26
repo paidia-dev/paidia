@@ -470,6 +470,7 @@ describe("the core's own features", () => {
       source(source: StoredSource): () => void;
       loadStored(force: boolean, asked?: boolean): Promise<boolean>;
       fallback(text: string, asked?: boolean, stdin?: string): void;
+      edited(): boolean;
       replace(text: string, by?: By, whose?: Provenance): ((by?: By) => boolean) | undefined;
       says(part: () => WorkState): () => void;
       remote(state: (now: RemoteNow | undefined) => RemoteState | undefined): RemoteLink;

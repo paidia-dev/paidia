@@ -37,6 +37,7 @@ import {
   trackText,
 } from "./document.ts";
 import { editorPartsChanged, linesPartsChanged, linesReady, readOnly } from "./editor-attach.ts";
+import { missed } from "./again.ts";
 import { asError, disposedError } from "./errors.ts";
 import { forwarded, type PlaygroundEvents } from "./events.ts";
 import type {
@@ -64,6 +65,7 @@ import { invalidate, ran, run, scheduleLive, seed, sessionName } from "./outputs
 import type { Parts } from "./parts.ts";
 import {
   asksServer,
+  connect,
   takeHeadless,
   hasLanguageServer,
   placed,
@@ -83,8 +85,10 @@ import type { PlaygroundOptions, RemoteState } from "./types.ts";
 export class HostsState {
   /** The rows by name: the core's table and the site's features, from the facade; none for `createModel()`. */
   readonly rows: ReadonlyMap<string, LoadableFeature>;
-  /** The rows whose condition threw or whose load failed: not asked again. */
+  /** The rows whose condition threw or whose feature did not install: not asked again. */
   readonly failed = new Set<string>();
+  /** The rows whose files did not load: asked for again at the reader's next turn (`again.ts`). */
+  readonly missed = new Set<string>();
   readonly features = new Map<string, unknown>();
   /** The features whose installation is under way, each needed by the one before it. */
   readonly installing: string[] = [];
@@ -292,7 +296,12 @@ export function feature<N extends keyof FeatureApis>(me: Parts, name: N): Promis
         ),
       );
     }
-    loading = row.load().then(async (loaded) => {
+    const files = row.load().catch((error: unknown) => {
+      if (!me.disposed) me.hosts.missed.add(name);
+      throw error;
+    });
+    loading = files.then(async (loaded) => {
+      me.hosts.missed.delete(name);
       const api = me.model.use(loaded);
       // One the page declares, in before the code is drawn, draws on it from the first frame (D182).
       if (row.when.option && !me.attach.host) await linesReady(me);
@@ -308,8 +317,9 @@ export function feature<N extends keyof FeatureApis>(me: Parts, name: N): Promis
 /**
  * Loads each feature whose row's condition holds now (`features/table.ts`): asked when the model
  * is made, after `update()` and `edit()`, when the connection is made and when the engine is
- * ready. A row whose condition threw, or whose feature did not load or install, is reported and not asked
- * again; `feature(name)` still tries it. Resolves when those are in.
+ * ready. A row whose condition threw, or whose feature did not install, is reported and not asked
+ * again; one whose file did not load waits for the reader's next turn (`askFeatures`). `feature(name)`
+ * tries either. Resolves when those are in.
  */
 export async function loadWanted(me: Parts): Promise<void> {
   // The options changed (`update()`): the parts' `lines` follow `disable` on a rung with no editor
@@ -334,9 +344,10 @@ export async function loadWanted(me: Parts): Promise<void> {
     );
   };
   const loads: Promise<unknown>[] = [];
-  const { features, loading, failed: gone } = me.hosts;
+  const { features, loading, failed: gone, missed: away } = me.hosts;
   for (const row of me.hosts.rows.values()) {
-    if (features.has(row.name) || loading.has(row.name) || gone.has(row.name)) continue;
+    if (features.has(row.name) || loading.has(row.name)) continue;
+    if (gone.has(row.name) || away.has(row.name)) continue;
     let wanted = false;
     try {
       wanted = asked(row.when);
@@ -349,16 +360,52 @@ export async function loadWanted(me: Parts): Promise<void> {
   await Promise.all(loads);
 }
 
-/** Loads and installs a feature that nobody called for by name: one that fails is reported, once. */
+/**
+ * Loads and installs a feature that nobody called for by name: one that fails is reported, once, and one
+ * whose file did not load is asked for again.
+ */
 export async function brought(me: Parts, name: keyof FeatureApis): Promise<void> {
   try {
     await feature(me, name);
   } catch (error) {
     // A playground that went meanwhile takes no feature.
-    if (!me.disposed && !me.hosts.failed.has(name)) failed(name, "was not installed", error);
-    me.hosts.failed.add(name);
+    if (me.disposed) return;
+    const { failed: gone, missed: away } = me.hosts;
+    if (away.has(name)) {
+      const { said } = me.again;
+      const text = `${name}: ${String(error)}`;
+      if (!said.has(text)) failed(name, "did not load", error);
+      said.add(text);
+      missed(me);
+      refresh(me, true);
+      return;
+    }
+    if (!gone.has(name)) failed(name, "was not installed", error);
+    gone.add(name);
     refresh(me, true);
   }
+}
+
+/**
+ * Asks again for the features whose files did not load (`again.ts`), but for an autorun, which would
+ * run code that nobody asked for then. What a store or a link holds is looked up once its feature is
+ * in, and a run waits for it as at the first load (`loaded`); then the language server connects.
+ */
+export function askFeatures(me: Parts): void {
+  const { missed: away, failed: gone } = me.hosts;
+  if (away.delete("autorun")) gone.add("autorun");
+  if (away.size === 0) return;
+  const server = away.has("lsp");
+  away.clear();
+  const { sources, loaded } = me.document;
+  const { size } = sources;
+  me.document.loaded = loadWanted(me).then(async () => {
+    await loaded;
+    if (me.disposed) return;
+    if (sources.size > size) await loadStored(me);
+    const { conn } = me.session;
+    if (server && conn?.state.kind === "ready") void connect(me, conn).catch(() => {});
+  });
 }
 
 /**
@@ -418,7 +465,7 @@ export function featureOptions(me: Parts): Readonly<PlaygroundOptions> {
 export function workState(me: Parts): WorkState {
   if (me.disposed || readOnly(me)) return {};
   const said: WorkState = {};
-  for (const name of me.hosts.failed) {
+  for (const name of [...me.hosts.failed, ...me.hosts.missed]) {
     const row = me.hosts.features.has(name) ? undefined : me.hosts.rows.get(name);
     const options = featureOptions(me);
     if (row?.missed && row.when.option?.(options)) Object.assign(said, row.missed(options));
@@ -766,6 +813,7 @@ function port(me: Parts, name: string, registered: Disposer[]): CorePort {
     source: (source) => keep(hook(me.document.sources, source)),
     loadStored: (force, asked) => loadStored(me, force, asked),
     fallback: (text, asked, stdin) => fallbackText(me, text, asked, stdin),
+    edited: () => me.document.byEdit,
     replace: (text, by, whose) => replaceForReader(me, text, by, whose),
     says: (part) => {
       keep(hook(me.hosts.work, part));
@@ -791,6 +839,7 @@ function port(me: Parts, name: string, registered: Disposer[]): CorePort {
       });
     },
     autorun: async (original) => {
+      // The first attempt's: the package is asked for once the features are in, and a later attempt enlists nothing (D247).
       await me.session.ready;
       const gate = await me.session.conn?.autorun();
       if (!gate) return undefined;

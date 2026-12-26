@@ -26,8 +26,14 @@ export const check: Control = {
     return { label, disabled: busy, busy, act: "run", ...downloadOf(s, t, label) };
   },
   async press(pg, event) {
-    await pg.ready;
+    const by = event ?? "site";
+    try {
+      await pg.ready;
+    } catch {
+      // A package that did not come is asked for again by what a press starts (D247).
+      await pg.activate({ by });
+    }
     const ids = pg.outputs.filter((o) => o.tests).map((o) => o.id);
-    if (pg.tests && ids.length > 0) await pg.run(ids, { by: event ?? "site" });
+    if (pg.tests && ids.length > 0) await pg.run(ids, { by });
   },
 };

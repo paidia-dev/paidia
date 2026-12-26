@@ -244,6 +244,11 @@ export interface PlaygroundState {
   linkFailed?: true;
   /** Why something is `failed`, or the engine restarted last. */
   error?: PlaygroundError;
+  /**
+   * Why there is no editor where the reader is to have one: its code did not load. It is asked for again
+   * at their next turn to the code, and once when the browser is `online`. The rest works without it.
+   */
+  editorError?: PlaygroundError;
   /** The site's remote, when this playground has one (D93). */
   remote?: RemoteState;
 }

@@ -5,6 +5,7 @@
  */
 
 import type { PackageIndex } from "../../kernel/index.ts";
+import type { AgainState } from "./again.ts";
 import type { DocumentState } from "./document.ts";
 import type { AttachState } from "./editor-attach.ts";
 import type { HostsState } from "./hosts.ts";
@@ -30,4 +31,5 @@ export interface Parts {
   readonly tokens: TokensState;
   readonly state: SnapshotState;
   readonly hosts: HostsState;
+  readonly again: AgainState;
 }

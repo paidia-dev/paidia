@@ -153,6 +153,7 @@ exports. A new member there is read a second time for security.
 | `canvas` | It gets the run's canvas from the kernel |
 | `source`, `loadStored`, `fallback`, `replace` | They say who wrote the code, on which admission decides |
 | `says` | It says that the reader's work is not kept, as `state.notKept` and `state.linkFailed` do. Only `storage` and `share` know. A site's feature has `host.state` for a word of its own |
+| `edited` | Whether the code as it is came from an edit in the editor, and nobody set it since. Only `storage` asks, as it arrives, to keep what the reader typed before; a site's feature hears each change with `host.document.onCode()` |
 | `published` | The states that a build wrote for the page's code. Only `steps` reads them; `Model.publish()` gives them |
 | `engineId` | Which engine it is, to tell whether two playgrounds share one. Only `session` needs it, and a number that a restart does not change says less than it seems to |
 | `onMove` | Before and after the playground goes to another engine. Only `session` has something to say to the engine it leaves; a site's feature hears of a start with `host.engine.onReady()` |
@@ -162,7 +163,7 @@ exports. A new member there is read a second time for security.
 | `ran` | Whether an output's last run was the playground's own, on the code as it is, whatever the output still shows. Only `follow` and `steps` ask, to produce it again; `isCurrent()` says it of a run's event |
 | `seedAt` | `model.seed()` for the outputs as they stand at a step of the published states: no result of the page's code as a whole, so a Reset does not bring it back. Only `steps` has such states |
 
-None of the last nine rows is a matter of security. Each can become public once a site needs it, while a
+None of the last ten rows is a matter of security. Each can become public once a site needs it, while a
 public member is a promise from 1.0.0 on.
 
 A feature's `host.engine.call` makes the `Why` itself and refuses a row that admits a run: a feature runs an

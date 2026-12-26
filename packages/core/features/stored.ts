@@ -19,6 +19,7 @@
  * Loads with a playground that names a `storage`. A read-only playground
  * ignores it: its code is always the site's text (D117).
  */
+import { onceOnline } from "../../data/online.ts";
 import { type By, isReaderPress } from "../../kernel/index.ts";
 import { own } from "../../protocol/freeze.ts";
 import { lineFeeds } from "../dedent.ts";
@@ -450,12 +451,16 @@ export const storage = coreFeature({
       document.addEventListener("visibilitychange", seen);
       window.addEventListener("pagehide", leave);
       window.addEventListener("pageshow", again);
-      window.addEventListener("online", again);
+      const online = () => {
+        offOnline = onceOnline(online);
+        again();
+      };
+      let offOnline = onceOnline(online);
       pageListeners = () => {
         document.removeEventListener("visibilitychange", seen);
         window.removeEventListener("pagehide", leave);
         window.removeEventListener("pageshow", again);
-        window.removeEventListener("online", again);
+        offOnline();
       };
     }
 
@@ -727,6 +732,8 @@ export const storage = coreFeature({
       pageListeners?.();
     });
     watchPage();
+    // What the reader typed before this file was there is an edit as any other.
+    if (core.edited()) edited();
     host.onOptions((names) => {
       const now = host.options();
       if (names.has("storage")) {

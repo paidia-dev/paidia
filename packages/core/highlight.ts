@@ -237,7 +237,11 @@ export class Highlighter {
 const TRANSLATOR = { load: () => import("./highlight-translate-lazy.ts").then((m) => m.translate) };
 let translator: Promise<Translate> | undefined;
 function loadTranslator(): Promise<Translate> {
-  translator ??= TRANSLATOR.load();
+  translator ??= TRANSLATOR.load().catch((error: unknown) => {
+    // The next ask loads it anew (D247), and so below.
+    translator = undefined;
+    throw error;
+  });
   return translator;
 }
 
@@ -281,6 +285,7 @@ export function highlighterOf(entry: {
       .grammarSource()
       .then((source) => highlighterFrom(source, entry.manifest.id));
     made.set(entry.grammarSource, highlighter);
+    highlighter.catch(() => made.delete(entry.grammarSource));
   }
   return highlighter;
 }

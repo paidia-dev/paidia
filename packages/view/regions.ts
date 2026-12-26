@@ -4,7 +4,8 @@
  * row each of `REGIONS`. A row says where its region goes, when it shows (a pick of the snapshot)
  * and how its chunk loads; the chunk loads the first time the region shows. A row whose region the
  * page's markup announces (`holds`) keeps its place from the view's first paint (D106). The views run one
- * loop over the rows of their places (`createRegions`); nothing else imports a region's module.
+ * loop over the rows of their places (`createRegions`); nothing else imports a region's module. One whose
+ * chunk did not come is asked for again as what the playground itself misses is (D247).
  *
  * A region's view has an item view's contract (D126): `view(host, ctx)` draws into `host`, an
  * element whose inside it owns, and returns `{ update(value), destroy() }`. Its `ctx` is an item
@@ -15,6 +16,7 @@ import { loadControl, pressControl } from "../core/controls/index.ts";
 import type { PlaygroundModel, PlaygroundSnapshot } from "../core/facade.ts";
 import type { MessageKey, Translator } from "../core/i18n.ts";
 import type { FeatureApis } from "../core/model/feature.ts";
+import { type AskAgain, notCome } from "../core/not-come.ts";
 import type { Asking, InputValues, SessionState } from "../core/model/types.ts";
 import { askedBy } from "../core/runs.ts";
 import { tellReader } from "../core/said.ts";
@@ -93,6 +95,8 @@ export interface ViewContext {
    * outlives its place. It is empty, and leads to nothing.
    */
   readonly key: object;
+  /** `what` did not load: `ask` is called at the reader's next turn, or once the browser is online (D247). */
+  notCome(ask: AskAgain, what: string, error: unknown): void;
   /** Moves the focus to the code. */
   focusCode(): void;
   /** Has the playground's live region say `key` (`core/said.ts`). */
@@ -381,6 +385,7 @@ export function regionContext(
     wentOn: () => wentOn(askedBy.get(pg)?.by),
     draw,
     key,
+    notCome: (ask, what, error) => notCome(pg, ask, what, error),
     focusCode: () => pg.focus(),
     tell: (key) => tellReader(pg, key),
     keepFocus: (root, draw) => keepFocus(root, pg, draw),
@@ -438,6 +443,27 @@ export function createRegions(
     else d.host.removeAttribute("data-held");
   };
 
+  /** Loads the view of a region that shows; one that does not come is asked for again while it still shows. */
+  const load = async (row: RegionRow<unknown>, at: Drawn): Promise<void> => {
+    if (destroyed || at.view || at.loading || at.value === undefined) return;
+    at.loading = true;
+    let view: RegionView<unknown>;
+    try {
+      view = await row.load();
+    } catch (error) {
+      at.loading = false;
+      if (!destroyed) ctx.notCome(() => load(row, at), `the region "${row.name}"`, error);
+      return;
+    }
+    at.loading = false;
+    if (destroyed) return;
+    hold(at, false);
+    at.words = ctx.translator;
+    at.view = view(at.host, ctx);
+    at.view.update(at.value);
+    placed();
+  };
+
   return {
     pick: (s, at) =>
       rows.map((row) => {
@@ -476,24 +502,7 @@ export function createRegions(
         moved ||= before !== shown(d);
         d.words = ctx.translator;
         if (d.view) d.view.update(next);
-        else if (next !== undefined && !d.loading) {
-          const at = d;
-          at.loading = true;
-          row.load().then(
-            (view) => {
-              at.loading = false;
-              if (destroyed) return;
-              hold(at, false);
-              at.words = ctx.translator;
-              at.view = view(at.host, ctx);
-              at.view.update(at.value);
-              placed();
-            },
-            () => {
-              at.loading = false;
-            },
-          );
-        }
+        else void load(row, d);
       });
       first = false;
       if (moved) placed();

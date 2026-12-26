@@ -227,6 +227,11 @@ export interface CorePort {
    */
   fallback(text: string, asked?: boolean, stdin?: string): void;
   /**
+   * Whether the code as it is came from an edit in the editor that a store keeps: `false` once the site, a
+   * collaborator, a Reset or a source has set it since.
+   */
+  edited(): boolean;
+  /**
    * Makes `text`, the page's own, the code because the reader asked for it (`useSolution()`,
    * D172): one undo step in an editor that has undo. Who wrote the document stays as it was: a
    * foreign one stays foreign, and is admitted again before it runs; a text the page knows as a

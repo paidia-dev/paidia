@@ -164,14 +164,23 @@ for (const [kind, name] of Object.entries(KINDS))
     await expect(page.locator("#p")).toContainText('echo "hi"');
   });
 
-test("with the loader, a changed engine chunk fails each run with its reason", async ({ page }) => {
+test("with the loader, a changed engine chunk fails each run with its reason, until the CDN has the right one", async ({
+  page,
+}) => {
   await open(page, ["start"], true);
-  // The engine's code (D141): the start that needed it says why, and nothing of it ran. The next
-  // press asks again, and the loader, which keeps what it refused, refuses it again.
-  await expect(page.locator("#p")).toContainText("The download failed.");
+  // The engine's code (D141): the start that needed it says why, and nothing of it ran. Each press
+  // asks again, with the hash (D247).
+  const failed = "The page may have changed since you opened it.";
+  await expect(page.locator("#p")).toContainText(failed);
+  const before = requested.length;
   await page.locator("#p .pg-run").click();
+  await expect.poll(() => requested.length).toBeGreaterThan(before);
   await page.waitForTimeout(500);
-  await expect(page.locator("#p")).toContainText("The download failed.");
+  await expect(page.locator("#p")).toContainText(failed);
+  expect(await ran(page)).toEqual([]);
+  tampered = [];
+  await page.locator("#p .pg-run").click();
+  await expect(page.locator("#p .pg-output")).toHaveAttribute("data-status", "ok");
   expect(await ran(page)).toEqual([]);
 });
 

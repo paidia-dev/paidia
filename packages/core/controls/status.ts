@@ -54,8 +54,8 @@ export const serverStarts = ({ state }: PlaygroundModel): boolean =>
 /**
  * The words for what the playground is doing or why it cannot: why the package
  * did not load, the download (the engine's, or a language server's that comes later), starting the
- * engine, the language server, why the engine failed, that checking the code was stopped (D208). Empty
- * when all is well. The toolbar's indicator takes them as
+ * engine, the language server, why the engine failed, that checking the code was stopped (D208), why the
+ * editor did not load (D247). Empty when all is well. The toolbar's indicator takes them as
  * its name (`playgroundActivity`); a failure is also written below the code.
  */
 export function playgroundStatus(pg: PlaygroundModel, t: Translator = pageLanguage()): string {
@@ -95,7 +95,8 @@ export function playgroundStatus(pg: PlaygroundModel, t: Translator = pageLangua
   }
   if (serverStarts(pg)) return t("serverStarting");
   if (state.server === "failed") return helpFor(state.error?.code, t) ?? t("serverFailed");
-  return state.stuck ? t("checkingStopped") : "";
+  if (state.stuck) return t("checkingStopped");
+  return state.editorError ? (helpFor(state.editorError.code, t) ?? "") : "";
 }
 
 /** What an output's status line says while it runs: the step, and after 5 s the time passed. */
@@ -168,7 +169,12 @@ export function playgroundFailure(
   const { state } = pg;
   if (state.package === "failed" || state.engine === "failed" || state.server === "failed")
     return playgroundStatus(pg, t) || undefined;
-  return state.stuck ? t("checkingStopped") : undefined;
+  if (state.stuck) return t("checkingStopped");
+  // Not while something else is said: the code is there to read and to run.
+  const busy = state.engine !== "idle" && state.engine !== "ready";
+  return state.editorError && !busy && !state.download
+    ? helpFor(state.editorError.code, t)
+    : undefined;
 }
 
 /**
@@ -202,14 +208,18 @@ export function playgroundActivity(
   const { state } = pg;
   const runs = runOutputs(pg.outputs).map((o) => o.id);
   const running = state.running.find((id) => runs.includes(id));
-  // A worker that checks nothing runs the code whose check did not finish (D208).
-  const failure = state.stuck && running !== undefined ? undefined : playgroundFailure(pg, t);
+  // A worker that checks nothing runs the code whose check did not finish (D208), and code without an
+  // editor runs too.
+  const quiet = (state.stuck || state.editorError) && running !== undefined;
+  const failed =
+    state.package === "failed" || state.engine === "failed" || state.server === "failed";
+  const failure = quiet && !failed ? undefined : playgroundFailure(pg, t);
   if (failure) return { kind: "failed", text: failure };
   // A chain of cells that cannot be built (D92) is a problem like the others, in the same words
   // as the line below the code.
   const chain = pg.snapshot.usesError;
   if (chain) return { kind: "failed", text: chain.message };
-  const text = state.stuck ? "" : playgroundStatus(pg, t);
+  const text = quiet ? "" : playgroundStatus(pg, t);
   if (text) {
     const { download } = state;
     return download && download.total > 0

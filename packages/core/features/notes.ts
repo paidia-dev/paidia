@@ -269,7 +269,11 @@ export const notes = coreFeature({
             buttons = new module.NoteButtons();
             redraw();
           },
-          (error: unknown) => console.error("an author's notes are not drawn:", error),
+          (error: unknown) => {
+            // The next change asks again (D247).
+            loading = undefined;
+            console.error("an author's notes are not drawn:", error);
+          },
         );
       return loading;
     };

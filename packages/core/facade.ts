@@ -73,7 +73,11 @@ export * from "./model/types.ts";
  */
 export interface Model extends EventTarget {
   readonly language: LanguageInfo | undefined;
-  /** The package is loaded; rejects with a `PlaygroundError`. */
+  /**
+   * The package is loaded; rejects with a `PlaygroundError`. A package that did not come is asked for
+   * again at the reader's next turn, `run()` and `activate()`, and when the browser is `online`: from
+   * then on `ready` is the promise of that attempt, so read it anew where the last one rejected.
+   */
   readonly ready: Promise<void>;
   readonly state: PlaygroundState;
   /** Immutable; the same object until something changes. Also `getSnapshot()`. */
@@ -333,7 +337,8 @@ const EMPTY = {
  * the start, empty.
  */
 class PlaygroundFacade extends ModelCore implements PlaygroundModel {
-  #ready: Promise<void>;
+  /** `ready` for the core's of the same attempt. */
+  #ready: { readonly core: Promise<void>; readonly all: Promise<void> } | undefined;
 
   /**
    * The core's table and the site's features (D124), read at each playground made: what the
@@ -345,20 +350,19 @@ class PlaygroundFacade extends ModelCore implements PlaygroundModel {
 
   constructor(options: PlaygroundOptions) {
     super(named(options));
-    // After the package: a package with a worker on the site's remote loads that feature.
-    this.#ready = super.ready.then(() => this.whenInstalled());
-    // A rejection nobody reads is not an unhandled one: `ready` is what reports it.
-    this.#ready.catch(() => {});
   }
 
   /** The package is loaded and the features the page's options name are installed. */
   override get ready(): Promise<void> {
-    return this.#ready;
-  }
-
-  override dispose(): void {
-    super.dispose();
-    this.#ready = super.ready;
+    const core = super.ready;
+    if (this.#ready?.core !== core) {
+      // After the package: a package with a worker on the site's remote loads that feature.
+      const all = core.then(() => this.whenInstalled());
+      // A rejection nobody reads is not an unhandled one: `ready` is what reports it.
+      all.catch(() => {});
+      this.#ready = { core, all };
+    }
+    return this.#ready.all;
   }
 
   override get snapshot(): PlaygroundSnapshot {

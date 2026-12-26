@@ -655,6 +655,11 @@ export interface EditorAdapter {
    */
   setWrap?(wrap: boolean): void;
   /**
+   * Colours the code of an editor that was made without a `highlighter`, as its grammar did not load
+   * at first (D247). An editor without it stays uncoloured then.
+   */
+  setHighlighter?(highlighter: Highlighter): void;
+  /**
    * Applies another writer's changes, against the current code: no undo
    * entry and no `onLocalChange`. Throws a RangeError for an invalid set.
    */
@@ -1190,6 +1195,7 @@ export function createEditor(options: EditorOptions): Editor {
       view.dispatch({ effects: wrapping.reconfigure(wrapExtension(wrap)) });
       measure();
     },
+    setHighlighter: (highlighter) => void extend(textmate(highlighter, options.language)),
     setPrefix: (prefix) => {
       const next = prefixLayout(prefix);
       if (next.text === layout.text) return;

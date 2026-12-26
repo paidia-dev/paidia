@@ -216,19 +216,28 @@ describe("a feature's editor part (D138)", () => {
     );
   });
 
-  it("that fails to load is said once, and the editor goes on with the others", async () => {
+  it("that does not load is said once, the editor goes on with the others, and a press in it asks again (D247)", async () => {
     const model = modelOf();
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-    addPart(model, "acme.broken", {
-      codemirror: { load: () => Promise.reject(new Error("offline")) },
-    });
+    let away = true;
+    const load = async () => {
+      if (away) throw new Error("offline");
+      return named("late");
+    };
+    addPart(model, "acme.broken", { codemirror: { load } });
     addPart(model, "acme.fine", { codemirror: { load: async () => named("fine") } });
     const editors = siteEditors();
-    await model.attach({} as HTMLElement, { editor: editors.make });
+    const host = new EventTarget();
+    await model.attach(host as HTMLElement, { editor: editors.make });
     await vi.waitFor(() => expect(editors.values()).toEqual(["own", "fine basic 0"]));
     model.update({ editor: "full" });
     await vi.waitFor(() => expect(editors.values()).toEqual(["own", "fine full 0"]));
-    expect(errors).toHaveBeenCalledTimes(1);
+    expect(errors.mock.calls).toEqual([
+      ['the editor part of the feature "acme.broken" did not load: offline'],
+    ]);
+    away = false;
+    host.dispatchEvent(new Event("pointerdown"));
+    await vi.waitFor(() => expect(editors.values()).toEqual(["own", "late full 0", "fine full 0"]));
     errors.mockRestore();
   });
 

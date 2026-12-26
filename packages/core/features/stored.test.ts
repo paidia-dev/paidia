@@ -139,7 +139,8 @@ function page() {
   const window = new EventTarget();
   vi.stubGlobal("document", document);
   vi.stubGlobal("window", window);
-  vi.stubGlobal("addEventListener", () => {});
+  vi.stubGlobal("addEventListener", window.addEventListener.bind(window));
+  vi.stubGlobal("removeEventListener", window.removeEventListener.bind(window));
   return {
     show: () => void document.dispatchEvent(new Event("visibilitychange")),
     online: () => void window.dispatchEvent(new Event("online")),

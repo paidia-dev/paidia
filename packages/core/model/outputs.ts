@@ -43,6 +43,7 @@ import {
   admittedWith,
   runDocument,
 } from "./document.ts";
+import { askAgain } from "./again.ts";
 import { asError, disposedError } from "./errors.ts";
 import type { CanvasServing } from "./core-port.ts";
 import type { RunInputs, Trigger } from "./feature.ts";
@@ -665,55 +666,53 @@ export function seed(
   const list = Array.isArray(given) ? given : [given];
   const call = {};
   let gone = false;
-  void me.session.ready.then(
-    () => {
-      if (gone) return;
-      const manifest = (me.session.conn as Connection).package.manifest;
-      for (const value of list) {
-        const { snapshot, errors } = validateSnapshot(value);
-        if (errors.length > 0) unread(value, snapshot !== undefined, errors);
-        if (!snapshot) continue;
-        let id = snapshot.output;
-        if (manifest.retired?.includes(id)) continue;
-        if (!manifest.outputs.some((o) => o.id === id)) {
-          const renamed = manifest.outputs.find((o) => o.replaces?.includes(id));
-          if (!renamed) {
-            unread(value, false, [
-              {
-                path: "output",
-                message: `the package ${manifest.name} has no output of this name`,
-              },
-            ]);
-            continue;
-          }
-          id = renamed.id;
+  // However often the package has to be asked for.
+  void me.session.came.then(() => {
+    if (gone || me.disposed) return;
+    const manifest = (me.session.conn as Connection).package.manifest;
+    for (const value of list) {
+      const { snapshot, errors } = validateSnapshot(value);
+      if (errors.length > 0) unread(value, snapshot !== undefined, errors);
+      if (!snapshot) continue;
+      let id = snapshot.output;
+      if (manifest.retired?.includes(id)) continue;
+      if (!manifest.outputs.some((o) => o.id === id)) {
+        const renamed = manifest.outputs.find((o) => o.replaces?.includes(id));
+        if (!renamed) {
+          unread(value, false, [
+            {
+              path: "output",
+              message: `the package ${manifest.name} has no output of this name`,
+            },
+          ]);
+          continue;
         }
-        if (me.outputs.going.has(id)) continue;
-        const text: RunText = {
-          ...(snapshot.code === undefined ? {} : { code: snapshot.code }),
-          ...(snapshot.firstLine === undefined ? {} : { firstLine: snapshot.firstLine }),
-          ...(snapshot.documentHash === undefined ? {} : { documentHash: snapshot.documentHash }),
-        };
-        const items = applyItems([], snapshot.items);
-        const out: OutState = {
-          items: snapshot.foreign ? markForeign(items) : items,
-          status: snapshot.status === "running" ? "idle" : snapshot.status,
-          ...(snapshot.error ? { error: snapshot.error } : {}),
-          ...text,
-          ...(snapshot.foreign ? { foreign: true } : {}),
-          ...(snapshot.earlier ? { next: text } : {}),
-          seeded: call,
-        };
-        me.outputs.outs.set(id, out);
-        // The first one stands: a later one may be a step of the page's, or a result the reader stored.
-        if (pages && isPages(me, out) && !isPages(me, me.outputs.page.get(id)))
-          me.outputs.page.set(id, { ...out });
-        me.outputs.moved.add(id);
+        id = renamed.id;
       }
-      touched(me);
-    },
-    () => {},
-  );
+      if (me.outputs.going.has(id)) continue;
+      const text: RunText = {
+        ...(snapshot.code === undefined ? {} : { code: snapshot.code }),
+        ...(snapshot.firstLine === undefined ? {} : { firstLine: snapshot.firstLine }),
+        ...(snapshot.documentHash === undefined ? {} : { documentHash: snapshot.documentHash }),
+      };
+      const items = applyItems([], snapshot.items);
+      const out: OutState = {
+        items: snapshot.foreign ? markForeign(items) : items,
+        status: snapshot.status === "running" ? "idle" : snapshot.status,
+        ...(snapshot.error ? { error: snapshot.error } : {}),
+        ...text,
+        ...(snapshot.foreign ? { foreign: true } : {}),
+        ...(snapshot.earlier ? { next: text } : {}),
+        seeded: call,
+      };
+      me.outputs.outs.set(id, out);
+      // The first one stands: a later one may be a step of the page's, or a result the reader stored.
+      if (pages && isPages(me, out) && !isPages(me, me.outputs.page.get(id)))
+        me.outputs.page.set(id, { ...out });
+      me.outputs.moved.add(id);
+    }
+    touched(me);
+  });
   return () => {
     gone = true;
     for (const [id, out] of me.outputs.page) if (out.seeded === call) me.outputs.page.delete(id);
@@ -783,6 +782,7 @@ async function runMany(
 ): Promise<RunResult> {
   if (me.disposed) throw disposedError();
   begin(me);
+  askAgain(me);
   await me.session.ready.catch((e) => {
     throw asError(e);
   });

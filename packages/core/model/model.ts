@@ -34,6 +34,7 @@
  * the model's state (`parts.ts`), each taking it first, as `me`.
  */
 
+import { notLoaded } from "../../data/not-loaded.ts";
 import type { PreloadStage } from "../../data/preload.ts";
 import type { CodeRange, ItemsDetail, OutputSnapshot, RunResult } from "../../data/snapshot.ts";
 import type { StatesSource } from "../../data/states.ts";
@@ -51,6 +52,7 @@ import type {} from "../features/input.ts";
 import type { Token } from "../highlight.ts";
 import { checkOptions, keep, same } from "../options.ts";
 import { onPreference, preferences } from "../preferences.ts";
+import { trackNotCome } from "../not-come.ts";
 import { trackBeside } from "../pressed-for.ts";
 import type { Provenance } from "../storage.ts";
 import type { Selected } from "../store.ts";
@@ -62,7 +64,6 @@ import {
   DocumentState,
   documentLayout,
   insertText,
-  loadStored,
   loadText,
   pageCode,
   putText,
@@ -83,7 +84,7 @@ import {
   remakeEditor,
   rungChanged,
 } from "./editor-attach.ts";
-import { asError, disposedError } from "./errors.ts";
+import { disposedError } from "./errors.ts";
 import { byOf } from "../given.ts";
 import type { LoadableFeature } from "../features/table.ts";
 import type { Disposer, Feature, FeatureApis } from "./feature.ts";
@@ -116,7 +117,8 @@ import {
   stopRuns,
 } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
-import { activate, connectEngine, language, preload, SessionState, unnameAll } from "./session.ts";
+import { activate, language, loadPackage, preload, SessionState, unnameAll } from "./session.ts";
+import { AgainState, missed, unwatchMissed } from "./again.ts";
 import { trackSince } from "./since.ts";
 import { chooseLanguage, speak } from "./speech.ts";
 import { refresh, SnapshotState, startSnapshot, touched } from "./state.ts";
@@ -200,6 +202,7 @@ export class ModelCore extends EventTarget implements Model {
       tokens: new TokensState(),
       state: new SnapshotState(),
       hosts: new HostsState(facade?.rows),
+      again: new AgainState(),
     };
     this.#m = me;
     startSnapshot(me, facade?.empty);
@@ -207,6 +210,10 @@ export class ModelCore extends EventTarget implements Model {
     this.addEventListener("playground-input", () => resetStands(me));
     trackSince(this, () => me.document.since);
     trackBeside(this, () => besideCode(me));
+    trackNotCome(this, (ask, what, error) => {
+      me.again.views.add(ask);
+      missed(me, notLoaded(what, error));
+    });
     me.hosts.disposers.push(onPreference((change) => this.update(change)));
     chooseLanguage(me);
     me.hosts.disposers.push(
@@ -217,19 +224,7 @@ export class ModelCore extends EventTarget implements Model {
         void speak(me);
       }),
     );
-    const loadingPackage = connectEngine(me).then(
-      () => {},
-      (error: unknown) => {
-        if (me.disposed) throw disposedError();
-        me.session.packageError = asError(error);
-        refresh(me);
-        throw me.session.packageError;
-      },
-    );
-    // A rejection nobody reads is not an unhandled one: `ready` is what reports it.
-    loadingPackage.catch(() => {});
-    me.session.ready = loadingPackage;
-    me.document.loaded = loadStored(me).then(() => {});
+    loadPackage(me);
     if (options.id)
       me.document.offCell = (options.cells ?? cellsOf()).register(options.id, this[CELL]);
     // What the options declare loads with the playground; the first run waits for it.
@@ -688,12 +683,14 @@ export class ModelCore extends EventTarget implements Model {
     this.#m.document.beforeReset = undefined;
     this.#m.document.offCell?.call(this);
     this.#m.document.offCell = undefined;
-    const { attach, document, hosts, session, state } = this.#m;
+    const { again, attach, document, hosts, session, state } = this.#m;
     session.ready = Promise.reject(disposedError());
     session.ready.catch(() => {});
     tell([
       () => stopRuns(this.#m, undefined, true),
       () => attach.stopWaiting?.call(this),
+      () => again.offOnline?.call(this),
+      () => unwatchMissed(this.#m),
       () => session.offEngine?.call(this),
       // The code stays what the reader typed: `onDispose` hooks read it after the editor is gone.
       () => {

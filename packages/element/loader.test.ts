@@ -100,6 +100,43 @@ describe("the guard fails closed (D88)", () => {
   });
 });
 
+describe("a chunk that did not come is asked for again (D247)", () => {
+  it("with its hash, its imports before it, and an importer only once they loaded", async () => {
+    const asked: string[] = [];
+    let missing = ["dep.js"];
+    page(true);
+    vi.stubGlobal("document", {
+      createElement: () => ({ remove() {} }),
+      head: {
+        append(script: { src: string; integrity: string; onload(): void; onerror(): void }) {
+          const file = new URL(script.src).pathname.split("/").at(-1) as string;
+          asked.push(`${file} ${script.integrity}`);
+          queueMicrotask(() => (missing.includes(file) ? script.onerror() : script.onload()));
+        },
+      },
+      querySelectorAll: () => [],
+    });
+    const chunks = table("define.js", "lazy.js", "dep.js", "sound.js");
+    (chunks.chunks["lazy.js"] as { imports: string[] }).imports = ["sound.js", "dep.js"];
+    const { loadWith } = await loader();
+    // What define.js is does not matter here: its URL cannot be imported under Node.
+    await loadWith(CDN, chunks, atCdn).catch(() => {});
+    const lazy = `${CDN}lazy.js`;
+    asked.length = 0;
+    await expect(guard()(lazy)).rejects.toMatchObject({ code: "integrity" });
+    // The importer's own import() would fetch the missing one without its hash: it never ran.
+    expect(asked).toEqual(["sound.js sha384-sound.js", "dep.js sha384-dep.js"]);
+    missing = [];
+    asked.length = 0;
+    await guard()(lazy);
+    expect(asked).toEqual(["dep.js sha384-dep.js", "lazy.js sha384-lazy.js"]);
+    // What came is not asked for again.
+    asked.length = 0;
+    await guard()(lazy);
+    expect(asked).toEqual([]);
+  });
+});
+
 describe("what the loader refuses before it runs a module (D88)", () => {
   it("a modulepreload of a listed chunk without the table's integrity", async () => {
     const href = "https://cdn.example/a/define.js";

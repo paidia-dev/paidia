@@ -474,7 +474,11 @@ export class IndexReader implements PackageIndex {
             ? Promise.resolve({
                 grammar: { name: manifest.id, scopeName: manifest.grammar.scopeName, patterns: [] },
               })
-            : loadGrammar(manifest, base, pin !== undefined);
+            : loadGrammar(manifest, base, pin !== undefined).catch((error: unknown) => {
+                // The next ask fetches it anew (D247).
+                source = undefined;
+                throw error;
+              });
         return source;
       },
       index,

@@ -45,6 +45,7 @@ import {
   type PropertyOf,
   readAttribute,
 } from "../data/attributes.ts";
+import { onceOnline } from "../data/online.ts";
 import { isReaderPress, onConfigure, startReader } from "../kernel/index.ts";
 import { inStill, programOf, type Seen, stillRun } from "./early.ts";
 import { Held, type HeldRow, type HeldTable } from "./held.ts";
@@ -364,6 +365,22 @@ function onceWanted(host: HTMLElement, when: Exclude<LoadWhen, "eager">, then: (
   };
 }
 
+/**
+ * Calls `then` when `host` comes into view, having been out of it since this was asked: scrolled to
+ * again, or for the first time where its load began ahead. Returns what stops waiting.
+ */
+function onceBack(host: Element, then: () => void): () => void {
+  if (typeof IntersectionObserver === "undefined") return () => {};
+  const { width, height } = host.getBoundingClientRect();
+  let away = false;
+  const seen = new IntersectionObserver((entries) => {
+    if (!entries.at(-1)?.isIntersecting) away = true;
+    else if (away) then();
+  });
+  seen.observe(width * height > 0 ? host : (standIn(host) ?? host));
+  return () => seen.disconnect();
+}
+
 /** Calls `then` once when the page has loaded and, if `host` is drawn and wants it then, the browser is idle; returns what stops waiting. */
 function onceAhead(host: HTMLElement, wants: (host: HTMLElement) => boolean, then: () => void) {
   let stop = () => removeEventListener("load", loaded);
@@ -448,6 +465,8 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
     readonly #pending = new Map<string, unknown>();
     #stopWaiting: (() => void) | undefined;
     #early: [event: Event, saw?: readonly Seen[]] | undefined;
+    /** The console was told that the implementation did not load. */
+    #told = false;
 
     constructor() {
       super();
@@ -523,7 +542,6 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       });
     }
 
-    /** Waits for the moment `load` names, or loads now. */
     /** When it loads: its `load`, else what the site says for all, else once it comes near. */
     #when(): LoadWhen {
       return "load" in spec.table
@@ -531,6 +549,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
         : "visible";
     }
 
+    /** Waits for the moment `load` names, or loads now. */
     #wait(): void {
       this.#stopWaiting?.();
       this.#stopWaiting = undefined;
@@ -551,10 +570,28 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       };
     }
 
+    /**
+     * The implementation did not load: it is asked for again at the reader's next turn to the element (a
+     * press, a key or the focus in it, or that it comes into view) and once the browser is online (D247).
+     */
+    #waitAgain(): void {
+      this.#stopWaiting?.();
+      const load = () => void this.#load();
+      const stops = [onceWanted(this, "click", load), onceBack(this, load), onceOnline(load)];
+      this.#stopWaiting = () => {
+        for (const stop of stops) stop();
+      };
+    }
+
     #load(): Promise<AnyImplementation> {
       this.#stopWaiting?.();
       this.#stopWaiting = undefined;
       if (this.#loading) return this.#loading;
+      // The browser may come online before it is known that this load failed: then it is asked once more.
+      let online = false;
+      const off = onceOnline(() => {
+        online = true;
+      });
       this.#loading = spec.load().then((factory) => {
         const impl = factory(this, this.#states, this.#internals, this.#held as never);
         this.#impl = impl;
@@ -569,12 +606,21 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
         if (this.isConnected) impl.connected();
         return impl;
       });
-      // The chunk did not come: the next ask tries again, on `click` the next press too.
-      this.#loading.catch(() => {
+      // The chunk did not come: the next ask tries again. A press that was kept for it is over: what
+      // comes late runs nothing.
+      this.#loading.then(off, (error: unknown) => {
+        off();
         if (this.#impl) return;
         this.#loading = undefined;
         this.#early = undefined;
-        if (this.isConnected && this.#when() === "click") this.#wait();
+        if (!this.#told)
+          console.error(
+            `<${spec.tag}${this.id ? ` id="${this.id}"` : ""}> did not load, and is asked for again when the reader turns to it: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        this.#told = true;
+        if (!this.isConnected) return;
+        this.#waitAgain();
+        if (online) void this.#load();
       });
       // Set before waking them, so that cells naming each other wake each other once.
       for (const element of spec.needs?.(this) ?? []) wake(element);

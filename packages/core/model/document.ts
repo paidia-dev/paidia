@@ -111,6 +111,8 @@ export class DocumentState {
   /** Where code may come from at the start: a share link, a store. */
   readonly sources = new Set<StoredSource>();
   edited = false;
+  /** The code as it is came from an edit in the editor, no collaborator's: nobody set it since. */
+  byEdit = false;
   /** What the last Reset replaced, in memory only, while it can be undone (D171). */
   beforeReset: BeforeReset | undefined;
   noted = false;
@@ -922,6 +924,7 @@ function codeIs(
   changes?: readonly TextChange[],
 ): void {
   resetStands(me);
+  me.document.byEdit = from === "editor" && by !== "foreign";
   const edits = changes && Object.freeze(changes.map((edit) => Object.freeze({ ...edit })));
   const change: CodeChange = Object.freeze({
     code,

@@ -295,10 +295,15 @@ export async function loadWith(
         const before = entry.imports.flatMap((d) => loading.get(d) ?? []);
         // A module's script only once its imports have loaded: a refused import leaves no entry in
         // the module map, and an importer's bare import would ask for it again without the hash.
-        loading.set(
-          name,
-          Promise.all(before).then(() => script(url(name), entry.hash)),
-        );
+        const made = Promise.all(before)
+          .then(() => script(url(name), entry.hash))
+          .catch((error: unknown) => {
+            // The next ask loads it anew, with its hash (D247). Those that import it reject here too, so
+            // none of them stays as loaded while an import of its is not.
+            if (loading.get(name) === made) loading.delete(name);
+            throw error;
+          });
+        loading.set(name, made);
       };
       visit(file);
       return loading.get(file) as Promise<void>;

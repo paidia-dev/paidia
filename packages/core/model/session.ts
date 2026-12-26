@@ -27,6 +27,7 @@ import {
   workersFor,
 } from "../../protocol/index.ts";
 import type { HeldDocument, LspLink } from "../lsp-session.ts";
+import { askAgain, missed } from "./again.ts";
 import type { RemoteNow, ServerEngine } from "./core-port.ts";
 import {
   besideKeys,
@@ -35,6 +36,7 @@ import {
   makeWhy,
   trust,
   unreadFiles,
+  loadStored,
 } from "./document.ts";
 import { editorRung, needEditor, watchReturn } from "./editor-attach.ts";
 import { asError, disposedError } from "./errors.ts";
@@ -66,7 +68,11 @@ export class SessionState {
   /** The language the titles were last asked for in, and how often they were asked for again. */
   spokenIn: string | undefined;
   spoken = 0;
+  /** The package as it was last asked for (`loadPackage`): a new promise where a failure is asked for again. */
   ready!: Promise<void>;
+  /** The first connection, however often the package was asked for; it never rejects. */
+  readonly came: Promise<void>;
+  #here!: () => void;
   // The language server.
   /** Whether the language server's worker is wanted (D113): once it is, always. */
   serverWanted = false;
@@ -98,6 +104,17 @@ export class SessionState {
   readonly named = new Set<{ element: Element; question: boolean; off: Disposer | undefined }>();
   /** The snapshot's `variant` key, from the first connection on (`variantState`). */
   variant: Slice<{ variant: VariantState | undefined }> | undefined;
+
+  constructor() {
+    this.came = new Promise((resolve) => {
+      this.#here = resolve;
+    });
+  }
+
+  /** There is a connection. */
+  arrived(): void {
+    this.#here();
+  }
 }
 
 /**
@@ -165,6 +182,35 @@ export async function connectEngine(me: Parts, from?: Connection): Promise<void>
 }
 
 /**
+ * Loads the package, and once it is there what the store and the page's link hold for it. `ready`
+ * is this attempt's.
+ */
+export function loadPackage(me: Parts): void {
+  const loading = connectEngine(me).then(
+    () => {},
+    (error: unknown) => {
+      if (me.disposed) throw disposedError();
+      me.session.packageError = asError(error);
+      missed(me);
+      refresh(me);
+      throw me.session.packageError;
+    },
+  );
+  // A rejection nobody reads is not an unhandled one: `ready` is what reports it.
+  loading.catch(() => {});
+  me.session.ready = loading;
+  me.document.loaded = loadStored(me).then(() => {});
+}
+
+/** Asks again for a package that did not load (`again.ts`). */
+export function askPackage(me: Parts): void {
+  if (!me.session.packageError) return;
+  me.session.packageError = undefined;
+  loadPackage(me);
+  refresh(me);
+}
+
+/**
  * The remote the playground names, when the site has none by that name (D93): a name of its
  * `configure({ remotes })`, never a URL. The playground's error; its package loads without one.
  */
@@ -217,6 +263,7 @@ function bind(me: Parts, conn: Connection): void {
     offState();
     offDownload();
   };
+  me.session.arrived();
   engineChanged(me, conn, conn.state);
 }
 
@@ -574,7 +621,8 @@ async function loadServer(me: Parts, l: Connection): Promise<void> {
     // The kernel holds an `initialize` that comes while a worker joins: a run's comes first (D178).
     await initialized(me, l);
   }
-  if (!me.hosts.features.has("lsp") && me.hosts.rows.has("lsp")) await brought(me, "lsp");
+  const { features, missed: gone, rows } = me.hosts;
+  if (!features.has("lsp") && !gone.has("lsp") && rows.has("lsp")) await brought(me, "lsp");
 }
 
 /**
@@ -806,6 +854,7 @@ export async function activate(me: Parts, options?: { by?: By }): Promise<void> 
 
 async function started(me: Parts, by: By): Promise<void> {
   begin(me);
+  askAgain(me);
   me.session.activated = true;
   wantsServer(me);
   await installed(me);

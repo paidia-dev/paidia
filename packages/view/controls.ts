@@ -42,16 +42,27 @@ import { holdPress } from "./press.ts";
 function nameRemoteHost(pg: PlaygroundModel, element: Element): () => void {
   let off: (() => void) | undefined;
   let gone = false;
-  void pg.ready.then(
-    async () => {
-      if (gone || pg.snapshot.state.remote === undefined) return;
-      off = (await pg.feature("remote")).nameRemoteHost(element);
-      if (gone) off();
-    },
-    () => {},
-  );
+  let stop: (() => void) | undefined;
+  const name = () =>
+    void pg.ready.then(
+      async () => {
+        if (gone || pg.snapshot.state.remote === undefined) return;
+        off = (await pg.feature("remote")).nameRemoteHost(element);
+        if (gone) off();
+      },
+      () => {},
+    );
+  if (pg.state.package === "loaded") name();
+  // Also when the package came only as it was asked for again (D247).
+  else
+    stop = pg.subscribe(() => {
+      if (pg.state.package !== "loaded") return;
+      stop?.();
+      name();
+    });
   return () => {
     gone = true;
+    stop?.();
     off?.();
   };
 }

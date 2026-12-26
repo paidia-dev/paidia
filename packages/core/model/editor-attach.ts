@@ -8,15 +8,18 @@
 
 import type { Extension } from "@codemirror/state";
 import { type Connection, settings, siteSettings } from "../../kernel/index.ts";
+import { notLoaded } from "../../data/not-loaded.ts";
 import { saveData } from "../../data/save-data.ts";
 import { own } from "../../protocol/freeze.ts";
 import { PlaygroundError } from "../../protocol/index.ts";
 import type { EditorAdapter, EditorFactory } from "../editor.ts";
+import type { Highlighter } from "../highlighter.ts";
 import type { ExtensionSlot } from "../editor/extend.ts";
 import type { LinesModule, PlainEditor } from "../editor/plain.ts";
 import type { MessageKey } from "../i18n.ts";
 import { lineFeeds } from "../dedent.ts";
 import { watchScrolls } from "../scrolls.ts";
+import { missed, watchMissed } from "./again.ts";
 import {
   codeChanged,
   editorPrefix,
@@ -118,7 +121,7 @@ export class AttachState {
     | undefined;
   /** The module of the lines, once a part needed it (`LINES`). */
   linesModule: LinesModule | undefined;
-  /** Its loading, asked for once. */
+  /** Its loading, asked for once, and again where it did not come (`askEditor`). */
   linesLoading: Promise<void> | undefined;
   /** What shows again each line a part hid, until it is shown: all at once when the document becomes foreign. */
   readonly hidden = new Set<() => void>();
@@ -133,6 +136,12 @@ export class AttachState {
   /** The editor made is the `plain` rung's field (D120), not CodeMirror: a change of rung between them makes it again. */
   editorPlain = false;
   editorMaking: Promise<void> | undefined;
+  /** Why there is no editor where one was to be made; it is asked for again (`askEditor`). */
+  editorMissed: PlaygroundError | undefined;
+  /** The parts whose files did not load, and whether the module of the lines or the colours are missing too. */
+  readonly partsMissed = new Set<EditorPart>();
+  linesMissed = false;
+  coloursMissed = false;
   focusQueued: (FocusOptions & { at?: "start" | "end" }) | undefined;
   stopWaiting: (() => void) | undefined;
   /** Ends the watch for the reader's turn to the editor (`watchTurn`). */
@@ -187,6 +196,7 @@ export function attach(
   if (me.attach.host !== host) {
     if (me.attach.editor) me.model.detach();
     me.attach.host = host;
+    watchMissed(me);
     placeLanguage(me, host, options.page);
   }
   if (options.lines) {
@@ -293,18 +303,27 @@ function partFailed(me: Parts, part: EditorPart | undefined, error: unknown): vo
   );
 }
 
+/** Says on the console what did not load, and that it is asked for again (D247). */
+function partMissed(me: Parts, part: EditorPart | undefined, error: unknown): void {
+  const name = part && me.hosts.editorParts.get(part);
+  const whose =
+    name === undefined ? "a part of the editor" : `the editor part of the feature "${name}"`;
+  missed(me, notLoaded(whose, error));
+}
+
 /** A part's CodeMirror module as the part holds it itself, never one on `Object.prototype`. */
 const codemirrorOf = (part: EditorPart) =>
   Object.hasOwn(part, "codemirror") ? part.codemirror : undefined;
 
-/** A part's CodeMirror module, loaded once; one that fails to load is said once and left out. */
+/** A part's CodeMirror module, loaded once; one that does not load is left out until it is asked for again. */
 function loadPart(me: Parts, part: EditorPart): Promise<PartExtension | undefined> {
   let loading = me.attach.loaded.get(part);
   if (!loading) {
     loading = Promise.resolve()
       .then(() => codemirrorOf(part)?.load())
       .catch((error: unknown) => {
-        partFailed(me, part, error);
+        me.attach.partsMissed.add(part);
+        partMissed(me, part, error);
         return undefined;
       });
     me.attach.loaded.set(part, loading);
@@ -430,14 +449,17 @@ export async function linesReady(me: Parts): Promise<void> {
   if (parts.length > 0) await Promise.all([linesModule(me), ...parts.map((p) => loadLines(me, p))]);
 }
 
-/** Loads the module of the lines, once a playground; one that fails to load is said once. */
+/** Loads the module of the lines, once a playground; one that does not load is asked for again. */
 function linesModule(me: Parts): Promise<void> {
   me.attach.linesLoading ??= LINES.load().then(
     (module) => {
       me.attach.linesModule = module;
       linesPartsChanged(me);
     },
-    (error: unknown) => partFailed(me, undefined, error),
+    (error: unknown) => {
+      me.attach.linesMissed = true;
+      partMissed(me, undefined, error);
+    },
   );
   return me.attach.linesLoading;
 }
@@ -495,14 +517,15 @@ const sameLines = (a: LinesContext, b: LinesContext): boolean =>
 
 const linesOf = (part: EditorPart) => (Object.hasOwn(part, "lines") ? part.lines : undefined);
 
-/** A part's `lines` module, loaded once; one that fails to load is said once and left out. */
+/** A part's `lines` module, loaded once; one that does not load is left out until it is asked for again. */
 function loadLines(me: Parts, part: EditorPart): Promise<LinesMaker | undefined> {
   let loading = me.attach.loadedLines.get(part);
   if (!loading) {
     loading = Promise.resolve()
       .then(() => linesOf(part)?.load())
       .catch((error: unknown) => {
-        partFailed(me, part, error);
+        me.attach.partsMissed.add(part);
+        partMissed(me, part, error);
         return undefined;
       });
     me.attach.loadedLines.set(part, loading);
@@ -579,6 +602,8 @@ export function detach(me: Parts): void {
   me.attach.editorMaking = undefined;
   editor?.destroy();
   me.attach.host = undefined;
+  me.attach.editorMissed = undefined;
+  watchMissed(me);
   linesPartsChanged(me);
   if (me.session.headless || me.hosts.server?.open()) void syncHeadless(me).catch(() => {});
   editorIs(me, undefined);
@@ -602,11 +627,87 @@ export async function needEditor(me: Parts): Promise<EditorAdapter> {
   if (editorRung(me) === "none")
     throw new PlaygroundError("cancelled", 'no editor: this playground has editor="none"');
   if (!host) throw new PlaygroundError("cancelled", "no editor: nothing was attached to show one");
-  me.attach.editorMaking ??= makeEditor(me, host);
+  me.attach.editorMaking ??= makeEditor(me, host).then(
+    () => {
+      me.attach.editorMissed = undefined;
+    },
+    (error: unknown) => {
+      me.attach.editorMaking = undefined;
+      throw noEditor(me, error);
+    },
+  );
   await me.attach.editorMaking;
   if (!me.attach.editor) throw new PlaygroundError("cancelled", "the editor was detached");
   return me.attach.editor;
 }
+
+/** No editor could be made: the state says why, the console too, and it is asked for again. */
+function noEditor(me: Parts, cause: unknown): PlaygroundError {
+  const error = asError(cause);
+  if (me.disposed) return error;
+  me.attach.editorMissed = error;
+  // Why the package did not come is said by its own state.
+  missed(me, me.session.packageError === error ? undefined : error);
+  refresh(me);
+  return error;
+}
+
+/**
+ * Asks again for what of the editor did not load (`again.ts`): the editor itself, its features' parts,
+ * the lines of the static code, and the colours of an editor that was made without them. Settles once each came
+ * or failed.
+ */
+export function askEditor(me: Parts): Promise<unknown> {
+  const { attach } = me;
+  const asked: Promise<unknown>[] = [];
+  for (const part of attach.partsMissed) {
+    attach.loaded.delete(part);
+    attach.loadedLines.delete(part);
+    attach.linesHeld.delete(part);
+  }
+  if (attach.linesMissed) attach.linesLoading = undefined;
+  const parts = attach.linesMissed || attach.partsMissed.size > 0;
+  attach.linesMissed = false;
+  attach.partsMissed.clear();
+  if (parts) {
+    editorPartsChanged(me);
+    for (const part of me.hosts.editorParts.keys())
+      asked.push(Promise.all([attach.loaded.get(part), attach.loadedLines.get(part)]));
+  }
+  if (attach.coloursMissed) asked.push(colour(me));
+  if (attach.editorMissed && attach.host && editorRung(me) !== "none") {
+    attach.editorMissed = undefined;
+    asked.push(needEditor(me));
+    refresh(me);
+  }
+  return Promise.allSettled(asked);
+}
+
+/** The highlighter for an editor that is about to be made; without it the code has no colours, which is no failure of the editor. */
+async function highlighterFor(me: Parts): Promise<Highlighter | undefined> {
+  me.attach.coloursMissed = false;
+  try {
+    return await loadHighlight(me, (me.session.conn as Connection).package);
+  } catch (error) {
+    if (me.disposed) return undefined;
+    me.attach.coloursMissed = true;
+    missed(me, asError(error), "the code has no colours until its grammar loads: ");
+    return undefined;
+  }
+}
+
+/** Gives the editor that was made without colours its highlighter, if that comes now. */
+async function colour(me: Parts): Promise<void> {
+  const { editor } = me.attach;
+  const highlighter = isColoured(me) ? await highlighterFor(me) : undefined;
+  if (highlighter && editor && me.attach.editor === editor) editor.setHighlighter?.(highlighter);
+}
+
+/** `loading`, a part of the framework that an editor needs; its failure names `what`. */
+const came = <T>(what: string, loading: Promise<T>): Promise<T> =>
+  loading.catch((cause: unknown) => {
+    throw notLoaded(what, cause);
+  });
 
 async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
   const gone = () => me.disposed || me.attach.host !== host || editorRung(me) === "none";
@@ -617,19 +718,20 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
   // The highlighter's chunk comes with the editor's; the grammar is fetched once the package is known.
   const [createEditor, keyPresser] = await Promise.all([
     me.attach.adapter ??
-      (plain
-        ? (EDITORS.plain.load() as Promise<unknown> as Promise<EditorFactory>)
-        : EDITORS.codemirror.load()),
-    KEYS.load(),
-    coloured ? HIGHLIGHTER.load() : undefined,
+      came(
+        "the editor",
+        plain
+          ? (EDITORS.plain.load() as Promise<unknown> as Promise<EditorFactory>)
+          : EDITORS.codemirror.load(),
+      ),
+    came("the editor's keys", KEYS.load()),
+    // Asked for now, so that it comes beside the editor's; whether it came is asked below.
+    coloured ? HIGHLIGHTER.load().catch(() => undefined) : undefined,
     me.session.ready,
     me.document.loaded,
     // A site's own editor may take no part (`extend()`), so nothing is loaded for one ahead.
     installed(me).then(() => (me.attach.adapter ? undefined : partsReady(me))),
-  ]).catch((e) => {
-    me.attach.editorMaking = undefined;
-    throw asError(e);
-  });
+  ]);
   if (gone()) {
     me.attach.editorMaking = undefined;
     return;
@@ -639,12 +741,7 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
   const rung = editorRung(me);
   const site = rung === "basic" || rung === "full" ? sitePart(me) : undefined;
   if (site) await loadPart(me, site);
-  const highlighter = coloured
-    ? await loadHighlight(me, (me.session.conn as Connection).package).catch((e) => {
-        me.attach.editorMaking = undefined;
-        throw asError(e);
-      })
-    : undefined;
+  const highlighter = coloured ? await highlighterFor(me) : undefined;
   if (gone()) {
     me.attach.editorMaking = undefined;
     return;

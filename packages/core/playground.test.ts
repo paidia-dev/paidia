@@ -3446,7 +3446,7 @@ describe("a site's features (D124)", () => {
     expect(installed).toEqual(["acme.yes"]);
     expect(errors).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: expect.stringMatching(/^the feature "acme.named" was not/),
+        message: expect.stringMatching(/^the feature "acme.named" did not load/),
       }),
     );
     errors.mockRestore();
