@@ -425,8 +425,8 @@ test("a line of the completion list and the row of a file are 24 px high, and th
   expect(most).toBeLessThanOrEqual(160);
 });
 
-/** English, and the three languages whose Run, Stop and Reset are the widest together. */
-for (const lang of ["en", "nl", "ru", "de"])
+/** English, Dutch, whose row is the widest of all, and Russian, whose Stop is: a Stop never gives way. */
+for (const lang of ["en", "nl", "ru"])
   test(`the code stays in its place at every width in ${lang}, with Stop, after a Reset and with an exercise (D106, D172)`, {
     tag: "@cross-browser",
   }, async ({ page }) => {
