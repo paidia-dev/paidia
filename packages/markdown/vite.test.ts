@@ -38,13 +38,6 @@ describe("the Vite plugin", () => {
       () => false,
     );
 
-  it("copies the directory into the output at its base, with the header rules for Vite's base", async () => {
-    const { config, at } = await site();
-    await build(config);
-    expect(await readFile(at("dist", "paidia", "index.json"), "utf8")).toContain('"echo"');
-    expect(await readFile(at("dist", "_headers"), "utf8")).toContain("/sub/paidia/frame/wasm/*");
-  });
-
   it("tells the elements in the bundle and in development where the directory is", async () => {
     const kernel = join(import.meta.dirname, "..", "kernel", "index.ts");
     const told = async (vite: string, own?: string) => {
@@ -124,7 +117,7 @@ describe("the Vite plugin", () => {
     expect(await there(at("out", "_headers"))).toBe(false);
   });
 
-  it("copies it once, into the output for browsers, where a build has a server's part too", async () => {
+  it("copies the directory once, with the header rules for Vite's base, into the output for browsers where a build has a server's part too", async () => {
     const { config, at } = await site();
     const builder = await createBuilder({
       ...config,
@@ -136,9 +129,10 @@ describe("the Vite plugin", () => {
     });
     await builder.buildApp();
     expect(await there(at("out", "server"))).toBe(true);
-    expect(await there(at("out", "client", "paidia", "index.json"))).toBe(true);
+    expect(await readFile(at("out", "client", "paidia", "index.json"), "utf8")).toContain('"echo"');
     const rules = await readFile(at("out", "client", "_headers"), "utf8");
     expect(rules.match(/# Paidia/g)).toHaveLength(1);
+    expect(rules).toContain("/sub/paidia/frame/wasm/*");
     expect(await there(at("out", "server", "paidia"))).toBe(false);
     expect(await there(at("out", "server", "_headers"))).toBe(false);
   });
