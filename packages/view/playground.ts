@@ -27,6 +27,7 @@ import {
   onAcknowledgement,
   playgroundActivity,
   playgroundFailure,
+  playgroundNotice,
 } from "../core/controls/index.ts";
 import { type Expansion, offerExpansion } from "../core/controls/control.ts";
 import { serverStarts } from "../core/controls/status.ts";
@@ -279,6 +280,12 @@ export function mountPlayground(
   // The lines below the code.
   const usesError = h("p", { class: "pg-status pg-status-failed", part: "status", role: "alert" });
   const failure = h("p", { class: "pg-status pg-status-failed", part: "status" });
+  // Said at once when it comes: the reader may leave with work that nothing keeps.
+  const notice = h("p", {
+    class: "pg-status pg-status-failed pg-notice",
+    part: "status",
+    role: "alert",
+  });
   // The place of the tabs and the pane until the package says which outputs it has.
   const copyTabs = h("div", { class: "pg-tabs", "aria-hidden": "true" }, caption(undefined, " "));
   const copySlot = h("slot");
@@ -335,6 +342,7 @@ export function mountPlayground(
   const shown = {
     chain: false,
     failure: false,
+    notice: false,
     tabs: [] as readonly Tab[],
     held: false,
     before: false,
@@ -791,6 +799,9 @@ export function mountPlayground(
     const words = !bare() && (!says || pg.state.stuck) ? playgroundFailure(pg, tr) : undefined;
     shown.failure = words !== undefined;
     if (words) setText(failure, words);
+    const kept = playgroundNotice(pg, tr);
+    shown.notice = kept !== undefined;
+    if (kept) setText(notice, kept);
     layout();
   }
 
@@ -957,6 +968,7 @@ export function mountPlayground(
       shown.after ? fixedAfter.node : undefined,
       shown.chain ? usesError : undefined,
       shown.failure ? failure : undefined,
+      shown.notice ? notice : undefined,
       ...regions.hosts("below-code"),
       ...below,
       ...regions.hosts("below-output"),

@@ -1,0 +1,18 @@
+/*
+ * The question which of two versions of the code to keep (docs/plan.md D140, D246): adopted with its chunk, after
+ * `playground.css` and in its cascade layer. It reads the tokens `playground.css` sets.
+ */
+@layer paidia {
+  .pg-versions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pg-space-2, var(--pgd-space-2));
+    padding: 0 var(--pg-pad, var(--pgd-pad)) var(--pg-space-2, var(--pgd-space-2));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+  }
+  @media print {
+    .pg-versions {
+      display: none;
+    }
+  }
+}

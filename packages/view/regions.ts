@@ -86,6 +86,8 @@ export interface ViewContext {
    * outlives its place. It is empty, and leads to nothing.
    */
   readonly key: object;
+  /** Moves the focus to the code. */
+  focusCode(): void;
   /** A feature's API (D117). */
   feature<N extends keyof FeatureApis>(name: N): Promise<FeatureApis[N]>;
 }
@@ -172,6 +174,19 @@ export interface ExerciseHelp {
       }
     | undefined;
 }
+
+/** The two buttons of the question which of two versions to keep (D246); its words are the view's own. */
+export interface TwoVersions {
+  readonly disabled: boolean;
+}
+
+const twoVersions: RegionRow<TwoVersions> = {
+  name: "two-versions",
+  place: "below-code",
+  when: (s, at) =>
+    s.state.notKept === "conflict" ? { disabled: at.disabled === true } : undefined,
+  load: () => import("./two-versions.ts").then((m) => m.view),
+};
 
 const files: RegionRow<readonly Readonly<SiblingFile>[]> = {
   name: "files",
@@ -315,6 +330,7 @@ const sessionChip: RegionRow<SessionState> = {
 export const REGIONS = [
   files,
   hiddenCode,
+  twoVersions,
   hints,
   inputFields,
   inputLine,
@@ -353,6 +369,7 @@ export function regionContext(
     },
     draw,
     key,
+    focusCode: () => pg.focus(),
     feature: (name) => pg.feature(name),
   };
 }

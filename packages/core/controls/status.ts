@@ -172,6 +172,23 @@ export function playgroundFailure(
 }
 
 /**
+ * What becomes of the reader's work, where that is not what they expect (D246): nothing keeps what they type, two
+ * versions of the code wait for their choice, or the link that opened the page holds no program for it. The code can
+ * run all the same, so the indicator and a run's result stay as they are.
+ */
+export function playgroundNotice(
+  pg: PlaygroundModel,
+  t: Translator = pageLanguage(),
+): string | undefined {
+  const { notKept, linkFailed } = pg.state;
+  const says = [
+    linkFailed && t("linkNotOpened"),
+    notKept && t(notKept === "conflict" ? "twoVersions" : "changesNotSaved"),
+  ].filter(Boolean);
+  return says.join(" ") || undefined;
+}
+
+/**
  * What the playground is doing, as the indicator beside Run shows it: a failure of the package,
  * the engine or the language server, or a check that did not finish (D208), unless a run is in progress;
  * else a download (with its fraction when the size is known), a start, the language server's start, or a run in progress (`now` is the clock, for the time a

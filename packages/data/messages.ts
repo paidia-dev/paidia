@@ -92,6 +92,16 @@ export interface Messages {
   linkCopied: string;
   /** What the Share button says instead when the link to the code would be too long to send: nothing was copied. @max 24 */
   linkTooLong: string;
+  /** Below the code, for as long as it is so: what the reader types is not kept for their next visit, as the browser or the site's store does not take it. */
+  changesNotSaved: string;
+  /** Below the code, on a page opened by a link that holds a program: the link is damaged, or too long, so the page shows its own code. */
+  linkNotOpened: string;
+  /** The question below the code when this code was changed in another tab too: the text in the editor is one version, the other is kept. Two buttons follow it, `keepThis` and `showOther`. */
+  twoVersions: string;
+  /** Button after `twoVersions`: the version in the editor stays, and the other one is gone. @max 24 */
+  keepThis: string;
+  /** Button after `twoVersions`: the other version comes into the editor. The question stays, and the same button shows the first one again. @max 24 */
+  showOther: string;
   /** Button that saves a file: the program and the files of its project as a ZIP file, or what the program made. @max 16 */
   download: string;
   /** Button that makes the playground fill the browser's window; nothing folded is opened. @max 14 */

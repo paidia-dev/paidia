@@ -43,10 +43,11 @@ const at = (s: PlaygroundSnapshot, output?: string, page?: Element) =>
   Object.fromEntries(regions.pick(s, { output, page }).map((value, i) => [names[i], value]));
 
 describe("the regions' rows", () => {
-  it("are the files above the code, an exercise's hints and the input fields below it, the line a program asks for below the output, the remote's question at an output's start, the session chip at the toolbar's end", () => {
+  it("are the files above the code, the question which of two versions to keep, an exercise's hints and the input fields below it, the line a program asks for below the output, the remote's question at an output's start, the session chip at the toolbar's end", () => {
     expect(REGIONS.map((row) => [row.name, row.place])).toEqual([
       ["files", "above-code"],
       ["hidden-code", "above-code"],
+      ["two-versions", "below-code"],
       ["hints", "below-code"],
       ["input-fields", "below-code"],
       ["input-line", "below-output"],
@@ -74,10 +75,12 @@ describe("the regions' rows", () => {
       undefined,
       undefined,
       undefined,
+      undefined,
     ]);
     expect(at(snapshot(), "run")).toEqual({
       files: undefined,
       "hidden-code": undefined,
+      "two-versions": undefined,
       hints: undefined,
       "input-fields": undefined,
       "input-line": undefined,

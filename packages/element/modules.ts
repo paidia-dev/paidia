@@ -312,6 +312,17 @@ export const MODULES = {
     entry: "view/items/site.ts",
     reach: "page",
   },
+  "two-versions": {
+    holds:
+      "a region: the two buttons below the code when the store holds another version of it than the editor, to keep this one or to show the other (D140, D246)",
+    by: [
+      "an edit that would write over what another tab saved, or a program the page did not show",
+    ],
+    loads: "use",
+    needs: ["playground"],
+    entry: "view/two-versions.ts",
+    reach: "page",
+  },
   "remote-notice": {
     holds:
       "a region: the consent question for the site's remote, at the start of the pane whose Run was pressed, else of the playground's own (D93, D140, D174)",

@@ -1310,6 +1310,7 @@
     }
     .pg.pg-control,
     .pg .pg-toolbar,
+    .pg .pg-notice,
     .pg .pg-pane-toolbar,
     .pg button:not(.pg-file),
     .pg .pg-actions,

@@ -47,6 +47,7 @@ export {
   outputActivity,
   playgroundActivity,
   playgroundFailure,
+  playgroundNotice,
   playgroundStatus,
   runningStatus,
 } from "./status.ts";

@@ -56,6 +56,12 @@ export const english: Readonly<Messages> = Object.freeze({
   share: "Share",
   linkCopied: "Link copied",
   linkTooLong: "Link too long",
+  changesNotSaved: "Your changes are not being saved.",
+  linkNotOpened: "The program in this link could not be opened.",
+  twoVersions:
+    "There are two versions of this code, for example from another tab. Choose the one to keep.",
+  keepThis: "Keep this one",
+  showOther: "Show the other",
   download: "Download",
   expand: "Expand",
   expandLeave: "Leave full window",
