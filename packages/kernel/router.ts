@@ -1,8 +1,8 @@
 /**
  * One connection over a package's several workers (docs/protocol.md §4.3): the methods whose row
  * says `every` (`initialize`, `shutdown`, document sync) go to every worker; those whose row says
- * `outputs` to the one serving it; the rest to the one serving `lsp`. `initialize`'s results are merged, the
- * playground capability taken from the outputs worker. Requests a worker sends the host get ids of
+ * `outputs` to the one serving it; the rest to the one serving `lsp`. The answer to `initialize` is the `lsp`
+ * worker's, with the playground capability of the outputs worker. Requests a worker sends the host get ids of
  * the router's own, so two workers' ids never collide. So do the host's requests a worker gets:
  * integers counted by the router, whatever id the client gave (the kernel's peer gives strings,
  * and a server may take integers alone); the answer goes back under the client's id, and a

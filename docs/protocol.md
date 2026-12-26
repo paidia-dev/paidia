@@ -46,7 +46,7 @@ each manifest against it, and the manifest checks every file (D88). `paidia site
 Each of a package's `variants` there also names its download: `bytes` (the compressed size of
 every file, a file two workers list counted once: it is one `blobs/<sha256>` file), `runBytes`
 (the part of it not marked `lazy`) and `roles` (D113): `{ outputs?, lsp? }`, the compressed size
-of the files of the workers that role needs, each file once, for the roles some worker serves.
+of the files not marked `lazy` of the workers that role needs, each file once, for the roles some worker serves.
 A host may show a size before it has the manifest; one built before `roles` has none.
 
 `index.json` may also list `messages`, the catalogues of the host's own words (docs/plan.md D81;
@@ -68,7 +68,7 @@ Why: Cloudflare Workers static assets refuse a file over 25 MiB, and CDNs that m
 limit files too (docs/plan.md D88). `paidia package` (`assemble`, which `mkLanguage` runs too) stores a larger file as parts:
 `<path>.part0`, `<path>.part1`, … of at most that size each, and removes the original. A file
 of exactly the part size stays whole. The worker is not affected: the host joins the parts, so `fetch(path)` and
-`self.playground.files` give the whole file under its own path. A script's embedded data
+`self.playground.url(path)` give the whole file under its own path. A script's embedded data
 takes more room than the data (js_of_ocaml's `--file` about 2.5 times).
 
 A file's manifest entry then carries `parts`: `{ path, hash, bytes, compressed }` for
@@ -91,14 +91,15 @@ file is what a reader downloads. A worker's entry script is never encoded.
 The host checks each part's or the file's sha256 on the stored bytes, then decodes the stream
 (`DecompressionStream("gzip")`, piped from the joined Blob, so no extra whole-file buffer) and
 hands the worker the decoded file under its own path. The worker is not affected: `fetch(path)`
-and `self.playground.files` give the original bytes. The conformance kit decodes the same way
+and `self.playground.url(path)` give the original bytes. The conformance kit decodes the same way
 and checks that the decoded size equals `decoded`.
 
 ## 2. The manifest
 
 Schema `schemas/manifest.v1.json`. A package is held to it word by word, so that its author hears
 of a mistake. A host may be older than a package, so it ignores a key it does not know, and leaves
-out what names a word it does not know, with only what depends on it (§7).
+out what names a word it does not know, with only what depends on it (§7). The schemas also hold the bounds
+that this text does not name, such as 8 workers, 8 variants of each, 32 outputs and 64 characters for an output's title.
 
 An author writes `source.json`, whose schema is `schemas/source.v1.json`: the manifest without
 `manifest`, `hash` and the sizes, with each file of a variant as its path (`"server.js"`, or
@@ -115,17 +116,17 @@ key an editor completes and checks it as it is written.
 | `aliases?` | more code-fence labels (`ml` for OCaml); absent, none |
 | `extensions` | file extensions, with the dot |
 | `grammar` | `{ scopeName, path, hash?, compiled? }`: a TextMate grammar (§6). `hash` is its sha256 (hex), which `assemble` writes and the host checks before use. `compiled` is `{ path, hash? }`: the grammar with its patterns translated to JavaScript at build time, which a page reads in place of `path` (§6). |
-| `editor?` | `{ comments?, brackets?, quotes?, indentAfter?, indentUnit?, wordChars? }`: how the language is typed. `brackets` holds pairs of an opening and a closing bracket; absent, `()`, `[]` and `{}`. `quotes` lists the characters that close what they open, each one character of ASCII (`["\"", "'"]`; another is taken and closes nothing); absent, `"` alone, and `[]` for none. `indentAfter` lists the texts after which, at the end of a line, the next line is one `indentUnit` further in, as it is after a line that leaves a bracket open (`[":"]`). They are plain texts, never patterns. `indentUnit` is one step of an indent, one to eight spaces or a tab (absent, two spaces); a formatting request names it in its `options`. `wordChars` lists the characters a word has besides letters, digits and `_` (Koka's `-'?`, OCaml's `'`): completion filters by the word at the cursor. |
+| `editor?` | `{ comments?, brackets?, quotes?, indentAfter?, indentUnit?, wordChars? }`: how the language is typed. `comments` is `{ line?, block?: [open, close] }`, each mark at most 8 characters. `brackets` holds pairs of an opening and a closing bracket; absent, `()`, `[]` and `{}`. `quotes` lists the characters that close what they open, each one character of ASCII (`["\"", "'"]`; another is taken and closes nothing); absent, `"` alone, and `[]` for none. `indentAfter` lists the texts after which, at the end of a line, the next line is one `indentUnit` further in, as it is after a line that leaves a bracket open (`[":"]`). They are plain texts, never patterns. `indentUnit` is one step of an indent, one to eight spaces or a tab (absent, two spaces); a formatting request names it in its `options`. `wordChars` lists the characters a word has besides letters, digits and `_` (Koka's `-'?`, OCaml's `'`): completion filters by the word at the cursor. |
 | `document?` | `{ terminator? }`: how the host builds the document (§4.2). `terminator` is text the host puts on a line of its own after a non-empty hidden setup and after a non-empty prelude (OCaml: `;;`). |
-| `readsFiles?` | `true`: the runs read the files beside the code (§4.2), and the language server marks no code as wrong for using one: it reads them too, or does not look at what a file would bring. Without it the language works on one file, and a page that gives it others tells the site's author so in the console. An example with `files` needs it. |
+| `readsFiles?` | `true`: the runs read the files beside the code (§4.2), and the language server marks no code as wrong for using one: it reads them too, or does not look at what a file would bring. Without it the language works on one file, and a page that gives it others tells the site's author so in the console. An example with `files` needs it, and the kit asks for such an example. |
 | `workers` | one or more workers (§3) |
 | `outputs` | what the package can produce (§5): tabs the UI shows before activation |
 | `groups?` | `{ id, title, shows }[]`, at most 8: outputs that a page shows together under one name, one below the other (§5.1). A group's `id` is no output's, and no id in `replaces` or `retired`. |
 | `retired?` | ids of outputs that are gone: a host that holds stored snapshots drops those of these outputs (§5.1, `replaces`) |
-| `examples` | `{ name, path, hash?, expected?, status?, setup?, prelude?, tests?, files?, stdin?, argv? }`. The conformance kit runs each and compares what it prints (`itemsToText`, §5.3) with `expected`: a file for all that Run gives, in the order of `outputs` and without the verdicts of `tests`, or `{ <output id>: path }`, a file for each output, whatever its triggers. It compares each Run output's status with `status` (default `ok`; `error` for an example that shows an error), whether or not the example has an expected text. `setup`, `prelude` and `tests` are the example's hidden parts, as a page gives its own: the kit composes the document as a host does (§4.2) and sends `firstLine` and the tests. `files` is a list of `{ path, source }`: a file of the package that is beside the example's code under `path`, sent as a page's file is (§4.2, §5.2). `stdin` (a file, `{ path, hash? }` or its path alone) and `argv` (a list of strings) are the input and the arguments it runs with, sent to each output that `takes` them (§5.2). A page's menu offers an example that needs nothing beside its code but `stdin`, which it puts in the input field; without that field (`inputs`) it leaves the example out. `hash` is the sha256 (hex) of the file at `path`, and `stdin.hash` that of the input: `assemble` writes both, where `source.json` has `stdin` as a path, and a host checks them before use. |
+| `examples` | `{ name, path, hash?, expected?, status?, setup?, prelude?, tests?, files?, stdin?, argv? }`. The conformance kit runs each and compares what it prints (`itemsToText`, §5.3) with `expected`: a file for all that Run gives, in the order of `outputs` and without the verdicts of `tests`, or `{ <output id>: path }`, a file for each output, whatever its triggers. It compares each Run output's status with `status` (default `ok`; `error` for an example that shows an error), whether or not the example has an expected text. It refuses an `expected` for an output that is not there, and a `stdin` or `argv` that no output `takes`. The program of an example with `tests` must pass them, and no code at all must not. `setup`, `prelude` and `tests` are the example's hidden parts, as a page gives its own: the kit composes the document as a host does (§4.2) and sends `firstLine` and the tests. `files` is a list of `{ path, source }`: a file of the package that is beside the example's code under `path`, sent as a page's file is (§4.2, §5.2). `stdin` (a file, `{ path, hash? }` or its path alone) and `argv` (a list of strings) are the input and the arguments it runs with, sent to each output that `takes` them (§5.2). A page's menu offers an example that needs nothing beside its code but `stdin`, which it puts in the input field; without that field (`inputs`) it leaves the example out. `hash` is the sha256 (hex) of the file at `path`, and `stdin.hash` that of the input: `assemble` writes both, where `source.json` has `stdin` as a path, and a host checks them before use. |
 | `renderers?` | `{ kind, module, hash? }` for each kind of your own (§5.4); `hash` as for the grammar |
 | `project?` | `{ main?, files? }`: what a reader downloads as the project. `main` names the file the reader's code is saved as (default: `main` and the first extension). Each of `files` is `{ path, source, hash? }`: a file of the package, saved under `path` (a `Cargo.toml` beside the code). At most 256, no path twice, none equal to `main`, none that is the directory of another. `assemble` writes each `hash` (sha256, hex). Never `setup` or `tests`: the page's author hid them. |
-| `l10n?` | `{ <language tag>: { path, hash? } }`: translated strings, one JSON file of the package for each language (at most 64). The file is `{ name?, description?, outputs?: { <output id>: { title?, options?: { <option id>: { title?, values?: { <value id>: string } } }, parts?: { <part id>: string } } }, groups?: { <group id>: string }, examples?: { <example name>: string } }`, schema `schemas/l10n.v1.json`. A host reads the file for its page's language before it shows the package, and no other: the closest tag first (`de-AT`, then `de`), each string looked up by itself. A missing or empty string stays the manifest's. Ids are never translated: a host stores and compares them. What a program or compiler prints is never translated. A site may lay its own strings over the file's (§1, `l10n` of `index.json`). |
+| `l10n?` | `{ <language tag>: { path, hash? } }`: translated strings, one JSON file of the package for each language (at most 64). The file is `{ name?, description?, outputs?: { <output id>: { title?, options?: { <option id>: { title?, values?: { <value id>: string } } }, parts?: { <part id>: string } } }, groups?: { <group id>: string }, examples?: { <example name>: string } }`, schema `schemas/l10n.v1.json`. A host reads the file for its page's language before it shows the package, and no other: the closest tag first (`de-AT`, then `de`), each string looked up by itself. A missing or empty string stays the manifest's; an id or an example's name that the manifest lacks fails the kit. Ids are never translated: a host stores and compares them. What a program or compiler prints is never translated. A site may lay its own strings over the file's (§1, `l10n` of `index.json`). |
 
 ## 3. Workers
 
@@ -139,20 +140,27 @@ key an editor completes and checks it as it is written.
   role (D113): the `outputs` workers when the reader runs the code (or an item's button), the
   `lsp` worker after them, once the reader turns to an editor with a language server (or a query
   needs it, D178), and downloads only the files of the workers it starts. A worker serving `outputs` therefore must
-  work without the `lsp` worker having run, and a file both list is fetched once. A role no
-  worker serves is answered by the first worker.
-- **`variants`** are tried in order. A site may leave some out (docs/sites.md, "Which variant
+  work without the `lsp` worker having run, and a file both list is fetched once. At most one
+  worker serves `lsp`; without one, the first worker is asked. A package with outputs has a worker
+  that serves `outputs`.
+- **`variants`** are tried in order, by their place in the list and for all workers together: the first of
+  every worker, then the second of every worker, where one with fewer keeps its last. What is said of a variant
+  below is said of all that share a place. A site may leave some out (docs/sites.md, "Which variant
   runs"), and what follows holds for the rest. The host takes the first whose `requires` all hold and
   whose `probes` (WebAssembly features: `gc`, `exceptions`, `exnref`, `tail-calls`, `jspi`,
   `simd`, `memory64`, `multi-memory`, `js-string` for JavaScript's string builtins) all validate in the reader's browser. A requirement is
   judged once, when the engine first starts, by feature and never by the browser's name; a
   variant whose requirement does not hold is never tried. When no variant's probes pass, the last
-  whose requirements hold is tried. If that variant then fails to start, the host takes the next
-  one for the rest of the page's life; a worker that fails later restarts on the same variant
-  (§4.4). When no variant's requirements hold, the site's remote takes the workers it runs, at the
+  whose requirements hold is tried. If a worker fails to start as the engine first starts, the host takes
+  the next variant for the rest of the page's life; a file or a frame that did not come is no reason to. A
+  worker that starts later, as the `lsp` worker usually does, fails alone, and what runs goes on. One that
+  fails once it runs restarts on the same variant (§4.4). When no variant's requirements hold, the site's
+  remote takes the workers it runs, at the
   reader's consent (§3.2); without one the engine does not start: it fails with the `PlaygroundError`
   `no-variant`, its `requires` naming what is missing, before anything is fetched. The host reports the variant it runs, where, and
   each better one it passed over with why (the snapshot's `variant`, docs/model.md; D160).
+  Every variant answers as the first does, and the kit checks it: the same `serverInfo` at `initialize`
+  and, on each example, the same text and statuses of Run.
 - **`remote?`** `{ build, startMs?, features? }` says the worker can also run on a remote with a program of
   its own (§3.2). With it, `variants` may be empty. `build` is the sha256 (hex) of the worker's
   entry in `remote.json` (§8.2). `startMs` (from 1000 to 600,000) is how long a host waits for the
@@ -275,11 +283,11 @@ The frame's origin is opaque, and its policy allows no request.
   (`builtins`, `importedStringConstants`) compiles again.
 - **Messages.** Every message you receive is one JSON-RPC 2.0 message as a string. Every
   message you send must be one too, sent with `self.postMessage(string)`. Anything else you
-  post is dropped. Messages that arrive before your entry has added its `message` listener
+  post is dropped, the kit fails on it, and more than three stop the worker (§4.5). Messages that arrive before your entry has added its `message` listener
   are kept and delivered when it does.
 - **Failure.** If your entry throws, or a promise given to `starting` rejects, or an
   unhandled rejection happens before the worker is ready, the frame tells the host that
-  this variant is *unavailable*, and the host tries the next one. Later
+  this variant is *unavailable*; at the engine's first start the host then tries the next one (§3). Later
   failures restart the worker (§4.4). The reader is shown what your error says, its name and message (at most
   65,536 characters), so word it for them; its stack goes to the console, once (D233). An error in a callback, or a rejection, that nothing catches
   is no failure if your listener for its event (`error`, `unhandledrejection`) calls
@@ -309,7 +317,7 @@ configuration, never the package. A worker runs there in one of two ways:
 
 | Way | The manifest says | The remote runs |
 |---|---|---|
-| hosted | nothing: the worker has variants | the first variant whose `probes` the remote's Node.js passes, in the conformance kit's world: the package's files are read from disk, `fetch` answers only them, no `process`, no network. `paidia worker world <package-dir> <worker>` |
+| hosted | nothing: the worker has variants | the first variant that starts, of those whose `requires` and `probes` the remote's Node.js meets, in the conformance kit's world: the package's files are read from disk, `fetch` answers only them, no `process`, no network. `paidia worker world <package-dir> <worker>` |
 | native | `remote` | the program named by the worker's entry in `remote.json`: any program that speaks this protocol on stdio, or one of the two the `paidia` command brings (below) |
 
 Either way the remote starts one process per connection, and the worker is that process:
@@ -331,7 +339,7 @@ Either way the remote starts one process per connection, and the worker is that 
 **Ready-made native workers.** For a toolchain that is a program, the entry's command is one of
 these (`packages/build/native-cli.ts`, `docs/guide.md` §7); neither adds a method to the protocol:
 
-- `paidia worker exec <package-dir> <worker> --file <name> --step <name>=<argv>…` saves the
+- `paidia worker exec <package-dir> <worker> --file <name> --step <name>=<JSON array>…` saves the
   document as `<name>`, the files beside it (§4.2) under theirs, and runs the steps as commands, one after the other. Each run has a new, empty directory
   in the working directory, removed after it, so runs go side by side. It serves the package's own outputs: an output named for a step runs the steps up to it,
   any other runs all. What a step prints is shown as it comes (`text/x-ansi`); its two streams are two pipes, so writes to both at the
@@ -340,7 +348,8 @@ these (`packages/build/native-cli.ts`, `docs/guide.md` §7); neither adds a meth
   that fails stops the run with status `error`. After a step with
   `--shows <step>=<JSON array of names>` the pictures it left in the run's directory are items (SVG, PNG, JPEG, WebP), each once, at most
   20 and 12 Mi characters in a run. With `--check <step>`, for a worker that serves `lsp` too, a pause in typing
-  runs the steps up to that one, for their diagnostics (§4.4).
+  runs the steps up to that one, for their diagnostics (§4.4). A run that prints more than `--max-output`, 262,144 bytes
+  by default, is stopped.
 - `paidia worker lsp <package-dir> <worker> -- <server command…>` is a bridge to a native language
   server: it keeps each open document as a file in the working directory and rewrites the URIs of
   documents and places (`playground:///…` to `file:///…` and back; docs/plan.md D99 lists the
@@ -404,6 +413,9 @@ connection's own. A method that needs a feature is sent only once the side named
 | `workspace/applyEdit` | worker | request | `lsp` | none |
 <!-- lsp-methods:end -->
 
+A worker sends `$/cancelRequest` too, for a request of its own. Paidia's page sends no
+`textDocument/declaration`, `typeDefinition` or `implementation`; §4.1.1 lists what it asks.
+
 ### 4.1 Initialisation
 
 The host sends `initialize`. Its `capabilities` are LSP's, plus:
@@ -413,7 +425,7 @@ The host sends `initialize`. Its `capabilities` are LSP's, plus:
 ```
 
 `kinds` lists the item kinds the host renders (§5.3). Answer with your LSP capabilities,
-plus, from the worker that serves `outputs` (and from any worker that names a feature):
+plus, from the worker that serves `outputs`:
 
 ```json
 "experimental": { "playground": { "version": 1 } }
@@ -461,9 +473,13 @@ and announce what they can take (`prepareSupport` for rename, `resolveSupport` f
 `completionItem/resolve`), `signatureHelp`, `definition`, `references`, `documentHighlight`,
 `foldingRange`, `inlayHint`, `semanticTokens/full`, `formatting` and `rangeFormatting`,
 `prepareRename` and `rename`, `codeAction` (and `codeAction/resolve`),
-`workspace/textDocumentContent` (below). Positions are UTF-16. An edit applies only to the
-reader's document: an edit in the setup or the prelude, in another document, or a file
-operation refuses the whole answer, and a code action that only runs a `command` is not
+`workspace/textDocumentContent` (below). Positions are UTF-16. Of a list the page reads the first
+10,000 entries (of semantic tokens, five numbers each, the first 2,000). Edits count by what they make
+of the document together, so one for the whole text is as good as many small ones.
+They leave the hidden text around the reader's code (§4.2) as it was, but
+for formatting, which may change its spaces and line breaks: the host leaves those as they were. Any
+other change there, an edit in another document or a file operation refuses the whole answer. A code
+action that only runs a `command` is not
 offered. The conformance kit and `startPackage` announce the same, so a check gets the answers a page gets. A server's edit is the reader's edit in the undo history, but it is not typing (it
 does not change who wrote the code, docs/plan.md D115). Read-only code refuses format,
 rename, code actions and the server's own `workspace/applyEdit`, which is answered `applied: false`.
@@ -490,7 +506,7 @@ texts add more than 10,000 characters, goes in as its text. If the text before t
 of your `signatureHelpProvider.triggerCharacters`, the editor asks for the signature, and again at each
 place. The further lines of any item are indented as the line it goes into, a tab at their start as one step
 of the manifest's `editor.indentUnit`; `insertTextMode: 1` leaves them as you wrote them. `commitCharacters`
-and an item's `command` are not read.
+and an item's `command` are not read. The kit fails a snippet with a place that never closes.
 
 **A definition in a library** (D187). Give the place a URI of your own, and offer LSP 3.18's
 `workspace.textDocumentContent: { schemes: [...] }` with its scheme: for a definition there the editor asks
@@ -602,12 +618,14 @@ never a proof of anything.
 ### 4.3 The router
 
 When a package has several workers, the host routes each message as follows:
-- `initialize`, `shutdown` and document sync go to all workers;
+- `initialize`, `shutdown` and document sync, `playground/documentContext` with it, go to all workers;
 - every other LSP method goes to the worker that serves `lsp`;
-- `playground/*` goes to the worker that serves `outputs`.
+- every other `playground/*` method goes to the worker that serves `outputs`.
 
-It merges `initialize` results and renumbers requests a worker sends the host, so ids never
-collide. A worker therefore never needs to know about the others.
+The host takes the LSP capabilities and `serverInfo` from the worker that serves `lsp`, and
+`experimental.playground` from the one that serves `outputs`. Of any other part of an answer it hears only
+how that worker takes a document's changes (§4.2). Requests that a worker sends the host are renumbered, so
+ids never collide. A worker therefore never needs to know about the others.
 
 Workers start by role (§3), so a worker may start after the page has initialized the others. It
 then gets the same `initialize` (and `initialized`) the page sent, each open document as `didOpen`,
@@ -1135,7 +1153,7 @@ For a program that moves: a pendulum, a sort shown step by step, a game. The pag
 of a run a canvas, and the program draws on it for as long as it runs. A site turns this on
 (`sandbox.canvas`, docs/sandbox.md); it is off by default, and never on for code from a link, for a
 foreign package or on a remote. So the host names the feature `canvas` only where it gives one, and a
-package draws a still picture (`image/png`, §5.3) for every other. Declare the kind
+package draws a still picture (`image/png`, §5.3) for every other. Declare both `image/png` and
 `application/vnd.playground.canvas+json` in the output's `kinds`: a page loads what shows a canvas only
 for an output that names it. `serve()` does the rest (`ctx.canvas()`, docs/guide.md).
 
@@ -1211,10 +1229,10 @@ interface Item {
   kind: string;            // below
   data: unknown;           // shape fixed by kind
   text?: string;           // what stands for the item where its kind is not drawn or copied; below
-  id?: string;             // a later item with the same id replaces it
-  op?: "append" | "replace" | "clear";   // default append; clear removes the item with this id
+  id?: string;             // a later item with the same id replaces it; at most 256 characters, as `ref`
+  op?: "append" | "replace" | "clear";   // default append; clear removes the item with this id, and has kind and data too
   ref?: string;            // server-side state this item stands for (§5.2 release)
-  actions?: { id: string; title: string; args?: unknown }[];   // buttons; the item needs an `id`, not empty
+  actions?: { id: string; title: string; args?: unknown }[];   // at most 64 buttons; the item needs an `id`, not empty
   source?: Range;          // the part of the document it came from
   tags?: { id: string; from: number; to: number }[];   // text/plain and code items; below
 }
@@ -1293,7 +1311,8 @@ a sentence, for a reader who does not see it; it is required, and empty (`""`) o
 decoration. `width` and `height`, whole CSS pixels from 1 to 65,535 (`MAX_IMAGE_BOX_SIDE`), are the box
 the host keeps for the image before it is decoded: send both or neither, in the image's own
 proportions, so that nothing moves. An image drawn at twice the density has half its pixels as its
-box. Prefer SVG for what is drawn from shapes and text (a plot, a diagram): it is sharp at any size
+box. A page draws at most 64 Mi pixels in one image and 128 Mi in one output, and shows the `alt` of
+any other. Prefer SVG for what is drawn from shapes and text (a plot, a diagram): it is sharp at any size
 and follows the page's colours. Give the item a `text` for a host that does not
 list the kind in `kinds` (§4.1), or send that host `text/plain`.
 
@@ -1374,13 +1393,14 @@ stepping, `playground/step` of §5.2.1, which asks the language server to check 
   limits, a formula to its list: a step with one that breaks them refuses the whole item. A kind of a package's own
   passes as elsewhere.
 
-All the steps together are at most 4,194,304 characters of JSON (`MAX_TRACE_LENGTH`); what is over a limit is refused, and
-the run fails with the limit named. A run that has more steps than the item holds sets `more: true`: the page says "The run has more steps than these."
+All the steps together are at most 4,194,304 characters of JSON (`MAX_TRACE_LENGTH`). The host leaves out a trace over
+a limit, as any item that does not fit (§4.5); `serve()` fails the run and names the limit. A run that has more steps
+than the item holds sets `more: true`: the page says "The run has more steps than these."
 under the slider, and the copies as text say so. There is no count, as a tracer that stops at a limit does not know
 how many are left, and a loop has no end. Every step is sent whole: no difference from the step before is sent.
 `traceItem(steps, more?)` of `@paidia/worker` keeps the first steps that fit, and sets `more` itself when it leaves
 steps out or when it is told so.
-An output that lists the kind in `kinds` lists `text/plain` too (as for an image).
+An output that lists the kind in `kinds` lists `text/plain` too, for a host that does not know the kind.
 
 **Tags (D95).** `tags` on a `text/plain` or code item, and on each text of a goal, mark spans
 of that text the reader can point at, whose detail `playground/inspect` gives (§5.2.1):
@@ -1431,8 +1451,10 @@ exports:
 
 ```ts
 export function render(data: unknown, element: HTMLElement, host: {
-  tokens: Record<string, string>;   // the page's resolved design tokens: --pg-bg, …
-  action(id: string, args?: unknown): void;   // as an item action
+  // The page's --pg-bg, --pg-fg, --pg-muted, --pg-border, --pg-code-bg, --pg-accent, --pg-error,
+  // --pg-warning, --pg-ok, --pg-font, --pg-font-mono and --pg-radius, resolved.
+  tokens: Record<string, string>;
+  action(id: string, args?: unknown): void;   // as an item action; an id of at most 64 characters
   resize(): void;                   // after a change of height
   // Links document ranges as hovering a part of an output does (null: none); the editor and
   // every output mark them. At most 64 ranges, 30 calls a second.
@@ -1440,8 +1462,10 @@ export function render(data: unknown, element: HTMLElement, host: {
   // What is linked and marked now (a part hovered anywhere, the page's marks), at once and on
   // every change: mark your own parts that overlap.
   onLinks(handler: (links: { linked: Range[]; marked: Range[] }) => void): void;
-}): void | (() => void);            // optional cleanup
+}): void | Promise<void>;
 ```
+
+Nothing needs clearing up: the frame goes as a whole.
 
 The frame is as wide as the output and as high as your document, up to 4000 px. A document whose
 height follows the window's (`100vh`) gets 400 px and scrolls.
@@ -1653,7 +1677,8 @@ closing ends it. Text frames only, no compression.
 A binary frame ends the connection (1003), and so does a frame over the limit (1009). A frame
 between the hello and the welcome is a protocol error, and each ends it with 4400 `protocol`. Before
 the welcome a client sends 16 KiB in all. It sends 100 frames a second at most, its pings and pongs
-among them: beyond that the connection ends with 4429 `rate`. A message comes in at most 256 frames
+among them: beyond that the connection ends with 4429 `rate`, as it does where the messages take too long to read
+(docs/remote.md, "One reader's share"). A message comes in at most 256 frames
 and 4,096 pieces of the network, or the connection ends with 1008.
 
 | Close code | Means | Reason words |
@@ -1661,8 +1686,9 @@ and 4,096 pieces of the network, or the connection ends with 1008.
 | 1000 | the client ended the worker | |
 | 1001, 4001 | the page went away, or is hidden | |
 | 4002 | the page ended the worker: the remote sent a binary frame, spoke out of turn or chose a protocol the page did not offer, or a message of the page's was over the welcome's `upBytes` | |
-| 1003, 1009 | a binary frame; a frame over the size | |
-| 1008 | a message in too many frames or pieces | |
+| 1002, 1007, 1009 | no WebSocket frame; text that is no UTF-8; a frame over the size | |
+| 1003 | a binary frame | `protocol` |
+| 1008 | a message in too many frames; in too many pieces | none; `protocol` |
 | 1011 | the remote's own program failed over a message of the client or of its worker; its log says why | |
 | 4400 | a bad or late hello, a message out of turn | `bad-hello`, `late-hello`, `protocol` |
 | 4401 | the ticket is missing, expired or wrong | `ticket` |
