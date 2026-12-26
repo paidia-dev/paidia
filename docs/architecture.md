@@ -205,6 +205,21 @@ type and two of its rows before adding one; add yours where the table's order sa
 A site adds the same kinds of things from its own script, through public functions:
 `configure({ features, editorExtensions })`, `defineControl()` and `defineItemView()` (D124).
 
+### A switch of the sandbox
+
+Each switch of the `sandbox` setting ([sandbox.md](sandbox.md#the-sandbox-setting)) is a directory of `packages/sandbox/`: its
+rules (in `define.js`, so `configure()` throws at the call), its page side, what the build writes and `paidia verify` checks,
+and a table of what a hostile program must not reach, run in three browsers (the escape tables of `network` and
+`renderers` with full headers and none). The page side is a chunk loaded through the loader's guard, only for a value that needs
+it, and an engine does not start if its chunk fails to load:
+
+| Switch | Its page side loads |
+|---|---|
+| `network`, `renderers` | before an engine |
+| `markup` | at the first Markdown answer |
+| `autorun`, whose default `"marked"` needs it | at the first playground that carries the mark |
+| `canvas` | at the first program that asks for one |
+
 ## How a page loads
 
 1. **The first script.** A page loads `define.js`: by a script tag from its built directory, from

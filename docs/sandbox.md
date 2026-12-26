@@ -133,50 +133,9 @@ are folded behind a line above the code that opens them, and with a setup the li
 (U+202A to U+202E, U+2066 to U+2069), are drawn as marks with their numbers and turn nothing, whoever wrote the code; the
 `plain` editor names them in a line below the field. They stay in the code: what runs, is copied and is stored is unchanged.
 
-**What counts as the reader's press.** Calls take `by`: the event that caused them (`run(output,
-{ by: event })`), or `"site"` for the site's own call. The strings `"reader"` and `remote: true`
-are gone and throw. An event counts if the browser made it (trusted), it is a click, Enter or
-Space (not repeating, not composing), Mod+Enter, or a `command` from a trusted click, it is
-younger than 5 s, and no other playground used it. A key held down presses nothing: neither its
-repeats nor the click the browser gives for one name an act or a host, and a key that was down
-when the focus moved presses nothing until it is released, so Enter held on Run does not answer
-the question that takes the focus. Space clicks when it is released: held on a button and released
-there, it is one press. A press is made when the pointer or the key goes down, whatever other key
-is pressed before the release: a foreign text that comes between the two is not admitted, nor is
-one by a tap that began beside a button the page then moved under the finger, and the output
-says that the run was refused. `click()`, `dispatchEvent`, an object that
-looks like an event, a `Proxy` of one and an event from another frame's realm do not count.
-Only a press on a control that names the act admits a foreign document: the toolbar's Run, the
-notice's buttons, a site's button with `command="--run"` (or `data-pg-act`), and the chord Mod+Enter
-in the editor. The buttons that ask for a check (Run where the language has nothing to run and says
-Activate, Step and its two neighbours, Format, Rename, Code actions) name `activate`: their press
-admits the document for the language server, not for a run. The control pressed names the act: the
-first button or `<paidia-control>` on the event's path, before any field, editor or playground; an
-element around it, or around a playground, names nothing. A click the browser gives a button for
-the reader's press of something else names no act and no remote's host: a click on the button's
-`<label>`, the label's access key, Enter in a field of the form the button submits. The kernel
-tells it by what came before: no pointer went down on the button, and no Enter or Space on it,
-since the last click. Any other click with nothing before it is the reader's press of the button:
-its own `accesskey`, an assistive tool's activation. So such a click counts on a button that
-submits a form unless the key before it was in another field of that form, and never on a button
-with a `<label>`. Enter and Space name nothing either on a button that has the focus from such a
-click, or from a link to its `id` (the page's address too), until a pointer goes down on it or
-the reader's own key brings the focus back: Tab away and back. The same two keys do nothing at first on a
-control that the playground itself gave the focus, as it does when what had it goes: the line for the program's
-input as the program ends, a question as it is answered, a frame as its output is cleared. The reader may still be
-typing then, so they do nothing in the first half second, in the half second after one that came too early, and while the reader writes a line there, until its
-Enter (for Space on any control but Send, until a second after the last character). Where they would run a foreign document on which the reader has not pressed Run, they do nothing until the reader's own key or pointer brings the focus. The Send of the question before a
-remote follows the same rule, and the question takes the focus only if the reader has pressed nothing since the press that
-raised it, has not left the page and has the focus nowhere else, however late it comes. Give a Run button of your own
-`data-pg-act="run"` (or draw it inside `<paidia-control name="run">`, or give it
-`command="--run"`), `type="button"`, its own text and no `<label>`: a button that names no act
-runs your page's code but not a document from a link (`foreign-code`), and a label is also the
-name an assistive tool reads for the button, so a reader who presses a labelled Run with such a
-tool is refused a document from a link. A control
-the site defined (`defineControl`) names no act: `control()` drops `act` from its state. A click
-in the editor admits nothing. A site's feature is never handed a press: its `beforeRun` and `hold`
-are told the kind of the start (`"reader"`, `"site"`, `"auto"`), not the event. A site's own Run
-button names the act and passes its handler's event:
+### What counts as the reader's press
+
+A Run button of your own names what it does and passes the event on:
 
 ```html
 <button id="site-run" type="button" data-pg-act="run">Run</button>
@@ -185,6 +144,65 @@ button names the act and passes its handler's event:
 ```ts
 button.addEventListener("click", (event) => pg.run(undefined, { by: event }));
 ```
+
+**The rule.** The button has `data-pg-act="run"` (or `command="--run"`, or stands in `<paidia-control name="run">`),
+`type="button"`, a text of its own and no `<label>`. Without them it works in all your tests, since it runs your page's own code,
+and is refused (`foreign-code`) for a reader who came by a link with code in it.
+
+More ways to draw one, also from script: [sites.md](sites.md#buttons-controls-and-commands).
+
+`by` is the event that caused the call, or `"site"` for a call of your site's own. An event counts if all of this holds:
+
+- the browser made it (it is trusted), and it is of the page's own realm;
+- it is a click, Enter or Space, Mod+Enter, or a `command` from a trusted click;
+- it is younger than 5 s, and no other playground used it;
+- for a foreign document, the control pressed names the act.
+
+**These name an act:** the toolbar's Run, the notice's buttons, a site's button as above, and Mod+Enter in the editor. The
+control pressed is the first button or `<paidia-control>` on the event's path, before any field, editor or playground. The buttons that ask for a
+check (Run where the language has nothing to run and says Activate, Step and its two neighbours, Format, Rename,
+Code actions) name `activate`: their press admits the document for the language server, not for a run.
+
+**These name none,** and agree to no remote's host either:
+
+- a click in the editor;
+- an element around the button, or around a playground;
+- a control your site defined (`defineControl`): `control()` drops `act` from its state;
+- a click the browser gives a button for the press of something else: of its `<label>`, by the label's access key, or by Enter in a field
+  of the form that the button submits. A `<label>` is also the name that an assistive tool reads for the button, so with such a tool every
+  press of a labelled Run is refused a document from a link. The button's own `accesskey` and an assistive tool's press
+  of a button with no label do count, on a button that submits a form unless the last key before it was in another field of that form;
+- Enter and Space on a button that has the focus from such a click, or from a link to its `id` (the page's address too), until a
+  pointer goes down on it or the reader's own key brings the focus back (Tab away and back).
+
+**These are no press at all:**
+
+- `click()`, `dispatchEvent`, an object that looks like an event, a `Proxy` of one, and an event from another frame's realm;
+- a key held down, by its repeats or by the click the browser gives for one, and a key that was down when the focus moved, until
+  it is released: Enter held on Run does not answer the question that takes the focus. Space clicks when it is released: held on a button
+  and released there, it is one press;
+- a key while an input method composes a character.
+
+**When the text changes under the finger.** A press is made when the pointer or the key goes down, whatever other key is pressed
+before the release. A foreign text that comes between the two is not admitted, nor is one by a tap that began beside a button
+which the page then moved under the finger. The output says that the run was refused.
+
+**When the playground moved the focus.** It gives a control the focus when what had it goes: the line for the program's input as the
+program ends, a question as it is answered, a frame as its output is cleared. The reader may still be typing then, so Enter and Space on
+that control do nothing
+
+- in the first half second, and in the half second after one that came too early;
+- while the reader writes a line there, until its Enter (for Space on any control but Send, until a second after the last character);
+- where they would run a foreign document on which the reader has not pressed Run, until the reader's own key or pointer brings the
+  focus.
+
+The Send of the question before a remote follows the same rule, and the question takes the focus only if the reader has pressed nothing since
+the press that raised it, has not left the page and has the focus nowhere else, however late it comes.
+
+**A feature of your site** is never handed a press: its `beforeRun` and `hold` are told the kind of the start (`"reader"`, `"site"`,
+`"auto"`), not the event.
+
+### What foreign code cannot do
 
 **Your script's `run()` does not run foreign code.** `run()` with `by: "site"` is the site's
 call, not the reader's, and a page that ran it on load would run a stranger's link without anyone
@@ -256,7 +274,10 @@ The setting holds these keys:
 | `threads` | `"auto"` (default), `"off"` | `"auto"`: a package's variant that needs threads runs where its frame can be isolated. `"off"`: no frame is isolated, and the package's next variant runs. See "Threads". |
 | `canvas` | `"off"` (default), `"on"` | `"off"`: no program has a canvas, and a package shows a still picture. `"on"`: your own programs may draw on one while they run, and read the reader's keys and pointer while it has the focus. See "Canvas". |
 
-No setting is read from the page's URL.
+No setting is read from the page's URL. A page that sets nothing and marks nothing downloads no code for the switches.
+
+**Whatever the switches,** code from a link or another user runs at the default, with no network, and the site's `run()`
+of it waits for the reader. No switch uses `allow-same-origin`.
 
 ## Threads
 
@@ -640,19 +661,6 @@ is given): the frames are sandboxed on an opaque origin, so framing one gives a 
 **Frames on another site** (`sandbox.frameSite: "separate"`, with `configure({ frames })` on
 another registrable domain): designed, built when a site asks. That frame host is trusted like
 the page's own origin.
-
-## How a switch is built
-
-Each switch is one part of the framework: its rules (in `define.js`, so
-`configure()` throws at the call), its page side, what the build writes and `paidia verify`
-checks, and a table of what a hostile program must not reach, run in three browsers (the escape tables of `network` and
-`renderers` with full headers and none). The page side is a chunk loaded through the loader's
-guard, only for a value that needs it: `network` and `renderers` before an engine, which does
-not start if the chunk fails to load; `markup` at the first Markdown answer; `autorun`, whose default `"marked"` needs it, at the
-first playground that carries the mark; `canvas` at the first program that asks for one. A page that sets nothing and marks nothing downloads none.
-
-Whatever the switches, code from a link or another user runs at the default, with no network,
-and the site's `run()` of it waits for the reader. No switch uses `allow-same-origin`.
 
 ## What the default does not close
 
