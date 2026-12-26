@@ -247,12 +247,15 @@ A feature that keeps something it made from an option follows a change with
 `host.onOptions((changed) => { if (changed.has("solution")) … })`: `changed` names the options that an `update()`
 changed, and `host.options()` has their values now.
 
+`state.notKept` and `state.linkFailed` say what becomes of the reader's work: see [below](#when-an-edit-is-not-kept).
+
 ## Where edits are kept
 
 `storage` takes `"local"`, `"session"`, `"indexeddb"` or a `ProgramStorage`: an object with `list`, `load`, `save` and
 `delete`, and `share` if it can give a link. `@paidia/core` makes three:
 
-- **`browserStorage(name)`** keeps programs in an IndexedDB database of that name.
+- **`browserStorage(name)`** keeps programs in an IndexedDB database of that name. What is still to be saved as the page is
+  left waits in `localStorage`, under `paidia:leaving:<name>:<key>`, until the key is loaded or saved next, in any tab.
 - **`webStorage({ store, prefix, read, write, renamed })`** keeps them in `localStorage` or another Web Storage, under
   keys and in a format of your own. Take it where your readers' edits are there already: `read` and `write` turn a stored
   text into a program and back, and `renamed` moves an entry from its old key when the new one is first read.
@@ -282,6 +285,32 @@ const inDatabase: ProgramStorage = {
 };
 ```
 
+**A store of your own** gives each entry a `version`, which `load` and `save` name, and refuses to write over another one than
+`expected`. The reader is then asked which to keep. The refusal is a `Conflict`, or any error whose `name` is `Conflict`;
+with another error they are told that their changes are not being saved:
+
+```ts
+import { Conflict, type Program, type ProgramStorage } from "@paidia/core";
+
+const kept = new Map<string, Program & { version: string }>();
+const inMemory: ProgramStorage = {
+  list: async () => ({ entries: [...kept].map(([key, { version }]) => ({ key, updated: "", version })) }),
+  load: async (key) => kept.get(key),
+  save: async (key = crypto.randomUUID(), program, expected) => {
+    // `null`: the page found no entry. `undefined`: write over whatever is there.
+    if (expected !== undefined && (kept.get(key)?.version ?? null) !== expected) throw new Conflict(`${key} is newer`);
+    const version = crypto.randomUUID();
+    kept.set(key, { ...program, version });
+    return { key, updated: new Date().toISOString(), version };
+  },
+  delete: async (key) => void kept.delete(key),
+};
+```
+
+A version names one text for good: never use it again for another, also after a delete. A store that gives none is asked for
+the program before each save, and knows the page's own save by its text. So it has to give back the code as it was saved, but for
+line ends and white space at the end, and the `input` as it was saved, or none.
+
 With `httpStorage` your server says it:
 
 ```ts
@@ -296,12 +325,49 @@ const pg = createPlayground({ language: "python", code, storage, storageKey: "le
 | `GET programs?prefix=…&cursor=…` | `{ entries, cursor? }`: each entry a `StorageEntry` (`key`, `updated`, `version?`, `meta?`) |
 | `GET programs/<key>` | the `Program` as it was saved, its version as `ETag`; 404 for none |
 | `POST programs` | saves the program under a key of its own, and answers the `StorageEntry` |
-| `PUT programs/<key>` | saves it, and answers the `StorageEntry`; 412 where `If-Match` is no longer the version |
+| `PUT programs/<key>` | saves it, and answers the `StorageEntry`, with the new version as `ETag`; 412 where `If-Match` is not the version of what it holds, or where it holds something and the request says `If-None-Match: *` |
 | `DELETE programs/<key>` | 204 |
 | `POST programs/<key>/share` | `{ url }`, a link that another reader can open, as a whole address (`https://…`) |
 
-A 412 rejects the save with a `Conflict`: somebody saved a newer version. `GET` answers with `provenance: "reader"` for the
+The version is the `ETag`, with its quotes (`"7"`). An answer without that header may name the same string as `version` in
+its body, as the entries of the list do. It has to be a strong one: a proxy that compresses may turn it into `W/"7"`, which never
+matches an `If-Match`. A server on another origin has to allow the request headers `If-Match` and `If-None-Match` and to
+expose `ETag`.
+
+A 412 rejects the save with a `Conflict`: somebody saved a newer version, and it stays. A server that gives no versions is
+asked for the program before each save, and two saves at the same moment can still write over each other. A save goes on
+when the page is left, unless the programs under way are over 60 kB together. `GET` answers with `provenance: "reader"` for the
 reader's own programs, but for one that was saved as `"foreign"`.
+
+### When an edit is not kept
+
+Nothing that the reader typed is lost without a word:
+
+| `pg.state` | What happened | What helps |
+|---|---|---|
+| `notKept: "failed"` | the store refuses, or does not answer: it is full, blocked, or your server is not reached | it is asked again at the next edit, when the page is shown again and when the browser is online |
+| `notKept: "conflict"` | the store holds a program that this page never showed, most often another tab's, and the reader changed theirs | `keepThis()` or `showOther()` of `feature("storage")` |
+| `linkFailed: true` | the page was opened by a share link that is damaged, or holds a program of another language | it is gone once the code changes |
+
+Each is absent while all is well. The elements say it in a line below the code; the console has the reason. `load` has to
+reject where it could not ask, and to give `undefined` only where there is no program: a store that says "none" after an error
+gets written over.
+
+Where another tab saved something and nobody changed the code in this one, this one takes the newer program when it is shown
+again. Where both changed it, nothing is written until the reader chooses. Buttons of your own do it so:
+
+```ts
+const storage = await pg.feature("storage");
+keep.onclick = () => storage.keepThis();
+// Puts the other program in the editor. A second press brings the first one back.
+show.onclick = (event) => storage.showOther({ by: event });
+```
+
+Fields that the reader filled in stay as they are where a newer program comes from a store of your own that names no `input`.
+
+What can still be lost is an edit of the last second before the page is left: if another tab had saved the same program
+since this one read it (with `"indexeddb"` the console says so once the program is loaded or saved next), if your server cannot
+be reached then, or if the store had not answered once by then.
 
 ## Ready ahead of the reader
 

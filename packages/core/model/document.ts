@@ -815,7 +815,7 @@ export async function loadStored(me: Parts, force = false, asked = false): Promi
   const provenance = vouched(found.provenance) ?? "foreign";
   told(me, asked, () => load(me, "foreign", text, provenance));
   // The reader's input that came with it (D91).
-  me.model.installed("input")?.take(found.input);
+  if (Object.hasOwn(found, "input")) me.model.installed("input")?.take(found.input);
   from?.taken?.();
   touched(me);
   return true;

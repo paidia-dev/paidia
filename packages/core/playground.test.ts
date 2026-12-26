@@ -1842,7 +1842,8 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
   const link = async (text: string, name = "pg.a") => {
     const { encodeProgram } = await import("./storage.ts");
     const packed = await encodeProgram({ language: "toy", files: [{ name: "main", text }] });
-    vi.stubGlobal("location", { href: "https://site.test/", hash: `#${name}=${packed}` });
+    const page = { href: "https://site.test/", pathname: "/", search: "" };
+    vi.stubGlobal("location", { ...page, hash: `#${name}=${packed}` });
   };
   const refused = expect.objectContaining({ code: "foreign-code" });
 

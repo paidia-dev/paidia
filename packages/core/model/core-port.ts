@@ -43,7 +43,7 @@ export interface CoreStartQuestion extends StartQuestion {
 export interface StoredSource {
   /** Lower ranks first: a link comes before the store. */
   readonly rank: number;
-  /** `force`: the store alone is asked (`openKey`). */
+  /** `force`: the store alone is asked (`openKey`). Without an `input` of its own the fields stay as they are. */
   lookup(
     names: ReadonlySet<string>,
     force: boolean,

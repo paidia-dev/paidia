@@ -707,7 +707,8 @@ sends none of it anywhere and sets no cookie; a frame, where the code runs, reac
 |---|---|---|
 | the reader's settings, Vim keys and wrapped lines: `{"keymap":"vim","wrap":true}` | `localStorage`, the key `paidia:settings` | once they press one of the two controls, which a site has to name in `toolbar`; never with `configure({ rememberSettings: false })`, which makes a choice hold for its page alone |
 | the tabs they chose in groups that share a name, the last 16 | `localStorage`, the key `paidia:tabs:<sync>` | once they press a tab of a `<paidia-tabs sync>`; never with `configure({ rememberSettings: false })` |
-| their edited code, input and options, for each playground | where its `storage` says: `localStorage`, `sessionStorage` or the IndexedDB database `paidia`, under the page's address and `#<id>`, or `storage-key` | with `storage`, once they edit; Reset removes it |
+| their edited code, input and options, for each playground | where its `storage` says: `localStorage`, `sessionStorage` or the IndexedDB database `paidia`, under the page's address and `#<id>`, or `storage-key` | with `storage`, once they edit; Reset removes it, and so does an edit that gives the page's own code back |
+| an edit that IndexedDB had no time to take as the page was left | `localStorage`, a key that starts with `paidia:leaving:` | with `storage="indexeddb"`; until that playground is opened next, or its program saved in another tab |
 
 A page opened with `?pg-storage=off` in its address keeps and reads nothing.
 

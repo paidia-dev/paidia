@@ -189,6 +189,8 @@ for (const rung of ["full", "plain"])
     await page.goto("about:blank");
     await openPage(page, `${url}#pg.p=${link}`);
     await expect.poll(() => now()).toBe('foreign: echo "from the link"');
+    // What the first visit kept: the page would ask which of the two programs to keep.
+    await page.evaluate(() => localStorage.clear());
     if (rung === "full") {
       // Reset is a step of the editor's own; it empties a field's history.
       await editor.click();

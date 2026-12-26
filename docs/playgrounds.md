@@ -121,11 +121,14 @@ reader's first edit or focus, without waiting for Run, or `storage="indexeddb"` 
 The `share` control in `toolbar="default share"` gives the reader that link; one longer than
 8000 characters is not given ("Link too long"), since mail and chat programs cut it. It carries the
 code, the standard input and the options the reader chose, not the arguments or the files beside the code.
+A line below the code says when the browser does not keep the edits, and when a link is damaged. Where the reader
+changed the same code in two tabs, two buttons there let them keep one or look at the other.
 The element's `id` names it for both: its link is `#pg.<id>=…`, and its edits are kept under the
 page's address and `#<id>`. Give each an `id` where a page has more than one: `configure({ defaults: { storage,
 share } })`, for every playground, holds only for those that have one of their own
 ([sites.md](sites.md#defaults-for-every-playground)). `storage-key` is for a
-site that has to keep the keys it has. A share link or a stored program never replaces the code of a read-only playground (`readonly`, or `editor="none"`,
+site that has to keep the keys it has, and for one whose pages differ only in the fragment of their address (`#/lesson-2`),
+which the address in the key leaves out, as it does what only traces a visitor (`utm_source`, `fbclid`). A share link or a stored program never replaces the code of a read-only playground (`readonly`, or `editor="none"`,
 which implies it).
 
 **An earlier result stays** when the reader presses Run, until the run has something to show: a result that the
@@ -133,7 +136,7 @@ build computed (`precompute`) is there during the first download, and under the 
 offline. The words "This output is from an earlier run." above it say what it is.
 
 **Reset** puts the page's code back, empties the input fields and the outputs, and forgets what
-`storage` kept. An output whose result came with the page shows that again. While that can be undone the button says "Undo", with the name "Undo reset": it brings
+`storage` kept, unless another tab saved it. An output whose result came with the page shows that again. While that can be undone the button says "Undo", with the name "Undo reset": it brings
 back the reader's code, their input and the stored entry, and runs nothing. It is Reset again once the
 reader edits, a run starts or the page sets the code. For half a second after a press the button takes
 no other, so a double click is one press. A button of your own with `command="--reset"` always resets;

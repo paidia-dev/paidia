@@ -1,5 +1,14 @@
 # Migrating
 
+## A store says which version it has (D246)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `save(key, program, expected)` of a `ProgramStorage` of your own was called without `expected` | `expected` is the version that `load` or `save` gave last, or `null` where the page found no program: reject with a `Conflict` (`@paidia/core`), or an error of that `name`, where the store holds another. A store that gives no `version` is asked before each save | none |
+| `load` could give `undefined` for a program it failed to read | it rejects: `undefined` means that there is none, and the next edit is saved | none |
+| the server of `httpStorage` got no `If-Match` from a playground | it gets `If-Match` with the version, or `If-None-Match: *` for a new program, and answers 412 where that is not so. The version is the `ETag`, before a `version` in the body | none |
+| the edits of a page opened with `?utm_source=…` and the like had a key of their own | they are kept under the page's address without it | none |
+
 ## The licences of a built directory (D235)
 
 | Before | Now | `sed` |

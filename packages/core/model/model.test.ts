@@ -17,7 +17,7 @@ import { lsp } from "../features/lsp.ts";
 import { storage } from "../features/stored.ts";
 import { Highlighter } from "../highlight.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
-import { noStorage, type Program, type ProgramStorage, webStorage } from "../storage.ts";
+import { Conflict, noStorage, type Program, type ProgramStorage, webStorage } from "../storage.ts";
 import { createPlayground, type Model } from "../facade.ts";
 import { createModel } from "./model.ts";
 import { snapshotOf } from "./outputs.ts";
@@ -738,17 +738,20 @@ describe("a Reset undone (D171)", () => {
     await forget();
     await Promise.all([done, saved]);
     expect(kept()).toMatchObject({ files: [{ text: "ab" }] });
-    // What another tab saves since is neither written over nor deleted.
+    // What another tab saves is neither written over nor deleted, before the Reset or after it.
     const another = async () => {
       entries.set("k", program("another"));
       await flush();
       await forget();
       expect(kept()).toEqual(program("another"));
     };
-    await another();
     await reset();
     await another();
     await model.undoReset();
+    expect(kept()).toEqual(program("another"));
+    const again = model.reset();
+    await forget();
+    await again;
     expect(kept()).toEqual(program("another"));
   });
 
@@ -783,8 +786,13 @@ describe("a Reset undone (D171)", () => {
     });
     type Ms = ((call: "load" | "save" | "delete") => number) | "local";
     /** One sequence on a store whose calls take `ms()`; what is wrong at its end. */
-    const play = async (ms: Ms, given?: (typeof acts)[number][]): Promise<string | undefined> => {
-      const entries = new Map<string, Program>();
+    const play = async (
+      ms: Ms,
+      versions: boolean,
+      given?: (typeof acts)[number][],
+    ): Promise<string | undefined> => {
+      const entries = new Map<string, Program & { version?: string }>();
+      let count = 0;
       const answer = async (call: "load" | "save" | "delete") => {
         const wait = ms === "local" ? 0 : ms(call);
         if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
@@ -795,10 +803,17 @@ describe("a Reset undone (D171)", () => {
           await answer("load");
           return entries.get(key);
         },
-        save: async (key = "", program) => {
+        save: async (key = "", program, expected) => {
           await answer("save");
-          entries.set(key, program);
-          return { key, updated: "" };
+          const version = versions ? { version: `v${++count}` } : {};
+          if (
+            versions &&
+            expected !== undefined &&
+            entries.get(key)?.version !== (expected ?? undefined)
+          )
+            throw new Conflict(key);
+          entries.set(key, { ...program, ...version });
+          return { key, updated: "", ...version };
         },
         delete: async (key) => {
           await answer("delete");
@@ -822,6 +837,9 @@ describe("a Reset undone (D171)", () => {
       // What must hold: the code, the program of each key, and what an undo would give back.
       let [code, key] = ["a", "k"];
       const programs: Record<string, string | undefined> = {};
+      // The keys that hold what this page has not shown, and what it could not keep because of that.
+      const news = new Set<string>();
+      const unkept: Record<string, string | undefined> = {};
       let before: { code: string; program: string | undefined } | undefined;
       const log: string[] = [];
       const sequence =
@@ -832,21 +850,25 @@ describe("a Reset undone (D171)", () => {
         const type = () => {
           reader.type(String(i));
           code += String(i);
-          programs[key] = code;
+          if (news.has(key)) unkept[key] = code;
+          else programs[key] = code;
           before = undefined;
         };
         if (act === "type") type();
         else if (act === "reset") {
           void model.reset();
-          if (code !== "a") before = { code, program: programs[key] };
-          else if (before) before.program = programs[key] ?? before.program;
+          const taken = news.has(key) ? unkept[key] : programs[key];
+          if (code !== "a") before = { code, program: taken };
+          else if (before) before.program = taken ?? before.program;
           code = "a";
-          programs[key] = undefined;
+          unkept[key] = undefined;
+          if (!news.has(key)) programs[key] = undefined;
         } else if (act === "undo") {
           void model.undoReset();
           if (before) {
             code = before.code;
-            programs[key] ??= before.program;
+            if (news.has(key)) unkept[key] = before.program;
+            else programs[key] ??= before.program;
           }
           before = undefined;
         } else if (act === "site") {
@@ -856,11 +878,14 @@ describe("a Reset undone (D171)", () => {
         } else if (act === "clear") {
           void api.clearStored();
           programs[key] = undefined;
+          unkept[key] = undefined;
+          news.delete(key);
           if (before) before.program = undefined;
         } else if (act === "another tab") {
           // Once this one's calls are answered: which of two at the same time wins is the store's.
           await wait(9000);
           programs[key] = `tab ${i}`;
+          news.add(key);
           const file = { name: "main", text: `tab ${i}` };
           void store.save(key, { language: "toy", files: [file] });
           await wait(3000);
@@ -885,7 +910,8 @@ describe("a Reset undone (D171)", () => {
           });
           while (!done) await wait(50);
           if (act !== "open and back") key = next;
-          code = programs[key] ?? fallback;
+          code = unkept[key] ?? programs[key] ?? fallback;
+          if (unkept[key] === undefined) news.delete(key);
           before = undefined;
         } else void api.flush();
         await wait(after);
@@ -904,15 +930,16 @@ describe("a Reset undone (D171)", () => {
         : `${log.join(", ")}: ${is.join()}, not ${want.join()}`;
     };
     const wrong: string[] = [];
-    for (const [kind, ms] of [
+    for (const [kind, ms, versions = false] of [
       ["localStorage", "local"],
       ["at once", () => 0],
       ["1.2 s", () => 1200],
+      ["1.2 s, with versions", () => 1200, true],
       ["slow to save", (call: string) => (call === "save" ? 1200 : 100)],
       ["up to 1.2 s", () => random() * 1200],
     ] as const)
       for (const given of [...known, ...Array.from({ length: 30 }, () => undefined)]) {
-        const found = await play(ms, given);
+        const found = await play(ms, versions, given);
         if (found) wrong.push(`${kind}: ${found}`);
       }
     expect(wrong).toEqual([]);
@@ -1187,12 +1214,15 @@ describe("an exercise's hints and solution (D172)", () => {
     expect(api.useSolution()).toBe(true);
     await kept.flush();
     expect(model.snapshot).toMatchObject({ code: "answer", provenance: "reader" });
-    expect(save.mock.calls).toEqual([["k", expect.objectContaining({ files: [mine("ab")] })]]);
+    expect(save.mock.calls).toEqual([
+      ["k", expect.objectContaining({ files: [mine("ab")] }), null],
+    ]);
     page.type("!");
     await kept.flush();
     expect(save).toHaveBeenLastCalledWith(
       "k",
       expect.objectContaining({ files: [mine("answer!")] }),
+      null,
     );
     model.update({ solution: undefined });
     expect(api.useSolution()).toBe(false);
