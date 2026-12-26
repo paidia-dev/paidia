@@ -1,7 +1,7 @@
 # The language-package protocol, version 1
 
 What a language package provides, and how a host talks to it. Read this to make a language
-playable. Approved by the author 2026-11-30 (`docs/plan.md` D2–D4).
+playable.
 
 - The TypeScript types and validators are `packages/protocol`.
 - The JSON Schemas generated from them are in `schemas/`.
@@ -117,7 +117,7 @@ key an editor completes and checks it as it is written.
 | `grammar` | `{ scopeName, path, embedded?, hash?, compiled? }`: a TextMate grammar (§6). `hash` is its sha256 (hex), which `assemble` writes and the host checks before use. `compiled` is `{ path, hash? }`: the grammar with its patterns translated to JavaScript at build time, which a page reads in place of `path` (§6). |
 | `editor?` | `{ comments?, brackets?, quotes?, indentAfter?, indentUnit?, wordChars? }`: how the language is typed. `brackets` holds pairs of an opening and a closing bracket; absent, `()`, `[]` and `{}`. `quotes` lists the characters that close what they open, each one character of ASCII (`["\"", "'"]`; another is taken and closes nothing); absent, `"` alone, and `[]` for none. `indentAfter` lists the texts after which, at the end of a line, the next line is one `indentUnit` further in, as it is after a line that leaves a bracket open (`[":"]`). They are plain texts, never patterns. `indentUnit` is one step of an indent, one to eight spaces or a tab (absent, two spaces); a formatting request names it in its `options`. `wordChars` lists the characters a word has besides letters, digits and `_` (Koka's `-'?`, OCaml's `'`): completion filters by the word at the cursor. |
 | `document?` | `{ terminator? }`: how the host builds the document (§4.2). `terminator` is text the host puts on a line of its own after a non-empty hidden setup and after a non-empty prelude (OCaml: `;;`). |
-| `readsFiles?` | `true`: the runs and the language server read the files beside the code (§4.2). Without it the language works on one file, and a page that gives it others tells the site's author so in the console. An example with `files` needs it. |
+| `readsFiles?` | `true`: the runs read the files beside the code (§4.2), and the language server marks no code as wrong for using one: it reads them too, or does not look at what a file would bring. Without it the language works on one file, and a page that gives it others tells the site's author so in the console. An example with `files` needs it. |
 | `workers` | one or more workers (§3) |
 | `outputs` | what the package can produce (§5): tabs the UI shows before activation |
 | `groups?` | `{ id, title, shows }[]`, at most 8: outputs that a page shows together under one name, one below the other (§5.1). A group's `id` is no output's, and no id in `replaces` or `retired`. |
@@ -542,8 +542,8 @@ does not show it, and positions past the reader's code are not the reader's.
 **The files beside the code** (D179). A playground may have files beside the reader's code, which the
 code uses by name. Every worker is told them, and where the reader's code is, with the notification
 `playground/documentContext`. They hold for the checks of the document and for its runs: a run (§5.2)
-carries no file. A language whose runs and server read them says so in its manifest (`readsFiles`, §2); any other
-ignores `files`.
+carries no file. A language whose runs read them, and whose server marks no code as wrong for using one, says so in its
+manifest (`readsFiles`, §2); any other ignores `files`.
 
 ```ts
 params: {

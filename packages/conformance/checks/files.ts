@@ -1,7 +1,8 @@
 /**
  * The files beside the code in the conformance kit: an example as a host sends it, and the checks.
- * A package whose runs and language server read them says so (`readsFiles`, D237), shows it with an
- * example, and proves it with the option `documentContext`; one that proves it says it.
+ * A package whose runs read them, and whose server marks no code as wrong for using one, says so
+ * (`readsFiles`, D237) and shows it with an example. If the server reads them, the option
+ * `documentContext` proves it; one that proves it says it.
  *
  * Two are of `playground/documentContext` (docs/plan.md D179, docs/protocol.md §4.2), by which a
  * worker is told, with the document, the files beside the reader's code and where that code is:
@@ -182,7 +183,7 @@ export async function checkContext(
     return manifest.readsFiles
       ? note(
           true,
-          "not proved: the manifest says `readsFiles`; give the option `documentContext`, code that uses a file",
+          "not proved: the manifest says `readsFiles`; if the language server reads the files, give the option `documentContext`, code that uses one",
         )
       : note(true, "skipped: the language works on one file (no `readsFiles` in the manifest)");
   if (!manifest.readsFiles)

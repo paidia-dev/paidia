@@ -634,7 +634,7 @@ function filesProblem({ examples, readsFiles }: Manifest): string | undefined {
   const example = readsFiles ? undefined : examples.find((e) => (e.files ?? []).length > 0);
   return (
     example &&
-    `example ${example.name} has files beside its code: say \`readsFiles: true\` if the runs and the language server read them`
+    `example ${example.name} has files beside its code: say \`readsFiles: true\` if the runs read them and the language server marks no code as wrong for using one`
   );
 }
 

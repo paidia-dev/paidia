@@ -177,7 +177,7 @@ export interface KitOptions {
    */
   invalid?: { text: string };
   /**
-   * For a language whose code can use a file beside it (docs/protocol.md §4.2, D179): code that uses
+   * For a language whose server reads the files beside the code (docs/protocol.md §4.2, D179): code that uses
    * `files`, after its hidden `setup` and `prelude`. The server must report no error for it, and one
    * for the same code while the files are not there. The manifest says `readsFiles` (D237).
    */
