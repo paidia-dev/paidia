@@ -1,5 +1,8 @@
 # Migrating
 
+What each change that breaks something asks of a site, a language package or a remote. Each section uses the names of
+its day: if a name under *Now* is not there, search this page for it.
+
 ## A store says which version it has (D246)
 
 | Before | Now | `sed` |
@@ -264,7 +267,7 @@ A value or a name means one thing wherever it stands. No old name stays as an al
 | `PlaygroundCoreSnapshot` and `CoreSnapshot`, a `Model`'s snapshot | `ModelSnapshot`. The type that had this name, the core's own keys alone, is no longer exported | `s/\bPlaygroundCoreSnapshot\b/ModelSnapshot/g; s/\bCoreSnapshot\b/ModelSnapshot/g` |
 | `Model` as a class, with `session`, `languageId` and `whenInstalled()` | a type: `createModel()` and `createPlayground()` make one. Those three are the framework's own | none |
 | `Selection<T>`, what `select()` gives | `Selected<T>`: `Selection` is the browser's, and `playground.selection` the editor's | none |
-| `EditorFeature`, a word of `disable`, and the list of them in `@paidia/data`, `EDITOR_FEATURES` | `EditorAid`, `EDITOR_AIDS`; a `Feature` is a part of the model, from `playground.feature(name)` | `s/\bEditorFeature\b/EditorAid/g` |
+| `EditorFeature`, a word of `disable`, and the list of them in `@paidia/data`, `EDITOR_FEATURES` | the type `EditorAid` of `@paidia/core`; the list is gone; a `Feature` is a part of the model, from `playground.feature(name)` | `s/\bEditorFeature\b/EditorAid/g` |
 | `playground.workerFeatures`, what the package's worker named | gone; a feature reads it, `host.package()?.negotiated.worker` | none |
 
 **Types that had a name of the browser's, or one name for two**
