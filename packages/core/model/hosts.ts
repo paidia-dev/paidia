@@ -24,6 +24,7 @@ import {
   type RemoteLink,
   type RemoteNow,
   type ServerClient,
+  type WorkState,
 } from "./core-port.ts";
 import {
   composedDocument,
@@ -35,7 +36,7 @@ import {
   replaceForReader,
   trackText,
 } from "./document.ts";
-import { editorPartsChanged, linesPartsChanged, linesReady } from "./editor-attach.ts";
+import { editorPartsChanged, linesPartsChanged, linesReady, readOnly } from "./editor-attach.ts";
 import { asError, disposedError } from "./errors.ts";
 import { forwarded, type PlaygroundEvents } from "./events.ts";
 import type {
@@ -134,6 +135,8 @@ export class HostsState {
   >();
   /** The feature that asks the reader before code goes to the site's remote: the `remote` part of the state it gives (`CorePort.remote`). */
   remote: ((now: RemoteNow | undefined) => RemoteState | undefined) | undefined;
+  /** What features say of the reader's work (`CorePort.says`). */
+  readonly work = new Set<() => WorkState>();
   /** The feature that holds the language server's session (`CorePort.server`). */
   server: ServerClient | undefined;
   /** The feature that shows what a run draws (`CorePort.canvas`). */
@@ -354,6 +357,7 @@ export async function brought(me: Parts, name: keyof FeatureApis): Promise<void>
     // A playground that went meanwhile takes no feature.
     if (!me.disposed && !me.hosts.failed.has(name)) failed(name, "was not installed", error);
     me.hosts.failed.add(name);
+    refresh(me, true);
   }
 }
 
@@ -405,6 +409,22 @@ export async function installed(me: Parts): Promise<void> {
  */
 export function featureOptions(me: Parts): Readonly<PlaygroundOptions> {
   return Object.freeze(own(me.options));
+}
+
+/**
+ * What is wrong with keeping the reader's work: what features say of it, and what a row says of a feature that
+ * did not load (`missed`). Nothing where nobody can edit the code: there is no work, and `share` and `storage` are ignored.
+ */
+export function workState(me: Parts): WorkState {
+  if (me.disposed || readOnly(me)) return {};
+  const said: WorkState = {};
+  for (const name of me.hosts.failed) {
+    const row = me.hosts.features.has(name) ? undefined : me.hosts.rows.get(name);
+    const options = featureOptions(me);
+    if (row?.missed && row.when.option?.(options)) Object.assign(said, row.missed(options));
+  }
+  for (const part of me.hosts.work) Object.assign(said, part());
+  return said;
 }
 
 /** The states the features hold now, by their `holds()`. */
@@ -746,7 +766,11 @@ function port(me: Parts, name: string, registered: Disposer[]): CorePort {
     source: (source) => keep(hook(me.document.sources, source)),
     loadStored: (force, asked) => loadStored(me, force, asked),
     fallback: (text, asked, stdin) => fallbackText(me, text, asked, stdin),
-    replace: (text, by) => replaceForReader(me, text, by),
+    replace: (text, by, whose) => replaceForReader(me, text, by, whose),
+    says: (part) => {
+      keep(hook(me.hosts.work, part));
+      return () => refresh(me, true);
+    },
     remote: (state) => {
       if (me.hosts.remote)
         throw new TypeError("a feature asks for the remote already: one per model");

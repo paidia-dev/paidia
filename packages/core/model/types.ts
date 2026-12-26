@@ -230,6 +230,18 @@ export interface PlaygroundState {
    * restarted without it (D208, D233). It is given the text again once that changes, or for a run that somebody asks for.
    */
   stuck?: true;
+  /**
+   * The reader's edits are not being kept, though the page names a `storage` (D246); absent while they are.
+   * `failed`: the store refuses or does not answer, the browser gives none, or the code that keeps them did not
+   * load. `conflict`: the store holds a version that the reader has not seen here, such as one from another
+   * tab. It is left as it is until they choose (`keepThis()` or `showOther()` of `feature("storage")`).
+   */
+  notKept?: "failed" | "conflict";
+  /**
+   * The page's address has a program for this playground (`share`) that cannot be opened (D246). Until the
+   * reader or the site changes the code.
+   */
+  linkFailed?: true;
   /** Why something is `failed`, or the engine restarted last. */
   error?: PlaygroundError;
   /** The site's remote, when this playground has one (D93). */

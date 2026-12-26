@@ -320,7 +320,7 @@ export function putText(me: Parts, text: string, whose: Provenance, by?: By): vo
 
 /**
  * Replaces the code by a text the reader asked for (`CorePort.replace`), and gives what puts the
- * text it replaced back. Who wrote the document is said again as it is: a foreign one stays foreign.
+ * text it replaced back. Who wrote the document is said again as it is, without `whose`: a foreign one stays foreign.
  * The text can only make it less trusted: a stranger's that the site hands on as its own is foreign
  * still (`foreignTexts`). As after an edit of the reader's, a program that is still looked up does
  * not take its place.
@@ -329,6 +329,7 @@ export function replaceForReader(
   me: Parts,
   text: string,
   by?: By,
+  whose: Provenance = me.document.provenance,
 ): ((by?: By) => boolean) | undefined {
   const { code } = me.model;
   const { provenance } = me.document;
@@ -340,7 +341,7 @@ export function replaceForReader(
     touched(me);
     return true;
   };
-  return put(text, foreignTexts.has(text) ? "foreign" : provenance, by)
+  return put(text, foreignTexts.has(text) ? "foreign" : whose, by)
     ? (by) => put(code, provenance, by)
     : undefined;
 }
@@ -795,8 +796,10 @@ export async function loadStored(me: Parts, force = false, asked = false): Promi
   const { id, aliases = [] } = l.package.manifest;
   const names = new Set([options.language, id, ...aliases]);
   let found: { text: string; provenance: Provenance; input?: unknown } | undefined;
+  let from: StoredSource | undefined;
   for (const source of [...me.document.sources].sort((a, b) => a.rank - b.rank)) {
     found = await source.lookup(names, force);
+    from = source;
     if (found) break;
   }
   if (!found || me.disposed) return false;
@@ -813,6 +816,7 @@ export async function loadStored(me: Parts, force = false, asked = false): Promi
   told(me, asked, () => load(me, "foreign", text, provenance));
   // The reader's input that came with it (D91).
   me.model.installed("input")?.take(found.input);
+  from?.taken?.();
   touched(me);
   return true;
 }

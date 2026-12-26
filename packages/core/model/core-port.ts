@@ -28,7 +28,7 @@ import type {
 import type { HeldDocument, LspLink } from "../lsp-session.ts";
 import type { Provenance } from "../storage.ts";
 import type { Disposer, Feature, FeatureHost, StartQuestion } from "./feature.ts";
-import type { RemoteState, RunResult } from "./types.ts";
+import type { PlaygroundState, RemoteState, RunResult } from "./types.ts";
 
 /**
  * A start about to happen as a feature of the core's own sees it (`CorePort.hold`): also who asks,
@@ -48,7 +48,12 @@ export interface StoredSource {
     names: ReadonlySet<string>,
     force: boolean,
   ): Promise<{ text: string; provenance: Provenance; input?: unknown } | undefined>;
+  /** What `lookup` gave last is the code now, and its input the fields'. Else the site or the reader was first. */
+  taken?(): void;
 }
+
+/** What the feature that keeps the reader's work, and the one that opens links, say of it (`CorePort.says`). */
+export type WorkState = Pick<PlaygroundState, "notKept" | "linkFailed">;
 
 /** The site's remote and the engine as they are now (`RemoteLink.now()`): data, made at each call. */
 export interface RemoteNow {
@@ -231,8 +236,16 @@ export interface CorePort {
    * Gives what puts the replaced text back, with whose it was, the same way; the feature offers it
    * only until the code changes again. None when the code is not `text` then: a read-only
    * playground, or an extension of the site's that kept it out.
+   *
+   * `whose`: who wrote `text`, where it is a program that was kept and no text of the page's. The document
+   * is theirs then; a text the page knows as a stranger's stays foreign.
    */
-  replace(text: string, by?: By): ((by?: By) => boolean) | undefined;
+  replace(text: string, by?: By, whose?: Provenance): ((by?: By) => boolean) | undefined;
+  /**
+   * Adds to the playground's state what `part` gives, asked at each change of it. The function returned says that
+   * `part` has something else to say. A playground whose code nobody can edit says none of it.
+   */
+  says(part: () => WorkState): () => void;
   /**
    * Registers the feature that asks the reader before code goes to the site's remote (D93,
    * D115, D125), with the `remote` part of the playground's state it gives for the remote as it

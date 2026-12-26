@@ -20,9 +20,11 @@ import {
 import { freeze, own } from "../../protocol/freeze.ts";
 import { CANVAS_KIND, declaredFeatures, type Manifest } from "../../protocol/index.ts";
 import { stepsIn, variantsAt } from "../../protocol/roles.ts";
+import type { WorkState } from "../model/core-port.ts";
 import type { Feature, FeatureApis } from "../model/feature.ts";
 import type { PlaygroundOptions } from "../model/types.ts";
 import { asks, asksFor } from "../options.ts";
+import { sharedPart } from "../share-address.ts";
 
 /** Where the engine runs, once its connection is made (the kernel's type, which a site's condition reads too). */
 export type { Placement };
@@ -47,6 +49,8 @@ export interface FeatureRow<N extends keyof FeatureApis = keyof FeatureApis> {
   readonly name: N;
   readonly when: FeatureWhen;
   readonly load: () => Promise<Feature<FeatureApis[N]>>;
+  /** What the playground's state says of the reader's work while the options ask for the feature and it did not load (D246). */
+  readonly missed?: (options: Readonly<PlaygroundOptions>) => WorkState;
 }
 
 /** Any row, each with its own name's API. */
@@ -57,6 +61,7 @@ export interface LoadableFeature {
   readonly name: string;
   readonly when: FeatureWhen;
   readonly load: () => Promise<Feature>;
+  readonly missed?: (options: Readonly<PlaygroundOptions>) => WorkState;
 }
 
 /**
@@ -190,6 +195,7 @@ export const FEATURES: readonly AnyFeatureRow[] = [
     name: "share",
     when: { option: (o) => asksFor("share", o) },
     load: () => import("./share.ts").then((m) => m.share),
+    missed: (o) => (sharedPart(o.id) ? { linkFailed: true } : {}),
   },
   {
     name: "steps",
@@ -201,6 +207,7 @@ export const FEATURES: readonly AnyFeatureRow[] = [
     name: "storage",
     when: { option: (o) => asksFor("storage", o) },
     load: () => import("./stored.ts").then((m) => m.storage),
+    missed: () => ({ notKept: "failed" }),
   },
 ];
 

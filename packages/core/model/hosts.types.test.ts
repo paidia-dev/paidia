@@ -8,7 +8,7 @@ import { describe, expectTypeOf, it } from "vitest";
 import type { PreloadStage } from "../../data/preload.ts";
 import type { OutputSnapshot } from "../../data/snapshot.ts";
 import type { StatesSource } from "../../data/states.ts";
-import type { By, EngineState, Prepared } from "../../kernel/index.ts";
+import type { By, EngineState, Prepared, Provenance } from "../../kernel/index.ts";
 import {
   type Deferred,
   type Manifest,
@@ -41,6 +41,7 @@ import type {
   ServerEngine,
   ServerLink,
   StoredSource,
+  WorkState,
 } from "./core-port.ts";
 import type { editorPartsChanged } from "./editor-attach.ts";
 import type { PlaygroundEventMap, PlaygroundEvents } from "./events.ts";
@@ -469,7 +470,8 @@ describe("the core's own features", () => {
       source(source: StoredSource): () => void;
       loadStored(force: boolean, asked?: boolean): Promise<boolean>;
       fallback(text: string, asked?: boolean, stdin?: string): void;
-      replace(text: string, by?: By): ((by?: By) => boolean) | undefined;
+      replace(text: string, by?: By, whose?: Provenance): ((by?: By) => boolean) | undefined;
+      says(part: () => WorkState): () => void;
       remote(state: (now: RemoteNow | undefined) => RemoteState | undefined): RemoteLink;
       autorun(original: string): Promise<AutorunGate | undefined>;
       server(client: ServerClient): ServerLink;

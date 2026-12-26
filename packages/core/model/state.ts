@@ -16,7 +16,7 @@ import { createStore, type Store, share } from "../store.ts";
 import { trackText } from "./document.ts";
 import { editorRung, readOnly } from "./editor-attach.ts";
 import type { Disposer, Slice } from "./feature.ts";
-import { dispatch, featureStates } from "./hosts.ts";
+import { dispatch, featureStates, workState } from "./hosts.ts";
 import { snapshotOf, staleOuts } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { hasLanguageServer, remoteNow, remoteUnknown } from "./session.ts";
@@ -115,6 +115,7 @@ function computeState(me: Parts): PlaygroundState {
     stale: staleOuts(me),
     ...(me.outputs.due.size > 0 ? { due: [...me.outputs.due] } : {}),
     ...(engine && l?.stuck ? { stuck: true } : {}),
+    ...workState(me),
     ...(error ? { error } : {}),
     ...(remote ? { remote } : {}),
   };
