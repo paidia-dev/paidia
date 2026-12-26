@@ -19,8 +19,8 @@ import type { EditorAdapter, EditorOptions } from "./editor.ts";
 import { extender } from "./editor/extend.ts";
 import { createPlayground } from "./facade.ts";
 import { foreignTexts } from "./foreign-texts.ts";
-import { encodeProgram, noStorage } from "./storage.ts";
-import { type FakeRegistry, fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
+import { encodeProgram } from "./storage.ts";
+import { type FakeRegistry, fakeLanguage, fakeRegistry, noStorage } from "./kernel-fake.ts";
 
 /** Stands for the reader's press under Node (D115). */
 const reader = readerToken();

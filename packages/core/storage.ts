@@ -2,9 +2,8 @@
  * Storing and sharing programs (docs/plan.md D16). The interface is open: a
  * site may pass any object that implements it, so programs can live on the
  * site's own backend, with its own accounts and permissions; keys and `meta`
- * are the backend's. Four adapters come with the core:
+ * are the backend's. Three adapters come with the core:
  *
- *   noStorage()            nothing is kept
  *   browserStorage()       IndexedDB on the page's origin (never the frame's)
  *   webStorage(options)    localStorage (or any Web Storage), in a site's own keys and format
  *   httpStorage(url)       a small JSON API any backend can implement
@@ -97,15 +96,6 @@ export interface ProgramStorage {
 export class Conflict extends Error {
   // A site's store may come with a copy of this module of its own.
   override readonly name = "Conflict";
-}
-
-export function noStorage(): ProgramStorage {
-  return {
-    list: async () => ({ entries: [] }),
-    load: async () => undefined,
-    save: async (key) => ({ key: key ?? crypto.randomUUID(), updated: new Date().toISOString() }),
-    delete: async () => {},
-  };
 }
 
 /** What a page that is being left had still to save, for `browserStorage`. */

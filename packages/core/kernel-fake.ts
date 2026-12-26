@@ -7,6 +7,8 @@
  *   const fakes = vi.hoisted(() => new Map<string, unknown>());
  *   vi.mock("../kernel/registry.ts", () => ({ registry: (_b: unknown, s: string) => fakes.get(s) }));
  *
+ * Beside it a store for those tests, `noStorage()`, which keeps nothing.
+ *
  * Not shipped (`tsconfig.npm.json` excludes it).
  */
 import type { Channel } from "../kernel/channel.ts";
@@ -27,6 +29,17 @@ import {
   PlaygroundError,
   ROLES,
 } from "../protocol/index.ts";
+import type { ProgramStorage } from "./storage.ts";
+
+/** A store that holds nothing and keeps nothing: a test puts its own `load` or `save` over it. */
+export function noStorage(): ProgramStorage {
+  return {
+    list: async () => ({ entries: [] }),
+    load: async () => undefined,
+    save: async (key) => ({ key: key ?? crypto.randomUUID(), updated: new Date().toISOString() }),
+    delete: async () => {},
+  };
+}
 
 /** What the connection reads of an engine before anything runs; a test's engine has the rest. */
 export interface EngineLike {

@@ -4,7 +4,7 @@
  * `../model/model.test.ts`; that a page that is left keeps the last edit in three browsers is in `tests/kept.spec.ts`.
  */
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { fakeRegistry } from "../kernel-fake.ts";
+import { fakeRegistry, noStorage } from "../kernel-fake.ts";
 import type { Model } from "../facade.ts";
 import { createModel } from "../model/model.ts";
 import type { PlaygroundOptions } from "../model/types.ts";
@@ -13,7 +13,6 @@ import type { EditorAdapter, EditorOptions } from "../editor.ts";
 import {
   Conflict,
   encodeProgram,
-  noStorage,
   type Program,
   type ProgramStorage,
   webStorage,

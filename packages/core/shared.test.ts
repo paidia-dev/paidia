@@ -10,9 +10,8 @@ import type { Manifest } from "../protocol/index.ts";
 import { applyTextChanges, diffText } from "./changes.ts";
 import { createPlayground, type PlaygroundModel } from "./facade.ts";
 import { foreignTexts } from "./foreign-texts.ts";
-import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
+import { fakeLanguage, fakeRegistry, noStorage } from "./kernel-fake.ts";
 import { bindShared, type SharedParts } from "./shared.ts";
-import { noStorage } from "./storage.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("../kernel/registry.ts", () => ({
