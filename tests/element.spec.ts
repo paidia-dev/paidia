@@ -596,35 +596,6 @@ test("what the site says for every playground holds where a playground's own att
   await expect.poll(kept).toEqual(["session", "session", "none", "none", "none", "none"]);
 });
 
-test("only a Run button, only an editor, only an output: the three recipes of docs/playgrounds.md (D228)", async ({
-  page,
-}) => {
-  const recipe = async (attributes: string, around = (it: string) => it) => {
-    const playground = `<paidia-playground id="answer" language="echo" base="/" ${attributes}><pre><code>echo "42"</code></pre></paidia-playground>`;
-    await servePage(page, `${SITE}/recipe.html`, pageOf("Recipe", around(playground)));
-    await openPage(page, `${SITE}/recipe.html`);
-  };
-  const button = page.getByRole("button");
-  await recipe('editor="none" toolbar="run"');
-  await expect(button).toHaveText([/^Run/]);
-  await button.click();
-  await expect(page.locator(".pg-output")).toContainText("42");
-  await expect(page.locator(".cm-editor")).toHaveCount(0);
-
-  await recipe('chrome="none"');
-  await expect(page.locator(".cm-content")).toContainText("42");
-  await expect(page.locator(".cm-content")).toHaveAttribute("contenteditable", "true");
-  await expect(page.locator("button, .pg-toolbar, .pg-output")).toHaveCount(0);
-
-  await recipe(
-    'editor="none" chrome="none" load="eager"',
-    (it) => `<div hidden>${it}</div><paidia-output for="answer" controls></paidia-output>`,
-  );
-  await button.filter({ hasText: "Run" }).click();
-  await expect(page.locator("paidia-output")).toContainText("42");
-  await expect(page.locator("paidia-playground")).toBeHidden();
-});
-
 test("the reader's settings hold for every playground of the page and after a reload (D191)", async ({
   page,
 }) => {

@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { FULL, openPage, serveFile, servePage } from "./sites.ts";
 
 /** The blocks in `language` of the part of `docs/<page>` under `heading`, up to the next heading. */
@@ -15,7 +15,7 @@ function blocks(page: string, heading: string, language: string): string[] {
   const [part = ""] = under.split(/\n#{2,4} (?=[^\n]*\n\n)/);
   return [...part.matchAll(new RegExp(`^\`\`\`${language}\n(.*?)^\`\`\`$`, "gms"))].map((m) =>
     (m[1] as string)
-      .replaceAll('language="python"', 'language="echo" base="/"')
+      .replace(/language="(python|my-language)"/g, 'language="echo" base="/"')
       .replaceAll("/paidia/element/", "/element/"),
   );
 }
@@ -28,7 +28,8 @@ test("the recipes run as they stand in the documents", async ({ page }) => {
   const [own, ownScript] = ["html", "js"].map(
     (language) => blocks("playgrounds.md", "### A file of the reader's", language)[0] ?? "",
   );
-  const edit = blocks("playgrounds.md", "### Only a Run button", "html")[1] ?? "";
+  const [runs = "", edit = ""] = blocks("playgrounds.md", "### Only a Run button", "html");
+  const alone = (part: string) => blocks("playgrounds.md", `### Only an ${part}`, "html")[0] ?? "";
   const look = blocks("styling.md", "## Adding a stylesheet", "js")[1] ?? "";
   await serveFile(page, `${FULL}/slider.js`, "text/javascript", sliderScript as string);
   await serveFile(page, `${FULL}/pick.js`, "text/javascript", ownScript as string);
@@ -46,6 +47,7 @@ test("the recipes run as they stand in the documents", async ({ page }) => {
       files.replace("from shapes import area", "include shapes.py"),
       own?.replace('text = open("data.txt").read()', "include data.txt"),
       edit,
+      `<div id="runs">${runs}</div><div id="edits">${alone("editor")}</div><div id="shows">${alone("output")}</div>`,
       "</main></body></html>",
     ].join("\n"),
   );
@@ -92,6 +94,26 @@ test("the recipes run as they stand in the documents", async ({ page }) => {
     await expect(page.locator("#example .cm-content")).toHaveCount(0);
     await page.locator("paidia-control").getByRole("button", { name: "Edit" }).click();
     await expect(page.locator("#example .cm-content")).toHaveAttribute("contenteditable", "true");
+  });
+
+  await test.step("only a Run button, only an editor, only an output (D228)", async () => {
+    const [run, editor, output] = ["#runs", "#edits", "#shows"].map((id) => page.locator(id)) as [
+      Locator,
+      Locator,
+      Locator,
+    ];
+    await expect(run.getByRole("button")).toHaveText([/^Run/]);
+    await run.getByRole("button").click();
+    await expect(run.locator(".pg-output")).toContainText("print(6 * 7)");
+    await expect(run.locator(".cm-editor")).toHaveCount(0);
+
+    await expect(editor.locator(".cm-content")).toContainText("print(6 * 7)");
+    await expect(editor.locator(".cm-content")).toHaveAttribute("contenteditable", "true");
+    await expect(editor.locator("button, .pg-toolbar, .pg-output")).toHaveCount(0);
+
+    await output.getByRole("button", { name: "Run" }).click();
+    await expect(output.locator("paidia-output")).toContainText("print(6 * 7)");
+    await expect(output.locator("paidia-playground")).toBeHidden();
   });
 
   await test.step("a stylesheet for the inside", async () => {
