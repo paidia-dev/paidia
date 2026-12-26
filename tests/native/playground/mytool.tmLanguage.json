@@ -1,0 +1,9 @@
+{
+  "name": "My language",
+  "scopeName": "source.my-language",
+  "patterns": [
+    { "match": "#.*$", "name": "comment.line.number-sign.my-language" },
+    { "match": "\\b(include|plot|endless)\\b", "name": "keyword.other.my-language" },
+    { "match": "-?\\b[0-9]+\\b", "name": "constant.numeric.my-language" }
+  ]
+}

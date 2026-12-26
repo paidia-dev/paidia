@@ -16,6 +16,17 @@
 | the message key `solutionUsed` | `codeReplaced`: also said after the reader chose an example, so your words name neither | `s/solutionUsed/codeReplaced/g` |
 | your button in a `<paidia-control>` was `disabled` whenever the control was, and lost the focus | while it has the focus it is `aria-disabled="true"` and its press does nothing; `disabled` follows once the focus has left. A sheet or a test that looks at `disabled` looks at both | none |
 
+## Commands that run the code on a remote (D248)
+
+For a package whose `remote` has `exec`.
+
+| Before | Now | `sed` |
+|---|---|---|
+| the column in a step's `file:line:column:` counted UTF-16 units | it counts bytes, as most compilers do; for a tool that counts UTF-16 units: `diagnostics = { unit = "utf-16"; }` | none |
+| what a run left in the working directory was there for the next | each run has a new directory; a tool's cache goes to a place that `env` names, such as `/tmp/my-language` | none |
+| `serves` with `lsp` beside `outputs` did nothing | it needs `check = "<step>"`, whose errors then show before Run, or the package is refused | none |
+| `remote` ignored a name that it did not know, and a worker that the source lacks | both are errors, as in the file of `--native` | none |
+
 ## The licences of a built directory (D235)
 
 | Before | Now | `sed` |

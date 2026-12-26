@@ -49,8 +49,10 @@ first. Working in another project? Copy this skill into its `.claude/skills/`.
      to WebAssembly. Replace `src/lambda.rs`; keep `src/server.rs` (JSON-RPC by hand) and
      `glue.js`; `build.ts` and `flake.nix` are the build.
    - `templates/native/` for a toolchain that cannot run in a browser: its compiler or
-     interpreter runs on a remote the site operates (`worker exec`; `docs/guide.md` §7). Change
-     the tool, the steps and the closure in its `flake.nix`.
+     interpreter runs on a remote the site operates (`docs/guide.md` §7). Change the tool and the
+     steps in its `flake.nix`; the step that `check` names must not run the reader's program. For
+     what `exec` cannot show (the steps of a run, tables, an answer while typing) write a worker of
+     your own (`command`, §7); for an existing language server use `lsp`.
    - `languages/logic/` in `paidia-dev/languages` is a larger example of the first: a
      server in TypeScript on an existing library built to WebAssembly (deduxit), with sessions
      behind `ref` and `actions`, and one build for five packages that differ by `config.json`.

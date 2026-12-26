@@ -678,6 +678,24 @@ try {
 }
 ```
 
+A package that runs on a remote is checked through one on this machine, over what `paidia engines` wrote:
+
+```js
+import assert from "node:assert/strict";
+import { startPackage } from "@paidia/core/conformance";
+import { startEngineServer } from "@paidia/remote/testing";
+
+const [dir, engines] = process.argv.slice(2); // the built package, and what `paidia engines` wrote
+const server = await startEngineServer({ engines: [engines] });
+const pkg = await startPackage(dir, { remote: { url: server.url, ticket: () => server.ticket() } });
+try {
+  assert.equal((await pkg.run("1\n2")).stdout, "3\n");
+} finally {
+  await pkg.close();
+  await server.close();
+}
+```
+
 | Name | What |
 |---|---|
 | `startPackage(dir, { variant?, roles?, locale?, timeoutMs?, remote?, features? })` | starts the workers of the package in `dir` and initializes them; `variant` runs that variant whatever this Node.js lacks, and rejects if it does not start (by default the first whose requirements hold, as in Node's worker threads, where `threads` does, and whose probes pass, with the page's fallback); `remote` (`{ url, ticket? }`, as the kit's) runs every worker through that remote instead (a loopback one over an engines directory: `startEngineServer` of `@paidia/remote/testing`, `{ url, ticket: () => server.ticket() }`); a worker with no browser variant runs only so; `features` names the host features a page would and serves them: `checking: true` (`playground/checking`: `pkg.diagnostics` waits while a variant that declares `checking`, or a remote-only worker whose `remote.features` does, says it has ranges left) and `input: [lines]` (each `playground/input` answered with the next line of the one list, shared by every run, then the end of input); without it the host names none |
@@ -857,64 +875,311 @@ ignore lists of the site's linters, formatters and version control (Biome: `"!!.
 Some toolchains cannot run in a browser or are too big to download: a prover with its libraries,
 a native compiler. A site that operates a remote (`docs/remote.md`) can run such a package's
 workers there. The page's code, the wire and the outputs are the same; the worker is a process in
-a jail. `templates/native/` is the example: the λ-calculus as a command-line tool (`lambda check`, `lambda run`), the Rust template's crate built for the host. It stands for a compiler a site cannot port, and its `flake.nix` is what follows in full.
+a jail. `templates/native/` is the example: the λ-calculus as a command-line tool (`lambda check`, `lambda run`), the Rust template's crate built for the host. It stands for a compiler a site cannot port, and its `flake.nix` is a whole project with the commands below.
 
-A **native package** has no browser variant. Its worker declares `remote` and is started by a
-command its entry names: `passthru.native` of the package, a file beside it, which `paidia
-engines --native` writes into the engine's `remote.json`. The package holds only the entry's
-hash, because an entry names store paths and a package may not (D74). `lib.mkLanguage`'s
-`remote` writes both:
+A **native package** has no browser variant. Its worker declares `remote` and is started by a command that `lib.mkLanguage`'s
+`remote.<worker>` gives, in one of three ways:
+
+- **`exec`** for a compiler or an interpreter: commands that run the code, whose text, errors and pictures the page shows. No worker
+  to write.
+- **`lsp`** for an existing language server: hover, completion and its diagnostics.
+- **`command`** for a worker of your own, where the page should show more: the steps of a run, tables, an answer while the
+  reader types, a session.
+
+A package may have a worker of each, such as one with `lsp` that serves `["lsp"]` and one with `exec` that serves `["outputs"]`.
+
+The package holds only a hash of the command, because the command names store paths and a package may not (D74). The command itself
+is beside it, in `passthru.native`, and `lib.mkRemoteEngines` gives a remote both.
+
+### Commands: `exec`
 
 ```nix
-packages.my-language = inputs.paidia.lib.mkLanguage pkgs {
-  id = "my-language";
-  src = ./playground;                      # source.json, grammar, examples
-  source = lib.importJSON ./playground/source.json;   # the worker: { "id": "exec", "serves": ["outputs"], "variants": [], "remote": {} }
-  remote.exec = {
-    exec = {
-      file = "main.src";                     # the code is saved as this, in the jail's working directory
-      steps = [
-        { name = "build"; argv = [ "${myTool}/bin/mytool" "check" "{file}" ]; diagnostics = true; }
-        { name = "run"; argv = [ "${myTool}/bin/mytool" "run" "{file}" ]; }
+{
+  pkgs,
+  paidia,
+  myTool,
+}:
+let
+  my-language = paidia.lib.mkLanguage pkgs {
+    src = ./playground; # source.json, the grammar and the examples
+    source = pkgs.lib.importJSON ./playground/source.json;
+    remote.exec = {
+      exec = {
+        file = "main.src"; # the code is saved as this, in a directory of each run's own
+        steps = [
+          {
+            name = "build";
+            argv = [
+              "${myTool}/bin/mytool"
+              "check"
+              "{file}"
+            ];
+            diagnostics = true; # `main.src:3:5: error: …` is drawn on the code
+          }
+          {
+            name = "run";
+            argv = [
+              "${myTool}/bin/mytool"
+              "run"
+              "{file}"
+            ];
+            shows = [ "*.svg" ]; # pictures that the program leaves in its directory
+          }
+        ];
+        check = "build"; # runs while the reader types, so it must not run the program
+      };
+      limits.memoryMiB = 256;
+    };
+  };
+in
+{
+  packages = { inherit my-language; };
+  checks.my-language = paidia.lib.checkLanguageRemote pkgs my-language {
+    diagnostic.text = "1\ntwo";
+    documentContext = {
+      text = "include lib/two.src";
+      files = [
+        {
+          name = "lib/two.src";
+          text = "2";
+        }
       ];
     };
-    closure = [ myTool ];   # what the jail may read, besides Node.js and the worker files
-    limits = { memoryMiB = 256; cpuSeconds = 20; };
-    startMs = 5000;                           # patience for a cold start (a prover's libraries)
+    endless.text = "endless";
   };
-};
-checks.my-language-remote = inputs.paidia.lib.checkLanguageRemote pkgs config.packages.my-language { };
+}
 ```
 
-- **`exec`** is `paidia worker exec`: each step is a command (an argument vector, no shell) run in
-  the working directory with the code saved as `file`. An output named for a step runs the steps up
-  to it (a `build` output that shows the checker's messages), any other runs all of them (`run`).
-  A step's output is shown as it comes; a step with `diagnostics` is shown when it ends, its
-  `file:line:column: severity: message` lines drawn on the code and the rest as text; a step
-  that fails stops the run. The last step gets
-  the output's `argv` and the reader's `stdin` where the output `takes` them. Output past 256 KiB
-  stops the step.
-- **`lsp = [ command… ]`** instead of `exec` is `paidia worker lsp`: a bridge to a native language
-  server, for hover, completion and diagnostics. It saves each open document as a file in the
-  working directory (a server that reads imports from disk finds them) and rewrites the URIs
-  of documents and places. A package with both a runner and a server has two workers, `serves: ["lsp"]` and
-  `serves: ["outputs"]`.
-- **`command = [ … ]`** is any program that speaks the protocol on stdio (protocol §3.2).
-- **`closure`** lists the packages the jail may read, read-only; nothing else of the host is
-  there. The jail has no network, and its limits are the operator's (`limits` asks for less). No
-  program in it can watch files (`inotify` fails with `EMFILE`): a server hears of changes from the page.
-- `paidia check <dir> --engines <dir>` and `checkLanguageRemote` run the kit through a loopback remote
-  over the engine (`paidia engines <dir> <engines> --native <entries.json>` writes it), and
-  `startPackage(dir, { remote })` the package's own checks, with `startEngineServer` of
-  `@paidia/remote/testing` over the engines directory. A package
-  with no browser variant runs only on a remote, so a site must configure one (D93). `paidia site`
-  and `lib.mkPlaygrounds` take it like any other (its index entry lists no variant and its
-  directory no blob), and its page's Run asks the reader before the code goes to the remote.
+In `source.json` the worker is `{ "id": "exec", "serves": ["lsp", "outputs"], "variants": [], "remote": { "startMs": 5000 } }`; `startMs` is
+the page's patience with a cold start.
 
-Your program runs as the worker's child, in the same jail, and cannot see the host, the network or
-another session (`docs/remote.md`, "What a jail cannot do"). Keep a tool's diagnostics in
-the shape `file:line:column: severity: message` where you can; the `diagnostics` flag reads that, with
-the column and the severity optional (`main.src:3: message` is an error).
+- **A step** is a command, an argument vector without a shell. Each run starts in a new directory that holds the code, saved as `file`, and the files
+  beside it (say `readsFiles` in the manifest if your tool reads them), and the directory is removed afterwards. It is `HOME` too, so a tool that
+  keeps its settings or a cache there starts afresh in each run. Runs go side by side.
+  The jail holds a reader's session, not a run: what a program writes elsewhere under `/work` or `/tmp` lasts as long as the session,
+  and other runs of the session can read and change it.
+  An output with the name of a step runs the steps up to it, any other runs all of them, and a step that fails ends the
+  run. The last step gets the output's `argv` and the reader's `stdin` where the output `takes` them.
+  A step is over when its program and what it started in its process group have ended.
+- **What a step prints is shown as it comes**, up to 256 KiB in a run (`maxOutput`). It prints into a pipe, and most runtimes hold some
+  kilobytes back there, so a program that prints and waits shows nothing. Turn that off in the tool:
+  `setvbuf(stdout, NULL, _IOLBF, 0)` in C, `env.PYTHONUNBUFFERED = "1"` beside `exec` for Python, `stdbuf -oL` in front of a C program that
+  you cannot change. The kit's option `endless` finds it. A program that prints its own path prints another in each run, since the directory's
+  name differs: leave it out of what an example expects.
+- **`diagnostics`** draws the step's lines `file:line:column: severity: message` on the code when the step ends; the rest is text. Column
+  and severity may be missing (`main.src:3: message` is an error). Columns count bytes, as most compilers count them (gcc with
+  `-fdiagnostics-column-unit=byte`); `diagnostics.unit = "utf-16"` is for one that counts as JavaScript does.
+- **`check`** names the step that finds errors before Run, for a worker that serves `lsp`; one without the other is refused. The steps up
+  to it run whenever the reader pauses, so **none of them may run any code of the text, or of a file beside it**. That rules out an
+  interpreter on the code, and also a compiler that runs some of it while it compiles: macros, evaluation at compile time, `#eval` in a prover, shell
+  escapes in TeX, a build or configuration file that the tool loads from its directory. Turn that off in the tool, or name no `check`. Each
+  pause starts the tool on the site's server and counts for the session's CPU time. One check goes at a time, and none while a run compiles.
+- **`shows`** names pictures that the step leaves in its directory: SVG, PNG, JPEG and WebP files, `*` standing for any characters. The output
+  names their kinds in `kinds`.
+- **A cache** that a tool should keep between runs needs a place outside the run's directory, given through `env` (`env.XDG_CACHE_HOME =
+  "/tmp/my-language"`). `/tmp` lasts as long as the reader's session and holds 16 MiB in a jail. `/work/cache` may hold more (`limits.diskMiB`), but
+  `/work` is there only in a jail, and the checks below run without one.
+
+### A language server: `lsp`
+
+`remote.<worker>.lsp = [ "${server}/bin/my-language-server" "--stdio" ]` puts a bridge in front of a server that speaks LSP on stdio. It saves each
+open document as a file, so that a server which reads imports from disk finds them, and rewrites the addresses of documents and places.
+It does not bring the files beside the code, so such a package does not say `readsFiles`.
+
+### A worker of your own: `command`
+
+Any program that speaks the protocol on stdio (protocol §3.2). With `@paidia/worker` it is the `serve()` of §2 on `stdioEndpoint()`. This one
+runs a tool that prints as before and also writes each step of the program to the file descriptor 3, and shows the steps (§2):
+
+```js
+import { spawn } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+import { serve, stdioEndpoint, traceItem } from "@paidia/worker";
+
+const [tool] = process.argv.slice(2);
+
+/** Runs the tool in `cwd`, and gives its exit status and the steps that it wrote to the descriptor 3. */
+const run = (ctx, cwd) =>
+  new Promise((resolve, reject) => {
+    // `detached`: a process group, so that what the program started ends with it.
+    const child = spawn(tool, ["steps", "main.src"], {
+      cwd,
+      detached: true,
+      stdio: ["ignore", "pipe", "pipe", "pipe"],
+    });
+    const stop = () => {
+      try {
+        process.kill(-child.pid, "SIGKILL");
+      } catch {} // it has ended
+    };
+    child.once("error", reject);
+    // Stop was pressed, or the run's time is over.
+    ctx.signal.addEventListener("abort", stop);
+    if (ctx.signal.aborted) stop();
+    for (const stream of ["stdout", "stderr"])
+      child[stream].setEncoding("utf8").on("data", (text) => {
+        // `false`: the run is over, by Stop or because it printed too much.
+        if (!ctx.print(stream, text)) stop();
+      });
+    const steps = [];
+    createInterface({ input: child.stdio[3] }).on("line", (json) => {
+      if (steps.length > 1000) return; // a trace holds 1,000, and says that there were more
+      try {
+        const { line, sum } = JSON.parse(json);
+        steps.push({
+          title: `Line ${line + 1}`,
+          range: { start: { line, character: 0 }, end: { line: line + 1, character: 0 } },
+          items: [{ kind: "text/plain", data: `sum = ${sum}\n` }],
+        });
+      } catch {} // no step: a program that the tool starts may write there too
+    });
+    child.once("close", (code) => {
+      stop();
+      resolve({ code, steps });
+    });
+  });
+
+serve(
+  {
+    name: "my-language",
+    // Runs may go side by side, since each has a directory and a process of its own.
+    sideBySide: ["run"],
+    produce: {
+      async run(ctx) {
+        // PAIDIA_WORK is one directory for all runs of a reader.
+        const cwd = await mkdtemp(join(process.env.PAIDIA_WORK, "run-"));
+        try {
+          await writeFile(join(cwd, "main.src"), ctx.document.text);
+          const { code, steps } = await run(ctx, cwd);
+          return {
+            status: code === 0 ? "ok" : "error",
+            items: steps.length ? [traceItem(steps)] : [],
+          };
+        } finally {
+          // One that the program locked stays until the session ends, and fails no run.
+          await rm(cwd, { recursive: true, force: true }).catch(() => {});
+        }
+      },
+    },
+  },
+  stdioEndpoint(),
+);
+```
+
+```nix
+{
+  pkgs,
+  paidia,
+  myTool,
+  nodeModules,
+}:
+let
+  # One file, with the packages that it imports: the jail holds no node_modules.
+  worker = pkgs.runCommand "my-language-worker.mjs" { nativeBuildInputs = [ pkgs.esbuild ]; } ''
+    cp ${./worker.js} worker.js
+    ln -s ${nodeModules}/node_modules .
+    esbuild worker.js --bundle --platform=node --format=esm --outfile=$out
+  '';
+  my-language = paidia.lib.mkLanguage pkgs {
+    src = ./playground;
+    source = pkgs.lib.importJSON ./playground/source.json // {
+      workers = [
+        {
+          id = "runner";
+          serves = [ "outputs" ];
+          variants = [ ];
+        }
+      ];
+      readsFiles = false;
+      examples = [
+        {
+          name = "A sum";
+          path = "examples/sum.src";
+          expected = "examples/steps.expected";
+        }
+      ];
+      outputs = [
+        {
+          id = "run";
+          title = "Output";
+          triggers = [ "run" ];
+          timeoutMs = 10000;
+          kinds = [
+            "text/x-ansi"
+            "text/plain"
+            "application/vnd.playground.trace+json"
+          ];
+        }
+      ];
+    };
+    remote.runner = {
+      command = [
+        "${pkgs.nodejs-slim}/bin/node"
+        "${worker}"
+        "${myTool}/bin/mytool"
+      ];
+      limits.memoryMiB = 256;
+    };
+  };
+in
+{
+  packages = { inherit my-language; };
+  checks.my-language = paidia.lib.checkLanguageRemote pkgs my-language { endless.text = "endless"; };
+}
+```
+
+- `command` holds absolute paths, and the worker is one file with its packages in it.
+- The world of a browser's worker is not there: no `self`, and no `self.playground`. A file that belongs to the worker is a path in the command.
+- `PAIDIA_WORK` is one directory for all runs of a session, so each run makes its own. A program of the reader's ran there: do not
+  follow a link or wait at a pipe when you read what it left. The descriptor above leaves nothing to read.
+
+### Limits, and what the jail holds
+
+- Nix finds everything that a command and `env` name, and the jail may read that and nothing else of the host. `closure = [ … ]`
+  adds a path that only the program itself knows.
+- The jail has no network, and your program cannot see another session ([remote.md](remote.md#what-a-jail-cannot-do-and-what-tests-it)). No program in it
+  can watch files (`inotify` fails with `EMFILE`): a server hears of changes from the page. `limits` asks for less than the operator's.
+- What bounds one run is its output's `timeoutMs`. `limits.cpuSeconds` is for all runs of a reader's session together: leave it
+  out, or a few long runs end the session.
+
+### Without `mkLanguage`
+
+The commands are a file of their own, an object by worker id. `{engine}` stands for the package's directory:
+
+```json
+{
+  "exec": {
+    "command": [
+      "/usr/bin/paidia", "worker", "exec", "{engine}", "exec",
+      "--file", "main.src",
+      "--step", "build=[\"/opt/my-language/mytool\",\"check\",\"{file}\"]",
+      "--diagnostics", "build",
+      "--check", "build",
+      "--step", "run=[\"/opt/my-language/mytool\",\"run\",\"{file}\"]",
+      "--shows", "run=[\"*.svg\"]"
+    ],
+    "limits": { "memoryMiB": 256 }
+  }
+}
+```
+
+```sh
+paidia package playground built --native entries.json
+paidia engines built engines --native entries.json
+paidia check built --engines engines
+```
+
+The last starts a remote on this machine that has no jail. In a jail only paths of the Nix store are there: a command for one names
+such paths, and `closure` lists each that it needs, as `nix path-info -r` prints them.
+
+### Checks and the site
+
+`checkLanguageRemote` and `paidia check <dir> --engines <engines>` run the kit through such a remote; when a worker does not start, they
+say what it wrote to stderr. "A language's own checks" above has a check of your own through one. A package with no browser variant
+runs only on a remote, so a site must configure one (D93). `paidia site` and `lib.mkPlaygrounds` take it like any
+other, and its page's Run asks the reader before the code goes to the remote.
 
 ## Browser tests of your package
 

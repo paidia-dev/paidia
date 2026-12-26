@@ -10,6 +10,9 @@
 #   checks.native-refused       what `mkLanguage's `remote' refuses while Nix evaluates it: `exec' with
 #                               `lsp' and no `check', and the other way round (D248), a name it does not know, a
 #                               worker that the source lacks
+#   checks.native-exec, checks.native-worker
+#                               the two packages of docs/guide.md, "A toolchain that runs on a remote",
+#                               whose blocks are the files of tests/native (packages/build/guide.test.ts)
 #   checks.engines-closure      what the engines of `lib.mkRemoteEngines' let a jail read, one
 #                               hosted and one native: no npm, no Corepack
 #   checks.template-exercises   `lib.checkExercises' on the TypeScript template: its examples as
@@ -143,6 +146,13 @@ in
           };
         };
       examples = ../../templates/typescript/examples;
+      guide = {
+        inherit pkgs;
+        paidia.lib = flakeLib;
+        myTool = pkgs.writeScriptBin "mytool" ''
+          #!${lib.getExe config.nodejs}
+          ${builtins.readFile ../../tests/native/mytool.cjs}'';
+      };
     in
     {
       checks.native-forms = flakeLib.checkLanguageRemote pkgs native-forms {
@@ -154,6 +164,9 @@ in
           contains = "file: 3 characters";
         };
       };
+      checks.native-exec = (import ../../tests/native/exec.nix guide).checks.my-language;
+      checks.native-worker =
+        (import ../../tests/native/worker.nix (guide // { inherit nodeModules; })).checks.my-language;
       checks.native-refused =
         let
           exec = more: {

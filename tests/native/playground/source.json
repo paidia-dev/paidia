@@ -1,0 +1,39 @@
+{
+  "$schema": "https://paidia-dev.github.io/schemas/source.v1.json",
+  "id": "my-language",
+  "name": "My language",
+  "version": "1.0.0",
+  "extensions": [".src"],
+  "grammar": { "scopeName": "source.my-language", "path": "mytool.tmLanguage.json" },
+  "workers": [
+    { "id": "exec", "serves": ["lsp", "outputs"], "variants": [], "remote": { "startMs": 5000 } }
+  ],
+  "readsFiles": true,
+  "outputs": [
+    {
+      "id": "run",
+      "title": "Output",
+      "triggers": ["run"],
+      "timeoutMs": 10000,
+      "takes": ["stdin", "argv"],
+      "kinds": [
+        "text/x-ansi",
+        "text/plain",
+        "application/vnd.playground.diagnostics+json",
+        "image/svg+xml"
+      ]
+    }
+  ],
+  "examples": [
+    { "name": "A sum", "path": "examples/sum.src", "expected": "examples/sum.expected" },
+    {
+      "name": "Another file",
+      "path": "examples/include.src",
+      "files": [{ "path": "sum.src", "source": "examples/sum.src" }],
+      "expected": "examples/include.expected"
+    },
+    { "name": "A plot", "path": "examples/plot.src" },
+    { "name": "An error", "path": "examples/error.src", "status": "error" }
+  ],
+  "license": "MIT OR Apache-2.0"
+}

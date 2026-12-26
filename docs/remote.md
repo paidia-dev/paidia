@@ -484,7 +484,7 @@ An engine need not be a package's browser code run under Node. A package whose w
 (`paidia worker exec`), a language server (`paidia worker lsp`), or any program that speaks the
 protocol on stdio. `lib.mkLanguage`'s `remote` writes the entry, `lib.mkRemoteEngines` and `paidia
 engines --native <entries.json>` put it in the engines directory, and the jail binds the entry's
-`closure` read-only and nothing else. The remote refuses at start an engine whose closure entry is not `/nix/store/<hash>-<name>`, is a symlink that resolves anywhere but directly under the operator's store directory (`/nix/store`, itself resolved, so a store behind a symlink holds), or resolves outside the mount list (below).
+`closure` read-only and nothing else (`lib.mkLanguage` lists in it all that the command and `env` name). The remote refuses at start an engine whose closure entry is not `/nix/store/<hash>-<name>`, is a symlink that resolves anywhere but directly under the operator's store directory (`/nix/store`, itself resolved, so a store behind a symlink holds), or resolves outside the mount list (below).
 
 Nothing changes for the operator but what the closure holds, and what to expect of it:
 
@@ -494,7 +494,8 @@ Nothing changes for the operator but what the closure holds, and what to expect 
   program that prints without end is stopped by the worker at 256 KiB, the session lives.
 - **Size the limits for the toolchain.** A compiler or a prover needs memory and CPU a hosted worker does not:
   an entry's `limits` ask for what it needs (the operator's caps still win), `startMs` gives a cold
-  start its own patience.
+  start its own patience. `cpuSeconds` is for all runs of a session together. A worker that shows errors while the
+  reader types (`--check`) starts its compiler at each pause, and that counts too.
 - **Native code is why the jail matters.** Never run an engine without it: `--jail
   unsafe-process` stays loopback-only, behind a ticket secret and a `Host` check, for tests. There a
   worker is asked to end (SIGTERM) and killed with its process group a second later: one that starts
