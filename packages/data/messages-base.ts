@@ -80,7 +80,7 @@ export const english: Readonly<Messages> = Object.freeze({
   outputsLabel: "Outputs",
   filesLabel: "Files beside the code",
   useSolution: "Use the solution",
-  solutionUsed: "The solution replaced the code. This can be undone.",
+  codeReplaced: "The code was replaced. This can be undone.",
   hintsLabel: "Hints and solution",
   exampleN: "Example {n}",
 
@@ -130,6 +130,8 @@ export const english: Readonly<Messages> = Object.freeze({
   srError: "Finished with an error.",
   srFinished: "Finished.",
   srReset: "The code was reset. This can be undone.",
+  srCodeReplaced: "The code was replaced.",
+  srCodeBack: "The earlier code is back.",
   srHint: "Hint {n}: {text}",
   srTests: "Tests passed: {passed} of {total}.",
 

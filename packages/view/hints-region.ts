@@ -96,7 +96,8 @@ export const view: RegionView<ExerciseHelp> = (host, ctx) => {
       lines.insertBefore(diffLine(line, undefined, codeText), end);
     drawn = next;
   }
-  // Says that nothing is left to change, and what the button's press did.
+  // Says that nothing is left to change, and that the button's press replaced the code; its undo is said by the
+  // playground's live region, since an edit takes these words away too.
   const same = h("p", { class: "pg-solution-same", role: "status" });
   const useText = h("span", {});
   const undoText = h("span", {});
@@ -109,9 +110,10 @@ export const view: RegionView<ExerciseHelp> = (host, ctx) => {
         if (!turns.takes(event)) return;
         // As it is drawn: the press is what the reader read.
         const undo = turns.turned;
-        void ctx
-          .feature("hints")
-          .then((api) => (undo ? api.undoSolution({ by: event }) : api.useSolution({ by: event })));
+        void ctx.feature("hints").then((api) => {
+          if (!undo) api.useSolution({ by: event });
+          else if (api.undoSolution({ by: event })) ctx.tell("srCodeBack");
+        });
       },
     },
     h("span", { class: "pg-says" }, useText, undoText),
@@ -154,7 +156,7 @@ export const view: RegionView<ExerciseHelp> = (host, ctx) => {
     drawLines(compared.lines);
     used = given.used;
     // Also what a screen reader hears of the button's press.
-    setText(same, used ? t("solutionUsed") : compared.equal ? t("compareNone") : "");
+    setText(same, used ? t("codeReplaced") : compared.equal ? t("compareNone") : "");
     setText(useText, t("useSolution"));
     setText(undoText, t("undo"));
     turns.turn(used);

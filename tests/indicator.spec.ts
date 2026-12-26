@@ -135,7 +135,7 @@ test("the code's box stays through download, run, output and Reset; the indicato
   await page.keyboard.press("Enter");
   await expect(a.locator(".cm-content")).toHaveText('echo "indicator" mine');
   await expect(reset).toHaveAccessibleName("Reset");
-  await expect(a.locator('[role="status"]')).toHaveText("");
+  await expect(a.locator('[role="status"]')).toHaveText("The earlier code is back.");
   expect(await reset.boundingBox()).toEqual(box);
   await expect(reset).toBeFocused();
   // The second click of a double click does nothing, either way, also of a slow one.

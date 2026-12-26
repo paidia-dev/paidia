@@ -138,8 +138,8 @@ export interface Messages {
   filesLabel: string;
   /** Button under an exercise's solution, drawn as the lines it changes in the reader's code: puts the solution in the editor in place of that code. @max 30 */
   useSolution: string;
-  /** Under an exercise's solution once the button `useSolution` put it in the editor in place of the reader's code: the button then says Undo and brings that code back. Also said to a screen reader. @max 80 */
-  solutionUsed: string;
+  /** Under an exercise's solution once the button `useSolution` put it in the editor in place of the reader's code: the button then says Undo and brings that code back. A screen reader hears it then, and after the reader chose an example. @max 80 */
+  codeReplaced: string;
   /** Name of the place below the code of an exercise that holds the hints the reader opened, as a list, and the solution. @max 36 */
   hintsLabel: string;
   /** Name of an example without a title: {n} is its place in the list. */
@@ -236,6 +236,10 @@ export interface Messages {
   srFinished: string;
   /** What a screen reader hears after Reset put the original code back: the Undo reset button, now in Reset's place, brings the reader's code back. @max 80 */
   srReset: string;
+  /** What a screen reader hears after the reader chose an example, which took the place of the code, where the editor cannot undo that. @max 60 */
+  srCodeReplaced: string;
+  /** What a screen reader hears after the reader took back a Reset, or a solution put in place of their code: the code from before is in the editor again. @max 60 */
+  srCodeBack: string;
   /** What a screen reader hears when the reader opens a hint of an exercise: {n} is its place in the list, {text} the hint. */
   srHint: string;
   /** Above the results of three tests or more, and what a screen reader hears when an exercise's tests ran: {passed} of them passed, {total} is how many there are. Each may be any number, 0 and 1 too, so choose words that fit every number. */

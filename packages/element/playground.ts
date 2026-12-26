@@ -43,6 +43,7 @@ import {
   type PlaygroundViewOptions,
 } from "../view/playground.ts";
 import { pressFor } from "../core/pressed-for.ts";
+import { tellReader } from "../core/said.ts";
 import { sharedPart } from "../core/share-address.ts";
 import { announce, modelOf } from "./bind.ts";
 import { bringShared } from "./bring.ts";
@@ -1070,7 +1071,12 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     const { id, code, stdin } = example;
     void model
       .feature("storage")
-      .then((storage) => storage.openKey(`${storage.key}:${id}`, code, { by, stdin }))
+      .then(async (storage) => {
+        const before = model.code;
+        await storage.openKey(`${storage.key}:${id}`, code, { by, stdin });
+        // The editor's Undo does not lead back to the program before, which is kept under its own key.
+        if (model.code !== before) tellReader(model, "srCodeReplaced");
+      })
       .catch(() => {});
   }
 

@@ -9,10 +9,11 @@
 | the server of `httpStorage` got no `If-Match` from a playground | it gets `If-Match` with the version, or `If-None-Match: *` for a new program, and answers 412 where that is not so. The version is the `ETag`, before a `version` in the body | none |
 | the edits of a page opened with `?utm_source=…` and the like had a key of their own | they are kept under the page's address without it | none |
 
-## The focus stays in the playground (D185)
+## What a press says to a screen reader (D172, D185)
 
 | Before | Now | `sed` |
 |---|---|---|
+| the message key `solutionUsed` | `codeReplaced`: also said after the reader chose an example, so your words name neither | `s/solutionUsed/codeReplaced/g` |
 | your button in a `<paidia-control>` was `disabled` whenever the control was, and lost the focus | while it has the focus it is `aria-disabled="true"` and its press does nothing; `disabled` follows once the focus has left. A sheet or a test that looks at `disabled` looks at both | none |
 
 ## The licences of a built directory (D235)

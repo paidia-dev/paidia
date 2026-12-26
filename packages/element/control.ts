@@ -25,6 +25,7 @@ import {
   playgroundActivity,
 } from "../core/controls/index.ts";
 import type { PlaygroundModel } from "../core/facade.ts";
+import { replaceSaid } from "../core/said.ts";
 import { refreshStyles } from "../core/styles.ts";
 import { PRESS_MS, settings } from "../kernel/index.ts";
 import { type DrawnControl, drawControl, type ExampleEntry } from "../view/controls.ts";
@@ -180,9 +181,10 @@ class ControlImpl extends BoundView implements Implementation<Table, ViewHeld>, 
         facts,
         examples: {
           list: () => this.#examples(),
-          choose: (example) =>
-            wanted.applyChanges([{ from: 0, to: wanted.code.length, insert: example.code }], {
-              provenance: "reader",
+          choose: ({ code }) =>
+            replaceSaid(wanted, () => {
+              const all = { from: 0, to: wanted.code.length, insert: code };
+              wanted.applyChanges([all], { provenance: "reader" });
             }),
         },
       });

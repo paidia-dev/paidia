@@ -13,10 +13,11 @@
  */
 import { loadControl, pressControl } from "../core/controls/index.ts";
 import type { PlaygroundModel, PlaygroundSnapshot } from "../core/facade.ts";
-import type { Translator } from "../core/i18n.ts";
+import type { MessageKey, Translator } from "../core/i18n.ts";
 import type { FeatureApis } from "../core/model/feature.ts";
 import type { Asking, InputValues, SessionState } from "../core/model/types.ts";
 import { askedBy } from "../core/runs.ts";
+import { tellReader } from "../core/said.ts";
 import { share } from "../core/store.ts";
 import { type PackageIndex, wentOn } from "../kernel/index.ts";
 import type { SiblingFile } from "../data/notes.ts";
@@ -94,6 +95,8 @@ export interface ViewContext {
   readonly key: object;
   /** Moves the focus to the code. */
   focusCode(): void;
+  /** Has the playground's live region say `key` (`core/said.ts`). */
+  tell(key: MessageKey): void;
   /** Draws in `root` outside an `update`: what the drawing takes the focus from gives it on (`focus.ts`). */
   keepFocus(root: Element, draw: () => void): void;
   /** A feature's API (D117). */
@@ -379,6 +382,7 @@ export function regionContext(
     draw,
     key,
     focusCode: () => pg.focus(),
+    tell: (key) => tellReader(pg, key),
     keepFocus: (root, draw) => keepFocus(root, pg, draw),
     feature: (name) => pg.feature(name),
   };

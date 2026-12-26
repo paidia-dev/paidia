@@ -137,6 +137,61 @@ test("hints open below the code, one a press, each said once, with focus kept on
   await expect(said).toHaveText("");
 });
 
+test("a press is said once, when it is made: a hint, an example, and that the code was replaced or is back", {
+  tag: "@cross-browser",
+}, async ({ page: p }) => {
+  const { el, hint, solution, region, said } = await open(
+    p,
+    'toolbar="run reset undo-reset examples hint solution"',
+  );
+  await act(p, "(el.examples = [{ id: 'one', label: 'one', code: 'echo 1' }], undefined)");
+  await said.evaluate((live) => {
+    const log: string[] = [];
+    Object.assign(window, { log });
+    // Each change of the region, as a screen reader is told it.
+    new MutationObserver(() => {
+      if (live.textContent) log.push(live.textContent.replaceAll(/\s+/g, " "));
+    }).observe(live, { childList: true, characterData: true, subtree: true });
+  });
+  const log = () => p.evaluate(() => (window as unknown as { log: string[] }).log.splice(0));
+  const reset = el.locator(".pg-reset");
+  const editor = el.getByRole("textbox").first();
+  const press = async (button: Locator) => {
+    // What a double click would do is waited out (D171).
+    await p.waitForTimeout(600);
+    await button.click();
+  };
+
+  await press(hint);
+  await expect.poll(log).toEqual(["Hint 1: Read line two. Twice."]);
+  await editor.press("ControlOrMeta+End");
+  await p.keyboard.type("!");
+  await press(reset);
+  await expect.poll(log).toEqual(["The code was reset. This can be undone."]);
+  await press(reset);
+  await expect.poll(log).toEqual(["The earlier code is back."]);
+  await press(solution);
+  await press(region.getByRole("button", { name: "Use the solution" }));
+  await expect(region.getByRole("status")).toHaveText("The code was replaced. This can be undone.");
+  await press(region.getByRole("button", { name: "Undo", exact: true }));
+  // Typing, the solution and what came back with the Reset said nothing here.
+  await expect.poll(log).toEqual(["The earlier code is back."]);
+  const choose = async () => {
+    await press(el.locator(".pg-examples"));
+    await press(el.getByRole("menuitem", { name: "one" }));
+  };
+  await choose();
+  await expect.poll(log).toEqual(["The code was replaced. This can be undone."]);
+  // The code is the example's already.
+  await choose();
+  await act(p, "(el.value = 'mine', el.editor = 'plain', undefined)");
+  await expect(el.locator("textarea")).toBeVisible();
+  expect(await log()).toEqual([]);
+  // The text field has no Undo for it.
+  await choose();
+  await expect.poll(log).toEqual(["The code was replaced."]);
+});
+
 test("the solution is the lines it changes in the reader's code, and the button that puts it there takes it back", {
   tag: "@cross-browser",
 }, async ({ page: p }) => {
@@ -168,7 +223,7 @@ test("the solution is the lines it changes in the reader's code, and the button 
     await p.keyboard.up("Enter");
     await expect.poll(value).toBe("echo one\necho 2");
     await expect(region.getByRole("status")).toHaveText(
-      "The solution replaced the code. This can be undone.",
+      "The code was replaced. This can be undone.",
     );
     await expect(diff.locator("ins, del")).toHaveCount(0);
     await expect(undo).toBeVisible();
@@ -300,9 +355,7 @@ test("a long program from a link is not compared line by line", async ({ page: p
   await expect(region.getByRole("status")).toHaveText("");
   await region.getByRole("button", { name: "Use the solution" }).click();
   await expect(code.locator(".cm-line")).toHaveText(["echo one", "echo 2"]);
-  await expect(region.getByRole("status")).toHaveText(
-    "The solution replaced the code. This can be undone.",
-  );
+  await expect(region.getByRole("status")).toHaveText("The code was replaced. This can be undone.");
 });
 
 test("a toolbar the page set has them where it names them; without any, no chunk is fetched; a changed template counts", async ({

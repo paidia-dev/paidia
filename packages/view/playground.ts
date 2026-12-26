@@ -36,7 +36,7 @@ import type { Token } from "../core/highlight.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
 import type { PlaygroundModel, PlaygroundSnapshot, StaticLines } from "../core/facade.ts";
 import type { PlaygroundEventMap } from "../core/model/types.ts";
-import { noteWords } from "../data/note-text.ts";
+import { onTold, replaceSaid } from "../core/said.ts";
 import { placesHelp, STOCK_TOOLBAR, TESTS_TOOLBAR, toolbarNames } from "../data/toolbar.ts";
 import { settings } from "../kernel/index.ts";
 import { codeLines } from "./code-lines.ts";
@@ -220,7 +220,7 @@ export function mountPlayground(
       examples: {
         list: examples,
         choose: (example, event) => {
-          const replace = () => replaceCode(example);
+          const replace = () => replaceSaid(pg, () => replaceCode(example));
           if (options.onExample) options.onExample(example, event, replace);
           else replace();
         },
@@ -617,7 +617,10 @@ export function mountPlayground(
     if (pg.snapshot.canUndoReset !== undoable) {
       undoable = !undoable;
       acknowledged = "";
-      setText(sr, undoable ? t()("srReset") : text === spoken ? "" : text);
+      if (undoable) setText(sr, t()("srReset"));
+      else if (text !== spoken) setText(sr, text);
+      // What an undo said meanwhile stays.
+      else if (sr.textContent === t()("srReset")) setText(sr, "");
       spoken = text;
       return;
     }
@@ -642,19 +645,19 @@ export function mountPlayground(
     }
   }
 
-  /** How many hints were open when last looked at: a new one is said once (D172). */
-  let hinted = pg.snapshot.hints?.shown.length ?? 0;
+  /** Says what a press did (`core/said.ts`). As new text each time: the same words twice are said twice. */
   let saidHint = "";
-  function sayHint(open: readonly string[] | undefined): void {
-    const n = open?.length ?? 0;
-    const text = open?.[n - 1];
-    if (n === hinted + 1 && text !== undefined) {
-      acknowledged = "";
-      saidHint = t()("srHint", { n, text: noteWords(text) });
-      setText(sr, saidHint);
-      // Closed again: the same hint is said when it opens the next time.
-    } else if (n < hinted && sr.textContent === saidHint) setText(sr, "");
-    hinted = n;
+  const offTold = onTold(pg, (key, params) => {
+    acknowledged = "";
+    const text = t()(key, params);
+    if (key === "srHint") saidHint = text;
+    sr.replaceChildren(text);
+  });
+  /** A hint that closed is not left to be read; one that comes back by itself is not said (D172). */
+  let hinted = pg.snapshot.hints?.shown.length ?? 0;
+  function drawHinted(open = 0): void {
+    if (open < hinted && sr.textContent === saidHint) setText(sr, "");
+    hinted = open;
   }
 
   // ---- the parts: each draws its slice
@@ -1089,7 +1092,7 @@ export function mountPlayground(
       (values) => regions.draw(values),
     ),
     status: part(statusSlice, drawStatus),
-    hints: part((s) => s.hints?.shown, sayHint),
+    hints: part((s) => s.hints?.shown.length, drawHinted),
   };
   /** Every part again: the options or the words changed. */
   const drawAll = () => {
@@ -1115,6 +1118,7 @@ export function mountPlayground(
       for (const p of Object.values(parts)) p.off();
       offMessages();
       offSaid();
+      offTold();
       following.abort();
       seen?.disconnect();
       if (clock) clearInterval(clock);

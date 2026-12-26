@@ -98,6 +98,9 @@ const scoped = (old: string, now: string) => [`import "${old}";`, `import "${now
 
 /** Old text and new, by the command as the page prints it. */
 const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
+  "s/solutionUsed/codeReplaced/g": [
+    ['messages={{ solutionUsed: "Ersetzt." }}', 'messages={{ codeReplaced: "Ersetzt." }}'],
+  ],
   's/precomputeAll: true/precompute: "all"/g': [
     [
       "remarkPlugins: [[remark, { precomputeAll: true }]]",

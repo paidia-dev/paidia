@@ -6,6 +6,8 @@
  * `command="--hint"` presses the first. They load when one is first needed; the press loads the
  * `hints` feature, which the playground has already.
  */
+import { noteWords } from "../../data/note-text.ts";
+import { tellReader } from "../said.ts";
 import type { Control } from "./control.ts";
 
 const hidden = { label: "", hidden: true } as const;
@@ -20,7 +22,11 @@ export const hint: Control = {
     return { label: t("hint"), detail: t("hintsLeft", { n: left }), disabled: left === 0 };
   },
   async press(pg) {
-    (await pg.feature("hints")).next();
+    const opened = (await pg.feature("hints")).next();
+    const { shown = [] } = pg.snapshot.hints ?? {};
+    const text = shown.at(-1);
+    if (opened && text !== undefined)
+      tellReader(pg, "srHint", { n: shown.length, text: noteWords(text) });
   },
 };
 
