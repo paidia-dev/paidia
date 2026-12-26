@@ -42,6 +42,7 @@ import { type DeclaredOutputs, outputCopies } from "../data/static-outputs.ts";
 import {
   applyItems,
   isFilePath,
+  pathClash,
   keepsSession,
   PlaygroundError,
   type ProduceParams,
@@ -559,6 +560,8 @@ export class Precomputer implements PageRunner {
         throw new PageError(
           `a file beside the code is named ${JSON.stringify(file.name)}, no relative path`,
         );
+    const clash = pathClash((parts.files ?? []).map(({ name }) => name));
+    if (clash) throw new PageError(`of the files beside the code, ${clash}`);
     // The tests, as the element sends them, whatever the output is.
     const sent: Sent = parts.tests ? { tests: parts.tests } : {};
     const document = composeChain([...uses, parts], manifest);

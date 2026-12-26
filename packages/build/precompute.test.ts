@@ -267,12 +267,22 @@ describe("outputs computed at build time", () => {
     const html = await readFile(join(site, "index.html"), "utf8");
     expect(html).toContain("x\\n;;\\ntail\\n\\n[file lib.echo: 4]\\n[after: 9]");
 
-    // A path that climbs out: the build fails, the page stays.
-    const page = block.replace('"lib.echo"', '"../lib.echo"');
-    await writeFile(join(site, "index.html"), page);
-    await expect(precomputeSite(site, { playgrounds: dir, timeoutMs: 20_000 })).rejects.toThrow(
-      /index\.html: playground "f": a file beside the code is named "\.\.\/lib\.echo"/,
-    );
-    expect(await readFile(join(site, "index.html"), "utf8")).toBe(page);
+    // A path that climbs out, and two that no disk holds: the build fails, the page stays.
+    for (const [page, words] of [
+      [
+        block.replace('"lib.echo"', '"../lib.echo"'),
+        /index\.html: playground "f": a file beside the code is named "\.\.\/lib\.echo"/,
+      ],
+      [
+        block.replace("</template>", '</template><template data-file="lib.echo/x">y</template>'),
+        /index\.html: playground "f": of the files .*"lib\.echo" is a file and the directory of "lib\.echo\/x"/,
+      ],
+    ] as const) {
+      await writeFile(join(site, "index.html"), page);
+      await expect(precomputeSite(site, { playgrounds: dir, timeoutMs: 20_000 })).rejects.toThrow(
+        words,
+      );
+      expect(await readFile(join(site, "index.html"), "utf8")).toBe(page);
+    }
   }, 60_000);
 });

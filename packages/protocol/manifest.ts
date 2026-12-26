@@ -31,7 +31,15 @@ import {
 } from "./schema.ts";
 import { featureList, isLocaleTag, RUN_INPUT_LIMITS } from "./features.ts";
 import { member } from "./freeze.ts";
-import { filePath, isPageWord, outputDecl, outputId, ownKind, VERDICTS_KIND } from "./outputs.ts";
+import {
+  filePath,
+  isPageWord,
+  outputDecl,
+  outputId,
+  ownKind,
+  pathClash,
+  VERDICTS_KIND,
+} from "./outputs.ts";
 import { arrangementProblem } from "./parts-check.ts";
 import { MAX_NAMED, readKnown } from "./readable.ts";
 import { TURNS } from "./turns.ts";
@@ -343,7 +351,7 @@ export const projectDecl = refine(
     if (new Set(paths).size !== paths.length) return "two project files share a path";
     if (p.main !== undefined && paths.includes(p.main))
       return "main is also the path of a project file";
-    return undefined;
+    return pathClash(p.main === undefined ? paths : [p.main, ...paths]);
   },
 );
 export type ProjectDecl = Infer<typeof projectDecl>;
@@ -501,7 +509,7 @@ const written = refine(
         files: optional(
           refine(array(object({ path: filePath, source: packagePath })), (files) =>
             new Set(files.map((f) => f.path)).size === files.length
-              ? undefined
+              ? pathClash(files.map((f) => f.path))
               : "two files have one path",
           ),
         ),

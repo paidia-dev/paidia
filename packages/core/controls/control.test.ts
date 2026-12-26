@@ -148,6 +148,27 @@ describe("Download, of the project", () => {
       }),
     );
   });
+
+  test("leaves out a file whose name is another's directory, the later of the two (D179)", async () => {
+    const saved: Blob[] = [];
+    vi.stubGlobal("URL", {
+      createObjectURL: (blob: Blob) => `blob:${saved.push(blob)}`,
+      revokeObjectURL() {},
+    });
+    vi.stubGlobal("document", { createElement: () => ({ click() {} }) });
+    const entry = { manifest: { extensions: [".echo"] }, provenance: "site" };
+    const files = ["./a", "a//b", "c/d", "c", "main.echo/x", "ab/c"];
+    const { pg } = fakePlayground({
+      language: { id: "echo", foreign: false },
+      packages: { language: async () => entry },
+      code: "[code]",
+      snapshot: { ...snap(), files: files.map((name) => ({ name, text: `[${name}]` })) },
+    });
+    await pressControl(pg, "download", PRESS);
+    // Each file's text, as the archive stores it, is its name in brackets.
+    const kept = Array.from((await saved[0]?.text())?.matchAll(/\[(.+?)\]/g) ?? [], (m) => m[1]);
+    expect(kept).toEqual(["code", "./a", "c/d", "ab/c"]);
+  });
 });
 
 describe("the built-in definitions", () => {

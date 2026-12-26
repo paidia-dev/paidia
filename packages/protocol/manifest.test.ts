@@ -380,6 +380,16 @@ describe("manifest", () => {
       "one path",
     ],
     [
+      "a file of an example in another's place",
+      (m: Loose) => (m.examples[0].files = ["x", "x/y"].map((path) => ({ path, source: "s" }))),
+      '"x" is a file and the directory of "x/y"',
+    ],
+    [
+      "a project file under the reader's own",
+      (m: Loose) => (m.project = { main: "x", files: [{ path: "x/y", source: "s" }] }),
+      '"x" is a file and the directory of "x/y"',
+    ],
+    [
       "more arguments than a run takes",
       (m: Loose) => (m.examples[0].argv = Array(65).fill("")),
       "argv",

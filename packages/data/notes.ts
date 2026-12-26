@@ -22,7 +22,7 @@
  *
  * `//!` is no mark of a note: it is a doc comment in Rust and Zig, as `#!` starts a script.
  */
-import { isFilePath, type Range, range } from "../protocol/outputs.ts";
+import { isFilePath, pathClash, type Range, range } from "../protocol/outputs.ts";
 import {
   array,
   type Schema,
@@ -160,7 +160,7 @@ export function takeNotes(
  * Reads `text`'s notation. `comment` is the language's line comment. Throws a `NotationError`
  * naming the line of a directive that cannot be followed: a note with no line above it or past
  * its end, one with no text or in the setup, a span never closed or closed twice, a path that is not
- * relative, a file named twice, text before the first `@filename`, or more than `NOTES_LIMITS`
+ * relative, a file named twice or as another's directory, text before the first `@filename`, or more than `NOTES_LIMITS`
  * allows.
  */
 export function parseNotation(text: string, comment: string): Notation {
@@ -198,6 +198,8 @@ export function parseNotation(text: string, comment: string): Notation {
     if (names.has(segment.name))
       throw new NotationError(`the file ${segment.name} is there twice`, segment.from);
     names.add(segment.name);
+    const clash = pathClash([...names]);
+    if (clash) throw new NotationError(clash, segment.from);
   }
   for (const segment of segments.slice(0, -1)) {
     const body = segment.lines.join("\n").replace(/^\n+|(?<!\n)\n+$/g, "");

@@ -937,6 +937,26 @@ describe("hidden text after the code and files beside it (D152)", () => {
     expect(produced()).toHaveLength(1);
   });
 
+  it("refuse a run where a file's name is another's directory, and tell the server the first of them", async () => {
+    const { model, heard, produced } = spokenModel({}, answers, {});
+    model.use(
+      third("acme.f", (host) =>
+        host.document.contribute(() => ({
+          files: ["src//a", "b", "./src"].map((name) => ({ name, text: "x", provenance: "site" })),
+        })),
+      ),
+    );
+    expect((await model.run("run")).outputs["run"]?.error).toEqual({
+      code: "protocol",
+      message: expect.stringContaining('"./src" is a file and the directory of "src//a"'),
+    });
+    expect(produced()).toHaveLength(0);
+    const told = heard.filter((m) => m.method === "playground/documentContext");
+    expect(told.map((m) => m.params.files.map((f: { name: string }) => f.name))).toEqual([
+      ["src//a", "b"],
+    ]);
+  });
+
   it("each place the engine for foreign code: a foreign `after` part, a foreign file (D109, D115)", async () => {
     for (const part of [
       { after: [{ name: "n", code: "evil()" }] },

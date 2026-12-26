@@ -873,6 +873,10 @@ describe("the methods a connection takes (D133)", () => {
     expect(() => conn.sync(opened, why("site", named(lib)), context(file("b")))).toThrow();
     const up = file("a", "../x");
     expect(() => conn.sync(opened, why(reader, named(up)), context(up))).toThrow(/relative path/);
+    const two = [file("a", "x"), file("b", "x/y")] as const;
+    expect(() => conn.sync(opened, why(reader, named(...two)), context(...two))).toThrow(
+      /the directory of/,
+    );
     expect(engine.sent).toEqual([]);
     const given = context(lib);
     conn.sync(opened, why("site", named(lib)), given);

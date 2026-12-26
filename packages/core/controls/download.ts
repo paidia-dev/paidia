@@ -4,8 +4,8 @@
  * package's first extension) with the files the page put beside it (D152) and each of the package's
  * `project.files`, named after the playground's title. The code and the page's files come from the
  * page; the project files, if the package lists any, are the package's own, fetched from its
- * directory and checked against the manifest's hashes. Of two files with one path the code is in
- * the archive, else the page's file: what a run takes.
+ * directory and checked against the manifest's hashes. Of two files with one path, or of which one's
+ * path is the other's directory (D179), the code is in the archive, else the page's file.
  *
  * One that stands for an output (`<paidia-control name="download" output="…">`), a part, a group or
  * several names (D174) saves what that holds to save (`saved-items.ts`): files, images, tables. It is
@@ -15,6 +15,7 @@
  * files out of another site's package. A file item of one has its own button, and its own sentence.
  */
 import { packageFile } from "../../kernel/index.ts";
+import { pathClash, plainPath } from "../../protocol/index.ts";
 import type { Control } from "./control.ts";
 import { saveFile } from "../save.ts";
 import { foreignNamed, itemsNamed } from "./named-items.ts";
@@ -29,13 +30,6 @@ const slug = (title: string | undefined): string =>
     .replace(/[^\p{L}\p{N}.]+/gu, "-")
     .replace(/^[-.]+|-+$/g, "")
     .slice(0, 64);
-
-/** A path as an archive holds it: the page may write `./lib//a.ml`. */
-const path = (name: string) =>
-  name
-    .split("/")
-    .filter((part) => part !== "" && part !== ".")
-    .join("/");
 
 export const download: Control = {
   name: "download",
@@ -62,11 +56,12 @@ export const download: Control = {
       const entry = await pg.packages.language(language.id);
       if (entry.provenance === "foreign") throw new Error(`${language.id} is another site's`);
       const project = entry.manifest.project;
-      // By path, the first of a name: the code, the page's files, the package's.
+      // By path, the first of a name, and of a name and its directory (D179): the code, the page's files, the package's.
       const files = new Map<string, ZipFile["data"]>();
       const add = (name: string, data: ZipFile["data"]) => {
-        const at = path(name);
-        if (at !== "" && !files.has(at)) files.set(at, data);
+        const at = plainPath(name);
+        if (at === "" || files.has(at) || pathClash([...files.keys(), at])) return;
+        files.set(at, data);
       };
       add(project?.main ?? `main${entry.manifest.extensions[0] ?? ""}`, pg.code);
       for (const file of pg.snapshot.files ?? []) add(file.name, file.text);

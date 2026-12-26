@@ -630,6 +630,30 @@ export function isFilePath(name: string): boolean {
   );
 }
 
+/** A path as a disk and an archive hold it: `lib/a` for `./lib//a`. */
+export const plainPath = (path: string): string =>
+  path
+    .split("/")
+    .filter((part) => part !== "" && part !== ".")
+    .join("/");
+
+/**
+ * Says which two of a playground's files cannot lie on one disk: one's path is the other's directory
+ * (`a` beside `a/b`, also written `./a` and `a//b`). Each path is one that `isFilePath` takes.
+ */
+export function pathClash(paths: readonly string[]): string | undefined {
+  const files = new Map(paths.map((path) => [plainPath(path), path]));
+  for (const path of paths) {
+    const parts = plainPath(path).split("/");
+    for (let n = 1; n < parts.length; n++) {
+      const file = files.get(parts.slice(0, n).join("/"));
+      if (file !== undefined)
+        return `${JSON.stringify(file)} is a file and the directory of ${JSON.stringify(path)}`;
+    }
+  }
+  return undefined;
+}
+
 /**
  * What an admission covers of a file beside the code (D152): its path and text, so that a file
  * renamed after the reader's press needs another.
@@ -659,7 +683,9 @@ export const documentContextParams = object({
   /** The length of the hidden text after the reader's code, in UTF-16 units. */
   afterLength: offset,
   /** Each a path and a text; a run of the document has them too. */
-  files: array(object({ name: filePath, text: string() })),
+  files: refine(array(object({ name: filePath, text: string() })), (files) =>
+    pathClash(files.map(({ name }) => name)),
+  ),
 });
 export type DocumentContextParams = Infer<typeof documentContextParams>;
 /** The same without the version it is told for: what the document has, whatever is typed. */

@@ -13,6 +13,7 @@ import {
   type DocumentContext,
   fileKey,
   isFilePath,
+  pathClash,
   PlaygroundError,
 } from "../../protocol/index.ts";
 import {
@@ -498,7 +499,8 @@ export function runDocument(
  * the text it evaluates in its place (`sent`) and each file its worker was told with the document
  * (D179), for the run's `Why`. The reader's press admits them with the document, and a run that sends
  * another text, or whose workers hold another file, is refused. So is one with a file whose name is no
- * relative path (`isFilePath`): such a file is told to no worker, and the program would miss it unsaid.
+ * relative path (`isFilePath`) or another's directory (`pathClash`): such a file is told to no worker, and
+ * the program would miss it unsaid.
  */
 export function admittedWith(me: Parts, sent: { text: string } | undefined): string[] | undefined {
   const files = beside(me);
@@ -508,6 +510,8 @@ export function admittedWith(me: Parts, sent: { text: string } | undefined): str
       "protocol",
       `a file beside the code has a name that is no relative path: ${JSON.stringify(bad.name)}`,
     );
+  const clash = pathClash(files.map(({ name }) => name));
+  if (clash) throw new PlaygroundError("protocol", `of the files beside the code, ${clash}`);
   const admitted = [...(sent ? [sent.text] : []), ...files.map(fileKey)];
   return admitted.length > 0 ? admitted : undefined;
 }
@@ -523,7 +527,7 @@ export const besideKeys = (me: Parts): string[] => beside(me).map(fileKey);
  * What goes with `text`, the document as it is about to be told (D179).
  * An editor's text may still have the hidden text before the code as it was a moment ago
  * (`prefixSoon`): the code starts where the text's own end says. A file with a bad name is left
- * out: a run refuses it.
+ * out, as is the later of two whose names clash: a run refuses them.
  */
 export function documentContext(me: Parts, text: string): DocumentContext {
   const doc = composedDocument(me);
@@ -531,11 +535,15 @@ export function documentContext(me: Parts, text: string): DocumentContext {
   const codeStart = text.endsWith(rest)
     ? text.length - rest.length
     : Math.min(doc.codeStart, text.length);
+  const files: DocumentContext["files"] = [];
+  for (const file of beside(me))
+    if (isFilePath(file.name) && !pathClash([...files, file].map(({ name }) => name)))
+      files.push(file);
   return {
     firstLine: text.slice(0, codeStart).split("\n").length - 1,
     codeStart,
     afterLength: doc.text.length - doc.codeEnd,
-    files: beside(me).filter(({ name }) => isFilePath(name)),
+    files,
   };
 }
 
