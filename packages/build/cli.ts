@@ -289,7 +289,7 @@ const CHECK = command({
   summary: "Checks a built language package with the conformance kit.",
   args: ["<package-dir> [options.json]"],
   details:
-    "The JSON file after the package directory holds the kit's options (https://github.com/paidia-dev/paidia/blob/main/docs/guide.md). A worker with no browser variant is\nchecked only through a remote: --engines or --remote.",
+    "The JSON file after the package directory holds the kit's options (https://github.com/paidia-dev/paidia/blob/main/docs/guide.md). A worker with no browser variant is checked only through a remote: --engines or --remote.",
   options: {
     update: {
       type: "string",
@@ -372,7 +372,7 @@ const COMPOSE = command({
   summary: "Prints the document a host sends the package for some code.",
   args: ["<package-dir> --code <file>", "<package-dir> --exercise <dir>"],
   details:
-    "The hidden parts, each closed by the manifest's terminator, then the code, and the line where the\ncode starts.",
+    "The hidden parts, each closed by the manifest's terminator, then the code, and the line where the code starts.",
   options: {
     code: { type: "string", value: "<file>", description: "The code." },
     setup: {
@@ -444,7 +444,7 @@ const ENGINES = command({
   summary: "Writes a package as an engine: what a remote serves.",
   args: ["<package-dir> <engines-dir>"],
   details:
-    "Writes `<engines-dir>/<id>.<build>/`: the package and its `remote.json`. A hosted worker\nruns `worker world` through --node and --cli.\n\nA package with a link that leads out of <package-dir>, other than straight to a path of the Nix store, is refused.",
+    "Writes `<engines-dir>/<id>.<build>/`: the package and its `remote.json`. A hosted worker runs `worker world` through --node and --cli.\n\nA package with a link that leads out of <package-dir>, other than straight to a path of the Nix store, is refused.",
   options: {
     node: {
       type: "string",
@@ -492,7 +492,7 @@ const EXERCISES = command({
   summary: "Checks a site's cells and exercises on a built package.",
   args: ["<package-dir> <dir>"],
   details:
-    "Each cell (a file with one of the package's extensions) and each exercise (a directory with\n`template`, `solution` and `tests` files) under `<dir>`, in each browser variant of the package's\nworkers, or through a remote with --engines or --remote (https://github.com/paidia-dev/paidia/blob/main/docs/building.md). It names each failure and\nexits 1.",
+    "Each cell (a file with one of the package's extensions) and each exercise (a directory with `template`, `solution` and `tests` files) under `<dir>`, in each browser variant of the package's workers, or through a remote with --engines or --remote (https://github.com/paidia-dev/paidia/blob/main/docs/building.md). It names each failure and exits 1.",
   options: {
     output: {
       type: "string",
@@ -538,7 +538,7 @@ const FRAMES = command({
   summary: "Copies the frame documents, for a page that serves them itself.",
   args: ["<out-dir>"],
   details:
-    "Copies the frame documents (`<policy>/<hash>.html`) of the framework's npm package into\n`<out-dir>`: serve it as `text/html`, call `configure({ frames: \"<its URL>\" })`, and give the\npage's policy `frame-src 'self'`. A switch's flag also writes the frames made for its value.",
+    "Copies the frame documents (`<policy>/<hash>.html`) of the framework's npm package into `<out-dir>`: serve it as `text/html`, call `configure({ frames: \"<its URL>\" })`, and give the page's policy `frame-src 'self'`. A switch's flag also writes the frames made for its value.",
   options: {
     from: {
       type: "string",
@@ -630,10 +630,10 @@ const HEADERS = command({
     "--trusted-types",
   ],
   details: [
-    "With a directory: the header file for the directory served under `<base>`, from its\n`headers.json`, on the standard output. The file begins with a comment: the policy that a page with a\nplayground needs, which the site's own headers send (https://github.com/paidia-dev/paidia/blob/main/docs/hosts.md). Every other form is about a\npage's own policy, and takes no directory.",
-    "With --cdn: what a page that loads the elements and languages from a CDN adds to its policy:\n`script-src` and `connect-src` for the CDN's prefixes, `img-src` for the images a program\ndraws, and what the flags below add.\nNever `'unsafe-eval'`.",
-    "With --importmap: the import map of a page that loads the elements from a CDN, `<url>`\nthe core package's URL there: the `<script type=\"importmap\">` line, then its hash in\n`script-src`, alone or with the rest of a CDN page's additions.",
-    "With --trusted-types: the two directives of a page that enforces Trusted Types,\n`require-trusted-types-for 'script'` and `trusted-types paidia paidia-loader`. A page's own\nscripts that use a sink add their policies by hand; an inline frame cannot run under them\n(serve the frames).",
+    "With a directory: the header file for the directory served under `<base>`, from its `headers.json`, on the standard output. The file begins with a comment: the policy that a page with a playground needs, which the site's own headers send (https://github.com/paidia-dev/paidia/blob/main/docs/hosts.md). Every other form is about a page's own policy, and takes no directory.",
+    "With --cdn: what a page that loads the elements and languages from a CDN adds to its policy: `script-src` and `connect-src` for the CDN's prefixes, `img-src` for the images a program draws, and what the flags below add. Never `'unsafe-eval'`.",
+    "With --importmap: the import map of a page that loads the elements from a CDN, `<url>` the core package's URL there: the `<script type=\"importmap\">` line, then its hash in `script-src`, alone or with the rest of a CDN page's additions.",
+    "With --trusted-types: the two directives of a page that enforces Trusted Types, `require-trusted-types-for 'script'` and `trusted-types paidia paidia-loader`. A page's own scripts that use a sink add their policies by hand; an inline frame cannot run under them (serve the frames).",
   ].join("\n\n"),
   options: {
     base: {
@@ -916,7 +916,7 @@ const PACKAGE = command({
   summary: "Builds a language package from its source, for a site or for npm.",
   args: ["<source-dir> <out-dir>"],
   details:
-    "<source-dir> holds `source.json` and the files it names: the workers your own build made, the\ngrammar and the examples (https://github.com/paidia-dev/paidia/blob/main/docs/guide.md). <out-dir> gets a copy of them and `manifest.json`, with every\nfile's hash and size; large files are split and others compressed. `lib.mkLanguage` does the same in a\nflake.\n\n<out-dir> is new or empty, or it holds a package, and then everything in it is replaced once the new\npackage is whole. Any other directory is refused. A `.git` in it stays, and one in <source-dir> is not\ncopied.\n\nWith --npm, <out-dir> is an npm package instead, ready for `npm publish`: `package.json`, a README and\n`cdn/`, which a site takes with `paidia site` and a CDN serves. It is replaced only if it holds nothing\nbut these three. <source-dir> may then also be a package that is built already, with no link that leads out of it, other than straight to a path of the Nix store.",
+    "<source-dir> holds `source.json` and the files it names: the workers your own build made, the grammar and the examples (https://github.com/paidia-dev/paidia/blob/main/docs/guide.md). <out-dir> gets a copy of them and `manifest.json`, with every file's hash and size; large files are split and others compressed. `lib.mkLanguage` does the same in a flake.\n\n<out-dir> is new or empty, or it holds a package, and then everything in it is replaced once the new package is whole. Any other directory is refused. A `.git` in it stays, and one in <source-dir> is not copied.\n\nWith --npm, <out-dir> is an npm package instead, ready for `npm publish`: `package.json`, a README and `cdn/`, which a site takes with `paidia site` and a CDN serves. It is replaced only if it holds nothing but these three. <source-dir> may then also be a package that is built already, with no link that leads out of it, other than straight to a path of the Nix store.",
   options: {
     npm: {
       type: "string",
@@ -1053,7 +1053,7 @@ const SERVE = command({
   summary: "Serves a playgrounds directory with its headers.",
   args: ["<dir>"],
   details:
-    "The directory is one that `paidia site` or Nix built; with --precompress, a client gets the compressed\nfiles that it takes. It is served to this machine alone, unless --listen names another address.\nTo try engines beside a site, `paidia-remote --site <dir>` of @paidia/remote serves both\n(https://github.com/paidia-dev/paidia/blob/main/docs/remote.md).",
+    "The directory is one that `paidia site` or Nix built; with --precompress, a client gets the compressed files that it takes. It is served to this machine alone, unless --listen names another address. To try engines beside a site, `paidia-remote --site <dir>` of @paidia/remote serves both (https://github.com/paidia-dev/paidia/blob/main/docs/remote.md).",
   options: {
     base: {
       type: "string",
@@ -1151,7 +1151,7 @@ const SITE = command({
   summary: "Builds a playgrounds directory from built and npm language packages.",
   args: ["<out> <package>…"],
   details:
-    "A playgrounds directory from built package directories and from npm language packages (a\npackage's `cdn/` directory), with the framework's frame documents and elements. A switch's\nflag is the pages' `sandbox` setting (https://github.com/paidia-dev/paidia/blob/main/docs/sandbox.md): the build makes frames for it,\nrecords it in `index.json` and writes `element/sandbox.js`, which a page loads in place of\n`define.js` to configure the same values.\n\n<out> is new or empty, or it holds an earlier build, and then all of that is replaced once the new one is\nwhole. A directory with a file that no build wrote, or that was changed since, is refused. A `.git`\nstays, and so does a header file that `paidia headers` wrote there (`_headers`, `.htaccess`,\n`headers/nginx.conf`, `headers/Caddyfile`), unless this build writes it.\n\nA package with a link that leads out of its directory, other than straight to a path of the Nix store, is refused.",
+    "A playgrounds directory from built package directories and from npm language packages (a package's `cdn/` directory), with the framework's frame documents and elements. A switch's flag is the pages' `sandbox` setting (https://github.com/paidia-dev/paidia/blob/main/docs/sandbox.md): the build makes frames for it, records it in `index.json` and writes `element/sandbox.js`, which a page loads in place of `define.js` to configure the same values.\n\n<out> is new or empty, or it holds an earlier build, and then all of that is replaced once the new one is whole. A directory with a file that no build wrote, or that was changed since, is refused. A `.git` stays, and so does a header file that `paidia headers` wrote there (`_headers`, `.htaccess`, `headers/nginx.conf`, `headers/Caddyfile`), unless this build writes it.\n\nA package with a link that leads out of its directory, other than straight to a path of the Nix store, is refused.",
   options: {
     ...SITE_OPTIONS,
     ...switchOptions(TOOLS),
@@ -1241,7 +1241,7 @@ const TEST_SERVER = command({
   summary: "Serves a built directory to browser tests, with strict headers.",
   args: ["<dir>"],
   details:
-    "For a Playwright `webServer` (https://github.com/paidia-dev/paidia/blob/main/docs/guide.md); from a test, `startTestServer()` of `@paidia/core/testing`\nis the same. <dir> is a playgrounds directory, or a built site that holds one: the server finds it by its\n`index.json` and `headers.json`, and does not start without.",
+    "For a Playwright `webServer` (https://github.com/paidia-dev/paidia/blob/main/docs/guide.md); from a test, `startTestServer()` of `@paidia/core/testing` is the same. <dir> is a playgrounds directory, or a built site that holds one: the server finds it by its `index.json` and `headers.json`, and does not start without.",
   options: {
     port: { type: "string", value: "<n>", description: "The port (default 4310)." },
     mode: {
@@ -1281,7 +1281,7 @@ const THEME = command({
   summary: "Prints the CSS of a theme: a preset with tokens of your own.",
   args: ["[<preset>]"],
   details:
-    'A preset (default `native`; --list names them) with tokens set from --set or --values. It sets\n`--pgt-*` in the layer `paidia.themes`, for the whole page, or with --name behind\n`[data-pg-theme="<name>"]`. A value that is not a colour, a length, a number or a font-family\nlist is refused (https://github.com/paidia-dev/paidia/blob/main/docs/styling.md).',
+    'A preset (default `native`; --list names them) with tokens set from --set or --values. It sets `--pgt-*` in the layer `paidia.themes`, for the whole page, or with --name behind `[data-pg-theme="<name>"]`. A value that is not a colour, a length, a number or a font-family list is refused (https://github.com/paidia-dev/paidia/blob/main/docs/styling.md).',
   options: {
     list: { type: "boolean", description: "Name the presets." },
     set: {
@@ -1391,7 +1391,7 @@ const VERIFY = command({
   summary: "Checks a playgrounds directory, or a built site that holds one, as its host serves it.",
   args: ["<directory>", "<site-dir> --base <base>"],
   details:
-    "Without --base, <directory> is a playgrounds directory as `paidia site` or Nix built it, and it is\nchecked alone: that every file the build wrote is there and unchanged, by the hashes in `files.json`, and\nthat the packages, the frame documents and the translations are sound. A header file that\n`paidia headers` wrote there is not looked at, and a file that no build wrote is a warning.\n\nWith --base it reads a whole site as well: it takes the site's header file and applies it as the host does\n(https://github.com/paidia-dev/paidia/blob/main/docs/hosts.md).\nIt fails on a frame with no policy or two, a frame document that is not the framework's, a file cached\notherwise than the build says, a page policy that does not allow the sources `headers.json` lists for\npages or that limits no frame (no `frame-src`, `child-src` or `default-src`, or one that allows any host),\nand a rule the host would refuse; a page with no policy at all is a warning, except with\n`--host none`. So is a site none of whose pages shows a playground in its HTML, since no page's\npolicy was checked then: `--page` names those to check. With --online it asks the live site instead of\nreading the header file, and also fails on a document that is not the directory's.",
+    "Without --base, <directory> is a playgrounds directory as `paidia site` or Nix built it, and it is checked alone: that every file the build wrote is there and unchanged, by the hashes in `files.json`, and that the packages, the frame documents and the translations are sound. A header file that `paidia headers` wrote there is not looked at, and a file that no build wrote is a warning.\n\nWith --base it reads a whole site as well: it takes the site's header file and applies it as the host does (https://github.com/paidia-dev/paidia/blob/main/docs/hosts.md). It fails on a frame with no policy or two, a frame document that is not the framework's, a file cached otherwise than the build says, a page policy that does not allow the sources `headers.json` lists for pages or that limits no frame (no `frame-src`, `child-src` or `default-src`, or one that allows any host), and a rule the host would refuse; a page with no policy at all is a warning, except with `--host none`. So is a site none of whose pages shows a playground in its HTML, since no page's policy was checked then: `--page` names those to check. With --online it asks the live site instead of reading the header file, and also fails on a document that is not the directory's.",
   options: {
     ...VERIFY_OPTIONS,
     ...SETTINGS_FILE,

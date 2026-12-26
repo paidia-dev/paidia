@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { describe, expect, it } from "vitest";
-import { command, dispatch, type Program, referenceOf, UsageError } from "./cli-table.ts";
+import { COMMANDS as REMOTE } from "../remote/commands.ts";
+import { COMMANDS } from "./cli.ts";
+import { command, dispatch, helpOf, type Program, referenceOf, UsageError } from "./cli-table.ts";
 
 const ran: string[][] = [];
 const TABLE = [
@@ -124,6 +126,30 @@ describe("dispatch", () => {
       ].join("\n\n"),
     );
     expect((await call("help", "group", "two")).out).toBe(help.out);
+  });
+
+  it("breaks a command's description, each item of a list under its own words", () => {
+    const words = "word ".repeat(30).trim();
+    const row = command({
+      ...(TABLE[0] as (typeof TABLE)[0]),
+      details: `${words}\n\n- ${words}\n- b`,
+    });
+    const nineteen = "word ".repeat(19).trim();
+    expect(helpOf(row).split("\n\n").slice(2, 4)).toEqual([
+      `${nineteen} word\n${"word ".repeat(10).trim()}`,
+      `- ${nineteen}\n  ${"word ".repeat(11).trim()}\n- b`,
+    ]);
+  });
+
+  it("prints no line over 100 characters for a command of ours, but a word that is longer", () => {
+    for (const row of [...COMMANDS, ...REMOTE]) {
+      const long = helpOf(row)
+        .split("\n")
+        .filter((line) => line.length > 100 && line.trim().includes(" "));
+      expect(long, row.name).toEqual([]);
+      // A break inside a paragraph is the printer's to make.
+      expect(row.details, row.name).not.toMatch(/[^\n]\n(?!\n|- )/);
+    }
   });
 
   it("prints the program's version, and a group's commands for the group's help", async () => {

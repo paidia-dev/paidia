@@ -63,7 +63,10 @@ export interface Command<O extends Options = Options> {
   readonly summary: string;
   /** Its positional arguments as the usage writes them, one string per form of the command. */
   readonly args: readonly string[];
-  /** What else to know, in paragraphs (lines joined by `\n`, paragraphs by a blank line). */
+  /**
+   * What else to know, in Markdown: paragraphs with a blank line between, and lists. A paragraph and an item of a list
+   * are one line each: `--help` breaks them (`paragraphs`).
+   */
   readonly details: string;
   readonly options: O;
   /** Runs it; the exit status. A `UsageError` it throws prints its usage and exits 2. */
@@ -177,6 +180,9 @@ export function mostArgs(row: Command): number {
   return most;
 }
 
+/** The longest line of a help, in characters. */
+const WIDTH = 100;
+
 /** Lines of `text` no longer than `width`, each after `indent` but the first. */
 function wrap(text: string, width: number, indent: string): string {
   const lines: string[] = [];
@@ -191,8 +197,18 @@ function wrap(text: string, width: number, indent: string): string {
   return lines.join(`\n${indent}`);
 }
 
+/** Each line of `text` broken at `width`, what an item of a list says under its first word. */
+const paragraphs = (text: string, width = WIDTH): string =>
+  text
+    .split("\n")
+    .map((line) => {
+      const [mark] = /^ *(?:(?:[-*]|\d+\.) )?/.exec(line) as RegExpExecArray;
+      return `${mark}${wrap(line.slice(mark.length), width - mark.length, " ".repeat(mark.length))}`;
+    })
+    .join("\n");
+
 /** Two columns: each name padded to the widest, its text wrapped beside it. */
-function columns(rows: readonly (readonly [string, string])[], width = 100): string {
+function columns(rows: readonly (readonly [string, string])[], width = WIDTH): string {
   const left = Math.min(Math.max(...rows.map(([name]) => name.length)) + 2, 34);
   const indent = " ".repeat(left + 2);
   return rows
@@ -209,7 +225,8 @@ export function helpOf(row: Command, program = "paidia"): string {
   const options = Object.entries({ ...row.options, help: HELP }).map(
     ([name, option]) => [spelling(name, option), option.description] as const,
   );
-  return [usageOf(row, program), row.summary, row.details, `options:\n${columns(options)}`]
+  const said = [row.summary, row.details].map((text) => paragraphs(text));
+  return [usageOf(row, program), ...said, `options:\n${columns(options)}`]
     .filter((part) => part !== "")
     .join("\n\n");
 }

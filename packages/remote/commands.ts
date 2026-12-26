@@ -167,10 +167,10 @@ const MAIN = command({
   summary: "Runs a site's engines on this machine, each reader's in a jail of its own.",
   args: ["<engines-dir>…", "--config <file>"],
   details: [
-    "The settings are in a file (`--config`, JSON), in options, or in both: an option wins over the\nfile, and an option given several times replaces the file's list. The limits are in the file\nalone. https://github.com/paidia-dev/paidia/blob/main/docs/remote.md describes each.",
-    "Who may start an engine is said, never assumed: a ticket secret, or `--tickets off`. Without\neither it does not start.",
+    "The settings are in a file (`--config`, JSON), in options, or in both: an option wins over the file, and an option given several times replaces the file's list. The limits are in the file alone. https://github.com/paidia-dev/paidia/blob/main/docs/remote.md describes each.",
+    "Who may start an engine is said, never assumed: a ticket secret, or `--tickets off`. Without either it does not start.",
     "The log goes to stderr, one JSON object a line.",
-    "SIGTERM, SIGINT or SIGHUP stops it once the sessions have finished, or after `--stop-seconds`;\na second one ends them at once.",
+    "SIGTERM, SIGINT or SIGHUP stops it once the sessions have finished, or after `--stop-seconds`; a second one ends them at once.",
   ].join("\n\n"),
   options: {
     config: {
@@ -263,7 +263,7 @@ const STATUS = command({
   summary: "Says what a running remote does.",
   args: [],
   details:
-    "`--json` prints one object: `version`, `started`, `maintenance`, `sessions` (the connections open),\n`running` and `waiting`, `promisedMemoryMiB` and `promisedPids`, `limits` (those in force) and `refused`, the refusals\nsince the start by the word the page was told. A later release may add a key.",
+    "`--json` prints one object: `version`, `started`, `maintenance`, `sessions` (the connections open), `running` and `waiting`, `promisedMemoryMiB` and `promisedPids`, `limits` (those in force) and `refused`, the refusals since the start by the word the page was told. A later release may add a key.",
   options: {
     json: { type: "boolean", description: "Print it as JSON, for a program." },
     ...SOCKET,
@@ -280,7 +280,7 @@ const MAINTENANCE = command({
   summary: "Turns maintenance on or off: new sessions are refused, those that run finish.",
   args: ["on|off"],
   details:
-    "A page is told to try again after `limits.maintenanceRetrySeconds`, and uses the browser where the\nlanguage runs there too. It ends no session: `drain` does.",
+    "A page is told to try again after `limits.maintenanceRetrySeconds`, and uses the browser where the language runs there too. It ends no session: `drain` does.",
   options: SOCKET,
   async run({ positionals: [word], values }, io) {
     if (word !== "on" && word !== "off") throw new UsageError("maintenance takes on or off");
@@ -298,7 +298,7 @@ const DRAIN = command({
   summary: "Turns maintenance on and waits until the last session has ended: before a deploy.",
   args: [],
   details:
-    "Exits 0 once no session is left. When `--wait-seconds` are over it ends the rest (4512\n`draining`), and exits 1. The remote stays in maintenance: stop it, or `maintenance off`.",
+    "Exits 0 once no session is left. When `--wait-seconds` are over it ends the rest (4512 `draining`), and exits 1. The remote stays in maintenance: stop it, or `maintenance off`.",
   options: {
     "wait-seconds": {
       type: "string",
