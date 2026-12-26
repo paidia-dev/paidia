@@ -6,7 +6,13 @@
  */
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fileKey, METHOD, PlaygroundError, type Role } from "../protocol/index.ts";
+import {
+  fileKey,
+  MAX_MESSAGE_LENGTH,
+  METHOD,
+  PlaygroundError,
+  type Role,
+} from "../protocol/index.ts";
 import { type By, mintAutorun, type Why } from "./admit.ts";
 import { pair } from "./channel.ts";
 import { configure } from "./config.ts";
@@ -719,4 +725,22 @@ describe("a playground's text and the site's remote (D249)", () => {
     const back = await next("site", foreign);
     expect([back.remote.agreed, back.remote.consented]).toEqual([true, false]);
   });
+});
+
+it("refuses a change with a range whose whole text fits into no message, and keeps the text before it", async () => {
+  const its = page("lsp");
+  const { conn, uri, why, open } = await its.playground("a", "a".repeat(MAX_MESSAGE_LENGTH - 2000));
+  const start = { line: 0, character: 0 };
+  const insert = (version: number, text: string) => {
+    const contentChanges = [{ range: { start, end: start }, text }];
+    conn.sync(
+      { method: DID_CHANGE, params: { textDocument: { uri, version }, contentChanges } },
+      why("site"),
+    );
+  };
+  open();
+  const long = expect.objectContaining({ code: "code-too-long" });
+  expect(() => insert(2, "b".repeat(4000))).toThrow(long);
+  insert(2, "b".repeat(1000));
+  expect(() => insert(3, "b".repeat(1000))).toThrow(long);
 });

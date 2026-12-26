@@ -108,46 +108,75 @@ export async function checkFiles(check: FilesCheck): Promise<void> {
   );
 }
 
-export interface OwnTextCheck {
+/** How a run gets a text otherwise than as a document that was opened with it. */
+export interface TextWay {
+  /** The check's name after the output's: "on a text sent with the run". */
+  readonly name: string;
+  /** What a worker that gives something else is to do. */
+  readonly advice: string;
+}
+
+/**
+ * A text of its own (docs/protocol.md §5.2): the open document is empty, so an output that reads that one
+ * gives another answer than for the example.
+ */
+export const OWN_TEXT: TextWay = {
+  name: "on a text sent with the run",
+  advice: "it runs textDocument.text where a run has one, not the open document",
+};
+
+/** A text put together by a change as a range (`./changes.ts`). */
+export const RANGED: TextWay = {
+  name: "after a change with a range",
+  advice:
+    "its worker asks for incremental sync (`textDocumentSync`), so the `text` of a change with a `range` replaces that range alone",
+};
+
+export interface TextWayCheck {
+  readonly way: TextWay;
   /** What the kit's runs of every example gave. */
   readonly alone: readonly Alone[];
-  /** Asks again for what `one` gave: with its text sent with the run (`own`), or as its document. */
+  /** Asks again for what `one` gave: with its text given in this `way`, or as its document. None: it cannot be given so. */
   readonly answer: (
     one: Alone,
-    own: boolean,
-  ) => Promise<{ status: ProduceResult["status"]; items: readonly Item[] }>;
+    way: boolean,
+  ) => Promise<{ status: ProduceResult["status"]; items: readonly Item[] } | undefined>;
   readonly note: (check: string, ok: boolean, message?: string) => void;
 }
 
 /**
- * Checks what a run evaluates that comes with a text of its own (docs/protocol.md §5.2), on the first
- * example that prints something: the open document is empty, so an output that reads that one gives
- * another answer than for the example. One that gives another answer each time is not judged.
+ * Checks that each output gives the same for a text whichever way it got it, on the first example that
+ * prints something. One that gives another answer each time is not judged. Whether any was given a text in that way.
  */
-export async function checkOwnText({ alone, answer, note }: OwnTextCheck): Promise<void> {
+export async function checkTextWay({ way, alone, answer, note }: TextWayCheck): Promise<boolean> {
   const seen = new Set<string>();
   const said = ({ status, items }: { status: string; items: readonly Item[] }) =>
     `${status}: ${itemsToText([...items])}`;
   for (const one of alone) {
     const { output, trigger } = one.params;
     if (trigger !== "run" || seen.has(output) || itemsToText([...one.items]) === "") continue;
-    seen.add(output);
-    const check = `${output} on a text sent with the run`;
+    const check = `${output} ${way.name}`;
     try {
-      const got = said(await answer(one, true));
-      if (got === said(one)) note(check, true);
-      else if (said(await answer(one, false)) !== said(one))
+      const given = await answer(one, true);
+      if (!given) continue;
+      seen.add(output);
+      const got = said(given);
+      const again = got === said(one) ? undefined : await answer(one, false);
+      if (!again) note(check, true);
+      else if (said(again) !== said(one))
         note(check, true, `not judged: ${one.of} gives something else each time`);
       else
         note(
           check,
           false,
-          `gave ${JSON.stringify(got)}, and ${JSON.stringify(said(one))} for the same text as a document: it runs textDocument.text where a run has one, not the open document`,
+          `gave ${JSON.stringify(got)}, and ${JSON.stringify(said(one))} for the same text as a document: ${way.advice}`,
         );
     } catch (error) {
+      seen.add(output);
       note(check, false, String(error));
     }
   }
+  return seen.size > 0;
 }
 
 /** Code that uses `files`, after its hidden parts: what a package gives the check below. */

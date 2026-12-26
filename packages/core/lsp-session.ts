@@ -37,7 +37,7 @@ import {
   type Range,
 } from "../protocol/index.ts";
 import { is, unknown } from "../protocol/schema.ts";
-import { offsetAt } from "../protocol/text.ts";
+import { offsetAt, takesRanges } from "../protocol/text.ts";
 import { type Calls, type Disposer, type DocumentSync, RpcError } from "../kernel/index.ts";
 import { diffText } from "./changes.ts";
 import { positionOf } from "./code-range.ts";
@@ -452,13 +452,11 @@ export class LspSession {
       this.#open();
       return;
     }
-    const sync = this.#connection.server["textDocumentSync"];
-    const kind = typeof sync === "number" ? sync : obj(sync)?.["change"];
     const before = this.#sent;
     const after = this.#text;
     const [change] = diffText(before, after);
     const content =
-      kind === 2 && change
+      takesRanges(this.#connection.server) && change
         ? [
             {
               range: {
@@ -487,7 +485,7 @@ export class LspSession {
     try {
       this.send();
     } catch (error) {
-      if (!(error instanceof PlaygroundError && error.code === "protocol")) throw error;
+      if (!(error instanceof PlaygroundError && error.code === "code-too-long")) throw error;
     }
   }
 

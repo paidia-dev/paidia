@@ -636,6 +636,9 @@ It checks:
   two carets;
 - with `invalid`, that each `change` output answers a document it cannot be produced from with
   status `error` and its reason (protocol §5.2);
+- for a worker that asks for incremental sync, that a text put together by a change with a range gives what the
+  same text gives as a whole: the runs, and with `diagnostic` the places of its diagnostics, in any order. Without an
+  example that prints something, or without `diagnostic`, the check passes and says `not proved`;
 - Stop: a cancelled run is answered, and the first example runs after it; with `endless`, the same of a
   program that prints and has no end;
 - that the worker requested nothing outside its files;

@@ -508,7 +508,8 @@ host sends `textDocument/didOpen`, `didChange` and `didClose` to every worker. O
 told a playground's document, and asked about it, only once the reader has turned to that playground
 (docs/plan.md D249): expect fewer documents there than the page shows. Changes use
 full-document sync (`TextDocumentSyncKind.Full`) unless your `initialize` result asks for
-incremental. Many documents may be open at once: they are separate playgrounds, sharing
+incremental: each worker is told them as its own result asks. One that asked for ranges may still
+get the whole text, as a change without a `range`. Many documents may be open at once: they are separate playgrounds, sharing
 your worker. `languageId` is the manifest's `languageId`, or else its `id`. A document may be closed
 and opened again with the same text while a run of it goes on, when the language server joins (§4.3):
 the run keeps the text it began with.

@@ -1062,6 +1062,56 @@ describe.concurrent("the kit's checks of D67", () => {
       );
     });
 
+    it("sends a change with a range to a worker that asks for those, and says where it could not", async () => {
+      const taken = "documents[m.params.textDocument.uri] = m.params.contentChanges[0].text;";
+      const applied = `m.params.contentChanges.forEach(function (c) {
+        var uri = m.params.textDocument.uri, lines = documents[uri].split("\\n");
+        if (!c.range) return void (documents[uri] = c.text);
+        var at = function (p) { return lines.slice(0, p.line).join("\\n").length + (p.line ? 1 : 0) + p.character; };
+        documents[uri] = documents[uri].slice(0, at(c.range.start)) + c.text + documents[uri].slice(at(c.range.end));
+        changed[uri] = true;
+      });`;
+      const three = { ...options, diagnostic: { text: "!one\nfine\n!two\nfine\n!three" } };
+      const of = async (change: string, given: object = three, examples = true) =>
+        (
+          await checkPackage(
+            await echo((s, source) => {
+              if (!examples) source.examples = [];
+              // A list of diagnostics has no order: after a change this one is the other way round.
+              return `var changed = {};\n${s}`
+                .replace("textDocumentSync: 1", "textDocumentSync: 2")
+                .replace(taken, change)
+                .replace("diagnostics: out", "diagnostics: changed[uri] ? out.reverse() : out");
+            }),
+            given,
+          )
+        ).filter((f) => !f.ok || f.check.endsWith("a change with a range"));
+      const checks = ["run", "check", "diagnostics"].map(
+        (what) => `server:js: ${what} after a change with a range`,
+      );
+      expect(await of(applied)).toEqual(checks.map((check) => ({ check, ok: true })));
+      expect(await of(taken)).toEqual(
+        checks.map((check) => ({
+          check,
+          ok: false,
+          message: expect.stringMatching(/for the same text .*replaces that range alone$/),
+        })),
+      );
+      const { diagnostic: _, ...none } = options;
+      const short = { ...none, diagnostic: { text: "!" } };
+      for (const given of [none, short])
+        expect((await of(taken, given, false)).filter((f) => f.check.endsWith("a range"))).toEqual(
+          [
+            ["outputs", /^not proved: .* an example of three characters or more .* prints/],
+            ["diagnostics", /^not proved: .* the option `diagnostic`, .* three characters or more/],
+          ].map(([what, message]) => ({
+            check: `server:js: ${what} after a change with a range`,
+            ok: true,
+            message: expect.stringMatching(message as RegExp),
+          })),
+        );
+    });
+
     it("fails a worker that refuses a run with files (D96)", async () => {
       const dir = await echo((s) =>
         s.replace(

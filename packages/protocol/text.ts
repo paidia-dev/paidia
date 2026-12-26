@@ -4,6 +4,8 @@
  * both keep (docs/protocol.md §4.2). Positions count UTF-16 code units,
  * LSP's default encoding.
  */
+import { member } from "./freeze.ts";
+
 export interface Position {
   line: number;
   character: number;
@@ -26,6 +28,13 @@ export function applyChanges(
   }
   return result;
 }
+
+/** Whether the `capabilities` a server answered `initialize` with ask for its changes as ranges (LSP's incremental sync). */
+export function takesRanges(capabilities: unknown): boolean {
+  const sync = member(capabilities, "textDocumentSync");
+  return (typeof sync === "number" ? sync : member(sync, "change")) === 2;
+}
+
 /** The offset in `text` of a position, clamped to its line and to the text. */
 export function offsetAt(text: string, pos: Position): number {
   let offset = 0;

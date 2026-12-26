@@ -41,7 +41,6 @@ import {
   type PageNotification,
   type PageRequest,
   PlaygroundError,
-  type PlaygroundErrorCode,
   ROLES,
   type Role,
   validate,
@@ -643,6 +642,16 @@ const autorunTexts = new WeakMap<object, string>();
 /** Room in a message for what is not its parameters: the method's name and the id. */
 const ENVELOPE = 256;
 
+/** Refuses parameters that fit into no message: a worker drops a longer one, and would answer from the text and the files before it. */
+function fitsMessage(params: unknown, about: { output?: string } = {}): void {
+  if (JSON.stringify([params]).length + ENVELOPE > MAX_MESSAGE_LENGTH)
+    throw new PlaygroundError(
+      "code-too-long",
+      "the code, or the files beside it, are too long to check or run",
+      about,
+    );
+}
+
 /** The keys of a document's files: what admission reads. */
 const filesOf = (context: DocumentContext | undefined): string[] =>
   (context?.files ?? []).map(fileKey);
@@ -1094,21 +1103,14 @@ function connect(
     ]);
   };
 
-  /**
-   * The parameters, if they fit the row, speak of this connection's own document, and fit into one
-   * message: a worker drops a longer one, and would answer from the text and the files before it.
-   */
+  /** The parameters, if they fit the row, speak of this connection's own document, and fit into one message. */
   const checked = <P>(row: Method<P>, params: unknown): P => {
     const read = validate(row.params, params);
     const { output } = (params ?? {}) as { output?: string };
-    const refuse = (message: string, code: PlaygroundErrorCode = "protocol") =>
-      new PlaygroundError(code, message, typeof output === "string" ? { output } : {});
-    if (!read.ok) throw refuse(`${row.name}: ${formatIssues(read.issues)}`);
-    if (JSON.stringify([read.value]).length + ENVELOPE > MAX_MESSAGE_LENGTH)
-      throw refuse(
-        "the code, or the files beside it, are too long to check or run",
-        "code-too-long",
-      );
+    const about = typeof output === "string" ? { output } : {};
+    if (!read.ok)
+      throw new PlaygroundError("protocol", `${row.name}: ${formatIssues(read.issues)}`, about);
+    fitsMessage(read.value, about);
     if (row.document && row.document(read.value as never) !== uri)
       throw new TypeError(`${row.name}: a connection speaks of its own document, ${uri}`);
     return read.value;
@@ -1406,12 +1408,17 @@ function connect(
       const isForeign = document.provenance === "foreign";
       // A text the engine holds goes to the remote at its next start there: kept under its key.
       const keeps = isForeign || l.engine.remote !== undefined;
+      const changes = member(params, "contentChanges");
+      const ranged = Array.isArray(changes) && changes.some((change) => member(change, "range"));
       // Admission and the remote's consent judge the text the workers will hold, not the model's.
       l.engine.sync(
         row,
         params,
-        row !== METHOD.didClose && keeps
+        row !== METHOD.didClose && (keeps || ranged)
           ? (text) => {
+              // A worker may be told the whole text in place of a range, now or as it starts again.
+              if (ranged) fitsMessage({ ...Object(params), contentChanges: [{ text }] });
+              if (!keeps) return undefined;
               if (isForeign) admit("check", why, text);
               // Until the reader agreed, a page's text beside an autorun's is told to nobody.
               if (isForeign || !l.agreed) toRemote(document, ROLES, text);

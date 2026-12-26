@@ -20,6 +20,8 @@
  *      status the example declares (default ok);
  *      Given `invalid`, each `change` output also answers a document it cannot be
  *      produced from with status `error` and its reason (docs/protocol.md §5.2);
+ *      a text that came with the run, or by a change with a range to a worker that asked for
+ *      those, gives the same as one that was opened (`checks/files.ts`, `checks/changes.ts`);
  *   6. Stop: an answer (or RequestCancelled) soon after a cancel, and then the first example
  *      runs again, or else a worker the host would restart, which is said, not failed; the
  *      same of a program that prints and has no end, given as `endless` (D186);
@@ -78,6 +80,7 @@ import {
   checkingParams,
   METHOD,
   NO_CONTEXT,
+  notification,
   type OutputDecl,
   CANVAS_KIND,
   optionValues,
@@ -108,12 +111,15 @@ import { checkSession } from "./session.ts";
 import {
   checkContext,
   checkFiles,
-  checkOwnText,
   checkReadsFiles,
+  checkTextWay,
   type ContextProbe,
   contextProbe,
   exampleSent,
+  OWN_TEXT,
+  RANGED,
 } from "./checks/files.ts";
+import { type PieceLeftOut, withoutMiddle } from "./checks/changes.ts";
 import { checkTests } from "./checks/tests.ts";
 import { checkSteps } from "./checks/steps.ts";
 import { type Alone, checkTogether, hearing, listener, rangeOf } from "./checks/together.ts";
@@ -1316,24 +1322,114 @@ async function checkVariant(
       },
     });
 
-    await checkOwnText({
+    /** Asks once more for what `one` gave, on the document `uri` or with a text of its own. */
+    const again = async (one: Alone, uri: string, own?: { text: string; firstLine: number }) => {
+      const { output: id, trigger, tests, range: _, ...inputs } = one.params;
+      const output = manifest.outputs.find((o) => o.id === id) as OutputDecl;
+      const { result, items } = await produce(output, uri, trigger, one.text, {
+        ...(tests === undefined ? {} : { tests }),
+        inputs,
+        ...(own ? { own } : {}),
+      });
+      return { status: result.status, items };
+    };
+    const asDocument = (one: Alone) =>
+      again(one, open(`text-again-${++asked}`, one.text, one.beside));
+    const textWay = {
       alone,
-      note: (check, ok, message) => note(at(check), ok, message),
-      answer: async (one, own) => {
-        const { output: id, trigger, tests, range: _, ...inputs } = one.params;
-        const output = manifest.outputs.find((o) => o.id === id) as OutputDecl;
+      note: (check: string, ok: boolean, message?: string) => note(at(check), ok, message),
+    };
+    await checkTextWay({
+      ...textWay,
+      way: OWN_TEXT,
+      answer: (one, own) => {
         const { firstLine, files } = one.beside;
-        const uri = own
-          ? open(`own-text-${++asked}`, "", { ...NO_CONTEXT, files })
-          : open(`own-text-${++asked}`, one.text, one.beside);
-        const { result, items } = await produce(output, uri, trigger, one.text, {
-          ...(tests === undefined ? {} : { tests }),
-          inputs,
-          ...(own ? { own: { text: one.text, firstLine } } : {}),
-        });
-        return { status: result.status, items };
+        if (!own) return asDocument(one);
+        const uri = open(`own-text-${++asked}`, "", { ...NO_CONTEXT, files });
+        return again(one, uri, { text: one.text, firstLine });
       },
     });
+
+    // A change as a range, to the workers that asked for them (`checks/changes.ts`).
+    const ranged = (role: "lsp" | "outputs") =>
+      router.those().some((w) => w.serves.includes(role) && router.takesRanges(w));
+    /** Puts the piece that a document was opened without into it, as a page tells an edit. */
+    const putIn = (uri: string, change: PieceLeftOut["change"], text: string) => {
+      const textDocument = { uri, version: ++version };
+      checked.opened(uri, version);
+      const params = { textDocument, contentChanges: [change] };
+      router.sendTo(router.those(), notification(METHOD.didChange.name, params), text);
+    };
+    /** Says that the kit had no text to send a worker in this way, and what to give. */
+    const unproved = (what: string, give: string) =>
+      note(
+        at(`${what} ${RANGED.name}`),
+        true,
+        `not proved: its worker asks for incremental sync (\`textDocumentSync\`); give ${give}`,
+      );
+    if (ranged("outputs")) {
+      const sent = await checkTextWay({
+        ...textWay,
+        way: RANGED,
+        answer: async (one, way) => {
+          if (!way) return asDocument(one);
+          const { codeStart, afterLength } = one.beside;
+          const piece = withoutMiddle(one.text, codeStart, one.text.length - afterLength);
+          if (!piece) return undefined;
+          const uri = open(`ranged-${++asked}`, piece.before, one.beside);
+          putIn(uri, piece.change, one.text);
+          return again(one, uri);
+        },
+      });
+      if (!sent)
+        unproved(
+          "outputs",
+          "an example of three characters or more for which Run prints something",
+        );
+    }
+    const wrong = options.diagnostic?.text;
+    const piece = wrong === undefined ? undefined : withoutMiddle(wrong);
+    if (ranged("lsp") && !piece)
+      unproved(
+        "diagnostics",
+        "the option `diagnostic`, a wrong program of three characters or more",
+      );
+    if (ranged("lsp") && wrong !== undefined && piece) {
+      const check = at(`diagnostics ${RANGED.name}`);
+      /** The places, sorted: a list of diagnostics has no order. */
+      const found = (uri: string) =>
+        (checked.now(uri) as Diagnostic[] | undefined)
+          ?.map((d) => JSON.stringify(d.range))
+          .sort()
+          .join(", ");
+      let gone: Error | undefined;
+      void ended("lsp").then((why) => {
+        gone = why;
+      });
+      try {
+        const whole = open(`ranged-${++asked}`, wrong);
+        const uri = open(`ranged-${++asked}`, piece.before);
+        // Those of the text before are not taken for those of the change.
+        await Promise.all([whole, uri].map(diagnosticsOf));
+        putIn(uri, piece.change, wrong);
+        await diagnosticsOf(uri);
+        // A server may publish a list in parts: in the end the two are the same.
+        const until = performance.now() + patience;
+        while (!gone && found(uri) !== found(whole) && performance.now() < until)
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        if (gone) throw gone;
+        const same = found(uri) === found(whole);
+        note(
+          check,
+          same,
+          same
+            ? undefined
+            : `at [${found(uri)}], and at [${found(whole)}] for the same text opened as a whole: ${RANGED.advice}`,
+        );
+      } catch (error) {
+        note(check, false, String(error));
+      }
+    }
 
     // 5b. A `change` output on a document it cannot be produced from.
     if (options.invalid) {

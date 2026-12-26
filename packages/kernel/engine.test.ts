@@ -1775,6 +1775,47 @@ describe("workers by role (D113)", () => {
     expect(old.told).toEqual([["textDocument/didOpen", 1]]);
   });
 
+  it("sends each worker a change in the way that its own answer asked for, whatever the page was told", async () => {
+    for (const [lsp, out] of [
+      [2, 1],
+      [{ change: 2 }, undefined],
+      [1, 2],
+    ] as const) {
+      const got: Record<string, unknown[]> = { lsp: [], out: [] };
+      const { engine } = spoken(
+        (message, say, id) => {
+          const textDocumentSync = id === "lsp" ? lsp : out;
+          if (message.method === "initialize")
+            say({ id: message.id, result: { capabilities: { textDocumentSync } } });
+          if (message.method === "textDocument/didChange")
+            got[id]?.push(Object(message.params).contentChanges);
+        },
+        twoWorkers(),
+        {
+          fetch: async (url) => new Response(ROLE_FILES[url.pathname.slice(1)]),
+        },
+      );
+      await engine.activate(["lsp"]);
+      await engine.initialize({});
+      // The outputs' worker joins: the page has its answer to `initialize` already.
+      await engine.activate(["outputs"]);
+      engine.sync(METHOD.didOpen, {
+        textDocument: { uri, languageId: "toy", version: 1, text: "bc" },
+      });
+      const ranged = [{ range: { start: start.position, end: start.position }, text: "a" }];
+      const whole = [{ text: "abc" }];
+      const change = (version: number, contentChanges: typeof ranged | typeof whole) =>
+        engine.sync(METHOD.didChange, { textDocument: { uri, version }, contentChanges });
+      change(2, ranged);
+      change(3, whole);
+      await settled();
+      expect(got).toEqual({
+        lsp: [lsp === 1 ? whole : ranged, whole],
+        out: [out === 2 ? ranged : whole, whole],
+      });
+    }
+  });
+
   it("keeps a document's text as it tells the workers, once it is admitted (D133)", async () => {
     const { engine } = rig();
     await engine.activate(["outputs"]);

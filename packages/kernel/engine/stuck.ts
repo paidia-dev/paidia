@@ -218,7 +218,7 @@ export function tellDocument(
   const to = known ? may.filter((worker) => had.includes(worker)) : may;
   const told = moved ? contextParams(documents, uri) : undefined;
   if (told) router.sendTo(to, notification(METHOD.documentContext.name, told));
-  router.sendTo(to, message);
+  router.sendTo(to, message, doc?.text);
   const fresh = may.filter((worker) => !to.includes(worker));
   if (fresh.length > 0) open(me, uri, fresh);
   shut(

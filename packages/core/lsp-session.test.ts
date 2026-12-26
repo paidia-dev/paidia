@@ -177,7 +177,7 @@ describe("the session's document", () => {
     expect(changes()).toBe(2);
     // A text that cannot be sent waits: neither throws, but a run's `send()` does.
     link.sync = () => {
-      throw new PlaygroundError("protocol", "too long");
+      throw new PlaygroundError("code-too-long", "too long");
     };
     session.update("abcd");
     await new Promise((r) => setTimeout(r, 200));

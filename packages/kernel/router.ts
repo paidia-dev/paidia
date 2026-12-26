@@ -25,6 +25,9 @@
  * broadcast before; and a later `initialize` from a client is answered per worker, from what
  * each answered, so no worker is initialized twice.
  *
+ * A client is told one way to send changes, that of the worker serving `lsp`. Who gives a ranged one with the
+ * document's text (`sendTo`) has it sent to each worker in the way that this one asked for.
+ *
  * What a worker sends that belongs to no run is counted before it is read (D240): one that sends more
  * than `frame/others.ts` lets it is heard no more, and the engine stops it. Of a message longer than
  * one may be, how it begins says whether it is an answer, and then that request is over. If it is none, the only
@@ -53,6 +56,7 @@ import {
   request,
 } from "../protocol/index.ts";
 import { member, own } from "../protocol/freeze.ts";
+import { takesRanges } from "../protocol/text.ts";
 import { answeredIn, type RunBound } from "../frame/messages.ts";
 import { Others, TOO_MANY } from "../frame/others.ts";
 import type { GivenCanvas } from "../sandbox/switch.ts";
@@ -234,11 +238,27 @@ export class Router implements Channel {
     this.#release();
   }
 
-  /** Sends a message to these workers alone. */
-  sendTo(workers: readonly RoutedWorker[], message: Message): void {
+  /** Whether a worker's own answer to `initialize` asks for changes as ranges. */
+  takesRanges({ id }: RoutedWorker): boolean {
+    return takesRanges(member(this.#initResults.get(id)?.result, "capabilities"));
+  }
+
+  /**
+   * Sends a message to these workers alone. `whole`, with a `didChange`: the document's text after it, which
+   * a worker that does not take ranges gets in place of one.
+   */
+  sendTo(workers: readonly RoutedWorker[], message: Message, whole?: string): void {
     const text = JSON.stringify(message);
+    const { params } = message as NotificationMessage;
+    const changes = whole === undefined ? undefined : member(params, "contentChanges");
+    const ranged = Array.isArray(changes) && changes.some((change) => member(change, "range"));
+    let full: string | undefined;
     for (const worker of workers) {
-      worker.channel.send(text);
+      if (ranged && !this.takesRanges(worker)) {
+        const contentChanges = [{ text: whole }];
+        full ??= JSON.stringify({ ...message, params: { ...Object(params), contentChanges } });
+        worker.channel.send(full);
+      } else worker.channel.send(text);
       if (checks(worker)) this.line.sent(message);
     }
   }
