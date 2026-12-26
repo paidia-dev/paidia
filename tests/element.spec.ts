@@ -329,6 +329,8 @@ test("the page's own run() of a link's program is refused until the reader has r
     const el = document.getElementById("first") as Kept;
     (window as unknown as { kept: Kept }).kept = el;
     el.remove();
+    // The grace period starts in the next task.
+    return new Promise((resolve) => setTimeout(resolve, 0));
   });
   // The clock jumps, and does not run: the frame would have none of that time to answer in (D231).
   await page.clock.fastForward(31_000);

@@ -469,7 +469,11 @@ test("of a new code in the page and a write of `value`, the later one holds, wit
     ] as const) {
       const word = `${live ? "live" : "kept"} ${holds}`;
       if (!live) {
-        await p.evaluate(() => (globalThis as unknown as { el: El }).el.remove());
+        await p.evaluate(() => {
+          (globalThis as unknown as { el: El }).el.remove();
+          // The time it keeps its model for starts in the next task.
+          return new Promise((resolve) => setTimeout(resolve, 0));
+        });
         // The clock jumps, and does not run: the frame would have none of that time to answer in (D231).
         await p.clock.fastForward(31_000);
       }
