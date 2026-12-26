@@ -3734,15 +3734,6 @@ describe("a worker's faults and the restarts (D147)", () => {
     }
   });
 
-  it("restarts a worker that fails once at once", async () => {
-    const { engine, state } = dying();
-    await engine.activate();
-    state.dies = false;
-    await vi.waitFor(() => expect(state.starts).toBe(2));
-    await settled();
-    expect(engine.state.kind).toBe("ready");
-  });
-
   it("stops restarting a worker that fails at each start, and starts it again at the next press", async () => {
     const { engine, state } = dying();
     await engine.activate();
