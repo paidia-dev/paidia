@@ -133,10 +133,11 @@ SPDX header or `REUSE.toml` says which; the texts are in `LICENSES/`):
 | `templates/`, the conformance kit's echo fixture: made to be copied | 0BSD |
 | `packages/remote`: the engine server | AGPL-3.0-or-later |
 
-The theme presets' palettes follow public colour schemes under the MIT licence, whose notice
-stays in `REUSE.toml`. A copy of a template owes nothing at all, but a copy that depends on the
-protocol package takes its licence for that dependency. Every npm package but `@paidia/remote`
-is MIT OR Apache-2.0. See `CONTRIBUTING.md` to contribute.
+The theme presets' palettes follow public colour schemes under the MIT licence, and one under
+Apache-2.0; each sheet opens with the notice, which stays in a copy. A copy of a template owes
+nothing at all, but a copy that depends on the protocol package takes its licence for that
+dependency. Every npm package but `@paidia/remote` is MIT OR Apache-2.0. See `CONTRIBUTING.md`
+to contribute.
 
 `packages/remote`, the supervisor that runs a site's engines on a machine the site operates, is
 AGPL-3.0-or-later (`packages/remote/LICENSE`): a network service owes its source to its
