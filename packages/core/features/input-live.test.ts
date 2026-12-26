@@ -177,11 +177,13 @@ describe("the input-live feature", () => {
   }, 10000);
 
   it("says when the run's hold is spent: its time limit runs while it waits", async () => {
-    const { model, api } = askingModel("Late?");
-    await model.ready;
-    await model.activate();
+    // From before the engine starts: its clock must not run backwards, or the worker's share of
+    // messages (so many a second) shrinks by the time that the process has been up.
     vi.useFakeTimers();
     try {
+      const { model, api } = askingModel("Late?");
+      await model.ready;
+      await model.activate();
       const run = model.run("run");
       expect(await asked(model)).toMatchObject({ timed: false });
       await vi.advanceTimersByTimeAsync(600_000);
