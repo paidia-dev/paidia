@@ -282,7 +282,8 @@ interface Session {
   fallen(): string | undefined;
   /**
    * Ends the workers, and gives `fallen`. It asks them something first, then to shut down: a worker that
-   * ended at the last thing it was told has done so before it answers. `now`: without asking.
+   * ended at the last thing it was told has done so before it answers. `now`: without asking. A second call
+   * does nothing, and gives what the first gave.
    */
   close(now?: "now"): Promise<string | undefined>;
 }
@@ -307,7 +308,7 @@ async function startSession(
   const fallen = () => connected.fallen().map(({ id, why }) => `worker ${id}: ${why}`)[0];
   /** Whether a run was given up: its worker may compute, and answer nothing more. */
   let deaf = false;
-  const close: Session["close"] = async (now) => {
+  const end = async (now?: "now"): Promise<string | undefined> => {
     if (!deaf && !now) {
       await hears();
       // One that has nothing to do needs no longer; a worker that never answers costs this each time.
@@ -319,6 +320,11 @@ async function startSession(
     router.close();
     await Promise.all(started.map((s) => s.node.terminate()));
     return fell;
+  };
+  let ended: Promise<string | undefined> | undefined;
+  const close: Session["close"] = (now) => {
+    ended ??= end(now);
+    return ended;
   };
   try {
     await Promise.all(started.map((s) => s.node.ready));
