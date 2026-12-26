@@ -209,6 +209,13 @@ export const inStill = (host: Element, target: EventTarget | null): boolean =>
 const PROGRAM = "base scope depends-on shown notes diff argv session remote variant".split(" ");
 const PARTS = "prelude setup tests stdin afterCode files".split(" ");
 
+const sends = new WeakMap<Element, () => string | undefined>();
+
+/** Records how a playground's implementation, which the shell does not hold, says what its model sends beside its code. */
+export function trackSends(host: Element, now: () => string | undefined): void {
+  sends.set(host, now);
+}
+
 /** A playground whose code a run takes, as a reader saw it (`programOf`). */
 export interface Seen {
   /** None: a name in `depends-on` that no playground of the page has. */
@@ -217,6 +224,8 @@ export interface Seen {
   readonly drawn: boolean;
   /** `programIn()` of it then. */
   readonly said: string;
+  /** What its model sent beside its code then, of one that was drawn. */
+  readonly beside: string | undefined;
 }
 
 /** All of `cell` that a run takes, as one text to compare. */
@@ -244,7 +253,12 @@ export function programOf(host: Element): Seen[] {
       cells.add(root.querySelector(`paidia-playground[id="${CSS.escape(id)}"]`) ?? undefined);
   return [...cells].map((cell) => {
     const drawn = cell?.shadowRoot?.firstChild != null;
-    return { cell, drawn, said: cell ? programIn(cell, drawn) : "" };
+    return {
+      cell,
+      drawn,
+      said: cell ? programIn(cell, drawn) : "",
+      beside: cell && drawn ? sends.get(cell)?.() : undefined,
+    };
   });
 }
 

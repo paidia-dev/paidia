@@ -42,7 +42,7 @@ import {
   type PlaygroundView,
   type PlaygroundViewOptions,
 } from "../view/playground.ts";
-import { pressFor } from "../core/pressed-for.ts";
+import { type Beside, besideOf, pressFor } from "../core/pressed-for.ts";
 import { tellReader } from "../core/said.ts";
 import { sharedPart } from "../core/share-address.ts";
 import { announce, modelOf } from "./bind.ts";
@@ -62,6 +62,7 @@ import {
   programIn,
   programOf,
   type Seen,
+  trackSends,
 } from "./early.ts";
 import type { Held } from "./held.ts";
 import { attributeValue, tell } from "./read.ts";
@@ -132,9 +133,12 @@ const REMAKE = Object.entries(ATTRIBUTES).flatMap(([name, row]) =>
 
 /** How long a disconnected element keeps its model, for a move in the DOM done by removing and inserting. */
 const GRACE_MS = 30_000;
-/** The hidden texts of a playground that a run of it, or of one that builds on it, takes. */
-const HIDDEN = ["setup", "prelude", "tests"] as const;
-type Hidden = (typeof HIDDEN)[number];
+
+/** What the model of `cell` sends beside its code, once it has one. */
+const besideOfCell = (cell: Element | undefined): Beside | undefined => {
+  const model = (cell as Partial<PlaygroundMembers> | undefined)?.playground;
+  return model && besideOf(model);
+};
 
 /** `tabs`: the outputs' ids, `all` (also empty, and `tabs`) or `none`. */
 function tabsOf(list: readonly string[] = []): "all" | "none" | string[] {
@@ -423,6 +427,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     this.#internals = internals;
     this.#held = held;
     this.#warnMessages();
+    trackSends(host, () => besideOfCell(host)?.now());
     host.addEventListener("command", (event) => this.press(event));
     // A label of the element focuses its editor, as a label focuses a `<textarea>`: the click a
     // label sends to the element has the element itself as its first target.
@@ -1108,22 +1113,18 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     const cells = cellsOf(this.#host.getRootNode());
     return (
       programOf(this.#host).every(({ cell }, i) => cell === saw[i]?.cell) &&
-      saw.every(({ cell, drawn, said }) => {
+      saw.every(({ cell, drawn, said, beside: was }) => {
         if (!cell || programIn(cell, drawn) !== said) return false;
-        const page = cell as Element & PlaygroundMembers & Partial<Record<Hidden, string>>;
+        const page = cell as Element & PlaygroundMembers;
         const { playground } = page;
         // Another playground may have taken its name.
         if (cell !== this.#host && cells.get(cell.id) !== (playground && cellOf(playground)))
           return false;
+        const beside = besideOfCell(cell);
+        // Of one that was drawn, as the press began; of any other, what the page says.
+        if (beside && beside.now() !== (was ?? beside.first())) return false;
         // The model holds what the page says, which the text above is of.
-        return (
-          drawn ||
-          !playground ||
-          (playground.code === page.defaultValue &&
-            HIDDEN.every(
-              (part) => lineFeeds(playground[part] ?? "") === lineFeeds(page[part] ?? ""),
-            ))
-        );
+        return drawn || !playground || playground.code === page.defaultValue;
       })
     );
   }

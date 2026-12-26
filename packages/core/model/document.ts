@@ -904,9 +904,10 @@ function whyDocument(me: Parts, context: readonly string[] | undefined): WhyDocu
 
 /**
  * What a run sends beside the code and its cells, as one text to compare (`pressFor`): the hidden parts and
- * the page's input as the options have them now, and what the reader gave the fields, here or in a store.
+ * the page's input as the options have them now, and what the reader gave the fields, here or in a store. With
+ * `made`, the options that the model was made with: those alone, for nothing was given then.
  */
-export function besideCode(me: Parts): string {
+export function besideCode(me: Parts, made?: PlaygroundOptions): string {
   const {
     setup,
     prelude,
@@ -917,12 +918,14 @@ export function besideCode(me: Parts): string {
     argv = "",
     session,
     dependsOn,
-  } = me.options;
-  const typed = Object.values(me.model.snapshot.input ?? {}).find((field) => field.argv !== argv);
+  } = made ?? me.options;
+  const typed = made
+    ? undefined
+    : Object.values(me.model.snapshot.input ?? {}).find((field) => field.argv !== argv);
   return JSON.stringify([
     ...[setup, prelude, afterCode, files, tests, stdin, argv, session].map((part) => part ?? null),
     dependsOn?.map((cell) => (typeof cell === "string" ? cell : cell.id)) ?? null,
-    me.model.installed("input")?.carried() ?? null,
+    (made ? undefined : me.model.installed("input")?.carried()) ?? null,
     typed?.argv ?? null,
   ]);
 }

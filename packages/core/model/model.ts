@@ -216,7 +216,8 @@ export class ModelCore extends EventTarget implements Model {
     this.addEventListener("playground-input", () => resetStands(me));
     trackSince(this, () => me.document.since);
     trackKnown(this, () => knownNow(me));
-    trackBeside(this, () => besideCode(me));
+    const made = { ...options };
+    trackBeside(this, { first: () => besideCode(me, made), now: () => besideCode(me) });
     trackNotCome(this, (ask, what, error) => {
       me.again.views.add(ask);
       missed(me, notLoaded(what, error));

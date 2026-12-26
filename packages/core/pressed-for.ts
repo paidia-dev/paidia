@@ -11,13 +11,22 @@
  */
 import { PlaygroundError } from "../protocol/index.ts";
 
-/** What each model sends with a run beside the code, as one text to compare. */
-const beside = new WeakMap<object, () => string>();
+/** What a model sends with a run beside the code, as one text to compare. */
+export interface Beside {
+  /** As the model was made: what the page says, and nothing typed. */
+  first(): string;
+  now(): string;
+}
+
+const beside = new WeakMap<object, Beside>();
 
 /** Records what `model` sends beside its code. */
-export function trackBeside(model: object, now: () => string): void {
-  beside.set(model, now);
+export function trackBeside(model: object, its: Beside): void {
+  beside.set(model, its);
 }
+
+/** What `model` sends beside its code. */
+export const besideOf = (model: object): Beside | undefined => beside.get(model);
 
 /** Whether what each press was for still stands. */
 const conditions = new WeakMap<object, () => boolean>();
@@ -27,9 +36,9 @@ const conditions = new WeakMap<object, () => boolean>();
  * module cannot see, such as whose code stood on the page.
  */
 export function pressFor(model: object, event: Event, stands: () => boolean): void {
-  const now = beside.get(model);
-  const was = now?.();
-  conditions.set(event, () => now?.() === was && stands());
+  const its = beside.get(model);
+  const was = its?.now();
+  conditions.set(event, () => its?.now() === was && stands());
 }
 
 /** A run that its press was not for. Nobody is told of it: the playground is as if nobody had pressed. */

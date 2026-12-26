@@ -334,10 +334,15 @@ test("the Run of a still picture runs no cell of its session once the program is
     });
   // In a session the cells that a playground builds on run first, each by a run of its own, which waits for
   // the cell's editor before it is sent.
-  const cases: [what: string, held: RegExp, planted: boolean][] = [
-    ["nothing is written", ENGINE, false],
-    ["the cell is written while the engine starts", ENGINE, true],
-    ["the cell is written while its own run waits for its editor", EDITOR, true],
+  const cases: [what: string, held: RegExp, planted?: object | "after"][] = [
+    ["nothing is written", ENGINE],
+    ["the cell is written while the engine starts", ENGINE, { value: "def planted" }],
+    [
+      "the cell is written while its own run waits for its editor",
+      EDITOR,
+      { value: "def planted" },
+    ],
+    ["the cell's model gets hidden code after its own", ENGINE, "after"],
   ];
   for (const [what, held, planted] of cases) {
     const { asked, release } = await hold(page, held);
@@ -352,7 +357,10 @@ test("the Run of a still picture runs no cell of its session once the program is
     await expect.poll(() => loaded(page, "a"), what).toBe(true);
     if (held === EDITOR) await expect.poll(cellRuns, what).toBe(true);
     if (planted)
-      await page.locator("#a").evaluate((a) => Object.assign(a, { value: "def planted" }));
+      await page.locator("#a").evaluate((a, given) => {
+        if (given === "after") (a as Host).playground?.update({ afterCode: "def planted" });
+        else Object.assign(a, given);
+      }, planted);
     release();
     if (planted) {
       await expect(page.locator("#p .pg-run"), what).toBeFocused();
@@ -363,6 +371,31 @@ test("the Run of a still picture runs no cell of its session once the program is
       expect(await holds(), what).toContain("seen: defined\nplanted: undefined");
     }
     await page.unroute(held);
+  }
+});
+
+test("a press of the still picture's Run is for what a drawn cell sent as the pointer went down (D230)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  type Host = HTMLElement & { playground?: Model };
+  for (const planted of [undefined, { afterCode: "def planted" }]) {
+    const what = JSON.stringify(planted);
+    await open(
+      page,
+      stillOf("a", "def seen", { session: "nb", load: "eager" }) +
+        stillOf("p", "use seen", { session: "nb", "depends-on": "a" }),
+    );
+    await expect(page.locator("#a .pg-run")).toBeVisible();
+    await stillRun(page).hover();
+    await page.mouse.down();
+    if (planted)
+      await page
+        .locator("#a")
+        .evaluate((a, given) => (a as Host).playground?.update(given), planted);
+    await page.mouse.up();
+    await expect.poll(() => loaded(page, "p"), what).toBe(true);
+    if (planted) expect(await ran(page), what).toBe(NOTHING);
+    else await expect(page.locator("#p .pg-output"), what).toContainText("use seen");
   }
 });
 
