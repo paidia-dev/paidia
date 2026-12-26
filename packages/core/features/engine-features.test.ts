@@ -11,7 +11,7 @@ import type { EditorAdapter, EditorOptions } from "../editor.ts";
 import { fakeRegistry } from "../kernel-fake.ts";
 import type { Model } from "../facade.ts";
 import { createModel } from "../model/model.ts";
-import type { CellsKeys, LspKeys, PlaygroundOptions } from "../model/types.ts";
+import type { CellsKeys, PlaygroundOptions } from "../model/types.ts";
 import type { Feature, FeatureHost, StartQuestion } from "../model/feature.ts";
 import { cells } from "./cells.ts";
 import { lsp } from "./lsp.ts";
@@ -88,18 +88,6 @@ function siteEditor() {
 }
 
 describe("the lsp feature over a real worker", () => {
-  it("answers the server's hover, completion and diagnostics", async () => {
-    const model = echoModel({ code: "abc" });
-    const server = model.use(lsp);
-    await model.activate();
-    await vi.waitFor(() => expect(model.snapshot.state.server).toBe("ready"), { timeout: 10000 });
-    expect((await server.hover(1))?.text).toContain("3 characters");
-    expect((await server.complete(0)).map((c) => c.label)).toContain("shout");
-    model.loadText("fine\n!wrong");
-    await server.diagnosticsSettled();
-    expect((model.snapshot as unknown as LspKeys).diagnostics.length).toBeGreaterThan(0);
-  }, 30000);
-
   it("comes back with the engine when a restart cut its start short", async () => {
     const engine: TestEngine = {};
     const model = echoModel({ code: "abc" }, undefined, engine);

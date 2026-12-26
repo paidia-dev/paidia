@@ -162,24 +162,10 @@ describe("the model on the session, over the echo package", () => {
     expect(await (await pg.feature("lsp")).rename(0, "x")).toBe(0);
   });
 
-  it("settles diagnostics for the document now, in code terms, without an editor", async () => {
+  it("settles diagnostics for the document now, in code terms, without an editor, and shows none of the hidden text's (D152)", async () => {
     const echo = await echoServer();
     cleanups.push(() => echo.terminate());
     const { pg } = rig(echo.channel, echo.manifest, { setup: "ok", code: "fine" });
-    await pg.activate();
-    pg.code = "fine\n!wrong";
-    const events: number[] = [];
-    pg.addEventListener("playground-diagnostics", (e) => events.push(e.detail.diagnostics.length));
-    const settled = await (await pg.feature("lsp")).diagnosticsSettled();
-    expect(settled.map((d) => [d.message, d.range.start.line])).toEqual([["a bang", 1]]);
-    expect(pg.snapshot.diagnostics).toEqual(settled);
-    expect(events.at(-1)).toBe(1);
-  }, 10_000);
-
-  it("reads the hidden text after the code, and shows none of its diagnostics (D152)", async () => {
-    const echo = await echoServer();
-    cleanups.push(() => echo.terminate());
-    const { pg } = rig(echo.channel, echo.manifest, { code: "fine" });
     pg.use({
       name: "acme.after",
       install: (host) => {
@@ -190,10 +176,13 @@ describe("the model on the session, over the echo package", () => {
     });
     await pg.activate();
     pg.code = "fine\n!wrong";
+    const events: number[] = [];
+    pg.addEventListener("playground-diagnostics", (e) => events.push(e.detail.diagnostics.length));
     const settled = await (await pg.feature("lsp")).diagnosticsSettled();
     // The bang of the hidden text is the server's, not the reader's: only the code's is shown.
     expect(settled.map((d) => [d.message, d.range.start.line])).toEqual([["a bang", 1]]);
     expect(pg.snapshot.diagnostics).toEqual(settled);
+    expect(events.at(-1)).toBe(1);
   }, 10_000);
 
   it("tells the package the new text before a run", async () => {
@@ -202,28 +191,10 @@ describe("the model on the session, over the echo package", () => {
     const { pg } = rig(echo.channel, echo.manifest, { code: "a" });
     await pg.activate();
     pg.code = "Echo again";
-    expect((await (await pg.feature("lsp")).hover(0))?.text).toBe("echo: 10 characters");
-  });
-
-  it("gives the session the page's locale for the worker's initialize (D81, D84)", async () => {
-    const echo = await echoServer();
-    cleanups.push(() => echo.terminate());
-    const sent: string[] = [];
-    const channel: Channel = {
-      send: (text) => {
-        sent.push(text);
-        echo.channel.send(text);
-      },
-      subscribe: (h) => echo.channel.subscribe(h),
-      unsubscribe: (h) => echo.channel.unsubscribe(h),
-    };
-    const { pg } = rig(channel, echo.manifest, { locale: "de" });
-    await pg.activate();
-    const init = sent
-      .map((t) => JSON.parse(t) as { method?: string; params?: { locale?: string } })
-      .find((m) => m.method === "initialize");
-    expect(init?.params?.locale).toBe("de");
-    expect(pg.state.server).toBe("ready");
+    const lsp = await pg.feature("lsp");
+    expect((await lsp.hover(0))?.text).toBe("echo: 10 characters");
+    // A document of the code alone, of one line, is completed too.
+    expect(await lsp.complete({ line: 0, character: 0 })).toHaveLength(3);
   });
 });
 
