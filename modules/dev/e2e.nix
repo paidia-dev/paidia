@@ -14,8 +14,8 @@
 #                      `<out>-renderers`, D119; `<out>-autorun`, D123, served once;
 #                      `<out>-markup`, D122), beside a CORS server (tests/cors-server.ts) that
 #                      the listed origin points at (D105)
-#   checks.e2e-chromium-<i>   Chromium, split by Playwright's `--shard=<i>/<n>` (by file)
-#   checks.e2e-firefox, checks.e2e-webkit   the `@cross-browser` tests, one browser each
+#   checks.e2e-<browser>-<i>   Chromium, and the `@cross-browser` tests in Firefox and in WebKit, each
+#                      browser split by Playwright's `--shard=<i>/<n>` (by file)
 #   checks.e2e-sites   the specs that serve a consuming site, in three browsers: those that
 #                      name `E2E_CONSUMER` or `E2E_FRAMEWORKS` (modules/dev/consumer.nix). The
 #                      other runs wait for no site's build, and a change only the sites read
@@ -52,7 +52,7 @@
 # imports (cli.ts, verify.ts, …) reruns e2e-remote, which runs the `paidia`
 # command, and e2e-sites and configurations-*, whose sites install @paidia/core, which holds
 # what the command is made of. One to a tool of the repository (`fileSets.repositoryTools`,
-# npm-check.ts, …) reruns none of them. `chromiumShards` is chosen from measured times, so that no run is much
+# npm-check.ts, …) reruns none of them. `shards` is chosen from measured times, so that no run is much
 # longer than the others.
 #
 # The dev shell's `e2e' runs every spec of playwright.config.ts against .cache/e2e (a file,
@@ -72,7 +72,11 @@
       inherit (config) fileSets;
       inherit (lib) fileset;
 
-      chromiumShards = 3;
+      shards = {
+        chromium = 3;
+        firefox = 2;
+        webkit = 2;
+      };
       browsers = [
         "chromium"
         "firefox"
@@ -259,17 +263,20 @@
           runs = [ args ];
         };
 
-      chromium = map (
-        i:
-        let
-          name = "e2e-chromium-${toString i}";
-        in
-        lib.nameValuePair name (e2eRun {
-          inherit name;
-          files = browserSpecs;
-          args = "--project chromium --shard=${toString i}/${toString chromiumShards}";
-        })
-      ) (lib.range 1 chromiumShards);
+      sharded = lib.concatMap (
+        browser:
+        map (
+          i:
+          let
+            name = "e2e-${browser}-${toString i}";
+          in
+          lib.nameValuePair name (e2eRun {
+            inherit name;
+            files = browserSpecs;
+            args = "--project ${browser} --shard=${toString i}/${toString shards.${browser}}";
+          })
+        ) (lib.range 1 shards.${browser})
+      ) browsers;
 
       configurations = map (
         browser:
@@ -293,16 +300,6 @@
       packages.e2e-packages = e2ePackages;
 
       checks = {
-        e2e-firefox = e2eRun {
-          name = "e2e-firefox";
-          files = browserSpecs;
-          args = "--project firefox";
-        };
-        e2e-webkit = e2eRun {
-          name = "e2e-webkit";
-          files = browserSpecs;
-          args = "--project webkit";
-        };
         e2e-sites = e2eRun {
           name = "e2e-sites";
           files = siteSpecs;
@@ -333,7 +330,7 @@
           runs = [ "-c playwright.embed.config.ts" ];
         };
       }
-      // lib.listToAttrs (chromium ++ configurations);
+      // lib.listToAttrs (sharded ++ configurations);
 
       devshells.default.commands = [
         {
