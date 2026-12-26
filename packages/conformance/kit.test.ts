@@ -1031,6 +1031,29 @@ describe.concurrent("the kit's checks of D67", () => {
       expect(text).toContain("ok   l10n de");
     });
 
+    // Its patience is longer than the test may take: nothing waits for a worker that is gone.
+    it("fails with a worker's own words the value it ends at, and at once what comes after", async () => {
+      const dir = await echo((s) =>
+        s.replace(
+          'm.params.options.mode === "upper"',
+          'm.params.options.mode === "upper" && (function () { throw new Error("boom"); })()',
+        ),
+      );
+      const text = report(await checkPackage(dir, { ...options, patienceMs: 120_000 }));
+      expect(text).toContain("ok   server:js: run option mode=as-is");
+      expect(text).toMatch(/FAIL server:js: run option mode=upper: .*worker server: .*boom/);
+      expect(text).toMatch(/FAIL server:js: graph follows the cursor \(end\): .*boom/);
+      expect(text).toMatch(/FAIL server:js: cancel: .*boom/);
+      // The session's checks start workers of their own: they fail as fast.
+      expect(text).toContain("ok   server:js: session hover");
+      const mute = await echo((s) =>
+        s.replace("function diagnostics(uri) {", '$&\n  throw new Error("no list");'),
+      );
+      const said = report(await checkPackage(mute, { ...options, patienceMs: 120_000 }));
+      for (const check of ["diagnostics", "session diagnostics", "session hover"])
+        expect(said).toMatch(new RegExp(`FAIL server:js: ${check}: .*no list`));
+    });
+
     it("fails a features list that is not one, and counts none as fine", async () => {
       const dir = await echo((s) =>
         s.replace("playground: { version: 1 }", 'playground: { version: 1, features: ["a", "a"] }'),

@@ -43,7 +43,8 @@ export class Client {
   #next = 1;
   readonly #prefix: string;
   readonly #answers: boolean;
-  #closed = false;
+  /** Why it closed, once it has. */
+  #closed: string | undefined;
   /** Malformed messages from the server, for the host to report. */
   onMalformed: (reason: string) => void = () => {};
 
@@ -110,8 +111,8 @@ export class Client {
     const id: Id = this.#prefix ? `${this.#prefix}${n}` : n;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const result = new Promise<T>((resolve, reject) => {
-      if (this.#closed) {
-        reject(new Error("the connection is closed"));
+      if (this.#closed !== undefined) {
+        reject(new Error(this.#closed));
         return;
       }
       this.#pending.set(id, {
@@ -141,7 +142,8 @@ export class Client {
   }
 
   #notify(method: string, params?: unknown): void {
-    if (!this.#closed) this.#channel.send(JSON.stringify(notification(method, params)));
+    if (this.#closed === undefined)
+      this.#channel.send(JSON.stringify(notification(method, params)));
   }
 
   onNotification(method: string, handler: NotificationHandler): () => void {
@@ -159,9 +161,9 @@ export class Client {
     this.#requests.set(method, handler);
   }
 
-  /** Rejects every pending request, and sends nothing more. */
+  /** Rejects every pending request, and each one to come, with the first `reason`; sends nothing more. */
   close(reason = "the connection closed"): void {
-    this.#closed = true;
+    this.#closed ??= reason;
     this.#channel.unsubscribe(this.#receive);
     for (const pending of this.#pending.values()) pending.reject(new Error(reason));
     this.#pending.clear();

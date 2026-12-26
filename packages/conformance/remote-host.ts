@@ -87,6 +87,22 @@ export interface RemoteWorker extends NodeWorker {
 export const describeClose = ({ code, reason, why }: Closed, when = ""): string =>
   `closed ${code}${reason ? ` (${parseCloseReason(code, reason)?.word ?? "an unknown reason"})` : ""}${when}${why ? `: ${why}` : ""}`;
 
+/**
+ * Settles once one of the workers `started` ended, with why: its own words, or how the remote closed it.
+ * It answers nothing more, so what waits for it need not wait its patience.
+ */
+export const firstEnded = (
+  started: readonly { worker: { id: string }; node: NodeWorker }[],
+): Promise<Error> =>
+  Promise.race(
+    started.map(async ({ worker, node }) => {
+      const error = await node.exited;
+      const closed = "closedWith" in node ? (node as RemoteWorker).closedWith() : undefined;
+      const how = closed ? `the remote ${describeClose(closed)}` : error?.message;
+      return new Error(`worker ${worker.id}: ${how ?? "it ended"}`);
+    }),
+  );
+
 /** Opens one worker: hello, then the welcome; its messages are the worker's own. */
 export function startRemoteWorker(
   target: RemoteOptions,

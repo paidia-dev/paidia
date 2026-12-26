@@ -118,6 +118,7 @@ import { type Alone, checkTogether, hearing, listener, rangeOf } from "./checks/
 import { array, number, object, optional, string } from "../protocol/schema.ts";
 import {
   describeClose,
+  firstEnded,
   probeClose,
   type RemoteOptions,
   type RemoteWorker,
@@ -817,13 +818,8 @@ async function checkVariant(
       started.map((s) => ({ id: s.worker.id, serves: s.worker.serves, channel: s.node.channel })),
     );
     const client = new Client(router);
-    // A remote that closes a worker fails what waits for it, at once and with its reason.
-    for (const s of started)
-      if ("closedWith" in s.node)
-        void s.node.exited.then(() => {
-          const ended = (s.node as RemoteWorker).closedWith();
-          if (ended) client.close(`worker ${s.worker.id}: the remote ${describeClose(ended)}`);
-        });
+    const gone = firstEnded(started);
+    void gone.then(({ message }) => client.close(message));
     const malformed: string[] = [];
     client.onMalformed = (r) => malformed.push(r);
     router.onMalformed = (w, r) => malformed.push(`${w}: ${r}`);
@@ -931,6 +927,11 @@ async function checkVariant(
         stop = checked.wait(uri, (d) => {
           clearTimeout(timer);
           resolve(d);
+        });
+        void gone.then((why) => {
+          clearTimeout(timer);
+          stop();
+          reject(why);
         });
       });
 
@@ -1573,6 +1574,7 @@ async function checkVariant(
       );
       return {
         channel,
+        ended: firstEnded(fresh),
         close: async () => {
           channel.close();
           await stop();
@@ -1619,6 +1621,7 @@ async function checkOutputsAlone(
       started.map((s) => ({ id: s.worker.id, serves: s.worker.serves, channel: s.node.channel })),
     );
     const client = new Client(router);
+    void firstEnded(started).then(({ message }) => client.close(message));
     const streamed = new Map<string | number, Item[]>();
     client.onNotification(METHOD.items.name, (p) => {
       const params = streamedItems(p);

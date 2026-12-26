@@ -135,6 +135,8 @@ it("says why it ended also of an error with a stack that is no string, or that t
     const why = await worker.exited;
     expect(why?.message).toBe(message);
     expect(why?.stack?.length).toBeLessThanOrEqual(2 * MAX_FAILURE + 1);
+    // Who has not heard yet may still ask it something.
+    expect(() => worker.channel.send("1")).not.toThrow();
   }
 });
 

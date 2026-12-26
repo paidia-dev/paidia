@@ -40,6 +40,7 @@ import {
   workerFeatures,
 } from "../../protocol/index.ts";
 import type { NodeWorker } from "../node-host.ts";
+import { firstEnded } from "../remote-host.ts";
 import { type ExampleSent, exampleSent } from "./files.ts";
 
 /** The worker features this section checks: those the host sends a method of the outputs for. */
@@ -100,6 +101,7 @@ export async function checkSteps(
       started.map((s) => ({ id: s.worker.id, serves: s.worker.serves, channel: s.node.channel })),
     );
     const client = new Client(router);
+    void firstEnded(started).then(({ message }) => client.close(message));
     const checking: unknown[] = [];
     client.onNotification(METHOD.checking.name, (p) => checking.push(p));
     const streamed = new Map<string | number, Item[]>();

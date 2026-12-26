@@ -21,6 +21,8 @@ type Note = (check: string, ok: boolean, message?: string) => void;
 /** Workers started for the session alone: their channel, and how to stop them. */
 export interface SessionWorkers {
   channel: Channel;
+  /** Settles once one of them ended, with why (`firstEnded`). */
+  ended: Promise<Error>;
   close(): Promise<void>;
 }
 
@@ -42,6 +44,8 @@ async function firstDiagnostics(session: LspSession, patience: number): Promise<
       off();
       resolve(session.diagnostics.items);
     }, patience);
+    // Nobody waits for it any more once the worker ended.
+    timer.unref();
     off = session.onDiagnostics((d) => {
       if (!found(d)) return;
       clearTimeout(timer);
@@ -81,10 +85,20 @@ export async function checkSession(
     return;
   }
   const link = linkOver(workers.channel);
+  /** What `asked` gives, or why a worker ended before it did. */
+  const unlessEnded = <T>(asked: Promise<T>) =>
+    Promise.race([
+      asked,
+      workers.ended.then((why) => {
+        throw why;
+      }),
+    ]);
   let connection: LspConnection;
   try {
     // The locale a page in English gives (D84).
-    connection = await LspConnection.start(link, { timeoutMs: patience, locale: "en" });
+    connection = await unlessEnded(
+      LspConnection.start(link, { timeoutMs: patience, locale: "en" }),
+    );
   } catch (error) {
     note(at("initialize"), false, String(error));
     link.close();
@@ -110,7 +124,7 @@ export async function checkSession(
     );
   const run = async (check: string, body: () => Promise<string | undefined>) => {
     try {
-      const problem = await body();
+      const problem = await unlessEnded(body());
       note(at(check), problem === undefined, problem);
     } catch (error) {
       note(at(check), false, String(error));
