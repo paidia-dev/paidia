@@ -61,6 +61,15 @@ A change to one of these updates every place that lists it. `rg` finds the rest.
 | The kernel's browser entry (`packages/kernel/index.ts`) | its list in `packages/kernel/index.test.ts`, `docs/decisions/D111.md`, `.claude/rules/typescript.md` (the wall) |
 | A module of the elements that an `import()` loads, or an entry, added, split or moved | its row in `packages/element/modules.ts` (its `entry` and its `needs`, which decide its files, D135), the printed files (below: `docs/modules.md`, the golden lists of the configurations that fetch it); quote the size change that `sizes.ts` prints (who writes `docs/sizes.md`, and when: D131) |
 
+## Until the first release
+
+A sentence that is true only while nothing is published to npm stands between
+`<!-- unpublished -->` and `<!-- /unpublished -->`: a paragraph with each marker on a line of its own,
+or a sentence with the first marker right after the word before it, never at the start of a line. It
+stands only in README, `docs/`, `packages/` or `templates/`. The
+text around it is true without it. The release commit takes them all out (`release-notes.ts --fold`,
+`docs/decisions/D102.md`), and a package that is to be published fails `checks.npm` with one left.
+
 ## Printed files
 
 A command writes these from the code or from other texts (AGENTS.md, "Commands"). Change the

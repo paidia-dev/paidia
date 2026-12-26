@@ -30,8 +30,10 @@ npm run check   # cargo test, and the conformance kit on the package
 npm run npm     # npm/, an npm package of it, for `npm publish ./npm`
 ```
 
+<!-- unpublished -->
 The packages `@paidia/*` come to the npm registry with version 1.0.0; until then `npm install` does not find
 them, and Nix builds the template.
+<!-- /unpublished -->
 
 With Nix:
 

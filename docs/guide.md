@@ -838,9 +838,10 @@ whose `languageId` keeps the id the language server knows the language by.
 
 ### A site's own npm build
 
-A site built with npm (Astro, say) installs the framework's npm packages from the store: the
-core, the framework packages it uses, and the two scoped packages the core depends on, none of
-which is on the npm registry: `"@paidia/core": "file:.paidia-core"`, a framework's package such as
+A site built with npm (Astro, say) that takes a commit of the framework which no release has installs
+the npm packages of that commit from the store: the core, the framework packages it uses, and the two
+scoped packages the core depends on.<!-- unpublished --> Until the first release, that is every site: none of
+them is on npm's registry yet.<!-- /unpublished --> They are `"@paidia/core": "file:.paidia-core"`, a framework's package such as
 `"@paidia/astro": "file:.paidia-astro"`, `"@paidia/protocol": "file:.paidia-protocol"` and
 `"@paidia/worker": "file:.paidia-worker"` in its `package.json`, and in the flake
 

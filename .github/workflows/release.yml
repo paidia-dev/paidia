@@ -48,8 +48,8 @@
 #   1. the release commit, checked, on main
 #   2. its tag, pushed; a reviewer lets the job `publish' run
 #   3. when all three jobs are done, on a machine of the maintainer's and at the tag:
-#      `nix build .#npm-tarballs --out-link tarballs', then
-#      `node packages/build/npm-staged.ts tarballs <tag>'. It downloads each staged tarball and the
+#      `nix build .#npm-tarballs --out-link .cache/tarballs', then
+#      `node packages/build/npm-staged.ts .cache/tarballs <tag>'. It downloads each staged tarball and the
 #      draft, and compares them with what is built there (npm shows no sha512 of a staged version)
 #   4. only if it finds no difference: approve on npmjs.com the versions it lists
 #   5. then publish the draft on GitHub. Until then its hashes do not stand where a site copies them

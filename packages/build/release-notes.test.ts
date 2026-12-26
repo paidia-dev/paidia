@@ -11,10 +11,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { sri } from "../element/chunks.ts";
+import { readRepo, root } from "./npm-common.ts";
 import {
   type Fragment,
+  documentsBelow,
   fold,
   absoluteLinks,
+  GITHUB_TEXT_LIMIT,
+  hasUnpublished,
   integrityOf,
   PINNED,
   parseArgs,
@@ -25,6 +29,8 @@ import {
   renderSizes,
   releaseText,
   sectionOf,
+  UNPUBLISHED,
+  withoutUnpublished,
 } from "./release-notes.ts";
 
 const fragment = (slug: string, audience: string, kind: string, text: string) =>
@@ -129,6 +135,30 @@ describe("the release body", () => {
     expect(
       absoluteLinks("a ([migrating](docs/migrating.md)), [b](https://x.org/b), [c](#c)", base),
     ).toBe(`a ([migrating](${base}docs/migrating.md)), [b](https://x.org/b), [c](#c)`);
+  });
+});
+
+describe("a sentence that is true only until the first release", () => {
+  it("goes with its markers, and leaves the text around it whole", () => {
+    expect(
+      withoutUnpublished("A.<!-- unpublished --> Not\nyet.<!-- /unpublished --> B.\n\nC.\n"),
+    ).toBe("A. B.\n\nC.\n");
+    expect(
+      withoutUnpublished("A.\n\n<!-- unpublished -->\nNot\nyet.\n<!-- /unpublished -->\n\nB.\n"),
+    ).toBe("A.\n\nB.\n");
+  });
+
+  it("is in no document of a version that is published, and before that between two markers", async () => {
+    const { paidia } = await readRepo();
+    const marked = (await documentsBelow(root))
+      .map((path) => [path, readFileSync(join(root, path), "utf8")] as const)
+      .filter(([, text]) => hasUnpublished(text));
+    if (paidia.version !== UNPUBLISHED) expect(marked.map(([path]) => path)).toEqual([]);
+    for (const [path, text] of marked) {
+      expect(hasUnpublished(withoutUnpublished(text)), path).toBe(false);
+      // A line that a comment begins is HTML to its end: Markdown in it would stand there as written.
+      expect(text, path).not.toMatch(/^ {0,3}<!-- \/?unpublished -->[^\n]/m);
+    }
   });
 });
 

@@ -21,8 +21,8 @@ graph. Any language can plug in through one interface.
   Svelte, Solid and Angular; an Astro integration; response headers for Cloudflare, Netlify,
   nginx, Caddy and Apache, and a mode for hosts that send none, such as GitHub Pages.
 
-**Status:** before 1.0.0, tested in Chromium, Firefox and WebKit; nothing is published to npm
-yet.
+**Status:** tested in Chromium, Firefox and WebKit.<!-- unpublished --> This is the work before 1.0.0,
+and nothing is published to npm yet.<!-- /unpublished -->
 
 **Languages.** This repository is the framework and holds no real language. The ready-made
 ones (OCaml, OxCaml, Koka, Effekt, Haskell, Python, Rust, Rocq, Agda, SQL, Typst, the logics

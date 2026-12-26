@@ -12,6 +12,7 @@
  * - its README names each document it does not hold by an address (`barePaths`); every relative link
  *   of its documents leads to a file and a heading in it (`brokenLinks`); and no address in any file
  *   is on `main`, but on the version's tag (`onMain`, D150),
+ * - no document says that nothing is published, once its version is to be (`UNPUBLISHED`, D102),
  * - its boundaries: no relative import of a `.js`, `.d.ts`, `.svelte` or `.astro` file leaves the
  *   tarball, and every bare import names the package itself, a dependency or peer it declares, or
  *   a module of Node's (`boundaryProblems`), so the core imports no framework and a framework
@@ -85,6 +86,7 @@ import {
   versionOf,
 } from "./npm-common.ts";
 import { targets } from "./npm-exports.ts";
+import { hasUnpublished, UNPUBLISHED } from "./release-notes.ts";
 
 const ids = PACKAGES.map((p) => p.id);
 const here = import.meta.dirname;
@@ -672,6 +674,13 @@ if (import.meta.main) {
       if (JSON.stringify(manifest[field]) !== JSON.stringify(publish[field]))
         fail(id, `${field} ${JSON.stringify(manifest[field])}`);
     const text = (file: string) => readFileSync(join(dir, file), "utf8");
+    if (manifest.version !== UNPUBLISHED)
+      for (const file of files.filter((f) => /\.(md|txt)$/.test(f)))
+        if (hasUnpublished(text(file)))
+          fail(
+            id,
+            `${file} says that nothing is published (release-notes.ts --fold takes that out)`,
+          );
     for (const path of barePaths(text("README.md"), files))
       fail(id, `README.md names ${path}, which the package does not have: give its full address`);
     for (const file of files.filter((f) => /^[^/]+\.(md|txt)$|^(docs|skills)\/.*\.md$/.test(f)))

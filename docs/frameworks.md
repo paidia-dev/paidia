@@ -309,15 +309,16 @@ do around a build. In the order of a build:
 
 ## Installing from the Nix store
 
-For a site's own npm build (an Astro site, say), `lib.npmOverrides pkgs` and
+This is for a site that takes a commit of this flake which no release has.<!-- unpublished --> Until the
+first release, that is every site.<!-- /unpublished --> For its own npm build (Astro's, say), `lib.npmOverrides pkgs` and
 `lib.mkNodeModules pkgs { npmRoot = ./.; }` give `node_modules` that install this flake's npm
 packages from the store: `@paidia/core` (`packages.npm-core`), the framework packages the site
 uses (`packages.npm-react`, …), and the two scoped packages the core depends on,
 `@paidia/protocol` and `@paidia/worker` (`packages.npm-protocol`, `npm-worker`). The site's lock
 names each as `file:.paidia-<name>`: `file:.paidia-core`, `file:.paidia-react`,
 `file:.paidia-protocol`, `file:.paidia-worker` ([guide.md](guide.md#a-sites-own-npm-build)).
-They are not on the npm registry: a lock that names `@paidia/core` alone has npm fetch the two
-from there, which fails. `lib.npmWorkerOverrides pkgs` installs `@paidia/protocol` and `/worker`
+Name the two as well: a lock that names `@paidia/core` alone has npm look for them on its registry, not in
+this commit.<!-- unpublished --> Nothing is there yet, so that fails.<!-- /unpublished --> `lib.npmWorkerOverrides pkgs` installs `@paidia/protocol` and `/worker`
 alone, for the builds that make a language's workers.
 
 A site built with nixpkgs' `importNpmLock` by hand installs them from the store so (here with

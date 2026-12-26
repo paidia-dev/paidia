@@ -63,9 +63,13 @@ need ([one line](hosts.md#the-pages-policy)) and each host's recipe for the head
 
 ### From a CDN, with no build
 
+<!-- unpublished -->
 Nothing is published yet: this is how it will work, and it works today from a local build of
-`@paidia/core`. A page adds an import map and one script from a CDN that mirrors npm, pinned by
-its hash, and the code blocks it names become playgrounds:
+`@paidia/core`.
+<!-- /unpublished -->
+
+A page adds an import map and one script from a CDN that mirrors npm, pinned by its hash, and the
+code blocks it names become playgrounds:
 
 ```html
 <script type="importmap">{"imports":{"@paidia/core/":"https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/"}}</script>

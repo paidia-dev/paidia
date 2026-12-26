@@ -10,14 +10,15 @@
  * breaking change links to `docs/migrating.md`), then the size report: the bytes of each tested
  * configuration at parse and in total from `docs/sizes.md`, against D108's targets, and against
  * an earlier `docs/sizes.md` with `--sizes-since`. `--fold` also prepends the notes to
- * `CHANGES.md` and removes the fragments: the release commit does that. `--text` prints the text of
+ * `CHANGES.md`, removes the fragments, and takes the sentences that are true only until the first
+ * release out of the documents (`withoutUnpublished`): the release commit does that. `--text` prints the text of
  * the release on GitHub (`releaseText`), which the workflow gives its draft and `npm-staged.ts`
  * compares that draft with. It fails if `CHANGES.md` has no section for the tag's version.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { sri } from "../element/chunks.ts";
 import { names, packageOfTarball, PROJECT, root } from "./npm-common.ts";
 
@@ -165,6 +166,34 @@ export function sectionOf(changes: string, version: string): string | undefined 
   return `${(end < 0 ? rest : rest.slice(0, end)).join("\n").trimEnd()}\n`;
 }
 
+/**
+ * The version of `main` before the first release. A document's sentence that is true only until then (that
+ * npm has no such package yet) stands between `<!-- unpublished -->` and `<!-- /unpublished -->`.
+ */
+export const UNPUBLISHED = "1.0.0-rc.0";
+
+/** Whether a text still has a marker of such a sentence. */
+export const hasUnpublished = (text: string): boolean => /<!--\s*\/?unpublished\b/.test(text);
+
+/** A document without those sentences: a paragraph goes with its empty line, a sentence with its space. */
+export const withoutUnpublished = (text: string): string =>
+  text
+    .replace(/^<!-- unpublished -->\n[\s\S]*?^<!-- \/unpublished -->\n\n?/gm, "")
+    .replace(/ *<!-- unpublished -->[\s\S]*?<!-- \/unpublished -->/g, "");
+
+/** The documents that may have one: every Markdown file but the decisions, installed and hidden ones. */
+export async function documentsBelow(root: string, dir = root): Promise<string[]> {
+  const found: string[] = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (!/^\.|^(?:node_modules|private|decisions)$/.test(entry.name))
+        found.push(...(await documentsBelow(root, path)));
+    } else if (entry.name.endsWith(".md")) found.push(relative(root, path));
+  }
+  return found;
+}
+
 export async function readFragments(dir: string): Promise<Fragment[]> {
   if (!existsSync(dir)) return [];
   const files = (await readdir(dir)).filter((f) => f.endsWith(".md") && f !== "README.md");
@@ -278,6 +307,10 @@ if (import.meta.main) {
       const before = existsSync(changesFile) ? await readFile(changesFile, "utf8") : undefined;
       await writeFile(changesFile, fold(before, notes));
       for (const f of fragments) await rm(join(dir, `${f.slug}.md`));
+      for (const path of await documentsBelow(root)) {
+        const text = await readFile(join(root, path), "utf8");
+        if (hasUnpublished(text)) await writeFile(join(root, path), withoutUnpublished(text));
+      }
     }
   }
 }
