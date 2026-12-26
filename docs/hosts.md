@@ -105,7 +105,7 @@ Every rule that matches a path counts, and each host combines them in its own wa
   do), so run `paidia verify --host netlify --online <origin>` after a deploy ([below](#the-live-site)).
 
 Cloudflare Workers static assets refuse a file over 25 MiB; the build splits files over 16 MiB
-(protocol §1).
+([protocol.md](protocol.md#1-a-package)).
 
 On Cloudflare, **one console error per page** appears under a strict policy: Cloudflare's bot
 detection injects an inline script, which `script-src 'self'` refuses. Nothing breaks. To

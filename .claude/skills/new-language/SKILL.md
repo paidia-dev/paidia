@@ -6,9 +6,10 @@ description: Makes a programming language playable in the browser with the Paidi
 # Make a language playable
 
 Follow these steps in order. Two documents of the Paidia repository (`github.com/paidia-dev/paidia`) go with
-them: the protocol, [`docs/protocol.md`](https://github.com/paidia-dev/paidia/blob/main/docs/protocol.md), and the
-route, [`docs/guide.md`](https://github.com/paidia-dev/paidia/blob/main/docs/guide.md). Read both
-first. Working in another project? Copy this skill into its `.claude/skills/`.
+them: the route, [`docs/guide.md`](https://github.com/paidia-dev/paidia/blob/main/docs/guide.md), and the
+protocol, [`docs/protocol.md`](https://github.com/paidia-dev/paidia/blob/main/docs/protocol.md). They are long, so
+read them in parts: the guide up to the end of its section 1 before step 1 below; its section 2 and the protocol's
+sections 1 to 3 before step 2, once the route is chosen; any other section where a step names it. Working in another project? Copy this skill into its `.claude/skills/`.
 
 ## 1. Find the route
 
@@ -27,10 +28,10 @@ first. Working in another project? Copy this skill into its `.claude/skills/`.
    answers `error` with its reason when the text cannot be produced from (protocol §5.2).
    Declare the optional additions the language needs (protocol §7.1): `takes` for an output
    that reads stdin or arguments, `options` for a choice, `follow: "cursor"`, `session: true` for
-   an output that keeps its environment between runs (D98), manifest `project` and `l10n`.
+   an output that keeps its environment between runs, manifest `project` and `l10n`.
    `serve()` hands them to the handler as `ctx.stdin`, `ctx.argv`, `ctx.options` and
    `ctx.session` (and calls `reset` and `release`). A program that reads standard input while it
-   runs asks the reader with `ctx.input()` (D97; JSPI around the runtime's blocking read); a
+   runs asks the reader with `ctx.input()` (JSPI around the runtime's blocking read); a
    host without the feature `input` gets the lines of `stdin` instead.
 5. Check every file's licence; the package's `license` in `source.json` names each. Say plainly if a part is missing or blocked, and ask before
    choosing a route that drops a promised feature.
@@ -71,12 +72,13 @@ first. Working in another project? Copy this skill into its `.claude/skills/`.
 4. If an exercise's tests can run in the language, give them an output of its own with `tests: true` and an
    example with a `tests` file that passes them (`docs/guide.md` §2, "Tests"; the TypeScript template has one).
 5. If the language's code can use a file beside it (an include, a module, data), read
-   `document.files` where the code runs and in the language server, say `"readsFiles": true` in `source.json`, and give an example `files` and the kit the option
-   `documentContext` (`docs/guide.md` §2).
+   `document.files` where the code runs. Say `"readsFiles": true` in `source.json` once the language server marks no
+   code as wrong for using one, and give an example `files`, and the kit the option `documentContext` if the
+   server reads them (`docs/guide.md` §2).
 6. If a program of the language can wait (a timer, an `await`), give the kit one as the option `waits`,
    unless an example does. Runs at the same time must not mix: give each its own state, or begin
    one when the one before has ended (`docs/guide.md` §2).
-6. Mark a file of some MB that most programs do without `{ "path": …, "lazy": true }`: the page downloads it
+7. Mark a file of some MB that most programs do without `{ "path": …, "lazy": true }`: the page downloads it
    at the worker's first `fetch` of it (`docs/guide.md` §3).
 
 ## 4. Build and check

@@ -1,10 +1,14 @@
 # Adding a language
 
 How to make a language playable: an editor with diagnostics, hover and completion, a Run
-button, and any other outputs, in any page that uses these playgrounds. The protocol is
-`docs/protocol.md`; this guide is the route through it.
+button, and any other outputs, in any page that uses these playgrounds. The next section goes from nothing to a
+playground of your own on one page. The rest is what you look up on the way from there to your language, in the
+order in which it comes up; "protocol §n" is a section of [protocol.md](protocol.md), the reference.
 
-Three complete examples, two of them the same λ-calculus with five outputs (the TypeScript one has a sixth, for an exercise's tests). Copy one to start:
+## From a template to a playground
+
+A template is the λ-calculus as a complete language package, and a project of its own, which builds wherever you put it.
+Take the one that is nearest to your language:
 
 | Template | Server | Builds with |
 |---|---|---|
@@ -12,12 +16,51 @@ Three complete examples, two of them the same λ-calculus with five outputs (the
 | `templates/rust/` | about 900 lines of Rust and 20 of JavaScript, JSON-RPC by hand, with `cargo test` | npm and cargo, or Nix |
 | `templates/native/` | no server of your own: the λ-calculus as a native command-line tool, run on a remote (§7) | Nix |
 
-Each is a project of its own, which builds wherever you put it: its `README.md` has the commands and says what
-each file holds. Copy the directory, or in an empty one of yours:
+The first two run in the reader's browser. Take the TypeScript one if your compiler or interpreter is JavaScript, or has a
+WebAssembly build that JavaScript calls, and the Rust one as the pattern for anything else that compiles to WebAssembly. With
+the TypeScript one:
 
-```sh
-nix flake init -t github:paidia-dev/paidia#typescript   # or #rust, #native
-```
+1. **Copy it.** Its `README.md` says what each file holds.
+
+   ```sh
+   mkdir my-language && cd my-language
+   nix flake init -t github:paidia-dev/paidia#typescript   # or #rust, #native
+   ```
+
+   Without Nix, copy the directory out of the repository.
+2. **Build it and check it,** before you change anything. `dist/` is then the language package.
+
+   ```sh
+   npm install
+   npm run build
+   npm run check
+   ```
+
+   With Nix `nix build` makes the package, as `result/`, and `nix flake check` checks it.<!-- unpublished --> Until 1.0.0
+   that is the only way, for the npm packages come out with it, and the command of step 3 is
+   `nix run github:paidia-dev/paidia -- site public/paidia --base /paidia/ result`.<!-- /unpublished -->
+3. **Put it on a page.**
+
+   ```sh
+   npx paidia site public/paidia --base /paidia/ dist
+   ```
+
+   ```html
+   <!doctype html>
+   <meta charset="utf-8">
+   <title>λ-calculus</title>
+   <link rel="stylesheet" href="/paidia/element/static.css">
+   <script type="module" src="/paidia/element/define.js"></script>
+   <paidia-playground language="lambda-template">
+   <pre><code>id = \x. x;
+   id y</code></pre>
+   </paidia-playground>
+   ```
+
+   Save it as `public/index.html`, open it through any web server (`python3 -m http.server -d public`) and press Run.
+4. **Make it yours,** one file at a time, with step 2 after each: the language's name and file extensions in `source.json`,
+   your compiler in the place of `src/lambda.ts`, what the editor and Run ask of it in `src/server.ts` (§2), then
+   the grammar (§4) and the examples, each with the text that its run prints.
 
 The templates are 0BSD: a copy owes nothing, not even a notice. Set the copy's `license` (in
 `source.json`) to its own. A copy that imports `@paidia/worker` or
@@ -63,13 +106,12 @@ reader gets (more of the language, more libraries, faster runs), not by size.
   `blob:` URL. Bundle to one file (Vite, esbuild) and load more with `importScripts` or
   `import()` of `self.playground.url(path)`.
 - **No blocking reads.** Nothing can block the worker's thread waiting for input. A server that
-  reads its messages from stdin must instead take them from a function your glue calls, as
-  Koka's does (`docs/plan.md` D7). A program that reads its own input waits through JSPI
+  reads its messages from stdin must instead take them from a function your glue calls. A program that reads its own input waits through JSPI
   instead ("Input during a run", §2).
 
 A ready-made package on the same route as yours, in `paidia-dev/languages`, is the best
 example after the templates (its guide lists them by route). Most put the language server and the runner in two workers, so a long run never holds the
-editor. The host starts them by role (D113, D178): Run starts the worker that serves `outputs` and
+editor. The host starts them by role: Run starts the worker that serves `outputs` and
 downloads only its files, and the server joins once the reader turns to the editor, so an `outputs` worker must work without the
 language server having run; the kit checks it (below).
 
@@ -97,7 +139,7 @@ for each option), `ctx.after`, `ctx.host.features`,
 `ctx.host.kinds` (send a goals, image, formula or file kind only when it is listed) and
 `ctx.host.locale`. The kit checks each addition you declare.
 
-**Your titles in other languages** (D205, protocol §2). Ship a JSON file for each language and name it in
+**Your titles in other languages** (protocol §2). Ship a JSON file for each language and name it in
 the manifest: `"l10n": { "de": { "path": "l10n/de.json" } }`. It holds the titles that a reader sees, by the ids of
 the manifest: `{ "outputs": { "run": { "title": "Ausgabe" } }, "examples": { "world": "Welt" } }`. A page in German, Swiss
 German too, fetches the file as it loads the package and shows its titles on the tabs, the fields and the
@@ -105,20 +147,21 @@ menus. A page in another language fetches nothing. What the file leaves out stay
 site may say other titles than yours. The build writes the hash, and the kit fails a file that names what the
 manifest does not declare.
 
-**Files beside the code** (D179, protocol §4.2). A page may put files beside the reader's code (a header, a
-module, data). If your language can use one, read them where the code runs and in the language server, which
-then does not mark the code that uses one, and say `"readsFiles": true` in the manifest. Without that word your language works
+**Files beside the code** (protocol §4.2). A page may put files beside the reader's code (a header, a
+module, data). If your language can use one, read them where the code runs, and say `"readsFiles": true` in the manifest
+once the language server marks no code as wrong for using one: it reads them too, or it never complains of what a file
+would bring. Without that word your language works
 on one file, and a page that gives it more tells the site's author so in the console. With `serve()` the document each function gets, a run's too, has
 `files` (`{ name, text }`), `firstLine`, `codeStart` and `codeEnd`. By hand, keep the last
 `playground/documentContext` of each document and read it when its text comes and when it runs. Say what is wrong in a file at the place that names it, or
 at `firstLine`, with the file's name first; answer a definition in a file with the file's URI. The kit asks for
-an example with `files`, and for the option `documentContext`.
+an example with `files`, and for the option `documentContext` if your server reads them.
 
-**Sessions** (D98, protocol §5.2). An output with `session: true` keeps an environment from one
+**Sessions** (protocol §5.2). An output with `session: true` keeps an environment from one
 run to the next, as a toplevel or a notebook does. A run that continues one carries
 `produce.session`, an opaque name (`[A-Za-z0-9][\w.:-]{0,79}`; one that ends in `:foreign`
 holds code from outside the page, apart from the page's own). The open document of a cell of a session
-also holds what ran before it and the earlier cells of the session (D201), for hover, completion and
+also holds what ran before it and the earlier cells of the session, for hover, completion and
 diagnostics. A run that shall leave them out, of an output that keeps a session or not, brings the text
 to run as `textDocument.text`: evaluate that one where there is one (`serve()` gives it as
 `ctx.document.text`). Make the environment on its first run; a run without a name, and every
@@ -129,10 +172,10 @@ forgets the sessions no playground names any more. In TypeScript, `serve()` give
 `release(refs, sessions)`. Keep the environments in a `Map` by name and run a session's runs one
 after another. A result that must not depend on what the reader ran before belongs in
 `depends-on` cells, which are deterministic and survive a restart; sessions are for exploration.
-When a site is built, `paidia pages` runs a page's session once, its cells in the page's order
-(D176); at a run whose `status` is `error` it ends, and the later cells get no results.
+When a site is built, `paidia pages` runs a page's session once, its cells in the page's order.
+At a run whose `status` is `error` it ends, and the later cells get no results.
 
-**Runs at the same time** (D183, protocol §5.2). The playgrounds of a page share your worker. While one
+**Runs at the same time** (protocol §5.2). The playgrounds of a page share your worker. While one
 run waits for a timer, an `await` or the reader's line, the next one begins: from another
 playground, another output, or a live output that an edit starts. Each must give what it gives alone.
 So keep nothing about "the run" in one place for the whole worker: who prints, a patched `console`, an
@@ -140,7 +183,7 @@ interpreter's standard output, the reader's line. Either
 
 - **give each run its own state**: an instance of the runtime, a `print` that belongs to the run; or
 - **begin a run when the one before has ended**, where the runtime has one of something. `serve()` does
-  this by itself (D184). Without it, keep a queue, begin no run that was stopped while it waited, and
+  this by itself. Without it, keep a queue, begin no run that was stopped while it waited, and
   say that a run begins (protocol §4.4) at its turn only: its time counts from then.
 
 Prefer the first: in a queue, one program that waits for its reader holds up every other playground.
@@ -154,7 +197,7 @@ Then say so, with the outputs whose runs each have their own state: `serve({ …
 The kit sends runs at the same time and compares each with itself alone. It also says when the runs of a
 program that waits go in turn.
 
-**Input during a run** (D97, protocol §5.2). A program that reads its standard input while it
+**Input during a run** (protocol §5.2). A program that reads its standard input while it
 runs can ask the reader for each line. Where the host named the feature `input` at
 `initialize`, send the request `playground/input { request, prompt? }` while the produce runs,
 one at a time: `request` is the produce's id, the prompt at most 1000 characters. The answer is
@@ -180,7 +223,7 @@ code, `ranges` beside a table's `rows` (protocol §5.3). A verdict of a comparis
 its author switched off is `{ name, ok: false, skipped: "<reason>" }`; one that a call skipped while it ran is not
 (protocol §5.1).
 
-**Images** (D168, protocol §5.3). Send a drawing as SVG: it can take the page's colours and stays
+**Images** (protocol §5.3). Send a drawing as SVG: it can take the page's colours and stays
 sharp at any size. Send pixels (a photograph, a plot of very many points, what an image library
 wrote) as `{ base64, alt, width?, height? }`: the file in base64, never an address, which the page
 would not load.
@@ -197,24 +240,24 @@ would not load.
 - Send a still image. An animated PNG or WebP plays, and the reader cannot stop it.
 - A page draws at most 64 Mi pixels in one image and 128 Mi in one output; the reader gets the `alt`
   of any other. Write a plot at the size it is read at.
-- **Give the item a `text`** (D211, protocol §5.3), as any item whose kind is no text: what it says, in
+- **Give the item a `text`** (protocol §5.3), as any item whose kind is no text: what it says, in
   plain text. A host that does not know the kind shows it, a copy as text and a page without scripts
   have it, and so do kinds of your own where no renderer may run. An output that names an image kind in
   its `kinds` names `text/plain` too, so that an older host still has a kind for it.
 
-**Formulas** (D194, protocol §5.3). A symbolic result reads best as a formula: send MathML as
+**Formulas** (protocol §5.3). A symbolic result reads best as a formula: send MathML as
 `application/mathml+xml` with `{ mathml, alt }`. Many libraries write it (SymPy's
 `mathml(e, printer="presentation")`, say). `alt` is what a reader who does not see the formula gets,
 and a copy as text: the expression as the language prints it. The host takes MathML Core's elements
 and shows `alt` for a formula that holds another; the kit says which.
 
-**Web pages** (D202, protocol §5.3). Where the program is a page, or writes one, send it as
+**Web pages** (protocol §5.3). Where the program is a page, or writes one, send it as
 `text/html`: the whole document, as it is. It needs no renderer. Scripts in it do not run and nothing is
 loaded, so put styles in the text and images in `data:` addresses. The host does the rest: a `<title>`
 names it, a viewport tag gives the reader a slider for its width, and what moves gets a Pause button.
 For a drawing alone, prefer SVG or an image: those have a text alternative and stand in the page itself.
 
-**Moving pictures** (D203, protocol §5.2.2). A program that moves, such as an animation, a sort shown step by step or a
+**Moving pictures** (protocol §5.2.2). A program that moves, such as an animation, a sort shown step by step or a
 game, draws on a canvas for as long as it runs. A site turns this on (`sandbox.canvas`); everywhere else
 the reader gets the first picture, as an image. Name `application/vnd.playground.canvas+json`, `image/png`
 and `text/plain` in the output's `kinds`. In TypeScript:
@@ -248,14 +291,14 @@ Bind it to what your language has: CodeWorld's `animationOf`, `big-bang`, a turt
 - **Without a canvas** `canvas.live` is false and the first picture is the only one: a program that draws bit by bit (a turtle) draws
   all of it at once there.
 
-**Files for the reader** (D194, protocol §5.3). A program that makes something to keep, such as a
+**Files for the reader** (protocol §5.3). A program that makes something to keep, such as a
 data set, a generated source or a certificate, hands it over as a file: a name, its size and a
 Download button in the output. In TypeScript, `ctx.file("results.csv", text)` sends one where it is
 called (text, an `ArrayBuffer` or a `Uint8Array`, at most 9 MiB). For a program in your language,
 offer what its own library has: a file it writes to the working directory, say. Send a small part of
 the content as text too, for a reader who only reads. Check `ctx.host.kinds` as for an image.
 
-**The steps of a run** (D198, protocol §5.3). A program that has run can send what it did, for the reader
+**The steps of a run** (protocol §5.3). A program that has run can send what it did, for the reader
 to go through with a slider: a loop with its variables, a term reduced a rule at a time, the registers of a
 program in assembly, a derivation. It is one item of the kind `application/vnd.playground.trace+json`: a list of
 steps, each with the items to show (of any kind but a trace and a file), perhaps a `title` of a few words and the `range` of
@@ -282,7 +325,7 @@ the reader's code it is about, which the editor marks while the step is shown. N
   output of `templates/typescript/src/server.ts`, which declares it and whose handler collects the steps of a
   reduction and ends with `traceItem(steps, more)`.
 
-**Outputs, parts and groups** (D174, protocol §5.1). None is called `all`, `none` or `shown`, words of the page. A site places each output where it wants, so
+**Outputs, parts and groups** (protocol §5.1). None is called `all`, `none` or `shown`, words of the page. A site places each output where it wants, so
 declare what you produce as separately as it can be read:
 
 1. **A distinct result is an output of its own:** a verdict, a proof, the generated code. A reader
@@ -301,14 +344,14 @@ declare what you produce as separately as it can be read:
    - At most one output of a group has input fields (`takes`, `options`): a page draws the fields of
      one. The build and the kit refuse a second.
 
-**Tests** (D193, protocol §5.1). An output that runs an exercise's tests declares `tests: true`, has the trigger `run`
+**Tests** (protocol §5.1). An output that runs an exercise's tests declares `tests: true`, has the trigger `run`
 and answers a verdict for each test, a skipped one too. The reader's Check runs it, Run does not, and the page knows whether the
 exercise is passed. Show it with an example that has a `tests` file: the kit runs it as Check does, holds the example to
 passing, and an empty program to not passing. Of the templates, the TypeScript one has such an output.
 
 `parts` and `groups` change no message: your worker sends the items it would send without them.
 
-**Stepping and goals** (D95, protocol §5.2.1). A language that checks its document a step at a
+**Stepping and goals** (protocol §5.2.1). A language that checks its document a step at a
 time (a sentence, a tactic), as a proof assistant does, answers `playground/step` with where the
 checked text ends, says what it is still checking (`playground/checking`), hears the lines the
 reader sees (`playground/viewRange`) and gives a tag's detail (`playground/inspect`). Its items
@@ -320,7 +363,7 @@ In TypeScript, `serve()` takes `step`, `inspect` and `viewRange` handlers and re
 `Serving`, whose `checking(document, ranges)` sends what is still checked; the page draws the
 Step controls (`toolbar="step-back step step-to"`).
 
-A site can have the build write the states of a proof into its pages (D199, `paidia pages`,
+A site can have the build write the states of a proof into its pages (`paidia pages`,
 [playgrounds.md](playgrounds.md#proof-states)). Nothing in the package changes, but it must
 declare `steps` in a variant's `features`, answer `playground/step` for `to: "next"` from `from`
 (none: the start), and have an output with `follow: "cursor"` that needs a position, which the build
@@ -537,7 +580,7 @@ the new package is whole: a build that fails leaves the old one. Any other direc
 `lib.mkLanguage` fails the build if one does. Set `resolve: { preserveSymlinks: true }` in a Vite
 build, whose module comments name the store path that `node_modules` links to, and pass
 `lib.rustRemapFlags { toolchain, cargoVendorDir }` as `CARGO_BUILD_RUSTFLAGS` in a Rust build,
-whose panic locations name the toolchain and the vendored crates (D74).
+whose panic locations name the toolchain and the vendored crates.
 In your project's flake, with this repository as an input `paidia` (a template's `flake.nix` is this in full):
 
 ```nix
@@ -597,7 +640,7 @@ It checks:
 - that the worker requested nothing outside its files;
 - for a package with a worker that does not serve `outputs`, the workers that do started alone:
   the first example's outputs answer and Run prints what the example expects (`outputs alone`);
-- for a package that declares `steps`, `checking`, `inspect` or `viewRange` (D95), as a host that
+- for a package that declares `steps`, `checking`, `inspect` or `viewRange`, as a host that
   renders every kind: the features agree, steps on the first example, `checking`, the lines in
   view, and a tag's detail on the first tagged item of any example, at its end or, for an output
   that needs a place, at the end of its lines (checks named `steps: …`);
@@ -868,7 +911,7 @@ A **native package** has no browser variant. Its worker declares `remote` and is
 
 A package may have a worker of each, such as one with `lsp` that serves `["lsp"]` and one with `exec` that serves `["outputs"]`.
 
-The package holds only a hash of the command, because the command names store paths and a package may not (D74). The command itself
+The package holds only a hash of the command, because the command names store paths and a package may not. The command itself
 is beside it, in `passthru.native`, and `lib.mkRemoteEngines` gives a remote both.
 
 ### Commands: `exec`
@@ -1158,7 +1201,7 @@ such paths, and `closure` lists each that it needs, as `nix path-info -r` prints
 
 `checkLanguageRemote` and `paidia check <dir> --engines <engines>` run the kit through such a remote; when a worker does not start, they
 say what it wrote to stderr. "A language's own checks" above has a check of your own through one. A package with no browser variant
-runs only on a remote, so a site must configure one (D93). `paidia site` and `lib.mkPlaygrounds` take it like any
+runs only on a remote, so a site must configure one. `paidia site` and `lib.mkPlaygrounds` take it like any
 other, and its page's Run asks the reader before the code goes to the remote.
 
 ## Browser tests of your package
@@ -1205,7 +1248,7 @@ tells the harness page (`packages.test-harness`, served beside the directory) wh
 `/__remote`, with a fresh ticket at each `/__ticket`. `window.harness.playground(id, host, {
 code, remote: true })` draws a playground of the package into a new `#<host>` that runs there,
 every worker on the remote first: its Run names the remote's host, and a press of it is the
-reader's consent (D118). The page names the remote from its server, never from its URL.
+reader's consent. The page names the remote from its server, never from its URL.
 
 ## Checklist
 
@@ -1228,8 +1271,8 @@ reader's consent (D118). The page names the remote from its server, never from i
       each step, and a timeout names it. One that reads `firstLine` counts its own line numbers
       from the reader's code.
 - [ ] Positions are UTF-16 code units, as LSP and the editor count.
-- [ ] A language whose code can use a file beside it reads the files where it runs and in the language server, says
-      `readsFiles`, has an example with `files`, and gives the kit the option `documentContext`.
+- [ ] A language whose code can use a file beside it reads the files where it runs, marks no code as wrong for using one, says
+      `readsFiles` and has an example with `files`. If its language server reads them, the kit has the option `documentContext`.
 - [ ] The grammar passes the kit; examples cover an error (`"status": "error"`).
 - [ ] No file in the built package is over 16 MiB: the build stores a larger one as parts
       (`partBytes` changes the size), which the host joins, so the worker sees it whole.

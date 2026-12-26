@@ -75,7 +75,7 @@ option says already changes nothing.
 
 ## The variant that runs
 
-A package may come in variants, each needing more of the browser than the next (protocol §3).
+A package may come in variants, each needing more of the browser than the next ([protocol.md](protocol.md#3-workers)).
 Once the engine is ready, `snapshot.variant` (a `VariantState`) says which runs:
 
 ```ts

@@ -100,6 +100,14 @@ describe("texts for people who have no checkout", () => {
     expect(inside(read(`docs/${page}`))).toEqual([]);
   });
 
+  // They name files of the repository, which they are about, but no decision (docs/plan.md D217).
+  test.each(["README.md", "docs/guide.md", ".claude/skills/new-language/SKILL.md"])(
+    "%s",
+    (page) => {
+      expect(read(page).match(/\bD\d+\b/g) ?? []).toEqual([]);
+    },
+  );
+
   test("the help of every command", () => {
     expect(inside(cliReference())).toEqual([]);
   });
