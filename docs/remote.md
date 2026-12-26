@@ -79,6 +79,11 @@ them at once. What its engines started ends with their session, and with the rem
 holds the rest: a program that leaves its session on purpose (`setsid`) runs on, and so does a busy
 engine whose remote was killed with a signal it cannot answer (`kill -9`), each with your rights.
 
+A remote killed so also leaves its folders (`paidia-jail-*`, `paidia-args-*`) in the system's temporary
+directory. On Linux the next remote that starts as the same user takes away those it can prove to be of a
+process that is gone. It leaves the rest, such as those from before a restart of the machine, to what cleans that
+directory (systemd-tmpfiles).
+
 ## Requirements
 
 - Linux with cgroups v2 (the unified hierarchy) and unprivileged user namespaces

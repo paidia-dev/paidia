@@ -28,8 +28,7 @@
 import { type ChildProcess, execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { closeSync, openSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { promisify } from "node:util";
@@ -43,6 +42,7 @@ import {
   type Sandbox,
   startProgram,
 } from "./sandbox.ts";
+import { scratchFolder } from "./scratch.ts";
 
 const MiB = 1024 * 1024;
 
@@ -296,7 +296,7 @@ export function bubblewrap(options: BubblewrapOptions): Sandbox {
         try {
           // The arguments go through a file, for a closure has thousands of paths. It is gone before
           // the jail starts: only its descriptor is needed.
-          const scratch = await mkdtemp(join(tmpdir(), "paidia-args-"));
+          const scratch = scratchFolder("args");
           try {
             const argsPath = join(scratch, "args");
             await writeFile(argsPath, `${bubblewrapArgs(spec, limits, 3, landlock).join("\0")}\0`);

@@ -44,6 +44,7 @@ import {
 } from "./limits.ts";
 import { type LogEvent, logTo, Refusals, type StartEvent } from "./log.ts";
 import type { Sandbox } from "./sandbox.ts";
+import { clearDeadFolders } from "./scratch.ts";
 import { headerOf, Session, type SessionContext, type SessionHandle } from "./session.ts";
 import { originFaults, readSettings, TICKETS_UNSAID } from "./settings.ts";
 
@@ -199,6 +200,9 @@ function checkOptions({ origins, sandbox, tickets, publicUrl, ...options }: Remo
   if (publicUrl === undefined) throw new Error("tickets need publicUrl: the remote's own URL");
 }
 
+/** Whether this process has looked for the folders of dead ones. */
+let tidied = false;
+
 /** A remote over directories of engines, for a server of your own; `listen()` brings the server. */
 export const serveEngines = async (options: RemoteOptions): Promise<Remote> =>
   (await serveWith(options, {})).remote;
@@ -258,6 +262,9 @@ export async function serveWith(
     }
   }
   await sandbox.prepare?.(warn);
+  // Once in a process, and nothing waits for it.
+  if (!tidied) void clearDeadFolders().catch(() => {});
+  tidied = true;
   const trusted = options.trustedProxies ? trustedList(options.trustedProxies) : undefined;
   const source = options.source === false ? undefined : (options.source ?? SOURCE);
   const path = options.path ?? "/";

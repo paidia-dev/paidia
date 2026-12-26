@@ -8,10 +8,8 @@
  */
 import { type ChildProcess, spawn, type SpawnOptions } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import {
   getDefaultHighWaterMark,
   type Readable,
@@ -19,6 +17,7 @@ import {
   type Writable,
 } from "node:stream";
 import type { ServiceBudget } from "./limits.ts";
+import { scratchFolder } from "./scratch.ts";
 
 /** What a jail may use; the sandbox enforces what it can. */
 export interface JailLimits {
@@ -199,7 +198,7 @@ export function unsafeProcess(): Sandbox {
     async spawn(spec) {
       const [file, ...args] = spec.command;
       if (file === undefined) throw new Error("the worker has no command");
-      const one: Plain = { work: mkdtempSync(join(tmpdir(), "paidia-jail-")), group: undefined };
+      const one: Plain = { work: scratchFolder("jail"), group: undefined };
       endWithThisProcess(one);
       const { work } = one;
       const cleared = async () => {
