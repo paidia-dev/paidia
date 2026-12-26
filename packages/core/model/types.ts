@@ -278,7 +278,8 @@ export interface VariantState {
 
 /**
  * This playground and the remote the site operates (D93): where its code runs, and whether the
- * reader has agreed that it goes there. Present only when the playground has a remote.
+ * reader has agreed that it goes there. They agree once for a language's playgrounds, and the text of each goes there
+ * once they turn to it, by Run or in its editor (D249). Present only when the playground has a remote.
  */
 export interface RemoteState {
   /** Its name in `configure({ remotes })`. */
@@ -286,19 +287,34 @@ export interface RemoteState {
   /** The remote's host, which the consent notice names. */
   host: string;
   /**
+   * The next press of Run sends the code there for the first time since the reader opened the page: a
+   * button that runs this playground names `host`. Before the reader agreed, its press is the agreement (`names`); after that,
+   * in another playground, it asks nothing. Absent where the site agreed for its readers, and where Run stays in the browser.
+   */
+  namesHost?: true;
+  /**
    * `unused`: the engine runs in the browser. `consent`: the next run sends the code to the
-   * remote and the reader has not agreed (`asks` counts the presses that were held back).
-   * `idle`: agreed, not connected, also once the remote ended an engine that nobody used: it starts again
-   * when the reader comes back to the editor (its focus, a key or a press there), changes the code or runs it. `connecting`, `queued` (at the place `queued` in its line),
+   * remote and the reader has not agreed, or said no in this playground and agreed in another one since (`asks` counts
+   * the presses that were held back).
+   * `idle`: agreed, and nothing of this playground is there: the reader has not turned to it yet, or
+   * nothing runs there, also once the remote ended an engine that nobody used. It goes there
+   * when the reader runs it or goes into its editor (a click, a tap, a key or their Tab, not a script's focus). What
+   * the remote ended starts again when the editor gets the focus, a key or a press, the code changes or it runs. `connecting`, `queued` (at the place `queued` in its line),
    * `connected`; `refused`: the remote said no or went away (`error` says why; `retrySeconds`
    * when it asked to wait).
    */
   status: "unused" | "consent" | "idle" | "connecting" | "queued" | "connected" | "refused";
-  /** While `consent`: how many presses of Run were held back for the reader's agreement. */
+  /** While `consent`: how many presses were held back for the reader's agreement. */
   asks?: number;
   /**
-   * While `consent` and no worker that runs the outputs is on the remote (D125): the question
-   * is whether to send the code to it for checking as it is typed, and Run is not held.
+   * While `consent`: the reader said no to the question (`decline()` of the feature `remote`), so it is put away. It goes with the next
+   * press that is held back and, with only the language server on the remote, once they agree in another playground: then ask again.
+   */
+  declined?: true;
+  /**
+   * While `consent`: the question is whether to send the code to it for checking as it is typed, not for a run. So
+   * it is where no worker that runs the outputs is on the remote (D125) and Run is not held, and where the reader's last
+   * press was to check the code: Step, or `activate()` by it.
    */
   check?: true;
   /** While `queued`: the place in the line, 1 for the next one in. */

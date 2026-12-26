@@ -830,7 +830,7 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 |---|---|---|
 | `run` | `Run` | Button that runs the program. |
 | `activate` | `Activate` | Button that starts the language's tools when the language has nothing to run. |
-| `runOn` | `Run on {host}` | Button that runs the code on the site's server, named in the label so that pressing it is the reader's agreement to send the code there: {host} is the server's address. |
+| `runOn` | `Run on {host}` | Button that runs the code on the site's server, named in the label so that the reader sees where their code goes; their first press of one agrees to it: {host} is the server's address. |
 | `downloadSize` | `({size})` | Follows Run, Activate or Check before the download, in a part of its own that a site may hide: {size} is the download ("2.8 MB"). |
 | `downloadWords` | `{action}: downloads {name}, {size}` | The name and tooltip of Run, Activate or Check while a download is due, so that hidden words still say what downloads: {action} is the button's label, {name} the language, {size} the download ("2.8 MB"). |
 | `loadingLanguage` | `Loading {name}…` | What a screen reader hears while the language downloads and starts: {name} is the language. |

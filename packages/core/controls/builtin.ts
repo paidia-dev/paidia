@@ -109,11 +109,10 @@ export const run: Control = {
     const runs = own || runsAnything(s);
     // A check-only package's button goes once its server runs.
     if (!own && !runs && s.state.server === "ready") return hiddenState;
-    // The framework-drawn Run names the site's remote until the reader has agreed to send code
-    // there (D118): a press of it is that agreement (the view registers it, D115).
+    // The framework-drawn Run names the site's remote until the reader's first Run here (D118, D249): a press
+    // of it is their agreement, if they have not agreed yet (the view registers it, D115).
     const remote = s.state.remote;
-    const named =
-      !own && runs && s.notice === true && remote?.status === "consent" && !remote.check;
+    const named = !own && runs && s.notice === true && remote?.namesHost;
     // A catalogue that drops {host} would make the button say less than what it agrees to: English.
     const asked = named && remote ? t("runOn", { host: remote.host }) : undefined;
     const label =

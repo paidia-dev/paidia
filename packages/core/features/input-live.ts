@@ -17,15 +17,17 @@
  * restart, the end of the run and its timeout end the request.
  *
  * The reader's text is data for their own program: it goes to the worker as the answer, and
- * nowhere else; nothing stores or shares it. A run the reader did not press, on the site's remote
- * that they have not agreed to (an autorun's, D123), takes no line of theirs: its request is
+ * nowhere else; nothing stores or shares it. An autorun's run (D123) on the site's remote, in a playground that
+ * the reader has not turned to (D249), takes no line of theirs, also where their Run in another one took this text along: its request is
  * answered with the end of input at once, with no event and no line, as a program run with nobody
  * at its terminal reads it. Their own Run asks to send, then runs it with the line.
  */
 import { MAX_INPUT_TEXT_LENGTH, type InputResult, METHOD, validate } from "../../protocol/index.ts";
-import { coreFeature } from "../model/core-port.ts";
+import { isAutorun } from "../../kernel/index.ts";
+import { type CorePort, coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 import type { Asking, AskingKeys } from "../model/types.ts";
+import { askedBy } from "../runs.ts";
 
 /** What `feature("input-live")` gives. */
 export interface InputLiveApi {
@@ -66,7 +68,7 @@ const KEPT_RUNS = 8;
 
 export const inputLive = coreFeature({
   name: "input-live",
-  install: (host: FeatureHost): InputLiveApi => {
+  install: (host: FeatureHost, core: CorePort): InputLiveApi => {
     const slice = host.slice<AskingKeys>({ asking: null });
     host.state("asking", () => slice.get().asking !== null);
     /** The request waiting now: one per playground. */
@@ -84,11 +86,10 @@ export const inputLive = coreFeature({
       ({ prompt = "" }, { signal, output, run, kind }) =>
         new Promise<InputResult>((resolve, reject) => {
           if (signal.aborted) return reject(signal.reason);
-          // The state's `consent`: Run's worker is on the site's remote and the reader has not
-          // agreed. A run they did not press is then an autorun's: it takes no line of theirs.
-          const remote = host.model.snapshot.state.remote;
-          if (kind !== "reader" && remote?.status === "consent" && !remote.check)
-            return resolve({ eof: true });
+          // Run's worker is on the site's remote, and the reader has not agreed or not turned to this
+          // playground: only their own Run, or the one that took this text along, takes a line of theirs.
+          const theirs = !isAutorun(askedBy.get(host.model)?.by) && core.mayGo("outputs");
+          if (kind !== "reader" && !core.turned() && !theirs) return resolve({ eof: true });
           if (pending) return reject(new Error("another run of this playground is asking"));
           const since = performance.now();
           const key = JSON.stringify([run, output]);

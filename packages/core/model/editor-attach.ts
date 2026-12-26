@@ -779,7 +779,6 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
       const { conn: now } = me.session;
       if (options.start === "focus" && now?.state.kind === "idle")
         void me.model.activate().catch(() => {});
-      now?.wake();
     },
     onLocalChange: ({ changes, text, typed, history }) => {
       if (history) historyMoved(me);
@@ -815,8 +814,10 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
 }
 
 /**
- * A key or a press in the editor wakes a language server that sleeps (D240): who left the window with the
- * caret in the code comes back with no focus event. Before the editor's own keys, whose question then waits.
+ * The focus, a key or a press in the editor wakes a language server that sleeps (D240): who left the window with the
+ * caret in the code comes back with no focus event. Before the editor's own keys, whose question then waits. The
+ * first one that is the reader's own turns to the playground, once they agreed to the site's remote (D249): its
+ * text goes there, and its language server is asked for.
  * For each editor, and each engine that comes to one; only a site with a remote needs it.
  */
 export function watchReturn(me: Parts): void {
@@ -824,10 +825,15 @@ export function watchReturn(me: Parts): void {
   me.attach.returning?.abort();
   if (!host || !editor || !me.session.conn?.remote.facts) return;
   me.attach.returning = new AbortController();
-  const back = () => me.session.conn?.wake();
+  const back = (event: Event) => {
+    const { conn } = me.session;
+    if (!conn?.wake(event)) return;
+    refresh(me, true);
+    if (conn.state.kind === "ready") void connect(me, conn).catch(() => {});
+  };
   const options = { signal: me.attach.returning.signal, capture: true, passive: true };
-  host.addEventListener("keydown", back, options);
-  host.addEventListener("pointerdown", back, options);
+  for (const type of ["focusin", "keydown", "pointerdown", "click"])
+    host.addEventListener(type, back, options);
 }
 
 /** How long a pointer rests on the code before it asks for something, in ms: as the editor's own hover. */

@@ -485,6 +485,18 @@ without running anything (`activate()`), pass a run its own parameters
 (`run(output, { args })`), keep ranges marked in the editor and every output (the `marks` feature's `mark(ranges)`), and
 follow what is linked through `playground-link`.
 
+A Run button of your own, where the code runs on your server ([sandbox.md](sandbox.md#running-on-a-remote)), names that
+server while `state.remote.namesHost` is `true`: until the reader's first Run in this playground. `state.remote.host` is the name to
+show. `state.remote.status` is `consent` until the reader agreed for the playgrounds of the language, and `idle` while they
+agreed and nothing of this playground is there, which is so until they run it or go into its editor.
+
+A question of your own, drawn while `state.remote.status` is `consent` and `asks` says that a press waits, tells a no with
+`(await playground.feature("remote")).decline()`. `state.remote.declined` is then `true` until there is a reason to ask again. Until
+the reader agrees in this playground, its text goes to your server only as part of one that builds on it (`depends-on`): once they
+ran that one or went into its editor, also as they go on typing in this one. A yes in another playground does not change that. How
+long a no lasts is in [sandbox.md](sandbox.md#running-on-a-remote). `state.remote.check` says that the question is about checking
+the code, and not about running it.
+
 ### Items of your own
 
 What a page gives a `<paidia-output>` counts as foreign: an item of a kind that your own item view draws

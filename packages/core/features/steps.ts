@@ -57,6 +57,7 @@ import type { StepsKeys } from "../model/types.ts";
 import type { FollowApi } from "./follow.ts";
 import { render } from "../queries/markup.ts";
 import { byOf } from "../given.ts";
+import { askedBy } from "../runs.ts";
 
 /** The stepper: the editor's part on `basic` and `full`, and the lines' on `plain` and `none`. */
 const STEPPER = { load: () => import("../editor/stepper.ts") };
@@ -280,6 +281,14 @@ export const steps = coreFeature({
         throw error;
       }
       if (controller.signal.aborted) return;
+      // The press was held back, and the reader is asked for the site's remote: the question's button does this step.
+      const press = askedBy.get(model);
+      const held = press?.by === by && !core.turned(METHOD.step.role);
+      if (held || !core.mayGo(METHOD.step.role)) {
+        asking = undefined;
+        if (held) askedBy.set(model, { ...press, again: (by) => step(to, { by }) });
+        return;
+      }
       // The code and layout the step is asked on, taken in the turn the sync takes the text it
       // tells: the answer is a place in that document, and an edit while the sync waits is not
       // the worker's.

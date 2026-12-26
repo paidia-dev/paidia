@@ -30,7 +30,7 @@ export interface Messages {
   run: string;
   /** Button that starts the language's tools when the language has nothing to run. @max 16 */
   activate: string;
-  /** Button that runs the code on the site's server, named in the label so that pressing it is the reader's agreement to send the code there: {host} is the server's address. @max 20 */
+  /** Button that runs the code on the site's server, named in the label so that the reader sees where their code goes; their first press of one agrees to it: {host} is the server's address. @max 20 */
   runOn: string;
   /** Follows Run, Activate or Check before the download, in a part of its own that a site may hide: {size} is the download ("2.8 MB"). @max 14 */
   downloadSize: string;

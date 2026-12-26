@@ -61,17 +61,28 @@ import {
 } from "../features/table.ts";
 import { checkFeatures } from "../options.ts";
 import { because, report, tell } from "../tell.ts";
-import { invalidate, ran, run, scheduleLive, seed, sessionName } from "./outputs.ts";
+import {
+  asksBy,
+  invalidate,
+  pressedNow,
+  ran,
+  run,
+  scheduleLive,
+  seed,
+  sessionName,
+} from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import {
   asksServer,
   connect,
   takeHeadless,
   hasLanguageServer,
+  isTurned,
   placed,
   placeEngine,
   nameHost,
   preload,
+  mayGo,
   remoteNow,
   sessionIs,
   syncForCheck,
@@ -829,11 +840,12 @@ function port(me: Parts, name: string, registered: Disposer[]): CorePort {
       refresh(me, true);
       return Object.freeze<RemoteLink>({
         now: () => remoteNow(me),
-        allow: (by) => {
-          const allowed = me.session.conn?.remote.allow(by) === true;
+        allow: (by, check) => {
+          const allowed = me.session.conn?.remote.allow(by, check) === true;
           if (allowed) refresh(me, true);
           return allowed;
         },
+        decline: () => me.session.conn?.remote.decline(),
         names: (element, question) => nameHost(me, element, question),
         changed: () => refresh(me, true),
       });
@@ -885,6 +897,8 @@ function port(me: Parts, name: string, registered: Disposer[]): CorePort {
     },
     sync: (by) => syncForCheck(me, by),
     engineId: () => me.session.conn?.engineId,
+    mayGo: (role) => mayGo(me, role),
+    turned: (role) => isTurned(me, role),
     prepare: (stage) => preload(me, stage),
     onMove: (leave, arrive) => {
       const come = guard(name, "onMove", arrive);
@@ -907,7 +921,11 @@ function port(me: Parts, name: string, registered: Disposer[]): CorePort {
         ),
       ),
     beforeRun: (before) => hook(me.hosts.hooks.beforeRun, (kind, check) => before(kind, check)),
-    runFor: (outputs, check) => run(me, outputs, { by: "site" }, check),
+    runFor: (outputs, check, by = "site") => run(me, outputs, { by }, check),
+    asks: (by, here) => {
+      if (here) pressedNow(me, by);
+      return asksBy(me, by);
+    },
     canvas: (serve) => {
       if (me.hosts.canvas) throw new TypeError("a feature shows what a run draws: one per model");
       me.hosts.canvas = serve;

@@ -12,6 +12,7 @@ import { toStorable } from "../data/snapshot.ts";
 import type { Item, Manifest, OutputDecl } from "../protocol/index.ts";
 import { ErrorCodes, MAX_MESSAGE_LENGTH, PlaygroundError } from "../protocol/index.ts";
 import { Cells } from "./cells.ts";
+import { applyTextChanges } from "./changes.ts";
 import { control, failureText, loadControl } from "./controls/index.ts";
 import { createTranslator } from "./i18n.ts";
 import type { EngineState } from "../kernel/engine.ts";
@@ -38,10 +39,26 @@ const fakes = vi.hoisted(() => ({
 }));
 /** Whether each element named as a remote's host was named as the question's button. */
 const questions = vi.hoisted(() => [] as boolean[]);
+/** The events that stand for the reader's own in an editor (`turnsTo`, D249). */
+const turns = vi.hoisted(() => new WeakSet<object>());
+/** The events that stand for a press of the reader's while it is new, which a test ends (`inspect`). */
+const clicks = vi.hoisted(() => new Set<unknown>());
 vi.mock("../kernel/reader.ts", async (original) => {
   const real = await original<typeof Reader>();
   return {
     ...real,
+    turnsTo: (by: unknown) => turns.has(by as object),
+    inspect: (by: unknown, now = performance.now()) =>
+      clicks.has(by)
+        ? {
+            event: by,
+            stamp: now,
+            acts: new Set(["run"]),
+            chord: false,
+            hosts: new Set(),
+            asked: new Set(),
+          }
+        : real.inspect(by, now),
     nameHost: (element: Element, host: string, question?: boolean) => {
       questions.push(question === true);
       return real.nameHost(element, host, question);
@@ -156,10 +173,6 @@ class FakeEngine {
   async action(params: unknown) {
     this.actions.push(params);
     return { status: "ok", items: [{ kind: "text/plain", data: "acted" }] };
-  }
-  /** The text the workers hold of a document: none tracked here. */
-  text(_uri: string): string | undefined {
-    return undefined;
   }
   release() {}
   async reset() {}
@@ -3260,7 +3273,12 @@ describe("the model: the remote's consent (D93)", () => {
 
   it("holds the reader's press back, counts it, and asks; nothing starts", async () => {
     const { pg, engine } = await withRemote();
-    expect(pg.state.remote).toEqual({ name: "run", host: "run.example.org", status: "consent" });
+    expect(pg.state.remote).toEqual({
+      name: "run",
+      host: "run.example.org",
+      namesHost: true,
+      status: "consent",
+    });
     const result = await pg.run(undefined, { by: reader });
     expect(result.outputs).toEqual({});
     expect(engine.activations).toHaveLength(0);
@@ -3278,6 +3296,410 @@ describe("the model: the remote's consent (D93)", () => {
     await pg.run(undefined, { by: named });
     expect(allowed()).toBe(1);
   });
+
+  it("asks once for a language, and sends each playground's text once the reader turns to it (D249)", async () => {
+    const declared = [
+      { id: "run", title: "Output", triggers: ["run"], session: true, kinds: [] },
+      { id: "lines", title: "Lines", triggers: ["change"], kinds: [] },
+    ] as unknown as OutputDecl[];
+    const first = await withRemote({ code: "first" }, ["w"], manifest({ outputs: declared }));
+    const { engine } = first;
+    const scope = `rig-${rigs}`;
+    const make = async (code: string, more: Partial<PlaygroundOptions> = {}) => {
+      const pg = createPlayground({ language: "toy", code, scope, ...more });
+      await pg.ready;
+      return pg;
+    };
+    const cells = new Cells();
+    const second = await make("second", { live: "all" });
+    const third = await make("third");
+    const session = "nb";
+    const files = [{ name: "data.toy", text: "beside" }];
+    const cell = await make("cell", { id: "cell", cells, session, files });
+    const unread = await make("unread", { cells, session });
+    const builds = await make("builds", { dependsOn: ["cell"], cells, session });
+    const states = (pg: PlaygroundModel) => {
+      const { status, namesHost, asks } = pg.state.remote ?? {};
+      return [status, namesHost, asks];
+    };
+    await second.run(undefined, { by: reader });
+    expect(states(second)).toEqual(["consent", true, 1]);
+    await first.pg.run(undefined, { by: readerToken({ named: "label" }) });
+    for (let i = 0; i < 10; i++) await settle();
+    expect(states(first.pg)).toEqual(["connected", undefined, undefined]);
+    // The question goes away, the button still names the host, and nothing went there.
+    for (const pg of [second, third, cell]) expect(states(pg)).toEqual(["idle", true, undefined]);
+    const { outputs } = await third.run();
+    expect(outputs["run"]?.error).toMatchObject({ code: "remote-consent" });
+    expect(outputs["run"]?.error?.message).toContain("not turned to this playground");
+    /** Whether a playground's own text, or a file's, was told or run: not where it is a part of another's. */
+    const sent = (text: string) =>
+      `${engine.sent.join()}${JSON.stringify(engine.produced)}`.includes(`"text":"${text}"`);
+    expect(["first", "second", "third", "cell", "beside"].map(sent)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+    ]);
+
+    // The reader goes into its editor: no run, no question, and the button is as it was.
+    const host = new EventTarget();
+    await second.attach(host as HTMLElement, {
+      editor: ({ doc }) =>
+        ({
+          text: () => doc,
+          selection: () => ({ from: 0, to: 0 }),
+          setReadOnly: () => {},
+          applyRemote: () => {},
+          destroy: () => {},
+        }) as Partial<EditorAdapter> as EditorAdapter,
+    });
+    host.dispatchEvent(new Event("focusin"));
+    expect(states(second)).toEqual(["idle", true, undefined]);
+    const key = new Event("keydown");
+    turns.add(key);
+    host.dispatchEvent(key);
+    expect(states(second)).toEqual(["connected", true, undefined]);
+    // Its first Run is the reader's word for this playground: any press of theirs.
+    await second.run(undefined, { by: reader });
+    expect([states(second), sent("second")]).toEqual([["connected", undefined, undefined], true]);
+
+    // A run takes the cell that it builds on along, with its files; what it only reads stays out.
+    await builds.run(undefined, { by: reader });
+    expect(builds.output("run").error).toBeUndefined();
+    expect(["cell", "beside", "builds", "unread", "third"].map(sent)).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+    // Nor is it in the document of the cell that would read it, which goes there (D201).
+    expect(engine.sent.join()).not.toContain("unread");
+    // The cell's own button still says where a Run of the reader's goes, and its next text waits for them.
+    expect(states(cell)).toEqual(["connected", true, undefined]);
+    cell.code = "later";
+    expect(states(cell)).toEqual(["idle", true, undefined]);
+    await cell.run();
+    expect(sent("later")).toBe(false);
+    expect(states(unread)).toEqual(["idle", true, undefined]);
+    // A press that checks a playground turns to it as well, and asks nothing.
+    await third.activate({ by: reader });
+    expect([states(third), sent("third")]).toEqual([["connected", true, undefined], true]);
+  });
+
+  /** Playgrounds of one engine on the remote, each with an editor; the reader has agreed in none. */
+  const pageOf = async (declared: readonly object[]) => {
+    const outputs = declared as OutputDecl[];
+    const first = await withRemote({ code: "first" }, ["w"], manifest({ outputs }));
+    const { engine } = first;
+    const scope = `rig-${rigs}`;
+    const make = async (code: string, more: Partial<PlaygroundOptions> = {}) => {
+      const pg = createPlayground({ language: "toy", code, scope, ...more });
+      await pg.ready;
+      const host = new EventTarget();
+      await pg.attach(host as HTMLElement, {
+        editor: ({ doc, onChange }) =>
+          ({
+            text: () => doc,
+            selection: () => ({ from: 0, to: 0 }),
+            setReadOnly: () => {},
+            applyRemote: (changes) => {
+              doc = applyTextChanges(doc, changes);
+              onChange?.({ text: doc, remote: true });
+            },
+            destroy: () => {},
+          }) as Partial<EditorAdapter> as EditorAdapter,
+      });
+      /** The reader's key in its editor. */
+      const key = () => {
+        const down = new Event("keydown");
+        turns.add(down);
+        host.dispatchEvent(down);
+      };
+      return { pg, key };
+    };
+    const rest = async () => {
+      for (let i = 0; i < 20; i++) await settle();
+    };
+    const agree = async () => {
+      await first.pg.run(undefined, { by: readerToken({ named: "label" }) });
+      await rest();
+    };
+    return { first: first.pg, engine, make, agree, rest };
+  };
+
+  it.each(["key", "run", "activate"] as const)(
+    "brings an output that follows the code once the reader turned to its playground, and once alone (%s, D249)",
+    async (way) => {
+      const its = await pageOf([
+        { id: "run", title: "Output", triggers: ["run"], kinds: [] },
+        { id: "lines", title: "Lines", triggers: ["change"], kinds: [] },
+      ]);
+      const { pg, key } = await its.make("second", { live: "all" });
+      await its.agree();
+      // The engine runs, so what starts from now on makes it ready no second time.
+      its.engine.activate = async () => {};
+      const lines = () => its.engine.produced.filter(({ output }) => output === "lines").length;
+      // What asks for it again meanwhile gets nothing either.
+      pg.update({ live: ["lines"] });
+      await its.rest();
+      expect([lines(), pg.output("lines").status]).toEqual([0, "idle"]);
+      if (way === "key") key();
+      else if (way === "run") await pg.run(undefined, { by: reader });
+      else await pg.activate({ by: reader });
+      await its.rest();
+      expect([lines(), pg.output("lines").status]).toEqual([1, "ok"]);
+    },
+  );
+
+  it("sends what the reader typed into a cell's fields only by their own act there or by a Run that builds on it (D249)", async () => {
+    const its = await pageOf([
+      {
+        id: "run",
+        title: "Output",
+        triggers: ["run"],
+        session: true,
+        kinds: [],
+        takes: ["stdin"],
+      },
+    ]);
+    const cells = new Cells();
+    const session = "nb";
+    const { pg: cell } = await its.make("cell", { id: "cell", cells, session, inputs: true });
+    const builds = await its.make("builds", { dependsOn: ["cell"], cells, session });
+    await its.agree();
+    const fields = await cell.feature("input");
+    const sent = (text: string) => JSON.stringify(its.engine.produced).includes(text);
+    const refused = { status: "failed", error: { code: "remote-consent" } };
+    fields.set("run", { stdin: "typed first" });
+    // The reader goes into the editor of the one that builds on it: the page's own run of that one runs no cell for it.
+    builds.key();
+    await its.rest();
+    const { outputs } = await builds.pg.run();
+    expect(outputs["run"]).toMatchObject(refused);
+    expect(sent("typed first")).toBe(false);
+    // Their Run takes it along, with the input as it is then.
+    await builds.pg.run(undefined, { by: reader });
+    expect([builds.pg.output("run").status, sent("typed first")]).toEqual(["ok", true]);
+    fields.set("run", { stdin: "typed after" });
+    expect((await cell.run()).outputs["run"]).toMatchObject(refused);
+    expect(sent("typed after")).toBe(false);
+    await cell.run(undefined, { by: reader });
+    expect(sent("typed after")).toBe(true);
+  });
+
+  it("runs a session again by the reader's press, with the cells that its playgrounds build on (D249)", async () => {
+    const its = await pageOf([
+      { id: "run", title: "Output", triggers: ["run"], session: true, kinds: [] },
+    ]);
+    const cells = new Cells();
+    const session = "nb";
+    const other = await its.make("other", { cells, session });
+    const { pg: cell } = await its.make("cell", { id: "cell", cells, session });
+    const builds = await its.make("builds", { dependsOn: ["cell"], cells, session });
+    const never = await its.make("never", { cells, session });
+    const no = await its.make("no", { cells, session });
+    (await no.pg.feature("remote")).decline();
+    await its.agree();
+    await builds.pg.run(undefined, { by: reader });
+    await other.pg.run(undefined, { by: reader });
+    let ran = its.engine.produced.length;
+    const failed: string[] = [];
+    for (const pg of [cell, builds.pg, other.pg])
+      pg.addEventListener("playground-items", (event) => {
+        const { status, final } = (event as CustomEvent<{ status: string; final: boolean }>).detail;
+        if (final && status !== "ok") failed.push(`${pg.code} ${status}`);
+      });
+    // Also where they press in a playground that they never turned to, or said no in: it is the others that run.
+    for (const { pg } of [other, never, no]) {
+      ran = its.engine.produced.length;
+      await (await pg.feature("session")).reset({ rerun: true, by: reader });
+      expect([its.engine.produced.length - ran, failed], pg.code).toEqual([3, []]);
+    }
+    // A cell that ran with another's Run alone does not without that one: what was typed into it since stays here.
+    builds.pg.dispose();
+    await (await other.pg.feature("session")).reset({ rerun: true, by: reader });
+    expect([its.engine.produced.length - ran, failed]).toEqual([4, []]);
+  });
+
+  it("sends nothing of a playground whose question was answered with no, until the reader agrees there (D249)", async () => {
+    const its = await pageOf([
+      { id: "run", title: "Output", triggers: ["run"], session: true, kinds: [] },
+    ]);
+    const nb = { cells: new Cells(), session: "nb" };
+    const { pg, key } = await its.make("second", { id: "second", ...nb });
+    const { pg: builds } = await its.make("builds", { dependsOn: ["second"], ...nb });
+    const sent = () => JSON.stringify([its.engine.sent, its.engine.produced]).includes("second");
+    await pg.run(undefined, { by: reader });
+    expect(pg.state.remote).toMatchObject({ status: "consent", asks: 1 });
+    const { decline } = await pg.feature("remote");
+    decline();
+    const declined = { status: "consent", asks: 1, declined: true, namesHost: true };
+    expect(pg.state.remote).toMatchObject(declined);
+    await its.agree();
+    key();
+    await its.rest();
+    expect(pg.state.remote).toMatchObject(declined);
+    // Their next press is asked about again; the one that names the host agrees.
+    await pg.run(undefined, { by: reader });
+    expect(pg.state.remote).toMatchObject({ status: "consent", asks: 2 });
+    expect(pg.state.remote).not.toHaveProperty("declined");
+    expect(sent()).toBe(false);
+    // So it is where the Run of a playground that builds on this one took its text along: that is no yes here.
+    decline();
+    await builds.run(undefined, { by: reader });
+    expect(pg.output("run").status).toBe("ok");
+    expect(pg.state.remote).toMatchObject({ ...declined, asks: 2 });
+    const ran = its.engine.produced.length;
+    await pg.run(undefined, { by: reader });
+    expect(pg.state.remote).toMatchObject({ status: "consent", asks: 3 });
+    expect(pg.state.remote).not.toHaveProperty("declined");
+    expect(its.engine.produced).toHaveLength(ran);
+    await pg.run(undefined, { by: readerToken({ named: "label" }) });
+    expect(pg.state.remote?.status).toBe("connected");
+    expect(its.engine.produced).toHaveLength(ran + 1);
+  });
+
+  it("counts a press for the runs that began by it while it was new, however late they are sent, and for no later one (D249)", async () => {
+    const its = await pageOf([
+      { id: "run", title: "Output", triggers: ["run"], session: true, kinds: [] },
+    ]);
+    const cells = new Cells();
+    const session = "nb";
+    const slow = await its.make("slow", { cells, session });
+    const { pg: cell } = await its.make("cell", { id: "cell", cells, session });
+    const { pg: builds } = await its.make("builds", { dependsOn: ["cell"], cells, session });
+    await its.agree();
+    const click = () => {
+      const event = new Event("click");
+      clicks.add(event);
+      return event;
+    };
+    const first = click();
+    await slow.pg.run(undefined, { by: reader });
+    await builds.run(undefined, { by: first });
+    expect(cell.output("run").status).toBe("ok");
+    // The press is over: the page's own run by it is the page's.
+    clicks.delete(first);
+    cell.code = "typed since";
+    const { outputs } = await builds.run(undefined, { by: first });
+    expect(outputs["run"]?.error?.code).toBe("remote-consent");
+    expect(JSON.stringify(its.engine.produced)).not.toContain("typed since");
+    // Reset and run again where a cell only went along: the cell before it takes longer than a press counts.
+    await builds.run(undefined, { by: reader });
+    const plain = its.engine.handler;
+    let ended: string[] = [];
+    for (const pg of [slow.pg, cell, builds])
+      pg.addEventListener("playground-items", (event) => {
+        const { status, final, run } = (
+          event as CustomEvent<{ status: string; final: boolean; run?: { by: string } }>
+        ).detail;
+        if (final) ended.push(`${pg.code} ${run?.by} ${status}`);
+      });
+    const rerun = async (pg: PlaygroundModel) => {
+      const again = click();
+      its.engine.handler = (...given) => {
+        clicks.delete(again);
+        return plain(...given);
+      };
+      ended = [];
+      await (await pg.feature("session")).reset({ rerun: true, by: again });
+      return ended;
+    };
+    // It counts too for the cells that the playground of the press builds on.
+    expect(await rerun(builds)).toEqual([
+      "slow site ok",
+      "typed since site ok",
+      "builds reader ok",
+    ]);
+    expect(await rerun(cell)).toEqual(["slow site ok", "typed since reader ok", "builds site ok"]);
+  });
+
+  it("holds the outputs that follow a cell's code back where a Run took the cell along, until the reader turns to it (D249)", async () => {
+    const its = await pageOf([
+      { id: "run", title: "Output", triggers: ["run"], session: true, kinds: [] },
+      { id: "lines", title: "Lines", triggers: ["change"], kinds: [] },
+    ]);
+    const cells = new Cells();
+    const session = "nb";
+    const { pg, key } = await its.make("cell", { id: "cell", cells, session });
+    const builds = await its.make("builds", { dependsOn: ["cell"], cells, session });
+    await its.agree();
+    its.engine.activate = async () => {};
+    await builds.pg.run(undefined, { by: reader });
+    expect(pg.output("run").status).toBe("ok");
+    pg.update({ live: "all" });
+    await its.rest();
+    expect(pg.output("lines").status).toBe("idle");
+    key();
+    await its.rest();
+    expect(pg.output("lines").status).toBe("ok");
+  });
+
+  it("lets a later cell of a session read an earlier one once the reader turned to that (D201, D249)", async () => {
+    const its = await pageOf([
+      { id: "run", title: "Output", triggers: ["run"], session: true, kinds: [] },
+    ]);
+    const cells = new Cells();
+    const earlier = await its.make("def one", { cells, session: "nb" });
+    const later = await its.make("use one", { cells, session: "nb" });
+    await its.agree();
+    await later.pg.run(undefined, { by: reader });
+    const told = () => its.engine.sent.filter((text) => /def one[^"]*use one/.test(text)).length;
+    expect(told()).toBe(0);
+    earlier.key();
+    await vi.waitFor(() => expect(told()).toBeGreaterThan(0));
+  });
+
+  it.each(["no remote", "each turned to", "all but the last taken along"])(
+    "composes the document of a session's cell with work that grows by its cells alone (%s, D249)",
+    async (how) => {
+      const its = await pageOf([
+        { id: "run", title: "Output", triggers: ["run"], session: true, kinds: [] },
+      ]);
+      if (how === "no remote") {
+        its.engine.remote = undefined;
+        its.engine.remoteWorkers = [];
+      }
+      const cells = new Cells();
+      // A question that composes the earlier cells' documents again takes four times as long for each cell: seven tell.
+      const count = 7;
+      let composed = 0;
+      const all: PlaygroundModel[] = [];
+      for (let i = 0; i < count; i++) {
+        const id = `c${i}`;
+        const dependsOn =
+          how === "all but the last taken along" && i === count - 1
+            ? all.map((_, n) => `c${n}`)
+            : [];
+        const { pg } = await its.make(`def ${id}`, { id, cells, session: "nb", dependsOn });
+        pg.use({
+          name: "test.counts",
+          install: (host: FeatureHost) => {
+            // A part of nothing, asked for each time that this cell's document is composed.
+            host.document.contribute(() => {
+              composed++;
+              return undefined;
+            });
+          },
+        });
+        all.push(pg);
+      }
+      if (how !== "no remote") await its.agree();
+      const last = all.at(-1) as PlaygroundModel;
+      if (how === "each turned to") for (const pg of all) await pg.run(undefined, { by: reader });
+      else await last.run(undefined, { by: reader });
+      await its.rest();
+      composed = 0;
+      await last.run(undefined, { by: reader });
+      await its.rest();
+      expect(last.output("run").status).toBe("ok");
+      expect(composed).toBeGreaterThan(0);
+      expect(composed).toBeLessThan(count * 500);
+    },
+  );
 
   it("never takes it from the site's call or a press that names nothing: remote-consent, and the engine stays off", async () => {
     const { pg, engine, allowed } = await withRemote();
@@ -3326,7 +3748,7 @@ describe("the model: the remote's consent (D93)", () => {
     expect(engine.produced[0]).toMatchObject({ output: "run", stdin: "page input", argv: [] });
     for (const theirs of ["options", "range"])
       expect(engine.produced[0]).not.toHaveProperty(theirs);
-    expect(pg.state.remote).toEqual({ name: "run", host: "run.example.org", status: "consent" });
+    expect(pg.state.remote).toMatchObject({ namesHost: true, status: "consent" });
 
     // An output that follows the code, and an item's button, send nothing after it.
     pg.update({ live: "all" });
@@ -3369,6 +3791,37 @@ describe("the model: the remote's consent (D93)", () => {
       expect(engine.actions).toHaveLength(edited ? 0 : 1);
       expect(engine.produced.slice(before).map((p) => p.output)).toEqual(edited ? ["run"] : []);
     }
+  });
+
+  it("asks about the check where a press that runs nothing raised the question, and about the Run at the next Run (D249)", async () => {
+    const { pg, engine } = await withRemote();
+    await pg.activate({ by: reader });
+    expect(pg.state.remote).toMatchObject({ status: "consent", asks: 1, check: true });
+    await pg.run(undefined, { by: reader });
+    expect(pg.state.remote).toMatchObject({ status: "consent", asks: 2 });
+    expect(pg.state.remote).not.toHaveProperty("check");
+    await pg.activate({ by: reader });
+    await askedBy.get(pg)?.again?.(readerToken({ named: "question" }) as unknown as Event);
+    // They agreed to a check: the button still says where their first Run goes.
+    expect(pg.state.remote).toMatchObject({ status: "connected", namesHost: true });
+    expect(engine.produced).toEqual([]);
+    await pg.run(undefined, { by: reader });
+    expect(engine.produced.map((given) => given.output)).toContain("run");
+    expect(pg.state.remote).not.toHaveProperty("namesHost");
+    // Only Run's worker is there: no question is about a check.
+    const workers = [
+      { id: "run", serves: ["outputs"], variants: [] },
+      { id: "check", serves: ["lsp"], variants: [] },
+    ];
+    const apart = await withRemote(
+      {},
+      ["run"],
+      manifest({ workers } as unknown as Partial<Manifest>),
+    );
+    const activated = apart.pg.activate({ by: reader });
+    await expect(activated).rejects.toMatchObject({ code: "remote-consent" });
+    expect(apart.pg.state.remote).toMatchObject({ status: "consent" });
+    expect(apart.pg.state.remote).not.toHaveProperty("check");
   });
 
   it("asks for foreign text, and takes the agreement only from the question's own button, for that text", async () => {

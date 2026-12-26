@@ -22,11 +22,12 @@
  * document, as parts for reading (D201, `DocumentPart.reading`): a name an earlier cell defines is
  * known to the editor, whether or not that cell ran. No run sends them. Only a playground whose
  * package has an output that keeps a session reads or is read, and only within the environment,
- * which is the engine and the name with `:foreign`: foreign code is read by foreign code alone.
+ * which is the engine and the name with `:foreign`: foreign code is read by foreign code alone. A cell whose
+ * text may not go to the site's remote yet is not read, for the document that reads it goes there (D249).
  *
  * A feature on `FeatureHost`: of the core's port it asks only which engine this is, when the
- * playground moves to another, and before each cell it runs for a run whether that run is still to be, a
- * question the cell's own run takes with it (D230). The table loads it for a playground with `session`, so a page without
+ * playground moves to another, whether its text may go to the site's remote, and before each cell it runs for a run
+ * whether that run is still to be, a question the cell's own run takes with it (D230). The table loads it for a playground with `session`, so a page without
  * one downloads none of it, nor the chip (`view/session-chip.ts`).
  */
 import type { ItemsDetail, RunResult } from "../../data/snapshot.ts";
@@ -79,10 +80,16 @@ interface Member {
   current(): boolean;
   /** The element it is for, which orders the cells by their place on the page. */
   readonly element: Node | undefined;
+  /** Whether another cell's document may have its text: not while the site's remote may not. */
+  mayGo(): boolean;
+  /** Whether the site's own run of it goes where Run's worker is (`CorePort.turned`). */
+  turned(): boolean;
   /** What it contributes to the language server's document is to be asked again. */
   rereads(): void;
-  /** Runs it as the site's call, for a run that builds on it and asks `check` (`CorePort.runFor`). */
-  runFor(check: () => void): Promise<RunResult>;
+  /** The question of a run of it by `by`; `here`: that press was in this playground (`CorePort.asks`). */
+  asks(by: By, here: boolean): () => void;
+  /** Runs it for a run that asks `check`, as the site's call or by `by` (`CorePort.runFor`). */
+  runFor(check: () => void, by?: By): Promise<RunResult>;
 }
 
 /** The environment the playgrounds of one session share. */
@@ -146,6 +153,8 @@ export const session = coreFeature<SessionApi>({
     /** What `env` is the environment of: the key in the registry, and the name the worker knows. */
     let key: string | undefined;
     let wire: string | undefined;
+    /** Whether `env` is an environment of foreign code. */
+    let foreign = false;
     let gone = false;
     /** `ran()` is composing this document: the parts it asks about then count as not run. */
     let judging = false;
@@ -163,8 +172,12 @@ export const session = coreFeature<SessionApi>({
       stale: () => host.outputs.invalidate(sessionOutputs(model)),
       current: () => key !== undefined && key === keyOf(host.run.session()),
       element: nodeOf(host.options().element),
+      // Of a stranger's text, the reader agrees to each document that holds it.
+      mayGo: () => foreign || core.mayGo(),
+      turned: () => core.turned(),
       rereads: () => reads.invalidate(),
-      runFor: (check) => core.runFor(sessionOutputs(model), check),
+      asks: (by, here) => core.asks(by, here),
+      runFor: (check, by) => core.runFor(sessionOutputs(model), check, by),
     };
 
     const slice = host.slice<SessionKeys>({ session: undefined }, () => {
@@ -210,7 +223,7 @@ export const session = coreFeature<SessionApi>({
       const before: DocumentPart[] = [];
       for (const m of ordered.slice(0, ordered.indexOf(me))) {
         const c = cellOf(m.model);
-        if (builds.has(c) || !keeping(m.model)) continue;
+        if (builds.has(c) || !keeping(m.model) || !m.mayGo()) continue;
         before.push({
           name: c.id ?? c.label ?? "cell",
           setup: c.setup,
@@ -222,9 +235,9 @@ export const session = coreFeature<SessionApi>({
       return before.length > 0 ? { before } : undefined;
     });
 
-    /** The members' texts change what the others read: this one's, as it was last told. */
+    /** The members' texts, and whether they may go, change what the others read: this one's, as it was last told. */
     let told = "";
-    const textOf = (): string => JSON.stringify([cell.setup, cell.prelude, cell.code]);
+    const textOf = (): string => JSON.stringify([cell.setup, cell.prelude, cell.code, me.mayGo()]);
     const retold = (): void => {
       const now = textOf();
       if (now === told) return;
@@ -261,6 +274,7 @@ export const session = coreFeature<SessionApi>({
       leave();
       key = next;
       wire = name;
+      foreign = name !== host.options().session;
       if (name === undefined || next === undefined) return;
       env = environments.get(next) ?? { runs: 0, sent: false, members: new Map(), ran: [] };
       environments.set(next, env);
@@ -387,13 +401,16 @@ export const session = coreFeature<SessionApi>({
         forgotten(env);
         // A playground that names another session now, or whose code turned foreign, runs there:
         // not again here.
-        if (options?.rerun)
-          for (const member of order.filter((m) => m.current()))
-            await member.model
-              .run(sessionOutputs(member.model), {
-                by: member === me ? by : "site",
-              })
-              .catch(() => {});
+        if (!options?.rerun) return;
+        // The press is a Run of each (D249): what one builds on goes to the site's remote if that one's own text may.
+        // Asked of all of them now, since those before it may take longer than a press counts.
+        const asks = new Map(order.map((member) => [member, member.asks(by, member === me)]));
+        for (const [member, check] of asks) {
+          if (!member.current()) continue;
+          if (member === me) await member.runFor(check, by).catch(() => {});
+          // One that ran there only with another's Run runs with that one again.
+          else if (member.turned()) await member.runFor(check).catch(() => {});
+        }
       },
       ran(other) {
         const member = env?.members.get(other[CELL]);

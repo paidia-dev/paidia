@@ -77,6 +77,19 @@ function byRows(engine: Told) {
     if (state.kind === "idle")
       made?.stop(new PlaygroundError("cancelled", "the connection closed"));
   });
+  /** What goes with a text is told first, if it is another than the worker has. */
+  const hear = (
+    uri: string,
+    version: number | undefined,
+    row: Method,
+    params: unknown,
+    context: DocumentContext,
+  ): void => {
+    if (JSON.stringify(context) !== JSON.stringify(contexts.get(uri) ?? NO_CONTEXT))
+      peer().tell(METHOD.documentContext, { ...context, textDocument: { uri, version } });
+    contexts.set(uri, context);
+    peer().tell(row, params);
+  };
   return {
     call: async (row: Method, params: unknown, options: Asking = {}): Promise<unknown> => {
       if (row === METHOD.reset) return engine.reset(params);
@@ -118,10 +131,7 @@ function byRows(engine: Told) {
       kept.set(uri, { here, row, params, context });
       // Its one worker runs where the test's remote is: a text that stays in the browser reaches it not (D249).
       if (here) return;
-      if (JSON.stringify(context) !== JSON.stringify(contexts.get(uri) ?? NO_CONTEXT))
-        peer().tell(METHOD.documentContext, { ...context, textDocument: { uri, version } });
-      contexts.set(uri, context);
-      peer().tell(row, params);
+      hear(uri, version, row, params, context);
     },
     ...("text" in engine ? {} : { text: (uri: string) => texts.get(uri) }),
     context: (uri: string) => contexts.get(uri),
@@ -131,7 +141,7 @@ function byRows(engine: Told) {
       if (!doc || doc.here === here) return;
       kept.set(uri, { ...doc, here });
       if (here) peer().tell(METHOD.didClose, { textDocument: { uri } });
-      else peer().tell(doc.row, doc.params);
+      else hear(uri, 1, doc.row, doc.params, doc.context);
     },
     serve: (row: Method, handler: MethodHandler<unknown, unknown>, owner: Owner): Disposer =>
       peer().serve(row, handler, owner),

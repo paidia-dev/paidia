@@ -3,8 +3,8 @@
 /**
  * The consent notice for a remote (docs/plan.md D93, D126), at the start of an output's pane and
  * never above the code (D106). Shown when a press of Run was held back because the code would go
- * to the site's remote and the reader has not agreed; or, with only the language server on the
- * remote, to ask whether it may check the code (D125). It names the host, and the press of its
+ * to the site's remote and the reader has not agreed; or to ask whether the code may be checked there: with
+ * only the language server on the remote (D125), and after a press that runs nothing (Step). It names the host, and the press of its
  * Send button is the only one that agrees (the `remote` feature's `nameRemoteHost`, D115): the
  * element named holds the words and Send, not Cancel, and a press of its words names nothing
  * (D158).
@@ -17,9 +17,8 @@
  * each key goes on to where the reader is, never to its button. In the first half second nobody has
  * read the question, and a character typed on Send says that the reader writes on: Enter and Space press nothing there
  * then, nor where a foreign text took the place of the one that the question is for (`askFocus`). Escape or Cancel closes either (nothing is sent), until the
- * next press asks again. The answer is the playground's, not the pane's: the question may stand in
- * another one next (a tab, a `<paidia-output>`), where a refused one does not come back and one
- * already seen takes no focus. A region (D140, `regions.ts`): a page with no remote never loads it.
+ * `remote` feature says to ask again: it keeps the answer (`decline()`, D249). The question may stand in
+ * another pane next (a tab, a `<paidia-output>`), where one already seen takes no focus. A region (D140, `regions.ts`): a page with no remote never loads it.
  */
 import type { RemoteApi } from "../core/features/remote.ts";
 import { addDefaultSheet } from "../core/styles.ts";
@@ -54,8 +53,7 @@ function draw(ctx: ViewContext, cancel: () => void, remote: Promise<RemoteApi>) 
     ...buttonNames("remote-send"),
     // The question gives it the focus: who hears only the button hears where the code goes.
     "aria-describedby": textId,
-    // A remote that holds no run role asks to check the code, not to run it (D125): the press
-    // connects the language server and Run stays Run.
+    // It asks to check the code, not to run it: the press starts the language server or does the step, and Run stays Run.
     onclick: (event: Event) => ctx.press(check ? "activate" : "run", event),
   });
   const no = h("button", {
@@ -112,43 +110,33 @@ function draw(ctx: ViewContext, cancel: () => void, remote: Promise<RemoteApi>) 
   };
 }
 
-/** What the reader has seen and answered in one playground. */
-interface Answers {
-  /** How many held-back presses the reader has answered with Cancel. */
-  dismissed: number;
-  /** The reader said "not now" to checking the code on the remote (D125). */
-  notNow: boolean;
-  /** The held-back presses seen: one more is a press of the reader's. */
-  seen: number;
-}
-
-const answers = new WeakMap<object, Answers>();
+/** The held-back presses that each playground's questions showed: one more is a press of the reader's. */
+const seen = new WeakMap<object, number>();
 
 export const view: RegionView<RemoteQuestion> = (host, ctx) => {
   addDefaultSheet(css);
   const remote = ctx.feature("remote");
-  const given = answers.get(ctx.key) ?? { dismissed: 0, notNow: false, seen: 0 };
-  answers.set(ctx.key, given);
-  let last: RemoteQuestion | undefined;
   let drawn: ReturnType<typeof draw> | undefined;
   const drop = () => {
     drawn?.destroy();
     drawn = undefined;
   };
   const cancel = () => {
-    if (last?.check) given.notNow = true;
-    else given.dismissed = last?.asks ?? 0;
     ctx.keepFocus(host, drop);
+    void remote.then(
+      (api) => api.decline(),
+      () => {},
+    );
   };
   return {
     update(question) {
-      last = question;
-      const press = (question?.asks ?? 0) > given.seen;
-      given.seen = Math.max(given.seen, question?.asks ?? 0);
-      if (!question || (question.check ? given.notNow : question.asks <= given.dismissed)) {
+      if (!question) {
         drop();
         return;
       }
+      const before = seen.get(ctx.key) ?? 0;
+      const press = question.asks > before;
+      seen.set(ctx.key, Math.max(before, question.asks));
       if (!drawn) {
         drawn = draw(ctx, cancel, remote);
         host.append(drawn.node);
@@ -156,7 +144,7 @@ export const view: RegionView<RemoteQuestion> = (host, ctx) => {
       drawn.update(question);
       // The question of a press takes focus once it is on the page, unless the reader went on since; the
       // one that only offers to check the code does not.
-      if (press && !question.check) {
+      if (press) {
         const focusing = drawn;
         queueMicrotask(() => {
           if (drawn === focusing && focusing.node.isConnected && !ctx.wentOn(host))

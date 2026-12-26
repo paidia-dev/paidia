@@ -219,11 +219,15 @@ describe("the built-in definitions", () => {
     expect(ready).toEqual({ label: "Run", disabled: false, busy: false, act: "run" });
   });
 
-  test("Run names the site's remote until the reader agrees, when the view draws it that way", () => {
+  test("Run names the site's remote while the state says so, when the view draws it that way", () => {
     const remote = { name: "run", host: "run.example.org" };
-    const asking = snap({ notice: true, state: { remote: { ...remote, status: "consent" } } });
+    const naming = { ...remote, namesHost: true as const };
+    const asking = snap({ notice: true, state: { remote: { ...naming, status: "consent" } } });
     expect(stateOf("run", asking).label).toBe("Run on run.example.org");
     expect(stateOf("run", { ...asking, notice: false }).label).toBe("Run");
+    // The reader agreed in another playground: this one's first Run goes there all the same (D249).
+    const elsewhere = snap({ notice: true, state: { remote: { ...naming, status: "idle" } } });
+    expect(stateOf("run", elsewhere).label).toBe("Run on run.example.org");
     const agreed = snap({ notice: true, state: { remote: { ...remote, status: "connected" } } });
     expect(stateOf("run", agreed).label).toBe("Run");
     expect(stateOf("run", { ...asking, output: "run" }).label).toBe("Run");

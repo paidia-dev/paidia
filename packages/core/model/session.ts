@@ -23,6 +23,7 @@ import {
   PlaygroundError,
   PROTOCOL_VERSION,
   type Role,
+  ROLES,
   stepsIn,
   workersFor,
 } from "../../protocol/index.ts";
@@ -76,6 +77,8 @@ export class SessionState {
   // The language server.
   /** Whether the language server's worker is wanted (D113): once it is, always. */
   serverWanted = false;
+  /** The text of this playground's own that a Run took along to the site's remote last, and its engine (`mayGo`, D249). */
+  along: { readonly engine: number; readonly text: string } | undefined;
   /** `activate()` was called: the model's queries need the server. */
   activated = false;
   /** The reader turned to the editor, or the page asked the server something (D178). */
@@ -231,6 +234,8 @@ export function remoteUnknown(me: Parts): PlaygroundError | undefined {
 
 function bind(me: Parts, conn: Connection): void {
   me.session.conn = conn;
+  // The kernel forgets it too.
+  if (conn.foreign) me.session.along = undefined;
   // The snapshot's `variant` (D160): a slice of its own, read again whenever the model moves.
   me.session.variant ??= featureSlice<{ variant: VariantState | undefined }>(
     me,
@@ -259,9 +264,12 @@ function bind(me: Parts, conn: Connection): void {
     slept = sleeps;
     refresh(me);
   });
+  // The outputs that follow the code waited for the reader (D249).
+  const offTurn = conn.remote.onTurn(() => queueMicrotask(() => produceDue(me)));
   me.session.offEngine = () => {
     offState();
     offDownload();
+    offTurn();
   };
   me.session.arrived();
   engineChanged(me, conn, conn.state);
@@ -299,14 +307,38 @@ export function remoteNow(me: Parts): RemoteNow | undefined {
     facts,
     workers: l.remote.workers,
     consented: l.remote.consented,
+    turned: l.remote.turned,
+    agreed: l.remote.agreed,
+    declined: l.remote.declined,
+    namesHost: l.remote.namesHost,
     engine: l.state,
     failure: l.failure,
     again: l.remote.again,
     // The language server on its way back is news, also beside an outputs' worker that runs.
     resting: l.remote.resting("lsp") === "waking" ? "waking" : l.remote.resting(),
-    reaches: (role: Role) => reachesRemote(l, role),
+    reaches: (role: Role) =>
+      (role !== "outputs" || l.package.manifest.outputs.length > 0) && reachesRemote(l, role),
   });
 }
+
+/** `CorePort.mayGo`. */
+export function mayGo(me: Parts, role?: Role): boolean {
+  const l = me.session.conn;
+  if (!l || !(role ? [role] : ROLES).some((one) => reachesRemote(l, one))) return true;
+  const { along } = me.session;
+  // The text of its own, not the composed one: other playgrounds ask as they compose theirs, which this one's may ask in turn.
+  return l.remote.turned || (along?.engine === l.engineId && along.text === ownText(me));
+}
+
+/** `CorePort.turned`. */
+export function isTurned(me: Parts, role: Role = "outputs"): boolean {
+  const l = me.session.conn;
+  return !l || !reachesRemote(l, role) || l.remote.turned;
+}
+
+/** What a playground adds to the document of one that reads it, as one text to compare. */
+export const ownText = ({ options, model }: Parts): string =>
+  JSON.stringify([options.setup, options.prelude, model.code]);
 
 /** Moves the code to the engine its provenance calls for, when that changed. The runs of the old one end. */
 export function placeEngine(me: Parts): void {
@@ -445,7 +477,7 @@ export async function engineReady(
 ): Promise<Connection> {
   await me.session.ready;
   const l = await placed(me);
-  // Nothing is sent to a remote before the reader agrees, and an unknown remote is an error (D93).
+  // Nothing is sent to a remote before the reader agrees and turns to the playground (D249), and an unknown remote is an error (D93).
   await installed(me);
   const unknown = remoteUnknown(me);
   if (unknown) throw unknown;
@@ -464,7 +496,11 @@ export async function engineReady(
   if (reachesRemote(l, "outputs") && !isAutorun(by) && !l.remote.consented)
     throw new PlaygroundError(
       "remote-consent",
-      `running ${l.package.manifest.name} sends the code to ${l.remote.facts?.host ?? "the site's remote"}: the reader has to agree first, with a press on a control that names the host`,
+      `running ${l.package.manifest.name} sends the code to ${l.remote.facts?.host ?? "the site's remote"}: ${
+        l.remote.agreed && !l.remote.declined
+          ? "the reader has not turned to this playground yet, by a press of Run or in its editor"
+          : "the reader has to agree first, with a press on a control that names the host"
+      }`,
     );
   const engine = l;
   const stepName = (s: EngineState): string =>
@@ -594,7 +630,7 @@ export async function preload(me: Parts, stage: PreloadStage): Promise<Prepared>
 
 /**
  * The language server's worker is on the site's remote and its start waits (D125): no feature
- * asks the reader, or a feature holds it back (the `remote` feature, until they agree; a
+ * asks the reader, or a feature holds it back (the `remote` feature, until they agree and turn to this playground; a
  * start's question with `check` that no press asked). Nothing they type goes there, so
  * the server starts with the press that agrees, and until then the editor has none (no
  * diagnostics), while the other roles run.
@@ -862,7 +898,9 @@ async function started(me: Parts, by: By): Promise<void> {
   // A server on the site's remote starts with the press that agrees to check the code there (D125).
   const held = me.session.conn;
   if (held) admitBeside(me, held, by);
-  if (held && holds(me, held, held.admission.reader(by) ? "reader" : "site", by, true)) return;
+  const again = (by: Event) => me.model.activate({ by });
+  if (held && holds(me, held, held.admission.reader(by) ? "reader" : "site", by, true, again))
+    return;
   askServerAgain(me);
   const controller = new AbortController();
   const l = await engineReady(me, START_STEP_MS, controller.signal, "lsp", by).catch((e) => {

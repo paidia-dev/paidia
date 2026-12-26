@@ -120,7 +120,11 @@ export const input = coreFeature({
         page.inputs === true ? ["stdin", "argv", "options"] : page.inputs || [];
       const pkg = host.package();
       const { remote } = model.state;
-      const away = remote !== undefined && remote.status !== "unused" && !remote.check;
+      // While the reader is asked, a Run that goes there names the host.
+      const away =
+        remote !== undefined &&
+        remote.status !== "unused" &&
+        (remote.status !== "consent" || remote.namesHost === true);
       const asks = pkg !== undefined && canAsk(pkg.manifest, pkg.variant, away);
       return Object.fromEntries(
         model.outputs.filter(asksInput).map((decl) => {

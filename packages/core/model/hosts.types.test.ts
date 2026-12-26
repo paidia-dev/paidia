@@ -15,6 +15,7 @@ import {
   METHOD,
   type PageRequest,
   type Published,
+  type Role,
   type WorkerMethod,
 } from "../../protocol/index.ts";
 import type { Cell } from "../cells.ts";
@@ -481,6 +482,8 @@ describe("the core's own features", () => {
       seedAt(snapshots: readonly OutputSnapshot[]): void;
       ran(output: string): boolean;
       engineId(): number | undefined;
+      mayGo(role?: Role): boolean;
+      turned(role?: Role): boolean;
       prepare(stage: PreloadStage): Promise<Prepared>;
       onMove(leave: () => void, arrive: () => void): Disposer;
       onSlept(handler: () => void): Disposer;
@@ -488,7 +491,8 @@ describe("the core's own features", () => {
       beforeRun(
         hook: (kind: "reader" | "site" | "auto", check: () => void) => void | Promise<void>,
       ): Disposer;
-      runFor(outputs: readonly string[], check: () => void): Promise<RunResult>;
+      runFor(outputs: readonly string[], check: () => void, by?: By): Promise<RunResult>;
+      asks(by: By, here?: boolean): () => void;
       canvas(serve: (run: CanvasRun) => CanvasServing): void;
     }>();
     expectTypeOf<keyof CoreStartQuestion>().toEqualTypeOf<"kind" | "by" | "check">();
@@ -577,7 +581,18 @@ describe("the core's own features", () => {
     };
     expectTypeOf(install).toBeFunction();
     expectTypeOf<keyof RemoteNow>().toEqualTypeOf<
-      "facts" | "workers" | "consented" | "again" | "resting" | "engine" | "failure" | "reaches"
+      | "facts"
+      | "workers"
+      | "consented"
+      | "turned"
+      | "agreed"
+      | "declined"
+      | "namesHost"
+      | "again"
+      | "resting"
+      | "engine"
+      | "failure"
+      | "reaches"
     >();
   });
 

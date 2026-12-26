@@ -160,7 +160,7 @@ export interface AskedLine {
 /** The consent question for the site's remote (D93, D125), once a press was held back or a check is offered. */
 export interface RemoteQuestion {
   readonly host: string;
-  /** It asks whether the language server may check the code there, not whether to run it. */
+  /** It asks whether the code may be checked there, not whether to run it. */
   readonly check: boolean;
   /** How many presses the remote held back. */
   readonly asks: number;
@@ -306,7 +306,8 @@ const remoteNotice: RegionRow<RemoteQuestion> = {
   place: "output-start",
   when(s, at) {
     const remote = s.state.remote;
-    if (remote?.status !== "consent" || !(remote.check || (remote.asks ?? 0) > 0)) return undefined;
+    if (remote?.status !== "consent" || remote.declined) return undefined;
+    if (!remote.check && !remote.asks) return undefined;
     const question = { host: remote.host, check: remote.check === true, asks: remote.asks ?? 0 };
     return asker.asks(question, at.asks) ? question : undefined;
   },
@@ -378,9 +379,10 @@ export function regionContext(
     },
     press(control, event) {
       // The question's Send does what the press that was held back was for (D174).
-      const again = control === "run" ? askedBy.get(pg)?.again : undefined;
+      const asked = askedBy.get(pg);
+      const again = control === (asked?.check ? "activate" : "run") ? asked?.again : undefined;
       if (again) void again(event).catch(() => {});
-      // An act and no control (D191): the question of a remote that only checks the code.
+      // An act and no control (D191): the question whether to check the code there, which no press raised.
       else if (control === "activate") void pg.activate({ by: event }).catch(() => {});
       else void pressControl(pg, control, event);
     },

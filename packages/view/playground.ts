@@ -317,13 +317,20 @@ export function mountPlayground(
   const asks: AskPlace = {
     pg,
     // Between two tabs there is no pane, and the question stays here all the same.
-    shown: () => (destroyed || shown.tabs.length === 0 ? undefined : (pane?.view.root ?? root)),
+    shown: () =>
+      destroyed || (shown.tabs.length === 0 && !hasNoOutput(pg.snapshot))
+        ? undefined
+        : (pane?.view.root ?? root),
     draw() {
       moves++;
       if (pane) kept(pane.view.update);
       parts.regions.draw();
+      parts.question.draw();
     },
   };
+  /** The package only checks: no pane will come that asks the reader (D125). */
+  const hasNoOutput = (s: PlaygroundSnapshot) => !bare() && s.language?.outputs.length === 0;
+  const question = createRegions(["output-start"], regionContext(pg, t), () => kept(layout));
 
   // The regions (D140): the input fields of the selected output (D91), and what later rows add.
   const regions = createRegions(PLACES, regionContext(pg, t, draw), () => kept(layout));
@@ -718,14 +725,14 @@ export function mountPlayground(
     for (const name of names) control(name).update();
     controls.set(names.filter((name) => !control(name).hidden));
     // The default controls keep one row and cut their labels (D106). Not beside what the page put
-    // there, and not while Run names the remote's host: a press agrees to it, so it is read whole,
+    // there, and not while Run names the remote's host: a press may agree to it, so it is read whole,
     // on more lines where it is wider than the column.
-    const agrees = facts().notice && pg.snapshot.state.remote?.status === "consent";
+    const namesHost = facts().notice && pg.snapshot.state.remote?.namesHost;
     toolbar.classList.toggle(
       "pg-one-row",
       toolbarNames(options.toolbar, stock()).join(" ") === stock().join(" ") &&
         toolbarSlot.assignedNodes().length === 0 &&
-        !agrees,
+        !namesHost,
     );
     // What runs is the running variant's own word: a second one can be WebAssembly too, and then
     // there is only what the browser lacks to say (D8). Why a variant did not start is the
@@ -972,7 +979,7 @@ export function mountPlayground(
       ? [copyTabs, copyPane]
       : shown.tabs.length > 0
         ? [tabs.node, ...panes.flatMap((its) => its.view.nodes)]
-        : [];
+        : [...question.hosts("output-start")];
     const nodes = [
       sr,
       bare() ? undefined : toolbar,
@@ -1103,6 +1110,10 @@ export function mountPlayground(
       ],
       (values) => regions.draw(values),
     ),
+    question: part(
+      (s) => question.pick(s, hasNoOutput(s) ? { asks } : undefined),
+      (values) => question.draw(values),
+    ),
     status: part(statusSlice, drawStatus),
     hints: part((s) => s.hints?.shown.length, drawHinted),
   };
@@ -1141,6 +1152,7 @@ export function mountPlayground(
       indicator.destroy();
       controls.destroy();
       regions.destroy();
+      question.destroy();
       dropPanes();
       messages.destroy();
       container.replaceChildren();

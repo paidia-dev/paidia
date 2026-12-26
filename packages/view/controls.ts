@@ -227,8 +227,8 @@ function drawButton(
     button.addEventListener("pointerenter", prepareEngine, { once: true });
     button.addEventListener("focus", prepareEngine, { once: true });
   }
-  // The framework-drawn Run names the site's remote while the reader has not agreed: a press of
-  // it is that agreement (D115, D118). The kernel registers nothing without a remote.
+  // The framework-drawn Run names the site's remote until the reader's first Run here (D249): while they
+  // have not agreed, a press of it is that agreement (D115, D118). The kernel registers nothing without a remote.
   const unname = name === "run" ? nameRemoteHost(env.pg, button) : undefined;
   const leave = joinFocus(env.pg, name, button, () => state.update());
   let waits = false;

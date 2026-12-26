@@ -11,9 +11,11 @@ import { mintAutorun } from "../../kernel/admit.ts";
 import { readerToken } from "../../kernel/node.ts";
 import { fakeRegistry } from "../kernel-fake.ts";
 import type { Model } from "../facade.ts";
+import { type CorePort, coreFeature } from "../model/core-port.ts";
+import type { FeatureHost } from "../model/feature.ts";
 import { createModel } from "../model/model.ts";
 import type { AskingKeys } from "../model/types.ts";
-import { inputLive } from "./input-live.ts";
+import { inputLive, type InputLiveApi } from "./input-live.ts";
 import { languageFrom, type TestRemote } from "./node-rig.ts";
 import { remote } from "./remote.ts";
 import { FEATURES } from "./table.ts";
@@ -30,7 +32,7 @@ afterEach(() => {
 });
 
 let scopes = 0;
-function askingModel(code: string, away?: TestRemote) {
+function askingModel(code: string, away?: TestRemote, feature = inputLive) {
   const scope = `input-live-${++scopes}`;
   const language = languageFrom(asker, away);
   fakes.set(
@@ -39,7 +41,7 @@ function askingModel(code: string, away?: TestRemote) {
   );
   const model = createModel({ language: "degrade", scope, code });
   models.push(model);
-  const api = model.use(inputLive);
+  const api = model.use(feature);
   return { model, api };
 }
 const asking = (model: Model) => (model.snapshot as unknown as AskingKeys).asking;
@@ -145,6 +147,28 @@ describe("the input-live feature", () => {
     await asked(model);
     api.answer({ eof: true });
     expect((await pressed).outputs["run"]?.status).toBe("ok");
+  }, 10000);
+
+  it("gives an autorun the end of input also where a Run took its text along, whose own run asks them (D249)", async () => {
+    // The kernel's answers for such a playground: this one's text may go, and only that Run may run it.
+    const port = { mayGo: () => true, turned: () => false };
+    const along = coreFeature({
+      name: "input-live",
+      install: (host, core): InputLiveApi =>
+        (inputLive.install as (host: FeatureHost, core: CorePort) => InputLiveApi)(host, {
+          ...core,
+          ...port,
+        }),
+    });
+    const { model, api } = askingModel("Name?", undefined, along);
+    await model.ready;
+    const { outputs } = await model.run("run", { by: mintAutorun() });
+    expect(outputs["run"]?.status).toBe("ok");
+    expect(printed(model)).toContain("end of input");
+    const run = model.run("run");
+    expect(await asked(model)).toMatchObject({ line: true });
+    api.answer({ eof: true });
+    expect((await run).outputs["run"]?.status).toBe("ok");
   }, 10000);
 
   it("says when the run's hold is spent: its time limit runs while it waits", async () => {

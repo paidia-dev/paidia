@@ -4,10 +4,13 @@
  * are drawn in the browser (`tests/input.spec.ts`, `tests/remote.spec.ts`, `tests/regions.spec.ts`).
  */
 import { beforeAll, describe, expect, expectTypeOf, it } from "vitest";
-import type { PlaygroundSnapshot } from "../core/facade.ts";
+import type { PlaygroundModel, PlaygroundSnapshot } from "../core/facade.ts";
+import type { Translator } from "../core/i18n.ts";
+import { askedBy } from "../core/runs.ts";
 import {
   type AskedLine,
   createRegions,
+  regionContext,
   REGIONS,
   type RegionAt,
   type RegionPlace,
@@ -237,6 +240,21 @@ beforeAll(() => {
   (globalThis as unknown as { document: unknown }).document = {
     createElement: () => new FakeElement(),
   };
+});
+
+it("the question's button does again what was held back, a check as a run (D174, D249)", () => {
+  const did: string[] = [];
+  const pg = { activate: async () => void did.push("activate") } as unknown as PlaygroundModel;
+  const { press } = regionContext(pg, () => ({}) as Translator);
+  const again = async () => void did.push("again");
+  const by = new Event("click");
+  askedBy.set(pg, { by, again, check: true });
+  press("activate", by);
+  askedBy.set(pg, { by, again });
+  press("run", by);
+  // A check is offered, which no press asked for: the last one was a run.
+  press("activate", by);
+  expect(did).toEqual(["again", "again", "activate"]);
 });
 
 describe("the regions' loop", () => {

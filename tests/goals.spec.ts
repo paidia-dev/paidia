@@ -214,6 +214,8 @@ test("on a site with a remote an edited proof asks the reader, and never says th
     await page.keyboard.type("k");
     await step.click();
     await expect(pane.getByRole("button", { name: /Run on 127\.0\.0\.1/ })).toBeVisible();
+    // A step runs nothing, and the question's button says so.
+    await expect(pane.locator(".pg-remote-send")).toHaveText(/^Check code on 127\.0\.0\.1/);
     await expect(pane).not.toContainText("cannot run here");
     expect(sockets).toEqual([]);
   } finally {

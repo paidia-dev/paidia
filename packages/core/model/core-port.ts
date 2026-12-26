@@ -61,8 +61,19 @@ export interface RemoteNow {
   readonly facts: RemoteFacts;
   /** The package's workers that run there, or would at the next start (D125). */
   readonly workers: readonly string[];
-  /** Whether the code may go there now: the site's `consent: "site"`, or the reader's agreement for this text (D115). What an autorun sent is no agreement (D123). */
+  /**
+   * Whether the code may go there now: the site's `consent: "site"`, or the reader's agreement, for this text if it is
+   * a stranger's (D115), and else once they turned to this playground (D249). What an autorun sent is no agreement (D123).
+   */
   readonly consented: boolean;
+  /** Whether that is all of it, with what the reader gives its runs: not the one text that a Run took along (D249). */
+  readonly turned: boolean;
+  /** Whether nobody is to be asked any more: the reader agreed, in another playground of the language too, or the site did. Never for foreign code. */
+  readonly agreed: boolean;
+  /** Whether the reader said no to the question in this playground (`RemoteLink.decline`), and has not agreed in it since (D249). */
+  readonly declined: boolean;
+  /** Whether a button that runs this playground is to name the host: until the reader's first Run in it (D249). */
+  readonly namesHost: boolean;
   /** The engine's state. */
   readonly engine: EngineState;
   /** Why the engine failed, or, while it is ready, why the remote refused the workers that run only there. */
@@ -74,7 +85,7 @@ export interface RemoteNow {
    * (D240): the engine is `ready` meanwhile.
    */
   readonly resting: "asleep" | "waking" | undefined;
-  /** Whether starting `role` needs a worker there (D125). */
+  /** Whether starting `role` needs a worker there (D125). Never `outputs` of a package that has none: nothing of it runs. */
   reaches(role: Role): boolean;
 }
 
@@ -86,9 +97,15 @@ export interface RemoteLink {
    * The reader's press agrees to send the code there: true, and the agreement kept by the
    * kernel, only for a press through an element that names the host (`names`), connected,
    * visible and showing it; for a foreign document only through the question's own button, for
-   * that text alone (D115). Nothing else agrees.
+   * that text alone (D115). Nothing else agrees. Once the reader agreed for the language, any press of their own is enough,
+   * and turns to this playground (D249): not a click that a label forwards, say. `check`: the press was to check the code.
    */
-  allow(by: By): boolean;
+  allow(by: By, check?: boolean): boolean;
+  /**
+   * The reader said no to the question here: until they agree here, by such a press, this playground's text goes only
+   * with one that builds on it, also if they agree in another one and go into this one's editor (D249).
+   */
+  decline(): void;
   /**
    * Registers an element that names the remote's host, with the connection there is now and
    * each later one: a press through it may agree; with `question`, it is the blocking question's
@@ -304,6 +321,17 @@ export interface CorePort {
    */
   engineId(): number | undefined;
   /**
+   * Whether this playground's text may go where a worker that serves `role`, or any of its package's, runs: always in the browser;
+   * on the site's remote once it is agreed to and, for the page's code, the reader turned to the playground or
+   * a Run took this text along (D249). Of the page's code no document is composed to say so: a feature may ask while one is.
+   */
+  mayGo(role?: Role): boolean;
+  /**
+   * Whether all of this playground may go where a worker that serves `role`, Run's by default, runs: as `mayGo`, but not
+   * for a text that a Run took along, which is run there by that Run alone (D249).
+   */
+  turned(role?: Role): boolean;
+  /**
    * `model.preload` with what came of it: `again` settles when it is worth asking again (D175). The
    * page's queue of playgrounds to make ready asks for it.
    */
@@ -332,13 +360,19 @@ export interface CorePort {
     hook: (kind: "reader" | "site" | "auto", check: () => void) => void | Promise<void>,
   ): Disposer;
   /**
-   * `model.run(outputs)` as the site's call, for a run of another playground that waits for it, as a cell runs
-   * before the one that builds on it: `check` is the question of that run (`beforeRun`), and this run asks it
+   * `model.run(outputs)` by `by`, the site's call by default, for a run of another playground that waits for it, as a
+   * cell runs before the one that builds on it: `check` is the question of that run (`beforeRun`) or of `asks`, and this run asks it
    * wherever that one asks: as it begins, before each thing it runs first itself, and with the kernel's judging,
    * the last time in the turn it is sent. A run that it refuses leaves the output as it was and rejects with
    * what `check` threw. It can only hold the run back: admission decides as for `model.run()`.
    */
-  runFor(outputs: readonly string[], check: () => void): Promise<RunResult>;
+  runFor(outputs: readonly string[], check: () => void, by?: By): Promise<RunResult>;
+  /**
+   * The question for a later `runFor` of this playground, whose run is `by`'s: what it builds on goes along as with a Run
+   * of the reader's in it (D249), however long the runs before it take. With `here`, the press was in this
+   * playground, and turns to it now.
+   */
+  asks(by: By, here?: boolean): () => void;
   /**
    * Serves the canvas of each run whose connection hands one over (D203): never foreign code's, none on a
    * remote, none while `sandbox.canvas` is off. While it is registered the host names `canvas` at

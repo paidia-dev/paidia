@@ -21,9 +21,11 @@ import type * as Session from "../model/session.ts";
 import { fakeRegistry } from "../kernel-fake.ts";
 import type { Model } from "../facade.ts";
 import { createModel } from "../model/model.ts";
+import { askedBy } from "../runs.ts";
 import type { StepsKeys } from "../model/types.ts";
-import { languageFrom } from "./node-rig.ts";
+import { languageFrom, type TestRemote } from "./node-rig.ts";
 import { follow } from "./follow.ts";
+import { remote } from "./remote.ts";
 import { noEngineAnswers, type StepsApi, steps, VIEW_DELAY } from "./steps.ts";
 import { FEATURES } from "./table.ts";
 
@@ -80,15 +82,16 @@ afterEach(() => {
 const CODE = "intro n.\nintro m.\nsimpl.\n";
 
 let scopes = 0;
-async function stepping(code = CODE, provenance?: "foreign") {
+async function stepping(code = CODE, provenance?: "foreign", away?: TestRemote) {
   const scope = `steps-${++scopes}`;
-  const language = languageFrom(prover);
+  const language = languageFrom(prover, away);
   fakes.set(
     scope,
     fakeRegistry(() => language),
   );
   const model = createModel({ language: "steps", scope, code });
   models.push(model);
+  if (away) model.use(remote);
   const api: StepsApi = model.use(steps);
   if (provenance) model.loadText(code, { provenance });
   await model.ready;
@@ -111,6 +114,18 @@ describe("the steps feature", () => {
     expect(when?.(manifest(["input", "viewRange"]), options)).toBe(false);
     expect(when?.(manifest(), options)).toBe(false);
   });
+
+  it("asks for the site's remote at the reader's step, and answers the step once they agreed (D125)", async () => {
+    const away: TestRemote = { agreed: false };
+    const { model, api } = await stepping(CODE, undefined, away);
+    await api.step("next", { by: readerToken() });
+    expect(model.state.remote).toMatchObject({ status: "consent", asks: 1, check: true });
+    expect(keys(model).checked).toBeUndefined();
+    away.agreed = true;
+    // What the question's button does.
+    await askedBy.get(model)?.again?.(readerToken({ named: "question" }) as unknown as Event);
+    expect(keys(model).checked).toBeDefined();
+  }, 30000);
 
   it("steps on, back and to a place; says what the worker still checks; an edit before the step moves it back", async () => {
     const { model, api } = await stepping();

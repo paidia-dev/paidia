@@ -77,7 +77,8 @@ export type ControlSnapshot = Omit<ModelSnapshot, "pinned"> & {
   readonly acknowledged?: MessageKey | RegisteredKey | undefined;
   /**
    * The view draws Run itself and names the site's remote in it (`configure({ sandbox: {
-   * consent: "notice" } })`, the default): its label reads "Run on {host}" until the reader agrees.
+   * consent: "notice" } })`, the default): its label reads "Run on {host}" until the
+   * reader's first Run in this playground (`state.remote.namesHost`).
    */
   readonly notice?: boolean | undefined;
   /** The playground fills the window (D173); undefined where no view offers it. */
@@ -201,7 +202,7 @@ export interface ViewFacts {
   readonly title?: string | undefined;
   readonly readOnly?: boolean | undefined;
   readonly examples?: number | undefined;
-  /** The view names the site's remote in Run until the reader agrees (`ControlSnapshot.notice`). */
+  /** The view names the site's remote in Run (`ControlSnapshot.notice`). */
   readonly notice?: boolean | undefined;
 }
 

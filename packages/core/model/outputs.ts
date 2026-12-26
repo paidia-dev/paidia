@@ -14,7 +14,14 @@ import {
   validateSnapshot,
 } from "../../data/snapshot.ts";
 import { logOnce } from "../../data/log-once.ts";
-import { type By, type Connection, isAutorun, SUPERSEDED, serve } from "../../kernel/index.ts";
+import {
+  type By,
+  type Connection,
+  isAutorun,
+  type RunBehind,
+  SUPERSEDED,
+  serve,
+} from "../../kernel/index.ts";
 import { OtherProgram, questionOf } from "../pressed-for.ts";
 import { type AskedBy, askedBy, runOutputs } from "../runs.ts";
 import {
@@ -56,6 +63,7 @@ import {
   askServerAgain,
   connect,
   engineReady,
+  ownText,
   placed,
   reachesRemote,
   START_STEP_MS,
@@ -451,7 +459,7 @@ export function holds(
   // Every question is asked: one may count the ask (the remote's consent).
   for (const question of me.hosts.hooks.hold) if (question({ kind, by, check })) held = true;
   if (kind === "reader") {
-    askedBy.set(me.model, { by, again });
+    askedBy.set(me.model, { by, again, check });
     if (!check) me.outputs.pressedOn = wholeText(me);
   }
   // No feature to ask the reader: an output that follows the code never starts a remote.
@@ -852,11 +860,18 @@ async function runMany(
   // Foreign code waits for the reader's own Run (D105): the kernel refuses, before anything starts.
   const by = options.by ?? "site";
   const check = questionOf(by, handed);
+  // Now: the press may be too old to count once the engine is there.
+  const asks = asksBy(me, by, check);
   try {
     // A press for another program than the one that is there (D230) starts nothing.
     check?.();
     conn.admission.admit(makeWhy(me, by));
     admitBeside(me, conn, by, true);
+    const behind = handed && askers.get(handed);
+    // Its own question (`CorePort.asks`) is no other run's that takes it along.
+    const taken = behind && behind.conn !== conn;
+    if (taken && conn.remote.goesWith(behind, makeWhy(me, "site", besideKeys(me)).document))
+      me.session.along = { engine: conn.engineId, text: ownText(me) };
   } catch (error) {
     refused(me, conn, run, wanted, by, error);
     throw error;
@@ -880,7 +895,7 @@ async function runMany(
   const result: RunResult = { run, outputs: {} };
   if (wanted === undefined && ids.length === 0) {
     // A package that only checks (no `run` or `demand` output): Run starts its language server.
-    await me.model.activate();
+    await me.model.activate(isAutorun(by) ? {} : { by });
     return result;
   }
   const first = manifest.outputs.find((o) => o.id === ids[0]);
@@ -899,6 +914,7 @@ async function runMany(
         options,
         run,
         ceiling,
+        asks,
         ...(handed ? { handed } : {}),
       });
     }
@@ -952,8 +968,32 @@ function textNow(me: Parts): Required<RunText> {
   return { code: me.model.code, firstLine, documentHash: hash };
 }
 
-/** The question of a run that no press for one program stands behind: it is always to be. */
-const stands = () => {};
+/**
+ * The run that each question belongs to, by the question as `beforeRun` gets it: what the reader's run has another
+ * playground run first goes to the site's remote with it (D249).
+ */
+const askers = new WeakMap<() => void, RunBehind>();
+
+/** The question of a run by `by` here, for what it has other playgrounds run: `check`, its own or the one it was handed, or one of its own that never refuses. */
+export function asksBy(me: Parts, by: By, check = questionOf(by)): () => void {
+  const guard = check ?? (() => {});
+  const conn = me.session.conn;
+  // Handed on from cell to cell, it stays that of the run that began it.
+  if (conn && !askers.has(guard)) {
+    conn.remote.begins(by, guard);
+    askers.set(guard, { conn, guard });
+  }
+  return guard;
+}
+
+/** Takes the press `by`, which was here, for a run that comes once others have run (`CorePort.asks`). */
+export function pressedNow(me: Parts, by: By): void {
+  const { conn } = me.session;
+  if (!conn?.admission.reader(by)) return;
+  const why = makeWhy(me, by);
+  // A stranger's text is admitted by its run alone.
+  if (why.document.provenance !== "foreign") conn.admission.admit(why);
+}
 
 function ownTrigger(o: OutputDecl): "run" | "change" | "demand" {
   return o.triggers.includes("run") ? "run" : o.triggers.includes("demand") ? "demand" : "change";
@@ -975,6 +1015,8 @@ async function produce(
     action?: { id: string; item: string; args?: unknown };
     /** The question of the run this one runs for (`run()`). */
     handed?: () => void;
+    /** The run's question for what it has other playgrounds run, where it began before this (`asksBy`). */
+    asks?: () => void;
   } = {},
 ): Promise<OutputSnapshot> {
   // Own keys only: an `action`, `run` or `timeoutMs` on `Object.prototype` is no part of this run.
@@ -987,7 +1029,11 @@ async function produce(
   // It waits no longer, whatever comes of it (D193).
   if (me.outputs.due.delete(id)) refresh(me);
   // An output that follows the code never starts a remote by itself (D93): it waits for the reader's Run.
-  if (by === "auto" && holds(me, l, "auto", "auto")) return nothing(me, id);
+  if (by === "auto" && holds(me, l, "auto", "auto")) {
+    // Nor was it tried: it comes once the reader agrees and turns to the playground (`produceDue`).
+    me.outputs.autoTried.delete(id);
+    return nothing(me, id);
+  }
   const kind = trigger ?? ownTrigger(decl);
   // The cells it builds on must join into one document (D92).
   const joined = contributed(me).error;
@@ -1022,6 +1068,7 @@ async function produce(
    * itself as the kernel sends it. None for any other run.
    */
   const check = questionOf(by, extra.handed);
+  const asks = extra.asks ?? asksBy(me, by === "auto" ? "site" : by, check);
   // What a refusal leaves of a run that nobody pressed for (an autorun, D123; an output that follows
   // the code or the typing, or comes once the engine is there), or of a run for a press whose program is
   // gone (D230): the output as it was.
@@ -1131,7 +1178,7 @@ async function produce(
     // A dependency's text that changed a moment ago is put in the editor first, which the server
     // reads the document from (D92); then what the features do before a run, which it waits for.
     prefixNow(me);
-    for (const before of [...me.hosts.hooks.beforeRun]) await before(info.by, check ?? stands);
+    for (const before of [...me.hosts.hooks.beforeRun]) await before(info.by, asks);
     await me.attach.editorMaking?.catch(() => {});
     await installed(me);
     await connect(me, conn);
