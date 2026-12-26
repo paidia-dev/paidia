@@ -5,7 +5,9 @@ import { type AddressInfo, connect, createServer, type Socket } from "node:net";
 import { cp, mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
+import { duplexPair } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
+import { TLSSocket } from "node:tls";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
 import { assemble, type ManifestSource } from "../build/assemble.ts";
@@ -73,9 +75,9 @@ const workers: Record<string, RemoteWorker> = {
   ),
 };
 /** Writes so many messages of 1 MiB, once its page had time to stop reading, and lives until it is killed. */
-const long = (times: number) =>
+const long = (times: number, then = "") =>
   script(
-    `setTimeout(() => { for (let i = 0; i < ${times}; i++) process.stdout.write("Content-Length: 1048576\\r\\n\\r\\n" + "x".repeat(1048576)); }, 300); setInterval(() => {}, 1000)`,
+    `setTimeout(() => { for (let i = 0; i < ${times}; i++) process.stdout.write("Content-Length: 1048576\\r\\n\\r\\n" + "x".repeat(1048576)); ${then} }, 300); setInterval(() => {}, 1000)`,
   );
 /** A package more, of workers that write much, and one that reads late. */
 const writers: Record<string, RemoteWorker> = {
@@ -95,6 +97,8 @@ const writers: Record<string, RemoteWorker> = {
   // Write as much as the system takes over of a page that does not read, and more than that.
   some: long(2),
   much: long(12),
+  // The same, and ends.
+  ends: long(2, "setTimeout(() => process.exit(0), 100);"),
   count: script(
     'let out = ""; for (let i = 0; i < 10000; i++) out += "Content-Length: 4\\r\\n\\r\\n" + String(i).padStart(4, "0"); process.stdout.write(out); process.stderr.write("e".repeat(300000))',
   ),
@@ -1172,6 +1176,7 @@ describe("limits", () => {
   const closes = (raw: Raw) => raw.send(8, Buffer.from([1000 >> 8, 1000 & 255]));
   it.each<[string, string, (raw: Raw) => void]>([
     ["that the remote ends", "much", (raw) => raw.send(2, "x")],
+    ["whose worker ends", "ends", () => {}],
     ["whose page closes it", "much", closes],
     ["whose page ends its half of the connection", "much", (raw) => raw.socket.end()],
     ["whose page takes no answer to its pings", "much", (raw) => raw.send(9, "", { times: 90 })],
@@ -1237,6 +1242,16 @@ describe("limits", () => {
     await once(ours, "close");
     page.destroy();
     listener.close();
+    // With TLS that end may wait for a page that does not read: it has nobody at the other side here.
+    const [near] = duplexPair();
+    const secure = new TLSSocket(near);
+    secure.end();
+    expect([secure.writableEnded, secure.writableFinished, secure.writableLength]).toEqual([
+      true,
+      false,
+      0,
+    ]);
+    expect([reset(secure), secure.destroyed]).toEqual([true, true]);
   });
 
   it("makes a worker wait for its page also when its messages have nothing in them", async () => {

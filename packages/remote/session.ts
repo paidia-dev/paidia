@@ -12,6 +12,7 @@ import { randomBytes } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import type { BlockList, Socket } from "node:net";
 import type { Readable } from "node:stream";
+import { TLSSocket } from "node:tls";
 import type { RawData, WebSocket } from "ws";
 import {
   type CloseWord,
@@ -743,10 +744,15 @@ export class Session implements SessionHandle {
 /**
  * Ends a connection with all that waits to be sent on it. After a `destroy()` Linux keeps what it has
  * taken over for about six minutes, if the other side neither reads nor ends. Node resets plain TCP
- * alone: a connection with TLS of its own is destroyed. False if the reset comes in a moment.
+ * alone: a connection with TLS of its own is destroyed, at once, since its end may wait for as long as the other
+ * side does not read. False if the reset comes in a moment.
  */
 export function reset(socket: Socket): boolean {
   if (socket.destroyed) return true;
+  if (socket instanceof TLSSocket) {
+    socket.destroy();
+    return true;
+  }
   // While our own end is on its way to the system it refuses a reset, and Node loses the connection.
   if (socket.writableEnded && !socket.writableFinished && socket.writableLength === 0) {
     socket.once("finish", () => reset(socket));
