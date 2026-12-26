@@ -671,6 +671,12 @@
     "placeholders": [],
     "flags": "max-length:45"
   },
+  "graphTooLarge": {
+    "note": "Shown above a list of a graph's nodes, each with the nodes that its edges go to, in place of the picture.",
+    "max": 90,
+    "placeholders": [],
+    "flags": "max-length:90"
+  },
   "downloadSvg": {
     "note": "Button that saves a graph as an image file.",
     "max": 22,

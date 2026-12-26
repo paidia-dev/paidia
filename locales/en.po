@@ -571,6 +571,11 @@ msgstr "Error output:"
 msgid "layingOutGraph"
 msgstr "Laying out the graph…"
 
+#. Shown above a list of a graph's nodes, each with the nodes that its edges go to, in place of the picture.
+#, max-length:90
+msgid "graphTooLarge"
+msgstr "This graph is too large to draw, so it is shown as a list."
+
 #. Button that saves a graph as an image file.
 #, max-length:22
 msgid "downloadSvg"

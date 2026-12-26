@@ -111,6 +111,7 @@
   "finishedIn": "Finished in {time}",
   "errorStream": "Error output:",
   "layingOutGraph": "Laying out the graph…",
+  "graphTooLarge": "This graph is too large to draw, so it is shown as a list.",
   "downloadSvg": "Download SVG",
   "graphLabel_one": "A graph of {count} node",
   "graphLabel_other": "A graph of {count} nodes",

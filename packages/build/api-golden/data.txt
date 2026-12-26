@@ -152,6 +152,7 @@ name . Messages.goalN	goalN: string;
 name . Messages.got	got: string;
 name . Messages.graphLabel_one	graphLabel_one: string;
 name . Messages.graphLabel_other	graphLabel_other: string;
+name . Messages.graphTooLarge	graphTooLarge: string;
 name . Messages.hint	hint: string;
 name . Messages.hintsLabel	hintsLabel: string;
 name . Messages.hintsLeft	hintsLeft: string;

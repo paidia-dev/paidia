@@ -252,3 +252,6 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D235](decisions/D235.md). A built site carries the licences of what it holds (2026-12-25)
 - [D236](decisions/D236.md). Whole examples, open brackets, wide pictures and NULL (2026-12-25)
 - [D237](decisions/D237.md). A language says whether it reads files, and a verdict that a test was skipped (2026-12-25)
+- [D238](decisions/D238.md). What one connection can take from the remote (2026-12-25)
+- [D239](decisions/D239.md). What a program in a jail reaches and sees (2026-12-25)
+- [D241](decisions/D241.md). A graph that everybody can read, and whose layout never holds the page (2026-12-25)

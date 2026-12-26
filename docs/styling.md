@@ -927,6 +927,7 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `finishedIn` | `Finished in {time}` | Below what a program printed: how long its run took, which is over, on a site that shows it. `{time}` is a duration, such as "38 ms", "1.2 s" or "1 min 5 s". |
 | `errorStream` | `Error output:` | Said by a screen reader before what a program wrote to its error stream (stderr), which the page shows with a line beside it. |
 | `layingOutGraph` | `Laying out the graph…` | Shown while a graph is laid out. |
+| `graphTooLarge` | `This graph is too large to draw, so it is shown as a list.` | Shown above a list of a graph's nodes, each with the nodes that its edges go to, in place of the picture. |
 | `downloadSvg` | `Download SVG` | Button that saves a graph as an image file. |
 | `graphLabel_one` | `A graph of {count} node` | Screen-reader name of a graph: one node. |
 | `graphLabel_other` | `A graph of {count} nodes` | Screen-reader name of a graph: {count} nodes. |

@@ -108,6 +108,7 @@ catalogue goalN	key
 catalogue got	key
 catalogue graphLabel_one	key
 catalogue graphLabel_other	key
+catalogue graphTooLarge	key
 catalogue hint	key
 catalogue hintsLabel	key
 catalogue hintsLeft	key

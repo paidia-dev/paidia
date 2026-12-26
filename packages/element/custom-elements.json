@@ -1417,7 +1417,7 @@
             },
             {
               "name": "item-graph",
-              "description": "A graph, drawn as SVG."
+              "description": "A graph, drawn as SVG, or as a list where it is too large."
             },
             {
               "name": "item-svg",
@@ -3483,7 +3483,7 @@
             },
             {
               "name": "item-graph",
-              "description": "A graph, drawn as SVG."
+              "description": "A graph, drawn as SVG, or as a list where it is too large."
             },
             {
               "name": "item-svg",

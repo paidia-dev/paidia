@@ -526,7 +526,7 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `item-diagnostics` | A list of diagnostics. |
 | `item-verdicts` | A list of verdicts. |
 | `verdicts-count` | The line above three verdicts or more: how many tests passed. |
-| `item-graph` | A graph, drawn as SVG. |
+| `item-graph` | A graph, drawn as SVG, or as a list where it is too large. |
 | `item-svg` | An SVG image. |
 | `item-image` | An image of pixels (PNG, JPEG, WebP), or its text where it is not drawn. |
 | `item-file` | A file the program hands the reader: its name, its size, Download (`action`). |
@@ -824,7 +824,7 @@ Shows an output of a `paidia-playground`, a part of one or several, anywhere on 
 | `item-diagnostics` | A list of diagnostics. |
 | `item-verdicts` | A list of verdicts. |
 | `verdicts-count` | The line above three verdicts or more: how many tests passed. |
-| `item-graph` | A graph, drawn as SVG. |
+| `item-graph` | A graph, drawn as SVG, or as a list where it is too large. |
 | `item-svg` | An SVG image. |
 | `item-image` | An image of pixels (PNG, JPEG, WebP), or its text where it is not drawn. |
 | `item-file` | A file the program hands the reader: its name, its size, Download (`action`). |

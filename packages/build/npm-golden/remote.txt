@@ -7,6 +7,7 @@ REUSE.toml
 address.js
 admission.js
 bubblewrap.js
+bucket.js
 cgroup.js
 cli.js
 commands.js
