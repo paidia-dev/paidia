@@ -800,7 +800,10 @@ export class Fences {
           if (must !== undefined) throw wrong(must);
           own[prop] = defaultText(row, said);
         }
-      } else throw wrong(`${JSON.stringify(prop)} is no prop of it (docs/frameworks.md)`);
+      } else
+        throw wrong(
+          `${JSON.stringify(prop)} is no prop of it (docs/frameworks.md in the package @paidia/core)`,
+        );
     }
     const { afterCode, solution, ...parts } = texts;
     if (afterCode !== undefined && !shown.includes("after"))

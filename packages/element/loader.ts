@@ -71,7 +71,7 @@ export async function defineFrom(
 ): Promise<Loaded> {
   if (!/^sha384-[A-Za-z0-9+/]{64}$/.test(String(options?.integrity)))
     throw new TypeError(
-      'defineFrom needs { integrity: "sha384-<base64>" } of chunks.json, as the release notes give it (docs/cdn.md)',
+      'defineFrom needs { integrity: "sha384-<base64>" } of chunks.json, as the release notes give it (docs/cdn.md in the package @paidia/core)',
     );
   const root = new URL(base, globalThis.location?.href);
   if (!root.pathname.endsWith("/")) root.pathname += "/";

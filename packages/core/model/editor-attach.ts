@@ -298,7 +298,7 @@ const sameContext = (a: EditorContext, b: EditorContext): boolean =>
 function partFailed(me: Parts, part: EditorPart | undefined, error: unknown): void {
   const name = part && me.hosts.editorParts.get(part);
   console.error(
-    `An editor part${name === undefined ? "" : ` of the feature "${name}"`} failed; the editor goes on without it. When CodeMirror does not recognize an extension, the page has two copies of @codemirror/state: let the bundler give the site and Paidia one copy (docs/elements.md, "Extending").`,
+    `An editor part${name === undefined ? "" : ` of the feature "${name}"`} failed; the editor goes on without it. When CodeMirror does not recognize an extension, the page has two copies of @codemirror/state: let the bundler give the site and Paidia one copy (docs/elements.md in the package @paidia/core, "Extending").`,
     error,
   );
 }
