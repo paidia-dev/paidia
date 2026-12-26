@@ -427,6 +427,8 @@ asks for:
   ([Cloudflare](#cloudflare-and-netlify)). The documents must be sent as `text/html` and not as a
   download, as some object stores send them: a browser then shows no frame.
 - Each page of `dist` that holds a playground, or that `--page` names.
+- One file of each directory of `dist` that the build caches (the elements, their chunks, the packages and
+  their large files), for its `Cache-Control`.
 - One path that no site has, `paidia-verify-no-such-page`. A host may answer it with your home page; a
   page that gets the same answer, scripts aside, is not live, unless its own file is that page.
 
@@ -447,6 +449,11 @@ minutes; the finding then names what was not read. An answer is read, as it is u
 - a frame with no policy or two, or with another policy than the build gives it, whatever `headers.json` says;
 - a frame document that is not the framework's: not named by its content and headers, another script or element,
   another kind's policy;
+- a file whose `Cache-Control` says otherwise than the build's: `index.json`, `element/` and the framed embed's page
+  kept for longer, after which a reader gets the old one beside new files, or a file with a hash in its path kept for
+  less. Two such headers are one list, so a wrong one beside the right one fails too. Not read with
+  `--host none`, nor for a file sent with none. A header that gives no age (`public` alone) passes as well, though
+  a cache may then keep the file for a time that it guesses;
 - a page whose policy lacks a source of [the line above](#the-pages-policy), or does not limit its
   frames. A page with no policy at all is a warning, since nothing there stops a playground; with
   `--host none`, where the policy can only be on the page, it fails;

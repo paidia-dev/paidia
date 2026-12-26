@@ -23,6 +23,9 @@
  *   - each frame document is the framework's: named by its content and headers, one inline
  *     script that its policy pins by hash, the exact policy of its kind, and no
  *     other element (the page opens only the elements' own frames, D68);
+ *   - what is cached and for how long is what the build says, for each document and one file of each
+ *     of its rules: a header sent twice is one list (RFC 9110, 5.3), and a directive in it that
+ *     says the opposite fails, whichever of the two a cache would follow;
  *   - each package has a variant that can run there: one whose every variant needs `threads` fails
  *     where no isolated frame is served (D160);
  *   - nothing detaches a header a host reserves, and the header file is
@@ -112,7 +115,7 @@ import { connectSrc } from "../sandbox/network/policy.ts";
 import { connectProblem } from "../sandbox/network/verify.ts";
 import { findingsOf, summaryOf } from "../sandbox/node.ts";
 import { MAX_FILE_BYTES } from "./assemble.ts";
-import { changesSince, FILES, filesIn } from "./built-files.ts";
+import { changesSince, FILES, filesIn, writtenIn } from "./built-files.ts";
 import { count, some } from "./count.ts";
 import { headOf, policyOf } from "./head.ts";
 import { besidePackage } from "./output.ts";
@@ -219,13 +222,15 @@ export interface LoadedSite {
   manifests: { path: string; manifest: Manifest; build: string }[];
   /** Empty where nothing says what they are sent with (`none`, or no header file). */
   documents: readonly ServedDocument[];
+  /** `index.json` and one file of each other rule, for how it is cached (`cachingCheck`). */
+  cached: readonly Served[];
   pages: readonly ServedPage[];
   /** How many more pages the site has: their HTML shows no playground, and nobody named them. */
   others: number;
 }
 
 /** The site's files, before what is sent for them is known. */
-type Files = Omit<LoadedSite, "documents" | "pages" | "others">;
+type Files = Omit<LoadedSite, "documents" | "cached" | "pages" | "others">;
 
 export type Check = (loaded: LoadedSite) => Promise<Finding[]> | Finding[];
 
@@ -1275,6 +1280,64 @@ const frameHeadersCheck: Check = async (loaded) => {
   return findings;
 };
 
+/**
+ * The directives of a `Cache-Control` that say the opposite of the build's own. A cache follows the
+ * first of two ages, or the stricter of two directives, or neither (RFC 9111, 4.2.1), and a shared
+ * cache may follow another than a browser: so one is wrong beside the right one too.
+ */
+function cachedOtherwise(sent: string, own: string): string[] {
+  const read = (value: string) =>
+    Array.from(value.matchAll(/([\w-]+)(?:=("[^"]*"|[^\s,]*))?/g), ([text, name = "", given]) => ({
+      text,
+      name: name.toLowerCase(),
+      given: given?.replaceAll('"', ""),
+    }));
+  // What is no number of seconds is stale at once.
+  const seconds = (given: string | undefined) => (/^\d+$/.test(given ?? "") ? Number(given) : 0);
+  const kept = seconds(read(own).find(({ name }) => name === "max-age")?.given);
+  return read(sent)
+    .filter(({ name, given }) => {
+      if (name === "max-age" || name === "s-maxage")
+        return kept === 0 ? seconds(given) > 0 : seconds(given) < kept;
+      if (kept === 0)
+        return name === "immutable" || (name === "stale-while-revalidate" && seconds(given) > 0);
+      // With fields named, `no-cache` and `private` are about those.
+      return name === "no-store" || (["no-cache", "private"].includes(name) && !given);
+    })
+    .map(({ text }) => text);
+}
+
+/**
+ * How long a browser and a cache keep the documents, `index.json` and the other files. A host that
+ * sends no headers of ours keeps them as it likes, and a file sent with none is the cache's to judge.
+ */
+const cachingCheck: Check = async (loaded) => {
+  const { host, options, cached, documents } = loaded;
+  if (host === "none" || cached.length === 0) return [];
+  const expected = await builtRules(loaded);
+  const findings: Finding[] = [];
+  for (const served of [...cached, ...documents]) {
+    const name = `caching of ${placeOf(served)}`;
+    const { path, headers, problem } = served;
+    // What a document's answer is instead, `frameHeadersCheck` says.
+    if (problem !== undefined && !("name" in served)) findings.push(fail(name, problem));
+    const sent = headers && headerOf(headers, "Cache-Control");
+    const own = headersAt(path, expected)["Cache-Control"];
+    if (sent === undefined || own === undefined) continue;
+    const wrong = cachedOtherwise(sent, own);
+    if (wrong.length > 0)
+      findings.push(
+        fail(
+          name,
+          `is sent Cache-Control: ${sent}, where the build's is ${own}: take off what adds ${wrong.join(", ")}`,
+        ),
+      );
+  }
+  return findings.length > 0
+    ? findings
+    : [ok(`caching (${options.online ?? host})`, "nothing sent says otherwise than the build")];
+};
+
 /** A host that sends the pages' headers by itself: the rendered file is the one `headers.json` makes for the base. */
 const renderedFileCheck: Check = async ({ dir, base, host, data, options }) => {
   const name = SERVER_FILES[host];
@@ -1550,6 +1613,7 @@ export const CHECKS: readonly Check[] = [
   ...DIRECTORY_CHECKS,
   headersFileCheck,
   frameHeadersCheck,
+  cachingCheck,
   renderedFileCheck,
   pagesCheck,
   isolatedPagesCheck,
@@ -1588,6 +1652,27 @@ async function documentsOf({ dir, base, host, index }: Files) {
       paths: [`${base}embed/`, `${base}embed/index.html`],
     });
   return found;
+}
+
+/**
+ * `index.json`, and the first file there is of each other rule of the build's that is no document's. One that no
+ * build wrote (`.DS_Store`) says nothing of how the host sends the build's.
+ */
+async function cachedOf({ dir, base, host }: Files): Promise<{ file: string; path: string }[]> {
+  if (host === "none") return [];
+  const written = await writtenIn(dir);
+  const files = (await filesIn(dir)).filter((file) => written?.has(file));
+  const first = (directory: string) => files.find((file) => file.startsWith(directory));
+  const define = "element/define.js";
+  return [
+    "index.json",
+    files.includes(define) ? define : first("element/"),
+    first("chunks/"),
+    first("blobs/"),
+    first("packages/"),
+  ]
+    .filter((file) => file !== undefined)
+    .map((file) => ({ file, path: `${base}${encodeURI(file)}` }));
 }
 
 /** A page of the site: what is read of its file, its URL path, and what to ask a server for, in order. */
@@ -1649,7 +1734,9 @@ async function pagesOf(
 }
 
 /** What is sent, and what was found in reading it. */
-type Reading = Pick<LoadedSite, "documents" | "pages" | "others"> & { findings: Finding[] };
+type Reading = Pick<LoadedSite, "documents" | "cached" | "pages" | "others"> & {
+  findings: Finding[];
+};
 
 /** The reading of no file, and what is sent where no file says. */
 const NOTHING: readonly FileReading[] = [{ rules: [] }];
@@ -1661,6 +1748,10 @@ async function servedByFiles(files: Files): Promise<Reading> {
   const documents = (await documentsOf(files)).flatMap(({ name, guarded, paths }) =>
     paths.flatMap((path) => readAt(path, readings).map((at) => ({ name, guarded, path, ...at }))),
   );
+  // With no header file nothing says how a file is sent.
+  const cached = (await cachedOf(files)).flatMap(({ path }) =>
+    readAt(path, readings).map((at) => ({ path, ...at })),
+  );
   const known = !(files.host in SERVER_FILES);
   const pages: ServedPage[] = [];
   const { judge, others, missing } = await pagesOf(files);
@@ -1668,7 +1759,7 @@ async function servedByFiles(files: Files): Promise<Reading> {
     const sent = known ? readAt(path, readings.length > 0 ? readings : NOTHING) : UNKNOWN;
     pages.push(...sent.map((at) => ({ path, ...at, file: at.headers, ...page })));
   }
-  return { documents, pages, others, findings: missing };
+  return { documents, cached, pages, others, findings: missing };
 }
 
 /** Why a browser shows no document in an answer, by the headers that say what the answer is. */
@@ -1842,11 +1933,18 @@ async function servedByServer(files: Files, origin: string): Promise<Reading> {
       ? ok(`index.json at ${at}`, "the server answers the directory's, byte for byte")
       : fail(`index.json at ${at}`, index.problem),
   ];
-  const [answered, pages] = await Promise.all([
+  const { headers } = index;
+  // Their headers only: one byte of a body is read.
+  const cached = (await cachedOf(files)).map(
+    async ({ file, path }): Promise<Served> =>
+      file === "index.json" ? { path, headers } : { path, ...(await ask(path, 1)) },
+  );
+  const [answered, kept, pages] = await Promise.all([
     Promise.all(documents),
+    Promise.all(cached),
     pagesFrom(files, listed, ask),
   ]);
-  const read = { documents: answered.flat(), pages, others };
+  const read = { documents: answered.flat(), cached: kept, pages, others };
   if (over === undefined) return { ...read, findings };
   // Once, in place of a finding for each address.
   const more = late.length > 10 ? ` and ${late.length - 10} more` : "";
@@ -1859,6 +1957,7 @@ async function servedByServer(files: Files, origin: string): Promise<Reading> {
   const inTime = ({ problem }: Served) => problem !== over?.message;
   return {
     documents: read.documents.filter(inTime),
+    cached: read.cached.filter(inTime),
     pages: read.pages.filter(inTime),
     others,
     findings,
@@ -1912,14 +2011,14 @@ export async function verifySite(siteDir: string, options: VerifyOptions = {}): 
     }
     const files = { site: siteDir, dir, base, prefix, host, options, index, data, manifests };
     if (alone) {
-      const loaded: LoadedSite = { ...files, documents: [], pages: [], others: 0 };
+      const loaded: LoadedSite = { ...files, documents: [], cached: [], pages: [], others: 0 };
       const found = await Promise.all(DIRECTORY_CHECKS.map((check) => check(loaded)));
       return [...problems, ...found.flat()];
     }
-    const { documents, pages, others, findings } =
+    const { documents, cached, pages, others, findings } =
       origin === undefined ? await servedByFiles(files) : await servedByServer(files, origin);
     findings.unshift(...problems);
-    const loaded: LoadedSite = { ...files, documents, pages, others };
+    const loaded: LoadedSite = { ...files, documents, cached, pages, others };
     for (const check of CHECKS) findings.push(...(await check(loaded)));
     return findings.map(({ message, ...finding }) => ({
       ...finding,

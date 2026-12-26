@@ -774,7 +774,16 @@ describe("what the live site answers (--online)", () => {
     const documents = [frames, isolatedFrames].flatMap((listed) =>
       Object.values(listed ?? {}).map((path) => base + path),
     );
-    expect(new Set(asked.map((r) => r.url))).toEqual(
+    // For how they are cached, one file each of the other rules.
+    const cached = /^\/paidia\/(element|chunks|blobs|packages)\//;
+    const urls = asked.map((r) => r.url ?? "");
+    expect(urls.flatMap((url) => cached.exec(url)?.[1] ?? []).toSorted()).toEqual([
+      "blobs",
+      "chunks",
+      "element",
+      "packages",
+    ]);
+    expect(new Set(urls.filter((url) => !cached.test(url)))).toEqual(
       new Set([
         "/paidia/index.json",
         "/paidia-verify-no-such-page",
@@ -900,6 +909,56 @@ describe("what the live site answers (--online)", () => {
     const failed = await found(await wholeSite(), change, options);
     expect(failed.length).toBeGreaterThan(0);
     for (const line of failed) expect(line).toMatch(words);
+  });
+
+  it("fails a file whose Cache-Control, sent once or twice, says otherwise than the build's", async () => {
+    const root = await site();
+    const index = /\/index\.json$/;
+    const blob = /\/blobs\//;
+    const rows: [RegExp, string, string?][] = [
+      [index, "max-age=31536000, immutable", "max-age=31536000, immutable"],
+      [index, "Max-Age=0, s-maxage=600", "s-maxage=600"],
+      [index, "no-store"],
+      [blob, "no-cache", "no-cache"],
+      [blob, "private, max-age=600", "private, max-age=600"],
+      [blob, 'no-cache="Set-Cookie", no-transform, max-age=63072000'],
+    ];
+    for (const [path, more, adds] of rows)
+      for (const edit of ["append", "set"] as const) {
+        const lines = await found(
+          root,
+          at(path, (headers) => headers[edit]("Cache-Control", more)),
+        );
+        expect(lines, `${edit} ${more}`).toEqual(
+          adds === undefined
+            ? []
+            : [expect.stringMatching(new RegExp(`^caching of .*take off what adds ${adds}$`))],
+        );
+      }
+    // The header file is read the same way: Cloudflare joins what two of its rules set.
+    const joined = await site((parts) => {
+      parts.headers = parts.headers.replace("/*\n", "/*\n  Cache-Control: no-store\n");
+    });
+    const said = (await failures(joined)).map((f) => f.check);
+    expect(said).toContainEqual(expect.stringMatching(/^caching of \/paidia\/blobs\//));
+    expect(said).not.toContainEqual(expect.stringMatching(/index\.json/));
+  });
+
+  it("judges the caching by files of the build alone, whatever else lies beside them", async () => {
+    const root = await site();
+    // A host may leave out what an operating system wrote.
+    for (const directory of ["blobs", "packages"]) {
+      await writeFile(join(root, "paidia", directory, ".DS_Store"), "x");
+      await writeFile(join(root, "paidia", directory, "!notes.txt"), "x");
+    }
+    const none: Change = (answer, path) =>
+      /DS_Store|notes/.test(path) ? new Response(null, { status: 404 }) : answer;
+    expect(await found(root, none)).toEqual([]);
+    const lines = await found(
+      root,
+      at(/\/blobs\//, (h) => h.set("Cache-Control", "no-store")),
+    );
+    expect(lines).toEqual([expect.stringMatching(/^caching of \/paidia\/blobs\/(?!!|\.)/)]);
   });
 
   it("fails an .htaccess that is not the build's, in a directory with none of the build's too", async () => {

@@ -58,11 +58,16 @@ export interface Changes {
   headers: string[];
 }
 
+/** The files that the build of `dir` wrote, with their hashes, by its `files.json`; undefined where it has none that can be read. */
+export async function writtenIn(dir: string): Promise<Changes["written"] | undefined> {
+  const listed = await objectIn(join(dir, FILES));
+  return listed && new Map(Object.entries(listed));
+}
+
 /** Compares `dir` with its `files.json`; undefined where it has none that can be read. */
 export async function changesSince(dir: string): Promise<Changes | undefined> {
-  const listed = await objectIn(join(dir, FILES));
-  if (listed === undefined) return undefined;
-  const written = new Map(Object.entries(listed));
+  const written = await writtenIn(dir);
+  if (written === undefined) return undefined;
   const changes: Changes = { written, missing: [], changed: [], added: [], headers: [] };
   for (const [path, hash] of written) {
     const found = await hashOf(join(dir, path)).catch(() => undefined);
