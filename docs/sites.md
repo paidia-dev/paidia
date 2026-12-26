@@ -82,9 +82,9 @@ code blocks it names become playgrounds:
 <pre><code class="language-x">…</code></pre>
 ```
 
-Each release states the SHA-384 of the three files a page pins by hand, `cdn/embed.js`,
-`cdn/mapped/chunks.json` (`defineFrom`'s `integrity`) and `cdn/element/static.css`, computed from
-the tarball; `openssl dgst -sha384 -binary <file> | openssl base64 -A` on an installed
+Each release states the SHA-384 of the files a page pins by hand, `cdn/embed.js`,
+`cdn/mapped/chunks.json` (`defineFrom`'s `integrity`), `cdn/element/static.css` and
+`cdn/embed-frame.js` ([the framed embed's client](framed-embed.md#the-client)), computed from the tarball; `openssl dgst -sha384 -binary <file> | openssl base64 -A` on an installed
 `@paidia/core` gives the same, prefixed with `sha384-`.
 
 The import map comes first in `<head>`, before any module script: the modules of `cdn/mapped/`

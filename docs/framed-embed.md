@@ -130,6 +130,20 @@ await pg.run(); // EmbedError "foreign-code" until the reader pressed Run on tha
   with one console warning, and the reader can still edit and run in the frame. A sandboxed frame
   also sandboxes the embed page inside it, which then cannot load its scripts.
 
+A page that takes the file from a CDN pins it in its import map, which comes before every module script:
+
+```html
+<script type="importmap">{
+  "imports": {"@paidia/core/embed-frame": "https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/embed-frame.js"},
+  "integrity": {"https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/embed-frame.js": "sha384-…"}
+}</script>
+```
+
+A changed file is then refused, and nothing of it runs. Each release states the hash. The attribute
+`integrity` on a `<script>` that loads the file before the `import` does not do this: some browsers fetch or
+run the file again for the `import`, unchecked. A browser too old for `integrity` in an import map
+checks nothing. Under a strict policy, `script-src` lists the CDN and the map's own hash.
+
 ## Headers
 
 The page's rule is `embed/*` in `headers.json`: its own policy (scripts, sheets and data from its

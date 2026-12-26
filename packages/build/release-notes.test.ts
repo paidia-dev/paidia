@@ -184,6 +184,7 @@ describe("the integrity of the files a page pins by hand (D88)", () => {
       "cdn/embed.js": "export {};\n",
       "cdn/mapped/chunks.json": '{"prefix":"@paidia/core/cdn/mapped/","chunks":{}}\n',
       "cdn/element/static.css": "a { color: red }\n",
+      "cdn/embed-frame.js": "export const embedFrame = 1;\n",
     };
     for (const [file, text] of Object.entries(files)) {
       mkdirSync(join(dir, "package", file, ".."), { recursive: true });
@@ -219,7 +220,7 @@ describe("the integrity of the files a page pins by hand (D88)", () => {
     expect(await releaseText(long, "protocol-v1.0.0", dir)).toBe(linked("protocol-v1.0.0"));
   });
 
-  it("is of the files that docs/sites.md names", () => {
+  it("is of the files that the pages for sites name", () => {
     const sites = readFileSync(join(import.meta.dirname, "../../docs/sites.md"), "utf8");
     for (const file of PINNED) expect(sites).toContain(`\`${file}\``);
   });
