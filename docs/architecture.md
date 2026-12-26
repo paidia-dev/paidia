@@ -99,6 +99,8 @@ Narrower rules inside the layers, each an error of `biome.json` or of a GritQL r
   `worker`: code compares the row object (`no-method-compare.grit`, D133).
 - **One parse.** The kernel parses a worker's message once, in the router
   (`no-message-parse.grit`, D133).
+- **Checked files.** `core` and `view` fetch a file of a package with the kernel's `packageFile`, which checks
+  its hash (`no-bare-fetch.grit`, D51).
 - **Commands by table.** `element` and `view` compare no command string; the control table
   decides what a command presses (`no-command-compare.grit`, D137).
 - **One HTML sink.** No `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` or

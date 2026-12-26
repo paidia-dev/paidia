@@ -1374,7 +1374,7 @@ const USERS: Readonly<
   options: {
     features: ["argv", "autorun", "cells", "input", "lsp", "marks", "session", "share", "stored"],
   },
-  package: { features: ["degradations", "examples"] },
+  package: { features: ["degradations"] },
   slice: {
     features: ["cells", "degradations", "diff", "input", "input-live", "lsp", "marks", "session"],
   },

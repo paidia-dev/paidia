@@ -153,6 +153,12 @@ export const sourceSchema = refine(
     }),
     workers: array(sourceWorker, { maxItems: 8 }),
     renderers: optional(array(unhashed(itemOf(ofManifest.renderers)))),
+    examples: array(
+      object({
+        ...fieldsOf(unhashed(itemOf(ofManifest.examples))),
+        stdin: optional(packagePath),
+      }),
+    ),
     project: optional(
       refine(
         object({

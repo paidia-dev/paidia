@@ -63,6 +63,7 @@ import {
   ErrorCodes,
   formatIssues,
   hashedFiles,
+  inputOf,
   type Id,
   type Item,
   type KindData,
@@ -420,7 +421,8 @@ export async function checkPackage(dir: string, options: KitOptions = {}): Promi
     for (const [id] of expectedFiles(e))
       if (id !== undefined && !manifest.outputs.some((o) => o.id === id))
         note(`example ${e.name}`, false, `its \`expected\` names ${id}, which is no output`);
-    for (const extra of [e.setup, e.prelude, e.tests, e.stdin]) if (extra) paths.add(extra);
+    for (const extra of [e.setup, e.prelude, e.tests, inputOf(e)?.path])
+      if (extra) paths.add(extra);
     for (const file of e.files ?? []) paths.add(file.source);
     for (const kind of TAKES)
       if (e[kind] !== undefined && !manifest.outputs.some((o) => o.takes?.includes(kind)))
@@ -513,7 +515,7 @@ export async function checkPackage(dir: string, options: KitOptions = {}): Promi
       manifest = { ...manifest, examples: manifest.examples.map(there) };
     }
   }
-  // The grammar, renderer modules, project sources and translations the page fetches itself, by their hashes (D51, D84).
+  // The grammar, renderer modules, examples, project sources and translations the page fetches itself, by their hashes (D51, D84).
   for (const { path, hash } of hashedFiles(manifest)) {
     const bytes = await readFile(join(dir, path)).catch(() => undefined);
     if (bytes && createHash("sha256").update(bytes).digest("hex") !== hash) {
@@ -1244,7 +1246,7 @@ async function checkVariant(
     const hears = listener(started);
     for (const example of manifest.examples) {
       const { doc, given, beside } = await exampleSent(dir, manifest, example);
-      const stdin = await read(example.stdin);
+      const stdin = await read(inputOf(example)?.path);
       const text = doc.text;
       const uri = open(`example-${example.name.replace(/[^A-Za-z0-9-]/g, "-")}`, text, beside);
       const files = new Map(expectedFiles(example));
@@ -1315,7 +1317,7 @@ async function checkVariant(
         const uri = open(`tests-${++asked}`, sent.doc.text, sent.beside);
         const { result, items } = await produce(output, uri, "run", sent.doc.text, {
           ...(tests ? sent.given : {}),
-          inputs: inputsOf(output, await read(example.stdin), example.argv),
+          inputs: inputsOf(output, await read(inputOf(example)?.path), example.argv),
         });
         return { status: result.status, items };
       },
@@ -1650,7 +1652,7 @@ async function checkOutputsAlone(
       const read = (path: string | undefined) =>
         path === undefined ? Promise.resolve(undefined) : readFile(join(dir, path), "utf8");
       const { doc, given, beside } = await exampleSent(dir, manifest, example);
-      const stdin = await read(example.stdin);
+      const stdin = await read(inputOf(example)?.path);
       const uri = `playground:///conformance/outputs-alone${manifest.extensions[0] ?? ""}`;
       client.notify(METHOD.documentContext.name, { ...beside, textDocument: { uri, version: 1 } });
       client.notify("textDocument/didOpen", {

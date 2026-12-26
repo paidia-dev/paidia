@@ -30,6 +30,13 @@ For a package whose `remote` has `exec`.
 | `serves` with `lsp` beside `outputs` did nothing | it needs `check = "<step>"`, whose errors then show before Run, or the package is refused | none |
 | `remote` ignored a name that it did not know, and a worker that the source lacks | both are errors, as in the file of `--native` | none |
 
+## The examples are checked by their hashes (D51)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `examples[].stdin` of a built `manifest.json`: a path | `{ path, hash }`, and `examples[].hash` beside `path`. `source.json` stays as it is | none: a script that reads a manifest takes `stdin.path` |
+| a pinned directory built before: its examples and project files loaded unchecked | the page refuses those with no hash in the manifest: build the package again. With no pin they load | none |
+
 ## The licences of a built directory (D235)
 
 | Before | Now | `sed` |

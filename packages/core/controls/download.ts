@@ -14,14 +14,13 @@
  * Neither is there for a package from outside the site's sources: the page has no business making
  * files out of another site's package. A file item of one has its own button, and its own sentence.
  */
+import { packageFile } from "../../kernel/index.ts";
 import type { Control } from "./control.ts";
 import { saveFile } from "../save.ts";
 import { foreignNamed, itemsNamed } from "./named-items.ts";
 import { savedItems, saves } from "./saved-items.ts";
+import { because } from "../tell.ts";
 import { type ZipFile, zip } from "../zip.ts";
-
-const hex = (bytes: ArrayBuffer): string =>
-  [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 /** A part of a file name from a title: letters, digits, dots and dashes; nothing where it has none. */
 const slug = (title: string | undefined): string =>
@@ -72,12 +71,12 @@ export const download: Control = {
       add(project?.main ?? `main${entry.manifest.extensions[0] ?? ""}`, pg.code);
       for (const file of pg.snapshot.files ?? []) add(file.name, file.text);
       for (const file of project?.files ?? []) {
-        const response = await fetch(new URL(file.source, entry.base));
-        if (!response.ok) throw new Error(`${file.source}: HTTP ${response.status}`);
-        const bytes = await response.arrayBuffer();
-        const got = file.hash && (await crypto.subtle.digest("SHA-256", bytes).then(hex));
-        if (file.hash && got !== file.hash)
-          throw new Error(`${file.source}: its sha256 differs from the manifest's`);
+        const bytes = await packageFile(entry, { path: file.source, hash: file.hash }).catch(
+          // A `PlaygroundError` of a press is a run's, which the output tells: this one is said.
+          (error: unknown) => {
+            throw because(`the project of ${language.id}`, error);
+          },
+        );
         add(file.path, new Uint8Array(bytes));
       }
       return {

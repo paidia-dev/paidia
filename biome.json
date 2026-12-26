@@ -80,6 +80,15 @@
       "includes": ["packages/**/*.test.ts", "tests/**/*.ts", "biome-plugins/*.test.ts"]
     },
     {
+      "path": "./biome-plugins/no-bare-fetch.grit",
+      "includes": [
+        "packages/{core,view}/**",
+        "!packages/core/storage.ts",
+        "!packages/core/features/steps.ts",
+        "!**/*.test.ts"
+      ]
+    },
+    {
       "path": "./biome-plugins/no-bare-goto.grit",
       "includes": ["tests/**"]
     },

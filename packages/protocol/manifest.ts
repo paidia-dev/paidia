@@ -348,6 +348,9 @@ export const projectDecl = refine(
 );
 export type ProjectDecl = Infer<typeof projectDecl>;
 
+/** An example's input: a file of the package. One without a hash may be written as its path alone. */
+const inputFile = union([packagePath, object({ path: packagePath, hash: optional(sha256Field) })]);
+
 /** At most this many outputs a package declares. */
 const MAX_OUTPUTS = 32;
 
@@ -475,6 +478,8 @@ const written = refine(
       object({
         name: string({ minLength: 1, maxLength: 100 }),
         path: packagePath,
+        /** sha256 of the code, hex: `assemble` writes it, and the host checks it before use (D51). */
+        hash: optional(sha256Field),
         /**
          * What it prints, as `itemsToText` prints it (docs/protocol.md §5.3): one file for all that
          * Run gives, or a file for each output named, whatever its triggers. The kit compares.
@@ -502,9 +507,10 @@ const written = refine(
         ),
         /**
          * The input and the arguments the example runs with, as a reader would give them: a file
-         * of the package, and strings. The kit sends each to the outputs that take it.
+         * of the package, and strings. The kit sends each to the outputs that take it. `assemble`
+         * writes the input as `{ path, hash }` (`inputOf` reads both forms).
          */
-        stdin: optional(packagePath),
+        stdin: optional(inputFile),
         argv: optional(
           array(string({ maxLength: RUN_INPUT_LIMITS.argvItemBytes }), {
             maxItems: RUN_INPUT_LIMITS.argvItems,
@@ -561,13 +567,20 @@ const written = refine(
 
 export type Manifest = Infer<typeof written>;
 
-/** The files a page itself fetches of a package, but for the examples, that the manifest gives a hash (D51, D84). */
+/** The file an example's input is in, if it has one. */
+export const inputOf = ({
+  stdin,
+}: Manifest["examples"][number]): { path: string; hash?: string } | undefined =>
+  typeof stdin === "string" ? { path: stdin } : stdin;
+
+/** The files a page itself fetches of a package that the manifest gives a hash (D51, D84). */
 export function hashedFiles(manifest: Manifest): { path: string; hash: string }[] {
-  const { grammar, renderers = [], project, l10n = {} } = manifest;
+  const { grammar, renderers = [], examples, project, l10n = {} } = manifest;
   return [
     grammar,
     ...(grammar.compiled ? [grammar.compiled] : []),
     ...renderers.map(({ module, hash }) => ({ path: module, hash })),
+    ...examples.flatMap((example) => [example, inputOf(example) ?? []].flat()),
     ...(project?.files ?? []).map(({ source, hash }) => ({ path: source, hash })),
     ...Object.values(l10n),
   ].flatMap(({ path, hash }) => (hash === undefined ? [] : [{ path, hash }]));

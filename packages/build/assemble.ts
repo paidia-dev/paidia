@@ -279,7 +279,14 @@ export async function assemble(
           ),
         }
       : {}),
-    // Translation files and the project's sources are fetched by the page too (D84).
+    // The examples a page offers, the translation files and the project's sources are fetched by the page too (D84).
+    examples: await Promise.all(
+      source.examples.map(async ({ stdin, ...e }) => ({
+        ...e,
+        hash: await hashOf(e.path),
+        ...(stdin === undefined ? {} : { stdin: { path: stdin, hash: await hashOf(stdin) } }),
+      })),
+    ),
     ...(source.l10n
       ? {
           l10n: Object.fromEntries(

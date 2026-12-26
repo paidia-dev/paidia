@@ -1,10 +1,11 @@
 /**
  * The `examples` feature (docs/plan.md D117): the package's example programs, fetched from its
- * directory the first time they are asked for and kept. An example that needs more than its code and its
+ * directory the first time they are asked for, checked against the manifest's hashes (D51) and kept. An example that needs more than its code and its
  * input is left out (`core/examples.ts`, D236). A view with an examples menu loads it
  * when the menu opens; a model that never asks never downloads it.
  */
-import { PlaygroundError } from "../../protocol/index.ts";
+import { type PackageEntry, packageFile } from "../../kernel/index.ts";
+import { inputOf, PlaygroundError } from "../../protocol/index.ts";
 import { coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 import { offeredExamples } from "../examples.ts";
@@ -38,31 +39,33 @@ export const examples = coreFeature({
   install: (host: FeatureHost): ExamplesApi => {
     /** The examples but for their names, in the manifest's order. */
     let fetched: Promise<Omit<Example, "name">[]> | undefined;
+    /** The package that they are of. */
+    let from: PackageEntry | undefined;
     return {
       async list() {
-        fetched ??= host.model.ready.then(async () => {
-          const l = host.package();
-          if (!l) throw new PlaygroundError("cancelled", "the playground was disposed");
-          const read = async (path: string) => {
-            const url = new URL(path, l.base);
-            const response = await fetch(url);
-            if (!response.ok)
-              throw new PlaygroundError("network", `${path}: HTTP ${response.status}`, {
-                url: url.href,
-              });
-            return response.text();
-          };
+        await host.model.ready;
+        const { language, packages } = host.model;
+        if (!language) throw new PlaygroundError("cancelled", "the playground was disposed");
+        // As the page says now: it may have pinned the directory since the last call, and the package is
+        // then another. The names stay those of the package that the playground runs.
+        const entry = await packages.language(language.id);
+        if (from !== entry) [from, fetched] = [entry, undefined];
+        fetched ??= (async () => {
+          const read = async (file: { path: string; hash?: string | undefined }) =>
+            new TextDecoder().decode(await packageFile(entry, file));
           return Promise.all(
-            offeredExamples(l.manifest).map(async ({ path, stdin }) => {
-              const [code, input] = await Promise.all([path, stdin].map((p) => p && read(p)));
-              return { code: code ?? "", ...(input === undefined ? {} : { stdin: input }) };
+            offeredExamples(entry.manifest).map(async (example) => {
+              const input = inputOf(example);
+              const [code, stdin] = await Promise.all([read(example), input && read(input)]);
+              return { code, ...(stdin === undefined ? {} : { stdin }) };
             }),
           );
+        })();
+        const asked = fetched;
+        asked.catch(() => {
+          if (fetched === asked) fetched = undefined;
         });
-        fetched.catch(() => {
-          fetched = undefined;
-        });
-        const found = await fetched;
+        const found = await asked;
         // The names as they are now: the page may have changed its language since.
         const names = host.model.language?.examples ?? [];
         return found.map((example, i) => ({ name: names[i] ?? "", ...example }));

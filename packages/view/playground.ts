@@ -695,7 +695,11 @@ export function mountPlayground(
             packageExamples = list.map(({ name, ...e }, i) => ({ id: `${i}`, label: name, ...e }));
             if (!destroyed) parts.toolbar.draw();
           },
-          () => {},
+          (error: unknown) => {
+            // The menu stays away; the site's author hears why.
+            if (!destroyed && (error as { code?: unknown } | null)?.code !== "cancelled")
+              console.warn(`paidia: no menu of examples for ${pg.language?.name}: ${error}`);
+          },
         );
     }
     // A word that leaves out what no control is called (`-rest` for `-reset`) is told, as a name is.

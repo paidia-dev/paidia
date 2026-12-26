@@ -320,8 +320,8 @@ your list, and the world's `fetch` passes a listed origin to the browser's with
   ([hosts.md](hosts.md)).
 - **Packages from another origin need `integrity`.** At every setting, `configure` throws if a
   package source on another origin has none, or a `base`, also one beside `sources`. Under a pin
-  nothing loads unchecked: a package the index lists without a hash, or any file on a page
-  without `crypto.subtle` (use https), is refused, and a package read before the pin was set
+  nothing loads unchecked: a package the index lists without a hash, a file its manifest lists without
+  one, or any file on a page without `crypto.subtle` (use https), is refused, and a package read before the pin was set
   starts no engine from that read. The directory beside the elements, used when no source is
   given, needs no pin without the loader: the page's code came from there anyway. Under `embed.js`
   or `defineFrom()`, on another origin, nothing of it is read unless `configure({ integrity })`

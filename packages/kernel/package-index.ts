@@ -99,6 +99,17 @@ export interface PackageIndex {
 }
 
 /**
+ * A file of a package, as its manifest lists it: fetched and checked (`fetched.ts`), and under a pin
+ * refused without a hash. Every file that a page takes from a package's own directory by its
+ * manifest goes through here or through a function that does the same (the grammar, the titles).
+ */
+export const packageFile = (
+  { base, root }: Pick<PackageEntry, "base" | "root">,
+  { path, hash }: { readonly path: string; readonly hash?: string | undefined },
+): Promise<ArrayBuffer> =>
+  fetchBytes(new URL(path, base), { name: path, hash, pinned: pinOf(root) !== undefined });
+
+/**
  * Whether the page lets a site package's own renderers run: answered by the renderers switch
  * (`switches.ts`), which the registry hands in. A page that only draws static code has no
  * registry, hands out no renderer, and does not download the switch (D119).
@@ -313,8 +324,7 @@ export class IndexReader implements PackageIndex {
     const { renderers } = this.#read;
     let module = renderers.get(url.href);
     if (!module) {
-      const pinned = pinOf(language.root) !== undefined;
-      module = fetchBytes(url, { name: entry.module, hash: entry.hash, pinned }).then(
+      module = packageFile(language, { path: entry.module, hash: entry.hash }).then(
         (bytes) => new Blob([bytes], { type: "text/javascript" }),
       );
       renderers.set(url.href, module);

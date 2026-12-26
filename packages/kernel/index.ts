@@ -20,6 +20,7 @@ export {
 export {
   type PackageEntry,
   type PackageIndex,
+  packageFile,
   packageIndex,
   type Grammar,
 } from "./package-index.ts";

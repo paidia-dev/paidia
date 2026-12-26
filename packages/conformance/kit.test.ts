@@ -17,10 +17,11 @@ import {
 
 const fixture = join(import.meta.dirname, "fixtures", "echo");
 
-/** A copy of the echo package, changed by `edit`, assembled; `second`, a `second.js` made from its `server.js`. */
+/** A copy of the echo package, changed by `edit` and with `files` in it, assembled; `second`, a `second.js` made from its `server.js`. */
 async function echo(
   edit: (server: string, source: ManifestSource) => string = (s) => s,
   second?: (server: string) => string,
+  files: Record<string, string> = {},
 ) {
   const dir = await mkdtemp(join(tmpdir(), "kit-"));
   await cp(fixture, dir, { recursive: true });
@@ -29,6 +30,7 @@ async function echo(
   if (second) await writeFile(join(dir, "second.js"), second(original));
   const server = edit(original, source);
   await writeFile(join(dir, "server.js"), server);
+  for (const [path, text] of Object.entries(files)) await writeFile(join(dir, path), text);
   await assemble(dir, source);
   return dir;
 }
@@ -226,8 +228,7 @@ describe.concurrent("the conformance kit", () => {
   });
 
   it("gives a worker its lazy file when it fetches it, and nothing of it before (D189)", async () => {
-    const dir = await echo();
-    await writeFile(join(dir, "examples", "world.echo"), "world\nfarewell\n");
+    const dir = await echo(undefined, undefined, { "examples/world.echo": "world\nfarewell\n" });
     await writeFile(join(dir, "examples", "world.out"), "hello, world\nfarewell\ngoodbye\n");
     const text = report(await checkPackage(dir, options));
     expect(text).not.toContain("FAIL");
@@ -567,14 +568,17 @@ describe.concurrent("the conformance kit", () => {
 
   it("runs an example with the input and the arguments it brings, for the outputs that take them", async () => {
     // The echo worker prints the input and the arguments after the text.
-    const dir = await echo((s, source) => {
-      Object.assign(source.examples[0] as object, {
-        stdin: "examples/world.in",
-        argv: ["one", "two"],
-      });
-      return s;
-    });
-    await writeFile(join(dir, "examples", "world.in"), "typed\n");
+    const dir = await echo(
+      (s, source) => {
+        Object.assign(source.examples[0] as object, {
+          stdin: "examples/world.in",
+          argv: ["one", "two"],
+        });
+        return s;
+      },
+      undefined,
+      { "examples/world.in": "typed\n" },
+    );
     await writeFile(join(dir, "examples", "world.out"), "hello, world\ntyped\none two");
     expect(report(await checkPackage(dir, options))).not.toContain("FAIL");
     // An input nothing takes would never be seen.

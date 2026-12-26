@@ -366,7 +366,7 @@ export interface FeatureHost {
   /**
    * The package once it is loaded (after `model.ready`), frozen; none before, or when it failed
    * to load. The variant and what was negotiated may change with the engine, so a feature reads
-   * them when it needs them. Used by `degradations`, `examples` and `input`.
+   * them when it needs them. Used by `degradations` and `input`.
    */
   package(): PackageInfo | undefined;
   /**

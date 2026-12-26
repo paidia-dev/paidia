@@ -22,6 +22,7 @@ const KERNEL_EXPORTS = [
   "markupText",
   "onConfigure",
   "open",
+  "packageFile",
   "packageIndex",
   "prepareEngine",
   "pressBegan",

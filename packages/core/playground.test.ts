@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { cp, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -2238,25 +2239,75 @@ describe("the model: an exercise's help (D172)", () => {
 });
 
 describe("the model: examples", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+  /** A playground whose package index gives the package that it runs. */
+  function packaged(extra: object) {
+    const m = manifest(extra as never);
+    const { pg } = rig({}, m);
+    const entry = fakeLanguage({ manifest: m, engine: new FakeEngine() });
+    vi.spyOn(pg.packages, "language").mockResolvedValue(entry as never);
+    return { pg };
+  }
+
   it("fetches the examples that are whole with their code and their input, and names no other (D236)", async () => {
     vi.stubGlobal("fetch", async (url: URL) => new Response(`text of ${url.pathname}`));
     const path = "a.toy";
+    const hash = sha256("text of /pg/toy/a.toy");
     const examples = [
       { name: "Files", path, files: [{ path: "b", source: "b" }] },
       { name: "Arguments", path, argv: ["-v"] },
       ...["setup", "prelude", "tests"].map((part) => ({ name: part, path, [part]: "b" })),
       { name: "Plain", path, files: [], argv: [], status: "error" },
-      { name: "Input", path, stdin: "a.in" },
+      { name: "Input", path, hash, stdin: { path: "a.in", hash: sha256("text of /pg/toy/a.in") } },
+      // As a directory from before the hashes has it.
+      { name: "Unhashed", path, stdin: "a.in" },
     ];
-    const { pg } = rig({}, manifest({ examples } as never));
+    const { pg } = packaged({ examples });
     const code = "text of /pg/toy/a.toy";
     expect(await (await pg.feature("examples")).list()).toEqual([
       { name: "Plain", code },
       { name: "Input", code, stdin: "text of /pg/toy/a.in" },
+      { name: "Unhashed", code, stdin: "text of /pg/toy/a.in" },
     ]);
-    expect(pg.language?.examples).toEqual(["Plain", "Input"]);
-    expect(pg.snapshot.examples).toBe(2);
-    vi.unstubAllGlobals();
+    expect(pg.language?.examples).toEqual(["Plain", "Input", "Unhashed"]);
+    expect(pg.snapshot.examples).toBe(3);
+  });
+
+  it("fetches them again once the page index gives another package, as after a pin", async () => {
+    const hashed = (text: string) => ({
+      examples: [{ name: "One", path: "a.toy", hash: sha256(text) }],
+    });
+    const { pg } = packaged(hashed("before"));
+    const api = await pg.feature("examples");
+    const answer = (text: string) =>
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response(text)),
+      );
+    answer("before");
+    expect(await api.list()).toEqual([{ name: "One", code: "before" }]);
+    expect(await api.list()).toEqual([{ name: "One", code: "before" }]);
+    expect(fetch).toHaveBeenCalledOnce();
+    answer("after");
+    const pinned = fakeLanguage({
+      manifest: manifest(hashed("after") as never),
+      engine: new FakeEngine(),
+    });
+    vi.spyOn(pg.packages, "language").mockResolvedValue(pinned as never);
+    expect(await api.list()).toEqual([{ name: "One", code: "after" }]);
+  });
+
+  const hash = sha256("as built");
+  it.each([
+    ["code", { path: "a.toy", hash: sha256("another") }],
+    ["input", { path: "a.toy", hash, stdin: { path: "a.in", hash: sha256("another") } }],
+  ])("refuses an example whose %s is not the file the manifest lists (D51)", async (_, example) => {
+    vi.stubGlobal("fetch", async () => new Response("as built"));
+    const { pg } = packaged({ examples: [{ name: "One", ...example }] });
+    await expect((await pg.feature("examples")).list()).rejects.toMatchObject({
+      code: "integrity",
+    });
   });
 });
 

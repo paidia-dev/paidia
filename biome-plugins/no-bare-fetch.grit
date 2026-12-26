@@ -1,0 +1,9 @@
+language js
+
+// Every file of a language package that the page takes is checked against the sha256 that lists it
+// (docs/plan.md D51): the kernel's `packageFile` fetches one, and refuses it under a pin that lists
+// none. Exempt (biome.json): `core/storage.ts`, the site's own store, and `core/features/steps.ts`, a
+// file of the page's own origin that its author names. A window by another name (`view.fetch(url)`) is not seen.
+or { JsReferenceIdentifier() as $name where { $name <: r"fetch" }, `globalThis.fetch`, `self.fetch`, `window.fetch` } as $found where {
+  register_diagnostic(span = $found, message = "A file of a package is fetched with `packageFile` of the kernel, which checks its hash (docs/plan.md D51).", severity = "error")
+}

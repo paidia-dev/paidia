@@ -123,6 +123,33 @@ const stateOf = (name: string, s: ControlSnapshot) => {
   return definition.state(s, t);
 };
 
+describe("Download, of the project", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  test("refuses a file of the package that is not the one the manifest lists, and reports it (D51)", async () => {
+    vi.stubGlobal("fetch", async () => new Response("the CDN's own"));
+    const reported = vi.fn();
+    vi.stubGlobal("reportError", reported);
+    const manifest = {
+      extensions: [".echo"],
+      project: { files: [{ path: "b", source: "b", hash: "0".repeat(64) }] },
+    };
+    const at = "https://x.test/pg/";
+    const entry = { manifest, provenance: "site", base: new URL(`${at}echo/`), root: new URL(at) };
+    const { pg } = fakePlayground();
+    Object.assign(pg, {
+      language: { id: "echo", foreign: false },
+      packages: { language: async () => entry },
+      code: "",
+    });
+    await pressControl(pg, "download", PRESS);
+    expect(reported).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining("the project of echo: b is not the file"),
+      }),
+    );
+  });
+});
+
 describe("the built-in definitions", () => {
   test("the controls whose press starts the workers say so (D141)", () => {
     expectTypeOf<Control["starts"]>().toEqualTypeOf<true | undefined>();

@@ -357,7 +357,16 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
       code: "integrity",
       message: expect.stringMatching(/no crypto\.subtle/),
     });
+    const file = { path: "a.toy" };
+    const toy = (at: string) => ({ base: new URL("toy/", at), root: new URL("index.json", at) });
+    vi.stubGlobal("fetch", async () => new Response("an example"));
+    await expect(next.packageFile(toy("https://pin.test/pg/"), file)).rejects.toMatchObject({
+      code: "integrity",
+      message: expect.stringMatching(/lists no sha256/),
+    });
     // Unpinned, there is nothing to check against or with: it loads as before.
+    await expect(next.packageFile(toy("https://pin.test/other/"), file)).resolves.toBeDefined();
+    serveAt({ fits: true });
     expect((await next.packageIndex("https://pin.test/other/").language("toy")).manifest.id).toBe(
       "toy",
     );

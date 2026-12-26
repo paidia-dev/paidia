@@ -13,6 +13,7 @@ import {
   PART_BYTES,
   parseSize,
 } from "./assemble.ts";
+import { hashedFiles } from "../protocol/manifest.ts";
 
 const echo = join(import.meta.dirname, "../conformance/fixtures/echo");
 
@@ -41,6 +42,23 @@ describe("assemble's hashes of the files the page fetches itself", () => {
     expect(manifest.grammar.hash).toBe(sha256(await readFile(join(dir, manifest.grammar.path))));
     const renderer = manifest.renderers?.[0];
     expect(renderer?.hash).toBe(sha256(await readFile(join(dir, renderer?.module ?? ""))));
+  });
+
+  it("gives an example's code and input theirs, and hashedFiles lists both (D51)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "assemble-"));
+    await cp(echo, dir, { recursive: true });
+    await writeFile(join(dir, "examples/in.txt"), "typed");
+    const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
+    const [first] = source.examples;
+    if (!first) throw new Error("the echo package has an example");
+    source.examples = [{ ...first, stdin: "examples/in.txt" }];
+    const manifest = await assemble(dir, source);
+    const code = { path: first.path, hash: sha256(await readFile(join(dir, first.path))) };
+    const stdin = { path: "examples/in.txt", hash: sha256(Buffer.from("typed")) };
+    expect(manifest.examples).toEqual([{ ...first, ...code, stdin }]);
+    expect(hashedFiles(manifest)).toEqual(
+      expect.arrayContaining([code, stdin].map((file) => expect.objectContaining(file))),
+    );
   });
 });
 

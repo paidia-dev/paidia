@@ -38,6 +38,20 @@ const rules: Record<string, Rule> = {
       'const k = import.meta.glob<{ x: 1 }>("./*.ts", { eager: true });',
     ],
   },
+  "no-bare-fetch": {
+    message: "A file of a package is fetched with `packageFile`",
+    file: "packages/core/bare-fetch.ts",
+    passes: ["await packageFile(entry, file);", "store.fetch(url);"],
+    refused: [
+      "await fetch(url);",
+      "await fetch(new URL(file.source, entry.base));",
+      'await globalThis.fetch(url, { mode: "cors" });',
+      "await window.fetch(url);",
+      "await self.fetch(url);",
+      "const get = fetch;",
+      "const load = (get = fetch) => get(url);",
+    ],
+  },
   "no-bare-goto": {
     message: "Open a page with `openPage(page, url)`",
     file: "tests/bare-goto.ts",

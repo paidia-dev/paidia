@@ -106,11 +106,22 @@ let nativeBuild: string;
 let writersBuild: string;
 let server: EngineServer;
 
-async function assembled(edit: (source: ManifestSource) => void): Promise<string> {
+/** An example that needs the lazy file (D189), which a worker gets from the engine's directory. */
+const WORLD = {
+  "examples/world.echo": "world\nfarewell\n",
+  "examples/world.out": "hello, world\nfarewell\ngoodbye\n",
+};
+
+/** The echo fixture with `edit`, and with `files` in place of its own before it is assembled. */
+async function assembled(
+  edit: (source: ManifestSource) => void,
+  files: Readonly<Record<string, string>> = {},
+): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "remote-pkg-"));
   await cp(echoFixture, dir, { recursive: true });
   const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
   edit(source);
+  for (const [name, text] of Object.entries(files)) await writeFile(join(dir, name), text);
   await assemble(dir, source);
   return dir;
 }
@@ -119,7 +130,7 @@ beforeAll(async () => {
   if (!runnable) return;
   engines = await mkdtemp(join(tmpdir(), "remote-engines-"));
   const hosted = [process.execPath, cli];
-  const echo = await writeEngine(await assembled(() => {}), engines, { hosted, closure });
+  const echo = await writeEngine(await assembled(() => {}, WORLD), engines, { hosted, closure });
   echoBuild = echo.build;
   const engineOf = async (name: string, native: Record<string, RemoteWorker>) => {
     // The manifest lists each entry's hash, so the entries come first.
@@ -283,10 +294,7 @@ async function start(worker: string, over: object = {}): Promise<Client> {
 
 describe("a worker through the remote", () => {
   it("passes the conformance kit, echo hosted under Node (the S1 gate)", async () => {
-    const dir = await assembled(() => {});
-    // A program that needs the lazy file (D189): the worker there gets it from the engine's directory.
-    await writeFile(join(dir, "examples", "world.echo"), "world\nfarewell\n");
-    await writeFile(join(dir, "examples", "world.out"), "hello, world\nfarewell\ngoodbye\n");
+    const dir = await assembled(() => {}, WORLD);
     const findings = await checkPackage(dir, {
       diagnostic: { text: "fine\n!wrong" },
       invalid: { text: "fine\n!wrong" },
