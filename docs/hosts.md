@@ -426,9 +426,9 @@ asks for:
   rewrites it. One `<script>` added to a document is only a warning
   ([Cloudflare](#cloudflare-and-netlify)). The documents must be sent as `text/html` and not as a
   download, as some object stores send them: a browser then shows no frame.
-- Each page of `dist` that holds a playground.
+- Each page of `dist` that holds a playground, or that `--page` names.
 - One path that no site has, `paidia-verify-no-such-page`. A host may answer it with your home page; a
-  page that gets the same answer, scripts aside, is not live.
+  page that gets the same answer, scripts aside, is not live, unless its own file is that page.
 
 It only reads: `GET` requests with no cookie, four at a time, and all to the origin you give. A
 redirect to another origin is a failure and is not followed, so give the origin your readers see. Of
@@ -459,7 +459,14 @@ minutes; the finding then names what was not read. An answer is read, as it is u
   the options.
 
 A page **has a playground** when its HTML shows `<paidia-playground>`, `<paidia-output>` or a code
-block `upgrade()` turns into one. A page whose elements only a script makes is not checked.
+block `upgrade()` turns into one. Where only a script makes the elements, name the page by its file's path,
+and it is checked too, also with `--online`; repeat the option for more:
+
+```sh
+paidia verify dist --base /paidia/ --page index.html --page play/index.html
+```
+
+Without that, `verify` says of how many pages it read the policy, and warns where it read none.
 
 A page **limits its frames** when one of its policies has `frame-src`, else `child-src`, else
 `default-src`, with no source that allows any host: not `*`, a scheme alone (`https:`) or a host `*`

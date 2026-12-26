@@ -458,6 +458,10 @@ policy at all is a warning). `host: "none"` is for a host that sends no headers,
 header file, moves each page's `<meta>` policy to the start of the head, and verifies that and the frames' own
 ([hosts.md](hosts.md#hosts-without-headers-github-pages)).
 
+The check reads a page's policy where the page's HTML shows a playground. A page whose playgrounds are all in
+islands with `client:only` shows none. Name it, by its file's path in the output, and it is checked too:
+`page: ["index.html", "play/index.html"]`. A build that finds no page to check warns.
+
 ### The Astro component
 
 `<Playground>` of `@paidia/astro/Playground.astro` takes what a fence says with the part fences before it,

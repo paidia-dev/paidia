@@ -221,6 +221,97 @@ describe("verifySite", () => {
     ]);
   });
 
+  it("says ok of the pages it read alone, and judges one that it is given the name of", async () => {
+    const drawn = (policy: string) =>
+      site((parts) => {
+        parts.headers = parts.headers.replaceAll(PAGE_POLICY, policy);
+        parts.page = `<!doctype html><meta http-equiv="content-security-policy" content="${policy}"><div id="app"></div>`;
+      });
+    const refusing = await drawn(PAGE_POLICY.replace("frame-src 'self'", "frame-src 'none'"));
+    const about = async (root: string, options: object) =>
+      (await verifySite(root, { base: "/paidia/", ...options })).filter((f) =>
+        /^pages?\b/.test(f.check),
+      );
+    const unread = {
+      ok: true,
+      warning: true,
+      message: expect.stringMatching(
+        /^the site's one page shows no playground in its HTML.* option `page` \(`--page <path>` of/,
+      ),
+    };
+    expect(await about(refusing, {})).toEqual([{ check: "pages", ...unread }]);
+    expect(await about(refusing, { host: "none" })).toEqual([{ check: "pages", ...unread }]);
+    const page = ["page/index.html"];
+    expect(await about(refusing, { page })).toContainEqual({
+      check: "page /page/",
+      ok: false,
+      message: "its policy does not allow 'self' in frame-src",
+    });
+    const right = await drawn(PAGE_POLICY);
+    await writeFile(join(right, "about.html"), "<p>about");
+    expect(await about(right, { page })).toEqual([
+      {
+        check: "pages",
+        ok: true,
+        message: expect.stringMatching(
+          /^1 of 2 pages \(1 shows no playground in its HTML\) allows/,
+        ),
+      },
+    ]);
+    expect(await about(right, { page: ["/page/"] })).toContainEqual({
+      check: "page /page/",
+      ok: false,
+      message: expect.stringContaining("the site has no such page"),
+    });
+    // The directory alone, served at the root: its own documents are no pages of a site.
+    const alone = await about(join(right, "paidia"), { base: "/", host: "none" });
+    expect(alone).toEqual([
+      {
+        check: "pages",
+        ok: true,
+        message: "the site has no HTML page beside the playgrounds directory's own",
+      },
+    ]);
+  });
+
+  it("says of how many of the site's pages it speaks, one with no policy among them", async () => {
+    const root = await site((parts) => {
+      parts.headers = parts.headers.replace(/ {2}Content-Security-Policy: [^\n]*\n/, "");
+    });
+    await writeFile(join(root, "bare.html"), '<paidia-playground language="echo">x');
+    await writeFile(join(root, "other.html"), "<p>other");
+    const about = (await verifySite(root, { base: "/paidia/" })).filter((f) =>
+      /^page/.test(f.check),
+    );
+    expect(about.map((f) => f.message)).toEqual([
+      expect.stringMatching(/^1 of 3 pages \(1 shows no playground in its HTML\) allows/),
+      expect.stringMatching(/^\/bare: no Content-Security-Policy/),
+    ]);
+  });
+
+  it("judges the pages beside a directory at the root of the output, whatever its address", async () => {
+    const none = PAGE_POLICY.replace("frame-src 'self'", "frame-src 'none'");
+    const root = join(await site(), "paidia");
+    const data = JSON.parse(await readFile(join(root, "headers.json"), "utf8")) as HeadersData;
+    await writeFile(join(root, "index.html"), '<paidia-playground language="echo">x');
+    for (const base of ["/", "/docs/"]) {
+      await writeFile(
+        join(root, "_headers"),
+        `/*\n  Content-Security-Policy: ${none}\n${toHeadersFile(rulesFor(data, { base }))}`,
+      );
+      const about = async (options: object) =>
+        (await failures(root, { base, directory: "/", ...options })).map(
+          (f) => `${f.check}: ${f.message}`,
+        );
+      const refused = [`page ${base}: its policy does not allow 'self' in frame-src`];
+      expect(await about({})).toEqual(refused);
+      expect(await about({ page: ["index.html"] })).toEqual(refused);
+      expect(await about({ host: "none" })).toEqual([
+        expect.stringMatching(`^page ${base}: its first head element is not <meta`),
+      ]);
+    }
+  });
+
   it("fails a page whose policies limit no frame, or let one load from any host", async () => {
     /** The page's failures when its header and its meta element hold `policy` (none: removed). */
     const verdict = async (policy: string | undefined, host?: "nginx") => {
@@ -1025,6 +1116,19 @@ describe("what the live site answers (--online)", () => {
       ]);
   });
 
+  it("judges a page that it is given the name of by the answer", async () => {
+    const root = await site((parts) => {
+      parts.page = "<p>drawn by a script";
+      parts.headers = parts.headers.replace("frame-src 'self'", "frame-src 'none'");
+    });
+    const page = { page: ["page/index.html"] };
+    const refused = "page /page/: its policy does not allow 'self' in frame-src";
+    expect(await found(root, undefined, page)).toContain(refused);
+    const gone: Change = (answer, path) =>
+      path.startsWith("/page") ? new Response(null, { status: 404 }) : answer;
+    expect(await found(root, gone, page)).toEqual(["page /page/: is answered with status 404"]);
+  });
+
   it("refuses what is no origin", async () => {
     for (const online of ["example.org", "https://example.org/docs/", "https://a:b@example.org"])
       await expect(verifySite("/nowhere", { base, online }), online).rejects.toThrow(TypeError);
@@ -1106,6 +1210,41 @@ describe("what the live site answers (--online)", () => {
       readFile(join(root, "404.html")).then((bytes) => response.end(bytes));
     });
     expect(await of(statuses)).toEqual([wrong[0], dead("sub/404")]);
+  });
+
+  it("fails a named page that is answered with another, and passes the one a host sends for all", async () => {
+    const drawn = (id: string) => `<!doctype html><div id="${id}"></div>`;
+    const root = await site((parts) => {
+      parts.page = drawn("page");
+    });
+    await writeFile(join(root, "index.html"), drawn("home"));
+    await writeFile(join(root, "200.html"), drawn("other"));
+    // Another entry of one app: the home page's HTML with another script.
+    await writeFile(join(root, "app.html"), `${drawn("home")}<script src="app.js"></script>`);
+    const files = await live(
+      root,
+      (answer) => answer,
+      await readFile(join(root, "_headers"), "utf8"),
+    );
+    for (const added of ["", "<!-- added -->"]) {
+      const online = await listen((request, response) => {
+        if (request.url?.startsWith("/paidia/")) return files(request, response);
+        response.writeHead(200, {
+          "Content-Type": "text/html",
+          "Content-Security-Policy": PAGE_POLICY,
+        });
+        response.end(`${drawn("home")}${added}`);
+      });
+      const of = async (...page: string[]) =>
+        (await failures(root, { base, online, page })).map((f) => `${f.check}: ${f.message}`);
+      const dead = (path: string) =>
+        `page ${path}: is answered with the page the host gives for unknown paths: it is not live`;
+      expect(await of("page/index.html")).toEqual([dead("/page/")]);
+      expect(await of("index.html")).toEqual([]);
+      expect(await of("app.html")).toEqual([]);
+      expect(await of("index.html", "page/index.html")).toEqual([dead("/page/")]);
+      if (added === "") expect(await of("200.html")).toEqual([dead("/200")]);
+    }
   });
 
   it("holds a host that sends no headers to that, for the frames", async () => {

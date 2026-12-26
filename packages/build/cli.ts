@@ -1376,6 +1376,13 @@ const VERIFY_OPTIONS = {
     description:
       "With --remote and without --online: the site's origin, whose `'self'` in a page's policy reaches a remote there.",
   },
+  page: {
+    type: "string",
+    multiple: true,
+    value: "<path>",
+    description:
+      "Judge this page as one with a playground, by its file's path in <site-dir> (`play/index.html`): a page on which only a script makes the playgrounds, which its HTML does not say. A page that is not there is an error.",
+  },
   ...RENDER_OPTIONS,
 } as const satisfies Options;
 
@@ -1384,7 +1391,7 @@ const VERIFY = command({
   summary: "Checks a playgrounds directory, or a built site that holds one, as its host serves it.",
   args: ["<directory>", "<site-dir> --base <base>"],
   details:
-    "Without --base, <directory> is a playgrounds directory as `paidia site` or Nix built it, and it is\nchecked alone: that every file the build wrote is there and unchanged, by the hashes in `files.json`, and\nthat the packages, the frame documents and the translations are sound. A header file that\n`paidia headers` wrote there is not looked at, and a file that no build wrote is a warning.\n\nWith --base it reads a whole site as well: it takes the site's header file and applies it as the host does\n(https://github.com/paidia-dev/paidia/blob/main/docs/hosts.md). It fails on a frame with no policy or two, a frame document that is not the\nframework's, a page policy that does not allow the sources `headers.json` lists for pages or that\nlimits no frame (no `frame-src`, `child-src` or `default-src`, or one that allows any host), and a\nrule the host would refuse; a page with no policy at all is a warning, except with `--host none`. With --online it asks the live site instead of reading the header file, and\nalso fails on a document that is not the directory's.",
+    "Without --base, <directory> is a playgrounds directory as `paidia site` or Nix built it, and it is\nchecked alone: that every file the build wrote is there and unchanged, by the hashes in `files.json`, and\nthat the packages, the frame documents and the translations are sound. A header file that\n`paidia headers` wrote there is not looked at, and a file that no build wrote is a warning.\n\nWith --base it reads a whole site as well: it takes the site's header file and applies it as the host does\n(https://github.com/paidia-dev/paidia/blob/main/docs/hosts.md). It fails on a frame with no policy or two, a frame document that is not the\nframework's, a page policy that does not allow the sources `headers.json` lists for pages or that\nlimits no frame (no `frame-src`, `child-src` or `default-src`, or one that allows any host), and a\nrule the host would refuse; a page with no policy at all is a warning, except with `--host none`.\nSo is a site none of whose pages shows a playground in its HTML, since no page's policy was checked then:\n`--page` names those to check. With --online it asks the live site instead of reading the header file,\nand also fails on a document that is not the directory's.",
   options: {
     ...VERIFY_OPTIONS,
     ...SETTINGS_FILE,
@@ -1419,6 +1426,7 @@ const VERIFY = command({
       ...(values.online === undefined ? {} : { online: values.online }),
       ...(values.origin === undefined ? {} : { origin: values.origin }),
       ...(values.remote === undefined ? {} : { remote: values.remote }),
+      ...(values.page === undefined ? {} : { page: values.page }),
     };
     const { verifySite } = await import("./verify.ts");
     const { report } = await import("../conformance/findings.ts");

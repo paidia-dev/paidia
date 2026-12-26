@@ -35,13 +35,14 @@
 #       A derivation that fails unless the directory is whole and unchanged
 #       (`paidia verify <directory>`).
 #   lib.checkSite pkgs { site, base, host ? "cloudflare", frameAncestors ? null,
-#                        xFrameOptions ? null, embedAncestors ? null, threads ? null }
+#                        xFrameOptions ? null, embedAncestors ? null, threads ? null, page ? [ ] }
 #       A derivation that fails unless a site that holds the directory at
 #       `base' serves it as `host' would (`paidia verify`). `host'
 #       is cloudflare, netlify, nginx, caddy, apache, or none (a host that sends no
 #       headers, as GitHub Pages: the pages' and frames' meta policies are
 #       checked instead, D75). The others are what the site gave `paidia headers'
-#       for its header file.
+#       for its header file. `page' lists pages on which only a script makes the playgrounds, each
+#       by its file's path in `site'.
 #   flakeModules.default
 #       For dendritic consumers, per system:
 #         paidia.engines.<id> = pkgs: { id ? ; name ? ; aliases ? ; libraries ? ; sources ? ; … }: package;
@@ -64,7 +65,7 @@
 #         paidia.messages = null; paidia.titles = null; paidia.embedPage = false;
 #         paidia.sandbox = { network = [ ]; renderers = null; autorun = null; markup = null; threads = null; canvas = null; };   (D105)
 #         paidia.site = <a built site>;   (optional)
-#         paidia.host = "cloudflare";   (and frameAncestors, xFrameOptions, embedAncestors, threads)
+#         paidia.host = "cloudflare";   (and frameAncestors, xFrameOptions, embedAncestors, threads, page)
 #       gives packages.playgrounds and checks.playgrounds, and with `site'
 #       checks.playgrounds-site (`checkSite' at `base', "/paidia/" when
 #       null); `paidia.languagePackages' is each language's package,
@@ -185,6 +186,7 @@ let
       xFrameOptions ? null,
       embedAncestors ? null,
       threads ? null,
+      page ? [ ],
     }:
     let
       settings = settingsFile pkgs {
@@ -195,6 +197,7 @@ let
           xFrameOptions
           embedAncestors
           threads
+          page
           ;
       };
     in
@@ -342,6 +345,12 @@ let
               verified
                 "`\"off\"` where the header file isolates no frame, though the directory has frames for it. `sandbox.threads` is the page's own setting."
                 (lib.types.enum [ "off" ]);
+            page = lib.mkOption {
+              type = lib.types.listOf lib.types.str;
+              default = [ ];
+              example = [ "play/index.html" ];
+              description = "Pages of `site` on which only a script makes the playgrounds, each by its file's path: `checks.playgrounds-site` judges their policies too.";
+            };
             sandbox = {
               network = lib.mkOption {
                 type = lib.types.listOf lib.types.str;
@@ -482,6 +491,7 @@ let
                   xFrameOptions
                   embedAncestors
                   threads
+                  page
                   ;
                 base = if cfg.base == null then "/paidia/" else cfg.base;
               };

@@ -184,6 +184,36 @@ describe("the build hook", () => {
     ).resolves.toBeUndefined();
   });
 
+  it.each(["none", "cloudflare"] as const)(
+    "judges a page of islands that the site names, for %s, and warns once of one it does not",
+    async (host) => {
+      const from = await echoDirectory();
+      const built = async (frames: string, options: object) => {
+        const site = await mkdtemp(join(tmpdir(), "pg-site-"));
+        const policy = `default-src 'self'; img-src 'self' blob:; frame-src ${frames}`;
+        await writeFile(
+          join(site, "index.html"),
+          `<!doctype html><meta http-equiv="Content-Security-Policy" content="${policy}"><astro-island></astro-island>`,
+        );
+        const warn = vi.fn();
+        const { hooks } = paidia({ dir: from, base: "/", host, execute: false, ...options });
+        await hooks["astro:build:done"]({
+          dir: pathToFileURL(`${site}/`),
+          logger: { warn, info: () => {} },
+        });
+        return warn.mock.calls.flat().join("\n");
+      };
+      const said = await built("'none'", {});
+      expect(said.match(/shows no playground in its HTML/g)).toHaveLength(1);
+      expect(said).toContain("with the option `page`");
+      const page = ["index.html"];
+      expect(await built("'self'", { page })).toBe("");
+      await expect(built("'none'", { page })).rejects.toThrow(
+        /page \/: its policy does not allow 'self' in frame-src/,
+      );
+    },
+  );
+
   it("starts no worker for a page's code where the site says so (D243)", async () => {
     const dir = await echoDirectory();
     const site = await mkdtemp(join(tmpdir(), "pg-site-"));

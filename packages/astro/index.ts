@@ -18,7 +18,7 @@
  *   if absent), or for nginx, Caddy and Apache writes their file in the copy
  *   (`host`); for `host: "none"` it writes none. It then verifies the result as the host will serve it
  *   (packages/build/verify.ts): a failure fails the build (`verify: "warn"`
- *   only says it). It adds no inline script or style, so a site's CSP-hash
+ *   only says it; `page` names the pages on which only a script makes a playground). It adds no inline script or style, so a site's CSP-hash
  *   step is unaffected, whichever runs first.
  * - CSP: with `security.csp` on, the site's policy gets the sources a page with playgrounds needs
  *   (./csp.ts), and the log says which; and the hash of each script of `inlineScripts` (the inline
@@ -116,6 +116,12 @@ export interface Options extends Omit<MarkdownOptions, "base"> {
   xFrameOptions?: "keep" | "detach";
   /** Verify the built site as `host` serves it (default true); `"warn"` reports without failing. */
   verify?: boolean | "warn";
+  /**
+   * Pages to verify as if they had a playground, each its file's path in the output (`play/index.html`):
+   * those on which only a script makes one, as an island with `client:only` does, which their HTML does
+   * not say. One that is not there fails the build.
+   */
+  page?: readonly string[];
   /** Short for `"notes"` in `allow` (default false; docs/fences.md "Notes", D96). */
   notes?: boolean;
   /**
@@ -238,6 +244,7 @@ export default function paidia(options: Options): Integration {
     frameAncestors: _frameAncestors,
     xFrameOptions: _xFrameOptions,
     verify: _verify,
+    page,
     notes: _notes,
     runs: _runs,
     execute: _execute,
@@ -359,7 +366,12 @@ export default function paidia(options: Options): Integration {
             );
         }
         if (options.verify === false) return;
-        const findings = await verifySite(site, { ...render(), host, directory: base });
+        const findings = await verifySite(site, {
+          ...render(),
+          host,
+          directory: base,
+          ...(page === undefined ? {} : { page }),
+        });
         const failed = findings.filter((f) => !f.ok);
         const warned = findings.filter((f) => f.ok && f.warning);
         if (warned.length > 0) logger?.warn(formatFindings(warned));

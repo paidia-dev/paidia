@@ -32,7 +32,8 @@
  *     limit where a frame loads from: `frame-src` (or `child-src`, or
  *     `default-src`) without `*`, a scheme alone or a host `*`; a page with
  *     no policy at all is a warning, and one that cannot be read as a browser
- *     reads it fails, with the reason (`readPage`);
+ *     reads it fails, with the reason (`readPage`). A page that shows no playground in its HTML is
+ *     judged where the caller names it (`page`); a site none of whose pages is judged is a warning;
  *   - one of those pages that is sent the headers which isolate a page whole gets both, and the
  *     directory has frames that load there (D160).
  *
@@ -73,7 +74,7 @@
  */
 import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
-import { basename, dirname, join, posix } from "node:path";
+import { basename, dirname, join, posix, resolve } from "node:path";
 import type { Finding } from "../protocol/finding.ts";
 import type { FrameHeaders } from "../sandbox/node.ts";
 import { ISOLATION_HEADERS } from "../sandbox/threads/build.ts";
@@ -147,6 +148,11 @@ export interface VerifyOptions
    * header file, which may then be absent. Only `GET` requests, to that origin alone.
    */
   online?: string;
+  /**
+   * Pages to judge as if they had a playground, each a file's path in `siteDir` (`play/index.html`):
+   * those on which only a script makes one, which their HTML does not say. An error where one is not there.
+   */
+  page?: readonly string[];
   /** The address of the site's remote (`wss://…`), which is asked for the engines it serves. */
   remote?: string;
   /**
@@ -180,7 +186,7 @@ export interface ServedDocument extends Served {
   added?: boolean;
 }
 
-/** A page that holds a playground. */
+/** A page that holds a playground, or that the caller named. */
 export interface ServedPage extends Served {
   /** The policies of its head's meta elements. */
   metas: readonly string[];
@@ -213,10 +219,12 @@ export interface LoadedSite {
   /** Empty where nothing says what they are sent with (`none`, or no header file). */
   documents: readonly ServedDocument[];
   pages: readonly ServedPage[];
+  /** How many more pages the site has: their HTML shows no playground, and nobody named them. */
+  others: number;
 }
 
 /** The site's files, before what is sent for them is known. */
-type Files = Omit<LoadedSite, "documents" | "pages">;
+type Files = Omit<LoadedSite, "documents" | "pages" | "others">;
 
 export type Check = (loaded: LoadedSite) => Promise<Finding[]> | Finding[];
 
@@ -438,11 +446,12 @@ const writes = (html: string, tag: string) =>
  * - a code block that `upgrade()` makes a playground (`pre > code` with a `language-` class) on a page
  *   with a module script, in a `<template>` too.
  *
- * One that a script makes of other text is not seen. A page that cannot be judged is taken for one
- * with a playground, and `problem` says why.
+ * One that a script makes of other text is not seen: a page that the caller `named` is read as one whose
+ * code runs, whatever its HTML shows. A page that cannot be judged is taken for one with a playground, and
+ * `problem` says why.
  */
-function readPage(html: string): ReadPage | undefined {
-  if (!MAY_HOLD.test(html)) return undefined;
+function readPage(html: string, named = false): ReadPage | undefined {
+  if (!named && !MAY_HOLD.test(html)) return undefined;
   const page = treeOrWhy(html);
   if (typeof page === "string") return { ...NOT_READ, problem: page };
   const [elements, blocks] = [new Set<string>(), new Set<string>()];
@@ -463,7 +472,7 @@ function readPage(html: string): ReadPage | undefined {
     }
   }
   const languages = [...elements, ...(module ? blocks : [])];
-  const runs = writes(html, "paidia-playground") || languages.length > 0;
+  const runs = named || writes(html, "paidia-playground") || languages.length > 0;
   if (!runs && !writes(html, "paidia-output")) return undefined;
   const head = headPolicies(page);
   const read = { ...head, stray: written > head.metas.length, runs, languages };
@@ -940,15 +949,38 @@ const frameReleaseCheck: Check = async ({ dir, index }) => {
   return findings;
 };
 
+/** The pages that are right, as a check's `ok` says them: of how many, where the site has more. */
+const judged = (right: number, pages: readonly ServedPage[], others: number): string => {
+  const all = new Set(pages.map(({ path }) => path)).size + others;
+  const unseen = `(${others} ${others === 1 ? "shows no playground in its" : "show no playground in their"} HTML)`;
+  return right === all
+    ? count(right, "page")
+    : `${right} of ${all} pages${others === 0 ? "" : ` ${unseen}`}`;
+};
+
+/** What is said of the pages' policies where no page was judged. */
+const noneJudged = (others: number): Finding =>
+  others === 0
+    ? ok("pages", "the site has no HTML page beside the playgrounds directory's own")
+    : {
+        check: "pages",
+        ok: true,
+        warning: true,
+        message: `${others === 1 ? "the site's one page shows no" : `none of the site's ${others} pages shows a`} playground in its HTML, so no page's policy was checked: where a script draws them, name such a page by its file's path, with the option \`page\` (\`--page <path>\` of paidia verify)`,
+      };
+
 /**
  * Pages, for a host that sends no headers: each page that holds a playground
  * has a meta policy first in its head, and one that a browser honours.
  */
-const metaPagesCheck: Check = ({ host, pages }) => {
+const metaPagesCheck: Check = ({ host, pages, others }) => {
   if (host !== "none") return [];
+  if (pages.length === 0) return []; // pagesCheck says so
   const findings: Finding[] = [];
+  let read = 0;
   for (const { path, first: csp, problem } of pages) {
     if (problem !== undefined) continue; // pagesCheck says so
+    read++;
     if (csp === undefined) {
       findings.push(
         fail(
@@ -967,13 +999,11 @@ const metaPagesCheck: Check = ({ host, pages }) => {
         ),
       );
   }
-  if (findings.length === 0)
+  if (findings.length === 0 && read > 0)
     findings.push(
       ok(
         "page meta policies",
-        pages.length === 0
-          ? "no page holds a playground"
-          : `${pages.length === 1 ? "the page carries its" : `${pages.length} pages carry their`} policy first in the head, without directives a meta policy ignores`,
+        `${judged(read, pages, others)} ${read === 1 ? "carries its" : "carry their"} policy first in the head, without directives a meta policy ignores`,
       ),
     );
   return findings;
@@ -1312,7 +1342,8 @@ const UNLIMITED =
  * nothing there stops a playground. Where the page's headers are the server's own (`SERVER_FILES`),
  * only its meta policies are read, and a page that none of them limits is a warning too.
  */
-const pagesCheck: Check = ({ host, data, pages }) => {
+const pagesCheck: Check = ({ host, data, pages, others }) => {
+  if (pages.length === 0) return [noneJudged(others)];
   const findings: Finding[] = [];
   const unread: string[] = [];
   /** The pages with no policy. */
@@ -1358,13 +1389,11 @@ const pagesCheck: Check = ({ host, data, pages }) => {
       );
     }
   }
-  if (findings.length === 0 && (pages.length === 0 || read.size > 0))
+  if (findings.length === 0 && read.size > 0)
     findings.push(
       ok(
         "pages",
-        pages.length === 0
-          ? "no page holds a playground"
-          : `${read.size === 1 ? "1 page allows the playgrounds' sources and limits" : `${read.size} pages allow the playgrounds' sources and limit`} where a frame loads from`,
+        `${judged(read.size, pages, others)} ${read.size === 1 ? "allows the playgrounds' sources and limits" : "allow the playgrounds' sources and limit"} where a frame loads from`,
       ),
     );
   if (bare.length > 0)
@@ -1556,30 +1585,66 @@ async function documentsOf({ dir, base, host, index }: Files) {
   return found;
 }
 
+/** A page of the site: what is read of its file, its URL path, and what to ask a server for, in order. */
+interface Page {
+  file: string;
+  /** Whether the caller named it. */
+  named: boolean;
+  page: ReadPage;
+  path: string;
+  /**
+   * First where the host itself has the file: a host with clean URLs leads `/foo.html` to `/foo`,
+   * another may not know `/foo` and answer it with its page for unknown paths.
+   */
+  urls: readonly string[];
+}
+
 /**
- * Each page that holds a playground: its file and what is read of it, its URL path, and what to ask a server for, in
- * order. First where the host itself has the file: a host with clean URLs leads `/foo.html` to `/foo`,
- * another may not know `/foo` and answer it with its page for unknown paths.
+ * The pages to judge, those that hold a playground and those that `page` names, how many `others`
+ * there are, and what is wrong with a name that is no page's. A page of the playgrounds directory's own is none of the site's.
  */
-async function* pagesOf({ site, dir, base, prefix, host }: Files) {
+async function pagesOf(
+  files: Files,
+): Promise<{ judge: Page[]; others: number; missing: Finding[] }> {
+  const { site, dir, prefix, host, options } = files;
   const cleans = host === "cloudflare" || host === "netlify";
   /** Where a host with clean URLs serves a file. */
   const clean = (path: string) => path.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
-  for (const file of await filesIn(site)) {
-    if (!file.endsWith(".html") || (base !== "/" && join(site, file).startsWith(dir))) continue;
+  // Where the directory is the root of the output, whatever address that has, the pages of the site
+  // stand beside the files that the build of the directory wrote.
+  const atRoot = resolve(dir) === resolve(site);
+  const built = atRoot ? (await changesSince(dir))?.written : undefined;
+  const own = new Set((await documentsOf(files)).map(({ file }) => file));
+  const all = (await filesIn(site)).filter(
+    (file) =>
+      file.endsWith(".html") &&
+      (atRoot ? !built?.has(file) && !own.has(file) : !join(site, file).startsWith(dir)),
+  );
+  const named = new Set((options.page ?? []).map((path) => posix.normalize(path)));
+  const missing = [...named]
+    .filter((path) => !all.includes(path))
+    .map((path) =>
+      fail(
+        `page ${path}`,
+        `the site has no such page: name an HTML file by its path in ${site} (play/index.html)`,
+      ),
+    );
+  const judge: Page[] = [];
+  for (const file of all) {
     const html = await readFile(join(site, file), "utf8").catch((error) => {
       throw new Error(`${file} cannot be read: ${messageOf(error)}`);
     });
-    const page = readPage(html);
+    const page = readPage(html, named.has(file));
     if (page === undefined) continue;
     const url = `${prefix}${encodeURI(file).replace(/[?#]/g, encodeURIComponent)}`;
     const urls = cleans || clean(url).endsWith("/") ? [clean(url), url] : [url, clean(url)];
-    yield { file, page, path: clean(`${prefix}${file}`), urls };
+    judge.push({ file, named: named.has(file), page, path: clean(`${prefix}${file}`), urls });
   }
+  return { judge, others: all.length - judge.length, missing };
 }
 
 /** What is sent, and what was found in reading it. */
-type Reading = Pick<LoadedSite, "documents" | "pages"> & { findings: Finding[] };
+type Reading = Pick<LoadedSite, "documents" | "pages" | "others"> & { findings: Finding[] };
 
 /** The reading of no file, and what is sent where no file says. */
 const NOTHING: readonly FileReading[] = [{ rules: [] }];
@@ -1593,11 +1658,12 @@ async function servedByFiles(files: Files): Promise<Reading> {
   );
   const known = !(files.host in SERVER_FILES);
   const pages: ServedPage[] = [];
-  for await (const { page, path } of pagesOf(files)) {
+  const { judge, others, missing } = await pagesOf(files);
+  for (const { page, path } of judge) {
     const sent = known ? readAt(path, readings.length > 0 ? readings : NOTHING) : UNKNOWN;
     pages.push(...sent.map((at) => ({ path, ...at, file: at.headers, ...page })));
   }
-  return { documents, pages, findings: [] };
+  return { documents, pages, others, findings: missing };
 }
 
 /** Why a browser shows no document in an answer, by the headers that say what the answer is. */
@@ -1628,18 +1694,15 @@ type Ask = (url: string, atMost?: number, also?: number) => Promise<Answered>;
 const NOWHERE = "paidia-verify-no-such-page";
 /** How much longer than its file a document's answer is read: what a host adds to it. */
 const ADDED_BYTES = 64 * 1024;
-/** The files a host may answer an unknown path with. */
+/** The files a host may answer an unknown path with, as their paths in the site. */
 const FALLBACKS = ["index.html", "404.html", "200.html"];
 
-/** A page as `pagesOf` finds it, without what is read of its file. */
-type Listed = Record<"path" | "file", string> & { urls: readonly string[] };
-
 /**
- * The pages that hold a playground, each as the first of its URLs answers it that gives one. Where
- * several get what an unknown path gets, only a page whose file that is counts as answered. Scripts
- * are left out of the comparison.
+ * The pages to judge, each as the first of its URLs answers it that gives one. Of those that get what
+ * an unknown path gets, only a page whose file that is counts as answered. Scripts are left out of the
+ * comparison.
  */
-async function pagesFrom(files: Files, listed: readonly Listed[], ask: Ask): Promise<ServedPage[]> {
+async function pagesFrom(files: Files, listed: readonly Page[], ask: Ask): Promise<ServedPage[]> {
   const { site, host, prefix } = files;
   const readings = host === "cloudflare" || host === "netlify" ? await fileRules(files) : [];
   const textOf = (body: Buffer | undefined) => body && withoutScripts(body.toString("utf8"));
@@ -1656,7 +1719,7 @@ async function pagesFrom(files: Files, listed: readonly Listed[], ask: Ask): Pro
     ...NOT_READ,
     problem,
   });
-  const find = async ({ path, file, urls }: Listed): Promise<Found> => {
+  const find = async ({ path, file, named, urls }: Page): Promise<Found> => {
     const [set, other] = readAt(path, readings);
     const page = { path, file: other === undefined ? set?.headers : undefined };
     const elsewhere = await unknown;
@@ -1667,9 +1730,9 @@ async function pagesFrom(files: Files, listed: readonly Listed[], ask: Ask): Pro
     for (const url of urls) {
       const { headers, body, cut, problem, failed } = await ask(url, MAX_FILE_BYTES, also);
       if (failed) return { file, page: unread(page, problem ?? "") };
-      const html = cut ? "" : (body?.toString("utf8") ?? "");
-      const read = readPage(html);
-      if (read !== undefined) {
+      const html = cut || body === undefined ? undefined : body.toString("utf8");
+      const read = html === undefined ? undefined : readPage(html, named);
+      if (html !== undefined && read !== undefined) {
         const found = { file, page: { ...page, headers, ...read } };
         if (elsewhere === undefined || withoutScripts(html) !== elsewhere) return found;
         same ??= { ...found, same: true };
@@ -1685,16 +1748,18 @@ async function pagesFrom(files: Files, listed: readonly Listed[], ask: Ask): Pro
 
   const found = await Promise.all(listed.map(find));
   const alike = found.filter(({ same }) => same);
-  if (alike.length < 2) return found.map(({ page }) => page);
+  if (alike.length === 0) return found.map(({ page }) => page);
   const elsewhere = await unknown;
   const own = await Promise.all(
     alike.map(async ({ file }) => textOf(await readFile(join(site, file)))),
   );
-  // The file it is. Where something in front of the site changed it, one of a name hosts use.
-  const it =
-    own.find((text) => text === elsewhere) ??
-    own.find((_, i) => FALLBACKS.includes(alike[i]?.file ?? "")) ??
-    own[0];
+  const usual = await Promise.all(
+    FALLBACKS.map((file) => readFile(join(site, file)).then(textOf, () => undefined)),
+  );
+  // The file it is. Where something in front of the site changed it, one that says what a file of a name hosts use says.
+  const it = [...own, ...usual].includes(elsewhere)
+    ? elsewhere
+    : own.find((text) => usual.includes(text));
   const other = new Set(alike.filter((_, i) => own[i] !== it));
   return found.map((one) =>
     other.has(one)
@@ -1710,8 +1775,7 @@ async function pagesFrom(files: Files, listed: readonly Listed[], ask: Ask): Pro
 async function servedByServer(files: Files, origin: string): Promise<Reading> {
   const { dir, base } = files;
   // Before anything is asked for: a page that cannot be read ends the run.
-  const listed: Listed[] = [];
-  for await (const { path, file, urls } of pagesOf(files)) listed.push({ path, file, urls });
+  const { judge: listed, others, missing } = await pagesOf(files);
   const request = askSite(origin);
   /** What was not read in the time for the whole run, and the error that says so. */
   const late: string[] = [];
@@ -1768,6 +1832,7 @@ async function servedByServer(files: Files, origin: string): Promise<Reading> {
   );
 
   const findings = [
+    ...missing,
     index.problem === undefined
       ? ok(`index.json at ${at}`, "the server answers the directory's, byte for byte")
       : fail(`index.json at ${at}`, index.problem),
@@ -1776,7 +1841,7 @@ async function servedByServer(files: Files, origin: string): Promise<Reading> {
     Promise.all(documents),
     pagesFrom(files, listed, ask),
   ]);
-  const read = { documents: answered.flat(), pages };
+  const read = { documents: answered.flat(), pages, others };
   if (over === undefined) return { ...read, findings };
   // Once, in place of a finding for each address.
   const more = late.length > 10 ? ` and ${late.length - 10} more` : "";
@@ -1787,7 +1852,12 @@ async function servedByServer(files: Files, origin: string): Promise<Reading> {
     ),
   );
   const inTime = ({ problem }: Served) => problem !== over?.message;
-  return { documents: read.documents.filter(inTime), pages: read.pages.filter(inTime), findings };
+  return {
+    documents: read.documents.filter(inTime),
+    pages: read.pages.filter(inTime),
+    others,
+    findings,
+  };
 }
 
 /** A JSON file of the directory; an error that names the file where it is none. */
@@ -1837,14 +1907,14 @@ export async function verifySite(siteDir: string, options: VerifyOptions = {}): 
     }
     const files = { site: siteDir, dir, base, prefix, host, options, index, data, manifests };
     if (alone) {
-      const loaded: LoadedSite = { ...files, documents: [], pages: [] };
+      const loaded: LoadedSite = { ...files, documents: [], pages: [], others: 0 };
       const found = await Promise.all(DIRECTORY_CHECKS.map((check) => check(loaded)));
       return [...problems, ...found.flat()];
     }
-    const { documents, pages, findings } =
+    const { documents, pages, others, findings } =
       origin === undefined ? await servedByFiles(files) : await servedByServer(files, origin);
     findings.unshift(...problems);
-    const loaded: LoadedSite = { ...files, documents, pages };
+    const loaded: LoadedSite = { ...files, documents, pages, others };
     for (const check of CHECKS) findings.push(...(await check(loaded)));
     return findings.map(({ message, ...finding }) => ({
       ...finding,
