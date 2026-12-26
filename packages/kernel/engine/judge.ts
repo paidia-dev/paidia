@@ -74,6 +74,7 @@ export async function detectUnmet(
   return {
     requirement: (need) => known.requirement(need) ?? detected.get(need),
     variants: known.variants,
+    noWebAssembly: known.noWebAssembly === true,
   };
 }
 

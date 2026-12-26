@@ -221,7 +221,7 @@ describe("an engine's handle before its code loads (D141)", () => {
     const first = h.activate();
     loads[0]?.resolve({});
     await expect(first).rejects.toMatchObject({
-      code: "network",
+      code: "protocol",
       message: "the engine could not be made: Engine is not a constructor",
     });
     expect(h.state.kind).toBe("failed");

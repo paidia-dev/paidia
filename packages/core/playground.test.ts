@@ -1628,7 +1628,9 @@ describe("the model: code, events and subscription", () => {
       states.push(`${e.detail.package}/${e.detail.engine}`),
     );
     await pg.run("run");
-    expect(states[0]).toBe("loaded/idle");
+    // The run waits for the package first (D247).
+    expect(states[0]).toBe("loading/idle");
+    expect(states).toContain("loaded/idle");
     expect(states).toContain("loaded/loading");
     expect(states).toContain("loaded/starting");
     expect(states.at(-1)).toBe("loaded/ready");

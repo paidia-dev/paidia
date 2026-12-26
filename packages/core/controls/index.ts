@@ -43,6 +43,7 @@ export {
   failureText,
   formatBytes,
   formatSeconds,
+  isKept,
   NO_ACTIVITY,
   outputActivity,
   playgroundActivity,

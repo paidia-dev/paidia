@@ -13,6 +13,7 @@ interface Fake {
   error?: { code?: string; message: string };
   since?: number;
   usesError?: { code: string; message: string };
+  kept?: boolean;
 }
 /** Just enough of a playground for the status functions. */
 function fake({
@@ -21,6 +22,7 @@ function fake({
   error,
   since,
   usesError,
+  kept = false,
 }: Fake = {}): PlaygroundModel {
   return {
     state: { package: "loaded", engine: "ready", server: "none", running: [], ...state },
@@ -28,6 +30,7 @@ function fake({
     snapshot: { usesError },
     outputs: [{ id: "run", triggers: ["run"] }],
     output: () => ({ status, items: [], ...(error ? { error } : {}) }),
+    installed: () => (kept ? { key: "k" } : undefined),
     progressOf: () => (since === undefined ? {} : { since }),
   } as unknown as PlaygroundModel;
 }
@@ -35,6 +38,16 @@ function fake({
 describe("the toolbar's activity", () => {
   test("nothing when all is well", () => {
     expect(playgroundActivity(fake(), 0, t)).toEqual({ kind: "none", text: "" });
+  });
+
+  test("a file that is gone asks to load the page again, and first to copy the code where it is not kept (D247)", () => {
+    const state = { engine: "failed", error: { code: "file-not-found", message: "x: HTTP 404" } };
+    expect(playgroundFailure(fake({ state }), t)).toBe(
+      "The page may have changed since you opened it. Copy your code first, then load the page again.",
+    );
+    expect(playgroundFailure(fake({ state, kept: true }), t)).toBe(
+      "The page may have changed since you opened it. Load it again.",
+    );
   });
 
   test("a chain of cells that cannot be built is a problem, in the words of the line below the code", () => {
@@ -158,7 +171,10 @@ describe("the toolbar's activity", () => {
     // What the reader can do something about has a sentence of its own; no text of an error shows (D226).
     const own = [
       [error.code, undefined],
-      ["integrity", undefined],
+      ["package-invalid", undefined],
+      ["frame-blocked", t("frameBlocked")],
+      ["no-webassembly", t("noWebAssembly")],
+      ["browser-too-old", t("browserTooOld")],
       ["network", "The download failed. Check your connection and try again."],
       ["remote-refused", "The site's server cannot be used now. Try again later."],
     ] as const;
@@ -201,7 +217,8 @@ describe("the toolbar's activity", () => {
     const failed = (code: string) =>
       outputActivity(fake({ status: "failed", error: { ...error, code } }), "run", 0, t).text;
     expect(failed("worker-failed")).toBe(`Could not run: ${error.message}`);
-    expect(failed("integrity")).toBe("Could not run.");
+    expect(failed("package-invalid")).toBe("Could not run.");
+    expect(failed("code-too-long")).toBe("The code is too long. Make it shorter and try again.");
     expect(failed("network")).toBe("The download failed. Check your connection and try again.");
     // A remote that went away under the run: its error, not a worker's words.
     expect(failed("remote-failed")).toBe("The site's server cannot be used now. Try again later.");

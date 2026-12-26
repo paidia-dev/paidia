@@ -10,6 +10,7 @@
  * before the first press it names the download, as Run does.
  */
 import { downloadOf } from "./builtin.ts";
+import { packageCame } from "../model/model.ts";
 import type { Control } from "./control.ts";
 
 const LOADING = ["loading", "starting"];
@@ -21,18 +22,15 @@ export const check: Control = {
   state(s, t) {
     const answers = s.language?.outputs.some((o) => o.tests);
     if (!s.tests || (s.state.package === "loaded" && !answers)) return { label: "", hidden: true };
-    const busy = s.state.running.length > 0 || LOADING.includes(s.state.engine);
+    const busy =
+      s.state.waiting === true || s.state.running.length > 0 || LOADING.includes(s.state.engine);
     const label = t("check");
     return { label, disabled: busy, busy, act: "run", ...downloadOf(s, t, label) };
   },
   async press(pg, event) {
     const by = event ?? "site";
-    try {
-      await pg.ready;
-    } catch {
-      // A package that did not come is asked for again by what a press starts (D247).
-      await pg.activate({ by });
-    }
+    // Which outputs answer the tests, only the package says.
+    if (!(await packageCame(pg))) return;
     const ids = pg.outputs.filter((o) => o.tests).map((o) => o.id);
     if (pg.tests && ids.length > 0) await pg.run(ids, { by });
   },

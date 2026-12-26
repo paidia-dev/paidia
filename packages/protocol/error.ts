@@ -10,6 +10,7 @@ export const ERROR_CODES = [
   "package-not-found",
   "package-invalid",
   "network",
+  "file-not-found",
   "integrity",
   "integrity-required",
   "frame-headers",
@@ -36,6 +37,9 @@ export const ERROR_CODES = [
   "remote-refused",
   "remote-failed",
   "no-variant",
+  "no-webassembly",
+  "code-too-long",
+  "browser-too-old",
 ] as const;
 export type PlaygroundErrorCode = (typeof ERROR_CODES)[number];
 

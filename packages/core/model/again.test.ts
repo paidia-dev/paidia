@@ -5,6 +5,9 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { PlaygroundError } from "../../protocol/index.ts";
 import { createPlayground, type Model } from "../facade.ts";
+import { control, loadControl, playgroundFailure, playgroundStatus } from "../controls/index.ts";
+import { createTranslator } from "../i18n.ts";
+import { applyTextChanges, type TextChange } from "../changes.ts";
 import type { EditorAdapter, EditorOptions } from "../editor.ts";
 import { FEATURES } from "../features/table.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
@@ -102,7 +105,7 @@ class FakeEngine {
 }
 
 /** A playground whose package does not come the first `misses` times it is asked for. */
-function rig(misses: number, options: Partial<PlaygroundOptions> = {}) {
+function rig(misses: number, options: Partial<PlaygroundOptions> = {}, comes?: Promise<void>) {
   const engine = new FakeEngine();
   const language = fakeLanguage({ manifest: toy as never, engine: engine as never });
   const scope = `again-${models.length}-${Math.random()}`;
@@ -111,6 +114,7 @@ function rig(misses: number, options: Partial<PlaygroundOptions> = {}) {
     scope,
     fakeRegistry(async () => {
       if (++asked.times <= misses) throw new PlaygroundError("network", "index.json: refused");
+      await comes;
       return language;
     }),
   );
@@ -153,6 +157,31 @@ function kept(text: string) {
   return { store, saved };
 }
 
+/** Gives `model` an editor; what it returns types a text there. */
+async function typist(model: Model): Promise<(code: string) => void> {
+  let told: EditorOptions | undefined;
+  let text = model.code;
+  const editor = {
+    text: () => text,
+    selection: () => ({ from: 0, to: 0 }),
+    applyRemote: (changes: readonly TextChange[]) => {
+      text = applyTextChanges(text, changes);
+      told?.onChange?.({ text, remote: true });
+    },
+    destroy: () => {},
+  } as unknown as EditorAdapter;
+  await model.attach({} as HTMLElement, {
+    editor: (options) => {
+      told = options;
+      return editor;
+    },
+  });
+  return (code) => {
+    text = code;
+    told?.onChange?.({ text, remote: false });
+  };
+}
+
 describe("what did not load is asked for again (D247)", () => {
   it("asks for the package at the next run, which gives the output of the program kept in the store", async () => {
     const { store, saved } = kept("the reader's");
@@ -185,6 +214,63 @@ describe("what did not load is asked for again (D247)", () => {
     expect([engine.starts, engine.runs]).toEqual([0, []]);
   });
 
+  it("asks once more after an attempt that failed while the browser came online", async () => {
+    const { model } = rig(2);
+    await model.ready.catch(() => {});
+    // The reader's press asks; the network is back before the refusal is known.
+    const run = model.run();
+    online();
+    await run.catch(() => {});
+    await model.ready;
+    expect(model.state.package).toBe("loaded");
+    // Not in a loop: one more for one `online`.
+    const lost = rig(9);
+    await lost.model.ready.catch(() => {});
+    const again = lost.model.run();
+    online();
+    await again.catch(() => {});
+    await settled();
+    expect(lost.asked.times).toBe(3);
+  });
+
+  it("shows Stop from the press of Run on, and one pressed before the package came runs nothing later", async () => {
+    let come = () => {};
+    const { model, engine } = rig(0, {}, new Promise((resolve) => (come = resolve)));
+    const stop = control(model, "stop");
+    const t = createTranslator("en");
+    expect(stop.state(t).hidden).toBe(true);
+    const run = model.run();
+    expect(model.state.waiting).toBe(true);
+    expect(stop.state(t)).toMatchObject({ label: "Stop" });
+    expect(playgroundStatus(model, t)).toBe("Downloading the language…");
+    await stop.press();
+    expect((await run).outputs).toEqual({});
+    expect(model.state.waiting).toBeUndefined();
+    come();
+    await model.ready;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect([engine.starts, engine.runs]).toEqual([0, []]);
+  });
+
+  it("says below the code that a press failed for an error of the page's own, until the next press", async () => {
+    vi.stubGlobal("reportError", () => {});
+    onTestFinished(() => void vi.stubGlobal("reportError", undefined));
+    const { model } = rig(0);
+    await model.ready;
+    const t = createTranslator("en");
+    const reset = vi
+      .spyOn(model, "reset")
+      .mockRejectedValueOnce(new TypeError("x is not a function"));
+    const press = () => control(model, "reset").press();
+    await press();
+    expect(playgroundFailure(model, t)).toBe(
+      "That did not work. Load the page again if it does not work the next time either.",
+    );
+    await press();
+    expect(reset).toHaveBeenCalledTimes(2);
+    expect(playgroundFailure(model, t)).toBeUndefined();
+  });
+
   it("asks for a feature whose file did not come at the next turn, and shows what its store holds", async () => {
     missOnce("storage");
     const said: string[] = [];
@@ -201,6 +287,21 @@ describe("what did not load is asked for again (D247)", () => {
     expect(engine.starts).toBe(0);
   });
 
+  it("runs what a store holds that came with the press, and says so of the output", async () => {
+    missOnce("storage");
+    vi.stubGlobal("reportError", () => {});
+    onTestFinished(() => void vi.stubGlobal("reportError", undefined));
+    const { store } = kept("the reader's");
+    const { model, engine } = rig(0, { storage: store, storageKey: "k" });
+    await model.ready;
+    const run = model.run();
+    // Stop ends this wait too.
+    expect(model.state.waiting).toBe(true);
+    await run;
+    expect(engine.runs).toEqual(["the reader's"]);
+    expect(model.output("run").code).toBe("the reader's");
+  });
+
   it("asks which to keep where a store that comes after the reader typed holds another program", async () => {
     missOnce("storage");
     vi.stubGlobal("reportError", () => {});
@@ -208,24 +309,7 @@ describe("what did not load is asked for again (D247)", () => {
     const { store, saved } = kept("an hour's work");
     const { model } = rig(0, { storage: store, storageKey: "k" });
     await model.ready;
-    let told: EditorOptions | undefined;
-    let text = model.code;
-    const editor = {
-      text: () => text,
-      selection: () => ({ from: 0, to: 0 }),
-      setText: () => {},
-      destroy: () => {},
-    } as unknown as EditorAdapter;
-    await model.attach({} as HTMLElement, {
-      editor: (options) => {
-        told = options;
-        return editor;
-      },
-    });
-    const type = (code: string) => {
-      text = code;
-      told?.onChange?.({ text, remote: false });
-    };
+    const type = await typist(model);
     type("x");
     expect(model.state.notKept).toBe("failed");
     online();
@@ -234,8 +318,32 @@ describe("what did not load is asked for again (D247)", () => {
     type("xy");
     model.dispose();
     await settled();
-    expect([text, saved]).toEqual(["xy", []]);
+    expect([model.code, saved]).toEqual(["xy", []]);
   });
+
+  it.each([
+    ["nothing", undefined],
+    ["another program", "an hour's work"],
+  ])(
+    "takes no text that the site set since the reader typed for theirs, where the store that comes holds %s",
+    async (_, holds) => {
+      missOnce("storage");
+      vi.stubGlobal("reportError", () => {});
+      onTestFinished(() => void vi.stubGlobal("reportError", undefined));
+      const { store, saved } = kept(holds ?? "");
+      if (holds === undefined) store.load = async () => undefined;
+      const { model } = rig(0, { storage: store, storageKey: "k" });
+      await model.ready;
+      const type = await typist(model);
+      type("typed");
+      model.code = "the site's";
+      online();
+      await vi.waitFor(() => expect(model.installed("storage")).toBeDefined());
+      await settled();
+      await model.installed("storage")?.flush();
+      expect([model.code, saved, model.state.notKept]).toEqual(["the site's", [], undefined]);
+    },
+  );
 
   it("starts no marked playground by itself at a second attempt, of its own file or of the package", async () => {
     vi.stubGlobal("reportError", () => {});
@@ -273,6 +381,25 @@ describe("what did not load is asked for again (D247)", () => {
     await model.ready;
     await settled();
     expect([asked.times, enlisted]).toEqual([3, []]);
+  });
+
+  it("shows Stop from the press of Check on, which ends its wait", async () => {
+    let come = () => {};
+    const slow = new Promise<void>((resolve) => (come = resolve));
+    const { model, engine } = rig(0, { tests: "t" }, slow);
+    const t = createTranslator("en");
+    await loadControl("check");
+    const press = control(model, "check").press();
+    expect(control(model, "stop").state(t)).toMatchObject({ label: "Stop" });
+    expect(control(model, "check").state(t)).toMatchObject({ busy: true });
+    expect(playgroundStatus(model, t)).toBe("Downloading the language…");
+    await control(model, "stop").press();
+    await press;
+    expect(model.state.waiting).toBeUndefined();
+    come();
+    await model.ready;
+    await settled();
+    expect(engine.starts).toBe(0);
   });
 
   it("takes a press or the focus anywhere in the element as the reader's turn", async () => {

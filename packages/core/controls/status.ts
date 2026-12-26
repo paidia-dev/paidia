@@ -6,6 +6,8 @@
  */
 import { createTranslator, resolveLanguage, type Translator } from "../i18n.ts";
 import type { PlaygroundModel } from "../facade.ts";
+import { failedPress } from "./failed-press.ts";
+import { storageOff } from "../preferences.ts";
 import { runOutputs } from "../runs.ts";
 
 const pageLanguage = () => createTranslator(resolveLanguage());
@@ -33,12 +35,24 @@ const OWN_WORDS: readonly (string | undefined)[] = [
  * What the reader can do about an error, where they can do something. Of the others the console has the
  * text, which is the developer's (D226).
  */
-function helpFor(code: string | undefined, t: Translator): string | undefined {
+function helpFor(code: string | undefined, t: Translator, kept: boolean): string | undefined {
   if (code === "no-variant") return t("noVariant");
+  if (code === "no-webassembly") return t("noWebAssembly");
+  if (code === "browser-too-old") return t("browserTooOld");
+  if (code === "code-too-long") return t("codeTooLong");
   if (code === "network") return t("networkFailed");
+  // The server answered, and the file is not there or is another one: a new version of the page, most often.
+  if (code === "file-not-found" || code === "integrity")
+    return t(kept ? "pageUpdated" : "pageUpdatedCopy");
+  // Not where the site's own headers refuse the frame (`frame-policy`, `frame-headers`): that is no reader's to mend.
+  if (code === "frame-blocked" || code === "frame-silent") return t("frameBlocked");
   if (code === "remote-refused" || code === "remote-failed") return t("remoteFailed");
   return undefined;
 }
+
+/** Whether what the reader typed is there again when they load the page again. */
+export const isKept = (pg: PlaygroundModel): boolean =>
+  pg.installed("storage")?.key !== undefined && !storageOff() && !pg.state.notKept;
 
 /**
  * Whether the language server starts, or wakes on the remote, where its marks stay shown (D240). A run that
@@ -62,7 +76,10 @@ export function playgroundStatus(pg: PlaygroundModel, t: Translator = pageLangua
   const state = pg.state;
   // Before the package names its language, whole sentences of their own (D103).
   const name = pg.language?.name;
-  if (state.package === "failed") return helpFor(state.error?.code, t) ?? t("packageNotLoaded");
+  // A press waits for the package, whose name is not known yet.
+  if (state.package === "loading" && state.waiting) return t("downloadingUnnamed");
+  if (state.package === "failed")
+    return helpFor(state.error?.code, t, isKept(pg)) ?? t("packageNotLoaded");
   const remote = state.remote;
   if (remote?.status === "queued")
     return t("remoteQueued", { host: remote.host, place: t.number(remote.queued ?? 1) });
@@ -91,12 +108,13 @@ export function playgroundStatus(pg: PlaygroundModel, t: Translator = pageLangua
     case "restarting":
       return name ? t("restarting", { name }) : t("restartingUnnamed");
     case "failed":
-      return helpFor(state.error?.code, t) ?? t("engineFailed");
+      return helpFor(state.error?.code, t, isKept(pg)) ?? t("engineFailed");
   }
   if (serverStarts(pg)) return t("serverStarting");
-  if (state.server === "failed") return helpFor(state.error?.code, t) ?? t("serverFailed");
+  if (state.server === "failed")
+    return helpFor(state.error?.code, t, isKept(pg)) ?? t("serverFailed");
   if (state.stuck) return t("checkingStopped");
-  return state.editorError ? (helpFor(state.editorError.code, t) ?? "") : "";
+  return state.editorError ? (helpFor(state.editorError.code, t, isKept(pg)) ?? "") : "";
 }
 
 /** What an output's status line says while it runs: the step, and after 5 s the time passed. */
@@ -116,7 +134,8 @@ export function runningStatus(
 
 /**
  * An output's failure as words for the reader: a sentence of the catalogue, and with it the message of an error
- * that the package or the page's author words.
+ * that the package or the page's author words. `kept`: the reader's code is there again when the page is
+ * loaded again, so a sentence that asks for that need not tell them to copy it first.
  */
 export function failureText(
   snapshot: {
@@ -124,8 +143,9 @@ export function failureText(
     error?: { code?: string; message: string; step?: string; ms?: number };
   },
   t: Translator = pageLanguage(),
+  kept = false,
 ): string | undefined {
-  const help = helpFor(snapshot.error?.code, t);
+  const help = helpFor(snapshot.error?.code, t, kept);
   if (help) return help;
   if (snapshot.error?.code === "output-too-long") return t("outputTooLong");
   if (snapshot.error?.code === "engine-restarted") return t("engineRestarted");
@@ -167,13 +187,14 @@ export function playgroundFailure(
   t: Translator = pageLanguage(),
 ): string | undefined {
   const { state } = pg;
+  if (failedPress(pg)) return t("pressFailed");
   if (state.package === "failed" || state.engine === "failed" || state.server === "failed")
     return playgroundStatus(pg, t) || undefined;
   if (state.stuck) return t("checkingStopped");
   // Not while something else is said: the code is there to read and to run.
   const busy = state.engine !== "idle" && state.engine !== "ready";
   return state.editorError && !busy && !state.download
-    ? helpFor(state.editorError.code, t)
+    ? helpFor(state.editorError.code, t, isKept(pg))
     : undefined;
 }
 
@@ -229,7 +250,7 @@ export function playgroundActivity(
   if (running !== undefined) return { kind: "busy", text: runningStatus(pg, running, now, t) };
   for (const id of runs) {
     const snapshot = pg.output(id);
-    const words = failureText(snapshot, t);
+    const words = failureText(snapshot, t, isKept(pg));
     if (words && (snapshot.status === "failed" || snapshot.status === "timeout"))
       return { kind: "failed", text: words };
   }
@@ -246,7 +267,7 @@ export function outputActivity(
   const snapshot = pg.output(output);
   if (snapshot.status === "running")
     return { kind: "busy", text: runningStatus(pg, output, now, t) };
-  const words = failureText(snapshot, t);
+  const words = failureText(snapshot, t, isKept(pg));
   return words && (snapshot.status === "failed" || snapshot.status === "timeout")
     ? { kind: "failed", text: words }
     : NO_ACTIVITY;

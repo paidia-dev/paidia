@@ -31,7 +31,8 @@ export const named = (s: Pick<ControlSnapshot, "output" | "shown">): string[] | 
 
 /** Whether a run is in progress: one of the outputs named, or any. */
 const running = (s: ControlSnapshot) =>
-  named(s)?.some((id) => s.state.running.includes(id)) ?? s.state.running.length > 0;
+  s.state.waiting === true ||
+  (named(s)?.some((id) => s.state.running.includes(id)) ?? s.state.running.length > 0);
 
 /** The declarations of the outputs named that have the trigger. */
 const triggered = (s: ControlSnapshot, trigger: "run" | "change" | "demand") =>
@@ -69,6 +70,9 @@ const runPress = (pg: Model, event: Event | undefined, s: ControlSnapshot) =>
 const runsAnything = (s: ControlSnapshot) =>
   s.output !== undefined || s.state.package !== "loaded" || runOutputs(s).length > 0;
 
+/** The codes of a download that did not come. */
+const DOWNLOADS: readonly (string | undefined)[] = ["network", "file-not-found", "integrity"];
+
 const hiddenState: ControlState = { label: "", hidden: true };
 
 /**
@@ -84,7 +88,7 @@ export function downloadOf(
 ): Pick<ControlState, "detail" | "words"> {
   // A download that failed is still to come.
   const { engine, error } = s.state;
-  const comes = engine === "failed" && error?.code === "network";
+  const comes = engine === "failed" && DOWNLOADS.includes(error?.code);
   if (!s.language?.download || !(comes || ["idle", ...LOADING].includes(engine))) return {};
   const size = t.bytes(s.language.download);
   return {
@@ -138,7 +142,9 @@ export const stop: Control = {
   messages: ["stop"],
   state: (s, t) => (running(s) ? { label: t("stop") } : hiddenState),
   press(pg, _event, s) {
-    for (const output of named(s) ?? [undefined]) pg.stop(output);
+    // The run that waits for the package, whichever outputs it is of: none is known yet.
+    if (s.state.waiting) pg.stop();
+    else for (const output of named(s) ?? [undefined]) pg.stop(output);
   },
 };
 

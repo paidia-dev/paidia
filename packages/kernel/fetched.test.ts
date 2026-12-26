@@ -110,6 +110,13 @@ describe("a file of a directory", () => {
         path,
         how: "it is not there",
         answer: () => new Response("", { status: 404 }),
+        code: "file-not-found",
+      },
+      {
+        what,
+        path,
+        how: "the server is out of order",
+        answer: () => new Response("", { status: 503 }),
         code: "network",
       },
       { what, path, how: "the connection was lost", answer: cut, code: "network" },

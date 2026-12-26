@@ -76,6 +76,8 @@ export class OutputsState {
   /** The outputs that run on Run and wait for the reader's pause (`followTyping`), and the wait. */
   readonly due = new Set<string>();
   typingTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Each run that waits for the package (`awaited`): what ends its wait on a Stop of an output, or of all. */
+  readonly waits = new Set<(output?: string) => void>();
   /** What each run in progress has still to come to. */
   readonly coming = new Set<ReadonlySet<string>>();
   serial = 0;
@@ -148,6 +150,7 @@ export function stopRuns(me: Parts, output?: string, left = false): void {
   const waiting = due.size;
   if (output === undefined) due.clear();
   else due.delete(output);
+  for (const end of [...me.outputs.waits]) end(output);
   endRuns(me, output, left);
   if (due.size < waiting && !me.disposed) refresh(me);
 }
@@ -173,6 +176,8 @@ const SAID: readonly PlaygroundErrorCode[] = [
   "output-too-long",
   "engine-restarted",
   "no-variant",
+  "no-webassembly",
+  "code-too-long",
   "remote-consent",
   "dependency-cycle",
   "dependency-language",
@@ -772,6 +777,47 @@ function ceilingOf(me: Parts): { ceiling: AbortController; clear: () => void } {
   return { ceiling, clear: () => clearTimeout(timer) };
 }
 
+/**
+ * Waits for the package, a feature's file that comes late, and what a link or the store holds, before a run; the state says so
+ * (`waiting`), and Stop or the run's own signal ends the wait. Whether the run goes on.
+ */
+export async function awaited(
+  me: Parts,
+  wanted: readonly string[] | undefined,
+  signal: AbortSignal | undefined,
+): Promise<boolean> {
+  const waiting = (async () => {
+    await me.session.ready.catch((e) => {
+      throw asError(e);
+    });
+    // The code to run is what a link or the store put in the editor, if either did (D105).
+    await me.document.loaded;
+    await installed(me);
+    return true;
+  })();
+  if (me.session.conn && me.hosts.loading.size === 0) return waiting;
+  let end = () => {};
+  const ended = new Promise<false>((resolve) => {
+    end = () => resolve(false);
+  });
+  // A Stop of one output ends the wait of a run of that one alone.
+  const stop = (output?: string) => {
+    if (output === undefined || wanted?.every((id) => id === output)) end();
+  };
+  me.outputs.waits.add(stop);
+  signal?.addEventListener("abort", end, { once: true });
+  if (signal?.aborted) end();
+  refresh(me);
+  waiting.catch(() => {});
+  try {
+    return await Promise.race([waiting, ended]);
+  } finally {
+    signal?.removeEventListener("abort", end);
+    me.outputs.waits.delete(stop);
+    if (!me.disposed) refresh(me);
+  }
+}
+
 async function runMany(
   me: Parts,
   run: RunInfo,
@@ -783,13 +829,11 @@ async function runMany(
   if (me.disposed) throw disposedError();
   begin(me);
   askAgain(me);
-  await me.session.ready.catch((e) => {
-    throw asError(e);
-  });
-  // The code to run is what a link or the store put in the editor, if either did (D105).
-  await me.document.loaded;
-  await installed(me);
+  const named = typeof wanted === "string" ? [wanted] : wanted;
+  const goes = await awaited(me, named, options.signal);
   if (me.disposed) throw disposedError();
+  if (!goes)
+    return { run, outputs: Object.fromEntries((named ?? []).map((id) => [id, nothing(me, id)])) };
   const conn = me.session.placing ? await placed(me) : (me.session.conn as Connection);
   // Foreign code waits for the reader's own Run (D105): the kernel refuses, before anything starts.
   const by = options.by ?? "site";

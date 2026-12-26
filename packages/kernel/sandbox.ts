@@ -17,7 +17,7 @@ import { own } from "../protocol/freeze.ts";
 import { is } from "../protocol/schema.ts";
 import { type Channel, Listeners } from "./channel.ts";
 import { diagnoseSandbox } from "./diagnosis.ts";
-import { notLoaded } from "../data/not-loaded.ts";
+import { whyNotLoaded } from "../data/not-loaded.ts";
 import { type PolicyWatch, watchPolicy } from "./policy.ts";
 import { sink } from "./sink.ts";
 
@@ -215,8 +215,8 @@ async function openFrameOnce(
   iframe.hidden = true;
   if (served) iframe.src = served.url;
   else {
-    const html = await sink.load().catch((cause: unknown) => {
-      throw notLoaded("what gives an inline frame its document", cause);
+    const html = await sink.load().catch(async (cause: unknown) => {
+      throw await whyNotLoaded("what gives an inline frame its document", cause);
     });
     setInline(iframe, (source as { srcdoc: string }).srcdoc, html);
   }
@@ -274,7 +274,7 @@ async function openFrameOnce(
     if (served)
       policyWatch = watchPolicy("frame-src", new URL(url, globalThis.location?.href), (advice) => {
         const failure = new PlaygroundError(
-          "frame-blocked",
+          "frame-policy",
           `the sandbox frame ${url} did not open: ${advice}`,
           { url },
         );

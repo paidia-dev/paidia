@@ -74,7 +74,14 @@ import { Generation, Restarted, Stopped, until } from "./generation.ts";
 import { lazyFiles } from "./lazy.ts";
 import { type EngineParts, setState } from "./parts.ts";
 import { detectUnmet, needsNewer, reasonOf, runsIsolated } from "./judge.ts";
-import { chooseVariant, fallbackOf, missingHere, placementOf, takenByRemote } from "./placement.ts";
+import {
+  chooseVariant,
+  fallbackOf,
+  missingHere,
+  placementOf,
+  wantsWasm,
+  takenByRemote,
+} from "./placement.ts";
 import { requirementFacts } from "./requirements.ts";
 import { startGoes } from "./starts.ts";
 import { blameCrash, replay } from "./stuck.ts";
@@ -389,6 +396,14 @@ async function judgeVariants(me: EngineParts, mine: Generation): Promise<void> {
     return;
   }
   if (options.remote) me.placement.away = takenByRemote(engine.manifest, options.remote);
+  // Some modes of a browser turn it off.
+  if (unmet.noWebAssembly && choice.skipped.some((s) => wantsWasm(engine.manifest, s))) {
+    me.files.noVariant = new PlaygroundError(
+      "no-webassembly",
+      `${engine.manifest.name} needs WebAssembly, which this browser does not have or has turned off`,
+    );
+    return;
+  }
   const requires = [
     ...new Set(choice.skipped.flatMap((s) => (s.kind === "unmet" ? s.requires : []))),
   ];
@@ -410,6 +425,7 @@ async function judgeVariants(me: EngineParts, mine: Generation): Promise<void> {
  */
 const PASSING: readonly PlaygroundErrorCode[] = [
   "network",
+  "file-not-found",
   "integrity",
   "frame-blocked",
   "frame-silent",

@@ -7,7 +7,7 @@
  */
 import { expect, type Page, test } from "@playwright/test";
 import { ROWS } from "./markup-rows.ts";
-import { FULL, NONE, openPage } from "./sites.ts";
+import { FULL, loseScripts, NONE, openPage } from "./sites.ts";
 
 /** The parts the page has requested, in order. */
 function partsOf(page: Page): string[] {
@@ -96,7 +96,7 @@ test("an inline frame loads the sink, and without it has no document and starts 
 
   const said: string[] = [];
   page.on("console", (m) => said.push(m.text()));
-  await page.route("**/chunks/html-*", (route) => route.abort());
+  await loseScripts(page, "**/chunks/html-*");
   await page.reload();
   await p.locator(".pg-run").click();
   const indicator = p.locator(".pg-indicator");

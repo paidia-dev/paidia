@@ -98,6 +98,17 @@ What the framework's own code alone used is no longer exported.
 | `class="pg-theme-nord"` | `data-pg-theme="nord"`, with `themes/all.css` on the page | none |
 | a preset's file set its values on the playgrounds and the outputs alone | on the page's root: `<paidia-control>` and `<paidia-tabs>` have them too, and a `data-pg-theme` further in wins | none |
 
+## What did not load is asked for again (D247)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `error.code === "network"` for a file that the server answered 401, 403, 404 or 410 for, and for a part of the framework that is gone from the server | `file-not-found`; `network` is a file that nothing answered for | none |
+| `error.code === "frame-blocked"` where the site itself keeps the frame from opening: a `frame-src` without it, a page isolated whole, files on another origin with no pinned document | `frame-policy`; `frame-blocked` is a frame that did not come for another cause, a content blocker say | none |
+| `error.code === "protocol"` for a program that is too long | `code-too-long` | none |
+| `no-variant`, or a download that ended in a failed start, in a browser with WebAssembly turned off | `no-webassembly`, before anything is downloaded; a package with a variant in JavaScript runs that one | none |
+| a frame `<iframe title="Playground sandbox">` in `<body>` | beside it, in `<html>`: a test or a style that looks for `body > iframe` | none |
+| a catalogue of your own, or `messages`, without `pageUpdated`, `pageUpdatedCopy`, `frameBlocked`, `noWebAssembly`, `browserTooOld`, `codeTooLong` and `pressFailed` | those are English until it has them | none |
+
 ## What a playground says when something fails (D226)
 
 | Before | Now | `sed` |
@@ -821,7 +832,7 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | the site's `run()` of code from a share link, another user's program or a remote change, before the reader ran it (it ran) | rejects with `PlaygroundError` code `foreign-code`; the reader's Run lifts it for that code; `code = …` with a text of the site's own is refused only if a link held that text too (`loadText(text, { provenance: "site" })` says it is the site's) (D105, D115) | none: run it from the reader's control, or set `code` |
 | a package directory's `index.json` named the frame documents its packages ran in (`frames`, `sandbox.frames`) | only the elements' own directory's are read: the default base (the built directory beside the elements, `configure({ base })` or the first source), the copies `configure({ frames })` names, or the text `embed.js` and `defineFrom()` pin; a third party's package runs in your frames (D68) | none |
 | a bundled page that named its playgrounds directory only with `base` on each element ran in that directory's frames | the frames come from the default base, `/paidia/` in a bundle (D68, D135) | none: if the directory is elsewhere, call `configure({ base: "/…/" })` (from `paidia/element/define`) before any Run |
-| `frames: "auto"` with no pinned document served the frame by URL from any origin | only from the page's own origin; from another the frame is inline from a pinned document (`embed.js`, `defineFrom()`), else `PlaygroundError` code `frame-blocked` (D88) | none: serve the directory from the page's origin, or copy the documents (`paidia frames`) and call `configure({ frames: "<their URL>" })` |
+| `frames: "auto"` with no pinned document served the frame by URL from any origin | only from the page's own origin; from another the frame is inline from a pinned document (`embed.js`, `defineFrom()`), else `PlaygroundError` code `frame-policy` (D88, D247) | none: serve the directory from the page's origin, or copy the documents (`paidia frames`) and call `configure({ frames: "<their URL>" })` |
 | an `index.json` whose `blobs`, package `path` or catalogue `path` was absolute or left its directory | refused with `package-invalid`; `paidia site` refuses such an npm package (D51) | none: rebuild with `paidia site` |
 | `paidia verify` read a frame document's policy only | it also fails a frame document that is not the framework's: not named by its content, another script or element, another kind's policy (D68) | none: rebuild the directory with `paidia site` |
 | `embed.js` read the `data-*` of the first tag in the document with its `src` | only of its one tag in `<head>`; a second tag with its `src`, or its tag in `<body>`, configures nothing and logs why (D88) | none: keep one tag, in `<head>` |
@@ -997,7 +1008,7 @@ el.addEventListener("playground-items", ({ detail }) => {
 |---|---|---|
 | an error of a feature's function came out of `pg.code = …`, `run()`, `reset()`, `undoReset()` or `dispose()` | it is reported with the feature's name (`window`'s `error` event), and the call goes on. A run still fails with what `run.beforeRun` throws and does not start without what `document.contribute` was to give | none: listen for `error` on the window in place of a `catch` around the call |
 | a second `use()` of a feature whose `install` threw said that something of it was there already | it installs anew, and throws the feature's own error if that fails again | none |
-| the console said `the feature acme.x did not load:`, or nothing if it loaded and its `install` threw | an uncaught error, `the feature "acme.x" was not installed: …` | none |
+| the console said `the feature acme.x did not load:`, or nothing if it loaded and its `install` threw | an uncaught error, `the feature "acme.x" did not load: …`, or `was not installed: …` where its `install` threw | none |
 | `pg.act(output, item, action, args, { by: event })` | `pg.act({ output, item, action, args, by: event })` | none: the five move into one object |
 | an option that `run()`, `activate()`, `reset()` or `undoReset()` does not take was ignored (`run("run", { timeout: 9 })`), and a string for a list was read letter by letter (`{ argv: "-v 3" }`) | a `TypeError` that names the option and what it takes | none: `timeoutMs`; `argv: ["-v", "3"]` |
 | `reset()`, `undoReset()` and the hints' `useSolution()` read every word in `by` as the site's own call | a `TypeError` for any but `"site"`, as in `run()` | none: pass the event, or nothing |

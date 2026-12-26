@@ -8,7 +8,7 @@
 
 import type { Extension } from "@codemirror/state";
 import { type Connection, settings, siteSettings } from "../../kernel/index.ts";
-import { notLoaded } from "../../data/not-loaded.ts";
+import { notLoaded, whyNotLoaded } from "../../data/not-loaded.ts";
 import { saveData } from "../../data/save-data.ts";
 import { own } from "../../protocol/freeze.ts";
 import { PlaygroundError } from "../../protocol/index.ts";
@@ -705,8 +705,8 @@ async function colour(me: Parts): Promise<void> {
 
 /** `loading`, a part of the framework that an editor needs; its failure names `what`. */
 const came = <T>(what: string, loading: Promise<T>): Promise<T> =>
-  loading.catch((cause: unknown) => {
-    throw notLoaded(what, cause);
+  loading.catch(async (cause: unknown) => {
+    throw await whyNotLoaded(what, cause);
   });
 
 async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {

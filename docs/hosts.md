@@ -367,7 +367,8 @@ rsync -r --checksum dist/ example.org:/srv/site/
 - **The second and third line are for nginx and Caddy**, which read the rules when they start or reload (Caddy:
   `caddy reload --config <your Caddyfile>`). Leave both out for Apache, which reads `.htaccess` at each request.
 - **Delete nothing that the version before still names**: a page opened before the deploy asks for those
-  files when its reader presses Run. Remove old files in a later deploy.
+  files when its reader presses Run. Remove old files in a later deploy. A reader whose page asks for one that is
+  gone reads that the page may have changed, and to load it again.
 - **A new version of the framework may change the frames' script**, and a rule names the one script its frames
   may run. A page opened before the server had the new rules must then be loaded again before it runs
   code, though its files are still there. Let the last line follow the reload at once: a page opened

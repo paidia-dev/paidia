@@ -150,6 +150,20 @@ export interface Messages {
   packageNotLoaded: string;
   /** A download failed: the language, its code or one of its files could not be fetched, most often because the reader is offline. Said beside Run and in the output. The reader can press Run again. */
   networkFailed: string;
+  /** Said in the place of the sentence before it (`networkFailed`), where the server answered and a file that the page needs is not there any more, or is another one: most often a new version of the site was published while the reader had the page open. Trying again does not help. The page keeps what the reader typed. "May", for it is not certain. */
+  pageUpdated: string;
+  /** The same where what the reader typed is lost when the page is loaded again. */
+  pageUpdatedCopy: string;
+  /** The hidden part of the page in which the reader's code runs did not come: the connection is down, or a content blocker (an extension of the browser that blocks advertisements, say) stopped it. "Allow this page" is what the reader does in such a blocker. */
+  frameBlocked: string;
+  /** The language needs WebAssembly, a part of the browser that some settings turn off (Lockdown Mode on an iPhone, say). "WebAssembly" is a name: it stays as it is. */
+  noWebAssembly: string;
+  /** The browser is older than this page supports, so no code runs in it. */
+  browserTooOld: string;
+  /** The code, or the files beside it, are longer than what can be checked or run (millions of characters). */
+  codeTooLong: string;
+  /** Said below the code when a button did nothing, for an error of the page's own program that has no better sentence. It names no button. */
+  pressFailed: string;
   /** The language downloads: {name} is the language. */
   downloading: string;
   /** The language downloads, before its name is known. */

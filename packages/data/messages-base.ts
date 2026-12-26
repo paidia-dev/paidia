@@ -86,6 +86,15 @@ export const english: Readonly<Messages> = Object.freeze({
 
   packageNotLoaded: "The package did not load.",
   networkFailed: "The download failed. Check your connection and try again.",
+  pageUpdated: "The page may have changed since you opened it. Load it again.",
+  pageUpdatedCopy:
+    "The page may have changed since you opened it. Copy your code first, then load the page again.",
+  frameBlocked:
+    "The part of the page that runs the code did not load. Check your connection. If you use a content blocker, allow this page.",
+  noWebAssembly: "This language needs WebAssembly, which is turned off or missing in this browser.",
+  browserTooOld: "This browser is too old to run code on this page. Update it or use another one.",
+  codeTooLong: "The code is too long. Make it shorter and try again.",
+  pressFailed: "That did not work. Load the page again if it does not work the next time either.",
   downloading: "Downloading {name}…",
   downloadingUnnamed: "Downloading the language…",
   downloadingPercent: "Downloading {name}… {percent}",

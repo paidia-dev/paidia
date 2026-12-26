@@ -104,12 +104,13 @@ beside the `degradations` feature's `degraded` (the first variant's features the
 `state.error` is the `PlaygroundError` of a package, an engine or a language server that failed, and
 `output(id).error` a run's. Their `message` is for you: it names files, addresses and headers, in English. The
 elements show their reader a sentence of the catalogue instead, chosen by `code` (`playgroundStatus()` and
-`failureText()` of `@paidia/core/controls` give it to a page of your own), and write the message to the console, once.
+`failureText()` of `@paidia/core/controls` give it to a page of your own; pass `isKept(pg)` as the third argument of
+the second, so that a reader whose code nothing stores is told to copy it first), and write the message to the console, once.
 Only the message of a program's own worker (`worker-failed`) is shown as it is: the name and message of its error. The
 stack is in the console, once for each crash.
 
 `diagnoseSandbox(url)` of `@paidia/core` is the check that the elements make when a frame does not answer: it fetches the frame
-document at `url` and resolves with a `PlaygroundError` whose code is the cause, `frame-blocked` (it did not come),
+document at `url` and resolves with a `PlaygroundError` whose code is the cause, `frame-blocked` (it did not come), `file-not-found` (your server does not have it), `frame-policy` (your page is isolated whole),
 `frame-headers` (its headers are wrong) or `frame-silent` (they are right). A status page of your own can call it.
 
 `worker-failed` is what a package's worker said, as it would not start, as it crashed or in its error answer to
@@ -122,12 +123,23 @@ a run, and nothing else. What the engine itself reports has the code of what hap
 | `cancelled` | the engine was closed under the run; its status is `cancelled` |
 | `remote-failed`, `remote-refused` | the site's remote closed the worker, was not reached or refused it; `closeCode` and `retrySeconds` say more |
 | `protocol` | something does not fit the protocol: an output the package does not have, an input the output does not declare, a worker's answer that is not what its method gives. An error that came with no code has this one too |
+| `no-webassembly` | the browser has WebAssembly turned off, and the package's worker is made of it in every variant; nothing was downloaded |
+| `browser-too-old` | the browser lacks what every playground needs ([browsers.md](browsers.md#the-oldest-browsers)); nothing was downloaded |
+| `code-too-long` | the code, or the files beside it, fit into no message to the worker |
 
-`network` is a file that did not come, most often since the reader is offline; `integrity` one that
+`network` is a file that did not come, most often since the reader is offline; `file-not-found` one that the server
+answered for and does not have, most often since a new version of your site was published while the page was open; `integrity` one that
 came and is not the file the directory lists. Where your page's own policy refused it, the message says what to
 add to which directive.
 
-While the engine loads, `state.download` has the bytes that came and those to come, told at most ten times a second.
+What did not load is asked for again, by itself, at the reader's next turn: when they focus or press something in the
+playground, or press Run; and once when the browser says that it is online. A model with no element hears Run, `activate()` and `online`. That loads files and runs nothing.
+Where a `storage` comes only after the reader has typed, and holds another program, the page asks them which to keep (`state.notKept` is `"conflict"`). Until it comes, `state.notKept` is `"failed"`. Safari does not ask again for a script that another one imports: the reader then reads that the page should be loaded again. After
+a package that failed, `ready` is a new promise, so read `pg.ready` again after `state.package` changed. `state.editorError`
+says why the editor is not there; the code shows and runs without it.
+
+`state.waiting` is there while a run waits for the package, before anything is known of it; `stop()` ends that wait, and the
+run resolves with no output of its own. While the engine loads, `state.download` has the bytes that came and those to come, told at most ten times a second.
 
 ## Features
 

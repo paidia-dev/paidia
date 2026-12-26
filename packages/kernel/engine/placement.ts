@@ -32,7 +32,7 @@ import {
   variantsAt,
   workersFor,
 } from "../../protocol/index.ts";
-import { missingProbes } from "../probes.ts";
+import { hasWebAssembly, missingProbes } from "../probes.ts";
 import type { Ahead } from "./ahead.ts";
 import {
   type Allowed,
@@ -56,6 +56,8 @@ export interface Unmet {
   requirement(need: string): Verdict;
   /** Which variants may run; absent: all of them. */
   readonly variants?: Allowed | undefined;
+  /** This browser has WebAssembly turned off, or none. */
+  readonly noWebAssembly?: boolean;
 }
 
 /** Whether the variant at `index` is left in. */
@@ -79,7 +81,21 @@ export const knownUnmet = (
     return row ? row.known(facts) : UNKNOWN_REQUIREMENT;
   },
   variants: facts.variants,
+  noWebAssembly: !hasWebAssembly(),
 });
+
+/** Whether a worker that runs the code is WebAssembly in the variant at `index`; of a package that runs none, any worker. */
+export function runsWasm(manifest: Manifest, index: number): boolean {
+  const running = workersFor(manifest, ["outputs"]);
+  return variantsAt(manifest, index).some(
+    (variant, i) => variant?.runtime === "wasm" && (running.length === 0 || running.includes(i)),
+  );
+}
+
+/** Whether `skipped` was passed over for want of WebAssembly: not where the site leaves it out or a requirement is unmet. */
+export const wantsWasm = (manifest: Manifest, skipped: SkippedVariant): boolean =>
+  (skipped.kind === "missing" || (skipped.kind === "unmet" && skipped.requires.length === 0)) &&
+  runsWasm(manifest, skipped.index);
 
 /** The variant chosen, and each better one passed over with why (D160). */
 export interface Choice {
@@ -92,7 +108,8 @@ export interface Choice {
 /**
  * The first index from `from` that the site lets run, whose requirements hold and whose probes all
  * pass. When no probes pass, the last whose requirements hold (it may still start: D8); when no
- * requirements hold, or the site lets none run, none.
+ * requirements hold, or the site lets none run, none. Without WebAssembly one that runs the code in it
+ * cannot start, probes or not (D247): the start, `preload` and the size that Run names all ask here.
  */
 export function chooseVariant(
   manifest: Manifest,
@@ -117,9 +134,14 @@ export function chooseVariant(
       continue;
     }
     const probes = missing(here.flatMap((v) => v.probes ?? []));
-    if (probes.length === 0) return { index, skipped };
-    skipped.push({ index, kind: "missing", probes: [...probes] as Probe[] });
-    last = index;
+    const dead = unmet.noWebAssembly === true && runsWasm(manifest, index);
+    if (probes.length === 0 && !dead) return { index, skipped };
+    skipped.push(
+      probes.length > 0
+        ? { index, kind: "missing", probes: [...probes] as Probe[] }
+        : { index, kind: "unmet", requires: [], reason: "WebAssembly is turned off or missing" },
+    );
+    if (!dead) last = index;
   }
   if (last === undefined) return { index: undefined, skipped };
   return { index: last, skipped: skipped.filter((s) => s.index < (last as number)) };

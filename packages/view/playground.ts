@@ -23,6 +23,7 @@ import {
   controlNamed,
   failureText,
   isBuiltIn,
+  isKept,
   loadControl,
   onAcknowledgement,
   playgroundActivity,
@@ -385,7 +386,8 @@ export function mountPlayground(
   /** The outputs a tab shows. */
   const shownIn = (tab = current()): readonly string[] => tab?.outputs ?? (tab ? [tab.id] : []);
   const runOutputs = () => pg.outputs.filter((o) => o.triggers.includes("run") && !o.tests);
-  const loading = () => ["loading", "starting"].includes(pg.state.engine);
+  const loading = () =>
+    pg.state.waiting === true || ["loading", "starting"].includes(pg.state.engine);
   const stock = () => (pg.tests ? TESTS_TOOLBAR : STOCK_TOOLBAR);
   /** The toolbar's names; while the playground fills the window, always the button that leaves it. */
   const toolbarItems = (): readonly string[] => {
@@ -589,7 +591,13 @@ export function mountPlayground(
     // What the reader can do about it, as the pane says it; a program's own words are read there (D226).
     const broken = outputs.find((o) => o.status === "failed");
     if (broken)
-      return failureText({ status: "failed", error: { ...broken.error, message: "" } }, tr) ?? "";
+      return (
+        failureText(
+          { status: "failed", error: { ...broken.error, message: "" } },
+          tr,
+          isKept(pg),
+        ) ?? ""
+      );
     if (tests && pg.tests) {
       const { checks } = pg.snapshot;
       // No answer is known after an edit or a Stop. A program that did not compile has no count to say.
@@ -1101,7 +1109,11 @@ export function mountPlayground(
     for (const p of Object.values(parts)) p.draw();
   };
   const offMessages = messages.subscribe(drawAll);
-  const offSaid = onAcknowledgement(pg, sayAcknowledgement);
+  const offSaid = onAcknowledgement(pg, () => {
+    sayAcknowledgement();
+    // A press that failed is said below the code, and no longer once the next one begins (D247).
+    parts.status.draw();
+  });
 
   return {
     update(next) {

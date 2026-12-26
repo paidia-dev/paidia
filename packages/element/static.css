@@ -283,6 +283,18 @@
   paidia-playground:not(:state(mounted)) pre > code {
     font: inherit;
   }
+  /* Its own code did not come, and the reader is told to load the page again (D247). */
+  paidia-playground > .pg-not-loaded {
+    margin: 0;
+    padding: var(--pg-space-2, var(--pgd-space-2)) var(--pg-pad, var(--pgd-pad));
+    border-top: var(--_line);
+    font-family: var(--pg-font, var(--pgd-font));
+    font-size: var(--_pg-ui);
+    color: var(--pg-error, var(--pgd-error));
+    @media print {
+      display: none;
+    }
+  }
   /*
    * Where CodeMirror comes (`basic`, `full`) the code keeps the place of its line numbers (D170, D230):
    * the pad and two digits, which hold three, and its lines' own padding (`editor.css`). There is none

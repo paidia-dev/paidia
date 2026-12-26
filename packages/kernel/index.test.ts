@@ -92,7 +92,7 @@ describe("the kernel's browser entry (D111)", () => {
     const isolated = await found({ [name]: "require-corp" });
     vi.unstubAllGlobals();
     for (const error of errors) {
-      expect(error.code).toBe("frame-blocked");
+      expect(error.code).toBe("frame-policy");
       expect(error.message).toMatch(/cross-origin isolated: isolate only the pages/);
     }
     expect(isolated.code).toBe("frame-silent");

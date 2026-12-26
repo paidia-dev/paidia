@@ -217,6 +217,8 @@ export interface PlaygroundState {
   runtime?: "wasm" | "js";
   /** Why the first variant of the package did not run, where another does (`snapshot.variant`). */
   fallback?: Fallback;
+  /** A run waits for the package, whose index or manifest is on its way, or for a feature's file: `stop()` ends the wait. */
+  waiting?: true;
   /** Output ids. */
   running: readonly string[];
   stale: readonly string[];

@@ -33,7 +33,7 @@ describe("which way a frame document is opened (D88)", () => {
     });
     // Another origin: inline from the pinned text, and with none an error, never the URL.
     await expect(frameSource("wasm", release(cdn))).rejects.toMatchObject({
-      code: "frame-blocked",
+      code: "frame-policy",
       message: expect.stringMatching(/another origin than the page/),
     });
     configure({ frameDocument: async (kind) => `<html data-kind="${kind}">` });
@@ -81,7 +81,7 @@ describe("on a page that its site isolates whole (D109 row 25)", () => {
     const from = release(here, { ...index, isolatedFrames });
     const frameDocument = async () => "<doc>";
     const refused = {
-      code: "frame-blocked",
+      code: "frame-policy",
       message: expect.stringMatching(/cross-origin isolated/),
     };
     for (const form of ["auto", "inline", "/frames/", "https://frames.example/"]) {

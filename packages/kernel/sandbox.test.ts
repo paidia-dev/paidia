@@ -194,7 +194,7 @@ it("a page's policy that refuses the frame ends the start at once, and says what
   const parent = { append: () => page.dispatchEvent(violation) } as unknown as HTMLElement;
   const message = `the sandbox frame ${url} did not open: this page's Content-Security-Policy refuses it: add 'self' to its frame-src`;
   await expect(openFrame(url, { policy: "wasm", parent })).rejects.toMatchObject({
-    code: "frame-blocked",
+    code: "frame-policy",
     message,
   });
   expect(said.mock.calls).toEqual([[message]]);

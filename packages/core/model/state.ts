@@ -111,6 +111,7 @@ function computeState(me: Parts): PlaygroundState {
     server,
     ...(download ? { download } : {}),
     ...runs,
+    ...(me.outputs.waits.size > 0 ? { waiting: true } : {}),
     running: [...me.outputs.going.keys()],
     stale: staleOuts(me),
     ...(me.outputs.due.size > 0 ? { due: [...me.outputs.due] } : {}),
@@ -146,18 +147,28 @@ export function refresh(me: Parts, follow = false): void {
   me.state.current = state;
   if (state === me.state.told) return;
   me.state.told = state;
-  logFailure(state);
+  logFailure(me, state);
   fire(me, "playground-state", state);
 }
 
 /** Codes that a playground says in full to the reader, or that are the reader's own doing or the next question. */
-const READERS: readonly PlaygroundErrorCode[] = ["no-variant", "remote-consent", "cancelled"];
+const READERS: readonly PlaygroundErrorCode[] = [
+  "no-variant",
+  "no-webassembly",
+  "remote-consent",
+  "cancelled",
+];
 
 /** Why the package, the engine or the server failed is the developer's to read: the page says it in a sentence (D226). */
-function logFailure(state: PlaygroundState): void {
+function logFailure(me: Parts, state: PlaygroundState): void {
   const failed =
     state.package === "failed" || state.engine === "failed" || state.server === "failed";
-  if (failed && state.error && !READERS.includes(state.error.code)) logOnce(state.error);
+  if (failed && state.error && !READERS.includes(state.error.code)) {
+    // A package that is asked for again fails with the same words each time (D247).
+    const known = state.package === "failed" && me.again.said.has(state.error.message);
+    if (!known) logOnce(state.error);
+    if (state.package === "failed") me.again.said.add(state.error.message);
+  }
   // The reader's variant runs, slower or with less: why the one before it did not is told nowhere else.
   if (state.fallback?.kind === "refused") logOnce(state.fallback.error);
 }

@@ -99,6 +99,7 @@ function rig() {
     showing: () => () => {},
     output: () => ({ items: [...items], status, ms }),
     isCurrent: () => false,
+    installed: () => undefined,
     outputs: [{ id: "run", title: "Output", triggers: ["run"] }],
     state: { stale: [], engine: "ready" },
     progressOf: () => ({ since: status === "running" ? since : undefined }),

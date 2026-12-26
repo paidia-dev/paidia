@@ -52,7 +52,6 @@ import type {} from "../features/input.ts";
 import type { Token } from "../highlight.ts";
 import { checkOptions, keep, same } from "../options.ts";
 import { onPreference, preferences } from "../preferences.ts";
-import { trackNotCome } from "../not-come.ts";
 import { trackBeside } from "../pressed-for.ts";
 import type { Provenance } from "../storage.ts";
 import type { Selected } from "../store.ts";
@@ -101,6 +100,7 @@ import {
 } from "./hosts.ts";
 import {
   act,
+  awaited,
   clearOutputs,
   pageOutputs,
   invalidate,
@@ -118,8 +118,10 @@ import {
 } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { activate, language, loadPackage, preload, SessionState, unnameAll } from "./session.ts";
-import { AgainState, missed, unwatchMissed } from "./again.ts";
+import { AgainState, askAgain, missed, unwatchMissed } from "./again.ts";
 import { trackSince } from "./since.ts";
+import { trackNotCome } from "../not-come.ts";
+import { trackWait } from "./wait.ts";
 import { chooseLanguage, speak } from "./speech.ts";
 import { refresh, SnapshotState, startSnapshot, touched } from "./state.ts";
 import { TokensState, tokens } from "./tokens.ts";
@@ -140,6 +142,8 @@ import type {
 } from "./types.ts";
 
 let nextId = 0;
+
+export { packageCame } from "./wait.ts";
 
 /** The hidden texts of the program: an empty one is none. */
 const HIDDEN = ["setup", "prelude", "tests"] as const;
@@ -213,6 +217,10 @@ export class ModelCore extends EventTarget implements Model {
     trackNotCome(this, (ask, what, error) => {
       me.again.views.add(ask);
       missed(me, notLoaded(what, error));
+    });
+    trackWait(this, () => {
+      askAgain(me);
+      return awaited(me, undefined, undefined);
     });
     me.hosts.disposers.push(onPreference((change) => this.update(change)));
     chooseLanguage(me);

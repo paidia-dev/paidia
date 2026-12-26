@@ -118,3 +118,14 @@ export const PRELOAD_NOTICE =
 /** Whether `message` tells of the icon that Chromium asks a site for by itself, and a test's site has not. */
 export const isIconNotice = (message: ConsoleMessage): boolean =>
   message.location().url.endsWith("/favicon.ico");
+
+/**
+ * Refuses the scripts at `glob` as a lost connection does: the question whether a script is there, which the
+ * framework asks when one does not load, gets no answer either (docs/plan.md D247).
+ */
+export async function loseScripts(page: Page, glob: string): Promise<void> {
+  await page.route("**/*", (route) =>
+    route.request().method() === "HEAD" ? route.abort() : route.fallback(),
+  );
+  await page.route(glob, (route) => route.abort());
+}

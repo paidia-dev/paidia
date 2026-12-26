@@ -40,6 +40,7 @@ import {
   type PageNotification,
   type PageRequest,
   PlaygroundError,
+  type PlaygroundErrorCode,
   ROLES,
   type Role,
   validate,
@@ -57,6 +58,7 @@ import {
   type Why,
   type WhyDocument,
 } from "./admit.ts";
+import { checkBrowser } from "./browser.ts";
 import type { PackageEntry } from "./package-index.ts";
 import type { Autorun } from "../sandbox/switch.ts";
 import type { VariantOption } from "../data/variant.ts";
@@ -418,6 +420,7 @@ function sendable(row: Method, kind: Method["kind"]): void {
  * the engine until `close()`.
  */
 export async function open(language: string, given: OpenOptions): Promise<Connection> {
+  checkBrowser();
   startReader();
   // Only what the caller gave, read once: a `base`, `scope`, `remote` or `follows` on
   // `Object.prototype` is none.
@@ -781,11 +784,14 @@ function connect(
   const checked = <P>(row: Method<P>, params: unknown): P => {
     const read = validate(row.params, params);
     const { output } = (params ?? {}) as { output?: string };
-    const refuse = (message: string) =>
-      new PlaygroundError("protocol", message, typeof output === "string" ? { output } : {});
+    const refuse = (message: string, code: PlaygroundErrorCode = "protocol") =>
+      new PlaygroundError(code, message, typeof output === "string" ? { output } : {});
     if (!read.ok) throw refuse(`${row.name}: ${formatIssues(read.issues)}`);
     if (JSON.stringify([read.value]).length + ENVELOPE > MAX_MESSAGE_LENGTH)
-      throw refuse("the code, or the files beside it, are too long to check or run");
+      throw refuse(
+        "the code, or the files beside it, are too long to check or run",
+        "code-too-long",
+      );
     if (row.document && row.document(read.value as never) !== uri)
       throw new TypeError(`${row.name}: a connection speaks of its own document, ${uri}`);
     return read.value;

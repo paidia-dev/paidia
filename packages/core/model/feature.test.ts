@@ -1032,7 +1032,7 @@ describe("the files beside the code, told with the document (D179)", () => {
     const long = await model.run("run");
     expect(long.outputs["run"]).toMatchObject({
       status: "failed",
-      error: { code: "protocol", message: expect.stringMatching(/^the code, or .* too long/) },
+      error: { code: "code-too-long", message: expect.stringMatching(/^the code, or .* too long/) },
     });
     expect(news()).toEqual([]);
     // With nothing beside the code, the text goes alone.

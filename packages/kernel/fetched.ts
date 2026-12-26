@@ -8,7 +8,8 @@
  * - `integrity`: the file came and is another than the one listed. Under a pin a file with no listed
  *   hash, and a page with nothing to check with, are refused too.
  */
-import { PlaygroundError } from "../protocol/error.ts";
+import { codeOf } from "../data/not-loaded.ts";
+import { PlaygroundError, type PlaygroundErrorCode } from "../protocol/error.ts";
 import { own } from "../protocol/freeze.ts";
 import { watchPolicy } from "./policy.ts";
 
@@ -85,8 +86,11 @@ export async function fetchChecked<Data extends ArrayBuffer | Blob>(
 ): Promise<Data> {
   // The own keys: no `get` or `hash` that a script put on every object is read.
   const { name, get = (at: URL) => fetch(at) } = own(asked);
-  const failed = (why: string, options?: { cause: unknown }): PlaygroundError =>
-    new PlaygroundError("network", `${name}: ${why}`, { url: url.href }, options);
+  const failed = (
+    why: string,
+    options?: { cause: unknown },
+    code: PlaygroundErrorCode = "network",
+  ): PlaygroundError => new PlaygroundError(code, `${name}: ${why}`, { url: url.href }, options);
   const said = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
   const policy = watchPolicy("connect-src", url);
   let data: Data;
@@ -94,7 +98,7 @@ export async function fetchChecked<Data extends ArrayBuffer | Blob>(
     const response = await get(url).catch(async (cause: unknown) => {
       throw failed((await policy.refused()) ?? said(cause), { cause });
     });
-    if (!response.ok) throw failed(`HTTP ${response.status}`);
+    if (!response.ok) throw failed(`HTTP ${response.status}`, undefined, codeOf(response.status));
     data = await read(response).catch((cause: unknown) => {
       throw failed(`the connection was lost (${said(cause)})`, { cause });
     });

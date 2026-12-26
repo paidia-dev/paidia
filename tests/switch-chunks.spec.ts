@@ -11,7 +11,14 @@
 import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { startTestServer, type TestServer } from "../packages/testing/serve.ts";
-import { AUTORUN_FULL, FULL, NETWORK_FULL, RENDERERS_FULL, openPage } from "./sites.ts";
+import {
+  AUTORUN_FULL,
+  FULL,
+  loseScripts,
+  NETWORK_FULL,
+  RENDERERS_FULL,
+  openPage,
+} from "./sites.ts";
 
 const dir = `${process.env["E2E_DIR"] ?? join(import.meta.dirname, "..", ".cache", "e2e")}-markup`;
 let markup: TestServer;
@@ -94,7 +101,7 @@ for (const { id, url, at, output } of [
     page.on("request", (request) => {
       if (/\/frame\//.test(request.url())) frames.push(request.url());
     });
-    await page.route(`**/chunks/sandbox-${id}-*`, (route) => route.abort());
+    await loseScripts(page, `**/chunks/sandbox-${id}-*`);
     await page.reload();
     await page.locator(`${at} .pg-run`).click();
     const indicator = page.locator(`${at} .pg-indicator`);

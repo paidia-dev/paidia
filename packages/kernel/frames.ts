@@ -124,7 +124,7 @@ export async function frameSource(
   const made = kind !== "render" ? variant : undefined;
   if (globalThis.crossOriginIsolated && made?.isolated !== true)
     throw new PlaygroundError(
-      "frame-blocked",
+      "frame-policy",
       'this page is cross-origin isolated (Cross-Origin-Opener-Policy and Cross-Origin-Embedder-Policy), and only a variant that needs threads runs on such a page. Isolate only the pages that need threads (docs/hosts.md, "Threads")',
     );
   const path = (): string => {
@@ -156,7 +156,7 @@ export async function frameSource(
           'configure({ frames: "inline" }) needs a frameDocument: load the elements through embed.js or defineFrom()',
         )
       : new PlaygroundError(
-          "frame-blocked",
+          "frame-policy",
           `the frame documents of ${root.href} are on another origin than the page, and a page opens a served frame only from its own: serve the built directory from this origin, copy the documents (\`paidia frames <dir>\`) and call configure({ frames: "<their URL>" }), or load the elements through embed.js or defineFrom(), which pin an inline copy`,
           { url: root.href },
         );

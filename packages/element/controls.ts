@@ -16,6 +16,7 @@ export {
   control,
   defineControl,
   failureText,
+  isKept,
   isReaderPress,
   loadControl,
   onAcknowledgement,

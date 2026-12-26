@@ -444,6 +444,35 @@ function call(impl: AnyImplementation, name: string, args: readonly unknown[]): 
   return Reflect.apply(Reflect.get(impl, name), impl, args);
 }
 
+const WORDS = { load: () => import("./not-loaded-words.ts") };
+
+/** `pageUpdated` in English, for where the file with the words does not come either. */
+export const NOT_LOADED = "The page may have changed since you opened it. Load it again.";
+
+/**
+ * A line below the code of `host` which says that the page should be loaded again (D247): its own code did
+ * not come at the reader's next turn either, and the server answers. Then the file is gone, or this browser
+ * does not ask for it again: WebKit keeps the failure of a script that another one imports for as long as the page
+ * is open. None while the server does not answer: that passes. With a `slot` it is not taken for code.
+ */
+async function notLoadedLine(host: HTMLElement): Promise<HTMLElement | undefined> {
+  const here = import.meta.url;
+  const answers = await fetch(here, { method: "HEAD", cache: "no-store" }).then(
+    (answer) => answer.ok,
+    () => false,
+  );
+  if (!answers) return undefined;
+  const text = await WORDS.load()
+    .then((m) => m.notLoadedWords(host))
+    .catch(() => NOT_LOADED);
+  const line = document.createElement("p");
+  line.className = "pg-not-loaded";
+  line.slot = "not-loaded";
+  line.role = "alert";
+  line.textContent = text;
+  return line;
+}
+
 /**
  * Makes the custom element class for a spec. Where there is no DOM (a page rendered on a server) the
  * class is there to be imported and named, and no element of it can be made.
@@ -467,6 +496,9 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
     #early: [event: Event, saw?: readonly Seen[]] | undefined;
     /** The console was told that the implementation did not load. */
     #told = false;
+    /** The reader is told, or about to be (`notLoadedLine`). */
+    #telling = false;
+    #line: HTMLElement | undefined;
 
     constructor() {
       super();
@@ -583,6 +615,18 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       };
     }
 
+    /** It did not come a second time: the reader hears what they can do. */
+    #tellReader(): void {
+      if (this.#telling) return;
+      this.#telling = true;
+      void notLoadedLine(this).then((line) => {
+        this.#telling = line !== undefined;
+        if (!line || this.#impl) return;
+        this.#line = line;
+        this.append(line);
+      });
+    }
+
     #load(): Promise<AnyImplementation> {
       this.#stopWaiting?.();
       this.#stopWaiting = undefined;
@@ -593,6 +637,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
         online = true;
       });
       this.#loading = spec.load().then((factory) => {
+        this.#line?.remove();
         const impl = factory(this, this.#states, this.#internals, this.#held as never);
         this.#impl = impl;
         if (this.#disabled) impl.formDisabled?.(true);
@@ -617,6 +662,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
           console.error(
             `<${spec.tag}${this.id ? ` id="${this.id}"` : ""}> did not load, and is asked for again when the reader turns to it: ${error instanceof Error ? error.message : String(error)}`,
           );
+        else if (spec.stillRun) this.#tellReader();
         this.#told = true;
         if (!this.isConnected) return;
         this.#waitAgain();

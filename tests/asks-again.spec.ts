@@ -10,6 +10,10 @@ import { FULL, openPage, servePage } from "./sites.ts";
 async function refuse(page: Page, which: RegExp) {
   const asked: string[] = [];
   let away = true;
+  // The question whether a script is there (WebKit does not name the one that failed) has no answer either.
+  await page.route("**/*", (route) =>
+    away && route.request().method() === "HEAD" ? route.abort() : route.fallback(),
+  );
   await page.route(
     (url) => which.test(url.pathname),
     (route) => {
@@ -72,6 +76,55 @@ test("an element whose code did not load asks again at a press in it, or once at
   await expect(output(page)).toHaveAttribute("data-status", "ok");
 });
 
+/** What WebKit keeps as failed for as long as the page is open: a file that another script imports. */
+const importedBy = (page: Page, chunk: RegExp) =>
+  page.evaluate(async (source) => {
+    const table = (await (await fetch("/element/chunks.json")).json()) as {
+      chunks: Record<string, { imports: string[] }>;
+    };
+    const named = (which: RegExp) => Object.keys(table.chunks).filter((name) => which.test(name));
+    /** A file and all it imports. */
+    const all = (name: string, seen = new Set<string>()): Set<string> => {
+      if (!seen.has(name)) {
+        seen.add(name);
+        for (const next of table.chunks[name]?.imports ?? []) all(next, seen);
+      }
+      return seen;
+    };
+    const start = all("define.js");
+    const [entry = ""] = named(new RegExp(source));
+    const [first] = [...all(entry)].filter((name) => name !== entry && !start.has(name));
+    return first?.split("/").at(-1) ?? "";
+  }, chunk.source);
+
+for (const [name, chunk] of [
+  ["the element's code", /\/playground-[^/]*\.js$/],
+  ["the engine's code", /\/start-[^/]*\.js$/],
+] as const)
+  test(`a file that ${name} imports comes at a later turn, or the reader reads to load the page again`, {
+    tag: "@cross-browser",
+  }, async ({ page, browserName }) => {
+    await open(page, 'load="eager"');
+    const file = await importedBy(page, chunk);
+    expect(file).not.toBe("");
+    let asked = 0;
+    await page.route(
+      (url) => url.pathname.endsWith(`/${file}`),
+      (route) => (++asked === 1 ? route.abort() : route.fallback()),
+    );
+    await page.reload();
+    const again = page.locator("#a").getByText("The page may have changed since you opened it.");
+    const done = output(page).and(page.locator("[data-status=ok]"));
+    await expect(async () => {
+      await page.locator("#a :is(code, .cm-content):visible").first().click({ timeout: 1000 });
+      if (await run(page).isVisible()) await run(page).click({ timeout: 1000 });
+      await expect(again.or(done).first()).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
+    // The day it comes here too, docs/browsers.md has a row less.
+    if (browserName === "webkit") await expect(again.first()).toBeVisible();
+    else await expect(done).toBeVisible();
+  });
+
 test("a package that did not come is asked for at the next Run, and the editor comes with it", {
   tag: "@cross-browser",
 }, async ({ page }) => {
@@ -114,7 +167,7 @@ test("a grammar that does not come leaves an editor without colours, which gets 
   await open(page, 'load="eager"');
   const text = page.locator("#a .cm-content");
   await expect(text).toBeVisible();
-  await expect(text.locator("[class*='tok-'], [class*='pg-t']")).toHaveCount(0);
+  await expect(text.locator(".cm-line span")).toHaveCount(0);
   net.back();
   await text.click();
   await page.keyboard.type("echo 1\n");
@@ -169,6 +222,70 @@ test("a store that comes after the reader typed asks which to keep, and writes n
   await expect(text).toContainText("an hour's work");
 });
 
+test("the buttons of the question which version to keep are asked for again where their file did not come", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await open(page, 'load="eager" editor="plain" storage="local" storage-key="two"');
+  const code = page.locator("#a").getByRole("textbox").first();
+  await code.focus();
+  await page.keyboard.type("1");
+  const stored = () => page.evaluate(() => JSON.stringify({ ...localStorage }));
+  await expect.poll(stored).toContain("two");
+  const net = await refuse(page, /\/chunks\/two-versions-[^/]*\.js$/);
+  // As another tab saves.
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage))
+      if (key.includes("two"))
+        localStorage.setItem(
+          key,
+          JSON.stringify({
+            language: "echo",
+            files: [{ name: "main", text: "THEIRS" }],
+            provenance: "reader",
+          }),
+        );
+  });
+  await page.keyboard.type("2");
+  await expect.poll(() => net.asked.length).toBeGreaterThan(0);
+  const keep = page.getByRole("button", { name: "Keep this one" });
+  await expect(page.locator("#a").getByRole("alert").last()).toContainText("two versions");
+  await expect(keep).toHaveCount(0);
+  const before = net.asked.length;
+  await page.locator("#a").getByRole("alert").last().click();
+  await expect.poll(() => net.asked.length).toBeGreaterThan(before);
+  net.back();
+  await online(page);
+  await keep.click();
+  await expect.poll(stored).not.toContain("THEIRS");
+});
+
+test("a Run that brings the store runs what the store holds, and says so of the output", async ({
+  page,
+}) => {
+  await open(page, 'load="eager" storage="local"');
+  const text = page.locator("#a .cm-content");
+  await text.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type('echo "stored"');
+  await expect
+    .poll(() => page.evaluate(() => JSON.stringify({ ...localStorage })))
+    .toContain("stored");
+  const net = await refuse(page, /\/chunks\/stored-[^/]*\.js$/);
+  await page.reload();
+  await expect(text).toContainText('echo "a"');
+  net.back();
+  await run(page).click();
+  await expect(output(page)).toHaveAttribute("data-status", "ok");
+  const seen = await page.evaluate(async () => {
+    const element = document.getElementById("a") as HTMLElement & {
+      ready: Promise<{ output(id: string): { code?: string }; state: { stale: string[] } }>;
+    };
+    const model = await element.ready;
+    return { code: model.output("run").code, stale: model.state.stale };
+  });
+  expect(seen).toEqual({ code: 'echo "stored"', stale: [] });
+});
+
 test("a router that replaces the body leaves the engine warm, and a frame taken out is replaced at once", {
   tag: "@cross-browser",
 }, async ({ page }) => {
@@ -215,4 +332,59 @@ test("a router that replaces the body leaves the engine warm, and a frame taken 
   expect(anew.status).toBe("ok");
   expect(anew.took).toBeLessThan(1_900);
   expect(said).toEqual([]);
+});
+
+test("a file that is gone from the server, and not one that nothing answers for, asks to load the page again", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await page.route(
+    (url) => /\/chunks\/start-[^/]*\.js$/.test(url.pathname),
+    (route) => route.fulfill({ status: 404, body: "" }),
+  );
+  await open(page, 'load="eager"');
+  await run(page).click();
+  await expect(
+    page.locator("#a .pg > .pg-status-failed, #a .pg-output .pg-status").first(),
+  ).toHaveText(
+    "The page may have changed since you opened it. Copy your code first, then load the page again.",
+  );
+});
+
+test("a Run whose package is slow says what it waits for, and Stop ends it", async ({ page }) => {
+  let come = () => {};
+  const slow = new Promise<void>((resolve) => {
+    come = resolve;
+  });
+  await page.route(
+    (url) => url.pathname.endsWith("/index.json"),
+    async (route) => {
+      await slow;
+      await route.fallback();
+    },
+  );
+  await open(page, 'load="eager"');
+  await run(page).click();
+  const stop = page.locator("#a .pg-stop");
+  await expect(stop).toBeVisible();
+  await expect(page.locator("#a [data-activity=busy], #a .pg-indicator").first()).toBeVisible();
+  await stop.click();
+  await expect(stop).toBeHidden();
+  come();
+  await expect(run(page)).toBeEnabled();
+  await page.waitForTimeout(500);
+  await expect(output(page)).not.toHaveAttribute("data-status", /ok|running/);
+});
+
+test("a browser that lacks what every playground needs is told apart, and fetches no language", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    delete (AbortSignal as { any?: unknown }).any;
+  });
+  const net = await refuse(page, /\/index\.json$/);
+  await open(page, 'load="eager"');
+  await expect(page.locator("#a .pg > .pg-status-failed")).toHaveText(
+    "This browser is too old to run code on this page. Update it or use another one.",
+  );
+  expect(net.asked).toEqual([]);
 });

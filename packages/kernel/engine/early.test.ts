@@ -539,6 +539,14 @@ describe("a package made ready ahead of the reader (D175)", () => {
     expect(warned).not.toHaveBeenCalled();
   });
 
+  it("downloads nothing of a package that needs WebAssembly where that is turned off (D247)", async () => {
+    vi.stubGlobal("WebAssembly", undefined);
+    const { h } = handle();
+    expect(h.downloadOf(["outputs"]).bytes).toBe(0);
+    expect(await h.preload("files", ["outputs"])).toEqual({ ready: false });
+    expect(fetched).toEqual([]);
+  });
+
   it("ends the engine that waits, and lets its files go, when its last playground left", async () => {
     const { h, log } = handle();
     await h.preload("engine", ["outputs"]);

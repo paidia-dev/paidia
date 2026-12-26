@@ -203,7 +203,8 @@ export function validateSnapshot(value: unknown): SnapshotCheck {
  * Why a package's first variant did not run: the site left it out (`excluded`: `configure({
  * variants })` or the playground's own `variant`, D160), a requirement does not hold here (`unmet`, with the
  * reason in a developer's words, D160; a word the host does not know is unmet too), its probes
- * fail (`missing`), or the frame refused it.
+ * fail (`missing`), or the frame refused it. With WebAssembly turned off, a variant made of it is `unmet`
+ * with no requirement named, or `missing` where it names probes.
  */
 export type Fallback =
   | { kind: "excluded" }

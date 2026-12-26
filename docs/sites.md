@@ -631,7 +631,7 @@ chooses (`data-frames` on the embed's script takes `inline` or `auto` only):
 |---|---|---|
 | `"inline"` | `srcdoc` of `<iframe sandbox="allow-scripts">`, its text fetched from the CDN with its hash | the page's policy does not restrict scripts or `default-src`: an inline frame inherits it |
 | a URL | `<url><policy>/<hash>.html`: a copy that the site serves (`paidia frames <dir>`) or a frame host serves as `text/html`; set by the site's own script, never an attribute (with no build: `defineFrom()`, then `configure({ frames })`) | always; the page's policy adds `frame-src 'self'` (or the host) |
-| `"auto"` (default) | the URL form when the elements' own directory is on the page's own origin, else inline; with no pinned text, the error `frame-blocked` | |
+| `"auto"` (default) | the URL form when the elements' own directory is on the page's own origin, else inline; with no pinned text, the error `frame-policy` | |
 
 The frame documents are always the elements' own: those of the default base (the built directory
 beside the elements, `configure({ base })` or the first of `sources`), the copies `frames` names,

@@ -26,6 +26,7 @@ import { isMessageKey, type MessageKey, type RegisteredKey, type Translator } fr
 import type { Model, ModelSnapshot, PlaygroundModel } from "../facade.ts";
 import { because, report, tell } from "../tell.ts";
 import { CONTROLS, type ControlRow, type LazyControl } from "./builtin.ts";
+import { pressWent } from "./failed-press.ts";
 import { shownBy } from "./names.ts";
 
 /** What a control shows now. Every field but `label` may be left out. */
@@ -637,12 +638,17 @@ export function control(pg: Model, name: string, view: () => ViewFacts = () => (
     },
     async press(event) {
       const s = snapshot();
+      const went = (wrong: boolean) => {
+        if (builtIn && pressWent(pg, wrong)) tell(saidOf(pg).listeners);
+      };
+      went(false);
       try {
         acknowledge(pg, definition, s.output, await definition.press?.(pg, event, s));
       } catch (error) {
         // A refused or failed run is the output's status: the press has nothing more to say of it.
-        if (!(error instanceof PlaygroundError))
-          report(because(`the control "${name}" failed`, error));
+        if (error instanceof PlaygroundError) return;
+        report(because(`the control "${name}" failed`, error));
+        went(true);
       }
     },
     subscribe(listener) {

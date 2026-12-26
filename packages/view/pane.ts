@@ -31,7 +31,7 @@
  * the pane that `asks` names. A pane of an output's parts, and a section of a pane that shows
  * several outputs, is this pane given the `items` it shows (`arranged.ts`, a chunk of its own).
  */
-import { failureText, playgroundStatus, runningStatus } from "../core/controls/index.ts";
+import { failureText, isKept, playgroundStatus, runningStatus } from "../core/controls/index.ts";
 import type { Translator } from "../core/i18n.ts";
 import type { PlaygroundModel } from "../core/facade.ts";
 import type { Asking } from "../core/model/types.ts";
@@ -401,7 +401,7 @@ export function createPane(options: PaneOptions): Pane {
     } else srRunning.remove();
     // It runs again by itself once the reader pauses: a run of the text before is no news (D193).
     const due = pg.state.due?.includes(output) === true;
-    const message = due ? undefined : failureText(snapshot, t);
+    const message = due ? undefined : failureText(snapshot, t, isKept(pg));
     if (message) {
       set(status, "class", `pg-status pg-status-${snapshot.status}`);
       setText(status, message);

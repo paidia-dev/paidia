@@ -127,6 +127,14 @@ export const MODULES = {
     entry: "element/playground.ts",
     reach: "kernel",
   },
+  "not-loaded-words": {
+    holds: "the words that tell the reader to load the page again (D247), in the page's language",
+    by: ["a playground whose own code did not come at a second turn either"],
+    loads: "use",
+    needs: ["define", "controls"],
+    entry: "element/not-loaded-words.ts",
+    reach: "page",
+  },
   html: {
     holds:
       "the one HTML sink (D111, D134): a server's Markdown as safe nodes, and an inline frame's document; the `paidia` Trusted Types policy",

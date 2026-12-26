@@ -37,7 +37,7 @@ import {
 } from "../../protocol/index.ts";
 import { freezeSandbox } from "../config.ts";
 import type { Arriving, Asking, Engine, EngineState } from "../engine.ts";
-import { notLoaded } from "../../data/not-loaded.ts";
+import { whyNotLoaded } from "../../data/not-loaded.ts";
 import type { CanvasOver } from "../router.ts";
 import type { GivenCanvas } from "../../sandbox/switch.ts";
 import type { Ahead, Prepared } from "./ahead.ts";
@@ -384,7 +384,7 @@ export class EngineHandle {
     freezeSandbox();
     const making = ENGINE_CODE.load().then(
       (code) => this.#take(code),
-      (cause: unknown) => this.#fail(notLoaded("the engine's code", cause)),
+      async (cause: unknown) => this.#fail(await whyNotLoaded("the engine's code", cause)),
     );
     this.#making = making;
     return making;
@@ -392,8 +392,8 @@ export class EngineHandle {
 
   /**
    * Makes the engine, or takes the one that waits (D175), and gives it the documents and the
-   * handlers; the handle's own only once all moved. If any of it throws, the start fails as a chunk
-   * that did not load does.
+   * handlers; the handle's own only once all moved. If any of it throws, the start fails, and the next
+   * one makes the engine anew.
    */
   #take(code: EngineCode): Engine {
     const moved: Disposer[] = [];
@@ -421,7 +421,7 @@ export class EngineHandle {
       early?.drop();
       const why = cause instanceof Error ? cause.message : String(cause);
       return this.#fail(
-        new PlaygroundError("network", `the engine could not be made: ${why}`, {}, { cause }),
+        new PlaygroundError("protocol", `the engine could not be made: ${why}`, {}, { cause }),
       );
     }
   }

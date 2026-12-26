@@ -32,7 +32,7 @@ import type {
   Switch,
 } from "../sandbox/switch.ts";
 import { sandboxSettings } from "./config.ts";
-import { notLoaded } from "../data/not-loaded.ts";
+import { whyNotLoaded } from "../data/not-loaded.ts";
 
 /** Any list of switches: the kernel's, or a test's. */
 type AnySwitches = readonly Switch<unknown>[];
@@ -64,8 +64,8 @@ function load(s: Switch<unknown>, host: HookHosts[Hook], values: SwitchValues): 
   if (known) return known;
   const made = s
     .load()
-    .catch((cause: unknown) => {
-      throw notLoaded(`the sandbox switch "${rules.id}"`, cause);
+    .catch(async (cause: unknown) => {
+      throw await whyNotLoaded(`the sandbox switch "${rules.id}"`, cause);
     })
     .then((side) => side.page(value, host))
     .then((answer) => {

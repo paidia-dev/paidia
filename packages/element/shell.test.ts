@@ -6,6 +6,7 @@ import {
   OUTPUT_ATTRIBUTES,
   propertyOf,
 } from "../data/attributes.ts";
+import { english } from "../data/messages-base.ts";
 import type { Held, HeldTable } from "./held.ts";
 import type { AttributeHandlers, ShellSpec, TypedSpec } from "./shell.ts";
 import {
@@ -416,4 +417,10 @@ it("returns nothing from a method that returns nothing, also before the chunk is
   const pg = await shellOf(paidiaPlayground, { stop: stopped });
   expect((pg["stop"] as () => unknown)()).toBeUndefined();
   await vi.waitFor(() => expect(stopped).toHaveBeenCalledTimes(1));
+});
+
+it("says without the words' file what the catalogue says (D247)", async () => {
+  vi.stubGlobal("HTMLElement", class {});
+  const { NOT_LOADED } = await import("./shell.ts");
+  expect(NOT_LOADED).toBe(english.pageUpdated);
 });

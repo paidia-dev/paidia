@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   ErrorCodes,
   type Item,
@@ -4087,29 +4087,80 @@ describe("a variant chosen by requirement (D160)", () => {
     expect(log).toEqual(["open eval", "start server js/server.js js/server.js"]);
   });
 
-  it("fails with no-variant and names the requirement when no variant runs here, before any fetch or start", async () => {
+  it.each(["there", "turned off"])(
+    "fails with no-variant and names the requirement when no variant runs here, before any fetch or start, with WebAssembly %s",
+    async (wasm) => {
+      if (wasm === "turned off") vi.stubGlobal("WebAssembly", undefined);
+      onTestFinished(() => void vi.unstubAllGlobals());
+      const { log, launch } = launcher(() => ({ name: "toy" }));
+      const fetched: string[] = [];
+      const engine = new Engine({
+        manifest: threaded(true),
+        base,
+        launch,
+        fetch: async (url: URL) => {
+          fetched.push(url.pathname);
+          return fetchFiles(url);
+        },
+        missing: () => [],
+      });
+      // Known before a start, as the page said it (D141): nothing to download.
+      expect(engine.download.bytes).toBe(0);
+      await expect(engine.activate()).rejects.toMatchObject({
+        code: "no-variant",
+        requires: ["threads"],
+      });
+      expect(engine.state.kind).toBe("failed");
+      expect(engine.failure).toMatchObject({ code: "no-variant" });
+      expect(fetched).toEqual([]);
+      expect(log).toEqual([]);
+    },
+  );
+
+  it("fetches nothing where WebAssembly is turned off and the code's worker is WebAssembly (D247)", async () => {
+    vi.stubGlobal("WebAssembly", undefined);
+    onTestFinished(() => void vi.unstubAllGlobals());
     const { log, launch } = launcher(() => ({ name: "toy" }));
     const fetched: string[] = [];
+    const only = manifest();
+    for (const worker of only.workers)
+      Object.assign(worker, { variants: worker.variants.filter((v) => v.runtime === "wasm") });
     const engine = new Engine({
-      manifest: threaded(true),
+      manifest: only,
       base,
       launch,
       fetch: async (url: URL) => {
         fetched.push(url.pathname);
         return fetchFiles(url);
       },
-      missing: () => [],
     });
-    // Known before a start, as the page said it (D141): nothing to download.
     expect(engine.download.bytes).toBe(0);
-    await expect(engine.activate()).rejects.toMatchObject({
-      code: "no-variant",
-      requires: ["threads"],
+    await expect(engine.activate()).rejects.toMatchObject({ code: "no-webassembly" });
+    expect([fetched, log]).toEqual([[], []]);
+  });
+
+  it("passes a WebAssembly variant that names no probe over where WebAssembly is turned off (D247)", async () => {
+    vi.stubGlobal("WebAssembly", undefined);
+    onTestFinished(() => void vi.unstubAllGlobals());
+    const { launch } = launcher(() => ({ name: "toy" }));
+    const fetched: string[] = [];
+    const unprobed = manifest();
+    Object.assign(unprobed.workers[0]?.variants[0] ?? {}, { probes: [] });
+    const engine = new Engine({
+      manifest: unprobed,
+      base,
+      launch,
+      fetch: async (url: URL) => {
+        fetched.push(url.pathname);
+        return fetchFiles(url);
+      },
     });
-    expect(engine.state.kind).toBe("failed");
-    expect(engine.failure).toMatchObject({ code: "no-variant" });
-    expect(fetched).toEqual([]);
-    expect(log).toEqual([]);
+    await engine.activate();
+    expect(engine.state).toMatchObject({
+      variant: 1,
+      skipped: [{ index: 0, kind: "unmet", reason: "WebAssembly is turned off or missing" }],
+    });
+    expect(fetched.filter((path) => path.includes("wasm"))).toEqual([]);
   });
 
   it("says that a package none of whose variants it can read needs a newer Paidia (D209)", async () => {

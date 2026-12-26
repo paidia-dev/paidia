@@ -2,11 +2,13 @@
  * A frame that never spoke, diagnosed (docs/plan.md D69): the page fetches the frame document
  * itself and names the cause. A chunk of its own, loaded when a frame fails.
  */
+import { codeOf } from "../data/not-loaded.ts";
 import { PlaygroundError } from "../protocol/error.ts";
 
 /**
  * What the page finds when it fetches a frame document itself (docs/plan.md
- * D69): `frame-blocked` when the fetch fails or the page is isolated whole, `frame-headers` when the
+ * D69): `frame-blocked` when the fetch fails, `frame-policy` when the page is isolated whole, `file-not-found` when the
+ * server says that it is not there (another error of its own: `network`), `frame-headers` when the
  * response lacks the frame's own policy or forbids the page, `frame-silent`
  * when the headers are right and the frame still never spoke.
  */
@@ -28,7 +30,7 @@ export async function diagnoseSandbox(url: string): Promise<PlaygroundError> {
   const ancestors = /(?:^|;)\s*frame-ancestors\s+([^;]*)/i.exec(csp)?.[1]?.trim();
   if (!response.ok)
     return new PlaygroundError(
-      "frame-blocked",
+      codeOf(response.status),
       `the sandbox frame ${url} answered HTTP ${response.status}`,
       where,
     );
@@ -58,7 +60,7 @@ export async function diagnoseSandbox(url: string): Promise<PlaygroundError> {
   )
     // `frameSource` says it at more length; importing it from there would cost every page a chunk.
     return new PlaygroundError(
-      "frame-blocked",
+      "frame-policy",
       `the sandbox frame ${url} does not open on this page, which is cross-origin isolated: isolate only the pages that need threads (docs/hosts.md, "Threads")`,
       where,
     );
