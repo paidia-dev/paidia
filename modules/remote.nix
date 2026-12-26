@@ -63,6 +63,7 @@ let
     ../packages/worker
     ../packages/build/native-cli.ts
     ../packages/build/native-exec.ts
+    ../packages/build/native-files.ts
     ../packages/build/native-lsp.ts
   ];
 in

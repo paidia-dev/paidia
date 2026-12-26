@@ -37,7 +37,7 @@ export const WORKER_EXEC = command({
   summary: "Runs the reader's code as native programs, on a remote.",
   args: ["<package-dir> <worker>"],
   details:
-    "A worker that runs the document natively, on a remote: each step is a command run in the\njail's working directory with the document saved as the file `--file` names; its output becomes\nitems. An output whose id is a step's name runs the steps up to that one, any other output runs\nthem all. The worker ends when its standard input does.",
+    "A worker that runs the document natively, on a remote: each step is a command run in a\nnew directory of the run's own, with the document saved as the file `--file` names; its output becomes\nitems. An output whose id is a step's name runs the steps up to that one, any other output runs\nthem all. The worker ends when its standard input does.",
   options: {
     file: {
       type: "string",
@@ -61,7 +61,7 @@ export const WORKER_EXEC = command({
     "max-output": {
       type: "string",
       value: "<bytes>",
-      description: "The output a run may produce in all before it is stopped (default 262144).",
+      description: "What a run may print in all before it is stopped (default 262144).",
     },
   },
   async run({ positionals, values }) {

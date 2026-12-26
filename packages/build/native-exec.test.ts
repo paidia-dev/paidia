@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { cp, mkdtemp, readFile } from "node:fs/promises";
+import { cp, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -13,6 +13,7 @@ import { WORKER_EXEC } from "./worker-commands.ts";
 
 const echo = join(import.meta.dirname, "../conformance/fixtures/echo");
 const node = process.execPath;
+const home = process.env["HOME"];
 const js = (code: string) => JSON.stringify([node, "-e", code]);
 
 // biome-ignore lint/suspicious/noExplicitAny: parsed JSON, read by path.
@@ -137,6 +138,8 @@ async function start(steps: string[], extra: string[] = []) {
   );
   const work = await mkdtemp(join(tmpdir(), "exec-work-"));
   process.env["PAIDIA_WORK"] = work;
+  // As in a jail.
+  process.env["HOME"] = work;
   const { config } = parseExecArgs([
     dir,
     "server",
@@ -179,31 +182,79 @@ async function start(steps: string[], extra: string[] = []) {
   };
   const items = (): Message[] =>
     out.filter((m) => m["method"] === "playground/items").flatMap((m) => m["params"].items);
-  return { send, open, produce, answer, items, work };
+  /** All that was printed on a stream. */
+  const said = (stream: string): string =>
+    items()
+      .map((i) => (i["data"]?.stream === stream ? i["data"].text : ""))
+      .join("");
+  return { send, open, produce, answer, items, said, work };
 }
 
 afterEach(() => {
   delete process.env["PAIDIA_WORK"];
+  process.env["HOME"] = home;
 });
 
 describe("worker exec", () => {
   it("saves the document, runs each step in the working directory and shows the output", async () => {
     const w = await start([
       `build=${js("require('fs').appendFileSync('built','b')")}`,
-      `run=${js("process.stdin.pipe(process.stdout); console.error(process.argv.slice(1).join(','))")}`,
+      `run=${js("process.stdin.pipe(process.stdout); console.error(process.argv.slice(1).join(',')); console.error(...['main.txt', 'built'].map((f) => require('fs').readFileSync(f, 'utf8')))")}`,
     ]);
     w.open("the code");
     w.produce(2, { stdin: "input", argv: ["a", "b"] });
     expect((await w.answer(2))["result"]).toEqual({ status: "ok" });
-    const text = (id: string) =>
-      w
-        .items()
-        .filter((i) => i["id"] === id)
-        .at(-1)?.["data"].text;
-    expect(text("run-stdout")).toBe("input");
-    expect(text("run-stderr")).toBe("a,b\n");
-    expect(await readFile(join(w.work, "main.txt"), "utf8")).toBe("the code");
-    expect(await readFile(join(w.work, "built"), "utf8")).toBe("b");
+    expect(w.said("stdout")).toBe("input");
+    expect(w.said("stderr")).toBe("a,b\nthe code b\n");
+  });
+
+  it("shows each write as it comes, in order, and all that a program wrote before it was stopped", async () => {
+    const w = await start([
+      `run=${js(`
+        const say = (to, text, then) => { to.write(text); setTimeout(then, 20); };
+        say(process.stdout, "a", () => say(process.stderr, "b", () => say(process.stdout, "c", () => {})));
+        setTimeout(() => {}, 60000);
+      `)}`,
+    ]);
+    w.open("x");
+    w.produce(2);
+    await expect.poll(() => w.items().map((i) => i["data"].text)).toEqual(["a", "b", "c"]);
+    w.send({ jsonrpc: "2.0", method: "$/cancelRequest", params: { id: 2 } });
+    expect((await w.answer(2))["error"]).toMatchObject({ code: -32800 });
+  });
+
+  it("shows up to the bound, cuts what crosses it there, and says so", async () => {
+    const w = await start(
+      [`run=${js("process.stdout.write('é'.repeat(100)); setTimeout(() => {}, 60000)")}`],
+      ["--max-output", "21"],
+    );
+    w.open("x");
+    w.produce(2);
+    expect((await w.answer(2))["result"]).toEqual({ status: "error" });
+    expect(w.said("stdout")).toBe("é".repeat(10));
+    expect(w.said("stderr")).toBe("\n[output stopped: over 21 bytes]\n");
+  });
+
+  it("gives each run a new directory, and removes it, also one that a program locked", async () => {
+    const w = await start([
+      `run=${js(`
+        const fs = require("fs");
+        console.log(fs.readdirSync(".").join(), process.env.HOME === process.cwd());
+        fs.mkdirSync("locked");
+        fs.writeFileSync("locked/left", "");
+        fs.symlinkSync(process.env.PAIDIA_WORK, "locked/link");
+        fs.chmodSync("locked", 0o500);
+        fs.chmodSync(".", 0o500);
+      `)}`,
+    ]);
+    await writeFile(join(w.work, "kept"), "");
+    for (const id of [2, 3]) {
+      w.open("x");
+      w.produce(id);
+      expect((await w.answer(id))["result"]).toEqual({ status: "ok" });
+    }
+    expect(w.said("stdout")).toBe("main.txt true\n".repeat(2));
+    await expect.poll(() => readdir(w.work)).toEqual(["kept"]);
   });
 
   it("stops at a step that fails and shows its diagnostics", async () => {
@@ -217,9 +268,8 @@ describe("worker exec", () => {
     w.open("xyz");
     w.produce(2);
     expect((await w.answer(2))["result"]).toEqual({ status: "error" });
-    expect(w.items().some((i) => i["id"] === "run-stdout")).toBe(false);
-    // A diagnostic is drawn on the code, not repeated as text.
-    expect(w.items().some((i) => i["id"] === "build-stderr")).toBe(false);
+    // A diagnostic is drawn on the code, not repeated as text; no later step ran.
+    expect(w.said("stdout") + w.said("stderr")).toBe("");
     const diagnostics = w
       .items()
       .find((i) => i["kind"] === "application/vnd.playground.diagnostics+json");
@@ -230,22 +280,30 @@ describe("worker exec", () => {
     });
   });
 
-  it("begins a run when the one before has ended, for the directory holds one document (D183)", async () => {
+  it("runs side by side, each on its own document", async () => {
+    // The first ends only once the second has begun.
     const w = await start([
-      `run=${js("setTimeout(() => process.stdout.write(require('fs').readFileSync('main.txt')), 50)")}`,
+      `run=${js(`
+        const fs = require("fs");
+        const me = fs.readFileSync("main.txt", "utf8");
+        fs.writeFileSync(process.env.PAIDIA_WORK + "/" + me, "");
+        const wait = setInterval(() => {
+          if (!["one", "two"].every((f) => fs.existsSync(process.env.PAIDIA_WORK + "/" + f))) return;
+          clearInterval(wait);
+          process.stdout.write(me + fs.readFileSync("main.txt", "utf8"));
+        }, 10);
+      `)}`,
     ]);
     for (const [id, text] of [
       [2, "one"],
-      [3, "stopped"],
-      [4, "two"],
+      [3, "two"],
     ] as const) {
       w.open(text);
       w.produce(id);
     }
-    w.send({ jsonrpc: "2.0", method: "$/cancelRequest", params: { id: 3 } });
-    await w.answer(4);
-    // Each prints its own document; the one stopped while it waited saved nothing and prints nothing.
-    expect(w.items().map((i) => i["data"].text)).toEqual(["one", "two"]);
+    await Promise.all([w.answer(2), w.answer(3)]);
+    const texts = w.items().map((i) => i["data"].text);
+    expect(texts.sort()).toEqual(["oneone", "twotwo"]);
   });
 
   it("ends the program when the host cancels the request", async () => {

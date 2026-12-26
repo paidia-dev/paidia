@@ -235,16 +235,16 @@ async function probe(
     ms,
   );
   if (isClose(answer)) return answer;
-  // The program's output: the text items of its stdout (a later one replaces an earlier one).
+  // The program's output: the text items of its stdout, in order.
   let text = "";
   for (const frame of session.frames) {
     const message = JSON.parse(frame) as {
       method?: string;
-      params?: { items?: { id?: string; data?: { text?: string } }[] };
+      params?: { items?: { data?: { stream?: string; text?: string } }[] };
     };
     if (message.method === "playground/items")
       for (const item of message.params?.items ?? [])
-        if (item.id === "run-stdout") text = item.data?.text ?? "";
+        if (item.data?.stream === "stdout") text += item.data.text ?? "";
   }
   const line = text.trim().split("\n").at(-1) ?? "";
   try {

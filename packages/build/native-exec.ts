@@ -3,8 +3,8 @@
  * `worker exec`: a worker that runs the reader's code natively, as a program
  * on a remote (docs/plan.md D99, docs/remote.md). It speaks the package
  * protocol on stdio (`stdioEndpoint()`), so the remote's jail holds it and every
- * program it starts: a step is a command, run in the jail's working directory
- * with the document saved as a file, and its output becomes items.
+ * program it starts: a step is a command, run with the document saved as a file, and its output
+ * becomes items.
  *
  *   worker exec <package-dir> <worker> --file main.c
  *       --step 'build=["/store/…/cc","-o","main","{file}"]' --diagnostics build
@@ -12,9 +12,11 @@
  *
  * The package's own outputs (its manifest) are served; an output whose id is a
  * step's name runs the steps up to that one, any other output runs them all.
- * A run begins when the one before has ended: the directory holds one document (D183).
+ * Each run starts in a new, empty directory in the working directory (`PAIDIA_WORK`), removed after it
+ * (./native-files.ts), so runs go side by side (D248). That keeps honest programs apart: all of a session
+ * run as one user, so one can reach what another writes. The session is the wall (its jail), not the run.
  * A step that exits non-zero ends the run with status `error`. The output of
- * a step is a text item per stream, shown as it comes; a step marked
+ * a step is shown as it comes (`ctx.print`); a step marked
  * `--diagnostics` is shown when it ends, its `file:line:column: severity: message`
  * lines (the shape compilers share; the column and the severity may be left out,
  * an error then) as diagnostics on the document and the other lines as text. The last step gets the output's `argv` and
@@ -26,18 +28,26 @@
  * imported, so the `paidia` command can carry it.
  */
 import { spawn } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join, resolve, sep } from "node:path";
+import { readFile, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import {
   type Diagnostic,
   formatIssues,
-  type Item,
   type OutputDecl,
   manifestSchema,
   validate,
 } from "../protocol/index.ts";
-import { type Endpoint, type ProduceContext, serve, stdioEndpoint } from "../worker/index.ts";
+import {
+  type Endpoint,
+  type ProduceContext,
+  type Server,
+  type Status,
+  serve,
+  stdioEndpoint,
+  type TextDocument,
+} from "../worker/index.ts";
 import { UsageError } from "./cli-table.ts";
+import { scratch } from "./native-files.ts";
 
 export interface ExecStep {
   name: string;
@@ -47,16 +57,16 @@ export interface ExecStep {
 }
 
 export interface ExecConfig {
-  /** The name the document is saved as, in the working directory. */
+  /** The name the document is saved as, in the run's directory. */
   file: string;
   steps: ExecStep[];
-  /** Text a step may produce in all before it is stopped (default 256 KiB). */
+  /** What a run may print in all before it is stopped (default 256 KiB). */
   maxOutputBytes?: number;
 }
 
 const DEFAULT_MAX_OUTPUT = 256 * 1024;
-/** How often a growing output is sent again, in ms. */
-const FLUSH_MS = 50;
+/** How often a program that has ended is looked at while something still holds its output open. */
+const LOOK_AGAIN_MS = 100;
 
 /** The options of `worker exec` as `parseArgs` read them (./worker-commands.ts). */
 export interface ExecValues {
@@ -101,6 +111,8 @@ export function execConfig(values: ExecValues): ExecConfig {
     step.diagnostics = true;
   }
   const max = values["max-output"];
+  if (max !== undefined && !/^[1-9]\d*$/.test(max))
+    throw new UsageError(`--max-output wants a number of bytes, not ${max}`);
   return { file, steps, ...(max === undefined ? {} : { maxOutputBytes: Number(max) }) };
 }
 
@@ -118,12 +130,21 @@ function diagnosticLine(line: string, file: string): RegExpExecArray | undefined
   return name === file || name.endsWith(`/${file}`) ? m : undefined;
 }
 
-/** The output without the lines that are diagnostics on `file`: what is left to show as text. */
-export function withoutDiagnostics(output: string, file: string): string {
-  return output
-    .split("\n")
-    .filter((line) => !diagnosticLine(line, file))
-    .join("\n");
+/**
+ * What a program printed, in two parts: the lines of the form `file:line:column: severity: message`
+ * that name `file`, as diagnostics on the document's `text`, and all others.
+ */
+function readDiagnostics(
+  lines: readonly { stream: Stream; text: string }[],
+  file: string,
+  text: string,
+): { diagnostics: Diagnostic[]; rest: { stream: Stream; text: string }[] } {
+  const rest = lines.filter((line) => !diagnosticLine(line.text.trimEnd(), file));
+  const all = lines.map((line) => line.text.trimEnd()).join("\n");
+  return {
+    diagnostics: parseDiagnostics(all, file, text),
+    rest: rest.some((line) => line.text.trim() !== "") ? rest : [],
+  };
 }
 
 /**
@@ -152,54 +173,104 @@ export function parseDiagnostics(output: string, file: string, text: string): Di
   return found;
 }
 
-interface Finished {
-  code: number | null;
-  signal: NodeJS.Signals | null;
+type Stream = "stdout" | "stderr";
+
+/** What a step printed, in the order in which it came: whole lines, but for the last of each stream. */
+class Printed {
+  readonly lines: { stream: Stream; text: string }[] = [];
+  readonly #open: Record<Stream, string> = { stdout: "", stderr: "" };
+
+  add(stream: Stream, text: string): void {
+    if (!text.includes("\n")) {
+      this.#open[stream] += text;
+      return;
+    }
+    const parts = (this.#open[stream] + text).split(/(?<=\n)/);
+    this.#open[stream] = parts.at(-1)?.endsWith("\n") ? "" : (parts.pop() ?? "");
+    for (const line of parts) this.lines.push({ stream, text: line });
+  }
+
+  end(): void {
+    for (const stream of ["stdout", "stderr"] as const)
+      if (this.#open[stream] !== "") this.lines.push({ stream, text: this.#open[stream] });
+  }
 }
 
-/** Runs `argv` in `cwd`; `onOutput` gets each stream's text. Ends the process group when `signal` aborts. */
-function run(
-  argv: string[],
-  options: {
-    cwd: string;
-    stdin: string | undefined;
-    signal: AbortSignal;
-    onOutput(stream: "stdout" | "stderr", text: string): boolean;
-  },
-): Promise<Finished> {
+/** How a step ended. */
+interface Ended {
+  code: number | null;
+  signal: NodeJS.Signals | null;
+  /** It was stopped because the run printed more than it may. */
+  over: boolean;
+}
+
+interface Running {
+  /** The run's directory. */
+  cwd: string;
+  env: NodeJS.ProcessEnv;
+  stdin: string | undefined;
+  signal: AbortSignal;
+  /** The bytes that the run may still print. */
+  room: { left: number };
+  /** Takes the output as it comes; `false` ends the program. */
+  say(stream: Stream, text: string): boolean;
+}
+
+/**
+ * Runs `argv` until it and its process group have ended, which an abort of `signal` ends. A process that
+ * left the group (a compiler's server, say) may hold the output open for ever: nobody waits for it.
+ */
+function run(argv: string[], { cwd, env, stdin, signal, room, say }: Running): Promise<Ended> {
   // An abort that came before says nothing more: the program would run on.
-  if (options.signal.aborted) return Promise.resolve({ code: null, signal: "SIGKILL" });
+  if (signal.aborted) return Promise.resolve({ code: null, signal: "SIGKILL", over: false });
   return new Promise((resolveRun, reject) => {
     const [file, ...args] = argv as [string, ...string[]];
-    const child = spawn(file, args, {
-      cwd: options.cwd,
-      env: process.env,
-      detached: true,
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    const end = () => {
+    const child = spawn(file, args, { cwd, env, detached: true, stdio: ["pipe", "pipe", "pipe"] });
+    let over = false;
+    /** Signals the group; whether it was there. */
+    const group = (by: "SIGKILL" | 0): boolean => {
       try {
-        if (child.pid !== undefined) process.kill(-child.pid, "SIGKILL");
+        return child.pid !== undefined && process.kill(-child.pid, by);
       } catch {
-        // already gone
+        return false;
       }
     };
-    options.signal.addEventListener("abort", end, { once: true });
+    const end = () => void group("SIGKILL");
+    let again: NodeJS.Timeout | undefined;
+    child.once("exit", () => {
+      let gone = false;
+      again = setInterval(() => {
+        if (gone) for (const stream of [child.stdout, child.stderr]) stream.destroy();
+        // Looked at twice: what the group wrote last is read in between.
+        gone = signal.aborted || over || !group(0);
+      }, LOOK_AGAIN_MS);
+    });
+    signal.addEventListener("abort", end, { once: true });
     child.once("error", reject);
     // A program that does not read its input closes the pipe: not an error.
     child.stdin.on("error", () => {});
-    child.stdin.end(options.stdin ?? "");
+    child.stdin.end(stdin ?? "");
     for (const stream of ["stdout", "stderr"] as const) {
       const decoder = new TextDecoder("utf-8");
       child[stream].on("data", (chunk: Uint8Array) => {
-        if (!options.onOutput(stream, decoder.decode(chunk, { stream: true }))) end();
+        if (over) return;
+        const fits = chunk.subarray(0, room.left);
+        room.left -= fits.length;
+        const goesOn = say(stream, decoder.decode(fits, { stream: true }));
+        over = fits.length < chunk.length;
+        if (over || !goesOn) end();
+      });
+      child[stream].once("end", () => {
+        // The first bytes of a character that never came whole.
+        if (!over) say(stream, decoder.decode());
       });
     }
-    child.once("close", (code, signal) => {
-      options.signal.removeEventListener("abort", end);
+    child.once("close", (code, by) => {
+      signal.removeEventListener("abort", end);
+      clearInterval(again);
       // Whatever the program left running goes with it.
       end();
-      resolveRun({ code, signal });
+      resolveRun({ code, signal: by, over });
     });
   });
 }
@@ -210,7 +281,7 @@ export async function execServer(
   workerId: string,
   config: ExecConfig,
   ended?: AbortSignal,
-) {
+): Promise<Server> {
   const manifest = validate(
     manifestSchema,
     JSON.parse(await readFile(join(dir, "manifest.json"), "utf8")),
@@ -221,104 +292,92 @@ export async function execServer(
   const outputs: OutputDecl[] = worker.serves.includes("outputs") ? manifest.value.outputs : [];
   const work = resolve(process.env["PAIDIA_WORK"] ?? process.cwd());
   const limit = config.maxOutputBytes ?? DEFAULT_MAX_OUTPUT;
+  const directories = scratch(work);
+  /** A program's environment: the worker's own, but what names the one directory of all runs names this run's. */
+  const envOf = (here: string): NodeJS.ProcessEnv => ({
+    ...process.env,
+    PWD: here,
+    ...(process.env["HOME"] === work ? { HOME: here } : {}),
+  });
 
-  async function produce(output: OutputDecl, ctx: ProduceContext) {
+  /** Does `work` in a directory of its own, which holds the document. */
+  async function inDirectory<T>(
+    prefix: string,
+    document: TextDocument,
+    work: (here: string) => Promise<T>,
+  ): Promise<T> {
+    const here = await directories.make(prefix);
+    try {
+      await writeFile(join(here, config.file), document.text, { flag: "wx" });
+      return await work(here);
+    } finally {
+      directories.remove(here);
+    }
+  }
+
+  async function steps(output: OutputDecl, ctx: ProduceContext, here: string) {
     const stop = config.steps.findIndex((s) => s.name === output.id);
-    const steps = stop < 0 ? config.steps : config.steps.slice(0, stop + 1);
-    const path = resolve(work, config.file);
-    if (!path.startsWith(work + sep)) throw new Error("the file leaves the working directory");
-    await mkdir(work, { recursive: true });
-    await writeFile(path, ctx.document.text);
-    const diagnostics: Diagnostic[] = [];
-    let produced = 0;
-    let stopped = false;
-    /** Whether the run goes on: a program of one that is over is ended. */
-    let goesOn = true;
-    for (const [index, step] of steps.entries()) {
+    const wanted = stop < 0 ? config.steps : config.steps.slice(0, stop + 1);
+    const room = { left: limit };
+    const found: Diagnostic[] = [];
+    let status: Status = "ok";
+    for (const step of wanted) {
       ctx.step(step.name);
-      const last = index === steps.length - 1;
-      const argv = [
-        ...step.argv.map((a) => a.replaceAll("{file}", config.file)),
-        ...(last ? (ctx.argv ?? []) : []),
-      ];
-      const shown = { stdout: "", stderr: "" };
-      const sent = { stdout: "", stderr: "" };
-      let all = "";
-      let flushed = 0;
-      const flush = (force: boolean) => {
-        const now = Date.now();
-        // A step with diagnostics shows them as diagnostics, and the rest of its output when it ends.
-        if (!force && (step.diagnostics || now - flushed < FLUSH_MS)) return;
-        flushed = now;
-        for (const stream of ["stdout", "stderr"] as const) {
-          const text = step.diagnostics
-            ? withoutDiagnostics(shown[stream], config.file)
-            : shown[stream];
-          if (text === sent[stream] || text.trim() === "") continue;
-          const first = sent[stream] === "";
-          sent[stream] = text;
-          const item: Item = {
-            id: `${step.name}-${stream}`,
-            ...(first ? {} : { op: "replace" as const }),
-            kind: "text/x-ansi",
-            data: { stream, text },
-          };
-          goesOn = ctx.emit([item]);
-        }
+      const last = step === wanted.at(-1);
+      const printed = new Printed();
+      // A step with diagnostics shows them as diagnostics, and the rest of its output when it ends.
+      const say = (stream: Stream, text: string): boolean => {
+        if (!step.diagnostics) return ctx.print(stream, text);
+        printed.add(stream, text);
+        return true;
       };
-      let truncated = false;
-      const finished = await run(argv, {
-        cwd: work,
+      const { code, signal, over } = await run(argvOf(step, last ? ctx.argv : undefined), {
+        cwd: here,
+        env: envOf(here),
         stdin: last ? ctx.stdin : undefined,
         signal: ended ? AbortSignal.any([ctx.signal, ended]) : ctx.signal,
-        onOutput: (stream, text) => {
-          produced += text.length;
-          all += text;
-          if (produced > limit) {
-            if (!truncated) shown[stream] += `\n[output stopped: over ${limit} bytes]\n`;
-            truncated = true;
-            flush(true);
-            return false;
-          }
-          shown[stream] += text;
-          flush(false);
-          return goesOn;
-        },
-      }).catch((error: unknown) => {
-        shown.stderr += `${step.name}: ${error instanceof Error ? error.message : String(error)}\n`;
-        return { code: 127, signal: null } as Finished;
+        room,
+        say,
+      }).catch((error: unknown): Ended => {
+        say("stderr", `${step.name}: ${error instanceof Error ? error.message : String(error)}\n`);
+        return { code: 127, signal: null, over: false };
       });
-      flush(true);
-      if (step.diagnostics)
-        diagnostics.push(...parseDiagnostics(all, config.file, ctx.document.text));
-      const failed = truncated || finished.signal !== null || finished.code !== 0;
-      if (failed) {
-        stopped = true;
-        if (finished.signal !== null && !truncated && !ctx.signal.aborted)
-          ctx.emit([{ kind: "text/plain", data: `${step.name}: ended by ${finished.signal}\n` }]);
-        else if (finished.code !== null && finished.code !== 0 && !truncated)
-          ctx.emit([{ kind: "text/plain", data: `${step.name}: exit status ${finished.code}\n` }]);
+      printed.end();
+      const { diagnostics, rest } = readDiagnostics(printed.lines, config.file, ctx.document.text);
+      found.push(...diagnostics);
+      for (const { stream, text } of rest) ctx.print(stream, text);
+      if (over) ctx.print("stderr", `\n[output stopped: over ${limit} bytes]\n`);
+      else if (signal !== null)
+        ctx.emit([{ kind: "text/plain", data: `${step.name}: ended by ${signal}\n` }]);
+      else if (code !== 0)
+        ctx.emit([{ kind: "text/plain", data: `${step.name}: exit status ${code}\n` }]);
+      if (over || code !== 0) {
+        status = "error";
         break;
       }
-      if (!goesOn || ctx.signal.aborted) break;
     }
-    if (diagnostics.length > 0)
+    if (found.length > 0)
       ctx.emit([
-        {
-          id: "diagnostics",
-          kind: "application/vnd.playground.diagnostics+json",
-          data: diagnostics,
-        },
+        { id: "diagnostics", kind: "application/vnd.playground.diagnostics+json", data: found },
       ]);
-    return stopped ? "error" : ("ok" as const);
+    return status;
   }
+
+  /** The step's command, on the document's name. */
+  const argvOf = (step: ExecStep, more: readonly string[] = []) => [
+    ...step.argv.map((a) => a.replaceAll("{file}", config.file)),
+    ...more,
+  ];
 
   return {
     name: "exec",
-    // The steps of every output write the one file of the working directory.
-    sideBySide: [],
+    // Each run has its own directory and programs.
+    sideBySide: outputs.map(({ id }) => id),
     produce: Object.fromEntries(
-      outputs.map((o) => [o.id, (ctx: ProduceContext) => produce(o, ctx)]),
+      outputs.map((o) => [
+        o.id,
+        (ctx: ProduceContext) => inDirectory("run-", ctx.document, (here) => steps(o, ctx, here)),
+      ]),
     ),
   };
 }
