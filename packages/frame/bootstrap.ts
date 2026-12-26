@@ -35,6 +35,7 @@
  * know how large it is, and in some browsers it reads on the page's thread. The world's own code may give anything, since it
  * calls methods that the package can replace, so the bounds use none of these. What is handed over beside a message is in a list
  * with an iterator of its own, or there is no list: some browsers read one, an empty one too, by the array's, which the package can replace.
+ * Only bytes and a picture are handed over, told by a getter that was taken before the package's code ran.
  *
  * The package's own `postMessage` sends the message alone (D240): in some browsers a `MessagePort` or a stream beside one is
  * made anew on the page's thread, and of a stream the frame sees nothing.
@@ -83,6 +84,10 @@ export function bootstrap(install: typeof InstallWorld): void {
     const { slice } = String.prototype;
     const { iterator } = Symbol;
     const lengthOf = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, "byteLength")?.get;
+    const widthOf =
+      typeof ImageBitmap === "undefined"
+        ? undefined
+        : Object.getOwnPropertyDescriptor(ImageBitmap.prototype, "width")?.get;
     /** The first `most` characters of a text, or of what anything else is as one. */
     const cut = (text: unknown, most: number): string => apply(slice, text, [0, most]);
     const say = (message: object) => post(message);
@@ -177,8 +182,11 @@ export function bootstrap(install: typeof InstallWorld): void {
       };
       return { [iterator]: () => ({ next }) } as unknown as Transferable[];
     };
-    const picture = (id: number, picture: ImageBitmap) =>
+    const picture = (id: number, picture: ImageBitmap) => {
+      // Throws for what is no `ImageBitmap`: a port, say, or a stream.
+      apply(widthOf as () => number, picture, []);
       send({ type: "picture", id, picture }, handing(picture));
+    };
     type Options = WebAssembly.WebAssemblyCompileOptions;
     /**
      * The options of a compilation, copied, if the frame takes them (its `compileOptions`). The copy is made with

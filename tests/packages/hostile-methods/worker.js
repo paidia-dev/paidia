@@ -397,6 +397,18 @@ var WAYS = {
     })();
     print("done");
   },
+  // In the place of a canvas's picture, what the browser makes anew on the page's thread.
+  "a port and a stream as a picture": function (id, print) {
+    var refused = [new MessageChannel().port1, new WritableStream()].map(function (thing) {
+      try {
+        self.playground.picture(1, thing);
+        return "taken";
+      } catch (error) {
+        return error.name;
+      }
+    });
+    print(refused.join());
+  },
 };
 
 addEventListener("message", function (event) {

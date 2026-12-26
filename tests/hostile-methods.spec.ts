@@ -212,6 +212,15 @@ async function floodsOnce(
   expect(await runOn(page, "fine")).toMatchObject({ status: "ok", printed });
 }
 
+test("a port or a stream in the place of a canvas's picture is refused in the worker, which goes on (D240)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await hostilePage(page);
+  const ends = { status: "ok", printed: "TypeError,TypeError" };
+  expect(await runOn(page, "a port and a stream as a picture")).toMatchObject(ends);
+  expect(await runOn(page, "fine")).toMatchObject({ status: "ok", printed: "run 2" });
+});
+
 for (const [way, stops] of [
   ["long addresses after its run", false],
   ["long lists of options after its run", false],
