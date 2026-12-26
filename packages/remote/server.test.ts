@@ -97,8 +97,8 @@ const writers: Record<string, RemoteWorker> = {
   // Write as much as the system takes over of a page that does not read, and more than that.
   some: long(2),
   much: long(12),
-  // The same, and ends.
-  ends: long(2, "setTimeout(() => process.exit(0), 100);"),
+  // The same, and ends a second later: the test has seen by then that its page is full.
+  ends: long(2, "setTimeout(() => process.exit(0), 1000);"),
   count: script(
     'let out = ""; for (let i = 0; i < 10000; i++) out += "Content-Length: 4\\r\\n\\r\\n" + String(i).padStart(4, "0"); process.stdout.write(out); process.stderr.write("e".repeat(300000))',
   ),
@@ -1175,6 +1175,27 @@ describe("limits", () => {
   });
 
   const closes = (raw: Raw) => raw.send(8, Buffer.from([1000 >> 8, 1000 & 255]));
+  /** What Linux holds for a page at the remote's side of its connection, if anything; other systems do not say. */
+  const kept = async ({ socket }: Raw): Promise<string | undefined> => {
+    const end = (port = 0) => `:${port.toString(16).toUpperCase().padStart(4, "0")}`;
+    const lines = (await readFile("/proc/net/tcp", "utf8").catch(() => "")).split("\n");
+    const [, , , , queues = "0:"] =
+      lines
+        .map((line) => line.trim().split(/\s+/))
+        .find(
+          ([, from, to]) =>
+            from?.endsWith(end(socket.remotePort)) && to?.endsWith(end(socket.localPort)),
+        ) ?? [];
+    return /^0+:/.test(queues) ? undefined : queues;
+  };
+  /** Until the page's side is full: what is only on its way is confirmed within 200 ms. */
+  const full = async (raw: Raw) => {
+    if (process.platform !== "linux") return void (await sleep(600));
+    for (let was: string | undefined, held: string | undefined; !held || held !== was; ) {
+      await sleep(250);
+      [was, held] = [held, await kept(raw)];
+    }
+  };
   it.each<[string, string, (raw: Raw) => void]>([
     ["that the remote ends", "much", (raw) => raw.send(2, "x")],
     ["whose worker ends", "ends", () => {}],
@@ -1206,9 +1227,10 @@ describe("limits", () => {
         });
       const raw = new Raw(small.url);
       raw.send(1, await hello(worker));
-      await vi.waitFor(() => expect(raw.frames().length).toBeGreaterThan(0));
+      // It stops reading before its worker writes.
+      while (raw.frames().length === 0) await once(raw.socket, "data");
       raw.socket.pause();
-      await sleep(600);
+      await full(raw);
       end(raw);
       const next = new Client(small.url);
       await next.opened();
@@ -1216,16 +1238,9 @@ describe("limits", () => {
       const began = Date.now();
       await vi.waitFor(() => expect(next.frames.at(-1)).toContain('"session"'), { timeout: 4000 });
       expect(Date.now() - began).toBeLessThan(2000);
-      // Its page still has the connection. Linux lists what it holds for the remote's side of one.
+      // Its page still has the connection.
       expect(raw.socket.closed).toBe(false);
-      const port = Number(new URL(small.url).port).toString(16).toUpperCase().padStart(4, "0");
-      const kept = (await readFile("/proc/net/tcp", "utf8").catch(() => ""))
-        .split("\n")
-        .map((line) => line.trim().split(/\s+/))
-        .filter(
-          ([, local, , , queues]) => local?.endsWith(`:${port}`) && !/^0+:/.test(queues ?? ""),
-        );
-      expect(kept).toEqual([]);
+      expect(await kept(raw)).toBeUndefined();
       raw.socket.destroy();
       await small.close();
     },
