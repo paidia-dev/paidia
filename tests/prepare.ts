@@ -411,6 +411,50 @@ await writeFile(
     "",
   ].join("\n"),
 );
+// Whose text goes to the remote (D249): five playgrounds of one engine that the reader turns to in
+// different ways or not at all, one that builds on the fifth, and two with the language server there.
+await writeFile(
+  join(out, "remote-turn.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds remote turn test</title>',
+    '<script type="module" src="/remote.js"></script>',
+    '<script type="module" src="/element/define.js"></script></head>',
+    "<body><main>",
+    ...["first", "tab", "key", "tap", "part", "builds"].map(
+      (id) =>
+        `<paidia-playground id="${id}" language="echo" base="/" remote="run" load="eager"${id === "builds" ? ' depends-on="part"' : ""}>echo "text of ${id}"</paidia-playground>`,
+    ),
+    // A label in the page's content, for a site's own button.
+    '<label id="label" for="run-key">Read more</label>',
+    '<button id="run-key" type="button" command="--run" commandfor="key">Run it</button>',
+    ...["one", "two"].map(
+      (id) =>
+        `<paidia-playground id="${id}" language="roles" base="/" remote="split" load="eager">!${id}</paidia-playground>`,
+    ),
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+// A language that only checks (D125), with its server on the remote. Written here and not fulfilled by the spec: Chromium
+// takes such a page for a public one, and opens no socket from it to this machine.
+await writeFile(
+  join(out, "remote-checker.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en"><head><meta charset="utf-8"><title>a checker on a remote</title>',
+    '<script type="module" src="/remote.js"></script>',
+    '<script type="module" src="/element/define.js"></script></head><body><main>',
+    ...["split", "run"].map(
+      (id) =>
+        `<paidia-playground id="${id}" language="checker" base="/" remote="${id}"><pre><code>TODO later</code></pre></paidia-playground>`,
+    ),
+    "</main></body></html>",
+    "",
+  ].join("\n"),
+);
 // Marked playgrounds on the remote (D123): the page's own text near the viewport, a second one on
 // the same engine, a share link and a stored program beside them, and one far below in a scope of
 // its own, so that it would open a socket of its own; it loads at once, so only the switch's rule

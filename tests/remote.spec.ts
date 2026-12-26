@@ -1,9 +1,9 @@
 /**
  * Engines on a remote the site operates (docs/plan.md D93): nothing is sent before the reader
- * agrees, a name the site does not have is an error and never a connection, and the remote's
- * maintenance does not stop a playground that can run in the browser. The remote is the
- * supervisor with the unsafe-process sandbox, on a loopback port, over the echo package's engine
- * (and the engines of two test packages: `roles`, and `degrade`, whose program asks for a line).
+ * agrees, a name the site does not have is an error and never a connection, each playground's text
+ * waits until the reader turns to it (D249), and the remote's maintenance does not stop a playground
+ * that can run in the browser. The remote is the supervisor with the unsafe-process sandbox, on a loopback port, over the echo package's engine
+ * (and the engines of three test packages: `roles`, `checker`, and `degrade`, whose program asks for a line).
  * Served by the host with no headers: the frame must be contained there too (D6).
  */
 import { spawn } from "node:child_process";
@@ -47,6 +47,14 @@ test.beforeAll(async () => {
     await cp(join(source, file), join(rolesDir, file), { recursive: true });
   await writeEngine(rolesDir, engines, { hosted: [process.execPath, cli] });
   await rm(rolesDir, { recursive: true, force: true });
+  // The `checker` package, which has no output: only its language server runs, here.
+  const checker = (await readdir(packages)).find((name) => name.startsWith("checker."));
+  if (!checker) throw new Error(`no checker package in ${packages}`);
+  const checkerDir = join(engines, "checker-package");
+  await cp(join(packages, checker), checkerDir, { recursive: true });
+  await cp(join(root, "tests", "packages", "checker", "worker.js"), join(checkerDir, "worker.js"));
+  await writeEngine(checkerDir, engines, { hosted: [process.execPath, cli] });
+  await rm(checkerDir, { recursive: true, force: true });
   // The `degrade` package: its program asks the reader for a line while it runs (D97).
   const degrade = (await readdir(packages)).find((name) => name.startsWith("degrade."));
   if (!degrade) throw new Error(`no degrade package in ${packages}`);
@@ -327,6 +335,123 @@ test("the reader agrees once: the code runs on the remote, over one socket, then
   await expect(a.locator(".pg-output")).toHaveAttribute("data-status", "ok");
 });
 
+test.describe("the text of a playground goes to the remote once the reader turns to it (D249)", () => {
+  // A finger too, whose press in an editor is a turn only as a click.
+  test.use({ hasTouch: true });
+
+  /** `remote-turn.html`, and which of `texts` went over a socket so far. */
+  async function turnPage(page: Page) {
+    const frames: string[] = [];
+    page.on("websocket", (ws) => ws.on("framesent", ({ payload }) => frames.push(String(payload))));
+    const sockets = await open(page, "notice", "remote-turn.html");
+    return {
+      sockets,
+      sent: (...texts: string[]) => texts.filter((text) => frames.join("\n").includes(text)),
+    };
+  }
+
+  test("by its Run or in its editor, never by a script, and with what a Run builds on", {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    const { sockets, sent } = await turnPage(page);
+    const ids = ["first", "tab", "key", "tap", "part", "builds"];
+    const texts = () => sent(...ids.map((id) => `text of ${id}`)).map((text) => text.slice(8));
+    const run = (id: string) => page.locator(`#${id} .pg-run`);
+    const content = (id: string) => page.locator(`#${id} .cm-content`);
+    const names = `Run on ${new URL(server.url).host}`;
+    const named = async () => {
+      const said = await Promise.all(ids.map((id) => run(id).textContent()));
+      return ids.filter((_, i) => said[i]?.includes(names));
+    };
+    for (const id of ["tab", "key", "tap"]) {
+      await content(id).scrollIntoViewIfNeeded();
+      await expect(content(id)).toBeVisible();
+    }
+    await expect.poll(named).toEqual(ids);
+    expect(sockets).toEqual([]);
+
+    // The first agreement sends its own text alone, and no other button forgets the host.
+    await run("first").click();
+    await expect(page.locator("#first .pg-output")).toHaveAttribute("data-status", "ok");
+    await expect.poll(named).toEqual(ids.slice(1));
+    // Nor does a tab that shows what follows the code, or a click that a label forwards to a site's own Run.
+    const lines = (id: string) => page.locator(`#${id} .pg-tab`, { hasText: "Lines" });
+    const output = (id: string) => page.locator(`#${id} .pg-output`);
+    for (const id of ["tap", "builds"]) await lines(id).click();
+    await page.locator("#label").click();
+    await expect(output("key")).toHaveAttribute("data-status", "failed");
+    expect(texts()).toEqual(["first"]);
+    // A script's focus is no turn; the reader's Tab into the editor is.
+    await content("key").focus();
+    await page.locator("#tab .pg-run").focus();
+    const inside = () => content("tab").evaluate((el) => el.matches(":focus"));
+    for (let i = 0; i < 12 && !(await inside()); i++) await page.keyboard.press("Tab");
+    expect(await inside()).toBe(true);
+    await expect.poll(texts).toEqual(["first", "tab"]);
+    // So is a key where the script had put them, and a tap.
+    await content("key").focus();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(texts).toEqual(["first", "tab", "key"]);
+    await content("tap").tap();
+    await expect.poll(texts).toEqual(["first", "tab", "key", "tap"]);
+    // What follows the code waited for that.
+    await expect(output("tap")).toHaveAttribute("data-status", "ok");
+    // The button names the host until the first Run here, whose press asks nothing.
+    expect(await named()).toEqual(ids.slice(1));
+    await run("tap").click();
+    await expect(page.locator("#tap .pg-output")).toHaveAttribute("data-status", "ok");
+    await expect(run("tap")).not.toContainText(names);
+
+    // A Run takes along what it builds on; that playground's own button still names the host.
+    await run("builds").click();
+    await expect(page.locator("#builds .pg-output")).toContainText("text of builds");
+    expect(texts()).toEqual(ids);
+    await lines("builds").click();
+    await expect(output("builds")).toHaveAttribute("data-status", "ok");
+    await expect(output("builds")).not.toBeEmpty();
+    expect(await named()).toEqual(["tab", "key", "part"]);
+    for (const id of ids) await expect(page.locator(`#${id} .pg-remote`)).toHaveCount(0);
+    expect(sockets).toHaveLength(1);
+  });
+
+  test("also where only the language server is there, once the first agreed to its checking", {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    const { sockets, sent } = await turnPage(page);
+    const [one, two] = [page.locator("#one"), page.locator("#two")];
+    await expect(two.locator(".pg-remote-send")).toBeVisible();
+    await one.locator(".pg-remote-send").click();
+    await expect(one.locator(".cm-lintRange-error")).toHaveCount(1);
+    // The other's question is answered too, and its text waits for the reader.
+    await expect(two.locator(".pg-remote")).toHaveCount(0);
+    expect(sent("!one", "!two")).toEqual(["!one"]);
+    await two.locator(".cm-content").click();
+    await expect(two.locator(".cm-lintRange-error")).toHaveCount(1);
+    expect(sent("!one", "!two")).toEqual(["!one", "!two"]);
+    expect(sockets).toHaveLength(1);
+  });
+
+  test("where the reader said no, only once they agree there", {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    const { sent } = await turnPage(page);
+    const [one, two] = [page.locator("#one"), page.locator("#two")];
+    await two.locator(".pg-remote-cancel").click();
+    await expect(two.locator(".pg-remote")).toHaveCount(0);
+    await one.locator(".pg-remote-send").click();
+    await expect(one.locator(".cm-lintRange-error")).toHaveCount(1);
+    // The agreement elsewhere brings the question back here, and going into the editor is no answer to it.
+    await two.locator(".cm-content").click();
+    await page.keyboard.type("x");
+    await expect(two.locator(".pg-remote-send")).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(sent("!one", "!two")).toEqual(["!one"]);
+    await two.locator(".pg-remote-send").click();
+    await expect(two.locator(".cm-lintRange-error")).toHaveCount(1);
+    expect(sent("!one", "!two")).toEqual(["!one", "!two"]);
+  });
+});
+
 test("an engine that nobody uses gives its place on the remote back, until the reader is at the editor again (D240)", {
   tag: "@cross-browser",
 }, async ({ page }) => {
@@ -385,6 +510,31 @@ test("an engine that nobody uses gives its place on the remote back, until the r
     expect(said.filter((text) => /idle|restart|4507/.test(text))).toEqual([]);
   } finally {
     await short.close();
+  }
+});
+
+test("a language that only checks: Activate asks for the remote, below the code, and Send starts its server (D125)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const sent: string[] = [];
+  page.on("websocket", (ws) => ws.on("framesent", ({ payload }) => sent.push(String(payload))));
+  const sockets = await open(page, "ask", "remote-checker.html");
+  for (const [i, id] of ["split", "run"].entries()) {
+    const pg = page.locator(`#${id}`);
+    const { host } = new URL(server.url);
+    await expect(pg.locator(".pg-remote")).toContainText(host);
+    await pg.locator(".pg-remote-cancel").click();
+    await expect(pg.locator(".pg-remote")).toHaveCount(0);
+    // The press brings the question back, with the focus on its answer.
+    await pg.locator(".pg-run").click();
+    await expect(pg.locator(".pg-remote-send")).toBeFocused();
+    expect(sockets).toHaveLength(i);
+    await pg.locator(".pg-remote-send").click();
+    await expect(pg.locator(".cm-lintRange-warning")).toHaveCount(1);
+    await expect(pg.locator(".pg-remote")).toHaveCount(0);
+    // The remote's server marks it, and not the browser's variant, which stands in where the remote is out of reach.
+    expect(sockets).toHaveLength(i + 1);
+    expect(sent.splice(0).join("\n")).toContain("TODO later");
   }
 });
 
