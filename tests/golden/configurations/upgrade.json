@@ -3,8 +3,8 @@
     "parse": [
       "/chunks/data.fence-*.js",
       "/chunks/data.not-loaded-*.js",
+      "/chunks/data.site-answers-*.js",
       "/chunks/element.shells-*.js",
-      "/chunks/kernel.config-*.js",
       "/chunks/kernel.package-index-*.js",
       "/chunks/protocol.kinds-*.js",
       "/chunks/protocol.outputs-*.js",

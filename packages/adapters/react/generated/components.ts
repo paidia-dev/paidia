@@ -35,7 +35,7 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   toolbar?: string | readonly ControlName[];
   /** The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. */
   readOnly?: boolean;
-  /** How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `plain` is the browser's own text field (no colours while typing, no language server; a chunk of about 3 kB), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text. */
+  /** How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `plain` is the browser's own text field (no colours while typing, no language server; a chunk of about 4 kB), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text. */
   editor?: "none" | "plain" | "basic" | "full";
   /** `vim` for Vim's key bindings; otherwise the default. At the start, what the reader chose with the control `keymap` before stands over it; after that the later of the two holds. */
   keymap?: "default" | "vim";

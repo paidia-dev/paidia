@@ -163,7 +163,7 @@ export class Playground implements FormValueControl<string> {
   /** The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. */
   readonly readonly = input<boolean, unknown>(false, { transform: booleanAttribute });
 
-  /** How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `plain` is the browser's own text field (no colours while typing, no language server; a chunk of about 3 kB), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text. */
+  /** How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `plain` is the browser's own text field (no colours while typing, no language server; a chunk of about 4 kB), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text. */
   readonly editor = input<"none" | "plain" | "basic" | "full">();
 
   /** `vim` for Vim's key bindings; otherwise the default. At the start, what the reader chose with the control `keymap` before stands over it; after that the later of the two holds. */

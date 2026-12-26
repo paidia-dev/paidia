@@ -67,11 +67,19 @@ These hold for any page, however it is made (a static generator, a framework tha
 script):
 
 1. An element never changes its light DOM, its attributes or its siblings, with these exceptions,
-   which a framework that renders those nodes must leave to the element: `upgrade()`'s one wrap;
-   a `<paidia-control>`'s own `data-pg-act` and `data-pg-disabled`, the `disabled`,
-   `aria-disabled`, `aria-busy` and `aria-pressed` of the site's element it wraps (only those it set itself), and
-   the `<span data-pg-view>` it appends for a site control's `view`; and the
-   `<div slot="…" data-pg-item>` a `<paidia-output>` appends for each item a site's item view draws.
+   which a framework that renders those nodes must leave to the element:
+   - `upgrade()`'s one wrap;
+   - a `<paidia-control>`'s own `data-pg-act` and `data-pg-disabled`, the `disabled`,
+     `aria-disabled`, `aria-busy` and `aria-pressed` of the site's element it wraps (only those it set itself), and
+     the `<span data-pg-view>` it appends for a site control's `view`;
+   - the `<div slot="…" data-pg-item>` that a `<paidia-playground>` or a `<paidia-output>` appends for each item
+     that a site's item view draws;
+   - the `aria-busy` of the Run that a build wrote into a `<paidia-playground>`, while the element's code loads after a press on it;
+   - the `<p class="pg-not-loaded" slot="not-loaded">` that a `<paidia-playground>` appends where its code did not come a second
+     time, which tells the reader to load the page again. It goes once the code comes.
+
+   Around it an element changes one thing: where a share link names a `<paidia-playground>`, each `<details>` it is in
+   gets `open`, and each element it is in that the page hides until it is found loses its `hidden`.
 2. Removing an element and putting it back in the same task (a framework moving a node, also
    across `await`s of promises) keeps its editor, its selection and its undo history; a removal
    that lasts past the task tears it down.
@@ -262,7 +270,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `live` : `string` | Which outputs follow the code: `shown` (default), `all`, `none`, or ids. An output that runs on Run follows only where its id is given, and after the reader's first press of it here: then it runs again when they pause in typing. Foreign code never does. |
 | `toolbar` : `string` | The toolbar's items, from the built-in controls' names (`check`, `code-actions`, `copy`, `download`, `edit`, `examples`, `expand`, `format`, `hint`, `keymap`, `pin`, `redo`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `share`, `solution`, `step`, `step-back`, `step-to`, `stop`, `undo`, `undo-reset`, `wrap`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces. `default` stands for the stock toolbar, which is also what stands there without the attribute or with an empty one: `run stop reset`, with `check` after `run` where the page has tests that the package answers. So `default copy` adds Copy, `default -reset` leaves Reset out, `run copy` names every control, and `none` leaves out all. The row of `hint` and `solution` below the code of an exercise stays unless the list names one of the two, or is `none`. A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the language runs, so the toolbar never changes its line (a press starts a server that waits for the reader to turn to the editor), and refuse in a read-only editor. `step-back`, `step` and `step-to` are for a package that checks in steps: Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package they are not there once it has loaded, and the keys stay the editor's. A step is a check: on a foreign document what follows it waits for the reader's Run. `expand` fills the window with the playground, over the page, and leaves it again; while it does the toolbar has the button, named here or not. |
 | `readonly` : `boolean` | The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. |
-| `editor` : `string` | How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `plain` is the browser's own text field (no colours while typing, no language server; a chunk of about 3 kB), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text. |
+| `editor` : `string` | How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `plain` is the browser's own text field (no colours while typing, no language server; a chunk of about 4 kB), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text. |
 | `keymap` : `string` | `vim` for Vim's key bindings; otherwise the default. At the start, what the reader chose with the control `keymap` before stands over it; after that the later of the two holds. |
 | `start` : `string` | `edit` or `focus` starts the language and its server on the reader's first edit or focus, without waiting for Run. |
 | `label` : `string` | The accessible name of the editor. The element is then also a group of this name for a screen reader, unless the page gave it a `role` of its own. |

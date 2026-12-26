@@ -2,8 +2,8 @@
   "echo": {
     "parse": [
       "/below-fold.html",
+      "/chunks/data.site-answers-*.js",
       "/chunks/element.shells-*.js",
-      "/chunks/kernel.config-*.js",
       "/configurations.css",
       "/element/define.js",
       "/element/static.css"

@@ -693,9 +693,7 @@ usage: paidia-remote status [options]
 
 Says what a running remote does.
 
-`--json` prints one object: `version`, `started`, `maintenance`, `sessions` (the connections open),
-`running` and `waiting`, `promisedMemoryMiB` and `promisedPids`, `limits` (those in force) and `refused`, the refusals
-since the start by the word the page was told. A later release may add a key.
+`--json` prints one object: `version`, `started`, `maintenance`, `sessions` (the connections open), `running` and `waiting`, `promisedMemoryMiB` and `promisedPids`, `limits` (those in force) and `refused`, the refusals since the start by the word the page was told. A later release may add a key.
 
 | Option | What it does |
 |---|---|
@@ -710,8 +708,7 @@ usage: paidia-remote maintenance on|off [options]
 
 Turns maintenance on or off: new sessions are refused, those that run finish.
 
-A page is told to try again after `limits.maintenanceRetrySeconds`, and uses the browser where the
-language runs there too. It ends no session: `drain` does.
+A page is told to try again after `limits.maintenanceRetrySeconds`, and uses the browser where the language runs there too. It ends no session: `drain` does.
 
 | Option | What it does |
 |---|---|
@@ -725,8 +722,7 @@ usage: paidia-remote drain [options]
 
 Turns maintenance on and waits until the last session has ended: before a deploy.
 
-Exits 0 once no session is left. When `--wait-seconds` are over it ends the rest (4512
-`draining`), and exits 1. The remote stays in maintenance: stop it, or `maintenance off`.
+Exits 0 once no session is left. When `--wait-seconds` are over it ends the rest (4512 `draining`), and exits 1. The remote stays in maintenance: stop it, or `maintenance off`.
 
 | Option | What it does |
 |---|---|

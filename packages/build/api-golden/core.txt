@@ -667,7 +667,7 @@ name . METHOD.canvasEvents.idle	readonly idle: "skip";
 name . METHOD.canvasEvents.kind	readonly kind: "notification";
 name . METHOD.canvasEvents.name	readonly name: "playground/canvasEvents";
 name . METHOD.canvasEvents.params	readonly params: import("@paidia/protocol").Schema<{}>;
-name . METHOD.canvasEvents.params.events	events: ({ ratio: number; scheme: "dark" | "light"; held: boolean; type: "view"; } | { shift: boolean; repeat: boolean; key: string; alt: boolean; code: string; type: "key"; down: boolean; ctrl: boolean; meta: boolean; } | { type: "pointer"; x: number; y: number; buttons: number; })[];
+name . METHOD.canvasEvents.params.events	events: ({ ratio: number; scheme: "dark" | "light"; held: boolean; type: "view"; } | { shift: boolean; code: string; repeat: boolean; key: string; alt: boolean; type: "key"; down: boolean; ctrl: boolean; meta: boolean; } | { type: "pointer"; x: number; y: number; buttons: number; })[];
 name . METHOD.canvasEvents.params.request	request: number | string;
 name . METHOD.canvasEvents.role	readonly role: "outputs";
 name . METHOD.canvasState	readonly canvasState: {};

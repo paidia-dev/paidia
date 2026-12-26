@@ -42,6 +42,7 @@ cdn/chunks/data.link-HASH.js
 cdn/chunks/data.not-loaded-HASH.js
 cdn/chunks/data.numeral-HASH.js
 cdn/chunks/data.one-line-HASH.js
+cdn/chunks/data.site-answers-HASH.js
 cdn/chunks/degradations-HASH.js
 cdn/chunks/diagnose-HASH.js
 cdn/chunks/diff-HASH.js
@@ -73,7 +74,6 @@ cdn/chunks/input-fields-HASH.js
 cdn/chunks/input-line-HASH.js
 cdn/chunks/input-live-HASH.js
 cdn/chunks/items-view-HASH.js
-cdn/chunks/kernel.config-HASH.js
 cdn/chunks/kernel.diagnosis-HASH.js
 cdn/chunks/kernel.package-index-HASH.js
 cdn/chunks/kernel.sink-HASH.js
@@ -222,6 +222,7 @@ cdn/mapped/data.link-HASH.js
 cdn/mapped/data.not-loaded-HASH.js
 cdn/mapped/data.numeral-HASH.js
 cdn/mapped/data.one-line-HASH.js
+cdn/mapped/data.site-answers-HASH.js
 cdn/mapped/define.js
 cdn/mapped/degradations-HASH.js
 cdn/mapped/diagnose-HASH.js
@@ -258,7 +259,6 @@ cdn/mapped/input-line-HASH.js
 cdn/mapped/input-live-HASH.js
 cdn/mapped/items-view-HASH.js
 cdn/mapped/items.js
-cdn/mapped/kernel.config-HASH.js
 cdn/mapped/kernel.diagnosis-HASH.js
 cdn/mapped/kernel.package-index-HASH.js
 cdn/mapped/kernel.sink-HASH.js
@@ -615,6 +615,7 @@ dist/data/prefix.js
 dist/data/preload.js
 dist/data/printable.js
 dist/data/save-data.js
+dist/data/site-answers.js
 dist/data/snapshot.js
 dist/data/states.js
 dist/data/static-outputs.js

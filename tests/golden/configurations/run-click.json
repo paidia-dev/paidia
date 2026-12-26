@@ -1,8 +1,8 @@
 {
   "echo": {
     "parse": [
+      "/chunks/data.site-answers-*.js",
       "/chunks/element.shells-*.js",
-      "/chunks/kernel.config-*.js",
       "/configurations.css",
       "/element/define.js",
       "/element/static.css",
@@ -41,8 +41,8 @@
   },
   "roles": {
     "parse": [
+      "/chunks/data.site-answers-*.js",
       "/chunks/element.shells-*.js",
-      "/chunks/kernel.config-*.js",
       "/configurations.css",
       "/element/define.js",
       "/element/static.css",
@@ -80,8 +80,8 @@
   },
   "lambda-template": {
     "parse": [
+      "/chunks/data.site-answers-*.js",
       "/chunks/element.shells-*.js",
-      "/chunks/kernel.config-*.js",
       "/configurations.css",
       "/element/define.js",
       "/element/static.css",
@@ -122,8 +122,8 @@
   },
   "lambda-template-rust": {
     "parse": [
+      "/chunks/data.site-answers-*.js",
       "/chunks/element.shells-*.js",
-      "/chunks/kernel.config-*.js",
       "/configurations.css",
       "/element/define.js",
       "/element/static.css",

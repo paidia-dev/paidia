@@ -39,8 +39,7 @@ paidia check <package-dir> [options.json] [options]
 
 Checks a built language package with the conformance kit.
 
-The JSON file after the package directory holds the kit's options ([guide.md](guide.md)). A worker with no browser variant is
-checked only through a remote: --engines or --remote.
+The JSON file after the package directory holds the kit's options ([guide.md](guide.md)). A worker with no browser variant is checked only through a remote: --engines or --remote.
 
 | Option | Does |
 |---|---|
@@ -61,8 +60,7 @@ paidia compose <package-dir> --exercise <dir> [options]
 
 Prints the document a host sends the package for some code.
 
-The hidden parts, each closed by the manifest's terminator, then the code, and the line where the
-code starts.
+The hidden parts, each closed by the manifest's terminator, then the code, and the line where the code starts.
 
 | Option | Does |
 |---|---|
@@ -81,8 +79,7 @@ paidia engines <package-dir> <engines-dir> [options]
 
 Writes a package as an engine: what a remote serves.
 
-Writes `<engines-dir>/<id>.<build>/`: the package and its `remote.json`. A hosted worker
-runs `worker world` through --node and --cli.
+Writes `<engines-dir>/<id>.<build>/`: the package and its `remote.json`. A hosted worker runs `worker world` through --node and --cli.
 
 A package with a link that leads out of &lt;package-dir>, other than straight to a path of the Nix store, is refused.
 
@@ -101,10 +98,7 @@ paidia exercises <package-dir> <dir> [options]
 
 Checks a site's cells and exercises on a built package.
 
-Each cell (a file with one of the package's extensions) and each exercise (a directory with
-`template`, `solution` and `tests` files) under `<dir>`, in each browser variant of the package's
-workers, or through a remote with --engines or --remote ([building.md](building.md)). It names each failure and
-exits 1.
+Each cell (a file with one of the package's extensions) and each exercise (a directory with `template`, `solution` and `tests` files) under `<dir>`, in each browser variant of the package's workers, or through a remote with --engines or --remote ([building.md](building.md)). It names each failure and exits 1.
 
 | Option | Does |
 |---|---|
@@ -122,9 +116,7 @@ paidia frames <out-dir> [options]
 
 Copies the frame documents, for a page that serves them itself.
 
-Copies the frame documents (`<policy>/<hash>.html`) of the framework's npm package into
-`<out-dir>`: serve it as `text/html`, call `configure({ frames: "<its URL>" })`, and give the
-page's policy `frame-src 'self'`. A switch's flag also writes the frames made for its value.
+Copies the frame documents (`<policy>/<hash>.html`) of the framework's npm package into `<out-dir>`: serve it as `text/html`, call `configure({ frames: "<its URL>" })`, and give the page's policy `frame-src 'self'`. A switch's flag also writes the frames made for its value.
 
 | Option | Does |
 |---|---|
@@ -143,24 +135,13 @@ paidia headers --trusted-types [options]
 
 Prints the headers a playgrounds directory needs, or what a page adds to its policy.
 
-With a directory: the header file for the directory served under `<base>`, from its
-`headers.json`, on the standard output. The file begins with a comment: the policy that a page with a
-playground needs, which the site's own headers send ([hosts.md](hosts.md)). Every other form is about a
-page's own policy, and takes no directory.
+With a directory: the header file for the directory served under `<base>`, from its `headers.json`, on the standard output. The file begins with a comment: the policy that a page with a playground needs, which the site's own headers send ([hosts.md](hosts.md)). Every other form is about a page's own policy, and takes no directory.
 
-With --cdn: what a page that loads the elements and languages from a CDN adds to its policy:
-`script-src` and `connect-src` for the CDN's prefixes, `img-src` for the images a program
-draws, and what the flags below add.
-Never `'unsafe-eval'`.
+With --cdn: what a page that loads the elements and languages from a CDN adds to its policy: `script-src` and `connect-src` for the CDN's prefixes, `img-src` for the images a program draws, and what the flags below add. Never `'unsafe-eval'`.
 
-With --importmap: the import map of a page that loads the elements from a CDN, `<url>`
-the core package's URL there: the `<script type="importmap">` line, then its hash in
-`script-src`, alone or with the rest of a CDN page's additions.
+With --importmap: the import map of a page that loads the elements from a CDN, `<url>` the core package's URL there: the `<script type="importmap">` line, then its hash in `script-src`, alone or with the rest of a CDN page's additions.
 
-With --trusted-types: the two directives of a page that enforces Trusted Types,
-`require-trusted-types-for 'script'` and `trusted-types paidia paidia-loader`. A page's own
-scripts that use a sink add their policies by hand; an inline frame cannot run under them
-(serve the frames).
+With --trusted-types: the two directives of a page that enforces Trusted Types, `require-trusted-types-for 'script'` and `trusted-types paidia paidia-loader`. A page's own scripts that use a sink add their policies by hand; an inline frame cannot run under them (serve the frames).
 
 | Option | Does |
 |---|---|
@@ -188,18 +169,11 @@ paidia package <source-dir> <out-dir> [options]
 
 Builds a language package from its source, for a site or for npm.
 
-&lt;source-dir> holds `source.json` and the files it names: the workers your own build made, the
-grammar and the examples ([guide.md](guide.md)). &lt;out-dir> gets a copy of them and `manifest.json`, with every
-file's hash and size; large files are split and others compressed. `lib.mkLanguage` does the same in a
-flake.
+&lt;source-dir> holds `source.json` and the files it names: the workers your own build made, the grammar and the examples ([guide.md](guide.md)). &lt;out-dir> gets a copy of them and `manifest.json`, with every file's hash and size; large files are split and others compressed. `lib.mkLanguage` does the same in a flake.
 
-&lt;out-dir> is new or empty, or it holds a package, and then everything in it is replaced once the new
-package is whole. Any other directory is refused. A `.git` in it stays, and one in &lt;source-dir> is not
-copied.
+&lt;out-dir> is new or empty, or it holds a package, and then everything in it is replaced once the new package is whole. Any other directory is refused. A `.git` in it stays, and one in &lt;source-dir> is not copied.
 
-With --npm, &lt;out-dir> is an npm package instead, ready for `npm publish`: `package.json`, a README and
-`cdn/`, which a site takes with `paidia site` and a CDN serves. It is replaced only if it holds nothing
-but these three. &lt;source-dir> may then also be a package that is built already, with no link that leads out of it, other than straight to a path of the Nix store.
+With --npm, &lt;out-dir> is an npm package instead, ready for `npm publish`: `package.json`, a README and `cdn/`, which a site takes with `paidia site` and a CDN serves. It is replaced only if it holds nothing but these three. &lt;source-dir> may then also be a package that is built already, with no link that leads out of it, other than straight to a path of the Nix store.
 
 | Option | Does |
 |---|---|
@@ -254,10 +228,7 @@ paidia serve <dir> [options]
 
 Serves a playgrounds directory with its headers.
 
-The directory is one that `paidia site` or Nix built; with --precompress, a client gets the compressed
-files that it takes. It is served to this machine alone, unless --listen names another address.
-To try engines beside a site, `paidia-remote --site <dir>` of @paidia/remote serves both
-([remote.md](remote.md)).
+The directory is one that `paidia site` or Nix built; with --precompress, a client gets the compressed files that it takes. It is served to this machine alone, unless --listen names another address. To try engines beside a site, `paidia-remote --site <dir>` of @paidia/remote serves both ([remote.md](remote.md)).
 
 | Option | Does |
 |---|---|
@@ -274,16 +245,9 @@ paidia site <out> <package>… [options]
 
 Builds a playgrounds directory from built and npm language packages.
 
-A playgrounds directory from built package directories and from npm language packages (a
-package's `cdn/` directory), with the framework's frame documents and elements. A switch's
-flag is the pages' `sandbox` setting ([sandbox.md](sandbox.md)): the build makes frames for it,
-records it in `index.json` and writes `element/sandbox.js`, which a page loads in place of
-`define.js` to configure the same values.
+A playgrounds directory from built package directories and from npm language packages (a package's `cdn/` directory), with the framework's frame documents and elements. A switch's flag is the pages' `sandbox` setting ([sandbox.md](sandbox.md)): the build makes frames for it, records it in `index.json` and writes `element/sandbox.js`, which a page loads in place of `define.js` to configure the same values.
 
-&lt;out> is new or empty, or it holds an earlier build, and then all of that is replaced once the new one is
-whole. A directory with a file that no build wrote, or that was changed since, is refused. A `.git`
-stays, and so does a header file that `paidia headers` wrote there (`_headers`, `.htaccess`,
-`headers/nginx.conf`, `headers/Caddyfile`), unless this build writes it.
+&lt;out> is new or empty, or it holds an earlier build, and then all of that is replaced once the new one is whole. A directory with a file that no build wrote, or that was changed since, is refused. A `.git` stays, and so does a header file that `paidia headers` wrote there (`_headers`, `.htaccess`, `headers/nginx.conf`, `headers/Caddyfile`), unless this build writes it.
 
 A package with a link that leads out of its directory, other than straight to a path of the Nix store, is refused.
 
@@ -315,9 +279,7 @@ paidia test-server <dir> [options]
 
 Serves a built directory to browser tests, with strict headers.
 
-For a Playwright `webServer` ([guide.md](guide.md)); from a test, `startTestServer()` of `@paidia/core/testing`
-is the same. &lt;dir> is a playgrounds directory, or a built site that holds one: the server finds it by its
-`index.json` and `headers.json`, and does not start without.
+For a Playwright `webServer` ([guide.md](guide.md)); from a test, `startTestServer()` of `@paidia/core/testing` is the same. &lt;dir> is a playgrounds directory, or a built site that holds one: the server finds it by its `index.json` and `headers.json`, and does not start without.
 
 | Option | Does |
 |---|---|
@@ -333,10 +295,7 @@ paidia theme [<preset>] [options]
 
 Prints the CSS of a theme: a preset with tokens of your own.
 
-A preset (default `native`; --list names them) with tokens set from --set or --values. It sets
-`--pgt-*` in the layer `paidia.themes`, for the whole page, or with --name behind
-`[data-pg-theme="<name>"]`. A value that is not a colour, a length, a number or a font-family
-list is refused ([styling.md](styling.md)).
+A preset (default `native`; --list names them) with tokens set from --set or --values. It sets `--pgt-*` in the layer `paidia.themes`, for the whole page, or with --name behind `[data-pg-theme="<name>"]`. A value that is not a colour, a length, a number or a font-family list is refused ([styling.md](styling.md)).
 
 | Option | Does |
 |---|---|
@@ -355,20 +314,9 @@ paidia verify <site-dir> --base <base> [options]
 
 Checks a playgrounds directory, or a built site that holds one, as its host serves it.
 
-Without --base, &lt;directory> is a playgrounds directory as `paidia site` or Nix built it, and it is
-checked alone: that every file the build wrote is there and unchanged, by the hashes in `files.json`, and
-that the packages, the frame documents and the translations are sound. A header file that
-`paidia headers` wrote there is not looked at, and a file that no build wrote is a warning.
+Without --base, &lt;directory> is a playgrounds directory as `paidia site` or Nix built it, and it is checked alone: that every file the build wrote is there and unchanged, by the hashes in `files.json`, and that the packages, the frame documents and the translations are sound. A header file that `paidia headers` wrote there is not looked at, and a file that no build wrote is a warning.
 
-With --base it reads a whole site as well: it takes the site's header file and applies it as the host does
-([hosts.md](hosts.md)).
-It fails on a frame with no policy or two, a frame document that is not the framework's, a file cached
-otherwise than the build says, a page policy that does not allow the sources `headers.json` lists for
-pages or that limits no frame (no `frame-src`, `child-src` or `default-src`, or one that allows any host),
-and a rule the host would refuse; a page with no policy at all is a warning, except with
-`--host none`. So is a site none of whose pages shows a playground in its HTML, since no page's
-policy was checked then: `--page` names those to check. With --online it asks the live site instead of
-reading the header file, and also fails on a document that is not the directory's.
+With --base it reads a whole site as well: it takes the site's header file and applies it as the host does ([hosts.md](hosts.md)). It fails on a frame with no policy or two, a frame document that is not the framework's, a file cached otherwise than the build says, a page policy that does not allow the sources `headers.json` lists for pages or that limits no frame (no `frame-src`, `child-src` or `default-src`, or one that allows any host), and a rule the host would refuse; a page with no policy at all is a warning, except with `--host none`. So is a site none of whose pages shows a playground in its HTML, since no page's policy was checked then: `--page` names those to check. With --online it asks the live site instead of reading the header file, and also fails on a document that is not the directory's.
 
 | Option | Does |
 |---|---|
@@ -393,10 +341,7 @@ paidia worker exec <package-dir> <worker> [options]
 
 Runs the reader's code as native programs, on a remote.
 
-A worker that runs the document natively, on a remote: each step is a command run in a
-new directory of the run's own, with the document saved as the file `--file` names and the files
-beside it under their own names; its output becomes items. An output whose id is a step's name runs the steps up to that one, any other output runs
-them all. The worker ends when its standard input does.
+A worker that runs the document natively, on a remote: each step is a command run in a new directory of the run's own, with the document saved as the file `--file` names and the files beside it under their own names; its output becomes items. An output whose id is a step's name runs the steps up to that one, any other output runs them all. The worker ends when its standard input does.
 
 | Option | Does |
 |---|---|
@@ -415,9 +360,7 @@ paidia worker lsp <package-dir> <worker> [options] -- <server command…>
 
 Runs a native language server behind the wire, on a remote.
 
-A native language server behind the wire: the host's documents become files in the working
-directory and their URIs are rewritten both ways. A request that names a place outside that
-directory gets an error, and the server goes on.
+A native language server behind the wire: the host's documents become files in the working directory and their URIs are rewritten both ways. A request that names a place outside that directory gets an error, and the server goes on.
 
 | Option | Does |
 |---|---|
@@ -431,5 +374,4 @@ paidia worker world <package-dir> <worker>
 
 Runs a package's browser worker under Node, on stdin and stdout.
 
-The worker's browser variant under Node, JSON-RPC with LSP framing on stdin and stdout: what a
-remote starts for a hosted worker.
+The worker's browser variant under Node, JSON-RPC with LSP framing on stdin and stdout: what a remote starts for a hosted worker.
