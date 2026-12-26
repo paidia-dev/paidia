@@ -181,6 +181,64 @@ it("starts a classic worker, and a module where workers share memory, without th
   await threaded.worker.terminate();
 });
 
+it("hears the page and a timer between the messages that a program sends to itself, which keep their order", async () => {
+  const { worker, says } = await started();
+  // A program without an end: it computes for a moment, then gives the others a turn.
+  const computes = `(() => {
+    const { port1, port2 } = new MessageChannel();
+    self.turns = self.ticks = 0;
+    setInterval(() => self.ticks++, 1);
+    port1.onmessage = () => {
+      for (const end = performance.now() + 5; performance.now() < end; );
+      self.turns++;
+      port2.postMessage(null);
+    };
+    port2.postMessage(null);
+  })()`;
+  await says(computes, "undefined");
+  await says(
+    "new Promise((heard) => setTimeout(heard, 50)).then(() => turns < 100 && ticks > 2)",
+    "true",
+  );
+  const inOrder = `new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    const heard = [];
+    const once = ({ data }) => { heard.push("once " + data); port1.removeEventListener("message", once); };
+    port1.addEventListener("message", once);
+    port1.onmessage = ({ data }) => { heard.push(data) === 4 && resolve(heard); };
+    for (const n of [1, 2, 3]) port2.postMessage(n);
+  })`;
+  await says(inOrder, "once 1,1,2,3");
+  // Each goes to who listens at its turn: a listener that was taken away hears no more, the next one does.
+  const handed = `new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    const heard = [];
+    const listen = (n) => {
+      const hear = ({ data }) => {
+        heard.push(n + ":" + data);
+        port1.removeEventListener("message", hear);
+        if (n < 4) listen(n + 1); else setTimeout(() => resolve(heard), 20);
+      };
+      port1.addEventListener("message", hear);
+    };
+    listen(1);
+    port1.start();
+    for (const n of [1, 2, 3, 4, 5]) port2.postMessage(n);
+  })`;
+  await says(handed, "1:1,2:2,3:3,4:4");
+  await worker.terminate();
+});
+
+it("hears every message of its page once and in order, equal ones too", async () => {
+  const { worker, says } = await started();
+  await says("void (self.lines = [])", "undefined");
+  worker.channel.send("{ for (const end = performance.now() + 50; performance.now() < end; ); }");
+  for (const line of ["yes", "no", "yes", "quit"])
+    worker.channel.send(`void lines.push("${line}")`);
+  await says("lines", "yes,no,yes,quit");
+  await worker.terminate();
+});
+
 it("tells the worker of an error or a rejection nothing caught, and ends with one it leaves", async () => {
   const throws = (message: string) => `void setTimeout(() => { throw new Error("${message}"); })`;
   const rejects = (message: string) => `void Promise.reject(new Error("${message}"))`;

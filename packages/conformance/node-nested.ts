@@ -40,5 +40,8 @@ try {
 } catch (error) {
   uncaught(error);
 }
-// What came meanwhile waits on the port.
-port.on("message", (message: Envelope) => tell(messageEvent(message)));
+// What came meanwhile waits on the port. By `addEventListener`, whose listener gets each message in its turn
+// (`takeTurns`, ./node-platform.ts).
+(port as unknown as EventTarget).addEventListener("message", (event) =>
+  tell(messageEvent((event as MessageEvent<Envelope>).data)),
+);

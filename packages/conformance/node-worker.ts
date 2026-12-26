@@ -59,7 +59,11 @@ const started = installWorld(scope, {
   refused,
 });
 
-port.on("message", (data: unknown) => platform.tell(new MessageEvent("message", { data })));
+// By `addEventListener`, whose listener gets each message in its turn (`takeTurns`, ./node-platform.ts).
+(port as unknown as EventTarget).addEventListener("message", (event) => {
+  const { data } = event as MessageEvent;
+  platform.tell(new MessageEvent("message", { data }));
+});
 
 try {
   if (module) await import(platform.urlOf(entry));

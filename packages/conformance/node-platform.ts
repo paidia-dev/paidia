@@ -157,6 +157,48 @@ function handler(on: object, target: EventTarget, type: string) {
   });
 }
 
+/**
+ * Has each port give its messages one at a time, with a turn of everything else in between, much as in a browser.
+ * Node.js takes up to 1000 from one port in a row. A program that computes in slices, and posts to itself after
+ * each, would hear neither its page nor a timer meanwhile. The first listener of a port keeps what comes before its
+ * turn from the others, and dispatches it again then: to those that listen by that time, once each, in order.
+ * A listener set by Node.js's own `on()` would get the event of such a message in place of its data.
+ */
+function takeTurns(): void {
+  const { prototype } = globalThis.MessagePort;
+  const { addEventListener } = prototype;
+  const later = setImmediate;
+  /** What waits at each port that gave a message in this turn. */
+  const ports = new WeakMap<MessagePort, MessageEvent[]>();
+  /** The one whose turn it is. */
+  let given: Event | undefined;
+  const next = (port: MessagePort) => {
+    const event = ports.get(port)?.shift();
+    if (!event) return void ports.delete(port);
+    later(next, port);
+    given = event;
+    port.dispatchEvent(event);
+  };
+  const first = function (this: MessagePort, event: MessageEvent) {
+    if (event === given) return;
+    const waiting = ports.get(this);
+    if (waiting) {
+      const { data, ports: sent } = event;
+      event.stopImmediatePropagation();
+      waiting.push(new MessageEvent("message", { data, ports: [...sent] }));
+      return;
+    }
+    ports.set(this, []);
+    later(next, this);
+  };
+  // Node.js's `onmessage` goes through it too. A listener that is there already is not added again.
+  prototype.addEventListener = function (this: MessagePort, type: string, ...rest: unknown[]) {
+    const add = addEventListener.bind(this) as (type: string, ...rest: unknown[]) => void;
+    if (type === "message") add(type, first);
+    add(type, ...rest);
+  };
+}
+
 /** A stack like a browser worker's, not Node.js's larger default. */
 export const LIMITS = { stackSizeMb: 4 };
 
@@ -360,6 +402,7 @@ export function installPlatform(options: PlatformOptions): Platform {
       return Promise.reject(new TypeError("Failed to fetch"));
     },
   });
+  takeTurns();
   const define = (on: object, name: string, value: unknown) =>
     Object.defineProperty(on, name, { value, configurable: true });
   // A loader looks for its directory there, and finds none.
