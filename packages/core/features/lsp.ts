@@ -70,12 +70,18 @@ declare module "../model/feature.ts" {
 /** The feature's part of the editor: a chunk of its own, loaded with an editor on the `full` rung. */
 const PART = { load: () => import("./lsp.editor.ts").then((m) => m.serverPart) };
 
+/** The engine stopped. Made here, since the engine keeps it: it holds nothing of the playground that started the server. */
+const engineStopped = (made: Promise<LspConnection>) =>
+  void made.then((c) => c.close()).catch(() => {});
+
 export const lsp = /* @__PURE__ */ coreFeature({
   name: "lsp",
   install: (host: FeatureHost, core: CorePort): LspApi => {
     const model = host.model;
     let session: LspSession | undefined;
     let sessionFor: Promise<LspConnection> | undefined;
+    /** Takes this playground out of the connection it spoke to the server through; none before it did. */
+    let leave: (() => void) | undefined;
     /** The remote refused the server at a restart (D125): the session keeps its document and waits. */
     let waits = false;
     let offSession: (() => void) | undefined;
@@ -118,10 +124,15 @@ export const lsp = /* @__PURE__ */ coreFeature({
         // `initialize` starts the server's worker with the session's own parameters (D113).
         sessionFor ??= engine.shared(
           () => LspConnection.start(engine.link, locale ? { locale } : {}),
-          (made) => void made.then((c) => c.close()).catch(() => {}),
+          engineStopped,
         );
       }
       const pending = sessionFor;
+      leave = () =>
+        void pending.then(
+          (c) => c.leave(engine.link),
+          () => {},
+        );
       try {
         const connection = await pending;
         // The worker starts now, and the engine gives it the `initialize` and the open documents it has.
@@ -182,6 +193,13 @@ export const lsp = /* @__PURE__ */ coreFeature({
       offPart?.();
       offPart = undefined;
       arriving = undefined;
+    }
+
+    /** This playground is gone, or leaves the engine: the server's connection lives on without it. */
+    function leaveServer(): void {
+      closeSession();
+      leave?.();
+      leave = undefined;
     }
 
     /** Every editor on the `full` rung draws the session through the feature's part, from now and after each remake. */
@@ -273,7 +291,7 @@ export const lsp = /* @__PURE__ */ coreFeature({
 
     const link = core.server({
       connect,
-      dropped: closeSession,
+      dropped: leaveServer,
       // Below the `full` rung nothing keeps a session, and the diagnostics it gave are gone.
       lowered: () => {
         // The server is told the document is closed; the next run opens it as the page's own.
@@ -294,7 +312,7 @@ export const lsp = /* @__PURE__ */ coreFeature({
     host.onDispose(() => {
       closed = true;
       session?.close();
-      closeSession();
+      leaveServer();
     });
 
     // ---- the queries

@@ -12,7 +12,7 @@ import { translate } from "../../packages/core/highlight-translate.ts";
 import { type Grammar, Highlighter } from "../../packages/core/highlight.ts";
 import { sessionExtensions } from "../../packages/core/editor-lsp.ts";
 import { ALLOWED, ATTRIBUTES, htmlOf, toNodes } from "../../packages/kernel/html.ts";
-import { LspConnection, type LspSession } from "../../packages/core/lsp-session.ts";
+import { LspConnection, type LspLink, type LspSession } from "../../packages/core/lsp-session.ts";
 import { Client } from "../../packages/kernel/rpc.ts";
 import { addStyleSheet, setDefaultStyles } from "../../packages/core/styles.ts";
 import { openFrame } from "../../packages/kernel/sandbox.ts";
@@ -304,7 +304,7 @@ const harness = {
       [METHOD.didChange.name]: METHOD.didChange,
       [METHOD.didClose.name]: METHOD.didClose,
     };
-    const connection = await LspConnection.start({
+    const link: LspLink = {
       call: ((row: Method, params: unknown, { signal, timeoutMs }: CallOptions = {}) =>
         engine.call(row, params, { signal, timeoutMs, owner })) as Calls["call"],
       on: (row, handler) => engine.serve(row, handler, owner),
@@ -313,8 +313,8 @@ const harness = {
         engine.sync(synced[method] as Method, params);
         return true;
       },
-    });
-    const opened = connection.open(uri, id, text);
+    };
+    const opened = (await LspConnection.start(link)).open(uri, id, text, link);
     session = opened;
     sessions.set(id, opened);
     // The editor's one extension point (D138).

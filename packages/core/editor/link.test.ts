@@ -1,15 +1,13 @@
 import { EditorState, type TransactionSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { expect, it, vi } from "vitest";
-import { linkOver } from "../../kernel/node.ts";
-import { fake } from "../lsp-fake.ts";
-import { LspConnection } from "../lsp-session.ts";
+import { fake, sessionOver } from "../lsp-fake.ts";
 import { SessionLink, sessionOf } from "./link.ts";
 
 it("places an answer for a text that has a new prefix before the editor does (D92)", async () => {
   const server = fake({ textDocumentSync: 1 });
   const doc = "old\ncode";
-  const session = (await LspConnection.start(linkOver(server.channel))).open("t:/a", "toy", doc);
+  const session = await sessionOver(server.channel, "t:/a", "toy", doc);
   let link: SessionLink;
   const view = {
     state: EditorState.create({ doc, extensions: sessionOf.of(session) }),
@@ -46,7 +44,7 @@ it("cancels the question that a newer one of its kind replaces, and no other (D2
       "textDocument/foldingRange": () => later.then(() => [{ startLine: 0, endLine: 1 }]),
     },
   );
-  const session = (await LspConnection.start(linkOver(server.channel))).open("t:/a", "toy", "a\nb");
+  const session = await sessionOver(server.channel, "t:/a", "toy", "a\nb");
   const view = { state: EditorState.create({ doc: "a\nb", extensions: sessionOf.of(session) }) };
   const link = new SessionLink({ ...view, dispatch() {} } as unknown as EditorView);
   const at = { line: 0, character: 0 };

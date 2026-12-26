@@ -6,16 +6,17 @@ import {
   PROTOCOL_VERSION,
 } from "../protocol/index.ts";
 import { type Channel, linkOver, pair } from "../kernel/node.ts";
-import { fake, type Handler, echoServer } from "./lsp-fake.ts";
+import { fake, type Handler, echoServer, sessionOver } from "./lsp-fake.ts";
 import { LspConnection, type LspSession } from "./lsp-session.ts";
 
 const cleanups: (() => Promise<void> | void)[] = [];
 
 /** The echo package's worker, running under Node: the session's server. */
-async function echoConnection(): Promise<LspConnection> {
+async function echoConnection() {
   const server = await echoServer();
   cleanups.push(() => server.terminate());
-  return LspConnection.start(linkOver(server.channel));
+  const link = linkOver(server.channel);
+  return { connection: await LspConnection.start(link), link };
 }
 afterEach(async () => {
   for (const c of cleanups.splice(0)) await c();
@@ -26,7 +27,7 @@ const URI = "playground:///t/main.echo";
 
 describe("the session against the echo package", () => {
   it("opens a document and answers each query the package offers", async () => {
-    const connection = await echoConnection();
+    const { connection, link } = await echoConnection();
     expect(connection.capabilities).toMatchObject({
       hover: true,
       completion: true,
@@ -37,7 +38,7 @@ describe("the session against the echo package", () => {
       format: false,
       rename: false,
     });
-    const session = connection.open(URI, "echo", "Echo keys\n!wrong");
+    const session = connection.open(URI, "echo", "Echo keys\n!wrong", link);
     expect((await session.hover({ line: 0, character: 1 }))?.contents[0]?.value).toBe(
       "echo: 16 characters",
     );
@@ -65,8 +66,8 @@ describe("the session against the echo package", () => {
   });
 
   it("tells the package each change, and settles diagnostics a second after it for a server with no version", async () => {
-    const connection = await echoConnection();
-    const session = connection.open(URI, "echo", "fine");
+    const { connection, link } = await echoConnection();
+    const session = connection.open(URI, "echo", "fine", link);
     const started = Date.now();
     expect((await session.diagnosticsSettled()).items).toEqual([]);
     expect(Date.now() - started).toBeGreaterThanOrEqual(900);
@@ -130,8 +131,7 @@ describe("the session's document", () => {
       ],
     ] as const) {
       const server = fake({ textDocumentSync: kind });
-      const connection = await LspConnection.start(linkOver(server.channel));
-      const session = connection.open(URI, "toy", "abcd");
+      const session = await sessionOver(server.channel, URI, "toy", "abcd");
       session.update("abxd");
       session.update("abXd");
       session.flush();
@@ -167,7 +167,7 @@ describe("the session's document", () => {
     );
     const over = linkOver(server.channel);
     const link = { ...over };
-    const session = (await LspConnection.start(link)).open(URI, "toy", "a");
+    const session = (await LspConnection.start(link)).open(URI, "toy", "a", link);
     session.update("ab");
     await session.hover({ line: 0, character: 0 });
     expect(server.seen.at(-1)?.method).toBe("textDocument/didChange");
@@ -191,7 +191,7 @@ describe("the session's document", () => {
 
   it("settles at once for the version a server publishes, and ignores a version it has not been sent", async () => {
     const server = fake({ textDocumentSync: 1 });
-    const session = (await LspConnection.start(linkOver(server.channel))).open(URI, "toy", "a");
+    const session = await sessionOver(server.channel, URI, "toy", "a");
     session.update("b");
     const waiting = session.diagnosticsSettled();
     server.push({
@@ -226,7 +226,7 @@ describe("the session's document", () => {
 
   it("answers diagnosticsSettled with an abort", async () => {
     const server = fake({ textDocumentSync: 1 });
-    const session = (await LspConnection.start(linkOver(server.channel))).open(URI, "toy", "a");
+    const session = await sessionOver(server.channel, URI, "toy", "a");
     const controller = new AbortController();
     const waiting = session.diagnosticsSettled({ signal: controller.signal });
     controller.abort(new Error("stop"));
@@ -256,7 +256,7 @@ describe("the session's queries, with a server written for the test", () => {
     over: Record<string, unknown> = {},
   ): Promise<LspSession> {
     const server = fake({ ...caps, ...over }, handlers);
-    return (await LspConnection.start(linkOver(server.channel))).open(URI, "toy", text);
+    return sessionOver(server.channel, URI, "toy", text);
   }
 
   it("reads the hidden text after the code, and gives the editor nothing of it (D152)", async () => {
@@ -280,11 +280,7 @@ describe("the session's queries, with a server written for the test", () => {
       ],
       "textDocument/formatting": () => [{ range: at(2, 0, 6), newText: "assert" }],
     });
-    const session = (await LspConnection.start(linkOver(server.channel))).open(
-      URI,
-      "toy",
-      code + suffix,
-    );
+    const session = await sessionOver(server.channel, URI, "toy", code + suffix);
     session.update(code + suffix, suffix.length);
     expect(await session.highlights({ line: 0, character: 4 })).toEqual([
       { range: at(0, 4, 5), kind: "text" },
@@ -493,8 +489,9 @@ describe("the session's queries, with a server written for the test", () => {
 
   it("answers the server's own requests: harmless ones yes, edits to this document only", async () => {
     const server = fake(caps);
-    const connection = await LspConnection.start(linkOver(server.channel));
-    const session = connection.open(URI, "toy", "let x = 1");
+    const link = linkOver(server.channel);
+    const connection = await LspConnection.start(link);
+    const session = connection.open(URI, "toy", "let x = 1", link);
     const applied: unknown[] = [];
     let takes = true;
     session.applier = (edits) => (takes ? () => applied.push(edits) : undefined);
@@ -520,7 +517,7 @@ describe("the session's queries, with a server written for the test", () => {
     ]);
     expect(applied).toHaveLength(1);
     // One that the document's owner refuses changes nothing, in any document.
-    const other = connection.open("playground:///other", "toy", "let x = 1");
+    const other = connection.open("playground:///other", "toy", "let x = 1", link);
     other.applier = (edits) => () => applied.push(edits);
     takes = false;
     const edits = [{ range: range(0, 3), newText: "LET" }];

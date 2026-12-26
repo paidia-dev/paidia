@@ -106,6 +106,7 @@ export async function checkSession(
       `playground:///conformance/session-${name}${ext}`,
       manifest.languageId ?? manifest.id,
       text,
+      link,
     );
   const run = async (check: string, body: () => Promise<string | undefined>) => {
     try {

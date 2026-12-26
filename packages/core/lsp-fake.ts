@@ -9,6 +9,8 @@ import { assemble, type ManifestSource } from "../build/assemble.ts";
 import { type NodeWorker, startNodeWorker } from "../conformance/node-host.ts";
 import type { Manifest } from "../protocol/index.ts";
 import { type Channel, pair } from "../kernel/channel.ts";
+import { linkOver } from "../kernel/node.ts";
+import { LspConnection, type LspSession } from "./lsp-session.ts";
 
 const fixture = join(import.meta.dirname, "..", "conformance", "fixtures", "echo");
 
@@ -28,6 +30,17 @@ export async function echoServer(): Promise<{
   const node: NodeWorker = startNodeWorker(dir, variant);
   await node.ready;
   return { channel: node.channel, manifest, terminate: () => node.terminate() };
+}
+
+/** A document open at the server on `channel`, over a connection of its own. */
+export async function sessionOver(
+  channel: Channel,
+  uri: string,
+  languageId: string,
+  text: string,
+): Promise<LspSession> {
+  const link = linkOver(channel);
+  return (await LspConnection.start(link)).open(uri, languageId, text, link);
 }
 
 export type Handler = (params: Record<string, unknown>) => unknown;

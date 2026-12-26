@@ -3,6 +3,8 @@
  * the echo fixture's worker started under Node (`node-rig.ts`): the language server's queries,
  * and a cell that builds on another.
  */
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Cells } from "../cells.ts";
 import type { EditorAdapter, EditorOptions } from "../editor.ts";
@@ -111,6 +113,35 @@ describe("the lsp feature over a real worker", () => {
     await restarted;
     await vi.waitFor(() => expect(model.snapshot.state.server).toBe("ready"), { timeout: 10000 });
     expect((await server.hover(1))?.text).toContain("3 characters");
+  }, 30000);
+
+  it("holds no playground that is gone, nor the one that started the server, while another stays", async () => {
+    /** Has the server; then only `models` holds it. */
+    const served = async (model: Model) => {
+      model.use(lsp);
+      await model.activate();
+      await vi.waitFor(() => expect(model.state.server).toBe("ready"), { timeout: 10000 });
+      return new WeakRef(model);
+    };
+    const first = await served(echoModel({ code: "one" }));
+    const second = await served(beside({ code: "two" }));
+    const stays = await served(beside({ code: "stays" }));
+    const leave = () => {
+      for (const model of models.splice(0, 2)) model.dispose();
+    };
+    leave();
+    setFlagsFromString("--expose-gc");
+    const collect = runInNewContext("gc") as () => void;
+    await vi.waitFor(
+      () => {
+        collect();
+        const held = [first, second, stays].map((model) => model.deref() !== undefined);
+        expect(held).toEqual([false, false, true]);
+      },
+      { timeout: 10000 },
+    );
+    const server = await stays.deref()?.feature("lsp");
+    expect((await server?.hover(1))?.text).toContain("5 characters");
   }, 30000);
 });
 

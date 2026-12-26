@@ -133,18 +133,15 @@ export class LspConnection {
   /** The server's own capabilities object, for what `Capabilities` does not say. */
   readonly server: Readonly<Obj>;
   readonly timeoutMs: number;
-  /** The link it was started through. */
-  readonly #link: LspLink;
   readonly #sessions = new Map<string, LspSession>();
   /**
    * What it serves of the server's own requests, once for each connection it speaks through (known
-   * by its `on`), from `initialize` until `close()`: whether a document is open or not.
+   * by its `on`), until that one's playground leaves (`leave()`): whether its document is open or not.
    */
   readonly #serving = new Map<LspLink["on"], readonly Disposer[]>();
   #closed = false;
 
-  private constructor(link: LspLink, server: Readonly<Obj>, timeoutMs: number) {
-    this.#link = link;
+  private constructor(server: Readonly<Obj>, timeoutMs: number) {
     this.server = server;
     this.capabilities = capabilitiesOf(server);
     this.timeoutMs = timeoutMs;
@@ -176,21 +173,21 @@ export class LspConnection {
       for (const off of serving) off();
       throw error;
     }
-    made = new LspConnection(link, capabilities, timeoutMs);
+    made = new LspConnection(capabilities, timeoutMs);
     made.#serving.set(link.on, serving);
     return made;
   }
 
   /**
    * Opens `uri` with `text` and returns its session, which speaks through `link`: on a page its own
-   * playground's connection, by default the link the server was started through. A document `held`
-   * already, which the page told the workers itself, is not opened: the text goes as its next version.
+   * playground's connection. A document `held` already, which the page told the workers itself, is not
+   * opened: the text goes as its next version.
    */
   open(
     uri: string,
     languageId: string,
     text: string,
-    link: LspLink = this.#link,
+    link: LspLink,
     held?: HeldDocument,
   ): LspSession {
     if (!this.#serving.has(link.on))
@@ -204,7 +201,16 @@ export class LspConnection {
     return session;
   }
 
-  /** @internal Forgets a closed session. */
+  /**
+   * The playground that speaks through `link` is gone, or is on another engine: nothing of it is held
+   * here any more, and the server's own requests are answered through the others.
+   */
+  leave(link: LspLink): void {
+    for (const off of this.#serving.get(link.on) ?? []) off();
+    this.#serving.delete(link.on);
+  }
+
+  /** @internal Forgets a session that ended. */
   forget(session: LspSession): void {
     if (this.#sessions.get(session.uri) === session) this.#sessions.delete(session.uri);
   }
@@ -239,7 +245,6 @@ export class LspConnection {
   close(): void {
     this.#closed = true;
     for (const s of [...this.#sessions.values()]) s.detach();
-    this.#sessions.clear();
     for (const off of [...this.#serving.values()].flat()) off();
     this.#serving.clear();
   }
@@ -887,13 +892,13 @@ export class LspSession {
     clearTimeout(this.#timer);
     this.#timer = undefined;
     for (const off of this.#serves) off();
+    this.#connection.forget(this);
   }
 
   /** Tells the server the document is closed. */
   close(): void {
     if (this.#closed) return;
     this.detach();
-    this.#connection.forget(this);
     if (!this.#connection.closed)
       this.#link.sync({
         method: "textDocument/didClose",

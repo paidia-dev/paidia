@@ -6,9 +6,7 @@ import {
 import { EditorState, type TransactionSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { describe, expect, it } from "vitest";
-import { linkOver } from "../../kernel/node.ts";
-import { fake, type Handler } from "../lsp-fake.ts";
-import { LspConnection } from "../lsp-session.ts";
+import { fake, type Handler, sessionOver } from "../lsp-fake.ts";
 import { sessionCompletion } from "./completion.ts";
 import { codeReader } from "./code.ts";
 import { SessionLink, sessionOf } from "./link.ts";
@@ -35,7 +33,7 @@ async function editor(items: object[], resolve?: Handler, hidden = "module m") {
   );
   const begins = hidden.length + 1;
   const doc = `${hidden}\nlet x = 1\nran`;
-  const session = (await LspConnection.start(linkOver(server.channel))).open(URI, "toy", doc);
+  const session = await sessionOver(server.channel, URI, "toy", doc);
   let link: SessionLink;
   const view = {
     state: EditorState.create({
