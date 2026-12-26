@@ -221,8 +221,8 @@ the page's style. Prefer them to a renderer of your own. Say which part of the c
 about, and the reader finds one from the other: `range` on a tree's or a graph's node, `mappings` on
 code, `ranges` beside a table's `rows` (protocol §5.3). A verdict of a comparison has the two values in
 `expected` and `got`, not a sentence in `message`: the page names the two in the reader's language. A test that
-its author switched off is `{ name, ok: false, skipped: "<reason>" }`; one that a call skipped while it ran is not
-(protocol §5.1).
+its author switched off, also from within (Go's `t.Skip`), is `{ name, ok: false, skipped: "<reason>" }`; one that the
+code under test skipped is not (protocol §5.1).
 
 **Images** (protocol §5.3). Send a drawing as SVG: it can take the page's colours and stays
 sharp at any size. Send pixels (a photograph, a plot of very many points, what an image library
