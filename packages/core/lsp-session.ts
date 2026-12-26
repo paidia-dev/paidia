@@ -31,11 +31,9 @@ import {
   ErrorCodes,
   isLocaleTag,
   METHOD,
-  PAGE_KINDS,
   type PageRequest,
   PlaygroundError,
   type Position,
-  PROTOCOL_VERSION,
   type Range,
 } from "../protocol/index.ts";
 import { is, unknown } from "../protocol/schema.ts";
@@ -44,6 +42,7 @@ import { type Calls, type Disposer, type DocumentSync, RpcError } from "../kerne
 import { diffText } from "./changes.ts";
 import { positionOf } from "./code-range.ts";
 import { type Capabilities, capabilitiesOf, NO_CAPABILITIES } from "./queries/capabilities.ts";
+import { clientCapabilities } from "./queries/client.ts";
 import * as shape from "./queries/shape.ts";
 import { indented } from "./queries/snippet.ts";
 import { tell } from "./tell.ts";
@@ -71,105 +70,6 @@ type Obj = Record<string, unknown>;
 
 const obj = (value: unknown): Obj | undefined =>
   typeof value === "object" && value !== null ? (value as Obj) : undefined;
-
-/**
- * What this host tells a server it can do (LSP's `ClientCapabilities`). The host features are
- * the kernel's to name, by what something serves (D141): the page lists none.
- */
-function clientCapabilities(): Obj {
-  const markdown = ["markdown", "plaintext"];
-  return {
-    general: { positionEncodings: ["utf-16"] },
-    textDocument: {
-      synchronization: { dynamicRegistration: false, didSave: false },
-      publishDiagnostics: {
-        versionSupport: true,
-        codeDescriptionSupport: true,
-        tagSupport: { valueSet: [1, 2] },
-        relatedInformation: false,
-      },
-      hover: { dynamicRegistration: false, contentFormat: markdown },
-      completion: {
-        dynamicRegistration: false,
-        completionItem: {
-          snippetSupport: true,
-          insertTextModeSupport: { valueSet: [1, 2] },
-          documentationFormat: markdown,
-          // Not `detail`: the list shows it, so it comes with the list.
-          resolveSupport: { properties: ["documentation", "additionalTextEdits"] },
-        },
-        contextSupport: true,
-        // An item that does not say is indented as the line it goes into (LSP's `adjustIndentation`).
-        insertTextMode: 2,
-      },
-      signatureHelp: {
-        dynamicRegistration: false,
-        contextSupport: true,
-        signatureInformation: {
-          documentationFormat: markdown,
-          parameterInformation: { labelOffsetSupport: true },
-          activeParameterSupport: true,
-        },
-      },
-      definition: { dynamicRegistration: false, linkSupport: true },
-      references: { dynamicRegistration: false },
-      documentHighlight: { dynamicRegistration: false },
-      foldingRange: { dynamicRegistration: false, lineFoldingOnly: false },
-      inlayHint: { dynamicRegistration: false },
-      codeAction: {
-        dynamicRegistration: false,
-        isPreferredSupport: true,
-        resolveSupport: { properties: ["edit"] },
-        codeActionLiteralSupport: {
-          codeActionKind: { valueSet: ["", "quickfix", "refactor", "source"] },
-        },
-      },
-      formatting: { dynamicRegistration: false },
-      rangeFormatting: { dynamicRegistration: false },
-      rename: { dynamicRegistration: false, prepareSupport: true },
-      semanticTokens: {
-        dynamicRegistration: false,
-        requests: { full: true },
-        tokenTypes: [
-          "namespace",
-          "type",
-          "class",
-          "enum",
-          "interface",
-          "struct",
-          "typeParameter",
-          "parameter",
-          "variable",
-          "property",
-          "enumMember",
-          "event",
-          "function",
-          "method",
-          "macro",
-          "keyword",
-          "modifier",
-          "comment",
-          "string",
-          "number",
-          "regexp",
-          "operator",
-          "decorator",
-        ],
-        tokenModifiers: [],
-        formats: ["relative"],
-      },
-    },
-    workspace: {
-      applyEdit: true,
-      workspaceEdit: { documentChanges: true },
-      textDocumentContent: { dynamicRegistration: false },
-    },
-    window: { workDoneProgress: false },
-    experimental: {
-      playground: { version: PROTOCOL_VERSION, kinds: [...PAGE_KINDS] },
-    },
-  };
-}
 
 /** What a session needs of a server: its queries, its own messages, its start and the document's sync. */
 export interface LspLink extends Pick<Calls, "call" | "on"> {
@@ -261,6 +161,7 @@ export class LspConnection {
         processId: null,
         rootUri: null,
         ...(isLocaleTag(options.locale) ? { locale: options.locale } : {}),
+        // The host features are the kernel's to name, by what something serves (D141): the page lists none.
         capabilities: clientCapabilities(),
         ...(options.initializationOptions === undefined
           ? {}

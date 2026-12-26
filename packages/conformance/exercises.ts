@@ -31,6 +31,7 @@
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { clientCapabilities } from "../core/queries/client.ts";
 import { Client, Router } from "../kernel/node.ts";
 import { type ChainDocument, composeChain, contextFor, dependencyOrder } from "../data/chain.ts";
 import type { DocumentParts } from "../data/prefix.ts";
@@ -43,7 +44,6 @@ import {
   METHOD,
   type OutputDecl,
   optionValues,
-  PAGE_KINDS,
   type ProduceResult,
   sha256Hex,
   validate,
@@ -188,7 +188,7 @@ class Session {
         {
           processId: null,
           rootUri: null,
-          capabilities: { experimental: { playground: { version: 1, kinds: [...PAGE_KINDS] } } },
+          capabilities: clientCapabilities(),
         },
         { timeoutMs: patience },
       ).result;

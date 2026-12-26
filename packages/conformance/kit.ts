@@ -49,6 +49,7 @@ import { parseFormula } from "../data/formula.ts";
 import { strayTitles } from "../data/titles.ts";
 import { translate } from "../core/highlight-translate.ts";
 import { type Grammar, Highlighter } from "../core/highlight.ts";
+import { clientCapabilities } from "../core/queries/client.ts";
 import { sampleText, verifyCompiled } from "../build/grammar-compile.ts";
 import { Client, Router, RpcError, Timeout } from "../kernel/node.ts";
 import {
@@ -78,7 +79,6 @@ import {
   type OutputDecl,
   CANVAS_KIND,
   optionValues,
-  PAGE_KINDS,
   type Position,
   type RemoteSpec,
   type ProduceParams,
@@ -847,15 +847,10 @@ async function checkVariant(
           // The kit names `checking` to a variant that declares it, `input` only with lines to
           // answer, and gives the locale a page would (D84).
           locale: "en",
-          capabilities: {
-            experimental: {
-              playground: {
-                version: 1,
-                kinds: [...PAGE_KINDS],
-                features: [...(declared ? ["checking"] : []), ...(options.input ? ["input"] : [])],
-              },
-            },
-          },
+          capabilities: clientCapabilities([
+            ...(declared ? ["checking"] : []),
+            ...(options.input ? ["input"] : []),
+          ]),
         },
         { timeoutMs: patience },
       )
@@ -1642,9 +1637,7 @@ async function checkOutputsAlone(
           processId: null,
           rootUri: null,
           locale: "en",
-          capabilities: {
-            experimental: { playground: { version: 1, kinds: [...PAGE_KINDS], features: [] } },
-          },
+          capabilities: clientCapabilities(),
         },
         { timeoutMs: patience },
       ).result;

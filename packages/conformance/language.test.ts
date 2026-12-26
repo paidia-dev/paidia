@@ -85,6 +85,22 @@ function whole(uri) {`,
   );
 
 describe.concurrent("a language's own checks, through @paidia/core/conformance", () => {
+  it("tells the package what a page can do, as the kit does", async () => {
+    const dir = await built(join(import.meta.dirname, "fixtures", "echo"), undefined, (server) =>
+      server.replace(
+        "    var host =",
+        `    var can = (m.params.capabilities.textDocument || {}).completion;
+    if (!can || !can.completionItem.snippetSupport)
+      return send({ jsonrpc: "2.0", id: m.id, error: { code: -32600, message: "no page" } });
+    var host =`,
+      ),
+    );
+    const pkg = await startPackage(dir);
+    await pkg.close();
+    const refused = (await checkPackage(dir)).filter((f) => f.message?.includes("no page"));
+    expect(refused).toEqual([]);
+  });
+
   it("runs, asks and waits as a page does, and checks the package", async () => {
     const dir = await echo();
     const pkg = await startPackage(dir);

@@ -16,6 +16,7 @@
 import { readFile } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { clientCapabilities } from "../core/queries/client.ts";
 import { asTimeout, Client, Engine, NODE_REQUIREMENTS, RpcError } from "../kernel/node.ts";
 import { own } from "../protocol/freeze.ts";
 import {
@@ -34,12 +35,10 @@ import {
   METHOD,
   manifestSchema,
   NO_CONTEXT,
-  PAGE_KINDS,
   parseAnsi,
   PlaygroundError,
   type ProduceParams,
   type ProduceResult,
-  PROTOCOL_VERSION,
   ROLES,
   type Role,
   sha256Hex,
@@ -529,15 +528,7 @@ export async function startPackage(
       processId: null,
       rootUri: null,
       locale,
-      capabilities: {
-        experimental: {
-          playground: {
-            version: PROTOCOL_VERSION,
-            kinds: [...PAGE_KINDS],
-            ...(engine.hostFeatures().length > 0 ? { features: engine.hostFeatures() } : {}),
-          },
-        },
-      },
+      capabilities: clientCapabilities(engine.hostFeatures()),
     };
     if (engine.state.kind === "ready")
       checked = new CheckedDiagnostics(

@@ -464,7 +464,7 @@ and announce what they can take (`prepareSupport` for rename, `resolveSupport` f
 `workspace/textDocumentContent` (below). Positions are UTF-16. An edit applies only to the
 reader's document: an edit in the setup or the prelude, in another document, or a file
 operation refuses the whole answer, and a code action that only runs a `command` is not
-offered. A server's edit is the reader's edit in the undo history, but it is not typing (it
+offered. The conformance kit and `startPackage` announce the same, so a check gets the answers a page gets. A server's edit is the reader's edit in the undo history, but it is not typing (it
 does not change who wrote the code, docs/plan.md D115). Read-only code refuses format,
 rename, code actions and the server's own `workspace/applyEdit`, which is answered `applied: false`.
 

@@ -26,6 +26,7 @@
  * too, and the kit says what that costs a page (`inTurn`).
  */
 import { isDeepStrictEqual } from "node:util";
+import { clientCapabilities } from "../../core/queries/client.ts";
 import { type Channel, Client, Router } from "../../kernel/node.ts";
 import {
   applyItems,
@@ -39,7 +40,6 @@ import {
   METHOD,
   NO_CONTEXT,
   type OutputDecl,
-  PAGE_KINDS,
   parseMessage,
   type ProduceParams,
   type ProduceResult,
@@ -319,9 +319,7 @@ async function startSession(
       processId: null,
       rootUri: null,
       locale: "en",
-      capabilities: {
-        experimental: { playground: { version: 1, kinds: [...PAGE_KINDS], features } },
-      },
+      capabilities: clientCapabilities(features),
     };
     await client.request("initialize", params, { timeoutMs: patience }).result;
     client.notify("initialized", {});

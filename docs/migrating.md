@@ -12,6 +12,12 @@ its day: if a name under *Now* is not there, search this page for it.
 | the server of `httpStorage` got no `If-Match` from a playground | it gets `If-Match` with the version, or `If-None-Match: *` for a new program, and answers 412 where that is not so. The version is the `ETag`, before a `version` in the body | none |
 | the edits of a page opened with `?utm_source=…` and the like had a key of their own | they are kept under the page's address without it | none |
 
+## A language's checks see what a page sees (D85)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `startPackage` and `paidia check` sent `initialize` with no capability but the playground's | they send a page's: a server that reads them may answer with a snippet, Markdown or a `LocationLink`, as it does on a page, and a check of the answer expects that | none |
+
 ## No file's name is another's directory (D179)
 
 | Before | Now | `sed` |

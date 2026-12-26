@@ -18,6 +18,7 @@
  *
  * Each check is named `<label>: steps: <check>`.
  */
+import { clientCapabilities } from "../../core/queries/client.ts";
 import { Client, Router } from "../../kernel/node.ts";
 import {
   checkItem,
@@ -29,7 +30,6 @@ import {
   type Manifest,
   METHOD,
   optionValues,
-  PAGE_KINDS,
   type Position,
   type ProduceResult,
   stepResult,
@@ -120,15 +120,7 @@ export async function checkSteps(
           processId: null,
           rootUri: null,
           locale: "en",
-          capabilities: {
-            experimental: {
-              playground: {
-                version: 1,
-                kinds: [...PAGE_KINDS],
-                features: ["checking"],
-              },
-            },
-          },
+          capabilities: clientCapabilities(["checking"]),
         },
         { timeoutMs: patience },
       ).result;
