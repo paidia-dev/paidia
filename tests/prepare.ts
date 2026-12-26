@@ -438,8 +438,53 @@ await writeFile(
     "",
   ].join("\n"),
 );
-// A language that only checks (D125), with its server on the remote. Written here and not fulfilled by the spec: Chromium
-// takes such a page for a public one, and opens no socket from it to this machine.
+// The pages with a remote are written here and not fulfilled by the spec: Chromium takes such a page for a public one,
+// and opens no socket from it to this machine.
+// Panes in the page for the outputs of one playground on the remote, one of them in a `<details>`.
+const remotePane = (id: string, output: string): string =>
+  `<paidia-output id="${id}" for="p" output="${output}" controls></paidia-output>`;
+await writeFile(
+  join(out, "remote-panes.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en"><head><meta charset="utf-8"><title>panes on a remote</title>',
+    '<script type="module" src="/remote.js"></script>',
+    '<script type="module" src="/element/define.js"></script></head><body><main>',
+    `<details open>${remotePane("closed", "run")}</details>`,
+    '<paidia-playground id="p" language="echo" base="/" remote="run"><pre><code>echo "p"</code></pre></paidia-playground>',
+    remotePane("run", "run"),
+    remotePane("graph", "graph"),
+    "</main></body></html>",
+    "",
+  ].join("\n"),
+);
+// A static playground on the remote, which keeps what the reader writes.
+const remoteStill = renderStatic(
+  { language: "echo", code: 'echo "seen"' },
+  {
+    base: "/",
+    attributes: {
+      id: "p",
+      load: "click",
+      editor: "plain",
+      remote: "run",
+      storage: "local",
+      "storage-key": "still",
+    },
+  },
+);
+await writeFile(
+  join(out, "remote-still.html"),
+  [
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>still</title>',
+    '<link rel="stylesheet" href="/element/static.css">',
+    '<script type="module" src="/remote.js"></script>',
+    '<script type="module" src="/element/define.js"></script></head>',
+    `<body><main>${remoteStill}</main></body></html>`,
+    "",
+  ].join("\n"),
+);
+// A language that only checks (D125), with its server on the remote.
 await writeFile(
   join(out, "remote-checker.html"),
   [

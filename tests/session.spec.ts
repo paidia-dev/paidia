@@ -356,6 +356,11 @@ test("the box for a new name opens over no field of the page around a frame that
   const [r, other] = [page.frameLocator("iframe").locator("#r"), page.locator("#other")];
   await r.locator(".cm-content").click();
   await expect(r.locator("button[part~=rename]")).toBeEnabled({ timeout: 15_000 });
+  // Who stays gets the box, so its absence below says something.
+  await askRename(r, page);
+  await expect(r.locator(".pg-rename-input")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(r.locator(".pg-rename-input")).toHaveCount(0);
   await askRename(r, page);
   await other.click();
   await page.keyboard.type("my secret words", { delay: 120 });
