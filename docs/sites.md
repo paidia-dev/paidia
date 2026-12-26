@@ -167,9 +167,10 @@ code can be the element's text, a `<pre><code>` (the static view, [playgrounds.m
 
 It is a form control: with a `name` it submits its code, `value` and
 `defaultValue` are the text as a `<textarea>`'s are, a form reset restores the page's text, a
-disabled `<fieldset>` makes it read-only, and a `<label>` focuses the editor. It never changes the
-page's markup, survives a framework moving it in the same task, and follows a change of the
-page's own text.
+disabled `<fieldset>` makes it read-only, and a `<label>` focuses the editor. It leaves the
+page's markup alone, but for the few nodes and attributes that
+[elements.md](elements.md#for-a-page-that-produces-html) lists, survives a framework moving it in the same task, and
+follows a change of the page's own text.
 
 **`<paidia-output>`** shows an output of a playground where it is placed, styled on its own.
 `output` says which, by the ids the package declares, and `tabs="none"` leaves the playground its

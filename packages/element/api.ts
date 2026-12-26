@@ -1459,11 +1459,19 @@ These hold for any page, however it is made (a static generator, a framework tha
 script):
 
 1. An element never changes its light DOM, its attributes or its siblings, with these exceptions,
-   which a framework that renders those nodes must leave to the element: \`upgrade()\`'s one wrap;
-   a \`<paidia-control>\`'s own \`data-pg-act\` and \`data-pg-disabled\`, the \`disabled\`,
-   \`aria-disabled\`, \`aria-busy\` and \`aria-pressed\` of the site's element it wraps (only those it set itself), and
-   the \`<span data-pg-view>\` it appends for a site control's \`view\`; and the
-   \`<div slot="…" data-pg-item>\` a \`<paidia-output>\` appends for each item a site's item view draws.
+   which a framework that renders those nodes must leave to the element:
+   - \`upgrade()\`'s one wrap;
+   - a \`<paidia-control>\`'s own \`data-pg-act\` and \`data-pg-disabled\`, the \`disabled\`,
+     \`aria-disabled\`, \`aria-busy\` and \`aria-pressed\` of the site's element it wraps (only those it set itself), and
+     the \`<span data-pg-view>\` it appends for a site control's \`view\`;
+   - the \`<div slot="…" data-pg-item>\` that a \`<paidia-playground>\` or a \`<paidia-output>\` appends for each item
+     that a site's item view draws;
+   - the \`aria-busy\` of the Run that a build wrote into a \`<paidia-playground>\`, while the element's code loads after a press on it;
+   - the \`<p class="pg-not-loaded" slot="not-loaded">\` that a \`<paidia-playground>\` appends where its code did not come a second
+     time, which tells the reader to load the page again. It goes once the code comes.
+
+   Around it an element changes one thing: where a share link names a \`<paidia-playground>\`, each \`<details>\` it is in
+   gets \`open\`, and each element it is in that the page hides until it is found loses its \`hidden\`.
 2. Removing an element and putting it back in the same task (a framework moving a node, also
    across \`await\`s of promises) keeps its editor, its selection and its undo history; a removal
    that lasts past the task tears it down.

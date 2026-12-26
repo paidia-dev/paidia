@@ -403,6 +403,9 @@ test("a still picture's Run whose chunk did not come can be pressed again (D230)
   tag: "@cross-browser",
 }, async ({ page }) => {
   await open(page, stillOf("p", 'echo "seen"'));
+  const written = () =>
+    page.locator("#p").evaluate((p) => Array.from(p.childNodes, (n) => (n as Element).outerHTML));
+  const before = await written();
   const CHUNK = /\/chunks\/playground-/;
   await page.route(CHUNK, (route) => route.abort());
   const failed = page.waitForEvent("requestfailed", (request) => CHUNK.test(request.url()));
@@ -410,9 +413,15 @@ test("a still picture's Run whose chunk did not come can be pressed again (D230)
   await failed;
   // It says no longer that it works.
   await expect(stillRun(page)).not.toHaveAttribute("aria-busy");
+  // At the second time the reader is told to load the page again (D247): all that the element adds.
+  await stillRun(page).click();
+  await expect(page.locator("#p > .pg-not-loaded[slot=not-loaded]")).toBeVisible();
+  await expect.poll(async () => (await written()).slice(0, -1)).toEqual(before);
   await page.unroute(CHUNK);
   await stillRun(page).click();
   await expect(page.locator("#p .pg-output")).toContainText("seen");
+  // Once the code is there the page's own nodes are as the page wrote them.
+  expect(await written()).toEqual(before);
 });
 
 test("a method, a changed `load`, a view and a cell built on it load an element at once", async ({

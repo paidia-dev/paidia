@@ -563,10 +563,11 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
         }
         button.ariaBusy = "true";
         this.#early = [event, saw];
-        this.#load().catch((error) => {
-          button.ariaBusy = null;
-          reportError(error);
-        });
+        this.#load()
+          .catch(reportError)
+          .finally(() => {
+            button.ariaBusy = null;
+          });
       });
     }
 
