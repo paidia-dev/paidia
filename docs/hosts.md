@@ -395,7 +395,8 @@ createServer((request, response) => playgrounds(request, response, () => site(re
 ```
 
 A path that the directory does not have goes to the last function, your site. The options are those of `paidia headers`
-(`frameAncestors`, `xFrameOptions`, `embedAncestors`), and `precompressed` for a directory with compressed files.
+(`frameAncestors`, `xFrameOptions`, `embedAncestors`). A directory built with `--precompress` is sent compressed to a
+browser that takes it.
 
 Where something else serves the files, `@paidia/core/headers` gives the headers, from the directory's `headers.json`:
 

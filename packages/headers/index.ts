@@ -81,7 +81,7 @@ export interface Rule {
   /** Headers to detach (`_headers`' `!`) before setting. */
   detach: string[];
   set: Record<string, string>;
-  /** Serve `<file>.gz` and `<file>.br` where they exist (nginx and Caddy). */
+  /** Serve `<file>.gz` and `<file>.br` where they exist (nginx, Caddy and `serveDirectory`). */
   precompressed?: boolean;
   /**
    * A frame document's rule: its `Content-Security-Policy` lacks `frame-ancestors`,

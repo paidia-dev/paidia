@@ -16,8 +16,8 @@
  *
  * `htmlHandling: "cloudflare"` serves `x.html` at `x` and redirects the
  * `.html` request there, as Cloudflare and Netlify do, and matches headers
- * on the path served. With `precompressed`, a browser gets `<file>.br` or `<file>.gz` where it
- * accepts the encoding and the file exists.
+ * on the path served. In a directory built with `--precompress`, which its `headers.json` records, a
+ * browser gets `<file>.br` or `<file>.gz` where it accepts the encoding and the file exists.
  *
  * Every file has an `ETag`, from its content, and a request that names it gets 304. A directory that
  * is not there, or whose `headers.json` cannot be read, is an error at the call: frames sent without
@@ -50,8 +50,6 @@ export interface ServeOptions {
   base?: string;
   /** `cloudflare`: `x.html` is served at `x` (default `none`). */
   htmlHandling?: "none" | "cloudflare";
-  /** Serve `<file>.br` or `<file>.gz` to a browser that accepts it. */
-  precompressed?: boolean;
   /** Who may frame the frame documents (default `'self'`). */
   frameAncestors?: string;
   /** `detach` removes `X-Frame-Options` from the frames (default `keep`). */
@@ -164,6 +162,7 @@ export function serveDirectory(directory: string, options: ServeOptions = {}): H
   const base = normaliseBase(options.base ?? "/");
   const cloudflare = options.htmlHandling === "cloudflare";
   const rules = options.headers === false ? [] : readRules(dir, base, options);
+  const precompressed = rules.some((rule) => rule.precompressed);
   const tagOf = tagger();
 
   return async (request) => {
@@ -201,7 +200,7 @@ export function serveDirectory(directory: string, options: ServeOptions = {}): H
     for (const [name, value] of Object.entries(rendered)) headers.set(name, value);
 
     let served = file;
-    if (options.precompressed) {
+    if (precompressed) {
       const accepted = request.headers.get("accept-encoding") ?? "";
       for (const [encoding, extension] of SIBLINGS)
         if (accepts(accepted, encoding) && (await exists(`${file}${extension}`))) {

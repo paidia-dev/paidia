@@ -97,10 +97,7 @@ describe("serveDirectory", () => {
   });
 
   it("serves the compressed sibling that a browser accepts", async () => {
-    const dir = await echoDirectory();
-    for (const extension of ["br", "gz"])
-      await writeFile(join(dir, `index.json.${extension}`), extension);
-    const handle = serveDirectory(dir, { precompressed: true });
+    const handle = serveDirectory(await echoDirectory({ precompress: true }));
     for (const [accepted, encoding] of [
       ["", null],
       ["gzip, br", "br"],
@@ -112,6 +109,14 @@ describe("serveDirectory", () => {
       expect(sent?.headers.get("Vary")).toBe("Accept-Encoding");
       expect(sent?.headers.get("Content-Type")).toBe("application/json");
     }
+    // `headers.json` records it: in a directory built without, a file of such a name is no copy.
+    const plain = await echoDirectory();
+    await writeFile(join(plain, "index.json.br"), "other");
+    const sent = await serveDirectory(plain)(get("/index.json", { "Accept-Encoding": "br" }));
+    expect(["Content-Encoding", "Vary"].map((name) => sent?.headers.get(name))).toEqual([
+      null,
+      null,
+    ]);
   });
 
   it("answers 304 to a request that names the file's content, with its rules' headers", async () => {

@@ -1053,7 +1053,7 @@ const SERVE = command({
   summary: "Serves a playgrounds directory with its headers.",
   args: ["<dir>"],
   details:
-    "The directory is one that `paidia site` or Nix built. It is served to this machine alone, unless\n--listen names another address. To try engines beside a site, `paidia-remote --site <dir>` of\n@paidia/remote serves both (https://github.com/paidia-dev/paidia/blob/main/docs/remote.md).",
+    "The directory is one that `paidia site` or Nix built; with --precompress, a client gets the compressed\nfiles that it takes. It is served to this machine alone, unless --listen names another address.\nTo try engines beside a site, `paidia-remote --site <dir>` of @paidia/remote serves both\n(https://github.com/paidia-dev/paidia/blob/main/docs/remote.md).",
   options: {
     base: {
       type: "string",
@@ -1077,11 +1077,6 @@ const SERVE = command({
       description:
         "`cloudflare` serves `<name>.html` at `<name>` as Cloudflare does (default `none`).",
     },
-    precompressed: {
-      type: "boolean",
-      description:
-        "Serve the `<file>.br` or `<file>.gz` beside a file to a client that takes it (`paidia site --precompress`).",
-    },
   },
   async run({ positionals, values }, io) {
     const [dir] = positionals;
@@ -1093,7 +1088,6 @@ const SERVE = command({
     const handler = await directoryHandler(dir, {
       base,
       htmlHandling: handling,
-      ...(values.precompressed ? { precompressed: true } : {}),
     });
     const { createServer } = await import("node:http");
     const server = createServer((request, response) => handler(request, response));

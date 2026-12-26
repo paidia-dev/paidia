@@ -158,7 +158,7 @@ export async function startTestServer(options: TestServerOptions): Promise<TestS
   const served = mode === "none" ? { headers: false as const } : { siteHeaders };
   const handlers = [
     ...(existsSync(join(dir, NESTED, "index.json"))
-      ? [serveDirectory(join(dir, NESTED), { ...served, base: NESTED, precompressed: true })]
+      ? [serveDirectory(join(dir, NESTED), { ...served, base: NESTED })]
       : []),
     ...(base === "/" ? [] : [serveDirectory(join(dir, base), { ...served, base })]),
     serveDirectory(dir, { ...served, base: "/" }),

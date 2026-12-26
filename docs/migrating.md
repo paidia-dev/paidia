@@ -12,6 +12,12 @@ its day: if a name under *Now* is not there, search this page for it.
 | the server of `httpStorage` got no `If-Match` from a playground | it gets `If-Match` with the version, or `If-None-Match: *` for a new program, and answers 412 where that is not so. The version is the `ETag`, before a `version` in the body | none |
 | the edits of a page opened with `?utm_source=…` and the like had a key of their own | they are kept under the page's address without it | none |
 
+## Compressed files are served without being asked for (D68)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `paidia serve --precompressed`, `serveDirectory(dir, { precompressed: true })` | neither: a directory built with `--precompress` says so in its `headers.json`, and the server follows it | `sed -i -E '/paidia serve/s/ --precompressed//'` |
+
 ## What a press says to a screen reader (D172, D185)
 
 | Before | Now | `sed` |

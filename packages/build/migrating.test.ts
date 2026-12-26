@@ -382,6 +382,10 @@ const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
         "nix build paidia#npm-core --out-link .paidia-core",
       ],
     ],
+  "sed -i -E '/paidia serve/s/ --precompressed//'": [
+    ["paidia serve dist --precompressed --port 8000", "paidia serve dist --port 8000"],
+    ["paidia site --precompress", "paidia site --precompress"],
+  ],
   "sed -i -E '/paidia headers/s/--for (cloudflare|netlify|nginx|caddy)/--host \\1/'": [
     [
       "paidia headers dist --base /p/ --for nginx > conf",
