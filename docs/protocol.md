@@ -1214,7 +1214,7 @@ interface Item {
   id?: string;             // a later item with the same id replaces it
   op?: "append" | "replace" | "clear";   // default append; clear removes the item with this id
   ref?: string;            // server-side state this item stands for (§5.2 release)
-  actions?: { id: string; title: string; args?: unknown }[];   // buttons
+  actions?: { id: string; title: string; args?: unknown }[];   // buttons; the item needs an `id`, not empty
   source?: Range;          // the part of the document it came from
   tags?: { id: string; from: number; to: number }[];   // text/plain and code items; below
 }

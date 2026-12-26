@@ -350,7 +350,7 @@ function scopesOf(node: unknown, found = new Set<string>()): Set<string> {
 /**
  * What a host makes of an item that its author does not expect (docs/protocol.md §5.3), in words: an
  * address beside an image's file, which it ignores; a file's name, which it cleans; a formula it
- * refuses; the same in the items of a trace's steps, which it names.
+ * refuses; buttons without an `id`; the same in the items of a trace's steps, which it names.
  */
 function itemMistake(item: Item): string | undefined {
   if (item.kind === TRACE_KIND)
@@ -374,6 +374,8 @@ function itemMistake(item: Item): string | undefined {
     const formula = parseFormula((item.data as KindData<typeof item.kind>).mathml);
     if (typeof formula === "string") return `is drawn as its words, not as a formula: ${formula}`;
   }
+  if (item.actions?.length && !item.id)
+    return "has buttons (`actions`) and no `id`: a press names the item by it, so nobody can press them";
   return undefined;
 }
 

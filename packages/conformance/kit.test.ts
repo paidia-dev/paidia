@@ -553,6 +553,13 @@ describe.concurrent("the conformance kit", () => {
     );
   });
 
+  it("fails an item whose buttons nobody can press, for it has no id", async () => {
+    const dir = await echo((s) => s.replace('id: "shout", ', ""));
+    expect(report(await checkPackage(dir, options))).toMatch(
+      /FAIL server:js: rich on world: .*echo\.shout\+json has buttons \(`actions`\) and no `id`/,
+    );
+  });
+
   it("fails a file changed after assembly, and an entry that throws", async () => {
     const dir = await echo((s) => `throw new Error("no luck");\n${s}`);
     await writeFile(join(dir, "data", "greeting.txt"), "changed");
