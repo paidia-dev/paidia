@@ -7,6 +7,7 @@
   ../../packages/build/api-surface.ts
   ../../packages/build/dependency-licences.ts
   ../../packages/build/doc-paths.ts
+  ../../packages/build/lock-sources.ts
   ../../packages/build/npm-budget.json
   ../../packages/build/npm-check.ts
   ../../packages/build/npm-golden

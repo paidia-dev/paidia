@@ -23,6 +23,8 @@
 #               the lock, is under a licence of the list for what ships, the remote's
 #               also the GPL-compatible ones, and every package their code imports is
 #               declared (packages/build/dependency-licences.ts)
+#   lock-sources   every npm and Cargo lock of the repository takes each package from
+#               its registry, under its own name and with a hash (packages/build/lock-sources.ts)
 #   license-headers   the SPDX header of the protocol layer, the pure data and the
 #               worker library (MIT OR Apache-2.0) and of the 0BSD set on every
 #               source file of each, and no GPL
@@ -242,6 +244,24 @@ in
           ];
           script = "node packages/build/dependency-licences.ts ${config.packages.npm-tarballs} package-lock.json";
         };
+
+        # Every lock, found by name: where each entry fetches from (docs/plan.md D102).
+        lock-sources = pkgs.runCommand "check-lock-sources" { nativeBuildInputs = [ config.nodejs ]; } ''
+          node ${../../packages/build/lock-sources.ts} ${
+            lib.fileset.toSource {
+              root = ../../.;
+              fileset = lib.fileset.fileFilter (
+                f:
+                lib.any (name: lib.hasSuffix name f.name) [
+                  "package-lock.json"
+                  "npm-shrinkwrap.json"
+                  "Cargo.lock"
+                ]
+              ) ../../.;
+            }
+          }
+          touch $out
+        '';
 
         # The protocol layer, the pure data, the worker library and the 0BSD set carry
         # their licence in a header, and no file outside the remote has a GPL one
