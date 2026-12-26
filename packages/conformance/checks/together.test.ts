@@ -11,14 +11,17 @@ import { describe, expect, it } from "vitest";
 import { assemble, type ManifestSource } from "../../build/assemble.ts";
 import { checkPackage, type KitOptions } from "../kit.ts";
 
-type Mixed = "nothing" | "queued" | "printer" | "reader" | "stop";
+type Mixed = "nothing" | "queued" | "printer" | "reader" | "stop" | "text" | "clock";
 
 const PROGRAMS = `
 var mixed = MIXED, asks = false;
+var latest, busy = 0, runs = 0;
 var printer, reader, turn = Promise.resolve(), readers = {}, stops = {};
 function program(id, text) {
   function begin() {
     printer = id;
+    latest = text;
+    busy++;
     print(id, "begin " + text);
     return asks && text.indexOf("ask") === 0
       ? new Promise(function (resolve, reject) {
@@ -32,6 +35,13 @@ function program(id, text) {
         });
   }
   function end(line) {
+    if (mixed === "text") line = "ran " + latest;
+    // A time: longer beside others, and "wait B" takes one or another also alone.
+    if (mixed === "clock") {
+      if (text === "wait B") line = "took " + (2 + (runs++ % 2)) + " ms";
+      else line = busy > 1 ? "took 2 ms\\ntook 3 ms" : "took 1 ms\\ntook 1 ms";
+    }
+    busy--;
     print(id, line);
     send({ jsonrpc: "2.0", id: id, result: { status: "ok", items: [] } });
   }
@@ -154,6 +164,15 @@ describe.concurrent("the kit's check of runs at the same time", () => {
       /^run on first, sent together with run on a copy of first: it did not give "waited", which came with run on a copy of first\./,
     );
     expect(found?.message).toContain("Keep that state for each run, or begin a run when");
+  });
+
+  it("counts a number as another run's where both give theirs each time alone, and no time that agrees by chance", async () => {
+    const mixed = await together("text", "wait 1", { waits: { text: "wait 2" } });
+    expect(mixed).toMatchObject({ ok: false });
+    expect(mixed?.message).toContain('it gave "ran wait 2" more than alone, as run on');
+    expect(await together("clock", "wait", { waits: { text: "wait B" } })).toMatchObject({
+      ok: true,
+    });
   });
 
   it("fails a line of input that reaches another run", async () => {

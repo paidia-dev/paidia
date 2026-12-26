@@ -262,9 +262,13 @@ it("hears every message of its page once and in order, equal ones too", async ()
 it("tells the worker of an error or a rejection nothing caught, and ends with one it leaves", async () => {
   const throws = (message: string) => `void setTimeout(() => { throw new Error("${message}"); })`;
   const rejects = (message: string) => `void Promise.reject(new Error("${message}"))`;
+  // The package's own event counts, as in the sandbox frame.
+  const sends = (message: string) =>
+    `void self.dispatchEvent(Object.assign(new Event("unhandledrejection", { cancelable: true }), { reason: new Error("${message}") }))`;
   for (const [type, fails] of [
     ["error", throws],
     ["unhandledrejection", rejects],
+    ["unhandledrejection", sends],
   ] as const) {
     const { worker, says } = await started();
     await says(fails("taken"), `${type}: taken`);

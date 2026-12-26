@@ -221,7 +221,13 @@ export function installPlatform(options: PlatformOptions): Platform {
   const tell = (event: Event) => !target.dispatchEvent(event);
   scope["addEventListener"] = target.addEventListener.bind(target);
   scope["removeEventListener"] = target.removeEventListener.bind(target);
-  scope["dispatchEvent"] = target.dispatchEvent.bind(target);
+  // A rejection's event of the package's own counts as a rejection, as in the sandbox frame (D233).
+  scope["dispatchEvent"] = (event: Event) => {
+    const goes = target.dispatchEvent(event);
+    if (goes && event.type === "unhandledrejection")
+      options.failed("unhandledrejection", (event as Event & { reason?: unknown }).reason);
+    return goes;
+  };
   for (const type of ["message", "error", "unhandledrejection"]) handler(globalThis, target, type);
   const uncaught = (error: unknown) => {
     const event = new ErrorEvent("error", {

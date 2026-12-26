@@ -17,8 +17,8 @@
  *
  * What a run gives alone is known from the kit's checks of every example (`Alone`), or found here
  * first. One that gives something else beside the others is run alone twice more, on new workers: if the
- * two differ, the run is not judged. Numbers count only where they are the same each time alone, for a
- * time or a count of the runs is not (`steady`).
+ * two differ, the run is not judged. Numbers count only where they are another run's, and both runs give the
+ * same each time alone, for a time or a count of the runs is not (`steady`).
  *
  * Whether a run waits is measured while it is alone: the kit asks the worker something else all the
  * while (`listener`), and a worker that computes does not answer. A package none of whose runs waits
@@ -513,10 +513,10 @@ interface Fault {
 }
 
 /**
- * A fault in words. `partner`: whether they name the one run that has the text `run` lacks, or that
- * gives the text it has too much; else they name all of the others.
+ * A fault in words. `near`: the run that has the text `run` lacks, and the one that gives the text it has too
+ * much; where there is neither, the words name all of the others.
  */
-function describe({ run, alone, runs, read }: Fault): { said: string; partner: boolean } {
+function describe({ run, alone, runs, read }: Fault): { said: string; near: readonly Run[] } {
   const others = runs.filter((r) => r !== run);
   const more = beyond(read(run.shown), read(alone));
   const less = beyond(read(alone), read(run.shown));
@@ -539,7 +539,7 @@ function describe({ run, alone, runs, read }: Fault): { said: string; partner: b
   const near = [...new Set([giver, taker].filter((o) => o !== undefined))];
   const beside = (near.length > 0 ? near : others).map(nameOf);
   const said = `${nameOf(run)}, sent together with ${beside.join(", ")}: ${what.join("; ")}`;
-  return { said, partner: near.length > 0 };
+  return { said, near };
 }
 
 /** What the check needs of the kit. */
@@ -624,10 +624,14 @@ export async function checkTogether(check: TogetherCheck): Promise<void> {
       const inNumbers = same(numberless(run.shown), numberless(one));
       const read = inNumbers || same(one, two) ? asIs : numberless;
       const fault: Fault = { run, alone: one, runs, read };
-      const { said, partner } = describe(fault);
-      // Numbers alone prove a fault only as another's, where the run gives the same each time.
-      if (inNumbers && !(partner && (await steady(run.sent, one)))) continue;
-      if (partner) faults.push(said);
+      const { said, near } = describe(fault);
+      // Numbers alone prove a fault only as another's, where both runs give the same each time.
+      if (inNumbers) {
+        let proves = near.length > 0 && (await steady(run.sent, one));
+        for (const { sent } of near) proves &&= await steady(sent, sent.alone);
+        if (!proves) continue;
+      }
+      if (near.length > 0) faults.push(said);
       else alike.push(fault);
     }
     const [any] = alike;
