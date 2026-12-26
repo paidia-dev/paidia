@@ -201,6 +201,9 @@ export function anchors(text: string): Set<string> {
   return seen;
 }
 
+/** The anchors of each text that a link led to: many links lead to the same few, and each text is parsed once. */
+const anchorsOf = new Map<string, Set<string>>();
+
 /**
  * The relative links of `text`, the document at `path`, that lead to no tracked file or
  * directory, or to an anchor that is no heading of the Markdown file they name. `read` gives a
@@ -212,6 +215,11 @@ export function brokenLinks(
   tracked: readonly string[],
   read: (file: string) => string,
 ): { line: number; link: string }[] {
+  const known = (target: string) => {
+    const found = anchorsOf.get(target) ?? anchors(target);
+    anchorsOf.set(target, found);
+    return found;
+  };
   const files = new Set(tracked);
   const directories = new Set(
     tracked.flatMap((file) => [...file.matchAll(/\//g)].map((slash) => file.slice(0, slash.index))),
@@ -231,7 +239,7 @@ export function brokenLinks(
         (anchor === undefined ||
           !files.has(name) ||
           !name.endsWith(".md") ||
-          anchors(read(name)).has(decodeURIComponent(anchor)));
+          known(read(name)).has(decodeURIComponent(anchor)));
       return good ? [] : [{ line: position?.start.line ?? 0, link: url }];
     },
   );
