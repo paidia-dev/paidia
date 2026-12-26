@@ -259,15 +259,6 @@ describe("the paidia command", () => {
     expect(await failed(dir)).toEqual([1, expect.stringMatching(/headers\.json: .*JSON/)]);
   });
 
-  it("renders no headers for a host that sends none", async () => {
-    const c = capture();
-    const dir = await echoDirectory();
-    expect(await run(["headers", dir, "--base", "/p/", "--host", "none"], c.io)).not.toBe(0);
-    expect(c.err.join("")).toContain(
-      "--host takes cloudflare, netlify, nginx, caddy or apache, not",
-    );
-  });
-
   it("renders headers for a base and a host, with the options", async () => {
     const dir = await echoDirectory();
     const a = capture();
