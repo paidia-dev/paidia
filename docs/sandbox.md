@@ -427,8 +427,8 @@ What runs, and when:
   text, the page's files beside it, with the playground's own `stdin` and `argv`, and nothing
   else. It is not the reader's agreement. Nothing they wrote or typed (an edit, a stored edit, an
   input field's text or option), and no file that changed after the run started, goes to the remote
-  before they agree and turn to that playground, and their own press asks as for any other run there. Where they step and which
-  tag they open go, as checks of the page's text.
+  before they agree and turn to that playground, and their own press asks as for any other run there, a step too. Which
+  tag they open goes, as a check of the page's text.
   Until they agree, and in a playground they have not turned to since:
   - an output that follows the code and an item's button wait, and your own `run()` is refused
     (`remote-consent`), as without the mark;
@@ -442,9 +442,9 @@ What runs, and when:
     session, or none; to show the results of the later ones without a run, compute them when the
     site builds ([playgrounds.md](playgrounds.md#a-notebook-with-its-results-in-the-page)).
   - the workers there hear no notification: not the lines in view while the reader steps, nor
-    the release of an output's refs (the worker keeps them until its session ends). A step, with
-    the place stepped to (the cursor's, for Step to cursor), and a tag's detail (`inspect`, with
-    the id of the tag opened) may go there, as for any check of the page's text.
+    the release of an output's refs (the worker keeps them until its session ends). A tag's detail
+    (`inspect`, with the id of the tag opened) may go there, as for any check of the page's text. A
+    step asks first, as Run does.
 
   Each reader who scrolls to one starts a session there.
 - **When it is seen.** Within one viewport of the visible area and while the document is
@@ -628,7 +628,7 @@ A Run also sends what its program is made of: the cells it builds on, what the r
 files. With `depends-on`, going into an editor sends the cells that this playground builds on as well, as they are and as
 they change. Of any other playground they have not turned to nothing goes, neither its text nor the names of its files, and
 a focus that a script gives does not count.
-Each playground's own Run reads "Run on *host*" until its first Run, and its press asks nothing more. For a button of your own,
+Each playground's own Run reads "Run on *host*" until its first Run (a step is none), and its press asks nothing more once they agreed to a run. For a button of your own,
 `state.remote.namesHost` says when to name the host ([model.md](model.md)).
 
 Your own `run()` never agrees for the reader, nor turns to a playground for them (`remote-consent`), and an output that
@@ -662,7 +662,10 @@ presses the first, the language server is not started, nothing they typed leaves
 so in this playground until the reader agrees in it, and a Run there sends none of the cells that it builds on either (what a no does
 not cover is said above): the question comes back with their next press that needs the server, and once they agree
 in another playground. A language that only checks code has this question too, below its code. Where a worker that runs the outputs is on the remote too, the notice above applies. After a press that
-only checks the code (Step, or your own `activate()` by the reader's press) it asks this question instead, and its button does what was pressed. A remote that goes away moves only the roles it served
+only checks the code (Step, or your own `activate()` by the reader's press) it asks this question instead, and its button does what was pressed. That yes runs nothing: Run still names the host, and outputs that
+follow the code and your own `run()` (`remote-consent`) wait for the first Run in that playground, also for a program from elsewhere. If the button
+of that Run does not show the host, its press asks about running. In a language whose outputs all follow the
+code there is no such Run, and the question is the one about running. A remote that goes away moves only the roles it served
 to the browser's variants.
 
 ## The framed embed

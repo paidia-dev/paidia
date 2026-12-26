@@ -19,6 +19,7 @@ const KERNEL_EXPORTS = [
   "htmlSink",
   "isAutorun",
   "isReaderPress",
+  "isShown",
   "markupText",
   "onConfigure",
   "open",

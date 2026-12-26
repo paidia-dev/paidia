@@ -73,6 +73,7 @@ import {
 } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import {
+  activateFor,
   asksServer,
   connect,
   takeHeadless,
@@ -898,7 +899,8 @@ function port(me: Parts, name: string, registered: Disposer[]): CorePort {
     sync: (by) => syncForCheck(me, by),
     engineId: () => me.session.conn?.engineId,
     mayGo: (role) => mayGo(me, role),
-    turned: (role) => isTurned(me, role),
+    turned: () => isTurned(me),
+    shows: (by = "site") => me.session.conn?.admission.shows(by) ?? by,
     prepare: (stage) => preload(me, stage),
     onMove: (leave, arrive) => {
       const come = guard(name, "onMove", arrive);
@@ -926,6 +928,7 @@ function port(me: Parts, name: string, registered: Disposer[]): CorePort {
       if (here) pressedNow(me, by);
       return asksBy(me, by);
     },
+    activateFor: (role, by, again) => activateFor(me, role, by, again),
     canvas: (serve) => {
       if (me.hosts.canvas) throw new TypeError("a feature shows what a run draws: one per model");
       me.hosts.canvas = serve;

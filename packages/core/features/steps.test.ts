@@ -115,17 +115,23 @@ describe("the steps feature", () => {
     expect(when?.(manifest(), options)).toBe(false);
   });
 
-  it("asks for the site's remote at the reader's step, and answers the step once they agreed (D125)", async () => {
-    const away: TestRemote = { agreed: false };
-    const { model, api } = await stepping(CODE, undefined, away);
-    await api.step("next", { by: readerToken() });
-    expect(model.state.remote).toMatchObject({ status: "consent", asks: 1, check: true });
-    expect(keys(model).checked).toBeUndefined();
-    away.agreed = true;
-    // What the question's button does.
-    await askedBy.get(model)?.again?.(readerToken({ named: "question" }) as unknown as Event);
-    expect(keys(model).checked).toBeDefined();
-  }, 30000);
+  it.each([undefined, "foreign"] as const)(
+    "asks for the site's remote at the reader's step, and answers the step once they agreed (%s, D125)",
+    async (provenance) => {
+      const away: TestRemote = { agreed: false };
+      // A text of its own: one that came from a stranger stays theirs on the page.
+      const code = provenance ? "intro a.\nsimpl.\n" : CODE;
+      const { model, api } = await stepping(code, provenance, away);
+      await api.step("next", { by: readerToken() });
+      expect(model.state.remote).toMatchObject({ status: "consent", asks: 1, check: true });
+      expect(keys(model).checked).toBeUndefined();
+      away.agreed = true;
+      // What the question's button does.
+      await askedBy.get(model)?.again?.(readerToken({ named: "question" }) as unknown as Event);
+      expect(keys(model).checked).toBeDefined();
+    },
+    30000,
+  );
 
   it("steps on, back and to a place; says what the worker still checks; an edit before the step moves it back", async () => {
     const { model, api } = await stepping();
@@ -545,6 +551,41 @@ describe("the steps feature", () => {
       await vi.waitFor(() => expect(shown(model) ?? "").not.toContain("published"), {
         timeout: 5000,
       });
+      // As for the site's text and a stranger's, whose step the reader's press admits.
+      for (const provenance of ["site", "foreign"] as const) {
+        const { model, api } = await stepping();
+        model.publish(source);
+        await api.step("next");
+        expect(shown(model)).toBe("published 1");
+        model.loadText(`${CODE}intro z.\n`, { provenance });
+        await api.step(8, { by: readerToken() });
+        await vi.waitFor(() => expect(shown(model) ?? "").not.toContain("published"));
+        await vi.waitFor(() => expect(model.output("goals").status).toBe("ok"));
+      }
+    }, 30000);
+
+    it("leaves the host's name on Run after a step that shows the goals there: it is no Run (D249)", async () => {
+      serving(published());
+      const away: TestRemote = { agreed: false };
+      const { model, api } = await stepping(CODE, undefined, away);
+      model.use(follow);
+      model.publish(source);
+      await api.step("next");
+      model.code = `${CODE}intro y.\n`;
+      await api.step("next", { by: readerToken() });
+      away.agreed = true;
+      await askedBy.get(model)?.again?.(readerToken({ named: "question" }) as unknown as Event);
+      await vi.waitFor(() => expect(shown(model) ?? "").not.toContain("published"));
+      await vi.waitFor(() => expect(model.output("goals").status).toBe("ok"));
+      expect(model.state.remote).toMatchObject({ status: "connected", namesHost: true });
+      // The next step shows them too, though the reader has agreed to checks alone.
+      const before = shown(model);
+      await api.step("next", { by: readerToken() });
+      await vi.waitFor(() => expect(shown(model)).not.toBe(before));
+      expect(model.output("goals").status).toBe("ok");
+      expect(model.state.remote).toMatchObject({ status: "connected", namesHost: true });
+      await goals(model, readerToken({ named: "label" }));
+      expect(model.state.remote).not.toHaveProperty("namesHost");
     }, 30000);
 
     it("does not take a file that is not of this text, or that cannot be had, nor one of another site", async () => {

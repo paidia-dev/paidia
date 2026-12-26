@@ -18,6 +18,7 @@ import {
   type By,
   type Connection,
   isAutorun,
+  isShown,
   type RunBehind,
   SUPERSEDED,
   serve,
@@ -37,6 +38,7 @@ import {
   type ProduceParams,
   type Range,
   releasedRefs,
+  type Role,
 } from "../../protocol/index.ts";
 import { own } from "../../protocol/freeze.ts";
 import { codeRangeOf, resolveRange, toDocumentRange } from "../code-range.ts";
@@ -445,21 +447,23 @@ export const knownNow = (me: Parts): boolean =>
 
 /**
  * A feature holds this run, item's action or output that follows the code back (the remote, until
- * the reader agrees). `again` does it once more, for the question's Send (`AskedBy`).
+ * the reader agrees). `check`: it runs nothing, and goes to the worker of that role. `again` does it once more,
+ * for the question's Send (`AskedBy`).
  */
 export function holds(
   me: Parts,
   conn: Connection,
   kind: "reader" | "site" | "auto",
   by: By | "auto",
-  check = false,
+  check?: Role,
   again?: AskedBy["again"],
 ): boolean {
   let held = false;
+  const start = { kind, by, check: check !== undefined, role: check ?? "outputs" };
   // Every question is asked: one may count the ask (the remote's consent).
-  for (const question of me.hosts.hooks.hold) if (question({ kind, by, check })) held = true;
+  for (const question of me.hosts.hooks.hold) if (question(start)) held = true;
   if (kind === "reader") {
-    askedBy.set(me.model, { by, again, check });
+    askedBy.set(me.model, { by, again, held });
     if (!check) me.outputs.pressedOn = wholeText(me);
   }
   // No feature to ask the reader: an output that follows the code never starts a remote.
@@ -880,7 +884,7 @@ async function runMany(
   // The reader's agreement to send the code to the site's remote (D93, D115): only a press through
   // an element that names its host carries it. A press without it is held back, and the view asks.
   const again = wanted === undefined ? undefined : (by: Event) => me.model.run(wanted, { by });
-  if (holds(me, conn, run.by, by, false, again)) return { run, outputs: {} };
+  if (holds(me, conn, run.by, by, undefined, again)) return { run, outputs: {} };
   askServerAgain(me);
   const manifest = (me.session.conn as Connection).package.manifest;
   const ids =
@@ -1227,7 +1231,8 @@ async function produce(
         ? []
         : [...me.hosts.runServed].map(([row, handler]) =>
             serve(row, (params, { signal }) => {
-              askedBy.set(me.model, { by });
+              // A question that stands is still about the press that was held back.
+              askedBy.set(me.model, { ...askedBy.get(me.model), by });
               return handler(
                 params,
                 Object.freeze({ signal, output: id, run: info.id, kind: info.by }),
@@ -1364,7 +1369,8 @@ export function sessionName(me: Parts): string | undefined {
 /**
  * What the run of `id` asks for up front: the call's own, over what the features supply (D91).
  * An autorun's run is wholly the page's (D123): it sends what its call named and nothing a
- * feature holds, which the reader may have typed or chosen. The hooks still hear of the run.
+ * feature holds, which the reader may have typed or chosen. So does one that shows what a check reached on the
+ * site's remote, until the reader's first Run there (D249). The hooks still hear of the run.
  */
 function runInputs(
   me: Parts,
@@ -1380,7 +1386,9 @@ function runInputs(
   };
   let inputs = named;
   for (const give of me.hosts.hooks.inputs) inputs = give(id, inputs, trigger) ?? inputs;
-  return isAutorun(by) ? named : inputs;
+  const conn = me.session.conn;
+  const shows = isShown(by) && conn && reachesRemote(conn, "outputs") && !conn.remote.follows;
+  return isAutorun(by) || shows ? named : inputs;
 }
 
 /** The range an output that `needs` one gets: the host's, else the editor's selection. */
@@ -1425,7 +1433,7 @@ export async function act(me: Parts, given: ActOptions): Promise<RunResult> {
   // Send presses the button again; once the code is another, whose output this is not, it runs that.
   const again = (by: Event) =>
     isCurrent(me, output) ? me.model.act({ ...asked, by }) : me.model.run(output, { by });
-  if (conn && holds(me, conn, run.by, by, false, again)) return { run, outputs: {} };
+  if (conn && holds(me, conn, run.by, by, undefined, again)) return { run, outputs: {} };
   const snapshot = await produce(me, output, by, "demand", {
     run,
     action: { id: action, item, ...(args === undefined ? {} : { args }) },

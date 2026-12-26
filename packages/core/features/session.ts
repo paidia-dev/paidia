@@ -82,7 +82,7 @@ interface Member {
   readonly element: Node | undefined;
   /** Whether another cell's document may have its text: not while the site's remote may not. */
   mayGo(): boolean;
-  /** Whether the site's own run of it goes where Run's worker is (`CorePort.turned`). */
+  /** Whether a run of it, for itself, goes where Run's worker is (`CorePort.turned`). */
   turned(): boolean;
   /** What it contributes to the language server's document is to be asked again. */
   rereads(): void;

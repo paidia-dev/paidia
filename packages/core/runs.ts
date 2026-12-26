@@ -37,8 +37,8 @@ export interface AskedBy {
   readonly by: unknown;
   /** Does again what was held back, as the reader's press `by`; undefined: the playground's own Run. */
   readonly again?: ((by: Event) => Promise<unknown>) | undefined;
-  /** It was to check the code (Step, `activate()`), and runs nothing: the question says so. */
-  readonly check?: boolean;
+  /** It was held back: the question that stands is about it. */
+  readonly held?: boolean;
 }
 
 /**

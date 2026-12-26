@@ -495,7 +495,8 @@ A question of your own, drawn while `state.remote.status` is `consent` and `asks
 the reader agrees in this playground, its text goes to your server only as part of one that builds on it (`depends-on`): once they
 ran that one or went into its editor, also as they go on typing in this one. A yes in another playground does not change that. How
 long a no lasts is in [sandbox.md](sandbox.md#running-on-a-remote). `state.remote.check` says that the question is about checking
-the code, and not about running it.
+the code, and not about running it: a yes to it runs nothing, `namesHost` stays until the first Run, and your own `run()` ends with `remote-consent` until then. A
+press of Run through a button that does not name the server asks again, about running; a no to that lasts in this playground until the reader agrees to a run in it.
 
 ### Items of your own
 

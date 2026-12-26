@@ -378,9 +378,9 @@ export function regionContext(
       return translator();
     },
     press(control, event) {
-      // The question's Send does what the press that was held back was for (D174).
+      // The question's Send does what the press that was held back was for (D174); a later one that was not is no part of it.
       const asked = askedBy.get(pg);
-      const again = control === (asked?.check ? "activate" : "run") ? asked?.again : undefined;
+      const again = asked?.held && (control === "run" || control === "activate") && asked.again;
       if (again) void again(event).catch(() => {});
       // An act and no control (D191): the question whether to check the code there, which no press raised.
       else if (control === "activate") void pg.activate({ by: event }).catch(() => {});

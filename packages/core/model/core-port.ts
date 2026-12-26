@@ -37,6 +37,8 @@ import type { PlaygroundState, RemoteState, RunResult } from "./types.ts";
  */
 export interface CoreStartQuestion extends StartQuestion {
   readonly by: By | "auto";
+  /** Whose worker it goes to: `outputs` for a run and for a step, `lsp` for what else checks. */
+  readonly role: Role;
 }
 
 /** A place that has code to offer when the playground starts: a share link, a stored program (D105). */
@@ -68,8 +70,15 @@ export interface RemoteNow {
   readonly consented: boolean;
   /** Whether that is all of it, with what the reader gives its runs: not the one text that a Run took along (D249). */
   readonly turned: boolean;
+  /**
+   * Whether an output that follows the code, or the site's own `run()`, may run there: `turned`, and not by a yes to a check,
+   * after which both wait for the reader's first Run here (D249).
+   */
+  readonly follows: boolean;
   /** Whether nobody is to be asked any more: the reader agreed, in another playground of the language too, or the site did. Never for foreign code. */
   readonly agreed: boolean;
+  /** Whether the reader's Run needs no other yes: they, or the site, agreed to a run, and not to checks alone, with no no to one in this playground since; of a stranger's text, to a run of it. */
+  readonly agreedToRun: boolean;
   /** Whether the reader said no to the question in this playground (`RemoteLink.decline`), and has not agreed in it since (D249). */
   readonly declined: boolean;
   /** Whether a button that runs this playground is to name the host: until the reader's first Run in it (D249). */
@@ -98,12 +107,14 @@ export interface RemoteLink {
    * kernel, only for a press through an element that names the host (`names`), connected,
    * visible and showing it; for a foreign document only through the question's own button, for
    * that text alone (D115). Nothing else agrees. Once the reader agreed for the language, any press of their own is enough,
-   * and turns to this playground (D249): not a click that a label forwards, say. `check`: the press was to check the code.
+   * and turns to this playground (D249): not a click that a label forwards, say. `check`: they agree to a check of the
+   * code there alone (`RemoteNow.follows`), and a run needs a yes of its own.
    */
   allow(by: By, check?: boolean): boolean;
   /**
    * The reader said no to the question here: until they agree here, by such a press, this playground's text goes only
-   * with one that builds on it, also if they agree in another one and go into this one's editor (D249).
+   * with one that builds on it, also if they agree in another one and go into this one's editor (D249). Where they agreed
+   * here to a check, it is a no to a run, and the checks go on.
    */
   decline(): void;
   /**
@@ -327,10 +338,16 @@ export interface CorePort {
    */
   mayGo(role?: Role): boolean;
   /**
-   * Whether all of this playground may go where a worker that serves `role`, Run's by default, runs: as `mayGo`, but not
-   * for a text that a Run took along, which is run there by that Run alone (D249).
+   * Whether all of this playground may go where Run's worker runs, with a run of it: as `mayGo`, but not for a text that a
+   * Run took along, which is run there by that Run alone, nor while the reader has agreed to checks alone (D249).
    */
-  turned(role?: Role): boolean;
+  turned(): boolean;
+  /**
+   * The call `by`, the site's by default, for a run that shows what a check by it has reached, as a step shows the goals at
+   * its place: it is no Run of the reader's, and goes to the site's remote also where they agreed to checks alone (D249), if the
+   * output follows the cursor; what the reader gave its fields stays here until their first Run.
+   */
+  shows(by?: By): By;
   /**
    * `model.preload` with what came of it: `again` settles when it is worth asking again (D175). The
    * page's queue of playgrounds to make ready asks for it.
@@ -373,6 +390,11 @@ export interface CorePort {
    * playground, and turns to it now.
    */
   asks(by: By, here?: boolean): () => void;
+  /**
+   * `model.activate()` for what goes to the worker of `role` next, as a step does. False: the press is held back and
+   * the reader asked for the site's remote, where that worker is; the question's button does `again`.
+   */
+  activateFor(role: Role, by: By, again: (by: Event) => Promise<unknown>): Promise<boolean>;
   /**
    * Serves the canvas of each run whose connection hands one over (D203): never foreign code's, none on a
    * remote, none while `sandbox.canvas` is off. While it is registered the host names `canvas` at

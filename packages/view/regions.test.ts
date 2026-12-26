@@ -248,11 +248,11 @@ it("the question's button does again what was held back, a check as a run (D174,
   const { press } = regionContext(pg, () => ({}) as Translator);
   const again = async () => void did.push("again");
   const by = new Event("click");
-  askedBy.set(pg, { by, again, check: true });
+  askedBy.set(pg, { by, again, held: true });
   press("activate", by);
-  askedBy.set(pg, { by, again });
   press("run", by);
-  // A check is offered, which no press asked for: the last one was a run.
+  // A check is offered, which no press asked for: the last one was a run in the browser.
+  askedBy.set(pg, { by, again, held: false });
   press("activate", by);
   expect(did).toEqual(["again", "again", "activate"]);
 });

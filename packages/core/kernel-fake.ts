@@ -161,7 +161,7 @@ function byRows(engine: Told) {
 export function fakeLanguage(options: {
   manifest: Manifest;
   engine: EngineLike;
-  allowRemote?: (hash?: string) => void;
+  allowRemote?: (hash?: string, check?: boolean) => void;
   remoteAllowed?: (hash?: string) => boolean;
   provenance?: "site" | "foreign";
   grammarData?: unknown;
@@ -181,6 +181,7 @@ export function fakeLanguage(options: {
   if (!("goes" in options.engine))
     Object.assign(options.engine, { goes: () => true, keepHere: () => {} });
   const agreed = new Set<string>();
+  let runAgreed = false;
   /** The keys an autorun's text is kept under (D123). */
   const autorun = new Set<string>();
   const shared = new Map<
@@ -214,13 +215,17 @@ export function fakeLanguage(options: {
       }),
     engine: options.engine,
     provenance: options.provenance ?? "site",
-    allowRemote: (hash?: string) => {
+    allowRemote: (hash?: string, check = false) => {
       agreed.add(hash ?? "");
-      options.allowRemote?.(hash);
+      if (hash === undefined) runAgreed ||= !check;
+      options.allowRemote?.(hash, check);
     },
     remoteAllowed: options.remoteAllowed ?? ((hash?: string) => agreed.has(hash ?? "")),
     get agreed() {
       return agrees(true);
+    },
+    get agreedToRun() {
+      return options.remoteAllowed?.() === true || runAgreed;
     },
     agrees,
     // An autorun's text, kept as an agreement for that text alone (D123).

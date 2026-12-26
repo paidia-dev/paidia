@@ -135,11 +135,14 @@ export interface Language extends PackageEntry {
    * there, and each playground's text goes once the reader turned to it (`agrees`). In a registry
    * of foreign code the agreement is for the document with hash `hash`
    * alone, and a replaced text asks again. The site's own `sandbox.consent: "site"` needs no
-   * call, and never covers foreign code. Nothing without a remote.
+   * call, and never covers foreign code. Nothing without a remote. `check`: they agreed to have the
+   * code checked there, not run (`agreedToRun`); of a foreign text the connection keeps that.
    */
-  allowRemote(hash?: string): void;
+  allowRemote(hash?: string, check?: boolean): void;
   /** The reader, in one of the language's playgrounds, or the site agreed that page code goes to the remote. Never for foreign code. */
   readonly agreed: boolean;
+  /** Whether that covers more than checks: the site agreed, or the reader to a run, in one of the playgrounds. */
+  readonly agreedToRun: boolean;
   /**
    * Whether every text of a page's playground may go to the remote: by the site's agreement, or by
    * the reader's once they `turned` to the playground (D249).
@@ -349,6 +352,7 @@ export class Registry {
       opens();
     };
     let remoteAgreed = false;
+    let runAgreed = false;
     /** The foreign texts the reader agreed to send; in the page's registry, the texts an autorun sent. */
     const agreedTo = new Set<string>();
     /** The key of each text the engine holds, by document. */
@@ -483,13 +487,19 @@ export class Registry {
       get engine(): EngineHandle {
         return made();
       },
-      allowRemote: (hash) => {
+      allowRemote: (hash, check = false) => {
         if (isForeign) {
           if (hash !== undefined) agreedTo.add(hash);
-        } else remoteAgreed = true;
+          return;
+        }
+        remoteAgreed = true;
+        runAgreed ||= !check;
       },
       get agreed(): boolean {
         return agrees(true);
+      },
+      get agreedToRun(): boolean {
+        return siteAgreed() || runAgreed;
       },
       agrees,
       autoran: (key) => {

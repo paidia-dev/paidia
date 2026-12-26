@@ -85,6 +85,16 @@ const MANIFEST = {
       kinds: ["text/plain"],
       session: true,
     },
+    {
+      id: "goals",
+      title: "Goals",
+      triggers: ["demand"],
+      follow: "cursor",
+      needs: "position",
+      timeoutMs: 1000,
+      kinds: ["text/plain"],
+      takes: ["stdin"],
+    },
   ],
   examples: [],
   license: "MIT",
@@ -233,7 +243,8 @@ function page(remote: "every" | "lsp" | "outputs" = "every") {
   const run = async (its: Playground) => {
     const click = press();
     its.conn.admission.admit(its.why(click));
-    if (!its.conn.remote.consented) expect(its.conn.remote.allow(click)).toBe(true);
+    if (!its.conn.remote.consented || !its.conn.remote.agreedToRun)
+      expect(its.conn.remote.allow(click)).toBe(true);
     await its.conn.start("run", its.why(click), { roles: ["lsp", "outputs"] });
     await its.connect(["lsp", "outputs"]);
     await its.run(click);
@@ -363,9 +374,10 @@ describe("a playground's text and the site's remote (D249)", () => {
       // Until the page unloads: also in what the workers are told as they start again.
       its.drop();
       await vi.waitFor(async () => expect(await its.away("second(3)")).toContain(DID_OPEN));
-      // Run is an agreement of the reader's in this playground: its button names the host no more.
+      // Run is an agreement of the reader's in this playground: its button names the host no more. One in the
+      // browser says nothing of the host.
       await its.run(b);
-      expect(states()).toEqual([true, true, false]);
+      expect(states()).toEqual([true, true, browser.includes("outputs")]);
     },
   );
 
@@ -393,7 +405,7 @@ describe("a playground's text and the site's remote (D249)", () => {
     b.conn.admission.admit(b.why(forwarded));
     expect([b.conn.remote.allow(forwarded), b.conn.remote.turned]).toEqual([false, false]);
     let turned = 0;
-    b.conn.remote.onTurn(() => turned++);
+    b.conn.remote.onFollows(() => turned++);
     b.conn.admission.admit(b.why(click));
     b.conn.admission.admit(b.why(click));
     expect([b.conn.remote.turned, turned]).toEqual([true, 1]);
@@ -401,6 +413,105 @@ describe("a playground's text and the site's remote (D249)", () => {
     await b.run(click);
     expect(await its.away("second()")).toEqual([DID_OPEN]);
     expect(await its.away("playground:///b/")).toContain(METHOD.produce.name);
+  });
+
+  it("runs nothing there by a yes to a check, until the reader agrees to a run (D249)", async () => {
+    const its = page();
+    const a = await its.playground("a", "first()");
+    const b = await its.playground("b", "second()");
+    const states = (one: typeof a) => {
+      const { turned, follows, agreedToRun, namesHost } = one.conn.remote;
+      return { turned, follows, agreedToRun, namesHost };
+    };
+    const checks = { turned: true, follows: false, agreedToRun: false, namesHost: true };
+    const click = press();
+    a.conn.admission.check(a.why(click));
+    expect(a.conn.remote.allow(click, true)).toBe(true);
+    expect(states(a)).toEqual(checks);
+    await a.connect(["lsp", "outputs"]);
+    expect(await its.away("first()")).toEqual([DID_OPEN]);
+    // Nor in another one whose editor they go into.
+    b.open();
+    expect(b.conn.wake(key())).toBe(true);
+    expect(states(b)).toEqual(checks);
+    // Not by the site's call, nor by their own press that names no host, whatever admits it.
+    const plain = press(new Set());
+    a.conn.admission.admit(a.why(plain));
+    expect(a.conn.remote.allow(plain)).toBe(false);
+    for (const by of ["site", plain] as const)
+      await expect(a.run(by)).rejects.toMatchObject(refused);
+    expect(states(a)).toEqual(checks);
+    // What a step shows is of the check: at the cursor, and without what the reader typed for a run.
+    const shown = a.conn.admission.shows("site");
+    for (const more of [{}, { output: "goals", stdin: "typed" }])
+      await expect(a.run(shown, more)).rejects.toMatchObject(refused);
+    await a.run(shown, { output: "goals" });
+    expect(await its.away(METHOD.produce.name)).toHaveLength(1);
+    expect(states(a)).toEqual(checks);
+    // A yes to a run in one is enough for the next Run in the other, and brings nothing there by itself.
+    await its.run(a);
+    expect(states(a)).toEqual({ turned: true, follows: true, agreedToRun: true, namesHost: false });
+    expect(states(b)).toEqual({ ...checks, agreedToRun: true });
+    await expect(b.run("site")).rejects.toMatchObject(refused);
+    await b.run(press(new Set()));
+    // A check after it takes nothing back.
+    b.conn.admission.check(b.why(press(new Set())));
+    expect(states(b)).toEqual(states(a));
+  });
+
+  it.each([true, false])(
+    "runs nothing of a playground where the reader said no to a run, whatever they agree to in another, until they agree there to one (after a yes to a check: %s, D249)",
+    async (first) => {
+      const its = page();
+      const a = await its.playground("a", "first()");
+      const b = await its.playground("b", "second()");
+      const { remote, admission } = b.conn;
+      const yes = (check: boolean) => {
+        const click = press();
+        if (check) admission.check(b.why(click));
+        else admission.admit(b.why(click));
+        expect(remote.allow(click, check)).toBe(true);
+      };
+      if (first) yes(true);
+      remote.decline();
+      await its.run(a);
+      // A yes to a check there, later, is none to the run they said no to.
+      if (!first) yes(true);
+      b.open();
+      // Nor is their key in its editor, or a press of Run that names no host.
+      b.conn.wake(key());
+      const plain = press(new Set());
+      const guard = () => {};
+      remote.begins(plain, guard);
+      admission.admit(b.why(plain));
+      expect(remote.allow(plain)).toBe(false);
+      for (const by of [plain, "site"] as const)
+        await expect(b.run(by, {}, guard)).rejects.toMatchObject(refused);
+      const { turned, follows, agreedToRun, namesHost } = remote;
+      expect([turned, follows, agreedToRun, namesHost]).toEqual([true, false, false, true]);
+      // The check goes on, and a Run that builds on it takes it along.
+      expect(await its.away("second()")).toEqual([DID_OPEN]);
+      const behind = () => {};
+      a.conn.remote.begins(press(), behind);
+      expect(remote.goesWith({ conn: a.conn, guard: behind }, b.why("site").document)).toBe(true);
+      await b.run("site", {}, behind);
+      yes(false);
+      await b.run("site");
+      expect([remote.follows, remote.agreedToRun]).toEqual([true, true]);
+    },
+  );
+
+  it("takes no Run in the browser for one there (D249)", async () => {
+    const its = page("lsp");
+    const a = await its.playground("a", "first()");
+    const click = press();
+    a.conn.admission.check(a.why(click));
+    expect(a.conn.remote.allow(click, true)).toBe(true);
+    await a.connect(["lsp", "outputs"]);
+    await a.run(press(new Set()));
+    expect(await its.here(METHOD.produce.name)).toHaveLength(1);
+    const { turned, follows, agreedToRun, namesHost } = a.conn.remote;
+    expect([turned, follows, agreedToRun, namesHost]).toEqual([true, false, false, true]);
   });
 
   it("takes the cells that a Run builds on along, with their files, and no later text of theirs", async () => {

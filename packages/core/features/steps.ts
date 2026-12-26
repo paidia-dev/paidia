@@ -57,7 +57,6 @@ import type { StepsKeys } from "../model/types.ts";
 import type { FollowApi } from "./follow.ts";
 import { render } from "../queries/markup.ts";
 import { byOf } from "../given.ts";
-import { askedBy } from "../runs.ts";
 
 /** The stepper: the editor's part on `basic` and `full`, and the lines' on `plain` and `none`. */
 const STEPPER = { load: () => import("../editor/stepper.ts") };
@@ -274,19 +273,17 @@ export const steps = coreFeature({
       }
       // The engine started, and the worker told the document as the press admits it, so that the
       // step is on the text the worker holds: with no session and no run before it too (D95).
+      let goes: boolean;
       try {
-        await model.activate({ by });
+        goes = await core.activateFor(METHOD.step.role, by, (by) => step(to, { by }));
       } catch (error) {
         if (!controller.signal.aborted) cannotCheck(error);
         throw error;
       }
       if (controller.signal.aborted) return;
       // The press was held back, and the reader is asked for the site's remote: the question's button does this step.
-      const press = askedBy.get(model);
-      const held = press?.by === by && !core.turned(METHOD.step.role);
-      if (held || !core.mayGo(METHOD.step.role)) {
+      if (!goes) {
         asking = undefined;
-        if (held) askedBy.set(model, { ...press, again: (by) => step(to, { by }) });
         return;
       }
       // The code and layout the step is asked on, taken in the turn the sync takes the text it
@@ -323,7 +320,8 @@ export const steps = coreFeature({
         seeded = false;
         for (const o of model.outputs) {
           if (o.follow !== "cursor" || core.ran(o.id)) continue;
-          void model.run(o.id, { range: { from: at, to: at }, by }).catch(() => {});
+          // The press was a step and no Run (D249).
+          void model.run(o.id, { range: { from: at, to: at }, by: core.shows(by) }).catch(() => {});
         }
       }
     }

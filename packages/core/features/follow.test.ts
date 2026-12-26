@@ -21,7 +21,7 @@ afterEach(() => {
 /** A stand-in of the feature's host and port: outputs, which of them ran, the runs asked, the options. */
 function fakeHost(options: { followDelayMs?: number } = {}) {
   const disposers: (() => void)[] = [];
-  const runs: { output: string; range?: unknown; signal: AbortSignal }[] = [];
+  const runs: { output: string; range?: unknown; signal: AbortSignal; by: unknown }[] = [];
   const opts = { ...options };
   const host = {
     model: {
@@ -30,7 +30,8 @@ function fakeHost(options: { followDelayMs?: number } = {}) {
         { id: "run", follow: undefined },
         { id: "shown", follow: "cursor" },
       ],
-      run: (output: string, o: { range?: unknown; signal: AbortSignal }) => {
+      snapshot: {} as { checked?: unknown },
+      run: (output: string, o: { range?: unknown; signal: AbortSignal; by: unknown }) => {
         runs.push({ output, ...o });
         return Promise.resolve();
       },
@@ -40,7 +41,7 @@ function fakeHost(options: { followDelayMs?: number } = {}) {
   } as unknown as FeatureHost;
   return {
     host,
-    core: { ran: (id: string) => id !== "shown" } as CorePort,
+    core: { ran: (id: string) => id !== "shown", shows: () => "shown" } as unknown as CorePort,
     runs,
     opts,
     dispose: () => {
@@ -114,6 +115,19 @@ describe("the follow feature", () => {
     expect(fake.runs[0]?.signal.reason).toBe(SUPERSEDED);
     fake.dispose();
     expect(fake.runs[1]?.signal.reason).toBe(SUPERSEDED);
+  });
+
+  it("shows what a check reached from the reader's first step on, and is the site's plain call before (D249)", () => {
+    const fake = fakeHost();
+    const follow = follower(fake.host, fake.core);
+    follow.hold(1);
+    Object.assign(fake.host.model.snapshot, { checked: { from: 0, to: 2 } });
+    follow.hold(2);
+    Object.assign(fake.host.model.snapshot, { checked: undefined });
+    follow.release();
+    vi.advanceTimersByTime(FOLLOW_DELAY);
+    expect(fake.runs.map(({ by }) => by)).toEqual(["site", "shown", "shown"]);
+    fake.dispose();
   });
 
   it("holds a place at once, which the cursor does not move until it is released", () => {

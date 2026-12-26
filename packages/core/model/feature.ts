@@ -234,7 +234,7 @@ export type { Trigger };
  * A start about to happen, which a feature may hold back (`host.hold`): a press of the reader's
  * (`reader`), the site's call (`site`), or an output that follows the code (`auto`), as the
  * kernel's admission judged it. The event or token itself stays with the kernel and the core's
- * own features (D123). `check`: the start is the language server's on a remote, not Run's (D125).
+ * own features (D123). `check`: it is to check the code (the language server's start, a step), not Run's (D125).
  */
 export interface StartQuestion {
   readonly kind: "reader" | "site" | "auto";

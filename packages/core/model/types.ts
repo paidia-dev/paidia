@@ -289,7 +289,7 @@ export interface RemoteState {
   /**
    * The next press of Run sends the code there for the first time since the reader opened the page: a
    * button that runs this playground names `host`. Before the reader agreed, its press is the agreement (`names`); after that,
-   * in another playground, it asks nothing. Absent where the site agreed for its readers, and where Run stays in the browser.
+   * in another playground, it asks nothing, also where they agreed to a check alone. Absent where the site agreed for its readers, and where Run stays in the browser.
    */
   namesHost?: true;
   /**
@@ -314,7 +314,8 @@ export interface RemoteState {
   /**
    * While `consent`: the question is whether to send the code to it for checking as it is typed, not for a run. So
    * it is where no worker that runs the outputs is on the remote (D125) and Run is not held, and where the reader's last
-   * press was to check the code: Step, or `activate()` by it.
+   * press was to check the code: Step, or `activate()` by it. A yes to it runs nothing: outputs that follow the code
+   * and the site's own `run()` wait for the reader's first Run, which asks if its button does not name the host. In a language whose outputs all follow the code, the question is about running it.
    */
   check?: true;
   /** While `queued`: the place in the line, 1 for the next one in. */

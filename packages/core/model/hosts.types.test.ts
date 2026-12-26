@@ -483,7 +483,8 @@ describe("the core's own features", () => {
       ran(output: string): boolean;
       engineId(): number | undefined;
       mayGo(role?: Role): boolean;
-      turned(role?: Role): boolean;
+      turned(): boolean;
+      shows(by?: By): By;
       prepare(stage: PreloadStage): Promise<Prepared>;
       onMove(leave: () => void, arrive: () => void): Disposer;
       onSlept(handler: () => void): Disposer;
@@ -493,9 +494,10 @@ describe("the core's own features", () => {
       ): Disposer;
       runFor(outputs: readonly string[], check: () => void, by?: By): Promise<RunResult>;
       asks(by: By, here?: boolean): () => void;
+      activateFor(role: Role, by: By, again: (by: Event) => Promise<unknown>): Promise<boolean>;
       canvas(serve: (run: CanvasRun) => CanvasServing): void;
     }>();
-    expectTypeOf<keyof CoreStartQuestion>().toEqualTypeOf<"kind" | "by" | "check">();
+    expectTypeOf<keyof CoreStartQuestion>().toEqualTypeOf<"kind" | "by" | "check" | "role">();
     expectTypeOf<CoreStartQuestion["by"]>().toEqualTypeOf<By | "auto">();
   });
 
@@ -585,7 +587,9 @@ describe("the core's own features", () => {
       | "workers"
       | "consented"
       | "turned"
+      | "follows"
       | "agreed"
+      | "agreedToRun"
       | "declined"
       | "namesHost"
       | "again"

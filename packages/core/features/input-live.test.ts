@@ -14,6 +14,7 @@ import type { Model } from "../facade.ts";
 import { type CorePort, coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 import { createModel } from "../model/model.ts";
+import { askedBy } from "../runs.ts";
 import type { AskingKeys } from "../model/types.ts";
 import { inputLive, type InputLiveApi } from "./input-live.ts";
 import { languageFrom, type TestRemote } from "./node-rig.ts";
@@ -139,6 +140,10 @@ describe("the input-live feature", () => {
     expect(outputs["run"]?.status).toBe("ok");
     expect(printed(model)).toContain("end of input");
     expect([events, asking(model), away.asked]).toEqual([[], null, 1]);
+    // A press of theirs that waits for the answer stays what the question's button does, whoever's program asks meanwhile.
+    await model.run("run", { by: readerToken() });
+    await model.run("run", { by: mintAutorun() });
+    expect(askedBy.get(model)).toMatchObject({ held: true, again: expect.any(Function) });
     // The reader's press through an element that names the host agrees, and their run asks them.
     const pressed = model.run("run", { by: readerToken({ named: "label" }) });
     expect(await asked(model)).toMatchObject({ focus: true, line: true });

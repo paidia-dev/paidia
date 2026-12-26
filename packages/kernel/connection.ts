@@ -55,7 +55,9 @@ import {
   type By,
   contextOf,
   isAutorun,
+  isShown,
   type Provenance,
+  shownBy,
   type Why,
   type WhyDocument,
 } from "./admit.ts";
@@ -180,6 +182,12 @@ export interface Connection extends Calls, Handshake {
     carry(before: string, after: string): void;
     /** A change that is not the reader's typing: a foreign document's admission stops following its text. */
     dropCarry(): void;
+    /**
+     * `by`, for a run that shows what a check has reached (a step's goals): it admits what `by` does, is the site's
+     * call else, and goes to the remote also where the reader has agreed to checks alone (D249): of an output that follows
+     * the cursor, without what the reader gives a run.
+     */
+    shows(by: By): By;
   };
   /** The site's remote, and the reader's agreement to send code there (D93, D115). */
   readonly remote: {
@@ -210,8 +218,14 @@ export interface Connection extends Calls, Handshake {
      * composed to answer.
      */
     readonly turned: boolean;
-    /** `handler` is called when a page's document becomes `turned` by an act of the reader's. */
-    onTurn(handler: () => void): Disposer;
+    /**
+     * Whether this document may run there without a press of the reader's: the outputs that follow the code, and the site's
+     * own `run()`. So it is once it is `turned`, unless the reader has agreed to have the code checked there and to nothing
+     * more. Then it waits for their first Run here, and of foreign code for their first Run of the text with its files.
+     */
+    readonly follows: boolean;
+    /** `handler` is called when `follows` becomes true by an act of the reader's. */
+    onFollows(handler: () => void): Disposer;
     /**
      * Whether nobody is to be asked any more: the reader agreed for the language, in this playground
      * or another one, or the site did. This document goes there only once the reader turns to it: by
@@ -220,24 +234,33 @@ export interface Connection extends Calls, Handshake {
      */
     readonly agreed: boolean;
     /**
+     * Whether the reader's Run needs no other yes: they `agreed` to a run, or the site did, and not to checks alone, and
+     * have not said no to one in this playground since. Of foreign code: to a run of this text with its files.
+     */
+    readonly agreedToRun: boolean;
+    /**
      * Whether the reader said no to the question in this playground, and nothing covers all of its document since:
      * it is as if they had not agreed, whatever they answer in another one. Never of foreign code, of which each text is asked about.
      */
     readonly declined: boolean;
-    /** The reader says no to the question here: only what agrees (`allow`) turns to this document from now on. */
+    /**
+     * The reader says no to the question here: only what agrees (`allow`) turns to this document from now on. Where its text
+     * may go there already, it is a no to a run: that waits for a yes to a run here, and the checks go on.
+     */
     decline(): void;
     /**
      * Whether a button that runs this document is to name the host: the reader ran nothing of it there
-     * since it is the page's, or did not agree to this foreign text. Never with the site's `consent: "site"`.
+     * since it is the page's, or did not agree to this foreign text or run it there. Never with the site's `consent: "site"`.
      */
     readonly namesHost: boolean;
     /**
      * The reader pressed something that agrees to send code there: true (and the agreement kept)
      * only if `by` is their press through a registered element that names the host, connected,
      * visible and showing it when pressed; for a foreign document only through the blocking
-     * question's own button, and for that text alone. Once they `agreed`, any press of theirs that is
+     * question's own button, and for that text alone, which an earlier call named (`admission`, `sync`). Once they `agreed`, any press of theirs that is
      * their own (`Admission.pressed`) turns to a page's document, unless they `declined` it here. Nothing else agrees.
-     * `check`: the press was to check the document, not to run it.
+     * `check`: they agree to have the document checked there, not run (`follows`, `namesHost`). A run after that needs a yes
+     * of its own (`agreedToRun`): any element that names the host takes it, also for the foreign text they agreed to have checked.
      */
     allow(by: By, check?: boolean): boolean;
     /**
@@ -511,7 +534,8 @@ export async function open(language: string, given: OpenOptions): Promise<Connec
           admission: followed?.admission ?? new Admission(),
           foreign: undefined,
           turned: undefined,
-          declined: false,
+          ran: new Set(),
+          no: undefined,
           begun: new WeakSet(),
           along: new Set(),
           runs: new WeakSet(),
@@ -546,13 +570,19 @@ interface Line {
   readonly admission: Admission;
   foreign: Registry | undefined;
   /**
-   * How far the reader turned to the page's document since they agreed to the site's remote (D249): by its
-   * editor or a press that checks it, or by a run. Until the page unloads, the document is a stranger's, or
+   * How far the reader turned to the page's document since they agreed to the site's remote (D249): by a run; by
+   * its editor or a press that checks it (`editor`); or so while they had agreed to checks alone, or by such a yes
+   * here (`check`). Until the page unloads, the document is a stranger's, or
    * the playground is made anew: its next connection follows none.
    */
-  turned: "editor" | "run" | undefined;
-  /** The reader said no to the question in this playground, and has not agreed in it since (`Connection.remote.declined`). */
-  declined: boolean;
+  turned: "check" | "editor" | "run" | undefined;
+  /** The foreign texts that the reader agreed to run there, by their keys: with the files beside each, and alone. */
+  readonly ran: Set<string>;
+  /**
+   * What the reader's no to a question in this playground still covers: `all` of it (`Connection.remote.declined`), until
+   * they agree here; or its runs alone, where the text may go there to be checked, until they agree here to a run.
+   */
+  no: "all" | "run" | undefined;
   /** The runs that began here by a press of the reader's, by their question (`Connection.remote.begins`). */
   readonly begun: WeakSet<() => void>;
   /** The page's texts that went there with another document's run (`Connection.remote.goesWith`), by their keys. */
@@ -562,6 +592,17 @@ interface Line {
 }
 
 const lines = new WeakMap<Connection, Line>();
+
+/** An act that runs a text, as it is judged toward the site's remote. */
+interface RunAct {
+  readonly why: Why;
+  /** The texts it sends beside the document's. */
+  readonly sent: readonly string[];
+  /** Its question (`RunBehind.guard`). */
+  readonly guard: (() => void) | undefined;
+  /** It shows what a check reached (`Connection.admission.shows`), and carries nothing else. */
+  readonly shows: boolean;
+}
 
 /** A number for each engine, by the entry of the registry that holds it (`Connection.engineId`). */
 const engineIds = new WeakMap<Language, number>();
@@ -633,8 +674,8 @@ function connect(
   let holding = false;
   /** The document as the engine holds it, once this connection told it: what `settle` weighs again. */
   let told: { readonly document: WhyDocument; readonly text: string } | undefined;
-  /** Who hears that the reader turned to the document. */
-  const onTurn = new Set<() => void>();
+  /** Who hears that what follows the code may run there. */
+  const onFollows = new Set<() => void>();
   const live = () => {
     if (closed) throw new PlaygroundError("cancelled", "the connection is closed");
   };
@@ -649,8 +690,11 @@ function connect(
   const admit = (cls: "check" | "run", why: Why, text?: string, foreignText?: boolean): void => {
     allowed(cls, why, text, foreignText);
     // Before the reader agreed to the remote, no act of theirs says that this document may go there.
-    if (!foreign && l.agreed && !line.declined && admission.pressed(why.by))
-      turn(cls === "run" ? "run" : "editor");
+    if (foreign || !l.agreed || line.no === "all" || !admission.pressed(why.by)) return;
+    // A Run in the browser turns to it as a check does.
+    if (cls === "check" || !reachesRemote(["outputs"])) turn(turnsAs());
+    // One there while they agreed to checks alone needs a yes of its own (`allow`).
+    else if (runAgreed()) turn("run");
   };
   const allowed = (cls: "check" | "run", why: Why, text?: string, foreignText?: boolean): void => {
     if (foreignPackage && isAutorun(why.by))
@@ -698,6 +742,8 @@ function connect(
 
   /** Whether every text of this document may go to the site's remote. */
   const allGo = (): boolean => l.agrees(line.turned !== undefined);
+  /** Whether a Run of the reader's in this page's document needs no other yes: agreed to a run, and no no to one here since. */
+  const runAgreed = (): boolean => l.agrees(false) || (l.agreedToRun && line.no === undefined);
   /** Whether a text of this page's document must be weighed by itself before it goes there. */
   const weighs = (): boolean => l.weighs(line.turned !== undefined);
 
@@ -725,13 +771,54 @@ function connect(
       l.engine.keepHere(uri, !goes(told.document, told.text));
   };
 
+  /** Does `act`, an act of the reader's, and says so if what follows the code may run there since. */
+  const following = (act: () => void): void => {
+    const before = remote.follows;
+    act();
+    if (!before && remote.follows) for (const heard of [...onFollows]) heard();
+  };
+
+  /** What the reader's editor, or a press that checks, makes of a document they had not turned to. */
+  const turnsAs = (): "check" | "editor" => (runAgreed() ? "editor" : "check");
+
   /** The reader turned to this document: from now on it goes to the remote. */
-  const turn = (by: "editor" | "run"): void => {
-    const first = !allGo();
-    if (line.turned !== "run") line.turned = by;
-    line.declined = false;
-    settle();
-    if (first && allGo()) for (const heard of [...onTurn]) heard();
+  const turn = (as: "check" | "editor" | "run"): void =>
+    following(() => {
+      if (as === "run" || line.turned === undefined) line.turned = as;
+      // A yes to a check says nothing of the runs that they said no to.
+      line.no = as === "run" || line.no === undefined ? undefined : "run";
+      settle();
+    });
+
+  /**
+   * Whether `params` of `row` ask for what a check shows at a place, and for nothing more: an output that follows the
+   * cursor, with nothing of what the reader gives a run.
+   */
+  const showsPlace = (row: Method, params: unknown): boolean => {
+    if (row !== METHOD.produce) return false;
+    const { output, stdin, argv, options } = params as Infer<typeof METHOD.produce.params>;
+    return (
+      l.manifest.outputs.find((o) => o.id === output)?.follow === "cursor" &&
+      stdin === undefined &&
+      argv === undefined &&
+      options === undefined
+    );
+  };
+
+  /**
+   * Whether `document` may run there by this act, now that its text may go: the reader's Run turned to it (`admit`), and
+   * else it waits while they have agreed to checks alone (`Connection.remote.follows`). What a step shows goes, an autorun's own
+   * text, and what a Run of the reader's runs with its own or again (`begins`).
+   */
+  const runsThere = (document: WhyDocument, { why, guard, shows }: RunAct): boolean => {
+    if (shows || autorunOwn(why)) return true;
+    const key = consentKey(document);
+    if (key !== undefined) return line.ran.has(key);
+    return (
+      !l.agreed ||
+      remote.follows ||
+      (guard !== undefined && (line.runs.has(guard) || (runAgreed() && line.begun.has(guard))))
+    );
   };
 
   /**
@@ -797,6 +884,7 @@ function connect(
     reader: (by: By) => admission.reader(by),
     carry: (before: string, after: string) => admission.carry(before, after),
     dropCarry: () => admission.dropCarry(),
+    shows: shownBy,
   });
 
   const remote: Connection["remote"] = Object.freeze({
@@ -822,28 +910,37 @@ function connect(
     get turned() {
       return foreign ? remote.consented : allGo();
     },
-    onTurn: (handler: () => void) => {
-      onTurn.add(handler);
-      return () => void onTurn.delete(handler);
+    get follows() {
+      if (!foreign) return l.agrees(line.turned === "editor" || line.turned === "run");
+      const key = consentKey(lastWhy?.document);
+      return key !== undefined && l.remoteAllowed(key) && line.ran.has(key);
+    },
+    onFollows: (handler: () => void) => {
+      onFollows.add(handler);
+      return () => void onFollows.delete(handler);
     },
     get agreed() {
       return l.agreed;
     },
+    get agreedToRun() {
+      return foreign ? remote.follows : runAgreed();
+    },
     get declined() {
-      return !foreign && line.declined && !allGo();
+      return !foreign && line.no === "all" && !allGo();
     },
     decline: () => {
-      if (!foreign && !allGo()) line.declined = true;
+      // Where the text goes already it is a no to the run, and none once a run was agreed to here.
+      if (!foreign && !remote.follows) line.no = allGo() ? "run" : "all";
     },
     get namesHost() {
       if (l.engine.remote === undefined || l.agrees(false)) return false;
-      return foreign ? !remote.consented : line.turned !== "run";
+      return foreign ? !remote.follows : line.turned !== "run";
     },
     allow: (by: By, check = false) => {
       // The agreement holds for the language: a press in another of its playgrounds is no second question.
-      if (!foreign && l.agreed && !line.declined) {
+      if (!foreign && l.agreed && (check || runAgreed()) && line.no !== "all") {
         if (!admission.pressed(by)) return false;
-        turn("editor");
+        turn(turnsAs());
         return true;
       }
       const press = admission.press(by);
@@ -853,15 +950,22 @@ function connect(
       const d = lastWhy?.document;
       if (d !== undefined && !(d.since < press.stamp)) return false;
       const key = consentKey(d);
+      // An engine of foreign code keeps a yes to a foreign text, the page's one to its own: no other is kept.
+      if (foreign !== (key !== undefined)) return false;
       if (key !== undefined) {
-        if (!press.asked.has(host)) return false;
-        l.allowRemote(key);
+        // The text is there to be checked: what names the host may run it.
+        if (!(l.remoteAllowed(key) ? press.hosts : press.asked).has(host)) return false;
         // What goes with the text (D179) was agreed to with it: the text may go alone too.
-        l.allowRemote(admissionKey(d?.text ?? "", []));
+        const keys = [key, admissionKey(d?.text ?? "", [])];
+        for (const one of keys) l.allowRemote(one);
+        if (!check)
+          following(() => {
+            for (const one of keys) line.ran.add(one);
+          });
       } else {
         if (!press.hosts.has(host)) return false;
-        l.allowRemote();
-        if (!foreign) turn(check ? "editor" : "run");
+        l.allowRemote(undefined, check);
+        turn(check ? "check" : "run");
       }
       return true;
     },
@@ -893,25 +997,27 @@ function connect(
    * text on the same engine does not carry it; a page text while one that was allowed by itself
    * alone may go there (D123), or until the reader turned to its playground (D249).
    *
-   * `runs`: the reason of an act that runs the text (a produce, an item's action), the texts it
-   * sends beside it and its question. A run carries
+   * `runs`: an act that runs the text (a produce, an item's action). A run carries
    * more than the text (input, arguments, what the reader chose), and what an autorun sent, or a Run took
    * along, is no agreement to that: while a page text is weighed, only the autorun's own reason runs it there, or
-   * the Run that took it along. Any reason may sync, start, initialize and check such a text.
+   * the Run that took it along. Any reason may sync, start, initialize and check such a text. A text that may go there
+   * whole still waits for its run while the reader has agreed to checks alone (`runsThere`).
    */
   const toRemote = (
     d: WhyDocument | undefined,
     roles: readonly Role[],
     text = d?.text,
-    runs?: {
-      readonly why: Why;
-      readonly sent: readonly string[];
-      readonly guard: (() => void) | undefined;
-    },
+    runs?: RunAct,
   ): void => {
     if (d === undefined) return;
     const key = consentKey(d, text);
-    if (key === undefined ? !weighs() : l.remoteAllowed(key)) return;
+    if (key === undefined ? !weighs() : l.remoteAllowed(key)) {
+      if (runs === undefined || runsThere(d, runs) || !reachesRemote(roles)) return;
+      throw new PlaygroundError(
+        "remote-consent",
+        `a run goes to ${l.engine.remote?.host}: the reader has agreed to have this code checked there, and has not run it`,
+      );
+    }
     if (key === undefined) {
       const run =
         runs === undefined ||
@@ -1018,11 +1124,12 @@ function connect(
    * Admits a check or a run: the composed text and, of a foreign document, the text the workers
    * hold, for that is what they evaluate. An item's action names no text, so only the held one counts.
    */
-  const admitted = (row: Method, cls: "check" | "run", why: Why, sent: unknown): void => {
-    admitContext(why, sentText(sent));
+  const admitted = (row: Method, why: Why, texts: readonly string[], runs?: RunAct): void => {
+    const cls = runs ? "run" : "check";
+    admitContext(why, texts);
     const held = heldAs(why);
     if (held === undefined || row !== METHOD.action) admit(cls, why);
-    if (held !== undefined) judgeHeld(cls, why, held, rolesOf(row));
+    if (held !== undefined) judgeHeld(why, held, rolesOf(row), runs);
   };
 
   /** The text the workers hold of this document, if it must be judged: a foreign document's, or any on an engine of foreign code. */
@@ -1032,23 +1139,25 @@ function connect(
   /**
    * Admits the text the workers hold, for that is what they evaluate. On an engine of foreign code
    * a held text other than the call's is judged as foreign, whatever the call's document is: a
-   * sync admitted for a check alone does not run under a page document's call (D149).
+   * sync admitted for a check alone does not run under a page document's call (D149), nor on the remote a text
+   * that the reader agreed to have checked there.
    */
   const judgeHeld = (
-    cls: "check" | "run",
     why: Why,
     held: string,
     roles: readonly Role[],
+    runs: RunAct | undefined,
   ): void => {
     const d = why.document;
     // A run evaluates the files they hold too (D179): its document names each, whoever wrote it.
-    if (cls === "run") {
+    if (runs) {
       const asForeign: WhyDocument = { ...d, provenance: "foreign", context: contextOf(d) };
       admitContext({ by: why.by, document: asForeign }, filesOf(l.engine.context(uri)));
     }
     if (d.provenance !== "foreign" && held === d.text) return;
-    admit(cls, why, held, true);
-    toRemote({ ...d, provenance: "foreign" }, roles, held);
+    admit(runs ? "run" : "check", why, held, true);
+    const document: WhyDocument = { ...d, provenance: "foreign", text: held };
+    toRemote(document, roles, held, runs && { ...runs, why: { by: why.by, document } });
   };
 
   /** The sessions that runs named to a worker on the remote, until the engine stops. */
@@ -1106,6 +1215,11 @@ function connect(
       given = structuredClone(params);
     }
     const sent = checked(row, given);
+    const texts = sentText(sent);
+    const runs: RunAct | undefined =
+      why && row.admits === "run"
+        ? { why, sent: texts, guard, shows: isShown(why.by) && showsPlace(row, sent) }
+        : undefined;
     // What a check or a run was judged by may change before it goes, while the workers start or a
     // stopped run ends them: the text and files they hold, the connection, the page's settings. It is judged
     // the same way in the turn it is sent, each time it is sent (D149, D180).
@@ -1114,12 +1228,10 @@ function connect(
       guard?.();
       if (why && row.admits !== "none") {
         ownEngineFor(why);
-        admitted(row, row.admits as "check" | "run", why, sent);
+        admitted(row, why, texts, runs);
       }
       if (why) autorunToRemote(why, rolesOf(row));
-      const texts = sentText(sent);
       const document = why && withSent(why.document, texts);
-      const runs = why && row.admits === "run" ? { why, sent: texts, guard } : undefined;
       toRemote(document, rolesOf(row), document?.text, runs);
       if (row === METHOD.produce && reachesRemote(rolesOf(row))) {
         const { session } = sent as { session?: string };
@@ -1248,8 +1360,8 @@ function connect(
     },
     wake: (by) => {
       if (closed) return false;
-      const turns = !foreign && l.agreed && !line.declined && !allGo() && turnsTo(by);
-      if (turns) turn("editor");
+      const turns = !foreign && l.agreed && line.no !== "all" && !allGo() && turnsTo(by);
+      if (turns) turn(turnsAs());
       // Whoever is at a document that does not go there needs no worker there.
       if (foreign || !l.agreed || allGo()) l.engine.wake();
       return turns;

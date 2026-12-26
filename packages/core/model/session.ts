@@ -265,11 +265,11 @@ function bind(me: Parts, conn: Connection): void {
     refresh(me);
   });
   // The outputs that follow the code waited for the reader (D249).
-  const offTurn = conn.remote.onTurn(() => queueMicrotask(() => produceDue(me)));
+  const offFollows = conn.remote.onFollows(() => queueMicrotask(() => produceDue(me)));
   me.session.offEngine = () => {
     offState();
     offDownload();
-    offTurn();
+    offFollows();
   };
   me.session.arrived();
   engineChanged(me, conn, conn.state);
@@ -308,7 +308,9 @@ export function remoteNow(me: Parts): RemoteNow | undefined {
     workers: l.remote.workers,
     consented: l.remote.consented,
     turned: l.remote.turned,
+    follows: l.remote.follows,
     agreed: l.remote.agreed,
+    agreedToRun: l.remote.agreedToRun,
     declined: l.remote.declined,
     namesHost: l.remote.namesHost,
     engine: l.state,
@@ -331,9 +333,9 @@ export function mayGo(me: Parts, role?: Role): boolean {
 }
 
 /** `CorePort.turned`. */
-export function isTurned(me: Parts, role: Role = "outputs"): boolean {
+export function isTurned(me: Parts): boolean {
   const l = me.session.conn;
-  return !l || !reachesRemote(l, role) || l.remote.turned;
+  return !l || !reachesRemote(l, "outputs") || (l.remote.turned && l.remote.agreedToRun);
 }
 
 /** What a playground adds to the document of one that reads it, as one text to compare. */
@@ -636,7 +638,7 @@ export async function preload(me: Parts, stage: PreloadStage): Promise<Prepared>
  * diagnostics), while the other roles run.
  */
 function serverWaits(me: Parts, l: Connection): boolean {
-  return reachesRemote(l, "lsp") && (!me.hosts.remote || holds(me, l, "auto", "auto", true));
+  return reachesRemote(l, "lsp") && (!me.hosts.remote || holds(me, l, "auto", "auto", "lsp"));
 }
 
 /** Whether this playground has a language server: the `full` rung, and a worker that serves `lsp`. */
@@ -843,16 +845,14 @@ const contextMoved = (me: Parts, text: string): boolean =>
   JSON.stringify(documentContext(me, text)) !== me.session.heard;
 
 /**
- * The press behind `by` admits a foreign text for a check with the files beside it (D179), as the
+ * The press behind `by` admits a foreign text for a check with the files beside it (D179), if any, as the
  * language server is told both; the reader's agreement to the site's remote, asked for next, is
- * then for both too. A press on Run (`run`) admits both for a run as well: a server that joins is
+ * then for both too, and the kernel knows which text that is. A press on Run (`run`) admits both for a run as well: a server that joins is
  * told both (D178). What else the press does is judged by itself.
  */
 export function admitBeside(me: Parts, l: Connection, by: By, run = false): void {
-  const keys = besideKeys(me);
-  if (keys.length === 0) return;
   try {
-    l.admission[run ? "admit" : "check"](makeWhy(me, by, keys));
+    l.admission[run ? "admit" : "check"](makeWhy(me, by, besideKeys(me)));
   } catch (error) {
     if (!heldBack(error)) throw error;
   }
@@ -880,27 +880,46 @@ export function takeHeadless(me: Parts): HeldDocument | undefined {
 
 export async function activate(me: Parts, options?: { by?: By }): Promise<void> {
   const by = byOf("activate", options);
+  await activateFor(me, "lsp", by, (by) => me.model.activate({ by }));
+}
+
+/** `CorePort.activateFor`. */
+export async function activateFor(
+  me: Parts,
+  role: Role,
+  by: By,
+  again: (by: Event) => Promise<unknown>,
+): Promise<boolean> {
   if (me.disposed) throw disposedError();
   try {
-    await started(me, by);
+    return await started(me, role, by, again);
   } catch (error) {
     throw me.disposed ? disposedError() : error;
   }
 }
 
-async function started(me: Parts, by: By): Promise<void> {
+async function started(
+  me: Parts,
+  role: Role,
+  by: By,
+  again: (by: Event) => Promise<unknown>,
+): Promise<boolean> {
   begin(me);
   askAgain(me);
   me.session.activated = true;
   wantsServer(me);
+  // Their press may come before the package, which says where its workers run, and before the feature that asks them.
+  await me.session.ready;
   await installed(me);
   if (me.disposed) throw disposedError();
-  // A server on the site's remote starts with the press that agrees to check the code there (D125).
-  const held = me.session.conn;
-  if (held) admitBeside(me, held, by);
-  const again = (by: Event) => me.model.activate({ by });
-  if (held && holds(me, held, held.admission.reader(by) ? "reader" : "site", by, true, again))
-    return;
+  // A worker on the site's remote starts with the press that agrees to check the code there (D125).
+  const conn = me.session.placing ? await placed(me) : me.session.conn;
+  if (me.disposed) throw disposedError();
+  if (conn) {
+    admitBeside(me, conn, by);
+    const kind = conn.admission.reader(by) ? "reader" : "site";
+    if (holds(me, conn, kind, by, role, again)) return false;
+  }
   askServerAgain(me);
   const controller = new AbortController();
   const l = await engineReady(me, START_STEP_MS, controller.signal, "lsp", by).catch((e) => {
@@ -916,4 +935,5 @@ async function started(me: Parts, by: By): Promise<void> {
   await me.hosts.server?.settled();
   // A session that was there held the text back until this press.
   if (pressed && me.hosts.server?.open()) await syncHeadless(me);
+  return true;
 }

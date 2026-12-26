@@ -60,6 +60,23 @@ export function mintAutorun(): AutorunToken {
 export const isAutorun = (by: unknown): by is AutorunToken =>
   typeof by === "object" && by !== null && autoruns.has(by);
 
+/** The call that each run of what a check shows belongs to (`shownBy`). */
+const shows = new WeakMap<object, By>();
+
+/**
+ * @internal The call `by`, for a run that shows what a check by it has reached, as a step shows the goals at its
+ * place: it admits a foreign text as `by` does, and is no run of the reader's (D249).
+ */
+export function shownBy(by: By): By {
+  const token = Object.freeze({}) as AutorunToken;
+  shows.set(token, by);
+  return token;
+}
+
+/** Whether `by` is a run of what a check shows. */
+export const isShown = (by: unknown): boolean =>
+  typeof by === "object" && by !== null && shows.has(by);
+
 /**
  * Who wrote the code a playground holds (D105): `site` (an attribute,
  * a template, a `<pre>`, the `code` its script set), `reader` (typed over it, or
@@ -341,7 +358,7 @@ export class Admission {
     const context = contextOf(d);
     const hash = admissionKey(text, context);
     if (this.#has(cls, hash)) return;
-    const press = this.press(why.by);
+    const press = this.press(shows.get(why.by as object) ?? why.by);
     const names =
       press !== undefined &&
       (press.chord || press.acts.has("run") || (cls === "check" && press.acts.has("activate")));

@@ -10,7 +10,8 @@
  *   the cursor moves them no more until `release()`. The `steps` feature holds them at the step
  *   position while the reader steps.
  * - Each request supersedes the last, and the feature's end cancels the one running. A run is the
- *   site's call: on a foreign document the kernel refuses it until the reader presses Run (D115).
+ *   site's call: on a foreign document the kernel refuses it until the reader presses Run (D115). Once there was a step
+ *   it shows what a check has reached (`CorePort.shows`), so a yes to a check on the site's remote covers it (D249).
  * - **From the first run on.** An output is asked again once a run of this playground's was its last, on
  *   the code as it is (`CorePort.ran`): a seeded one is not, and one whose run is under way, was given up or
  *   failed is, though it still shows the result before (D229).
@@ -48,12 +49,14 @@ export interface Follower extends FollowApi {
 const PART = { load: () => import("./follow.editor.ts").then((m) => m.followPart) };
 
 /** Makes the follower of `host`; it stops with the feature. */
-export function follower(host: FeatureHost, core: Pick<CorePort, "ran">): Follower {
+export function follower(host: FeatureHost, core: Pick<CorePort, "ran" | "shows">): Follower {
   const model = host.model;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let asking: AbortController | undefined;
   /** The place held, an offset of the reader's code; none while the cursor leads. */
   let held: number | undefined;
+  /** Whether the reader has stepped: a step's place is one that a check has reached. */
+  let stepped = false;
 
   /** Produces the live outputs that follow the cursor again: at `at`, or at the selection. */
   const produce = (at: number | undefined) => {
@@ -61,12 +64,14 @@ export function follower(host: FeatureHost, core: Pick<CorePort, "ran">): Follow
     asking?.abort(SUPERSEDED);
     const controller = new AbortController();
     asking = controller;
+    stepped ||= model.snapshot.checked !== undefined;
     for (const o of model.outputs) {
       if (o.follow !== "cursor" || !core.ran(o.id)) continue;
       void model
         .run(o.id, {
           ...(at === undefined ? {} : { range: { from: at, to: at } }),
           signal: controller.signal,
+          by: stepped ? core.shows() : "site",
         })
         .catch(() => {});
     }

@@ -216,20 +216,29 @@ describe("a connection (D111)", () => {
       "uri",
       "wake",
     ]);
-    expect(names(conn.admission)).toEqual(["admit", "carry", "check", "dropCarry", "reader"]);
+    expect(names(conn.admission)).toEqual([
+      "admit",
+      "carry",
+      "check",
+      "dropCarry",
+      "reader",
+      "shows",
+    ]);
     expect(names(conn.remote)).toEqual([
       "again",
       "agreed",
+      "agreedToRun",
       "allow",
       "begins",
       "consented",
       "decline",
       "declined",
       "facts",
+      "follows",
       "goesWith",
       "names",
       "namesHost",
-      "onTurn",
+      "onFollows",
       "resting",
       "turned",
       "workers",
@@ -1048,6 +1057,9 @@ describe("the reader's yes to a remote holds for the text agreed to (D115)", () 
     engine.held = "a()";
     a.sync(opened("a", "a()"), why(reader, docOf("b()")));
     await a.start("run", mine);
+    // It is there to be checked; a run of it needs the reader's yes to that.
+    await expect(a.call(METHOD.produce, run("a"), { why: mine })).rejects.toMatchObject(refused);
+    expect(a.remote.allow(readerToken({ named: "label" }))).toBe(true);
     await a.call(METHOD.produce, run("a"), { why: mine });
     expect([engine.activations, engine.produced.length]).toEqual([1, 1]);
     expect(JSON.stringify([engine.sent, engine.produced])).not.toContain("b()");
@@ -1068,6 +1080,29 @@ describe("the reader's yes to a remote holds for the text agreed to (D115)", () 
     ]);
   });
 
+  it("runs no text there that the workers hold to check, by a call that names another (D149, D249)", async () => {
+    const { conn, engines } = await connection("foreign");
+    const engine = engines.at(-1) as FakeEngine;
+    engine.remoteWorkers.push("w");
+    for (const one of engines)
+      Object.assign(one, { remote: { name: "default", host: "run.example" } });
+    const asked = readerToken({ named: "question" });
+    const of = (text: string, provenance: "site" | "foreign" = "foreign") =>
+      why(asked, { provenance, text });
+    conn.admission.admit(of("other()"));
+    expect(conn.remote.allow(asked)).toBe(true);
+    conn.admission.admit(of("held()"));
+    expect(conn.remote.allow(asked, true)).toBe(true);
+    const run = (provenance: "site" | "foreign") =>
+      conn.call(METHOD.produce, produce, { why: of("other()", provenance) });
+    engine.held = "held()";
+    for (const provenance of ["site", "foreign"] as const)
+      await expect(run(provenance), provenance).rejects.toMatchObject({ code: "remote-consent" });
+    engine.held = "other()";
+    await run("foreign");
+    expect(engine.produced).toHaveLength(1);
+  });
+
   it("keeps the yes under a key no other text has, and takes no press older than the text", async () => {
     // Two texts with one staleness mark (`documentHash`).
     const pressed = 'print("hello")\n# note q0ip57s6ic4';
@@ -1076,9 +1111,33 @@ describe("the reader's yes to a remote holds for the text agreed to (D115)", () 
     for (const engine of engines)
       Object.assign(engine, { remote: { name: "default", host: "run.example" } });
     const asked = readerToken({ named: "question" });
+    // Before the kernel was told of a text there is none to agree to.
+    expect(conn.remote.allow(asked)).toBe(false);
+    conn.admission.check(why(asked, { provenance: "foreign", text: "checked()" }));
+    expect(conn.remote.allow(asked, true)).toBe(true);
+    const states = () => [conn.remote.consented, conn.remote.follows, conn.remote.namesHost];
+    expect(states()).toEqual([true, false, true]);
     conn.admission.admit(why(asked, { provenance: "foreign", text: pressed }));
     expect(conn.remote.allow(asked)).toBe(true);
-    expect(conn.remote.consented).toBe(true);
+    // A yes to a run is the first Run, however long its engine takes (D249).
+    expect(states()).toEqual([true, true, false]);
+    // For the files that went with it, and no others: those they agree to have checked wait for a Run of their own.
+    const beside = (file: string) => ({
+      provenance: "foreign" as const,
+      text: pressed,
+      context: [file],
+    });
+    conn.admission.admit(why(asked, beside("one")));
+    expect(conn.remote.allow(asked)).toBe(true);
+    expect(states()).toEqual([true, true, false]);
+    conn.admission.admit(why(reader, beside("two")));
+    expect(states()).toEqual([false, false, true]);
+    expect(conn.remote.allow(asked, true)).toBe(true);
+    expect(states()).toEqual([true, false, true]);
+    // Then a press that names the host is the yes to a run, and one that does not is none.
+    expect([conn.remote.allow(reader), conn.remote.follows]).toEqual([false, false]);
+    expect(conn.remote.allow(readerToken({ named: "label" }))).toBe(true);
+    expect(states()).toEqual([true, true, false]);
     conn.admission.admit(why(reader, { provenance: "foreign", text: other }));
     expect(conn.remote.consented).toBe(false);
 

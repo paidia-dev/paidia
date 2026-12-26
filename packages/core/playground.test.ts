@@ -3390,9 +3390,13 @@ describe("the model: the remote's consent (D93)", () => {
   });
 
   /** Playgrounds of one engine on the remote, each with an editor; the reader has agreed in none. */
-  const pageOf = async (declared: readonly object[]) => {
+  const pageOf = async (
+    declared: readonly object[],
+    more: Partial<Manifest> = {},
+    there = ["w"],
+  ) => {
     const outputs = declared as OutputDecl[];
-    const first = await withRemote({ code: "first" }, ["w"], manifest({ outputs }));
+    const first = await withRemote({ code: "first" }, there, manifest({ outputs, ...more }));
     const { engine } = first;
     const scope = `rig-${rigs}`;
     const make = async (code: string, more: Partial<PlaygroundOptions> = {}) => {
@@ -3523,6 +3527,10 @@ describe("the model: the remote's consent (D93)", () => {
     await (await other.pg.feature("session")).reset({ rerun: true, by: reader });
     expect([its.engine.produced.length - ran, failed]).toEqual([4, []]);
   });
+
+  /** What the button of the question does, as the reader's press. */
+  const answerYes = (pg: PlaygroundModel) =>
+    askedBy.get(pg)?.again?.(readerToken({ named: "question" }) as unknown as Event);
 
   it("sends nothing of a playground whose question was answered with no, until the reader agrees there (D249)", async () => {
     const its = await pageOf([
@@ -3802,11 +3810,26 @@ describe("the model: the remote's consent (D93)", () => {
     expect(pg.state.remote).not.toHaveProperty("check");
     await pg.activate({ by: reader });
     await askedBy.get(pg)?.again?.(readerToken({ named: "question" }) as unknown as Event);
-    // They agreed to a check: the button still says where their first Run goes.
-    expect(pg.state.remote).toMatchObject({ status: "connected", namesHost: true });
+    // They agreed to a check: the button still says where their first Run goes, and one that does not asks.
+    const checked = { status: "connected", namesHost: true };
+    expect(pg.state.remote).toMatchObject(checked);
+    expect((await pg.run()).outputs["run"]?.error?.code).toBe("remote-consent");
     expect(engine.produced).toEqual([]);
-    await pg.run(undefined, { by: reader });
+    const { decline } = await pg.feature("remote");
+    for (const asks of [4, 5]) {
+      await pg.run(undefined, { by: reader });
+      expect(pg.state.remote).toMatchObject({ status: "consent", asks, namesHost: true });
+      expect(pg.state.remote).not.toHaveProperty("check");
+      if (asks === 5) break;
+      // A no to the run leaves the check as it is.
+      decline();
+      expect(pg.state.remote).toMatchObject(checked);
+    }
+    expect(engine.produced).toEqual([]);
+    // What the question's button does for the playground's own Run.
+    await pg.run(undefined, { by: readerToken({ named: "question" }) });
     expect(engine.produced.map((given) => given.output)).toContain("run");
+    expect(pg.state.remote).toMatchObject({ status: "connected" });
     expect(pg.state.remote).not.toHaveProperty("namesHost");
     // Only Run's worker is there: no question is about a check.
     const workers = [
@@ -3823,6 +3846,174 @@ describe("the model: the remote's consent (D93)", () => {
     expect(apart.pg.state.remote).toMatchObject({ status: "consent" });
     expect(apart.pg.state.remote).not.toHaveProperty("check");
   });
+
+  it("runs nothing by a yes to a check: what follows the code waits for the first Run there (D249)", async () => {
+    const lines = {
+      id: "lines",
+      title: "Lines",
+      triggers: ["change"],
+      kinds: [],
+      takes: ["stdin"],
+    };
+    const its = await pageOf([{ id: "run", title: "Output", triggers: ["run"], kinds: [] }, lines]);
+    const live = { live: "all", inputs: true } as const;
+    const { pg } = await its.make("second", live);
+    const { pg: third, key } = await its.make("third", live);
+    (await pg.feature("input")).set("lines", { stdin: "typed" });
+    await pg.activate({ by: reader });
+    await answerYes(pg);
+    its.engine.activate = async () => {};
+    // Nor where they go into an editor since: they have agreed to checks alone.
+    key();
+    await its.rest();
+    expect(its.engine.sent.join()).toMatch(/second.*third/);
+    expect(its.engine.produced).toEqual([]);
+    const ran = () => its.engine.produced.map(({ output }) => output);
+    // Another playground's Run asks too, and sends nothing of its own after a no.
+    const { pg: other } = await its.make("fourth", live);
+    await other.run(undefined, { by: reader });
+    expect(other.state.remote).toMatchObject({ status: "consent", asks: 1 });
+    (await other.feature("remote")).decline();
+    await its.rest();
+    expect(other.state.remote).toMatchObject({ status: "consent", declined: true });
+    expect([its.engine.sent.join().includes("fourth"), ran()]).toEqual([false, []]);
+    // The press of a button that names the host is the yes.
+    await pg.run(undefined, { by: readerToken({ named: "label" }) });
+    await its.rest();
+    expect(ran()).toEqual(["run", "lines"]);
+    expect([pg, third].map((one) => one.state.remote?.namesHost)).toEqual([undefined, true]);
+
+    // A language with nothing to run has no such Run: its question is about running, and the yes covers them.
+    const only = await pageOf([lines]);
+    const { pg: checks } = await only.make("checks", live);
+    await checks.activate({ by: reader });
+    expect(checks.state.remote).toMatchObject({ status: "consent", asks: 1 });
+    expect(checks.state.remote).not.toHaveProperty("check");
+    await answerYes(checks);
+    await only.rest();
+    expect(only.engine.produced.map(({ output }) => output)).toEqual(["lines"]);
+  });
+
+  it("takes no Run in the browser for the first one there, should Run's worker move to the remote (D249)", async () => {
+    const workers = [
+      { id: "w", serves: ["outputs"], variants: [{ runtime: "js" }] },
+      { id: "l", serves: ["lsp"], variants: [] },
+    ];
+    const declared = [
+      { id: "run", title: "Output", triggers: ["run"], kinds: [] },
+      { id: "lines", title: "Lines", triggers: ["change"], kinds: [] },
+    ];
+    const its = await pageOf(declared, { workers } as unknown as Partial<Manifest>, ["l"]);
+    const { pg } = await its.make("second");
+    await pg.activate({ by: reader });
+    await answerYes(pg);
+    await its.rest();
+    await pg.run(undefined, { by: reader });
+    await its.rest();
+    expect(its.engine.produced).toHaveLength(1);
+    its.engine.remoteWorkers = ["w", "l"];
+    its.engine.activate = async () => {};
+    pg.update({ live: "all" });
+    await its.rest();
+    expect(pg.state.remote).toMatchObject({ namesHost: true });
+    await pg.run(undefined, { by: reader });
+    await its.rest();
+    expect(its.engine.produced).toHaveLength(1);
+    expect(pg.state.remote).toMatchObject({ status: "consent", asks: 2 });
+    expect(pg.state.remote).not.toHaveProperty("check");
+  });
+
+  it("asks at a press of Activate that came before the package (D249)", async () => {
+    const r = rig();
+    r.engine.remote = { name: "run", host: "run.example.org" };
+    r.engine.remoteWorkers = ["w"];
+    await r.pg.activate({ by: reader });
+    expect(r.pg.state.remote).toMatchObject({ status: "consent", asks: 1, check: true });
+  });
+
+  it("asks at a step where only Run's worker is there, and takes no call of the site's for a press held back (D249)", async () => {
+    const workers = [
+      { id: "w", serves: ["outputs"], variants: [{ runtime: "js", features: ["steps"] }] },
+      { id: "l", serves: ["lsp"], variants: [] },
+    ];
+    const outputs = [{ id: "run", title: "Output", triggers: ["run"], session: true, kinds: [] }];
+    const its = await pageOf(outputs, { workers } as unknown as Partial<Manifest>);
+    its.engine.negotiated = { host: [], worker: ["steps"] };
+    const steps = () => its.engine.sent.filter((text) => text.includes("playground/step")).length;
+    const nb = { cells: new Cells(), session: "nb" };
+    const { pg } = await its.make("second", { id: "cell", ...nb });
+    const { pg: builds } = await its.make("builds", { dependsOn: ["cell"], ...nb });
+    const { step } = await pg.feature("steps");
+    await step("next", { by: reader });
+    expect(pg.state.remote).toMatchObject({ status: "consent", asks: 1, check: true });
+    await its.agree();
+    await builds.run(undefined, { by: reader });
+    // Its program asked the page for something: who asked last was the site.
+    askedBy.set(pg, { by: "site" });
+    // No worker answers the test.
+    void step("next").catch(() => {});
+    await vi.waitFor(() => expect(steps()).toBe(1));
+    void step("next", { by: reader }).catch(() => {});
+    await vi.waitFor(() => expect(steps()).toBe(2));
+    expect(pg.state.remote).toMatchObject({ namesHost: true });
+    // Nor does the site step a text there that an autorun alone sent (D123).
+    const { pg: auto } = await its.make("auto");
+    const before = its.engine.produced.length;
+    await auto.run(undefined, { by: mintAutorun() });
+    expect(its.engine.produced).toHaveLength(before + 1);
+    const stepped = (await auto.feature("steps")).step("next");
+    await expect(stepped).rejects.toMatchObject({ code: "remote-consent" });
+    expect(steps()).toBe(2);
+  });
+
+  it.each(["a language that runs", "one that only checks"])(
+    "agrees to the foreign text that is there by the question's button, once, before any Run of it (%s, D249)",
+    async (kind) => {
+      const runs = kind === "a language that runs";
+      const checker = {
+        outputs: [],
+        workers: [{ id: "w", serves: ["lsp"], variants: [] }],
+      } as unknown as Partial<Manifest>;
+      const m = manifest(runs ? {} : checker);
+      const engines = [new FakeEngine(), new FakeEngine()] as const;
+      const [page, theirs] = engines.map((engine) => {
+        engine.remote = { name: "run", host: "run.example.org" };
+        engine.remoteWorkers = ["w"];
+        return fakeLanguage({ manifest: m, engine }) as { allowRemote(hash?: string): void };
+      }) as [unknown, { allowRemote(hash?: string): void }];
+      // As in the registry of foreign code: a yes to no text is none.
+      const allow = theirs.allowRemote;
+      theirs.allowRemote = (hash) => hash !== undefined && allow(hash);
+      const scope = `rig-${++rigs}`;
+      const inner = fakeRegistry(async () => theirs);
+      fakes.registries.set(
+        scope,
+        fakeRegistry(
+          async () => page,
+          () => inner,
+        ),
+      );
+      const pg = createPlayground({ language: "toy", code: "let x = 1", scope });
+      await pg.ready;
+      pg.loadText("theirs", { provenance: "foreign" });
+      // At once, while it moves to the engine of foreign code.
+      await pg.activate({ by: reader });
+      expect(pg.state.remote).toMatchObject({ status: "consent", asks: 1, check: true });
+      await answerYes(pg);
+      expect(pg.state.remote).toMatchObject({ status: "connected" });
+      expect(engines.map(({ sent }) => sent.join().includes("theirs"))).toEqual([false, true]);
+      if (!runs) return;
+      // The yes was to a check: the button names the host until they run this text.
+      expect(pg.state.remote).toMatchObject({ namesHost: true });
+      expect(engines[1].produced).toEqual([]);
+      await pg.run("run", { by: reader });
+      expect(pg.state.remote).toMatchObject({ status: "consent", asks: 2 });
+      expect(engines[1].produced).toEqual([]);
+      await pg.run("run", { by: readerToken({ named: "label" }) });
+      expect(engines[1].produced).toHaveLength(1);
+      expect(pg.state.remote).not.toHaveProperty("namesHost");
+    },
+  );
 
   it("asks for foreign text, and takes the agreement only from the question's own button, for that text", async () => {
     const r = rig();
