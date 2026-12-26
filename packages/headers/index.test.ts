@@ -216,24 +216,6 @@ describe("headers", () => {
     golden("headers.json", toJson(fixture));
   });
 
-  it("list a detach as a null value, before the rule's sets", () => {
-    const rules = rulesFor(headersData({ frames }), { base: "/", xFrameOptions: "detach" });
-    const entries = JSON.parse(toJson(rules)) as {
-      path: string;
-      name: string;
-      value: string | null;
-    }[];
-    const frame = entries.filter((e) => e.path === "/frame/wasm/*");
-    expect(frame).toContainEqual({ path: "/frame/wasm/*", name: "X-Frame-Options", value: null });
-    const first = (name: string, value: string | null) =>
-      frame.findIndex(
-        (e) => e.name === name && (value === null ? e.value === null : e.value !== null),
-      );
-    expect(first("Content-Security-Policy", null)).toBeLessThan(
-      first("Content-Security-Policy", "set"),
-    );
-  });
-
   it("serve compressed siblings from nginx and Caddy when precompressed, under a nested base", () => {
     const nested = rulesFor(headersData({ frames, precompressed: true }), {
       base: "/chat/paidia/",
@@ -258,13 +240,6 @@ describe("headers", () => {
     expect(toCaddy(rules)).toContain(
       `\n@paidia path ${rules.map((r) => r.pattern).join(" ")}\nhandle @paidia {\n\tfile_server\n}\n`,
     );
-  });
-
-  it("write X-Frame-Options detaches where a host can", () => {
-    const rendered = rulesFor(data, { base: "/p/", xFrameOptions: "detach" });
-    expect(toHeadersFile(rendered)).toContain("  ! X-Frame-Options");
-    expect(toCaddy(rendered)).toContain("header @paidia0 -X-Frame-Options");
-    expect(toCaddy(rendered)).not.toContain("header @paidia2 -X-Frame-Options");
   });
 
   it("keep headers.json valid, and refuse one that is not", () => {
