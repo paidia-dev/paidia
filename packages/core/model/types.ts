@@ -551,7 +551,7 @@ export interface AskingKeys {
  * a playground with no `notes`, `afterCode` or `files`.
  */
 export interface NotesKeys {
-  /** The files beside the code a run sends: each a relative path, the first of a name. */
+  /** The files beside the code, each with a file's relative path; of two that clash, the first (a run refuses both). */
   readonly files: readonly Readonly<SiblingFile>[] | undefined;
 }
 
@@ -839,8 +839,8 @@ export interface PlaygroundOptions {
   afterCode?: string;
   /**
    * Files beside the code (D152), earlier first, by their paths, checked by their schema (a list it
-   * refuses is none): a relative path each, the first of a name. Loads the `notes` feature. The
-   * page's own text, like `argv`.
+   * refuses is none): a relative path each. A run with a name that is none is refused, and with two that are one
+   * file, or one the other's directory. Loads the `notes` feature. The page's own text, like `argv`.
    */
   files?: readonly SiblingFile[];
   /**

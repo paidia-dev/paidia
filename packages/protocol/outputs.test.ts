@@ -4,6 +4,7 @@ import {
   checkItem,
   checkRunInputs,
   defaultTimeout,
+  documentContextParams,
   type Item,
   MAX_IMAGE_BOX_SIDE,
   MAX_FILE_DATA_LENGTH,
@@ -19,7 +20,7 @@ import {
 } from "./outputs.ts";
 import { validateItems } from "./items.ts";
 import { itemsToText } from "./items-text.ts";
-import { is } from "./schema.ts";
+import { is, validate } from "./schema.ts";
 
 const ok = (v: unknown) => typeof checkItem(v) !== "string";
 
@@ -432,6 +433,32 @@ describe("produce params", () => {
     expect(own({ text: "x", firstLine: 12 })).toBe(true);
     for (const wrong of [{ text: "x" }, { firstLine: 1 }, { text: "x", firstLine: -1 }])
       expect(own(wrong)).toBe(false);
+  });
+});
+
+describe("the files beside a document (D179)", () => {
+  /** What is wrong with a document that has files of these names. */
+  const wrong = (...names: string[]) => {
+    const files = names.map((name) => ({ name, text: "" }));
+    const offsets = { firstLine: 0, codeStart: 0, afterLength: 0 };
+    const textDocument = { uri: "playground:///1/main.toy", version: 1 };
+    const read = validate(documentContextParams, { textDocument, ...offsets, files });
+    return read.ok ? undefined : read.issues.map(({ message }) => message).join();
+  };
+
+  it("lie on one disk: each name is a file's, no two are one place, none is another's directory", () => {
+    expect(wrong("./a", "b//c", "b/d", ".e", "f.", "..g")).toBeUndefined();
+    for (const name of [".", "./", "a/", "a/."])
+      expect(wrong(name), name).toContain("is not a relative path of a file");
+    for (const [one, two] of [
+      ["a", "./a"],
+      ["main.c", "./main.c"],
+      ["lib/a", "lib//a"],
+      ["a/./b", "a/b"],
+    ] as const)
+      expect(wrong(one, "x", two)).toContain(`"${one}" and "${two}" are the same file`);
+    expect(wrong("a", "a")).toContain('"a" is there twice');
+    expect(wrong("./a/b", "a")).toContain('"a" is a file and the directory of "./a/b"');
   });
 });
 

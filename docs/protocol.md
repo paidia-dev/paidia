@@ -570,8 +570,9 @@ params: {
 - **Offsets** are in UTF-16 code units. The reader's code ends at the text's length minus
   `afterLength`, which stays true while they type.
 - **A file's `name`** is a relative path: resolve it inside your own directory, never outside it. A
-  name that is absolute or holds `..`, a backslash or NUL is none, and no file's name is another's
-  directory (`a` beside `a/b`): the host leaves such a file out here, and refuses a run of the document.
+  name that is absolute, ends as a directory's (`.`, `a/`) or holds `..`, a backslash or NUL is none. No two
+  names are one file (`a` beside `./a`), and none is another's directory (`a` beside `a/b`): the host leaves such a
+  file out here, and refuses a run of the document. A name comes as it was written: `./a` is `a`.
 - **For a run**, keep the last one of each `uri`: the run's files are its `files`, earlier first, and the
   document is the last file. A run with a text of its own (`textDocument.text`, §5.2) has the same
   files. The hidden text after the code is in the text of both, its last `afterLength` units; a run

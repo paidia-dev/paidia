@@ -159,9 +159,9 @@ export function takeNotes(
 /**
  * Reads `text`'s notation. `comment` is the language's line comment. Throws a `NotationError`
  * naming the line of a directive that cannot be followed: a note with no line above it or past
- * its end, one with no text or in the setup, a span never closed or closed twice, a path that is not
- * relative, a file named twice or as another's directory, text before the first `@filename`, or more than `NOTES_LIMITS`
- * allows.
+ * its end, one with no text or in the setup, a span never closed or closed twice, a path that is no
+ * file's or not relative, two files that are one or of which one is the other's directory, text before
+ * the first `@filename`, or more than `NOTES_LIMITS` allows.
  */
 export function parseNotation(text: string, comment: string): Notation {
   if (comment === "") throw new NotationError("the language has no line comment", 1);
@@ -179,7 +179,8 @@ export function parseNotation(text: string, comment: string): Notation {
     const named = fileRe.exec(line);
     if (named) {
       const name = (named[1] ?? "").trim();
-      if (!isFilePath(name)) throw new NotationError(`"${name}" is not a relative path`, i + 1);
+      if (!isFilePath(name))
+        throw new NotationError(`"${name}" is not a relative path of a file`, i + 1);
       if (segments.length > NOTES_LIMITS.files)
         throw new NotationError(`more than ${NOTES_LIMITS.files} files`, i + 1);
       segments.push({ name, from: i + 1, lines: [] });
@@ -191,14 +192,12 @@ export function parseNotation(text: string, comment: string): Notation {
     if (junk >= 0) throw new NotationError("text before the first @filename", junk + 1);
     segments.shift();
   }
-  const names = new Set<string>();
+  const names: string[] = [];
   const files: SiblingFile[] = [];
   for (const segment of segments) {
     if (segment.name === undefined) continue;
-    if (names.has(segment.name))
-      throw new NotationError(`the file ${segment.name} is there twice`, segment.from);
-    names.add(segment.name);
-    const clash = pathClash([...names]);
+    names.push(segment.name);
+    const clash = pathClash(names);
     if (clash) throw new NotationError(clash, segment.from);
   }
   for (const segment of segments.slice(0, -1)) {
@@ -382,7 +381,7 @@ const fileSchema = object(
 
 /**
  * The files beside the code a page carries, checked: a value that is not a list of files is none.
- * Whether a name is a relative path is `isFilePath`'s to say, for each file.
+ * Whether each name is a file's, and no two clash, is for `isFilePath` and `pathClash` to say.
  */
 export function checkFiles(value: unknown): { name: string; text: string }[] {
   const found = validate(array(fileSchema, { maxItems: NOTES_LIMITS.files }), value);

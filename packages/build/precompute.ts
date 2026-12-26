@@ -558,7 +558,7 @@ export class Precomputer implements PageRunner {
     for (const file of parts.files ?? [])
       if (!isFilePath(file.name))
         throw new PageError(
-          `a file beside the code is named ${JSON.stringify(file.name)}, no relative path`,
+          `a file beside the code is named ${JSON.stringify(file.name)}, no relative path of a file`,
         );
     const clash = pathClash((parts.files ?? []).map(({ name }) => name));
     if (clash) throw new PageError(`of the files beside the code, ${clash}`);

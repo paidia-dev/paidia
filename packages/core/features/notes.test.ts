@@ -120,14 +120,8 @@ describe("the notes feature (D96)", () => {
     const model = echoModel({
       code: "abc",
       afterCode: "tail",
-      files: [
-        // One line break, whoever wrote it (D38).
-        { name: "lib.echo", text: "lib\r\n" },
-        // Not a relative path, or a name given twice: left out.
-        { name: "../up.echo", text: "x" },
-        { name: "/abs.echo", text: "x" },
-        { name: "lib.echo", text: "again" },
-      ],
+      // One line break, whoever wrote it (D38).
+      files: [{ name: "lib.echo", text: "lib\r\n" }],
     });
     model.use(notes);
     const done = await model.run("run");
@@ -136,8 +130,6 @@ describe("the notes feature (D96)", () => {
     expect(text).toContain("[file lib.echo: 4]");
     expect(text).toContain("[after: 6]");
     expect((model.snapshot as NotesKeys).files).toEqual([{ name: "lib.echo", text: "lib\n" }]);
-    expect(text).not.toContain("up.echo");
-    expect(text).not.toContain("abs.echo");
     // The page's own text: the document is not foreign, as a part that says nothing would make it.
     expect(model.foreign).toBe(false);
     model.use({
@@ -146,6 +138,26 @@ describe("the notes feature (D96)", () => {
         void host.document.contribute(() => ({ files: [{ name: "x", text: "" }] })),
     });
     expect(model.foreign).toBe(true);
+  }, 30000);
+
+  it("refuses a run with files of which one has no file's name or two clash, and shows those that fit (D179)", async () => {
+    const model = echoModel({ code: "abc" });
+    model.use(notes);
+    const lib = { name: "lib.echo", text: "lib" };
+    for (const [name, said] of [
+      ["../up.echo", 'no relative path of a file: "../up.echo"'],
+      ["lib/", 'no relative path of a file: "lib/"'],
+      ["lib.echo", '"lib.echo" is there twice'],
+      ["./lib.echo", '"lib.echo" and "./lib.echo" are the same file'],
+      ["lib.echo/x", '"lib.echo" is a file and the directory of "lib.echo/x"'],
+    ] as const) {
+      model.update({ files: [lib, { name, text: "again" }] });
+      expect((await model.run("run")).outputs["run"]?.error, name).toEqual({
+        code: "protocol",
+        message: expect.stringContaining(said),
+      });
+      expect((model.snapshot as NotesKeys).files, name).toEqual([lib]);
+    }
   }, 30000);
 
   it("follows the options, and sends no files from a list their schema refuses", async () => {

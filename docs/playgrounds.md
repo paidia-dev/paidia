@@ -241,7 +241,8 @@ print(area(2, 3))</code></pre>
 </paidia-playground>
 ```
 
-A script gives them as the property `files` (`{ name, text }[]`; a name may have directories, `lib/util.h`). The reader sees each folded above the code. If the language reads files, a run and the editor's
+A script gives them as the property `files` (`{ name, text }[]`; a name may have directories, `lib/util.h`). Each name is the relative path of a file, without `..`; no two are one file (`a` and `./a`), and none is
+another's directory (`a` and `a/b`): otherwise Run is refused, and the browser's console says why. The reader sees each file folded above the code. If the language reads files, a run and the editor's
 checks have them: code that uses one is not marked for it, and going to the definition of
 a name from a file opens the file. Some languages work on one file: the browser's console says so on a page that gives
 them more.

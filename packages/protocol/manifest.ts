@@ -348,9 +348,6 @@ export const projectDecl = refine(
   }),
   (p) => {
     const paths = (p.files ?? []).map((f) => f.path);
-    if (new Set(paths).size !== paths.length) return "two project files share a path";
-    if (p.main !== undefined && paths.includes(p.main))
-      return "main is also the path of a project file";
     return pathClash(p.main === undefined ? paths : [p.main, ...paths]);
   },
 );
@@ -508,9 +505,7 @@ const written = refine(
          */
         files: optional(
           refine(array(object({ path: filePath, source: packagePath })), (files) =>
-            new Set(files.map((f) => f.path)).size === files.length
-              ? pathClash(files.map((f) => f.path))
-              : "two files have one path",
+            pathClash(files.map((f) => f.path)),
           ),
         ),
         /**

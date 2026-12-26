@@ -233,12 +233,8 @@ describe("manifest additions", () => {
 
   it("refuse a project or catalogue that cannot work", () => {
     const f = (path: string) => ({ path, source: "p/x" });
-    expect(why(manifestSchema, manifest({ project: { files: [f("a"), f("a")] } }))).toMatch(
-      /share a path/,
-    );
-    expect(why(manifestSchema, manifest({ project: { main: "a", files: [f("a")] } }))).toMatch(
-      /main/,
-    );
+    for (const project of [{ files: [f("a"), f("a")] }, { main: "a", files: [f("a")] }])
+      expect(why(manifestSchema, manifest({ project }))).toBe('project: "a" is there twice');
     expect(
       why(manifestSchema, manifest({ project: { files: [{ path: "../x", source: "p" }] } })),
     ).not.toBe("ok");

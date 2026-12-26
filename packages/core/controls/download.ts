@@ -4,8 +4,8 @@
  * package's first extension) with the files the page put beside it (D152) and each of the package's
  * `project.files`, named after the playground's title. The code and the page's files come from the
  * page; the project files, if the package lists any, are the package's own, fetched from its
- * directory and checked against the manifest's hashes. Of two files with one path, or of which one's
- * path is the other's directory (D179), the code is in the archive, else the page's file.
+ * directory and checked against the manifest's hashes. Of two files that no disk holds beside each other
+ * (D179), the code is in the archive, else the page's file.
  *
  * One that stands for an output (`<paidia-control name="download" output="…">`), a part, a group or
  * several names (D174) saves what that holds to save (`saved-items.ts`): files, images, tables. It is
@@ -56,12 +56,11 @@ export const download: Control = {
       const entry = await pg.packages.language(language.id);
       if (entry.provenance === "foreign") throw new Error(`${language.id} is another site's`);
       const project = entry.manifest.project;
-      // By path, the first of a name, and of a name and its directory (D179): the code, the page's files, the package's.
-      const files = new Map<string, ZipFile["data"]>();
-      const add = (name: string, data: ZipFile["data"]) => {
-        const at = plainPath(name);
-        if (at === "" || files.has(at) || pathClash([...files.keys(), at])) return;
-        files.set(at, data);
+      // The first of two that clash (D179): the code, the page's files, the package's.
+      const files: ZipFile[] = [];
+      const add = (path: string, data: ZipFile["data"]) => {
+        const name = plainPath(path);
+        if (!pathClash([...files.map((file) => file.name), name])) files.push({ name, data });
       };
       add(project?.main ?? `main${entry.manifest.extensions[0] ?? ""}`, pg.code);
       for (const file of pg.snapshot.files ?? []) add(file.name, file.text);
@@ -76,7 +75,7 @@ export const download: Control = {
       }
       return {
         name: `${slug(s.title) || language.id}.zip`,
-        data: zip([...files].map(([name, data]) => ({ name, data }))),
+        data: zip(files),
       };
     });
   },

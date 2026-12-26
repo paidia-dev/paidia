@@ -73,9 +73,10 @@ describe("parseNotation", () => {
     expect(fails("x\n// ---cut-end---")).toBe(2);
     expect(fails("x\n// ---cut-start---\n// ---cut-start---")).toBe(3);
     expect(fails("junk\n// @filename: a\nx")).toBe(1);
-    for (const path of ["../a", "/etc/passwd", "a\\b", "C:/a", "a/../../b"])
+    for (const path of ["../a", "/etc/passwd", "a\\b", "C:/a", "a/../../b", ".", "a/"])
       expect(fails(`// @filename: ${path}\nx`), path).toBe(1);
-    expect(fails("// @filename: a\nx\n// @filename: a\ny")).toBe(3);
+    for (const other of ["a", "./a"])
+      expect(fails(`// @filename: a\nx\n// @filename: ${other}\ny`), other).toBe(3);
     expect(fails("// @filename: a/b\nx\n// @filename: a\ny")).toBe(3);
     expect(fails("abcdef\n//   ^?")).toBe(0);
     expect(fails("a\n//   ^?")).toBe(2);

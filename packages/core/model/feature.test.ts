@@ -913,8 +913,8 @@ describe("hidden text after the code and files beside it (D152)", () => {
     expect(textSince(model)).toBeGreaterThan(pressed);
   });
 
-  it("refuse a run whose file has a name that is no relative path", async () => {
-    for (const name of ["/etc/passwd", "../up", "a/../../up", "a\\b", "nul\0", "C:x", ""]) {
+  it("refuse a run whose file has a name that is no relative path of a file", async () => {
+    for (const name of ["/etc/passwd", "../up", "a/../../up", "a\\b", "nul\0", "C:x", "", "a/"]) {
       const { model, produced } = spokenModel({}, answers, {});
       model.use(
         third("acme.f", (host) =>

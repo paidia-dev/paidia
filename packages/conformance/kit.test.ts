@@ -183,6 +183,15 @@ describe.concurrent("the conformance kit", () => {
         ...{ check, ok: false },
         message: expect.stringMatching(message),
       });
+    // The files that it is given are named as a page's are.
+    for (const [names, message] of [
+      [["lib/a.echo", "./lib/a.echo"], /are the same file/],
+      [["lib/"], /not a relative path of a file/],
+    ] as const) {
+      const files = names.map((name) => ({ name, text: "fine" }));
+      const documentContext = { ...options.documentContext, files };
+      await expect(of(await echo(), { ...options, documentContext })).rejects.toThrow(message);
+    }
     // No code to check it with is said.
     const { documentContext: _, ...bare } = options;
     const said = (message: RegExp) => ({ ok: true, message: expect.stringMatching(message) });

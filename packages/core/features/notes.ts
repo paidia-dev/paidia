@@ -6,8 +6,8 @@
  *
  * - **The document.** The text after the code and the files are the feature's contribution
  *   (`host.document.contribute`), the page's own: a run and the language server read the whole
- *   program, and the editor's lines stay the reader's. The workers are told the files with it; a
- *   file whose name is no relative path is left out.
+ *   program, and the editor's lines stay the reader's. The workers are told the files with it. Of
+ *   files whose names are none or clash (D179), those that fit are shown, and a run says what is wrong.
  * - **An author's notes** (`kind: "note"`, D206) are numbered once, over the code and the parts fixed
  *   beside it, so a number stays its note's. What draws them on every rung is a chunk of its own
  *   (`notes.button.ts`). Those on a fixed part stand whatever the code is: the part is the page's.
@@ -29,7 +29,7 @@
 import { SHOWN_PARTS, type ShownPart } from "../../data/attributes.ts";
 import { numbered } from "../../data/note-text.ts";
 import { checkFiles, checkNotes, type Note } from "../../data/notes.ts";
-import { isFilePath, type Position } from "../../protocol/index.ts";
+import { filesThatFit, type Position } from "../../protocol/index.ts";
 import { offsetAt } from "../../protocol/text.ts";
 import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
 import { positionOf } from "../code-range.ts";
@@ -192,18 +192,11 @@ const textOf = (n: Kept): string | undefined =>
       ? n.items?.join("  ")
       : undefined;
 
-/**
- * The files beside the code that a run may send, checked by their schema (a list it refuses is
- * none), each a relative path; the first of a name.
- */
-function filesOf(options: Readonly<PlaygroundOptions>): NoteFile[] {
-  const seen = new Set<string>();
-  return checkFiles(options.files ?? []).flatMap(({ name, text }) => {
-    if (!isFilePath(name) || seen.has(name)) return [];
-    seen.add(name);
-    return [Object.freeze({ name, text: lineFeeds(text) })];
-  });
-}
+/** The files beside the code as the page gave them, checked by their schema: a list it refuses is none. */
+const filesOf = (options: Readonly<PlaygroundOptions>): NoteFile[] =>
+  checkFiles(options.files ?? []).map(({ name, text }) =>
+    Object.freeze({ name, text: lineFeeds(text) }),
+  );
 
 export const notes = coreFeature({
   name: "notes",
@@ -213,6 +206,8 @@ export const notes = coreFeature({
     let source: Given[] = [];
     let after: string | undefined;
     let files: NoteFile[] = [];
+    /** Those of them that are shown: a run takes all or says what is wrong. */
+    let shown: NoteFile[] = [];
     /** When the text after the code or the files last changed, for the admission a press carries (D115). */
     let since = performance.now();
     /** The notes, against `text`; `ours`: the code is the page's, edited by the reader at most. */
@@ -253,6 +248,7 @@ export const notes = coreFeature({
       source = options.notes === undefined ? [] : numberedNotes(checkNotes(options.notes));
       after = options.afterCode || undefined;
       files = filesOf(options);
+      shown = filesThatFit(files);
     };
     read();
     restart();
@@ -288,7 +284,7 @@ export const notes = coreFeature({
         return text === undefined ? [] : placed(text, source, part).map((note) => ({ note, text }));
       });
     // The files in the snapshot: the `plain` and `none` rungs draw them in a region (D164).
-    const slice = host.slice<Required<NotesKeys>>({ files });
+    const slice = host.slice<Required<NotesKeys>>({ files: shown });
 
     const contribution = host.document.contribute(() => {
       if (after === undefined && files.length === 0) return undefined;
@@ -309,7 +305,7 @@ export const notes = coreFeature({
       if (parts) {
         since = performance.now();
         contribution.invalidate();
-        slice.set({ files });
+        slice.set({ files: shown });
       }
       redraw();
     });
@@ -340,7 +336,7 @@ export const notes = coreFeature({
           part: note.part,
         }));
       },
-      files: () => files,
+      files: () => shown,
       fixed: () => fixed,
       buttons: () => buttons,
       mounted: (draw) => {

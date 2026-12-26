@@ -257,7 +257,7 @@ directive lines (hidden spans kept in it, as offsets), the setup, the text after
 `SiblingFile`s, the `NoteRequest`s (each a hover, completions, a highlight or your own note at a line
 and column of the code, or of the text after it) and the expected errors. A directive it cannot follow throws an error whose `name` is `"NotationError"` and whose `line` is the
 line of the source: a note with no line above it, past its end or on a hidden line, a span never closed, a path that is not
-relative, a file named twice or as another's directory (`a` beside `a/b`), text before the first `@filename`. One text holds at most 16 files,
+relative or is a directory's (`a/`), two files that are one (`a` beside `./a`) or of which one is the other's directory (`a` beside `a/b`), text before the first `@filename`. One text holds at most 16 files,
 256 notes, 64 hidden spans and 64 expected codes. A page carries the notes as a list of `Note`s:
 each a `NoteKind` (hover, completion, highlight, hidden, expect, note), a place in the code and its
 text (`text`, or a completion's labels in `items`): a build's answer, or what you wrote. An `expect` note with

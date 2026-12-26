@@ -18,11 +18,13 @@ its day: if a name under *Now* is not there, search this page for it.
 |---|---|---|
 | `startPackage` and `paidia check` sent `initialize` with no capability but the playground's | they send a page's: a server that reads them may answer with a snippet, Markdown or a `LocationLink`, as it does on a page, and a check of the answer expects that | none |
 
-## No file's name is another's directory (D179)
+## No two files beside the code are one place on a disk (D179)
 
 | Before | Now | `sed` |
 |---|---|---|
 | a manifest whose example, or whose `project`, had the files `a` and `a/b` was taken | it is refused, with both names: no disk holds both | none |
+| so was one whose example had `a` and `./a`, or a file named `.` or `a/` | it is refused, with the names | none |
+| of a playground's option `files` (or its `<template data-file>`s), a file whose name is no relative path, and the second of two with one name, was left out without a word | a run is refused, and says which name: take the file out or give it another name | none |
 
 ## Compressed files are served without being asked for (D68)
 

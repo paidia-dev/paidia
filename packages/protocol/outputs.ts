@@ -616,11 +616,12 @@ export function checkItem(value: unknown): Item | string {
 /**
  * A file's path as a worker is told it and the notes notation takes it (D96, D179): relative, at most
  * 256 characters, with no leading `/`, NUL, backslash, drive letter or `..` segment, so that a
- * worker that resolves it in its own directory stays there.
+ * worker that resolves it in its own directory stays there. The name of a directory (`.`, `a/`,
+ * `a/.`) is none; `./a` and `a//b` are.
  */
 export function isFilePath(name: string): boolean {
   return (
-    name.length > 0 &&
+    !/(^|\/)\.?$/.test(name) &&
     name.length <= 256 &&
     !name.startsWith("/") &&
     !name.includes("\\") &&
@@ -638,11 +639,20 @@ export const plainPath = (path: string): string =>
     .join("/");
 
 /**
- * Says which two of a playground's files cannot lie on one disk: one's path is the other's directory
- * (`a` beside `a/b`, also written `./a` and `a//b`). Each path is one that `isFilePath` takes.
+ * Says which two of a playground's files cannot lie on one disk: they are one place there (`a` twice, or beside
+ * `./a`), or one's path is the other's directory (`a` beside `a/b`, also written `./a` and `a//b`). The one rule
+ * for every list of them. Each path is one that `isFilePath` takes.
  */
 export function pathClash(paths: readonly string[]): string | undefined {
-  const files = new Map(paths.map((path) => [plainPath(path), path]));
+  const files = new Map<string, string>();
+  for (const path of paths) {
+    const at = plainPath(path);
+    const other = files.get(at);
+    if (other === path) return `${JSON.stringify(path)} is there twice`;
+    if (other !== undefined)
+      return `${JSON.stringify(other)} and ${JSON.stringify(path)} are the same file`;
+    files.set(at, path);
+  }
   for (const path of paths) {
     const parts = plainPath(path).split("/");
     for (let n = 1; n < parts.length; n++) {
@@ -654,6 +664,14 @@ export function pathClash(paths: readonly string[]): string | undefined {
   return undefined;
 }
 
+/** The files of a list that can lie on one disk: each with a file's path, and the first of two that clash. */
+export function filesThatFit<F extends { readonly name: string }>(files: readonly F[]): F[] {
+  const fit: F[] = [];
+  for (const file of files)
+    if (isFilePath(file.name) && !pathClash([...fit, file].map(({ name }) => name))) fit.push(file);
+  return fit;
+}
+
 /**
  * What an admission covers of a file beside the code (D152): its path and text, so that a file
  * renamed after the reader's press needs another.
@@ -663,7 +681,9 @@ export const fileKey = ({ name, text }: { name: string; text: string }): string 
 
 /** A file's path, as a schema. */
 export const filePath = refine(string({ minLength: 1, maxLength: 256 }), (name) =>
-  isFilePath(name) ? undefined : "is not a relative path inside the document's own directory",
+  isFilePath(name)
+    ? undefined
+    : "is not a relative path of a file inside the document's own directory",
 );
 
 const offset = number({ integer: true, minimum: 0 });

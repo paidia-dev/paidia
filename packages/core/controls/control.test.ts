@@ -149,7 +149,7 @@ describe("Download, of the project", () => {
     );
   });
 
-  test("leaves out a file whose name is another's directory, the later of the two (D179)", async () => {
+  test("leaves out the later of two files that no disk holds beside each other (D179)", async () => {
     const saved: Blob[] = [];
     vi.stubGlobal("URL", {
       createObjectURL: (blob: Blob) => `blob:${saved.push(blob)}`,
@@ -157,7 +157,7 @@ describe("Download, of the project", () => {
     });
     vi.stubGlobal("document", { createElement: () => ({ click() {} }) });
     const entry = { manifest: { extensions: [".echo"] }, provenance: "site" };
-    const files = ["./a", "a//b", "c/d", "c", "main.echo/x", "ab/c"];
+    const files = ["./a", "a", "a//b", "c/d", "c", "main.echo/x", "ab/c"];
     const { pg } = fakePlayground({
       language: { id: "echo", foreign: false },
       packages: { language: async () => entry },

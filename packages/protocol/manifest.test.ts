@@ -375,9 +375,9 @@ describe("manifest", () => {
       "files",
     ],
     [
-      "two files of an example with one path",
-      (m: Loose) => (m.examples[0].files = ["a", "b"].map((source) => ({ path: "x", source }))),
-      "one path",
+      "two files of an example in one place",
+      (m: Loose) => (m.examples[0].files = ["x", "./x"].map((path) => ({ path, source: "s" }))),
+      '"x" and "./x" are the same file',
     ],
     [
       "a file of an example in another's place",

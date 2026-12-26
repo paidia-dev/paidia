@@ -80,6 +80,7 @@ export const ELSEWHERE: Readonly<Record<string, string>> = {
   "files.json": "a built directory's files with their hashes (packages/build/built-files.ts)",
   "themes/all.css": "the theme presets in the npm package (packages/build/npm.ts)",
   "settings.local.json": "a person's own settings of Claude Code, not committed",
+  "a/": "no path: a file's name that is refused, since it ends as a directory's (docs/protocol.md)",
   "blobs/": "a built directory's worker files (packages/build/site.ts)",
   "cdn/": "the CDN's files in the npm packages (packages/build/npm.ts, npm-language.ts)",
   "element/":

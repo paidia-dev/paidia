@@ -18,15 +18,17 @@ import { contextFor } from "../../data/chain.ts";
 import { composeDocument } from "../../data/prefix.ts";
 import {
   type DocumentContext,
+  filePath,
   type Item,
   itemsToText,
   type Manifest,
   type OutputDecl,
+  pathClash,
   type ProduceResult,
   type Trigger,
 } from "../../protocol/index.ts";
 import type { Alone } from "./together.ts";
-import { array, type Infer, object, optional, string } from "../../protocol/schema.ts";
+import { array, type Infer, object, optional, refine, string } from "../../protocol/schema.ts";
 
 /** An example as a host sends it. */
 export type ExampleSent = Awaited<ReturnType<typeof exampleSent>>;
@@ -152,7 +154,10 @@ export async function checkOwnText({ alone, answer, note }: OwnTextCheck): Promi
 export const contextProbe = object(
   {
     text: string(),
-    files: array(object({ name: string(), text: string() }, { strict: true })),
+    // Named as a host sends them (`METHOD.documentContext`).
+    files: refine(array(object({ name: filePath, text: string() }, { strict: true })), (files) =>
+      pathClash(files.map(({ name }) => name)),
+    ),
     setup: optional(string()),
     prelude: optional(string()),
   },
