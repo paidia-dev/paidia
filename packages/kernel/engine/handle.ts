@@ -37,7 +37,7 @@ import {
 } from "../../protocol/index.ts";
 import { freezeSandbox } from "../config.ts";
 import type { Arriving, Asking, Engine, EngineState } from "../engine.ts";
-import { notLoaded } from "../not-loaded.ts";
+import { notLoaded } from "../../data/not-loaded.ts";
 import type { CanvasOver } from "../router.ts";
 import type { GivenCanvas } from "../../sandbox/switch.ts";
 import type { Ahead, Prepared } from "./ahead.ts";

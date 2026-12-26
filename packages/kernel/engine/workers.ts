@@ -46,6 +46,7 @@ import {
   type Message,
   type Method,
   PlaygroundError,
+  type PlaygroundErrorCode,
   type Policy,
   type Role,
   type Variant,
@@ -321,8 +322,9 @@ async function tryEach(
       }
       // A role that starts later fails on its own: what runs goes on.
       if (!first) throw error;
-      // The frame went, whoever's program it was (D231): that says nothing of the variant.
-      if (error instanceof PlaygroundError && error.code === "engine-restarted")
+      // A file or a frame document that did not come, or a frame that went, whoever's program it was
+      // (D231): that says nothing of the variant, which the next start tries again (D247).
+      if (error instanceof PlaygroundError && PASSING.includes(error.code))
         return failStart(me, error);
       const next =
         me.options.variant === undefined
@@ -400,6 +402,20 @@ async function judgeVariants(me: EngineParts, mine: Generation): Promise<void> {
   );
 }
 
+/**
+ * What says nothing of the variant whose start failed with it. `frame-headers` and `frame-policy` are not
+ * among them: they come from how the site is set up and stay so for the life of the page, and on some
+ * pages only one variant has a frame that opens, as where a site isolates a page whole. So the next one is
+ * tried, though where no frame opens at all that downloads another engine for nothing.
+ */
+const PASSING: readonly PlaygroundErrorCode[] = [
+  "network",
+  "integrity",
+  "frame-blocked",
+  "frame-silent",
+  "engine-restarted",
+];
+
 /** An error of the site's remote: it refused, went away, or waits for the reader's consent. */
 export function isRemoteError(error: unknown): error is PlaygroundError {
   return error instanceof PlaygroundError && error.code.startsWith("remote-");
@@ -474,7 +490,11 @@ async function startWorkers(
         me.workers.launcherPolicy = policy;
         me.workers.launcherIsolated = isolated;
         if (launcher.alive)
-          me.workers.watch = new FrameWatch(launcher.alive, (fault) => frameLost(me, fault));
+          me.workers.watch = new FrameWatch(
+            launcher.alive,
+            (fault) => frameLost(me, fault),
+            launcher,
+          );
       });
   }
   // The remote's code loads here, when a worker goes there: a page with no remote never has it.
@@ -791,8 +811,9 @@ export async function checkFrame(me: EngineParts, watch: FrameWatch): Promise<vo
   // Meanwhile something began in it, or it was closed, or a restart asks it.
   if (watch.busy || me.workers.watch !== watch || me.state.kind !== "ready") return;
   closeLauncher(me);
-  const fault = frameGone();
-  logOnce(fault);
+  const fault = frameGone(watch.removed);
+  // Nothing ended with a frame that the page took out while nothing was under way.
+  if (!watch.removed) logOnce(fault);
   await restartEngine(me, fault.message, true);
 }
 

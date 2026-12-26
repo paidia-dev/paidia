@@ -40,7 +40,7 @@ import {
 import { type Ahead, type EngineCode, EngineHandle } from "./engine/handle.ts";
 import { ENGINE_CODE } from "./engine/load.ts";
 import { frameSource } from "./frames.ts";
-import { notLoaded } from "./not-loaded.ts";
+import { notLoaded } from "../data/not-loaded.ts";
 import { type Allowed, allowedBy, type Isolation } from "./engine/requirements.ts";
 import {
   autorunGate as gate,

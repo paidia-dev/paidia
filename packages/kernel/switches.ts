@@ -32,7 +32,7 @@ import type {
   Switch,
 } from "../sandbox/switch.ts";
 import { sandboxSettings } from "./config.ts";
-import { notLoaded } from "./not-loaded.ts";
+import { notLoaded } from "../data/not-loaded.ts";
 
 /** Any list of switches: the kernel's, or a test's. */
 type AnySwitches = readonly Switch<unknown>[];

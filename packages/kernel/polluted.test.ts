@@ -292,7 +292,7 @@ describe("a polluted Object.prototype (D109, D134)", () => {
         made.push(element);
         return element;
       },
-      body: { append() {} },
+      documentElement: { append() {} },
     });
     vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {} });
     const written: string[] = [];
@@ -317,7 +317,7 @@ describe("a polluted Object.prototype (D109, D134)", () => {
     vi.useFakeTimers();
     vi.stubGlobal("document", {
       createElement: () => ({ setAttribute() {}, addEventListener() {}, remove() {} }),
-      body: { append() {} },
+      documentElement: { append() {} },
     });
     vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {} });
     vi.doMock("./html.ts", () => ({ setFrameDocument() {} }));

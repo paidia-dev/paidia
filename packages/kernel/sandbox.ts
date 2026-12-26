@@ -17,7 +17,7 @@ import { own } from "../protocol/freeze.ts";
 import { is } from "../protocol/schema.ts";
 import { type Channel, Listeners } from "./channel.ts";
 import { diagnoseSandbox } from "./diagnosis.ts";
-import { notLoaded } from "./not-loaded.ts";
+import { notLoaded } from "../data/not-loaded.ts";
 import { type PolicyWatch, watchPolicy } from "./policy.ts";
 import { sink } from "./sink.ts";
 
@@ -80,6 +80,12 @@ export interface Launcher {
    * `ms` in which the page could have heard it, or was closed. None where there is no frame to lose.
    */
   readonly alive?: (ms: number) => Promise<boolean>;
+  /**
+   * Whether a script of the page took the frame out of it, as a router that replaces what is in the page
+   * may: the frame's workers ended with it. `onRemoved` calls `then` when that happens (D247).
+   */
+  readonly removed?: () => boolean;
+  readonly onRemoved?: (then: () => void) => void;
   close(): void;
 }
 
@@ -195,7 +201,8 @@ async function openFrameOnce(
   const {
     policy,
     extra = [],
-    parent = document.body,
+    // Beside the body: a router that swaps the body for the next page's leaves the engine running (D247).
+    parent = document.documentElement,
     timeoutMs = 10_000,
     loadGraceMs = 3_000,
   } = own(options);
@@ -290,6 +297,21 @@ async function openFrameOnce(
     wants(path: string): void;
   }
   const workers = new Map<string, Running>();
+  // A frame that was taken out has no window, and one that was put back has another.
+  const opened = iframe.contentWindow;
+  const removed = () => iframe.contentWindow !== opened;
+  const removedHandlers: (() => void)[] = [];
+  const taken =
+    typeof MutationObserver === "undefined"
+      ? undefined
+      : new MutationObserver(() => {
+          if (!removed()) return;
+          taken?.disconnect();
+          for (const over of [...asked.values()]) over(false);
+          for (const then of removedHandlers) then();
+        });
+  for (const holder of new Set([parent, document.documentElement]))
+    if (holder) taken?.observe(holder, { childList: true });
   /** The questions whether the frame lives that wait for its answer, by id, and how often it said anything. */
   const asked = new Map<number, (lives: boolean) => void>();
   let questions = 0;
@@ -419,6 +441,7 @@ async function openFrameOnce(
     },
     alive: (ms) =>
       new Promise((resolve) => {
+        if (removed()) return resolve(false);
         const id = ++questions;
         let silent = 0;
         let before = words;
@@ -435,7 +458,10 @@ async function openFrameOnce(
         asked.set(id, over);
         port.postMessage({ type: "alive", id });
       }),
+    removed,
+    onRemoved: (then) => removedHandlers.push(then),
     close() {
+      taken?.disconnect();
       for (const over of [...asked.values()]) over(false);
       workers.clear();
       port.close();

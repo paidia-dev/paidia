@@ -4,6 +4,7 @@
  */
 import { afterEach, expect, it, vi } from "vitest";
 import { expectedPolicy } from "../sandbox/frame/policy.ts";
+import { FrameWatch } from "./engine/alive.ts";
 import { openFrame } from "./sandbox.ts";
 
 afterEach(() => void vi.unstubAllGlobals());
@@ -13,15 +14,28 @@ async function opened() {
   const heard: { type: string; worker: string; path?: string; message?: string; id?: number }[] =
     [];
   let port: MessagePort | undefined;
+  const taken: (() => void)[] = [];
   const contentWindow = {
     postMessage(_message: unknown, _target: string, [given]: [MessagePort]) {
       port = given;
       given.onmessage = (event: MessageEvent) => heard.push(event.data);
     },
   };
-  vi.stubGlobal("document", {
-    createElement: () => ({ contentWindow, setAttribute() {}, addEventListener() {}, remove() {} }),
-  });
+  const iframe = {
+    contentWindow: contentWindow as object | null,
+    ...{ setAttribute() {}, addEventListener() {}, remove() {} },
+  };
+  vi.stubGlobal("document", { createElement: () => iframe });
+  vi.stubGlobal(
+    "MutationObserver",
+    class {
+      constructor(changed: () => void) {
+        taken.push(changed);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
   let listener: ((event: object) => void) | undefined;
   vi.stubGlobal("window", {
     addEventListener(_type: string, handler: typeof listener) {
@@ -42,6 +56,11 @@ async function opened() {
     heard,
     wants: (worker: string, path: string) => port?.postMessage({ type: "wants", worker, path }),
     says: (message: object) => port?.postMessage(message),
+    /** A script of the page takes the frame out: it has no window any more. */
+    takeOut: () => {
+      iframe.contentWindow = null;
+      for (const changed of taken) changed();
+    },
   };
 }
 
@@ -122,6 +141,22 @@ it("asks the frame whether it lives: its answer says so, silence does not, and o
   const closed = await ask();
   launcher.close();
   expect(await closed.answer).toMatchObject({ lives: false });
+});
+
+it("knows at once that a script of the page took the frame out, and why (D247)", async () => {
+  const { launcher, takeOut } = await opened();
+  const { alive } = launcher as Required<typeof launcher>;
+  const lost: string[] = [];
+  const watch = new FrameWatch(alive, (fault) => lost.push(fault.message), launcher);
+  const idle = new FrameWatch(alive, (fault) => lost.push(fault.message), launcher);
+  const waits = alive(60_000);
+  watch.begin();
+  takeOut();
+  expect(await waits).toBe(false);
+  await expect(watch.lost).rejects.toMatchObject({ code: "engine-restarted" });
+  // Where nothing was under way nothing is said: the next run asks, and is answered at once.
+  expect(lost).toEqual([expect.stringMatching(/a script of this page removed the sandbox frame/)]);
+  expect(await idle.answers()).toBe(false);
 });
 
 it("counts the time in which the page stood still as one step, however long it was (D231)", async () => {

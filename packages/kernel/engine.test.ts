@@ -243,6 +243,28 @@ describe("engine", () => {
     expect(states).toContain("starting");
   });
 
+  it.each(["network", "integrity", "frame-blocked", "frame-silent"] as const)(
+    "fails the start for %s, which says nothing of the variant, and the next one starts the same (D247)",
+    async (code) => {
+      const { launch } = launcher(() => ({ name: "toy" }));
+      let opens = 0;
+      const engine = new Engine({
+        manifest: manifest(),
+        base,
+        launch: async (policy) => {
+          if (++opens === 1) throw new PlaygroundError(code, "once");
+          return launch(policy);
+        },
+        fetch: fetchFiles,
+        missing: () => [],
+      });
+      await expect(engine.activate()).rejects.toMatchObject({ code });
+      expect(engine.state.kind).toBe("failed");
+      await engine.activate();
+      expect(engine.state).toEqual({ kind: "ready", variant: 0 });
+    },
+  );
+
   it("refuses a file whose sha256 is not the manifest's", async () => {
     const { launch } = launcher(() => ({ name: "toy" }));
     const engine = new Engine({

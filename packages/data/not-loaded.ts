@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * The error of a part of the framework that a start needs and that did not load (docs/plan.md D226):
  * `network`, as for a package's file, so that the reader is told to check their connection. The
