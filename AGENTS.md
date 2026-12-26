@@ -161,7 +161,7 @@ where a row names no other.
 | `changes/` | a fragment per visible change, for the release notes (D82) |
 | `.github/workflows/` | the release workflow, never run (D82) |
 | `biome-plugins/` | the repository's own lint rules in GritQL, with their tests |
-| `LICENSES/`, `REUSE.toml`, `CONTRIBUTING.md` | the licence texts, the licence of each path, a contributor's start (D73) |
+| `LICENSES/`, `REUSE.toml`, `CONTRIBUTING.md`, `SECURITY.md` | the licence texts, the licence of each path, a contributor's start (D73), how a hole is reported (D250) |
 
 ## Commands
 

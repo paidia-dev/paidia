@@ -95,7 +95,7 @@ store's links.
 
 Needs Nix with flakes. `direnv allow` (or `nix develop`) enters the dev shell; `menu` lists the
 commands, and `check` runs every check, the gate before a commit. Version control is Jujutsu.
-[CONTRIBUTING.md](CONTRIBUTING.md) has the rest.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the rest. A security hole is reported in private: [SECURITY.md](SECURITY.md).
 
 ## Licence
 

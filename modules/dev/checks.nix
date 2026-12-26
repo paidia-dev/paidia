@@ -14,7 +14,7 @@
 #   deadnix     no unused nix bindings or arguments
 #   packages    every package of the flake builds: `nix flake check' only evaluates
 #               `packages'
-#   doc-paths   every path in backticks in AGENTS.md, README.md, CONTRIBUTING.md,
+#   doc-paths   every path in backticks in AGENTS.md, README.md, CONTRIBUTING.md, SECURITY.md,
 #               docs/*.md and .claude/rules/*.md is a tracked one, or is in the
 #               list of packages/build/doc-paths.ts, and every relative link there
 #               leads to a tracked file and to a heading of it (D144)

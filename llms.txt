@@ -44,6 +44,7 @@ on this repository, read AGENTS.md.
 - [AGENTS.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/AGENTS.md): what the repository is, hard rules, layout, commands
 - [CONTRIBUTING.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/CONTRIBUTING.md): a contributor's start: the dev shell, checks, the commit form, licences, sign-off
 - [docs/architecture.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/architecture.md): the layers and their walls, the tables a feature adds rows to, how a page loads
+- [SECURITY.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/SECURITY.md): how to report a security hole in private
 
 ## Licences
 

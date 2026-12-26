@@ -3,7 +3,7 @@
 For a person or an agent who changes this repository: how to build and check a change, how to
 commit it, and the licence it takes. How the code is built is in
 [docs/architecture.md](docs/architecture.md); the hard rules, the layout and every command are in
-[AGENTS.md](AGENTS.md).
+[AGENTS.md](AGENTS.md). To report a security hole, see [SECURITY.md](SECURITY.md).
 
 ## The dev shell
 

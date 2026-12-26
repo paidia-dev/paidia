@@ -1,6 +1,6 @@
 /**
  * The documents name real files (docs/plan.md D144). In `AGENTS.md`, `README.md`,
- * `CONTRIBUTING.md`, `docs/*.md` and `.claude/rules/*.md`:
+ * `CONTRIBUTING.md`, `SECURITY.md`, `docs/*.md` and `.claude/rules/*.md`:
  *
  * - every path in backticks is a tracked one, or is in `ELSEWHERE`;
  * - every relative link (`[x](path)`, `[x](path#anchor)`, `[x](#anchor)`, an image, a reference's
@@ -101,7 +101,7 @@ export const ELSEWHERE: Readonly<Record<string, string>> = {
 };
 
 const DOCUMENTS =
-  /^(AGENTS|README|CONTRIBUTING)\.md$|^docs\/(?!plan\.md|migrating\.md)[^/]+\.md$|^\.claude\/rules\/[^/]+\.md$/;
+  /^(AGENTS|README|CONTRIBUTING|SECURITY)\.md$|^docs\/(?!plan\.md|migrating\.md)[^/]+\.md$|^\.claude\/rules\/[^/]+\.md$/;
 const FILE =
   /[^/]\.(astro|c|cjs|conf|css|grit|html|js|json|lock|md|mjs|nix|po|py|rs|sh|svelte|svg|toml|tsx?|txt|vue|ya?ml)$/;
 const WORD = /^(?![/@]|paidia\/|\.[\w.]+$)[\w./@+-]+$/;
