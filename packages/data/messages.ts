@@ -418,6 +418,8 @@ export interface Messages {
   phraseClose: string;
   /** The editor's own phrase: the name of the box where the new name of a renamed symbol is typed (screen readers). @max 30 */
   phraseRenameTo: string;
+  /** Said under the box of the new name when the language server gives no edit for it: it is no name in the language, say, or it is taken. The box stays open. No full stop at the end. @max 60 */
+  phraseNameRefused: string;
   /** The editor's own phrase: the name of the list of places that use the name at the cursor (screen readers). @max 30 */
   phraseReferences: string;
   /** The editor's own phrase: said when the name at the cursor is used nowhere else. @max 40 */

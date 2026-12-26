@@ -421,6 +421,9 @@
   border-radius: var(--pg-radius-small, var(--pgd-radius-small));
   padding: 2px 6px;
 }
+.cm-editor .pg-rename-input[aria-invalid="true"] {
+  border-color: var(--pg-error, var(--pgd-error));
+}
 .cm-editor .pg-refused {
   font-family: var(--pg-tooltip-font, var(--pgd-tooltip-font));
   max-width: 30em;

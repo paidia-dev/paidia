@@ -194,6 +194,7 @@
   "phraseSelectionDeleted": "انتخاب حذف شد",
   "phraseClose": "بستن",
   "phraseRenameTo": "نام جدید",
+  "phraseNameRefused": "این نام پذیرفته نشد",
   "phraseReferences": "ارجاع‌ها",
   "phraseNoReferences": "ارجاعی پیدا نشد",
   "phraseCodeActions": "کنش‌های کد",

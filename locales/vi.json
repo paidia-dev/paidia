@@ -191,6 +191,7 @@
   "phraseSelectionDeleted": "Đã xóa vùng chọn",
   "phraseClose": "đóng",
   "phraseRenameTo": "Tên mới",
+  "phraseNameRefused": "Tên này không được chấp nhận",
   "phraseReferences": "Tham chiếu",
   "phraseNoReferences": "Không tìm thấy tham chiếu",
   "phraseCodeActions": "Hành động mã",

@@ -197,6 +197,7 @@
   "phraseSelectionDeleted": "Seleção excluída",
   "phraseClose": "fechar",
   "phraseRenameTo": "Novo nome",
+  "phraseNameRefused": "Este nome não foi aceito",
   "phraseReferences": "Referências",
   "phraseNoReferences": "Nenhuma referência encontrada",
   "phraseCodeActions": "Ações de código",

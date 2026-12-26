@@ -191,6 +191,7 @@
   "phraseSelectionDeleted": "已刪除選取內容",
   "phraseClose": "關閉",
   "phraseRenameTo": "新名稱",
+  "phraseNameRefused": "此名稱未被接受",
   "phraseReferences": "參考",
   "phraseNoReferences": "找不到參考",
   "phraseCodeActions": "程式碼動作",

@@ -17,7 +17,7 @@ import type { TextEdit } from "../queries/shape.ts";
 import { definitionPointer, goToDefinition } from "./definition.ts";
 import { positionAt, readersCode } from "./code.ts";
 import { linkOf } from "./link.ts";
-import { type Command, sayRefused } from "./panel.ts";
+import { type Command, focusAt, sayRefused } from "./panel.ts";
 
 /**
  * Applies `edits`, the server's answer to what was asked at `version`, as the reader's change. An answer
@@ -66,7 +66,8 @@ const REFACTOR = { load: () => import("./refactor.ts").then((m) => m.run) };
 
 /** Opens a panel of the lazy `refactor.ts`. */
 async function ask(view: EditorView, command: Command): Promise<boolean> {
-  return (await REFACTOR.load())(view, command);
+  const from = focusAt();
+  return (await REFACTOR.load())(view, command, from);
 }
 
 export { ask as runCommand, sayRefused };

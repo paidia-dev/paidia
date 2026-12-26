@@ -194,6 +194,7 @@
   "phraseSelectionDeleted": "Selectio deleta",
   "phraseClose": "claude",
   "phraseRenameTo": "Novum nomen",
+  "phraseNameRefused": "Hoc nomen acceptum non est",
   "phraseReferences": "Referentiae",
   "phraseNoReferences": "Nullae referentiae inventae",
   "phraseCodeActions": "Actiones codicis",

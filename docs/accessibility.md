@@ -53,7 +53,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | 3.2.1 On Focus (A) | met | Focus on the code loads the editor, which takes the focus over. | T4 | |
 | 3.2.2 On Input (A) | met | The first edit may start the language's tools; the focus stays in the code. Moving through the menu of examples changes nothing; choosing one replaces the code and fills the input field where the example reads one, and Undo brings back both. With `storage` the example opens as a program of its own instead, and the reader's is there again at the next visit. A tab that shows another playground keeps the focus and its place in the window. | T2, T56, T57, T84, T99 | |
 | 3.2.4 Consistent Identification (AA) | met | A control has the same name in every playground of the page's language. | T13 | |
-| 3.3.1 Error Identification (A) | met | A problem in the code is underlined and said in words. F8 goes to the next, and Ctrl/⌘+Shift+M lists them with their lines. | T3 | |
+| 3.3.1 Error Identification (A) | met | A problem in the code is underlined and said in words, and a new name that the server refuses is said under its field. F8 goes to the next, and Ctrl/⌘+Shift+M lists them with their lines. | T3 | |
 | 3.3.2 Labels or Instructions (A) | met | The code's field says its keys, and each input field has a label. | T1, T6, T20, T21 | Say before the code what the reader is to do. |
 | 3.3.3 Error Suggestion (AA) | met | The fixes that the language's server offers are listed at the cursor. | T32 | Whether it offers any is the package's. |
 | 3.3.4 Error Prevention (Legal, Financial, Data) (AA) | met | Reset can be undone: the same button brings the reader's text back. | T16 | |

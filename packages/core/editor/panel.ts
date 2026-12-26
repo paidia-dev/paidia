@@ -4,7 +4,7 @@
  * of code actions. The field is here, in the `full` rung's chunk; what fills a panel is the lazy
  * `refactor.ts`, loaded by the first key or control press that needs it. Here too stands why the
  * editor changed nothing (`sayRefused`, D213). A panel is a CodeMirror tooltip: it closes with Escape,
- * when the text or the selection changes, and gives the focus back to the editor.
+ * when the text or the selection changes, and gives the focus back to the editor if it has it.
  */
 import { Prec, StateEffect, StateField } from "@codemirror/state";
 import { EditorView, keymap, type Tooltip, showTooltip } from "@codemirror/view";
@@ -25,11 +25,22 @@ export const panelField = StateField.define<Tooltip | null>({
   ],
 });
 
-/** Closes the panel, if there is one, and gives the focus back to the code; whether there was. */
+/** The element that has the focus, inside the shadow roots it is in. */
+export function focusAt(): Element | null {
+  let at = document.activeElement;
+  while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+  return at;
+}
+
+/**
+ * Closes the panel, if there is one; whether there was. The code gets the focus back from it, and from nowhere else: the
+ * answer that closes it may come once the reader types in another field of the page.
+ */
 export function closePanel(view: EditorView): boolean {
   if (!view.state.field(panelField, false)) return false;
+  const focused = view.dom.contains(focusAt());
   view.dispatch({ effects: setPanel.of(null) });
-  view.focus();
+  if (focused) view.focus();
   return true;
 }
 

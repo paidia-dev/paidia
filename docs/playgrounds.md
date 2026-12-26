@@ -105,7 +105,7 @@ runs, and refuse in a read-only editor; either way the toolbar keeps its line. A
 that waits for the reader. Code the reader cannot edit, such as a prelude, stays as it is: a format changes
 the rest, and a rename that would change it too does nothing and says so. So does a format if
 the formatter would change more than spaces and line breaks there: write a prelude as the language's
-formatter leaves it. F12, or a click with Ctrl (⌘ on a Mac) held, goes to the definition of a name; while
+formatter leaves it. The box for a new name stays open, and says so, if the server does not take the name. F12, or a click with Ctrl (⌘ on a Mac) held, goes to the definition of a name; while
 the key is held, a name that has one is underlined under the pointer. If the definition is in a library
 whose text the language gives, its file opens below the code, read-only, and Escape closes it.
 A name taken from the completion list brings the import it needs, where the server says so, and one undo

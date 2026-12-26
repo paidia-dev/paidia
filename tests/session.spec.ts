@@ -6,8 +6,8 @@
  * a feature; a completion's import and the definitions a click or F12 goes to (D187).
  */
 import { createHash } from "node:crypto";
-import { expect, type Page, test } from "@playwright/test";
-import { FULL, servePage, openPage } from "./sites.ts";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { FULL, serveFile, servePage, openPage } from "./sites.ts";
 
 test("the editor shows diagnostics, hover, completion, signature help, tokens and hints", async ({
   page,
@@ -133,20 +133,19 @@ test("text that the page inserts opens no completion and is a step of its own to
 });
 
 /** A page with the toolbars that name the language server's requests (D94), for a server that offers them and one that does not. */
+const requestsHtml = (attributes = "") =>
+  [
+    "<!doctype html>",
+    '<html lang="en"><head><meta charset="utf-8"><title>requests</title>',
+    '<link rel="stylesheet" href="/element/static.css">',
+    '<script type="module" src="/element/define.js"></script></head><body><main>',
+    `<paidia-playground id="r" language="checker" base="/" scope="r" start="focus" toolbar="pin copy download format rename code-actions" ${attributes}><pre><code>let foo = 1   \nfn {\n  foo\n}\nTODO later</code></pre></paidia-playground>`,
+    '<paidia-playground id="e" language="echo" base="/" scope="e" start="focus" toolbar="run pin copy download format rename code-actions"><pre><code>echo "x"</code></pre></paidia-playground>',
+    "</main></body></html>",
+  ].join("\n");
+
 async function requestsPage(page: Page, attributes = ""): Promise<void> {
-  await servePage(
-    page,
-    `${FULL}/requests.html`,
-    [
-      "<!doctype html>",
-      '<html lang="en"><head><meta charset="utf-8"><title>requests</title>',
-      '<link rel="stylesheet" href="/element/static.css">',
-      '<script type="module" src="/element/define.js"></script></head><body><main>',
-      `<paidia-playground id="r" language="checker" base="/" scope="r" start="focus" toolbar="pin copy download format rename code-actions" ${attributes}><pre><code>let foo = 1   \nfn {\n  foo\n}\nTODO later</code></pre></paidia-playground>`,
-      '<paidia-playground id="e" language="echo" base="/" scope="e" start="focus" toolbar="run pin copy download format rename code-actions"><pre><code>echo "x"</code></pre></paidia-playground>',
-      "</main></body></html>",
-    ].join("\n"),
-  );
+  await servePage(page, `${FULL}/requests.html`, requestsHtml(attributes));
   await openPage(page, `${FULL}/requests.html`);
 }
 
@@ -201,8 +200,16 @@ test("the server's format, highlights, folding, references, rename and code acti
   await page.keyboard.press("F2");
   const input = r.locator(".pg-rename-input");
   await expect(input).toHaveValue("foo");
-  await input.fill("bar");
+  // A name that the server refuses is said, and mended in the same box.
+  await input.fill("1bar");
   await input.press("Enter");
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  await expect(input).toHaveAccessibleDescription("This name was not accepted");
+  expect(await value()).toContain("let foo = 1");
+  await input.fill("bar");
+  await expect(input).toHaveAttribute("aria-invalid", "false");
+  await input.press("Enter");
+  await expect(input).toHaveCount(0);
   await expect.poll(value).toContain("let bar = 1");
   expect(await value()).toContain("\n  bar\n");
   await page.keyboard.press("ControlOrMeta+z");
@@ -246,6 +253,114 @@ test("the server's format, highlights, folding, references, rename and code acti
   await r.evaluate((el) => el.setAttribute("readonly", ""));
   for (const name of ["format", "rename", "code-actions"])
     await expect(r.locator(`button[part~=${name}]`)).toBeDisabled();
+});
+
+/** The page of `requests.html` hears the answers to a rename a second late, as from a busy server, or an error with this code in place of the last. */
+const slowRenames = (page: Page) =>
+  page.addInitScript(() => {
+    const its = window as unknown as { renames: "late" | number };
+    its.renames = "late";
+    const own = Object.getOwnPropertyDescriptor(MessagePort.prototype, "onmessage");
+    Object.defineProperty(MessagePort.prototype, "onmessage", {
+      ...own,
+      set(hear) {
+        own?.set?.call(this, function (this: MessagePort, event: MessageEvent) {
+          const { message } = event.data ?? {};
+          // Asked now: a frame has no address yet as this script begins, in Firefox.
+          const here = location.pathname.endsWith("/requests.html");
+          if (!here || typeof message !== "string" || !/"(changes|placeholder)"/.test(message))
+            return hear?.call(this, event);
+          const { jsonrpc, id } = JSON.parse(message);
+          const error = { code: its.renames, message: "the server is down" };
+          const failed = { ...event.data, message: JSON.stringify({ jsonrpc, id, error }) };
+          if (its.renames === "late") setTimeout(() => hear?.call(this, event), 1000);
+          else if (message.includes('"placeholder"')) hear?.call(this, event);
+          else hear?.call(this, new MessageEvent("message", { data: failed }));
+        });
+      },
+    });
+  });
+
+/** Asks for the new name of the `foo` in the first line, by its key. */
+const askRename = async (r: Locator, page: Page) => {
+  await r.locator(".cm-content").click();
+  await page.keyboard.press("ControlOrMeta+Home");
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("F2");
+};
+
+test("the server's late answer to a rename leaves the focus where the reader went, also in a frame, and no answer is no refusal", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await slowRenames(page);
+  await requestsPage(page);
+  await page.evaluate(() => {
+    const field = Object.assign(document.createElement("input"), { id: "other" });
+    const srcdoc = '<input aria-label="comment">';
+    const frame = Object.assign(document.createElement("iframe"), { id: "frame", srcdoc });
+    document.querySelector("main")?.prepend(field, frame);
+  });
+  const [r, other] = [page.locator("#r"), page.locator("#other")];
+  const value = () =>
+    page.evaluate(() => (document.getElementById("r") as { value?: string }).value);
+  const rename = async (name: string) => {
+    await askRename(r, page);
+    await r.locator(".pg-rename-input").fill(name);
+    await page.keyboard.press("Enter");
+  };
+  await r.locator(".cm-content").click();
+  await expect(r.locator("button[part~=rename]")).toBeEnabled({ timeout: 15_000 });
+  // The box itself opens over no field that the reader writes in meanwhile.
+  for (const field of [other, page.frameLocator("#frame").locator("input")]) {
+    await askRename(r, page);
+    await field.click();
+    await page.keyboard.type("my secret words", { delay: 120 });
+    await expect(field).toHaveValue("my secret words");
+    await expect(r.locator(".pg-rename-input")).toHaveCount(0);
+    await field.fill("");
+  }
+  await rename("bar");
+  await other.click();
+  await expect(r.locator(".pg-rename-input")).toHaveCount(1);
+  await page.keyboard.type("my secret words", { delay: 120 });
+  await expect(r.locator(".pg-rename-input")).toHaveCount(0);
+  await expect(other).toHaveValue("my secret words");
+  expect(await value()).toContain("let bar = 1");
+  expect(await value()).not.toContain("words");
+  // The box closes, and says nothing of the name; the code has the focus again. So it is where the server restarts.
+  for (const code of [-32603, -32801]) {
+    await page.evaluate((renames) => Object.assign(window, { renames }), code);
+    await rename("baz");
+    await expect(r.locator(".pg-rename-input")).toHaveCount(0);
+    await expect(r.locator(".cm-content")).toBeFocused();
+    expect(await value()).toContain("let bar = 1");
+  }
+});
+
+test("the box for a new name opens over no field of the page around a frame that the reader went to meanwhile", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await slowRenames(page);
+  // Both bare: the policy that the server sends with its pages lets no page frame them.
+  const serve = (name: string, body: string) =>
+    serveFile(page, `${FULL}/${name}.html`, "text/html; charset=utf-8", body);
+  await serve("requests", requestsHtml());
+  const frame = '<iframe title="requests" src="/requests.html" width="800" height="600"></iframe>';
+  const head = '<meta charset="utf-8"><title>around</title>';
+  const body = `<input id="other" aria-label="comment">${frame}`;
+  await serve(
+    "around",
+    `<!doctype html><html lang="en"><head>${head}</head><body>${body}</body></html>`,
+  );
+  await openPage(page, `${FULL}/around.html`);
+  const [r, other] = [page.frameLocator("iframe").locator("#r"), page.locator("#other")];
+  await r.locator(".cm-content").click();
+  await expect(r.locator("button[part~=rename]")).toBeEnabled({ timeout: 15_000 });
+  await askRename(r, page);
+  await other.click();
+  await page.keyboard.type("my secret words", { delay: 120 });
+  await expect(other).toHaveValue("my secret words");
+  await expect(r.locator(".pg-rename-input")).toHaveCount(0);
 });
 
 test("a completion brings its import, and a definition is gone to in the code and in a library (D187)", {

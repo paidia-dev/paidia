@@ -34,6 +34,7 @@ export const EDITOR_PHRASES = {
  */
 export const PANEL_PHRASES = {
   "New name": "phraseRenameTo",
+  "This name was not accepted": "phraseNameRefused",
   References: "phraseReferences",
   "No references found": "phraseNoReferences",
   "Code actions": "phraseCodeActions",

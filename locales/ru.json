@@ -200,6 +200,7 @@
   "phraseSelectionDeleted": "Выделение удалено",
   "phraseClose": "закрыть",
   "phraseRenameTo": "Новое имя",
+  "phraseNameRefused": "Это имя не принято",
   "phraseReferences": "Ссылки",
   "phraseNoReferences": "Ссылок не найдено",
   "phraseCodeActions": "Действия с кодом",

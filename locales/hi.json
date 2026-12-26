@@ -194,6 +194,7 @@
   "phraseSelectionDeleted": "चयन हटाया गया",
   "phraseClose": "बंद करें",
   "phraseRenameTo": "नया नाम",
+  "phraseNameRefused": "यह नाम स्वीकार नहीं किया गया",
   "phraseReferences": "संदर्भ",
   "phraseNoReferences": "कोई संदर्भ नहीं मिला",
   "phraseCodeActions": "कोड क्रियाएँ",

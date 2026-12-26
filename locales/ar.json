@@ -206,6 +206,7 @@
   "phraseSelectionDeleted": "حُذف التحديد",
   "phraseClose": "إغلاق",
   "phraseRenameTo": "الاسم الجديد",
+  "phraseNameRefused": "لم يُقبل هذا الاسم",
   "phraseReferences": "المراجع",
   "phraseNoReferences": "لم يُعثر على مراجع",
   "phraseCodeActions": "إجراءات الشيفرة",

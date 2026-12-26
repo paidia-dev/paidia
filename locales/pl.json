@@ -200,6 +200,7 @@
   "phraseSelectionDeleted": "Usunięto zaznaczenie",
   "phraseClose": "zamknij",
   "phraseRenameTo": "Nowa nazwa",
+  "phraseNameRefused": "Ta nazwa nie została przyjęta",
   "phraseReferences": "Odwołania",
   "phraseNoReferences": "Nie znaleziono odwołań",
   "phraseCodeActions": "Akcje kodu",

@@ -919,22 +919,25 @@ export class LspSession {
    * Whether the symbol at `at` may be renamed, and the range and name to start from: `{}` leaves
    * both to the host (a server with no prepare step), null when the server refuses.
    */
-  async prepareRename(at: Position): Promise<shape.PrepareRename | null> {
+  async prepareRename(at: Position): Promise<shape.PrepareRename | null | undefined> {
     this.flush();
     if (!this.capabilities.rename) return null;
     if (obj(this.#connection.server["renameProvider"])?.["prepareProvider"] !== true) return {};
-    return shape.prepareRename(await this.#ask(METHOD.prepareRename, { position: at }, true));
+    const raw = await this.#ask(METHOD.prepareRename, { position: at }, true);
+    return raw === undefined ? undefined : shape.prepareRename(raw);
   }
 
-  /** The edit that renames the symbol at `at`; null when the server refuses or there is no symbol. */
+  /** The edit that renames the symbol at `at`; null when the server refuses or there is no symbol, undefined where no answer came. */
   async rename(
     at: Position,
     newName: string,
-  ): Promise<{ edit: shape.WorkspaceEdit; version: number } | null> {
+  ): Promise<{ edit: shape.WorkspaceEdit; version: number } | null | undefined> {
     this.flush();
     const version = this.#version;
-    if ((await this.prepareRename(at)) === null) return null;
+    const prepared = await this.prepareRename(at);
+    if (!prepared) return prepared;
     const raw = await this.#ask(METHOD.rename, { position: at, newName }, this.capabilities.rename);
+    if (raw === undefined) return undefined;
     const edit = shape.workspaceEdit(raw);
     return edit ? { edit, version } : null;
   }

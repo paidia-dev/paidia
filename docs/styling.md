@@ -1017,6 +1017,7 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `phraseSelectionDeleted` | `Selection deleted` | The editor's own phrase: what a screen reader hears when a selection was deleted. |
 | `phraseClose` | `close` | The editor's own phrase: the label of a button that closes a panel or a dialog. |
 | `phraseRenameTo` | `New name` | The editor's own phrase: the name of the box where the new name of a renamed symbol is typed (screen readers). |
+| `phraseNameRefused` | `This name was not accepted` | Said under the box of the new name when the language server gives no edit for it: it is no name in the language, say, or it is taken. The box stays open. No full stop at the end. |
 | `phraseReferences` | `References` | The editor's own phrase: the name of the list of places that use the name at the cursor (screen readers). |
 | `phraseNoReferences` | `No references found` | The editor's own phrase: said when the name at the cursor is used nowhere else. |
 | `phraseCodeActions` | `Code actions` | The editor's own phrase: the name of the list of fixes and refactorings the language server offers (screen readers). |

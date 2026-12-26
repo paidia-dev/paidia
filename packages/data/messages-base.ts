@@ -223,6 +223,7 @@ export const english: Readonly<Messages> = Object.freeze({
   phraseSelectionDeleted: "Selection deleted",
   phraseClose: "close",
   phraseRenameTo: "New name",
+  phraseNameRefused: "This name was not accepted",
   phraseReferences: "References",
   phraseNoReferences: "No references found",
   phraseCodeActions: "Code actions",

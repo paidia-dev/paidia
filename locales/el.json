@@ -194,6 +194,7 @@
   "phraseSelectionDeleted": "Η επιλογή διαγράφηκε",
   "phraseClose": "κλείσιμο",
   "phraseRenameTo": "Νέο όνομα",
+  "phraseNameRefused": "Αυτό το όνομα δεν έγινε δεκτό",
   "phraseReferences": "Αναφορές",
   "phraseNoReferences": "Δεν βρέθηκαν αναφορές",
   "phraseCodeActions": "Ενέργειες κώδικα",

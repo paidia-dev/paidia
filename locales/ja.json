@@ -191,6 +191,7 @@
   "phraseSelectionDeleted": "選択範囲を削除しました",
   "phraseClose": "閉じる",
   "phraseRenameTo": "新しい名前",
+  "phraseNameRefused": "この名前は受け付けられませんでした",
   "phraseReferences": "参照",
   "phraseNoReferences": "参照が見つかりません",
   "phraseCodeActions": "コードアクション",

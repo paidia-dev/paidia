@@ -191,6 +191,7 @@
   "phraseSelectionDeleted": "ลบส่วนที่เลือกแล้ว",
   "phraseClose": "ปิด",
   "phraseRenameTo": "ชื่อใหม่",
+  "phraseNameRefused": "ชื่อนี้ไม่ได้รับการยอมรับ",
   "phraseReferences": "การอ้างอิง",
   "phraseNoReferences": "ไม่พบการอ้างอิง",
   "phraseCodeActions": "การดำเนินการโค้ด",

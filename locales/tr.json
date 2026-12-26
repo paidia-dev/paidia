@@ -194,6 +194,7 @@
   "phraseSelectionDeleted": "Seçim silindi",
   "phraseClose": "kapat",
   "phraseRenameTo": "Yeni ad",
+  "phraseNameRefused": "Bu ad kabul edilmedi",
   "phraseReferences": "Başvurular",
   "phraseNoReferences": "Başvuru bulunamadı",
   "phraseCodeActions": "Kod eylemleri",

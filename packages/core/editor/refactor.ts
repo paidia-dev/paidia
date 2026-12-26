@@ -6,14 +6,28 @@
  * the reader's code (`applyEdits`): a stale answer is dropped, a read-only editor refuses.
  */
 import { EditorSelection } from "@codemirror/state";
-import type { EditorView, Tooltip } from "@codemirror/view";
+import { EditorView, type Tooltip } from "@codemirror/view";
 import { codeText } from "../code-text.ts";
 import { codeChanges } from "../queries/edits.ts";
 import type { CodeAction } from "../queries/shape.ts";
 import { applyEdits } from "./actions.ts";
 import { gutterNumber, positionAt, readersCode, showing } from "./code.ts";
 import { linkOf } from "./link.ts";
-import { closePanel, type Command, setPanel } from "./panel.ts";
+import { RpcError } from "../../kernel/index.ts";
+import { ErrorCodes } from "../../protocol/index.ts";
+import { closePanel, type Command, focusAt, sayRefused, setPanel } from "./panel.ts";
+
+/**
+ * Whether the reader is in another field of the page now than when they asked (`from` had the focus), or in a frame or the
+ * page around this one, whose fields the page does not see: no panel takes the focus from them.
+ */
+function writesElsewhere(view: EditorView, from: Element | null): boolean {
+  // Only in a frame: a reader who looked at another window comes back to the box.
+  if (window.parent !== window && !document.hasFocus()) return true;
+  const at = focusAt();
+  if (at === from || view.dom.contains(at) || !(at instanceof HTMLElement)) return false;
+  return at.isContentEditable || at.matches("input, textarea, iframe");
+}
 
 function show(
   view: EditorView,
@@ -39,8 +53,14 @@ function wordAt(view: EditorView, pos: number): { from: number; to: number } {
   return view.state.wordAt(pos) ?? { from: pos, to: pos };
 }
 
-/** The box for a new name, over the name at the cursor. */
-async function startRename(view: EditorView): Promise<boolean> {
+/** Makes the ids of a panel's parts unique across panels. */
+let made = 0;
+
+/**
+ * The box for a new name, over the name at the cursor. It stays open until the server has answered: a name
+ * that the server does not take is said to be refused there, where the reader can mend it.
+ */
+async function startRename(view: EditorView, asker: Element | null): Promise<boolean> {
   const link = linkOf(view);
   if (!link?.session.capabilities.rename || view.state.readOnly) return false;
   const head = view.state.selection.main.head;
@@ -48,7 +68,7 @@ async function startRename(view: EditorView): Promise<boolean> {
   const prepared = await link.session
     .prepareRename(positionAt(view.state.doc, head))
     .catch(() => null);
-  if (!prepared || !link.isCurrent(version)) return false;
+  if (!prepared || !link.isCurrent(version) || writesElsewhere(view, asker)) return false;
   const from = prepared.range ? link.place(version, prepared.range.start, 1) : null;
   const to = prepared.range ? link.place(version, prepared.range.end, -1) : null;
   const span = from !== null && to !== null && from <= to ? { from, to } : wordAt(view, head);
@@ -61,8 +81,20 @@ async function startRename(view: EditorView): Promise<boolean> {
   input.setAttribute("aria-label", label);
   input.spellcheck = false;
   input.autocomplete = "off";
+  const refusal = document.createElement("div");
+  refusal.className = "pg-refused";
+  refusal.id = `pg-rename-${++made}`;
+  refusal.hidden = true;
+  input.setAttribute("aria-describedby", refusal.id);
+  const refuse = (words: string) => {
+    refusal.textContent = words;
+    refusal.hidden = words === "";
+    input.setAttribute("aria-invalid", words === "" ? "false" : "true");
+    if (words !== "") view.dispatch({ effects: EditorView.announce.of(words) });
+  };
   const box = document.createElement("div");
-  box.append(input);
+  box.append(input, refusal);
+  input.addEventListener("input", () => refuse(""));
   input.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -70,8 +102,14 @@ async function startRename(view: EditorView): Promise<boolean> {
     } else if (event.key === "Enter") {
       event.preventDefault();
       const next = input.value.trim();
-      closePanel(view);
-      if (next !== "" && next !== name) void rename(view, head, next);
+      if (next === "" || next === name) closePanel(view);
+      else if (!input.readOnly) {
+        input.readOnly = true;
+        void rename(view, head, next, box).then((taken) => {
+          input.readOnly = false;
+          if (!taken) refuse(view.state.phrase("This name was not accepted"));
+        });
+      }
     }
   });
   show(view, span.from, label, box, () => {
@@ -81,19 +119,40 @@ async function startRename(view: EditorView): Promise<boolean> {
   return true;
 }
 
-async function rename(view: EditorView, head: number, newName: string): Promise<void> {
-  const link = linkOf(view);
-  if (!link) return;
-  link.sync();
-  const answer = await link.session
-    .rename(positionAt(view.state.doc, head), newName)
-    .catch(() => null);
-  const edits = answer && link.session.editsFor(answer.edit);
-  if (edits) applyEdits(view, answer.version, edits, "input.rename");
-}
+/** The errors that say nothing of the name: the server failed, or does not run. */
+const NO_ANSWER: readonly number[] = [
+  ErrorCodes.InternalError,
+  ErrorCodes.MethodNotFound,
+  ErrorCodes.ServerNotInitialized,
+];
 
-/** Makes the options' ids unique across panels. */
-let made = 0;
+/**
+ * Renames what is at `head`, and closes the box; false if the server refused the name. The box also closes where
+ * no answer came: another name would do no better. A box that the reader closed meanwhile takes the answer with it.
+ */
+async function rename(
+  view: EditorView,
+  head: number,
+  newName: string,
+  box: HTMLElement,
+): Promise<boolean> {
+  const link = linkOf(view);
+  link?.sync();
+  const answer = await link?.session
+    .rename(positionAt(view.state.doc, head), newName)
+    .catch((error: unknown) =>
+      error instanceof RpcError && !NO_ANSWER.includes(error.code) ? null : undefined,
+    );
+  if (!box.isConnected) return true;
+  if (!link || answer === undefined || linkOf(view) !== link) return closePanel(view);
+  if (answer === null) return false;
+  const edits = link.session.editsFor(answer.edit);
+  if (edits?.length === 0) return false;
+  closePanel(view);
+  if (edits) applyEdits(view, answer.version, edits, "input.rename");
+  else sayRefused(view);
+  return true;
+}
 
 /** A list of choices at the cursor: Up and Down move, Enter chooses, Escape closes. */
 function listbox(
@@ -157,14 +216,14 @@ function listbox(
   });
 }
 
-async function references(view: EditorView): Promise<boolean> {
+async function references(view: EditorView, asker: Element | null): Promise<boolean> {
   const link = linkOf(view);
   if (!link?.session.capabilities.references) return false;
   const version = link.sync();
   const found = await link.session
     .references(positionAt(view.state.doc, view.state.selection.main.head))
     .catch(() => []);
-  if (!link.isCurrent(version)) return false;
+  if (!link.isCurrent(version) || writesElsewhere(view, asker)) return false;
   const own = found.flatMap((l) => {
     const at = l.uri === link.session.uri ? link.place(version, l.range.start, 1) : null;
     return at === null ? [] : [at];
@@ -191,7 +250,7 @@ async function references(view: EditorView): Promise<boolean> {
   return true;
 }
 
-async function codeActions(view: EditorView): Promise<boolean> {
+async function codeActions(view: EditorView, asker: Element | null): Promise<boolean> {
   const link = linkOf(view);
   if (!link?.session.capabilities.codeActions || view.state.readOnly) return false;
   const main = view.state.selection.main;
@@ -202,7 +261,7 @@ async function codeActions(view: EditorView): Promise<boolean> {
       end: positionAt(view.state.doc, main.to),
     })
     .catch(() => [] as CodeAction[]);
-  if (!link.isCurrent(version)) return false;
+  if (!link.isCurrent(version) || writesElsewhere(view, asker)) return false;
   // One that only runs a command, or edits another document (D85) or text around the code, is not
   // offered.
   const offered = found.flatMap((a) => {
@@ -224,7 +283,7 @@ async function codeActions(view: EditorView): Promise<boolean> {
   return true;
 }
 
-/** Runs a command at the cursor; whether it opened a panel. */
-export function run(view: EditorView, command: Command): Promise<boolean> {
-  return { rename: startRename, "code-actions": codeActions, references }[command](view);
+/** Runs a command at the cursor, asked for while `from` had the focus; whether it opened a panel. */
+export function run(view: EditorView, command: Command, from: Element | null): Promise<boolean> {
+  return { rename: startRename, "code-actions": codeActions, references }[command](view, from);
 }
