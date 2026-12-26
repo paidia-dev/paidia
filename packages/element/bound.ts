@@ -27,6 +27,11 @@ export abstract class BoundView {
   #announced: PlaygroundModel | undefined;
   #stopWatching: (() => void) | undefined;
   #settled: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * The `for` that has named a playground with a model, its view drawn or not: the page may take that
+   * one away, and the name was right.
+   */
+  #named: string | null = null;
 
   constructor(host: HTMLElement, states: Set<string> | undefined, held: Held<ViewHeld>) {
     this.host = host;
@@ -62,10 +67,13 @@ export abstract class BoundView {
 
   /** The model the view is for: its `playground` value, else the one `for` names in its root. */
   protected target(): PlaygroundModel | undefined {
-    return resolveTarget(this.host, this.#explicit, this.host.getAttribute("for"));
+    const id = this.host.getAttribute("for");
+    const found = resolveTarget(this.host, this.#explicit, id);
+    if (found && !this.#explicit) this.#named = id;
+    return found;
   }
 
-  /** Tells the console, once the page has settled, that `for` names no playground (D228). */
+  /** Tells the console, once the page has settled, that `for` has named no playground (D228). */
   #checkFor = (): void => {
     clearTimeout(this.#settled);
     if (document.readyState !== "complete") {
@@ -75,7 +83,12 @@ export abstract class BoundView {
     this.#settled = setTimeout(() => {
       const id = this.host.getAttribute("for");
       const root = this.host.getRootNode();
-      if (!id || this.#explicit || !(root instanceof Document || root instanceof ShadowRoot))
+      if (
+        !id ||
+        id === this.#named ||
+        this.#explicit ||
+        !(root instanceof Document || root instanceof ShadowRoot)
+      )
         return;
       if (root.getElementById(id)?.localName !== "paidia-playground")
         tell(

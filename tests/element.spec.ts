@@ -98,8 +98,25 @@ test("an attribute's wrong value is one warning, with the element and what it ta
   const body = `
     <paidia-playground id="a" language="echo" base="/" editor="nome" tabs="run nope" live="run nope"
       toolbar="run zzz -rest" readonly="false" load="eager"><pre><code>echo "a"</code></pre></paidia-playground>
-    <paidia-output for="b" load="eager"></paidia-output>
-    <paidia-output for="a" load="eager" layout=""></paidia-output>`;
+    <paidia-output for="a" load="eager" layout=""></paidia-output>
+    <paidia-playground id="held" language="echo" base="/held/" load="eager"></paidia-playground>
+    <paidia-output for="held" load="eager"></paidia-output>
+    <paidia-playground id="gone" language="echo" base="/" load="eager"></paidia-playground>
+    <paidia-output id="after" for="gone" load="eager"></paidia-output>
+    <paidia-output for="b" load="eager"></paidia-output>`;
+  // A name that was right stays right where the page takes that playground away at once, also one whose
+  // package never came, so that its view was never drawn.
+  await page.route("**/held/**", () => {});
+  await page.addInitScript(() => {
+    document.addEventListener(
+      "playground-bind",
+      ({ target }) => {
+        if ((target as Element).id !== "after") return;
+        for (const id of ["gone", "held"]) document.getElementById(id)?.remove();
+      },
+      true,
+    );
+  });
   await servePage(page, `${SITE}/wrong.html`, pageOf("Wrong", body));
   await openPage(page, `${SITE}/wrong.html`);
   // The value counts as absent: the whole editor, and the tab the package has.
