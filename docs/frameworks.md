@@ -37,9 +37,10 @@ A wrapper renders the element with its attributes and the code as a `<pre><code>
 view, made once from the first value, so the server's HTML has it). It loads the elements' definition
 in the browser, so a page need not import `@paidia/core/element/define`; `defineElements()`, in every
 package, does it and resolves once they are defined. It writes no `style` attribute and no HTML of its
-own, so a strict page policy holds. A bundled page whose playgrounds directory is not `/paidia/` calls
-`configure({ base: "/…/" })` from `@paidia/core/element/define` before any Run: the frame documents
-come from that directory, never from an element's `base`, which names packages only.
+own, so a strict page policy holds. The Vite plugin ([building.md](building.md#in-a-vite-site)) and the Astro
+integration tell the elements in your bundle where the playgrounds directory is. With another bundler, a page
+whose directory is not `/paidia/` calls `configure({ base: "/…/" })` from `@paidia/core/element/define` before
+any Run: the frame documents come from that directory, never from an element's `base`, which names packages only.
 
 **Props.** What the elements can do ([elements.md](elements.md)) is a prop:
 
@@ -253,8 +254,8 @@ release, `v<version>` or `protocol-v<version>`.
   elements and the tools point into it, and a deep path into it is no promise. It imports
   CodeMirror and the other packages by name, so the site's bundle holds one copy of each, and one
   of Paidia: `configure()` from `@paidia/core` is the elements' own, and the wrappers import the
-  elements from it. The playgrounds directory is `/paidia/` unless `configure({ base })` says
-  another.
+  elements from it. The playgrounds directory is `/paidia/` unless the Vite plugin, the Astro integration
+  or `configure({ base })` says another.
 - `cdn/`, for a page that loads the files as they are, by their address: `cdn/element/` with
   `cdn/chunks/` beside it from its own copy, `cdn/mapped/` from a CDN (`https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/mapped/`)
   with the page's import map ([sites.md](sites.md#from-a-cdn-with-no-build)). No export names them.
@@ -301,7 +302,7 @@ do around a build. In the order of a build:
 
 | Function | Does |
 |---|---|
-| `checkSandboxRecord(dir, sandbox)` | throws where the playgrounds directory was built for another `sandbox` than the site's (left out: the default). Call it first |
+| `checkSandboxRecord(dir, sandbox)` | throws where `dir` is no directory, or was built for another `sandbox` than the site's (left out: the default). Call it first |
 | `joinUrlPath(siteBase, base)` | the address of the directory on the site, `/docs/` and `/paidia/` as `/docs/paidia/`: one slash at each end |
 | `inlineScriptHashes(scripts)` | the `sha256-…` of each inline script, given as its text or its hash, for the page's `script-src` |
 | `copyInto(dir, site, base, headers, { host })` | after the build: copies the directory into the site's output under `base`, and with `headers` true writes its header rules for the host |

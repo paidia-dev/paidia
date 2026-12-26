@@ -214,6 +214,20 @@ describe("the build hook", () => {
     },
   );
 
+  it("tells an island's elements where the directory is, and refuses an option there is not", async () => {
+    const dir = await playgroundsDir();
+    const defined: unknown[] = [];
+    await paidia({ dir, base: "/play/" }).hooks["astro:config:setup"]({
+      config: { base: "/docs" },
+      updateConfig: (update: { vite?: { define?: unknown } }) =>
+        void defined.push(update.vite?.define),
+    });
+    expect(defined).toContainEqual({ __PAIDIA_BASE__: '"/docs/play/"' });
+    expect(() => paidia({ dir, bsae: "/play/" } as never)).toThrow(
+      /^paidia\(\): unknown option "bsae"/,
+    );
+  });
+
   it("starts no worker for a page's code where the site says so (D243)", async () => {
     const dir = await echoDirectory();
     const site = await mkdtemp(join(tmpdir(), "pg-site-"));
@@ -557,6 +571,9 @@ describe("the build hook", () => {
 
 describe("the integration's helpers", () => {
   it("joins Astro's base and the playgrounds' into one URL path", () => {
+    // A path of the page's own origin, however it is written.
+    for (const base of ["\\\\other.example\\", "/\\other.example/", "//other.example/"])
+      expect(joinBase("/", base), base).toBe("/other.example/");
     expect(joinBase("/", "/paidia/")).toBe("/paidia/");
     expect(joinBase("/sub", "paidia")).toBe("/sub/paidia/");
     expect(joinBase("/sub/", "/paidia/")).toBe("/sub/paidia/");

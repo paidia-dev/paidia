@@ -16,6 +16,7 @@ import { generateHydrationScript, renderToString as renderSolid } from "@solidjs
 import { createHash } from "node:crypto";
 import vue from "@vitejs/plugin-vue";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
+import paidia from "@paidia/core/vite";
 import { build } from "vite";
 import { type Catalogue, checkCatalogue } from "@paidia/core/data";
 import en from "@paidia/core/locales/en";
@@ -307,6 +308,22 @@ for (const [name, html] of [
   await writeFile(join(out, name, "index.html"), html);
 }
 await cp(playgrounds, join(out, "paidia"), { recursive: true });
+
+// Two sites of the Vite plugin (tests/dist.spec.ts), each with its own copy of the directory: below a
+// `base` of Vite's, and at a `base` of the plugin's.
+process.env["NODE_ENV"] = "production";
+for (const [name, base, options] of [
+  ["vite-base", "/docs/", {}],
+  ["plugin-base", "/", { base: "/play/" }],
+] as const)
+  await build({
+    configFile: false,
+    logLevel: "warn",
+    root: join(import.meta.dirname, "src/moved"),
+    base,
+    plugins: [paidia({ dir: playgrounds, ...options })],
+    build: { outDir: join(out, "moved", name, base), emptyOutDir: true, target: "es2022" },
+  });
 
 // Each wrapper's own module, as a site's production build keeps it: the wrapper bundled alone,
 // minified, with its framework and `@paidia/core` left out (brotli bytes, which

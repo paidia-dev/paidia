@@ -13,9 +13,14 @@ import {
   validateHeadersData,
 } from "../headers/index.ts";
 
-/** `/a/` and `/b/` as `/a/b/`, with one slash at each end. */
+/**
+ * `/a/` and `/b/` as `/a/b/`, with one slash at each end: always a path on the page's own origin. A
+ * backslash is a slash, as a browser reads it, which would take two at the start for another host.
+ */
 export function joinBase(...parts: string[]): string {
-  const inner = parts.map((p) => p.replace(/^\/+|\/+$/g, "")).filter(Boolean);
+  const inner = parts
+    .map((p) => p.replaceAll("\\", "/").replace(/^[/\s]+|[/\s]+$/g, ""))
+    .filter(Boolean);
   return inner.length ? `/${inner.join("/")}/` : "/";
 }
 

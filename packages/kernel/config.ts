@@ -53,9 +53,11 @@ import { startReader } from "./reader.ts";
 /**
  * Where playgrounds are served when nothing says (D69): beside the element's
  * module in a built directory (the build defines `__PAIDIA_BUILT__`), else
- * `/paidia/`; `configure({ base })` sets it for a page.
+ * what the bundler's plugin says (`@paidia/core/vite` and `@paidia/astro` define `__PAIDIA_BASE__`),
+ * else `/paidia/`; `configure({ base })` sets it for a page.
  */
 declare const __PAIDIA_BUILT__: boolean | undefined;
+declare const __PAIDIA_BASE__: string | undefined;
 
 /**
  * CodeMirror extensions of the site (D124): given as they are, or as a lazy import of a module
@@ -1005,10 +1007,12 @@ export function frameSettings(): Readonly<{
   return Object.freeze({ frames, frameDocument, integrity, sources });
 }
 
-/** The default base: configured, else beside the built element, else `/paidia/`. */
+/** The default base: configured, else beside the built element, else the bundler's plugin's, else `/paidia/`. */
 export function defaultBase(): string {
   if (now.base !== undefined) return now.base;
   if (typeof __PAIDIA_BUILT__ !== "undefined" && __PAIDIA_BUILT__) return builtBase();
+  // A page's element with this id would be the global of that name, and is no string.
+  if (typeof __PAIDIA_BASE__ === "string") return __PAIDIA_BASE__;
   return "/paidia/";
 }
 

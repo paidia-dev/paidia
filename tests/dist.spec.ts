@@ -2,12 +2,15 @@
  * The npm package's `dist/` in a site's own bundle (docs/plan.md D135; the pages are
  * tests/consumers/vite/src/bundle): one kernel and one CodeMirror for the model, the elements and
  * the site, the default's escape table where another bundler built the kernel, a second copy that
- * does not start, and a wrapper beside a script tag, which works.
+ * does not start, and a wrapper beside a script tag, which works. And two
+ * sites of the Vite plugin whose playgrounds are not at `/paidia/` (src/moved).
  *
  * Needs E2E_FRAMEWORKS (the built site), which the `e2e-sites` check and the `e2e` command set.
  */
 import { expect, type Page, test } from "@playwright/test";
+import { join } from "node:path";
 import { playground } from "../packages/testing/index.ts";
+import { startTestServer } from "../packages/testing/serve.ts";
 import { checkAttempts, escapeRows, escapeTable } from "./escape-table.ts";
 import { FRAMEWORKS, isIconNotice, openPage } from "./sites.ts";
 
@@ -137,3 +140,29 @@ test("a wrapper from npm beside a script tag uses the elements the page has", {
   expect(kernel).toBe("cdn/");
   expect(said).toEqual([expect.stringMatching(/^warning: paidia: another copy of the framework/)]);
 });
+
+for (const [name, at, playgrounds] of [
+  ["below Vite's own base", "vite-base/docs/", "/docs/paidia/"],
+  ["at the plugin's base", "plugin-base/", "/play/"],
+] as const)
+  test(`a bundle of the Vite plugin's finds the playgrounds ${name}`, {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    const [site = "", path = ""] = at.split("/");
+    const server = await startTestServer({
+      dir: join(process.env["E2E_FRAMEWORKS"] ?? "", "moved", site),
+      mode: "site",
+    });
+    try {
+      const said = consoleOf(page);
+      await openPage(page, `${server.url}/${path === "" ? "" : `${path}/`}`);
+      await page.locator("#lesson .pg-run").click();
+      expect(await playground(page, "#lesson").settled("run")).toMatchObject({ status: "ok" });
+      const asked = server.requests();
+      expect(asked).toContain(`GET ${playgrounds}index.json`);
+      expect(asked.filter((request) => request.startsWith("GET /paidia/"))).toEqual([]);
+      expect(said).toEqual([]);
+    } finally {
+      await server.close();
+    }
+  });

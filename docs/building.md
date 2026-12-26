@@ -183,11 +183,22 @@ export default { plugins: [paidia({ dir: "./public-playgrounds" })] };
 |---|---|---|
 | `dir` | the built playgrounds directory | required |
 | `sandbox` | the sandbox the site expects: `network`, `renderers`, `autorun`, `markup`, `threads` and `canvas`, the values the directory was built for (`mkPlaygrounds { sandbox }`, or the flags of `paidia site`); a difference or any other key fails the build ([sandbox.md](sandbox.md#the-sandbox-setting)) | none |
-| `base` | where the site serves the directory, below Vite's own `base` | `/paidia/` |
+| `base` | where the site serves the directory, below Vite's own `base`. The elements in your bundle are told, so the page need not say it | `/paidia/` |
 | `headers` | render the header rules for the site: `_headers`, or the file of nginx, Caddy or Apache | `true` |
 | `host` | the host that serves the site: `cloudflare`, `netlify`, `nginx`, `caddy`, `apache` or `none` ([hosts.md](hosts.md)) | `cloudflare` |
 | `frameAncestors` | who may frame the frame documents, as a CSP `frame-ancestors` source list; a directory with the framed embed's page (`embed/`) adds the page's ancestors to every frame document: `*`, which overrides this, as the integration has no `--embed-ancestors` ([framed-embed.md](framed-embed.md#headers)) | `'self'` |
 | `xFrameOptions` | `detach` removes `X-Frame-Options` from the frame documents, for a page on another origin; `keep` leaves it | `keep` |
+
+Where Vite's `base` is no path (`./`, or the address of another origin for the assets), the plugin takes the built
+site to be at the root of its origin. If yours is elsewhere, say where the directory is, before any Run. A page's
+`configure({ base })` wins over what the plugin tells, in Vite's dev server too:
+
+```ts
+import { configure } from "@paidia/core/element/define";
+configure({ base: "/docs/paidia/" });
+```
+
+An option that is not in the table, and a `dir` that is no directory, end the build before anything is bundled.
 
 ## Subpaths outside the semver guarantee
 

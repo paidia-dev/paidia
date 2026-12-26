@@ -59,7 +59,7 @@ need ([one line](hosts.md#the-pages-policy)) and each host's recipe for the head
   A test that loads the modules anew in the same DOM environment (`vi.resetModules()`, say) gets `two-copies` too,
   at the second `configure()`: give each start an environment of its own.
 - **A bundled site keeps its playgrounds directory** (frames, packages) on its own origin, at `/paidia/` or
-  where `configure({ base })` says.
+  where the Vite plugin, the Astro integration or `configure({ base })` says.
 
 ### From a CDN, with no build
 

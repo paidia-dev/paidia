@@ -463,7 +463,7 @@ write the same HTML for the same Markdown (a test holds them equal).
 `@paidia/core/element/define`: beside the tag that second copy fails with `two-copies`. A wrapper
 (`@paidia/react`, …) is the exception: it uses the elements the tag defined, so its page may keep
 the tag ([sites.md](sites.md)). A page without the tag calls `configure({ base })` if the
-directory is not at `/paidia/`, and `configure({ sandbox })` with the values the directory was
+directory is not at `/paidia/` and neither the Vite plugin nor the Astro integration built the page, and `configure({ sandbox })` with the values the directory was
 built for, which the tag's script would have set. The Astro integration takes the same option.
 
 ## Static HTML without a plugin

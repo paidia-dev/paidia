@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build, createBuilder, createServer, type InlineConfig, preview } from "vite";
@@ -43,6 +43,78 @@ describe("the Vite plugin", () => {
     await build(config);
     expect(await readFile(at("dist", "paidia", "index.json"), "utf8")).toContain('"echo"');
     expect(await readFile(at("dist", "_headers"), "utf8")).toContain("/sub/paidia/frame/wasm/*");
+  });
+
+  it("tells the elements in the bundle and in development where the directory is", async () => {
+    const kernel = join(import.meta.dirname, "..", "kernel", "index.ts");
+    const told = async (vite: string, own?: string) => {
+      const { config, at } = await site(own === undefined ? {} : { base: own });
+      await writeFile(at("index.html"), '<script type="module" src="./main.js"></script>');
+      await writeFile(
+        at("main.js"),
+        `import { defaultBase } from ${JSON.stringify(kernel)};\ndocument.title = defaultBase();`,
+      );
+      await build({ ...config, base: vite, build: { minify: false } });
+      const files = (await readdir(at("dist", "assets"))).filter((name) => name.endsWith(".js"));
+      const code = await Promise.all(
+        files.map((name) => readFile(at("dist", "assets", name), "utf8")),
+      );
+      return /function defaultBase\(\) \{[^}]*\}/.exec(code.join("\n"))?.[0];
+    };
+    expect(await told("/sub/")).toContain('return "/sub/paidia/"');
+    expect(await told("/sub/", "/play")).toContain('return "/sub/play/"');
+    // A relative base says no path: the site is taken to be at its origin's root.
+    expect(await told("./", "/play/")).toContain('return "/play/"');
+
+    // An address is for the assets: the site is at its own origin's root.
+    expect(await told("https://cdn.example.org/assets/")).toContain('return "/paidia/"');
+  });
+
+  it.each([
+    ["/sub/", "/sub/paidia/", "/sub/paidia/"],
+    ["./", "/paidia/", "/paidia/"],
+    // Vite's dev server has the site at the address's path; a preview's bundle was told the built site's.
+    ["https://cdn.example.org/assets/", "/assets/paidia/", "/paidia/"],
+  ])(
+    "serves the directory where the elements are told, with Vite's base %s",
+    async (base, developed, built) => {
+      const { config } = await site();
+      const at = { port: 0, host: "127.0.0.1" };
+      const server = await createServer({ ...config, base, server: at });
+      onTestFinished(() => server.close());
+      await server.listen();
+      const local = server.resolvedUrls?.local[0];
+      // Vite's client defines the constant for every module, a prepared package's too.
+      const client = new URL("@vite/client", local);
+      const environment = /import "([^"]*env\.mjs)"/.exec(await (await fetch(client)).text())?.[1];
+      expect(await (await fetch(new URL(environment ?? "", client))).text()).toContain(
+        `"__PAIDIA_BASE__": "${developed}"`,
+      );
+      expect((await fetch(new URL(`${developed}index.json`, local))).status).toBe(200);
+      await build({ ...config, base });
+      const previewed = await preview({ ...config, base, preview: at });
+      onTestFinished(() => previewed.close());
+      const { headers, status } = await fetch(
+        new URL(`${built}index.json`, previewed.resolvedUrls?.local[0]),
+      );
+      // By the plugin, with the rules' headers, and not from Vite's copy in the output.
+      expect([status, headers.get("x-content-type-options")]).toEqual([200, "nosniff"]);
+    },
+  );
+
+  it("refuses an option there is not, and a directory there is not before it bundles", async () => {
+    const { config, dir, at } = await site();
+    expect(() => paidia({ dir, host: "none", bsae: "/play/" } as ViteOptions)).toThrow(
+      new TypeError(
+        'paidia(): unknown option "bsae": the options are dir, sandbox, base, headers, host, frameAncestors, xFrameOptions',
+      ),
+    );
+    const wrong = { ...config, plugins: [paidia({ dir: at("nowhere") })] };
+    const sentence =
+      /nowhere is not a directory: build the playgrounds directory first \(paidia site/;
+    await expect(build(wrong)).rejects.toThrow(sentence);
+    expect(await there(at("dist"))).toBe(false);
+    await expect(createServer(wrong)).rejects.toThrow(sentence);
   });
 
   it("writes no headers when told not to", async () => {

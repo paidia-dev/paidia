@@ -78,6 +78,7 @@ import { renderStatic, type StaticInput, type StaticWords } from "../static/inde
 
 export type { FenceDefaults };
 export { type MdxNode, mdxNodes } from "./mdx.ts";
+export { onlyOptions } from "./option-names.ts";
 
 export interface MarkdownOptions {
   /** The built playgrounds directory (`packages.playgrounds`). */

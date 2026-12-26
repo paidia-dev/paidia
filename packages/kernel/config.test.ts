@@ -54,6 +54,16 @@ describe("configure({ defaults }) (D118)", () => {
   });
 });
 
+describe("the default base", () => {
+  it("is what the bundler's plugin says, until the page sets one", () => {
+    expect(defaultBase()).toBe("/paidia/");
+    vi.stubGlobal("__PAIDIA_BASE__", { href: "/an-element/" });
+    expect(defaultBase()).toBe("/paidia/");
+    vi.stubGlobal("__PAIDIA_BASE__", "/docs/paidia/");
+    expect(defaultBase()).toBe("/docs/paidia/");
+  });
+});
+
 describe("onConfigure()", () => {
   it("hears each call that did not throw, whatever another listener does, until it is taken away", () => {
     const reported = vi.fn();
@@ -230,6 +240,7 @@ describe("the keys of configure (D134)", () => {
 
   it("take a URL as its text", () => {
     configure({ base: new URL("https://site.example/pg/") });
+    vi.stubGlobal("__PAIDIA_BASE__", "/docs/paidia/");
     expect(defaultBase()).toBe("https://site.example/pg/");
     configure({ base: "/paidia/" });
   });

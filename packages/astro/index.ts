@@ -82,7 +82,7 @@ import {
   type SandboxBuild,
   verifySite,
 } from "@paidia/core/build";
-import type { MarkdownOptions } from "@paidia/core/fences";
+import { type MarkdownOptions, onlyOptions } from "@paidia/core/fences";
 import { type Host, type RenderOptions, validateHeadersData } from "@paidia/core/headers";
 import { remarkPlaygrounds } from "@paidia/core/remark";
 import { serveDirectory, toNodeHandler } from "@paidia/core/serve";
@@ -100,7 +100,7 @@ export interface Options extends Omit<MarkdownOptions, "base"> {
    * any other key. Default: none.
    */
   sandbox?: SandboxBuild;
-  /** Where the site serves the playgrounds directory (default `/paidia/`). */
+  /** Where the site serves the playgrounds directory, which the elements in its bundle are told (default `/paidia/`, below Astro's own `base`). */
   base?: string;
   /** Render the header rules for the site (default true): `_headers`, or the file of nginx, Caddy or Apache. Never for `host: "none"`. */
   headers?: boolean;
@@ -144,6 +144,30 @@ export interface Options extends Omit<MarkdownOptions, "base"> {
    */
   inlineScripts?: readonly string[];
 }
+
+const OPTIONS: Readonly<Record<keyof Options, true>> = {
+  dir: true,
+  base: true,
+  sandbox: true,
+  headers: true,
+  host: true,
+  frameAncestors: true,
+  xFrameOptions: true,
+  verify: true,
+  page: true,
+  script: true,
+  allow: true,
+  notes: true,
+  defaults: true,
+  tabGroups: true,
+  mistakes: true,
+  otherWords: true,
+  words: true,
+  precompute: true,
+  runs: true,
+  execute: true,
+  inlineScripts: true,
+};
 
 interface SetupContext {
   config: {
@@ -235,6 +259,7 @@ export interface Integration {
 }
 
 export default function paidia(options: Options): Integration {
+  onlyOptions("paidia", options, OPTIONS);
   // What is not the integration's own is the fences', handed on whole: an option they gain reaches them.
   const {
     sandbox: _sandbox,
@@ -292,7 +317,9 @@ export default function paidia(options: Options): Integration {
           ...(notes ? { allow: [...new Set([...(forFences.allow ?? []), "notes" as const])] } : {}),
           ...(options.defaults === undefined ? {} : { defaults: options.defaults }),
         };
-        updateConfig({ vite: { plugins: [configModule(plugin)] } } as never);
+        // The elements in an island's bundle ask the directory there (packages/kernel/config.ts).
+        const define = { __PAIDIA_BASE__: JSON.stringify(url) };
+        updateConfig({ vite: { plugins: [configModule(plugin)], define } } as never);
         const index = createHash("sha256").update(readFileSync(join(options.dir, "index.json")));
         const rendered = { ...plugin, index: index.digest("hex") };
         const processor = config.markdown?.processor;

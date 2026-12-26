@@ -164,6 +164,7 @@ let
     ../packages/headers
     ../packages/markdown/fences.ts
     ../packages/markdown/mdx.ts
+    ../packages/markdown/option-names.ts
     ../packages/static
   ];
   pagesTools = lib.fileset.toSource {

@@ -10,6 +10,10 @@
  *   import paidia from "@paidia/core/vite";
  *   export default { plugins: [paidia({ dir: "./public-playgrounds" })] };
  *
+ * The elements in the site's bundle ask the directory where the site serves it, below Vite's own `base`:
+ * the plugin gives them the address as the constant `__PAIDIA_BASE__` (packages/kernel/config.ts). A
+ * page's `configure({ base })` wins.
+ *
  * `sandbox: { network, renderers, autorun, markup, threads, canvas }` (D105) says what the site expects of the
  * directory, which was built for the same values (`mkPlaygrounds { sandbox }`, or the flags of
  * `paidia site`): a difference fails the build, and so does any other key. A page loads the
@@ -24,6 +28,7 @@ import { copyInto, joinBase } from "../build/copy-site.ts";
 import { checkSandboxRecord, type SandboxBuild } from "../build/sandbox-record.ts";
 import type { Host, RenderOptions } from "../headers/index.ts";
 import { serveDirectory, toNodeHandler } from "../serve/index.ts";
+import { onlyOptions } from "./option-names.ts";
 
 export interface ViteOptions {
   /** The built playgrounds directory. */
@@ -33,7 +38,7 @@ export interface ViteOptions {
    * and `canvas`, the values the directory was built for. Default: none.
    */
   sandbox?: SandboxBuild;
-  /** Where the site serves it (default `/paidia/`, below Vite's own `base`). */
+  /** Where the site serves it, which the elements in its bundle are told (default `/paidia/`, below Vite's own `base`). */
   base?: string;
   /** Render the header rules for the site (default true): `_headers`, or the file of nginx, Caddy or Apache. */
   headers?: boolean;
@@ -45,11 +50,30 @@ export interface ViteOptions {
   xFrameOptions?: "keep" | "detach";
 }
 
+const OPTIONS: Readonly<Record<keyof ViteOptions, true>> = {
+  dir: true,
+  sandbox: true,
+  base: true,
+  headers: true,
+  host: true,
+  frameAncestors: true,
+  xFrameOptions: true,
+};
+
+/**
+ * The path that a built site with Vite's `base` is at. A relative one, or one on another origin, which
+ * is for the assets, says none: the origin's root.
+ */
+const siteAt = (base = "/") => (/^(?:$|\.|\/\/|[a-z][a-z\d+.-]*:)/i.test(base) ? "/" : base);
+
+/** The path that Vite's dev server has the site at: of an address, its path. */
+const developedAt = (base = "/") =>
+  base.startsWith(".") ? "/" : new URL(base, "http://localhost").pathname;
+
 type Handler = (request: IncomingMessage, response: ServerResponse, next: () => void) => void;
 
 interface ResolvedConfig {
   command: "build" | "serve";
-  base: string;
   root: string;
 }
 /** One of a build's environments: `client` for browsers, `ssr` and others for a server. */
@@ -63,6 +87,10 @@ interface Server {
 /** The plugin, as Vite calls it. What Vite gives each hook is Vite's to type. */
 export interface VitePlugin {
   name: string;
+  config: {
+    order: "post";
+    handler(config: unknown, env: unknown): { define: Record<string, string> };
+  };
   configResolved(config: unknown): void;
   configureServer(server: unknown): void;
   configurePreviewServer(server: unknown): void;
@@ -70,12 +98,14 @@ export interface VitePlugin {
 }
 
 export default function paidia(options: ViteOptions): VitePlugin {
+  onlyOptions("paidia", options, OPTIONS);
   const own = joinBase(options.base ?? "/paidia/");
   const host = options.host ?? "cloudflare";
   let config: ResolvedConfig | undefined;
+  /** The URL base of the directory, Vite's base and then ours: what the elements are told, and where it is served. */
+  let url = own;
   const render = (): RenderOptions => ({
-    // The URL base of the directory: Vite's base, then ours.
-    base: joinBase(config?.base ?? "/", own),
+    base: url,
     ...(options.frameAncestors === undefined ? {} : { frameAncestors: options.frameAncestors }),
     ...(options.xFrameOptions === undefined ? {} : { xFrameOptions: options.xFrameOptions }),
   });
@@ -86,6 +116,16 @@ export default function paidia(options: ViteOptions): VitePlugin {
   };
   return {
     name: "paidia",
+    config: {
+      // After the plugins that set a base of their own.
+      order: "post",
+      handler: ({ base }: { base?: string }, env: { command: string; isPreview?: boolean }) => {
+        // A preview shows a built bundle, which was told the built site's.
+        const developed = env.command === "serve" && !env.isPreview;
+        url = joinBase(developed ? developedAt(base) : siteAt(base), own);
+        return { define: { __PAIDIA_BASE__: JSON.stringify(url) } };
+      },
+    },
     configResolved(resolved: ResolvedConfig) {
       config = resolved;
       checkSandboxRecord(options.dir, options.sandbox);

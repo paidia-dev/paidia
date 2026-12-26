@@ -30,6 +30,14 @@ For a package whose `remote` has `exec`.
 | `serves` with `lsp` beside `outputs` did nothing | it needs `check = "<step>"`, whose errors then show before Run, or the package is refused | none |
 | `remote` ignored a name that it did not know, and a worker that the source lacks | both are errors, as in the file of `--native` | none |
 
+## The options of the Vite plugin and the Astro integration
+
+| Before | Now | `sed` |
+|---|---|---|
+| an option that `@paidia/core/vite` or `@paidia/astro` does not have (a misspelt `base`) was passed over | a `TypeError` that names the options there are | none |
+| a `dir` that is no directory failed at the end of `vite build` | it fails before anything is bundled | none |
+| a bundled page of a site whose playgrounds are not at `/paidia/` had to call `configure({ base })` | the plugin and the integration tell it; the call still wins | none |
+
 ## The examples are checked by their hashes (D51)
 
 | Before | Now | `sed` |

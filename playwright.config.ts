@@ -109,7 +109,7 @@ export default defineConfig({
     ...(frameworks
       ? [
           {
-            command: `node tests/test-server.ts ${frameworks} ${PORTS.frameworks} site`,
+            command: `node tests/test-server.ts ${frameworks} ${PORTS.frameworks} site /paidia/`,
             url: `${FRAMEWORKS}/paidia/index.json`,
             reuseExistingServer: !process.env["CI"],
           },

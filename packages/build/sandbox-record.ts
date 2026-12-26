@@ -5,7 +5,7 @@
  * directory records its sandbox in `index.json`; the integration's `sandbox` option says what
  * the site expects, and a difference fails the build with the flag to change.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { own } from "../protocol/freeze.ts";
 import { summaryOf } from "../sandbox/node.ts";
@@ -30,7 +30,7 @@ export function recordedSandbox(dir: string, rules: AnyRules = RULES): Record<st
   try {
     recorded = own(JSON.parse(readFileSync(join(dir, "index.json"), "utf8")).sandbox ?? {});
   } catch {
-    // No directory yet, or no index: what reads it next says so.
+    // No index: what reads it next says so.
   }
   const read: Record<string, unknown> = own({});
   for (const s of rules) {
@@ -41,7 +41,7 @@ export function recordedSandbox(dir: string, rules: AnyRules = RULES): Record<st
 }
 
 /**
- * Throws unless the directory at `dir` was built for the `sandbox` the site expects (none
+ * Throws unless `dir` is a directory, built for the `sandbox` the site expects (none
  * means the default). The values are checked as `configure` checks them: a key that names no
  * switch throws too. `consent` is none, since no build records it.
  */
@@ -55,6 +55,10 @@ export function checkRecord(
   expected: SandboxBuild | undefined,
   rules: AnyRules,
 ): void {
+  if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory())
+    throw new Error(
+      `${dir} is not a directory: build the playgrounds directory first (paidia site ${dir} <package>…, or packages.playgrounds of a flake)`,
+    );
   const own = onlySwitches(expected ?? {}, "sandbox: ", undefined, rules);
   const want = checkSwitches(own, undefined, "sandbox.", rules);
   const have = recordedSandbox(dir, rules);
