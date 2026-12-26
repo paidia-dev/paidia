@@ -48,9 +48,9 @@ Nix builds the same directory, and is the way to a language with libraries of yo
   perSystem.paidia = {
     # A language from any flake: a package from `lib.mkLanguage`.
     languages.my-language.package = inputs'.my-language.packages.default;
-    # An engine of a flake of ready-made languages, which fills `engines`
-    # (`paidia-dev/languages` does):
-    engines = inputs'.languages.engines;
+    # The engines of a flake of ready-made languages, here `github:paidia-dev/languages`. Its own
+    # `flakeModules.default`, imported in the place of the one above, sets this line for you.
+    engines = inputs.languages.engines;
     languages.ocaml.enable = true;
   };
 }
