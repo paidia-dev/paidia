@@ -1053,7 +1053,7 @@ const SERVE = command({
   summary: "Serves a playgrounds directory with its headers.",
   args: ["<dir>"],
   details:
-    "The directory is one that `paidia site` or Nix built; with --precompress, a client gets the compressed files that it takes. It is served to this machine alone, unless --listen names another address. To try engines beside a site, `paidia-remote --site <dir>` of @paidia/remote serves both (https://github.com/paidia-dev/paidia/blob/main/docs/remote.md).",
+    "The directory is one that `paidia site` or Nix built. If it was built with compressed files (`paidia site --precompress`), a client gets those that it takes. It is served to this machine alone, unless --listen names another address. To try engines beside a site, `paidia-remote --site <dir>` of @paidia/remote serves both (https://github.com/paidia-dev/paidia/blob/main/docs/remote.md).",
   options: {
     base: {
       type: "string",
