@@ -333,10 +333,10 @@ describe("notes (D96)", () => {
     const drawn = (markers: { lines: [number, number] }[]) =>
       /<pre.*<\/pre>/s.exec(renderStatic({ language: "echo", code, markers }, { notes }))?.[0];
     const far = Array.from({ length: 100 }, (_, i) => 999_999_999 - i);
-    const start = performance.now();
+    const before = process.threadCpuUsage();
     expect(drawn(far.map((n) => ({ lines: [n, n] })))).toBe(drawn([]));
     // Counting up to one of them takes seconds.
-    expect(performance.now() - start).toBeLessThan(500);
+    expect(process.threadCpuUsage(before).user).toBeLessThan(500_000);
   });
 
   test("are the site's option: the input cannot turn them on", () => {

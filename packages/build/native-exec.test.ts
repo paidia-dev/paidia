@@ -159,7 +159,7 @@ describe("readDiagnostics", () => {
   it("takes time by the length of what was printed and of the code, not by their product", () => {
     const most = 256 * 1024;
     const long = "int x;\n".repeat(28_000);
-    const began = performance.now();
+    const before = process.threadCpuUsage();
     read(`a:1:${" ".repeat(most)}x\rx`, document("x"));
     expect(read("main.c:9:\n".repeat(most / 10), document(long))[0]).toBe("1 8:0-6 ");
     const beside = document(long, [{ name: "b.h", text: "" }]);
@@ -168,7 +168,7 @@ describe("readDiagnostics", () => {
     // One word of marks, which are looked up one by one.
     const marks = document("\u0301".repeat(most));
     expect(read("main.c:1:1:\n".repeat(1000), marks)[0]).toBe("1 0:0-256 ");
-    expect(performance.now() - began).toBeLessThan(5000);
+    expect(process.threadCpuUsage(before).user).toBeLessThan(1_000_000);
   });
 });
 
@@ -397,11 +397,14 @@ describe("worker exec", () => {
     expect(its?.["data"][0].message).toBe("see main.txt:1");
   });
 
-  /** A step that leaves a process of a session of its own, which holds the output open, where the code says so. */
+  /**
+   * A step that leaves a process of a session of its own, which holds the output open longer than a test
+   * waits for an answer, where the code says so.
+   */
   const leaves = js(`
     const code = require("fs").readFileSync("main.txt", "utf8");
     if (code.startsWith("leaves"))
-      require("child_process").spawn("sleep", ["8"], { detached: true, stdio: "inherit" }).unref();
+      require("child_process").spawn("sleep", ["20"], { detached: true, stdio: "inherit" }).unref();
     console.error("main.txt:1:1: error: " + code);
     if (code === "leaves, slow") setTimeout(() => {}, 60000);
   `);
@@ -419,7 +422,6 @@ describe("worker exec", () => {
 
   it("ends a run with its program too, whatever that left running", async () => {
     const w = await start([`run=${leaves}`]);
-    const began = performance.now();
     w.open("leaves");
     w.produce(2);
     expect((await w.answer(2))["result"]).toEqual({ status: "ok" });
@@ -429,7 +431,6 @@ describe("worker exec", () => {
     await expect.poll(() => w.said("stderr")).toMatch(/slow/);
     w.send({ jsonrpc: "2.0", method: "$/cancelRequest", params: { id: 3 } });
     expect((await w.answer(3))["error"]).toMatchObject({ code: -32800 });
-    expect(performance.now() - began).toBeLessThan(5000);
   });
 
   it("compiles for a run first, and checks once that is done, also while the program runs", async () => {
@@ -628,14 +629,5 @@ describe("worker exec", () => {
     await Promise.all([w.answer(2), w.answer(3)]);
     const texts = w.items().map((i) => i["data"].text);
     expect(texts.sort()).toEqual(["oneone", "twotwo"]);
-  });
-
-  it("ends the program when the host cancels the request", async () => {
-    const w = await start([`run=${js("setTimeout(() => {}, 60000)")}`]);
-    w.open("x");
-    w.produce(2);
-    await new Promise((r) => setTimeout(r, 300));
-    w.send({ jsonrpc: "2.0", method: "$/cancelRequest", params: { id: 2 } });
-    expect((await w.answer(2))["error"]).toMatchObject({ code: -32800 });
   });
 });
