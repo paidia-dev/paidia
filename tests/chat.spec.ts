@@ -76,7 +76,9 @@ test("highlight() colours static code with the editor's classes, and loads no en
   expect(await page.locator("iframe").count()).toBe(0);
 });
 
-test("the editor's geometry follows the page's tokens", async ({ page }) => {
+test("the editor's geometry follows the page's tokens, and it is as tall as its lines", async ({
+  page,
+}) => {
   const echo = page.locator("#echo");
   await echo.evaluate((e) => {
     (e as HTMLElement).style.setProperty("--pg-editor-padding-block", "0px");
@@ -84,8 +86,13 @@ test("the editor's geometry follows the page's tokens", async ({ page }) => {
     (e as HTMLElement).style.setProperty("--pg-editor-gutters", "none");
   });
   const content = echo.locator(".cm-content");
-  expect(await content.evaluate((e) => getComputedStyle(e).paddingTop)).toBe("0px");
+  await expect(content).toHaveCSS("padding-top", "0px");
   await expect(echo.locator(".cm-gutters")).toBeHidden();
+  // It has no frame of its own.
+  const height = (e: Element) => e.getBoundingClientRect().height;
+  await expect
+    .poll(async () => Math.abs((await echo.evaluate(height)) - (await content.evaluate(height))))
+    .toBeLessThan(0.5);
   const line = await echo
     .locator(".cm-line")
     .first()
@@ -95,23 +102,6 @@ test("the editor's geometry follows the page's tokens", async ({ page }) => {
     .first()
     .evaluate((e) => getComputedStyle(e).fontSize);
   expect(Number.parseFloat(line)).toBeCloseTo(2 * Number.parseFloat(size), 0);
-});
-
-test("the editor alone has no frame: as tall as its lines", async ({ page }) => {
-  const echo = page.locator("#echo");
-  await expect(echo.locator(".cm-content")).toBeVisible();
-  await echo.evaluate((e) => {
-    for (const token of ["--pg-editor-padding-block", "--pg-editor-gutters"])
-      (e as HTMLElement).style.setProperty(token, token.endsWith("gutters") ? "none" : "0px");
-  });
-  const height = (e: Element) => e.getBoundingClientRect().height;
-  await expect
-    .poll(async () => {
-      const outer = await echo.evaluate(height);
-      const lines = await echo.locator(".cm-content").evaluate(height);
-      return Math.abs(outer - lines);
-    })
-    .toBeLessThan(0.5);
 });
 
 test("stop() keeps the engine, release() gives it up, and the next run starts it again", async ({

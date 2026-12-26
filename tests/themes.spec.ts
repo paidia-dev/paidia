@@ -55,29 +55,23 @@ test.describe("presets on a playground", () => {
     await expect(page.locator("#themed .cm-content")).toContainText("themed");
   });
 
-  for (const name of ["nord"]) {
+  test("ground, text, radius and a hue, light and dark", async ({ page }) => {
     for (const scheme of ["light", "dark"] as const) {
-      test(`${name} in ${scheme}: ground, text and radius`, async ({ page }) => {
-        await page.evaluate(
-          ([name, scheme]) => {
-            document.documentElement.dataset["pgTheme"] = name;
-            document.documentElement.dataset["scheme"] = scheme;
-          },
-          [name, scheme] as const,
-        );
-        const all = resolveAll(preset(name), scheme);
-        const pg = frame(page, "themed");
-        await expect(pg).toHaveCSS("background-color", rgb(all["bg"] as string));
-        await expect(pg).toHaveCSS("color", rgb(all["fg"] as string));
-        await expect(pg).toHaveCSS("border-top-left-radius", all["radius"] as string);
-        // A hue reaches the editor's syntax colours and the items (through the same tokens).
-        await expect(page.locator("#themed .pg-run")).toHaveCSS(
-          "background-color",
-          rgb(all["blue"] as string),
-        );
-      });
+      await page.evaluate((scheme) => {
+        Object.assign(document.documentElement.dataset, { pgTheme: "nord", scheme });
+      }, scheme);
+      const all = resolveAll(preset("nord"), scheme);
+      const pg = frame(page, "themed");
+      await expect(pg, scheme).toHaveCSS("background-color", rgb(all["bg"] as string));
+      await expect(pg, scheme).toHaveCSS("color", rgb(all["fg"] as string));
+      await expect(pg, scheme).toHaveCSS("border-top-left-radius", all["radius"] as string);
+      // A hue reaches the editor's syntax colours and the items (through the same tokens).
+      await expect(page.locator("#themed .pg-run"), scheme).toHaveCSS(
+        "background-color",
+        rgb(all["blue"] as string),
+      );
     }
-  }
+  });
 
   test("the chosen line of a list reads in every preset, light and dark (WCAG 1.4.3)", async ({
     page,
