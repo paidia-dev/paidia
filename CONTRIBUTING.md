@@ -87,7 +87,7 @@ is the remote alone.
 - **Run `check`** before you send it: it is the gate.
 - **One theme per commit**, with a subject `area: what it does` in lower case after the colon
   (`kernel: refuse a row made by page code`). Files a command prints go in a commit of their own
-  (`gen: regenerate printed files`; `.claude/rules/writing.md` lists them).
+  (`gen: regenerate printed files`; `.claude/rules/printed.md` lists them, each with its command).
 - **The texts stay true.** A change fixes every text it makes wrong in the same commit: README,
   `docs/`, comments, module headers, AGENTS.md. A decision is a file in `docs/decisions/`;
   `docs/plan.md` lists them (D144).

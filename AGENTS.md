@@ -4,7 +4,7 @@ Instructions for coding agents working in this repository. People start with `RE
 how the code is built is in `docs/architecture.md`, how to contribute in `CONTRIBUTING.md`.
 
 <!-- Maintainers: keep under 200 lines (Claude Code's guidance, code.claude.com/docs/en/memory,
-checked 2026-12-16). Area conventions go in .claude/rules/, procedures in .claude/skills/.
+checked 2026-12-26). Area conventions go in .claude/rules/, procedures in .claude/skills/.
 Block comments like this one are stripped before an agent sees the file. -->
 
 ## What this is
@@ -36,23 +36,7 @@ and not built:
 - for a remote: resume, warm pools, tickets in the page, gVisor, an OCI image
   (D71); the jail's check of a native language server (D99).
 
-The catalogues ship in 27 languages besides English (`locales/<tag>.json`, in every built
-directory and the npm package's `locales/`; the module `@paidia/core/locales/<tag>`), each
-translated and checked by two different agents; a language `Intl` lacks (Latin) is formatted as
-English (D103).
-
-The files beside the code show on every rung: on `editor="plain"` and `"none"` as a row of
-buttons above the code (D164).
-
-A language server with a worker of its own starts once the reader turns to the editor, not with
-Run (D178).
-
-A file the manifest marks `lazy` comes when the worker first fetches it, not at the start (D189).
-
-Next: 1.0.0. The fix-ups of security (D149, D158) and of the public API (D150, D159) are built.
-The release candidate is checked (D102: `checks.api-diff`, the publish dry run in `checks.npm`);
-publishing is the author's. The npm packages are `@paidia/core`, one per framework and the four
-scoped ones (D148).
+Next: 1.0.0. The release candidate is checked; publishing is the author's (D102).
 
 ## Hard rules
 
@@ -61,7 +45,7 @@ scoped ones (D148).
    `kernel: roles are checked in full`. One theme per commit, and `nix fmt` before each. A fix
    to an earlier commit of the same work is folded into it (`jj squash --into <change>`, or
    `jj absorb --into '<your first change>::@-'`, never without `--into`): no commit only formats,
-   or only repairs the one before. Printed files go alone in the last one, `gen: regenerate printed files` (`.claude/rules/writing.md`).
+   or only repairs the one before. Printed files go alone in the last one, `gen: regenerate printed files` (`.claude/rules/printed.md`).
    Never `jj new -m`. A machine-wide hook signs commits.
 2. **Never push, move a bookmark, publish or deploy** unless the author asks in this
    session. The remote is `git@github.com:paidia-dev/paidia.git`.
@@ -155,7 +139,7 @@ where a row names no other.
 | `schemas/` | JSON Schemas printed from `packages/protocol` |
 | `tests/` | the Playwright specs, their pages and packages, the golden files (`golden/`), and the sites that install the npm packages (`consumer/`, `consumers/`) |
 | `templates/` | the λ-calculus as three projects to copy, each with a flake of its own, which this repository builds too: `typescript/`, `rust/` and `native/` (D32, D99, D212). 0BSD |
-| `docs/` | the documents for people, a page per reader (README's table). Printed: `plan.md`, `elements.md`, `modules.md`, `sizes.md`, `cli.md` |
+| `docs/` | the documents for people, a page per reader (README's table) |
 | `docs/decisions/` | a file per decision, and `background.md`, the first plan's other parts (D144) |
 | `changes/` | a fragment per visible change, for the release notes (D82) |
 | `.github/workflows/` | the release workflow, never run (D82) |
@@ -175,24 +159,18 @@ own commands: `tests`, `lint`, `check`, `e2e`, `embed`, `configurations`, `mutat
 | `check` | every flake check, side by side (half the cores' jobs, two cores each): the gate before a commit. The browser tests are checks of their own over one preparation (`modules/dev/e2e.nix`): `e2e-chromium-<i>` (shards), `e2e-firefox`, `e2e-webkit`, `e2e-sites`, `e2e-remote`, `embed`, `configurations-<browser>`; each reruns only when a file it reads changes |
 | `up` | update `flake.lock` and `nix/inputs/flake.lock` (`nix flake update --flake ./nix/inputs` moves the second alone) and commit both with jj; when Node.js or npm moves, `packages/build/release-workflow.test.ts` fails until `NODE_STORE` and `NPM_STORE` in `.github/workflows/release.yml` name the dev shell's store paths (of `readlink -f "$(command -v node)"`, the same for `npm`) |
 | `nix fmt` | format everything (a hook formats each edited file) |
-| `node packages/core/locales-gen.ts --write` | regenerate `locales/en.json`, `en.notes.json`, `en.po` after a message key or note changes (a test holds them equal; `strings-gen.ts --write` does the table in `docs/styling.md`) |
-| `node packages/themes/generate.ts --write` | regenerate `packages/themes/css/` after a token or preset change (a test holds them equal; `node packages/core/tokens-gen.ts --write` does the defaults in the view's, the editor's and the static view's sheets, the token roles' colours in `core/editor.css` and `element/static.css`, the view's rules for an output's items in `element/static.css`, after a change of one in `view/`, and the table in `docs/styling.md`) |
-| `node packages/protocol/write-schemas.ts` | regenerate `schemas/` after a protocol change (a method's schemas are its row's; `methods.v1.json` holds those with no file of their own) |
-| `node packages/build/template-locks.ts <tarballs>` | after `nix build .#npm-tarballs`: move the templates' `@paidia/*` to the repository's version, and write their npm locks (D212); after a new version or a changed dependency of a published package |
-| `node packages/adapters/gen/write.ts --write` | regenerate what is printed from `packages/element/api.ts` and `modules.ts` (docs, manifests, wrappers, types), from the first lines of `docs/decisions/` (`docs/plan.md`), from the rows of `packages/protocol/methods.ts` (the tables of methods and the members of a run in `docs/protocol.md`), from `SWITCHES` in `packages/adapters/gen/switches.ts` (the table of what can be turned off in `docs/playgrounds.md`) and from `COMMANDS` in `packages/build/cli.ts` (`docs/cli.md`), after changing one |
-| `node packages/element/sizes.ts <dir> [--write\|--check <graph>]` | the size report, with each change against `docs/sizes.md`; `<graph>` is what `build.ts <dir> <graph>` writes; the file's header has the rest (D131, D135) |
-| `paidia <command>` | the framework's command: `check`, `exercises`, `site`, `pages`, `headers`, `verify`, `serve`, `engines`, `theme` and the rest. `paidia --help` lists them, `paidia worker --help` a group's, `paidia <command> --help` describes one, `paidia --version` prints the version, and `docs/cli.md` is the same reference, printed from `COMMANDS` in `packages/build/cli.ts` (a command or an option is a row there, D142) |
+| `paidia <command>` | the framework's command: `check`, `exercises`, `site`, `pages`, `headers`, `verify`, `serve`, `engines`, `theme` and the rest. `paidia --help` lists them, `paidia worker --help` a group's, `paidia <command> --help` describes one, `paidia --version` prints the version, and `docs/cli.md` is the same reference (a command or an option is a row of `COMMANDS` in `packages/build/cli.ts`, D142) |
 | `paidia-remote`, here `node packages/remote/cli.ts <engines-dir> --jail unsafe-process` | the remote's program, of `@paidia/remote` (AGPL); `--site <dir>` serves a built site beside it. A setting is a row of `SETTINGS`, a limit one of `LIMITS` or `JAIL_LIMITS` |
-| `node packages/remote/docs-gen.ts --write` | regenerate the tables of `docs/remote.md` after a setting, a limit or a command of the remote changes (a test holds them equal) |
 | `e2e [file]` | Playwright: Chromium runs every test, Firefox and WebKit the ones tagged `@cross-browser`, in one go (`--project <browser>` or `--shard=<i>/<n>` narrows it, as the gate's checks do); builds the templates' packages, the consumer site and the wrappers' site first (`PLAYGROUND_PACKAGES`, `E2E_CONSUMER`, `E2E_FRAMEWORKS` skip that); serves on ten free ports unless `E2E_PORT` is set |
 | `embed [file]` | Playwright on the one-script embed and the framed embed from local origins (`tests/embed*.spec.ts`), in three browsers |
-| `configurations [file]` | the tested configurations in three browsers (`tests/configurations.spec.ts`, `checks.configurations-<browser>`): files per phase against the golden lists; prints each page's bytes; `UPDATE_GOLDEN=1 configurations --project chromium` rewrites the lists |
-| `node packages/build/npm-check.ts <tarballs> <node_modules> --update`, `node packages/build/api-surface.ts <tarballs> --update` | after `nix build .#npm-tarballs`: rewrite the npm packages' golden lists and size budgets (D82, D148); move the API baseline `packages/build/api-golden/` after a meant change, then read its diff (D102) |
+| `configurations [file]` | the tested configurations in three browsers (`tests/configurations.spec.ts`, `checks.configurations-<browser>`): files per phase against the golden lists; prints each page's bytes |
 | `node packages/build/npm-staged.ts <tarballs> <tag>` | compare what waits on npm for a release, and its draft on GitHub, with what is built at its tag, before approving and publishing them: the author's, logged in to npm and `gh` (D102) |
-| `nix run .#logos` | rewrite `docs/logo/*.svg` from `docs/logo/make.py` |
-| `node tests/sandbox-default.ts <dir> [--update]` | compare a built directory's frame documents and header files with the default's goldens (the `sandbox-default` check does it); `--update` rewrites them: only with the author's approval |
 | `mutate [files]` | StrykerJS mutation testing of the unit tests over the files (default: all of `packages/`); slow, never in `check`: run it on the package whose tests you changed |
 | `python3 .claude/hooks/test_hooks.py` | test this repo's agent hooks |
+
+**Printed files.** A command writes many files from the code: pages of `docs/`, `schemas/`,
+`locales/en*`, the themes, the wrappers' `generated/`, the golden lists. Before you change one, or
+the table it comes from, read `.claude/rules/printed.md`: each file, its source and its command.
 
 ## Conventions
 

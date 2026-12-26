@@ -9,7 +9,7 @@ paths:
 # The agent setup of this repo
 
 Checked against code.claude.com/docs (memory, skills, settings, hooks, sub-agents) on
-2026-11-30; memory, rules and skills again on 2026-12-16. Recheck a mechanism against the
+2026-11-30; skills again on 2026-12-16, memory and rules on 2026-12-26. Recheck a mechanism against the
 current docs before changing it, and update the date.
 
 ## What goes where

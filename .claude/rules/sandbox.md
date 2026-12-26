@@ -157,6 +157,8 @@ at the default. A site that sets `sandbox` changes only what
   **`packages/sandbox/frame/expected.json` is the default's table: it changes only with the author's
   approval**, as do the goldens `checks.sandbox-default` holds
   (`tests/golden/sandbox-default/`: the default build's frame documents and header files).
+  `node tests/sandbox-default.ts <dir>` compares a built directory with them, as the check does;
+  `--update` rewrites them: only with the author's approval.
 - **Frames report their policy.** `listening` carries the frame document's own policy; the
   page compares it with its kind's, exactly but for the script hash, and refuses another
   (`sandbox-mismatch`). A change to a frame policy (`packages/sandbox/frame/policy.ts`) moves the

@@ -21,10 +21,8 @@ repositories. The author approved version 1 on 2026-11-30 (D2–D4, `docs/decisi
 - **A member of a run's parameters that carries text** goes into the table `WHOSE` of
   `packages/kernel/connection.test.ts`, with whose words it carries: somebody else's need the reader's press.
 - **Three places, one change.** The types and validators (`packages/protocol`), the prose
-  (`docs/protocol.md`) and the JSON Schemas (`schemas/`, regenerated with
-  `node packages/protocol/write-schemas.ts`) change in the same commit. The tables of methods
-  and a run's members in `docs/protocol.md` are printed from `methods.ts`, in the commit of printed files:
-  `node packages/adapters/gen/write.ts --write`.
+  (`docs/protocol.md`) and the JSON Schemas (`schemas/`) say the same. The schemas, and in
+  `docs/protocol.md` the tables of methods and a run's members, are printed (`.claude/rules/printed.md`).
 - **Additive within version 1.** New optional fields, kinds or probes only. A host ignores
   what it does not know, so never make a new field required. Anything breaking is version 2
   (`docs/protocol.md` §7).

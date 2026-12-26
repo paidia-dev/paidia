@@ -110,7 +110,7 @@ A change adds no new case.
   translators) said through the translator: `t("run")`. Biome plugins (`biome-plugins/`) fail a
   literal text where the view writes one (`setText`, `textContent`, a child of `h()`, `aria-label`,
   `title`, `placeholder`, `alt`) and a key built from strings. A new key goes in `Messages` and
-  `english`, which is frozen; `strings-gen.ts --write` updates the table in `docs/styling.md`
+  `english`, which is frozen; then print the files made from it (`.claude/rules/printed.md`)
   (`docs/plan.md` D81, D136).
 - **The kernel's wall** (`docs/plan.md` D111). Outside `packages/kernel`, import only
   `kernel/index.ts`; `packages/conformance` and `packages/testing` may also import

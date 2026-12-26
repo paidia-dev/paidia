@@ -260,7 +260,7 @@ directory with an `index.json`, the frame documents and the files by hash
   three browsers side by side (D146), the sandbox's goldens, the licences, the sizes report, and
   `doc-paths`, which fails for a path or a link in the documents that leads nowhere (D144).
 - **Printed files** come from the code by a command and are never edited by hand
-  (`.claude/rules/writing.md`, "Printed files").
+  (`.claude/rules/printed.md` lists them, each with its source and its command).
 
 ## Where to go next
 
