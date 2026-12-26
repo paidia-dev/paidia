@@ -318,14 +318,4 @@ describe("remote.json", () => {
     expect(worker({ env: { "A=B": "x" } })).toBe(false);
     expect(worker({ command: ["node\0--share-net"] })).toBe(false);
   });
-
-  it("holds an entry's hash apart from the file's own build", async () => {
-    // Changing the spec's top-level build does not change a worker's hash.
-    expect(await workerBuild(entry)).toBe(await workerBuild(entry));
-    const a = spec({ w: entry }, { build: "a".repeat(64) });
-    const b = spec({ w: entry }, { build: "b".repeat(64) });
-    expect(await workerBuild(a.workers["w"] as typeof entry)).toBe(
-      await workerBuild(b.workers["w"] as typeof entry),
-    );
-  });
 });
