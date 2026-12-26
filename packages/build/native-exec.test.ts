@@ -5,10 +5,10 @@ import { cp, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { serve } from "../worker/index.ts";
+import { serve, type TextDocument } from "../worker/index.ts";
 import { assemble, type ManifestSource } from "./assemble.ts";
 import { parseCommand } from "./cli-table.ts";
-import { execConfig, execServer, parseDiagnostics } from "./native-exec.ts";
+import { execConfig, execServer, readDiagnostics } from "./native-exec.ts";
 import { WORKER_EXEC } from "./worker-commands.ts";
 
 const echo = join(import.meta.dirname, "../conformance/fixtures/echo");
@@ -37,12 +37,14 @@ describe("parseExecArgs", () => {
       'run=["./a.out"]',
       "--diagnostics",
       "build",
+      "--diagnostics",
+      "run=utf-16",
     ]);
     expect(config).toEqual({
       file: "main.c",
       steps: [
-        { name: "build", argv: ["cc", "{file}"], diagnostics: true },
-        { name: "run", argv: ["./a.out"] },
+        { name: "build", argv: ["cc", "{file}"], diagnostics: "utf-8" },
+        { name: "run", argv: ["./a.out"], diagnostics: "utf-16" },
       ],
     });
   });
@@ -56,6 +58,8 @@ describe("parseExecArgs", () => {
     expect(() => parseExecArgs([...base, "--step", 'run=["y"]', "--file", "f"])).toThrow(
       /share a name/,
     );
+    const columns = [...base, "--file", "f", "--diagnostics", "run=utf-32"];
+    expect(() => parseExecArgs(columns)).toThrow(/utf-8 or utf-16/);
   });
 });
 
@@ -94,35 +98,74 @@ describe("worker exec as a program", () => {
   });
 });
 
-describe("parseDiagnostics", () => {
-  it("takes the lines that name the document, with their severity and place", () => {
-    const text = "int main() {\n  oops;\n}\n";
-    expect(
-      parseDiagnostics(
-        "./main.c:2:3: error: 'oops' undeclared\ntool: main.c:2: bare message\nother.h:1:1: error: elsewhere\nmain.c:1: warning: whole line\nplain text\n",
-        "main.c",
-        text,
+describe("readDiagnostics", () => {
+  const document = (text: string, files: { name: string; text: string }[] = []) => ({
+    ...{ uri: "", languageId: "", version: 1, files },
+    ...{ text, firstLine: 0, codeStart: 0, codeEnd: text.length },
+  });
+  /** Each diagnostic as `severity line:from-to message`, then the lines left as text. */
+  const read = (output: string, its: TextDocument, unit: "utf-8" | "utf-16" = "utf-8") => {
+    const lines = output.split("\n").map((text) => ({ stream: "stderr" as const, text }));
+    const read = readDiagnostics(lines, its, { here: "/w/run-1", file: "main.c", unit });
+    return [
+      ...read.diagnostics.map(
+        ({ severity, message, range: { start, end } }) =>
+          `${severity} ${start.line}:${start.character}-${end.character} ${message}`,
       ),
-    ).toEqual([
-      {
-        range: { start: { line: 1, character: 2 }, end: { line: 1, character: 3 } },
-        severity: 1,
-        message: "'oops' undeclared",
-        source: "exec",
-      },
-      {
-        range: { start: { line: 1, character: 0 }, end: { line: 1, character: 7 } },
-        severity: 1,
-        message: "bare message",
-        source: "exec",
-      },
-      {
-        range: { start: { line: 0, character: 0 }, end: { line: 0, character: 12 } },
-        severity: 2,
-        message: "whole line",
-        source: "exec",
-      },
+      ...read.rest.map(({ text }) => text),
+    ];
+  };
+
+  it("takes the lines that name the document, with their severity and place", () => {
+    const printed = [
+      "./main.c:2:3: error: 'oops' undeclared",
+      "tool: main.c:2: bare message",
+      "/w/run-1/main.c:1: warning: whole line",
+      "main.c:9:1: error: at the end",
+      "other.h:1:1: error: elsewhere",
+      "/usr/main.c:1:1: error: of another place",
+    ];
+    expect(read(printed.join("\n"), document("int main() {\n  oops;\n}"))).toEqual([
+      "1 1:2-6 'oops' undeclared",
+      "1 1:0-7 bare message",
+      "2 0:0-12 whole line",
+      "1 2:0-1 at the end",
+      ...printed.slice(4),
     ]);
+  });
+
+  it("reads a column in the tool's unit, and marks the whole line for one behind its end", () => {
+    const its = document('\tint x = "é" + y;');
+    expect(read("main.c:1:17: error: y", its)).toEqual(["1 0:15-16 y"]);
+    expect(read("main.c:1:16: error: y", its, "utf-16")).toEqual(["1 0:15-16 y"]);
+    for (const unit of ["utf-8", "utf-16"] as const)
+      expect(read("main.c:1:23: error: y", its, unit)).toEqual(["1 0:0-17 y"]);
+  });
+
+  it("reports a file beside the code where the code names it, never at its own line", () => {
+    const files = ["lib/main.c", "b.h"].map((name) => ({ name, text: "" }));
+    const its = document('int a;\n#include "b.h"\nint c;', files);
+    const printed = "lib/main.c:3:1: error: x\nb.h:2: warning: y\nb.h:2:1: note: z";
+    expect(read(printed, its)).toEqual([
+      "1 0:0-6 lib/main.c:3:1: x",
+      "2 1:10-13 b.h:2: y",
+      "b.h:2:1: note: z",
+    ]);
+  });
+
+  it("takes time by the length of what was printed and of the code, not by their product", () => {
+    const most = 256 * 1024;
+    const long = "int x;\n".repeat(28_000);
+    const began = performance.now();
+    read(`a:1:${" ".repeat(most)}x\rx`, document("x"));
+    expect(read("main.c:9:\n".repeat(most / 10), document(long))[0]).toBe("1 8:0-6 ");
+    const beside = document(long, [{ name: "b.h", text: "" }]);
+    read("b.h:9:\n".repeat(most / 7), beside);
+    read("main.c:1:199999:\n".repeat(most / 17), document("é".repeat(200_000)));
+    // One word of marks, which are looked up one by one.
+    const marks = document("\u0301".repeat(most));
+    expect(read("main.c:1:1:\n".repeat(1000), marks)[0]).toBe("1 0:0-256 ");
+    expect(performance.now() - began).toBeLessThan(5000);
   });
 });
 
@@ -166,12 +209,22 @@ async function start(steps: string[], extra: string[] = []) {
       method: "playground/produce",
       params: { output: "run", trigger: "run", textDocument: { uri }, ...params },
     });
-  const open = (text: string) =>
+  const open = (text: string, files?: { name: string; text: string }[]) => {
+    if (files)
+      send({
+        jsonrpc: "2.0",
+        method: "playground/documentContext",
+        params: {
+          textDocument: { uri, version: 1 },
+          ...{ firstLine: 0, codeStart: 0, afterLength: 0, files },
+        },
+      });
     send({
       jsonrpc: "2.0",
       method: "textDocument/didOpen",
       params: { textDocument: { uri, languageId: "x", version: 1, text } },
     });
+  };
   const answer = async (id: number): Promise<Message> => {
     for (let i = 0; i < 400; i++) {
       const found = out.find((m) => m["id"] === id);
@@ -278,6 +331,22 @@ describe("worker exec", () => {
       message: "broken",
       range: { start: { line: 0, character: 1 } },
     });
+  });
+
+  it("lays the files beside the code there, and takes none in place of the code", async () => {
+    const w = await start([
+      `run=${js("const fs = require('fs'); console.log(fs.readFileSync('lib/a.txt') + fs.readFileSync('main.txt', 'utf8'))")}`,
+    ]);
+    w.open("code", [
+      { name: "lib/a.txt", text: "a " },
+      { name: "lib/b.txt", text: "" },
+    ]);
+    w.produce(2);
+    expect((await w.answer(2))["result"]).toEqual({ status: "ok" });
+    expect(w.said("stdout")).toBe("a code\n");
+    w.open("code", [{ name: "./main.txt", text: "other" }]);
+    w.produce(3);
+    expect((await w.answer(3))["error"].message).toMatch(/^main\.txt: a file beside the code/);
   });
 
   it("runs side by side, each on its own document", async () => {

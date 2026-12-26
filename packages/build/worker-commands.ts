@@ -37,7 +37,7 @@ export const WORKER_EXEC = command({
   summary: "Runs the reader's code as native programs, on a remote.",
   args: ["<package-dir> <worker>"],
   details:
-    "A worker that runs the document natively, on a remote: each step is a command run in a\nnew directory of the run's own, with the document saved as the file `--file` names; its output becomes\nitems. An output whose id is a step's name runs the steps up to that one, any other output runs\nthem all. The worker ends when its standard input does.",
+    "A worker that runs the document natively, on a remote: each step is a command run in a\nnew directory of the run's own, with the document saved as the file `--file` names and the files\nbeside it under their own names; its output becomes items. An output whose id is a step's name runs the steps up to that one, any other output runs\nthem all. The worker ends when its standard input does.",
   options: {
     file: {
       type: "string",
@@ -54,9 +54,9 @@ export const WORKER_EXEC = command({
     diagnostics: {
       type: "string",
       multiple: true,
-      value: "<step>",
+      value: "<step>[=utf-8|utf-16]",
       description:
-        "Show that step's `file:line:column: severity: message` lines as diagnostics on the document.",
+        "Show that step's `file:line:column: severity: message` lines as diagnostics on the document. Its columns count bytes (`utf-8`, the default) or UTF-16 units.",
     },
     "max-output": {
       type: "string",

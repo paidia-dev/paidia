@@ -6,14 +6,28 @@
  * The programs are the reader's, run as the same user as the worker. So whatever is written, read or
  * removed here may meet what a program left: no link is followed and no pipe is waited for.
  */
-import { chmod, lstat, mkdir, mkdtemp, readdir, realpath, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { chmod, lstat, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { dirname, join, resolve, sep } from "node:path";
 
 export interface Scratch {
   /** A new, empty directory whose name begins with `prefix`; its real path. */
   make(prefix: string): Promise<string>;
   /** Removes it, in the background: nobody waits for a program's thousand files. */
   remove(dir: string): void;
+}
+
+/** Writes a new file at `name`, a path in the directory `dir`, which has none there. */
+export async function save(dir: string, name: string, text: string): Promise<void> {
+  const path = resolve(dir, name);
+  if (!path.startsWith(dir + sep)) throw new Error(`${name}: the name leaves the run's directory`);
+  const above: string[] = [];
+  for (let at = dirname(path); at !== dir; at = dirname(at)) above.unshift(at);
+  for (const at of above)
+    await mkdir(at).catch(async (error: unknown) => {
+      if (!(await lstat(at)).isDirectory()) throw error;
+    });
+  // A new file only: never through a link, or into a pipe, that lies there already.
+  await writeFile(path, text, { flag: "wx" });
 }
 
 /** Lets the worker empty each directory below `dir`, which a program may have forbidden. */

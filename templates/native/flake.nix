@@ -56,7 +56,8 @@
                     "check"
                     "{file}"
                   ];
-                  diagnostics = true;
+                  # It counts a column in UTF-16 units; most compilers count bytes (`diagnostics = true').
+                  diagnostics.unit = "utf-16";
                 }
                 {
                   name = "run";

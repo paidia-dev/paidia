@@ -22,7 +22,8 @@
 #       language server behind the wire: `paidia worker lsp`) or `{ command = [ … ]; }`
 #       (a program that speaks the protocol on stdio itself), with `closure` (the
 #       packages the jail may read besides Node.js without npm and the framework's worker files),
-#       `env`, `limits` and `startMs`. A step is `{ name, argv, diagnostics? }`.
+#       `env`, `limits` and `startMs`. A step is `{ name, argv, diagnostics? }`; `diagnostics` is
+#       `true`, or `{ unit = "utf-16"; }` for a tool whose columns count UTF-16 units, not bytes.
 #       The worker is declared in `source' with `remote = { }`; its entry (command and
 #       closure: store paths, so never in the package, D74) goes to `passthru.native`,
 #       a file beside the package that `assemble' hashes into the manifest's
@@ -202,10 +203,17 @@ let
                   "--step"
                   (step s)
                 ]) w.exec.steps
-                ++ lib.concatMap (s: [
-                  "--diagnostics"
-                  s.name
-                ]) (lib.filter (s: s.diagnostics or false) w.exec.steps)
+                ++ lib.concatMap (
+                  s:
+                  let
+                    d = s.diagnostics or false;
+                  in
+                  # `true', or what the tool's columns count: { unit = "utf-16"; }.
+                  lib.optionals (d != false) [
+                    "--diagnostics"
+                    (if d ? unit then "${s.name}=${d.unit}" else s.name)
+                  ]
+                ) w.exec.steps
                 ++ lib.optionals (w.exec ? maxOutput) [
                   "--max-output"
                   (toString w.exec.maxOutput)

@@ -332,11 +332,11 @@ Either way the remote starts one process per connection, and the worker is that 
 these (`packages/build/native-cli.ts`, `docs/guide.md` §7); neither adds a method to the protocol:
 
 - `paidia worker exec <package-dir> <worker> --file <name> --step <name>=<argv>…` saves the
-  document as `<name>` and runs the steps as commands, one after the other. Each run has a new, empty directory
+  document as `<name>`, the files beside it (§4.2) under theirs, and runs the steps as commands, one after the other. Each run has a new, empty directory
   in the working directory, removed after it, so runs go side by side. It serves the package's own outputs: an output named for a step runs the steps up to it,
   any other runs all. What a step prints is shown as it comes (`text/x-ansi`); its two streams are two pipes, so writes to both at the
   same moment may come in either order. A step marked
-  `--diagnostics` also gives its `file:line:column: severity: message` lines as diagnostics, a step
+  `--diagnostics` also gives its `file:line:column: severity: message` lines as diagnostics, its columns counted in bytes or in the unit that it names (`--diagnostics <step>=utf-16`), a step
   that fails stops the run with status `error`.
 - `paidia worker lsp <package-dir> <worker> -- <server command…>` is a bridge to a native language
   server: it keeps each open document as a file in the working directory and rewrites the URIs of

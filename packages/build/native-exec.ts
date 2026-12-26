@@ -19,7 +19,8 @@
  * a step is shown as it comes (`ctx.print`); a step marked
  * `--diagnostics` is shown when it ends, its `file:line:column: severity: message`
  * lines (the shape compilers share; the column and the severity may be left out,
- * an error then) as diagnostics on the document and the other lines as text. The last step gets the output's `argv` and
+ * an error then) as diagnostics on the document and the other lines as text. The files beside
+ * the reader's code lie beside the document, each under its name. The last step gets the output's `argv` and
  * the reader's `stdin` where the output takes them: the remote holds a run to what
  * the manifest declares before it comes here (docs/protocol.md §8.1).
  *
@@ -28,13 +29,16 @@
  * imported, so the `paidia` command can carry it.
  */
 import { spawn } from "node:child_process";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import {
   type Diagnostic,
   formatIssues,
   type OutputDecl,
   manifestSchema,
+  positionAt,
+  type Range,
+  type TextUnit,
   validate,
 } from "../protocol/index.ts";
 import {
@@ -47,13 +51,13 @@ import {
   type TextDocument,
 } from "../worker/index.ts";
 import { UsageError } from "./cli-table.ts";
-import { scratch } from "./native-files.ts";
+import { save, scratch } from "./native-files.ts";
 
 export interface ExecStep {
   name: string;
   argv: string[];
-  /** Show the step's `file:line:column: severity: message` lines as diagnostics. */
-  diagnostics?: boolean;
+  /** Show the step's `file:line:column: severity: message` lines as diagnostics: what its columns count. */
+  diagnostics?: TextUnit;
 }
 
 export interface ExecConfig {
@@ -65,6 +69,8 @@ export interface ExecConfig {
 }
 
 const DEFAULT_MAX_OUTPUT = 256 * 1024;
+/** The most lines of a step that are drawn on the code; any further one stays text. */
+const MAX_DRAWN = 1000;
 /** How often a program that has ended is looked at while something still holds its output open. */
 const LOOK_AGAIN_MS = 100;
 
@@ -105,10 +111,14 @@ export function execConfig(values: ExecValues): ExecConfig {
   if (steps.length === 0) throw new UsageError("worker exec needs at least one --step");
   if (new Set(steps.map((s) => s.name)).size !== steps.length)
     throw new UsageError("two steps share a name");
-  for (const name of values.diagnostics ?? []) {
+  for (const text of values.diagnostics ?? []) {
+    const [name, unit = "utf-8", ...more] = text.split("=");
     const step = steps.find((s) => s.name === name);
-    if (!step) throw new UsageError(`--diagnostics ${name}: no such step`);
-    step.diagnostics = true;
+    if (!step) throw new UsageError(`--diagnostics ${text}: no such step`);
+    if ((unit !== "utf-8" && unit !== "utf-16") || more.length > 0)
+      throw new UsageError(`--diagnostics ${text}: columns count utf-8 or utf-16`);
+    if (step.diagnostics) throw new UsageError(`--diagnostics names the step ${name} twice`);
+    step.diagnostics = unit;
   }
   const max = values["max-output"];
   if (max !== undefined && !/^[1-9]\d*$/.test(max))
@@ -117,67 +127,111 @@ export function execConfig(values: ExecValues): ExecConfig {
 }
 
 // An optional `prog: ` prefix, the file, the line, an optional column, an optional severity
-// (an error without one), the message: `main.c:2:3: error: …`, `tool: main.c:1: …`.
+// (an error without one), the message: `main.c:2:3: error: …`, `tool: main.c:1: …`. The message takes any
+// character (`s`): were there one that it cannot hold, a long line would be tried again from each of its spaces.
 const GNU =
-  /^(?:[\w.-]+:\s+)?([^\s:][^:]*):(\d+):(?:(\d+):)?\s*(?:(fatal error|error|warning|note|info|hint):\s*)?(.*)$/;
+  /^(?:[\w.-]+:\s+)?([^\s:][^:]*):(\d+):(?:(\d+):)?\s*(?:(fatal error|error|warning|note|info|hint):\s*)?(.*)$/s;
 const SEVERITY = { "fatal error": 1, error: 1, warning: 2, note: 3, info: 3, hint: 4 } as const;
 
-/** The match of a line that is a diagnostic on `file`, if it is one. */
-function diagnosticLine(line: string, file: string): RegExpExecArray | undefined {
-  const m = GNU.exec(line.replace(/\r$/, ""));
-  if (!m) return undefined;
-  const name = (m[1] as string).replace(/^(\.\/)+/, "");
-  return name === file || name.endsWith(`/${file}`) ? m : undefined;
+interface Line {
+  stream: Stream;
+  text: string;
 }
 
-/**
- * What a program printed, in two parts: the lines of the form `file:line:column: severity: message`
- * that name `file`, as diagnostics on the document's `text`, and all others.
- */
-function readDiagnostics(
-  lines: readonly { stream: Stream; text: string }[],
-  file: string,
-  text: string,
-): { diagnostics: Diagnostic[]; rest: { stream: Stream; text: string }[] } {
-  const rest = lines.filter((line) => !diagnosticLine(line.text.trimEnd(), file));
-  const all = lines.map((line) => line.text.trimEnd()).join("\n");
-  return {
-    diagnostics: parseDiagnostics(all, file, text),
-    rest: rest.some((line) => line.text.trim() !== "") ? rest : [],
-  };
+/** The range of a diagnostic on a document's `lines` at `row`, and at `column` of it if the tool gave one, both from 0. */
+function rangeAt(
+  lines: readonly string[],
+  row: number,
+  column: number | undefined,
+  unit: TextUnit,
+): Range {
+  const line = Math.min(row, lines.length - 1);
+  const its = lines[line] as string;
+  const on = (start: number, end: number): Range => ({
+    start: { line, character: start },
+    end: { line, character: end },
+  });
+  const at = column === undefined ? 0 : positionAt(its, column, { unit }).character;
+  // No column, or one behind the end, which would mark nothing.
+  if (column === undefined || line !== row || at >= its.length) return on(0, its.length);
+  // Bounded: it is looked for again for each line that the program printed.
+  const word = /^(?:[\p{L}\p{M}\p{N}_]{1,256}|.)/su.exec(its.slice(at))?.[0] ?? "";
+  return on(at, at + word.length);
 }
 
+/** The whole first line of the reader's code. */
+const firstLineOf = ({ text, firstLine }: TextDocument): Range =>
+  rangeAt(text.split("\n"), firstLine, undefined, "utf-16");
+
+/** Where a document speaks of the file `name` beside it: at the name, else the first line of the reader's code. */
+function rangeOf(name: string, document: TextDocument): Range {
+  const { text, codeStart, codeEnd } = document;
+  const at = text.slice(codeStart, codeEnd).indexOf(name);
+  if (at < 0) return firstLineOf(document);
+  const from = codeStart + at;
+  return { start: positionAt(text, from), end: positionAt(text, from + name.length) };
+}
+
+/** What a program said in the directory `here`, without that directory's name, which differs in each run. */
+const placeless = (said: string, here: string): string =>
+  said.replaceAll(`${here}/`, "").replaceAll(here, ".");
+
 /**
- * The diagnostics in a program's output: the `file:line:column: severity:
- * message` lines that name `file`, on the document's lines (`text`).
+ * What a program printed in the directory `here`, in two parts: its `file:line:column: severity: message`
+ * lines, as diagnostics, and all others. A path is taken as the program meant it, from `here`, and has to be
+ * that of the document, which is saved as `file`; or of a file beside it, whose errors and warnings the document
+ * reports (docs/protocol.md §4.2). `unit` is what the program counts its columns in.
  */
-export function parseDiagnostics(output: string, file: string, text: string): Diagnostic[] {
-  const lines = text.split("\n");
-  const found: Diagnostic[] = [];
-  for (const line of output.split("\n")) {
-    const m = diagnosticLine(line, file);
-    if (!m) continue;
-    const row = Math.max(0, Number(m[2]) - 1);
-    const at = m[3] === undefined ? undefined : Math.max(0, Number(m[3]) - 1);
-    const end = lines[row]?.length ?? 0;
-    found.push({
-      range: {
-        start: { line: row, character: at ?? 0 },
-        end: { line: row, character: at === undefined ? end : at + 1 },
-      },
-      severity: m[4] === undefined ? 1 : SEVERITY[m[4] as keyof typeof SEVERITY],
-      message: (m[5] as string).trim(),
-      source: "exec",
-    });
-  }
-  return found;
+export function readDiagnostics(
+  printed: readonly Line[],
+  document: TextDocument,
+  { here, file, unit }: { here: string; file: string; unit: TextUnit },
+): { diagnostics: Diagnostic[]; rest: Line[] } {
+  const beside = new Map(document.files.map(({ name }) => [resolve(here, name), name]));
+  const lines = document.text.split("\n");
+  /** Where the document speaks of each file beside it, once an error of that file asked. */
+  const spoken = new Map<string, Range>();
+  const diagnostics: Diagnostic[] = [];
+  const rest = printed.filter(({ text }) => {
+    const m = diagnostics.length < MAX_DRAWN ? GNU.exec(text.trimEnd()) : null;
+    if (!m) return true;
+    const [, path = "", line, column, word, said = ""] = m;
+    const message = placeless(said, here);
+    const severity = word === undefined ? 1 : SEVERITY[word as keyof typeof SEVERITY];
+    const at = resolve(here, path);
+    const name = beside.get(at);
+    if (at === join(here, file))
+      diagnostics.push({
+        range: rangeAt(
+          lines,
+          Math.max(0, Number(line) - 1),
+          column === undefined ? undefined : Math.max(0, Number(column) - 1),
+          unit,
+        ),
+        severity,
+        message,
+        source: "exec",
+      });
+    else if (name !== undefined && severity <= 2) {
+      const range = spoken.get(name) ?? rangeOf(name, document);
+      spoken.set(name, range);
+      diagnostics.push({
+        range,
+        severity,
+        message: `${[name, line, column].filter((part) => part !== undefined).join(":")}: ${message}`,
+        source: "exec",
+      });
+    } else return true;
+    return false;
+  });
+  return { diagnostics, rest: rest.some(({ text }) => text.trim() !== "") ? rest : [] };
 }
 
 type Stream = "stdout" | "stderr";
 
 /** What a step printed, in the order in which it came: whole lines, but for the last of each stream. */
 class Printed {
-  readonly lines: { stream: Stream; text: string }[] = [];
+  readonly lines: Line[] = [];
   readonly #open: Record<Stream, string> = { stdout: "", stderr: "" };
 
   add(stream: Stream, text: string): void {
@@ -300,7 +354,7 @@ export async function execServer(
     ...(process.env["HOME"] === work ? { HOME: here } : {}),
   });
 
-  /** Does `work` in a directory of its own, which holds the document. */
+  /** Does `work` in a directory of its own, which holds the document and the files beside it. */
   async function inDirectory<T>(
     prefix: string,
     document: TextDocument,
@@ -308,7 +362,11 @@ export async function execServer(
   ): Promise<T> {
     const here = await directories.make(prefix);
     try {
-      await writeFile(join(here, config.file), document.text, { flag: "wx" });
+      const { file } = config;
+      if (document.files.some(({ name }) => resolve(here, name) === join(here, file)))
+        throw new Error(`${file}: a file beside the code has the name that the code is saved as`);
+      for (const { name, text } of [...document.files, { name: file, text: document.text }])
+        await save(here, name, text);
       return await work(here);
     } finally {
       directories.remove(here);
@@ -343,9 +401,13 @@ export async function execServer(
         return { code: 127, signal: null, over: false };
       });
       printed.end();
-      const { diagnostics, rest } = readDiagnostics(printed.lines, config.file, ctx.document.text);
-      found.push(...diagnostics);
-      for (const { stream, text } of rest) ctx.print(stream, text);
+      if (step.diagnostics) {
+        const { file } = config;
+        const read = { here, file, unit: step.diagnostics };
+        const { diagnostics, rest } = readDiagnostics(printed.lines, ctx.document, read);
+        found.push(...diagnostics);
+        for (const { stream, text } of rest) ctx.print(stream, text);
+      }
       if (over) ctx.print("stderr", `\n[output stopped: over ${limit} bytes]\n`);
       else if (signal !== null)
         ctx.emit([{ kind: "text/plain", data: `${step.name}: ended by ${signal}\n` }]);
