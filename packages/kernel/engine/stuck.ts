@@ -56,12 +56,14 @@ export const CHECK_MS = 30_000;
 const takes = (doc: OpenDocument, worker: RoutedWorker): boolean =>
   !(doc.stuck === "held" && checks(worker)) && !(doc.here && worker.remote);
 
-/** Whether a message of `row` goes to a worker on the site's remote about a document that stays in the browser. */
+/**
+ * Whether a message of `row` goes to a worker on the site's remote about a document that stays in the browser. Of a row
+ * that goes to one worker, by its role: one about a document that goes to all is told by `tellDocument`, which picks them.
+ */
 export function staysHere(me: EngineParts, row: Method, params: unknown): boolean {
   const uri = row.document?.(params as never);
   if (uri === undefined || !me.documents.open.get(uri)?.here) return false;
   const workers = me.workers.generation.router?.those() ?? [];
-  if (row.role === "every") return workers.some(({ remote }) => remote);
   // Where none serves the role, the first one gets it (`Router`).
   const to = workers.find(({ serves }) => serves.includes(row.role as Role)) ?? workers[0];
   return to?.remote === true;
