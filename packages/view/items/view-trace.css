@@ -23,6 +23,10 @@
     /* A pointer's target is at least 24 px high (D227); the buttons beside it are higher. */
     min-height: max(24px, var(--_touch));
   }
+  /* Inside: the bar is at the top of the panel, which would cut a ring around it. */
+  .pg-trace-slider:focus-visible {
+    outline-offset: -2px;
+  }
   .pg-trace-place {
     margin: var(--pg-space-1, var(--pgd-space-1)) 0;
     font-family: var(--pg-font, var(--pgd-font));
