@@ -1007,6 +1007,7 @@ describe("limits", () => {
     // A share that the first message uses up, and that does not come back.
     const small = await startEngineServer({
       engines: [engines],
+      limits: { jails: 3 },
       constants: { shareMsPerSecond: 0, shareBurstMs: 1e-6, packetMs: 0 },
     });
     const open = async (subject: string) => {
@@ -1286,6 +1287,7 @@ describe("limits", () => {
     // A share that the first piece uses up, and that does not come back.
     const small = await startEngineServer({
       engines: [engines],
+      limits: { jails: 3 },
       constants: { shareMsPerSecond: 0, shareBurstMs: 1e-6, packetMs: 0 },
     });
     const open = async (worker: string, subject: string) => {
