@@ -25,6 +25,7 @@ import { checkChanges, type TextChange } from "../changes.ts";
 import { justTyped } from "../editor.ts";
 import type { CompletionItem } from "../queries/shape.ts";
 import type { Place } from "../queries/snippet.ts";
+import { brings } from "./brought.ts";
 import { positionAt, readersCode } from "./code.ts";
 import { linkOf, type SessionLink } from "./link.ts";
 import { begun, choicesHere, offerChoices } from "./places.ts";
@@ -78,18 +79,20 @@ export function accepted(
   places: readonly Place[] = [],
 ): TransactionSpec {
   const all = possible(state, [...besides, name]) ?? [name];
+  const inserted = state.toText(name.insert).toString();
   const length = (c: TextChange) => state.toText(c.insert).length;
   const moved = all
     .slice(0, all.indexOf(name))
     .reduce((sum, c) => sum + length(c) - (c.to - c.from), 0);
   const start = name.from + moved;
   const changes = state.changes(all);
+  const goesOn = places.length > 0 && possible(state, [name]);
+  const next = goesOn ? begun(state, changes, start, places) : undefined;
   return {
     changes,
     // Where hidden code is in the way nothing goes in, so there are no places either.
-    ...(places.length > 0 && possible(state, [name])
-      ? begun(state, changes, start, places)
-      : { selection: { anchor: start + length(name) } }),
+    ...(next ?? { selection: { anchor: start + length(name) } }),
+    ...(next ? { effects: [...next.effects, ...brings(state, start, inserted)] } : {}),
     scrollIntoView: true,
     userEvent: "input.complete",
   };

@@ -79,6 +79,18 @@ test("Tab goes through a call that a completion wrote, and Escape, then Tab, lea
     await expect.poll(value).toBe("use std\nTODO\n  print(c, b);");
   });
 
+  await test.step("the bracket that came with the call is typed over, once", async () => {
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("TODO ");
+    await complete("pri");
+    await page.keyboard.type("a");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("b)");
+    await expect.poll(value).toBe("use std\nTODO print(a, b)");
+    await page.keyboard.type(")");
+    await expect.poll(value).toBe("use std\nTODO print(a, b))");
+  });
+
   await test.step("one undo takes the item and its import back", async () => {
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.type("TODO ");

@@ -199,7 +199,7 @@ export function begun(
   changes: ChangeSet,
   start: number,
   places: readonly Place[],
-): TransactionSpec {
+): { selection: { anchor: number; head: number }; effects: StateEffect<unknown>[] } {
   const own = places.map((place) =>
     each(place, (span) => ({ ...span, from: span.from + start, to: span.to + start })),
   );

@@ -14,6 +14,7 @@ import { panelField } from "./editor/panel.ts";
 import { completionExtension } from "./editor/completion.ts";
 import { hoverExtension, hoverTextAtCursor } from "./editor/hover.ts";
 import { linkPlugin, sessionOf } from "./editor/link.ts";
+import { broughtExtension } from "./editor/brought.ts";
 import { placesExtension } from "./editor/places.ts";
 import { signatureExtension } from "./editor/signature.ts";
 import { hintsExtension, tokensExtension } from "./editor/tokens.ts";
@@ -32,7 +33,7 @@ export function sessionExtensions(session: LspSession, disable: ReadonlySet<Edit
     panelField,
     disable.has("signature-help") ? [] : signatureExtension,
     // After the signature, which takes Escape first.
-    disable.has("completion") ? [] : placesExtension,
+    disable.has("completion") ? [] : [placesExtension, broughtExtension],
     disable.has("semantic-tokens") || disable.has("syntax-highlighting") ? [] : tokensExtension,
     disable.has("inlay-hints") ? [] : hintsExtension,
   ];

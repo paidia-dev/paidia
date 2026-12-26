@@ -15,6 +15,7 @@ import type { TextChange } from "../changes.ts";
 import { MAX_REPEATED, readSnippet } from "../queries/snippet.ts";
 import { accepted, sessionCompletion } from "./completion.ts";
 import { codeReader } from "./code.ts";
+import { broughtExtension, typedOver } from "./brought.ts";
 import { placesExtension, standing } from "./places.ts";
 
 /** A reader at the end of `doc`. */
@@ -22,7 +23,7 @@ function reader(doc = "", extensions: Extension = []) {
   let state = EditorState.create({
     doc,
     selection: { anchor: doc.length },
-    extensions: [history(), placesExtension, extensions],
+    extensions: [history(), placesExtension, broughtExtension, extensions],
   });
   const dispatch = (...specs: TransactionSpec[]) => {
     state = state.update(...specs).state;
@@ -69,6 +70,15 @@ function reader(doc = "", extensions: Extension = []) {
     },
     type: (insert: string) => {
       dispatch(state.replaceSelection(insert), { userEvent: "input.type" });
+      return me;
+    },
+    /** Types `characters` one by one, over what a snippet brought. */
+    keys: (characters: string) => {
+      for (const c of characters) {
+        const over = typedOver(state, c);
+        if (over) state = over.state;
+        else me.type(c);
+      }
       return me;
     },
     /** Deletes the character before the cursor. */
@@ -275,5 +285,46 @@ describe("while places stand", () => {
         }
       }),
     );
+  });
+});
+
+describe("a closing character that a snippet brought", () => {
+  it("is typed over, once", () => {
+    const e = reader("P").accept(`Print("$1")`, 1).keys('hi")');
+    expect(e.code()).toBe('Print("hi")|');
+    expect(e.keys(")").code()).toBe('Print("hi"))|');
+    // Typed over, it is the reader's.
+    expect(reader().accept("f($1)").keys(")").select(2).keys(")").code()).toBe("f()|)");
+    // Also where there is one place only, the end.
+    expect(reader().accept("f($0)").keys("a)").code()).toBe("f(a)|");
+  });
+
+  it("is no other text of the snippet, nor of the document", () => {
+    // What the snippet does not open, what it opens later, and what stood there before.
+    expect(reader().accept("a$1) b").keys(")").code()).toBe("a)|) b");
+    expect(reader().accept(`f($1"b")`).keys('"').code()).toBe('f("|"b")');
+    expect(reader(")").select(0).accept("f$1").keys(")").code()).toBe("f)|)");
+  });
+
+  it("keeps its place through edits, and counts while the cursor is in the snippet", () => {
+    const e = reader("x\n")
+      .accept("f(g($1), $2)")
+      .keys("a")
+      .back()
+      .keys("b)")
+      .select(10)
+      .keys("c)");
+    expect(e.code()).toBe("x\nf(g(b), c)|");
+    expect(reader("x\n").accept("f($1)").select(0).select(4).keys(")").code()).toBe("x\nf()|)");
+    expect(reader().accept("f($1)").undo().accept("f($1)").keys(")").code()).toBe("f()|");
+  });
+
+  it("is what closes in the language", () => {
+    const language = EditorState.languageData.of(() => [
+      { closeBrackets: { brackets: ["(", '"', '"""', "«"] } },
+    ]);
+    expect(reader("", language).accept(`f("""$1""")`).keys('a""")').code()).toBe('f("""a""")|');
+    expect(reader("", language).accept("«$1»").keys("»").code()).toBe("«»|");
+    expect(reader("", language).accept("[$1]").keys("]").code()).toBe("[]|]");
   });
 });

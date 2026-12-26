@@ -481,7 +481,9 @@ list: it is not resolved.
 **Where the reader goes on** (D207). An item with `insertTextFormat: 2` is a snippet, in LSP's grammar:
 `print(${1:text}, $2)` puts in `print(text, )` with `text` selected, Tab goes on between the comma and the
 bracket, then behind the call. Without `$0` the cursor ends at the end of the text. A number that comes
-twice (`<$1></$1>`) is typed once. `${1|fast,slow|}` opens a list of its texts. A `$`, `}` or `\` that is
+twice (`<$1></$1>`) is typed once. A closing bracket or quote that the snippet brought is typed over while the
+cursor is in the snippet, so `print("hi")` typed out in full has one of each; a page's
+`disable="closing-brackets"` does not change that. `${1|fast,slow|}` opens a list of its texts. A `$`, `}` or `\` that is
 text has a `\` before it. No variable is set: one that LSP defines is its default or empty, any other is a
 place with its name. A transform inserts nothing. A snippet with more than 100 places, or whose repeated
 texts add more than 10,000 characters, goes in as its text. If the text before the first place ends with one
