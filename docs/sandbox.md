@@ -266,7 +266,7 @@ The setting holds these keys:
 
 | Key | Values | Does |
 |---|---|---|
-| `consent` | `"notice"` (default), `"ask"`, `"site"` | `"notice"`: the Run the framework draws reads "Run on *host*" until the reader has sent code there, and a press of it sends; any other press (your own button, `run()` from a click handler) asks first, in a notice that names the host. `"ask"`: every press asks. `"site"`: your page, not the reader, consents (use it only where you have told your readers). Foreign code always asks. |
+| `consent` | `"notice"` (default), `"ask"`, `"site"` | `"notice"`: the Run the framework draws reads "Run on *host*" until the reader's first Run in that playground, and a press of it sends; any other press (your own button, `run()` from a click handler) asks first, in a notice that names the host. `"ask"`: every press asks, until the reader agrees once. After either, a playground's text goes there only once the reader [turns to it](#running-on-a-remote). `"site"`: your page, not the reader, consents, and every playground's text goes (use it only where you have told your readers). Foreign code always asks. |
 | `network` | `[]` (default), a list of origins | The origins your own programs may reach. See "Network". |
 | `renderers` | `"built-in"` (default), `"package"`, a list of package ids | `"built-in"`: a package's renderers do not run; `"package"` or ids let those packages' own renderers run. See "Renderers". |
 | `autorun` | `"marked"` (default), `"off"` | `"marked"`: a playground the page marks `autorun` runs by itself, under the rules in "Autorun". `"off"`: every mark is refused, for a site that takes markup from strangers, and no engine is started ahead of the reader. |
@@ -427,9 +427,9 @@ What runs, and when:
   text, the page's files beside it, with the playground's own `stdin` and `argv`, and nothing
   else. It is not the reader's agreement. Nothing they wrote or typed (an edit, a stored edit, an
   input field's text or option), and no file that changed after the run started, goes to the remote
-  before they agree, and their own press asks as for any other run there. Where they step and which
+  before they agree and turn to that playground, and their own press asks as for any other run there. Where they step and which
   tag they open go, as checks of the page's text.
-  Until they agree:
+  Until they agree, and in a playground they have not turned to since:
   - an output that follows the code and an item's button wait, and your own `run()` is refused
     (`remote-consent`), as without the mark;
   - the language server there does not start;
@@ -465,7 +465,7 @@ capability.
 
 **`live="run"` is no autorun**. It runs the reader's program again when they pause in typing, and only
 after their own press of Run on that playground: it starts no engine. It never runs foreign code, not even a link's program that
-the reader ran and then changed, and on your remote it sends only what the reader's agreement covers. The switch
+the reader ran and then changed, and on your remote it sends only the text of a playground that the reader has turned to. The switch
 `autorun` does not concern it.
 
 ## An engine started ahead
@@ -616,8 +616,22 @@ URL). The sandbox frame and the workers never open a connection to it; the page 
 What a reader sees when the press is not the drawn Run's (or under `ask`): a press of Run that would send code to the remote is held back, and a notice
 in the output pane (below the code, which does not move) says "Running this sends your code to *host*, which runs it for this site.
 Send it?". Only its button agrees; Escape or Cancel sends nothing, and pressing Run again asks
-again. After the reader agrees, that playground runs on the remote without asking until the page
-unloads. Your own `run()` never agrees for the reader (`remote-consent`), and an output that
+again. The reader agrees once for the playgrounds of a language, until the page unloads. In a playground where they answered no, they are
+asked until they agree there: a yes in another one does not overrule it. Until then its text goes only as part of another
+playground that builds on it (`depends-on`): once the reader ran that one or went into its editor, also as they go on typing in this one.
+A no also ends when the page unloads, or once the element was out of the page for more than 30 seconds: put back later, it is a new
+playground, whose text goes as the reader turns to it if they agreed in another one.
+
+After that, a playground's text goes to the remote once the reader turns to that playground: with Run or another
+button that checks its code, or by going into its editor with a click, a tap or a key. It then goes as they type.
+A Run also sends what its program is made of: the cells it builds on, what the reader typed into their input fields, and its
+files. With `depends-on`, going into an editor sends the cells that this playground builds on as well, as they are and as
+they change. Of any other playground they have not turned to nothing goes, neither its text nor the names of its files, and
+a focus that a script gives does not count.
+Each playground's own Run reads "Run on *host*" until its first Run, and its press asks nothing more. For a button of your own,
+`state.remote.namesHost` says when to name the host ([model.md](model.md)).
+
+Your own `run()` never agrees for the reader, nor turns to a playground for them (`remote-consent`), and an output that
 follows the code never starts the remote. A playground you marked `autorun` sends its own text
 and the page's files beside it without asking, and nothing else ([Autorun](#autorun)). Agreement
 is a press, through a control that is connected, visible and shows the host in its text, as the
@@ -644,8 +658,11 @@ Consent comes first for every role, and it names what it does. With only the lan
 the remote, Run is the plain Run of the browser and asks nothing; the output pane shows its own
 question, "Checking your code as you type sends it to *host*, which does the checking for this
 site. Send it there?", with the buttons "Check code on *host*" and "Not now". Until the reader
-presses the first, the language server is not started, nothing they typed leaves the page, and the editor has no diagnostics or hover; "Not now" keeps it
-so. Where a worker that runs the outputs is on the remote too, the notice above applies. A remote that goes away moves only the roles it served
+presses the first, the language server is not started, nothing they typed leaves the page, and the editor has no diagnostics or hover. "Not now" keeps it
+so in this playground until the reader agrees in it, and a Run there sends none of the cells that it builds on either (what a no does
+not cover is said above): the question comes back with their next press that needs the server, and once they agree
+in another playground. A language that only checks code has this question too, below its code. Where a worker that runs the outputs is on the remote too, the notice above applies. After a press that
+only checks the code (Step, or your own `activate()` by the reader's press) it asks this question instead, and its button does what was pressed. A remote that goes away moves only the roles it served
 to the browser's variants.
 
 ## The framed embed

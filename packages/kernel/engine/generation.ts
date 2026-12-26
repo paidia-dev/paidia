@@ -58,6 +58,8 @@ export function until<T>(signal: AbortSignal | undefined, wait: Promise<T>): Pro
 export class Generation {
   /** The launched workers, by their index in the manifest: those that start, and those that run. */
   readonly launched: (Launched | undefined)[] = [];
+  /** Of those, the ones that the site's remote runs. */
+  readonly remote = new Set<number>();
   /** Those that run: ready, and joined to the router. */
   readonly running = new Set<number>();
   /** Ends each of them as one that failed, for what it sent (D240). */
@@ -89,6 +91,7 @@ export class Generation {
   drop(i: number): void {
     this.launched[i]?.stop();
     this.launched[i] = undefined;
+    this.remote.delete(i);
   }
 
   /** Stops the workers, and each start that is under way with `reason`. */

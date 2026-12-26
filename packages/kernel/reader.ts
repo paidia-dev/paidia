@@ -80,6 +80,8 @@ export interface Press {
   readonly asked: ReadonlySet<string>;
   /** What had the focus as it was dispatched, if anything had. */
   readonly focus?: Element | undefined;
+  /** The browser made it for something else, or a held key did: it names nothing (`emptied`). */
+  readonly emptied?: true;
 }
 
 type Slot = (this: unknown) => unknown;
@@ -91,6 +93,9 @@ interface Getters {
   repeat: Slot | undefined;
   button: Slot | undefined;
   pointer: Slot | undefined;
+  pointerType: Slot | undefined;
+  phase: Slot | undefined;
+  prevented: Slot | undefined;
   composing: Slot | undefined;
   ctrl: Slot | undefined;
   meta: Slot | undefined;
@@ -246,6 +251,12 @@ let space: Behind | undefined;
 let latest = Number.NEGATIVE_INFINITY;
 const MODIFIER = /^(?:Shift|Control|Alt|AltGraph|Meta|CapsLock)$/;
 
+/**
+ * The Tab that went down in this task: the browser moves the focus for it once its listeners are done
+ * (`turnsTo`). `moved` is the first `focusin` after it: a script may answer that one with a focus of its own.
+ */
+let tab: { readonly event: Event; moved?: Event } | undefined;
+
 /** Enter and Space press the control that has the focus. */
 const isPressKey = (key: unknown): boolean => key === "Enter" || key === " " || key === "Spacebar";
 const isSpace = (key: unknown): boolean => key === " " || key === "Spacebar";
@@ -257,6 +268,7 @@ export const emptied = (press: Press): Press => ({
   chord: false,
   hosts: new Set(),
   asked: new Set(),
+  emptied: true,
 });
 
 /**
@@ -474,6 +486,7 @@ function onDispatch(event: Event): void {
       return;
     }
     if (type === "focusin") {
+      if (tab) tab.moved ??= event;
       // The key that brought the focus is behind no click on what has it now.
       if (before?.pointer === false) behind = undefined;
       // A key down now was pressed on what had the focus: here it presses nothing until released.
@@ -491,6 +504,12 @@ function onDispatch(event: Event): void {
       const key = g.key ? (Reflect.apply(g.key, event, []) as string) : "";
       const repeat = g.repeat ? Reflect.apply(g.repeat, event, []) === true : false;
       if (!repeat && !down.has(key) && !MODIFIER.test(key)) latest = stamp;
+      if (key === "Tab") {
+        tab = { event };
+        setTimeout(() => {
+          if (tab?.event === event) tab = undefined;
+        }, 0);
+      }
     }
     const since = type === "click" ? began(target, stamp, byPointer(event, g)) : stamp;
     const recorded = record(event, type, path, since);
@@ -677,6 +696,9 @@ export function startReader(): void {
     repeat: accessor(key, "repeat"),
     button: accessor(mouse, "button"),
     pointer: accessor(pointer, "pointerId"),
+    pointerType: accessor(pointer, "pointerType"),
+    phase: accessor(Event.prototype, "eventPhase"),
+    prevented: accessor(Event.prototype, "defaultPrevented"),
     composing: accessor(key, "isComposing"),
     ctrl: accessor(key, "ctrlKey"),
     meta: accessor(key, "metaKey"),
@@ -742,6 +764,49 @@ export function wentOn(by: unknown, near: (focus: Element) => boolean): boolean 
   if (typeof press !== "object" || latest > press.stamp) return true;
   const focus = focusNow();
   return focus !== undefined && focus !== press.focus && !near(focus);
+}
+
+/** Whether the browser gave the focus `event` for the reader's Tab, and no script did. */
+function byTab(event: Event, g: Getters): boolean {
+  if (!tab || !g.phase || !g.prevented) return false;
+  tab.moved ??= event;
+  return (
+    tab.moved === event &&
+    // Its listeners are done, and none kept the browser from it.
+    Reflect.apply(g.phase, tab.event, []) === 0 &&
+    Reflect.apply(g.prevented, tab.event, []) === false
+  );
+}
+
+/**
+ * Whether `by`, an event in an editor, is the reader turning to it (D249): a click, the mouse or a key of
+ * theirs going down there, or the focus that their Tab brings. Not a finger that goes down, which may
+ * scroll past; a key held down since before; a modifier alone; a click that a `<label>` of the editor's field
+ * forwards; or a focus that a script gives.
+ */
+export function turnsTo(by: unknown, now = performance.now()): boolean {
+  const g = getters;
+  const event = eventOf(by);
+  if (!g || !event) return false;
+  try {
+    const type = Reflect.apply(g.type, event, []) as string;
+    if (!trusted(event)) return false;
+    const stamp = Reflect.apply(g.stamp, event, []) as number;
+    if (typeof stamp !== "number" || now - stamp >= PRESS_MS) return false;
+    if (type === "click") {
+      const [on] = event.composedPath() as Partial<HTMLTextAreaElement>[];
+      return !(presses.get(event)?.emptied && on?.labels?.length);
+    }
+    if (type === "pointerdown")
+      return g.pointerType !== undefined && Reflect.apply(g.pointerType, event, []) === "mouse";
+    if (type === "focusin") return byTab(event, g);
+    if (type !== "keydown" || !g.key || !g.repeat) return false;
+    const key = Reflect.apply(g.key, event, []) as string;
+    return Reflect.apply(g.repeat, event, []) === false && !MODIFIER.test(key);
+  } catch {
+    // Not a real event.
+    return false;
+  }
 }
 
 /** `by` as an event: a framework's synthetic event is read through its `nativeEvent`. */

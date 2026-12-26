@@ -527,6 +527,7 @@ async function startWorkers(
     if (placement[i]) {
       me.workers.used.delete(i);
       mine.launched[i] = (me.workers.remoteLauncher as Launcher).start(w.id, "", false, {});
+      mine.remote.add(i);
       continue;
     }
     const v = variants[i] as Variant;
@@ -683,6 +684,7 @@ function routed(me: EngineParts, mine: Generation, i: number): RoutedWorker {
   return {
     id: w.id,
     serves: w.serves,
+    ...(mine.remote.has(i) ? { remote: true } : {}),
     channel,
     ...(bound ? { bound } : {}),
     ...(interrupt ? { interrupt } : {}),

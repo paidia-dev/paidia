@@ -174,7 +174,7 @@ describe("the registry", () => {
   it("lets an autorun's page text to the remote, and that text alone, until the reader agrees (D123)", async () => {
     serve(grammar);
     const toy = (await new Registry("https://example.test/pg/").hold("toy")).language;
-    expect([toy.weighs(), toy.remoteAllowed(), toy.remoteAllowed("key-a")]).toEqual([
+    expect([toy.weighs(false), toy.remoteAllowed(), toy.remoteAllowed("key-a")]).toEqual([
       false,
       false,
       false,
@@ -182,10 +182,10 @@ describe("the registry", () => {
     toy.holds("playground:///a.toy", "key-a");
     // A start that failed takes back the key it added, never one kept before.
     toy.autoran("key-a")();
-    expect([toy.weighs(), toy.remoteAllowed("key-a")]).toEqual([false, false]);
+    expect([toy.weighs(false), toy.remoteAllowed("key-a")]).toEqual([false, false]);
     toy.autoran("key-a");
     toy.autoran("key-a")();
-    expect([toy.weighs(), toy.remoteAllowed("key-a"), toy.remoteAllowed("key-b")]).toEqual([
+    expect([toy.weighs(false), toy.remoteAllowed("key-a"), toy.remoteAllowed("key-b")]).toEqual([
       true,
       true,
       false,
@@ -194,17 +194,25 @@ describe("the registry", () => {
     // Another page text the engine holds would go with a start: it was not the autorun's.
     toy.holds("playground:///b.toy", "key-b");
     expect(toy.remoteAllowed()).toBe(false);
-    // The reader's agreement covers every page text; the autorun's ends with the engine.
+    expect([toy.agreed, toy.agrees(true)]).toEqual([false, false]);
+    // The reader's agreement covers every text of a playground they turned to (D249), and lets the
+    // workers start there; the autorun's ends with the engine.
     toy.allowRemote();
-    expect([toy.weighs(), toy.remoteAllowed("key-b"), toy.remoteAllowed()]).toEqual([
+    expect([toy.agreed, toy.agrees(true), toy.weighs(true), toy.remoteAllowed()]).toEqual([
+      true,
+      true,
       false,
       true,
+    ]);
+    expect([toy.agrees(false), toy.weighs(false), toy.remoteAllowed("key-b")]).toEqual([
+      false,
       true,
+      false,
     ]);
     const again = (await new Registry("https://example.test/pg/").hold("toy")).language;
     again.autoran("key-a");
     again.engine.close();
-    expect([again.weighs(), again.remoteAllowed("key-a")]).toEqual([false, false]);
+    expect([again.weighs(false), again.remoteAllowed("key-a")]).toEqual([false, false]);
   });
 
   it("highlights through the package index without making an engine", async () => {

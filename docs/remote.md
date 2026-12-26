@@ -6,7 +6,8 @@ language package's workers when the reader's browser cannot. The wire is in
 own, a directory built by `paidia engines`. Nothing here names a language.
 
 The page's side (the site names the remote in `configure({ remotes })`, a playground picks it with
-`remote="name"`, the reader agrees before their code is sent, a playground marked `autorun` sends
+`remote="name"`, the reader agrees before their code is sent, each playground's text comes once they
+turn to it, a playground marked `autorun` sends
 the page's own text without asking) is in [sandbox.md](sandbox.md), "Running on a remote"; below, what a
 page may ask for. A page with marked playgrounds starts a session for each reader who scrolls to
 one: size the limits for it. The page needs the remote's address in its `connect-src`
@@ -475,7 +476,7 @@ take both, and the next one waits in line. Where 1 runs, such a package does not
 **One role on the remote.** A page may place only some roles of a package here (`roles: ["lsp"]`,
 [sandbox.md](sandbox.md)): the remote sees one hello per worker, as always. A worker for the language
 server connects when the reader agrees to send their code there for checking, which can be before
-they run anything.
+they run anything. It is told a playground's text once the reader turns to that playground.
 
 ## Native engines
 

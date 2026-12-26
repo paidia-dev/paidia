@@ -57,6 +57,7 @@ export {
 } from "./config.ts";
 export {
   type CallOptions,
+  type RunBehind,
   type Calls,
   type Connection,
   type DocumentSync,

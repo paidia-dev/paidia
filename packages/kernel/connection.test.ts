@@ -219,11 +219,19 @@ describe("a connection (D111)", () => {
     expect(names(conn.admission)).toEqual(["admit", "carry", "check", "dropCarry", "reader"]);
     expect(names(conn.remote)).toEqual([
       "again",
+      "agreed",
       "allow",
+      "begins",
       "consented",
+      "decline",
+      "declined",
       "facts",
+      "goesWith",
       "names",
+      "namesHost",
+      "onTurn",
       "resting",
+      "turned",
       "workers",
     ]);
     expect(names(conn.package)).toEqual([
@@ -572,7 +580,7 @@ describe("an autorun on the site's remote (D109 row 4, D123)", () => {
     engine.remoteWorkers.push("w");
     Object.assign(engine, { remote: { name: "default", host: "run.example" } });
     const language = fakeLanguage({ manifest, engine }) as {
-      weighs(): boolean;
+      weighs(turned: boolean): boolean;
       holds(uri: string, key: string | undefined): void;
     };
     const scope = `c-${++scopes}`;
@@ -600,20 +608,20 @@ describe("an autorun on the site's remote (D109 row 4, D123)", () => {
 
   it("sends the text its run was admitted with, without the reader's agreement, and no other", async () => {
     const { conn, engine, language } = await remoteConnection();
-    expect([conn.remote.consented, language.weighs()]).toEqual([false, false]);
+    expect([conn.remote.consented, language.weighs(false)]).toEqual([false, false]);
     // A text that changed since its run's admission goes nowhere, by the first autorun too.
     const changedSince = mintAutorun();
     conn.admission.admit(why(changedSince, { text: "a()" }));
     await expect(conn.start("run", why(changedSince, { text: "z()" }))).rejects.toMatchObject(
       refused,
     );
-    expect([engine.activations, language.weighs()]).toEqual([0, false]);
+    expect([engine.activations, language.weighs(false)]).toEqual([0, false]);
     // A start that fails keeps nothing for its text.
     const failed = why(mintAutorun(), { text: "a()" });
     conn.admission.admit(failed);
     const activate = vi.spyOn(engine, "activate").mockRejectedValueOnce(new Error("no room"));
     await expect(conn.start("run", failed)).rejects.toThrow("no room");
-    expect(language.weighs()).toBe(false);
+    expect(language.weighs(false)).toBe(false);
     activate.mockRestore();
     const auto = why(mintAutorun(), { text: "a()" });
     conn.admission.admit(auto);
@@ -623,7 +631,11 @@ describe("an autorun on the site's remote (D109 row 4, D123)", () => {
     await conn.call(METHOD.produce, produce, { why: auto });
     // The same text may be told and checked by any path; the reader agreed to nothing.
     conn.sync(opened("a()"), why("site", { text: "a()" }));
-    expect([engine.activations, engine.produced.length, language.weighs()]).toEqual([1, 1, true]);
+    expect([engine.activations, engine.produced.length, language.weighs(false)]).toEqual([
+      1,
+      1,
+      true,
+    ]);
     expect(conn.remote.consented).toBe(false);
     // A run carries more than the text (input, what the reader chose): only the autorun's own
     // reason runs it there, never the site's call, an output that follows or an item's action.
@@ -682,7 +694,7 @@ describe("an autorun on the site's remote (D109 row 4, D123)", () => {
     expect([typeof withIt, alone === withIt]).toEqual(["string", false]);
   });
 
-  it("gives the reader's own text to the remote only with their agreement, which covers every text", async () => {
+  it("gives the reader's own text to the remote only with their agreement, which covers every text of the playground", async () => {
     const { conn, engine, language } = await remoteConnection();
     const auto = why(mintAutorun(), { text: "a()" });
     conn.admission.admit(auto);
@@ -711,7 +723,7 @@ describe("an autorun on the site's remote (D109 row 4, D123)", () => {
     expect(conn.remote.allow(click)).toBe(true);
     conn.tell(METHOD.viewRange, view);
     expect(engine.sent.join()).toContain("playground/viewRange");
-    expect([conn.remote.consented, language.weighs()]).toEqual([true, false]);
+    expect([conn.remote.consented, language.weighs(true)]).toEqual([true, false]);
     conn.sync(changed("b()"), why("site", { text: "b()" }));
     expect(engine.sent.join()).toContain("b()");
     presses.delete(click);

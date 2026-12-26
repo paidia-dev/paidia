@@ -33,7 +33,18 @@ export interface OpenDocument {
   stuck?: "held" | "again" | undefined;
   /** What the worker said, if it is `held` because the worker crashed at it. */
   crash?: PlaygroundError | undefined;
+  /**
+   * Only the workers in the browser are told of it: its text may not go to the site's remote, since the reader
+   * has not turned to its playground (D249).
+   */
+  here: boolean;
 }
+
+/**
+ * Judges the text the workers will hold (undefined where a change starts from a text nobody told), before
+ * anything changes: it throws to refuse it, and answers `"here"` to keep it from the site's remote alone.
+ */
+export type Judge = (text: string | undefined) => "here" | undefined;
 
 /** The documents the workers were told of. */
 export class DocumentsState {
@@ -75,9 +86,8 @@ const alike = (a: DocumentContext, b: DocumentContext): boolean =>
   JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * Keeps what a message of `row` tells of a document of `manifest`'s language. `admit` gets the text
- * the workers will hold before anything changes, and refuses it by throwing: undefined where a
- * change starts from a text nobody told. The text comes with its `context`, or with none; says
+ * Keeps what a message of `row` tells of a document of `manifest`'s language, once `admit` judged it.
+ * The text comes with its `context`, or with none; says
  * whether the workers are to be told a context first: another than they have.
  */
 export function trackDocument(
@@ -85,7 +95,7 @@ export function trackDocument(
   manifest: Manifest,
   row: Method | undefined,
   params: unknown,
-  admit: (text: string | undefined) => void = () => {},
+  admit: Judge = () => undefined,
   context: DocumentContext = NO_CONTEXT,
 ): boolean {
   const p = params as {
@@ -97,7 +107,7 @@ export function trackDocument(
   const { languageId = manifest.languageId ?? manifest.id, version } = p.textDocument ?? {};
   if (row === METHOD.didOpen) {
     const text = p.textDocument?.text ?? "";
-    admit(text);
+    const here = admit(text) === "here";
     const before = documents.open.get(uri);
     const now = version ?? 0;
     const same = before?.text === text && alike(before.context, context);
@@ -109,6 +119,7 @@ export function trackDocument(
       since: same ? Math.min(before.since, now) : now,
       stuck: same ? before.stuck : undefined,
       crash: same ? before.crash : undefined,
+      here,
     });
     // Opened again: the workers still have what went with it before, if anything did.
     return [before?.context ?? NO_CONTEXT, context].some((c) => !alike(c, NO_CONTEXT));
@@ -118,8 +129,9 @@ export function trackDocument(
     const changes = p.contentChanges ?? [];
     const known = doc !== undefined || changes.some((change) => !change.range);
     const text = known ? applyChanges(doc?.text ?? "", changes) : undefined;
-    admit(text);
+    const here = admit(text) === "here";
     if (!doc || text === undefined) return false;
+    doc.here = here;
     const moved = !alike(context, doc.context);
     const changed = moved || text !== doc.text;
     doc.text = text;

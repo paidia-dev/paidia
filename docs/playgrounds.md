@@ -325,7 +325,9 @@ the reader ran before, prefer `depends-on` alone.
 In the editor, a playground of a session also knows what the earlier playgrounds of the session on
 the page define, whether or not they ran: its language server reads them before its own text, so
 a name they define has no mark of being unknown, and hover and completion know it. An edit
-of an earlier one reaches it; nothing starts for that, and a run sends none of it. A playground
+of an earlier one reaches it; nothing starts for that, and a run sends none of it. Where the outputs or the
+language server run on your server (`remote`), an earlier playground is read only once the reader has agreed and turned to it, or run
+one that builds on it: until then a name it defines is marked as unknown. A playground
 that `depends-on` names is read once, as its dependency. This holds for a language that has an
 output that declares `session`, and within one environment: a playground whose code came from a
 share link runs in an environment of its own and is read by none. The build's `notes` step reads
@@ -472,7 +474,7 @@ of input" ends the input. The line stays until the run is over: what the reader 
 program asks again waits for it, as in a terminal. What the reader types there goes to the program only. A page with its
 own interface cancels `playground-ask` and answers with
 `playground.feature("input-live").answer({ text })`. A playground marked `autorun` that runs
-on the site's remote asks nobody until the reader agreed to send code there: its program reads the
+on the site's remote asks nobody until the reader agreed to send code there and turned to that playground: its program reads the
 end of input.
 
 ## Run again as the reader types
@@ -489,7 +491,7 @@ small changes. It starts with their first press of Run on this playground, and a
 - The last result stays until the new one has something to show. A screen reader is told of the runs the reader
   pressed, not of these.
 - The code of a share link, or anyone else's, runs on a press alone, and so does a cell of a `session`. On your
-  remote, these runs send code only where the reader agreed to it.
+  remote, these runs send code only once the reader agreed to it and turned to that playground ([when code goes there](sandbox.md#running-on-a-remote)).
 - A text that your page sets is no typing: the last result stays, under "This output may be out of date.", until a run. Your
   page calls that run itself ([below](#a-slider-beside-the-program)).
 - `live="all"` and `live="shown"` are for the outputs that follow the code by themselves; they do not run a program.

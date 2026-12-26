@@ -502,7 +502,9 @@ definition outside the code does nothing.
 ### 4.2 Documents
 
 Each playground on a page is one document: `playground:///<id>/<name><extension>`. The
-host sends `textDocument/didOpen`, `didChange` and `didClose` to every worker. Changes use
+host sends `textDocument/didOpen`, `didChange` and `didClose` to every worker. One on a site's remote is
+told a playground's document, and asked about it, only once the reader has turned to that playground
+(docs/plan.md D249): expect fewer documents there than the page shows. Changes use
 full-document sync (`TextDocumentSyncKind.Full`) unless your `initialize` result asks for
 incremental. Many documents may be open at once: they are separate playgrounds, sharing
 your worker. `languageId` is the manifest's `languageId`, or else its `id`. A document may be closed

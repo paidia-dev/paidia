@@ -41,7 +41,7 @@ import { whyNotLoaded } from "../../data/not-loaded.ts";
 import type { CanvasOver } from "../router.ts";
 import type { GivenCanvas } from "../../sandbox/switch.ts";
 import type { Ahead, Prepared } from "./ahead.ts";
-import { DocumentsState, trackDocument } from "./documents.ts";
+import { DocumentsState, type Judge, trackDocument } from "./documents.ts";
 import type { Early } from "./early.ts";
 import { AHEAD_CODE, ENGINE_CODE } from "./load.ts";
 import {
@@ -230,14 +230,21 @@ export class EngineHandle {
   }
 
   /** `Engine.sync`; before the engine, the text is kept for it, and no worker runs to be told. */
-  sync<P>(
-    row: Method<P>,
-    params: P,
-    admit?: (text: string | undefined) => void,
-    context?: DocumentContext,
-  ): void {
+  sync<P>(row: Method<P>, params: P, admit?: Judge, context?: DocumentContext): void {
     if (this.#engine) this.#engine.sync(row, params, admit, context);
     else trackDocument(this.#documents, this.manifest, row as Method, params, admit, context);
+  }
+
+  /** `Engine.keepHere`. */
+  keepHere(uri: string, here: boolean): void {
+    const doc = this.#documents.open.get(uri);
+    if (this.#engine) this.#engine.keepHere(uri, here);
+    else if (doc) doc.here = here;
+  }
+
+  /** `Engine.goes`. */
+  goes(uri: string): boolean {
+    return this.#engine ? this.#engine.goes(uri) : this.#documents.open.get(uri)?.here === false;
   }
 
   /** `Engine.tell`: nothing while no worker runs. */
@@ -402,8 +409,8 @@ export class EngineHandle {
     const waiting = early?.take();
     try {
       const engine = waiting ?? this.#options.make(code, early?.files);
-      for (const [uri, { context, languageId, version, text }] of this.#documents.open)
-        engine.keep({ textDocument: { uri, languageId, version, text } }, context);
+      for (const [uri, { context, languageId, version, text, here }] of this.#documents.open)
+        engine.keep({ textDocument: { uri, languageId, version, text } }, context, here);
       for (const kept of this.#kept)
         moved.push(engine.serve(kept.row as Method<never>, kept.handler, kept.owner));
       engine.onState((state) => this.#emit(state));

@@ -11,6 +11,7 @@
  */
 import type { Channel } from "../kernel/channel.ts";
 import type { Asking, EngineState } from "../kernel/engine.ts";
+import type { Judge } from "../kernel/engine/documents.ts";
 import type { Grammar } from "../kernel/grammar.ts";
 import { type Disposer, type MethodHandler, type Owner, Peer } from "../kernel/peer.ts";
 import { freeze, own } from "../protocol/freeze.ts";
@@ -54,6 +55,11 @@ function byRows(engine: Told) {
   /** What each document was synced to (whole texts only: a ranged change forgets it). */
   const texts = new Map<string, string>();
   const contexts = new Map<string, DocumentContext>();
+  /** What was last told of each document, and whether it stayed here. */
+  const kept = new Map<
+    string,
+    { here: boolean; row: Method; params: unknown; context: DocumentContext }
+  >();
   const peer = (): Peer => {
     if (made) return made;
     const own = new Peer({
@@ -97,7 +103,7 @@ function byRows(engine: Told) {
     sync: (
       row: Method,
       params: unknown,
-      admit?: (text: string | undefined) => void,
+      admit?: Judge,
       context: DocumentContext = NO_CONTEXT,
     ): void => {
       const { textDocument, contentChanges } = params as {
@@ -105,10 +111,13 @@ function byRows(engine: Told) {
         contentChanges?: { range?: unknown; text: string }[];
       };
       const text = textDocument.text ?? contentChanges?.findLast((change) => !change.range)?.text;
-      admit?.(text);
+      const here = admit?.(text) === "here";
       if (row === METHOD.didClose || text === undefined) texts.delete(textDocument.uri);
       else texts.set(textDocument.uri, text);
       const { uri, version } = textDocument;
+      kept.set(uri, { here, row, params, context });
+      // Its one worker runs where the test's remote is: a text that stays in the browser reaches it not (D249).
+      if (here) return;
       if (JSON.stringify(context) !== JSON.stringify(contexts.get(uri) ?? NO_CONTEXT))
         peer().tell(METHOD.documentContext, { ...context, textDocument: { uri, version } });
       contexts.set(uri, context);
@@ -116,6 +125,14 @@ function byRows(engine: Told) {
     },
     ...("text" in engine ? {} : { text: (uri: string) => texts.get(uri) }),
     context: (uri: string) => contexts.get(uri),
+    goes: (uri: string): boolean => kept.get(uri)?.here === false,
+    keepHere: (uri: string, here: boolean): void => {
+      const doc = kept.get(uri);
+      if (!doc || doc.here === here) return;
+      kept.set(uri, { ...doc, here });
+      if (here) peer().tell(METHOD.didClose, { textDocument: { uri } });
+      else peer().tell(doc.row, doc.params);
+    },
     serve: (row: Method, handler: MethodHandler<unknown, unknown>, owner: Owner): Disposer =>
       peer().serve(row, handler, owner),
     hostFeatures: (): string[] => peer().hostFeatures(),
@@ -150,6 +167,9 @@ export function fakeLanguage(options: {
   // Nor does a test's engine sleep, unless it says so (D240).
   if (!("resting" in options.engine))
     Object.assign(options.engine, { resting: () => undefined, wake: () => {} });
+  // Where it has no rows of its own, no text of it is kept from a remote (D249).
+  if (!("goes" in options.engine))
+    Object.assign(options.engine, { goes: () => true, keepHere: () => {} });
   const agreed = new Set<string>();
   /** The keys an autorun's text is kept under (D123). */
   const autorun = new Set<string>();
@@ -164,6 +184,9 @@ export function fakeLanguage(options: {
     shared.clear();
     for (const { value, close } of kept) close?.(value as never);
   });
+  // A test that answers `remoteAllowed` itself speaks for the site: every text of the page's goes.
+  const agrees = (turned: boolean): boolean =>
+    options.remoteAllowed?.() === true || (agreed.has("") && turned);
   const entry = {
     // Frozen to its leaves, as the package index freezes what it validated.
     manifest: freeze(structuredClone(options.manifest)),
@@ -185,8 +208,11 @@ export function fakeLanguage(options: {
       agreed.add(hash ?? "");
       options.allowRemote?.(hash);
     },
-    remoteAllowed:
-      options.remoteAllowed ?? ((hash?: string) => agreed.has(hash ?? "") || agreed.has("")),
+    remoteAllowed: options.remoteAllowed ?? ((hash?: string) => agreed.has(hash ?? "")),
+    get agreed() {
+      return agrees(true);
+    },
+    agrees,
     // An autorun's text, kept as an agreement for that text alone (D123).
     autoran: (key: string) => {
       if (agreed.has(key)) return () => {};
@@ -197,7 +223,7 @@ export function fakeLanguage(options: {
         agreed.delete(key);
       };
     },
-    weighs: () => autorun.size > 0 && !agreed.has(""),
+    weighs: (turned: boolean) => (agreed.has("") || autorun.size > 0) && !agrees(turned),
     holds: () => {},
     shared: <T>(key: string, make: () => T, close?: (value: T) => void): T => {
       const kept = shared.get(key);

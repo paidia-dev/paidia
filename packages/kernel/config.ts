@@ -238,8 +238,9 @@ export interface SandboxOptions extends SwitchOptions {
   /**
    * How the reader agrees to send code to a remote (D93, D109 row 22, D118). `"notice"` (the
    * default): the Run the framework draws reads "Run on {host}", and a press of it sends; any
-   * other press asks in a notice. `"ask"`: every press asks first. `"site"`: the page consents
-   * for the reader. Foreign code always asks.
+   * other press asks in a notice. `"ask"`: every press asks first. Agreed once, for the playgrounds of a
+   * language: the text of each goes there once the reader runs it or goes into its editor (D249).
+   * `"site"`: the page consents for the reader, and every text goes. Foreign code always asks.
    */
   consent?: Consent;
 }

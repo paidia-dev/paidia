@@ -1249,7 +1249,7 @@ tells the harness page (`packages.test-harness`, served beside the directory) wh
 `/__remote`, with a fresh ticket at each `/__ticket`. `window.harness.playground(id, host, {
 code, remote: true })` draws a playground of the package into a new `#<host>` that runs there,
 every worker on the remote first: its Run names the remote's host, and a press of it is the
-reader's consent. The page names the remote from its server, never from its URL.
+reader's consent. Of a second playground the worker there hears nothing until your test presses Run or a key in it. The page names the remote from its server, never from its URL.
 
 ## Checklist
 

@@ -55,7 +55,7 @@ import {
 import type { Channel } from "./channel.ts";
 import type { Ahead } from "./engine/ahead.ts";
 import { resting, wake } from "./engine/asleep.ts";
-import { DocumentsState, trackDocument } from "./engine/documents.ts";
+import { DocumentsState, type Judge, trackDocument } from "./engine/documents.ts";
 import { FilesState } from "./engine/files.ts";
 import { PlacementState } from "./engine/judge.ts";
 import { type EngineParts, setState } from "./engine/parts.ts";
@@ -83,7 +83,7 @@ import {
   serves,
   WorkersState,
 } from "./engine/workers.ts";
-import { heldBack, tellDocument } from "./engine/stuck.ts";
+import { heldBack, keepHere, staysHere, tellDocument } from "./engine/stuck.ts";
 import {
   type Disposer,
   type MethodHandler,
@@ -447,16 +447,10 @@ export class Engine {
 
   /**
    * Tells every worker about a document's text and keeps the text, for a restart to open the
-   * document with. `admit` gets the text they will hold before anything changes, and refuses it by
-   * throwing: undefined where a change starts from a text nobody told. `context` goes with the
+   * document with. `admit` judges the text they will hold before anything changes. `context` goes with the
    * text (D179): the workers that name the feature hear it first, if it is another than they have.
    */
-  sync<P>(
-    row: Method<P>,
-    params: P,
-    admit?: (text: string | undefined) => void,
-    context?: DocumentContext,
-  ): void {
+  sync<P>(row: Method<P>, params: P, admit?: Judge, context?: DocumentContext): void {
     tellDocument(this.#m, row as Method, params, admit, context);
   }
 
@@ -465,9 +459,24 @@ export class Engine {
    * before it had an engine, also where the workers run already, which have had no `initialize` yet
    * (D175).
    */
-  keep(opened: Infer<typeof METHOD.didOpen.params>, context: DocumentContext | undefined): void {
+  keep(
+    opened: Infer<typeof METHOD.didOpen.params>,
+    context: DocumentContext | undefined,
+    here = false,
+  ): void {
     const row = METHOD.didOpen as Method;
-    trackDocument(this.#m.documents, this.manifest, row, opened, undefined, context);
+    const judge = () => (here ? "here" : undefined);
+    trackDocument(this.#m.documents, this.manifest, row, opened, judge, context);
+  }
+
+  /** Whether a document's text stays in the browser from now on, or may go to the site's remote too (D249). */
+  keepHere(uri: string, here: boolean): void {
+    keepHere(this.#m, uri, here);
+  }
+
+  /** Whether the workers may be told it on the site's remote too: false also for a document that nobody told. */
+  goes(uri: string): boolean {
+    return this.#m.documents.open.get(uri)?.here === false;
   }
 
   /** The open documents' current text, as the workers last heard it. */
@@ -556,8 +565,9 @@ export class Engine {
 
   /** Sends a connection's notification; nothing while no worker of its role runs. */
   tell<P>(row: Method<P>, params: P): void {
-    // Nor of a document that the worker was not given (D208).
-    if (serves(this.#m, row as Method) && !heldBack(this.#m, row as Method, params))
+    // Nor of a document that the worker was not given (D208, D249).
+    const its = row as Method;
+    if (serves(this.#m, its) && !heldBack(this.#m, its, params) && !staysHere(this.#m, its, params))
       this.#m.peer.tell(row, params);
   }
 

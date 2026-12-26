@@ -290,11 +290,12 @@ export class Admission {
     const event = eventOf(by);
     if (!event) return undefined;
     if (this.#presses.has(event)) return this.#presses.get(event);
+    const found = inspect(event);
+    const now = typeof found === "string" ? undefined : found;
     const other = claimed.get(event);
     // Marked used whenever it is passed, admitted or not.
     claimed.set(event, other ?? this);
-    const found = other && other !== this ? undefined : inspect(by);
-    const press = typeof found === "string" ? undefined : found;
+    const press = other && other !== this ? undefined : now;
     this.#presses.set(event, press);
     return press;
   }
@@ -302,6 +303,18 @@ export class Admission {
   /** Whether `by` is the reader's press. */
   reader(by: By): boolean {
     return this.press(by) !== undefined;
+  }
+
+  /**
+   * Whether `by` is the reader's press now, also one that another line used: it admits nothing. One press
+   * may run several of the page's playgrounds. Not one that names nothing (`Press.emptied`), as a click
+   * that a `<label>` forwards.
+   */
+  pressed(by: By): boolean {
+    if (isToken(by)) return true;
+    const event = eventOf(by);
+    const press = event && inspect(event);
+    return typeof press === "object" && !press.emptied;
   }
 
   #has(cls: Class, hash: string): boolean {

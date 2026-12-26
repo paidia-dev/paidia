@@ -64,6 +64,8 @@ import { judge, misfit, type Speaker } from "./peer.ts";
 export interface RoutedWorker {
   id: string;
   serves: readonly ("lsp" | "outputs")[];
+  /** It runs on the site's remote: a document that stays in the browser is none of its (D249). */
+  remote?: boolean;
   channel: Channel;
   /** Tells the worker's sandbox frame of a run about to be sent, and its bound (D133). */
   bound?(run: RunBound): void;

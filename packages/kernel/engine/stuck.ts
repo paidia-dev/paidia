@@ -26,14 +26,20 @@ import {
   METHOD,
   type Method,
   notification,
-  type PlaygroundError,
+  PlaygroundError,
   type Role,
 } from "../../protocol/index.ts";
 import { member } from "../../protocol/freeze.ts";
 import type { Given } from "../line.ts";
 import { checks, type RoutedWorker } from "../router.ts";
 import { usedBy, wake } from "./asleep.ts";
-import { contextParams, opening, trackDocument } from "./documents.ts";
+import {
+  contextParams,
+  type Judge,
+  type OpenDocument,
+  opening,
+  trackDocument,
+} from "./documents.ts";
 import type { EngineParts } from "./parts.ts";
 import { RpcError, Timeout } from "./rows.ts";
 
@@ -42,6 +48,24 @@ import { RpcError, Timeout } from "./rows.ts";
  * less, for the first check on a slow machine takes its time; not more, for somebody waits behind it.
  */
 export const CHECK_MS = 30_000;
+
+/**
+ * Whether a worker is told of a document: not the one that checks, of a text that it did not come out of; nor
+ * one on the site's remote, of a text that stays in the browser (D249).
+ */
+const takes = (doc: OpenDocument, worker: RoutedWorker): boolean =>
+  !(doc.stuck === "held" && checks(worker)) && !(doc.here && worker.remote);
+
+/** Whether a message of `row` goes to a worker on the site's remote about a document that stays in the browser. */
+export function staysHere(me: EngineParts, row: Method, params: unknown): boolean {
+  const uri = row.document?.(params as never);
+  if (uri === undefined || !me.documents.open.get(uri)?.here) return false;
+  const workers = me.workers.generation.router?.those() ?? [];
+  if (row.role === "every") return workers.some(({ remote }) => remote);
+  // Where none serves the role, the first one gets it (`Router`).
+  const to = workers.find(({ serves }) => serves.includes(row.role as Role)) ?? workers[0];
+  return to?.remote === true;
+}
 
 /** The document of a message of `row`, if the worker it goes to was not given the text. */
 export function heldBack(me: EngineParts, row: Method, params: unknown): string | undefined {
@@ -93,9 +117,15 @@ export function behind(me: EngineParts, id: Id, uri: string | undefined): number
 
 /**
  * Before a request of `row` goes to a worker that was not given its document: with `anew` it is
- * given it now, else the request ends here.
+ * given it now, else the request ends here. One about a text that stays in the browser ends here always.
  */
 export function give(me: EngineParts, row: Method, params: unknown, anew = false): void {
+  if (staysHere(me, row, params)) {
+    const stays = `${row.name}: the reader has not turned to this playground, so its text stays in the browser`;
+    throw row.admits === "none"
+      ? new RpcError(ErrorCodes.ContentModified, stays)
+      : new PlaygroundError("remote-consent", stays);
+  }
   const uri = heldBack(me, row, params);
   const doc = uri === undefined ? undefined : me.documents.open.get(uri);
   if (uri === undefined || !doc) return;
@@ -105,59 +135,108 @@ export function give(me: EngineParts, row: Method, params: unknown, anew = false
       ? (doc.crash ?? new Timeout(why, undefined, CHECK_MS))
       : new RpcError(ErrorCodes.ContentModified, why);
   doc.stuck = "again";
-  open(me, uri);
+  open(me, uri, me.workers.generation.router?.those(true) ?? []);
 }
 
-/** Tells the worker that checks a document that it was not given. */
-function open(me: EngineParts, uri: string): void {
+/** Tells `workers` a document that they were not given. */
+function open(me: EngineParts, uri: string, workers: readonly RoutedWorker[]): void {
   const { router } = me.workers.generation;
   for (const { row, params } of opening(me.documents, uri))
-    router?.sendTo(router.those(true), notification(row.name, params));
+    router?.sendTo(workers, notification(row.name, params));
   // The page asks again whether the document is stuck: once who told the text knows that it was sent.
   queueMicrotask(() => {
     for (const heard of [...me.files.listeners]) heard();
   });
 }
 
+/** Tells `workers` that a document is closed. */
+function shut(me: EngineParts, uri: string, workers: readonly RoutedWorker[]): void {
+  const params = { textDocument: { uri } };
+  if (workers.length > 0)
+    me.workers.generation.router?.sendTo(workers, notification(METHOD.didClose.name, params));
+}
+
 /**
- * Keeps what a message of `row` says of a document (`trackDocument`) and tells the workers. A worker
- * that was not given the document gets it whole once it changed.
+ * Keeps what a message of `row` says of a document (`trackDocument`) and tells the workers that may have
+ * it (`takes`). One that was not given the document, and may have it now, gets it whole; for one on the
+ * site's remote that may have it no more, it is closed.
  */
 export function tellDocument(
   me: EngineParts,
   row: Method,
   params: unknown,
-  admit?: (text: string | undefined) => void,
+  admit?: Judge,
   context?: DocumentContext,
 ): void {
   const { documents, engine } = me;
   const uri = String(member(params, "textDocument", "uri"));
-  const isHeld = () => documents.open.get(uri)?.stuck === "held";
-  const held = isHeld();
-  const before = documents.open.get(uri)?.text;
-  const moved = trackDocument(documents, engine.manifest, row, params, admit, context);
   const { router, replaying } = me.workers.generation;
-  const edited = row === METHOD.didChange && documents.open.get(uri)?.text !== before;
-  if (edited) usedBy(me, "every");
   // A restart's replay tells the documents as they are now.
+  const workers = replaying ? [] : (router?.those() ?? []);
+  const known = documents.open.get(uri);
+  const text = known?.text;
+  const had = workers.filter((worker) => (known ? takes(known, worker) : !worker.remote));
+  /** What was judged of a text that nobody told before: `documents` keeps none of it. */
+  let here = false;
+  const judge: Judge | undefined =
+    admit &&
+    ((held) => {
+      const its = admit(held);
+      here = its === "here";
+      return its;
+    });
+  const moved = trackDocument(documents, engine.manifest, row, params, judge, context);
+  const doc = documents.open.get(uri);
+  const edited = row === METHOD.didChange && doc !== undefined && doc.text !== text && !doc.here;
+  if (edited) usedBy(me, "every");
   if (!router || replaying) return;
-  const to = held ? router.those(false) : router.those();
+  const message = notification(row.name, params);
+  if (row === METHOD.didClose) {
+    router.sendTo(had, message);
+    return;
+  }
+  const may = workers.filter((worker) => (doc ? takes(doc, worker) : !(here && worker.remote)));
+  const to = known ? may.filter((worker) => had.includes(worker)) : may;
   const told = moved ? contextParams(documents, uri) : undefined;
   if (told) router.sendTo(to, notification(METHOD.documentContext.name, told));
-  router.sendTo(to, notification(row.name, params));
-  if (held && !isHeld()) open(me, uri);
+  router.sendTo(to, message);
+  const fresh = may.filter((worker) => !to.includes(worker));
+  if (fresh.length > 0) open(me, uri, fresh);
+  shut(
+    me,
+    uri,
+    had.filter((worker) => worker.remote && known && !may.includes(worker)),
+  );
   // One that sleeps is told the text as it joins (D240).
   if (edited) wake(me);
 }
 
-/** Tells the workers that start again the open documents, or `only` the one that joins them. */
+/**
+ * Whether a document's text stays in the browser from now on (`OpenDocument.here`), or may go to the site's
+ * remote too: its workers are then told it whole, and else that it is closed.
+ */
+export function keepHere(me: EngineParts, uri: string, here: boolean): void {
+  const doc = me.documents.open.get(uri);
+  if (!doc || doc.here === here) return;
+  const { router, replaying } = me.workers.generation;
+  // Before its `initialize` a worker takes no document, and a restart's replay tells them as they are now.
+  const told = me.workers.initialize !== undefined && !replaying;
+  const away = told ? (router?.those() ?? []).filter((worker) => worker.remote) : [];
+  const had = away.filter((worker) => takes(doc, worker));
+  doc.here = here;
+  const may = away.filter((worker) => takes(doc, worker));
+  if (may.length > 0) open(me, uri, may);
+  if (here) shut(me, uri, had);
+}
+
+/** Tells the workers that start again the open documents, or `only` the one that joins them, each those that it may have. */
 export function replay(me: EngineParts, only?: RoutedWorker): void {
   const { router } = me.workers.generation;
   const all = only ? [only] : (router?.those() ?? []);
-  for (const [uri, { stuck }] of me.documents.open)
+  for (const [uri, doc] of me.documents.open)
     for (const { row, params } of opening(me.documents, uri))
       router?.sendTo(
-        stuck === "held" ? all.filter((worker) => !checks(worker)) : all,
+        all.filter((worker) => takes(doc, worker)),
         notification(row.name, params),
       );
 }

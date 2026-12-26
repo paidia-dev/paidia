@@ -132,29 +132,38 @@ export interface Language extends PackageEntry {
   /**
    * The reader agreed that code goes to this registry's remote (the connection calls this after a
    * press through an element that names the host, D115): the engine may then start workers
-   * there. In a registry of foreign code the agreement is for the document with hash `hash`
+   * there, and each playground's text goes once the reader turned to it (`agrees`). In a registry
+   * of foreign code the agreement is for the document with hash `hash`
    * alone, and a replaced text asks again. The site's own `sandbox.consent: "site"` needs no
    * call, and never covers foreign code. Nothing without a remote.
    */
   allowRemote(hash?: string): void;
+  /** The reader, in one of the language's playgrounds, or the site agreed that page code goes to the remote. Never for foreign code. */
+  readonly agreed: boolean;
+  /**
+   * Whether every text of a page's playground may go to the remote: by the site's agreement, or by
+   * the reader's once they `turned` to the playground (D249).
+   */
+  agrees(turned: boolean): boolean;
   /**
    * The site's autorun sends the page's text kept under `key` (`admissionKey`) to the remote
-   * (D109 row 4, D123): that text may go there without the reader's agreement, and until they
-   * agree every other page text is weighed by its key (`weighs`). Forgotten when the engine
+   * (D109 row 4, D123): that text may go there without the reader's agreement, and
+   * every other page text is weighed by its key (`weighs`). Forgotten when the engine
    * stops, and by the function returned, for a start that failed: it forgets a key this call
    * added, never one kept before. Nothing in a registry of foreign code.
    */
   autoran(key: string): () => void;
   /**
-   * Whether a page text must be weighed by its key before it goes toward the remote: an autorun
-   * sent one there, and neither the reader nor the site (`consent: "site"`) agreed for all.
+   * Whether a text of a page's playground must be weighed by its key before it goes toward the
+   * remote: another text went there, by an autorun or by the reader's agreement in another
+   * playground, and nothing covers all of this one's (`agrees`).
    */
-  weighs(): boolean;
+  weighs(turned: boolean): boolean;
   /**
-   * Whether code may go to the remote now: whether `hash` was agreed to (for page code, the
-   * reader's or the site's agreement covers every text; an autorun's key lets its own text be
-   * told there, and the connection lets only the autorun's own reason run it); with no `hash`,
-   * whether every text the engine holds was (`holds`), so that a start there replays no other.
+   * With `hash`: whether that text alone was agreed to (an autorun's key lets its own text be
+   * told there, and the connection lets only the autorun's own reason run it). Without: whether a
+   * worker may start there now. In a page's registry the reader or the site agreed for the
+   * language; else every text the engine holds was agreed to (`holds`), so that a start there replays no other.
    */
   remoteAllowed(hash?: string): boolean;
   /** The engine holds a document's text, kept under `key`; undefined: no longer (D115). */
@@ -352,14 +361,14 @@ export class Registry {
       const said = JSON.stringify({ [site.name]: site.option });
       return allowedBy(manifest, site.option, `configure({ variants: ${said} })`);
     };
-    /** The reader or the site agreed for every page text (never for foreign code). */
-    const agreedForAll = (): boolean =>
-      !isForeign && (sandboxSettings().consent === "site" || remoteAgreed);
+    /** The site agreed for its readers, and for every page text (never for foreign code). */
+    const siteAgreed = (): boolean => !isForeign && sandboxSettings().consent === "site";
+    const agrees = (turned: boolean): boolean => siteAgreed() || (remoteAgreed && turned);
     const remoteAllowed = (hash?: string): boolean =>
-      agreedForAll() ||
-      (hash === undefined
-        ? agreedTo.size > 0 && [...held.values()].every((key) => agreedTo.has(key))
-        : agreedTo.has(hash));
+      hash === undefined
+        ? agrees(true) ||
+          (agreedTo.size > 0 && [...held.values()].every((key) => agreedTo.has(key)))
+        : agreedTo.has(hash);
     const remote = this.#remote;
     const shared = new Map<
       string,
@@ -479,12 +488,16 @@ export class Registry {
           if (hash !== undefined) agreedTo.add(hash);
         } else remoteAgreed = true;
       },
+      get agreed(): boolean {
+        return agrees(true);
+      },
+      agrees,
       autoran: (key) => {
         if (isForeign || agreedTo.has(key)) return () => {};
         agreedTo.add(key);
         return () => void agreedTo.delete(key);
       },
-      weighs: () => !isForeign && agreedTo.size > 0 && !agreedForAll(),
+      weighs: (turned) => !isForeign && (remoteAgreed || agreedTo.size > 0) && !agrees(turned),
       remoteAllowed,
       holds: (uri, key) => {
         if (key === undefined) held.delete(uri);

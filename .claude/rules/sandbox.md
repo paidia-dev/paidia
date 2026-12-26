@@ -82,6 +82,12 @@ at the default. A site that sets `sandbox` changes only what
   key (`Language.weighs`, `kernel/connection.ts`), lets only the autorun's own reason run code
   there, and their press asks. An autorun's run is wholly the page's: no field's value, no
   selection (`core/model/outputs.ts`), no line the reader types (`features/input-live.ts`).
+- **Agreed once, sent playground by playground (D249).** A page's text goes to a worker on the remote only
+  once the reader turned to that playground: a Run or check they pressed, or an event of theirs in its editor
+  (`turnsTo`, `kernel/reader.ts`). The mark is the kernel's (`Line`, `kernel/connection.ts`). What speaks to a worker
+  asks `takes` (`kernel/engine/stuck.ts`) first, also at a restart. A text that a Run took along is run there by
+  that Run alone (`goesWith`), if a press of the reader's began it (`begins`). A no in a playground holds until a yes there (`decline`). A model or feature asks
+  `CorePort.mayGo` of a text and `CorePort.turned` before the site's own run, never `consented` of another playground.
 - **The reader's action is an event.** `by` is a trusted, recent (5 s), unused `click`, Enter,
   Space or Mod+Enter, or a `command` from such a click, read through the platform's getters; never
   a string, a flag or an object that only looks like one (D115). A test that needs a press uses

@@ -190,6 +190,7 @@ describe("a click with no press of its own (D157)", () => {
       chord: false,
       hosts: new Set(),
       asked: new Set(),
+      emptied: true,
     });
     expect(full.chord).toBe(true);
   });
