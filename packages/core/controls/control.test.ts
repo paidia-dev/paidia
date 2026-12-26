@@ -1160,8 +1160,9 @@ describe("Copy and Download, which load on demand", () => {
     const { pg } = fakePlayground({ snapshot: snap({ outputs: outputs as never }) });
     const press = PRESS;
     await control(pg, "copy", () => ({ output: "run" })).press(press);
-    // CR and CRLF become a line break; C0 but tab and line break, DEL and C1 go; bidi marks stay.
-    expect(writeText).toHaveBeenCalledWith("a[201~b\nc[201~x\nz\t\u200f");
+    // CR and CRLF become a line break; C0 but tab and line break, DEL and C1 go; bidi marks stay. Of what a
+    // program prints a whole escape sequence goes.
+    expect(writeText).toHaveBeenCalledWith("a[201~b\ncx\nz\t\u200f");
     vi.unstubAllGlobals();
   });
 

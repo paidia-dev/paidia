@@ -4,7 +4,7 @@
  * never inline styles: `pg-ansi-fg-1` (red) … `pg-ansi-fg-15`, `pg-ansi-bg-*`,
  * `pg-ansi-bold`, `pg-ansi-dim`, `pg-ansi-italic`, `pg-ansi-underline`,
  * `pg-ansi-inverse`. 256-colour and true-colour codes are dropped (no class
- * can carry them without a style); other escapes are removed.
+ * can carry them without a style); other escape sequences, in the forms of ECMA-48, are removed.
  */
 export interface Run {
   text: string;
@@ -55,16 +55,15 @@ function apply(style: Style, params: number[]): Style {
     else if (p >= 40 && p <= 47) s.bg = p - 40;
     else if (p >= 100 && p <= 107) s.bg = p - 100 + 8;
     else if (p === 49) delete s.bg;
-    else if (p === 38 || p === 48) {
-      // 38;5;n or 38;2;r;g;b: skipped.
+    else if (p === 38 || p === 48 || p === 58) {
+      // 38;5;n or 38;2;r;g;b, and 58 for the colour of the underline: skipped.
       i += params[i + 1] === 5 ? 2 : params[i + 1] === 2 ? 4 : 0;
     }
   }
   return s;
 }
 
-// CSI sequences (SGR and others) and OSC sequences, built from strings so
-// that the escape and bell characters are written as escapes.
+// Built from strings, so that the escape and bell characters are written as escapes.
 const ESC = "\u001b";
 const BEL = "\u0007";
 /**
@@ -73,13 +72,29 @@ const BEL = "\u0007";
  * address terminals bound at about 2000.
  */
 const LONGEST = 4096;
-const CSI = `${ESC}\\[([0-9;?]{0,${LONGEST}})`;
-const OSC = `${ESC}\\][^${BEL}${ESC}]{0,${LONGEST}}`;
-const ESCAPE = /* @__PURE__ */ new RegExp(`${CSI}([A-Za-z])|${OSC}(?:${BEL}|${ESC}\\\\)`, "g");
+/** After the ESC, without its last character: a CSI, which has parameters and then intermediate characters. */
+const CSI = `\\[(?![ -?]{${LONGEST + 1}})[0-?]*[ -/]*`;
+const OSC = `\\][^${BEL}${ESC}]{0,${LONGEST}}`;
+/** The strings that only `ESC \` ends: DCS, SOS, PM and APC. */
+const STRING = `[PX^_][^${ESC}]{0,${LONGEST}}`;
+/** The start of any other sequence of more than one character (`ESC ( B`). */
+const OTHER = `[ -/]{1,${LONGEST}}`;
+/** A sequence; the group has the parameters of an SGR escape, the one kind that is a style. */
+const ESCAPE = /* @__PURE__ */ new RegExp(
+  `${ESC}(?:\\[([0-9:;]{0,${LONGEST}})m|${CSI}[@-~]|${OSC}(?:${BEL}|${ESC}\\\\)|${STRING}${ESC}\\\\|${OTHER}[0-~]|[0-OQ-WYZ\\\\\`-~])`,
+  "g",
+);
 
-/** An SGR escape's parameters as numbers, an empty one as 0. */
-const numbers = (params: string | undefined): number[] =>
-  (params ?? "").split(";").map((n) => (n === "" ? 0 : Number(n)));
+/**
+ * An SGR escape's parameters as numbers, an empty one as 0. One with a colon is whole in itself: `4:0`
+ * ends the underline as 24 does, `4:3` is a kind of it, and any other (`38:5:1`) has no class.
+ */
+const numbers = (params: string): number[] =>
+  params.split(";").map((param) => {
+    const [code, form] = param.split(":");
+    if (form === undefined) return Number(code);
+    return Number(code) !== 4 ? Number.NaN : form === "0" ? 24 : 4;
+  });
 
 /**
  * The SGR escape that sets, from the default, the style `parseAnsi` has at the end of `text`; ""
@@ -87,7 +102,7 @@ const numbers = (params: string | undefined): number[] =>
  */
 export function sgrAt(text: string): string {
   let s: Style = {};
-  for (const match of text.matchAll(ESCAPE)) if (match[2] === "m") s = apply(s, numbers(match[1]));
+  for (const [, sgr] of text.matchAll(ESCAPE)) if (sgr !== undefined) s = apply(s, numbers(sgr));
   const codes = [
     ...(s.bold ? [1] : []),
     ...(s.dim ? [2] : []),
@@ -101,10 +116,10 @@ export function sgrAt(text: string): string {
 }
 
 /**
- * An escape sequence `ESCAPE` would read, begun but not ended: an ESC alone, a CSI, or an OSC, which
- * may have the first half of its `ESC \\`.
+ * An escape sequence `ESCAPE` would read, begun but not ended: an ESC alone or with what goes before the
+ * last character, or a string, which may have the first half of its `ESC \\`.
  */
-const OPEN = /* @__PURE__ */ new RegExp(`(?:${ESC}|${CSI}|${OSC}${ESC}?)$`);
+const OPEN = /* @__PURE__ */ new RegExp(`${ESC}(?:${CSI}|${OTHER}|(?:${OSC}|${STRING})${ESC}?)?$`);
 
 /**
  * Where `text` ends inside an escape sequence: the index of its ESC, or -1. Cut there, neither part
@@ -128,7 +143,7 @@ export function parseAnsi(text: string): Run[] {
   for (const match of text.matchAll(ESCAPE)) {
     push(text.slice(at, match.index));
     at = match.index + match[0].length;
-    if (match[2] === "m") style = apply(style, numbers(match[1]));
+    if (match[1] !== undefined) style = apply(style, numbers(match[1]));
   }
   push(text.slice(at));
   return runs;

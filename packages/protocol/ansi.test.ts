@@ -17,6 +17,35 @@ test("openEscapeAt finds an escape the text ends inside", () => {
   expect(openEscapeAt("a\u001b[3")).toBe(1);
   expect(openEscapeAt("a\u001b[31m")).toBe(-1);
   expect(openEscapeAt("a\u001bc")).toBe(-1);
+  for (const begun of ["[4:3", "[>4", "[2 ", "(", "P1;2q", "_x\u001b"])
+    expect(openEscapeAt(`a\u001b${begun}`), begun).toBe(1);
+});
+
+test("a sequence that is no style is removed, in each form of ECMA-48", () => {
+  const forms = [
+    "(B",
+    "7",
+    "c",
+    "[3~",
+    "[>4;1m",
+    "[4 m",
+    "[2 q",
+    "]0;title\u0007",
+    "P1;2qdata\u001b\\",
+  ];
+  for (const form of forms)
+    expect(parseAnsi(`a\u001b${form}b`), form).toEqual([{ text: "ab", classes: "" }]);
+});
+
+test("a parameter with a colon is whole in itself: a kind of underline, or a colour without a class", () => {
+  const styles = (params: string) => parseAnsi(`\u001b[${params}mx`)[0]?.classes;
+  expect(styles("4:3")).toBe("pg-ansi-underline");
+  expect(styles("4;4:0")).toBe("");
+  expect(styles("38:5:1")).toBe("");
+  expect(styles("48:2::1:4:7;1")).toBe("pg-ansi-bold");
+  // With semicolons the colour's numbers follow it, an underline's too.
+  expect(styles("4:3;58;2;255;0;1;3")).toBe("pg-ansi-italic pg-ansi-underline");
+  expect(styles("58;5;1")).toBe("");
 });
 
 test("an escape that does not end within 4096 characters is text, and holds nothing back", () => {
