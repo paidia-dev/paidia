@@ -53,6 +53,7 @@ import type { Token } from "../highlight.ts";
 import { checkOptions, keep, same } from "../options.ts";
 import { onPreference, preferences } from "../preferences.ts";
 import { trackBeside } from "../pressed-for.ts";
+import { trackKnown } from "../runs.ts";
 import type { Provenance } from "../storage.ts";
 import type { Selected } from "../store.ts";
 import { tell } from "../tell.ts";
@@ -107,6 +108,7 @@ import {
   showing,
   isCurrent,
   isStale,
+  knownNow,
   liveNow,
   OutputsState,
   produceDue,
@@ -213,6 +215,7 @@ export class ModelCore extends EventTarget implements Model {
     // The reader typed in a field: an edit, as one of the code is (D171).
     this.addEventListener("playground-input", () => resetStands(me));
     trackSince(this, () => me.document.since);
+    trackKnown(this, () => knownNow(me));
     trackBeside(this, () => besideCode(me));
     trackNotCome(this, (ask, what, error) => {
       me.again.views.add(ask);

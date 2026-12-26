@@ -18,6 +18,19 @@ export function runOutputs<
   return runs.length > 0 ? runs : others.filter((o) => o.triggers.includes("demand") && !o.needs);
 }
 
+const knows = new WeakMap<object, () => boolean>();
+
+/** Records how a model answers `isKnown()`. */
+export function trackKnown(model: object, now: () => boolean): void {
+  knows.set(model, now);
+}
+
+/**
+ * Whether the reader knows the text that a playground has now (docs/plan.md D185): it is not foreign, or their last press
+ * of Run was on it, however that ended. It admits nothing.
+ */
+export const isKnown = (model: object): boolean => knows.get(model)?.() === true;
+
 /** The call behind a question for the reader. */
 export interface AskedBy {
   /** The reader's event, or `"site"` for the site's own call. */

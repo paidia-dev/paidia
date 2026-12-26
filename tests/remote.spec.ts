@@ -228,6 +228,8 @@ test("a key held since the press that raised the question answers nothing; a new
   const send = notice.locator(".pg-remote-send");
   const remote = () =>
     page.evaluate(() => (document.getElementById("a") as El).playground.state.remote);
+  /** The question's first half second, in which it hears no key. */
+  const read = () => page.waitForTimeout(600);
   /** The pointer's press of Run after it is held back too: what came before agreed to nothing. */
   const unsent = async () => {
     const asks = (await remote())?.asks ?? 0;
@@ -241,6 +243,7 @@ test("a key held since the press that raised the question answers nothing; a new
     await a.locator(".pg-run").focus();
     await page.keyboard.down("Enter");
     await expect(send).toBeFocused();
+    await read();
     await page.keyboard.down("Enter");
     await page.keyboard.up("Enter");
     await unsent();
@@ -253,6 +256,7 @@ test("a key held since the press that raised the question answers nothing; a new
     await page.keyboard.down("ControlOrMeta");
     await page.keyboard.down("Enter");
     await expect(send).toBeFocused();
+    await read();
     await page.keyboard.down("Enter");
     await page.keyboard.up("Enter");
     await page.keyboard.up("ControlOrMeta");
@@ -270,6 +274,7 @@ test("a key held since the press that raised the question answers nothing; a new
       await a.locator(".pg-run").focus();
       await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", text: "\r", ...enter });
       await expect(send).toBeFocused();
+      await read();
       await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", text: "\r", ...enter });
       await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...enter });
       await unsent();
@@ -298,6 +303,7 @@ test("a key held since the press that raised the question answers nothing; a new
     await page.keyboard.press("Enter");
     await expect(send).toBeFocused();
     expect(sockets).toEqual([]);
+    await read();
     // Held past the repeat delay and released on Send: Space clicks at its keyup, one press.
     for (let i = 0; i < 3; i++) await page.keyboard.down(" ");
     await page.keyboard.up(" ");

@@ -10,12 +10,13 @@
  * (D158).
  *
  * Focus moves to the question only when a press raised it and the reader has done nothing since, so that
- * a keyboard reader who waits answers it at once, and goes back to what had it as the question goes
+ * a keyboard reader who waits answers it with one key, and goes back to what had it as the question goes
  * (`focus.ts`). It may come seconds after the press, once the package and this file are there: a reader who
  * typed or pressed something else by then keeps the focus, and so does one whose press did not raise it (a
  * foreign text they agreed to send, then typed in, needs a new yes). The pane's live region announces it then, and
- * each key goes on to where the reader is, never to its button. A character typed on Send says that the reader
- * writes on: Enter and Space press nothing there from then on (`typedOn`). Escape or Cancel closes either (nothing is sent), until the
+ * each key goes on to where the reader is, never to its button. In the first half second nobody has
+ * read the question, and a character typed on Send says that the reader writes on: Enter and Space press nothing there
+ * then, nor where a foreign text took the place of the one that the question is for (`askFocus`). Escape or Cancel closes either (nothing is sent), until the
  * next press asks again. The answer is the playground's, not the pane's: the question may stand in
  * another one next (a tab, a `<paidia-output>`), where a refused one does not come back and one
  * already seen takes no focus. A region (D140, `regions.ts`): a page with no remote never loads it.
@@ -23,7 +24,7 @@
 import type { RemoteApi } from "../core/features/remote.ts";
 import { addDefaultSheet } from "../core/styles.ts";
 import { buttonNames, h, setText } from "./dom.ts";
-import { returnFocus, typedOn } from "./focus.ts";
+import { returnFocus } from "./focus.ts";
 import type { RegionView, RemoteQuestion, ViewContext } from "./regions.ts";
 import css from "./remote-notice.css?raw";
 
@@ -55,7 +56,6 @@ function draw(ctx: ViewContext, cancel: () => void, remote: Promise<RemoteApi>) 
     "aria-describedby": textId,
     // A remote that holds no run role asks to check the code, not to run it (D125): the press
     // connects the language server and Run stays Run.
-    onkeydown: (event: KeyboardEvent) => typedOn(send, event),
     onclick: (event: Event) => ctx.press(check ? "activate" : "run", event),
   });
   const no = h("button", {
@@ -103,7 +103,7 @@ function draw(ctx: ViewContext, cancel: () => void, remote: Promise<RemoteApi>) 
       setText(send, t(words.send, { host: question.host }));
       setText(no, t(words.cancel));
     },
-    focus: () => send.focus(),
+    focus: () => ctx.askFocus(send),
     destroy() {
       gone = true;
       unname?.();
@@ -159,7 +159,8 @@ export const view: RegionView<RemoteQuestion> = (host, ctx) => {
       if (press && !question.check) {
         const focusing = drawn;
         queueMicrotask(() => {
-          if (drawn === focusing && focusing.node.isConnected && !ctx.wentOn()) focusing.focus();
+          if (drawn === focusing && focusing.node.isConnected && !ctx.wentOn(host))
+            focusing.focus();
         });
       }
     },

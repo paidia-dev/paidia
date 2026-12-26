@@ -78,6 +78,8 @@ export interface Press {
   readonly hosts: ReadonlySet<string>;
   /** Of those, the hosts a blocking question's button named. */
   readonly asked: ReadonlySet<string>;
+  /** What had the focus as it was dispatched, if anything had. */
+  readonly focus?: Element | undefined;
 }
 
 type Slot = (this: unknown) => unknown;
@@ -95,6 +97,7 @@ interface Getters {
   source: Slot | undefined;
   command: Slot | undefined;
   shown: Slot | undefined;
+  active: Slot | undefined;
 }
 
 let getters: Getters | undefined;
@@ -440,7 +443,16 @@ function record(
     chord: key === "Enter" && (ctrl || meta),
     hosts,
     asked,
+    focus: focusNow(),
   };
+}
+
+/** The element that has the focus, inside the shadow roots it is in; none if it is the page's body. */
+function focusNow(): Element | undefined {
+  // By the getter: an `<iframe name="activeElement">` of the page's content takes the place of the property.
+  let at = getters?.active && (Reflect.apply(getters.active, document, []) as Element | null);
+  while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+  return !at || at === document.body || at === document.documentElement ? undefined : at;
 }
 
 function onDispatch(event: Event): void {
@@ -674,13 +686,14 @@ export function startReader(): void {
       typeof HTMLElement === "undefined" ? undefined : HTMLElement.prototype,
       "innerText",
     ),
+    active: accessor(
+      typeof Document === "undefined" ? undefined : Document.prototype,
+      "activeElement",
+    ),
   };
   // A focus from before these listeners is lent if it can be: the page's address or a click on
   // a `<label>` may have given it.
-  const active = accessor(
-    typeof Document === "undefined" ? undefined : Document.prototype,
-    "activeElement",
-  );
+  const { active } = getters;
   const focused = active && Reflect.apply(active, document, []);
   if (
     isElement(focused) &&
@@ -718,14 +731,17 @@ export function pressBegan(by: unknown): number | undefined {
 }
 
 /**
- * Whether the reader went on since the press behind `by`: they pressed a pointer or a key, or left the page. What
- * comes late by that press, a question say, then takes no focus from where they are. However old the press is;
+ * Whether the reader went on since the press behind `by`: they pressed a pointer or a key, left the page, or the focus
+ * is on something that neither had it at that press nor is `near`. An assistive tool moves the focus with no pointer and
+ * no key. What comes late by that press, a question say, then takes no focus from where they are. However old the press is;
  * `true` where `by` is none.
  */
-export function wentOn(by: unknown): boolean {
+export function wentOn(by: unknown, near: (focus: Element) => boolean): boolean {
   const event = eventOf(by);
   const press = event && (presses.get(event) ?? commands.get(event));
-  return typeof press !== "object" || latest > press.stamp;
+  if (typeof press !== "object" || latest > press.stamp) return true;
+  const focus = focusNow();
+  return focus !== undefined && focus !== press.focus && !near(focus);
 }
 
 /** `by` as an event: a framework's synthetic event is read through its `nativeEvent`. */

@@ -34,6 +34,7 @@ import {
 import { own } from "../../protocol/freeze.ts";
 import { codeRangeOf, resolveRange, toDocumentRange } from "../code-range.ts";
 import {
+  besideKeys,
   composedDocument,
   contributed,
   documentLayout,
@@ -71,6 +72,8 @@ export class OutputsState {
   /** The run of each output that is under way. */
   readonly going = new Map<string, Going>();
   readonly follows = new Map<string, number>();
+  /** The document that the reader last pressed Run on (`knownNow`). */
+  pressedOn: string | undefined;
   /** The wait between a change of the code and the live outputs it brings up to date. */
   changeTimer: ReturnType<typeof setTimeout> | undefined;
   /** The outputs that run on Run and wait for the reader's pause (`followTyping`), and the wait. */
@@ -424,6 +427,14 @@ function isLiveOutput(me: Parts, id: string): boolean {
   return live.includes(id);
 }
 
+/** All of the document that a run takes, as one text to compare: whole, since a stranger can make another of the same hash. */
+const wholeText = (me: Parts): string =>
+  JSON.stringify([composedDocument(me).text, ...besideKeys(me)]);
+
+/** What `isKnown()` answers. */
+export const knownNow = (me: Parts): boolean =>
+  !me.model.foreign || me.outputs.pressedOn === wholeText(me);
+
 /**
  * A feature holds this run, item's action or output that follows the code back (the remote, until
  * the reader agrees). `again` does it once more, for the question's Send (`AskedBy`).
@@ -439,7 +450,10 @@ export function holds(
   let held = false;
   // Every question is asked: one may count the ask (the remote's consent).
   for (const question of me.hosts.hooks.hold) if (question({ kind, by, check })) held = true;
-  if (kind === "reader") askedBy.set(me.model, { by, again });
+  if (kind === "reader") {
+    askedBy.set(me.model, { by, again });
+    if (!check) me.outputs.pressedOn = wholeText(me);
+  }
   // No feature to ask the reader: an output that follows the code never starts a remote.
   return held || (kind === "auto" && reachesRemote(conn, "outputs") && !me.hosts.remote);
 }

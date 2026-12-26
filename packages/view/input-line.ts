@@ -24,7 +24,7 @@ import type { Asking } from "../core/model/types.ts";
 import type { InputResult } from "../protocol/index.ts";
 import { addDefaultSheet } from "../core/styles.ts";
 import { buttonNames, h, set, setText } from "./dom.ts";
-import { returnFocus } from "./focus.ts";
+import { focused, returnFocus, shownWith } from "./focus.ts";
 import css from "./input-line.css?raw";
 import type { AskedLine, RegionView } from "./regions.ts";
 
@@ -32,30 +32,6 @@ let nextId = 0;
 
 /** The longest line the field takes: within the 64 KiB in UTF-8 an answer may be. */
 const LINE_MAX = 16_384;
-
-/** The id of the playground that an element of these shows; "" for any other element. */
-const playgroundOf = (el: Element): string =>
-  el.localName === "paidia-playground"
-    ? el.id
-    : ["paidia-control", "paidia-output"].includes(el.localName)
-      ? (el.getAttribute("for") ?? "")
-      : "";
-
-/**
- * The focus is in the element that holds `el`, on another that shows the same playground (a
- * control, an output's pane, the playground itself), or on nothing. The element is the host of the
- * shadow root `el` is in, or the view's root (`.pg`) in a page's own DOM.
- */
-function focusHere(el: Element): boolean {
-  const active = document.activeElement;
-  if (active === null || active === document.body) return true;
-  const root = el.getRootNode();
-  const here = root instanceof ShadowRoot ? root.host : el.closest(".pg");
-  if (here === null) return false;
-  if (here === active || here.contains(active)) return true;
-  const id = playgroundOf(here);
-  return id !== "" && playgroundOf(active) === id;
-}
 
 export const view: RegionView<AskedLine> = (host, ctx) => {
   addDefaultSheet(css);
@@ -128,15 +104,13 @@ export const view: RegionView<AskedLine> = (host, ctx) => {
   return {
     update(asked) {
       if (!asked) {
-        // The run ended: what the reader typed for it goes with it.
         shown = undefined;
-        ahead = [];
-        line.value = "";
         return;
       }
       const t = ctx.translator;
       const { asking, waits } = asked;
-      if (shown && shown.run !== asking.run) {
+      if (shown?.run !== asking.run) {
+        // What the reader typed for a run goes with it, but not before the focus has gone on (`focus.ts`).
         ahead = [];
         line.value = "";
       }
@@ -156,7 +130,8 @@ export const view: RegionView<AskedLine> = (host, ctx) => {
       // unless the reader has gone elsewhere since.
       if (opened && asking.focus)
         queueMicrotask(() => {
-          if (focusHere(host)) line.focus();
+          const at = focused();
+          if (!at || shownWith(host, at)) line.focus();
         });
     },
     destroy() {

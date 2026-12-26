@@ -161,12 +161,13 @@ its own `accesskey`, an assistive tool's activation. So such a click counts on a
 submits a form unless the key before it was in another field of that form, and never on a button
 with a `<label>`. Enter and Space name nothing either on a button that has the focus from such a
 click, or from a link to its `id` (the page's address too), until a pointer goes down on it or
-the reader's own key brings the focus back: Tab away and back. The same two keys do nothing at all on a
+the reader's own key brings the focus back: Tab away and back. The same two keys do nothing at first on a
 control that the playground itself gave the focus, as it does when what had it goes: the line for the program's
 input as the program ends, a question as it is answered, a frame as its output is cleared. The reader may still be
-typing then. The question before a remote is the exception, as the reader's press raised it: Enter or Space on its Send agrees.
-So it takes the focus only if the reader has pressed nothing since and has not left the page, however late it comes, and once
-they type a character on Send the two keys do nothing there either. Give a Run button of your own
+typing then, so they do nothing in the first half second, in the half second after one that came too early, and while the reader writes a line there, until its
+Enter (for Space on any control but Send, until a second after the last character). Where they would run a foreign document on which the reader has not pressed Run, they do nothing until the reader's own key or pointer brings the focus. The Send of the question before a
+remote follows the same rule, and the question takes the focus only if the reader has pressed nothing since the press that
+raised it, has not left the page and has the focus nowhere else, however late it comes. Give a Run button of your own
 `data-pg-act="run"` (or draw it inside `<paidia-control name="run">`, or give it
 `command="--run"`), `type="button"`, its own text and no `<label>`: a button that names no act
 runs your page's code but not a document from a link (`foreign-code`), and a label is also the

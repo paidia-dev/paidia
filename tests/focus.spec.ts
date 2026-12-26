@@ -18,6 +18,9 @@ const focus = (page: Page): Promise<string> =>
     return id === at.id && id ? id : `${id} ${what}`;
   });
 
+/** The reader reads a question that took the focus: a key in the first half second is not an answer (D158). */
+const reads = (page: Page) => page.waitForTimeout(600);
+
 /** Takes the focus away, as the reader's Tab does: one that a drawing gave is not pressed. */
 const away = (page: Page) =>
   page.evaluate(() => {
@@ -25,6 +28,18 @@ const away = (page: Page) =>
     while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
     (at as HTMLElement | null)?.blur();
   });
+
+/** Puts another person's text into the playground `id`, as a shared link does. */
+const foreign = (page: Page, id: string, text: string) =>
+  page.evaluate(
+    ([id, text]) => {
+      type El = HTMLElement & {
+        playground: { loadText(text: string, options: { provenance: "foreign" }): void };
+      };
+      (document.getElementById(id) as El).playground.loadText(text, { provenance: "foreign" });
+    },
+    [id, text] as const,
+  );
 
 const open = async (page: Page, body: string): Promise<void> => {
   const url = `${FULL}/focus.html`;
@@ -257,7 +272,7 @@ test("the focus of a program's line goes back to what had it, and stays where th
   expect(await focus(page)).toBe("before");
 });
 
-test("what the reader still types for a program that has ended presses nothing, and admits no foreign text (D185)", {
+test("what the reader still types for a program that has ended presses nothing, and admits no foreign text; a key after that runs again (D185)", {
   tag: "@cross-browser",
 }, async ({ page }) => {
   await asks(page);
@@ -296,16 +311,27 @@ test("what the reader still types for a program that has ended presses nothing, 
         }, foreign);
         await expect(line).toBeHidden();
         await expect.poll(() => focus(page)).toBe(`${host.slice(1)} pg-run`);
+        // The Enter that would have sent the line, after a pause.
+        await reads(page);
+        await page.keyboard.press("Enter");
         await page.keyboard.type(" are these and");
         await page.keyboard.press("Enter");
         await page.keyboard.type(" those ");
         await page.waitForTimeout(300);
         expect(await runs()).toBe(count);
         expect(await focus(page)).toBe(`${host.slice(1)} pg-run`);
-        // A key of the reader's own brings the focus: now Space is a press, and admits the text.
-        await page.keyboard.press("Tab");
-        await page.keyboard.press("Shift+Tab");
-        expect(await focus(page)).toBe(`${host.slice(1)} pg-run`);
+        // They end that line too and see where they are: the next key runs the text again that ran before.
+        await page.keyboard.press("Enter");
+        await reads(page);
+        if (foreign) {
+          // Not one that they have not seen, until a key of their own brings the focus: that admits it.
+          await page.keyboard.press("Enter");
+          await page.waitForTimeout(300);
+          expect(await runs()).toBe(count);
+          await page.keyboard.press("Tab");
+          await page.keyboard.press("Shift+Tab");
+          expect(await focus(page)).toBe(`${host.slice(1)} pg-run`);
+        }
         await page.keyboard.press("Space");
         await expect(line).toBeVisible();
         await expect.poll(runs).toBe(++count);
@@ -313,6 +339,66 @@ test("what the reader still types for a program that has ended presses nothing, 
         await expect(line).toBeHidden();
       });
     }
+});
+
+test("a foreign text on which the reader pressed Run runs again by the next key, however that ended (D185)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await asks(page);
+  await open(
+    page,
+    '<paidia-playground id="p" language="degrade" base="/"><pre><code>Name?</code></pre></paidia-playground>',
+  );
+  const run = page.locator("#p .pg-run");
+  const line = page.locator("#p .pg-ask-line");
+  await expect(run).toBeVisible();
+  await foreign(page, "p", "Whose?");
+  await run.focus();
+  await page.keyboard.press("Enter");
+  await expect(line).toBeFocused();
+  await page.keyboard.type("one");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Control+d");
+  await expect(line).toBeHidden();
+  await reads(page);
+  await page.keyboard.press("Enter");
+  await expect(line).toBeFocused();
+  // Stopped before it printed: what shows is the earlier run's.
+  await page.locator("#p .pg-stop").focus();
+  await page.keyboard.press("Enter");
+  await expect(line).toBeHidden();
+  await expect.poll(() => focus(page)).toBe("p pg-run");
+  await reads(page);
+  await page.keyboard.press("Enter");
+  await expect(line).toBeFocused();
+});
+
+test("Space presses Run again a while after the last character, and not between two words (D185)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await asks(page);
+  await open(
+    page,
+    '<paidia-playground id="p" language="degrade" base="/"><pre><code>Name?</code></pre></paidia-playground>',
+  );
+  const line = page.locator("#p .pg-ask-line");
+  await page.locator("#p .pg-run").focus();
+  await page.keyboard.press("Space");
+  await expect(line).toBeFocused();
+  await page.keyboard.type("half");
+  await page.evaluate(() =>
+    (document.querySelector("#p") as HTMLElement & { stop(): void }).stop(),
+  );
+  await expect(line).toBeHidden();
+  await page.waitForTimeout(700);
+  await page.keyboard.type(" a line");
+  await page.waitForTimeout(700);
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(300);
+  await expect(line).toBeHidden();
+  await page.waitForTimeout(1000);
+  await page.keyboard.press("Space");
+  await expect(line).toBeFocused();
 });
 
 test("the focus of the question before a remote goes back to the Run pressed, however it is answered (D185)", {
@@ -339,6 +425,7 @@ test("the focus of the question before a remote goes back to the Run pressed, ho
     // The host is in the question's words: who has the button hears them with it.
     await expect(a.locator(".pg-remote-send")).toHaveAccessibleDescription(/127\.0\.0\.1/);
     if (on === "cancel") await a.locator(".pg-remote-cancel").focus();
+    if (on === "send" && answer === "Enter") await reads(page);
     await page.keyboard.press(answer);
     await expect(a.locator(".pg-remote")).toBeHidden();
     await expect.poll(() => focus(page)).toBe(`${host} pg-run`);
@@ -468,7 +555,87 @@ test("the question before a remote takes one key from who pressed Run and waited
   await run.focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => focus(page)).toBe("a pg-remote-send");
+  // A key that was on its way as the question came is meant for something else, whichever it is and whatever it presses by.
+  for (const key of ["Enter", "Space", "ControlOrMeta+Enter"]) await page.keyboard.press(key);
+  await page.waitForTimeout(200);
+  expect([await status(), sockets, await focus(page)]).toEqual(["consent", [], "a pg-remote-send"]);
+  await reads(page);
   await page.keyboard.press("Enter");
   await expect(send).toHaveCount(0);
   expect(await status()).not.toBe("consent");
+});
+
+test("a key on Send agrees for the text that the question was raised for, and for no foreign one that came since (D158)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const { sockets, status, send } = await question(page);
+  const run = page.locator("#a .pg-run");
+  await run.focus();
+  await page.keyboard.press("Enter");
+  await expect(send).toBeFocused();
+  await foreign(page, "a", 'echo "stranger"');
+  await reads(page);
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(500);
+  expect([await status(), sockets]).toEqual(["consent", []]);
+  // Refused on Send. A press of Run on the text that is there asks for that one, also after a refusal by key.
+  await page.keyboard.press("Escape");
+  await expect(send).toHaveCount(0);
+  await away(page);
+  await run.focus();
+  await page.keyboard.press("Enter");
+  await expect(send).toBeFocused();
+  await reads(page);
+  await page.keyboard.press("Escape");
+  await expect.poll(() => focus(page)).toBe("a pg-run");
+  await reads(page);
+  await page.keyboard.press("Enter");
+  await expect(send).toBeFocused();
+  await reads(page);
+  await page.keyboard.press("Enter");
+  await expect(send).toHaveCount(0);
+  expect(await status()).not.toBe("consent");
+});
+
+test("a page's content with the name of a property of the document takes no press away (D158)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await open(
+    page,
+    `<paidia-playground id="p" language="echo" base="/"><pre><code>echo "one"</code></pre></paidia-playground><iframe name="activeElement" src="${NONE}/remote.html"></iframe>`,
+  );
+  await page.locator("#p .pg-run").click();
+  await expect(page.locator("#p .pg-output")).toContainText("one");
+});
+
+test("the question before a remote leaves the focus where it went without a key or a pointer, and takes it from a site's own button (D158)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const { come, status, send } = await question(page, /\/index\.json$/);
+  // As an assistive tool moves it.
+  const goTo = (id: string) =>
+    page.evaluate((id) => document.getElementById(id)?.focus({ preventScroll: true }), id);
+  await page.locator("#a .pg-run").click();
+  await goTo("note");
+  come();
+  await expect(send).toBeVisible();
+  await page.waitForTimeout(200);
+  expect(await focus(page)).toBe("note");
+  await page.keyboard.press("Space");
+  expect([await status(), await page.locator("#note").inputValue()]).toEqual(["consent", " "]);
+  await page.evaluate(() => {
+    type El = HTMLElement & {
+      playground: { run(output: undefined, o: { by: Event }): Promise<unknown> };
+    };
+    const own = document.createElement("button");
+    own.id = "own";
+    own.append("Run");
+    own.dataset["pgAct"] = "run";
+    own.onclick = (by) =>
+      void (document.getElementById("a") as El).playground.run(undefined, { by });
+    document.body.prepend(own);
+  });
+  await goTo("own");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => focus(page)).toBe("a pg-remote-send");
 });

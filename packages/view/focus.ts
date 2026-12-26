@@ -13,12 +13,15 @@
  * If the reader has gone on meanwhile the focus stays where they are. A button that cannot be pressed for a while
  * needs none of this: it says so and keeps the focus (`controls.ts`).
  *
- * A control that the focus came to in this way is not pressed by Enter or Space until the reader has shown that they
- * are there (`lend()`): when a line for the program's input goes is up to the program, and who types into it would
- * press Run with the next space, and admit the text it runs. The same holds for the Send of the question before a
- * remote once a character is typed on it (`typedOn()`).
+ * Enter and Space press nothing on a control that the focus came to in this way, or on the Send of a question
+ * (`askFocus()`), while the reader may still be at something else (`lend()`): in the first half second, in the half
+ * second after one that came too early, and while they write a line: until its Enter, or for Space until a second after
+ * its last character, but on Send. When the line for a program's
+ * input goes is up to the program: who types into it would press Run with the next space. Where that would run a
+ * foreign text that the reader's last press of Run was not on, waiting is not enough: they leave the control and come back.
  */
 import type { PlaygroundModel } from "../core/facade.ts";
+import { isKnown } from "../core/runs.ts";
 import { drawnIn, inside } from "./dom.ts";
 
 /** Gives the focus to something; whether that took it. */
@@ -43,9 +46,30 @@ interface Taker {
 
 /** The element that has the focus, inside the shadow roots it is in; none if it is the page's body. */
 export function focused(): Element | undefined {
-  let at = document.activeElement;
+  // By the getter: an `<iframe name="activeElement">` of the page's content takes the place of the property.
+  let at = Reflect.get(Document.prototype, "activeElement", document) as Element | null;
   while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
   return at === null || at === document.body || at === document.documentElement ? undefined : at;
+}
+
+/** What shows a playground: its element, its controls and its outputs' panes. */
+const PARTS = "paidia-playground, paidia-control, paidia-output";
+
+/**
+ * Whether `at` is in what shows the playground that `el` is drawn in: in the same element (the view's root, `.pg`, in a
+ * page's own DOM), or in another one of that playground.
+ */
+export function shownWith(el: Element, at: Element): boolean {
+  const root = el.getRootNode();
+  const here = root instanceof ShadowRoot ? root.host : el.closest(".pg");
+  if (!here) return false;
+  if (inside(here, at)) return true;
+  const idOf = (part: Element) =>
+    part.localName === "paidia-playground" ? part.id : part.getAttribute("for");
+  const id = here.matches(PARTS) ? idOf(here) : undefined;
+  for (let up: Element | null = at; id && up; up = drawnIn(up))
+    if (up.matches(PARTS)) return idOf(up) === id;
+  return false;
 }
 
 const holds = (element: Element): boolean =>
@@ -86,46 +110,96 @@ export function returnFocus(element: HTMLElement): void {
   });
 }
 
-/** The control whose focus a drawing gave it, until the reader shows that they are there. */
-let lent: Element | undefined;
+/** So long nobody has read what came: as long as Chromium takes no answer at its own questions. */
+const UNREAD_MS = 500;
 
-/** Enter and Space on what has a lent focus are nobody's press: no click follows, and nothing hears them. */
-function swallow(event: KeyboardEvent): void {
-  if (event.currentTarget !== lent || (event.key !== "Enter" && event.key !== " ")) return;
+/** So long after a character no space comes that ends its word: who stops to think does so after the space. */
+const WORD_MS = 1000;
+
+/** A control that something which came or went gave the focus, until the reader presses it by a pointer or leaves it. */
+interface Lent {
+  readonly on: HTMLElement;
+  /** Its playground, whose code it may run. */
+  readonly pg: PlaygroundModel;
+  /** It is the Send of a question: who writes there has not read it, so a pause does not end their line. */
+  readonly asks: boolean;
+  /** Before this time (`performance.now()`) Enter and Space were meant for something else. */
+  unread: number;
+  /** The reader is writing a line, which goes nowhere: when its last character came. Its Enter ends it, and presses nothing. */
+  wrote: number | undefined;
+  /** The key that presses the control, while it is down. */
+  pressed?: string | undefined;
+}
+
+let lent: Lent | undefined;
+
+/** What Enter and Space press: every `<input>` that takes no text and opens nothing to choose from is a button too. */
+const PRESSED = ["button", "submit", "reset", "image", "checkbox", "radio"];
+const TYPED = `input${PRESSED.map((type) => `:not([type=${type}])`).join("")}, textarea, select`;
+
+/** Whether what has the focus holds a text that the reader may still be writing. */
+const holdsText = (element: Element): boolean =>
+  element instanceof HTMLElement &&
+  (element.isContentEditable || (element.matches(TYPED) && "value" in element && !!element.value));
+
+/** Enter and Space on what has a lent focus are nobody's press at first: no click follows, and nothing hears them. */
+function onKey(event: KeyboardEvent): void {
+  if (!lent || event.currentTarget !== lent.on) return;
+  const { type, key, repeat, timeStamp } = event;
+  if (key !== "Enter" && key !== " ") {
+    const character = [...key].length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
+    if (character && type === "keydown") lent.wrote = timeStamp;
+    return;
+  }
+  const its = key === lent.pressed;
+  lent.pressed = undefined;
+  if (type === "keydown") {
+    const { wrote, unread, asks, pg } = lent;
+    const writes = wrote !== undefined && (key === "Enter" || asks || timeStamp < wrote + WORD_MS);
+    // A press never admits a foreign text here: the reader has not seen it.
+    if (repeat ? its : !writes && timeStamp >= unread && isKnown(pg)) {
+      lent.pressed = key;
+      return;
+    }
+    lent.unread = timeStamp + UNREAD_MS;
+    if (key === "Enter") lent.wrote = undefined;
+    else if (writes) lent.wrote = timeStamp;
+  } else if (its) return;
   event.preventDefault();
   event.stopImmediatePropagation();
 }
 
 /** The reader is there: they pressed it, or left it, so that a key of theirs brings the focus back. */
 function own(event: Event): void {
-  if (event.currentTarget !== lent) return;
+  if (!lent || event.currentTarget !== lent.on) return;
   // The window lost the focus, not the control.
-  if (event.type === "blur" && focused() === lent) return;
+  if (event.type === "blur" && focused() === lent.on) return;
   lent = undefined;
-}
-
-/** What Enter and Space press: every `<input>` that takes no text and opens nothing to choose from is a button too. */
-const PRESSED = ["button", "submit", "reset", "image", "checkbox", "radio"];
-const TYPED = `input${PRESSED.map((type) => `:not([type=${type}])`).join("")}, textarea, select`;
-
-/** `element` has the focus from a drawing. What is typed into takes the keys: they change a text and press nothing. */
-function lend(element: Element): void {
-  lent = undefined;
-  if (!(element instanceof HTMLElement)) return;
-  if (element.isContentEditable || element.matches(TYPED)) return;
-  lent = element;
-  for (const type of ["keydown", "keyup"] as const)
-    element.addEventListener(type, swallow, { capture: true });
-  for (const type of ["pointerdown", "blur"]) element.addEventListener(type, own);
 }
 
 /**
- * A key that went down on `button`, which has the focus because something came: a character there is the
- * reader writing on, who has not seen it. The next Enter or Space is then no press of it either.
+ * `element` has the focus from something that came or went. What is typed into takes the keys: they change a text and
+ * press nothing.
  */
-export function typedOn(button: Element, event: KeyboardEvent): void {
-  const { key, ctrlKey, metaKey, altKey } = event;
-  if ([...key].length === 1 && key !== " " && !ctrlKey && !metaKey && !altKey) lend(button);
+function lend(
+  element: Element,
+  pg: PlaygroundModel,
+  { asks = false, writes = false }: { asks?: boolean; writes?: boolean },
+): void {
+  lent = undefined;
+  if (!(element instanceof HTMLElement)) return;
+  if (element.isContentEditable || element.matches(TYPED)) return;
+  const now = performance.now();
+  lent = { on: element, pg, asks, unread: now + UNREAD_MS, wrote: writes ? now : undefined };
+  for (const type of ["keydown", "keyup"] as const)
+    element.addEventListener(type, onKey, { capture: true });
+  for (const type of ["pointerdown", "blur"]) element.addEventListener(type, own);
+}
+
+/** Gives the focus to `button`, which answers a question of `pg` that may come while the reader is at something else. */
+export function askFocus(button: HTMLElement, pg: PlaygroundModel): void {
+  button.focus();
+  lend(button, pg, { asks: true });
 }
 
 /**
@@ -187,7 +261,8 @@ export function keepFocus(root: Element, pg: PlaygroundModel, draw: () => void):
     draw();
     return;
   }
-  const wasLent = held === lent;
+  const before = held === lent?.on ? lent : undefined;
+  const writes = holdsText(held);
   const next: Heir[] = [() => giveFocus(held)];
   for (let at: Element | null = held; at && at !== root; at = drawnIn(at)) {
     const heir = heirs.get(at);
@@ -199,6 +274,6 @@ export function keepFocus(root: Element, pg: PlaygroundModel, draw: () => void):
   if (!next.some((heir) => heir())) focusHome(root, pg);
   const taker = focused();
   // What only moved, or was put back, has its focus from whom it had it.
-  if (taker === held && !wasLent) lent = undefined;
-  else if (taker) lend(taker);
+  if (taker === held) lent = before;
+  else if (taker) lend(taker, pg, { writes });
 }

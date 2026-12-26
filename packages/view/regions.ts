@@ -27,7 +27,7 @@ import type { OutputDecl } from "../protocol/index.ts";
 import type { DrawnControl } from "./controls.ts";
 import { h } from "./dom.ts";
 import { drawnByView, foldedCode } from "./slices.ts";
-import { keepFocus } from "./focus.ts";
+import { askFocus, keepFocus, shownWith } from "./focus.ts";
 
 /**
  * Where a region goes: at the end of the toolbar, above the code, below the code, at the start of
@@ -84,10 +84,12 @@ export interface ViewContext {
    */
   press(control: string, event: Event): void;
   /**
-   * Whether the reader typed or pressed anything since the press that a question is about (D158): it
-   * then takes no focus.
+   * Whether the reader typed or pressed anything since the press that a question is about, or has the focus outside
+   * the playground that `place` is in (D158): the question then takes no focus.
    */
-  wentOn(): boolean;
+  wentOn(place: Element): boolean;
+  /** Gives the focus to the button that answers a question: a key presses it once the reader had time to read (`focus.ts`). */
+  askFocus(button: HTMLElement): void;
   /** Draws a control that is loaded, as the toolbar draws its own; none in an output's pane. */
   readonly draw?: ((control: string) => DrawnControl) | undefined;
   /**
@@ -382,7 +384,8 @@ export function regionContext(
       else if (control === "activate") void pg.activate({ by: event }).catch(() => {});
       else void pressControl(pg, control, event);
     },
-    wentOn: () => wentOn(askedBy.get(pg)?.by),
+    wentOn: (place) => wentOn(askedBy.get(pg)?.by, (focus) => shownWith(place, focus)),
+    askFocus: (button) => askFocus(button, pg),
     draw,
     key,
     notCome: (ask, what, error) => notCome(pg, ask, what, error),
