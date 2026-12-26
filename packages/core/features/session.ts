@@ -46,8 +46,9 @@ export interface SessionApi {
    * Forgets the session in the worker and here: the outputs of its playgrounds turn stale and the
    * next run starts a fresh environment. With `rerun`, the playgrounds that had run in it run
    * again, in the order they last ran: this one with `by` (the press that asked, D115), the
-   * others as the site's call, so a foreign one waits for its own press. Nothing without a
-   * session.
+   * others as the site's call, so a foreign one waits for its own press. Where the reader said no here to
+   * the site's remote, the press asks, and this one waits for the answer with those that build on it (D249).
+   * Resolves once the others ran. Nothing without a session.
    */
   reset(options?: { readonly rerun?: boolean; readonly by?: By }): Promise<void>;
   /**
@@ -86,8 +87,10 @@ interface Member {
   turned(): boolean;
   /** What it contributes to the language server's document is to be asked again. */
   rereads(): void;
-  /** The question of a run of it by `by`; `here`: that press was in this playground (`CorePort.asks`). */
-  asks(by: By, here: boolean): () => void;
+  /** Whether a run of it takes `other` along: it is that cell, or builds on it. */
+  takes(other: Cell): boolean;
+  /** The question of a run of it by `by` (`CorePort.asks`). */
+  asks(by: By): () => void;
   /** Runs it for a run that asks `check`, as the site's call or by `by` (`CorePort.runFor`). */
   runFor(check: () => void, by?: By): Promise<RunResult>;
 }
@@ -176,7 +179,8 @@ export const session = coreFeature<SessionApi>({
       mayGo: () => foreign || core.mayGo(),
       turned: () => core.turned(),
       rereads: () => reads.invalidate(),
-      asks: (by, here) => core.asks(by, here),
+      takes: (other) => chainOf(cell, registry).cells.includes(other),
+      asks: (by) => core.asks(by),
       runFor: (check, by) => core.runFor(sessionOutputs(model), check, by),
     };
 
@@ -389,6 +393,28 @@ export const session = coreFeature<SessionApi>({
       if (env && me.current()) forgotten(env);
     });
 
+    /**
+     * Runs `members` again in their order, once `before` is over, by the reader's press `by` here, which is a Run of each
+     * (D249): what one builds on goes to the site's remote if that one's own text may. Where the press raises the question
+     * for the remote, what a run of this playground is part of waits for the answer, whose button runs it; the rest runs at once.
+     */
+    const rerun = (members: readonly Member[], by: By, before?: Promise<void>): Promise<void> => {
+      const mine = members.includes(me) && me.current() ? members.filter((m) => m.takes(cell)) : [];
+      const waits = mine.length > 0 && core.held(by, (by) => rerun(mine, by, running)) ? mine : [];
+      // Asked of all of them now, since those before it may take longer than a press counts.
+      const asks = new Map(members.filter((m) => !waits.includes(m)).map((m) => [m, m.asks(by)]));
+      const running = (async () => {
+        await before;
+        for (const [member, check] of asks) {
+          if (!member.current()) continue;
+          if (member === me) await member.runFor(check, by).catch(() => {});
+          // One that ran there only with another's Run runs with that one again.
+          else if (member.turned()) await member.runFor(check).catch(() => {});
+        }
+      })();
+      return running;
+    };
+
     return {
       async reset(options) {
         const by = byOf("reset", options, "rerun");
@@ -401,16 +427,7 @@ export const session = coreFeature<SessionApi>({
         forgotten(env);
         // A playground that names another session now, or whose code turned foreign, runs there:
         // not again here.
-        if (!options?.rerun) return;
-        // The press is a Run of each (D249): what one builds on goes to the site's remote if that one's own text may.
-        // Asked of all of them now, since those before it may take longer than a press counts.
-        const asks = new Map(order.map((member) => [member, member.asks(by, member === me)]));
-        for (const [member, check] of asks) {
-          if (!member.current()) continue;
-          if (member === me) await member.runFor(check, by).catch(() => {});
-          // One that ran there only with another's Run runs with that one again.
-          else if (member.turned()) await member.runFor(check).catch(() => {});
-        }
+        if (options?.rerun) await rerun(order, by);
       },
       ran(other) {
         const member = env?.members.get(other[CELL]);

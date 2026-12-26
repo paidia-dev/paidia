@@ -64,7 +64,7 @@ import { because, report, tell } from "../tell.ts";
 import {
   asksBy,
   invalidate,
-  pressedNow,
+  heldNow,
   ran,
   run,
   scheduleLive,
@@ -924,10 +924,8 @@ function port(me: Parts, name: string, registered: Disposer[]): CorePort {
       ),
     beforeRun: (before) => hook(me.hosts.hooks.beforeRun, (kind, check) => before(kind, check)),
     runFor: (outputs, check, by = "site") => run(me, outputs, { by }, check),
-    asks: (by, here) => {
-      if (here) pressedNow(me, by);
-      return asksBy(me, by);
-    },
+    asks: (by) => asksBy(me, by),
+    held: (by, again) => heldNow(me, by, again),
     activateFor: (role, by, again) => activateFor(me, role, by, again),
     canvas: (serve) => {
       if (me.hosts.canvas) throw new TypeError("a feature shows what a run draws: one per model");

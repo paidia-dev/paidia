@@ -266,7 +266,7 @@ The setting holds these keys:
 
 | Key | Values | Does |
 |---|---|---|
-| `consent` | `"notice"` (default), `"ask"`, `"site"` | `"notice"`: the Run the framework draws reads "Run on *host*" until the reader's first Run in that playground, and a press of it sends; any other press (your own button, `run()` from a click handler) asks first, in a notice that names the host. `"ask"`: every press asks, until the reader agrees once. After either, a playground's text goes there only once the reader [turns to it](#running-on-a-remote). `"site"`: your page, not the reader, consents, and every playground's text goes (use it only where you have told your readers). Foreign code always asks. |
+| `consent` | `"notice"` (default), `"ask"`, `"site"` | `"notice"`: the Run the framework draws reads "Run on *host*" until the reader's first Run in that playground, and a press of it sends; any other press (your own button, `run()` from a click handler) asks first, in a notice that names the host. `"ask"`: every press asks, until the reader agrees to a run. After either, a playground's text goes there only once the reader [turns to it](#running-on-a-remote). `"site"`: your page, not the reader, consents, and every playground's text goes (use it only where you have told your readers). Foreign code always asks. |
 | `network` | `[]` (default), a list of origins | The origins your own programs may reach. See "Network". |
 | `renderers` | `"built-in"` (default), `"package"`, a list of package ids | `"built-in"`: a package's renderers do not run; `"package"` or ids let those packages' own renderers run. See "Renderers". |
 | `autorun` | `"marked"` (default), `"off"` | `"marked"`: a playground the page marks `autorun` runs by itself, under the rules in "Autorun". `"off"`: every mark is refused, for a site that takes markup from strangers, and no engine is started ahead of the reader. |
@@ -616,9 +616,14 @@ URL). The sandbox frame and the workers never open a connection to it; the page 
 What a reader sees when the press is not the drawn Run's (or under `ask`): a press of Run that would send code to the remote is held back, and a notice
 in the output pane (below the code, which does not move) says "Running this sends your code to *host*, which runs it for this site.
 Send it?". Only its button agrees; Escape or Cancel sends nothing, and pressing Run again asks
-again. The reader agrees once for the playgrounds of a language, until the page unloads. In a playground where they answered no, they are
-asked until they agree there: a yes in another one does not overrule it. Until then its text goes only as part of another
+again. The reader agrees once for the playgrounds of a language, until the page unloads (once for checking and once for running, if the first question was
+about checking). In a playground where they answered no, they are
+asked until they agree there: a yes in another one does not overrule it. Until then its text, with what they typed into its input
+fields, goes only as part of another
 playground that builds on it (`depends-on`): once the reader ran that one or went into its editor, also as they go on typing in this one.
+"Run all again", after a session ended, is a Run of the playground it is pressed in: after a no there it asks, and what would take that
+playground's text along waits for the answer. The others that the reader has agreed to run do so at once; one that they
+agreed to have checked alone runs by its own Run. After another no, each of those that waited runs by its own Run.
 A no also ends when the page unloads, or once the element was out of the page for more than 30 seconds: put back later, it is a new
 playground, whose text goes as the reader turns to it if they agreed in another one.
 
@@ -638,7 +643,8 @@ is a press, through a control that is connected, visible and shows the host in i
 reader saw it when pressing. So Run asks if it does not show the host: with your own words in its
 `run-label` slot, whatever they say, or with its label hidden (an icon-only Run). For a foreign document the question is the playground's own, agrees for
 that text and its files alone (no other foreign text on the same engine goes to the remote by it),
-and no other control agrees; typing in it asks again for the new text, without taking focus from the
+and no other control agrees; once they agreed to have that text checked, a Run that shows the host is
+the yes to running it. Typing in it asks again for the new text, without taking focus from the
 editor (only a press moves focus to the question, and only if the reader did nothing else since); a foreign package never runs on a remote. If the remote is full, down for maintenance or does not
 have the package, a playground whose workers all have a browser variant runs there, and the console says why;
 one that does not says that the server cannot be used. A remote that took such a worker away for now (a
@@ -664,7 +670,9 @@ not cover is said above): the question comes back with their next press that nee
 in another playground. A language that only checks code has this question too, below its code. Where a worker that runs the outputs is on the remote too, the notice above applies. After a press that
 only checks the code (Step, or your own `activate()` by the reader's press) it asks this question instead, and its button does what was pressed. That yes runs nothing: Run still names the host, and outputs that
 follow the code and your own `run()` (`remote-consent`) wait for the first Run in that playground, also for a program from elsewhere. If the button
-of that Run does not show the host, its press asks about running. In a language whose outputs all follow the
+of that Run does not show the host, its press asks about running. A no to that leaves the checks as they are, and holds
+in that playground until they agree to a run there. What a step shows (an output that follows the cursor, such as a proof's goals) comes before the first Run, without what they
+typed into its input fields. In a language whose outputs all follow the
 code there is no such Run, and the question is the one about running. A remote that goes away moves only the roles it served
 to the browser's variants.
 

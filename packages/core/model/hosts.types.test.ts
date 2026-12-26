@@ -493,7 +493,8 @@ describe("the core's own features", () => {
         hook: (kind: "reader" | "site" | "auto", check: () => void) => void | Promise<void>,
       ): Disposer;
       runFor(outputs: readonly string[], check: () => void, by?: By): Promise<RunResult>;
-      asks(by: By, here?: boolean): () => void;
+      asks(by: By): () => void;
+      held(by: By, again: (by: Event) => Promise<unknown>): boolean;
       activateFor(role: Role, by: By, again: (by: Event) => Promise<unknown>): Promise<boolean>;
       canvas(serve: (run: CanvasRun) => CanvasServing): void;
     }>();

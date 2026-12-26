@@ -93,7 +93,17 @@ const MANIFEST = {
       needs: "position",
       timeoutMs: 1000,
       kinds: ["text/plain"],
-      takes: ["stdin"],
+      takes: ["stdin", "argv"],
+      options: [
+        {
+          id: "mode",
+          title: "Mode",
+          values: [
+            { id: "one", title: "One" },
+            { id: "all", title: "All" },
+          ],
+        },
+      ],
     },
   ],
   examples: [],
@@ -443,7 +453,8 @@ describe("a playground's text and the site's remote (D249)", () => {
     expect(states(a)).toEqual(checks);
     // What a step shows is of the check: at the cursor, and without what the reader typed for a run.
     const shown = a.conn.admission.shows("site");
-    for (const more of [{}, { output: "goals", stdin: "typed" }])
+    const given = [{ stdin: "typed" }, { argv: ["typed"] }, { options: { mode: "all" } }];
+    for (const more of [{}, ...given.map((fields) => ({ output: "goals", ...fields }))])
       await expect(a.run(shown, more)).rejects.toMatchObject(refused);
     await a.run(shown, { output: "goals" });
     expect(await its.away(METHOD.produce.name)).toHaveLength(1);
@@ -454,8 +465,9 @@ describe("a playground's text and the site's remote (D249)", () => {
     expect(states(b)).toEqual({ ...checks, agreedToRun: true });
     await expect(b.run("site")).rejects.toMatchObject(refused);
     await b.run(press(new Set()));
-    // A check after it takes nothing back.
+    // A check after it takes nothing back, nor does a no that comes late.
     b.conn.admission.check(b.why(press(new Set())));
+    b.conn.remote.decline();
     expect(states(b)).toEqual(states(a));
   });
 

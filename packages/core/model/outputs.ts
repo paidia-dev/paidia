@@ -990,13 +990,12 @@ export function asksBy(me: Parts, by: By, check = questionOf(by)): () => void {
   return guard;
 }
 
-/** Takes the press `by`, which was here, for a run that comes once others have run (`CorePort.asks`). */
-export function pressedNow(me: Parts, by: By): void {
+/** `CorePort.held`. */
+export function heldNow(me: Parts, by: By, again: (by: Event) => Promise<unknown>): boolean {
   const { conn } = me.session;
-  if (!conn?.admission.reader(by)) return;
-  const why = makeWhy(me, by);
-  // A stranger's text is admitted by its run alone.
-  if (why.document.provenance !== "foreign") conn.admission.admit(why);
+  if (!conn?.admission.reader(by)) return false;
+  admitBeside(me, conn, by, true);
+  return holds(me, conn, "reader", by, undefined, again);
 }
 
 function ownTrigger(o: OutputDecl): "run" | "change" | "demand" {

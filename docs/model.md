@@ -492,7 +492,7 @@ agreed and nothing of this playground is there, which is so until they run it or
 
 A question of your own, drawn while `state.remote.status` is `consent` and `asks` says that a press waits, tells a no with
 `(await playground.feature("remote")).decline()`. `state.remote.declined` is then `true` until there is a reason to ask again. Until
-the reader agrees in this playground, its text goes to your server only as part of one that builds on it (`depends-on`): once they
+the reader agrees in this playground, its text and the input typed into it go to your server only as part of one that builds on it (`depends-on`): once they
 ran that one or went into its editor, also as they go on typing in this one. A yes in another playground does not change that. How
 long a no lasts is in [sandbox.md](sandbox.md#running-on-a-remote). `state.remote.check` says that the question is about checking
 the code, and not about running it: a yes to it runs nothing, `namesHost` stays until the first Run, and your own `run()` ends with `remote-consent` until then. A

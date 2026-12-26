@@ -152,7 +152,7 @@ exports. A new member there is read a second time for security.
 | `server`, `sync` | They start the language server and send it the document: admission is the kernel's |
 | `remote` | It takes the reader's consent to send code to the remote |
 | `autorun` | It runs with no press |
-| `shows` | A run of what a check has reached goes to the site's remote also where the reader agreed to checks alone. Only `steps` and `follow` have such runs |
+| `shows` | A run of what a check has reached goes to the site's remote also where the reader agreed to checks alone: of an output that follows the cursor, without the input fields. Only `steps` and `follow` have such runs |
 | `hold` | It gets the press itself; a site's `host.hold` gets what kind of start it is |
 | `canvas` | It gets the run's canvas from the kernel |
 | `source`, `loadStored`, `fallback`, `replace` | They say who wrote the code, on which admission decides |
@@ -165,7 +165,7 @@ exports. A new member there is read a second time for security.
 | `mayGo`, `turned` | Whether the playground's text may go where its worker runs, and whether the site's own run of it may: on the site's remote both wait for the reader. Only `session` and `input-live` ask; a site's feature reads `state.remote` |
 | `prepare` | `model.preload()` with when to ask again, for the page's own queue |
 | `activateFor` | `model.activate()` for a step: the question for the site's remote is about the worker that steps, and its button does the step. Only `steps` needs it |
-| `beforeRun`, `runFor`, `asks` | A run that holds back what runs for it once the reader's press was for another program (D230), and what Reset runs again (D249). Only `session` runs something first; a site's feature has `host.run.beforeRun` |
+| `beforeRun`, `runFor`, `asks`, `held` | A run that holds back what runs for it once the reader's press was for another program (D230), and what Reset runs again, or keeps until the reader answers the question for the site's remote (D249). Only `session` runs something first; a site's feature has `host.run.beforeRun` |
 | `ran` | Whether an output's last run was the playground's own, on the code as it is, whatever the output still shows. Only `follow` and `steps` ask, to produce it again; `isCurrent()` says it of a run's event |
 | `seedAt` | `model.seed()` for the outputs as they stand at a step of the published states: no result of the page's code as a whole, so a Reset does not bring it back. Only `steps` has such states |
 

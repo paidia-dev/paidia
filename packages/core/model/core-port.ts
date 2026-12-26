@@ -386,10 +386,14 @@ export interface CorePort {
   runFor(outputs: readonly string[], check: () => void, by?: By): Promise<RunResult>;
   /**
    * The question for a later `runFor` of this playground, whose run is `by`'s: what it builds on goes along as with a Run
-   * of the reader's in it (D249), however long the runs before it take. With `here`, the press was in this
-   * playground, and turns to it now.
+   * of the reader's in it (D249), however long the runs before it take.
    */
-  asks(by: By, here?: boolean): () => void;
+  asks(by: By): () => void;
+  /**
+   * Takes the press `by`, which was here, for a Run of this playground that comes later, once others have run.
+   * True: it is held back, and the reader is asked; the question's button does `again` with their press.
+   */
+  held(by: By, again: (by: Event) => Promise<unknown>): boolean;
   /**
    * `model.activate()` for what goes to the worker of `role` next, as a step does. False: the press is held back and
    * the reader asked for the site's remote, where that worker is; the question's button does `again`.
