@@ -130,15 +130,17 @@ const startBanner = fn(HTMLMarqueeElement, "start");
 const PARSE = `
 const isLink = (node) => matches(node, "a, area") || namespaceOf(node) === "http://www.w3.org/1998/Math/MathML";
 function unlink(page) {
-  for (const node of queryAll(page, "[*|href]"))
-    for (const given of [...attributes(node)].filter((one) => one.localName === "href")) {
-      const to = given.value.trim();
-      if (isLink(node)) {
-        given.value = "javascript:";
-        if (to[0] === "#") setAttribute(node, "data-pg-part", to);
-        else if (to && !/^data:/i.test(to) && !hasAttribute(node, "title")) setAttribute(node, "title", to);
-      } else if (to[0] !== "#" && !/^(fe)?image$/i.test(nodeName(node))) removeAttributeNode(node, given);
-    }
+  for (const node of queryAll(page, "[*|href]")) {
+    const all = [...attributes(node)].filter((one) => one.localName === "href");
+    if (isLink(node)) {
+      // Of an SVG link's two, a browser goes to the one without a prefix.
+      const to = (all.find((one) => one.name === "href") ?? all[0]).value.trim();
+      for (const given of all) given.value = "javascript:";
+      if (to[0] === "#") setAttribute(node, "data-pg-part", to);
+      else if (to && !/^data:/i.test(to) && !hasAttribute(node, "title")) setAttribute(node, "title", to);
+    } else if (!/^(fe)?image$/i.test(nodeName(node)))
+      for (const given of all) if (given.value.trim()[0] !== "#") removeAttributeNode(node, given);
+  }
   for (const node of queryAll(page, "[attributeName]"))
     if (/href/i.test(getAttribute(node, "attributeName"))) removeAttribute(node, "attributeName");
 }
@@ -203,7 +205,8 @@ function patch(live, was, next, kept = 0) {
  * page's facts when they changed. `held` has the animations that we paused: one that its own style
  * holds is not among them. An animation of a timeline of its own moves with the scroll. SVG's own
  * animations and `<marquee>` are not in the list of `getAnimations()`. A name says little of an element:
- * in `<math>` an `svg` is MathML's and has nothing to pause, so each is asked what it is. What one element
+ * in `<math>` an `svg` is MathML's and has nothing to pause, so each is asked what it is. One that animates
+ * no attribute moves nothing (`unlink` takes the name of an `href`). What one element
  * refuses keeps no other from standing still, and no fact from the page.
  */
 const TELL = `
@@ -249,7 +252,7 @@ function tell() {
     moves:
       banners.length > 0 ||
       running().some((a) => a.effect.getComputedTiming().activeDuration > 5000) ||
-      all("animate, animateMotion, animateTransform, animateColor, set", SVGElement).some((a) => span(a) > 5),
+      all("animate[attributeName], animateMotion, animateTransform, animateColor[attributeName], set[attributeName]", SVGElement).some((a) => span(a) > 5),
     adapts,
   };
   const text = JSON.stringify(facts);

@@ -125,7 +125,7 @@ test("a whole document stays one, and what could act in it is taken out", {
     <a id="file" href="data:text/csv,a" download>table</a>
     <iframe srcdoc="<link rel=preconnect href=${away}>" hidden></iframe><form action="${away}"><button id="send">send</button></form>
     <svg width="9" height="9"><a xlink:href="${away}"><set attributeName="href" to="${away}"></set></a>
-    <use href="${away}#a"></use></svg><math href="${away}"><mi>x</mi></math><map><area href=" ${away}"></map>
+    <a id="two" href="#end" xlink:href="${away}"></a><use href="${away}#a"></use></svg><math href="${away}"><mi>x</mi></math><map><area href=" ${away}"></map>
     <a id="down" href="#end">down</a><p style="height: 3000px"></p><h2 id="end">end</h2></body></html>`,
   );
   await expect(frame).toHaveAttribute("title", "Page entière");
@@ -150,6 +150,8 @@ test("a whole document stays one, and what could act in it is taken out", {
   await expect(drawn(page).locator("[attributeName]")).toHaveCount(0);
   await expect(drawn(page).locator("#out")).toHaveAttribute("title", away);
   await expect(drawn(page).locator("#file:not([title])")).toHaveCount(1);
+  // Of an SVG link's two addresses the one without a prefix counts.
+  await expect(drawn(page).locator("#two:not([title])")).toHaveAttribute("data-pg-part", "#end");
   await expect(drawn(page).locator("#out:link")).toHaveCount(1);
   for (const id of ["x", "out", "js", "send"]) await drawn(page).locator(`#${id}`).click();
   // Another button, or a key with it, opens no page and asks no server either, in a fragment's link too.
@@ -387,8 +389,10 @@ test("what moves by itself for more than five seconds has a Pause button, which 
     await pause.press("Enter");
     if (!html.startsWith("<marquee")) await expect.poll(moves).toBe(true);
   }
-  // It goes with what moved.
-  await draw(page, "<p>still</p>");
+  // It goes with what moved. An animation that would set an address was taken out, and moves nothing.
+  const icon =
+    '<svg viewBox="0 0 9 9"><g id="i"></g><use href="#i"><animate attributeName="href" to="#j" dur="1s" repeatCount="indefinite"/></use></svg>';
+  await draw(page, `${icon}<p>still</p>`);
   await expect(drawn(page).locator("p")).toHaveText("still");
   await expect(pause).toHaveCount(0);
 });
