@@ -80,8 +80,9 @@ rehype, markdown-it and Vite plugins), `static` (HTML without a DOM, on `data`),
 `packages/adapters/<name>` (D78, D118, D127): no other layer imports a framework.
 
 Why the order: a language package depends on `protocol` and `worker` alone, so a change to the
-UI leaves its build and its cache entry as they were (D77); a lower layer never takes a DOM node
-or the element.
+UI leaves its build and its cache entry as they were (D77); `protocol`, `data` and
+`worker` know no DOM node, so they run anywhere. The page sides of `sandbox`, the kernel and the model take the nodes they have to
+see (whose box is near the viewport, which control was pressed), never the custom element.
 
 ## The walls
 

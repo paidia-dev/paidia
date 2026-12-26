@@ -456,12 +456,15 @@ const remove = addStyleSheet(sheet); // or addStyleSheet("css text")
 A page without a bundler imports it from `define.js`, the file it loads for the elements, which
 exports `addStyleSheet()`, `setDefaultStyles()` and `configure()`:
 
-```html
-<script type="module">
-  import { addStyleSheet } from "/paidia/element/define.js";
-  addStyleSheet("paidia-playground { --pg-radius: 0 }");
-</script>
+```js
+// look.js, which the page loads: <script type="module" src="/look.js"></script>
+import { addStyleSheet } from "/paidia/element/define.js";
+
+addStyleSheet('.pg-tab[aria-selected="true"] { color: tomato; }');
 ```
+
+It is a file, since a page's policy lets no script run that stands in the HTML. A token (`--pg-radius`) needs no such sheet: set it
+in the page's own, on `paidia-playground`. Inside, that selector matches nothing; there the element is `:host`.
 
 A module is chosen over a static method on the element class: the functions are not about one
 element, they reach every playground, the editor's roots included, and the same names work in

@@ -74,7 +74,7 @@ playgrounds, on a page with the script, the same element draws the same code, an
 
 **How much editor.** `editor` (an option, and the attribute on `<paidia-playground>`) is `none`
 (the page's own code stays, read-only, and no editor is downloaded), `plain` (the browser's own
-text field: no colours while typing, no server, a chunk of about 3 kB), `basic` (CodeMirror without
+text field: no colours while typing, no server, a chunk of about 4 kB), `basic` (CodeMirror without
 the language server) or `full` (the default: the server's diagnostics, hover, completion and the
 rest, as a chunk of its own). It is live: `pg.update({ editor: "full" })` raises the rung and
 loads what it needs then, lowering it keeps the text. `readOnly` is live too: it changes the editor
@@ -85,12 +85,16 @@ in place, so the selection, the scroll position and the undo history stay.
 before the editor break at the same places. `none` and `plain` always wrap. In Markdown, write the
 word `wrap` in the fence ([fences.md](fences.md)); for `upgrade()`, `data-pg-wrap` on the block.
 
-**When the language server starts.** Run starts what runs the program, and its label names that
-download. The server follows once the reader turned to the editor, before Run or after it: they
-clicked into the code, tabbed to it or pressed Edit, or rest the pointer on it after their own Run. Before the first
-Run the label then names both downloads; after it the indicator shows the
-server's. Where one worker does both, both are there after Run. To have the server without that, call
-`activate()` ([model.md](model.md#queries-without-a-view)).
+**When the language server starts.** Before the reader's first press nothing starts, also when they click into the code
+and type. That press starts what runs the program, and its label names the download. Then it depends on the language:
+
+- where one worker does both, the server is there after Run too;
+- where the server has a worker of its own, it comes once the reader turned to the editor: they clicked into the
+  code, tabbed to it or pressed Edit, or rest the pointer on it after their own Run. If they did so before their first Run, that
+  press brings both, and its label names both downloads. After it the indicator shows the server's.
+
+For problems and completion before any Run, say `start="focus"`: the language and its server start when the reader enters
+the code. A script calls `activate()` ([model.md](model.md#queries-without-a-view)).
 
 **What the server's requests look like**: the cursor's name has its
 other places in a ring (`--pg-highlight-read`, and a thicker one, `--pg-highlight-write`, where the
@@ -224,12 +228,52 @@ reader's code; a selection with the keys copies what is selected. In Markdown, a
 
 ## Files beside the code
 
-Files that the code uses, such as a header, a module or data, go in children `<template
-data-file="lib/util.h">` of a playground with the attribute `notes`, or in the property `files`
-(`{ name, text }[]`). The reader sees each folded above the code. If the language reads files, a run and the editor's
+Files that the code uses, such as a header, a module or data, go in children `<template data-file>` of a playground with the
+attribute `notes`:
+
+```html
+<paidia-playground id="shapes" language="python" notes>
+  <pre><code>from shapes import area
+print(area(2, 3))</code></pre>
+  <template data-file="shapes.py">def area(width, height):
+    return width * height
+</template>
+</paidia-playground>
+```
+
+A script gives them as the property `files` (`{ name, text }[]`; a name may have directories, `lib/util.h`). The reader sees each folded above the code. If the language reads files, a run and the editor's
 checks have them: code that uses one is not marked for it, and going to the definition of
 a name from a file opens the file. Some languages work on one file: the browser's console says so on a page that gives
 them more.
+
+### A file of the reader's
+
+The reader picks a text file, and the program reads it in the place of yours:
+
+```html
+<label>Your text <input id="pick" type="file" accept="text/*,.csv"></label>
+<paidia-playground id="words" language="python" notes>
+  <pre><code>text = open("data.txt").read()
+print(len(text.split()), "words")</code></pre>
+  <template data-file="data.txt">one two three</template>
+</paidia-playground>
+<script type="module" src="/pick.js"></script>
+```
+
+```js
+// pick.js
+document.querySelector("#pick").addEventListener("change", async (event) => {
+  const [file] = event.target.files;
+  if (file) document.querySelector("#words").files = [{ name: "data.txt", text: await file.text() }];
+});
+```
+
+- **The next Run reads it,** until the reader picks another or leaves the page.
+- **Where it goes:** into the sandbox, with the code. It stays in the browser, except where a
+  [remote](remote.md) runs the code or the language server, which then gets it, or where you let programs
+  [reach a server](sandbox.md#network). Say so beside the field there.
+- **Text only:** a file of another kind, such as a picture, does not arrive as it was. One too long for a message to
+  the worker is the error `code-too-long`.
 
 ## Notes on lines
 
@@ -446,9 +490,44 @@ small changes. It starts with their first press of Run on this playground, and a
   pressed, not of these.
 - The code of a share link, or anyone else's, runs on a press alone, and so does a cell of a `session`. On your
   remote, these runs send code only where the reader agreed to it.
+- A text that your page sets is no typing: the last result stays, under "This output may be out of date.", until a run. Your
+  page calls that run itself ([below](#a-slider-beside-the-program)).
 - `live="all"` and `live="shown"` are for the outputs that follow the code by themselves; they do not run a program.
 
 Do not use it for a program that should not run twice, such as one that asks for input.
+
+### A slider beside the program
+
+A field of your page changes a number in the program, runs it and shows what it printed:
+
+```html
+<label>n <input id="n" type="range" min="1" max="20" value="5"></label>
+<output id="sum" for="n"></output>
+<paidia-playground id="triangle" language="python">
+  <pre><code>n = 5
+print(n * (n + 1) // 2)</code></pre>
+</paidia-playground>
+<script type="module" src="/slider.js"></script>
+```
+
+```js
+// slider.js. In a bundle: "@paidia/core/items"
+import { itemsToText } from "/paidia/element/items.js";
+
+const program = document.querySelector("#triangle");
+document.querySelector("#n").addEventListener("input", async (event) => {
+  program.value = `n = ${event.target.value}\nprint(n * (n + 1) // 2)`;
+  const { outputs } = await program.run("run");
+  // The next step of the slider ends this run: then it has nothing to show.
+  if (outputs.run?.status === "ok")
+    document.querySelector("#sum").textContent = itemsToText(outputs.run.items);
+});
+```
+
+Such a call before the reader's first press of Run starts the language's download, so say beside the field how much that is, or
+turn the field on after the first run (`playground-items` tells of it). It is refused, with the error `foreign-code`, while the
+playground holds code from a link or another person ([sandbox.md](sandbox.md#what-foreign-code-cannot-do)); a text that
+your page sets, as here, is your page's own.
 
 ## A program that moves
 
@@ -696,6 +775,19 @@ The code as text, coloured by the page, with Run and the outputs. No editor is d
   <pre><code>print(6 * 7)</code></pre>
 </paidia-playground>
 ```
+
+With a button that brings the editor, for the reader who wants to change the code:
+
+```html
+<paidia-playground id="example" language="python" editor="none">
+  <pre><code>print(6 * 7)</code></pre>
+</paidia-playground>
+<paidia-control for="example" name="edit"></paidia-control>
+```
+
+Such a page loads about half the script of one with the full editor, and the rest when the reader presses Edit (the rows
+`readonly-none` and `full` of [sizes.md](sizes.md#tested-configurations)). `toolbar="run reset edit"` puts the button into the
+toolbar. It goes once the code can be edited.
 
 ### Only an editor
 

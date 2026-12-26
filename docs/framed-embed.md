@@ -24,7 +24,7 @@ a strict policy that lists no CDN), or a site that wants the playgrounds on a ho
 
 | | `embed.js` ([cdn.md](cdn.md)) | the framed embed |
 |---|---|---|
-| Runs on the page | the elements, from a CDN, every file pinned by hash | nothing, or `embed-frame.js` (8 KB compressed) |
+| Runs on the page | the elements, from a CDN, every file pinned by hash | nothing, or `embed-frame.js` (its size: [sizes.md](sizes.md#modules)) |
 | The page's policy | the CDN's origin in `script-src`, the import map | `frame-src` for the playgrounds' host |
 | The playground | part of the page: its sheets, its theme, its form | a document of its own in an iframe, in the default look; the page gives the iframe its size, or the client its height |
 | Its code | the page's own, or foreign when the page says so | always foreign: it runs when the reader presses Run |

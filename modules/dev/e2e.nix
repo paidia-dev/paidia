@@ -22,6 +22,8 @@
 #                      reruns these alone
 #   checks.e2e-remote  the specs that import packages/remote (engines on a remote, D93), in
 #                      three browsers: the only runs that read the remote and the command line
+#   checks.e2e-docs    tests/recipes.spec.ts: the recipes of two pages of docs/, as they stand there, in
+#                      Chromium: the one run that a change to a document reruns
 #   embed-prepared, checks.embed
 #                      the one-script embed from two local origins, as a page uses a CDN
 #                      (docs/plan.md D88): tests/embed-prepare.ts builds the elements, the
@@ -45,7 +47,7 @@
 # variable; every run fails on such a skip (tests/missing-inputs.ts), so a spec that reads a site
 # through a helper fails in the shards instead of passing unnoticed.
 #
-# Each check's sources are what it reads. A change to docs/ reruns no browser test; one to
+# Each check's sources are what it reads. A change to docs/ reruns e2e-docs at most; one to
 # packages/remote only e2e-remote. A change to a file of packages/build that no preparation
 # imports (cli.ts, verify.ts, …) reruns e2e-remote, which runs the `paidia`
 # command, and e2e-sites and configurations-*, whose sites install @paidia/core, which holds
@@ -105,11 +107,14 @@
       embedSpecs = builtins.filter (f: lib.hasPrefix "embed" (baseNameOf f)) specFiles;
       configurationsSpecs = [ ../../tests/configurations.spec.ts ];
       e2eSpecs = builtins.filter (f: !builtins.elem f (embedSpecs ++ configurationsSpecs)) specFiles;
+      docsSpecs = [ ../../tests/recipes.spec.ts ];
       siteSpecs = builtins.filter (f: reads "E2E_CONSUMER" f || reads "E2E_FRAMEWORKS" f) e2eSpecs;
       remoteSpecs = builtins.filter (
         f: reads "packages/remote/" f && !builtins.elem f siteSpecs
       ) e2eSpecs;
-      browserSpecs = builtins.filter (f: !builtins.elem f (siteSpecs ++ remoteSpecs)) e2eSpecs;
+      browserSpecs = builtins.filter (
+        f: !builtins.elem f (siteSpecs ++ remoteSpecs ++ docsSpecs)
+      ) e2eSpecs;
 
       # tests/ without the specs, the sites' sources, the other preparations and the goldens of
       # other checks.
@@ -305,6 +310,14 @@
             E2E_CONSUMER = config.packages.consumer-site;
             E2E_FRAMEWORKS = config.packages.frameworks-site;
           };
+        };
+        e2e-docs = e2eRun {
+          name = "e2e-docs";
+          files = docsSpecs ++ [
+            ../../docs/playgrounds.md
+            ../../docs/styling.md
+          ];
+          args = "--project chromium";
         };
         # The remote's engine runs the `paidia` command: packages/build but for the repository's tools.
         e2e-remote = e2eRun {

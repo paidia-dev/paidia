@@ -314,8 +314,12 @@ say it:
 
 ```ts
 import { control, defineControl, isReaderPress, loadControl } from "@paidia/core/controls";
+import { createTranslator, resolveLanguage } from "@paidia/core/i18n";
 
-const button = document.querySelector("#my-run");  // <button id="my-run" type="button">
+const el = document.querySelector("paidia-playground")!;
+const pg = await el.ready;          // its model; `createPlayground()` gives one with no element
+const translator = createTranslator(resolveLanguage(el));  // the framework's words in the page's language
+const button = document.querySelector<HTMLButtonElement>("#my-run")!;  // <button id="my-run" type="button">
 const run = control(pg, "run");     // also stop, reset, keymap, edit, examples
 // The others load first: copy, share, download, expand, format, rename, code-actions, pin, reset-session,
 // rerun-session, undo-reset, undo, redo, wrap.
@@ -332,6 +336,7 @@ const draw = () => {
 run.subscribe(draw);
 draw();
 button.onclick = (event) => run.press(event);
+// `send` is your own: it gives the program to your server.
 defineControl({ name: "acme.submit", state: () => ({ label: "Submit" }), press: (pg) => send(pg.code) });
 defineControl({
   name: "acme.print",
@@ -364,7 +369,7 @@ Each is an attribute or a child of the element; [playgrounds.md](playgrounds.md)
   `<template data-hint>` and `<template data-solution>` are help the reader opens.
 - **Run as the reader types.** `live="run"` runs the program again when they pause, after their first press.
 - **Input.** `inputs` shows fields for standard input, arguments and options; a program that
-  reads while it runs asks for each line, unless the input field gave it text.
+  reads while it runs asks for each line, in a language that can wait for one, unless the input field gave it text.
 - **Web pages.** A language whose output is a page shows it in a frame, in the site's colour scheme, and
   hidden code puts your page around the reader's part.
 - **Marks.** `markers`, `diff` and `bands` mark lines, words and ranges; `<paidia-output

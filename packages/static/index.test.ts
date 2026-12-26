@@ -1,5 +1,10 @@
+import { execFile } from "node:child_process";
+import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import { describe, expect, expectTypeOf, test, vi } from "vitest";
 import type {
   ATTRIBUTES,
@@ -436,4 +441,31 @@ describe("itemsToHtml", () => {
     // Not right after the tag, it stays.
     expect(html).toContain('<pre class="pg-verdict-message"><bdi>\nm</bdi></pre>');
   });
+});
+
+test("the script of docs/fences.md colours the code with the grammar of a playgrounds directory", async () => {
+  const root = join(import.meta.dirname, "..", "..");
+  const page = await readFile(join(root, "docs", "fences.md"), "utf8");
+  const [, part = ""] = page.split("\n## Static HTML without a plugin\n");
+  const block = /^```js\n(.*?)^```$/ms.exec(part)?.[1] ?? "";
+  const source = (path: string) => pathToFileURL(join(root, "packages", path)).href;
+  const dir = await mkdtemp(join(tmpdir(), "fences-"));
+  await mkdir(join(dir, "public", "paidia"), { recursive: true });
+  const file = (path: string, value: unknown) =>
+    writeFile(join(dir, "public", "paidia", path), JSON.stringify(value));
+  await file("index.json", { packages: [{ id: "python", path: "" }] });
+  await file("manifest.json", { grammar: { path: "echo.tmLanguage.json" } });
+  await cp(
+    join(root, "packages", "conformance", "fixtures", "echo", "echo.tmLanguage.json"),
+    join(dir, "public", "paidia", "echo.tmLanguage.json"),
+  );
+  const script = block
+    .replace("@paidia/core/highlight", source("element/highlight-build.ts"))
+    .replace("@paidia/core/static", source("static/index.ts"))
+    // What echo's grammar colours, in the place of the example's program.
+    .replace('"r = 2\\nprint(3.14 * r ** 2)"', JSON.stringify('x\necho "hi"'));
+  await writeFile(join(dir, "render.mjs"), `${script}console.log(html);\n`);
+  const { stdout } = await promisify(execFile)(process.execPath, ["render.mjs"], { cwd: dir });
+  expect(stdout).toMatch(/^<paidia-playground [^>]*id="area"/);
+  expect(stdout).toMatch(/<span class="pg-t-keyword">echo<\/span>/);
 });

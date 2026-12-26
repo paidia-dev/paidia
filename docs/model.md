@@ -448,7 +448,8 @@ A playground of yours shows such a result with `pg.seed(snapshot)`, one or a lis
 them back, but those that a run has replaced.
 
 Buttons of a result that the page gives work only while it is what the playground named by `for` shows now.
-`itemsToMarkdown(items)` gives a readable copy.
+`itemsToText(items)` of `@paidia/core/items` gives what a program printed as plain text, and `itemsToMarkdown(items)` a
+readable copy of every kind.
 Its buttons read the toolbar's logic from `@paidia/core/controls` ([sites.md](sites.md#buttons-controls-and-commands)).
 
 The words around them come from the catalogue: `createTranslator(resolveLanguage(host))` of
@@ -469,7 +470,8 @@ that turn the letters after them
 `--pg-editor-padding-block`, `--pg-editor-padding-inline`, `--pg-editor-bg`,
 `--pg-editor-border` and `--pg-editor-gutters` make the editor sit where a static block was.
 `highlightRanges(language, code)` gives the same as ranges, for a page's
-own editor. A build that has a TextMate grammar at hand, and no playgrounds directory, makes its own: `new Highlighter([grammar])`
+own editor. A build makes its own from a TextMate grammar, the playgrounds directory's
+([fences.md](fences.md#static-html-without-a-plugin)) or another: `new Highlighter([grammar])`
 has `toHtml(language, code)` and `tokenize(language, code)`. `escapeHtml(text)` is for the text beside it.
 
 `bindShared()` binds the code and the outputs to a document of Yjs that several people edit

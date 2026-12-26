@@ -39,7 +39,7 @@ every feature works as its decision says (`docs/decisions/`).
 - **The gate runs the browser tests side by side** (`modules/dev/e2e.nix`, D146): one preparation,
   then a check per run, each in its own sandbox with one worker: Chromium in shards
   (`--shard=<i>/<n>`), Firefox, WebKit, the specs that name `E2E_CONSUMER` or `E2E_FRAMEWORKS`
-  (`e2e-sites`) and those that import `packages/remote` (`e2e-remote`). A spec lands in its run
+  (`e2e-sites`), those that import `packages/remote` (`e2e-remote`) and the recipes of `docs/` (`e2e-docs`). A spec lands in its run
   by what it names and imports. A skip for a missing input names its variable in its reason
   (`no consuming site (E2E_CONSUMER)`); the gate fails on such a skip (`tests/missing-inputs.ts`).
   No `retries`: a spec that fails under the gate's load is fixed at its cause; a new file a spec

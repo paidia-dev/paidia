@@ -299,7 +299,7 @@ allows any), an `@errors` code not reported, and a note with no answer. A page w
 left as it is. `--timeout-ms <ms>` and `--diagnostics-ms <ms>` (`timeoutMs`, `diagnosticsMs` of
 `buildPages`) give a slow server longer ([cli.md](cli.md#paidia-pages)). A package that publishes no diagnostics within `--diagnostics-ms`
 has no error. One that declares `checking` and says it has ranges left to check
-([protocol.md](protocol.md), §5.2.1) is waited for until it has none, at most `--timeout-ms`; the build
+([protocol.md](protocol.md#521-stepping-checking-the-lines-in-view-and-a-tags-detail-d95)) is waited for until it has none, at most `--timeout-ms`; the build
 fails if it is still checking then, unless the notes allow any error.
 
 ### Notes in your own words
@@ -468,14 +468,27 @@ built for, which the tag's script would have set. The Astro integration takes th
 
 ## Static HTML without a plugin
 
-```ts
-import { renderStatic, itemsToHtml } from "@paidia/core/static";
+A build script of your own writes what the plugins write, with the language's grammar from the playgrounds directory:
 
-renderStatic(
-  { language: "python", code, markers: "{2}", outputs: snapshots, attributes: { id: "area" } },
-  { base: "/paidia/", highlight: (language, code) => highlighter.tokenize(language, code) },
+```js
+import { readFileSync } from "node:fs";
+import { Highlighter } from "@paidia/core/highlight";
+import { renderStatic } from "@paidia/core/static";
+
+// The directory that `paidia site` wrote, and the grammar of one of its languages.
+const read = (path) => JSON.parse(readFileSync(`public/paidia/${path}`, "utf8"));
+const { path } = read("index.json").packages.find((entry) => entry.id === "python");
+const grammar = read(path + read(`${path}manifest.json`).grammar.path);
+const highlighter = new Highlighter([grammar]);
+
+const html = renderStatic(
+  { language: "python", code: "r = 2\nprint(3.14 * r ** 2)", markers: "{2}", attributes: { id: "area" } },
+  { base: "/paidia/", highlight: (_, code) => highlighter.tokenize(grammar.scopeName, code) },
 );
 ```
+
+`outputs` in the first argument are results computed in advance, as snapshots. Without `highlight` the code has no colours
+until the elements are there.
 
 The `attributes` of the first argument are what a fence may say (`id`, `title`, `editor`, `readonly` and the like);
 the site's own (`chrome`, `toolbar`, `load` and the rest) go into the `attributes` of the second, and are a

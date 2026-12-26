@@ -1,8 +1,8 @@
 # Running a remote
 
 For an operator who serves a site's engines: the machine that runs a
-language package's workers when the reader's browser cannot. The wire is [protocol.md](protocol.md)
-§8; this is the machine's side. The language packages come from anywhere: a flake of their
+language package's workers when the reader's browser cannot. The wire is in
+[protocol.md](protocol.md#8-the-wire-to-a-remote); this is the machine's side. The language packages come from anywhere: a flake of their
 own, a directory built by `paidia engines`. Nothing here names a language.
 
 The page's side (the site names the remote in `configure({ remotes })`, a playground picks it with
@@ -307,7 +307,7 @@ base64url = lambda data: base64.urlsafe_b64encode(data).rstrip(b"=").decode()
 
 def ticket_for(reader):
     claims = {"exp": int(time.time()) + 60, "aud": os.environ["REMOTE_URL"], "sub": reader}
-    body = "v1." + base64url(json.dumps(claims).encode())
+    body = "v1." + base64url(json.dumps(claims, separators=(",", ":")).encode())
     return body + "." + base64url(hmac.new(key, body.encode(), hashlib.sha256).digest())
 ```
 
@@ -480,7 +480,7 @@ they run anything.
 ## Native engines
 
 An engine need not be a package's browser code run under Node. A package whose worker declares
-`remote` ([guide.md](guide.md) §7) brings a command of its own: a compiler or interpreter and the reader's program
+`remote` ([guide.md](guide.md#7-a-toolchain-that-runs-on-a-remote)) brings a command of its own: a compiler or interpreter and the reader's program
 (`paidia worker exec`), a language server (`paidia worker lsp`), or any program that speaks the
 protocol on stdio. `lib.mkLanguage`'s `remote` writes the entry, `lib.mkRemoteEngines` and `paidia
 engines --native <entries.json>` put it in the engines directory, and the jail binds the entry's
@@ -513,7 +513,7 @@ one, and `X-Forwarded-For`. A proxy must:
   proxy: without it, all who come through the proxy count as one reader);
 - not buffer, and keep a read timeout above the remote's 25 s ping.
 
-The rules for nginx and Caddy are in [hosts.md](hosts.md). The module's `nginx.virtualHost` writes
+The rules for nginx and Caddy are in [hosts.md](hosts.md#a-remote-behind-the-proxy). The module's `nginx.virtualHost` writes
 the nginx ones.
 
 ## What a jail is

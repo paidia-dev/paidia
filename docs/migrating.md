@@ -840,7 +840,7 @@ framework and holds no real language. A flake that used a language from here cha
 | `inputs.paidia.url = "github:paidia-dev/paidia"`, used for its languages | `github:paidia-dev/languages`, whose `flakeModules.default` imports the framework's module and fills its registry; the framework is its input `paidia` |
 | `packages.<lang>` (`.#ocaml`, `.#haskell`, …) | the same names in `languages` |
 | `engines.<id>` (`inputs.paidia.engines.ocaml pkgs { … }`) | `inputs.languages.engines.<id>`, with the same arguments |
-| `lib.ocamlCheck`, `lib.mk<Lang>Engine` (`mkOcamlEngine`, …) | the same names on `languages`' `lib`; `mk<Lang>Engine` is `engines.<lang>` |
+| `lib.ocamlCheck`; `lib.mk<Lang>Engine` (`mkOcamlEngine`, …) | `lib.ocamlCheck` of `languages`; its `engines.<lang>` |
 | the flake module's built-in engines, `paidia.languages.<id>.enable` of a language | the same option, once `languages`' module is imported; with only this repository's module, `paidia.engines` is empty and a language needs `package` or an engine registered there |
 | `packages.site` (the repository's site) | `packages.site` in `languages` |
 
