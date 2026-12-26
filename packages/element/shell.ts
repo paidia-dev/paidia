@@ -46,6 +46,7 @@ import {
   readAttribute,
 } from "../data/attributes.ts";
 import { onceOnline } from "../data/online.ts";
+import { siteAnswers } from "../data/site-answers.ts";
 import { isReaderPress, onConfigure, startReader } from "../kernel/index.ts";
 import { inStill, programOf, type Seen, stillRun } from "./early.ts";
 import { Held, type HeldRow, type HeldTable } from "./held.ts";
@@ -456,12 +457,7 @@ export const NOT_LOADED = "The page may have changed since you opened it. Load i
  * is open. None while the server does not answer: that passes. With a `slot` it is not taken for code.
  */
 async function notLoadedLine(host: HTMLElement): Promise<HTMLElement | undefined> {
-  const here = import.meta.url;
-  const answers = await fetch(here, { method: "HEAD", cache: "no-store" }).then(
-    (answer) => answer.ok,
-    () => false,
-  );
-  if (!answers) return undefined;
+  if (!(await siteAnswers())) return undefined;
   const text = await WORDS.load()
     .then((m) => m.notLoadedWords(host))
     .catch(() => NOT_LOADED);
