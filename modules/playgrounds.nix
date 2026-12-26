@@ -77,34 +77,21 @@
   ...
 }:
 let
+  # The command, and what `paidia site' copies from beside it: the presets, for `element/themes/',
+  # and the catalogues the framework ships.
   tools = lib.fileset.toSource {
     root = ../.;
-    fileset =
-      lib.fileset.difference
-        (lib.fileset.unions [
-          ../packages/protocol
-          ../packages/data
-          ../packages/build
-          ../packages/headers
-          ../packages/sandbox
-          ../packages/conformance/findings.ts
-          # The names of the licence texts beside the elements.
-          ../packages/element/notices.ts
-          # The presets, for `element/themes/'.
-          ../packages/themes/css
-          # The catalogues the framework ships, which `paidia site` writes into every directory.
-          ../locales
-          ../package.json
-        ])
-        (
-          lib.fileset.unions (
-            [
-              (lib.fileset.fileFilter (f: lib.hasSuffix ".test.ts" f.name) ../packages)
-              ../packages/headers/golden
-            ]
-            ++ import ./_lib/repository-tools.nix
-          )
-        );
+    fileset = lib.fileset.unions (
+      import ./_lib/command-files.nix { inherit lib; } [
+        "site"
+        "verify"
+      ]
+      ++ [
+        ../packages/themes/css
+        ../locales
+        ../package.json
+      ]
+    );
   };
 
   nodejsOf = import ./_lib/nodejs.nix;

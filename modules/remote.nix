@@ -21,52 +21,23 @@
 # it runs need nothing else, so a site that serves engines locks nothing more.
 { lib, self, ... }:
 let
-  # The files a derivation reads, without tests, fixtures and the VM test's own files.
-  notShipped = lib.fileset.unions [
-    (lib.fileset.fileFilter (f: lib.hasSuffix ".test.ts" f.name) ../packages)
-    ../packages/remote/fixtures
-    ../packages/remote/vm
-    ../packages/remote/jail
-  ];
+  importClosure = import ./_lib/import-closure.nix { inherit lib; };
+  # What `entries' load, and `package.json'.
   source =
-    files:
+    entries: files:
     lib.fileset.toSource {
       root = ../.;
-      fileset = lib.fileset.difference (lib.fileset.unions ([ ../package.json ] ++ files)) notShipped;
+      fileset = lib.fileset.unions ([ ../package.json ] ++ files ++ importClosure entries);
     };
-  remoteSource = source [
-    ../packages/protocol
-    ../packages/remote
-    # The table of its command, and the server of `--site`.
-    ../packages/build/cli-table.ts
-    ../packages/headers
-    ../packages/sandbox/network/policy.ts
-    ../packages/serve
-  ];
-  worldSource = source [
-    ../packages/protocol
-    ../packages/data/encoding.ts
-    ../packages/data/printable.ts
-    ../packages/frame/world.ts
-    ../packages/frame/failure.ts
-    ../packages/conformance/world-cli.ts
-    ../packages/conformance/world-host.ts
-    ../packages/conformance/node-host.ts
-    ../packages/conformance/node-worker.ts
-    ../packages/conformance/node-platform.ts
-    ../packages/conformance/node-nested.ts
-    ../packages/conformance/node-blobs.ts
-    ../packages/conformance/findings.ts
-    # The rows of `paidia worker`, which both programs read (`worker world` too).
-    ../packages/build/cli-table.ts
-    ../packages/build/worker-commands.ts
-    # The native workers (`worker exec`, `worker lsp`, D99): the protocol layer and the worker library.
-    ../packages/worker
-    ../packages/build/native-cli.ts
-    ../packages/build/native-exec.ts
-    ../packages/build/native-files.ts
-    ../packages/build/native-lsp.ts
-  ];
+  remoteSource = source [ ../packages/remote/cli.ts ] [ ../packages/remote/LICENSE ];
+  # Both programs that a jail runs: the hosted world, and the native workers (D99).
+  worldSource =
+    source
+      [
+        ../packages/conformance/world-cli.ts
+        ../packages/build/native-cli.ts
+      ]
+      [ ];
 in
 {
   flake.nixosModules.default = import ./_remote/service.nix { inherit self; };
@@ -75,8 +46,9 @@ in
     { config, pkgs, ... }:
     {
       packages = {
-        # A file that `worldSource' lacks fails here, not in a jail. What throws for another reason
-        # is a worker's program, which has no parent here.
+        # A file that `worldSource' lacks, since its import is written in a way the closure does not
+        # read, fails here, not in a jail. What throws for another reason is a worker's program,
+        # which has no parent here.
         remote-world = pkgs.runCommand "paidia-remote-world" { nativeBuildInputs = [ config.nodejs ]; } ''
           cp -r ${worldSource} $out
           node --input-type=module -e '

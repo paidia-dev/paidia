@@ -57,6 +57,7 @@ in
       ...
     }:
     let
+      importClosure = import ../_lib/import-closure.nix { inherit lib; };
       echoDir = ../../packages/conformance/fixtures/echo;
       echo = self.lib.mkLanguage pkgs {
         src = echoDir;
@@ -133,11 +134,9 @@ in
         let
           tools = lib.fileset.toSource {
             root = ../../.;
-            fileset = lib.fileset.unions [
-              ../../package.json
-              ../../tests/nix-settings.ts
-              (lib.fileset.fileFilter (f: f.hasExt "ts" && !lib.hasSuffix ".test.ts" f.name) ../../packages)
-            ];
+            fileset = lib.fileset.unions (
+              [ ../../package.json ] ++ importClosure [ ../../tests/nix-settings.ts ]
+            );
           };
           inherit ((consumer [ ]).allSystems.${system}) paidia;
           names = pkgs.writeText "names.json" (
@@ -218,19 +217,13 @@ in
         let
           tools = lib.fileset.toSource {
             root = ../../.;
-            fileset = lib.fileset.unions [
-              ../../package.json
-              ../../tests/sandbox-default.ts
-              ../../tests/golden/sandbox-default
-              (lib.fileset.difference ../../packages/headers (
-                lib.fileset.unions [
-                  ../../packages/headers/golden
-                  (lib.fileset.fileFilter (f: lib.hasSuffix ".test.ts" f.name) ../../packages/headers)
-                ]
-              ))
-              ../../packages/protocol
-              ../../packages/sandbox
-            ];
+            fileset = lib.fileset.unions (
+              [
+                ../../package.json
+                ../../tests/golden/sandbox-default
+              ]
+              ++ importClosure [ ../../tests/sandbox-default.ts ]
+            );
           };
         in
         pkgs.runCommand "check-sandbox-default" { nativeBuildInputs = [ config.nodejs ]; } ''

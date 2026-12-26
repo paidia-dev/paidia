@@ -94,87 +94,53 @@
 #   checks.echo-remote-conformance   the same, through a loopback remote
 { lib, withSystem, ... }:
 let
-  # Only what the builder and the kit import, without tests.
-  toolsFiles = [
-    ../packages/protocol
-    ../packages/data
-    ../packages/build
-    ../packages/core
-    ../packages/kernel
-    ../packages/frame/world.ts
-    ../packages/sandbox
-    ../packages/conformance
-    # The module report of `paidia site' and `paidia check' (D124): the table and the size tool.
-    ../packages/element/modules.ts
-    ../packages/element/sizes.ts
-    ../packages/element/chunks.ts
-    # The licence texts that `paidia site' puts beside the elements (D235).
-    ../packages/element/notices.ts
-    # `paidia theme' (D83): the preset code, not the builder page or the generated CSS.
-    ../packages/themes/theme.ts
-    ../packages/themes/presets.ts
-    ../packages/themes/values.ts
-  ]
-  # The files of the frame that the kernel's browser entry imports, which the session
-  # (core/lsp-session.ts) loads.
-  ++ importClosure [ ../packages/kernel/index.ts ];
-  withoutTests = lib.fileset.unions (
-    [
-      (lib.fileset.fileFilter (f: lib.hasSuffix ".test.ts" f.name || f.name == "fixtures") ../packages)
-    ]
-    ++ import ./_lib/repository-tools.nix
-  );
-  tools = lib.fileset.toSource {
-    root = ../.;
-    fileset = lib.fileset.difference (lib.fileset.unions toolsFiles) withoutTests;
-  };
+  # The `paidia' command with what these commands of it load, and `files'.
+  commandFiles = import ./_lib/command-files.nix { inherit lib; };
+  toolsWith =
+    commands: files:
+    lib.fileset.toSource {
+      root = ../.;
+      fileset = lib.fileset.unions (commandFiles commands ++ files);
+    };
+
+  # What checks a language package. A change to the static view, the fences, the site's build or
+  # the headers checks no language again.
+  tools = toolsWith [ "check" "exercises" ] [ ];
 
   nodejsOf = import ./_lib/nodejs.nix;
 
-  # The builder imports no npm package (checks.language-inputs), so this is all it reads.
   importClosure = import ./_lib/import-closure.nix { inherit lib; };
 
-  # What `lib.mkLanguage' runs (D77): the builder and what it imports, which is
-  # the protocol layer. A change to the core, the frame, the element or the
+  # What `lib.mkLanguage' runs (D77): the builder and what it imports, which is the protocol layer
+  # and a few files (`languageInputs' below). A change to the core, the frame, the element or the
   # stylesheet leaves every package it makes (and its binary-cache entry) as it was.
   builder = lib.fileset.toSource {
     root = ../.;
     fileset = lib.fileset.unions (importClosure [ ../packages/build/assemble.ts ]);
   };
 
-  # `tools', and the remote (AGPL-3.0-or-later) with the worker library its
-  # fixtures use: only what a hosted check starts. It runs the `paidia`
-  # command, which imports the headers and the server of a built directory.
-  remoteFiles = toolsFiles ++ [
-    ../packages/headers
-    ../packages/serve
-    ../packages/remote
-    ../packages/worker
-    # The remote reports the train's version (`paidia.version`) in `GET /info`.
+  # The remote (AGPL-3.0-or-later), which a hosted check starts, and what it reads beside its
+  # imports: the train's version (`paidia.version'), for `GET /info'.
+  remoteFiles = importClosure [ ../packages/remote/cli.ts ] ++ [
+    ../packages/remote/LICENSE
     ../package.json
   ];
-  remoteTools = lib.fileset.toSource {
-    root = ../.;
-    fileset = lib.fileset.difference (lib.fileset.unions remoteFiles) withoutTests;
-  };
+  # The command that a machine with a remote has (packages.remote-kit).
+  remoteTools = toolsWith [
+    "check"
+    "engines"
+    "exercises"
+    "headers"
+    "package"
+    "serve"
+    "verify"
+    "worker"
+  ] remoteFiles;
 
   # What `lib.mkPages' runs. Apart from `tools', so that a change to the static view or the
   # fences checks no language again.
-  pagesFiles = [
-    ../packages/headers
-    ../packages/markdown/fences.ts
-    ../packages/markdown/mdx.ts
-    ../packages/markdown/option-names.ts
-    ../packages/static
-  ];
-  pagesTools = lib.fileset.toSource {
-    root = ../.;
-    fileset = lib.fileset.difference (lib.fileset.unions (toolsFiles ++ pagesFiles)) withoutTests;
-  };
-  remotePagesTools = lib.fileset.toSource {
-    root = ../.;
-    fileset = lib.fileset.difference (lib.fileset.unions (remoteFiles ++ pagesFiles)) withoutTests;
-  };
+  pagesTools = toolsWith [ "pages" ] [ ];
+  remotePagesTools = toolsWith [ "pages" ] remoteFiles;
 
   # The entries of the workers that run natively (`remote' of mkLanguage, D99), by worker
   # id, as `paidia engines --native' and `assemble --native' read them: the command (its
@@ -411,21 +377,8 @@ let
         } ${src} $out $sourceJsonPath
       '';
 
-  # What `lib.mkLanguageNpm' runs: the command, and what its `package' imports: the site builder,
-  # the headers, the sandbox's switches, the pure data and the protocol layer (packages.echo-npm
-  # builds with it).
-  npmLanguageTools = lib.fileset.toSource {
-    root = ../.;
-    fileset = lib.fileset.difference (lib.fileset.unions [
-      ../packages/protocol
-      ../packages/data
-      ../packages/build
-      ../packages/headers
-      ../packages/sandbox
-      # The site builder's names of the licence texts (D235).
-      ../packages/element/notices.ts
-    ]) withoutTests;
-  };
+  # What `lib.mkLanguageNpm' runs (packages.echo-npm builds with it).
+  npmLanguageTools = toolsWith [ "package" ] [ ];
 
   mkLanguageNpm =
     pkgs:
@@ -525,7 +478,8 @@ let
 
   # What a language package may depend on (D77): the protocol layer and the
   # worker library (the workers' node_modules: the scoped packages), the builder
-  # `mkLanguage' runs, and the scripts that pack those packages.
+  # `mkLanguage' runs, and the scripts that pack those packages. Written by hand, not read from the
+  # imports: it is the wall that `checkLanguageInputs' holds them to.
   languageInputs = [
     "packages/protocol/"
     "packages/worker/"
