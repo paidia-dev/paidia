@@ -23,6 +23,7 @@ import {
   renderIntegrity,
   renderNotes,
   renderSizes,
+  releaseText,
   sectionOf,
 } from "./release-notes.ts";
 
@@ -65,7 +66,7 @@ describe("the fragments in changes/", () => {
         faults.push(String(e));
         continue;
       }
-      // The links the release text makes absolute (`--links`) are those relative to the root.
+      // The links the release text makes absolute are those relative to the root.
       for (const [, link = ""] of absoluteLinks(text, base).matchAll(/\]\(([^)\s]+)\)/g)) {
         if (!link.startsWith(base)) continue;
         const target = link.slice(base.length).replace(/#.*$/, "");
@@ -97,23 +98,14 @@ describe("renderNotes", () => {
   });
 });
 
-describe("the release text", () => {
-  it("is the section the fold wrote, which the workflow prints", () => {
+describe("the section of a version", () => {
+  it("is what the fold wrote", () => {
     const notes = renderNotes("1.0.0-rc.1", [fragment("a", "sites", "fix", "A fix.")], "### Sizes");
     const older = "# Changes\n\n## 0.5.0\n\n- Old.\n";
     const changes = fold(older, notes);
     expect(sectionOf(changes, "1.0.0-rc.1")).toBe(notes);
     expect(sectionOf(changes, "0.5.0")).toBe("## 0.5.0\n\n- Old.\n");
     expect(sectionOf(changes, "1.0.0")).toBeUndefined();
-    const workflow = readFileSync(
-      join(import.meta.dirname, "../../.github/workflows/release.yml"),
-      "utf8",
-    );
-    expect(workflow).toContain(
-      `node packages/build/release-notes.ts "$VERSION" --section "\${integrity[@]}"`,
-    );
-    expect(workflow).toContain("integrity=(--integrity release)");
-    expect(workflow).toContain('--links "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/"');
   });
 });
 
@@ -122,19 +114,12 @@ describe("the command line", () => {
     expect(parseArgs(["1.0.0-rc.1", "--fold"])).toEqual({
       version: "1.0.0-rc.1",
       since: undefined,
-      links: undefined,
       fold: true,
-      section: false,
-    });
-    expect(parseArgs(["1.0.0", "--section", "--links", "https://x/blob/v1.0.0/"])).toMatchObject({
-      version: "1.0.0",
-      links: "https://x/blob/v1.0.0/",
     });
     expect(parseArgs(["--sizes-since", "old=a.md", "1.0.0"])).toMatchObject({
       version: "1.0.0",
       since: "old=a.md",
     });
-    expect(parseArgs(["1.0.0", "--section"])).toMatchObject({ version: "1.0.0", section: true });
   });
 });
 
@@ -187,6 +172,21 @@ describe("the integrity of the files a page pins by hand (D88)", () => {
     for (const [file, text] of Object.entries(files)) expect(integrity[file]).toBe(sri(text));
     const text = renderIntegrity(integrity);
     for (const file of PINNED) expect(text).toContain(`| \`${file}\` | \`${integrity[file]}\` |`);
+
+    // The whole text, which the workflow gives the draft: the protocol train pins nothing.
+    const changes = "# Changes\n\n## 1.0.0\n\n- A fix ([page](docs/a.md)).\n";
+    const at = (tag: string) =>
+      `## 1.0.0\n\n- A fix ([page](https://github.com/paidia-dev/paidia/blob/${tag}/docs/a.md)).\n`;
+    expect(await releaseText(changes, "v1.0.0", dir)).toBe(`${at("v1.0.0")}\n${text}`);
+    expect(await releaseText(changes, "protocol-v1.0.0", dir)).toBe(at("protocol-v1.0.0"));
+    await expect(releaseText(changes, "v1.0.1", dir)).rejects.toThrow("no section for v1.0.1");
+
+    // GitHub refuses a longer text: the notes give way to a link, the hashes never do.
+    const long = `# Changes\n\n## 1.0.0\n\n${"- A fix.\n".repeat(GITHUB_TEXT_LIMIT / 9)}`;
+    const linked = (tag: string) =>
+      `## 1.0.0\n\nThe notes are longer than a release on GitHub may be: they are in [CHANGES.md](https://github.com/paidia-dev/paidia/blob/${tag}/CHANGES.md).\n`;
+    expect(await releaseText(long, "v1.0.0", dir)).toBe(`${linked("v1.0.0")}\n${text}`);
+    expect(await releaseText(long, "protocol-v1.0.0", dir)).toBe(linked("protocol-v1.0.0"));
   });
 
   it("is of the files that docs/sites.md names", () => {

@@ -37,6 +37,6 @@ One or two plain sentences: what changed for the reader of the notes, and what t
 breaking changes first, each breaking change linking to `docs/migrating.md`), then the size report
 from `docs/sizes.md` against D108's targets (`--sizes-since <label>=<an older sizes.md>` adds the
 growth); `--fold` also prepends them to `CHANGES.md` and removes the fragments: the release commit
-does that. The release workflow (`.github/workflows/release.yml`) publishes the section of
-`CHANGES.md` for the tag's version, `release-notes.ts <version> --section --links <base-url>`,
+does that. The release workflow (`.github/workflows/release.yml`) makes a draft of the release with
+the section of `CHANGES.md` for the tag's version, `release-notes.ts --text <tag> <tarballs>`,
 its relative links made absolute at the tag (docs/plan.md D82, D102).

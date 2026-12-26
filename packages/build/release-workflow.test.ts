@@ -301,17 +301,67 @@ describe("the artifact's allowed set", () => {
   });
 });
 
+describe("the job that makes the release", () => {
+  const job = jobs(workflow).get("release") ?? "";
+
+  /** What the job asks of `gh` where these releases are there, a line of tag and `isDraft` each. */
+  function run(...releases: string[]): string[] {
+    const gh = `gh() {
+      if [ "$2" = list ]; then printf '%s\\n' "$RELEASES"; else echo "$*"; fi
+    }`;
+    const { status, stdout, stderr } = spawnSync(
+      "bash",
+      ["-e", "-c", `${gh}\n${script(step(job, "The draft"))}`],
+      {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+        env: {
+          PATH: process.env["PATH"] ?? "",
+          GITHUB_REPOSITORY: "o/r",
+          TAG: "v1.0.0-rc.2",
+          VERSION: "1.0.0-rc.2",
+          RELEASES: releases.join("\n"),
+        },
+      },
+    );
+    expect(stderr).toBe("");
+    expect(status).toBe(0);
+    return stdout.trimEnd().split("\n");
+  }
+  const draft =
+    "release create v1.0.0-rc.2 --repo o/r --draft --verify-tag --prerelease --title v1.0.0-rc.2 --notes-file release/release-notes.md release/SHA512SUMS";
+
+  it("makes a draft, and never publishes one", () => {
+    expect(run()).toEqual([draft]);
+    expect(run("v1.0.0-rc.1 false", "protocol-v1.0.0-rc.2 true")).toEqual([draft]);
+    expect(job).not.toContain("--draft=false");
+  });
+
+  it("puts it in the place of the one that an earlier run left", () => {
+    const gone = "release delete v1.0.0-rc.2 --repo o/r --yes";
+    expect(run("v1.0.0-rc.2 true", "v1.0.0-rc.1 false")).toEqual([gone, draft]);
+  });
+
+  it("leaves a published release alone", () => {
+    expect(run("v1.0.0-rc.2 true", "v1.0.0-rc.2 false")).toEqual([
+      "published already: v1.0.0-rc.2",
+    ]);
+  });
+});
+
 describe("the header", () => {
   const header = workflow.slice(0, workflow.indexOf("\nname: release"));
 
-  it("lists the four settings the release rests on", () => {
+  it("lists the settings the release rests on, and what the maintainer does", () => {
     expect(header).toMatch(
       /trusted publisher[^\n]*\n?[^\n]*may stage only: no direct publish, no dist-tag/,
     );
     expect(header).toMatch(/environment `npm' has required reviewers and a deployment rule/);
     expect(header).toMatch(/tags `v\*' and `protocol-v\*'/);
     expect(header).toMatch(/tag ruleset on `v\*' and `protocol-v\*'/);
-    expect(header).toMatch(/npm-staged\.ts[\s\S]*nix build \.#npm-tarballs[\s\S]*at the tag/);
+    expect(header).toMatch(
+      /at the tag:[\s\S]*nix build \.#npm-tarballs[\s\S]*npm-staged\.ts[\s\S]*approve on npmjs\.com[\s\S]*publish the draft/,
+    );
   });
 
   it("says the literal path pins what the cache's signature binds", () => {

@@ -4,25 +4,22 @@
  * `kind: breaking | feature | fix`, then the text.
  *
  *   node packages/build/release-notes.ts <version> [--fold] [--sizes-since <label>=<sizes.md>]
- *   node packages/build/release-notes.ts <version> --section [--links <base-url>]
- *     [--integrity <tarballs-dir>]
+ *   node packages/build/release-notes.ts --text <tag> <tarballs-dir>
  *
  * The first form prints the notes, grouped by audience and, in each, breaking changes first (a
  * breaking change links to `docs/migrating.md`), then the size report: the bytes of each tested
  * configuration at parse and in total from `docs/sizes.md`, against D108's targets, and against
  * an earlier `docs/sizes.md` with `--sizes-since`. `--fold` also prepends the notes to
- * `CHANGES.md` and removes the fragments: the release commit does that. `--section` prints the
- * section of `CHANGES.md` for that version, the release workflow's text, and fails if there is
- * none; `--links` makes its relative links absolute under the repository's files at the tag;
- * `--integrity` adds the SHA-384 of each file a page pins by hand (`PINNED`, D88), read from
- * `@paidia/core`'s tarball in that directory: the one place a site takes them from (docs/sites.md).
+ * `CHANGES.md` and removes the fragments: the release commit does that. `--text` prints the text of
+ * the release on GitHub (`releaseText`), which the workflow gives its draft and `npm-staged.ts`
+ * compares that draft with. It fails if `CHANGES.md` has no section for the tag's version.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { sri } from "../element/chunks.ts";
-import { names, packageOfTarball } from "./npm-common.ts";
+import { names, packageOfTarball, PROJECT, root } from "./npm-common.ts";
 
 export const audiences = ["sites", "languages", "operators"] as const;
 export const kinds = ["breaking", "feature", "fix"] as const;
@@ -203,6 +200,9 @@ export function renderIntegrity(integrity: Readonly<Record<string, string>>): st
   ].join("\n");
 }
 
+/** The longest text that GitHub takes for a release. It counts characters; bytes are never fewer. */
+export const GITHUB_TEXT_LIMIT = 125_000;
+
 /** The integrity of each pinned file, read from the core's tarball in `dir`. */
 export async function integrityOf(dir: string): Promise<Record<string, string>> {
   const tarball = (await readdir(dir)).find((f) => packageOfTarball(f) === "core");
@@ -218,59 +218,48 @@ export async function integrityOf(dir: string): Promise<Record<string, string>> 
   );
 }
 
-/** The command line: the version, the flags, and the values of `--sizes-since` and `--links`. */
+/**
+ * The text of a release on GitHub: the section of `changes` (`CHANGES.md`) for the tag's version, its
+ * relative links made absolute at the tag, and for the framework train the integrity of each file that
+ * a page pins by hand, from the core's tarball in `tarballs`: the one place a site takes them from
+ * (docs/sites.md). Where that is longer than GitHub takes, a link to `CHANGES.md` stands for the section.
+ */
+export async function releaseText(changes: string, tag: string, tarballs: string): Promise<string> {
+  const [, protocol, version = ""] = /^(protocol-)?v(.*)$/.exec(tag) ?? [];
+  const section = sectionOf(changes, version);
+  if (section === undefined)
+    throw new Error(`CHANGES.md has no section for ${tag}: the release commit folds it`);
+  const files = `${PROJECT}/blob/${tag}/`;
+  const integrity = protocol ? "" : `\n${renderIntegrity(await integrityOf(tarballs))}`;
+  const text = absoluteLinks(section, files) + integrity;
+  if (Buffer.byteLength(text) <= GITHUB_TEXT_LIMIT) return text;
+  return `## ${version}\n\nThe notes are longer than a release on GitHub may be: they are in [CHANGES.md](${files}CHANGES.md).\n${integrity}`;
+}
+
+/** The command line of the notes: the version, `--fold` and the value of `--sizes-since`. */
 export function parseArgs(args: readonly string[]) {
-  const after = (flag: string) => {
-    const at = args.indexOf(flag);
-    return at < 0 ? undefined : args[at + 1];
-  };
-  const values = new Set(
-    ["--sizes-since", "--links", "--integrity"]
-      .map((f) => args.indexOf(f))
-      .filter((i) => i >= 0)
-      .map((i) => i + 1),
-  );
-  const version = args.find((a, i) => !a.startsWith("--") && !values.has(i));
+  const at = args.indexOf("--sizes-since");
   return {
-    version,
-    since: after("--sizes-since"),
-    links: after("--links"),
-    integrity: after("--integrity"),
+    version: args.find((a, i) => !a.startsWith("--") && (at < 0 || i !== at + 1)),
+    since: at < 0 ? undefined : args[at + 1],
     fold: args.includes("--fold"),
-    section: args.includes("--section"),
   };
 }
 
 if (import.meta.main) {
-  const {
-    version,
-    since: sinceArg,
-    links,
-    integrity,
-    fold: folding,
-    section: printSection,
-  } = parseArgs(process.argv.slice(2));
-  if (!version) {
+  const args = process.argv.slice(2);
+  const { version, since: sinceArg, fold: folding } = parseArgs(args);
+  const [, tag, tarballs] = args[0] === "--text" ? args : [];
+  if (args[0] === "--text" ? !tag || !tarballs : !version) {
     console.error(
-      "usage: release-notes.ts <version> [--fold] [--sizes-since <label>=<sizes.md>] | <version> --section [--links <base-url>] [--integrity <tarballs-dir>]",
+      "usage: release-notes.ts <version> [--fold] [--sizes-since <label>=<sizes.md>] | --text <tag> <tarballs-dir>",
     );
     process.exit(2);
   }
-  const root = join(import.meta.dirname, "..", "..");
   const changesFile = join(root, "CHANGES.md");
-  if (printSection) {
-    const section = existsSync(changesFile)
-      ? sectionOf(await readFile(changesFile, "utf8"), version)
-      : undefined;
-    if (section === undefined) {
-      console.error(`release-notes: CHANGES.md has no section ${version}: fold it first`);
-      process.exit(1);
-    }
-    const text = links === undefined ? section : absoluteLinks(section, links);
-    process.stdout.write(
-      integrity === undefined ? text : `${text}\n${renderIntegrity(await integrityOf(integrity))}`,
-    );
-  } else {
+  if (tag && tarballs)
+    process.stdout.write(await releaseText(await readFile(changesFile, "utf8"), tag, tarballs));
+  else if (version) {
     const dir = join(root, "changes");
     const fragments = await readFragments(dir);
     let since: { label: string; sizes: Map<string, Size> } | undefined;

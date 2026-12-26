@@ -1,5 +1,6 @@
 # Publishes the npm packages (docs/plan.md D82, D102). Not run yet: the author
-# publishes the first version of each name by hand, then sets a trusted
+# publishes the first version of each name by hand and then pushes its tag, for which
+# this workflow stages nothing and makes the draft. Then the author sets a trusted
 # publisher on each package (npmjs.com: this repository, this file's name, the
 # environment `npm') and "require two-factor authentication and disallow tokens".
 #
@@ -25,7 +26,8 @@
 #             repository. The tag name alone gives it the version and the dist-tag (no output of
 #             `build' reaches it), and it runs the npm and Node.js named below by their store
 #             paths, called by absolute path and never put on PATH.
-#   release   `contents: write': the GitHub release from the artifact; no code of the repository
+#   release   `contents: write': the draft of the GitHub release from the artifact; no code of the
+#             repository
 # Every action is pinned to a commit, its version in a comment. The npm and Node.js of `publish'
 # are the dev shell's (flake.lock), written here as store paths (NODE_STORE, NPM_STORE) that Nix
 # fetches from cache.nixos.org; packages/build/release-workflow.test.ts holds them equal to the
@@ -33,7 +35,7 @@
 # fetches is bound by cache.nixos.org's signature; the literal path in this file is what pins it,
 # and a reviewer reads it as a diff.
 #
-# The release rests on four settings outside this file, the author's (D102):
+# The release rests on three settings outside this file, the author's (D102):
 #   1. the trusted publisher of each package may stage only: no direct publish, no dist-tag
 #      (npm's trusted publisher allows `npm stage publish' always; the approval is the second
 #      factor)
@@ -41,14 +43,23 @@
 #      tags `v*' and `protocol-v*'
 #   3. a tag ruleset on `v*' and `protocol-v*': only the author creates one, none moves or is
 #      deleted
-#   4. the approver runs `node packages/build/npm-staged.ts <tarballs> <tag>' with the result of a
-#      local `nix build .#npm-tarballs' at the tag, which downloads each staged tarball and
-#      compares it with the one built there (npm shows no sha512 of a staged version), and only
-#      then approves the versions on npmjs.com
+#
+# A release, step by step (the commands are in docs/decisions/D102.md, "The steps of a release"):
+#   1. the release commit, checked, on main
+#   2. its tag, pushed; a reviewer lets the job `publish' run
+#   3. when all three jobs are done, on a machine of the maintainer's and at the tag:
+#      `nix build .#npm-tarballs --out-link tarballs', then
+#      `node packages/build/npm-staged.ts tarballs <tag>'. It downloads each staged tarball and the
+#      draft, and compares them with what is built there (npm shows no sha512 of a staged version)
+#   4. only if it finds no difference: approve on npmjs.com the versions it lists
+#   5. then publish the draft on GitHub. Until then its hashes do not stand where a site copies them
+#      (whoever is signed in to GitHub can read them in the run's artifact, for 7 days)
+# The first version of each name is published by hand between 1 and 2, and 4 falls away.
 #
 # A run after one that failed stages what is missing: it leaves alone a version that is published
 # with the same tarball. npm takes no second version of one that waits, so the maintainer first
-# approves what was staged, mends the cause, and runs the failed jobs again.
+# compares what was staged (step 3 names what is missing beside it) and approves it, mends the cause,
+# and runs the failed jobs again. The last job makes the draft anew, and leaves a published release alone.
 name: release
 
 on:
@@ -134,7 +145,6 @@ jobs:
       - name: The train's tarballs, their checksums and the release text
         env:
           TRAIN: ${{ steps.train.outputs.train }}
-          VERSION: ${{ steps.train.outputs.version }}
           TAG: ${{ github.ref_name }}
         run: |
           mkdir release
@@ -143,11 +153,7 @@ jobs:
             cp "$f" release/
           done
           (cd release && LC_ALL=C sha512sum -- *.tgz > SHA512SUMS)
-          # The framework train's text lists the SHA-384 of each file a page pins (D88).
-          integrity=()
-          if [ "$TRAIN" = framework ]; then integrity=(--integrity release); fi
-          nix develop -c node packages/build/release-notes.ts "$VERSION" --section "${integrity[@]}" \
-            --links "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/" > release/release-notes.md
+          nix develop -c node packages/build/release-notes.ts --text "$TAG" release > release/release-notes.md
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -282,24 +288,34 @@ jobs:
           exit "$failed"
 
   release:
-    name: The GitHub release
+    name: The draft of the GitHub release
     needs: [build, publish]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: write # the GitHub release
+      contents: write # the draft
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
           path: release
-      - name: The GitHub release
+      - name: The draft
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
+          releases=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 \
+            --json tagName,isDraft --jq '.[] | "\(.tagName) \(.isDraft)"')
+          if grep -Fqx "$TAG false" <<< "$releases"; then
+            echo "published already: $TAG"
+            exit 0
+          fi
+          # What an earlier run left gives way.
+          grep -Fx "$TAG true" <<< "$releases" | while read -r _; do
+            gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes < /dev/null
+          done
           prerelease=""
           case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag $prerelease \
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag $prerelease \
             --title "$TAG" --notes-file release/release-notes.md release/SHA512SUMS
