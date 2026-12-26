@@ -271,8 +271,12 @@ export interface Connection extends Calls, Handshake {
     /**
      * `run` takes `document`, this connection's as it is now, along: a cell that it builds on runs before
      * it. That text may then go there, with the files beside it, and no other; and it may be run there by what
-     * `run` runs, with what the reader gave its fields, and by nothing else. False, and nothing, unless
-     * the reader's own press began `run`, on a page's document of the same engine that may go there itself now (`turned`).
+     * `run` runs, with what the reader gave its fields, and by nothing else, for as long as `run` may itself run
+     * there (`turned`, `agreedToRun`). False, and nothing, unless the reader's own press began `run`, on a page's
+     * document of the same engine that may go there itself now. Throws `run`'s own refusal (`remote-consent`) where Run's
+     * worker is there and `run` may not run there: this document then does not run for it, whatever right it has by itself.
+     * Where that worker is in the browser the text goes to be checked alone: `run` runs nothing there, should the worker
+     * move there later.
      */
     goesWith(run: RunBehind, document: WhyDocument): boolean;
     /**
@@ -538,7 +542,7 @@ export async function open(language: string, given: OpenOptions): Promise<Connec
           no: undefined,
           begun: new WeakSet(),
           along: new Set(),
-          runs: new WeakSet(),
+          runs: new WeakMap(),
         };
   // One registry of its own for the foreign code of one line of connections, as for one document.
   if (foreign && !line.foreign) line.foreign = page.foreign({ remote: !foreignPackage });
@@ -587,11 +591,18 @@ interface Line {
   readonly begun: WeakSet<() => void>;
   /** The page's texts that went there with another document's run (`Connection.remote.goesWith`), by their keys. */
   readonly along: Set<string>;
-  /** The runs that took one along, by their question (`RunBehind.guard`). */
-  readonly runs: WeakSet<() => void>;
+  /** The runs that took one along to be run there, by their question (`RunBehind.guard`), each with its connection. */
+  readonly runs: WeakMap<() => void, Connection>;
 }
 
 const lines = new WeakMap<Connection, Line>();
+
+/** What refuses a run on the site's remote where the reader has agreed to have the code checked there, and to no more. */
+const checkedAlone = (host: string | undefined): PlaygroundError =>
+  new PlaygroundError(
+    "remote-consent",
+    `a run goes to ${host}: the reader has agreed to have this code checked there, and has not run it`,
+  );
 
 /** An act that runs a text, as it is judged toward the site's remote. */
 interface RunAct {
@@ -805,6 +816,14 @@ function connect(
     );
   };
 
+  /** Whether a Run of the reader's in the page's document of `remote` may itself run there. */
+  const mayRun = ({ turned, agreedToRun }: Connection["remote"]): boolean => turned && agreedToRun;
+  /** Whether the run that asks `guard` took this document along, and may still run there itself. */
+  const tookAlong = (guard: (() => void) | undefined): boolean => {
+    const by = guard && line.runs.get(guard);
+    return by !== undefined && mayRun(by.remote);
+  };
+
   /**
    * Whether `document` may run there by this act, now that its text may go: the reader's Run turned to it (`admit`), and
    * else it waits while they have agreed to checks alone (`Connection.remote.follows`). What a step shows goes, an autorun's own
@@ -817,7 +836,8 @@ function connect(
     return (
       !l.agreed ||
       remote.follows ||
-      (guard !== undefined && (line.runs.has(guard) || (runAgreed() && line.begun.has(guard))))
+      tookAlong(guard) ||
+      (guard !== undefined && runAgreed() && line.begun.has(guard))
     );
   };
 
@@ -977,10 +997,13 @@ function connect(
       if (!lines.get(other)?.begun.has(guard) || document.provenance === "foreign") return false;
       // A Run in the browser says nothing of its own text: after a no there, or pressed before the agreement.
       if (!other.remote.turned) return false;
+      // One that will be refused there itself takes nothing along, and no cell runs for it.
+      const there = reachesRemote(["outputs"]);
+      if (there && !mayRun(other.remote)) throw checkedAlone(l.engine.remote?.host);
       // The files beside it go with it; a check of it may come without them.
       for (const context of [contextOf(document), []])
         line.along.add(admissionKey(document.text, context));
-      line.runs.add(guard);
+      if (there) line.runs.set(guard, other);
       settle();
       return true;
     },
@@ -1000,8 +1023,9 @@ function connect(
    * `runs`: an act that runs the text (a produce, an item's action). A run carries
    * more than the text (input, arguments, what the reader chose), and what an autorun sent, or a Run took
    * along, is no agreement to that: while a page text is weighed, only the autorun's own reason runs it there, or
-   * the Run that took it along. Any reason may sync, start, initialize and check such a text. A text that may go there
-   * whole still waits for its run while the reader has agreed to checks alone (`runsThere`).
+   * the Run that took it along, while that may run there itself. Any reason may sync, start, initialize and check
+   * such a text. A text that may go there whole still waits for its run while the reader has agreed to checks alone
+   * (`runsThere`).
    */
   const toRemote = (
     d: WhyDocument | undefined,
@@ -1013,16 +1037,13 @@ function connect(
     const key = consentKey(d, text);
     if (key === undefined ? !weighs() : l.remoteAllowed(key)) {
       if (runs === undefined || runsThere(d, runs) || !reachesRemote(roles)) return;
-      throw new PlaygroundError(
-        "remote-consent",
-        `a run goes to ${l.engine.remote?.host}: the reader has agreed to have this code checked there, and has not run it`,
-      );
+      throw checkedAlone(l.engine.remote?.host);
     }
     if (key === undefined) {
       const run =
         runs === undefined ||
         autorunOwn(runs.why) ||
-        (runs.guard !== undefined && line.runs.has(runs.guard) && wentAlong(d, text, runs.sent));
+        (tookAlong(runs.guard) && wentAlong(d, text, runs.sent));
       if (run && goes(d, text, runs?.sent)) return;
     }
     if (reachesRemote(roles))

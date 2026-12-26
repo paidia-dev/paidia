@@ -3436,6 +3436,10 @@ describe("the model: the remote's consent (D93)", () => {
     return { first: first.pg, engine, make, agree, rest };
   };
 
+  /** What the button of the question does, as the reader's press. */
+  const answerYes = (pg: PlaygroundModel) =>
+    askedBy.get(pg)?.again?.(readerToken({ named: "question" }) as unknown as Event);
+
   it.each(["key", "run", "activate"] as const)(
     "brings an output that follows the code once the reader turned to its playground, and once alone (%s, D249)",
     async (way) => {
@@ -3496,6 +3500,83 @@ describe("the model: the remote's consent (D93)", () => {
     expect(sent("typed after")).toBe(true);
   });
 
+  it.each(["nothing", "a run", "a run, but not here", "a run, and in the cell"])(
+    "takes a cell along only with a Run that may run there itself, by a press that a site hands to several playgrounds (agreed to: %s, D249)",
+    async (agreed) => {
+      const its = await pageOf([
+        {
+          id: "run",
+          title: "Output",
+          triggers: ["run"],
+          session: true,
+          kinds: [],
+          takes: ["stdin"],
+        },
+      ]);
+      const nb = { cells: new Cells(), session: "nb" };
+      const { pg: cell } = await its.make("cell", { id: "cell", ...nb, inputs: true });
+      const { pg: builds } = await its.make("builds", { dependsOn: ["cell"], ...nb });
+      const { pg: other } = await its.make("other");
+      // A yes to a check alone.
+      await builds.activate({ by: reader });
+      await answerYes(builds);
+      if (agreed.startsWith("a run, ")) (await builds.feature("remote")).decline();
+      if (agreed !== "nothing") await its.agree();
+      const inCell = agreed === "a run, and in the cell";
+      if (inCell) {
+        // The site's own run of it may go there since: that is no right of the Run of another one.
+        await cell.run(undefined, { by: reader });
+        cell.code = "later";
+      }
+      (await cell.feature("input")).set("run", { stdin: "typed" });
+      await its.rest();
+      const click = new Event("click");
+      clicks.add(click);
+      await other.run(undefined, { by: click });
+      const ran = its.engine.produced.length;
+      const { status, error } = (await builds.run(undefined, { by: click })).outputs["run"] ?? {};
+      const sent = () => JSON.stringify([its.engine.produced, its.engine.sent]);
+      if (agreed === "a run") {
+        expect([status, its.engine.produced.length - ran]).toEqual(["ok", 2]);
+        expect(sent()).toContain("typed");
+        return;
+      }
+      expect([status, error?.code, its.engine.produced.length - ran]).toEqual([
+        "failed",
+        "remote-consent",
+        0,
+      ]);
+      // It is the run of this one that lacks a yes: the cell shows nothing of it.
+      expect(error?.message).toMatch(/^a run goes to run\.example\.org: .* has not run it$/);
+      if (!inCell) {
+        expect([cell.output("run").status, cell.state.remote?.status]).toEqual(["idle", "idle"]);
+        expect(sent()).not.toContain('"text":"cell"');
+      }
+      expect(sent()).not.toContain("typed");
+    },
+  );
+
+  it("runs the cells of a session in the browser, by the site's call too, after a yes to checks alone (D249)", async () => {
+    const workers = [
+      { id: "w", serves: ["outputs"], variants: [] },
+      { id: "l", serves: ["lsp"], variants: [] },
+    ];
+    const outputs = [{ id: "run", title: "Output", triggers: ["run"], session: true, kinds: [] }];
+    const its = await pageOf(outputs, { workers } as unknown as Partial<Manifest>, ["l"]);
+    const nb = { cells: new Cells(), session: "nb" };
+    await its.make("cell()", { id: "cell", ...nb });
+    const { pg: builds } = await its.make("builds()", { dependsOn: ["cell"], ...nb });
+    await its.first.activate({ by: readerToken({ named: "label" }) });
+    await builds.activate({ by: reader });
+    await its.rest();
+    expect(builds.state.remote?.status).toBe("connected");
+    for (const by of ["site", reader] as const) {
+      const ran = its.engine.produced.length;
+      await builds.run(undefined, { by });
+      expect([builds.output("run").status, its.engine.produced.length > ran]).toEqual(["ok", true]);
+    }
+  });
+
   it("runs a session again by the reader's press, with the cells that its playgrounds build on (D249)", async () => {
     const its = await pageOf([
       { id: "run", title: "Output", triggers: ["run"], session: true, kinds: [] },
@@ -3529,10 +3610,6 @@ describe("the model: the remote's consent (D93)", () => {
     await (await other.pg.feature("session")).reset({ rerun: true, by: reader });
     expect([its.engine.produced.length - ran, failed]).toEqual([4, []]);
   });
-
-  /** What the button of the question does, as the reader's press. */
-  const answerYes = (pg: PlaygroundModel) =>
-    askedBy.get(pg)?.again?.(readerToken({ named: "question" }) as unknown as Event);
 
   it.each(["yes", "no"])(
     "runs a session again in a playground with a no only once they agree there, with what takes its text along; the rest at once (%s, D249)",

@@ -31,7 +31,11 @@ vi.mock("./reader.ts", async (original) => {
 });
 
 /** The engine's own code, with workers that the test speaks for. */
-const standIn = vi.hoisted(() => ({ over: (options: unknown): unknown => options }));
+const standIn = vi.hoisted(() => ({
+  over: (options: unknown): unknown => options,
+  /** The workers that moved to the remote since, in place of those that the engine says. */
+  moved: undefined as string[] | undefined,
+}));
 vi.mock("./engine/load.ts", async (original) => {
   const { ENGINE_CODE, ...rest } = await original<typeof import("./engine/load.ts")>();
   return {
@@ -39,12 +43,17 @@ vi.mock("./engine/load.ts", async (original) => {
     ENGINE_CODE: {
       load: async () => {
         const code = await ENGINE_CODE.load();
-        const Real = code.Engine as unknown as new (options: unknown) => object;
+        const Real = code.Engine as unknown as new (
+          options: unknown,
+        ) => InstanceType<typeof code.Engine>;
         return {
           ...code,
           Engine: class extends Real {
             constructor(options: unknown) {
               super(standIn.over(options));
+            }
+            override get remoteWorkers(): string[] {
+              return standIn.moved ?? super.remoteWorkers;
             }
           },
         };
@@ -147,6 +156,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   made.presses.clear();
   made.turns.clear();
+  standIn.moved = undefined;
 });
 
 /** What a worker was told: its method, and all of it as a text. */
@@ -442,8 +452,13 @@ describe("a playground's text and the site's remote (D249)", () => {
     expect(await its.away("first()")).toEqual([DID_OPEN]);
     // Nor in another one whose editor they go into.
     b.open();
-    expect(b.conn.wake(key())).toBe(true);
-    expect(states(b)).toEqual(checks);
+    const c = await its.playground("c", "third()");
+    const seen = await its.playground("seen", "seen()");
+    seen.open();
+    for (const one of [b, c, seen]) {
+      expect(one.conn.wake(key())).toBe(true);
+      expect(states(one)).toEqual(checks);
+    }
     // Not by the site's call, nor by their own press that names no host, whatever admits it.
     const plain = press(new Set());
     a.conn.admission.admit(a.why(plain));
@@ -451,12 +466,26 @@ describe("a playground's text and the site's remote (D249)", () => {
     for (const by of ["site", plain] as const)
       await expect(a.run(by)).rejects.toMatchObject(refused);
     expect(states(a)).toEqual(checks);
+    // Nor a cell that it builds on: nothing of it goes there.
+    const cell = await its.playground("cell", "cell()");
+    cell.open();
+    const goesWith = (one: typeof a, guard: () => void, taken = cell) =>
+      taken.conn.remote.goesWith({ conn: one.conn, guard }, taken.why("site").document);
+    const own = () => {};
+    a.conn.remote.begins(plain, own);
+    expect(() => goesWith(a, own)).toThrow(/^a run goes to .* has not run it$/);
+    await expect(cell.run("site", {}, own)).rejects.toMatchObject(refused);
+    expect(await its.away("cell")).toEqual([]);
     // What a step shows is of the check: at the cursor, and without what the reader typed for a run.
     const shown = a.conn.admission.shows("site");
     const given = [{ stdin: "typed" }, { argv: ["typed"] }, { options: { mode: "all" } }];
     for (const more of [{}, ...given.map((fields) => ({ output: "goals", ...fields }))])
       await expect(a.run(shown, more)).rejects.toMatchObject(refused);
     await a.run(shown, { output: "goals" });
+    // It is no Run: it takes no cell along, and stops none.
+    const showing = () => {};
+    a.conn.remote.begins(a.conn.admission.shows(plain), showing);
+    expect(goesWith(a, showing)).toBe(false);
     expect(await its.away(METHOD.produce.name)).toHaveLength(1);
     expect(states(a)).toEqual(checks);
     // A yes to a run in one is enough for the next Run in the other, and brings nothing there by itself.
@@ -465,6 +494,17 @@ describe("a playground's text and the site's remote (D249)", () => {
     expect(states(b)).toEqual({ ...checks, agreedToRun: true });
     await expect(b.run("site")).rejects.toMatchObject(refused);
     await b.run(press(new Set()));
+    // It takes a cell along, which is asked again as the cell's run is sent: not after a no in between. So it is of
+    // one whose text is there by the reader's key.
+    const guard = () => {};
+    c.conn.remote.begins(press(new Set()), guard);
+    for (const one of [cell, seen]) {
+      expect(goesWith(c, guard, one)).toBe(true);
+      await one.run("site", {}, guard);
+    }
+    c.conn.remote.decline();
+    for (const one of [cell, seen])
+      await expect(one.run("site", {}, guard)).rejects.toMatchObject(refused);
     // A check after it takes nothing back, nor does a no that comes late.
     b.conn.admission.check(b.why(press(new Set())));
     b.conn.remote.decline();
@@ -501,6 +541,15 @@ describe("a playground's text and the site's remote (D249)", () => {
         await expect(b.run(by, {}, guard)).rejects.toMatchObject(refused);
       const { turned, follows, agreedToRun, namesHost } = remote;
       expect([turned, follows, agreedToRun, namesHost]).toEqual([true, false, false, true]);
+      // Nor does that Run take a cell there: not its program, nor its text.
+      const cell = await its.playground("cell", "cell()");
+      cell.open();
+      const itsOwn = { conn: b.conn, guard };
+      expect(() => cell.conn.remote.goesWith(itsOwn, cell.why("site").document)).toThrow(
+        /^a run goes to .* has not run it$/,
+      );
+      await expect(cell.run("site", {}, guard)).rejects.toMatchObject(refused);
+      expect(await its.away("cell")).toEqual([]);
       // The check goes on, and a Run that builds on it takes it along.
       expect(await its.away("second()")).toEqual([DID_OPEN]);
       const behind = () => {};
@@ -520,10 +569,26 @@ describe("a playground's text and the site's remote (D249)", () => {
     a.conn.admission.check(a.why(click));
     expect(a.conn.remote.allow(click, true)).toBe(true);
     await a.connect(["lsp", "outputs"]);
-    await a.run(press(new Set()));
+    const plain = press(new Set());
+    await a.run(plain);
     expect(await its.here(METHOD.produce.name)).toHaveLength(1);
     const { turned, follows, agreedToRun, namesHost } = a.conn.remote;
     expect([turned, follows, agreedToRun, namesHost]).toEqual([true, false, false, true]);
+    // The text of a cell that it builds on goes there to be checked, and its program runs here.
+    const cell = await its.playground("cell", "cell()");
+    cell.open();
+    const guard = () => {};
+    a.conn.remote.begins(plain, guard);
+    const { document } = cell.why("site");
+    expect(cell.conn.remote.goesWith({ conn: a.conn, guard }, document)).toBe(true);
+    await cell.run("site", {}, guard);
+    expect(await its.away("cell()")).toEqual([DID_OPEN]);
+    expect(await its.here(METHOD.produce.name)).toHaveLength(2);
+    // Run's worker moves there: that Run does not run the cell there, whatever the reader agrees to since.
+    standIn.moved = ["out", "lsp"];
+    await expect(cell.run("site", {}, guard)).rejects.toMatchObject(refused);
+    expect(a.conn.remote.allow(press())).toBe(true);
+    await expect(cell.run("site", {}, guard)).rejects.toMatchObject(refused);
   });
 
   it("takes the cells that a Run builds on along, with their files, and no later text of theirs", async () => {

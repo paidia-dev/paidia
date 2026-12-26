@@ -86,7 +86,7 @@ at the default. A site that sets `sandbox` changes only what
   once the reader turned to that playground: a Run or check they pressed, or an event of theirs in its editor
   (`turnsTo`, `kernel/reader.ts`). The mark is the kernel's (`Line`, `kernel/connection.ts`). What speaks to a worker
   asks `takes` (`kernel/engine/stuck.ts`) first, also at a restart. A text that a Run took along is run there by
-  that Run alone (`goesWith`), if a press of the reader's began it (`begins`). A no in a playground holds until a yes there (`decline`). A model or feature asks
+  that Run alone (`goesWith`), if a press of the reader's began it (`begins`) and for as long as it may itself run there. A no in a playground holds until a yes there (`decline`). A model or feature asks
   `CorePort.mayGo` of a text and `CorePort.turned` before the site's own run, never `consented` of another playground.
 - **The reader's action is an event.** `by` is a trusted, recent (5 s), unused `click`, Enter,
   Space or Mod+Enter, or a `command` from such a click, read through the platform's getters; never

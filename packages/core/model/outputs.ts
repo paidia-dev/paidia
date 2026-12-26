@@ -874,6 +874,7 @@ async function runMany(
     const behind = handed && askers.get(handed);
     // Its own question (`CorePort.asks`) is no other run's that takes it along.
     const taken = behind && behind.conn !== conn;
+    // Throws where that run will be refused there itself: this one does not begin.
     if (taken && conn.remote.goesWith(behind, makeWhy(me, "site", besideKeys(me)).document))
       me.session.along = { engine: conn.engineId, text: ownText(me) };
   } catch (error) {
