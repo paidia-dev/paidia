@@ -75,6 +75,12 @@ describe("rewriteImports", () => {
     expect(rewriteImports("export * from '../../protocol/text.ts';")).toBe(
       "export * from '@paidia/protocol/internal';",
     );
+    expect(rewriteImports('import { a } from "../protocol/index.js";')).toBe(
+      'import { a } from "@paidia/protocol/internal";',
+    );
+    expect(rewriteImports('import { a } from "../protocol/public.js";')).toBe(
+      'import { a } from "@paidia/protocol";',
+    );
     expect(rewriteImports('import("../worker/index.js")')).toBe('import("@paidia/worker")');
     // Every module of the layer, whatever its name: the core's package holds none of them.
     for (const file of readdirSync(join(root, "packages", "protocol")))
@@ -230,9 +236,10 @@ describe("tsconfig.json's paths (D148)", () => {
 });
 
 describe("the table of packages (D148)", () => {
-  it("has twelve packages, one Nix output each, and names each tarball", () => {
-    expect(PACKAGES.map((p) => names[p.id])).toHaveLength(12);
-    expect(new Set(PACKAGES.map((p) => p.output)).size).toBe(12);
+  it("has twelve packages, each the flake output npm-<id>, and names each tarball", () => {
+    expect(new Set(PACKAGES.map((p) => names[p.id])).size).toBe(12);
+    // As modules/npm.nix reads them.
+    for (const p of PACKAGES) expect(p.output).toBe(`npm-${p.id}`);
     expect(packageOfTarball("paidia-core-1.0.0-rc.0.tgz")).toBe("core");
     expect(packageOfTarball("paidia-react-1.0.0.tgz")).toBe("react");
     expect(packageOfTarball("paidia-1.0.0.tgz")).toBeUndefined();
@@ -262,10 +269,6 @@ describe("the table of packages (D148)", () => {
       "docs/c.md",
     ]);
     expect(barePaths("docs/b.md docs/c.md", ["docs/c.md"])).toEqual(["docs/b.md"]);
-  });
-
-  it("builds each package as the flake output npm-<id>, which modules/npm.nix reads", () => {
-    for (const p of PACKAGES) expect(p.output).toBe(`npm-${p.id}`);
   });
 
   it("gives the release workflow each train's tarballs, and fails for a missing one", () => {
@@ -376,18 +379,6 @@ describe("the exports of each package (D150)", () => {
       const doc = readFileSync(join(root, "docs", "frameworks.md"), "utf8");
       expect(doc).toContain(`${names[id]}${subpath.slice(1)}`);
     }
-  });
-
-  it("imports the protocol layer's modules as the internal subpath, its root as the package", () => {
-    expect(rewriteImports('import { a } from "../protocol/public.js";')).toBe(
-      'import { a } from "@paidia/protocol";',
-    );
-    expect(rewriteImports('import { a } from "../../protocol/schema.ts";')).toBe(
-      'import { a } from "@paidia/protocol/internal";',
-    );
-    expect(rewriteImports('import { a } from "../protocol/index.js";')).toBe(
-      'import { a } from "@paidia/protocol/internal";',
-    );
   });
 });
 

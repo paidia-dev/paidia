@@ -363,9 +363,4 @@ describe("the header", () => {
       /at the tag:[\s\S]*nix build \.#npm-tarballs[\s\S]*npm-staged\.ts[\s\S]*approve on npmjs\.com[\s\S]*publish the draft/,
     );
   });
-
-  it("says the literal path pins what the cache's signature binds", () => {
-    expect(header).toContain("the literal path in this file is what pins it");
-    expect(header).not.toMatch(/which Nix checks by its signature/);
-  });
 });

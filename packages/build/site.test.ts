@@ -472,39 +472,25 @@ describe("a package's index entry (D113)", () => {
       workers,
     }) as unknown as Manifest;
 
-  it("counts a file two workers list once, and gives each role's bytes", () => {
+  it("gives the bytes of all workers, a shared file once, and those of each role that is served", () => {
+    const bytes = (...workers: Manifest["workers"]) => {
+      const [variant] = indexEntry(manifest(workers), "packages/p/").variants;
+      return [variant?.bytes, variant?.runBytes, variant?.roles];
+    };
     const shared = file("shared.txt", 3, 1000);
-    const entry = indexEntry(
-      manifest([
-        worker("out", ["outputs"], [file("out.js", 1, 10), shared]),
+    const [js, lazy] = [file("s.js", 1, 10), file("d.bin", 4, 90, true)];
+    expect(
+      bytes(
+        worker("out", ["outputs"], [js, shared]),
         worker("lsp", ["lsp"], [file("lsp.js", 2, 20), shared]),
-      ]),
-      "packages/p/",
-    );
-    expect(entry.variants[0]).toMatchObject({
-      bytes: 1030,
-      runBytes: 1030,
-      roles: { outputs: 1010, lsp: 1020 },
-    });
-  });
-
-  it("names the same bytes for both roles when one worker serves both, and only the roles served", () => {
-    const one = indexEntry(
-      manifest([
-        worker("s", ["lsp", "outputs"], [file("s.js", 1, 10), file("d.bin", 4, 90, true)]),
-      ]),
-      "packages/p/",
-    );
-    expect(one.variants[0]).toMatchObject({
-      bytes: 100,
-      runBytes: 10,
-      roles: { outputs: 10, lsp: 10 },
-    });
-    const checkOnly = indexEntry(
-      manifest([worker("s", ["lsp"], [file("s.js", 1, 10)])]),
-      "packages/p/",
-    );
-    expect(checkOnly.variants[0]?.roles).toEqual({ lsp: 10 });
+      ),
+    ).toEqual([1030, 1030, { outputs: 1010, lsp: 1020 }]);
+    expect(bytes(worker("s", ["lsp", "outputs"], [js, lazy]))).toEqual([
+      100,
+      10,
+      { outputs: 10, lsp: 10 },
+    ]);
+    expect(bytes(worker("s", ["lsp"], [js]))).toEqual([10, 10, { lsp: 10 }]);
   });
 });
 
@@ -586,7 +572,10 @@ describe("a package with a variant that needs threads (D160)", () => {
     }
   });
 
-  it("makes none for a directory with no such package, or built with threads off", async () => {
+  it("makes none for a directory with no such package, built with threads off, or beside a network list", async () => {
+    // With a network list every variant runs in that list's frames.
+    const beside = await build(true, { network: ["https://api.example.com"] });
+    expect(beside.index.isolatedFrames).toBeUndefined();
     for (const { out, index, data } of [
       await build(false),
       await build(true, { threads: "off" }),
@@ -633,11 +622,6 @@ describe("a package with a variant that needs threads (D160)", () => {
         expect.stringMatching(new RegExp(`${name} other than its own: x, where it has none$`)),
       );
     }
-  });
-
-  it("makes none beside a network list, whose frames every variant runs in", async () => {
-    const { index } = await build(true, { network: ["https://api.example.com"] });
-    expect(index.isolatedFrames).toBeUndefined();
   });
 });
 
