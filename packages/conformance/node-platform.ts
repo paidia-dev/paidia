@@ -53,6 +53,8 @@ export interface Nested extends Shared {
   url: string;
   name: string;
   blobs: Line;
+  /** What it and its starter say to each other. */
+  line: MessagePort;
 }
 
 /** What it is sent. The ports are among what the message transferred. */
@@ -162,7 +164,6 @@ function handler(on: object, target: EventTarget, type: string) {
  * Node.js takes up to 1000 from one port in a row. A program that computes in slices, and posts to itself after
  * each, would hear neither its page nor a timer meanwhile. The first listener of a port keeps what comes before its
  * turn from the others, and dispatches it again then: to those that listen by that time, once each, in order.
- * A listener set by Node.js's own `on()` would get the event of such a message in place of its data.
  */
 function takeTurns(): void {
   const { prototype } = globalThis.MessagePort;
@@ -194,7 +195,11 @@ function takeTurns(): void {
   // Node.js's `onmessage` goes through it too. A listener that is there already is not added again.
   prototype.addEventListener = function (this: MessagePort, type: string, ...rest: unknown[]) {
     const add = addEventListener.bind(this) as (type: string, ...rest: unknown[]) => void;
-    if (type === "message") add(type, first);
+    // Not by the way of Node.js's own `on()`, which marks its listeners with a symbol: they want what was posted, and
+    // at once. What a thread prints comes so.
+    const [, options] = rest;
+    const node = Object.getOwnPropertySymbols(Object(options)).length > 0;
+    if (type === "message" && !node) add(type, first);
     add(type, ...rest);
   };
 }
@@ -338,6 +343,7 @@ export function installPlatform(options: PlatformOptions): Platform {
   // The workers it starts.
   scope["Worker"] = class Worker extends EventTarget {
     #thread: Thread | undefined;
+    #line: MessagePort | undefined;
     constructor(url: string | URL, given: { type?: string; name?: string } = {}) {
       super();
       for (const type of ["message", "error"]) handler(this, this, type);
@@ -349,15 +355,17 @@ export function installPlatform(options: PlatformOptions): Platform {
         return;
       }
       const blobs = newLine((line, transfer) => tellStore({ type: "join", line }, transfer));
+      const { port1, port2 } = new MessageChannel();
       const thread = new Thread(beside("node-nested"), {
         workerData: {
-          ...{ files, isolated, text, url: from, blobs },
+          ...{ files, isolated, text, url: from, blobs, line: port2 },
           name: String(given.name ?? ""),
         } satisfies Nested,
-        transferList: [blobs.port],
+        transferList: [blobs.port, port2],
         resourceLimits: LIMITS,
       });
       this.#thread = thread;
+      this.#line = port1;
       const failed = (message: string, stack = message) => {
         const init = { cancelable: true, message };
         if (!this.dispatchEvent(new ErrorEvent("error", init))) return;
@@ -365,7 +373,8 @@ export function installPlatform(options: PlatformOptions): Platform {
         if (!tell(new ErrorEvent("error", init)))
           options.failed("error", Object.assign(new Error(message), { name: "", stack }));
       };
-      thread.on("message", (told: Told) => {
+      (port1 as unknown as EventTarget).addEventListener("message", (event) => {
+        const told = (event as MessageEvent<Told>).data;
         if (this.#thread === undefined) return;
         if (told.type === "message") this.dispatchEvent(messageEvent(told));
         else if (told.type === "refused") refused(told.what);
@@ -378,11 +387,13 @@ export function installPlatform(options: PlatformOptions): Platform {
     }
     postMessage(message: unknown, given?: Post) {
       const transfer = transferOf(given);
-      this.#thread?.postMessage(envelope(message, transfer), transfer);
+      this.#line?.postMessage(envelope(message, transfer), transfer);
     }
     terminate() {
       const thread = this.#thread;
       this.#thread = undefined;
+      this.#line?.close();
+      this.#line = undefined;
       void thread?.terminate();
     }
   };

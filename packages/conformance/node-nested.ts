@@ -2,7 +2,7 @@
  * A worker that a package's worker starts, in a Node.js worker thread (./node-platform.ts starts it):
  * a classic one, with nothing of the package's world, as in a browser.
  */
-import { parentPort, workerData } from "node:worker_threads";
+import { workerData } from "node:worker_threads";
 import {
   type Envelope,
   envelope,
@@ -13,9 +13,7 @@ import {
   wordsOf,
 } from "./node-platform.ts";
 
-const port = parentPort;
-if (!port) throw new Error("node-nested.ts runs as a worker thread");
-const { url, text, ...shared } = workerData as Nested;
+const { url, text, line: port, ...shared } = workerData as Nested;
 const say = (told: Told, transfer: Parameters<typeof port.postMessage>[1] = []) =>
   port.postMessage(told, transfer);
 

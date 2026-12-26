@@ -229,6 +229,29 @@ it("hears the page and a timer between the messages that a program sends to itse
   await worker.terminate();
 });
 
+it("hears all that a worker of its own says at once, in order, while that one prints", async () => {
+  const written = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+  try {
+    const { worker, says } = await started();
+    const script = `postMessage(1); console.log("out"); console.error("err"); postMessage(2);
+      reportError(new Error("broke")); postMessage(3)`;
+    const all = `new Promise((resolve) => {
+      const own = new Worker(URL.createObjectURL(new Blob([${JSON.stringify(script)}], { type: "text/javascript" })));
+      const heard = [];
+      own.onmessage = ({ data }) => { heard.push(data); if (data === 3) resolve(heard); };
+      own.onerror = (event) => { event.preventDefault(); heard.push(event.message); };
+    })`;
+    await says(all, "1,2,Uncaught Error: broke,3");
+    await vi.waitFor(() => {
+      const lines = written.mock.calls.join("");
+      expect([lines.includes("out"), lines.includes("err")]).toEqual([true, true]);
+    });
+    await worker.terminate();
+  } finally {
+    written.mockRestore();
+  }
+});
+
 it("prints what a package writes on its console as text, not as commands to the terminal (D243)", async () => {
   const written: string[] = [];
   const write = vi.spyOn(process.stderr, "write").mockImplementation((text) => {
