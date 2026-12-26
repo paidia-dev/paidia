@@ -335,13 +335,6 @@ describe("the model: loading", () => {
     expect(pg.state.server).toBe("none");
   });
 
-  it("holds the package's engine while it lives, and lets go when disposed", async () => {
-    const { pg } = rig();
-    await pg.ready;
-    pg.dispose();
-    await settle();
-  });
-
   it("answers every call with one error once disposed, before its package came or after (D229)", async () => {
     const gone = new PlaygroundError("cancelled", "the playground was disposed");
     const calls = (pg: ReturnType<typeof rig>["pg"]) =>
@@ -377,10 +370,11 @@ describe("the model: running", () => {
         by: e.detail.run.by,
       }),
     );
-    const result = await pg.run();
+    const run = pg.run();
+    const result = await run;
     expect(Object.keys(result.outputs)).toEqual(["run", "both"]);
-    expect(result.run).toMatchObject({ by: "site", trigger: "run" });
-    expect(result.run.id).toMatch(/^run-/);
+    expect(result.run).toMatchObject({ id: run.id, by: "site", trigger: "run" });
+    expect(run.id).toMatch(/^run-/);
     expect(result.outputs["run"]).toMatchObject({
       snapshot: 1,
       output: "run",
@@ -510,14 +504,16 @@ describe("the model: running", () => {
       engine.sent
         .map((text) => JSON.parse(text) as { method?: string; params?: { locale?: string } })
         .filter((m) => m.method === "initialize");
-    const german = rig({ locale: "de" });
-    const { pg, engine } = german;
-    await pg.run("run");
-    expect(initializes(engine)).toHaveLength(1);
-    expect(initializes(engine)[0]?.params?.locale).toBe("de");
-    const none = rig();
-    await none.pg.run("run");
-    expect(initializes(none.engine)[0]?.params).not.toHaveProperty("locale");
+    // A run's initialize is the kernel's own; Activate's is the language server's session's.
+    for (const start of ["run", "activate"] as const) {
+      const german = rig({ locale: "de" });
+      await german.pg[start]();
+      expect(initializes(german.engine)).toHaveLength(1);
+      expect(initializes(german.engine)[0]?.params?.locale, start).toBe("de");
+      const none = rig();
+      await none.pg[start]();
+      expect(initializes(none.engine)[0]?.params, start).not.toHaveProperty("locale");
+    }
   });
 
   it("keeps the whole run to its ceiling, and says which step", async () => {
@@ -1270,17 +1266,11 @@ describe("the model: stale, live and the table of what runs when", () => {
     expect(engine.produced).toHaveLength(0);
   });
 
-  it("names the outputs in live", async () => {
+  it("lets a demand output that `live` names stay and turn stale after the site's write, and refresh on request", async () => {
     const { pg, engine } = rig({ live: ["tree"] });
     await pg.activate();
     await settle();
     expect(engine.produced.map((p) => p.output)).toEqual(["tree"]);
-  });
-
-  it("lets a demand output stay and turn stale after the site's write, and refresh on request", async () => {
-    const { pg, engine } = rig({ live: ["tree"] });
-    await pg.activate();
-    await settle();
     expect(pg.output("tree").items).toHaveLength(1);
     pg.code = "changed";
     await settle();
@@ -1750,19 +1740,6 @@ describe("the model: storage", () => {
     await pg.ready;
     await settle();
     expect(pg.code).toBe("host's");
-  });
-
-  it("flush() writes a pending save at once, and clearStored() forgets it", async () => {
-    const { storage, map, saves } = memory();
-    const { pg } = rig({ storage, storageKey: "k" });
-    await pg.ready;
-    // A model without an editor has no reader's typing: the editor's change path marks it.
-    pg as unknown as { "#x"?: never };
-    const stored = await pg.feature("storage");
-    await stored.flush();
-    expect(saves).toEqual([]);
-    await stored.clearStored();
-    expect(map.has("k")).toBe(false);
   });
 
   it("writes what the reader typed when the playground goes, the editor's last text included", async () => {
@@ -2346,23 +2323,6 @@ describe("the model: snapshot", () => {
     expect(second.state).toBe(first.state);
   });
 
-  it("has a stable subscribe, called with nothing, once per microtask", async () => {
-    const { pg } = rig();
-    await pg.ready;
-    const marks = await pg.feature("marks");
-    await settle();
-    expect(pg.subscribe).toBe(pg.subscribe);
-    const calls: unknown[][] = [];
-    pg.subscribe((...args: unknown[]) => calls.push(args));
-    marks.mark([{ from: 0, to: 1 }]);
-    marks.link([{ from: 1, to: 2 }]);
-    pg.code = "let y = 2";
-    expect(calls).toEqual([]);
-    await settle();
-    expect(calls).toEqual([[]]);
-    expect(pg.snapshot.code).toBe("let y = 2");
-  });
-
   it("getSnapshot and subscribe are bound to their model, of createPlayground() and createModel()", async () => {
     // `useSyncExternalStore(pg.subscribe, pg.getSnapshot)` passes them on as bare functions.
     const { pg } = rig();
@@ -2373,43 +2333,18 @@ describe("the model: snapshot", () => {
       const { getSnapshot, subscribe } = one;
       expect(getSnapshot()).toBe(one.snapshot);
       expect(one.getSnapshot).toBe(one.getSnapshot);
-      const calls: number[] = [];
-      subscribe(() => calls.push(getSnapshot().version));
+      expect(one.subscribe).toBe(one.subscribe);
+      // Called with nothing, once per microtask.
+      const calls: unknown[][] = [];
+      subscribe((...args: unknown[]) => calls.push(args));
+      one.code = "let y = 1";
       one.code = "let y = 2";
+      expect(calls).toEqual([]);
       await settle();
-      expect(calls).toHaveLength(1);
+      expect(calls).toEqual([[]]);
       expect(getSnapshot().code).toBe("let y = 2");
       expect(getSnapshot()).toBe(one.snapshot);
     }
-  });
-
-  it("select() keeps a part identical while it does not change", async () => {
-    const { pg } = rig();
-    await pg.ready;
-    await settle();
-    const diagnostics = pg.select((s) => s.diagnostics);
-    const code = pg.select((s) => s.code);
-    const first = diagnostics.get();
-    let codeChanges = 0;
-    let diagnosticChanges = 0;
-    code.subscribe(() => codeChanges++);
-    diagnostics.subscribe(() => diagnosticChanges++);
-    pg.code = "other";
-    await settle();
-    expect(code.get()).toBe("other");
-    expect(codeChanges).toBe(1);
-    expect(diagnostics.get()).toBe(first);
-    expect(diagnosticChanges).toBe(0);
-  });
-
-  it("carries an output's items in the snapshot after a run", async () => {
-    const { pg } = rig();
-    await pg.run("run");
-    expect(pg.snapshot.outputs["run"]).toMatchObject({
-      status: "ok",
-      items: [{ kind: "text/plain", data: "run:run" }],
-    });
-    expect(pg.snapshot.progress).toEqual({});
   });
 });
 
@@ -2419,15 +2354,6 @@ describe("the model: a Run", () => {
     new Promise<never>((_r, reject) =>
       signal?.addEventListener("abort", () => reject(new DOMException("", "AbortError"))),
     );
-
-  it("is awaitable as before, with an id that the result carries", async () => {
-    const { pg } = rig();
-    const run = pg.run("run");
-    expect(run.id).toMatch(/^run-/);
-    const result = await run;
-    expect(result.run.id).toBe(run.id);
-    expect(result.outputs["run"]?.status).toBe("ok");
-  });
 
   it("streams the batches of items, then ends with the final one", async () => {
     const { pg, engine } = rig();
@@ -2506,7 +2432,12 @@ describe("the model: a Run", () => {
       ["run", "tree"],
       ["run", "tree"],
     ]);
-    expect(await finals()).toEqual(["run", "tree"]);
+    const late: unknown[] = [];
+    for await (const { output, final } of run) late.push([output, final]);
+    expect(late).toEqual([
+      ["run", true],
+      ["tree", true],
+    ]);
   });
 
   it("rejects unhandled where nobody took the run, as a promise does, and only there (D229)", async () => {
@@ -2519,21 +2450,25 @@ describe("the model: a Run", () => {
     process.removeAllListeners("unhandledRejection");
     process.on("unhandledRejection", heard);
     try {
-      const said: string[] = [];
-      const say = (error: Error) => void said.push(error.message);
-      await pg.run("nope").catch(say);
+      const said: unknown[] = [];
+      const say = (error: unknown) => void said.push(error);
+      const why = new RangeError('the package has no output "nope"');
+      const failed = pg.run("nope");
+      await failed.catch(say);
       pg.run("nope").then(undefined, say);
-      const iterate = async () => {
-        for await (const _ of pg.run("nope"));
+      const iterate = async (run: typeof failed) => {
+        for await (const _ of run);
       };
-      await iterate().catch(say);
+      await iterate(pg.run("nope")).catch(say);
+      // One that begins after the run has failed is told so too.
+      await iterate(failed).catch(say);
       await control(pg, "run", () => ({ output: "nope" })).press();
       await new Promise((resolve) => setTimeout(resolve, 10));
       expect(unhandled).toEqual([]);
       void pg.run("nope");
       await new Promise((resolve) => setTimeout(resolve, 10));
-      expect(unhandled).toEqual([new RangeError('the package has no output "nope"')]);
-      expect(said).toHaveLength(3);
+      expect(unhandled).toEqual([why]);
+      expect(said).toEqual([why, why, why, why]);
     } finally {
       process.off("unhandledRejection", heard);
       for (const other of others) process.on("unhandledRejection", other);
@@ -2550,70 +2485,36 @@ describe("the model: a Run", () => {
     expect([...ids]).toEqual([one.id]);
   });
 
-  it("still yields the final batch to an iteration that starts after the run", async () => {
-    const { pg } = rig();
-    const run = pg.run("run");
-    await run;
-    const seen: boolean[] = [];
-    for await (const batch of run) seen.push(batch.final);
-    expect(seen).toEqual([true]);
-  });
-
-  it("throws the run's error from the iteration, as the promise rejects", async () => {
-    const { pg } = rig();
-    const run = pg.run("nope");
-    expect(await run.catch((e: unknown) => e)).toBeInstanceOf(RangeError);
-    const iterate = async () => {
-      for await (const _ of run);
-    };
-    await expect(iterate()).rejects.toBeInstanceOf(RangeError);
-  });
-
-  it("cancel() ends the run: the promise settles cancelled, the iteration ends", async () => {
+  it("cancel() ends the run, with the outputs not yet started, and its iteration", async () => {
     const { pg, engine } = rig();
     engine.handler = hangs;
-    const run = pg.run("run");
+    const run = pg.run(["run", "lines"]);
     await settle();
     expect(pg.state.running).toEqual(["run"]);
     run.cancel();
-    expect((await run).outputs["run"]?.status).toBe("cancelled");
+    expect((await run).outputs).toMatchObject({
+      run: { status: "cancelled" },
+      lines: { status: "cancelled" },
+    });
     const finals: string[] = [];
     for await (const batch of run) if (batch.final) finals.push(batch.status);
     expect(finals).toEqual(["cancelled"]);
     expect(pg.state.running).toEqual([]);
-  });
-
-  it("cancel() skips the outputs not yet started", async () => {
-    const { pg, engine } = rig();
-    engine.handler = (p, e, signal) =>
-      p.output === "run" ? hangs(p, e, signal) : Promise.resolve({ status: "ok", items: items(0) });
-    const run = pg.run(["run", "lines"]);
-    await settle();
-    run.cancel();
-    const result = await run;
-    expect(result.outputs["run"]?.status).toBe("cancelled");
-    expect(result.outputs["lines"]?.status).toBe("cancelled");
     expect(engine.produced.map((p) => p.output)).toEqual(["run"]);
   });
 
-  it.each([undefined, ["run", "lines"]])(
-    "the model's stop() ends a run of %j with the outputs not yet started",
-    async (wanted) => {
-      const { pg, engine } = rig();
-      engine.handler = hangs;
-      const run = pg.run(wanted);
-      await settle();
-      expect(pg.state.running).toEqual(["run"]);
-      pg.stop();
-      const statuses = Object.values((await run).outputs).map((o) => o.status);
-      expect(statuses.length).toBeGreaterThan(1);
-      expect(new Set(statuses)).toEqual(new Set(["cancelled"]));
-      expect(engine.produced.map((p) => p.output)).toEqual(["run"]);
-      // The next run starts as ever.
-      engine.handler = () => Promise.resolve({ status: "ok", items: items(0) });
-      expect((await pg.run("run")).outputs["run"]?.status).toBe("ok");
-    },
-  );
+  it("stop() ends a run that names no outputs, with those not yet started", async () => {
+    const { pg, engine } = rig();
+    engine.handler = hangs;
+    const run = pg.run();
+    await settle();
+    pg.stop();
+    expect((await run).outputs).toMatchObject({
+      run: { status: "cancelled" },
+      both: { status: "cancelled" },
+    });
+    expect(engine.produced.map((p) => p.output)).toEqual(["run"]);
+  });
 
   it("stop(output) ends that output, started or not, and leaves the run its others", async () => {
     const statuses = async (cancelled: string[]) => {

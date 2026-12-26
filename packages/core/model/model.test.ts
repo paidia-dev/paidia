@@ -333,6 +333,8 @@ describe("the snapshot's slices", () => {
     });
     await model.run("run");
     expect(steps).toEqual([undefined, "working", undefined]);
+    // Progress is of what runs alone.
+    expect(model.snapshot.progress).toEqual({});
     engine.items = () => {
       throw new Error("no");
     };
