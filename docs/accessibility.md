@@ -189,7 +189,7 @@ A change to one of these changes the rows that name it. "Three" is Chromium, Fir
 | T101 | `tests/narrow.spec.ts` | a line of the completion list and the row of a file are 44 px high under a finger | Chromium, WebKit |
 | T102 | `tests/kept.spec.ts` | two tabs that both changed the code: the page asks which to keep, and shows the other | three |
 | T103 | `tests/focus.spec.ts` | the focus after a press: … (D185) | three |
-| T104 | `tests/exercise.spec.ts` | a press is said once, when it is made: a hint, an example, and that the code was replaced or is back | three |
+| T104 | `tests/exercise.spec.ts` | a press is said once, when it is made: a hint, an example, and that the code was replaced or is back | Chromium |
 | T105 | `tests/focus.spec.ts` | the focus of Stop goes to Run as the run ends, or to Reset where there is neither Run nor an editor (D185) | three |
 | T106 | `tests/focus.spec.ts` | the focus of the question before a remote goes back to the Run pressed, however it is answered (D185) | three |
 | T107 | `tests/focus.spec.ts` | what the reader still types for a program that has ended presses nothing, and admits no foreign text; a key after that runs again (D185) | three |

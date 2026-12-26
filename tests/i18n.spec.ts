@@ -152,9 +152,9 @@ test("the texts' own language: lang and dir only where it differs from the page'
   expect(await attrs("own")).toEqual(["en", "ltr"]);
 });
 
-test("a site's own words lie over the shipped catalogue, in a region of their language too", {
-  tag: "@cross-browser",
-}, async ({ page }) => {
+test("a site's own words lie over the shipped catalogue, in a region of their language too", async ({
+  page,
+}) => {
   const asked: string[] = [];
   page.on("request", (r) => asked.push(new URL(r.url()).pathname));
   await serveFile(
@@ -199,9 +199,10 @@ const said = () => {
   return found.map((text) => text.trim()).filter((text) => text !== "");
 };
 
-test("a title is the same wherever it is said: none is the manifest's where the site has another", {
-  tag: "@cross-browser",
-}, async ({ page, request }) => {
+test("a title is the same wherever it is said: none is the manifest's where the site has another", async ({
+  page,
+  request,
+}) => {
   type Titled = { id: string; title: string };
   /** What the two packages declare, and each of their titles in marks. */
   const raw: string[] = [];

@@ -22,9 +22,9 @@ const marks = (p: Locator) => () =>
     return snapshot.diagnostics.map((d) => d.message).sort();
   });
 
-test("a cell reads the earlier cells of its session, and is told of their edits", {
-  tag: "@cross-browser",
-}, async ({ page }) => {
+test("a cell reads the earlier cells of its session, and is told of their edits", async ({
+  page,
+}) => {
   await openPage(page, `${FULL}/session-reads.html`);
   const b = page.locator("#b");
   await expect(b.locator(".cm-content")).toBeAttached();

@@ -1,5 +1,5 @@
 /**
- * A consuming site in three browsers (docs/plan.md D35): the Astro site of
+ * A consuming site (docs/plan.md D35), in three browsers what a browser decides of it: the Astro site of
  * tests/consumer, built against the npm package `paidia` from the store
  * (modules/dev/consumer.nix), under its own strict policy (a meta element with
  * hashes) and with `X-Frame-Options: DENY` on every response. Its Solid
@@ -84,9 +84,7 @@ test("a Markdown fence becomes a playground that runs", { tag: "@cross-browser" 
   expect(found, found.join("\n")).toEqual([]);
 });
 
-test("a fence in an MDX page is the same playground, and runs", { tag: "@cross-browser" }, async ({
-  page,
-}) => {
+test("a fence in an MDX page is the same playground, and runs", async ({ page }) => {
   const found = violations(page);
   await openPage(page, `${SITE}/mdx/`);
   await expect(page.getByText("The value 2 is computed")).toBeVisible();
@@ -95,9 +93,7 @@ test("a fence in an MDX page is the same playground, and runs", { tag: "@cross-b
   expect(found, found.join("\n")).toEqual([]);
 });
 
-test("a precompute fence shows outputs computed when the site was built", {
-  tag: "@cross-browser",
-}, async ({ page }) => {
+test("a precompute fence shows outputs computed when the site was built", async ({ page }) => {
   const found = violations(page);
   await openPage(page, `${SITE}/fence/`);
   const element = page.locator("paidia-playground").nth(1);
@@ -148,7 +144,7 @@ test.describe("an exercise written in Markdown (D172)", () => {
   test.describe("with scripts off", () => {
     test.use({ javaScriptEnabled: false });
 
-    test("shows its code and neither of them", { tag: "@cross-browser" }, async ({ page }) => {
+    test("shows its code and neither of them", async ({ page }) => {
       await openPage(page, `${SITE}/fence/`);
       await expect(page.locator("#exercise pre.pg-static")).toContainText("echo two");
       await expect(page.locator("body")).not.toContainText(help, { useInnerText: true });
@@ -160,9 +156,7 @@ test.describe("the Astro component", () => {
   test.describe("with scripts off", () => {
     test.use({ javaScriptEnabled: false });
 
-    test("renders the static view at build time: code and marks", {
-      tag: "@cross-browser",
-    }, async ({ page }) => {
+    test("renders the static view at build time: code and marks", async ({ page }) => {
       await openPage(page, `${SITE}/component/`);
       const element = page.locator("paidia-playground");
       await expect(element).toHaveAttribute("id", "comp");

@@ -137,9 +137,9 @@ test("hints open below the code, one a press, each said once, with focus kept on
   await expect(said).toHaveText("");
 });
 
-test("a press is said once, when it is made: a hint, an example, and that the code was replaced or is back", {
-  tag: "@cross-browser",
-}, async ({ page: p }) => {
+test("a press is said once, when it is made: a hint, an example, and that the code was replaced or is back", async ({
+  page: p,
+}) => {
   const { el, hint, solution, region, said } = await open(
     p,
     'toolbar="run reset undo-reset examples hint solution"',

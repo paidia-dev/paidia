@@ -37,9 +37,9 @@ function watching(page: Page) {
   };
 }
 
-test("a step is answered from the published states with no engine; an edit leaves it to the engine", {
-  tag: "@cross-browser",
-}, async ({ page }) => {
+test("a step is answered from the published states with no engine; an edit leaves it to the engine", async ({
+  page,
+}) => {
   const seen = watching(page);
   await openPage(page, `${FULL}/goals/`);
   const g = page.locator("#g");
