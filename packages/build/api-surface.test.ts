@@ -90,6 +90,14 @@ describe("the API surface", () => {
     expect(s?.get("internal Options.base")).toBe("base?: Base;");
     expect(s?.get("internal Base")).toBe("type Base = string | URL;");
     expect(report(diff(before, at("deep/options", "code: string;")))).toBe("");
+    // Under the name that its import gives it, too.
+    const renamed = surfaceWith(
+      'import type { Highlighter as PageHighlighter } from "./page";\nexport declare function colour(by: PageHighlighter): void;\n',
+      { "page.d.ts": "export interface Highlighter { page: true }\n" },
+    ).get("protocol.txt");
+    expect(renamed?.get("internal PageHighlighter")).toBe(
+      "import { Highlighter as PageHighlighter }",
+    );
     const text = report(diff(before, at("options", "code: number;")));
     expect(text).toContain("breaking: changed protocol.txt: internal Options.code");
   });

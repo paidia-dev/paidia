@@ -47,6 +47,18 @@ const capture = () => {
   return { io: { out: (t: string) => out.push(t), err: (t: string) => err.push(t) }, out, err };
 };
 
+it("prints nothing that a terminal obeys, and keeps lines and tabs (D243)", async () => {
+  const { io, err } = capture();
+  const dir = await echoDirectory();
+  await writeFile(join(dir, "0\u009b2J\u001b[2J\u202e.txt"), "x");
+  const said = capture();
+  await run(["verify", dir], said.io);
+  const verified = [...said.out, ...said.err].join("\n");
+  expect(verified).toContain("0\\u009b2J\\u001b[2J\\u202e.txt");
+  expect(await run(["a\u001b[2J\r\n\tb\rc"], io)).toBe(2);
+  expect(err.join("\n")).toContain("unknown command a\\u001b[2J\r\n\tb\\u000dc\n");
+});
+
 /**
  * A command line of a usage form, every option given: a placeholder `<x>` becomes `x`, brackets and
  * ellipses go. An option with `choices` gets the first.
@@ -474,6 +486,10 @@ describe("the paidia command", () => {
       status: 0,
       said: expect.stringMatching(/^warn files of no build: blobs\/old\.js: /m),
     });
+    // At the top too, but for a repository's own.
+    await mkdir(join(dir, ".git"));
+    for (const path of ["x.js", ".git/HEAD"]) await writeFile(join(dir, path), "");
+    expect((await verify(dir)).said).toMatch(/^warn files of no build: blobs\/old\.js, x\.js: /m);
     // A header file is `paidia headers`' to write again, and no fault.
     await writeFile(join(dir, "headers", "nginx.conf"), "");
     expect((await verify(dir)).status).toBe(0);

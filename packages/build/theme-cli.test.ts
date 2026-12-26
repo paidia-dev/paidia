@@ -12,6 +12,8 @@ describe("paidia theme", () => {
     const a = capture();
     expect(await run(["theme", "nord", "--set", "blue=#0a7", "--set", "radius=0"], a.io)).toBe(0);
     const css = a.out.join("\n");
+    // As the shipped sheet does: whose colours they are, and by which licence.
+    expect(css).toMatch(/^\/\*!\n.*Sven Greb.*Permission is hereby granted.*\*\/\n/s);
     expect(css).toContain("@layer paidia.themes");
     expect(css).toContain("--pgt-blue: #0a7;");
     expect(css).toContain("--pgt-radius: 0;");

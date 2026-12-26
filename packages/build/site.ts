@@ -387,7 +387,7 @@ export function aliasesDiffer(
 const SHIPPED = fileURLToPath(new URL("../../locales/", import.meta.url));
 
 /** The theme presets' sheets: `themes/` of the npm package, `packages/themes/css/` of the repository. */
-async function themes(): Promise<string> {
+export async function themes(): Promise<string> {
   const npm = fileURLToPath(new URL("../../themes/", import.meta.url));
   const found = await stat(npm).catch(() => undefined);
   return found ? npm : fileURLToPath(new URL("../themes/css/", import.meta.url));

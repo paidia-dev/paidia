@@ -13,6 +13,7 @@
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import type { KitOptions, RemoteOptions } from "../conformance/kit.ts";
 import { printable } from "../data/printable.ts";
 import type { Manifest, NativeEntry, Policy } from "../protocol/index.ts";
@@ -1336,9 +1337,13 @@ const THEME = command({
     if (values.name !== undefined && !/^[a-z][a-z0-9-]*$/.test(values.name))
       throw new UsageError("--name is lower-case letters, digits and hyphens");
     const theme = customValues(preset, set);
-    const css = values.name ? scopedCss(values.name, theme) : themeCss(theme);
+    const { readFile, writeFile } = await import("node:fs/promises");
+    const { themes } = await import("./site.ts");
+    // The palette's authors and their licence (D235): the preset's own sheet opens with them.
+    const [notice = ""] =
+      /^\/\*!.*?\*\/\n/s.exec(await readFile(join(await themes(), `${preset}.css`), "utf8")) ?? [];
+    const css = notice + (values.name ? scopedCss(values.name, theme) : themeCss(theme));
     if (values.out) {
-      const { writeFile } = await import("node:fs/promises");
       await writeFile(values.out, css);
     } else io.out(css.trimEnd());
     return 0;

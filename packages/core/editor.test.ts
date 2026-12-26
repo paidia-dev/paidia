@@ -124,9 +124,9 @@ describe("the manifest's editor (D9, D227)", () => {
     );
     expect(typed({}, ['"""Doc."""'])).toBe('"""Doc."""|');
     // A string with the colour of a command.
-    expect(typed({}, ['"', deleteNext, 'Hi!"'], ["shellscript", shell])).toBe('"Hi!"|');
+    expect(typed({}, ['("', deleteNext, 'Hi!"'], ["shellscript", shell])).toBe('("Hi!"|)');
     // An escape has a scope of its own.
-    expect(typed({}, ['"', deleteNext, 'a\\n, b!"'])).toBe('"a\\n, b!"|');
+    expect(typed({}, ['f("', deleteNext, 'a\\n, b!"'])).toBe('f("a\\n, b!"|)');
   });
 
   it("indents after a bracket and the language's own texts, and a closing bracket goes back", () => {

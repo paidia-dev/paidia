@@ -10,7 +10,7 @@
  *     each package its manifest's id and aliases, and no two share one;
  *   - every file that the build wrote is there and unchanged, by its `files.json`
  *     (./built-files.ts, D217), and has the hash that the index or a manifest names it with; a file
- *     that no build wrote, in one of the directory's own, is a warning;
+ *     that no build wrote is a warning;
  *   - no file in the site is over 25 MiB (what Cloudflare Workers static assets take);
  *   - each message catalogue and each file of titles that `index.json` lists is sound (D81, D205);
  *   - each frame document exists, and is served, at its path with and without
@@ -115,6 +115,7 @@ import { MAX_FILE_BYTES } from "./assemble.ts";
 import { changesSince, FILES, filesIn } from "./built-files.ts";
 import { count, some } from "./count.ts";
 import { headOf, policyOf } from "./head.ts";
+import { besidePackage } from "./output.ts";
 import { type Reading as FileReading, readAt, readingsOf } from "./header-readings.ts";
 import { type ElementNode, elementsIn, isElement, parse, Unreadable } from "./html.ts";
 import {
@@ -587,8 +588,8 @@ function pinsOf({ index, manifests }: Files): Pin[] {
 
 /**
  * The directory's files are those of its build, by `files.json`, and each that the index or a manifest
- * names has the hash it is named with. A file that no build wrote is looked for in the directories of
- * the build alone: a site served at `/` has its pages beside them.
+ * names has the hash it is named with. A file that no build wrote is a warning. Where the site itself is the
+ * directory, it is looked for in the directories of the build alone: the site has its pages beside them.
  */
 const filesCheck: Check = async (loaded) => {
   const since = await changesSince(loaded.dir);
@@ -622,14 +623,18 @@ const filesCheck: Check = async (loaded) => {
     findings.push(
       ok("files", `${count(written.size, "file")}, each there and as the build wrote it`),
     );
-  const own = new Set([...written.keys()].map((path) => /^[^/]+\//.exec(path)?.[0]));
-  const strange = added.filter((path) => own.has(/^[^/]+\//.exec(path)?.[0] ?? ""));
+  const top = (path: string) => /^[^/]+\//.exec(path)?.[0];
+  const own = new Set([...written.keys()].map(top));
+  const shared = loaded.options.base !== undefined && resolve(loaded.site) === resolve(loaded.dir);
+  const strange = added.filter((path) =>
+    shared ? own.has(top(path)) && top(path) : !besidePackage(path.split("/", 1)[0] ?? ""),
+  );
   if (strange.length > 0)
     findings.push({
       check: "files of no build",
       ok: true,
       warning: true,
-      message: `${some(strange)}: this build did not write them, and no page asks for them. Remove them`,
+      message: `${some(strange)}: this build did not write them, and no playground asks for them. Remove them, or keep them elsewhere`,
     });
   return findings;
 };
