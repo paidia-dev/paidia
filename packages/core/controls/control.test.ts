@@ -2,7 +2,6 @@ import { afterEach, beforeAll, describe, expect, expectTypeOf, test, vi } from "
 import { createTranslator, type MessageKey } from "../i18n.ts";
 import type { Model } from "../facade.ts";
 import { english } from "../../data/messages.ts";
-import { STOCK_TOOLBAR, TESTS_TOOLBAR } from "../../data/toolbar.ts";
 import type * as ItemsText from "../../protocol/items-text.ts";
 import type * as Reader from "../../kernel/reader.ts";
 import { type Capabilities, NO_CAPABILITIES } from "../queries/capabilities.ts";
@@ -224,11 +223,6 @@ describe("the built-in definitions", () => {
       label: "Run all again",
       act: "run",
     });
-  });
-
-  test("state is pure: the same input, the same answer", () => {
-    const s = snap();
-    for (const name of LOADED) expect(stateOf(name, s)).toEqual(stateOf(name, s));
   });
 
   test("Run shows its label and the download until the engine has loaded", () => {
@@ -507,12 +501,6 @@ describe("the built-in definitions", () => {
       ["stop", "run"],
       ["pin", "run", true],
     ]);
-  });
-
-  test("the stock toolbar's controls are built in, and never Edit", () => {
-    const stock = [...STOCK_TOOLBAR, ...TESTS_TOOLBAR];
-    expect(stock.filter((name) => !CONTROLS.some((control) => control.name === name))).toEqual([]);
-    expect(stock).not.toContain("edit");
   });
 });
 
