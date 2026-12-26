@@ -495,6 +495,8 @@ interface Waiting {
   heard: boolean;
   /** It is ended on purpose: its worker has `STOP_MS` at most. */
   hurry(): void;
+  /** For a run: it was ended so. */
+  stopped: boolean;
   readonly row: Method;
   readonly owner: Owner | undefined;
   readonly during: ReadonlyMap<Method, Served>;
@@ -588,7 +590,6 @@ export class Peer {
       clock.cap(STOP_MS);
     };
     const runs = row.admits === "run" ? (params as { output?: string }).output : undefined;
-    let stopped = false;
     let loud = false;
     /** It sent more than it may. */
     let over: Error | undefined;
@@ -659,7 +660,7 @@ export class Peer {
     /** The worker did not end it in time. */
     const stuck = (error: Error) => {
       fail(error);
-      options.stuck?.(error, { stopped, loud });
+      options.stuck?.(error, { stopped: waiting.stopped, loud });
     };
     const abort = () => {
       const { held } = clock;
@@ -694,8 +695,9 @@ export class Peer {
       runs,
       taken: false,
       heard: false,
+      stopped: false,
       hurry: () => {
-        stopped = true;
+        waiting.stopped = true;
         clock.cap(STOP_MS);
       },
       row: row as Method,
@@ -774,6 +776,11 @@ export class Peer {
       clock.begin();
       if (!clock.held) return;
     }
+  }
+
+  /** Whether a run that was ended on purpose goes on (D180). */
+  get stopping(): boolean {
+    return [...this.#waiting.values()].some(({ stopped }) => stopped);
   }
 
   /** Whether a worker that answers for `role` waits for one of its files. */

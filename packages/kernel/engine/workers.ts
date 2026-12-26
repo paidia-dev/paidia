@@ -26,9 +26,9 @@
  * - **A fault has its own code** (D226). A run that its workers stopped under ends with what a remote
  *   or a worker said as it ended: the remote's error, or the worker's words (`worker-failed`, the one
  *   code whose message a reader is shown as a program's words). One that the frame or the router stopped for
- *   what it sent is a crash as well (D240), and ends them with `output-too-long`. What the kernel itself says has the
- *   code of what happened: `timeout` for whose limit was over, `engine-restarted` for a run that
- *   another's limit ended, `cancelled`.
+ *   what it sent is a crash as well (D240), and ends them with `output-too-long`, unless a run that was stopped still went on:
+ *   then it is the restart of D180. What the kernel itself says has the code of what happened: `timeout` for whose limit was
+ *   over, `engine-restarted` for a run that another's limit ended, `cancelled`.
  * - **What a start holds to.** `startWorkers` freezes the page's sandbox settings (D105), and
  *   places no worker on a remote unless `allowed()` says so, whoever asks (D93).
  */
@@ -858,6 +858,11 @@ function workerFailed(me: EngineParts, mine: Generation, i: number, fault: Playg
   // A worker of a generation that ended is no news: a restart or `close()` stopped it.
   if (me.workers.generation !== mine) return;
   if (fellAsleep(me, mine, i, fault)) return;
+  // The frame ended it for what it sent while a stopped run went on: that run's doing, not of those that wait (D180).
+  if (fault.code === "output-too-long" && me.peer.stopping) {
+    void restartEngine(me, "a run did not end when it was stopped", true);
+    return;
+  }
   askAgain(me, fault, (taken) => void reconnect(me, taken));
   const { code } = fault;
   const crash =

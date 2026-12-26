@@ -2908,6 +2908,25 @@ describe("a run that is stopped, and those behind it (D180)", () => {
     engine.close();
   });
 
+  it("sends again what waited behind a stopped run whose worker the frame ends for what it sends", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { engine, sent, fail } = await inTurn();
+    for (let round = 1; round <= FAILURES_BEFORE_PAUSE + 1; round++) {
+      const { stop } = await looping(engine);
+      stop();
+      const other = engine.call(METHOD.produce, params(uri), {});
+      await vi.advanceTimersByTimeAsync(0);
+      const much = "it sent more than 1000 messages in a second";
+      fail(much, new PlaygroundError("output-too-long", much));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(await other).toEqual({ status: "ok", items: [text("fine")] });
+      expect(sent(uri)).toHaveLength(2 * round);
+    }
+    // Who stops a run is no reason to pause the workers.
+    expect(engine.state.kind).toBe("ready");
+    engine.close();
+  });
+
   it("ends a stopped run beside one that waits in silence, since the library says that each began", async () => {
     // Every program waits for ever and says nothing, not even that it was cancelled.
     const { log, launch } = launcher(() => ({
