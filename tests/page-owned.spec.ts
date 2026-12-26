@@ -248,6 +248,7 @@ test("a stranger's program that the page writes back stays the stranger's, and t
   type El = HTMLElement & {
     value: string | null;
     readonly defaultValue: string;
+    playground: object | undefined;
     ready: Promise<Model>;
     reset(): Promise<void>;
     form: HTMLFormElement;
@@ -352,7 +353,11 @@ test("a stranger's program that the page writes back stays the stranger's, and t
             update: async () => (await el.ready).update({ code: el.value }),
             reset: () => el.reset(),
             form: () => el.form.reset(),
-            gone: () => el.remove(),
+            // The time it keeps its model for starts in the next task.
+            gone: () => {
+              el.remove();
+              return new Promise((resolve) => setTimeout(resolve, 0));
+            },
             back: () => document.querySelector("form")?.append(el),
             wait: () => new Promise((resolve) => setTimeout(resolve, 0)),
           };
@@ -361,8 +366,13 @@ test("a stranger's program that the page writes back stays the stranger's, and t
             if (done instanceof Promise) await done;
           }
         }, part);
-        // Out of the page past its grace period the element drops its model.
-        if (part.at(-1) === "gone") await p.clock.runFor(31_000);
+        // Out of the page past its grace period the element drops its model. The clock jumps, and does
+        // not run: the frame would have none of that time to answer in (D231).
+        if (part.at(-1) === "gone") {
+          await p.clock.fastForward(31_000);
+          const dropped = () => (globalThis as unknown as { el: El }).el.playground === undefined;
+          expect(await p.evaluate(dropped)).toBe(true);
+        }
       }
       /** The code, whose it is, and what the page's own `run()` of it comes to. */
       const now = () =>
@@ -460,7 +470,8 @@ test("of a new code in the page and a write of `value`, the later one holds, wit
       const word = `${live ? "live" : "kept"} ${holds}`;
       if (!live) {
         await p.evaluate(() => (globalThis as unknown as { el: El }).el.remove());
-        await p.clock.runFor(31_000);
+        // The clock jumps, and does not run: the frame would have none of that time to answer in (D231).
+        await p.clock.fastForward(31_000);
       }
       expect(await write([...order], word), word).toBe(live);
       await expect.poll(value, word).toBe(`${word} ${holds}`);

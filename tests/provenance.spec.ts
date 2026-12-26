@@ -245,6 +245,7 @@ test("a link's text that the site sets again stays foreign over another language
   );
   type El = HTMLElement & {
     value: string;
+    playground: object | undefined;
     ready: Promise<{
       code: string;
       provenance: string;
@@ -297,12 +298,16 @@ test("a link's text that the site sets again stays foreign over another language
   await test.step("set while the element is out of the page and has no playground", async () => {
     // Out for longer than it keeps its playground, then `values` in turn, then back.
     const away = async (...values: string[]) => {
-      const el = await page.evaluateHandle(() => {
+      const el = await page.evaluateHandle(async () => {
         const el = document.getElementById("p") as El;
         el.remove();
+        // The time it keeps its playground for starts in the next task.
+        await new Promise((resolve) => setTimeout(resolve, 0));
         return el;
       });
-      await page.clock.runFor(31_000);
+      // The clock jumps, and does not run: the frame would have none of that time to answer in (D231).
+      await page.clock.fastForward(31_000);
+      expect(await el.evaluate((el) => el.playground === undefined)).toBe(true);
       await el.evaluate((el, values) => {
         for (const value of values) el.value = value;
         document.querySelector("main")?.append(el);
