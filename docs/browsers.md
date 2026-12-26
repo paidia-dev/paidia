@@ -64,8 +64,9 @@ by hand: no test asks again, so a later build may differ.
 | `contrast-color()` (the text on a page's own `--pg-accent`) | yes | yes | yes | the text stays the default's: set `--pg-accent-fg` too |
 | Import maps and `import.meta.resolve`, for files from a CDN (`embed.js`, `defineFrom()`). Measured 2026-12-17, same builds, by the tests ("a CDN that redirects a chunk's script request …", "a page without the import map …") | yes | yes | yes | nothing from the CDN runs, and the loader says why; a page serves the files from its own origin |
 
-So in these builds no package degrades. Older releases and other builds can; the rows below say
-what the repository knows of them.
+So by these features no variant is skipped in these builds but one that needs threads: outside Chromium, on a page that
+is not [isolated](hosts.md#threads), the package's next variant runs, and a package without one does not run there. Older
+releases and other builds can skip more; the rows below say what is known of them.
 
 ## Measured 2026-12-23
 
@@ -82,7 +83,7 @@ The browser's own search takes the same steps as the link by the HTML Standard; 
 
 | What | Browsers | Effect | Source |
 |---|---|---|---|
-| A module worker started from the frame's `blob:` URL | Chromium does not start it; Firefox and WebKit do | a package's worker is a classic script (`module?` in a variant is for a host that starts one) | [protocol.md](protocol.md) §3 |
+| A module worker started from the frame's `blob:` URL | Chromium does not start it; Firefox and WebKit do | a package's worker is a classic script (`module?` in a variant is for a host that starts one) | [protocol.md](protocol.md#3-workers) |
 | A script that another one imports, and that did not come once (measured 2026-12-26) | Chromium and Firefox ask for it again; WebKit keeps the failure for as long as the page is open. web-features names Chrome 156 and Firefox 155 as the first that ask again | the playground says to load the page again | web-features, `retriable-module-loading` |
 | What a screen reader is told of a new line in an output (measured 2026-12-22) | Chromium tells the whole output again, Firefox the new line, WebKit nothing | long output is hard to follow while it grows | [accessibility.md](accessibility.md#known-limits) |
 | `currentColor` in a `::selection` rule (measured 2026-12-22) | Firefox and WebKit take the selected text's colour, Chromium black, the page's first | the default of `--pg-selection-fg` is `CanvasText`; one of your own must not be a share of `currentColor` |  |
@@ -90,9 +91,3 @@ The browser's own search takes the same steps as the link by the HTML Standard; 
 | Transitions as the system's colour scheme changes (measured 2026-12-25) | Firefox, when busy, now and then begins none in the whole page (10 of 40 runs with ten browsers); the `change` of the media query always came | what follows the page's colours (a canvas, a drawing) hears the media query too | |
 | A canvas on which a worker draws, while its program runs (measured 2026-12-24) | Firefox now and then shows nothing of it: after its pane was hidden and shown again (10 of 100 runs with ten browsers on four cores), after the page changed its colours (1 of 100) and in the run after a program that had to be ended (3 of 109), the last two seen in a screenshot only; Chromium and WebKit showed the picture each time | the reader may see an empty box where the program draws; once the run ends, its last picture is there | |
 | A box that scrolls and holds nothing to press (measured 2026-12-22) | Chromium and Firefox make it a tab stop, WebKit does not | a table or a graph wider than its output is given `tabindex="0"` while it is | |
-
-## Adding a row
-
-Measure it in the three browsers (`e2e` runs a test tagged `@cross-browser` in all three), date
-it, and name the test or the page that shows it. A claim from memory or from a changelog does
-not go here.

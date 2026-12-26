@@ -57,3 +57,6 @@ every feature works as its decision says (`docs/decisions/`).
   `biome-ignore`. `page.reload()` has no such fault: a page that
   comes again with the same header stays in its process. A share link is `shareLink(id, code)`, built
   in the test.
+- **A row of `docs/browsers.md`** is measured in the three browsers (`e2e` runs a test tagged
+  `@cross-browser` in all three), with its date, and names the test or the page that shows it. A claim from
+  memory or from a changelog does not go there.
