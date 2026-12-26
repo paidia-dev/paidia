@@ -147,7 +147,7 @@ export class WorkersState {
   started = false;
   /** The faults since the workers last stayed up `STAYED_UP_MS`: too many end the restarts (D147). */
   failures = 0;
-  /** Whether a worker of this engine ever got through a text, or answered a run (D233). */
+  /** Whether a worker of this engine that checks the texts ever got through one, or answered a run itself (D233). */
   proved = false;
   /** When the workers last got ready (`performance.now()`); undefined while they start or restart. */
   readySince: number | undefined;
@@ -793,7 +793,7 @@ export async function restartEngine(
 
 /**
  * The workers stop: the count of their faults starts again if they stayed up `STAYED_UP_MS` (D147), or
- * are the first to get through a text or a run: the texts before it were at fault, not the workers (D233).
+ * are the first whose checker got through a text or a run: the texts before it were at fault, not the workers (D233).
  */
 function noteUptime(me: EngineParts): void {
   const { workers } = me;
@@ -852,7 +852,7 @@ const ITS_END: ReadonlySet<unknown> = /* @__PURE__ */ new Set<CloseWord>([
  * waited are sent again (D233). It is no fault then, for only the reader or the site gives the next one, with two
  * exceptions, so that no package is restarted for ever:
  * - one of these workers asked for an edit: it may give itself the next text;
- * - no worker of this engine ever got through a text or a run: it is the worker that is broken.
+ * - no checker of this engine ever got through a text or a run of its own: it is the worker that is broken.
  */
 function workerFailed(me: EngineParts, mine: Generation, i: number, fault: PlaygroundError): void {
   // A worker of a generation that ended is no news: a restart or `close()` stopped it.
