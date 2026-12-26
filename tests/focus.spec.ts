@@ -126,6 +126,8 @@ for (const { what, playground, code, press, after, alone = after } of ROWS)
         const button = page.locator(host).locator(`.pg-${press}`);
         await expect(button).toBeEnabled();
         await button.focus();
+        // WebKit scrolls to what has the focus a moment after `focus()`.
+        await expect(button).toBeInViewport();
         const at = await page.evaluate(() => scrollY);
         await page.keyboard.press("Enter");
         if (press === "edit" || press === "run") await expect(button).toBeHidden();
@@ -140,7 +142,13 @@ for (const { what, playground, code, press, after, alone = after } of ROWS)
         await expect.poll(() => focus(page)).toBe(expected);
         expect(await page.evaluate(() => scrollY)).toBe(at);
       });
-      if (host === "#p") await page.reload();
+      if (host === "#p") {
+        // The page starts at its top again: only the focus scrolls it.
+        await page.evaluate(() => {
+          history.scrollRestoration = "manual";
+        });
+        await page.reload();
+      }
     }
   });
 
