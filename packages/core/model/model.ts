@@ -120,7 +120,7 @@ import {
 } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { activate, language, loadPackage, preload, SessionState, unnameAll } from "./session.ts";
-import { AgainState, askAgain, missed, unwatchMissed } from "./again.ts";
+import { AgainState, askAgain, missed, onItsWay, unwatchMissed } from "./again.ts";
 import { trackSince } from "./since.ts";
 import { trackNotCome } from "../not-come.ts";
 import { trackWait } from "./wait.ts";
@@ -239,7 +239,7 @@ export class ModelCore extends EventTarget implements Model {
     if (options.id)
       me.document.offCell = (options.cells ?? cellsOf()).register(options.id, this[CELL]);
     // What the options declare loads with the playground; the first run waits for it.
-    void loadWanted(me);
+    onItsWay(me, [loadWanted(me)]);
   }
 
   /**
@@ -504,13 +504,13 @@ export class ModelCore extends EventTarget implements Model {
     clearOutputs(this.#m);
     const { document } = this.#m;
     const { original, provenance, beforeReset: earlier } = document;
-    const code = this.code;
+    const { code, byEdit } = document;
     resetCode(this.#m, by);
     pageOutputs(this.#m);
     // What this Reset replaced can be put back at once (D171). One that changed nothing leaves an
     // earlier one's as it was.
     const replaced = this.code !== code;
-    const before: BeforeReset = (!replaced && earlier) || { code, provenance, undos: [] };
+    const before: BeforeReset = (!replaced && earlier) || { code, provenance, byEdit, undos: [] };
     if (replaced || earlier) document.beforeReset = before;
     const given = [...this.#m.hosts.hooks.reset].map((reset) => reset());
     before.undos.push(...given);
@@ -529,7 +529,7 @@ export class ModelCore extends EventTarget implements Model {
     if (!before || this.#m.disposed) return false;
     try {
       // Whose the text was is what was kept beside it, never looked up: a stranger's stays theirs.
-      putText(this.#m, before.code, before.provenance, by);
+      putText(this.#m, before.code, before.provenance, by, before.byEdit);
     } finally {
       // An editor threw, or an extension of the site's kept the text out: it can still be undone.
       if (this.code !== before.code) {

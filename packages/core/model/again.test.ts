@@ -168,6 +168,10 @@ async function typist(model: Model): Promise<(code: string) => void> {
       text = applyTextChanges(text, changes);
       told?.onChange?.({ text, remote: true });
     },
+    setText: (next: string) => {
+      text = next;
+      told?.onChange?.({ text, remote: false });
+    },
     destroy: () => {},
   } as unknown as EditorAdapter;
   await model.attach({} as HTMLElement, {
@@ -214,7 +218,10 @@ describe("what did not load is asked for again (D247)", () => {
     expect([engine.starts, engine.runs]).toEqual([0, []]);
   });
 
-  it("asks once more after an attempt that failed while the browser came online", async () => {
+  it("asks once more after an attempt, the first one too, that failed while the browser came online", async () => {
+    const first = rig(1);
+    online();
+    await vi.waitFor(() => expect(first.model.state.package).toBe("loaded"));
     const { model } = rig(2);
     await model.ready.catch(() => {});
     // The reader's press asks; the network is back before the refusal is known.
@@ -342,6 +349,38 @@ describe("what did not load is asked for again (D247)", () => {
       await settled();
       await model.installed("storage")?.flush();
       expect([model.code, saved, model.state.notKept]).toEqual(["the site's", [], undefined]);
+    },
+  );
+
+  it.each(["a Reset", "a shown solution"])(
+    "takes the reader's text for theirs that the undo of %s put back before the store came",
+    async (what) => {
+      missOnce("storage");
+      vi.stubGlobal("reportError", () => {});
+      onTestFinished(() => void vi.stubGlobal("reportError", undefined));
+      const { store, saved } = kept("");
+      store.load = async () => undefined;
+      const { model } = rig(0, { storage: store, storageKey: "k", solution: "the solution" });
+      await model.ready;
+      const type = await typist(model);
+      type("typed");
+      if (what === "a Reset") {
+        await model.reset();
+        await model.undoReset();
+      } else {
+        const hints = await model.feature("hints");
+        hints.useSolution();
+        hints.undoSolution();
+      }
+      expect(model.code).toBe("typed");
+      online();
+      await vi.waitFor(() => expect(model.installed("storage")).toBeDefined());
+      await settled();
+      await model.installed("storage")?.flush();
+      expect([saved.map((program) => program.files[0]?.text), model.state.notKept]).toEqual([
+        ["typed"],
+        undefined,
+      ]);
     },
   );
 

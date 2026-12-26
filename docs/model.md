@@ -285,7 +285,18 @@ import { browserStorage, type Program, type ProgramStorage, webStorage } from "@
 
 const readers = <P extends Program>(program: P): P => ({ ...program, provenance: program.provenance ?? "reader" });
 
-const inWebStorage = webStorage({ prefix: "site:", read: (text) => readers(JSON.parse(text) as Program) });
+const inWebStorage = webStorage({
+  prefix: "site:",
+  // Under the prefix may be a value that is no program: `undefined` leaves it out.
+  read: (text) => {
+    try {
+      const program = JSON.parse(text) as Program | null;
+      return Array.isArray(program?.files) ? readers(program) : undefined;
+    } catch {
+      return undefined;
+    }
+  },
+});
 
 const database = browserStorage("lessons");
 const inDatabase: ProgramStorage = {

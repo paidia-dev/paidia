@@ -53,28 +53,32 @@ export function missed(me: Parts, error?: Error, before = ""): void {
 }
 
 /**
- * Asks again for all that did not load, if there is something. Where the browser came online before it is known
- * that this attempt failed, what it missed is asked for once more: its requests may be from before.
+ * What a playground asks for is on its way, the first time or again, and `asked` settles with it. Where the browser
+ * comes online before it is known that this failed, what is missing is asked for once more: the requests may be from before.
  */
+export function onItsWay(me: Parts, asked: readonly Promise<unknown>[]): void {
+  let online = false;
+  const off = onceOnline(() => {
+    online = true;
+  });
+  void Promise.allSettled([me.session.ready, me.document.loaded, ...asked]).then(() => {
+    off();
+    if (online) askAgain(me);
+  });
+}
+
+/** Asks again for all that did not load, if there is something. */
 export function askAgain(me: Parts): void {
   if (!me.again.missed || me.disposed) return;
   me.again.missed = false;
   me.again.offOnline?.();
   me.again.offOnline = undefined;
   unwatchMissed(me);
-  let online = false;
-  const off = onceOnline(() => {
-    online = true;
-  });
   askPackage(me);
   askFeatures(me);
   const views = [...me.again.views];
   me.again.views.clear();
-  const asked = [askEditor(me), ...views.map((ask) => ask())];
-  void Promise.allSettled([me.session.ready, me.document.loaded, ...asked]).then(() => {
-    off();
-    if (online) askAgain(me);
-  });
+  onItsWay(me, [askEditor(me), ...views.map((ask) => ask())]);
 }
 
 /** No longer watches for the reader's turn. */

@@ -112,6 +112,8 @@ export function noStorage(): ProgramStorage {
 interface Late {
   program: Program;
   expected?: string | null;
+  /** The versions of the saves before it that were not done: the database may have taken the last of them. */
+  after?: readonly string[];
   /** The version it is to be: the database may have taken it all the same. */
   version: string;
 }
@@ -166,6 +168,8 @@ function lateSaves(name: string) {
     leaving = false;
   });
   return {
+    /** The page is being left, or was. */
+    leaving: () => leaving,
     /** Does `save`, and keeps `late` for the next page if this one is left before it is done. */
     async during<T>(key: string, late: Late, save: () => Promise<T>): Promise<T> {
       waiting.set(key, late);
@@ -236,12 +240,16 @@ export function browserStorage(name = "paidia"): ProgramStorage {
     });
   };
   type Stored = Program & { updated: string; version: string };
-  /** Puts `program` in the database, over the version `expected` or its own. */
+  /** The versions of this store's saves that are not done, by key (`Late.after`). */
+  const sending = new Map<string, Set<string>>();
+  /**
+   * Puts `program` in the database, over the version `expected` or its own, and over one of `after` if the page is
+   * `gone`: nobody is there to save again. A page that stays is refused, since two of its playgrounds may have one key.
+   */
   const write = async (
     key: string,
-    program: Program,
-    expected: string | null | undefined,
-    version: string,
+    { program, expected, after = [], version }: Late,
+    gone: () => boolean,
   ): Promise<StorageEntry> => {
     const updated = new Date().toISOString();
     const stored = { ...program, key, updated, version };
@@ -259,8 +267,8 @@ export function browserStorage(name = "paidia"): ProgramStorage {
       }
       const current = store.get(key) as IDBRequest<Stored | undefined>;
       current.onsuccess = () => {
-        const held = current.result?.version;
-        if (current.result && held !== expected && held !== version) {
+        const ours: (string | null | undefined)[] = [expected, version, ...(gone() ? after : [])];
+        if (current.result && !ours.includes(current.result.version)) {
           reject(new Conflict(`${key} changed since it was loaded`));
           tx.abort();
         } else store.put(stored, key);
@@ -270,15 +278,15 @@ export function browserStorage(name = "paidia"): ProgramStorage {
   };
   /** Hands the database what pages that are gone left behind under `key`: whoever asks next meets it there. */
   const takeOver = async (key: string): Promise<void> => {
-    for (const { program, expected, version } of late.others(key)) {
+    for (const left of late.others(key)) {
       try {
-        await write(key, program, expected, version);
+        await write(key, left, () => true);
       } catch (error) {
         if (!(error instanceof Conflict)) throw error;
         // Somebody saved since: their program stays.
         console.warn(`paidia: the last edit of ${key} was not kept: ${error.message}`);
       }
-      late.drop(key, version);
+      late.drop(key, left.version);
     }
   };
   return {
@@ -310,13 +318,22 @@ export function browserStorage(name = "paidia"): ProgramStorage {
         }
       );
     },
-    save: (key = crypto.randomUUID(), program, expected) => {
+    save: async (key = crypto.randomUUID(), program, expected) => {
       const version = crypto.randomUUID();
-      const mine = { program, version, ...(expected === undefined ? {} : { expected }) };
-      return late.during(key, mine, async () => {
-        await takeOver(key);
-        return write(key, program, expected, version);
-      });
+      const under = sending.get(key) ?? new Set();
+      sending.set(key, under);
+      const after = [...under];
+      const mine = { program, version, after, ...(expected === undefined ? {} : { expected }) };
+      under.add(version);
+      try {
+        return await late.during(key, mine, async () => {
+          await takeOver(key);
+          return write(key, mine, late.leaving);
+        });
+      } finally {
+        under.delete(version);
+        if (under.size === 0) sending.delete(key);
+      }
     },
     delete: async (key) => {
       late.forget(key);

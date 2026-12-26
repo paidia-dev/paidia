@@ -61,6 +61,8 @@ export function withLineFeeds<T extends object>(given: T): T {
 export interface BeforeReset {
   readonly code: string;
   readonly provenance: Provenance;
+  /** `DocumentState.byEdit` of the text. */
+  readonly byEdit: boolean;
   readonly undos: (ResetUndo | Promise<ResetUndo>)[];
 }
 
@@ -111,7 +113,10 @@ export class DocumentState {
   /** Where code may come from at the start: a share link, a store. */
   readonly sources = new Set<StoredSource>();
   edited = false;
-  /** The code as it is came from an edit in the editor, no collaborator's: nobody set it since. */
+  /**
+   * The code as it is came from an edit in the editor, no collaborator's: nobody set it since, or the undo of what did
+   * brought it back.
+   */
   byEdit = false;
   /** What the last Reset replaced, in memory only, while it can be undone (D171). */
   beforeReset: BeforeReset | undefined;
@@ -314,10 +319,17 @@ export function resetCode(me: Parts, by?: By): void {
 /**
  * Makes `text` the code for a control that puts a text in or back (D171): `whose` is what was kept
  * beside the text. That is no new word on who wrote it, so a text that the page holds as foreign
- * stays so everywhere else.
+ * stays so everywhere else. `byEdit`: so was `DocumentState.byEdit` of a text that is put back.
  */
-export function putText(me: Parts, text: string, whose: Provenance, by?: By): void {
+export function putText(
+  me: Parts,
+  text: string,
+  whose: Provenance,
+  by: By | undefined,
+  byEdit: boolean,
+): void {
   replaceCode(me, text, whose, false, by);
+  if (me.model.code === text) me.document.byEdit = byEdit;
 }
 
 /**
@@ -334,17 +346,17 @@ export function replaceForReader(
   whose: Provenance = me.document.provenance,
 ): ((by?: By) => boolean) | undefined {
   const { code } = me.model;
-  const { provenance } = me.document;
-  const put = (next: string, whose: Provenance, by?: By): boolean => {
+  const { provenance, byEdit } = me.document;
+  const put = (next: string, whose: Provenance, by?: By, byEdit = false): boolean => {
     if (me.disposed || readOnly(me)) return false;
-    putText(me, next, whose, by);
+    putText(me, next, whose, by, byEdit);
     if (me.model.code !== next) return false;
     me.document.edited = true;
     touched(me);
     return true;
   };
   return put(text, foreignTexts.has(text) ? "foreign" : whose, by)
-    ? (by) => put(code, provenance, by)
+    ? (by) => put(code, provenance, by, byEdit)
     : undefined;
 }
 

@@ -277,17 +277,20 @@ describe("an edit that IndexedDB had no time for as its page was left (D246)", (
       vi.resetModules();
       const storage = (await import("./storage.ts")).browserStorage("pages");
       await storage.load("k");
-      /** Leaves the page as it saves `code` over `version`. */
-      const leave = (code: string, version: string | undefined) => {
+      const go = () => {
         left();
         gone = true;
+      };
+      /** Leaves the page as it saves `code` over `version`. */
+      const leave = (code: string, version: string | undefined) => {
+        go();
         void storage.save("k", text(code), version);
       };
-      return { storage, leave };
+      return { storage, leave, go };
     };
     const [one, two] = [await visit(), await visit()];
     const { version } = await one.storage.save("k", text("base"), null);
-    return { local, visit, one, two, version };
+    return { local, data, visit, one, two, version };
   }
 
   it("is what another page's later save meets: that one is refused, and the edit stays", async () => {
@@ -301,6 +304,21 @@ describe("an edit that IndexedDB had no time for as its page was left (D246)", (
     expect(local.all.size).toBe(0);
     expect(await codeOf((await visit()).storage)).toBe("the last edit");
   });
+
+  it.each(["as the page is left", "just before"])(
+    "is kept over the save before it, which was still under way and which the database took: saved %s",
+    async (when) => {
+      const { data, visit, one, version } = await browser();
+      vi.spyOn(crypto, "randomUUID").mockReturnValueOnce("a-a-a-a-a");
+      void one.storage.save("k", text("under way"), version);
+      if (when === "just before") {
+        void one.storage.save("k", text("the last edit"), version);
+        one.go();
+      } else one.leave("the last edit", version);
+      data.set("k", { ...text("under way"), updated: "", version: "a-a-a-a-a" });
+      expect(await codeOf((await visit()).storage)).toBe("the last edit");
+    },
+  );
 
   it("is not written over by a second page that is left: the console names the one that is lost", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
