@@ -15,6 +15,7 @@
  */
 import { copyFile, cp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { FRAMEWORK_EXAMPLES } from "./framework-examples.ts";
 import {
   coreRange,
   document,
@@ -87,6 +88,13 @@ export function frameworkReadme(repo: Repo, id: PackageId): string {
   const subpaths = Object.keys(p.exports ?? {})
     .map((key) => `\`${key === "." ? names[id] : `${names[id]}/${key.slice(2)}`}\``)
     .join(", ");
+  // A block that holds a fence of its own stands between longer ones.
+  const example = (FRAMEWORK_EXAMPLES[id] ?? [])
+    .map(([language, code]) => {
+      const fence = code.includes("```") ? "````" : "```";
+      return `${fence}${language}\n${code}\n${fence}`;
+    })
+    .join("\n\n");
   return `# ${names[id]}
 
 ${p.description}, for [Paidia](https://github.com/paidia-dev/paidia).
@@ -98,7 +106,18 @@ ${p.description}, for [Paidia](https://github.com/paidia-dev/paidia).
 \`${names.core}\` (${coreOf(repo, id)}) is a peer: the site installs it once, so a page holds one copy of
 the elements and of their settings. So is the framework: ${peers}.
 
-Exports: ${subpaths}. How to use it: [frameworks.md](${document("frameworks.md")}).
+## Example
+
+${example}
+
+The languages come from the playgrounds directory, which a build makes and your site serves:
+[building.md](${document("building.md")}).
+
+How to use it: [frameworks.md](${document("frameworks.md")}).
+
+## Exports
+
+${subpaths}
 
 ## Licence
 

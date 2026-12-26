@@ -30,8 +30,16 @@ describe("the framework packages (docs/plan.md D148)", () => {
       );
       expect(manifest).not.toHaveProperty("dependencies");
       expect(manifest.sideEffects).toBe(false);
-      expect(frameworkReadme(repo, p.id)).toContain(`npm install ${names.core} ${names[p.id]}`);
+      const readme = frameworkReadme(repo, p.id);
+      expect(readme).toContain(`npm install ${names.core} ${names[p.id]}`);
+      expect(readme).toMatch(
+        new RegExp(`\\n\`\`\`\\w+\\n[^\`]*from "${names[p.id]}";[^\`]*\\n\`\`\`\\n`),
+      );
     }
+    // Astro's shows the fence that becomes a playground, whole.
+    expect(frameworkReadme(repo, "astro")).toMatch(
+      /\n````md\n[^`]*\n```python playground\n[^`]*\n```\n````\n/,
+    );
     expect(frameworkManifest(repo, "angular").peerDependenciesMeta).toEqual({
       "@angular/forms": { optional: true },
     });

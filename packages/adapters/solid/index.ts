@@ -7,7 +7,11 @@
  * (`packages/adapters/gen`); they are written with `Dynamic`, so no Solid compiler plugin is
  * needed for them.
  *
- *   <Playground language="python" value={code()} onChange={setCode} />
+ *   const [code, setCode] = createSignal('print("hi")');
+ *   const [playground, ref] = createElementPlayground();
+ *   const running = createPlaygroundState(playground, (s) => s.state.running.length > 0);
+ *
+ *   <Playground ref={ref} language="python" value={code()} onInput={setCode} />
  *
  * `@paidia/solid/types` types the bare elements in JSX instead.
  */

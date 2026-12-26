@@ -199,7 +199,18 @@ rendering (Nuxt, SvelteKit) prints the element and its static view, and the clie
 warning.
 
 In Solid, `createElementPlayground()` returns `[model, ref]` (give `ref` to `<Playground>`), and
-`createPlaygroundState(model, pick?)` is an accessor over a part. The wrapper is written without
+`createPlaygroundState(model, pick?)` is an accessor over a part:
+
+```tsx
+const [code, setCode] = createSignal('print("hi")');
+const [playground, ref] = createElementPlayground();
+const running = createPlaygroundState(playground, (s) => s.state.running.length > 0);
+
+<Playground ref={ref} language="python" value={code()} onInput={setCode} />
+<p>{running() ? "It runs" : "It waits"}</p>
+```
+
+The wrapper is written without
 JSX, so it needs no Solid compiler plugin; the page's own JSX does. Solid's server rendering leaves
 its hydration script to the page: a strict policy admits it by hash.
 

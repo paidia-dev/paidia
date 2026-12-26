@@ -6,7 +6,7 @@
  * kind or a control, docs/plan.md D124), and the JSX types of the bare elements. The components
  * are printed from the elements' API (`packages/adapters/gen`). Preact 11.
  *
- *   <Playground language="python" value={code} onChange={setCode} />
+ *   <Playground language="python" value={code} onInput={setCode} />
  *
  * `@paidia/preact/signals` has the same slices as signals.
  */
