@@ -23,11 +23,10 @@ A package's code is untrusted: a reader's program can make a worker say anything
 
 ## The default
 
-With `sandbox` unset, the default is D109's table (`docs/decisions/D109.md`), decided protection by
-protection by the author's rule. Changing a row, adding or widening a switch, or editing or
+With `sandbox` unset, the default is D109's table, as built (`docs/decisions/D109.md`), decided
+protection by protection by the author's rule. Changing a row, adding or widening a switch, or editing or
 moving a default golden or escape table needs the author's approval. Foreign code always runs
-at the default. A row takes effect when its work package lands (D108); until then the built
-behaviour is D105's, and these lines hold. A site that sets `sandbox` changes only what
+at the default. A site that sets `sandbox` changes only what
 "Switches" below says, and no line here changes by itself.
 
 - **The frame is `<iframe sandbox="allow-scripts">`, never with `allow-same-origin`.** The two
@@ -101,12 +100,12 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   site's alone (never from content, a message or the URL), off by default, and refused for
   foreign code, a foreign package, the remote, Save-Data, 2G and `sandbox.autorun: "off"` (asked
   last, after every wait). The handle (`kernel/engine/handle.ts`, `early.ts`) gives the engine
-  that waits to nobody; only an admitted start takes it, and until then the registry lets it
+  that waits to nobody; only an admitted start takes it, and before one the registry lets it
   open no remote (`EngineHandle.waits`). Each `configure()` gives it back. A new path to an
   engine goes through the handle, never around it.
 - **A remote's words are a worker's.** Checked the same way; text, never markup.
 - **A remote worker has no network** and sees only its own closure and its session's directory.
-- **No page, element or manifest names a remote** (`docs/plan.md` D78). `remote` is `"off"` or
+- **No page, element or manifest names a remote** (`docs/decisions/D78.md`). `remote` is `"off"` or
   a key of `configure({ remotes })`; a URL there is the error `remote-unknown`. The consent
   values are `sandbox.consent: "notice"` (the default, D109 row 22), `"ask"` and `"site"`.
 - **Two frame forms, both `sandbox="allow-scripts"`.** The served frame, and an inline `srcdoc`
@@ -116,14 +115,14 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   `listening` within 2 s, else it is removed and `frame-policy` is raised: never assume a page's
   policy allows it. Both refuse to run unless `self.origin` is `"null"`. The escape tests run
   for each form.
-- **The hash chain.** Files from a CDN are checked by hash before anything runs, but for one
-  case left open (D88, `docs/sandbox.md`, residual risks): a CDN that redirects only a module's
-  script request (`Sec-Fetch-Dest: script`) to a copy of its bytes elsewhere makes that module's
-  imports resolve beside the copy, unchecked. The page's `integrity` pins `embed.js`, which holds
-  the SHA-384 of every module, frame document, sheet and catalogue of its release. Each module is first fetched with its `integrity` and refused if its
-  response was redirected (its imports would resolve beside the copy, unchecked); modules then load
-  as `<script type="module" integrity crossorigin>`,
-  leaves first, each awaited, stopping at the first refusal, then `import()`; a lazy chunk goes
+- **The hash chain (D88, D151).** Of what `embed.js` or `defineFrom()` loads from a CDN, no byte that
+  differs from the release's table runs, whatever the CDN redirects. The page's `integrity` pins
+  `embed.js`, which holds the SHA-384 of every module, frame document, sheet and catalogue of its
+  release. The modules of `cdn/mapped/` import each other by `@paidia/core/cdn/mapped/<file>`, which
+  the page's import map resolves, never relative to the address a response came from. The loader
+  (`element/loader-core.ts`) loads none of them unless that map puts each listed file in the table's
+  directory. Each loads as `<script type="module" integrity crossorigin>` once its imports have
+  loaded, stopping at the first refusal, then `import()`; a lazy chunk goes
   through the same guard before its `import()`, and the guard refuses a URL no table lists
   unless it is on the page's origin. `packages/element/pinned.ts` puts the guard there, writes the
   table and, as the build's last step, reads the files back (D135): never edit a built script after

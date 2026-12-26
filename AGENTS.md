@@ -81,9 +81,8 @@ scoped ones (D148).
    modularity, usability or security (the author, 2026-12-15); never a sandbox row, a golden, a
    licence or an outward act.
 5. **The default sandbox is not negotiable.** With `sandbox` unset, the default is D109's
-   table (`docs/decisions/D109.md`), decided protection by protection by the author's rule; a
-   row takes effect when its work package lands, and until then the built behaviour is D105's
-   (`docs/decisions/D105.md`). Among its rows: the frame
+   table, as built (`docs/decisions/D109.md`), decided protection by protection by the author's
+   rule. Among its rows: the frame
    is `sandbox="allow-scripts"`, never `allow-same-origin`; no network from a frame or worker;
    nothing runs without the reader's action (`.claude/rules/sandbox.md`). A site lowers it
    only through `configure({ sandbox })` and the matching build flags (D105); never from
