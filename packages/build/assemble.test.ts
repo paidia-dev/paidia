@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import {
+  type AssembleOptions,
   assemble,
   expand,
   HOST_COMPRESSED,
@@ -136,7 +137,7 @@ describe("assemble's file size limit", () => {
 });
 
 /** The echo package with `files` (name, bytes) among its server's files, assembled. */
-async function assembleWith(files: Record<string, Uint8Array>) {
+async function assembleWith(files: Record<string, Uint8Array>, options: AssembleOptions = {}) {
   const dir = await mkdtemp(join(tmpdir(), "assemble-"));
   await cp(echo, dir, { recursive: true });
   const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
@@ -144,7 +145,7 @@ async function assembleWith(files: Record<string, Uint8Array>) {
     await writeFile(join(dir, name), bytes);
     source.workers[0]?.variants[0]?.files.push(name);
   }
-  const manifest = await assemble(dir, source);
+  const manifest = await assemble(dir, source, options);
   const entry = (name: string) =>
     manifest.workers[0]?.variants[0]?.files.find((f) => f.path === name);
   return { dir, manifest, entry };
@@ -211,27 +212,23 @@ describe("assemble's gzip encoding", () => {
     ).toBe("gzip");
   });
 
-  it("splits a large compressed file after compression, into pieces of the gzip stream", {
-    timeout: 120_000,
-  }, async () => {
-    // Pseudo-random bytes over a small alphabet: gzip halves it, to over 25 MiB.
+  it("splits a large compressed file after compression, into pieces of the gzip stream", async () => {
+    const partBytes = 1_000_000;
+    // Pseudo-random bytes over a small alphabet: gzip halves it.
     let seed = 7;
     const next = () => (seed = (seed * 48271) % 2147483647);
-    const original = new Uint8Array(70 * 1024 * 1024).map(
-      () => 97 + (next() % 8) * 3 + (next() & 1),
-    );
-    const { dir, entry } = await assembleWith({ "big.bin": original });
+    const original = new Uint8Array(5_000_000).map(() => 97 + (next() % 8) * 3 + (next() & 1));
+    const { dir, entry } = await assembleWith({ "big.bin": original }, { partBytes });
     const file = entry("big.bin");
     expect(file?.encoding).toBe("gzip");
     expect(file?.decoded).toBe(original.byteLength);
     expect(file?.parts?.length).toBeGreaterThan(1);
-    expect(file?.bytes).toBeGreaterThan(MAX_FILE_BYTES);
     expect(file?.bytes).toBeLessThan(original.byteLength);
     await expect(stat(join(dir, "big.bin"))).rejects.toThrow();
     const chunks = [];
     for (const part of file?.parts ?? []) {
       const bytes = await readFile(join(dir, part.path));
-      expect(bytes.byteLength).toBeLessThanOrEqual(MAX_FILE_BYTES);
+      expect(bytes.byteLength).toBeLessThanOrEqual(partBytes);
       expect(part.compressed).toBe(part.bytes);
       expect(sha256(bytes)).toBe(part.hash);
       chunks.push(bytes);

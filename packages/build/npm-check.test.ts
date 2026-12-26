@@ -212,11 +212,11 @@ describe("escapes (D148)", () => {
     expect(await escapes(site, ESCAPES)).toEqual({ node: [], esbuild: [...ESCAPES] });
   });
 
-  it("finds none with each file named, as the core's exports are", async () => {
-    const tags = ["en"];
-    const site = install("listed", coreExports(tags, ["ink.css"]));
-    expect(await escapes(site, ESCAPES)).toEqual({ node: [], esbuild: [] });
-    expect(Object.keys(coreExports(tags, ["ink.css"])).filter((k) => k.includes("*"))).toEqual([]);
+  // `checks.npm` tries the same paths on the packed core.
+  it("finds no pattern among the core's exports, which name each file", () => {
+    expect(Object.keys(coreExports(["en"], ["ink.css"])).filter((k) => k.includes("*"))).toEqual(
+      [],
+    );
   });
 });
 
