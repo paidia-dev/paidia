@@ -54,6 +54,7 @@ source.js
 steps.js
 table-cell.js
 text.js
+turns.js
 unknown-keys.js
 uris.js
 world.js

@@ -56,11 +56,11 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   session?: string;
   /** The code carries notes (https://github.com/paidia-dev/paidia/blob/main/docs/fences.md "Notes"): the answers a build wrote (`paidia pages`) in `<template data-notes>`, the text after the code in `<template data-after>` and the files beside it in `<template data-file="<path>">`; and its author's notes on lines (`@note:`), each a numbered button at the end of its line that opens the text. The static view and every editor show each answer as text in a box under its line (with `editor="plain"`, at the line's end) and hide the code's hidden spans (none while the document is foreign); a hover asks the language server again once it runs and 500 ms after the reader stops typing. The notes follow the reader's edits and are drawn only for the page's own code, not a stored or shared program. Run and the language server read the whole program: the hidden spans, the text after the code, and the files. An edit that touches a hidden span (enters it, crosses its edge, covers it or takes a line break beside it) is made whole and shows the span from then on. In CodeMirror the cursor steps over a hidden span, the gutter counts the lines shown, and the files are folded above the code; with `editor="plain"` or `"none"` a row above the code holds a button per file, which shows its text. A fence sets it only where the site's build allows it (`allow: ["notes"]`), `upgrade()` never. */
   notes?: boolean;
-  /** A link can carry this playground's code: `#pg.<id>=…` in the page's address fills it (`#pg=…` where the element has no `id`), and `feature("share")` makes such a link. A page with more than one gives each an `id`. A page opened by such a link brings that playground into the window once, as a link to an `id` does: out of a closed `<details>` and a tab that is not shown, not after the reader has scrolled, and without moving the focus. */
+  /** A link can carry this playground's code: `#pg.<id>=…` in the page's address fills it (`#pg=…` where the element has no `id`), and `feature("share")` makes such a link. A page with more than one gives each an `id`. A page opened by such a link brings that playground into the window once, as a link to an `id` does: out of a closed `<details>` and a tab that is not shown, not after the reader has scrolled, and without moving the focus. A link that is damaged fills nothing, and a line below the code says so. */
   share?: boolean;
-  /** Where edits are kept: `none` (default), `local`, `session`, `indexeddb`. */
+  /** Where edits are kept: `none` (default), `local`, `session`, `indexeddb`. While the browser does not keep them, or two tabs changed the same code, a line below the code says so. */
   storage?: StorageOption;
-  /** The key edits are kept under, for a site that has to keep the keys it has. By default the page's path and query, then `#<id>` where the element has an `id`. */
+  /** The key edits are kept under, for a site that has to keep the keys it has. By default the page's path and query, without what only traces where a visitor came from (`utm_source`, `fbclid` and the like), then `#<id>` where the element has an `id`. A site whose pages differ only in the fragment of the address (`#/lesson-2`) names a key for each. */
   storageKey?: string;
   /** A ceiling for a whole run, in milliseconds. It can stop a run sooner than the package's own limit for the output (its `timeoutMs`), and never gives it longer. It counts from the press of Run, also while the run waits for another playground's. */
   runTimeoutMs?: number;
@@ -84,7 +84,7 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   value?: string;
   /** The program that the editor starts with, where `value` is not given. */
   defaultValue?: string;
-  /** Code run before the program, not shown. */
+  /** Code run before the program, folded: a line above the program says that it runs first, and shows it. */
   setup?: string | undefined;
   /** Code shown before the program. */
   prelude?: string | undefined;
@@ -387,7 +387,7 @@ const playgroundControlSpec = {
   },
 } satisfies Spec<PlaygroundControlProps>;
 
-/** <paidia-control>. One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Reset, Undo reset, Undo, Redo, Edit, Examples, Keymap, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, or one a site defined. It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives. */
+/** <paidia-control>. One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Reset, Undo reset, Undo, Redo, Edit, Examples, Keymap, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, or one a site defined. It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled` (`aria-disabled` while that has the focus), `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives. */
 export function PlaygroundControl(props: PlaygroundControlProps & { ref?: Ref<PaidiaControlElement> }): VNode {
   return useHost(playgroundControlSpec, props, props.ref);
 }

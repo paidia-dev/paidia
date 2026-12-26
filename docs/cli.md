@@ -67,8 +67,8 @@ code starts.
 | Option | Does |
 |---|---|
 | `--code <file>` | The code. |
-| `--setup <file>` | With --code: the hidden setup. |
-| `--prelude <file>` | With --code: the hidden prelude. |
+| `--setup <file>` | With --code: the setup, which runs first. |
+| `--prelude <file>` | With --code: the prelude, which runs after the setup. |
 | `--exercise <dir>` | An exercise's directory, whose files say each part. |
 | `--part template\|solution` | With --exercise: the code it takes (default `template`). |
 | `--json` | Print `{ text, firstLine, codeStart }` as JSON. |
@@ -84,12 +84,14 @@ Writes a package as an engine: what a remote serves.
 Writes `<engines-dir>/<id>.<build>/`: the package and its `remote.json`. A hosted worker
 runs `worker world` through --node and --cli.
 
+A package with a link that leads out of &lt;package-dir>, other than straight to a path of the Nix store, is refused.
+
 | Option | Does |
 |---|---|
 | `--node <path>` | The Node.js a hosted worker runs on (default: this process's). |
 | `--cli <path>` | The program a hosted worker runs, given `worker world …` (default: this command). |
 | `--closure <file>` | A file of store paths, one to a line (what `closureInfo` writes), that a jail binds read-only. |
-| `--native <file>` | A JSON file of the entries of the workers that declare `remote` (their command, closure and limits, by worker id), whose hashes the manifest lists. |
+| `--native <file>` | A JSON file of the entries of the workers that declare `remote`, by worker id, whose hashes the manifest lists: each a `command`, and if need be `env`, `limits` and `closure` (the paths of the Nix store that a jail may read). |
 
 ## paidia exercises
 
@@ -197,7 +199,7 @@ copied.
 
 With --npm, &lt;out-dir> is an npm package instead, ready for `npm publish`: `package.json`, a README and
 `cdn/`, which a site takes with `paidia site` and a CDN serves. It is replaced only if it holds nothing
-but these three. &lt;source-dir> may then also be a package that is built already.
+but these three. &lt;source-dir> may then also be a package that is built already, with no link that leads out of it, other than straight to a path of the Nix store.
 
 | Option | Does |
 |---|---|
@@ -215,6 +217,8 @@ paidia pages <site-dir> <playgrounds-dir> [options]
 
 Finishes the playgrounds of a built site's pages: makes them of the fences a generator left, answers their notes, computes their outputs, and runs each one, so that a broken one fails the build.
 
+It runs the code of your pages on this machine, with your rights and not in a reader's sandbox. Build only pages whose authors you would let run a program here; `--no-execute` runs no playground's code.
+
 Run it once, on the pages a site generator has just written. Its steps, in this order, over every `.html` file:
 
 - `fences`: a code block whose fence said `playground` becomes one, and the part fences before it (`setup`, `tests`, `hint`, `solution` and the others) go into it, if the generator kept the fence's words: mdBook does, Hugo with a render hook ([sites.md](sites.md), "Docs generators"). A site whose generator has a Markdown plugin has no such blocks.
@@ -228,6 +232,7 @@ Each package's workers start once for all of it. The command fails after it read
 | Option | Does |
 |---|---|
 | `--only fences\|notes\|outputs\|runs\|states…` | Do only this step, or each one it is given with. |
+| `--no-execute` | Run no code of a page: no package starts, and of the steps `fences` alone is done. For pages whose authors you would not let run a program on this machine ([building.md](building.md), "The build runs your pages' code"). |
 | `--states` | Write the proof states of every playground whose package checks in steps, not only of those whose fence says `states` ([playgrounds.md](playgrounds.md), "Proof states"). A site with many proofs of its own has them all. |
 | `--base <url>` | Where the site serves the playgrounds directory, for the playgrounds that `fences` makes (default `/paidia/`). |
 | `--allow toolbar\|keymap\|live\|start\|disable\|session\|notes…` | An option that the fences `fences` reads may give besides the default ones ([fences.md](fences.md), "`allow` and `defaults`"). |
@@ -279,6 +284,8 @@ records it in `index.json` and writes `element/sandbox.js`, which a page loads i
 whole. A directory with a file that no build wrote, or that was changed since, is refused. A `.git`
 stays, and so does a header file that `paidia headers` wrote there (`_headers`, `.htaccess`,
 `headers/nginx.conf`, `headers/Caddyfile`), unless this build writes it.
+
+A package with a link that leads out of its directory, other than straight to a path of the Nix store, is refused.
 
 | Option | Does |
 |---|---|
@@ -357,8 +364,10 @@ With --base it reads a whole site as well: it takes the site's header file and a
 ([hosts.md](hosts.md)). It fails on a frame with no policy or two, a frame document that is not the
 framework's, a page policy that does not allow the sources `headers.json` lists for pages or that
 limits no frame (no `frame-src`, `child-src` or `default-src`, or one that allows any host), and a
-rule the host would refuse; a page with no policy at all is a warning, except with `--host none`. With --online it asks the live site instead of reading the header file, and
-also fails on a document that is not the directory's.
+rule the host would refuse; a page with no policy at all is a warning, except with `--host none`.
+So is a site none of whose pages shows a playground in its HTML, since no page's policy was checked then:
+`--page` names those to check. With --online it asks the live site instead of reading the header file,
+and also fails on a document that is not the directory's.
 
 | Option | Does |
 |---|---|
@@ -367,6 +376,7 @@ also fails on a document that is not the directory's.
 | `--online <origin>` | Ask the live site at &lt;origin> (`https://example.org`) for `index.json`, each frame document, the framed embed's page and each page with a playground: the same checks read the headers it answers, and `index.json` and the framework's documents must be the directory's, byte for byte. Only `GET` requests with no cookie, to that origin alone, for 10 minutes at most. |
 | `--remote <url>` | Ask the site's remote at &lt;url> (`wss://…`, as the page's `configure` has it) what it serves (`GET <url>info`). It fails for each package that only a remote runs and whose build in this directory the remote lacks, warns of one that has a browser variant too, and fails for a page whose policy does not let it reach the remote ([remote.md](remote.md)). |
 | `--origin <origin>` | With --remote and without --online: the site's origin, whose `'self'` in a page's policy reaches a remote there. |
+| `--page <path>…` | Judge this page as one with a playground, by its file's path in &lt;site-dir> (`play/index.html`): a page on which only a script makes the playgrounds, which its HTML does not say. A page that is not there is an error. |
 | `--frame-ancestors <sources>` | Who may embed a frame, as `frame-ancestors` sources (default `'self'`). A directory with the framed embed's page (`embed/`) adds the page's ancestors to every frame document: `*`, which overrides this list, unless --embed-ancestors is given. |
 | `--x-frame-options keep\|detach` | `keep` (default) leaves the site's own `X-Frame-Options` on the frames and the embed page; `detach` removes it there, so `frame-ancestors` decides. |
 | `--embed-ancestors <sources>` | Who may frame the framed embed's page, `embed/` (`site --embed-page`), as `frame-ancestors` sources (default `*`); every frame document of the directory allows them too. |
@@ -382,17 +392,19 @@ paidia worker exec <package-dir> <worker> [options]
 
 Runs the reader's code as native programs, on a remote.
 
-A worker that runs the document natively, on a remote: each step is a command run in the
-jail's working directory with the document saved as the file `--file` names; its output becomes
-items. An output whose id is a step's name runs the steps up to that one, any other output runs
+A worker that runs the document natively, on a remote: each step is a command run in a
+new directory of the run's own, with the document saved as the file `--file` names and the files
+beside it under their own names; its output becomes items. An output whose id is a step's name runs the steps up to that one, any other output runs
 them all. The worker ends when its standard input does.
 
 | Option | Does |
 |---|---|
 | `--file <name>` | The name the document is saved as: letters, digits, dots and dashes, no path. |
 | `--step <name>=<json argv>…` | A step, in order: its name and its command as a JSON array of strings (`build=["cc","{file}"]`); `{file}` stands for the saved document. |
-| `--diagnostics <step>…` | Show that step's `file:line:column: severity: message` lines as diagnostics on the document. |
-| `--max-output <bytes>` | The output a run may produce in all before it is stopped (default 262144). |
+| `--diagnostics <step>[=utf-8\|utf-16]…` | Show that step's `file:line:column: severity: message` lines as diagnostics on the document. Its columns count bytes (`utf-8`, the default) or UTF-16 units. |
+| `--shows <step>=<json names>…` | Show the pictures that a step leaves in its directory, after its output: `run=["*.svg"]`, where `*` is any characters. SVG, PNG, JPEG and WebP; the output names their kinds in `kinds`. |
+| `--check <step>` | Run the steps up to this one when the reader pauses, and show their diagnostics: for a worker that serves `lsp`. The step must not run the reader's program. |
+| `--max-output <bytes>` | What a run may print in all before it is stopped (default 262144). |
 
 ## paidia worker lsp
 

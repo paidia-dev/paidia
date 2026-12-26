@@ -2,10 +2,11 @@
   "echo": {
     "parse": [
       "/basic-echo.html",
+      "/chunks/core.code-text-*.js",
       "/chunks/core.controls.status-*.js",
       "/chunks/data.foreign-items-*.js",
+      "/chunks/data.not-loaded-*.js",
       "/chunks/editor-*.js",
-      "/chunks/element.bind-*.js",
       "/chunks/element.common-*.js",
       "/chunks/element.shells-*.js",
       "/chunks/follow-*.js",
@@ -19,6 +20,7 @@
       "/chunks/protocol.kinds-*.js",
       "/chunks/protocol.outputs-*.js",
       "/chunks/protocol.text-*.js",
+      "/chunks/protocol.turns-*.js",
       "/chunks/rolldown.runtime-*.js",
       "/chunks/snapshot-*.js",
       "/chunks/view.controls-*.js",
@@ -45,10 +47,11 @@
   "roles": {
     "parse": [
       "/basic-roles.html",
+      "/chunks/core.code-text-*.js",
       "/chunks/core.controls.status-*.js",
       "/chunks/data.foreign-items-*.js",
+      "/chunks/data.not-loaded-*.js",
       "/chunks/editor-*.js",
-      "/chunks/element.bind-*.js",
       "/chunks/element.common-*.js",
       "/chunks/element.shells-*.js",
       "/chunks/highlight-*.js",
@@ -61,6 +64,7 @@
       "/chunks/protocol.kinds-*.js",
       "/chunks/protocol.outputs-*.js",
       "/chunks/protocol.text-*.js",
+      "/chunks/protocol.turns-*.js",
       "/chunks/rolldown.runtime-*.js",
       "/chunks/snapshot-*.js",
       "/chunks/view.controls-*.js",
@@ -87,10 +91,11 @@
   "lambda-template": {
     "parse": [
       "/basic-lambda-template.html",
+      "/chunks/core.code-text-*.js",
       "/chunks/core.controls.status-*.js",
       "/chunks/data.foreign-items-*.js",
+      "/chunks/data.not-loaded-*.js",
       "/chunks/editor-*.js",
-      "/chunks/element.bind-*.js",
       "/chunks/element.common-*.js",
       "/chunks/element.shells-*.js",
       "/chunks/highlight-*.js",
@@ -103,6 +108,7 @@
       "/chunks/protocol.kinds-*.js",
       "/chunks/protocol.outputs-*.js",
       "/chunks/protocol.text-*.js",
+      "/chunks/protocol.turns-*.js",
       "/chunks/rolldown.runtime-*.js",
       "/chunks/snapshot-*.js",
       "/chunks/view.controls-*.js",
@@ -130,10 +136,11 @@
   "lambda-template-rust": {
     "parse": [
       "/basic-lambda-template-rust.html",
+      "/chunks/core.code-text-*.js",
       "/chunks/core.controls.status-*.js",
       "/chunks/data.foreign-items-*.js",
+      "/chunks/data.not-loaded-*.js",
       "/chunks/editor-*.js",
-      "/chunks/element.bind-*.js",
       "/chunks/element.common-*.js",
       "/chunks/element.shells-*.js",
       "/chunks/highlight-*.js",
@@ -146,6 +153,7 @@
       "/chunks/protocol.kinds-*.js",
       "/chunks/protocol.outputs-*.js",
       "/chunks/protocol.text-*.js",
+      "/chunks/protocol.turns-*.js",
       "/chunks/rolldown.runtime-*.js",
       "/chunks/snapshot-*.js",
       "/chunks/view.controls-*.js",

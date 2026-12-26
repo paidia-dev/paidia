@@ -191,6 +191,31 @@ msgstr "Link copied"
 msgid "linkTooLong"
 msgstr "Link too long"
 
+#. Below the code, for as long as it is so: what the reader types is not kept for their next visit, as the browser or the site's store does not take it.
+#, max-length:70
+msgid "changesNotSaved"
+msgstr "Your changes are not being saved."
+
+#. Below the code, on a page opened by a link that holds a program: the link is damaged, or too long, so the page shows its own code.
+#, max-length:90
+msgid "linkNotOpened"
+msgstr "The program in this link could not be opened."
+
+#. The question below the code when this code was changed in another tab too: the text in the editor is one version, the other is kept. Two buttons follow it, `keepThis` and `showOther`.
+#, max-length:180
+msgid "twoVersions"
+msgstr "There are two versions of this code, for example from another tab. Choose the one to keep."
+
+#. Button after `twoVersions`: the version in the editor stays, and the other one is gone.
+#, max-length:24
+msgid "keepThis"
+msgstr "Keep this one"
+
+#. Button after `twoVersions`: the other version comes into the editor. The question stays, and the same button shows the first one again.
+#, max-length:24
+msgid "showOther"
+msgstr "Show the other"
+
 #. Button that saves a file: the program and the files of its project as a ZIP file, or what the program made.
 #, max-length:16
 msgid "download"
@@ -281,10 +306,10 @@ msgstr "Files beside the code"
 msgid "useSolution"
 msgstr "Use the solution"
 
-#. Under an exercise's solution once the button `useSolution` put it in the editor in place of the reader's code: the button then says Undo and brings that code back. Also said to a screen reader.
+#. Under an exercise's solution once the button `useSolution` put it in the editor in place of the reader's code: the button then says Undo and brings that code back. A screen reader hears it then, and after the reader chose an example.
 #, max-length:80
-msgid "solutionUsed"
-msgstr "The solution replaced the code. This can be undone."
+msgid "codeReplaced"
+msgstr "The code was replaced. This can be undone."
 
 #. Name of the place below the code of an exercise that holds the hints the reader opened, as a list, and the solution.
 #, max-length:36
@@ -305,6 +330,41 @@ msgstr "The package did not load."
 #, max-length:115
 msgid "networkFailed"
 msgstr "The download failed. Check your connection and try again."
+
+#. Said in the place of the sentence before it (`networkFailed`), where the server answered and a file that the page needs is not there any more, or is another one: most often a new version of the site was published while the reader had the page open. Trying again does not help. The page keeps what the reader typed. "May", for it is not certain.
+#, max-length:125
+msgid "pageUpdated"
+msgstr "The page may have changed since you opened it. Load it again."
+
+#. The same where what the reader typed is lost when the page is loaded again.
+#, max-length:190
+msgid "pageUpdatedCopy"
+msgstr "The page may have changed since you opened it. Copy your code first, then load the page again."
+
+#. The hidden part of the page in which the reader's code runs did not come: the connection is down, or a content blocker (an extension of the browser that blocks advertisements, say) stopped it. "Allow this page" is what the reader does in such a blocker.
+#, max-length:250
+msgid "frameBlocked"
+msgstr "The part of the page that runs the code did not load. Check your connection. If you use a content blocker, allow this page."
+
+#. The language needs WebAssembly, a part of the browser that some settings turn off (Lockdown Mode on an iPhone, say). "WebAssembly" is a name: it stays as it is.
+#, max-length:160
+msgid "noWebAssembly"
+msgstr "This language needs WebAssembly, which is turned off or missing in this browser."
+
+#. The browser is older than this page supports, so no code runs in it.
+#, max-length:160
+msgid "browserTooOld"
+msgstr "This browser is too old to run code on this page. Update it or use another one."
+
+#. The code, or the files beside it, are longer than what can be checked or run (millions of characters).
+#, max-length:105
+msgid "codeTooLong"
+msgstr "The code is too long. Make it shorter and try again."
+
+#. Said below the code when a button did nothing, for an error of the page's own program that has no better sentence. It names no button.
+#, max-length:160
+msgid "pressFailed"
+msgstr "That did not work. Load the page again if it does not work the next time either."
 
 #. The language downloads: {name} is the language.
 #, max-length:40, placeholders:"{name}", python-brace-format
@@ -516,6 +576,16 @@ msgstr "Finished."
 msgid "srReset"
 msgstr "The code was reset. This can be undone."
 
+#. What a screen reader hears after the reader chose an example, which took the place of the code, where the editor cannot undo that.
+#, max-length:60
+msgid "srCodeReplaced"
+msgstr "The code was replaced."
+
+#. What a screen reader hears after the reader took back a Reset, or a solution put in place of their code: the code from before is in the editor again.
+#, max-length:60
+msgid "srCodeBack"
+msgstr "The earlier code is back."
+
 #. What a screen reader hears when the reader opens a hint of an exercise: {n} is its place in the list, {text} the hint.
 #, max-length:40, placeholders:"{n}":"{text}", python-brace-format
 msgid "srHint"
@@ -683,6 +753,11 @@ msgstr "The run has more steps than these."
 msgid "traceShown"
 msgstr "Showing the first {count} of {total} steps."
 
+#. Under a tree that a program or the language made, when it is so deep that only its first levels are drawn: {count} is how many, 128. A sentence.
+#, max-length:70, placeholders:"{count}", python-brace-format
+msgid "treeShown"
+msgstr "Showing the first {count} levels of the tree."
+
 #. Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say).
 #, max-length:70
 msgid "fileFromOutside"
@@ -764,6 +839,18 @@ msgid "preludeToggle"
 msgid_plural "preludeToggle"
 msgstr[0] "Prelude ({count} line)"
 msgstr[1] "Prelude ({count} lines)"
+
+#. The same, {count} lines.
+#, max-length:56, python-brace-format
+msgid "setupToggle"
+msgid_plural "setupToggle"
+msgstr[0] "Hidden code runs first ({count} line)"
+msgstr[1] "Hidden code runs first ({count} lines)"
+
+#. Under the plain code field: the code holds invisible characters that change the direction in which letters are drawn; {names} is their numbers ("U+202E and U+2066").
+#, max-length:90, placeholders:"{names}", python-brace-format
+msgid "turnedCode"
+msgstr "This code holds hidden direction characters: {names}"
 
 #. Said before a line of code that the page marked as inserted (screen readers).
 #, max-length:14

@@ -8,11 +8,13 @@ name . Integration.hooks."astro:server:setup"	"astro:server:setup"(context: unkn
 name . Integration.name	name: string;
 name . Options	interface Options extends Omit<MarkdownOptions, "base"> { }
 name . Options.base	base?: string;
+name . Options.execute	execute?: boolean;
 name . Options.frameAncestors	frameAncestors?: string;
 name . Options.headers	headers?: boolean;
 name . Options.host	host?: Host;
 name . Options.inlineScripts	inlineScripts?: readonly string[];
 name . Options.notes	notes?: boolean;
+name . Options.page	page?: readonly string[];
 name . Options.runs	runs?: boolean;
 name . Options.sandbox	sandbox?: SandboxBuild;
 name . Options.verify	verify?: boolean | "warn";

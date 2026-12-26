@@ -858,6 +858,11 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `share` | `Share` | Button that gives the reader a link to the page with their code in it, for a site that offers it. |
 | `linkCopied` | `Link copied` | What the Share button says for about two seconds after it put a link to the code on the clipboard, and a screen reader hears. |
 | `linkTooLong` | `Link too long` | What the Share button says instead when the link to the code would be too long to send: nothing was copied. |
+| `changesNotSaved` | `Your changes are not being saved.` | Below the code, for as long as it is so: what the reader types is not kept for their next visit, as the browser or the site's store does not take it. |
+| `linkNotOpened` | `The program in this link could not be opened.` | Below the code, on a page opened by a link that holds a program: the link is damaged, or too long, so the page shows its own code. |
+| `twoVersions` | `There are two versions of this code, for example from another tab. Choose the one to keep.` | The question below the code when this code was changed in another tab too: the text in the editor is one version, the other is kept. Two buttons follow it, `keepThis` and `showOther`. |
+| `keepThis` | `Keep this one` | Button after `twoVersions`: the version in the editor stays, and the other one is gone. |
+| `showOther` | `Show the other` | Button after `twoVersions`: the other version comes into the editor. The question stays, and the same button shows the first one again. |
 | `download` | `Download` | Button that saves a file: the program and the files of its project as a ZIP file, or what the program made. |
 | `expand` | `Expand` | Button that makes the playground fill the browser's window; nothing folded is opened. |
 | `expandLeave` | `Leave full window` | The Expand button while the playground fills the browser's window: it puts the playground back in its place in the page. |
@@ -876,7 +881,7 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `outputsLabel` | `Outputs` | Name of the row of tabs, one per output, and of a frame that shows one: the word for a program's outputs, not "tabs". |
 | `filesLabel` | `Files beside the code` | Name of the row above the code with one button per file the program uses beside the code; a button shows that file's text. |
 | `useSolution` | `Use the solution` | Button under an exercise's solution, drawn as the lines it changes in the reader's code: puts the solution in the editor in place of that code. |
-| `solutionUsed` | `The solution replaced the code. This can be undone.` | Under an exercise's solution once the button `useSolution` put it in the editor in place of the reader's code: the button then says Undo and brings that code back. Also said to a screen reader. |
+| `codeReplaced` | `The code was replaced. This can be undone.` | Under an exercise's solution once the button `useSolution` put it in the editor in place of the reader's code: the button then says Undo and brings that code back. A screen reader hears it then, and after the reader chose an example. |
 | `hintsLabel` | `Hints and solution` | Name of the place below the code of an exercise that holds the hints the reader opened, as a list, and the solution. |
 | `exampleN` | `Example {n}` | Name of an example without a title: {n} is its place in the list. |
 | `packageNotLoaded` | `The package did not load.` | The language package could not be fetched or is not valid. |
@@ -930,6 +935,8 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `srError` | `Finished with an error.` | What a screen reader hears when a run ended with an error. |
 | `srFinished` | `Finished.` | What a screen reader hears when a run ended well. |
 | `srReset` | `The code was reset. This can be undone.` | What a screen reader hears after Reset put the original code back: the Undo reset button, now in Reset's place, brings the reader's code back. |
+| `srCodeReplaced` | `The code was replaced.` | What a screen reader hears after the reader chose an example, which took the place of the code, where the editor cannot undo that. |
+| `srCodeBack` | `The earlier code is back.` | What a screen reader hears after the reader took back a Reset, or a solution put in place of their code: the code from before is in the editor again. |
 | `srHint` | `Hint {n}: {text}` | What a screen reader hears when the reader opens a hint of an exercise: {n} is its place in the list, {text} the hint. |
 | `srTests` | `Tests passed: {passed} of {total}.` | Above the results of three tests or more, and what a screen reader hears when an exercise's tests ran: {passed} of them passed, {total} is how many there are. Each may be any number, 0 and 1 too, so choose words that fit every number. |
 | `refresh` | `Refresh` | Button that computes an output again. |
@@ -964,6 +971,7 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `traceNext` | `Next` | Button that goes to the step after the one shown. |
 | `traceMore` | `The run has more steps than these.` | Said where the steps of a run end, when the run has more steps than the page got. A sentence. |
 | `traceShown` | `Showing the first {count} of {total} steps.` | Under the list of steps that a static copy holds, when it holds the first ones only: {count} of {total} steps. Two numbers. |
+| `treeShown` | `Showing the first {count} levels of the tree.` | Under a tree that a program or the language made, when it is so deep that only its first levels are drawn: {count} is how many, 128. A sentence. |
 | `fileFromOutside` | `A program from outside this site made this file.` | Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say). |
 | `pauseMotion` | `Pause motion` | Button above a web page that a program made and the output shows: it holds what moves in the page still, and looks pressed while it does. |
 | `pageWidth` | `Page width` | Name of a slider above a web page that a program made and the output shows: it makes that page narrower, as on a phone. |

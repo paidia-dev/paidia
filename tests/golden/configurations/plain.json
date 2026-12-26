@@ -1,9 +1,10 @@
 {
   "echo": {
     "parse": [
+      "/chunks/core.code-text-*.js",
       "/chunks/core.controls.status-*.js",
       "/chunks/data.foreign-items-*.js",
-      "/chunks/element.bind-*.js",
+      "/chunks/data.not-loaded-*.js",
       "/chunks/element.common-*.js",
       "/chunks/element.shells-*.js",
       "/chunks/follow-*.js",
@@ -17,6 +18,7 @@
       "/chunks/protocol.kinds-*.js",
       "/chunks/protocol.outputs-*.js",
       "/chunks/protocol.text-*.js",
+      "/chunks/protocol.turns-*.js",
       "/chunks/rolldown.runtime-*.js",
       "/chunks/snapshot-*.js",
       "/chunks/view.controls-*.js",
@@ -42,9 +44,10 @@
   },
   "roles": {
     "parse": [
+      "/chunks/core.code-text-*.js",
       "/chunks/core.controls.status-*.js",
       "/chunks/data.foreign-items-*.js",
-      "/chunks/element.bind-*.js",
+      "/chunks/data.not-loaded-*.js",
       "/chunks/element.common-*.js",
       "/chunks/element.shells-*.js",
       "/chunks/kernel.config-*.js",
@@ -57,6 +60,7 @@
       "/chunks/protocol.kinds-*.js",
       "/chunks/protocol.outputs-*.js",
       "/chunks/protocol.text-*.js",
+      "/chunks/protocol.turns-*.js",
       "/chunks/rolldown.runtime-*.js",
       "/chunks/snapshot-*.js",
       "/chunks/view.controls-*.js",
@@ -82,9 +86,10 @@
   },
   "lambda-template": {
     "parse": [
+      "/chunks/core.code-text-*.js",
       "/chunks/core.controls.status-*.js",
       "/chunks/data.foreign-items-*.js",
-      "/chunks/element.bind-*.js",
+      "/chunks/data.not-loaded-*.js",
       "/chunks/element.common-*.js",
       "/chunks/element.shells-*.js",
       "/chunks/kernel.config-*.js",
@@ -97,6 +102,7 @@
       "/chunks/protocol.kinds-*.js",
       "/chunks/protocol.outputs-*.js",
       "/chunks/protocol.text-*.js",
+      "/chunks/protocol.turns-*.js",
       "/chunks/rolldown.runtime-*.js",
       "/chunks/snapshot-*.js",
       "/chunks/view.controls-*.js",
@@ -125,9 +131,10 @@
   },
   "lambda-template-rust": {
     "parse": [
+      "/chunks/core.code-text-*.js",
       "/chunks/core.controls.status-*.js",
       "/chunks/data.foreign-items-*.js",
-      "/chunks/element.bind-*.js",
+      "/chunks/data.not-loaded-*.js",
       "/chunks/element.common-*.js",
       "/chunks/element.shells-*.js",
       "/chunks/kernel.config-*.js",
@@ -140,6 +147,7 @@
       "/chunks/protocol.kinds-*.js",
       "/chunks/protocol.outputs-*.js",
       "/chunks/protocol.text-*.js",
+      "/chunks/protocol.turns-*.js",
       "/chunks/rolldown.runtime-*.js",
       "/chunks/snapshot-*.js",
       "/chunks/view.controls-*.js",

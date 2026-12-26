@@ -58,10 +58,14 @@ catalogue $lang	key
 catalogue @dir	key
 catalogue @name	key
 catalogue activate	key
+catalogue browserTooOld	key
 catalogue canvasKeys	key
+catalogue changesNotSaved	key
 catalogue check	key
 catalogue checkingStopped	key
 catalogue codeActions	key
+catalogue codeReplaced	key
+catalogue codeTooLong	key
 catalogue compareNone	key
 catalogue comparePinned	key
 catalogue compareWaiting	key
@@ -101,6 +105,7 @@ catalogue finishedIn	key
 catalogue fixedAfter	key
 catalogue fixedBefore	key
 catalogue format	key
+catalogue frameBlocked	key
 catalogue fullSize	key
 catalogue goToDefinition	key
 catalogue goToLine	key
@@ -125,6 +130,7 @@ catalogue inputStdin	key
 catalogue inputTimed	key
 catalogue inputWaiting	key
 catalogue jsFallback	key
+catalogue keepThis	key
 catalogue keysIndent	key
 catalogue keysIndentVim	key
 catalogue keysProblems	key
@@ -134,6 +140,7 @@ catalogue keysType	key
 catalogue layingOutGraph	key
 catalogue lineNote	key
 catalogue linkCopied	key
+catalogue linkNotOpened	key
 catalogue linkTooLong	key
 catalogue loadingLanguage	key
 catalogue loadingLanguageUnnamed	key
@@ -147,6 +154,7 @@ catalogue needsRenderer	key
 catalogue networkFailed	key
 catalogue noGoals	key
 catalogue noVariant	key
+catalogue noWebAssembly	key
 catalogue noteN	key
 catalogue nothingToShow	key
 catalogue nothingYet	key
@@ -154,6 +162,8 @@ catalogue outdated	key
 catalogue outputTooLong	key
 catalogue outputsLabel	key
 catalogue packageNotLoaded	key
+catalogue pageUpdated	key
+catalogue pageUpdatedCopy	key
 catalogue pageWidth	key
 catalogue passed	key
 catalogue pauseMotion	key
@@ -191,6 +201,7 @@ catalogue prelude	key
 catalogue preludeToggle_one	key
 catalogue preludeToggle_other	key
 catalogue pressCheck	key
+catalogue pressFailed	key
 catalogue pressRun	key
 catalogue progress	key
 catalogue progressTime	key
@@ -225,13 +236,17 @@ catalogue sessionRerun	key
 catalogue sessionReset	key
 catalogue sessionRun	key
 catalogue sessionRunEdited	key
+catalogue setupToggle_one	key
+catalogue setupToggle_other	key
 catalogue share	key
+catalogue showOther	key
 catalogue sizeB	key
 catalogue sizeKB	key
 catalogue sizeMB	key
 catalogue skipped	key
 catalogue solution	key
-catalogue solutionUsed	key
+catalogue srCodeBack	key
+catalogue srCodeReplaced	key
 catalogue srError	key
 catalogue srFinished	key
 catalogue srHint	key
@@ -260,6 +275,9 @@ catalogue traceMore	key
 catalogue traceNext	key
 catalogue traceShown	key
 catalogue traceStep	key
+catalogue treeShown	key
+catalogue turnedCode	key
+catalogue twoVersions	key
 catalogue undo	key
 catalogue undoReset	key
 catalogue useSolution	key
@@ -924,6 +942,7 @@ element paidia-playground part item-text
 element paidia-playground part item-trace	
 element paidia-playground part item-tree	
 element paidia-playground part item-verdicts	
+element paidia-playground part keep-version	
 element paidia-playground part keymap	
 element paidia-playground part lacks	
 element paidia-playground part language	
@@ -935,6 +954,7 @@ element paidia-playground part page-controls
 element paidia-playground part page-width	
 element paidia-playground part pane-toolbar	
 element paidia-playground part placeholder	
+element paidia-playground part prelude-text	
 element paidia-playground part prelude-toggle	
 element paidia-playground part redo	
 element paidia-playground part redo-label	
@@ -963,6 +983,7 @@ element paidia-playground part session-rerun
 element paidia-playground part session-reset	
 element paidia-playground part share	
 element paidia-playground part share-label	
+element paidia-playground part show-version	
 element paidia-playground part solution	
 element paidia-playground part solution-diff	
 element paidia-playground part solution-label	
@@ -997,6 +1018,7 @@ element paidia-playground part use-solution
 element paidia-playground part uses	
 element paidia-playground part uses-link	
 element paidia-playground part verdicts-count	
+element paidia-playground part versions	
 element paidia-playground part wrap	
 element paidia-playground part wrap-label	
 element paidia-playground slot check-icon	

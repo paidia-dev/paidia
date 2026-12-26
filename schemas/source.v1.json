@@ -314,7 +314,8 @@
               },
               "startMs": {
                 "type": "integer",
-                "minimum": 1000
+                "minimum": 1000,
+                "maximum": 600000
               },
               "features": {
                 "type": "array",

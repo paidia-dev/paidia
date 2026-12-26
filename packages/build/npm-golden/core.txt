@@ -23,12 +23,14 @@ cdn/chunks/codemirror.search-HASH.js
 cdn/chunks/compare-HASH.js
 cdn/chunks/control-HASH.js
 cdn/chunks/copy-HASH.js
+cdn/chunks/core.code-text-HASH.js
 cdn/chunks/core.controls.named-items-HASH.js
 cdn/chunks/core.controls.status-HASH.js
 cdn/chunks/core.diff-HASH.js
 cdn/chunks/core.graph-HASH.js
 cdn/chunks/core.highlight-translate-HASH.js
 cdn/chunks/core.note-nodes-HASH.js
+cdn/chunks/core.queries.markup-HASH.js
 cdn/chunks/core.save-HASH.js
 cdn/chunks/dagre-HASH.js
 cdn/chunks/data.base64-HASH.js
@@ -36,6 +38,8 @@ cdn/chunks/data.fence-HASH.js
 cdn/chunks/data.file-name-HASH.js
 cdn/chunks/data.foreign-items-HASH.js
 cdn/chunks/data.items-html-HASH.js
+cdn/chunks/data.link-HASH.js
+cdn/chunks/data.not-loaded-HASH.js
 cdn/chunks/data.numeral-HASH.js
 cdn/chunks/data.one-line-HASH.js
 cdn/chunks/degradations-HASH.js
@@ -47,7 +51,6 @@ cdn/chunks/early-HASH.js
 cdn/chunks/editor-HASH.js
 cdn/chunks/editor-extensions-HASH.js
 cdn/chunks/editor-lsp-HASH.js
-cdn/chunks/element.bind-HASH.js
 cdn/chunks/element.bound-HASH.js
 cdn/chunks/element.common-HASH.js
 cdn/chunks/element.shells-HASH.js
@@ -58,6 +61,7 @@ cdn/chunks/files-region-HASH.js
 cdn/chunks/follow-HASH.js
 cdn/chunks/follow.editor-HASH.js
 cdn/chunks/full-window-HASH.js
+cdn/chunks/hidden-region-HASH.js
 cdn/chunks/highlight-HASH.js
 cdn/chunks/highlight-translate-lazy-HASH.js
 cdn/chunks/hints-HASH.js
@@ -86,6 +90,7 @@ cdn/chunks/marks-HASH.js
 cdn/chunks/marks-sheet-HASH.js
 cdn/chunks/marks.editor-HASH.js
 cdn/chunks/marks.lines-HASH.js
+cdn/chunks/not-loaded-words-HASH.js
 cdn/chunks/notes-HASH.js
 cdn/chunks/notes.button-HASH.js
 cdn/chunks/notes.editor-HASH.js
@@ -106,6 +111,7 @@ cdn/chunks/protocol.outputs-HASH.js
 cdn/chunks/protocol.parts-HASH.js
 cdn/chunks/protocol.table-cell-HASH.js
 cdn/chunks/protocol.text-HASH.js
+cdn/chunks/protocol.turns-HASH.js
 cdn/chunks/rare-HASH.js
 cdn/chunks/refactor-HASH.js
 cdn/chunks/remote-HASH.js
@@ -137,6 +143,7 @@ cdn/chunks/storage-HASH.js
 cdn/chunks/stored-HASH.js
 cdn/chunks/tabs-HASH.js
 cdn/chunks/titles-read-HASH.js
+cdn/chunks/two-versions-HASH.js
 cdn/chunks/undo-redo-HASH.js
 cdn/chunks/undo-reset-HASH.js
 cdn/chunks/upgrade-HASH.js
@@ -196,12 +203,14 @@ cdn/mapped/compare-HASH.js
 cdn/mapped/control-HASH.js
 cdn/mapped/controls.js
 cdn/mapped/copy-HASH.js
+cdn/mapped/core.code-text-HASH.js
 cdn/mapped/core.controls.named-items-HASH.js
 cdn/mapped/core.controls.status-HASH.js
 cdn/mapped/core.diff-HASH.js
 cdn/mapped/core.graph-HASH.js
 cdn/mapped/core.highlight-translate-HASH.js
 cdn/mapped/core.note-nodes-HASH.js
+cdn/mapped/core.queries.markup-HASH.js
 cdn/mapped/core.save-HASH.js
 cdn/mapped/dagre-HASH.js
 cdn/mapped/data.base64-HASH.js
@@ -209,6 +218,8 @@ cdn/mapped/data.fence-HASH.js
 cdn/mapped/data.file-name-HASH.js
 cdn/mapped/data.foreign-items-HASH.js
 cdn/mapped/data.items-html-HASH.js
+cdn/mapped/data.link-HASH.js
+cdn/mapped/data.not-loaded-HASH.js
 cdn/mapped/data.numeral-HASH.js
 cdn/mapped/data.one-line-HASH.js
 cdn/mapped/define.js
@@ -221,7 +232,6 @@ cdn/mapped/early-HASH.js
 cdn/mapped/editor-HASH.js
 cdn/mapped/editor-extensions-HASH.js
 cdn/mapped/editor-lsp-HASH.js
-cdn/mapped/element.bind-HASH.js
 cdn/mapped/element.bound-HASH.js
 cdn/mapped/element.common-HASH.js
 cdn/mapped/element.shells-HASH.js
@@ -232,6 +242,7 @@ cdn/mapped/files-region-HASH.js
 cdn/mapped/follow-HASH.js
 cdn/mapped/follow.editor-HASH.js
 cdn/mapped/full-window-HASH.js
+cdn/mapped/hidden-region-HASH.js
 cdn/mapped/highlight-HASH.js
 cdn/mapped/highlight-build.js
 cdn/mapped/highlight-translate-lazy-HASH.js
@@ -265,6 +276,7 @@ cdn/mapped/marks-HASH.js
 cdn/mapped/marks-sheet-HASH.js
 cdn/mapped/marks.editor-HASH.js
 cdn/mapped/marks.lines-HASH.js
+cdn/mapped/not-loaded-words-HASH.js
 cdn/mapped/notes-HASH.js
 cdn/mapped/notes.button-HASH.js
 cdn/mapped/notes.editor-HASH.js
@@ -285,6 +297,7 @@ cdn/mapped/protocol.outputs-HASH.js
 cdn/mapped/protocol.parts-HASH.js
 cdn/mapped/protocol.table-cell-HASH.js
 cdn/mapped/protocol.text-HASH.js
+cdn/mapped/protocol.turns-HASH.js
 cdn/mapped/rare-HASH.js
 cdn/mapped/refactor-HASH.js
 cdn/mapped/remote-HASH.js
@@ -316,6 +329,7 @@ cdn/mapped/storage-HASH.js
 cdn/mapped/stored-HASH.js
 cdn/mapped/tabs-HASH.js
 cdn/mapped/titles-read-HASH.js
+cdn/mapped/two-versions-HASH.js
 cdn/mapped/undo-redo-HASH.js
 cdn/mapped/undo-reset-HASH.js
 cdn/mapped/upgrade-HASH.js
@@ -358,6 +372,7 @@ dist/build/inline-scripts.js
 dist/build/listed-tags.js
 dist/build/module-report.js
 dist/build/native-exec.js
+dist/build/native-files.js
 dist/build/native-lsp.js
 dist/build/npm-language.js
 dist/build/online.js
@@ -406,6 +421,7 @@ dist/core/code-link.js
 dist/core/code-range.js
 dist/core/code-ranges.js
 dist/core/code-rows.js
+dist/core/code-text.js
 dist/core/contrast.js
 dist/core/controls/builtin.js
 dist/core/controls/check.js
@@ -414,6 +430,7 @@ dist/core/controls/copy.js
 dist/core/controls/download.js
 dist/core/controls/exercise.js
 dist/core/controls/expand.js
+dist/core/controls/failed-press.js
 dist/core/controls/hold.js
 dist/core/controls/named-items.js
 dist/core/controls/names.js
@@ -469,6 +486,7 @@ dist/core/editor/stepper-lines.js
 dist/core/editor/stepper.css.js
 dist/core/editor/stepper.js
 dist/core/editor/tokens.js
+dist/core/editor/turns.js
 dist/core/editor/typing.js
 dist/core/escape.js
 dist/core/examples.js
@@ -520,6 +538,7 @@ dist/core/index.js
 dist/core/inlay-hints.js
 dist/core/lsp-session.js
 dist/core/message-keys.js
+dist/core/model/again.js
 dist/core/model/core-port.js
 dist/core/model/document.js
 dist/core/model/editor-attach.js
@@ -534,6 +553,8 @@ dist/core/model/speech.js
 dist/core/model/state.js
 dist/core/model/tokens.js
 dist/core/model/types.js
+dist/core/model/wait.js
+dist/core/not-come.js
 dist/core/note-nodes.js
 dist/core/options.js
 dist/core/page-language.js
@@ -546,6 +567,7 @@ dist/core/queries/shape.js
 dist/core/queries/snippet.js
 dist/core/ranges.js
 dist/core/runs.js
+dist/core/said.js
 dist/core/save.js
 dist/core/scrolls.js
 dist/core/semantic-tokens.js
@@ -581,10 +603,12 @@ dist/data/log-once.js
 dist/data/markdown.js
 dist/data/messages-base.js
 dist/data/messages.js
+dist/data/not-loaded.js
 dist/data/note-text.js
 dist/data/notes.js
 dist/data/numeral.js
 dist/data/one-line.js
+dist/data/online.js
 dist/data/prefix.js
 dist/data/preload.js
 dist/data/save-data.js
@@ -595,6 +619,7 @@ dist/data/svg-title.js
 dist/data/svg.js
 dist/data/titles.js
 dist/data/toolbar.js
+dist/data/turns.js
 dist/data/variant.js
 dist/element/asks.js
 dist/element/bind.js
@@ -619,6 +644,7 @@ dist/element/items-api.js
 dist/element/loader-core.js
 dist/element/loader.js
 dist/element/modules.js
+dist/element/not-loaded-words.js
 dist/element/notices.js
 dist/element/output.js
 dist/element/playground.js
@@ -636,11 +662,13 @@ dist/element/web-types.json
 dist/frame/failure.js
 dist/frame/html-renderer.js
 dist/frame/messages.js
+dist/frame/others.js
 dist/frame/settle.js
 dist/frame/world.js
 dist/headers/index.js
 dist/headers/public.js
 dist/kernel/admit.js
+dist/kernel/browser.js
 dist/kernel/canvas-host.js
 dist/kernel/catalogue-check.js
 dist/kernel/channel.js
@@ -652,6 +680,7 @@ dist/kernel/engine.js
 dist/kernel/engine/again.js
 dist/kernel/engine/ahead.js
 dist/kernel/engine/alive.js
+dist/kernel/engine/asleep.js
 dist/kernel/engine/documents.js
 dist/kernel/engine/early.js
 dist/kernel/engine/files.js
@@ -678,7 +707,6 @@ dist/kernel/launch-remote.js
 dist/kernel/line.js
 dist/kernel/negotiation.js
 dist/kernel/node.js
-dist/kernel/not-loaded.js
 dist/kernel/package-index.js
 dist/kernel/peer.js
 dist/kernel/policy.js
@@ -698,6 +726,7 @@ dist/licenses.md
 dist/markdown/fences.js
 dist/markdown/markdown-it.js
 dist/markdown/mdx.js
+dist/markdown/option-names.js
 dist/markdown/rehype.js
 dist/markdown/remark.js
 dist/markdown/vite.js
@@ -740,6 +769,7 @@ dist/themes/values.js
 dist/view/arranged.css.js
 dist/view/arranged.js
 dist/view/bands.js
+dist/view/code-lines.js
 dist/view/compare.js
 dist/view/controls.js
 dist/view/define-item-view.js
@@ -748,9 +778,12 @@ dist/view/examples-menu.js
 dist/view/files-region.css.js
 dist/view/files-region.js
 dist/view/fixed.js
+dist/view/focus.js
 dist/view/full-window.css.js
 dist/view/full-window.js
 dist/view/group.css.js
+dist/view/hidden-region.css.js
+dist/view/hidden-region.js
 dist/view/hints-region.css.js
 dist/view/hints-region.js
 dist/view/indicator.js
@@ -771,6 +804,7 @@ dist/view/items/long-table.css.js
 dist/view/items/long-table.js
 dist/view/items/motion-row.js
 dist/view/items/rare.js
+dist/view/items/said.js
 dist/view/items/site.js
 dist/view/items/table.js
 dist/view/items/view-canvas.js
@@ -820,6 +854,8 @@ dist/view/site-views.js
 dist/view/slices.js
 dist/view/tab-row.js
 dist/view/tokens.js
+dist/view/two-versions.css.js
+dist/view/two-versions.js
 dist/view/watch.js
 docs/accessibility.md
 docs/browsers.md

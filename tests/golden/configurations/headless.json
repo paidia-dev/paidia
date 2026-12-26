@@ -22,7 +22,9 @@
       "/headless/locale-chain-*.js",
       "/headless/log-once-*.js",
       "/headless/manifest-*.js",
+      "/headless/not-loaded-*.js",
       "/headless/outputs-*.js",
+      "/headless/package-index-*.js",
       "/headless/page-*.js",
       "/headless/placement-*.js",
       "/headless/policy-*.js",
@@ -33,6 +35,8 @@
       "/headless/scrolls-*.js",
       "/headless/start-*.js",
       "/headless/tell-*.js",
+      "/headless/turns-*.js",
+      "/headless/wait-*.js",
       "/index.json",
       "/packages/echo.*/manifest.json"
     ]

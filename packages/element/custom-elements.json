@@ -189,21 +189,21 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "A link can carry this playground's code: `#pg.<id>=…` in the page's address fills it (`#pg=…` where the element has no `id`), and `feature(\"share\")` makes such a link. A page with more than one gives each an `id`. A page opened by such a link brings that playground into the window once, as a link to an `id` does: out of a closed `<details>` and a tab that is not shown, not after the reader has scrolled, and without moving the focus."
+              "description": "A link can carry this playground's code: `#pg.<id>=…` in the page's address fills it (`#pg=…` where the element has no `id`), and `feature(\"share\")` makes such a link. A page with more than one gives each an `id`. A page opened by such a link brings that playground into the window once, as a link to an `id` does: out of a closed `<details>` and a tab that is not shown, not after the reader has scrolled, and without moving the focus. A link that is damaged fills nothing, and a line below the code says so."
             },
             {
               "name": "storage",
               "type": {
                 "text": "string"
               },
-              "description": "Where edits are kept: `none` (default), `local`, `session`, `indexeddb`."
+              "description": "Where edits are kept: `none` (default), `local`, `session`, `indexeddb`. While the browser does not keep them, or two tabs changed the same code, a line below the code says so."
             },
             {
               "name": "storage-key",
               "type": {
                 "text": "string"
               },
-              "description": "The key edits are kept under, for a site that has to keep the keys it has. By default the page's path and query, then `#<id>` where the element has an `id`."
+              "description": "The key edits are kept under, for a site that has to keep the keys it has. By default the page's path and query, without what only traces where a visitor came from (`utm_source`, `fbclid` and the like), then `#<id>` where the element has an `id`. A site whose pages differ only in the fragment of the address (`#/lesson-2`) names a key for each."
             },
             {
               "name": "run-timeout",
@@ -316,7 +316,7 @@
               "type": {
                 "text": "string | undefined"
               },
-              "description": "Code run before the program, not shown."
+              "description": "Code run before the program, folded: a line above the program says that it runs first, and shows it."
             },
             {
               "kind": "field",
@@ -953,7 +953,7 @@
             },
             {
               "name": "button",
-              "description": "Every button the element draws, beside the part of its own (`button run`): `::part(button)` speaks of all of them, `::part(run)` of one. Not the editor's own, between and around the lines of the code (`prelude-toggle`): their look is the editor's."
+              "description": "Every button the element draws, beside the part of its own (`button run`): `::part(button)` speaks of all of them, `::part(run)` of one. Not the editor's own, between and around the lines of the code (the `prelude-toggle` there): their look is the editor's."
             },
             {
               "name": "run",
@@ -1265,7 +1265,11 @@
             },
             {
               "name": "prelude-toggle",
-              "description": "The button that folds the prelude and the code of the cells this one builds on."
+              "description": "The button that unfolds the hidden code before the reader's: the setup, the prelude and, but for `plain` and `none`, the code of the cells this one builds on."
+            },
+            {
+              "name": "prelude-text",
+              "description": "The hidden code that this button unfolded, with `editor=\"plain\"` or `\"none\"`; else its lines are the editor's."
             },
             {
               "name": "uses",
@@ -1350,6 +1354,18 @@
             {
               "name": "run-time",
               "description": "The line below an output that says how long its run took, where the site asks for it (`configure({ showRunTime: true })`)."
+            },
+            {
+              "name": "versions",
+              "description": "The two buttons below the code while the store holds another version of it than the editor."
+            },
+            {
+              "name": "keep-version",
+              "description": "The button that keeps the version in the editor."
+            },
+            {
+              "name": "show-version",
+              "description": "The button that shows the other version, and then the first one again."
             },
             {
               "name": "remote",
@@ -1833,7 +1849,7 @@
             },
             {
               "name": "--pg-accent-fg",
-              "description": "Text on the accent.",
+              "description": "Text on the accent. If you set the accent, this is black or white by itself, whichever reads better; a browser without `contrast-color()` keeps the text here, so set both, or an accent that it reads on.",
               "default": "light-dark(#ffffff, #10151c)"
             },
             {
@@ -2236,7 +2252,7 @@
         {
           "kind": "class",
           "name": "PaidiaControl",
-          "description": "One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Reset, Undo reset, Undo, Redo, Edit, Examples, Keymap, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, or one a site defined. It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
+          "description": "One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Reset, Undo reset, Undo, Redo, Edit, Examples, Keymap, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, or one a site defined. It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled` (`aria-disabled` while that has the focus), `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
           "customElement": true,
           "tagName": "paidia-control",
           "superclass": {
@@ -2659,7 +2675,7 @@
             },
             {
               "name": "--pg-accent-fg",
-              "description": "Text on the accent.",
+              "description": "Text on the accent. If you set the accent, this is black or white by itself, whichever reads better; a browser without `contrast-color()` keeps the text here, so set both, or an accent that it reads on.",
               "default": "light-dark(#ffffff, #10151c)"
             },
             {
@@ -3727,7 +3743,7 @@
             },
             {
               "name": "--pg-accent-fg",
-              "description": "Text on the accent.",
+              "description": "Text on the accent. If you set the accent, this is black or white by itself, whichever reads better; a browser without `contrast-color()` keeps the text here, so set both, or an accent that it reads on.",
               "default": "light-dark(#ffffff, #10151c)"
             },
             {
@@ -4368,7 +4384,7 @@
             },
             {
               "name": "--pg-accent-fg",
-              "description": "Text on the accent.",
+              "description": "Text on the accent. If you set the accent, this is black or white by itself, whichever reads better; a browser without `contrast-color()` keeps the text here, so set both, or an accent that it reads on.",
               "default": "light-dark(#ffffff, #10151c)"
             },
             {

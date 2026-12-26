@@ -69,7 +69,7 @@ script):
 1. An element never changes its light DOM, its attributes or its siblings, with these exceptions,
    which a framework that renders those nodes must leave to the element: `upgrade()`'s one wrap;
    a `<paidia-control>`'s own `data-pg-act` and `data-pg-disabled`, the `disabled`,
-   `aria-busy` and `aria-pressed` of the site's element it wraps (only those it set itself), and
+   `aria-disabled`, `aria-busy` and `aria-pressed` of the site's element it wraps (only those it set itself), and
    the `<span data-pg-view>` it appends for a site control's `view`; and the
    `<div slot="…" data-pg-item>` a `<paidia-output>` appends for each item a site's item view draws.
 2. Removing an element and putting it back in the same task (a framework moving a node, also
@@ -273,9 +273,9 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `shown` : `string` | The hidden parts that stand unfolded and read-only beside the code, separated by spaces: `prelude` and `after`. A page's content says the same with the flag `data-shown` on `<template data-prelude>` or `<template data-after>` (a Markdown part fence's word `shown`). The fixed lines are the program's, not the reader's: typing, paste, undo, Reset, Format, Rename and a shared text leave them, and the reader's code, its storage, share link and `code` do not hold them. `after` needs no `notes`: the text is on the page. On `basic` and `full` the text before and after the code are lines of the editor, numbered through, and the language server's document holds them, so errors, hover and definition reach them; on `plain` and `none` each is a block of its own beside the field, and errors in a part are listed with the line the reader sees. |
 | `session` : `string` | The name of a session: playgrounds that share an engine (see `scope`) and have the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`: a run sees what earlier runs defined. A chip at the end of the toolbar says "Session nb · 3 runs", this playground's own run and whether its code changed since, with Reset session. A timeout, a crash or a Stop that had to restart the engine ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. The editor also knows what the earlier playgrounds of the session on the page define, run or not. Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: ["session"]`), `upgrade()` never. Letters, digits, `.`, `_` and `-`, up to 64, starting with a letter or digit. Another name set as the property, or given to `createPlayground()`, is a `TypeError`; in markup the element drops it with one console warning and runs without a session. For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic and survives a restart. |
 | `notes` : `boolean` | The code carries notes ([fences.md](fences.md) "Notes"): the answers a build wrote (`paidia pages`) in `<template data-notes>`, the text after the code in `<template data-after>` and the files beside it in `<template data-file="<path>">`; and its author's notes on lines (`@note:`), each a numbered button at the end of its line that opens the text. The static view and every editor show each answer as text in a box under its line (with `editor="plain"`, at the line's end) and hide the code's hidden spans (none while the document is foreign); a hover asks the language server again once it runs and 500 ms after the reader stops typing. The notes follow the reader's edits and are drawn only for the page's own code, not a stored or shared program. Run and the language server read the whole program: the hidden spans, the text after the code, and the files. An edit that touches a hidden span (enters it, crosses its edge, covers it or takes a line break beside it) is made whole and shows the span from then on. In CodeMirror the cursor steps over a hidden span, the gutter counts the lines shown, and the files are folded above the code; with `editor="plain"` or `"none"` a row above the code holds a button per file, which shows its text. A fence sets it only where the site's build allows it (`allow: ["notes"]`), `upgrade()` never. |
-| `share` : `boolean` | A link can carry this playground's code: `#pg.<id>=…` in the page's address fills it (`#pg=…` where the element has no `id`), and `feature("share")` makes such a link. A page with more than one gives each an `id`. A page opened by such a link brings that playground into the window once, as a link to an `id` does: out of a closed `<details>` and a tab that is not shown, not after the reader has scrolled, and without moving the focus. |
-| `storage` : `string` | Where edits are kept: `none` (default), `local`, `session`, `indexeddb`. |
-| `storage-key` : `string` | The key edits are kept under, for a site that has to keep the keys it has. By default the page's path and query, then `#<id>` where the element has an `id`. |
+| `share` : `boolean` | A link can carry this playground's code: `#pg.<id>=…` in the page's address fills it (`#pg=…` where the element has no `id`), and `feature("share")` makes such a link. A page with more than one gives each an `id`. A page opened by such a link brings that playground into the window once, as a link to an `id` does: out of a closed `<details>` and a tab that is not shown, not after the reader has scrolled, and without moving the focus. A link that is damaged fills nothing, and a line below the code says so. |
+| `storage` : `string` | Where edits are kept: `none` (default), `local`, `session`, `indexeddb`. While the browser does not keep them, or two tabs changed the same code, a line below the code says so. |
+| `storage-key` : `string` | The key edits are kept under, for a site that has to keep the keys it has. By default the page's path and query, without what only traces where a visitor came from (`utm_source`, `fbclid` and the like), then `#<id>` where the element has an `id`. A site whose pages differ only in the fragment of the address (`#/lesson-2`) names a key for each. |
 | `run-timeout` : `number` | A ceiling for a whole run, in milliseconds. It can stop a run sooner than the package's own limit for the output (its `timeoutMs`), and never gives it longer. It counts from the press of Run, also while the run waits for another playground's. |
 | `follow-delay` : `number` | Milliseconds the cursor rests in the editor (`basic`, `full`) before an output with `follow: "cursor"` is produced again: 250 by default, 0 at once. While the reader steps, it is produced at the step position at once. On a foreign document the reader presses Run first. Live. Not read from content. |
 | `precompute` : `boolean` | Outputs computed at build time are in a `<template data-outputs>`. Only the build reads it: a change on the page does nothing. |
@@ -295,7 +295,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `name` : `string` | As the `name` attribute. |
 | `form` : `HTMLFormElement \| null` | The form the element belongs to (read-only). |
 | `labels` : `NodeList` | The `<label>`s of the element (read-only); a click on one focuses the editor. |
-| `setup` : `string \| undefined` | Code run before the program, not shown. |
+| `setup` : `string \| undefined` | Code run before the program, folded: a line above the program says that it runs first, and shows it. |
 | `prelude` : `string \| undefined` | Code shown before the program. |
 | `tests` : `string \| undefined` | The tests of an exercise, in the form the package documents: Check runs them on the reader's code. The reader can read them. Other tests make the last result stale. |
 | `stdin` : `string \| undefined` | The input text, as `<template data-stdin>` gives it: the text of the input field while the reader has typed nothing there, with `inputs`; otherwise the standard input each run sends. Set, it wins over the template. |
@@ -410,7 +410,7 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `indicator-track` | The indicator's ring behind the arc. |
 | `indicator-arc` | The indicator's arc: the fraction downloaded, or a turning quarter. |
 | `indicator-cross` | The indicator's mark for a failure. |
-| `button` | Every button the element draws, beside the part of its own (`button run`): `::part(button)` speaks of all of them, `::part(run)` of one. Not the editor's own, between and around the lines of the code (`prelude-toggle`): their look is the editor's. |
+| `button` | Every button the element draws, beside the part of its own (`button run`): `::part(button)` speaks of all of them, `::part(run)` of one. Not the editor's own, between and around the lines of the code (the `prelude-toggle` there): their look is the editor's. |
 | `run` | The Run button. |
 | `run-label` | Run's label (`Run`, or `Activate`). |
 | `run-size` | What follows Run's label before the first press: the download's size. |
@@ -488,7 +488,8 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `editor-gutters` | The editor's gutters. |
 | `editor-line-numbers` | The line numbers' column. |
 | `editor-tooltip` | A tooltip: hover, diagnostics, completion. |
-| `prelude-toggle` | The button that folds the prelude and the code of the cells this one builds on. |
+| `prelude-toggle` | The button that unfolds the hidden code before the reader's: the setup, the prelude and, but for `plain` and `none`, the code of the cells this one builds on. |
+| `prelude-text` | The hidden code that this button unfolded, with `editor="plain"` or `"none"`; else its lines are the editor's. |
 | `uses` | The toolbar's "Uses" label that links to the cells this one builds on (`depends-on`). |
 | `uses-link` | One of those links. |
 | `session` | The session chip at the end of the toolbar (`session`). |
@@ -510,6 +511,9 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `outdated` | A note above an output that may be out of date, as the code has changed since or its session has ended, or that is an earlier run's, as the last one has shown nothing yet or could not run. |
 | `running` | What a run that takes over 3 seconds does, in the place of `outdated`. |
 | `run-time` | The line below an output that says how long its run took, where the site asks for it (`configure({ showRunTime: true })`). |
+| `versions` | The two buttons below the code while the store holds another version of it than the editor. |
+| `keep-version` | The button that keeps the version in the editor. |
+| `show-version` | The button that shows the other version, and then the first one again. |
 | `remote` | The question whether the code may go to the site's remote, in an output. |
 | `remote-text` | Its words, with the host's name. |
 | `remote-send` | Its button that agrees and runs. |
@@ -633,7 +637,7 @@ Every other event of the model reaches the element as the model dispatched it, b
 
 ## `<paidia-control>`
 
-One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Reset, Undo reset, Undo, Redo, Edit, Examples, Keymap, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, or one a site defined. It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.
+One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Reset, Undo reset, Undo, Redo, Edit, Examples, Keymap, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, or one a site defined. It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled` (`aria-disabled` while that has the focus), `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.
 
 ### Attributes
 

@@ -23,10 +23,12 @@ long-table.js
 markdown.js
 messages-base.js
 messages.js
+not-loaded.js
 note-text.js
 notes.js
 numeral.js
 one-line.js
+online.js
 package.json
 prefix.js
 preload.js
@@ -38,4 +40,6 @@ svg-title.js
 svg.js
 titles.js
 toolbar.js
+tree-levels.js
+turns.js
 variant.js

@@ -215,6 +215,36 @@
     "placeholders": [],
     "flags": "max-length:24"
   },
+  "changesNotSaved": {
+    "note": "Below the code, for as long as it is so: what the reader types is not kept for their next visit, as the browser or the site's store does not take it.",
+    "max": 70,
+    "placeholders": [],
+    "flags": "max-length:70"
+  },
+  "linkNotOpened": {
+    "note": "Below the code, on a page opened by a link that holds a program: the link is damaged, or too long, so the page shows its own code.",
+    "max": 90,
+    "placeholders": [],
+    "flags": "max-length:90"
+  },
+  "twoVersions": {
+    "note": "The question below the code when this code was changed in another tab too: the text in the editor is one version, the other is kept. Two buttons follow it, `keepThis` and `showOther`.",
+    "max": 180,
+    "placeholders": [],
+    "flags": "max-length:180"
+  },
+  "keepThis": {
+    "note": "Button after `twoVersions`: the version in the editor stays, and the other one is gone.",
+    "max": 24,
+    "placeholders": [],
+    "flags": "max-length:24"
+  },
+  "showOther": {
+    "note": "Button after `twoVersions`: the other version comes into the editor. The question stays, and the same button shows the first one again.",
+    "max": 24,
+    "placeholders": [],
+    "flags": "max-length:24"
+  },
   "download": {
     "note": "Button that saves a file: the program and the files of its project as a ZIP file, or what the program made.",
     "max": 16,
@@ -323,8 +353,8 @@
     "placeholders": [],
     "flags": "max-length:30"
   },
-  "solutionUsed": {
-    "note": "Under an exercise's solution once the button `useSolution` put it in the editor in place of the reader's code: the button then says Undo and brings that code back. Also said to a screen reader.",
+  "codeReplaced": {
+    "note": "Under an exercise's solution once the button `useSolution` put it in the editor in place of the reader's code: the button then says Undo and brings that code back. A screen reader hears it then, and after the reader chose an example.",
     "max": 80,
     "placeholders": [],
     "flags": "max-length:80"
@@ -352,6 +382,48 @@
     "max": 115,
     "placeholders": [],
     "flags": "max-length:115"
+  },
+  "pageUpdated": {
+    "note": "Said in the place of the sentence before it (`networkFailed`), where the server answered and a file that the page needs is not there any more, or is another one: most often a new version of the site was published while the reader had the page open. Trying again does not help. The page keeps what the reader typed. \"May\", for it is not certain.",
+    "max": 125,
+    "placeholders": [],
+    "flags": "max-length:125"
+  },
+  "pageUpdatedCopy": {
+    "note": "The same where what the reader typed is lost when the page is loaded again.",
+    "max": 190,
+    "placeholders": [],
+    "flags": "max-length:190"
+  },
+  "frameBlocked": {
+    "note": "The hidden part of the page in which the reader's code runs did not come: the connection is down, or a content blocker (an extension of the browser that blocks advertisements, say) stopped it. \"Allow this page\" is what the reader does in such a blocker.",
+    "max": 250,
+    "placeholders": [],
+    "flags": "max-length:250"
+  },
+  "noWebAssembly": {
+    "note": "The language needs WebAssembly, a part of the browser that some settings turn off (Lockdown Mode on an iPhone, say). \"WebAssembly\" is a name: it stays as it is.",
+    "max": 160,
+    "placeholders": [],
+    "flags": "max-length:160"
+  },
+  "browserTooOld": {
+    "note": "The browser is older than this page supports, so no code runs in it.",
+    "max": 160,
+    "placeholders": [],
+    "flags": "max-length:160"
+  },
+  "codeTooLong": {
+    "note": "The code, or the files beside it, are longer than what can be checked or run (millions of characters).",
+    "max": 105,
+    "placeholders": [],
+    "flags": "max-length:105"
+  },
+  "pressFailed": {
+    "note": "Said below the code when a button did nothing, for an error of the page's own program that has no better sentence. It names no button.",
+    "max": 160,
+    "placeholders": [],
+    "flags": "max-length:160"
   },
   "downloading": {
     "note": "The language downloads: {name} is the language.",
@@ -605,6 +677,18 @@
     "placeholders": [],
     "flags": "max-length:80"
   },
+  "srCodeReplaced": {
+    "note": "What a screen reader hears after the reader chose an example, which took the place of the code, where the editor cannot undo that.",
+    "max": 60,
+    "placeholders": [],
+    "flags": "max-length:60"
+  },
+  "srCodeBack": {
+    "note": "What a screen reader hears after the reader took back a Reset, or a solution put in place of their code: the code from before is in the editor again.",
+    "max": 60,
+    "placeholders": [],
+    "flags": "max-length:60"
+  },
   "srHint": {
     "note": "What a screen reader hears when the reader opens a hint of an exercise: {n} is its place in the list, {text} the hint.",
     "max": 40,
@@ -809,6 +893,12 @@
     "placeholders": ["count", "total"],
     "flags": "max-length:70, placeholders:\"{count}\":\"{total}\""
   },
+  "treeShown": {
+    "note": "Under a tree that a program or the language made, when it is so deep that only its first levels are drawn: {count} is how many, 128. A sentence.",
+    "max": 70,
+    "placeholders": ["count"],
+    "flags": "max-length:70, placeholders:\"{count}\""
+  },
   "fileFromOutside": {
     "note": "Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say).",
     "max": 70,
@@ -910,6 +1000,24 @@
     "max": 50,
     "placeholders": [],
     "flags": "max-length:50"
+  },
+  "setupToggle_one": {
+    "note": "The same button when code that the page keeps out of the program's text runs before it: one line.",
+    "max": 56,
+    "placeholders": [],
+    "flags": "max-length:56"
+  },
+  "setupToggle_other": {
+    "note": "The same, {count} lines.",
+    "max": 56,
+    "placeholders": [],
+    "flags": "max-length:56"
+  },
+  "turnedCode": {
+    "note": "Under the plain code field: the code holds invisible characters that change the direction in which letters are drawn; {names} is their numbers (\"U+202E and U+2066\").",
+    "max": 90,
+    "placeholders": ["names"],
+    "flags": "max-length:90, placeholders:\"{names}\""
   },
   "markInserted": {
     "note": "Said before a line of code that the page marked as inserted (screen readers).",
