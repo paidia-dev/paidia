@@ -5,8 +5,9 @@
  * a row above the table, where the buttons stay in their place however tall a page is, and heads
  * that sort. A press on a head sorts the whole table by its column, a second turns the order round, a
  * third gives the program's order back, which may mean something. Numbers are sorted as numbers only
- * where a column holds nothing else; an empty cell comes last both ways. The rows are drawn by the
- * table's view, by their place among the item's, so what belongs to a row stays with it.
+ * where a column holds nothing else; an empty cell, one without a value or with an empty text, counts for
+ * neither and comes last both ways. The rows are drawn by the table's view, by their place among the item's,
+ * so what belongs to a row stays with it.
  *
  * What the reader chose stays when the program sends the table anew with the same columns.
  */
@@ -35,7 +36,7 @@ export function sortedRows(
   { column, down }: Sorted,
   locale: string,
 ): number[] {
-  const cells = rows.map((row) => row[column] ?? null);
+  const cells = rows.map((row) => (row[column] === "" ? null : (row[column] ?? null)));
   const numbers = cells.every(
     (cell) => cell === null || typeof cell === "number" || NUMERAL.test(String(cell)),
   );
