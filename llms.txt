@@ -13,6 +13,7 @@ repository, read AGENTS.md.
 ## Putting playgrounds on a site
 
 - [docs/sites.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/sites.md): start here: installing, a first playground, the settings, and recipes by kind of site
+- [docs/course.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/course.md): a course or a documentation site on one page: a configuration that builds, an exercise, tabs, outputs from the build, the hosts
 - [docs/playgrounds.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/playgrounds.md): what a playground can do, feature by feature
 - [docs/model.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/model.md): playgrounds from a script, a site's own views, controls and features
 - [docs/frameworks.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/frameworks.md): the wrappers for frameworks, Astro, the Markdown plugins and the npm packages

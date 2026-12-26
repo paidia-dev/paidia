@@ -87,7 +87,7 @@ store's links.
 
 | You are | Start with | Then |
 |---|---|---|
-| a site's author | [docs/sites.md](docs/sites.md) | [playgrounds.md](docs/playgrounds.md), [model.md](docs/model.md), [frameworks.md](docs/frameworks.md), [building.md](docs/building.md) |
+| a site's author | [docs/sites.md](docs/sites.md), or [course.md](docs/course.md) for a course or a documentation site | [playgrounds.md](docs/playgrounds.md), [model.md](docs/model.md), [frameworks.md](docs/frameworks.md), [building.md](docs/building.md) |
 | a language's author | [docs/guide.md](docs/guide.md) | [protocol.md](docs/protocol.md), the templates in [`templates/`](templates/) (`nix flake init -t github:paidia-dev/paidia`) |
 | an operator | [docs/hosts.md](docs/hosts.md), [docs/remote.md](docs/remote.md) | [sandbox.md](docs/sandbox.md) |
 | a contributor or an agent | [CONTRIBUTING.md](CONTRIBUTING.md) | [docs/architecture.md](docs/architecture.md), [AGENTS.md](AGENTS.md) |

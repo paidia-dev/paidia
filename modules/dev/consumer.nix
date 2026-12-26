@@ -19,6 +19,7 @@
 #                           Markdown plugins"), built as they stand, as `.md` and as `.mdx`, and for
 #                           a host with no headers; then that `mistakes: "error"` fails a site whose
 #                           collection Astro rendered before (D214)
+#   checks.consumer-course  the configuration and the page of docs/course.md, for its two hosts
 #   checks.consumer-playgrounds-site
 #                           `lib.checkSite` on the output (D68)
 #
@@ -200,6 +201,43 @@
             sed -i 's|host: "none"|&, mistakes: "error"|' astro.config.ts
             if astro; then echo "a mistake in a rendered entry passed" >&2; exit 1; fi
             grep -q 'a.md: "reodonly" is no word' log
+            touch $out
+          '';
+
+      checks.consumer-course =
+        pkgs.runCommand "check-consumer-course" { nativeBuildInputs = [ config.nodejs ]; }
+          ''
+            mkdir -p node_modules src/pages
+            ln -s ${nodeModules}/node_modules/* node_modules/
+            ln -s ${playgrounds} playgrounds
+            echo '{ "type": "module" }' > package.json
+            export HOME=$TMPDIR ASTRO_TELEMETRY_DISABLED=1
+            docs=${../../docs/course.md}
+            sed -n '/^\/\/ astro\.config\.mjs$/,/^```$/p' $docs | sed '$d' > astro.config.mjs
+            # The page's languages are the echo fixture, whose test is a text that the program must hold.
+            sed -n '/^# Functions$/,/^````$/p' $docs | sed '$d
+              s/^```\(python\|javascript\) /```echo /
+              /^```echo tests$/,/^```$/{/^```/!d}
+              /^```echo tests$/a return x + x' > src/pages/index.md
+            build() { node node_modules/astro/bin/astro.mjs build 2>&1 | tee log; }
+            build
+            grep -q 'verified for cloudflare' log
+            [ -f dist/_headers ]
+            [ "$(grep -o '<paidia-playground' dist/index.html | wc -l)" = 4 ]
+            grep -q '<paidia-tabs label="Language" sync="language"' dist/index.html
+            grep -q '<template data-outputs>' dist/index.html
+            grep -q '<template data-solution>' dist/index.html
+            # A course below the top of a host that sends no headers.
+            rm -r dist
+            sed -i 's|host: "cloudflare"|host: "none"|; s|^export default defineConfig({|&\n  base: "/course",|' astro.config.mjs
+            build
+            grep -q 'verified for none' log
+            [ ! -e dist/_headers ]
+            grep -q 'src="/course/paidia/element/define.js"' dist/index.html
+            # A solution that fails its test fails the build.
+            sed -i 's/^return x + x$/return x + 1/' src/pages/index.md
+            if build; then echo "a solution that fails its test passed" >&2; exit 1; fi
+            grep -q 'its solution: check: fails 1 of 1 checks' log
             touch $out
           '';
 

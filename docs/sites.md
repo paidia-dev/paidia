@@ -8,6 +8,7 @@ The rest of a site author's pages:
 
 | Page | What it holds |
 |---|---|
+| [course.md](course.md) | a course or a documentation site on one page, from an empty directory to its host |
 | [playgrounds.md](playgrounds.md) | what a playground can do: the static view, `upgrade()`, the editor, hidden code, cells, exercises, inputs, web pages, marks, outputs apart, playgrounds in tabs, languages |
 | [model.md](model.md) | playgrounds from a script: the model, its features, queries without a view, controls, a site's own item views and features |
 | [frameworks.md](frameworks.md) | the wrappers for React, Preact, Vue, Svelte, Solid and Angular, the Astro integration, the npm packages |
@@ -33,6 +34,7 @@ in and the elements, served with its headers.
 | The site | Where to go on |
 |---|---|
 | has a web server, and Node.js on the machine that builds it | [below](#with-npm-and-a-web-server) |
+| is a course or a documentation site in Markdown, still to be made | [course.md](course.md) |
 | is built with a framework or a bundler (Astro, Vite, React, Vue, …) | the same directory (step 1 below), then [frameworks.md](frameworks.md) |
 | is built with Nix | [building.md](building.md#with-nix) |
 | serves nothing of its own, and loads all from a CDN | [cdn.md](cdn.md) |
