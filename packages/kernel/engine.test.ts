@@ -720,6 +720,9 @@ describe("engine", () => {
     await engine.activate();
     const editor = new Client(engine.channel);
     await editor.request("initialize", { capabilities: {} }).result;
+    editor.notify("textDocument/didOpen", {
+      textDocument: { uri, languageId: "toy", version: 1, text: "x" },
+    });
 
     // An answered request leaves the workers alone, however long the wait after it.
     const quick = { title: "done" };
@@ -739,9 +742,6 @@ describe("engine", () => {
     expect(await editor.request("codeAction/resolve", quick).result).toEqual(quick);
 
     // So is a connection's own, while a run has limits of its own.
-    editor.notify("textDocument/didOpen", {
-      textDocument: { uri, languageId: "toy", version: 1, text: "x" },
-    });
     await expect(engine.call(METHOD.hover, start)).rejects.toMatchObject({
       code: ErrorCodes.ContentModified,
       message: expect.stringContaining("did not answer textDocument/hover"),
@@ -3451,6 +3451,138 @@ describe("a text its language does not come out of (D208)", () => {
     expect(engine.state.kind).toBe("ready");
     engine.close();
   });
+
+  /** An engine on the workers of `serve()`, of which the one that checks dies as `server` calls `crash`. */
+  async function dying(server: (crash: () => void) => Server, workers = manifest().workers) {
+    let crash = () => {};
+    const { log, launch } = launcher(() => server(() => crash()));
+    const engine = new Engine({
+      manifest: { ...manifest(), workers },
+      base,
+      fetch: fetchFiles,
+      launch: async (given) => {
+        const launcher = await launch(given);
+        return {
+          ...launcher,
+          start: (...its) => ({
+            ...launcher.start(...its),
+            onFailed: (handler) => {
+              if (its[0] === "server")
+                crash = () => void setTimeout(() => handler("RuntimeError: unreachable"));
+            },
+          }),
+        };
+      },
+    });
+    await engine.activate();
+    await engine.initialize({ capabilities: {} });
+    return { engine, log, crash: () => crash() };
+  }
+
+  it.each([0, 250])(
+    "is kept from the first crash on where the check begins after %i ms and the worker answers meanwhile (D233)",
+    async (diagnoseAfter) => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const { engine, log } = await dying((crash) => ({
+        name: "toy",
+        diagnoseAfter,
+        diagnose({ text }) {
+          if (!text.startsWith("crash")) return [];
+          crash();
+          return new Promise<never>(() => {});
+        },
+        hover: () => "word",
+        produce: { run: () => "ok" },
+      }));
+      const open = (its: string) =>
+        engine.sync(METHOD.didOpen, {
+          textDocument: { uri: its, languageId: "toy", version: 1, text: "fine" },
+        });
+      open(uri);
+      open(slow);
+      await vi.advanceTimersByTimeAsync(10);
+      for (let round = 1; round <= FAILURES_BEFORE_PAUSE + 1; round++) {
+        const change = (version: number, text: string) =>
+          engine.sync(METHOD.didChange, {
+            textDocument: { uri: slow, version },
+            contentChanges: [{ text }],
+          });
+        change(2 * round, `crash ${round}`);
+        const hover = engine.call(METHOD.hover, { ...start, textDocument: { uri: slow } });
+        hover.catch(() => {});
+        await vi.advanceTimersByTimeAsync(50);
+        const run = { output: "run", textDocument: { uri }, trigger: "run" } as const;
+        expect(await engine.call(METHOD.produce, run)).toMatchObject({ status: "ok" });
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(log.filter((line) => line.startsWith("start"))).toHaveLength(round + 1);
+        expect([engine.stuck(slow), engine.state.kind]).toEqual([true, "ready"]);
+        change(2 * round + 1, "fine");
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(engine.stuck(slow)).toBe(false);
+      }
+      engine.close();
+    },
+  );
+
+  it.each([false, true])(
+    "is at fault alone where a server that finds no errors dies at a question; outputs apart: %s",
+    async (apart) => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const [server] = manifest().workers as [Manifest["workers"][number]];
+      const workers = apart
+        ? [
+            { ...server, serves: ["lsp" as const] },
+            { ...server, id: "out", serves: ["outputs" as const] },
+          ]
+        : [server];
+      const { engine, crash } = await dying(
+        (crash) => ({
+          name: "toy",
+          hover({ text }) {
+            if (!text.startsWith("crash")) return "word";
+            crash();
+            return new Promise<never>(() => {});
+          },
+          produce: { run: () => "ok" },
+        }),
+        workers,
+      );
+      const change = (version: number, text: string) =>
+        engine.sync(METHOD.didChange, {
+          textDocument: { uri: slow, version },
+          contentChanges: [{ text }],
+        });
+      const hover = async () => {
+        const answer = engine.call(METHOD.hover, { ...start, textDocument: { uri: slow } }).then(
+          () => "answered",
+          (error: { code: number }) => error.code,
+        );
+        await vi.advanceTimersByTimeAsync(1000);
+        return answer;
+      };
+      for (const its of [slow, uri])
+        engine.sync(METHOD.didOpen, {
+          textDocument: { uri: its, languageId: "toy", version: 1, text: "fine" },
+        });
+      expect(await hover()).toBe("answered");
+      for (let round = 1; round <= FAILURES_BEFORE_PAUSE + 1; round++) {
+        change(2 * round, `crash ${round}`);
+        expect(await hover()).toBe(ErrorCodes.ContentModified);
+        expect([engine.stuck(slow), engine.state.kind]).toEqual([true, "ready"]);
+        change(2 * round + 1, "fine");
+        expect(await hover()).toBe("answered");
+      }
+      // One that dies while nothing is asked of it is at no text.
+      crash();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect([engine.stuck(slow), engine.stuck(uri), engine.state.kind]).toEqual([
+        false,
+        false,
+        "ready",
+      ]);
+      engine.close();
+    },
+  );
 
   it("counts no fault where the reader typed on before the crash was known (D233)", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});

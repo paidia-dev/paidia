@@ -3,8 +3,10 @@
  * document's text, and each request without an answer. A worker takes its messages up one after the
  * other, so when it says nothing more, or crashes, it is at the first of them.
  *
- * A text has no answer. The worker is past it when it publishes the diagnostics of that version or a
- * later one, or when it answers, or says something of, a request that was sent after it.
+ * A text has no answer. The worker is through with it when it publishes the diagnostics of that version
+ * or a later one. When it answers, or says something of, a request that was sent after it, it has only
+ * left the text: it may check it later (`diagnoseAfter` of `serve()`), or beside its other work. So
+ * such a text is what the worker is at where nothing else on the line can be.
  */
 import { type Id, isRequest, isResponse, type Message, METHOD } from "../protocol/index.ts";
 import { member } from "../protocol/freeze.ts";
@@ -18,6 +20,8 @@ interface Item {
   readonly version: number;
   /** A run the worker said something of: its program is under way. */
   begun?: boolean;
+  /** A text that the worker went on from without its diagnostics. */
+  left?: boolean;
 }
 
 /** A text of a document, or a request about one, that a worker was given. */
@@ -34,7 +38,7 @@ export class Line {
   #since = performance.now();
   #through = false;
 
-  /** Whether the worker ever got through a text, or answered a run. */
+  /** Whether the worker ever published a text's diagnostics, or answered a run. */
   get through(): boolean {
     return this.#through;
   }
@@ -56,9 +60,13 @@ export class Line {
     const document = member(message.params, "textDocument");
     const uri = member(document, "uri") as string | undefined;
     const text = row === METHOD.didOpen || row === METHOD.didChange;
+    // Nobody waits for the check of an older text, or of a closed document.
+    if (text || row === METHOD.didClose)
+      for (const [key, its] of this.#given)
+        if (its.left && its.uri === uri) this.#given.delete(key);
     if (text) this.#versions.set(uri, (member(document, "version") as number | undefined) ?? 0);
     else if (!isRequest(message)) return;
-    if (this.#given.size === 0) this.woke();
+    if (![...this.#given.values()].some(({ left }) => !left)) this.woke();
     const version = this.#versions.get(uri) ?? 0;
     const given: Item = { text, run: row?.admits === "run", uri, version };
     this.#given.set(isRequest(message) ? message.id : given, given);
@@ -90,7 +98,11 @@ export class Line {
    * through with all it was given, at a run, or at what is about no document.
    */
   get at(): Given | undefined {
-    const [first] = this.#given.values();
+    const given = [...this.#given.values()];
+    let first = given.find(({ left }) => !left);
+    // Nothing waits, or a run that has not begun: a text it left may be what it checks now.
+    if (!first || (first.run && !given.some(({ begun }) => begun)))
+      first = given.find(({ left }) => left);
     return first && !first.run && first.uri !== undefined ? (first as Given) : undefined;
   }
 
@@ -107,16 +119,17 @@ export class Line {
     return this.#given.has(id) ? this.at : undefined;
   }
 
-  /** The worker came to `key`, and is through with it if `done`: it has checked each text before it. */
+  /** The worker came to `key`, and is through with it if `done`: it has left each text before it. */
   #past(key: unknown, done = false): void {
     this.woke();
     const item = this.#given.get(key);
     if (!item) return;
-    for (const [its, { text }] of this.#given) {
+    for (const [its, before] of this.#given) {
       if (its === key) break;
-      if (!text) continue;
-      this.#given.delete(its);
-      this.#through = true;
+      if (!before.text) continue;
+      // The diagnostics of a later version are those of this one too.
+      if (item.text && before.uri === item.uri) this.#given.delete(its);
+      else before.left = true;
     }
     if (!done) {
       item.begun = item.run;

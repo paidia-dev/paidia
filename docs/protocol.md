@@ -674,7 +674,10 @@ restarted worker is not told that document. The others go on. It is told again, 
 text, once the text or what goes with it (`playground/documentContext`) changes, or when the reader runs it.
 Where the text changed before the restart, the worker is told the new one at once.
 A text whose check ends your worker is treated the same, at the first crash: the host looks at what of the worker's
-messages is not finished, and holds the text back if that begins with one, or with a question about it. A run of that
+messages is not finished, and holds the text back if that begins with one, or with a question about it. A text counts as
+finished once its diagnostics are there. One whose diagnostics are still to come though you answered something later (you check
+once the reader pauses, or beside your other work) comes last: it is held back where nothing else is unfinished but runs
+that have not begun. A run of that
 document ends with what the worker said, the other runs that waited are sent again. A crash while a run is under way is
 the program's. Such a restart is no failure of the worker (below), unless the worker that crashed had asked for an edit
 (`workspace/applyEdit`), or none got through a text or a run since the engine started. For the host to find the right text:
@@ -685,7 +688,8 @@ the program's. Such a restart is no failure of the worker (below), unless the wo
 - **say that a run begins** (above).
 
 `serve()` does both: an error that `diagnose` throws goes to the console and into that diagnostic, a list of it that
-does not fit the protocol too, and a check that was cancelled says nothing. The conformance kit fails on it. Better than any restart is a limit of your own on what a check computes: you can say
+does not fit the protocol too, a check that was cancelled says nothing, and a server that answers the editor and has no
+`diagnose` says an empty list for each version. The conformance kit fails on it. Better than any restart is a limit of your own on what a check computes: you can say
 where it stopped, and nobody waits 30 s.
 
 A worker that computes without yielding cannot see a cancel, and that is fine: the restart

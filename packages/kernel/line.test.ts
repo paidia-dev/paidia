@@ -47,6 +47,25 @@ describe("what a worker was given and has not finished (D208)", () => {
     expect(at()).toBe("b 2");
   });
 
+  it("may be a text that the worker left unchecked, where nothing else can be", () => {
+    const line = new Line();
+    line.sent(tell(METHOD.didOpen, "a", 1));
+    line.sent(ask(METHOD.hover, 1, "a"));
+    line.heard(success(1, null));
+    expect([line.crashedAt?.uri, line.through]).toEqual(["a", false]);
+    line.sent(ask(METHOD.hover, 2, "b"));
+    expect(line.crashedAt?.uri).toBe("b");
+    line.heard(success(2, null));
+    line.sent(ask(METHOD.produce, 3, "b"));
+    expect(line.before(3)?.uri).toBe("a");
+    line.heard(notification(METHOD.items.name, { request: 3, items: [] }));
+    expect(line.before(3)).toBeUndefined();
+    line.heard(success(3, {}));
+    expect(line.at?.uri).toBe("a");
+    line.sent(tell(METHOD.didClose, "a", 1));
+    expect(line.at).toBeUndefined();
+  });
+
   it("counts how long the worker says nothing, from what it was given or said last", () => {
     const line = new Line();
     vi.advanceTimersByTime(500);

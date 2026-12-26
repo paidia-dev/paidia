@@ -952,7 +952,9 @@ function serveNow(server: Server, endpoint: Endpoint): Serving {
    * rejects: nobody waits for it.
    */
   const publish = async (document: TextDocument, after = 0): Promise<void> => {
-    const diagnose = server.diagnose?.bind(server);
+    // One that answers the editor and finds no errors says so of each version: the host then knows that it is
+    // through with the text (docs/protocol.md §4.4). One with outputs alone is not asked.
+    const diagnose = server.diagnose?.bind(server) ?? (handlers.size > 0 ? () => [] : undefined);
     if (!diagnose) return;
     const { uri, version, text, firstLine, codeStart } = document;
     const controller = new AbortController();
@@ -1145,7 +1147,7 @@ function serveNow(server: Server, endpoint: Endpoint): Serving {
       text: applyChanges(old.text, contentChanges as Parameters<typeof applyChanges>[1]),
     });
     documents.set(old.uri, document);
-    void publish(document, server.diagnoseAfter);
+    void publish(document, server.diagnose && server.diagnoseAfter);
   });
   on(METHOD.didClose, true, ({ textDocument }) => {
     documents.delete(textDocument.uri);
