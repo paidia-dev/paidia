@@ -61,6 +61,7 @@ by hand: no test asks again, so a later build may differ.
 | `command` events and `commandForElement` (`commandfor`, `command="--run"`) | yes | yes | yes | a site's own button needs a click handler that calls the model |
 | `ElementInternals` states and form association | yes | yes | yes | no `:state()` styling, `<paidia-playground>` is not form-associated |
 | `color-mix()`, `light-dark()` (the default look) | yes | yes | yes | the look falls back to the browser's own colours |
+| `contrast-color()` (the text on a page's own `--pg-accent`) | yes | yes | yes | the text stays the default's: set `--pg-accent-fg` too |
 | Import maps and `import.meta.resolve`, for files from a CDN (`embed.js`, `defineFrom()`). Measured 2026-12-17, same builds, by the tests ("a CDN that redirects a chunk's script request …", "a page without the import map …") | yes | yes | yes | nothing from the CDN runs, and the loader says why; a page serves the files from its own origin |
 
 So in these builds no package degrades. Older releases and other builds can; the rows below say

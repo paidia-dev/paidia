@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
  * The recipes of `docs/styling.md` name what exists (docs/plan.md D102): each `::part()` is a part
  * of an element and each `--pg-*` token a CSS property in the Custom Elements Manifest, and each
  * `.pg-*` class of a sheet of one's own is a class of the default sheets (`.cm-*` are
- * CodeMirror's).
+ * CodeMirror's). The two that a browser test shows are files under `tests/pages/`, since a browser
+ * check reads no file of `docs/`: each is the text of the page.
  */
 const root = join(import.meta.dirname, "../..");
 const page = readFileSync(join(root, "docs/styling.md"), "utf8");
@@ -37,6 +38,16 @@ describe("docs/styling.md's recipes", () => {
     expect(partNames.length).toBeGreaterThan(10);
     expect(partNames.filter((p) => !parts.has(p))).toEqual([]);
     expect(tokenNames.filter((t) => !tokens.has(t))).toEqual([]);
+  });
+
+  it.each([
+    ["Tokens", "tokens.css"],
+    ["Fit the toolbar to a site", "recipe.css"],
+  ])("under %s is the sheet that the browser tests use", (heading, file) => {
+    const section = page.split(/^#+ /m).find((part) => part.startsWith(`${heading}\n`));
+    const [, code] = /```css\n([\s\S]*?)```/.exec(section ?? "") ?? [];
+    const sheet = readFileSync(join(root, "tests/pages", file), "utf8");
+    expect(sheet.replace(/^.*\n/, "")).toBe(code);
   });
 
   it("restyle classes the default sheets have", () => {

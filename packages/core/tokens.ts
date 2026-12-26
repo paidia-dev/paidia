@@ -23,6 +23,8 @@ export interface Token {
   dark?: string;
   /** Another token this one is by default: its default is then that token's. */
   from?: string;
+  /** A text on another token's colour: where the browser knows `contrast-color()` it follows a page's own value of that one. */
+  on?: "accent";
   /** Defined in `marks.css` (`tokens-marks.ts`), which loads when a page first uses marks, bands or compare. */
   lazy?: true;
   doc: string;
@@ -151,7 +153,13 @@ export const TOKENS: Token[] = [
     from: "blue",
     doc: "The Run button, the selection.",
   },
-  { name: "accent-fg", light: "#ffffff", dark: "#10151c", doc: "Text on the accent." },
+  {
+    name: "accent-fg",
+    light: "#ffffff",
+    dark: "#10151c",
+    on: "accent",
+    doc: "Text on the accent. If you set the accent, this is black or white by itself, whichever reads better; a browser without `contrast-color()` keeps the text here, so set both, or an accent that it reads on.",
+  },
   {
     name: "focus",
     light: `color-mix(in oklab, ${ACCENT} 60%, currentColor)`,
@@ -371,4 +379,24 @@ export const plainOf = (t: Token): string =>
 /** The value of `--pgd-<name>`. */
 export function defaultOf(t: Token): string {
   return t.from ? `var(--pg-${t.from}, var(--pgd-${t.from}))` : plainOf(t);
+}
+
+/**
+ * The declarations of `--pgd-<name>`: the theme's value (`--pgt-<name>`, set by a preset on an ancestor
+ * and inherited) or else the built-in one. A text on the accent goes by the accent that is drawn: the
+ * page's own; a theme's, with the theme's text for it; the page's blue; and else the theme's or the
+ * default's, with its text. A value made of a token that nobody set is none, so the `var()` that reads
+ * it goes on to the next: that is why the theme's text is mixed with 0 % of the theme's accent.
+ */
+export function declarationsOf(t: Token, indent: string): string {
+  const own = `${indent}--pgd-${t.name}: var(--pgt-${t.name}, ${defaultOf(t)});`;
+  if (t.on === undefined) return own;
+  const on = (name: string) => `--pgd-on-${name}`;
+  return `${own}
+${indent}@supports (color: contrast-color(red)) {
+${indent}  ${on("accent")}: contrast-color(var(--pg-accent));
+${indent}  ${on("theme")}: color-mix(in srgb, var(--pgt-${t.name}, contrast-color(var(--pgt-accent))) 100%, var(--pgt-accent));
+${indent}  ${on("blue")}: contrast-color(var(--pg-blue));
+${indent}  --pgd-${t.name}: var(${on("accent")}, var(${on("theme")}, var(${on("blue")}, var(--pgt-${t.name}, ${defaultOf(t)}))));
+${indent}}`;
 }

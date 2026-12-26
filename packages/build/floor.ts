@@ -109,7 +109,17 @@ export const NEWER: readonly Newer[] = [
     since: "2024-09-16",
     use: /\b(?:oklch|oklab|rgb|hsl|lch|lab|color)\(from /,
   },
-  { id: "contrast-color", since: "2026-04-10", use: /contrast-color\(/ },
+  {
+    id: "contrast-color",
+    since: "2026-04-10",
+    use: /contrast-color\(/,
+    asks: [
+      "core/features/notes.button.css",
+      "core/tokens.ts",
+      "element/static.css",
+      "view/playground.css",
+    ],
+  },
   {
     id: "container-style-queries",
     since: "2026-05-19",

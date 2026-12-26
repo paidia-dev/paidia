@@ -1,0 +1,8 @@
+/* The first example of docs/styling.md ("Tokens"). */
+:root {
+  color-scheme: light dark; /* follow the reader's system */
+  /* A dark accent and a light one, each with the text that reads on it. */
+  --pg-accent: light-dark(rebeccapurple, #c9a6f0);
+  --pg-radius: 2px;
+  --pg-font-mono: "Berkeley Mono", monospace;
+}

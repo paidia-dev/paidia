@@ -1,15 +1,15 @@
-/* The recipe in docs/styling.md ("Fit the toolbar to a site"): the page's own rules. */
-paidia-playground {
+/* The recipe of docs/styling.md ("Fit the toolbar to a site"). */
+:root {
   /* The site's colours and corners: tokens. */
   --pg-accent: #b3261e;
   --pg-accent-fg: #ffffff;
   --pg-radius: 4px;
-  /* Its own indicator: bigger, in its own colour, ring and arc below. */
+  /* Its own indicator: bigger, in its own colour. */
   --pg-indicator-size: 20px;
   --pg-indicator-color: #b3261e;
 }
 
-/* Icon-only buttons: hide the words (the name and tooltip stay) and use the slotted icons. */
+/* Icon only: hide the words; the name and tooltip stay. */
 paidia-playground::part(run-label),
 paidia-playground::part(run-size),
 paidia-playground::part(reset-label) {
@@ -22,7 +22,7 @@ paidia-playground::part(reset) {
 }
 
 /* Round caps on the arc, a faint ring behind it (the arc keeps a visible length at 0 %), and a
-   dashed outline on the Run button while busy. */
+   dashed outline on Run while the indicator is busy. */
 paidia-playground::part(indicator-track) {
   stroke: #e8c9c6;
 }

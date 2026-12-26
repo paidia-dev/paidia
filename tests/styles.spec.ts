@@ -7,7 +7,10 @@
  * `exportparts`; `unstyled` and `setDefaultStyles(false)` drop the default
  * look and keep what function needs.
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { hex, ratio } from "../packages/core/contrast.ts";
 import { FULL, openPage } from "./sites.ts";
 
 const make = (page: Page, id: string, attributes: Record<string, string> = {}) =>
@@ -173,4 +176,80 @@ test("a page's container query reaches a part: the playground can be re-laid out
   await expect(a.locator(".pg")).toHaveCSS("display", "grid");
   await page.setViewportSize({ width: 400, height: 700 });
   await expect(a.locator(".pg")).toHaveCSS("display", "block");
+});
+
+test("the first example of docs/styling.md colours the three Run buttons alike, and a text reads on any accent", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  // The page's own text (packages/build/styling-recipes.test.ts).
+  const example = readFileSync(join(import.meta.dirname, "pages", "tokens.css"), "utf8");
+  await make(page, "a");
+  await page.evaluate(() => {
+    const control = document.createElement("paidia-control");
+    const output = document.createElement("paidia-output");
+    for (const element of [control, output]) element.setAttribute("for", "a");
+    control.setAttribute("name", "run");
+    output.setAttribute("output", "run");
+    output.toggleAttribute("controls", true);
+    document.querySelector("main")?.append(control, output);
+    document.adoptedStyleSheets.push(new CSSStyleSheet());
+  });
+  const runs = page.locator(".pg-run");
+  await expect(runs).toHaveCount(3);
+  /** The text and the ground of each Run button under the page's `css`, as `#rrggbb`. */
+  const under = async (css: string, scheme: "light" | "dark", theme = "") => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.evaluate(
+      (css) => document.adoptedStyleSheets.at(-1)?.replaceSync(css),
+      theme + (css.includes("color-scheme") ? css : `:root { color-scheme: light dark; ${css} }`),
+    );
+    const pairs = await runs.evaluateAll((buttons) => {
+      const pen = new OffscreenCanvas(1, 1).getContext("2d") as OffscreenCanvasRenderingContext2D;
+      const read = (colour: string) => {
+        pen.fillStyle = colour;
+        pen.fillRect(0, 0, 1, 1);
+        const [r = 0, g = 0, b = 0] = pen.getImageData(0, 0, 1, 1).data;
+        return `#${[r, g, b].map((n) => n.toString(16).padStart(2, "0")).join("")}`;
+      };
+      return buttons.map((button) => {
+        const { color, backgroundColor } = getComputedStyle(button);
+        return `${read(color)} on ${read(backgroundColor)}`;
+      });
+    });
+    expect(new Set(pairs).size, pairs.join(", ")).toBe(1);
+    return pairs[0] as string;
+  };
+  const contrast = (pair: string) => {
+    const [text = "", ground = ""] = pair.split(" on ");
+    return ratio(hex(text), hex(ground));
+  };
+  // Nothing set: the default's own pair.
+  expect(await under("", "light")).toBe("#ffffff on #2e61a0");
+  expect(await under("", "dark")).toBe("#10151c on #8ebaf4");
+  for (const scheme of ["light", "dark"] as const) {
+    const pair = await under(example, scheme);
+    expect(pair).toContain(scheme === "light" ? "on #663399" : "on #c9a6f0");
+    expect(contrast(pair)).toBeGreaterThanOrEqual(4.5);
+    // One accent for both schemes, or the blue it is by default: the text follows it.
+    for (const css of ["--pg-accent: rebeccapurple", "--pg-blue: #ffe08a", "--pg-accent: #777"])
+      expect(contrast(await under(css, scheme)), `${css}, ${scheme}`).toBeGreaterThanOrEqual(4.5);
+    // A theme's accent brings its text, and the page's accent wins over it, as the page's text does over both.
+    const own = "--pgt-accent: #ffe08a; --pgt-accent-fg: #202020;";
+    expect(await under(`${own} --pg-blue: #102030`, scheme)).toBe("#202020 on #ffe08a");
+    expect(await under(`${own} --pg-accent: #102030`, scheme)).toBe("#ffffff on #102030");
+    // A preset as it ships has a blue and no accent: its own pair, until the page has a blue.
+    for (const [name, light, dark] of [
+      ["native", "#ffffff on #2e61a0", "#10151c on #8ebaf4"],
+      ["dracula", "#ffffff on #3b5bdb", "#000000 on #8eabfe"],
+      ["contrast", "#ffffff on #003f99", "#000000 on #a5c8ff"],
+    ] as const) {
+      const preset = await (await page.request.get(`${FULL}/element/themes/${name}.css`)).text();
+      expect(await under("", scheme, preset), name).toBe(scheme === "light" ? light : dark);
+      expect(await under("--pg-blue: #102030", scheme, preset), name).toBe("#ffffff on #102030");
+      expect(await under("--pg-blue: #ffe08a", scheme, preset), name).toBe("#000000 on #ffe08a");
+    }
+    expect(await under("--pg-accent: #102030; --pg-accent-fg: #ffff00", scheme)).toBe(
+      "#ffff00 on #102030",
+    );
+  }
 });

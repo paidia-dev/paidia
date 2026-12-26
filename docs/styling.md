@@ -22,13 +22,15 @@ Set any `--pg-<name>` on an element or on an ancestor (a stylesheet, `:root`, a 
 ```css
 :root {
   color-scheme: light dark; /* follow the reader's system */
-}
-paidia-playground {
-  --pg-accent: rebeccapurple;
+  /* A dark accent and a light one, each with the text that reads on it. */
+  --pg-accent: light-dark(rebeccapurple, #c9a6f0);
   --pg-radius: 2px;
   --pg-font-mono: "Berkeley Mono", monospace;
 }
 ```
+
+On `:root` they hold for every element of the page, a `<paidia-control>` and a `<paidia-output>` too; on one
+element, for that one.
 
 Every colour, font, size, space, radius and border of the default look is a token, the editor's
 and its tooltips' included; the table below lists them all. A token that is another by default
@@ -98,7 +100,7 @@ information all change; set `--pg-accent` and only the accent does.
 | `--pg-active-line` | `color-mix(in oklab, currentColor 5%, transparent)` |  | The editor's current line. |
 | `--pg-gutter` | `color-mix(in oklab, currentColor 66%, transparent)` |  | Line numbers. |
 | `--pg-accent` | `--pg-blue` |  | The Run button, the selection. |
-| `--pg-accent-fg` | `#ffffff` | `#10151c` | Text on the accent. |
+| `--pg-accent-fg` | `#ffffff` | `#10151c` | Text on the accent. If you set the accent, this is black or white by itself, whichever reads better; a browser without `contrast-color()` keeps the text here, so set both, or an accent that it reads on. |
 | `--pg-focus` | `color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 60%, currentColor)` |  | The keyboard focus ring. |
 | `--pg-selection` | `color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 28%, transparent)` |  | The ground of selected text, found text and the chosen line of a list. |
 | `--pg-selection-fg` | `CanvasText` |  | All text on that ground, where the colours of the syntax are too faint: by default black, or white on a dark page. |
@@ -223,7 +225,7 @@ the element with `data-pg-theme`, in the cascade layer `paidia.themes`, never `-
 element inherits it. The built-in default of each token, `--pgd-<name>`,
 is the theme's value when there is one. So a preset reaches the elements through their shadow
 roots (custom properties inherit) and the static view before they mount (`static.css`), your own `--pg-*` on any ancestor still wins, and a token you
-leave alone keeps its derivation: your `--pg-blue` recolours the accent unless you set `--pg-accent`. A preset file loaded into the shadow roots (`addStyleSheet()`) works too.
+leave alone keeps its derivation: your `--pg-blue` recolours the accent, and the text on it follows, unless you set `--pg-accent`. A preset file loaded into the shadow roots (`addStyleSheet()`) works too.
 
 ### Your own preset
 
@@ -392,7 +394,7 @@ Icon-only Run and Reset in the site's colours, with its own indicator:
 ```
 
 ```css
-paidia-playground {
+:root {
   /* The site's colours and corners: tokens. */
   --pg-accent: #b3261e;
   --pg-accent-fg: #ffffff;
@@ -1050,7 +1052,7 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 ### Match a site: square and flat
 
 ```css
-paidia-playground {
+:root {
   --pg-radius: 0;
   --pg-font: "IBM Plex Sans", system-ui, sans-serif;
   --pg-font-mono: "IBM Plex Mono", monospace;

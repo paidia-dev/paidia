@@ -62,6 +62,19 @@
     --pgd-gutter: var(--pgt-gutter, color-mix(in oklab, currentColor 66%, transparent));
     --pgd-accent: var(--pgt-accent, var(--pg-blue, var(--pgd-blue)));
     --pgd-accent-fg: var(--pgt-accent-fg, light-dark(#ffffff, #10151c));
+    @supports (color: contrast-color(red)) {
+      --pgd-on-accent: contrast-color(var(--pg-accent));
+      --pgd-on-theme: color-mix(
+        in srgb,
+        var(--pgt-accent-fg, contrast-color(var(--pgt-accent))) 100%,
+        var(--pgt-accent)
+      );
+      --pgd-on-blue: contrast-color(var(--pg-blue));
+      --pgd-accent-fg: var(
+        --pgd-on-accent,
+        var(--pgd-on-theme, var(--pgd-on-blue, var(--pgt-accent-fg, light-dark(#ffffff, #10151c))))
+      );
+    }
     --pgd-focus: var(
       --pgt-focus,
       color-mix(

@@ -14,16 +14,13 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROLES } from "./token-roles.ts";
 import { withItems } from "./items-css.ts";
-import { defaultOf, type Token } from "./tokens.ts";
+import { declarationsOf, defaultOf, type Token } from "./tokens.ts";
 import { ALL } from "./tokens-all.ts";
 
-/**
- * The declarations of every default, for `.pg` and `.pg-code`. Each is the theme's value
- * (`--pgt-<name>`, set by a preset on an ancestor and inherited) or else the built-in one.
- */
+/** The declarations of every default, for `.pg` and `.pg-code`. */
 export function defaultsCss(indent = "    ", lazy = false): string {
   return ALL.filter((t) => Boolean(t.lazy) === lazy)
-    .map((t) => `${indent}--pgd-${t.name}: var(--pgt-${t.name}, ${defaultOf(t)});`)
+    .map((t) => declarationsOf(t, indent))
     .join("\n");
 }
 
@@ -77,9 +74,7 @@ export function withHostDefaults(css: string, indent = "  "): string {
   const to = css.indexOf(END, from);
   if (from < 0 || to < from) throw new Error("an editor sheet: no tokens markers");
   const read = readBy(css.slice(0, from) + css.slice(to));
-  const body = read
-    .map((t) => `${indent}--pgd-${t.name}: var(--pgt-${t.name}, ${defaultOf(t)});`)
-    .join("\n");
+  const body = read.map((t) => declarationsOf(t, indent)).join("\n");
   return between(css, HOST_BEGIN, END, body, indent);
 }
 
