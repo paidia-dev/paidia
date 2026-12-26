@@ -413,6 +413,7 @@ dist/conformance/node-worker.js
 dist/conformance/remote-host.js
 dist/conformance/session.js
 dist/conformance/verdicts.js
+dist/conformance/workers.js
 dist/conformance/world-host.js
 dist/core/argv.js
 dist/core/cells.js
