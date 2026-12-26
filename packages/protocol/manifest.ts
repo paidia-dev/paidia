@@ -442,8 +442,6 @@ const written = refine(
       path: packagePath,
       /** sha256 of the file, hex: the host checks it before use (D51). */
       hash: optional(string({ pattern: /^[0-9a-f]{64}$/ })),
-      /** Scope names of grammars it embeds, which the host loads too. */
-      embedded: optional(array(string({ pattern: /^[A-Za-z0-9._-]+$/ }))),
       /**
        * The grammar with its patterns compiled to JavaScript regular expressions at build
        * time (`CompiledGrammar`, D121): a page reads the grammar from this file in place of

@@ -413,6 +413,7 @@ These hold for the `editor` of a manifest.
 | an output, a part or a group could have the id `all`, `none` or `shown` | it is refused: these are words of a page's `tabs` and `live`. Give it another id, with the old one in the output's `replaces` | none |
 | `manifest.aliases` was always there | absent, the language has none: `manifest.aliases ?? []` | none |
 | `warm` in `mkLanguage`'s `remote`, and in `remote.json` | gone: nothing read it | none: delete it |
+| `grammar.embedded` | gone: nothing read it. In `source.json` it is an error | none: delete it |
 
 ## Where the reader's code is, in an editor part (D213)
 
