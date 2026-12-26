@@ -1,56 +1,55 @@
 # Paidia
 
-> In-browser code playgrounds as a framework: language packages (a manifest, a TextMate
-> grammar, workers speaking LSP plus `playground/*` methods) run sandboxed in the reader's
-> browser. A page uses them through the `<paidia-playground>` element or a wrapper for React, Preact, Vue, Svelte, Solid or Angular. The
-> ready-made languages (OCaml, OxCaml, Koka, Haskell, Python and more) are in
+> In-browser code playgrounds as a framework: a language package (a manifest, a TextMate
+> grammar, workers speaking LSP plus `playground/*` methods) runs sandboxed in the reader's
+> browser. A page uses it through the `<paidia-playground>` element or a wrapper for its framework.
+> The ready-made languages (OCaml, Haskell, Python, Rust and more) are in
 > [paidia-dev/languages](https://github.com/paidia-dev/languages).
 
-To put playgrounds on a site, read the elements' reference and the hosts' notes. To make a
-language playable, read the guide, then check the package with the conformance kit. To work
-on this repository, read AGENTS.md.
+To put playgrounds on a site, read docs/sites.md first: it says how to install, and which page has
+what. To make a language playable, start with the guide, or follow the skill. To work on this
+repository, read AGENTS.md.
 
-## Using it on a site
+## Putting playgrounds on a site
 
-- [docs/elements.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/elements.md): the elements, their attributes, properties, methods and events
-- [docs/styling.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/styling.md): the default look, its design tokens, parts, theme presets (`themes/<name>.css`, `paidia theme`), adding a stylesheet (`addStyleSheet`), starting from nothing (`unstyled`), and languages (message catalogues, `registerLocale`, a site's own words with `registerMessages`, right to left)
-- [docs/fences.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/fences.md): the notation of a Markdown code fence (marked lines and words, ids, titles) that the Markdown plugins and `renderStatic` read
-- [docs/sandbox.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/sandbox.md): what the sandbox holds, programs from links and other users (the site's `run()` waits for the reader), the `sandbox` setting of `configure` (`network`, `renderers`, `consent`, `autorun`, `markup`), enforcing Trusted Types, what is planned (frames on another site; not built)
-- [docs/sites.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/sites.md): start here: installing (a script tag, a CDN, npm), the elements, buttons, controls and commands, features, the look, wrappers and Astro, the security settings; then recipes for any site that produces HTML (static generators' code blocks with `upgrade()`, morphing and swapping frameworks, server frameworks' headers, front ends in other languages)
-- [docs/playgrounds.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/playgrounds.md): what a playground can do: the static view, the editor, hidden code, cells and sessions, exercises, input, outputs and marks
-- [docs/model.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/model.md): playgrounds from a script: the model, features, queries without a view, a site's own item views, controls and features
-- [docs/frameworks.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/frameworks.md): the wrappers (React, Preact, Vue, Svelte, Solid, Angular), the npm package and its exports, installing from the Nix store, Astro and the Markdown plugins
-- [docs/building.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/building.md): building the playgrounds directory with Nix or `paidia site`, its headers, outputs computed at build time
-- [docs/framed-embed.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/framed-embed.md): the framed embed: a playground in a frame of the playgrounds' host (`paidia site --embed-page`), the client `embedFrame()` of `@paidia/core/embed-frame`, its calls and events, `--embed-ancestors`, what a framing page can and cannot do
-- [docs/shared.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/shared.md): a playground whose code and outputs several people share: `bindShared()` of `@paidia/core/shared` with a Yjs document, a complete example, what runs and when
-- [docs/hosts.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/hosts.md): serving a built directory with its headers, per host, and for a host that sends no headers (GitHub Pages)
-- [docs/cli.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/cli.md): the `paidia` command: every command and option (check, site, headers, verify, serve, engines, theme and the rest), as `paidia --help` prints them
-- [docs/remote.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/remote.md): running engines on a server of the site's own, and what a page may ask of it (`configure({ remotes })`, the `remote` attribute, consent, limits, maintenance)
-- [docs/accessibility.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/accessibility.md): what a playground meets of WCAG 2.2 A and AA, criterion by criterion, with the test that holds each, the known limits, and what is left to the site
-- [docs/browsers.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/browsers.md): what degrades in which browser, and how the host chooses a worker's variant
+- [docs/sites.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/sites.md): start here: installing (a script tag, npm, a CDN), a first playground, the settings, and recipes by kind of site
+- [docs/playgrounds.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/playgrounds.md): what a playground can do, feature by feature
+- [docs/model.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/model.md): playgrounds from a script, a site's own views, controls and features
+- [docs/frameworks.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/frameworks.md): the wrappers for frameworks, Astro, the Markdown plugins and the npm packages
+- [docs/building.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/building.md): building the directory that a page's playgrounds come from, and outputs computed at build time
+- [docs/hosts.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/hosts.md): the headers of that directory and the policy of the pages, per host, also for a host that sends none
+- [docs/sandbox.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/sandbox.md): what a program can and cannot do on the page, programs from links and other users, and the `sandbox` setting; read it before lowering anything
+- [docs/elements.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/elements.md): the reference: every attribute, property, method, event, part and slot of the elements
+- [docs/styling.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/styling.md): the look, theme presets, a stylesheet of your own, and the languages of the page
+- [docs/fences.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/fences.md): the notation of a Markdown code fence
+- [docs/framed-embed.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/framed-embed.md): a playground in a frame of the playgrounds' host, for a page that runs no element
+- [docs/shared.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/shared.md): a playground whose code and outputs several people share
+- [docs/remote.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/remote.md): running engines on a server of the site's own
+- [docs/cli.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/cli.md): the `paidia` command: every command and option
+- [docs/accessibility.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/accessibility.md): what a playground meets of WCAG 2.2 A and AA, and what is left to the site
+- [docs/browsers.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/browsers.md): the oldest browsers, and what degrades in which
 - [docs/migrating.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/migrating.md): the old names and what replaces them
 
-## Protocol
+## Making a language
 
 - [docs/guide.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/guide.md): adding a language, step by step
-- [templates/typescript](https://github.com/paidia-dev/paidia/tree/main/templates/typescript): a complete language package to copy, a project of its own that builds with npm or Nix
-- [.claude/skills/new-language/SKILL.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/.claude/skills/new-language/SKILL.md): the same as a procedure for coding agents
+- [templates/typescript](https://github.com/paidia-dev/paidia/tree/main/templates/typescript): a language package to copy, its server in TypeScript
+- [templates/rust](https://github.com/paidia-dev/paidia/tree/main/templates/rust): the same language, its server in Rust compiled to WebAssembly
+- [templates/native](https://github.com/paidia-dev/paidia/tree/main/templates/native): the same language as a native command-line tool, run on a server
+- [.claude/skills/new-language/SKILL.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/.claude/skills/new-language/SKILL.md): the way to a package as a procedure for a coding agent
+- [docs/protocol.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/protocol.md): the reference: what a package holds, and how a page talks to its workers
+- [schemas/manifest.v1.json](https://raw.githubusercontent.com/paidia-dev/paidia/main/schemas/manifest.v1.json): the manifest as JSON Schema; the other schemas are beside it
 
-- [docs/protocol.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/protocol.md): the language-package protocol, version 1: manifest, workers, the connection, outputs, items, grammar
-- [schemas/manifest.v1.json](https://raw.githubusercontent.com/paidia-dev/paidia/main/schemas/manifest.v1.json): the manifest as JSON Schema; the other schemas sit beside it
+## Working on this repository
 
-## Agents
-
-- [AGENTS.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/AGENTS.md): what the repository is, hard rules, layout, commands
-- [CONTRIBUTING.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/CONTRIBUTING.md): a contributor's start: the dev shell, checks, the commit form, licences, sign-off
+- [AGENTS.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/AGENTS.md): what the repository is, the hard rules, the layout, the commands
+- [CONTRIBUTING.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/CONTRIBUTING.md): a contributor's start: the dev shell, the checks, the form of a commit, sign-off
 - [docs/architecture.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/architecture.md): the layers and their walls, the tables a feature adds rows to, how a page loads
 - [SECURITY.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/SECURITY.md): how to report a security hole in private
 
-## Licences
-
-- [README.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/README.md): MIT OR Apache-2.0, except `templates/` and the echo fixture (0BSD) and `packages/remote` (AGPL-3.0-or-later) (section "Licence")
-
 ## Optional
 
-- [docs/plan.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/plan.md): the list of every decision, each linked to its file with the reasons and sources
-- [README.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/README.md): overview for people
+- [README.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/README.md): an overview for people, and the licence of each part
+- [docs/plan.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/plan.md): every decision, each linked to its file with the reasons
+- [docs/modules.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/modules.md): every module a page can download, and what loads it
+- [docs/sizes.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/sizes.md): what each module and each tested page weighs

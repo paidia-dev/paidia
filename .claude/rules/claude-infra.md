@@ -53,6 +53,6 @@ Put each thing in the cheapest place that can carry it.
 
 ## Keep it current
 
-When the repo changes shape (a new package, language, check or command), update
-`AGENTS.md`, the matching rule and `llms.txt` in the same commit. Stale guidance reads exactly
+When the repo changes shape (a new package, check or command), update `AGENTS.md` and the
+matching rule in the same commit; `llms.txt` for a new page of `docs/` or template. Stale guidance reads exactly
 like current guidance. `/doctor prompt-audit` lists stale or contradictory instructions.

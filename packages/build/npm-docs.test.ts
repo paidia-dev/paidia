@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { brokenLinks } from "./doc-paths.ts";
@@ -6,7 +6,8 @@ import { barePaths, onMain } from "./npm-check.ts";
 import { pinned } from "./npm-common.ts";
 import { packedIndex, packedText, sitePages } from "./npm-docs.ts";
 
-const read = (file: string) => readFileSync(join(import.meta.dirname, "..", "..", file), "utf8");
+const repo = join(import.meta.dirname, "..", "..");
+const read = (file: string) => readFileSync(join(repo, file), "utf8");
 const pages = sitePages(read("docs/sites.md"));
 const TAG = "v1.2.3";
 
@@ -37,8 +38,22 @@ describe("the documents of the core package", () => {
       "docs/protocol.md",
       "docs/architecture.md",
       "docs/plan.md",
+      "docs/modules.md",
+      "docs/sizes.md",
     ]);
   });
+});
+
+test("llms.txt names each page of docs/ and each template once, docs/sites.md first", () => {
+  const named = [
+    ...read("llms.txt").matchAll(/\]\(https:\/\/[^)]*\/main\/((?:docs|templates)\/[^)]*)\)/g),
+  ].map((m) => m[1] as string);
+  expect(named[0]).toBe("docs/sites.md");
+  const all = [
+    ...readdirSync(join(repo, "docs")).filter((name) => name.endsWith(".md")),
+    ...readdirSync(join(repo, "templates")),
+  ];
+  expect(named.map((path) => path.split("/")[1]).sort()).toEqual(all.sort());
 });
 
 test("the skill in the worker package sends its reader to the documents of that version (D150)", () => {

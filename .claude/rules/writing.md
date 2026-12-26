@@ -41,7 +41,7 @@ A change to one of these updates every place that lists it. `rg` finds the rest.
 
 | What changed | Where it is listed |
 |---|---|
-| A template added or renamed | `docs/guide.md` (the table of templates), AGENTS.md's layout, the `new-language` skill |
+| A template added or renamed | `docs/guide.md` (the table of templates), `llms.txt`, AGENTS.md's layout, the `new-language` skill |
 | The element's or the Solid API | `docs/sites.md` and its topic pages (`playgrounds.md`, `model.md`, `frameworks.md`), its decision (`docs/decisions/`) |
 | A decision, added or amended | its own file (AGENTS.md rule 4, D144), each document that states what it changed, the printed `docs/plan.md` |
 | The protocol | `docs/protocol.md`, `docs/guide.md`, `packages/protocol`, `schemas/`, the templates, the `new-language` skill |
