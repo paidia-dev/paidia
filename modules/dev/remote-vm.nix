@@ -103,7 +103,8 @@
               --env '${builtins.toJSON { SYSCALL_PROBE = "${syscallProbe}/bin/syscall-probe"; }}' \
               --limits '${
                 builtins.toJSON {
-                  busySeconds = 5;
+                  # The probe `busy` runs into it. The probe `watches` computes for up to 5 seconds and must not.
+                  busySeconds = 12;
                   # Above what a jail gets that states nothing, under the default cap.
                   pids = 200;
                 }
