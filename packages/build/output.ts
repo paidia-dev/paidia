@@ -20,7 +20,14 @@ import {
   stat,
 } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { printable } from "../data/printable.ts";
 import { isPlainObject } from "../protocol/schema.ts";
+
+/** Says a line of a build on the terminal, which may name a stranger's file (docs/plan.md D243). */
+export const say = (text: string): void => console.log(printable(text));
+
+/** The same for what the build does not fail for. */
+export const warn = (text: string): void => console.warn(printable(text));
 
 /** Lets the owner write `path` and all that it holds; a link is left as it is. */
 async function ownerWrites(path: string): Promise<void> {
@@ -254,7 +261,7 @@ export async function replaceOutput<T>(
   for (const path of stay) {
     if (await lstat(join(building, path)).catch(() => undefined)) continue;
     await copy(join(out, path), join(building, path));
-    console.warn(
+    warn(
       `note: ${join(out, path)} stays as it was: write it again with paidia headers, for the new files`,
     );
   }

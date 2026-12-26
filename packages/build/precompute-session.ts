@@ -31,7 +31,14 @@ import {
   PageError,
   type Packages,
 } from "./packages.ts";
-import { asUsed, type Chain, type ElementParts, type PagePlayground, type Used } from "./page.ts";
+import {
+  asUsed,
+  type Chain,
+  type ElementParts,
+  type PagePlayground,
+  quoted,
+  type Used,
+} from "./page.ts";
 import type { PageRunner, Ran } from "./precompute.ts";
 import type { Want } from "./runs.ts";
 
@@ -296,7 +303,7 @@ export class Sessions {
           uses.map((u) => u.language),
         );
         if (other !== undefined)
-          return failed(`a ${other} cell cannot be used by a ${cell.language} cell`);
+          return failed(`a ${quoted(other)} cell cannot be used by a ${cell.language} cell`);
         let ran: Ran;
         try {
           ran = await this.#host.run(

@@ -14,6 +14,7 @@ import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import type { KitOptions, RemoteOptions } from "../conformance/kit.ts";
+import { printable } from "../data/printable.ts";
 import type { Manifest, NativeEntry, Policy } from "../protocol/index.ts";
 import type { RenderOptions } from "../headers/index.ts";
 import type { ServeOptions } from "../serve/index.ts";
@@ -1505,8 +1506,9 @@ const PAIDIA: Program = { name: "paidia", version: frameworkVersion };
 /** `docs/cli.md`. */
 export const cliReference = (): string => referenceOf(COMMANDS, INTRO, PAIDIA);
 
-/** Runs one command; the exit status. */
-export function run(argv: readonly string[], io: Io): Promise<number> {
+/** Runs one command; the exit status. A terminal obeys nothing of what it prints: a page or a file's name may be a stranger's (D243). */
+export function run(argv: readonly string[], { out, err }: Io): Promise<number> {
+  const io: Io = { out: (text) => out(printable(text)), err: (text) => err(printable(text)) };
   return dispatch(COMMANDS, argv, io, PAIDIA);
 }
 

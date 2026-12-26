@@ -129,7 +129,7 @@ describe("outputs computed at build time", () => {
     expect(seen).toEqual(["C<-echo:A,echo:B"]);
     expect(problems).toEqual([
       'playground #4: this playground depends on "nope", which is not a cell here',
-      'playground "x": cells depend on each other: x -> y -> x',
+      'playground "x": cells depend on each other: "x" -> "y" -> "x"',
     ]);
     expect(out.match(/<template data-outputs>/g)).toHaveLength(1);
   });
@@ -145,7 +145,7 @@ describe("outputs computed at build time", () => {
       await writeFile(
         join(site, "index.html"),
         '<main><paidia-playground language="echo" base="/" argv="-v \'a b\'" precompute>\n  echo "built"\n<template data-stdin>typed</template></paidia-playground>' +
-          '<paidia-playground language="missing" precompute>x</paidia-playground></main>',
+          '<paidia-playground language="missing\u001b" precompute>x</paidia-playground></main>',
       );
       const warnings: string[] = [];
       const done = await precomputeSite(site, {
@@ -155,7 +155,7 @@ describe("outputs computed at build time", () => {
       });
       expect(done).toMatchObject({ pages: 1, notes: 0, outputs: 1 });
       expect(warnings).toEqual([
-        "1 playground is left as it is: the playgrounds have no package for missing",
+        '1 playground is left as it is: the playgrounds have no package for "missing\\u001b"',
       ]);
       const html = await readFile(join(site, "index.html"), "utf8");
       const json = /<template data-outputs>(.*?)<\/template>/.exec(html)?.[1] ?? "";

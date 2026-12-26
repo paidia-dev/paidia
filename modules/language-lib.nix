@@ -532,6 +532,8 @@ let
     "packages/build/assemble.ts"
     # How it copies the source and replaces the directory it writes (D212).
     "packages/build/output.ts"
+    # What it says goes through this one file of `data` (D243).
+    "packages/data/printable.ts"
     # `assemble' compiles the grammar when it has Shiki beside it (D121): these two and the protocol.
     "packages/build/grammar-compile.ts"
     "packages/core/grammar-engine.ts"

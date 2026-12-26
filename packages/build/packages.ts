@@ -28,6 +28,7 @@ import {
   variantCount,
 } from "../protocol/index.ts";
 import { materialize } from "./blobs.ts";
+import { quoted } from "./page.ts";
 
 /** A playground the build cannot run as the page wrote it: the build fails with it. */
 export class PageError extends Error {
@@ -182,7 +183,7 @@ export class Packages {
   /** The package of `language`; without one it throws `NoWorkers`. */
   async entry(language: string): Promise<Entry> {
     const entry = await this.find(language);
-    if (!entry) throw new NoWorkers(`the playgrounds have no package for ${language}`);
+    if (!entry) throw new NoWorkers(`the playgrounds have no package for ${quoted(language)}`);
     return entry;
   }
 

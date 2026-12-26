@@ -252,9 +252,9 @@ describe("the cells of a session, computed at build time", () => {
         `${file("error")}playground "b" failed in the session "nb": session ended with an error: no such word${last('playground "c", playground #4')}`,
         `${file("crash")}playground "c" failed in the session "nb": the package's workers stopped and started again${last('playground "c", playground #4')}`,
         `${file("flood")}playground "b" failed in the session "nb": session: playground/produce: more than ${METHOD.produce.limits.runItems} items, ${METHOD.produce.limits.runLines} lines or ${METHOD.produce.limits.runLength} characters in one run, so the output stops here; the package's workers stopped and started again${last('playground "b", playground "c", playground #4')}`,
-        `${file("missing")}playground "b" failed in the session "nb": b depends on "nowhere", which is not a cell here${last('playground "b", playground "c", playground #4')}`,
+        `${file("missing")}playground "b" failed in the session "nb": "b" depends on "nowhere", which is not a cell here${last('playground "b", playground "c", playground #4')}`,
         `${file("unread")}playground "b" failed in the session "nb": it names no language${last('playground "b", playground "c", playground #4')}`,
-        `${file("stranger")}playground "b" failed in the session "nb": a other cell cannot be used by a echo cell${last('playground "b", playground "c", playground #5')}`,
+        `${file("stranger")}playground "b" failed in the session "nb": a "other" cell cannot be used by a echo cell${last('playground "b", playground "c", playground #5')}`,
         `${file("timeout")}playground "b" failed in the session "nb": session: playground/produce took longer than 5000 ms${last('playground "b", playground "c", playground #4')}`,
       ].toSorted(),
     );
@@ -346,7 +346,7 @@ describe("the cells of a session, computed at build time", () => {
       `${page}session "nb": no output of echo that Run runs keeps a session, so each playground runs alone, here and on the page: playground "a"`,
       `${page}playground "d": it names no language`,
       `${page}playground "e": it names no language`,
-      "1 playground is left as it is: the playgrounds have no package for nothing",
+      '1 playground is left as it is: the playgrounds have no package for "nothing"',
     ]);
 
     // What fails the build names its place, in a session as alone.

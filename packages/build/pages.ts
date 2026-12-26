@@ -36,6 +36,7 @@ import { dirname, join, relative, sep } from "node:path";
 import type { RemoteOptions } from "../conformance/index.ts";
 import type { ItemsHtmlOptions } from "../data/items-html.ts";
 import { readNotes } from "../data/notes.ts";
+import { printable } from "../data/printable.ts";
 import { Fences, type MarkdownOptions } from "../markdown/fences.ts";
 import { Annotator, annotatePage, isUnanswered } from "./annotate.ts";
 import { convertFences } from "./fence-blocks.ts";
@@ -192,7 +193,9 @@ export async function buildPages(site: string, options: PagesOptions): Promise<P
     if (runs !== undefined)
       throw new TypeError(`execute: false runs no code of a page, which ${runs} asks for`);
   }
-  const warn = options.warn ?? ((message: string) => console.warn(message));
+  // What a page, or a program of it, says goes into the messages: a terminal obeys nothing of it (D243).
+  const say = options.warn ?? ((message: string) => console.warn(message));
+  const warn = (message: string) => say(printable(message));
   const report: PagesReport = {
     pages: 0,
     fences: 0,
@@ -322,7 +325,7 @@ export async function buildPages(site: string, options: PagesOptions): Promise<P
     const words = only.includes("runs")
       ? "\nA fence that is meant to fail says `fails`; one that is not to be run here, `untested`."
       : "";
-    throw new Error(`the pages are not built:\n${problems.join("\n")}${words}`);
+    throw new Error(printable(`the pages are not built:\n${problems.join("\n")}${words}`));
   }
   if (stateFiles.size > 0) await mkdir(join(site, STATES), { recursive: true });
   for (const [name, text] of stateFiles) await writeFile(join(site, STATES, name), text);

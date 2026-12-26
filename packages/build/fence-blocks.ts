@@ -10,7 +10,7 @@
 import { parseFence } from "../data/fence.ts";
 import { blockExtra, type Fences } from "../markdown/fences.ts";
 import type { Hears } from "./packages.ts";
-import { codeBlocksOf } from "./page.ts";
+import { codeBlocksOf, quoted } from "./page.ts";
 
 /** A page that loads the elements by a tag of its own. */
 const SCRIPT = /<script\b[^>]*\/element\/(?:define|sandbox)\.js\b/i;
@@ -40,7 +40,7 @@ export function convertFences(
   }
   for (const [i, block] of blocks.entries()) {
     const { language, from, to } = block;
-    const name = `code block #${i + 1} (${language})`;
+    const name = `code block #${i + 1} (${quoted(language)})`;
     const extra = blockExtra(
       (attribute) => block.attribute(`data-pg-${attribute}`),
       fences.allowed,

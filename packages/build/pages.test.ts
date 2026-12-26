@@ -258,6 +258,17 @@ describe("the pages of a built site (D195)", () => {
       await expect(buildPages(site, { playgrounds, execute: false, ...more })).rejects.toThrow(
         "execute: false runs no code of a page",
       );
+    // To a caller that prints the messages itself too.
+    const warned: string[] = [];
+    const file = "../\u009b2J\u202e";
+    await writeFile(
+      join(site, "wrong.html"),
+      `<pre><code class="language-echo" data-meta="playground zork${file}">x</code></pre>`,
+    );
+    await buildPages(site, { playgrounds, execute: false, warn: (m) => warned.push(m) }).catch(
+      (error: Error) => warned.push(error.message),
+    );
+    expect(warned.join("\n")).toContain("zork../\\u009b2J\\u202e");
     expect(threads).not.toHaveBeenCalled();
     await rm(join(site, "wrong.html"));
     // A run is what the listener hears of.

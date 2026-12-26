@@ -95,7 +95,7 @@ import {
 import { writeFixedNames } from "./fixed-names.ts";
 import { listedTags } from "./listed-tags.ts";
 import { filesIn, PLAYGROUNDS, writeFiles } from "./built-files.ts";
-import { besidePackage, copy, refuseLinksOut, replaceOutput } from "./output.ts";
+import { besidePackage, copy, refuseLinksOut, replaceOutput, warn } from "./output.ts";
 import { copyLicences, type Held, stringsOf, writeLicenceList } from "./site-licences.ts";
 import { titlesPath, writeTitles } from "./titles.ts";
 
@@ -493,7 +493,7 @@ async function packageFiles(
           `${manifest.id}: the manifest names ${asked}, which no site gets: a web server may read a file whose name begins with a dot as its settings. Give it another name`,
         );
       if (!besidePackage(path))
-        console.warn(
+        warn(
           `note: ${manifest.id}: ${path} is left out: a web server may read a file whose name begins with a dot as its settings`,
         );
     } else if ((await stat(join(dir, path))).isDirectory())
@@ -740,7 +740,7 @@ async function writeParts(options: DirectoryOptions, sandbox: SwitchValues): Pro
       ...indexEntry(manifest, path),
       hash: sha256(text),
     });
-    for (const note of notesOn(manifest, sandbox)) console.warn(`note: ${note}`);
+    for (const note of notesOn(manifest, sandbox)) warn(`note: ${note}`);
   }
 
   if (options.element) await writeLicenceList(out, held, options.version);

@@ -6,6 +6,7 @@
 import { Worker } from "node:worker_threads";
 // Types only: the hosted world (packages.remote-world) loads none of the kernel.
 import type { Channel, Launched, Launcher } from "../kernel/node.ts";
+import { printable } from "../data/printable.ts";
 import { workerError } from "../frame/failure.ts";
 import type { Manifest, Variant } from "../protocol/index.ts";
 import { beside, LIMITS } from "./node-platform.ts";
@@ -51,10 +52,12 @@ export function startNodeWorker(dir: string, variant: Variant): NodeWorker {
     env: {},
     resourceLimits: LIMITS,
     stdout: true,
+    stderr: true,
   });
   // What it prints on its console, or a worker it starts does, goes to stderr: on a remote, stdout
-  // is the messages to the page (./world-host.ts).
-  worker.stdout.on("data", (chunk) => process.stderr.write(chunk));
+  // is the messages to the page (./world-host.ts). It is a stranger's text for a terminal (D243).
+  for (const printed of [worker.stdout, worker.stderr])
+    printed.setEncoding("utf8").on("data", (text: string) => process.stderr.write(printable(text)));
   const handlers = new Set<(message: string) => void>();
   // Every handler gets the message; one that throws is reported, and the others still get it.
   const emit = (message: string) => {

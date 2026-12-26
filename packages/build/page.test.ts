@@ -181,4 +181,16 @@ describe("the playgrounds of a page", () => {
       ["playground #7", 'this playground depends on "a", which is not a cell here'],
     ]);
   });
+
+  it("writes out what a terminal obeys in an id that no playground has, and in those of a cycle (D243)", () => {
+    const page = playgroundsOf(
+      ['id="a" depends-on="q\u001b[2J"', 'id="b\u202e" depends-on="b\u202e"']
+        .map((attributes) => `<paidia-playground language="x" ${attributes}>x</paidia-playground>`)
+        .join(""),
+    );
+    expect(page.map(chainsOf(page))).toEqual([
+      { failure: '"a" depends on "q\\u001b[2J", which is not a cell here' },
+      { failure: 'cells depend on each other: "b\\u202e" -> "b\\u202e"' },
+    ]);
+  });
 });

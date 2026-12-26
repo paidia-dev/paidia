@@ -50,16 +50,16 @@
       # engine writer for the hostile package.
       vmSource = lib.fileset.toSource {
         root = ../../.;
-        fileset = lib.fileset.unions [
-          ../../package.json
-          ../../packages/protocol
-          ../../packages/build/assemble.ts
-          ../../packages/build/output.ts
-          ../../packages/build/engines.ts
-          (vm + "/client.ts")
-          (vm + "/make-engine.ts")
-          (vm + "/native-hostile")
-        ];
+        fileset = lib.fileset.unions (
+          [
+            ../../package.json
+            (vm + "/native-hostile")
+          ]
+          ++ import ../_lib/import-closure.nix { inherit lib; } [
+            (vm + "/client.ts")
+            (vm + "/make-engine.ts")
+          ]
+        );
       };
       vmTools = pkgs.runCommand "remote-vm-tools" { nativeBuildInputs = [ pkgs.makeWrapper ]; } ''
         mkdir -p $out/lib

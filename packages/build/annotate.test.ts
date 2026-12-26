@@ -179,7 +179,7 @@ function whole(uri) {`,
         warn: (m) => warned.push(m),
       }),
     ).resolves.toMatchObject({ pages: 0, notes: 0, outputs: 0 });
-    expect(warned.join("\n")).toMatch(/no package for nope/);
+    expect(warned.join("\n")).toMatch(/no package for "nope"/);
   });
 
   it("gives the server the cells depends-on names and each file beside the code (D92, D152)", async () => {

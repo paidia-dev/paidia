@@ -33,7 +33,7 @@ import { type Note, readNotes } from "../data/notes.ts";
 import { type Diagnostic, keepsSession, PlaygroundError, type Range } from "../protocol/index.ts";
 import { templateJson } from "../static/template-json.ts";
 import { type Hears, hearing, inOrder, PageError, type Packages } from "./packages.ts";
-import { asUsed, chainsOf, type ElementParts, playgroundsOf, type Used } from "./page.ts";
+import { asUsed, chainsOf, type ElementParts, playgroundsOf, quoted, type Used } from "./page.ts";
 
 /** How many completions a note shows. */
 const COMPLETIONS = 5;
@@ -176,7 +176,9 @@ export class Annotator {
     // A cell builds only on cells of its own package (D92): an alias is the package.
     for (const used of uses)
       if (!names.includes(used.language))
-        throw new PageError(`a ${used.language} cell cannot be used by a ${manifest.id} cell`);
+        throw new PageError(
+          `a ${quoted(used.language)} cell cannot be used by a ${manifest.id} cell`,
+        );
     // The earlier cells of the session, before those it builds on, as the editor's document has them.
     const read = manifest.outputs.some(keepsSession)
       ? reads.filter((r) => names.includes(r.language))

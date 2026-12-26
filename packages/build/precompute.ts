@@ -531,7 +531,7 @@ export class Precomputer implements PageRunner {
       return {
         outputs: [],
         ended: [],
-        failed: `a ${other} cell cannot be used by a ${language} cell`,
+        failed: `a ${quoted(other)} cell cannot be used by a ${language} cell`,
       };
     return packages.turn(entry.id, async () => {
       const ran = await this.#run(

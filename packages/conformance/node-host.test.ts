@@ -229,6 +229,26 @@ it("hears the page and a timer between the messages that a program sends to itse
   await worker.terminate();
 });
 
+it("prints what a package writes on its console as text, not as commands to the terminal (D243)", async () => {
+  const written: string[] = [];
+  const write = vi.spyOn(process.stderr, "write").mockImplementation((text) => {
+    written.push(String(text));
+    return true;
+  });
+  try {
+    const { worker, says } = await started();
+    await says('[console.log("one\\u001b[2J"), console.error("two\\u009b2J")].length', "2");
+    await vi.waitFor(() => {
+      expect(written.join("")).toContain("one");
+      expect(written.join("")).toContain("two");
+    });
+    await worker.terminate();
+  } finally {
+    write.mockRestore();
+  }
+  for (const raw of ["\u001b", "\u009b"]) expect(written.join("")).not.toContain(raw);
+});
+
 it("hears every message of its page once and in order, equal ones too", async () => {
   const { worker, says } = await started();
   await says("void (self.lines = [])", "undefined");

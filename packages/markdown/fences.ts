@@ -73,6 +73,7 @@ import {
   readFence,
   resolveMarkers,
 } from "../data/fence.ts";
+import { printableLine } from "../data/printable.ts";
 import { keepsStop } from "../data/toolbar.ts";
 import { renderStatic, type StaticInput, type StaticWords } from "../static/index.ts";
 
@@ -582,7 +583,7 @@ export class Document {
    * Sätteri's diagnostics). `file` is the document's path, if known.
    */
   end(file?: string): void {
-    const at = file === undefined ? "" : `${printable(file)}: `;
+    const at = file === undefined ? "" : `${printableLine(file)}: `;
     const said = this.mistakes().map((message) => `${at}${message}`);
     if (this.#fences.mistakes === "warn") for (const one of said) console.warn(`paidia: ${one}`);
     if (this.#fences.mistakes === "error" && said.length > 0)
@@ -603,7 +604,7 @@ export class Document {
         `no ${id} playground comes after these fences, which are left out: ${roles.join(", ")}`,
       );
     }
-    return mistakes.map(printable);
+    return mistakes.map(printableLine);
   }
 
   /** Keeps a part fence's text for the next playground of the language `id`. */
@@ -618,17 +619,10 @@ export class Document {
   }
 }
 
-// biome-ignore lint/suspicious/noControlCharactersInRegex: a terminal prints the messages.
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
-
-/** A message as a terminal may print it: a control character that a fence or a path holds is written out. */
-const printable = (message: string): string =>
-  message.replace(CONTROL, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
-
 /** A block's first line as its author wrote it, for a message: what to search the document for. */
 function shown(block: Block): string {
   const { lang, meta } = blockInfo(block);
-  const line = `${lang} ${meta}`.replace(CONTROL, " ").trim();
+  const line = printableLine(`${lang} ${meta}`.trim());
   return `\`\`\`${line.length > 100 ? `${line.slice(0, 100)}…` : line}`;
 }
 

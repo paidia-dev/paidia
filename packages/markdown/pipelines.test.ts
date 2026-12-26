@@ -400,7 +400,7 @@ describe("the three pipelines", () => {
     ]);
     // No control character of a fence reaches the terminal.
     expect(said(["playground re\u009bd"], {}, "ech\u009bo")).toEqual([
-      'paidia: a.md: the playgrounds have no language "ech\\u009bo", so this fence stays a code block: ```ech o playground re d',
+      'paidia: a.md: the playgrounds have no language "ech\\u009bo", so this fence stays a code block: ```ech\\u009bo playground re\\u009bd',
     ]);
     expect(said(["playground id=a", "playground id=a"])).toEqual([
       expect.stringContaining('"id" is "a" for an earlier playground too'),

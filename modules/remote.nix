@@ -46,6 +46,7 @@ let
   worldSource = source [
     ../packages/protocol
     ../packages/data/encoding.ts
+    ../packages/data/printable.ts
     ../packages/frame/world.ts
     ../packages/frame/failure.ts
     ../packages/conformance/world-cli.ts

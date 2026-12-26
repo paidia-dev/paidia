@@ -24,7 +24,7 @@ import { ATTRIBUTES, readAttribute } from "../data/attributes.ts";
 import { type ChainPart, dependencyOrder } from "../data/chain.ts";
 import { splitDiff } from "../data/diff-fence.ts";
 import type { SiblingFile } from "../data/notes.ts";
-import { TURNS } from "../protocol/turns.ts";
+import { printable } from "../data/printable.ts";
 import { childOf, type ElementNode, isElement, parse, type Span } from "./html.ts";
 
 /** What an element's document is made of, the files beside its code and what a run gets as input. */
@@ -99,18 +99,8 @@ export interface BuildWords {
   places: Span[];
 }
 
-/**
- * What a terminal obeys and `JSON.stringify` leaves in: the control characters from U+007F on, the ends of a line, and
- * what turns the order of the text after it.
- */
-const OBEYED = new RegExp(`[\\u007f-\\u009f\\u2028\\u2029${TURNS}]`, "g");
-
 /** What a page wrote, in quotes for a message, with what a terminal obeys written out: the page may be a stranger's (D243). */
-export const quoted = (text: string): string =>
-  JSON.stringify(text).replace(
-    OBEYED,
-    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
-  );
+export const quoted = (text: string): string => printable(JSON.stringify(text));
 
 /** The words of `data-build`, which are for the build alone (D195, D199): separated by white space. */
 const BUILD = ["untested", "fails", "states"];
@@ -317,7 +307,7 @@ export function chainsOf(page: readonly PagePlayground[]): (playground: PagePlay
           .split(/\s+/)
           .filter(Boolean)
           .map((id) => byId.get(key(p.tree, id)) ?? id),
-      { name: (p) => p.id ?? "this playground" },
+      { name: (p) => (p.id === undefined ? "this playground" : quoted(p.id)), quote: quoted },
     );
     if ("failure" in chain) return { failure: chain.failure.message };
     const cells = chain.order.slice(0, -1);

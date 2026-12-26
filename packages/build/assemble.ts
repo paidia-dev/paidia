@@ -42,7 +42,7 @@ import {
   workerBuild,
 } from "../protocol/index.ts";
 import { type ManifestSource, names, readSource } from "../protocol/source.ts";
-import { besidePackage, copy, LANGUAGE_PACKAGE, replaceOutput } from "./output.ts";
+import { besidePackage, copy, LANGUAGE_PACKAGE, replaceOutput, say } from "./output.ts";
 
 export type { ManifestSource };
 
@@ -146,7 +146,7 @@ async function compileGrammarStep(
     compile = await import("./grammar-compile.ts");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ERR_MODULE_NOT_FOUND") throw error;
-    console.log(`${grammarPath}: not compiled (the builder has no node_modules for Shiki)`);
+    say(`${grammarPath}: not compiled (the builder has no node_modules for Shiki)`);
     return undefined;
   }
   const text = (await fileIn(dir, grammarPath)).toString("utf8");
@@ -159,7 +159,7 @@ async function compileGrammarStep(
     ),
   );
   if (!result.ok) {
-    console.log(`${grammarPath}: not compiled, shipped as source only: ${result.reason}`);
+    say(`${grammarPath}: not compiled, shipped as source only: ${result.reason}`);
     return undefined;
   }
   const path = grammarPath.replace(/(\.json)?$/, ".compiled.json");

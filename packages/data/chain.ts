@@ -126,14 +126,18 @@ export interface DependencyFailure {
  * gives a cell's dependencies: a cell, or the name of one that does not
  * exist (`dependency-missing`). A cycle fails with `dependency-cycle`; a
  * dependency whose `languageOf` differs from the root's (both known), with
- * `dependency-language`. `name` says how a cell is called in a message.
+ * `dependency-language`. `name` says how a cell is called in a message, and `quote` how a name that no cell has is written.
  */
 export function dependencyOrder<T>(
   root: T,
   dependsOn: (cell: T) => readonly (T | string)[],
-  options: { languageOf?: (cell: T) => string | undefined; name?: (cell: T) => string } = {},
+  options: {
+    languageOf?: (cell: T) => string | undefined;
+    name?: (cell: T) => string;
+    quote?: (name: string) => string;
+  } = {},
 ): { order: T[] } | { failure: DependencyFailure } {
-  const name = options.name ?? String;
+  const { name = String, quote = (missing: string) => `"${missing}"` } = options;
   const order: T[] = [];
   const done = new Set<T>();
   const path: T[] = [];
@@ -153,10 +157,11 @@ export function dependencyOrder<T>(
     path.push(cell);
     for (const dep of dependsOn(cell)) {
       if (typeof dep === "string") {
-        fail("dependency-missing", `${name(cell)} depends on "${dep}", which is not a cell here`, [
-          name(cell),
-          dep,
-        ]);
+        fail(
+          "dependency-missing",
+          `${name(cell)} depends on ${quote(dep)}, which is not a cell here`,
+          [name(cell), dep],
+        );
         break;
       }
       const other = options.languageOf?.(dep);
