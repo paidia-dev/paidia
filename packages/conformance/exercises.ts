@@ -32,7 +32,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { clientCapabilities } from "../core/queries/client.ts";
-import { Client, Router } from "../kernel/node.ts";
+import { Client, type Router } from "../kernel/node.ts";
 import { type ChainDocument, composeChain, contextFor, dependencyOrder } from "../data/chain.ts";
 import type { DocumentParts } from "../data/prefix.ts";
 import {
@@ -54,12 +54,8 @@ import { hasProbe } from "./findings.ts";
 import type { Finding } from "../protocol/finding.ts";
 import { type Answer, judgeCell, judgeGapTemplate, judgeSolution, judgeTemplate } from "./judge.ts";
 import { type NodeWorker, startNodeWorker } from "./node-host.ts";
-import {
-  describeClose,
-  type RemoteOptions,
-  type RemoteWorker,
-  startRemoteWorker,
-} from "./remote-host.ts";
+import { type RemoteOptions, startRemoteWorker } from "./remote-host.ts";
+import { connect, type StartedWorker } from "./workers.ts";
 
 export type { RemoteOptions };
 
@@ -139,12 +135,12 @@ class Session {
   readonly #patience: number;
   #n = 0;
 
-  private constructor(manifest: Manifest, workers: NodeWorker[], router: Router, patience: number) {
+  private constructor(manifest: Manifest, started: readonly StartedWorker[], patience: number) {
     this.#manifest = manifest;
-    this.#workers = workers;
-    this.#router = router;
+    this.#workers = started.map(({ node }) => node);
+    this.#router = connect(started).router;
     this.#patience = patience;
-    this.client = new Client(router);
+    this.client = new Client(this.#router);
     this.client.onNotification(METHOD.items.name, (p) => {
       const { request, items } = p as { request?: string | number; items?: unknown[] };
       if (request === undefined) return;
@@ -165,23 +161,8 @@ class Session {
       await Promise.all(workers.map((w) => w.terminate()));
       throw error;
     }
-    const router = new Router(
-      variants.map((v, i) => ({
-        id: v.id,
-        serves: v.serves,
-        channel: (workers[i] as NodeWorker).channel,
-      })),
-    );
-    const session = new Session(manifest, workers, router, patience);
-    // A worker that ended answers nothing more: what waits for it fails at once, with the reason.
-    for (const [i, { id }] of variants.entries()) {
-      const node = workers[i] as NodeWorker;
-      void node.exited.then((error) => {
-        const ended = "closedWith" in node ? (node as RemoteWorker).closedWith() : undefined;
-        const how = ended ? `the remote ${describeClose(ended)}` : error?.message;
-        session.client.close(`the worker ${id} ended${how ? `: ${how}` : ""}`);
-      });
-    }
+    const started = variants.map((worker, i) => ({ worker, node: workers[i] as NodeWorker }));
+    const session = new Session(manifest, started, patience);
     try {
       await session.client.request(
         "initialize",

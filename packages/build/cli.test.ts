@@ -597,7 +597,7 @@ describe("the paidia command", () => {
     });
     const c = capture();
     expect(await run(["exercises", pkg, cells, "--engines", wrong], c.io)).toBe(1);
-    expect(c.out.join("\n")).toMatch(/the worker exec ended: the remote closed .*build/s);
+    expect(c.out.join("\n")).toMatch(/worker exec: the remote closed .*build/s);
     // Without a remote, nothing runs it.
     const b = capture();
     expect(await run(["exercises", pkg, cells], b.io)).toBe(1);

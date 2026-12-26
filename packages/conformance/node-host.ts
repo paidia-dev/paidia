@@ -16,7 +16,10 @@ export interface NodeWorker {
   channel: Channel;
   /** Resolves once the entry has run; rejects if it threw (the variant is unavailable), with the worker's error (`workerError`). */
   ready: Promise<void>;
-  /** Resolves when the worker ended: it called `close()`, or its thread exited. With its error, if it failed (`workerError`). */
+  /**
+   * Resolves when the worker ended: it called `close()`, or its thread exited. With its error, if it failed
+   * (`workerError`), or with how its remote closed it.
+   */
   exited: Promise<Error | undefined>;
   /** What the worker tried to reach outside its files. */
   refused: string[];
@@ -107,7 +110,12 @@ export function startNodeWorker(dir: string, variant: Variant): NodeWorker {
         }
       },
     );
-    worker.on("error", reject);
+    // Node.js ended the thread, at its memory limit for example.
+    worker.on("error", (error) => {
+      const why = workerError(error instanceof Error ? error.message : String(error));
+      ended(why);
+      reject(why);
+    });
     worker.on("exit", (code) => {
       ended();
       reject(workerError(`the worker exited (${code})`));

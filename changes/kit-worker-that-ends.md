@@ -3,4 +3,4 @@ audience: languages
 kind: fix
 ---
 
-A worker that ends by an error in the middle of the conformance kit's checks fails them at once, each with the worker's own words. The kit waited its whole patience for every check after it, and named only the time.
+A worker that ends by itself now fails the conformance kit at once, with its own words, and the package's other workers are still checked. This includes a worker that calls `close()` when a run is cancelled.

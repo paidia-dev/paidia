@@ -19,7 +19,7 @@
  * Each check is named `<label>: steps: <check>`.
  */
 import { clientCapabilities } from "../../core/queries/client.ts";
-import { Client, Router } from "../../kernel/node.ts";
+import { Client } from "../../kernel/node.ts";
 import {
   checkItem,
   checkingParams,
@@ -40,7 +40,7 @@ import {
   workerFeatures,
 } from "../../protocol/index.ts";
 import type { NodeWorker } from "../node-host.ts";
-import { firstEnded } from "../remote-host.ts";
+import { connect } from "../workers.ts";
 import { type ExampleSent, exampleSent } from "./files.ts";
 
 /** The worker features this section checks: those the host sends a method of the outputs for. */
@@ -97,11 +97,8 @@ export async function checkSteps(
       note(at("start"), false, String(error));
       return;
     }
-    const router = new Router(
-      started.map((s) => ({ id: s.worker.id, serves: s.worker.serves, channel: s.node.channel })),
-    );
+    const { router, fallen } = connect(started);
     const client = new Client(router);
-    void firstEnded(started).then(({ message }) => client.close(message));
     const checking: unknown[] = [];
     client.onNotification(METHOD.checking.name, (p) => checking.push(p));
     const streamed = new Map<string | number, Item[]>();
@@ -328,6 +325,7 @@ export async function checkSteps(
         else note(at("viewRange"), true);
       }
       await client.request("shutdown", undefined, { timeoutMs: patience }).result.catch(() => {});
+      for (const { id, why } of fallen()) note(at(`worker ${id}`), false, why);
     } catch (error) {
       note(at("initialize"), false, String(error));
     } finally {

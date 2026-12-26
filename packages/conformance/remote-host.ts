@@ -14,6 +14,7 @@ import {
   REMOTE_SUBPROTOCOL,
   validate,
 } from "../protocol/index.ts";
+import { workerError } from "../frame/failure.ts";
 import { make, object, optional, string } from "../protocol/schema.ts";
 import type { NodeWorker } from "./node-host.ts";
 
@@ -87,22 +88,6 @@ export interface RemoteWorker extends NodeWorker {
 export const describeClose = ({ code, reason, why }: Closed, when = ""): string =>
   `closed ${code}${reason ? ` (${parseCloseReason(code, reason)?.word ?? "an unknown reason"})` : ""}${when}${why ? `: ${why}` : ""}`;
 
-/**
- * Settles once one of the workers `started` ended, with why: its own words, or how the remote closed it.
- * It answers nothing more, so what waits for it need not wait its patience.
- */
-export const firstEnded = (
-  started: readonly { worker: { id: string }; node: NodeWorker }[],
-): Promise<Error> =>
-  Promise.race(
-    started.map(async ({ worker, node }) => {
-      const error = await node.exited;
-      const closed = "closedWith" in node ? (node as RemoteWorker).closedWith() : undefined;
-      const how = closed ? `the remote ${describeClose(closed)}` : error?.message;
-      return new Error(`worker ${worker.id}: ${how ?? "it ended"}`);
-    }),
-  );
-
 /** Opens one worker: hello, then the welcome; its messages are the worker's own. */
 export function startRemoteWorker(
   target: RemoteOptions,
@@ -115,9 +100,9 @@ export function startRemoteWorker(
   const state = { dropped: 0, welcomed: false, terminating: false };
   const queued: number[] = [];
   let closedWith: Closed | undefined;
-  let endedNow: () => void = () => {};
-  const exited = new Promise<undefined>((resolve) => {
-    endedNow = () => resolve(undefined);
+  let ended: (why?: Error) => void = () => {};
+  const exited = new Promise<Error | undefined>((resolve) => {
+    ended = resolve;
   });
   const waiting: string[] = [];
   const ready = new Promise<void>((resolve, reject) => {
@@ -166,7 +151,8 @@ export function startRemoteWorker(
       closedWith = closed;
       const end = () => {
         reject(new Error(`the remote ${describeClose(closed, " before the welcome")}`));
-        endedNow();
+        // One that the kit ended did not fail.
+        ended(state.terminating ? undefined : workerError(`the remote ${describeClose(closed)}`));
       };
       const log = LOGS.get(target.url);
       if (state.terminating || !log) return end();
@@ -273,10 +259,8 @@ export function remoteLauncher(
           throw refusal;
         }),
         onFailed: (handler) =>
-          void worker.exited.then(() => {
-            if (stopped) return;
-            const ended = worker.closedWith();
-            handler(ended ? `the remote ${describeClose(ended)}` : "the worker ended");
+          void worker.exited.then((why = workerError("the worker ended")) => {
+            if (!stopped) handler(why.message);
           }),
         refused: worker.refused,
         stop: () => {

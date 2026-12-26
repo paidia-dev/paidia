@@ -91,6 +91,18 @@ describe.concurrent("the kit's stepping section", () => {
     expect(failed).toEqual(["step", "checking"]);
   });
 
+  it("fails with its words a worker that ends where a failed request alone fails nothing", async () => {
+    const dir = await steps((w, source) => {
+      (source.workers[0]?.variants[0] as { features?: string[] }).features = ["inspect"];
+      return w.replace(/features: \[[^\]]*\]/, 'features: ["inspect"]').replace(
+        'if (m.method === "playground/produce") {',
+        `$&
+    if (/conformance.steps/.test(m.params.textDocument.uri)) throw new Error("at a tag");`,
+      );
+    });
+    expect(report(await checks(dir))).toContain("FAIL prover:js: steps: worker prover: at a tag");
+  });
+
   it("fails a worker that names a feature no variant declares", async () => {
     const dir = await steps((w, source) => {
       const variant = source.workers[0]?.variants[0] as { features?: string[] };

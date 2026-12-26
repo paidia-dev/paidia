@@ -34,7 +34,9 @@
  *      input, and a run beside one that is stopped each give what they give alone
  *      (`checks/together.ts`);
  *  11. an output that answers a page's tests (D193): each example passes its own, no code at all
- *      does not, and without tests there is no verdict (`checks/tests.ts`).
+ *      does not, and without tests there is no verdict (`checks/tests.ts`);
+ *  12. no worker ends by itself: what only it answers fails at once, with its words, and so does a
+ *      check of its name; the other workers are checked on (`workers.ts`).
  *
  * `Probes` the Node.js running it lacks skip that variant, with a note.
  * With `update`, the expected files are written instead of compared.
@@ -51,7 +53,7 @@ import { translate } from "../core/highlight-translate.ts";
 import { type Grammar, Highlighter } from "../core/highlight.ts";
 import { clientCapabilities } from "../core/queries/client.ts";
 import { sampleText, verifyCompiled } from "../build/grammar-compile.ts";
-import { Client, Router, RpcError, Timeout } from "../kernel/node.ts";
+import { Client, RpcError, Timeout } from "../kernel/node.ts";
 import {
   CHECKER_FAILED,
   checkItem,
@@ -118,13 +120,12 @@ import { type Alone, checkTogether, hearing, listener, rangeOf } from "./checks/
 import { array, number, object, optional, string } from "../protocol/schema.ts";
 import {
   describeClose,
-  firstEnded,
   probeClose,
   type RemoteOptions,
-  type RemoteWorker,
   remoteOptions,
   startRemoteWorker,
 } from "./remote-host.ts";
+import { connect } from "./workers.ts";
 
 export { type Finding, hasProbe, report };
 
@@ -814,12 +815,8 @@ async function checkVariant(
       note(at("start"), false, traceOf(error));
       return;
     }
-    const router = new Router(
-      started.map((s) => ({ id: s.worker.id, serves: s.worker.serves, channel: s.node.channel })),
-    );
+    const { router, ended, fallen } = connect(started);
     const client = new Client(router);
-    const gone = firstEnded(started);
-    void gone.then(({ message }) => client.close(message));
     const malformed: string[] = [];
     client.onMalformed = (r) => malformed.push(r);
     router.onMalformed = (w, r) => malformed.push(`${w}: ${r}`);
@@ -928,7 +925,7 @@ async function checkVariant(
           clearTimeout(timer);
           resolve(d);
         });
-        void gone.then((why) => {
+        void ended("lsp").then((why) => {
           clearTimeout(timer);
           stop();
           reject(why);
@@ -1507,8 +1504,12 @@ async function checkVariant(
           await stopped("endless", ended);
         } else {
           computes = ended instanceof Timeout;
-          const why = computes ? "printed nothing" : "ended by itself";
-          note(at("endless"), false, `the program ${why}`);
+          const why = ended === undefined ? "" : `: ${String(ended)}`;
+          note(
+            at("endless"),
+            false,
+            computes ? "the program printed nothing" : `the program ended by itself${why}`,
+          );
         }
       }
     }
@@ -1529,11 +1530,8 @@ async function checkVariant(
           : undefined
         : `tried ${refused.join(", ")}`,
     );
-    // Over a remote, a worker the remote ended on its own is a failure.
-    for (const s of started) {
-      const ended = "closedWith" in s.node ? (s.node as RemoteWorker).closedWith() : undefined;
-      if (ended) note(at(`worker ${s.worker.id}`), false, `the remote ${describeClose(ended)}`);
-    }
+    // A worker that ended by itself, also where no check waited for its answer.
+    for (const { id, why } of fallen()) note(at(`worker ${id}`), false, why);
     const dropped = started.reduce((n, s) => n + s.node.dropped, 0);
     note(
       at("messages"),
@@ -1569,14 +1567,13 @@ async function checkVariant(
         await stop();
         throw error;
       }
-      const channel = new Router(
-        fresh.map((s) => ({ id: s.worker.id, serves: s.worker.serves, channel: s.node.channel })),
-      );
+      const { router, ended, fallen } = connect(fresh);
       return {
-        channel,
-        ended: firstEnded(fresh),
+        channel: router,
+        ended: ended("lsp"),
+        fallen,
         close: async () => {
-          channel.close();
+          router.close();
           await stop();
         },
       };
@@ -1617,11 +1614,8 @@ async function checkOutputsAlone(
       note(at("start"), false, traceOf(error));
       return;
     }
-    const router = new Router(
-      started.map((s) => ({ id: s.worker.id, serves: s.worker.serves, channel: s.node.channel })),
-    );
+    const { router, fallen } = connect(started);
     const client = new Client(router);
-    void firstEnded(started).then(({ message }) => client.close(message));
     const streamed = new Map<string | number, Item[]>();
     client.onNotification(METHOD.items.name, (p) => {
       const params = streamedItems(p);
@@ -1699,6 +1693,7 @@ async function checkOutputsAlone(
             : "an output did not answer as the example says",
       );
       await client.request("shutdown", undefined, { timeoutMs: patience }).result.catch(() => {});
+      for (const { id, why } of fallen()) note(at(`worker ${id}`), false, why);
     } catch (error) {
       note(at("initialize"), false, String(error));
     } finally {

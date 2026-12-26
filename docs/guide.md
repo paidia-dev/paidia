@@ -639,6 +639,10 @@ It checks:
 - Stop: a cancelled run is answered, and the first example runs after it; with `endless`, the same of a
   program that prints and has no end;
 - that the worker requested nothing outside its files;
+- that no worker ends by itself: that it does not throw, and does not close itself before `shutdown`. On a remote,
+  every end before the kit's own is a failure, also one after `shutdown`. What the worker would have answered
+  fails at once, with its words, and so does a check named `… worker <id>`. While runs are under way at the
+  same time, the check `runs together` fails instead. What the other workers answer is still checked;
 - for a package with a worker that does not serve `outputs`, the workers that do started alone:
   the first example's outputs answer and Run prints what the example expects (`outputs alone`);
 - for a package that declares `steps`, `checking`, `inspect` or `viewRange`, as a host that

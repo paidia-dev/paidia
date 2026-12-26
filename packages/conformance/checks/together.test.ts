@@ -11,7 +11,18 @@ import { describe, expect, it } from "vitest";
 import { assemble, type ManifestSource } from "../../build/assemble.ts";
 import { checkPackage, type KitOptions } from "../kit.ts";
 
-type Mixed = "nothing" | "queued" | "printer" | "reader" | "stop" | "text" | "clock";
+type Mixed =
+  | "nothing"
+  | "queued"
+  | "printer"
+  | "reader"
+  | "stop"
+  | "text"
+  | "clock"
+  | "end"
+  | "close"
+  | "leave"
+  | "shutdown";
 
 const PROGRAMS = `
 var mixed = MIXED, asks = false;
@@ -22,6 +33,8 @@ function program(id, text) {
     printer = id;
     latest = text;
     busy++;
+    if (mixed === "end" && busy > 1) throw new Error("two at once");
+    if (text === "break") throw new Error("one alone");
     print(id, "begin " + text);
     return asks && text.indexOf("ask") === 0
       ? new Promise(function (resolve, reject) {
@@ -36,6 +49,7 @@ function program(id, text) {
   }
   function end(line) {
     if (mixed === "text") line = "ran " + latest;
+    if (mixed === "shutdown") line = busy > 1 ? "beside" : "alone";
     // A time: longer beside others, and "wait B" takes one or another also alone.
     if (mixed === "clock") {
       if (text === "wait B") line = "took " + (2 + (runs++ % 2)) + " ms";
@@ -82,15 +96,22 @@ async function together(mixed: Mixed, example: string, options: KitOptions = {})
         .replace(
           "  if (m.id === undefined) return;",
           `  if (m.method === "$/cancelRequest") return stop(m.params.id);
+  if (m.method === "textDocument/didClose") {
+    var several = Object.keys(documents).length > 1;
+    if (mixed === "close" && several) throw new Error("two open");
+    if (mixed === "leave" && several) return close();
+    delete documents[m.params.textDocument.uri];
+  }
   if (m.id === undefined) return;
   if (m.method === undefined) return answered(m);
+  if (mixed === "shutdown" && m.method === "shutdown") throw new Error("boom at shutdown");
   if (m.method === "initialize")
     asks = m.params.capabilities.experimental.playground.features.indexOf("input") >= 0;`,
         )
         .replace(
           'if (m.params.output === "run") {',
           `if (m.params.output === "run") {
-      if (/^(wait|ask)/.test(text)) return program(m.id, text);`,
+      if (/^(wait|ask|break)/.test(text)) return program(m.id, text);`,
         ),
   );
   return check(dir, source, options);
@@ -173,6 +194,32 @@ describe.concurrent("the kit's check of runs at the same time", () => {
     expect(await together("clock", "wait", { waits: { text: "wait B" } })).toMatchObject({
       ok: true,
     });
+  });
+
+  it("says with a worker's own words why it ended, beside another run or at one alone", async () => {
+    const beside = await together("end", "wait");
+    expect(beside?.ok).toBe(false);
+    expect(beside?.message).toContain(
+      "it failed (worker server: two at once), alone it ended with",
+    );
+    // No two runs are mixed there: no advice on that.
+    expect(await together("nothing", "wait", { waits: { text: "break" } })).toMatchObject({
+      ok: false,
+      message: "worker server: one alone",
+    });
+    // Each run gave what it gives alone; the worker ended after the last.
+    expect(await together("close", "world")).toMatchObject({
+      ok: false,
+      message: "worker server: two open",
+    });
+    expect(await together("leave", "world")).toMatchObject({
+      ok: false,
+      message: "worker server: it ended",
+    });
+    // Its end hides no fault of mixed runs, also where no other run gives the text it has too much.
+    const both = await together("shutdown", "wait");
+    expect(both?.message).toContain('it gave "beside" more than alone');
+    expect(both?.message).toContain("Also worker server: boom at shutdown");
   });
 
   it("fails a line of input that reaches another run", async () => {

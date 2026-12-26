@@ -24,10 +24,13 @@
  * while (`listener`), and a worker that computes does not answer. A package none of whose runs waits
  * passes, and the kit says that this proves nothing. One whose runs wait and yet never overlap passes
  * too, and the kit says what that costs a page (`inTurn`).
+ *
+ * A worker that ends by itself fails the check with its words, in a round, in a run alone or after the last
+ * one: each session asks its workers to shut down and hears by that whether one ended (`Session.close`).
  */
 import { isDeepStrictEqual } from "node:util";
 import { clientCapabilities } from "../../core/queries/client.ts";
-import { type Channel, Client, Router } from "../../kernel/node.ts";
+import { Client } from "../../kernel/node.ts";
 import {
   applyItems,
   checkItem,
@@ -51,7 +54,7 @@ import {
   workersFor,
 } from "../../protocol/index.ts";
 import type { NodeWorker } from "../node-host.ts";
-import { describeClose, type RemoteWorker } from "../remote-host.ts";
+import { connect, serving, type StartedWorker } from "../workers.ts";
 
 /** How long the kit waits between two questions to a worker, in ms. */
 const PAUSE_MS = 1;
@@ -98,19 +101,12 @@ const IN_TURN =
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-interface Started {
-  readonly worker: Manifest["workers"][number];
-  readonly node: NodeWorker;
-}
-
-const onRemote = (started: readonly Started[]): boolean =>
+const onRemote = (started: readonly StartedWorker[]): boolean =>
   started.some((s) => "closedWith" in s.node);
 
 /** Asks the worker that serves the outputs for a method no worker has: whether it answered. */
-export function listener(started: readonly Started[]): () => Promise<boolean> {
-  const channel: Channel | undefined = (
-    started.find((s) => s.worker.serves.includes("outputs")) ?? started[0]
-  )?.node.channel;
+export function listener(started: readonly StartedWorker[]): () => Promise<boolean> {
+  const channel = serving(started, "outputs")?.node.channel;
   const waiting = new Map<Id, () => void>();
   let next = FIRST_ID;
   channel?.subscribe((text) => {
@@ -282,11 +278,17 @@ interface Session {
    * `served`: which of the runs that wait for a line gets it before the others.
    */
   round(sent: readonly Sent[], served?: "first" | "last"): Promise<readonly Run[]>;
-  close(): Promise<void>;
+  /** The first worker that ended by itself, with why, as far as the kit has heard. */
+  fallen(): string | undefined;
+  /**
+   * Ends the workers, and gives `fallen`. It asks them something first, then to shut down: a worker that
+   * ended at the last thing it was told has done so before it answers. `now`: without asking.
+   */
+  close(now?: "now"): Promise<string | undefined>;
 }
 
 interface Chosen {
-  readonly worker: Started["worker"];
+  readonly worker: Manifest["workers"][number];
   readonly start: () => NodeWorker;
 }
 
@@ -298,21 +300,26 @@ async function startSession(
   patience: number,
 ): Promise<Session> {
   const started = chosen.map((c) => ({ worker: c.worker, node: c.start() }));
-  const router = new Router(
-    started.map((s) => ({ id: s.worker.id, serves: s.worker.serves, channel: s.node.channel })),
-  );
+  const connected = connect(started);
+  const { router } = connected;
   const client = new Client(router);
-  const close = async () => {
+  const hears = listener(started);
+  const fallen = () => connected.fallen().map(({ id, why }) => `worker ${id}: ${why}`)[0];
+  /** Whether a run was given up: its worker may compute, and answer nothing more. */
+  let deaf = false;
+  const close: Session["close"] = async (now) => {
+    if (!deaf && !now) {
+      await hears();
+      // One that has nothing to do needs no longer; a worker that never answers costs this each time.
+      const timeoutMs = Math.min(patience, DEAF_MS);
+      await client.request("shutdown", undefined, { timeoutMs }).result.catch(() => {});
+    }
+    const fell = fallen();
     client.close();
     router.close();
     await Promise.all(started.map((s) => s.node.terminate()));
+    return fell;
   };
-  for (const { worker, node } of started)
-    void node.exited.then(() => {
-      const ended = "closedWith" in node ? (node as RemoteWorker).closedWith() : undefined;
-      const how = ended ? `: the remote ${describeClose(ended)}` : "";
-      client.close(`the worker ${worker.id} ended${how}`);
-    });
   try {
     await Promise.all(started.map((s) => s.node.ready));
     const params = {
@@ -324,11 +331,11 @@ async function startSession(
     await client.request("initialize", params, { timeoutMs: patience }).result;
     client.notify("initialized", {});
   } catch (error) {
+    deaf = true;
     await close();
     throw error;
   }
 
-  const hears = listener(started);
   const running = new Map<Id, Run>();
   /** Counts what the workers say of the runs. */
   let words = 0;
@@ -445,6 +452,7 @@ async function startSession(
       last = words;
       const silent = performance.now() - since;
       if (silent > patience) {
+        deaf = true;
         for (const run of under) run.shown = shownOf(`gave no answer in ${patience} ms`, run.items);
         break;
       }
@@ -468,7 +476,7 @@ async function startSession(
     for (const uri of uris) client.notify("textDocument/didClose", { textDocument: { uri } });
     return runs;
   };
-  return { round, close };
+  return { round, fallen, close };
 }
 
 /** Whether an item offers a button. */
@@ -601,19 +609,27 @@ export async function checkTogether(check: TogetherCheck): Promise<void> {
     return true;
   };
   /**
-   * What is wrong with `runs`, at most two sentences. Each that gave something else than alone is run
-   * alone on new workers first; `differs` is told those that never give the same.
+   * What is wrong with `runs`. Each that gave something else than alone is run alone on new workers
+   * first; `differs` is told those that never give the same. A worker that ends there needs no other run
+   * for it: that is said in its words, not as a fault of mixed runs.
    */
-  const judge = async (runs: readonly Run[], differs: Set<string>): Promise<string[]> => {
+  const judge = async (runs: readonly Run[], differs: Set<string>): Promise<string | undefined> => {
     const wrong = runs.filter((r) => !r.sent.stop && !same(r.shown, r.sent.alone));
-    if (wrong.length === 0) return [];
-    await session?.close();
+    if (wrong.length === 0) return undefined;
+    let fell = await session?.close();
+    /** At most two faults, and the end of a worker that they do not name. */
+    const mixed = (said: readonly string[]) => {
+      const two = said.slice(0, 2);
+      const more = [fell].filter((why) => why && !two.some((one) => one.includes(why)));
+      return `${[...two, ...more].join(". Also ")}. ${ADVICE}`;
+    };
     session = await start();
     const faults: string[] = [];
     const alike: Fault[] = [];
     for (const run of wrong) {
       const one = (await solo(run.sent))?.shown;
       const two = (await solo(run.sent))?.shown;
+      if (session.fallen() !== undefined) break;
       if (!same(numberless(one), numberless(two))) {
         differs.add(nameOf(run));
         continue;
@@ -632,22 +648,30 @@ export async function checkTogether(check: TogetherCheck): Promise<void> {
       if (near.length > 0) faults.push(said);
       else alike.push(fault);
     }
-    const [any] = alike;
-    if (faults.length > 0 || !any) return faults.slice(0, 2);
+    if (faults.length === 0 && alike.length === 0) return fell;
+    const alone = await session.close();
+    // What is only that worker's end is no fault of mixed runs; any other stands beside its words.
+    const isFault = (said: string) => alone === undefined || !said.includes(alone);
+    const real = faults.filter(isFault);
+    const unnamed = alike.filter((fault) => isFault(describe(fault).said));
+    fell = alone ?? fell;
+    if (real.length > 0) return mixed(real);
+    const [any] = unnamed;
+    if (!any) return alone;
     // No text says which of the others it was: the first two that do it by themselves, on workers
     // that no other pair left a mark on.
-    for (const { run, alone: one, read } of alike)
+    for (const { run, alone: one, read } of unnamed)
       for (const other of runs) {
         if (other === run) continue;
-        await session.close();
         session = await start();
         const pair = runs.filter((r) => r === run || r === other).map((r) => r.sent);
         const made = await session.round(pair);
+        await session.close("now");
         const got = made.find((r) => r.sent === run.sent);
         if (got && !same(read(got.shown), read(one)))
-          return [describe({ run: got, alone: one, runs: made, read }).said];
+          return mixed([describe({ run: got, alone: one, runs: made, read }).said]);
       }
-    return [describe(any).said];
+    return mixed([describe(any).said]);
   };
   const copy = (sent: Sent): Sent => ({ ...sent, of: `a copy of ${sent.of}` });
   try {
@@ -712,11 +736,17 @@ export async function checkTogether(check: TogetherCheck): Promise<void> {
     const waiters = asks.length > 0 ? asks : all.filter((s) => !s.stop && s.text === program?.text);
     let queued = waits;
     for (const served of waits ? (["first", "last"] as const) : (["first"] as const)) {
+      // One that ended although no run failed beside another: its own words, and nothing of mixed runs.
+      const fell = session.fallen();
+      if (fell !== undefined) return note(false, fell);
       const made = await session.round(served === "first" ? all : all.toReversed(), served);
-      const faults = await judge(made, differs);
-      if (faults.length > 0) return note(false, `${faults.join(". Also ")}. ${ADVICE}`);
+      const wrong = await judge(made, differs);
+      if (wrong !== undefined) return note(false, wrong);
       queued &&= inTurn(made.filter((r) => waiters.includes(r.sent)));
     }
+
+    const fell = await session.close();
+    if (fell !== undefined) return note(false, fell);
 
     const lacks = [
       ...(other ? [] : ["another output"]),

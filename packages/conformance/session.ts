@@ -15,14 +15,17 @@ import { type LspSession, LspConnection, type SessionDiagnostics } from "../core
 import { type Manifest, workerFeatures } from "../protocol/index.ts";
 import { snippetFinding } from "./checks/snippets.ts";
 import type { KitOptions } from "./kit.ts";
+import type { Connected } from "./workers.ts";
 
 type Note = (check: string, ok: boolean, message?: string) => void;
 
 /** Workers started for the session alone: their channel, and how to stop them. */
 export interface SessionWorkers {
   channel: Channel;
-  /** Settles once one of them ended, with why (`firstEnded`). */
+  /** Settles once the one that serves `lsp` ended, with why. */
   ended: Promise<Error>;
+  /** Those that ended by themselves, each with why (./workers.ts). */
+  fallen: Connected["fallen"];
   close(): Promise<void>;
 }
 
@@ -85,7 +88,7 @@ export async function checkSession(
     return;
   }
   const link = linkOver(workers.channel);
-  /** What `asked` gives, or why a worker ended before it did. */
+  /** What `asked` gives, or why the language server ended before it did. */
   const unlessEnded = <T>(asked: Promise<T>) =>
     Promise.race([
       asked,
@@ -191,6 +194,7 @@ export async function checkSession(
       });
     }
   } finally {
+    for (const { id, why } of workers.fallen()) note(at(`worker ${id}`), false, why);
     connection.close();
     link.close();
     await workers.close();

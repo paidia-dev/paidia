@@ -7,17 +7,19 @@ import { MAX_FAILURE } from "../frame/failure.ts";
 import type { Variant } from "../protocol/index.ts";
 import { startNodeWorker } from "./node-host.ts";
 
-/** The environment that each thread was started with. */
+/** The environment that each thread was started with, and the threads. */
 const environments = vi.hoisted((): unknown[] => []);
+const threads = vi.hoisted((): import("node:worker_threads").Worker[] => []);
 vi.mock("node:worker_threads", async (original) => {
-  const threads = await original<typeof import("node:worker_threads")>();
-  class Worker extends threads.Worker {
-    constructor(...[file, options]: ConstructorParameters<typeof threads.Worker>) {
+  const node = await original<typeof import("node:worker_threads")>();
+  class Worker extends node.Worker {
+    constructor(...[file, options]: ConstructorParameters<typeof node.Worker>) {
       super(file, options);
       environments.push(options?.env);
+      threads.push(this);
     }
   }
-  return { ...threads, Worker };
+  return { ...node, Worker };
 });
 
 /** Runs what it is sent, and says what comes of it; it takes an error that says so. */
@@ -138,6 +140,14 @@ it("says why it ended also of an error with a stack that is no string, or that t
     // Who has not heard yet may still ask it something.
     expect(() => worker.channel.send("1")).not.toThrow();
   }
+});
+
+it("says why Node.js ended its thread, which the worker cannot say", async () => {
+  const { worker } = await started();
+  // As it does at the memory limit; reaching the limit itself can end this process too.
+  threads.at(-1)?.emit("error", new Error("reaching memory limit"));
+  await worker.terminate();
+  expect((await worker.exited)?.message).toBe("reaching memory limit");
 });
 
 /**

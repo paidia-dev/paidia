@@ -55,12 +55,17 @@ const features = {
   wordCompletion: { text: "echo-ba", line: 0, character: 7, label: "echo-back" },
 };
 
-/** A copy of the test package with one worker per role, assembled. */
-async function roles() {
+/** A copy of the test package with one worker per role, assembled; `throwing`: at which method each file throws. */
+async function roles(throwing: Record<string, string> = {}) {
   const dir = await mkdtemp(join(tmpdir(), "kit-"));
   await cp(join(import.meta.dirname, "..", "..", "tests", "packages", "roles"), dir, {
     recursive: true,
   });
+  for (const [file, method] of Object.entries(throwing)) {
+    const worker = await readFile(join(dir, file), "utf8");
+    const thrown = `$&\n  if (m.method === "${method}") throw new Error("${file} at ${method}");`;
+    await writeFile(join(dir, file), worker.replace("var m = JSON.parse(event.data);", thrown));
+  }
   const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
   await assemble(dir, source);
   return dir;
@@ -106,8 +111,56 @@ describe.concurrent("the conformance kit", () => {
     ]);
   });
 
+  // Its patience is longer than the test may take.
+  it("fails what a worker that ended would answer, and checks the other on", async () => {
+    const dir = await roles({ "lsp.js": "textDocument/hover", "outputs.js": "shutdown" });
+    const hover = { text: "abc", line: 0, character: 1, contains: "3 characters" };
+    const findings = await checkPackage(dir, { hover, patienceMs: 120_000 });
+    const failed = findings.filter((f) => !f.ok).map((f) => [f.check, f.message]);
+    const label = "outputs:js+server:js";
+    expect(failed).toEqual([
+      [`${label}: hover`, "Error: worker server: lsp.js at textDocument/hover"],
+      [`${label}: worker outputs`, "outputs.js at shutdown"],
+      [`${label}: worker server`, "lsp.js at textDocument/hover"],
+      [`${label}: outputs alone: worker outputs`, "outputs.js at shutdown"],
+      [`${label}: runs together`, "worker outputs: outputs.js at shutdown"],
+      [`${label}: session hover`, "Error: worker server: lsp.js at textDocument/hover"],
+      [`${label}: session worker server`, "lsp.js at textDocument/hover"],
+    ]);
+    const passed = findings.filter((f) => f.ok).map((f) => f.check);
+    for (const check of ["run on hello", "Run on hello", "cancel"])
+      expect(passed).toContain(`${label}: ${check}`);
+  });
+
+  it("fails a worker that ends as a document opens or closes, and nothing of the language server", async () => {
+    const label = "outputs:js+server:js";
+    const { diagnostic, hover } = options;
+    const [opens, closes] = await Promise.all(
+      ["textDocument/didOpen", "textDocument/didClose"].map(async (method) =>
+        checkPackage(await roles({ "outputs.js": method }), {
+          diagnostic,
+          hover,
+          patienceMs: 120_000,
+        }),
+      ),
+    );
+    const passed = opens?.filter((f) => f.ok).map((f) => f.check);
+    for (const check of ["diagnostics", "hover", "session hover"])
+      expect(passed).toContain(`${label}: ${check}`);
+    // Of the kit's checks, runs at the same time alone close a document.
+    expect(closes?.filter((f) => !f.ok)).toEqual([
+      {
+        check: `${label}: runs together`,
+        ok: false,
+        message: "worker outputs: outputs.js at textDocument/didClose",
+      },
+    ]);
+  });
+
   it("passes a package written by hand, without a library, and checks each thing it declares", async () => {
-    const findings = await checkPackage(await echo(), { ...options, ...features });
+    // It closes itself once it is asked to shut down, which is no fault.
+    const dir = await echo((s) => s.replace('if (m.method === "shutdown") return', "$& close(),"));
+    const findings = await checkPackage(dir, { ...options, ...features });
     expect(report(findings)).not.toContain("FAIL");
     const checks = findings.map((f) => f.check);
     // One worker serves both roles: there is no other to leave out.
@@ -355,6 +408,7 @@ describe.concurrent("the conformance kit", () => {
           .replace(
             'if (m.params.output === "run") {',
             `if (m.params.output === "run") {
+      if (text === "break") throw new Error("broken off");
       if (text === "fast") {
         // As a program that prints without a pause: it reads no cancel, and meets the bound.
         for (var i = 0; i < 100; i++)
@@ -375,6 +429,7 @@ describe.concurrent("the conformance kit", () => {
         stops("broken", "endless"),
         stops("heeds", "fast"),
         stops("heeds", "world"),
+        stops("heeds", "break"),
       ]),
     ).toEqual([
       [true, undefined],
@@ -382,6 +437,7 @@ describe.concurrent("the conformance kit", () => {
       [false, expect.stringMatching(/^the run after the stopped one: .*2000 ms/)],
       [true, undefined],
       [false, "the program ended by itself"],
+      [false, "the program ended by itself: Error: worker server: broken off"],
     ]);
   });
 
