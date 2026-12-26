@@ -21,7 +21,7 @@ export const ROLES = [
 export const TEXT = /\bpg-t-(string|comment)/;
 
 /**
- * What the editor's syntax tree calls text in which a bracket is a character (`literals` of
+ * What the editor's syntax tree calls text in which a bracket is a character or a word is a name (`literals` of
  * `Highlighter.tokenizeLine`), beside its classes. It is no class: the reader sees no difference.
  */
 export const LITERAL = "pg-literal";

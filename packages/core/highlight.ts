@@ -39,7 +39,7 @@ const PREFIX = "--pg-";
 const ROLE_OF = /^var\(--pg-token-([a-z-]+)\)$/;
 
 /**
- * The scopes in which a bracket is a character and opens nothing (D236): `'('`, `#\(`, `$(`, `?(`. The theme
+ * The scopes in which a bracket or a word is a character or a name and opens nothing (D236): `'('`, `#\(`, `$(`, `?(`. The theme
  * has no colour for most of them. The tokenizer marks them as it does for VS Code's pairs of brackets.
  */
 const LITERALS = [
@@ -50,6 +50,10 @@ const LITERALS = [
   "punctuation.definition.string - string",
   // The OCaml grammar that Shiki and VS Code have.
   "markup.punctuation.quote",
+  // A symbol is a name, whatever it is called: `:do` begins no block. By TextMate's own names for one.
+  // The marks around symbols are none: `%i[` opens a list of them.
+  "constant.other.symbol - meta.embedded - punctuation",
+  "constant.language.symbol - meta.embedded - punctuation",
 ];
 
 /** What `tokenizeLine2` says of a token, in one number: a bit for its brackets, its style, its colour's place. */

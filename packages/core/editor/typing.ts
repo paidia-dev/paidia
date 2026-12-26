@@ -8,7 +8,7 @@
  *   text of `indentAfter`, is one `indentUnit` further in. After a line that closes a bracket of an
  *   earlier one, the next starts where that one's line would have gone on. A closing bracket that starts
  *   a line goes to where the line of its opening one starts. Any other line starts where the one before it
- *   does. What stands in a string or a comment, or is a character (`'('`), does not count.
+ *   does. What stands in a string or a comment, is a character (`'('`) or a symbol (`:do`), does not count.
  * - `wordChars`: a word is what CodeMirror's `charCategorizer` calls one, for the word motions, for
  *   completion (`wordBefore`) and for `indentAfter` alike.
  */
@@ -164,10 +164,11 @@ export function syntaxExtension({
     return undefined;
   };
 
-  /** Whether the line before the break ends in a text that indents: `do`, and not the end of `undo`. */
+  /** Whether the line before the break ends in a text that indents: `do`, and not the end of `undo` nor the symbol `:do`. */
   const opens = (state: EditorState, from: number, text: string): boolean => {
     const end = endOfCode(state, from, text);
-    if (end === undefined) return false;
+    if (end === undefined || syntaxTree(state).resolveInner(end, -1).name.includes(LITERAL))
+      return false;
     const code = state.sliceDoc(from, end);
     return deeper.some((text) => {
       const start = end - text.length;

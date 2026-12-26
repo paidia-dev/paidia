@@ -539,7 +539,7 @@ variable or a list's quote),
 |---|---|
 | Ctrl/⌘+/ | comments the selected lines with `comments.line`, else with `comments.block`, or takes the marks away |
 | types an opening bracket or a quote | puts its partner after the cursor, if the bracket is a single character |
-| Enter after a line that leaves a bracket open, or ends in a text of `indentAfter` | indents by one `indentUnit` more than that line, however many brackets are open; a bracket or a text that starts with a letter counts as a whole word, and a comment after it is passed over. A bracket in a string or a comment does not count, nor one that is a character (`'('`), which the grammar's scope `constant.character` says |
+| Enter after a line that leaves a bracket open, or ends in a text of `indentAfter` | indents by one `indentUnit` more than that line, however many brackets are open; a bracket or a text that starts with a letter counts as a whole word, and a comment after it is passed over. A bracket in a string or a comment does not count, nor one that is a character (`'('`), which the grammar's scope `constant.character` says, nor either one in a symbol (`:do`), by the scope `constant.other.symbol` or `constant.language.symbol` without `punctuation`, which the brackets of a list of symbols have |
 | Enter after a line that closes a bracket of an earlier line | goes back to where that earlier line starts, or stays a step further in while another bracket of it is open |
 | types a closing bracket first on a line | moves the line back to where the line of its opening bracket starts, if the bracket is a single character (`end` moves nothing) |
 

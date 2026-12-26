@@ -30,7 +30,7 @@ export interface Highlighter {
   /**
    * One line's tokens, from the state after the previous line (none for the first), and the state
    * after this one. Lines never contain "\n". `literals`: where the line's text is a character's, a
-   * number's or a string's mark, so that a bracket there is none.
+   * number's, a symbol's or a string's mark, so that a bracket there is none.
    */
   tokenizeLine(
     language: string,

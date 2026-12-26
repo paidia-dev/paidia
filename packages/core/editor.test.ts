@@ -10,7 +10,9 @@ import { ensureSyntaxTree, highlightingFor } from "@codemirror/language";
 import { EditorState, type StateCommand, type Transaction } from "@codemirror/state";
 import { highlightTree } from "@lezer/highlight";
 import ocaml from "@shikijs/langs/ocaml";
+import elixir from "@shikijs/langs/elixir";
 import python from "@shikijs/langs/python";
+import ruby from "@shikijs/langs/ruby";
 import scheme from "@shikijs/langs/scheme";
 import shell from "@shikijs/langs/shellscript";
 import { describe, expect, it } from "vitest";
@@ -139,6 +141,19 @@ describe("the manifest's editor (D9, D227)", () => {
     // In a comment and in a string they are text.
     expect(typed(syntax, ["# a:", enter])).toBe("# a:\n|");
     expect(typed({ ...syntax, quotes: [] }, ['"a:', enter])).toBe('"a:\n|');
+    // A symbol of that name is a value; code within one is code.
+    for (const grammar of [["ruby", ruby] as const, ["elixir", elixir] as const]) {
+      expect(typed(syntax, ["x = :do", enter], grammar)).toBe("x = :do\n|");
+      expect(typed(syntax, ["f x do", enter], grammar)).toBe("f x do\n    |");
+    }
+    expect(typed({ quotes: [] }, [':"a#{f(', deleteNext, deleteNext, enter], ["ruby", ruby])).toBe(
+      ':"a#{f(\n  |',
+    );
+    // The brackets of a list of symbols are no name.
+    for (const list of ["%i[", "%I(", "%s("])
+      expect(typed({}, [`k = ${list}`, enter, "do"], ["ruby", ruby])).toBe(
+        `k = ${list}\n  do|\n${list.endsWith("[") ? "]" : ")"}`,
+      );
     // The bracket is typed on the line of its own that Enter made.
     const block = { ...syntax, brackets: [["{", "}"] as [string, string]] };
     expect(typed(block, ["  {", deleteNext, enter, "a", enter, "}"])).toBe("  {\n      a\n  }|");
