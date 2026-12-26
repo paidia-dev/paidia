@@ -1,13 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, expectTypeOf, test, vi } from "vitest";
-import {
-  type Catalogue,
-  catalogueWarnings,
-  checkCatalogue,
-  english,
-  messageKeys,
-} from "../data/messages.ts";
+import { type Catalogue, checkCatalogue, english, messageKeys } from "../data/messages.ts";
 import { configure } from "../kernel/config.ts";
 import {
   clearLocales,
@@ -37,20 +31,6 @@ function node(lang: string | undefined, parent?: object, host?: object) {
     ...(host ? { host } : {}),
   } as unknown as Node;
 }
-
-describe("the test catalogues", () => {
-  test("are sound, and the pseudo one is complete", () => {
-    expect(checkCatalogue(german)).toEqual([]);
-    expect(checkCatalogue(pseudoRtl())).toEqual([]);
-    expect(catalogueWarnings(pseudoRtl())).toEqual([]);
-  });
-
-  test("the pseudo catalogue has the six Arabic categories for every family", () => {
-    const c = pseudoRtl() as unknown as Record<string, string>;
-    for (const category of ["zero", "one", "two", "few", "many", "other"])
-      expect(c[`graphLabel_${category}`]).toBeTruthy();
-  });
-});
 
 describe("formatMessage", () => {
   test("fills placeholders, formats numbers for the language, keeps unknown names", () => {

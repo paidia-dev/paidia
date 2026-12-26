@@ -21,14 +21,9 @@ const snapshot = (): OutputSnapshot => ({
 });
 
 describe("validateSnapshot", () => {
-  it("accepts a snapshot and hands it back", () => {
-    const result = validateSnapshot(snapshot());
+  it("accepts a snapshot, as JSON keeps it, and hands it back", () => {
+    const result = validateSnapshot(JSON.parse(JSON.stringify(snapshot())));
     expect(result).toEqual({ ok: true, snapshot: snapshot(), errors: [] });
-  });
-
-  it("round-trips JSON, which is how a host stores it", () => {
-    const stored = JSON.parse(JSON.stringify(snapshot())) as unknown;
-    expect(validateSnapshot(stored).ok).toBe(true);
   });
 
   it("refuses a wrong envelope, naming the path", () => {

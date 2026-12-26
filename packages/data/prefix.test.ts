@@ -40,10 +40,6 @@ describe("a playground's prefix", () => {
 });
 
 describe("composeDocument (D67)", () => {
-  it("is the code alone without hidden parts", () => {
-    expect(composeDocument({ code: "c" })).toEqual({ text: "c", firstLine: 0, codeStart: 0 });
-  });
-
   it("puts the parts first, and says where the code starts", () => {
     expect(composeDocument({ setup: "s1\ns2", prelude: "p", code: "code" })).toEqual({
       text: "s1\ns2\np\ncode",
@@ -61,6 +57,7 @@ describe("composeDocument (D67)", () => {
       "let b = 2\n;;\nb",
     );
     // No hidden part, no terminator: the document is the reader's code.
+    expect(composeDocument({ code: "b" })).toEqual({ text: "b", firstLine: 0, codeStart: 0 });
     expect(composeDocument({ setup: "", code: "b" }, manifest)).toEqual({
       text: "b",
       firstLine: 0,

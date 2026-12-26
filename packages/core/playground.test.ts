@@ -3002,13 +3002,9 @@ describe("the model: load modes", () => {
     };
   };
 
-  it("defaults to eager, and says its mode", () => {
-    expect(rig().pg.load).toBe("eager");
-    expect(rig({ load: "click" }).pg.load).toBe("click");
-  });
-
   it("click: attach() waits for a pointer or focus in the host", async () => {
     const { pg } = rig({ load: "click" });
+    expect(pg.load).toBe("click");
     await pg.ready;
     const h = host();
     await pg.attach(h.el);
@@ -3055,7 +3051,8 @@ describe("the model: load modes", () => {
   });
 
   it("defer still means: only record the host", async () => {
-    const { pg } = rig({ load: "eager" });
+    const { pg } = rig();
+    expect(pg.load).toBe("eager");
     await pg.attach(host().el, { defer: true });
     expect(pg.state.editorReady).toBe(false);
   });
