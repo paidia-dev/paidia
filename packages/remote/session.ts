@@ -30,7 +30,7 @@ import {
 } from "../protocol/index.ts";
 import { type Admission, type Entry, type Greeting, QueueTimeout } from "./admission.ts";
 import { clientAddress, clientKey, isLoopbackAddress, isTrusted, plainAddress } from "./address.ts";
-import { type Bucket, bucketOf } from "./bucket.ts";
+import { type Bucket, bucketOf, threadTime } from "./bucket.ts";
 import type { Engine } from "./engines.ts";
 import { readFrame } from "./inputs.ts";
 import { type Constants, jailLimits, mostPids, needOf, type RemoteLimits } from "./limits.ts";
@@ -339,9 +339,9 @@ export class Session implements SessionHandle {
     const now = Date.now();
     // Its reader's share of the thread is used up: this one is not read.
     if (!this.#entry.reading.left(now)) return this.#close(CloseCodes.clientLimit, "rate", 5);
-    const began = performance.now();
+    const began = threadTime();
     const read = readFrame((this.#engine as Engine).manifest, text);
-    this.#entry.reading.took(performance.now() - began);
+    this.#entry.reading.took(threadTime() - began);
     if (!read) return this.#wrong(CloseCodes.badHello);
     this.#touch();
     if ("answer" in read) {
@@ -554,7 +554,7 @@ export class Session implements SessionHandle {
           stream.unshift(chunk);
           return;
         }
-        const began = performance.now();
+        const began = threadTime();
         try {
           take(chunk);
         } catch (error) {
@@ -562,7 +562,7 @@ export class Session implements SessionHandle {
           if (error instanceof FramingError) this.#limit("output");
           else this.#failed(error);
         }
-        relaying.took(constants.pieceMs + performance.now() - began);
+        relaying.took(constants.pieceMs + threadTime() - began);
         if (!this.#isClosed() && this.#waitingForPage() > constants.backlogBytes) hold();
       });
     read(jail.stdout, (chunk) => this.#pass(decoder.push(chunk)));

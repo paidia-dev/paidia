@@ -404,9 +404,10 @@ second is for the front to limit: each costs time, and up to 16 KiB for as long 
 
 **One reader's share.** One thread serves every session. What it does for one reader, in all of that
 reader's sessions, may take 50 ms of each second to read the page's messages and as much to pass on
-what the workers write, of which 100 ms can be saved up: about a twentieth of the thread each way,
-whatever is sent. A flood of full pipes on stderr costs the most: 8 to 18 % of a CPU were measured, for
-the system's own copies are not in that time.
+what the workers write, of which 100 ms can be saved up: about a twentieth of a processor each way,
+whatever is sent. On Linux the time in which the remote waits for a processor does not count. A flood of
+full pipes on stderr costs the most: 8 to 18 % of a CPU were measured, for the system's own copies are not
+in that time.
 
 - **From the page.** The remote reads each message, to hold a run to the manifest. A megabyte of
   program text takes about 3 ms to read and one of short keys 40 to 70, the slowest that was found, so

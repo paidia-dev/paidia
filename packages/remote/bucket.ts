@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * What is limited by a rate: the thread's time for one reader (./admission.ts), and a connection's
- * frames and output (./session.ts).
+ * frames and output (./session.ts). And the clock for the first of them.
  */
+import { openSync, readSync } from "node:fs";
 
 /** Holds an amount that is taken from, and comes back with time. */
 export interface Bucket {
@@ -29,3 +30,28 @@ export function bucketOf(perSecond: number, most: number): Bucket {
     },
   };
 }
+
+/** Linux's account of this thread: the time it ran, the time it waited for a processor, both in ns. */
+let account: number | undefined | null;
+const line = Buffer.alloc(96);
+
+/** How long this thread has waited for a processor that others had, in ms; 0 where nothing says it. */
+function waited(): number {
+  if (account === null) return 0;
+  try {
+    account ??= openSync("/proc/thread-self/schedstat", "r");
+    const size = readSync(account, line, 0, line.length, 0);
+    return Number(line.toString("latin1", 0, size).split(" ")[1]) / 1e6;
+  } catch {
+    account = null;
+    return 0;
+  }
+}
+
+/**
+ * A clock in ms that stands still while this thread waits for a processor: between two readings
+ * is what the thread worked, also on a machine whose jails take every processor (D221). Not
+ * `process.threadCpuUsage()`: Linux brings that number up to date at its ticks, and a piece of work
+ * that is shorter than one mostly counts nothing.
+ */
+export const threadTime = (): number => performance.now() - waited();

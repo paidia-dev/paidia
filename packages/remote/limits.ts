@@ -215,7 +215,7 @@ export const CONSTANTS = {
    * all of that reader's sessions, and how much of it may be saved up: once for reading the page's
    * messages and once for relaying what the workers write (D221). A megabyte of text is read in
    * about 3 ms, one of short keys, the slowest that was found, in 40 to 70. So each way takes
-   * about a twentieth of the thread, whatever is sent.
+   * about a twentieth of a processor, whatever is sent.
    */
   shareMsPerSecond: 50,
   shareBurstMs: 100,
