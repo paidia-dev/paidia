@@ -427,10 +427,8 @@ export async function writeMessages(
   const files = dir === undefined ? new Map<string, string>() : await catalogueFiles(dir);
   if (dir !== undefined && files.size === 0)
     throw new Error(`${dir}: no message catalogue, <tag>.json, in it`);
-  const [site, shipped] = await Promise.all([
-    readCatalogues(files),
-    readCatalogues(await catalogueFiles(SHIPPED)),
-  ]);
+  const site = await readCatalogues(files);
+  const shipped = await readCatalogues(await catalogueFiles(SHIPPED));
   const own = Object.entries(site.get("en") ?? {});
   if (own.some(([key, text]) => !isMetaKey(key) && (english as Texts)[key] !== text))
     throw new Error(
