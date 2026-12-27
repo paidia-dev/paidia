@@ -1,10 +1,18 @@
 # Architecture
 
-For a contributor or a coding agent: how the framework is built today, layer by layer, what each
-layer may import and why, the tables a feature adds rows to, and how a page loads. It states what
-holds; the decisions (`docs/decisions/`, listed in [plan.md](plan.md)) keep the history and the
-reasons at length, and each section names the ones it rests on. A file's header comment says
-what that file holds.
+For a contributor or a coding agent: how the framework is built today. Start with [The picture](#the-picture), then go to what you need:
+
+| You want to | Read |
+|---|---|
+| add a button, an attribute, an output's kind, a text | [The tables](#the-tables): which file, and what a row is |
+| know what a file may import | [The layers](#the-layers), then [The walls](#the-walls) |
+| change what reaches a worker | [The kernel's wall](#the-kernels-wall) |
+| follow an engine from the press to its end | [An engine's life](#an-engines-life) |
+| know which code a page downloads, and when | [How a page loads](#how-a-page-loads) |
+| make your first change | [CONTRIBUTING.md](../CONTRIBUTING.md) |
+
+This page states what holds. The decisions keep the history and the reasons at length: each is a file in `docs/decisions/`, listed in
+[plan.md](plan.md), and a number such as D111 names one. A file's header comment says what that file holds.
 
 ## The picture
 
@@ -28,7 +36,7 @@ page script ─ element ─ view ─ model (core) + features
 ## An engine's life
 
 A playground that opens a connection holds the engine, and lets it go when it leaves the page. The registry
-drops an engine 30 s after the last of them left, or at once when the site has made its sandbox
+drops an engine 30 s after the last of them left. It drops it at once when the site has made its sandbox
 stricter since: such an engine is given to nobody new (D226). Until the first start there is only a handle, which
 keeps the documents and the handlers.
 
@@ -39,13 +47,16 @@ keeps the documents and the handlers.
 3. **`loading`:** the files come and are checked. **`starting`:** a frame opens, says its policy, and is
    given the files. **`ready`:** each worker has said that it runs.
 4. **A role that comes later** (the language server) joins the running workers; the state stays `ready`.
-5. **A fault or a limit** ends the generation, and every wait with it: a run whose worker crashed fails
-   with what the worker said (`worker-failed`), one whose remote went away with the remote's error, one that
-   another request's limit ended with `engine-restarted`, and nothing sends it again. The state is `restarting`,
-   and a new generation gets `initialize` and the open documents. A worker that crashed at a document's text is
-   started without that text, and the runs that waited are sent again (D233). After three faults with less than two minutes of running between them the state is
-   `failed`, until the next run asks. The restart keeps the frame if it answers; a frame whose process ended gets
-   a new one. It is asked before a run goes to it, and every few seconds while one is under way (D231). A run that the reader stopped ends the generation too, and is no fault.
+5. **A fault or a limit** ends the generation, which is the workers of one start, and every wait with it.
+   - **The runs under way fail,** and nothing sends them again. One whose worker crashed fails with what the worker said
+     (`worker-failed`), one whose remote went away with the remote's error, one that another request's limit ended with
+     `engine-restarted`.
+   - **The state is `restarting`,** and a new generation gets `initialize` and the open documents. A worker that crashed at a
+     document's text is started without that text, and the runs that waited are sent again (D233).
+   - **After three faults** with less than two minutes of running between them the state is `failed`, until the next run asks.
+   - **The restart keeps the frame if it answers.** A frame whose process ended gets a new one. It is asked before a run goes to
+     it, and every few seconds while one is under way (D231).
+   - **A run that the reader stopped** ends the generation too, and is no fault.
 6. **A remote that takes a worker away for now** (a deploy, no room) is asked for it by the restart of
    step 5, at once. A worker that this did not bring back and that runs only there is asked for once more
    by the page, after the time the remote named last. That attempt runs nothing (D226).
@@ -79,10 +90,13 @@ rehype, markdown-it and Vite plugins), `static` (HTML without a DOM, on `data`),
 `serve`, `themes`, `testing`, `conformance`. Framework code (React, Vue, …) is only in
 `packages/adapters/<name>` (D78, D118, D127): no other layer imports a framework.
 
-Why the order: a language package depends on `protocol` and `worker` alone, so a change to the
-UI leaves its build and its cache entry as they were (D77); `protocol`, `data` and
-`worker` know no DOM node, so they run anywhere. The page sides of `sandbox`, the kernel and the model take the nodes they have to
-see (whose box is near the viewport, which control was pressed), never the custom element.
+Why the order:
+
+- A language package depends on `protocol` and `worker` alone, so a change to the UI leaves its build and its cache entry as they
+  were (D77).
+- `protocol`, `data` and `worker` know no DOM node, so they run anywhere.
+- The page sides of `sandbox`, the kernel and the model take the nodes they have to see (whose box is near the viewport, which
+  control was pressed), never the custom element.
 
 ## The walls
 
@@ -143,9 +157,8 @@ The kernel decides what reaches a worker. Seven rules hold, each with its test:
 7. **One bound, one parse.** A message is bounded and parsed once, in the router
    (`kernel/router.ts`); strings stay at the frame and the socket.
 
-**What a site's feature is not given.** It can do what a built-in one does, but for the members of `CorePort`,
-the second argument of a built-in feature's `install` (`core/model/core-port.ts`), which no package entry
-exports. A new member there is read a second time for security.
+**What a site's feature is not given.** It can do what a built-in one does, but for the members of `CorePort`. That is the second argument of a built-in feature's
+`install` (`core/model/core-port.ts`), and no package entry exports it. A new member there is read a second time for security.
 
 | Member | Why it is not a site's |
 |---|---|
@@ -175,17 +188,19 @@ public member is a promise from 1.0.0 on.
 A feature's `host.engine.call` makes the `Why` itself and refuses a row that admits a run: a feature runs an
 output through `host.model.run()` (D115, D137, D150).
 
+### The settings
+
 `configure()` takes a closed list of keys (`kernel/config.ts`) and throws a `TypeError` for
 another. What decides where code runs (`sandbox`, `remotes`, `sources`, `base`, `frames`,
 `frameDocument`, `integrity`, `variants`) freezes at the first admitted start, before the engine's code
 loads (D105, D141). The default sandbox
 is D109's table; a site lowers it only through `configure({ sandbox })` and the matching build
-flag ([sandbox.md](sandbox.md), `.claude/rules/sandbox.md`).
+flag ([sandbox.md](sandbox.md), `.claude/rules/switches.md`).
 
 ## The tables
 
-A feature adds rows; it never adds a branch to the code that reads a table. Read a table's row
-type and two of its rows before adding one; add yours where the table's order says.
+**A feature adds rows. It never adds a branch to the code that reads a table.** Read a table's row type and two of its rows before you
+add one, and put yours where the table's order says.
 
 | A feature adds | Table | File | Decision |
 |---|---|---|---|
@@ -284,6 +299,5 @@ directory with an `index.json`, the frame documents and the files by hash
 ## Where to go next
 
 - `AGENTS.md`: the hard rules, the layout, the commands.
-- `.claude/rules/`: the conventions of an area, for TypeScript, Nix, tests, the protocol and the
-  sandbox.
-- `CONTRIBUTING.md`: the licences by part and the sign-off.
+- `.claude/rules/`: the conventions of each area; `AGENTS.md` lists them ("Rules by area").
+- `CONTRIBUTING.md`: a first change with its test, the checks, the licences by part and the sign-off.
