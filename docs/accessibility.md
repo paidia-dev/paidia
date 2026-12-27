@@ -1,12 +1,15 @@
 # Accessibility
 
-For a site's author who has to say how a page meets WCAG 2.2: what a playground meets at levels A
-and AA, criterion by criterion, which test holds it, and what is left to the site.
+For a site's author who has to say how a page meets WCAG 2.2, at levels A and AA. A playground meets most of it by itself; this page says what you
+have to do, what fails, and which test holds each claim.
 
-- **The claim is the site's.** WCAG is claimed for whole pages, and a playground is a part of one.
+- **The claim is yours.** WCAG is claimed for whole pages, and a playground is a part of one.
 - **What to claim.** Of the 38 criteria that apply, a playground meets 30, meets 3 in part, and
-  5 have no test. A page that shows what a row marked *partly* names does not meet that criterion.
-  Avoid it as the last column says, or name it in your statement.
+  5 have no test.
+- **What fails.** A page that shows one of these does not meet the criterion. Avoid it, or name it in your statement:
+  - a picture in SVG with no `<title>`: it is named after its output, not by what it shows (1.1.1);
+  - a program that asks for a line: the reader cannot extend its time (2.2.1);
+  - an output that grows while a screen reader is on: what is said of it depends on the browser (4.1.3).
 - **How it is checked.** Tests press the keys and run axe-core in Chromium, Firefox and WebKit, with
   the default look. The contrast of the default look and of the theme presets is also computed from
   their tokens. No test uses a screen reader.
@@ -14,54 +17,258 @@ and AA, criterion by criterion, which test holds it, and what is left to the sit
 The criteria are those of the [W3C's text](https://www.w3.org/TR/WCAG22/), read on 2026-12-22. What
 is marked *measured* was measured by hand on that day: no test holds it.
 
+## What is left to you
+
+A page that does its part, to begin from. The language, the headings, the instruction, the `label`, `wrap` and the input before Run are
+yours; the rest is the playground's:
+
+```html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Squares</title>
+    <link rel="stylesheet" href="/paidia/element/static.css">
+    <script type="module" src="/paidia/element/define.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Squares</h1>
+      <h2>Square a number of your own</h2>
+      <p>Type a whole number into the field "Input", then press Run. The program prints its square.</p>
+      <paidia-playground language="python" label="The square of a number" wrap inputs="stdin">
+        <pre><code>number = int(input())
+print(number * number)</code></pre>
+        <template data-stdin>12</template>
+      </paidia-playground>
+    </main>
+  </body>
+</html>
+```
+
+**On every page with a playground**
+
+- Set the page's `lang`: the playground speaks it in [28 languages](styling.md#strings-and-languages) (3.1.2).
+- Leave zooming on in the viewport tag (1.4.4).
+- Put a heading before a playground. Where a page has several, give each a `label` (2.4.6).
+- Say before the code what the reader is to do (3.3.2): "press Run", not "the button on the left" (1.3.3).
+- Set `wrap` unless the line breaks of the code matter (1.4.10).
+- A sticky header must not cover what has the focus: use `scroll-padding` (2.4.11).
+
+**In what you show**
+
+- Show pictures whose package gives them a `<title>`, or an `alt` with words, or say beside the playground what they show (1.1.1). A
+  picture may also hold words of its own (1.4.5).
+- Offer the input before Run (`inputs="stdin"`): that field has no time limit (2.2.1).
+- Show a program that reads keys, not the pointer alone (2.1.1).
+- Show no program that flashes (2.3.1), and none that makes an animated image (2.2.2).
+- Leave Stop in the toolbars you write yourself, above all with `autorun` (2.2.2).
+- Give `<paidia-tabs>` a `label` that says what its tabs choose (1.3.1).
+- Give a cell that others build on a `label`: links to it show that text (2.4.4).
+- Whether the language's server offers fixes for an error is the package's (3.3.3).
+
+**With your own look, controls or editor**
+
+- Keep your own colours at 4.5:1: the theme builder ([styling.md](styling.md)) shows the ratios. Set `color-scheme` on a dark page (1.4.3).
+- Keep `--pg-focus` and `--pg-accent` at 3:1 (1.4.11), and the focus ring in a sheet of your own (`--pg-focus`, 2.4.7).
+- Keep the signs that stand beside a colour in a sheet of your own (1.4.1).
+- Place the toolbar, the code and the outputs in the order they are read in (1.3.2).
+- Make controls of your own as large as the playground's (2.5.8).
+- Change words with `messages`: the button's name follows. The slot `run-label` changes only what is shown (2.5.3).
+- Move the focus yourself where your sheet hides a control, or where your own button outside a `<paidia-control>` goes: neither gives it to
+  anything (2.4.3).
+- An editor of your own must let the keyboard out too (2.1.2).
+
 ## The criteria
 
-*Met*: the tests named hold it. *Partly*: the row says what fails. *Not tested*: the code is made
+*Met*: the tests named hold it. *Partly*: a part of it fails. *Not tested*: the code is made
 that way, and no test would tell if it stopped. T1, T2 and so on are [the tests](#the-tests).
 
-| Criterion | State | How | Tests | The site |
-|---|---|---|---|---|
-| 1.1.1 Non-text Content (A) | partly | The status icon has words. An image of pixels has its `alt`, shown as text where the image fails. A canvas that a program draws on has a description, which the program must give. A graph has its nodes, and where their edges go, in words that a screen reader reads; one too large to draw shows them to everybody. A formula is named by its words. An SVG has the text of its own `<title>`; one that has none is named after its output, which does not say what it shows. | T16, T18, T22, T29, T43, T44, T61, T73 | Show pictures whose package gives them a `<title>`, or an `alt` with words, or say beside the playground what they show. |
-| 1.3.1 Info and Relationships (A) | met | Fields have labels; tabs, groups and lists have their roles. The head that a long table is sorted by says in which order. A word that only a screen reader reads comes before what a program writes to its error stream; it is not copied with the text. Without a script the notes on lines are a numbered list below the code. A playground with a `label` is a group of that name, unless the page gave it a role of its own. | T3, T12, T20, T28, T29, T45, T48, T56, T60, T77, T78, T79, T83, T95 | Give `<paidia-tabs>` a `label` that says what its tabs choose. |
-| 1.3.2 Meaningful Sequence (A) | not tested | The toolbar, the code and the outputs are drawn in the order they are read in. | | Keep that order where you place the parts yourself. |
-| 1.3.3 Sensory Characteristics (A) | not tested | The playground's texts name a control by its word, never by its place or shape. | | The same in your text: "press Run", not "the button on the left". |
-| 1.3.4 Orientation (AA) | not tested | Nothing depends on how the screen is turned. | | |
-| 1.4.1 Use of Color (A) | met | A problem says "Error" or "Warning", in the editor's tooltip and list and in an output. The error stream has a line at its start. Inserted, deleted and marked lines have a bar, in a comparison too, the first two `+` and `-` too, and a marked word a line below it and a hidden word before it. What is linked to a pointed part has a line too. | T3, T23, T25, T37, T42, T43, T45, T48 | Keep these signs in a sheet of your own. |
-| 1.4.3 Contrast (Minimum) (AA) | met | The code and the playground's words reach 4.5:1 on the code's ground and on each tint: the current line, marked, inserted, deleted, linked and checked code, bands, selected text and the chosen line of a list, as do an author's note on a line and its number. A program's coloured text does on the ground of an output. This holds in the default look and each preset. The hidden code that the reader opens has no opacity. | T1, T25, T34, T35, T41, T45, T82, T92 | Keep your own colours at 4.5:1: the theme builder ([styling.md](styling.md)) shows the ratios. Set `color-scheme` on a dark page. A program that sets a text's ground and colour chooses their contrast. |
-| 1.4.4 Resize Text (AA) | met | Text grows with the page's, a graph's labels with their picture. The words in a program's picture do not: one wider than its place has a button for its full size. At 200 % in a window 1000 px wide, no word is cut (tested in English), and Run stays as high as the other buttons at each state of a run. | T26, T85, T108 | Leave zooming on in the viewport tag. |
-| 1.4.5 Images of Text (AA) | met | A playground draws its own words as text. The words in a program's picture can be read on a narrow screen: `Full size` above it shows it as large as it was made. | T26 | A package's picture may hold words: see 1.1.1. |
-| 1.4.10 Reflow (AA) | met | At 320 px the page does not scroll sideways: long lines scroll in the code's box, or wrap with `wrap`, and a wide table, graph or formula scrolls in its own box. A wide picture is drawn as wide as its place, and scrolls in its own box once the reader presses `Full size`. The number of a note on a line stays in sight. Until the first run, the size of the download is on Run at every width, below the label in a narrow playground. | T8, T26, T50, T61, T80 | Set `wrap` unless the line breaks of the code matter. |
-| 1.4.11 Non-text Contrast (AA) | met | The status icon, the focus ring, the borders of the editor's fields and the lines that mark a text reach 3:1 in the default look and each preset. In forced colours each control has a border, and the words of each kind of item, a graph's too, stand out from their ground. | T34, T35, T36, T87, T109 | Keep `--pg-focus` and `--pg-accent` at 3:1. |
-| 1.4.12 Text Spacing (AA) | met | With the spacing the criterion asks for, no word is cut, 1000 and 320 px wide (tested in English). | T26 | |
-| 1.4.13 Content on Hover or Focus (AA) | met | Escape closes the editor's tooltip, which stays while the pointer is on it, and the detail of a term in an output, which is drawn below the item or at the lower edge of its output. The pointer need not move. | T33, T49, T97 | |
-| 2.1.1 Keyboard (A) | met | The controls, the menu of examples, the editor, tabs (those of a group of playgrounds too), where there are several, lists and terms work by key. A part of an output that links to the code marks it on focus, and Enter or Space scrolls to it. A table, a graph, a formula or a picture at its full size that is wider than its output is a tab stop while it is, and the arrow keys scroll it; so is an output longer than its pane. The heads and the pages of a long table are buttons, and so is the number of a note on a line, reached by Tab from the code. The width of a drawn web page is a slider. The slider of the steps of a run has the keys a slider has (arrows, Home, End, Page Up and Down), and nothing takes one from the page. A canvas whose program reads keys is a tab stop while it runs. A program that reads the pointer alone cannot be used by key. Tab goes through the places of a completion, and Shift+Tab back. | T1, T3, T6, T9, T16, T26, T28, T33, T43, T45, T52, T56, T60, T61, T69, T71, T75, T81, T84, T89, T90, T91 | Show a program that reads keys, not the pointer alone. |
-| 2.1.2 No Keyboard Trap (A) | met | Tab indents in the editor; Escape, then Tab, leaves it, and its description says so. With Vim's keys it says "Escape twice", as insert mode takes the first. A tooltip that is open under the pointer takes an Escape too, and closes. So does the text of a note on a line. Tab leaves a program's canvas, and so does Escape, to the Pause button above; the line there says so. While Tab goes through the places of a completion, Escape ends them and the next Tab leaves, as ever. | T1, T6, T10, T71, T81, T90 | An editor of your own must let the keyboard out too. |
-| 2.1.4 Character Key Shortcuts (A) | met | No control takes a bare letter as its key: a letter typed in the code is text. A program that draws hears letters only while its canvas has the focus. | T7, T40, T71 | |
-| 2.2.1 Timing Adjustable (A) | partly | A program that asks for a line waits ten minutes. Then its own time limit counts and a note says so, but the reader cannot extend it. | T39 | Offer the input before Run (`inputs="stdin"`): that field has no limit. |
-| 2.2.2 Pause, Stop, Hide (A) | met | The output grows and the status icon turns only during a download or a run, and Stop ends a run. A playground that starts by itself keeps Stop, whatever a fence's `toolbar` says. The steps of a run never move by themselves. The editor's cursor blinks while the editor has the focus. A web page that a program made has a Pause button above it while something in it moves by itself for more than five seconds. A program's canvas has it from the start, stands still while it is out of view, and starts paused for a reader who asks for reduced motion. An animated image has none. | T30, T70, T72, T75 | Leave Stop in the toolbars you write yourself, above all with `autorun`. Show no program that makes an animated image. |
-| 2.3.1 Three Flashes or Below Threshold (A) | not tested | The playground draws nothing that flashes. A program can. | | Show no program that flashes. |
-| 2.4.3 Focus Order (A) | met | The list of problems, the search, a library's file, the full window and a note on a line give the focus back; a server's question takes it when a press raised it and the reader has done nothing else since, nor has the focus elsewhere; Reset keeps it. A button that cannot be pressed for a while keeps it too, and a press does nothing: Run during a run, a step while the engine starts. What goes while it has the focus gives it on in the same playground, and the page does not scroll: Stop to Run, Edit and Activate to the editor, a button of the session to the next one, the line for the program's input and the question before a remote to what had it before. Enter and Space press nothing on a control that got the focus so, nor on the Send of a server's question, in the first half second and while the reader still writes a line: they may be typing for a program that has ended. After that Enter on Run runs again, and so does Space, a second after the last character. Only where another person's program has come meanwhile on which the reader has not pressed Run, the two keys do nothing on Run or Send until they Tab away and back, and nothing says so. This holds for the toolbar and for a `<paidia-control>` anywhere. Of the two buttons that ask which version of the code to keep, "Keep this one" gives it to the code. A share link brings its playground into the window and leaves the focus where it was. The Run that a build drew gives its focus to the playground's own. | T3, T11, T16, T30, T31, T52, T81, T96, T98, T102, T103, T105, T106, T107, T110, T111, T112, T113, T114 | A control that your own sheet hides, or your own button outside a `<paidia-control>`, gives the focus to nothing: move it yourself. |
-| 2.4.4 Link Purpose (In Context) (A) | met | A problem's code that is a link names the host it opens. | T23, T24 | Give a cell that others build on a `label`: links to it show that text. |
-| 2.4.6 Headings and Labels (AA) | met | Buttons and fields are named for what they do, and the code's field after its language ("Python code"). The button of a program's file names the file. A playground's `label` names it whole, beside its editor. | T6, T20, T59, T95 | Put a heading before a playground. Where a page has several, give each a `label`. |
-| 2.4.7 Focus Visible (AA) | met | A ring shows the focus, on the code's box, on each control and on each part of an output that takes it; a `<paidia-control>` clips none of it. A node of a graph that takes the focus from the keyboard is scrolled into sight. | T4, T26, T43, T88, T108 | Keep the ring in a sheet of your own (`--pg-focus`). |
-| 2.4.11 Focus Not Obscured (Minimum) (AA) | not tested | A playground fixes nothing over the page. The detail of a term at the lower edge of a long output does not cover the term that the keyboard is on (T97). Filling the window, it keeps the focus inside (T10). | | A sticky header must not cover what has the focus (`scroll-padding`). |
-| 2.5.2 Pointer Cancellation (A) | met | A press counts when it is released on the button it began on. | T17 | |
-| 2.5.3 Label in Name (A) | met | The name of a button holds the words it shows. | T5, T38 | Change words with `messages`: the name follows. The slot `run-label` changes only what is shown. |
-| 2.5.7 Dragging Movements (AA) | met | The sliders for the width of a drawn web page and for the steps of a run also take a press on their track, and the arrow keys. | T69, T75 | |
-| 2.5.8 Target Size (Minimum) (AA) | met | A button or field of the playground's own is at least 24 by 24 px, and at least 44 px tall under a finger: those of the toolbar, of an exercise, of an output and of its input, the tabs, the menus and a `<paidia-control>`. The editor's own are at least 24 px high, under a finger too: the line that unfolds the hidden code before the reader's (44 px on `plain` and `none`), and the fields, buttons and choices of the search panel (Ctrl/⌘+F). A line of the completion list, of the list of places and of problems, and the row of a file beside the code are 24 px high, 44 px under a finger. The slider of a trace and of a page's width are too. The head of a column that sorts may be 23 px high: it passes by the distance to the next target, which the criterion allows. The parts of an output that link to the code are in lines 24 px apart. A range of code, a term or the number of a note on a line may be narrower than 24 px, which the criterion allows for what stands in a line of text. | T25, T26, T27, T43, T75, T86, T93, T94, T100, T101 | The same for controls of your own. |
-| 3.1.2 Language of Parts (AA) | met | The playground's own words name their language where it is not the page's, and a web page that a program made keeps the language it names. What a compiler or a program prints names none ([below](#known-limits)). | T15, T68 | Set the page's `lang`: the playground speaks it in [28 languages](styling.md). |
-| 3.2.1 On Focus (A) | met | Focus on the code loads the editor, which takes the focus over. | T4 | |
-| 3.2.2 On Input (A) | met | The first edit may start the language's tools; the focus stays in the code. Moving through the menu of examples changes nothing; choosing one replaces the code and fills the input field where the example reads one, and Undo brings back both. With `storage` the example opens as a program of its own instead, and the reader's is there again at the next visit. A tab that shows another playground keeps the focus and its place in the window. | T2, T56, T57, T84, T99 | |
-| 3.2.4 Consistent Identification (AA) | met | A control has the same name in every playground of the page's language. | T13 | |
-| 3.3.1 Error Identification (A) | met | A problem in the code is underlined and said in words, and a new name that the server refuses is said under its field. F8 goes to the next, and Ctrl/⌘+Shift+M lists them with their lines. | T3 | |
-| 3.3.2 Labels or Instructions (A) | met | The code's field says its keys, and each input field has a label. | T1, T6, T20, T21 | Say before the code what the reader is to do. |
-| 3.3.3 Error Suggestion (AA) | met | The fixes that the language's server offers are listed at the cursor. | T32 | Whether it offers any is the package's. |
-| 3.3.4 Error Prevention (Legal, Financial, Data) (AA) | met | Reset can be undone: the same button brings the reader's text back. | T16 | |
-| 4.1.2 Name, Role, Value (A) | met | Controls, fields, tabs, terms and the parts of an output that link to the code have a name, a role and a state. The number of a note on a line is a button, "Note 1", and the text it opens a dialog of the same name. The frame of a web page is named by the page's title, else by the title of its output, as that of a package's renderer is. The steps of a run are a native slider with a name and, once the reader settles, the words of its step as its value. A program's canvas is an image named by its description, and an application while it takes keys. | T5, T6, T28, T33, T43, T46, T56, T68, T69, T71, T73, T75, T76, T81 | |
-| 4.1.3 Status Messages (AA) | partly | The start, end and failure of a run, how many tests passed, "Copied", a hint, a reset, a solution or an example that replaced the code, that the earlier code is back, and the rows that a long table shows are said, and the focus stays. A run that follows the typing is not said, and neither is a result that the build computed. The step that Back or Next reaches in the steps of a run is said; the slider's own value text changes when a key or the end of a drag settles, never at each value a drag passes. The place that Tab reaches in a completion is said: which of how many, and its text. The words of a long run stand in its pane and are not announced. A new description of a program's canvas is said, at most every five seconds. That edits are not kept, that a link could not be opened and that there are two versions of the code are said at once, when each begins. What is said of a growing output depends on the browser ([below](#known-limits)). | T2, T9, T14, T16, T18, T20, T53, T54, T60, T73, T75, T90, T102, T104 | |
+| Criterion | State | How | Tests |
+|---|---|---|---|
+| 1.1.1 Non-text Content (A) | partly | Pictures, graphs, formulas and canvases have words. An SVG with no `<title>` is named after its output, which does not say what it shows. [More](#111-non-text-content-a) | T16, T18, T22, T29, T43, T44, T61, T73 |
+| 1.3.1 Info and Relationships (A) | met | Fields have labels; tabs, groups and lists have their roles. [More](#131-info-and-relationships-a) | T3, T12, T20, T28, T29, T45, T48, T56, T60, T77, T78, T79, T83, T95 |
+| 1.3.2 Meaningful Sequence (A) | not tested | The toolbar, the code and the outputs are drawn in the order they are read in. | |
+| 1.3.3 Sensory Characteristics (A) | not tested | The playground's texts name a control by its word, never by its place or shape. | |
+| 1.3.4 Orientation (AA) | not tested | Nothing depends on how the screen is turned. | |
+| 1.4.1 Use of Color (A) | met | What a colour says, a word, a sign or a line says too. [More](#141-use-of-color-a) | T3, T23, T25, T37, T42, T43, T45, T48 |
+| 1.4.3 Contrast (Minimum) (AA) | met | Text reaches 4.5:1 on each ground it stands on, in the default look and each preset. [More](#143-contrast-minimum-aa) | T1, T25, T34, T35, T41, T45, T82, T92 |
+| 1.4.4 Resize Text (AA) | met | Text grows with the page's. At 200 % no word is cut. [More](#144-resize-text-aa) | T26, T85, T108 |
+| 1.4.5 Images of Text (AA) | met | A playground draws its own words as text. The words in a program's picture can be read on a narrow screen: `Full size` above it shows it as large as it was made. | T26 |
+| 1.4.10 Reflow (AA) | met | At 320 px the page does not scroll sideways: what is wide scrolls in its own box. [More](#1410-reflow-aa) | T8, T26, T50, T61, T80 |
+| 1.4.11 Non-text Contrast (AA) | met | The status icon, the focus ring, the borders of the editor's fields and the lines that mark a text reach 3:1. [More](#1411-non-text-contrast-aa) | T34, T35, T36, T87, T109 |
+| 1.4.12 Text Spacing (AA) | met | With the spacing the criterion asks for, no word is cut, 1000 and 320 px wide (tested in English). | T26 |
+| 1.4.13 Content on Hover or Focus (AA) | met | Escape closes the editor's tooltip, which stays while the pointer is on it, and the detail of a term in an output, which is drawn below the item or at the lower edge of its output. The pointer need not move. | T33, T49, T97 |
+| 2.1.1 Keyboard (A) | met | The controls, the editor, tabs, lists, terms and sliders work by key. A program that reads the pointer alone does not. [More](#211-keyboard-a) | T1, T3, T6, T9, T16, T26, T28, T33, T43, T45, T52, T56, T60, T61, T69, T71, T75, T81, T84, T89, T90, T91 |
+| 2.1.2 No Keyboard Trap (A) | met | Escape, then Tab, leaves the editor, and its description says so. [More](#212-no-keyboard-trap-a) | T1, T6, T10, T71, T81, T90 |
+| 2.1.4 Character Key Shortcuts (A) | met | No control takes a bare letter as its key: a letter typed in the code is text. A program that draws hears letters only while its canvas has the focus. | T7, T40, T71 |
+| 2.2.1 Timing Adjustable (A) | partly | A program that asks for a line waits ten minutes. Then its own time limit counts and a note says so, but the reader cannot extend it. | T39 |
+| 2.2.2 Pause, Stop, Hide (A) | met | Stop ends a run. What moves by itself has a Pause button, but for an animated image. [More](#222-pause-stop-hide-a) | T30, T70, T72, T75 |
+| 2.3.1 Three Flashes or Below Threshold (A) | not tested | The playground draws nothing that flashes. A program can. | |
+| 2.4.3 Focus Order (A) | met | What opens gives the focus back; what goes away gives it to the next control in the same playground. [More](#243-focus-order-a) | T3, T11, T16, T30, T31, T52, T81, T96, T98, T102, T103, T105, T106, T107, T110, T111, T112, T113, T114 |
+| 2.4.4 Link Purpose (In Context) (A) | met | A problem's code that is a link names the host it opens. | T23, T24 |
+| 2.4.6 Headings and Labels (AA) | met | Buttons and fields are named for what they do, and the code's field after its language ("Python code"). The button of a program's file names the file. A playground's `label` names it whole, beside its editor. | T6, T20, T59, T95 |
+| 2.4.7 Focus Visible (AA) | met | A ring shows the focus, on the code's box, on each control and on each part of an output that takes it; a `<paidia-control>` clips none of it. A node of a graph that takes the focus from the keyboard is scrolled into sight. | T4, T26, T43, T88, T108 |
+| 2.4.11 Focus Not Obscured (Minimum) (AA) | not tested | A playground fixes nothing over the page. The detail of a term at the lower edge of a long output does not cover the term that the keyboard is on (T97). Filling the window, it keeps the focus inside (T10). | |
+| 2.5.2 Pointer Cancellation (A) | met | A press counts when it is released on the button it began on. | T17 |
+| 2.5.3 Label in Name (A) | met | The name of a button holds the words it shows. | T5, T38 |
+| 2.5.7 Dragging Movements (AA) | met | The sliders for the width of a drawn web page and for the steps of a run also take a press on their track, and the arrow keys. | T69, T75 |
+| 2.5.8 Target Size (Minimum) (AA) | met | The playground's own buttons and fields are at least 24 by 24 px, and at least 44 px tall under a finger. [More](#258-target-size-minimum-aa) | T25, T26, T27, T43, T75, T86, T93, T94, T100, T101 |
+| 3.1.2 Language of Parts (AA) | met | The playground's own words name their language where it is not the page's, and a web page that a program made keeps the language it names. What a compiler or a program prints names none ([below](#known-limits)). | T15, T68 |
+| 3.2.1 On Focus (A) | met | Focus on the code loads the editor, which takes the focus over. | T4 |
+| 3.2.2 On Input (A) | met | The focus stays in the code at the first edit. An example that the reader chose can be undone. [More](#322-on-input-a) | T2, T56, T57, T84, T99 |
+| 3.2.4 Consistent Identification (AA) | met | A control has the same name in every playground of the page's language. | T13 |
+| 3.3.1 Error Identification (A) | met | A problem in the code is underlined and said in words, and a new name that the server refuses is said under its field. F8 goes to the next, and Ctrl/⌘+Shift+M lists them with their lines. | T3 |
+| 3.3.2 Labels or Instructions (A) | met | The code's field says its keys, and each input field has a label. | T1, T6, T20, T21 |
+| 3.3.3 Error Suggestion (AA) | met | The fixes that the language's server offers are listed at the cursor. | T32 |
+| 3.3.4 Error Prevention (Legal, Financial, Data) (AA) | met | Reset can be undone: the same button brings the reader's text back. | T16 |
+| 4.1.2 Name, Role, Value (A) | met | Controls, fields, tabs, terms and the parts of an output that link to the code have a name, a role and a state. [More](#412-name-role-value-a) | T5, T6, T28, T33, T43, T46, T56, T68, T69, T71, T73, T75, T76, T81 |
+| 4.1.3 Status Messages (AA) | partly | The start, end and failure of a run and the results of a press are said, and the focus stays. What is said of a growing output depends on the browser ([below](#known-limits)). [More](#413-status-messages-aa) | T2, T9, T14, T16, T18, T20, T53, T54, T60, T73, T75, T90, T102, T104 |
 
 **Not on the list**, as a playground has none of it or it is the page's own: 1.2.1 to 1.2.5, 1.3.5,
 1.4.2, 2.4.1, 2.4.2, 2.4.5, 2.5.1, 2.5.4, 3.1.1, 3.2.3, 3.2.6, 3.3.7 and 3.3.8.
+
+## The criteria in detail
+
+### 1.1.1 Non-text Content (A)
+
+- **The status icon** has words.
+- **An image of pixels** has its `alt`, shown as text where the image fails.
+- **A canvas** that a program draws on has a description, which the program must give.
+- **A graph** has its nodes, and where their edges go, in words that a screen reader reads. One too large to draw shows them to everybody.
+- **A formula** is named by its words.
+- **An SVG** has the text of its own `<title>`. One that has none is named after its output, which does not say what it shows: this part
+  fails.
+
+### 1.3.1 Info and Relationships (A)
+
+- The head that a long table is sorted by says in which order.
+- A word that only a screen reader reads comes before what a program writes to its error stream. It is not copied with the text.
+- Without a script the notes on lines are a numbered list below the code.
+- A playground with a `label` is a group of that name, unless the page gave it a role of its own.
+
+### 1.4.1 Use of Color (A)
+
+- **A problem** says "Error" or "Warning", in the editor's tooltip and list and in an output.
+- **The error stream** has a line at its start.
+- **Inserted, deleted and marked lines** have a bar, in a comparison too. The first two have `+` and `-` too.
+- **A marked word** has a line below it, and a hidden word before it.
+- **What is linked to a pointed part** has a line too.
+
+### 1.4.3 Contrast (Minimum) (AA)
+
+- The code and the playground's words reach 4.5:1 on the code's ground and on each tint: the current line, marked, inserted, deleted,
+  linked and checked code, bands, selected text and the chosen line of a list.
+- So do an author's note on a line and its number, and a program's coloured text on the ground of an output.
+- The hidden code that the reader opens has no opacity.
+- A program that sets a text's ground and colour chooses their contrast.
+
+### 1.4.4 Resize Text (AA)
+
+- A graph's labels grow with their picture. The words in a program's picture do not: one wider than its place has a button for its full size.
+- At 200 % in a window 1000 px wide, no word is cut (tested in English), and Run stays as high as the other buttons at each state of a run.
+
+### 1.4.10 Reflow (AA)
+
+- Long lines scroll in the code's box, or wrap with `wrap`. A wide table, graph or formula scrolls in its own box.
+- A wide picture is drawn as wide as its place, and scrolls in its own box once the reader presses `Full size`.
+- The number of a note on a line stays in sight.
+- Until the first run, the size of the download is on Run at every width, below the label in a narrow playground.
+
+### 1.4.11 Non-text Contrast (AA)
+
+- This holds in the default look and each preset.
+- In forced colours each control has a border, and the words of each kind of item, a graph's too, stand out from their ground.
+
+### 2.1.1 Keyboard (A)
+
+- **Controls** and the menu of examples, the editor, tabs (those of a group of playgrounds too), where there are several, lists and terms
+  work by key.
+- **A part of an output that links to the code** marks it on focus, and Enter or Space scrolls to it.
+- **What is wider than its output** (a table, a graph, a formula, a picture at its full size) is a tab stop while it is, and the arrow keys
+  scroll it. So is an output longer than its pane.
+- **Buttons:** the heads and the pages of a long table, and the number of a note on a line, which Tab reaches from the code.
+- **Sliders:** the width of a drawn web page, and the steps of a run. The second has the keys a slider has (arrows, Home, End, Page Up and
+  Down), and nothing takes one from the page.
+- **A canvas** whose program reads keys is a tab stop while it runs. A program that reads the pointer alone cannot be used by key.
+- **A completion with places to fill:** Tab goes through them, and Shift+Tab back.
+
+### 2.1.2 No Keyboard Trap (A)
+
+- **The editor:** Tab indents. Escape, then Tab, leaves it. With Vim's keys the description says "Escape twice", as insert mode takes the
+  first.
+- **A tooltip** that is open under the pointer takes an Escape too, and closes. So does the text of a note on a line.
+- **A program's canvas:** Tab leaves it, and so does Escape, to the Pause button above; the line there says so.
+- **A completion with places to fill:** while Tab goes through them, Escape ends them and the next Tab leaves, as ever.
+
+### 2.2.2 Pause, Stop, Hide (A)
+
+- The output grows and the status icon turns only during a download or a run, and Stop ends a run.
+- A playground that starts by itself keeps Stop, whatever a fence's `toolbar` says.
+- The steps of a run never move by themselves.
+- The editor's cursor blinks while the editor has the focus.
+- A web page that a program made has a Pause button above it while something in it moves by itself for more than five seconds.
+- A program's canvas has it from the start, stands still while it is out of view, and starts paused for a reader who asks for reduced
+  motion.
+- An animated image has none.
+
+### 2.4.3 Focus Order (A)
+
+- **What opens gives the focus back:** the list of problems, the search, a library's file, the full window and a note on a line.
+- **A server's question** takes the focus when a press raised it and the reader has done nothing else since, nor has the focus elsewhere.
+- **A button that cannot be pressed for a while** keeps the focus, and a press does nothing: Run during a run, a step while the engine
+  starts. Reset keeps it too.
+- **What goes while it has the focus** gives it on in the same playground, and the page does not scroll: Stop to Run, Edit and Activate to
+  the editor, a button of the session to the next one, the line for the program's input and the question before a remote to what had it
+  before.
+- **A control that got the focus so** is not pressed by Enter or Space in the first half second, nor while the reader still writes a line:
+  they may be typing for a program that has ended. The same holds for the Send of a server's question. After that Enter on Run runs again,
+  and so does Space, a second after the last character. This holds for the toolbar and for a `<paidia-control>` anywhere.
+- **Another person's program** may have come meanwhile, on which the reader has not pressed Run. Only then the two keys do nothing on Run
+  or Send until the reader tabs away and back, and nothing says so.
+- **Two versions of the code:** of the two buttons that ask which to keep, "Keep this one" gives the focus to the code.
+- **A share link** brings its playground into the window and leaves the focus where it was.
+- **The Run that a build drew** gives its focus to the playground's own.
+
+### 2.5.8 Target Size (Minimum) (AA)
+
+- **24 by 24 px, and 44 px tall under a finger:** the buttons and fields of the toolbar, of an exercise, of an output and of its input, the
+  tabs, the menus and a `<paidia-control>`.
+- **24 px high, 44 px under a finger:** a line of the completion list, of the list of places and of problems, the row of a file beside the
+  code, and the slider of a trace and of a page's width.
+- **24 px high, under a finger too:** the editor's own. These are the line that unfolds the hidden code before the reader's (44 px on `plain` and
+  `none`), and the fields, buttons and choices of the search panel (Ctrl/⌘+F).
+- **Smaller, as the criterion allows:** the head of a column that sorts may be 23 px high, and passes by the distance to the next target. A
+  range of code, a term or the number of a note on a line may be narrower than 24 px, as it stands in a line of text.
+- The parts of an output that link to the code are in lines 24 px apart.
+
+### 3.2.2 On Input (A)
+
+- The first edit may start the language's tools; the focus stays in the code.
+- Moving through the menu of examples changes nothing. Choosing one replaces the code and fills the input field where the example reads one,
+  and Undo brings back both.
+- With `storage` the example opens as a program of its own instead, and the reader's is there again at the next visit.
+- A tab that shows another playground keeps the focus and its place in the window.
+
+### 4.1.2 Name, Role, Value (A)
+
+- **The number of a note on a line** is a button, "Note 1", and the text it opens a dialog of the same name.
+- **The frame of a web page** is named by the page's title, else by the title of its output, as that of a package's renderer is.
+- **The steps of a run** are a native slider with a name and, once the reader settles, the words of its step as its value.
+- **A program's canvas** is an image named by its description, and an application while it takes keys.
+
+### 4.1.3 Status Messages (AA)
+
+- **Said:** the start, end and failure of a run, how many tests passed, "Copied", a hint, a reset, a solution or an example that replaced
+  the code, that the earlier code is back, and the rows that a long table shows.
+- **Said at once, when each begins:** that edits are not kept, that a link could not be opened and that there are two versions of the code.
+- **The steps of a run:** the step that Back or Next reaches is said. The slider's own value text changes when a key or the end of a drag
+  settles, never at each value a drag passes.
+- **A completion with places to fill:** the place that Tab reaches is said: which of how many, and its text.
+- **A program's canvas:** a new description is said, at most every five seconds.
+- **Not said:** a run that follows the typing, and a result that the build computed. The words of a long run stand in its pane and are not
+  announced.
 
 ## Known limits
 
