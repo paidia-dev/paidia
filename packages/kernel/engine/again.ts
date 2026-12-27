@@ -20,7 +20,7 @@
  */
 
 import { member } from "../../protocol/freeze.ts";
-import { CloseCodes } from "../../protocol/remote.ts";
+import { CloseCodes } from "../../protocol/close-codes.ts";
 import { type EngineParts, setState } from "./parts.ts";
 
 /** What a close said that passes: no room or maintenance, this reader's caps, a deploy. */
