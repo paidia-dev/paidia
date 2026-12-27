@@ -392,6 +392,7 @@ dist/build/states.js
 dist/build/titles.js
 dist/build/verify.js
 dist/build/worker-commands.js
+dist/conformance/checks/changes.js
 dist/conformance/checks/files.js
 dist/conformance/checks/snippets.js
 dist/conformance/checks/steps.js

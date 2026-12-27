@@ -1928,7 +1928,6 @@ name ./build ManifestSource.extensions	extensions: string[];
 name ./build ManifestSource.grammar	grammar: {};
 name ./build ManifestSource.grammar.compiled	compiled?: {};
 name ./build ManifestSource.grammar.compiled.path	path: string;
-name ./build ManifestSource.grammar.embedded	embedded?: string[];
 name ./build ManifestSource.grammar.path	path: string;
 name ./build ManifestSource.grammar.scopeName	scopeName: string;
 name ./build ManifestSource.groups	groups?: {}[];

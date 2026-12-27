@@ -54,13 +54,6 @@
           "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[A-Za-z0-9._@+-]+(?:\\/[A-Za-z0-9._@+-]+)*$",
           "maxLength": 512
         },
-        "embedded": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9._-]+$"
-          }
-        },
         "compiled": {
           "type": "object",
           "properties": {

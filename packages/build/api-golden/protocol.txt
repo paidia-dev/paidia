@@ -1584,7 +1584,6 @@ name . Manifest.grammar	grammar: {};
 name . Manifest.grammar.compiled	compiled?: {};
 name . Manifest.grammar.compiled.hash	hash?: string;
 name . Manifest.grammar.compiled.path	path: string;
-name . Manifest.grammar.embedded	embedded?: string[];
 name . Manifest.grammar.hash	hash?: string;
 name . Manifest.grammar.path	path: string;
 name . Manifest.grammar.scopeName	scopeName: string;

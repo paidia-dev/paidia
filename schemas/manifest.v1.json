@@ -58,13 +58,6 @@
           "type": "string",
           "pattern": "^[0-9a-f]{64}$"
         },
-        "embedded": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9._-]+$"
-          }
-        },
         "compiled": {
           "type": "object",
           "properties": {
