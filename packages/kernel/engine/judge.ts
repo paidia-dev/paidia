@@ -9,8 +9,10 @@ import type { SkippedVariant } from "../../data/snapshot.ts";
 import {
   type Manifest,
   type PlaygroundError,
+  type Policy,
   type Variant,
   variantCount,
+  variantsAt,
 } from "../../protocol/index.ts";
 import { knownUnmet, lets, rowOf, UNKNOWN_REQUIREMENT, type Unmet } from "./placement.ts";
 import {
@@ -84,6 +86,34 @@ export const runsIsolated = (
   rows: RequirementRows = REQUIREMENT_ROWS,
 ): boolean =>
   variants.some((v) => requiresOf(v).some((need) => rowOf(rows, need)?.isolated === true));
+
+/** The sandbox frame that an engine's workers share: its policy, and whether they share memory (D160). */
+export interface FrameWanted {
+  readonly policy: Policy;
+  readonly isolated: boolean;
+}
+
+/**
+ * The frame that the variants at `index` run in, those that run here by `placement`: the most that one of them
+ * may do, `eval`, else WebAssembly, else neither. Over every worker that runs here, whichever role starts: one
+ * frame serves the engine (D113). Only a variant that needs threads gets an isolated one.
+ */
+export function frameWanted(
+  manifest: Manifest,
+  index: number,
+  placement: readonly boolean[],
+  rows?: RequirementRows,
+): FrameWanted {
+  const here = variantsAt(manifest, index).filter(
+    (v, i): v is Variant => v !== undefined && !placement[i],
+  );
+  const policy = here.some((v) => v.policy === "eval")
+    ? "eval"
+    : here.every((v) => v.policy === "plain")
+      ? "plain"
+      : "wasm";
+  return { policy, isolated: runsIsolated(here, rows) };
+}
 
 /** Whether each variant passed over names a word this version does not know: a newer Paidia may run one (D209). */
 export const needsNewer = (skipped: readonly SkippedVariant[], unmet: Unmet): boolean =>

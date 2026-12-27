@@ -52,7 +52,8 @@ export function lazyFiles(me: EngineParts, mine: Generation, i: number): LazyFil
       try {
         return await bring(me, [file])(file);
       } catch (error) {
-        missed.set(keyOf(file), { error, at: performance.now() });
+        // A close or a restart that ended this says nothing of the file.
+        if (!mine.signal.aborted) missed.set(keyOf(file), { error, at: performance.now() });
         throw error;
       } finally {
         mine.signal.removeEventListener("abort", done);

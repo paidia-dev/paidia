@@ -260,21 +260,35 @@ worker's entry script is never stored in parts.
 
 ### Files a host does not compress
 
-**Files a host does not compress are stored as gzip.** A static host compresses a response
+**The build stores them compressed.** A static host compresses a response
 only for some content types (Cloudflare: JavaScript, WebAssembly, JSON, HTML, CSS, SVG, plain
 text, source maps). A file with another extension (`.bin`, `.so`, `.zip`, …) goes out at full
-size. `assemble` therefore gzips (maximum level) every file whose extension is not `.js`,
+size. `assemble` therefore compresses every file whose extension is not `.js`,
 `.mjs`, `.json`, `.wasm`, `.html`, `.css`, `.svg`, `.txt` or `.map`, if that makes it at least
-10 % smaller. It does so before splitting, so parts are pieces of the gzip stream. The entry
-then carries `encoding: "gzip"` and `decoded`, the size after decoding. Its `hash`, `bytes`
+10 % smaller. It does so before splitting, so parts are pieces of the compressed stream. The entry
+then carries `encoding` and `decoded`, the size after decoding. Its `hash`, `bytes`
 and its parts' are the stored bytes' (the stream's), and `compressed` is `bytes`: the stored
-file is what a reader downloads. A worker's entry script is never encoded.
+file is what a reader downloads. A worker's entry script is never encoded. The encodings:
 
-The host checks each part's or the file's sha256 on the stored bytes, then decodes the stream
-(`DecompressionStream("gzip")`, piped from the joined Blob, so no extra whole-file buffer) and
-hands the worker the decoded file under its own path. The worker is not affected: `fetch(path)`
-and `self.playground.url(path)` give the original bytes. The conformance kit decodes the same way
-and checks that the decoded size equals `decoded`.
+- **`gzip`**, at its maximum level, for any file.
+- **`brotli`** (RFC 7932), at level 11. Every variant that lists the file must have `runtime: "wasm"` and a `policy` other
+  than `plain`, since a page unpacks brotli with a decoder in WebAssembly. Anywhere else it is an error of the manifest.
+  The stream needs a window of at most 16 MiB, the standard's limit, and the host refuses one that needs more.
+  `assemble` takes brotli for a file that it makes at least 32 KiB smaller than gzip does, where that saves at least
+  512 KiB in what a page fetches at a time: all the files of a start together, a `lazy` one by itself.
+
+The host checks each part's or the file's sha256 on the stored bytes. Then it decodes the stream piece by piece, with no copy
+of the whole file in memory, and hands the worker the decoded file under its own path. The worker is not affected:
+`fetch(path)` and `self.playground.url(path)` give the original bytes.
+
+- A gzip stream goes through the browser's own `DecompressionStream`.
+- Not every browser unpacks brotli for a page's script, and a page's policy lets the page compile no WebAssembly. So a sandbox
+  frame that runs nothing else does it, with the framework's own decoder. An engine has one such frame at most. It opens before
+  the files are asked for, and goes once the last of them is unpacked, or with the engine. The host takes from it only a file of
+  the size `decoded`.
+
+The conformance kit decodes the same way and checks that the decoded size equals `decoded`. Like the host it unpacks no further
+than that.
 
 ## 2. The manifest
 
@@ -2284,9 +2298,11 @@ Each is optional. The table of §7.1 has the later ones.
   know them hands the worker the stored gzip bytes, so the worker fails on reading the file;
   there is no clean refusal as with `parts`. `manifest` stays 1: `assemble` and the host come
   from one release and serve a package together (`mkPlaygrounds`), and a host older than
-  this change cannot run a package built after it. The schema accepts `encoding: "gzip"` only.
-  A second encoding is a new value of the same field and needs the host to know it first; a
-  change to what the existing fields mean is version 2.
+  this change cannot run a package built after it.
+- **`encoding: "brotli"` (§1) is a new value of that field.** A host that knows the field and not the value leaves out the
+  variant whose files have it, as it does for any word it does not know. Where no variant is left, the reader reads that the
+  language needs a newer Paidia. A third encoding would be added the same way. A change to what the existing fields mean is
+  version 2.
 
 ### 7.1 Additions to version 1
 

@@ -105,6 +105,10 @@ function handle(
         stop: () => {},
       };
     },
+    unpack: () => {
+      log.push("unpack");
+      return new Promise(() => {});
+    },
     close: () => void log.push("close"),
   });
   const base = new URL("https://packages.invalid/");
@@ -382,6 +386,22 @@ describe("a package made ready ahead of the reader (D175)", () => {
     configure({ sandbox: { network: [] } });
     expect(log).toEqual(["start outputs", "close"]);
     expect(h.download.bytes).toBe(0);
+  });
+
+  it("given back while it unpacks, keeps the files as they are stored: Run downloads nothing", async () => {
+    const m = manifest("toy", { policy: "wasm" });
+    const file = m.workers[0]?.variants[0]?.files[0];
+    Object.assign(file ?? {}, { encoding: "brotli", decoded: 4 });
+    const { h, log } = handle("toy", { manifest: m });
+    void h.preload("engine", ["outputs"]);
+    await vi.waitFor(() => expect(log).toEqual(["unpack"]));
+    configure({ sandbox: { network: [] } });
+    expect(log).toEqual(["unpack", "close"]);
+    expect(h.downloadOf(["outputs"]).bytes).toBe(0);
+    h.activate(["outputs"]).catch(() => {});
+    await vi.waitFor(() => expect(log).toEqual(["unpack", "close", "unpack"]));
+    expect(fetched).toEqual(["toy-outputs.js"]);
+    h.close();
   });
 
   it("keeps nothing of what a second playground had come while the engine failed, and says so", async () => {

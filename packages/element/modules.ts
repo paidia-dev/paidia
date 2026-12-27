@@ -1113,6 +1113,15 @@ export const MODULES = {
     entry: "kernel/engine/early.ts",
     reach: "kernel",
   },
+  unpack: {
+    holds:
+      "the script that unpacks a package's files stored as brotli (D19), with brotli's decoder as WebAssembly, for a worker of a sandbox frame",
+    by: ["a language package with such a file"],
+    loads: "active",
+    needs: ["engine"],
+    entry: "kernel/brotli/unpacker.ts",
+    reach: "kernel",
+  },
   "launch-remote": {
     holds:
       "the launcher of a worker on the site's remote (D93), and what the engine does only for workers there: it asks for one that the remote took away once more (D226), and lets one that nobody uses sleep (D240)",

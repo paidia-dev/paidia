@@ -25,8 +25,8 @@ import {
   type Transferable,
   Worker as Thread,
 } from "node:worker_threads";
-import { gunzipSync } from "node:zlib";
 import type { Found, Line, Question } from "./node-blobs.ts";
+import { type Stored, unpackedSync } from "./stored.ts";
 
 /** The package's files as they lie on the disk. */
 export interface PackageFiles {
@@ -35,8 +35,8 @@ export interface PackageFiles {
   paths: string[];
   /** The paths of the parts a file is stored in. */
   parts: Record<string, string[]>;
-  /** How a file is stored. */
-  encodings: Record<string, "gzip">;
+  /** How a file is stored, if it is compressed. */
+  encodings: Record<string, Stored>;
 }
 
 /** What every thread of one package's worker is given. */
@@ -301,7 +301,8 @@ export function installPlatform(options: PlatformOptions): Platform {
     if (path === undefined) return undefined;
     const pieces = (files.parts[path] ?? [path]).map((p) => readFileSync(join(files.dir, p)));
     const stored = pieces.length === 1 ? (pieces[0] as Buffer) : Buffer.concat(pieces);
-    const bytes = new Uint8Array(files.encodings[path] === "gzip" ? gunzipSync(stored) : stored);
+    const how = files.encodings[path];
+    const bytes = new Uint8Array(how ? unpackedSync(stored, how) : stored);
     return { bytes, type: /\.m?js$/.test(path) ? "text/javascript" : "application/octet-stream" };
   };
 

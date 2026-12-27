@@ -1158,6 +1158,12 @@ These hold for whoever runs a remote (`@paidia/remote`, `services.paidia-remote`
 | a key of `source.json` that the manifest does not have was a warning of `mkLanguage` and `assemble` | an error, which names the key it was likely meant to be (D190) | none: correct or delete the key |
 | `manifest`, or a `hash`, in `source.json` was overwritten | an error: the build writes them | delete the key |
 
+## The stored files of a built language package (D19)
+
+| Before | Now | `sed` |
+|---|---|---|
+| a file of a manifest had `encoding: "gzip"` or none | also `"brotli"`, in a large package: a program of yours that reads a package's files itself unpacks both (`brotliDecompress` of Node's `node:zlib`) | none |
+
 ## One command from a language's source to a package (D212)
 
 | Before | Now | `sed` |

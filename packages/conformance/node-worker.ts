@@ -9,9 +9,9 @@
 import { openAsBlob } from "node:fs";
 import { join } from "node:path";
 import { parentPort, workerData } from "node:worker_threads";
-import { decodeBlob } from "../data/encoding.ts";
 import { installWorld, type WorldScope } from "../frame/world.ts";
 import { installPlatform, type Shared, wordsOf } from "./node-platform.ts";
+import { unpacked } from "./stored.ts";
 
 /** What ./node-host.ts gives it. */
 export interface PackageWorker extends Shared {
@@ -42,9 +42,9 @@ const read = async (path: string): Promise<Blob> => {
   const pieces = files.parts[path] ?? [path];
   const blobs = await Promise.all(pieces.map((p) => openAsBlob(join(files.dir, p))));
   const stored = blobs.length === 1 ? (blobs[0] as Blob) : new Blob(blobs);
-  const encoding = files.encodings[path];
+  const how = files.encodings[path];
   // The worker gets the decoded file under its own path, as in a browser.
-  return encoding ? decodeBlob(stored, encoding, "") : stored;
+  return how ? unpacked(stored, how) : stored;
 };
 const blobs = new Map<string, Blob>();
 for (const path of files.paths) if (!lazy.includes(path)) blobs.set(path, await read(path));

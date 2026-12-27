@@ -47,7 +47,6 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { decodeBlob } from "../data/encoding.ts";
 import { fileName } from "../data/file-name.ts";
 import { parseFormula } from "../data/formula.ts";
 import { strayTitles } from "../data/titles.ts";
@@ -132,6 +131,7 @@ import {
   remoteOptions,
   startRemoteWorker,
 } from "./remote-host.ts";
+import { unpacked } from "./stored.ts";
 import { connect } from "./workers.ts";
 
 export { type Finding, hasProbe, report };
@@ -478,20 +478,26 @@ export async function checkPackage(dir: string, options: KitOptions = {}): Promi
             }
           }
           // An encoded file: decoded as a host does, to the size the manifest lists.
-          if (file.encoding) {
-            const decoded = await decodeBlob(new Blob(chunks), file.encoding, "");
-            if (decoded.size !== file.decoded) {
+          const { encoding, decoded: listed } = file;
+          if (encoding && listed !== undefined) {
+            const decoded = await unpacked(new Blob(chunks), { encoding, decoded: listed });
+            if (decoded.size !== listed) {
               filesOk = false;
               note(
                 `file ${file.path}`,
                 false,
-                `it decodes to ${decoded.size} bytes, the manifest lists ${file.decoded}`,
+                `it decodes to ${decoded.size} bytes, the manifest lists ${listed}`,
               );
             }
           }
-        } catch {
+        } catch (error) {
           filesOk = false;
-          note(`file ${file.path}`, false, "missing");
+          const { code, message } = error as NodeJS.ErrnoException;
+          note(
+            `file ${file.path}`,
+            false,
+            code === "ENOENT" ? "missing" : `unreadable: ${message}`,
+          );
         }
       }
   const isThere = (path: string) =>

@@ -49,8 +49,10 @@ const at = { textDocument: { uri }, position: { line: 0, character: 0 } };
  * packs, and with `endless` does not come to an end after. `answer` is what the server does with a
  * request for a pack.
  */
-function rig() {
+function rig(described = manifest) {
   const fetched: string[] = [];
+  /** The sandbox frames: how many are open, and were at most. */
+  const frames = { open: 0, most: 0 };
   const starts: { files: string[]; lazy: readonly string[] | undefined }[] = [];
   const given = new Map<string, LazyFiles | undefined>();
   const server = {
@@ -59,7 +61,12 @@ function rig() {
   };
   const text = async (worker: string, path: string) =>
     (await (given.get(worker) as LazyFiles).get(path)).text();
-  const launch = async (): Promise<Launcher> => ({
+  const launch = async (): Promise<Launcher> => {
+    frames.most = Math.max(frames.most, ++frames.open);
+    return opened;
+  };
+  const opened: Launcher = {
+    unpack: async (_file, size) => new Blob(["-".repeat(size)]),
     start(id, _entry, _module, files, { lazy } = {}) {
       starts.push({ files: Object.keys(files), lazy: lazy?.paths });
       given.set(id, lazy);
@@ -92,10 +99,10 @@ function rig() {
         stop: () => {},
       };
     },
-    close: () => {},
-  });
+    close: () => void frames.open--,
+  };
   const engine = new Engine({
-    manifest,
+    manifest: described,
     base: new URL("https://packages.invalid/"),
     launch,
     fetch: async (url) => {
@@ -111,12 +118,25 @@ function rig() {
     await engine.initialize({ capabilities: {} });
     engine.sync(METHOD.didOpen, { textDocument: { uri, languageId: "toy", version: 1, text: "" } });
   };
-  return { engine, fetched, starts, given, server, begin };
+  return { engine, fetched, frames, starts, given, server, begin };
 }
 
 afterEach(() => void vi.restoreAllMocks());
 
 describe("a worker's lazy files (D189)", () => {
+  it("stored as brotli are unpacked in one frame, however many come at a time (D19)", async () => {
+    const described = structuredClone(manifest);
+    for (const f of described.workers[1]?.variants[0]?.files ?? [])
+      if (f.lazy) Object.assign(f, { encoding: "brotli", decoded: 3 });
+    const { engine, frames, given } = rig(described);
+    await engine.activate();
+    expect(frames).toEqual({ open: 1, most: 1 });
+    const lazy = given.get("lsp") as LazyFiles;
+    const got = await Promise.all(lazy.paths.map(async (path) => (await lazy.get(path)).text()));
+    expect(got).toEqual(["---", "---"]);
+    expect(frames).toEqual({ open: 1, most: 2 });
+  });
+
   it("come once they are asked for, once for the engine's workers and restarts, and by the list alone", async () => {
     const { engine, fetched, starts, given, begin } = rig();
     // What a press downloads: no lazy file.

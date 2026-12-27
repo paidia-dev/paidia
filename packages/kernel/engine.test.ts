@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { gzipSync } from "node:zlib";
+import { brotliCompressSync, brotliDecompressSync, gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   ErrorCodes,
@@ -541,6 +541,143 @@ describe("engine", () => {
         serve({ "wasm/data.bin.part1": bad }),
       );
       await expect(engine.activate()).rejects.toThrow(/part1 is not the file.*sha256 differs/);
+    });
+
+    /** An engine whose one file beside the script is brotli, and what it did; the frame in which it unpacks is `frame`. */
+    const brotli = (frame: Partial<Launcher> = {}) => {
+      const packed = new Uint8Array(brotliCompressSync(TEXT));
+      const m = encodedManifest(false);
+      const file = m.workers[0]?.variants[0]?.files[1];
+      const sizes = { bytes: packed.length, compressed: packed.length };
+      Object.assign(file ?? {}, { ...sizes, encoding: "brotli", hash: digest(packed) });
+      const { log, launch } = launcher(() => ({ name: "toy" }));
+      let handed: Blob | undefined;
+      const options: EngineOptions = {
+        manifest: m,
+        base,
+        launch: async (policy) => {
+          const opened = await launch(policy);
+          await new Promise((soon) => setTimeout(soon, 5));
+          log.push("opened");
+          return {
+            ...opened,
+            start: (id, entry, module, files) => {
+              handed = files["wasm/data.bin"];
+              return opened.start(id, entry, module, files);
+            },
+            unpack: async (stored, _size, type) => {
+              log.push("unpack");
+              return new Blob([brotliDecompressSync(await stored.arrayBuffer())], { type });
+            },
+            ...frame,
+          };
+        },
+        fetch: async (url) => {
+          log.push(`fetch ${url.pathname}`);
+          const js = url.pathname === "/js/server.js";
+          return js ? new Response("js") : serve({ "wasm/data.bin": packed })(url);
+        },
+        missing: () => [],
+      };
+      return { engine: new Engine(options), options, log, handed: () => handed };
+    };
+
+    it("as brotli is unpacked in a frame of its own, open before the files are asked for and closed after", async () => {
+      const { engine, log, handed } = brotli();
+      await engine.activate();
+      expect(await handed()?.text()).toBe(TEXT);
+      expect(handed()?.type).toBe("application/octet-stream");
+      expect(log).toEqual([
+        ...["open wasm", "opened"],
+        ...["fetch /wasm/server.js", "fetch /wasm/data.bin"],
+        ...["unpack", "close wasm"],
+        ...["open wasm", "opened", "start server wasm/server.js wasm/server.js,wasm/data.bin"],
+      ]);
+    });
+
+    it.each([
+      ["package-invalid", { unpack: () => Promise.reject(new Error("no brotli stream")) }],
+      // The browser ended the frame's process: it says nothing any more.
+      ["engine-restarted", { unpack: () => new Promise(() => {}), alive: async () => false }],
+    ] as [string, Partial<Launcher>][])(
+      "as brotli that is not unpacked fails the start (%s), and the next one tries again",
+      async (code, frame) => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        const { engine, log, handed } = brotli(frame);
+        await expect(engine.activate()).rejects.toMatchObject({ code });
+        expect(engine.state.kind).toBe("failed");
+        await vi.waitFor(() => expect(log.at(-1)).toBe("close wasm"));
+        for (const key of ["unpack", "alive"] as const) delete frame[key];
+        await engine.activate();
+        expect(await handed()?.text()).toBe(TEXT);
+      },
+    );
+
+    it.each([
+      ["before its frame is open", "open wasm"],
+      ["while it comes", "fetch /wasm/data.bin"],
+      ["while it is unpacked", "unpack"],
+    ])(
+      "as brotli and closed %s takes its frame along, and the next start asks for no byte again",
+      async (_, until) => {
+        const frame: { unpack?: NonNullable<Launcher["unpack"]> } = {
+          unpack: () => new Promise(() => {}),
+        };
+        const { options, log, handed } = brotli(frame);
+        let come = () => {};
+        const held = new Promise<void>((resolve) => (come = resolve));
+        const engine = new Engine({
+          ...options,
+          launch: async (...asked) => {
+            const opened = await options.launch(...asked);
+            if (until.startsWith("open")) await held;
+            return opened;
+          },
+          fetch: async (url) => {
+            const answer = await options.fetch?.(url);
+            if (url.pathname === "/wasm/data.bin" && until.startsWith("fetch")) await held;
+            return answer as Response;
+          },
+        });
+        const loaded: number[][] = [];
+        engine.onState((s) => s.kind === "loading" && loaded.push([s.loaded, s.total]));
+        const first = engine.activate();
+        first.catch(() => {});
+        const all = () => loaded.at(-1)?.[0] === loaded.at(-1)?.[1];
+        await vi.waitFor(() => {
+          expect(log).toContain(until === "unpack" ? "fetch /wasm/data.bin" : until);
+          expect(all()).toBe(until === "unpack");
+        });
+        engine.close();
+        loaded.length = 0;
+        delete frame.unpack;
+        const second = engine.activate();
+        come();
+        await expect(first).rejects.toThrow("the connection closed");
+        await second;
+        expect(await handed()?.text()).toBe(TEXT);
+        const count = (what: string) => log.filter((l) => l === what).length;
+        expect(count("fetch /wasm/data.bin")).toBe(1);
+        // Two to unpack in, and the engine's own, which stays.
+        expect([count("open wasm"), count("close wasm")]).toEqual([3, 2]);
+        const came = loaded.map(([now]) => now as number);
+        expect(came).toEqual(came.toSorted((x, y) => x - y));
+        expect(new Set(loaded.map(([, total]) => total)).size).toBe(1);
+        expect(all()).toBe(true);
+      },
+    );
+
+    it("as brotli, on a page that opens no such frame, gives way to the next variant", async () => {
+      const { launch } = launcher(() => ({ name: "toy" }));
+      const engine = new Engine({
+        ...brotli().options,
+        launch: async (policy) => {
+          if (policy === "wasm") throw new PlaygroundError("frame-policy", "not here");
+          return launch(policy);
+        },
+      });
+      await engine.activate();
+      expect(engine.state).toMatchObject({ kind: "ready", variant: 1 });
     });
 
     it("fails when it decodes to another size than the manifest lists", async () => {

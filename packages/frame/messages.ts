@@ -10,8 +10,9 @@
  *                   Content-Security-Policy of the frame's own document (D105)
  *   parent → frame  { type: "connect", protocol: 1 }, with the port
  * Port messages:
- *   page → frame    start, run, send, interrupt, canvas, file, no-file, stop, alive
- *   frame → page    started, unavailable, failed, past, message, messages, too-long, refused, wants, alive
+ *   page → frame    start, run, send, interrupt, canvas, file, no-file, stop, alive, unpack
+ *   frame → page    started, unavailable, failed, past, message, messages, too-long, refused, wants, alive,
+ *                   unpacked, not-unpacked
  */
 import {
   array,
@@ -138,6 +139,19 @@ export const toFrame = union([
   ),
   object({ type: literal("stop"), worker: workerId }, { strict: true }),
   alive,
+  // A stored file of the package, checked, the size it unpacks to and the type of the result; and the script
+  // of the worker that does it, the framework's own (docs/plan.md D19).
+  object(
+    {
+      type: literal("unpack"),
+      id: count,
+      file: instance(Blob, "Blob"),
+      size: number({ integer: true, minimum: 0 }),
+      mime: string({ maxLength: 100 }),
+      script: instance(Blob, "Blob"),
+    },
+    { strict: true },
+  ),
 ]);
 export type ToFrame = Infer<typeof toFrame>;
 
@@ -169,6 +183,9 @@ export const fromFrame = union([
   // The worker asks for one of the lazy files its start named, by its path alone (D189).
   object({ type: literal("wants"), worker: workerId, path: packagePath }, { strict: true }),
   alive,
+  // The file of the `unpack` with this id, or why there is none: the frame's own words, as `alive` is.
+  object({ type: literal("unpacked"), id: count, file: instance(Blob, "Blob") }, { strict: true }),
+  object({ type: literal("not-unpacked"), id: count, message: words }, { strict: true }),
 ]);
 export type FromFrame = Infer<typeof fromFrame>;
 

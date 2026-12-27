@@ -259,6 +259,16 @@ describe("manifest", () => {
       expect(check(encoded(edit))).toContain(expected);
     });
 
+    it("may be brotli only where the variant runs WebAssembly, which unpacks it", () => {
+      const m = encoded((f) => (f.encoding = "brotli"));
+      expect(check(m)).toBe("ok");
+      for (const other of [{ runtime: "js" }, { policy: "plain" }]) {
+        const n = structuredClone(m);
+        Object.assign(n.workers[0].variants[0], other);
+        expect(check(n)).toContain("stored as brotli");
+      }
+    });
+
     it("rejects an encoded entry", () => {
       const m = encoded();
       m.workers[0].variants[0].entry = "wasm/server.wasm";

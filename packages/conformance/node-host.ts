@@ -11,6 +11,7 @@ import { workerError } from "../frame/failure.ts";
 import type { Manifest, Variant } from "../protocol/index.ts";
 import { beside, LIMITS } from "./node-platform.ts";
 import type { PackageWorker } from "./node-worker.ts";
+import { unpacked } from "./stored.ts";
 
 export interface NodeWorker {
   channel: Channel;
@@ -39,7 +40,9 @@ export function startNodeWorker(dir: string, variant: Variant): NodeWorker {
         variant.files.flatMap((f) => (f.parts ? [[f.path, f.parts.map((p) => p.path)]] : [])),
       ),
       encodings: Object.fromEntries(
-        variant.files.flatMap((f) => (f.encoding ? [[f.path, f.encoding]] : [])),
+        variant.files.flatMap(({ path, encoding, decoded = 0 }) =>
+          encoding ? [[path, { encoding, decoded }]] : [],
+        ),
       ),
     },
     // Only a variant that asks for threads gets an isolated frame (D160).
@@ -183,6 +186,7 @@ export function nodeLauncher(dir: string, manifest: Manifest): NodeLauncher {
         },
       };
     },
+    unpack: (file, decoded, mime) => unpacked(file, { encoding: "brotli", decoded }, mime),
     close: () => {},
     stopped: async () => {
       await Promise.all(ending);

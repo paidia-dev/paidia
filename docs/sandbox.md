@@ -59,6 +59,9 @@ your site or written into the page. (An *engine* is a language that is loaded an
 - A frame serves one engine, and keeps the WebAssembly it compiled from that package's files for its
   workers until the page removes it (the engine closes, needs another policy, or the frame no longer answers); a worker never
   hands it a compiled module.
+- Large files of a language can be stored as brotli. A second such frame unpacks them as they come, one for an engine at
+  most, with a script of Paidia's own and nothing of the package's code. It is removed with the last of them, or when the
+  engine closes.
 
 **It has no network.** The frame and its workers have a policy of `default-src 'none'`, sent as a header and written in the
 document. A program's `fetch` answers only with the package's own files. A [remote](#running-on-a-remote) is the one way that code

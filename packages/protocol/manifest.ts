@@ -130,10 +130,12 @@ export type PartEntry = Infer<typeof partEntry>;
 
 /**
  * How a file's stored bytes are encoded (docs/protocol.md §1). A host
- * compresses only some content types, so `assemble` gzips the other files and
- * the host decodes them before handing them to a worker.
+ * compresses only some content types, so `assemble` compresses the other files and
+ * the host decodes them before handing them to a worker. `brotli` is a
+ * stream by RFC 7932, whose window is 16 MiB at most, and only in a variant that
+ * runs WebAssembly: that is what decodes it in a browser (D19).
  */
-export const ENCODINGS = ["gzip"] as const;
+export const ENCODINGS = ["gzip", "brotli"] as const;
 export type Encoding = (typeof ENCODINGS)[number];
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -243,6 +245,11 @@ export const variant = refine(
       return `entry ${v.entry} is stored in parts; a worker's script must be whole`;
     if (v.files.some((f) => f.path === v.entry && f.encoding))
       return `entry ${v.entry} is encoded; a worker's script must be stored as it is`;
+    if (
+      (v.runtime !== "wasm" || v.policy === "plain") &&
+      v.files.some((f) => f.encoding === "brotli")
+    )
+      return "a file is stored as brotli, which only a variant that runs WebAssembly may have";
     if (v.files.some((f) => f.path === v.entry && f.lazy))
       return `entry ${v.entry} is lazy; a worker's script must be there at the start`;
     return undefined;

@@ -69,11 +69,11 @@ import { FrameWatch, frameGone, starting } from "./alive.ts";
 import { asTimeout, RpcError } from "./rows.ts";
 import { checks, type RoutedWorker, Router } from "../router.ts";
 import type { Launched, Launcher } from "../sandbox.ts";
-import { fallbackFields, fetchFiles } from "./files.ts";
+import { fallbackFields, fetchFiles, stopUnpacking } from "./files.ts";
 import { Generation, Restarted, Stopped, until } from "./generation.ts";
 import { lazyFiles } from "./lazy.ts";
 import { type EngineParts, setState } from "./parts.ts";
-import { detectUnmet, needsNewer, reasonOf, runsIsolated } from "./judge.ts";
+import { detectUnmet, frameWanted, needsNewer, reasonOf } from "./judge.ts";
 import {
   chooseVariant,
   fallbackOf,
@@ -293,17 +293,20 @@ async function tryEach(
     // The state says what loads: a first start's files, or those of a worker that a restart finds
     // refused and brings here. The files that were here are kept, so most restarts load none.
     const told = start !== "late";
-    // A file that does not come is no reason for another variant: that is for a worker that will not start.
+    // A file that does not come is no reason for another variant: that is for a worker that will not start,
+    // or a frame that this page cannot open, which a file that is unpacked in one finds first.
     const files = await until(
       mine.signal,
       fetchFiles(me, me.files.variant, placement, wanted, told),
     ).catch((error: unknown) => {
       mine.signal.throwIfAborted();
+      if (error instanceof PlaygroundError && NO_FRAME.includes(error.code)) return error;
       if (first) return failStart(me, error);
       throw error;
     });
     mine.signal.throwIfAborted();
     try {
+      if (files instanceof PlaygroundError) throw files;
       if (first || (told && me.state.kind === "loading")) setState(me, { kind: "starting" });
       await startWorkers(me, mine, files, placement, wanted, initialize);
     } catch (error) {
@@ -437,6 +440,13 @@ const PASSING: readonly PlaygroundErrorCode[] = [
   "engine-restarted",
 ];
 
+/** Of the others, those that say that this page opens no frame of the kind that the variant needs. */
+const NO_FRAME: readonly PlaygroundErrorCode[] = [
+  "frame-headers",
+  "frame-policy",
+  "sandbox-mismatch",
+];
+
 /** An error of the site's remote: it refused, went away, or waits for the reader's consent. */
 export function isRemoteError(error: unknown): error is PlaygroundError {
   return error instanceof PlaygroundError && error.code.startsWith("remote-");
@@ -488,16 +498,12 @@ async function startWorkers(
         `running ${me.engine.manifest.name} sends the code to ${remote.host}: the reader has not agreed yet`,
       );
   }
-  // The most a variant that runs here may do: eval, else WebAssembly, else neither. Over every
-  // worker that runs here, whichever role starts: one frame serves the engine (D113).
-  const here = variants.filter((v, i): v is Variant => v !== undefined && !placement[i]);
-  const policy: Policy = here.some((v) => v.policy === "eval")
-    ? "eval"
-    : here.every((v) => v.policy === "plain")
-      ? "plain"
-      : "wasm";
-  // Only a variant that needs threads gets an isolated frame: any other stays in the default's.
-  const isolated = runsIsolated(here, me.options.requirements);
+  const { policy, isolated } = frameWanted(
+    me.engine.manifest,
+    me.files.variant,
+    placement,
+    me.options.requirements,
+  );
   if (wanted.some((i) => !placement[i])) {
     const same = me.workers.launcherPolicy === policy && me.workers.launcherIsolated === isolated;
     if (me.workers.launcher && !same) {
@@ -1066,6 +1072,7 @@ export function closeEngine(me: EngineParts): void {
   me.workers.used.clear();
   me.placement.refusals.clear();
   closeLauncher(me);
+  stopUnpacking(me, reason);
   me.workers.remoteLauncher?.close();
   me.workers.remoteLauncher = undefined;
   me.peer.stop(reason);

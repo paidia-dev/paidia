@@ -86,6 +86,11 @@ export interface Launcher {
    */
   readonly removed?: () => boolean;
   readonly onRemoved?: (then: () => void) => void;
+  /**
+   * Unpacks a file stored as brotli (D19) to `size` bytes, as a Blob of the type `mime`, in a worker that runs
+   * `script`; rejects with why it could not. None on a remote, which holds the files itself.
+   */
+  readonly unpack?: (file: Blob, size: number, mime: string, script: Blob) => Promise<Blob>;
   close(): void;
 }
 
@@ -316,12 +321,22 @@ async function openFrameOnce(
   const asked = new Map<number, (lives: boolean) => void>();
   let questions = 0;
   let words = 0;
+  /** The files that the frame unpacks, by id. */
+  const unpacking = new Map<number, { resolve(file: Blob): void; reject(why: Error): void }>();
+  let files = 0;
 
   port.onmessage = (event: MessageEvent) => {
     const message: unknown = event.data;
     if (!is(fromFrame, message)) return;
     words++;
     if (message.type === "alive") return asked.get(message.id)?.(true);
+    if (message.type === "unpacked" || message.type === "not-unpacked") {
+      const waits = unpacking.get(message.id);
+      unpacking.delete(message.id);
+      if (message.type === "unpacked") waits?.resolve(message.file);
+      else waits?.reject(new Error(message.message));
+      return;
+    }
     const worker = workers.get(message.worker);
     if (!worker) return;
     switch (message.type) {
@@ -460,9 +475,18 @@ async function openFrameOnce(
       }),
     removed,
     onRemoved: (then) => removedHandlers.push(then),
+    unpack: (file, size, mime, script) =>
+      new Promise((resolve, reject) => {
+        const id = ++files;
+        unpacking.set(id, { resolve, reject });
+        port.postMessage({ type: "unpack", id, file, size, mime, script });
+      }),
     close() {
       taken?.disconnect();
       for (const over of [...asked.values()]) over(false);
+      for (const { reject } of unpacking.values())
+        reject(new Error("the sandbox frame was closed"));
+      unpacking.clear();
       workers.clear();
       port.close();
       iframe.remove();

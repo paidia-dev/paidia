@@ -39,6 +39,7 @@
  * - It answers the page's question whether it still lives (docs/plan.md D231).
  * - It hands the last picture of a run's canvas (docs/plan.md D203) from the worker to the frame that shows
  *   it, on a port of its own: one for each run, and none once the run is answered.
+ * - It unpacks the files that the page asks it to (`./unpack.ts`).
  */
 import { MAX_CANVAS_PIXELS } from "../protocol/canvas.ts";
 import { linesIn } from "../protocol/items.ts";
@@ -69,6 +70,7 @@ import {
 } from "./messages.ts";
 import { Others, TOO_MANY } from "./others.ts";
 import { networkOf } from "../sandbox/network/policy.ts";
+import { Unpacking } from "./unpack.ts";
 import { installWorld } from "./world.ts";
 
 /**
@@ -532,6 +534,8 @@ export function serve(frame: Window): void {
   };
 
   const tell = (message: FromFrame) => port?.postMessage(message);
+  /** The files that the page has unpacked here (docs/plan.md D19). */
+  const unpacking = new Unpacking(tell);
 
   /** Tells the page that a worker failed, or did not start, and why: what it said, and its stack if it gave one. */
   const tellFailed = (
@@ -832,6 +836,9 @@ export function serve(frame: Window): void {
         break;
       case "alive":
         tell(data);
+        break;
+      case "unpack":
+        unpacking.ask(data);
         break;
     }
   };
