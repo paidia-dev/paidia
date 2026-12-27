@@ -21,6 +21,7 @@ import {
 } from "../core/facade.ts";
 import { foreignTexts } from "../core/foreign-texts.ts";
 import { forwarded, type PlaygroundEvents } from "../core/model/events.ts";
+import { notCome } from "../core/not-come.ts";
 import { refreshStyles } from "../core/styles.ts";
 import { PRESS_MS } from "../kernel/index.ts";
 import {
@@ -66,7 +67,7 @@ import {
 } from "./early.ts";
 import type { Held } from "./held.ts";
 import { attributeValue, tell } from "./read.ts";
-import type { AttributeHandlers, Factory, Implementation } from "./shell.ts";
+import { type AttributeHandlers, type Factory, type Implementation, onceTurned } from "./shell.ts";
 import type { PlaygroundHeld, PlaygroundMembers, TabsMembers } from "./specs.ts";
 
 type Table = typeof ATTRIBUTES;
@@ -97,6 +98,7 @@ const GATED: readonly Content[] = ["afterCode", "files", "notes", "shown"];
 
 /** What a `diff` host needs (D90): a chunk of its own, loaded with the first. */
 const DIFF_HOST = { load: () => import("./diff-host.ts") };
+type DiffHost = Awaited<ReturnType<typeof DIFF_HOST.load>>;
 /** An attribute's option: the model's, or the view's for a `view` row. */
 type Option = { [K in PlaygroundAttribute]: OptionOf<Table, K> }[PlaygroundAttribute];
 /** The attribute whose option is `O`. */
@@ -214,7 +216,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
   readonly #applied = new Map<string, string | undefined>();
   /** The package against whose outputs `live` was last read. */
   #liveRead: unknown;
-  #waiting: ((model: PlaygroundModel) => void)[] = [];
+  #waiting: { resolve: (model: PlaygroundModel) => void; reject: (error: unknown) => void }[] = [];
   #queued: ((model: PlaygroundModel) => void)[] = [];
   /** A disconnection waits for the end of the task: a removal and reinsertion in one keeps everything. */
   #leaving = false;
@@ -244,7 +246,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
   /** A model of this element took the `autorun` mark (D123): no later one does. */
   #autoran = false;
   /** What a `diff` host needs, once it is loaded (D90); the model waits for it. */
-  #diff: typeof import("./diff-host.ts") | undefined;
+  #diff: DiffHost | undefined;
   /** What each attribute gives (D139). */
   readonly #rows: Rows = {
     dependsOn: (list) => (list && list.length > 0 ? list : undefined),
@@ -349,7 +351,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
         row.live === "update"
           ? (value: unknown) => this.#update(option, give(value))
           : row.live === "remake"
-            ? () => this.#remakeIfChanged()
+            ? () => void this.#remakeIfChanged()
             : (value: unknown) => {
                 give(value);
                 this.#redraw();
@@ -421,8 +423,10 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     states: Set<string> | undefined,
     internals: ElementInternals | undefined,
     held: Held<PlaygroundHeld>,
+    diff: DiffHost | undefined,
   ) {
     this.#host = host;
+    this.#diff = diff;
     this.#states = states;
     this.#internals = internals;
     this.#held = held;
@@ -553,8 +557,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
   }
 
   /** A `remake` row changed: a new model, if what the model was made with changed. */
-  #remakeIfChanged(): void {
-    if (this.#model && this.#identity() !== this.#made) this.#remake();
+  #remakeIfChanged(): Promise<void> | undefined {
+    return this.#model && this.#identity() !== this.#made ? this.#remake() : undefined;
   }
 
   #identity(): string {
@@ -599,7 +603,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
   }
 
   /** The `diff` module, while the element has `diff` (D90). */
-  #differ(): typeof import("./diff-host.ts") | undefined {
+  #differ(): DiffHost | undefined {
     return this.#value("diff") ? this.#diff : undefined;
   }
 
@@ -619,16 +623,19 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     return diff ? diff.afterText(text) : text;
   }
 
-  /** Loads what a `diff` host needs; `then` runs once it is there (at once when it is, or without `diff`). */
-  #withDiff(then: () => void): void {
+  /**
+   * Loads what a host needs that got its `diff` after its implementation was there; `then` runs once it is
+   * there (at once when it is, or without `diff`), and `lost` where it did not come.
+   */
+  #withDiff(then: () => void, lost: (error: unknown) => void): Promise<void> | undefined {
     if (this.#diff || !this.#value("diff")) {
       then();
-      return;
+      return undefined;
     }
-    void DIFF_HOST.load().then((module) => {
+    return DIFF_HOST.load().then((module) => {
       this.#diff = module;
       then();
-    });
+    }, lost);
   }
 
   #make(): PlaygroundModel {
@@ -670,7 +677,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     this.#publishStates(model, rawTemplate(this.#host, "states"));
     this.#setForm(model.code);
     this.#watchLight();
-    for (const resolve of this.#waiting.splice(0)) resolve(model);
+    for (const { resolve } of this.#waiting.splice(0)) resolve(model);
     for (const run of this.#queued.splice(0)) run(model);
     this.#sync(model);
     return model;
@@ -897,7 +904,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
   #whenModel(): Promise<PlaygroundModel> {
     return this.#model
       ? Promise.resolve(this.#model)
-      : new Promise((resolve) => this.#waiting.push(resolve));
+      : new Promise((resolve, reject) => this.#waiting.push({ resolve, reject }));
   }
 
   #later(run: (model: PlaygroundModel) => void): void {
@@ -906,18 +913,25 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
   }
 
   /** A new model with the code as it is: a `remake` row changed (D139). */
-  #remake(): void {
+  #remake(): Promise<void> | undefined {
     // A `diff` host's model needs the "after" text, so it waits for the module that makes it.
-    this.#withDiff(() => {
-      if (!this.#model) return;
-      const mounted = this.#view !== undefined;
-      this.#drop();
-      this.#make();
-      if (!this.#host.isConnected) return;
-      this.#tell(this.#model);
-      if (mounted) this.#mount();
-      else this.#show();
-    });
+    return this.#withDiff(
+      () => {
+        if (!this.#model) return;
+        const mounted = this.#view !== undefined;
+        this.#drop();
+        this.#make();
+        if (!this.#host.isConnected) return;
+        this.#tell(this.#model);
+        if (mounted) this.#mount();
+        else this.#show();
+      },
+      // The model that is there stays until then (D247).
+      (error) => {
+        if (this.#model)
+          notCome(this.#model, async () => this.#remakeIfChanged(), "what `diff` needs", error);
+      },
+    );
   }
 
   /** `playground-bind`, when the model the page can use is another than the one last named. */
@@ -1135,8 +1149,20 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     this.#leaving = false;
     if (!this.#model && this.#value("diff") && !this.#diff) {
       // The model needs the "after" text, so it waits for the module that makes it.
-      this.#withDiff(() => {
+      const again = () => {
         if (this.#host.isConnected) this.connected();
+      };
+      void this.#withDiff(again, (error) => {
+        console.error(
+          `<paidia-playground>: what \`diff\` needs did not load, and is asked for again when the reader turns to it: ${String(error)}`,
+        );
+        // What was asked for meanwhile is over: what comes late runs nothing (D247).
+        this.#queued = [];
+        for (const { reject } of this.#waiting.splice(0)) reject(error);
+        const stop = onceTurned(this.#host, () => {
+          stop();
+          again();
+        });
       });
       return;
     }
@@ -1300,9 +1326,12 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
   }
 }
 
-export const create: Factory<PlaygroundMembers, Table, PlaygroundHeld> = (
+export const create: Factory<PlaygroundMembers, Table, PlaygroundHeld> = async (
   host,
   states,
   internals,
   held,
-) => new PaidiaPlaygroundImpl(host, states, internals, held);
+) => {
+  const diff = attributeValue(host, ATTRIBUTES, "diff") ? await DIFF_HOST.load() : undefined;
+  return new PaidiaPlaygroundImpl(host, states, internals, held, diff);
+};

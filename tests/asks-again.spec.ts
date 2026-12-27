@@ -76,6 +76,70 @@ test("an element whose code did not load asks again at a press in it, or once at
   await expect(output(page)).toHaveAttribute("data-status", "ok");
 });
 
+test("what a `diff` needs is asked for again at the reader's turn, wherever it was lost (D90)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const thrown: string[] = [];
+  // WebKit reports the question that `refuse` leaves without an answer as an error of the page, caught or not.
+  page.on("pageerror", (error) => {
+    if (!/^(Error: )?Fetch API cannot load/.test(String(error))) thrown.push(String(error));
+  });
+  const lost = () => refuse(page, /\/chunks\/diff-host-[^/]*\.js$/);
+  const code = page.locator("#a .cm-content");
+  await test.step("as the element loads", async () => {
+    const net = await lost();
+    await open(page, 'load="eager" diff');
+    await expect.poll(() => net.asked.length).toBe(1);
+    await page.waitForTimeout(500);
+    expect(net.asked).toHaveLength(1);
+    net.back();
+    await page.locator("#a code").click();
+    await expect(run(page)).toBeEnabled();
+  });
+  await test.step("for a `diff` that a drawn playground gets", async () => {
+    const net = await lost();
+    await open(page, 'load="eager"');
+    await expect(code).toBeVisible();
+    await page.locator("#a").evaluate((a) => {
+      a.querySelector("code")?.replaceChildren("-echo 1\n+echo 2");
+      a.toggleAttribute("diff", true);
+    });
+    await expect.poll(() => net.asked.length).toBe(1);
+    // The model that was there stays.
+    await expect(run(page)).toBeEnabled();
+    net.back();
+    await code.click();
+    await expect(code).toContainText("echo 2");
+    await expect(code).not.toContainText("+");
+  });
+  await test.step("for one that an element gets while it is out of the page", async () => {
+    const net = await lost();
+    await open(page, 'load="click"');
+    const ran = await page.evaluate(async () => {
+      type Host = HTMLElement & { run(): Promise<unknown>; stop(): void };
+      const a = document.getElementById("a") as Host;
+      a.remove();
+      // The element's code comes, and no model is made while it is out.
+      a.stop();
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      a.toggleAttribute("diff", true);
+      const run = a.run().then(
+        () => "ran",
+        () => "rejected",
+      );
+      document.querySelector("main")?.append(a);
+      return run;
+    });
+    expect(ran).toBe("rejected");
+    expect(net.asked).toHaveLength(1);
+    net.back();
+    await page.locator("#a code").click();
+    await expect(run(page)).toBeEnabled();
+    await expect(output(page)).not.toHaveAttribute("data-status", /ok|running/);
+  });
+  expect(thrown).toEqual([]);
+});
+
 /** What WebKit keeps as failed for as long as the page is open: a file that another script imports. */
 const importedBy = (page: Page, chunk: RegExp) =>
   page.evaluate(async (source) => {

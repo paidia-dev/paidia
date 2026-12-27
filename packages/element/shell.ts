@@ -87,14 +87,15 @@ export interface Implementation<T extends AttributeTable, H extends HeldTable> {
 
 /**
  * What makes the implementation of an element whose members are `M`, whose table is `T` and whose
- * held properties are `H`.
+ * held properties are `H`. A promise where this host needs another chunk from the start: one that does not
+ * come is the element's own code not there, which the shell asks for again (D247).
  */
 export type Factory<M, T extends AttributeTable, H extends HeldTable> = (
   host: HTMLElement,
   states: Set<string> | undefined,
   internals: ElementInternals | undefined,
   held: Held<H>,
-) => Implementation<T, H> & M;
+) => (Implementation<T, H> & M) | Promise<Implementation<T, H> & M>;
 
 /** The members of `M` that are methods. */
 export type MethodsOf<M> = {
@@ -228,7 +229,7 @@ export interface ShellSpec {
       internals: ElementInternals | undefined,
       // Each chunk takes its own table's.
       held: never,
-    ) => AnyImplementation
+    ) => AnyImplementation | Promise<AnyImplementation>
   >;
   /** Elements whose implementation this one's needs, loaded with it whatever their `load`. */
   needs?: (host: HTMLElement) => readonly Element[];
@@ -380,6 +381,17 @@ function onceBack(host: Element, then: () => void): () => void {
   });
   seen.observe(width * height > 0 ? host : (standIn(host) ?? host));
   return () => seen.disconnect();
+}
+
+/**
+ * Calls `then` at the reader's next turn to an element that something did not load for (a press, a key or the
+ * focus in it, or that it comes into view), and when the browser is online (D247); returns what stops waiting.
+ */
+export function onceTurned(host: HTMLElement, then: () => void): () => void {
+  const stops = [onceWanted(host, "click", then), onceBack(host, then), onceOnline(then)];
+  return () => {
+    for (const stop of stops) stop();
+  };
 }
 
 /** Calls `then` once when the page has loaded and, if `host` is drawn and wants it then, the browser is idle; returns what stops waiting. */
@@ -599,19 +611,6 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       };
     }
 
-    /**
-     * The implementation did not load: it is asked for again at the reader's next turn to the element (a
-     * press, a key or the focus in it, or that it comes into view) and once the browser is online (D247).
-     */
-    #waitAgain(): void {
-      this.#stopWaiting?.();
-      const load = () => void this.#load();
-      const stops = [onceWanted(this, "click", load), onceBack(this, load), onceOnline(load)];
-      this.#stopWaiting = () => {
-        for (const stop of stops) stop();
-      };
-    }
-
     /** It did not come a second time: the reader hears what they can do. */
     #tellReader(): void {
       if (this.#telling) return;
@@ -633,9 +632,11 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       const off = onceOnline(() => {
         online = true;
       });
-      this.#loading = spec.load().then((factory) => {
+      const making = spec
+        .load()
+        .then((factory) => factory(this, this.#states, this.#internals, this.#held as never));
+      this.#loading = making.then((impl) => {
         this.#line?.remove();
-        const impl = factory(this, this.#states, this.#internals, this.#held as never);
         this.#impl = impl;
         if (this.#disabled) impl.formDisabled?.(true);
         // The implementation reads the attributes as they are; what changes later reaches it below.
@@ -662,7 +663,8 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
         else if (spec.stillRun) this.#tellReader();
         this.#told = true;
         if (!this.isConnected) return;
-        this.#waitAgain();
+        this.#stopWaiting?.();
+        this.#stopWaiting = onceTurned(this, () => void this.#load());
         if (online) void this.#load();
       });
       // Set before waking them, so that cells naming each other wake each other once.
