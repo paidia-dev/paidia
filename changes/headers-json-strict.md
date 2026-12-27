@@ -9,6 +9,5 @@ matches a path another matches, a header name other than letters, digits and `-`
 rule (in any case), a value other than printable ASCII and tabs, a frame's or the embed page's rule
 not where the build puts it or whose `Content-Security-Policy` is missing or names `frame-ancestors`
 anywhere, or a `page` other than what the build writes. The error names the rule and the field.
-`pageAdditions` and `headersData` throw a `TypeError` for a `connectSrc` source that is not an
-http(s) or ws(s) origin (lower case, no default port). `verify` holds each frame's served policy to
+`paidia site --connect` refuses a source that is not an http(s) or ws(s) origin (lower case, no default port). `verify` holds each frame's served policy to
 its kind's on nginx and Caddy too. A directory the build wrote is unchanged.

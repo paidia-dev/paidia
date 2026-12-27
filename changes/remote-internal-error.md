@@ -3,4 +3,4 @@ audience: languages
 kind: feature
 ---
 
-`CloseCodes` of `@paidia/protocol` has `internalError` (1011), the code of a remote whose own program failed over a message.
+A remote whose own program failed over a message closes the connection with the code 1011.
