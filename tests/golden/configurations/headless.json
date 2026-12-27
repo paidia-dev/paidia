@@ -19,7 +19,6 @@
       "/headless/judge-*.js",
       "/headless/locale-chain-*.js",
       "/headless/log-once-*.js",
-      "/headless/manifest-*.js",
       "/headless/not-loaded-*.js",
       "/headless/package-index-*.js",
       "/headless/page-*.js",
