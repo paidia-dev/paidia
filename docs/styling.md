@@ -1,23 +1,126 @@
 # Styling
 
-The default look is native to the page: it takes the page's font and text colour, and mixes its
-lines and tints from that colour, so it fits a white, a tinted and a dark page without
-configuration. Everything about it can be changed from the page, in four ways, from least to
-most work:
+For whoever designs the site. A playground looks native to its page without configuration: it takes the page's font and text colour, and mixes its lines and
+tints from that colour, so it fits a white, a tinted and a dark page. You can change all of it from your own style sheet. Start with the change you want:
 
-1. [**Tokens**](#tokens): set a `--pg-*` custom property, or load a
-   [theme preset](#theme-presets).
-2. [**Parts**](#parts): style an element with `::part()`.
-3. [**A stylesheet**](#adding-a-stylesheet): add your own rules to every playground, inside its
-   shadow roots.
-4. [**Nothing**](#starting-from-nothing): drop the default look and write all of it.
+| You want | Do this |
+|---|---|
+| your colours, in light and dark | [set tokens](#your-colours-in-light-and-dark), or [take a theme preset](#theme-presets) |
+| another font for the code | [`--pg-font-mono`](#another-font-for-the-code) |
+| the output beside the code, wider or higher | [lay the parts out](#a-wider-or-higher-output) |
+| other words on a button, or another name for a language | [say your own](#your-own-labels), [titles](#another-name-for-a-language) |
+| buttons with icons, or another status ring | [fit the toolbar](#fit-the-toolbar-to-a-site) |
+| a rule for something inside | [add a stylesheet](#adding-a-stylesheet) |
+| none of the default look | [start from nothing](#starting-from-nothing) |
 
-No way needs a `<style>` element or a `style` attribute, so a strict Content Security Policy is
-not involved.
+There are four ways, from the least to the most work:
+
+1. [**Tokens**](#tokens): custom properties named `--pg-*`, for colours, fonts, sizes and spaces.
+2. [**Parts**](#parts): one element of a playground, by `::part()`.
+3. [**A stylesheet**](#adding-a-stylesheet) of yours inside every playground, for what has no part.
+4. [**Nothing**](#starting-from-nothing): the default look dropped, and all of it written by you.
+
+None needs a `<style>` element or a `style` attribute, so a strict Content Security Policy is not involved.
+
+## Common changes
+
+These go into your page's own style sheet, unless one says otherwise.
+
+### Your colours, in light and dark
+
+```css
+:root {
+  color-scheme: light dark; /* follow the reader's system */
+  --pg-accent: light-dark(#0b6e4f, #7fd6b5); /* the Run button, the selection, the focus ring */
+  --pg-code-bg: light-dark(#f4f1ea, #201f1c);
+  --pg-border: light-dark(#d8d2c4, #45423a);
+}
+```
+
+`light-dark(a, b)` takes the first colour on a light page and the second on a dark one. The text on Run turns black or
+white by itself, whichever reads better on your accent. A browser without `contrast-color()` does not do that: for it, set
+`--pg-accent-fg` too. If your site is always dark, say `color-scheme: dark` and give one colour. [Tokens](#tokens) explains the rest, and [All tokens](#all-tokens) lists them.
+
+### Another font for the code
+
+```css
+:root {
+  --pg-font-mono: "IBM Plex Mono", monospace; /* the code and the output */
+  --pg-font: "IBM Plex Sans", system-ui, sans-serif; /* the toolbar and the tabs; by default the page's */
+}
+```
+
+Your site loads the font itself, with an `@font-face` rule or a link, as for the rest of its pages.
+
+### A wider or higher output
+
+A playground is as wide as the column it is in, and its output is below the code. Where there is room, put the output beside the code. This one gets
+three fifths of the width:
+
+```css
+paidia-playground {
+  container-type: inline-size;
+}
+@container (min-width: 760px) {
+  paidia-playground::part(root) {
+    display: grid;
+    grid-template: auto auto minmax(8rem, 1fr) / minmax(0, 2fr) minmax(0, 3fr);
+    grid-auto-flow: row dense;
+  }
+  paidia-playground::part(toolbar) {
+    grid-column: 1 / -1;
+  }
+  paidia-playground::part(editor) {
+    grid-area: 2 / 1 / 4;
+  }
+  paidia-playground::part(tabs) {
+    grid-area: 2 / 2;
+  }
+  /* Down past what comes below the code: input fields, hints, a failure. */
+  paidia-playground::part(output) {
+    grid-area: 3 / 2 / span 8;
+  }
+}
+```
+
+An output is at most 24 lines high and then scrolls in itself. Another limit, or none:
+
+```css
+:root {
+  --pg-output-max-height: none;
+}
+```
+
+For no frame around it, add `border: 0; border-radius: 0` to the rule for `root`.
+
+### Another name for a language
+
+The name of a language in the toolbar is its package's. Say another in the site's script, by the language and the tag of the page's language:
+
+```js
+import { configure } from "@paidia/core/element/define"; // or from "/paidia/element/define.js"
+configure({ titles: { ocaml: { ja: { name: "OCaml 言語" } } } });
+```
+
+[Titles of tabs, options and examples](#titles-of-tabs-options-and-examples) has the other names a package gives.
+
+### Square and flat
+
+```css
+:root {
+  --pg-radius: 0;
+  --pg-font: "IBM Plex Sans", system-ui, sans-serif;
+  --pg-font-mono: "IBM Plex Mono", monospace;
+  --pg-accent: #0b6e4f;
+  --pg-accent-fg: #fff;
+  --pg-code-bg: #f4f1ea;
+  --pg-border: #1b1b1b;
+}
+```
 
 ## Tokens
 
-Set any `--pg-<name>` on an element or on an ancestor (a stylesheet, `:root`, a wrapper).
+A token is a custom property, `--pg-<name>`. Set it on an element or on an ancestor: a style sheet's `:root`, or a wrapper.
 
 ```css
 :root {
@@ -29,45 +132,476 @@ Set any `--pg-<name>` on an element or on an ancestor (a stylesheet, `:root`, a 
 }
 ```
 
-On `:root` they hold for every element of the page, a `<paidia-control>` and a `<paidia-output>` too; on one
-element, for that one.
+On `:root` a token holds for every element of the page, a `<paidia-control>` and a `<paidia-output>` too. On one element it holds for that one.
 
-Every colour, font, size, space, radius and border of the default look is a token, the editor's
-and its tooltips' included; the table below lists them all. A token that is another by default
-(`--pg-accent` is `--pg-blue`) follows it: set `--pg-blue` and the accent, links, functions and
-information all change; set `--pg-accent` and only the accent does.
+Every colour, font, size, space, radius and border of the default look is a token, the editor's and its tooltips' included. [All tokens](#all-tokens) lists them.
+Some tokens are another one by default, and follow it. `--pg-accent` is `--pg-blue`: set `--pg-blue`, and the accent, links, functions and information all
+change. Set `--pg-accent`, and only the accent does.
 
-- **Light and dark.** Colours are `light-dark()` values, so they follow the element's
-  `color-scheme`. A page chooses it: `color-scheme: light dark` follows the reader's system,
-  `color-scheme: dark` forces dark, and with none the playground is light. Set it to match the
-  page: on a dark page that sets no `color-scheme`, the neutral colours still follow the text
-  colour and Run stays legible, but the syntax colours and selected text are the light scheme's.
-- **Neutral colours.** `--pg-muted`, `--pg-border`, `--pg-code-bg`, `--pg-hover` and the like
-  are `color-mix(in oklab, currentColor N%, transparent)`: they follow the page's text colour.
-  Set them to any colour to take control. The text ones (muted text and placeholders at 70%,
-  line numbers and comments at 66%) are at least 4.5:1 (WCAG AA) on a white page with near-black
-  text, a cream one and a dark one with near-white text, on the editor's ground and on every tint
-  below; a test holds that line. Your own colours are yours to check.
-- **Tints.** The current line, a marked, inserted or deleted line, a band, and linked or checked
-  code have a ground of 5 to 8 % of a colour, the most that leaves a text its contrast, and never two
-  under one text: the outer one stays. A sign beside the tint tells each without a colour: a bar, a
-  line below or around, `+` and `-`, a number. `--pg-highlight-read` and `--pg-highlight-write` are
-  the colours of a ring and have no ground. The current line has its tint only while the editor has the
-  focus. All selected text is black, or white on a dark page
-  (`--pg-selection-fg`), as its ground (`--pg-selection`) is too strong for the syntax's colours.
-- **Space.** `--pg-space-1` to `--pg-space-6` are a scale on a 4px base. `--pg-pad` is the one
-  left edge: the toolbar's label, the line numbers (or the code, with no numbers) and the output
-  text all start there.
-- **Shape.** One radius, `--pg-radius`; `--pg-radius-inner`, `--pg-radius-control` and
-  `--pg-radius-small` are derived from it, so changing it changes all of them.
-- **The editor's geometry** (`--pg-line-height`, `--pg-editor-padding-block`,
-  `--pg-editor-padding-inline`, `--pg-editor-gutters`, …) lets an editor match a static code
-  block line for line. The code before the editor keeps the place of the line numbers
-  (`--pg-pad` and two digits), or none with `--pg-editor-gutters: none`: set that token on the
-  playground or an ancestor, not only inside the editor, so that the code stands and breaks at the same
-  places.
-- **Around a playground** there is a margin of `1em` above and below, as around a `<pre>`; margins that
-  touch are one. Any rule of yours for `paidia-playground` or `paidia-tabs` replaces it, a selector of the lowest weight too.
+### Light and dark
+
+Colours are `light-dark()` values, so they follow the element's `color-scheme`. Your page chooses it:
+
+| The page says | A playground is |
+|---|---|
+| `color-scheme: light dark` | light or dark, as the reader's system |
+| `color-scheme: dark` | dark |
+| nothing | light |
+
+Set it to match the page. On a dark page that sets no `color-scheme` the neutral colours still follow the text colour, and Run stays legible. But the syntax
+colours and selected text are the light scheme's.
+
+### How the colours are made
+
+- **Neutral colours** (`--pg-muted`, `--pg-border`, `--pg-code-bg`, `--pg-hover` and the like) are `color-mix(in oklab, currentColor N%, transparent)`, so they
+  follow the page's text colour. Set them to any colour to take control.
+- **Contrast.** Muted text and placeholders are at 70 %, line numbers and comments at 66 %. That is at least 4.5:1 (WCAG AA) on a white page with
+  near-black text, a cream one and a dark one with near-white text, on the editor's ground and on every tint below. A test holds that line.
+  Your own colours are yours to check.
+- **Tints.** The current line, a marked, inserted or deleted line, a band, and linked or checked code have a ground of 5 to 8 % of a colour. That is the most
+  that leaves a text its contrast. There are never two under one text: the outer one stays. A sign beside the tint tells each without a colour: a bar, a line
+  below or around, `+` and `-`, a number. The current line has its tint only while the editor has the focus.
+- **Rings.** `--pg-highlight-read` and `--pg-highlight-write` are the colours of a ring and have no ground.
+- **Selected text** is black, or white on a dark page (`--pg-selection-fg`), as its ground (`--pg-selection`) is too strong for the syntax's colours.
+- **Syntax colours** also apply to code that a page highlighted with `highlight()`: give the wrapper the class `pg-code`.
+
+### Space and shape
+
+- **Space.** `--pg-space-1` to `--pg-space-6` are a scale on a 4px base. `--pg-pad` is the one left edge: the toolbar's label, the line numbers (or the code,
+  with no numbers) and the output text all start there.
+- **Corners.** There is one radius, `--pg-radius`. `--pg-radius-inner`, `--pg-radius-control` and `--pg-radius-small` are derived from it, so changing it changes
+  all of them.
+- **The editor's geometry** (`--pg-line-height`, `--pg-editor-padding-block`, `--pg-editor-padding-inline`, `--pg-editor-gutters`, …) lets an editor match a static
+  code block line for line.
+- **Line numbers.** The code before the editor keeps their place (`--pg-pad` and two digits), or none with `--pg-editor-gutters: none`. Set that token on the
+  playground or an ancestor, not only inside the editor, so that the code stands and breaks at the same places.
+- **Around a playground** there is a margin of `1em` above and below, as around a `<pre>`; margins that touch are one. Any rule of yours for `paidia-playground` or
+  `paidia-tabs` replaces it, a selector of the lowest weight too.
+
+## Theme presets
+
+Twelve ready-made looks, each for light and dark: `native` (the default look), `paper`, `ink`,
+`contrast` (text at 7:1, WCAG AAA), `mono`, `solarized`, `nord`, `dracula`, `gruvbox`,
+`catppuccin`, `tokyo-night` and `one`. A preset sets the hues, the ground and text colours, the
+colours that depend on them, the radius and the code font. Text colours reach 4.5:1 on the
+editor's ground in every preset; a test holds that line.
+
+```html
+<!-- one preset for the whole page -->
+<link rel="stylesheet" href="/paidia/element/themes/nord.css">
+```
+
+`/paidia/` is where the site serves the playgrounds directory. The build puts every preset into it, beside the elements. The last seven follow the colour
+schemes of those names, and each sheet opens with the notice of its authors: keep it in a copy.
+
+```css
+/* from a bundler */
+@import "@paidia/core/themes/nord.css";
+```
+
+A page that switches loads `all.css` once and names the preset on any ancestor, or on
+the element:
+
+```html
+<link rel="stylesheet" href="/paidia/element/themes/all.css">
+<html data-pg-theme="nord">
+  …
+  <div data-pg-theme="gruvbox"><paidia-playground …></paidia-playground></div>
+```
+
+The nearest `data-pg-theme` around an element says its preset, so a part of the page can differ from the
+rest, also on a page that links one preset's file for all of it.
+
+### Your own preset
+
+`paidia theme` writes a preset's CSS with tokens set:
+
+```sh
+paidia theme nord --set blue=#0a7 --set radius=0 > theme.css
+paidia theme paper --values tokens.json --name mine > mine.css  # [data-pg-theme="mine"]
+paidia theme --list
+```
+
+`--set` takes a token name without `--pg-`, and a value that fits it:
+
+- a colour: `#rgb`, `rgb()`, `oklch()`, `color-mix()`, `light-dark(a, b)`, a name;
+- a length (`8px`, `0.5rem`), a number (`line-height`) or a font-family list.
+
+Anything else is refused: a `url()`, a `var()`, a `;` or `}`. So is a token that a theme does not set (`editor-border`, `editor-padding-*`, `editor-gutters`,
+`tooltip-border`, `indicator-duration`).
+
+**The theme builder** is a static page for the same work. It edits a preset's colours for light and dark, the radius and the code font. It previews the
+playground's parts, shows the lowest contrast of the text colours, and writes the CSS, under the same check. It needs no server and sets no `style`
+attribute. Only Nix builds it (`nix build github:paidia-dev/paidia#theme-builder`). Without Nix, `paidia theme` writes the same CSS.
+
+### How a preset works
+
+A preset sets `--pgt-<name>`, the theme's value of a token, never `--pg-<name>`. It sets it on the root of the page, or on the element with `data-pg-theme`, in
+the cascade layer `paidia.themes`. Every element inherits it. The built-in default of each token, `--pgd-<name>`, is the theme's value when there is one. So:
+
+- a preset reaches the elements through their shadow roots, since custom properties inherit, and the code before they mount (`static.css`);
+- your own `--pg-*` on any ancestor still wins;
+- a token that you leave alone keeps its derivation: your `--pg-blue` recolours the accent, and the text on it follows, unless you set `--pg-accent`.
+
+A preset file loaded into the shadow roots (`addStyleSheet()`) works too.
+
+Each preset's colours are moved toward its text colour until they reach the target contrast. `solarized` and `nord` are tuned by hand instead: the canonical
+colour, or the same colour with only its lightness changed to reach 4.5:1.
+
+## Parts
+
+Every structural element has a `part` name. From the page, `::part()` reaches it through the
+element's shadow root:
+
+```css
+paidia-playground::part(toolbar) {
+  border-bottom: 0;
+}
+/* Every button; then Run alone. */
+paidia-playground::part(button) {
+  border-radius: 999px;
+}
+paidia-playground::part(run) {
+  letter-spacing: 0.02em;
+}
+/* The outer box: its frame, or how all is laid out in it. */
+paidia-playground::part(root) {
+  border-width: 2px;
+}
+```
+
+A page's `::part()` rule beats the defaults and anything added inside the shadow roots.
+
+[elements.md](elements.md) lists every part, element by element, under "Parts". So does the Custom Elements Manifest (`cssParts`, with `cssProperties` for the
+tokens).
+
+### How parts are named
+
+- **Every button has the part `button`** beside its own. `::part(button)` speaks of all that the element draws outside the code, `::part(run)` of one. In a
+  [sheet of your own](#adding-a-stylesheet) the classes say the same, `.pg-button` and `.pg-run`.
+- **The editor's own buttons,** between and around the lines, have neither. The one that opens the hidden code is `::part(prelude-toggle)`, on every `editor`, and
+  on `plain` and `none` it is a `button` too.
+- **A control's part is its name in `toolbar`:** `run`, `copy`, `acme.submit` (`::part(acme\.submit)`). It is the same whether the toolbar draws it, the row of
+  an exercise, or a `<paidia-control>`.
+- **A button's pieces are its part and an ending:** `run-label` for the words, `run-size` for what follows them.
+- **One name means one thing in every element:** `item-table` is a table in a playground and in a `<paidia-output>`, `tab` a tab of the outputs and of a
+  `<paidia-tabs>`. Where there is one it is no tab but its name, `caption`.
+- **The editor's insides** begin with `editor-` (`editor-view`, `editor-content`), on `full`, `basic` and `plain` alike.
+- **A line that comes and goes has its place from the start,** so its words move nothing: `outdated` and `running` above an output, `run-time` below it.
+  `display: none` on the first two takes the upper line and its place away, on the third the lower.
+
+**The notes** (`notes`) are no part. They are drawn inside the editor and the static code, except the row of files on `plain` and `none`. Their tokens restyle
+them:
+
+- `--pg-info` is the box's left border, `--pg-muted` its text and a file beside the code, `--pg-mark` the ground of the noted words;
+- the number of an author's note is in `--pg-accent` on `--pg-surface`, the other way round while it is open;
+- its text has the look of the editor's tooltips (`--pg-tooltip-*`).
+
+### Parts in a state
+
+A part can be styled from a state: `paidia-playground:state(running)::part(run) { … }`. A `<paidia-control>` has the states `disabled`, `busy`, `running`,
+`problem`, `unavailable` and `pressed` (`paidia-control:state(unavailable) { display: none }`). An empty one keeps the box of the button it will draw until its
+code has loaded. A button of your own inside it is styled by your page.
+
+### While it fills the window
+
+With `expand` in `toolbar` a playground can fill the window, and is then `:state(expanded)`. Its `root` is laid out for the window: the code beside the output from
+60rem of width, else above it. Its box is the window's whatever a rule says of its size, margin or position. Any other `::part()` rule holds in both places.
+So a height you give the code in the page would hold in the window too. Say that it is the page's:
+
+```css
+/* In the page, at most 20 lines or so; in the window, all there is. */
+paidia-playground:not(:state(expanded))::part(editor-view) {
+  max-height: 30rem;
+}
+/* In the window alone: more room for the code. */
+paidia-playground:state(expanded)::part(root) {
+  grid-template-columns: 2fr 1fr;
+}
+```
+
+Behind it is the colour that the page has behind the playground: the first opaque `background-color` of the elements around it. `--pg-bg` paints over it.
+
+## The toolbar: status, buttons, and fitting it to a site
+
+### The status ring
+
+A download, a start, the language server's start and a run draw one small ring on Run's line (part `indicator`). Its box is always in the toolbar, so the toolbar
+never changes size and the code never moves. The status words are the ring's accessible name and tooltip, and a screen reader hears them.
+
+The ring is a drawn shape, not an icon: an inline SVG in `currentColor`. It has an `indicator-track`, an `indicator-arc` (the fraction downloaded when the size is
+known, else a turning quarter) and, for a failure, an `indicator-cross`. Paidia ships no icon set.
+
+- **No flash.** The ring shows after 500 ms and, once shown, stays at least 600 ms. A quick download shows nothing. A failure shows at once and stays.
+- **Run keeps its label** while the package loads and while a run goes; only the ring carries the status words.
+- **Run keeps the focus.** While a run goes it is `aria-disabled` and `aria-busy`, and a press does nothing. It has the attribute `disabled` only when the whole
+  playground is disabled. Style it with `paidia-playground:state(running)::part(run)`.
+- **Reduced motion** slows the turn to four times its duration (6 s) instead of stopping it.
+- **Tokens:** `--pg-indicator-size`, `-width` (in sixteenths of the size), `-color`, `-track`, `-error`, `-duration`.
+- **States** on the element, for rules of your own: `:state(busy)` while the ring shows activity, `:state(problem)` while it shows a failure, and `loading`,
+  `activating`, `running` and `failed`. `:state(passed)` holds while an exercise's tests have passed on the code as it is. Colour alone does not say it to every
+  reader: the verdicts and what a screen reader hears do.
+
+### Where a failure shows
+
+A failure is said in words, in the reader's language, with what the reader can do where there is something ("Check your connection and try again."). What went
+wrong in the terms of files, addresses and headers is in the console, for you.
+
+- **A package, an engine or a language server that fails** is a line (part `status`) below the code, and only when no output shows it.
+- **A run that fails or takes too long** is the line in the output pane, and then nothing repeats it below the code.
+- The ring shows a cross, with the same words in its tooltip.
+- The same holds for a chain of cells that cannot be built (`depends-on`: a cycle, a cell that is not there) and for a remote's refusals. While a remote
+  waits ("queued", "connecting"), the ring's words say it. Its question to the reader is in the output pane.
+
+### Lines that keep their place
+
+A cell's "Uses" is in the toolbar's own line. A cell with `depends-on` keeps the line above its code, where the fold's toggle will stand, free from the first
+paint. This is so in the static view (`static.css`) and in the editor, so the code never moves when its dependencies resolve.
+
+### Words and icons in a button
+
+Each button (`run`, `stop`, `reset`) has a `<name>-label` part for its words and, for Run before the first press, `run-size` for "(2.8 MB)". Fill a slot from the
+element's light DOM to add content:
+
+| Slot | Does |
+|---|---|
+| `run-icon`, `stop-icon`, `reset-icon` | stands before the label |
+| `run-label`, `stop-label`, `reset-label` | replaces the label |
+| `undo-reset-icon`, `undo-reset-label` | the same for Undo reset (below) |
+| `toolbar` | adds your own controls at the end |
+
+- A button's accessible name and tooltip stay its words (with the language and the size), so an icon-only button is still named.
+- **While a Reset can be undone,** Reset's button is Undo reset's, with the part `button reset undo-reset`. Without `undo-reset-icon` the `reset-icon` stays; two of one
+  size move nothing. Without `undo-reset-label` it says "Undo". A site that replaces the text `undo` (`messages`) replaces `undoReset` too, as a
+  button's name has to hold the words it shows.
+- Slots work in the elements, and a wrapper passes them on (a prop, a snippet or a named slot).
+
+### Fit the toolbar to a site
+
+Icon-only Run and Reset in the site's colours, with its own indicator:
+
+```html
+<paidia-playground language="python">
+  <svg slot="run-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+    <path d="M4 2l10 6-10 6z" fill="currentColor" />
+  </svg>
+  <svg slot="reset-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+    <path d="M3 8a5 5 0 1 0 2-4M3 2v3h3" fill="none" stroke="currentColor" stroke-width="1.5" />
+  </svg>
+  <pre><code>print("Hello")</code></pre>
+</paidia-playground>
+```
+
+```css
+:root {
+  /* The site's colours and corners: tokens. */
+  --pg-accent: #b3261e;
+  --pg-accent-fg: #ffffff;
+  --pg-radius: 4px;
+  /* Its own indicator: bigger, in its own colour. */
+  --pg-indicator-size: 20px;
+  --pg-indicator-color: #b3261e;
+}
+
+/* Icon only: hide the words; the name and tooltip stay. */
+paidia-playground::part(run-label),
+paidia-playground::part(run-size),
+paidia-playground::part(reset-label) {
+  display: none;
+}
+paidia-playground::part(run),
+paidia-playground::part(reset) {
+  min-width: 32px;
+  padding-inline: 8px;
+}
+
+/* Round caps on the arc, a faint ring behind it (the arc keeps a visible length at 0 %), and a
+   dashed outline on Run while the indicator is busy. */
+paidia-playground::part(indicator-track) {
+  stroke: #e8c9c6;
+}
+paidia-playground::part(indicator-arc) {
+  stroke-linecap: round;
+}
+paidia-playground:state(busy)::part(run) {
+  outline: 2px dashed #b3261e;
+  outline-offset: 2px;
+}
+```
+
+Where Run names your site's remote ("Run on *host*"), a press of it agrees only if it shows the host. Icon only, or with your own words in its slot, it asks
+first ([sandbox.md](sandbox.md#your-own-button-and-script)).
+
+Other fits:
+
+- your own words in Run: `<span slot="run-label">Go</span>`;
+- no indicator: `::part(indicator) { display: none }`. It keeps its box, so nothing shifts;
+- no size beside Run: `::part(run-size) { display: none }`.
+
+## Adding a stylesheet
+
+`::part()` reaches what has a part. To write rules against anything inside the shadow roots, add a constructed stylesheet:
+
+```js
+import { addStyleSheet } from "@paidia/core/element";
+
+const sheet = new CSSStyleSheet();
+sheet.replaceSync(`
+  .pg-tab[aria-selected="true"] { color: tomato; }
+  .cm-editor .cm-gutters { display: none; }
+`);
+const remove = addStyleSheet(sheet); // or addStyleSheet("css text")
+```
+
+A page without a bundler imports it from `define.js`, the file it loads for the elements, which exports `addStyleSheet()`, `setDefaultStyles()` and `configure()`:
+
+```js
+// look.js, which the page loads: <script type="module" src="/look.js"></script>
+import { addStyleSheet } from "/paidia/element/define.js";
+
+addStyleSheet('.pg-tab[aria-selected="true"] { color: tomato; }');
+```
+
+It is a file, since a page's policy lets no script run that stands in the HTML.
+
+`addStyleSheet(sheet: CSSStyleSheet | string): () => void` adds the sheet to every playground's shadow roots, present and future, the editor's nested root
+included, and returns a function that removes it. A string is made into a constructed stylesheet. Sheets apply in the order they were added, after the default
+look, so at equal specificity yours wins. Nothing needs a `<style>` element, so a page policy without `'unsafe-inline'` is unaffected.
+
+A token (`--pg-radius`) needs no such sheet: set it in the page's own, on `paidia-playground`. Inside, that selector matches nothing; there the element is
+`:host`.
+
+### Which rule wins
+
+**The default look is in a cascade layer,** `paidia`. A rule you add outside a layer beats every default whatever its specificity: `.pg-run { background: black }` is
+enough. Every button has the class `pg-button` and one of its own, so `.pg-button` is a rule for all of them. Tokens and `::part()` need none of this.
+
+**Two things are outside the layer:** CodeMirror's own base theme, and the editor rules that must beat it. To override those, write CodeMirror's own selector
+(`.cm-editor .cm-gutters`, not `.cm-gutters`). A later sheet wins a tie.
+
+**The classes** are the `.pg-*` names the markup carries (`.pg`, `.pg-toolbar`, `.pg-button`, `.pg-run`, `.pg-tab`, `.pg-output`, `.pg-item-table`, …), and
+`playground.css` lists them. A part that loads later brings its rules in a sheet of its own, in the same layer: the items but text and frames, the parts of
+them that link to the code, the session chip, the remote's question, the input fields, the line a waiting program asks on, marks and compare.
+
+**The classes may change in a minor release.** The parts (`::part()`) and the custom properties (`--pg-*`) do not.
+
+### Code before its playground is drawn
+
+`element/static.css` draws the page's own `<pre><code>` in a `<paidia-playground>` in the final box of the playground, until the element is `:state(mounted)`. The place of
+the toolbar, the tabs and the empty output pane is included, and the code is coloured (`.pg-t-*`). It is the layer `paidia.static`. It reads the same tokens
+(`--pg-*`) and defaults as `playground.css`, a preset's included, and your unlayered rules win over it.
+
+It draws a `<pre>` child and nothing else. Plain-text code shows collapsed until the element mounts, and a `<template data-code>` shows nothing.
+
+**A rule of yours for every `<details>` or `<pre>`** also reaches the ones it draws. Where hidden code runs first, the line that says so before a press is a
+`<details class="pg-static-prelude">`: a margin or a padding on it moves the code until the playground is drawn. Leave it out with
+`details:not(.pg-static-prelude)`.
+
+### With Tailwind or another reset
+
+A reset in a later layer undoes the default look. Tailwind v4's preflight (`* { padding: 0; border: 0 solid }`, layer `base`) beats the frame and the `<pre>`'s
+padding when `paidia.static` is declared first. Declare the order before both, with `paidia` between `base` and `components`:
+
+```css
+@layer theme, base, paidia, components, utilities;
+```
+
+**One thing is outside the layer on purpose:** containment. Static code and items that sit in your page's own DOM (`.pg`, `.pg-static`, `.pg-item`) keep
+`min-width: 0`, `max-width: 100%` and `overflow-x: auto` (`overflow: clip` for `.pg`) whatever your reset says. So a reset such as `pre { white-space: pre }` cannot
+push the page sideways; the code scrolls inside its box. Each rule weighs one class, so an element selector loses to it, and your own class rule wins when it comes
+after `playground.css`. Everything else about the code, its wrapping included, is layered and yours to change.
+
+### Several copies of the library
+
+The registry of sheets is global (`Symbol.for("paidia.styles")`). So a bundle of the npm package and the built `define.js` on one page share it, whichever copy's
+`addStyleSheet()` is called.
+
+### Starting from nothing
+
+`unstyled` on an element drops the default look of that element and its editor. The function `setDefaultStyles(false)` does it for every playground, and
+`setDefaultStyles(true)` brings it back:
+
+```html
+<paidia-playground language="python" unstyled></paidia-playground>
+```
+
+What function needs stays: screen-reader text stays hidden (`.pg-sr`), the element is a block, and CodeMirror's own layout is untouched, so the editor still lays out
+lines, gutters and tooltips. Everything else (colours, fonts, spacing, borders and the syntax colours) is yours to add with `addStyleSheet()`:
+
+```js
+import { addStyleSheet, setDefaultStyles } from "@paidia/core/element";
+
+setDefaultStyles(false);
+addStyleSheet(`
+  .pg { display: block; font: 15px/1.5 ui-sans-serif, system-ui; color: #e8e6e3; background: #1c1b22;
+        border-radius: 14px; overflow: clip; }
+  .pg-toolbar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; }
+  .pg-language { margin-inline-end: auto; letter-spacing: .04em; }
+  .pg-button { font: inherit; color: inherit; background: none; border: 1px solid transparent;
+               border-radius: 999px; padding: 4px 14px; }
+  .pg-run { background: #f2c94c; color: #1c1b22; }
+  .pg-tabs { display: flex; gap: 14px; padding: 0 14px; }
+  .pg-caption { opacity: .6; }
+  .pg-tab { padding: 0; opacity: .6; }
+  .pg-tab[aria-selected="true"] { opacity: 1; text-decoration: underline; }
+  .pg-output { padding: 12px 14px; font-family: ui-monospace, monospace; }
+  .pg-t-keyword { color: #c792ea; }
+  .pg-t-string { color: #c3e88d; }
+  .cm-editor { background: #15141a; }
+  .cm-editor .cm-scroller { font-family: ui-monospace, monospace; line-height: 1.6; }
+`);
+```
+
+### With a framework wrapper
+
+The wrappers (`@paidia/react`, `/preact`, `/vue`, `/svelte`, `/solid`, `/angular`) render the elements, so everything above applies as it is:
+
+- set the tokens on the element or an ancestor;
+- reach a part with `::part()`, from the page's own sheet or a framework's scoped style: scoping leaves `::part` alone;
+- add sheets with `addStyleSheet()` and `setDefaultStyles()` from `@paidia/core/element/define`;
+- for `unstyled`, set the attribute (a prop of the wrapper) and call `setDefaultStyles(false)`.
+
+The Solid wrapper draws nothing of its own: `<Playground>` is `<paidia-playground>`, `<PlaygroundOutput>` is `<paidia-output>`.
+
+## Responsive
+
+A playground works at every width, and you need no rule for it. The default look has no rule that depends on the viewport's width. Its media queries are
+`(pointer: coarse)`, reduced motion, forced colours and print, and its one container query for a size is the toolbar's own.
+
+- **The default toolbar keeps one row in every language,** so the code stays where it is when Stop comes. Where the words have too little room, the language's name
+  is cut, and goes from the screen with no room for four letters of it. Then Run and Check drop their size, and last the buttons' labels are cut. A button's name
+  and tooltip keep the whole.
+- **A toolbar with other controls,** or with yours in the slot `toolbar`, wraps instead, as the tabs do.
+- **Long code and wide outputs** scroll inside their own box, never the page.
+- **A long output** is at most 24 lines high and then scrolls in itself. `--pg-output-max-height` sets another limit, and `none` lifts it. On paper all of it shows, and
+  in the full window as much as the window has room for.
+- **With a coarse pointer** controls are at least 44px high, and code is at least 16px.
+
+**If you add a rule that depends on width, query the playground's container, not the viewport:** a playground sits in a column of any width. Make the element
+a container and lay it out with parts, as [above](#a-wider-or-higher-output). The default sets `container-type` only on the toolbar, never on the element or `root`:
+containment would make a playground in an auto-sized flex or grid item collapse.
+
+## Printing
+
+On paper the default look prints the whole code and the outputs drawn, wrapped, with no toolbar, tabs, buttons, input fields, line numbers or empty output. A group in
+tabs prints each of its playgrounds, one below the other under its name.
+
+It uses the light colours: a preset's, or black on white where the look takes the page's text colour. Your own `--pg-fg` and `--pg-bg` stay. If yours are dark, set
+light ones in `@media print`.
+
+To leave the outputs out, say:
+
+```css
+@media print {
+  paidia-playground::part(output) {
+    display: none;
+  }
+}
+```
+
+## All tokens
+
+A value that is another token follows it. `--pgd-…` in a value is that token's built-in default. Where the column "Dark" is empty, one value serves both.
 
 <!-- tokens:begin -->
 | Token | Light, or derived from | Dark | For |
@@ -182,439 +716,13 @@ information all change; set `--pg-accent` and only the accent does.
 | `--pg-ansi-15` | `#424242` | `#eeeeee` | ANSI colour 15. |
 <!-- tokens:end -->
 
-Syntax colours also
-apply to code a page highlighted with `highlight()`: give the wrapper the class `pg-code`.
-
-## Theme presets
-
-Twelve ready-made looks, each for light and dark: `native` (the default look), `paper`, `ink`,
-`contrast` (text at 7:1, WCAG AAA), `mono`, `solarized`, `nord`, `dracula`, `gruvbox`,
-`catppuccin`, `tokyo-night` and `one`. A preset sets the hues, the ground and text colours, the
-colours that depend on them, the radius and the code font. Text colours reach 4.5:1 on the
-editor's ground in every preset (a test holds that line). The last seven follow the colour schemes of those names, and
-each sheet opens with the notice of its authors: keep it in a copy.
-
-```html
-<!-- one preset for the whole page -->
-<link rel="stylesheet" href="/paidia/element/themes/nord.css">
-```
-
-`/paidia/` is where the site serves the playgrounds directory: the build puts every preset into it, beside the
-elements.
-
-```css
-/* from a bundler */
-@import "@paidia/core/themes/nord.css";
-```
-
-A page that switches loads `all.css` once and names the preset on any ancestor, or on
-the element:
-
-```html
-<link rel="stylesheet" href="/paidia/element/themes/all.css">
-<html data-pg-theme="nord">
-  …
-  <div data-pg-theme="gruvbox"><paidia-playground …></paidia-playground></div>
-```
-
-The nearest `data-pg-theme` around an element says its preset, so a part of the page can differ from the
-rest, also on a page that links one preset's file for all of it.
-
-How it works: a preset sets `--pgt-<name>` (the theme's value of a token) on the root of the page, or on
-the element with `data-pg-theme`, in the cascade layer `paidia.themes`, never `--pg-<name>`. Every
-element inherits it. The built-in default of each token, `--pgd-<name>`,
-is the theme's value when there is one. So a preset reaches the elements through their shadow
-roots (custom properties inherit) and the static view before they mount (`static.css`), your own `--pg-*` on any ancestor still wins, and a token you
-leave alone keeps its derivation: your `--pg-blue` recolours the accent, and the text on it follows, unless you set `--pg-accent`. A preset file loaded into the shadow roots (`addStyleSheet()`) works too.
-
-### Your own preset
-
-`paidia theme` writes a preset's CSS with tokens set:
-
-```sh
-paidia theme nord --set blue=#0a7 --set radius=0 > theme.css
-paidia theme paper --values tokens.json --name mine > mine.css  # [data-pg-theme="mine"]
-paidia theme --list
-```
-
-`--set` takes a token name without `--pg-` and a value. Only a colour (`#rgb`, `rgb()`, `oklch()`,
-`color-mix()`, `light-dark(a, b)`, a name), a length (`8px`, `0.5rem`), a number (`line-height`) or
-a font-family list is accepted, for the tokens that hold one; anything else (a `url()`, a `var()`, a
-`;` or `}`) is refused, as is a token a theme does not set (`editor-border`, `editor-padding-*`,
-`editor-gutters`, `tooltip-border`, `indicator-duration`). The same check guards the builder.
-
-The **theme builder** (`packages.theme-builder`, a static page) edits a preset's colours for
-light and dark, the radius and the code font; previews the playground's parts; shows the lowest
-contrast of the text colours; and writes the CSS. It needs no server and sets no `style`
-attribute. Only Nix builds it (`nix build github:paidia-dev/paidia#theme-builder`); without Nix, `paidia theme` writes the
-same CSS.
-
-Each preset's colours are moved toward its text
-colour until they reach the target contrast, except `solarized` and `nord`, which are tuned by
-hand: the canonical colour, or the same colour with only its lightness changed to reach 4.5:1.
-
-## Parts
-
-Every structural element has a `part` name. From the page, `::part()` reaches it through the
-element's shadow root:
-
-```css
-paidia-playground::part(toolbar) {
-  border-bottom: 0;
-}
-/* Every button; then Run alone. */
-paidia-playground::part(button) {
-  border-radius: 999px;
-}
-paidia-playground::part(run) {
-  letter-spacing: 0.02em;
-}
-/* The root container: lay the playground out as you like. */
-paidia-playground::part(root) {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-```
-
-A page's `::part()` rule beats the defaults and anything added inside the shadow roots.
-
-[elements.md](elements.md) lists every part, element by element, under "Parts", and so does the
-Custom Elements Manifest (`cssParts`, with `cssProperties` for the tokens). The rules behind the names:
-
-- **Every button has the part `button`** beside its own: `::part(button)` speaks of all that the element
-  draws outside the code, `::part(run)` of one. In a sheet of your own (`addStyleSheet`, below) the classes
-  say the same, `.pg-button` and `.pg-run`. The editor's own buttons, between and around the lines, have
-  neither: the one that opens the hidden code is `::part(prelude-toggle)`, on every `editor`, and on `plain` and `none`
-  it is a `button` too.
-- **A control's part is its name in `toolbar`:** `run`, `copy`, `acme.submit` (`::part(acme\.submit)`). It
-  is the same whether the toolbar draws it, the row of an exercise, or a `<paidia-control>`.
-- **A button's pieces are its part and an ending:** `run-label` for the words, `run-size` for what
-  follows them.
-- **One name means one thing in every element:** `item-table` is a table in a playground and in a
-  `<paidia-output>`, `tab` a tab of the outputs and of a `<paidia-tabs>`. Where there is one it is no tab but
-  its name, `caption`.
-- **The editor's insides** begin with `editor-` (`editor-view`, `editor-content`), on `full`, `basic` and
-  `plain` alike.
-- **A line that comes and goes has its place from the start,** so its words move nothing: `outdated` and
-  `running` above an output, `run-time` below it. `display: none` on the first two takes the upper
-  line and its place away, on the third the lower.
-
-The notes (`notes`) are no part: they are drawn inside the editor and the static code (but
-the row of files on `plain` and `none`, above). Their
-tokens restyle them: `--pg-info` the box's left border, `--pg-muted` its text and a file beside
-the code, `--pg-mark` the ground of the noted words. The number of an author's note is in
-`--pg-accent` on `--pg-surface`, the other way round while it is open, and its text has the look of the
-editor's tooltips (`--pg-tooltip-*`).
-
-A part can be styled from a state: `paidia-playground:state(running)::part(run) { … }`. A
-`<paidia-control>` has the states `disabled`, `busy`, `running`, `problem`, `unavailable` and `pressed`
-(`paidia-control:state(unavailable) { display: none }`); an empty one keeps the box of the button it
-will draw until its code has loaded, and a button of your own inside it is styled by your page.
-
-**While it fills the window** (`expand` in `toolbar`) the playground is `:state(expanded)`. Its
-`root` is laid out for the window: the code beside the output from 60rem of width, else above it. Its
-box is the window's whatever a rule says of its size, margin or position; any other `::part()` rule
-holds in both places. So a height you give the code in the page would hold in the window too: say
-that it is the page's.
-
-```css
-/* In the page, at most 20 lines or so; in the window, all there is. */
-paidia-playground:not(:state(expanded))::part(editor-view) {
-  max-height: 30rem;
-}
-/* In the window alone: more room for the code. */
-paidia-playground:state(expanded)::part(root) {
-  grid-template-columns: 2fr 1fr;
-}
-```
-
-Behind it is the colour the page has behind the playground, the first opaque `background-color` of
-the elements around it; `--pg-bg` paints over it.
-
-## The toolbar: status, buttons, and fitting it to a site
-
-**Status is an indicator, not a line.** A download, a start, the language server's start and a run
-draw one small ring (part `indicator`) on Run's line. Its box is always in the toolbar, so the toolbar
-never changes size and the code never moves. The ring is a drawn shape, not an icon: an inline SVG
-in `currentColor` made of a `indicator-track`, an `indicator-arc` (the fraction downloaded when the
-size is known, else a turning quarter) and, for a failure, an `indicator-cross`. Paidia ships no icon
-set. The status words are the indicator's accessible name and tooltip, and the live region says
-them.
-
-- **No flash.** The ring shows after 500 ms and, once shown, stays at least 600 ms; a quick download
-  shows nothing. Run keeps its own label while the package loads and while a run goes; only the ring
-  carries the status words. A failure shows at once and stays.
-- **Run keeps the focus.** While a run goes it is `aria-disabled` and `aria-busy`, and a press does
-  nothing. It has the attribute `disabled` only when the whole playground is disabled. Style it with
-  `paidia-playground:state(running)::part(run)`.
-- **Reduced motion** slows the turn to four times its duration (6 s) instead of stopping it.
-- **Failures stay words,** in the reader's language, and say what the reader can do where there is something
-  ("Check your connection and try again."). What went wrong in the terms of files, addresses and headers
-  is in the console, for you. A package, engine or language-server failure is a line (part `status`)
-  below the code, and only when no output shows it; a run's failure or timeout is the line in the
-  output pane, and then nothing repeats it below the code. The indicator shows a cross with the same
-  words in its tooltip. The same holds for a chain of cells that cannot be built (`depends-on`: a
-  cycle, a cell that is not there) and for the remote's refusals; the remote's waiting ("queued",
-  "connecting") is the indicator's busy words, and its consent notice is in the output pane.
-- **A cell's "Uses" and its folded part take no new line.** "Uses" is in the toolbar's own line. A
-  cell with `depends-on` keeps the line above its code, where the fold's toggle will stand, free
-  from the first paint (the static view, `static.css`, and the editor alike): the code never moves
-  when its dependencies resolve.
-- **Tokens:** `--pg-indicator-size`, `-width` (in sixteenths of the size), `-color`, `-track`,
-  `-error`, `-duration`.
-- **States** on the host, for rules of your own: `:state(busy)` while the indicator shows activity,
-  `:state(problem)` while it shows a failure (and the existing `loading`, `activating`, `running`,
-  `failed`). `:state(passed)` while an exercise's tests have passed on the code as it is. Color alone does
-  not say it to every reader: the verdicts and what a screen reader hears do.
-
-**Buttons have pieces and slots.** Each button (`run`, `stop`, `reset`) has a `<name>-label`
-part for its words and, for Run before the first press, `run-size` for "(2.8 MB)". Fill a slot from the element's light DOM to add content: `run-icon`, `stop-icon`,
-`reset-icon` come before the label; `run-label`, `stop-label`, `reset-label` replace it. While a
-Reset can be undone Reset's button is Undo reset's: its part is `button reset undo-reset`, and its slots are
-`undo-reset-icon` (else `reset-icon` stays; two of one size move nothing) and `undo-reset-label` (else
-"Undo"). A site that replaces the text `undo` (`messages`) replaces `undoReset` too, as a button's name
-has to hold the words it shows. `toolbar` adds your own controls at the end. A button's accessible name
-and tooltip stay its words (with the language and the size), so an icon-only button is still named. Slots
-work in the elements, and a wrapper passes them on (a prop, a snippet or a named slot).
-
-### Fit the toolbar to a site
-
-Icon-only Run and Reset in the site's colours, with its own indicator:
-
-```html
-<paidia-playground language="rust">
-  <svg slot="run-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-    <path d="M4 2l10 6-10 6z" fill="currentColor" />
-  </svg>
-  <svg slot="reset-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-    <path d="M3 8a5 5 0 1 0 2-4M3 2v3h3" fill="none" stroke="currentColor" stroke-width="1.5" />
-  </svg>
-  fn main() {}
-</paidia-playground>
-```
-
-```css
-:root {
-  /* The site's colours and corners: tokens. */
-  --pg-accent: #b3261e;
-  --pg-accent-fg: #ffffff;
-  --pg-radius: 4px;
-  /* Its own indicator: bigger, in its own colour. */
-  --pg-indicator-size: 20px;
-  --pg-indicator-color: #b3261e;
-}
-
-/* Icon only: hide the words; the name and tooltip stay. */
-paidia-playground::part(run-label),
-paidia-playground::part(run-size),
-paidia-playground::part(reset-label) {
-  display: none;
-}
-paidia-playground::part(run),
-paidia-playground::part(reset) {
-  min-width: 32px;
-  padding-inline: 8px;
-}
-
-/* Round caps on the arc, a faint ring behind it (the arc keeps a visible length at 0 %), and a
-   dashed outline on Run while the indicator is busy. */
-paidia-playground::part(indicator-track) {
-  stroke: #e8c9c6;
-}
-paidia-playground::part(indicator-arc) {
-  stroke-linecap: round;
-}
-paidia-playground:state(busy)::part(run) {
-  outline: 2px dashed #b3261e;
-  outline-offset: 2px;
-}
-```
-
-Where Run names your site's remote ("Run on *host*"), a press of it agrees only if it shows the host.
-Icon only, or with your own words in its slot, it asks first ([sandbox.md](sandbox.md), "Running on a remote").
-
-Other fits: your own words in Run (`<span slot="run-label">Go</span>`), no indicator
-(`::part(indicator) { display: none }`; it keeps its box, so nothing shifts), or no size beside Run
-(`::part(run-size) { display: none }`).
-
-## Adding a stylesheet
-
-`::part()` reaches what has a part. To write rules against anything inside the shadow roots,
-add a constructed stylesheet:
-
-```js
-import { addStyleSheet } from "@paidia/core/element";
-
-const sheet = new CSSStyleSheet();
-sheet.replaceSync(`
-  .pg-tab[aria-selected="true"] { color: tomato; }
-  .cm-editor .cm-gutters { display: none; }
-`);
-const remove = addStyleSheet(sheet); // or addStyleSheet("css text")
-```
-
-A page without a bundler imports it from `define.js`, the file it loads for the elements, which
-exports `addStyleSheet()`, `setDefaultStyles()` and `configure()`:
-
-```js
-// look.js, which the page loads: <script type="module" src="/look.js"></script>
-import { addStyleSheet } from "/paidia/element/define.js";
-
-addStyleSheet('.pg-tab[aria-selected="true"] { color: tomato; }');
-```
-
-It is a file, since a page's policy lets no script run that stands in the HTML. A token (`--pg-radius`) needs no such sheet: set it
-in the page's own, on `paidia-playground`. Inside, that selector matches nothing; there the element is `:host`.
-
-A module is chosen over a static method on the element class: the functions are not about one
-element, they reach every playground, the editor's roots included, and the same names work in
-every wrapper. The registry is global (`Symbol.for("paidia.styles")`), so a bundle of the npm
-package and the built `define.js` on one page share it, whichever copy's `addStyleSheet()` is
-called.
-
-`addStyleSheet(sheet: CSSStyleSheet | string): () => void` adds the sheet to every playground's
-shadow roots, present and future, the editor's nested root included, and returns a function that
-removes it. A string is made into a constructed stylesheet. Sheets apply in the order they were
-added, after the default look, so at equal specificity yours wins. Nothing needs a `<style>`
-element, so a page policy without `'unsafe-inline'` is unaffected.
-
-**The default look is in a cascade layer**, `paidia`. A rule you add outside a layer
-beats every default whatever its specificity: `.pg-run { background: black }` is enough. Every button
-has the class `pg-button` and one of its own: `.pg-button` is a rule for all of them. Two
-things sit outside the layer: CodeMirror's own base theme, and the editor rules that must beat
-it. To override those, write CodeMirror's own selector (`.cm-editor .cm-gutters`, not
-`.cm-gutters`); a later sheet wins a tie. Tokens and `::part()` need none of this.
-
-`element/static.css` is the layer `paidia.static`: it draws the page's own
-`<pre><code>` in a `<paidia-playground>` in the final box of the playground,
-the place of the toolbar, the tabs and the empty output pane included, with its tokens coloured
-(`.pg-t-*`), until the element is `:state(mounted)`. It reads the same
-tokens (`--pg-*`) and defaults as `playground.css`, a preset's included, and your unlayered rules win over it. It draws a
-`<pre>` child and nothing else: plain-text code shows collapsed until the
-element mounts, and a `<template data-code>` shows nothing.
-
-A rule of yours for every `<details>` or `<pre>` also reaches the ones it draws. Where hidden code runs first, the
-line that says so before a press is a `<details class="pg-static-prelude">`: a margin or a padding on it moves the code until the
-playground is drawn. Leave it out with `details:not(.pg-static-prelude)`.
-
-A reset in a later layer undoes it: Tailwind v4's preflight (`* { padding: 0; border: 0 solid }`,
-layer `base`) beats the frame and the `<pre>`'s padding when `paidia.static` is declared first.
-Declare the order before both, with `paidia` between `base` and `components`:
-
-```css
-@layer theme, base, paidia, components, utilities;
-```
-
-One thing is outside the layer on purpose: containment. Static code and items that sit in your
-page's own DOM (`.pg`, `.pg-static`, `.pg-item`) keep `min-width: 0`, `max-width: 100%` and
-`overflow-x: auto` (`overflow: clip` for `.pg`) whatever your reset says, so a reset such as
-`pre { white-space: pre }` cannot push the page sideways; the code scrolls inside its box. Each
-rule weighs one class, so an element selector loses to it, and your own class rule wins when it
-comes after `playground.css`. Everything else about the code, its wrapping included, is layered
-and yours to change.
-
-The classes in the sheets are the `.pg-*` names the markup carries (`.pg`, `.pg-toolbar`, `.pg-button`,
-`.pg-run`, `.pg-tab`, `.pg-output`, `.pg-item-table`, …; `playground.css` lists them, and a part that loads
-later brings its rules in a sheet of its own, in the same layer: the items but text and frames, the
-parts of them that link to the code, the session chip, the remote's question, the input fields, the
-line a waiting program asks on, marks and compare). The classes may change in a minor release; the parts
-(`::part()`) and the custom properties (`--pg-*`) do not.
-
-### Starting from nothing
-
-`unstyled` on an element drops the default look of that element and its editor; the function
-`setDefaultStyles(false)` does it for every playground (`setDefaultStyles(true)` brings it
-back):
-
-```html
-<paidia-playground language="python" unstyled></paidia-playground>
-```
-
-What function needs stays: screen-reader text stays hidden (`.pg-sr`), the element is a block,
-and CodeMirror's own layout is untouched, so the editor still lays out lines, gutters and
-tooltips. Everything else, colours, fonts, spacing, borders and the syntax colours, is yours to
-add with `addStyleSheet()`:
-
-```js
-import { addStyleSheet, setDefaultStyles } from "@paidia/core/element";
-
-setDefaultStyles(false);
-addStyleSheet(`
-  .pg { font: 15px/1.5 system-ui; }
-  .pg-toolbar { display: flex; gap: 8px; }
-  .pg-t-keyword { color: #7a3e9d; }
-  .pg-t-string { color: #1a7f37; }
-`);
-```
-
-### With a framework wrapper
-
-The wrappers (`@paidia/react`, `/preact`, `/vue`, `/svelte`, `/solid`, `/angular`) render the
-elements, so everything above applies as it is: set the tokens on the element or an ancestor,
-reach a part with `::part()` (from the page's own sheet, or a framework's scoped style through
-`::part`, which scoping leaves alone), and add sheets with `addStyleSheet()` and
-`setDefaultStyles()` from `@paidia/core/element/define`. The Solid wrapper draws nothing of its own:
-`<Playground>` is `<paidia-playground>`, `<PlaygroundOutput>` is `<paidia-output>`. For `unstyled`, set the attribute (a prop of the
-wrapper) and call `setDefaultStyles(false)`.
-
-## Responsive
-
-A playground works at every width. The default toolbar keeps one row in every
-language, so the code stays where it is when Stop comes: where the words have too little room, the
-language's name is cut, and goes from the screen with no room for four letters of it; then Run and
-Check drop their size, and last the buttons' labels are cut (a button's name and tooltip keep the
-whole). A toolbar with other controls, or with yours in the slot `toolbar`, wraps instead,
-as the tabs do. Long code and wide outputs scroll inside their own box, never the page. An output is at
-most 24 lines high and then scrolls in itself: `--pg-output-max-height` sets another limit, and `none`
-lifts it. On paper all of it shows, and in the full window as much as the window has room for. Also,
-controls are at least 44px high with a coarse pointer, and code is at least 16px there. The default look has
-no rule that depends on the viewport's width: its media queries are `(pointer: coarse)`, reduced
-motion, forced colours and print, and its one container query for a size is the toolbar's own. A
-playground sits in a column of any width, so if you add a rule that depends on width, query the
-playground's container, not the viewport. Make the element a container and re-lay it out with
-parts:
-
-```css
-paidia-playground {
-  container-type: inline-size;
-}
-@container (min-width: 720px) {
-  paidia-playground::part(root) {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  paidia-playground::part(toolbar) {
-    grid-column: 1 / -1;
-  }
-}
-```
-
-The default sets `container-type` only on
-the toolbar, never on the element or `root`: containment would make a playground in an auto-sized
-flex or grid item collapse.
-
-## Printing
-
-On paper the default look prints the whole code and the outputs drawn, wrapped, with no toolbar, tabs,
-buttons, input fields, line numbers or empty output. It uses the light colours: a
-preset's, or black on white where the look takes the page's text colour. Your own `--pg-fg` and
-`--pg-bg` stay; set light ones in `@media print` if yours are dark. A group in tabs prints each of its
-playgrounds, one below the other under its name. To leave the outputs out, say:
-
-```css
-@media print {
-  paidia-playground::part(output) {
-    display: none;
-  }
-}
-```
-
 ## Strings and languages
 
-Every word the view says (buttons, status lines, tooltips, what a screen reader hears, the
-editor's own phrases) comes from a catalogue of strings. English is built
-in. What a program or a compiler prints is not translated. The titles of a language's outputs and options
-are the package's: see [Titles of tabs, options and examples](#titles-of-tabs-options-and-examples).
+A playground speaks the language of your page: 27 languages besides English come with it. All its own words come from a *catalogue* of texts: buttons, status lines,
+tooltips, what a screen reader hears, the editor's own phrases.
+
+Two kinds of text are not in it. What a program or a compiler prints is not translated. The titles of a language's outputs and options are the package's
+([Titles of tabs, options and examples](#titles-of-tabs-options-and-examples)).
 
 ### Your own labels
 
@@ -689,31 +797,19 @@ as `{ "outputs": { "run": { "title": "Ergebnis" } } }`. The page fetches no more
 
 ### Languages and catalogues
 
-**Which language.** The element's own `lang`, else the nearest ancestor's (across shadow
-roots), else `<html lang>` (watched: a page that switches language re-renders its playgrounds,
-the editor's phrases included), else English. `navigator.language` is never read: the page
-decides its language, so a server and a browser show the same words. In a wrapper, `lang` is a prop.
-
-**Which catalogue.** CLDR's rules, not truncation: `Intl.Locale(tag).maximize()` finds the
-script, then the tags are tried in this order: language-script-region, language-script,
-language-region, the CLDR parent, the language, then English, key by key. `zh-TW` is
-`zh-Hant-TW`, `zh-Hant`, `zh-TW`, `zh`; `pt-BR` is `pt-Latn-BR`, `pt-Latn`, `pt-BR`, `pt`. The
-parents and aliases are a small table: every `es-*` but `es-ES` to `es-419`, the Portuguese of
-Angola, Mozambique and the other non-Brazilian regions to `pt-PT`, `zh-HK` and `zh-MO` to
-`zh-Hant`, `no` to `nb`, `iw` to `he`. Ship `zh-Hans`, `zh-Hant`, `pt-BR` and `pt-PT` as files of
-their own.
-
-`@paidia/core` ships a catalogue for `en` and for 27 translations, each translated and checked by
-two different agents: `af`, `ar`, `de`, `el`, `es`, `fa`, `fr`, `hi`, `id`,
-`is`, `it`, `ja`, `ko`, `la`, `mn`, `nl`, `pl`, `pt-BR`, `pt-PT`, `ru`, `sv`, `th`, `tr`, `uk`,
-`vi`, `zh-Hans` and `zh-Hant`, as `locales/<tag>.js` (the module `@paidia/core/locales/<tag>`) and
-`locales/<tag>.json`. How a page gets one depends on how it loads the elements:
+**The 27 translations** of `@paidia/core` are `af`, `ar`, `de`, `el`, `es`, `fa`, `fr`, `hi`, `id`, `is`, `it`, `ja`, `ko`, `la`, `mn`, `nl`, `pl`, `pt-BR`, `pt-PT`,
+`ru`, `sv`, `th`, `tr`, `uk`, `vi`, `zh-Hans` and `zh-Hant`. Each was translated and checked by two different agents. Each is `locales/<tag>.js` (the module
+`@paidia/core/locales/<tag>`) and `locales/<tag>.json`. How a page gets one depends on how it loads the elements:
 
 | The page loads the elements | A shipped language |
 |---|---|
 | from a playgrounds directory (`paidia site`, `lib.mkPlaygrounds`, the Astro integration), or in the framed embed | built in: the directory holds every one but English, and a playground fetches the one its language needs |
 | in its own bundle | `registerLocale(de)`, `de` imported from `@paidia/core/locales/de` |
 | from a CDN, with the import map | `configure({ messages: { de } })`, `de` imported from `@paidia/core/locales/de.js` |
+
+**Which language.** The element's own `lang`, else the nearest ancestor's (across shadow roots), else `<html lang>`, else English. `<html lang>` is watched: a page that
+switches language draws its playgrounds again, the editor's phrases included. `navigator.language` is never read. The page decides its language, so a server and a
+browser show the same words. In a wrapper, `lang` is a prop.
 
 **Which text.** Each key is looked up by itself, and the first that has it wins:
 
@@ -736,10 +832,23 @@ two different agents: `af`, `ar`, `de`, `el`, `es`, `fa`, `fr`, `hi`, `id`,
 
 All copies of the library on a page share these texts.
 
+**How a tag finds its catalogue.** By CLDR's rules, not by cutting the tag short. `Intl.Locale(tag).maximize()` finds the script. Then the tags are tried in this
+order, key by key: language-script-region, language-script, language-region, the CLDR parent, the language, then English. So `zh-TW` is `zh-Hant-TW`, `zh-Hant`, `zh-TW`,
+`zh`, and `pt-BR` is `pt-Latn-BR`, `pt-Latn`, `pt-BR`, `pt`. The parents and aliases are a small table:
+
+| Tags | Take |
+|---|---|
+| every `es-*` but `es-ES` | `es-419` |
+| the Portuguese of Angola, Mozambique and the other non-Brazilian regions | `pt-PT` |
+| `zh-HK`, `zh-MO` | `zh-Hant` |
+| `no` | `nb` |
+| `iw` | `he` |
+
+Ship `zh-Hans`, `zh-Hant`, `pt-BR` and `pt-PT` as files of their own.
+
 ### Words of your own controls
 
-A control, a feature or an item view of your own ([elements.md](elements.md),
-"Extending") says its words through the same translator, in the page's language:
+A control, a feature or an item view of your own ([elements.md](elements.md#extending)) says its words through the same translator, in the page's language:
 
 ```js
 import { registerMessages } from "@paidia/core/i18n";
@@ -751,77 +860,72 @@ const words = registerMessages(
 defineControl({ name: "quiz.score", state: (snapshot, t) => ({ label: t(words.key("score"), { count: 3 }) }) /* … */ });
 ```
 
-English comes first; each further language is one more call with the same English. Where the page
-speaks none of them, or one lacks a text, the words are English. The texts follow the format below;
-one that breaks a rule, other words under a name that is taken and a key that does not exist throw
-a `TypeError` at the call. The same call again changes nothing, so a module may run twice, as a
-development server does. To change a built-in text, see [Your own labels](#your-own-labels).
+- English comes first. Each further language is one more call with the same English. Where the page speaks none of them, or one lacks a text, the words are English.
+- The texts follow [the format below](#files-and-formats). A text that breaks a rule, other words under a name that is taken, and a key that does not exist throw a
+  `TypeError` at the call.
+- The same call again changes nothing, so a module may run twice, as a development server does.
+- To change a built-in text, see [Your own labels](#your-own-labels).
 
 ### Files and formats
 
-**From the built directory.** `paidia site` (and `assembleSite()`) writes each shipped catalogue
-but English under `blobs/`, named by its content, and `index.json` lists it. `--messages <dir>`
-(`assembleSite({ messages })`) lays each `<dir>/<tag>.json` over them by the rules above, so your words
-are in the one file that a reader fetches: those for `pt` in the files of `pt-BR` and `pt-PT` too. A
-region that has no file of its own, such as `es-MX`, gets one: the shipped `es` with your words over it. An
-error: a directory with no catalogue, a text that breaks the format below, a tag that no page looks
-for, an `en.json` that says other words than the built-in ones. A playground fetches the file of its
-language, checks the hash and reads it as data, never run.
-`paidia verify` checks every listed catalogue.
+**From the built directory.** `paidia site` (and `assembleSite()`) writes each shipped catalogue but English under `blobs/`, named by its content, and `index.json`
+lists it. A playground fetches the file of its language, checks the hash and reads it as data, never run. `paidia verify` checks every listed catalogue.
 
-**Format.** A catalogue is a flat record from a key to a text (`Messages`, in
-`@paidia/core/data`). A text has `{name}` placeholders and no markup. A plural is a
-family of keys with a suffix from `Intl.PluralRules`: `key_one` and `key_other`, and `key_zero`,
-`key_two`, `key_few`, `key_many` where the language needs them; `{count}` is the number. Keys
-that start with `$` or `@` are metadata: `$lang` (the tag), `@name` (the language's name in
-itself, for a language switcher) and `@dir` (`ltr` or `rtl`, else what CLDR says of the language).
-Every `Intl` formatter takes the language's tag: numbers through `Intl.NumberFormat`, lists
-through `Intl.ListFormat`, durations through `Intl.DurationFormat` where the browser has it and
-the catalogue has no text of its own, else as "12 s". When no catalogue speaks the language, the
-texts are English and so are the formats. A language `Intl` has no data for (Latin) is formatted
-as English too, never in the reader's system locale, and its lists are joined with commas alone.
-A key a catalogue lacks is English.
+`--messages <dir>` (`assembleSite({ messages })`) lays each `<dir>/<tag>.json` over them by the rules above. So your words are in the one file that a reader
+fetches: those for `pt` in the files of `pt-BR` and `pt-PT` too. A region that has no file of its own, such as `es-MX`, gets one: the shipped `es` with your words
+over it. These are errors: a directory with no catalogue, a text that breaks the format below, a tag that no page looks for, an `en.json` that says other words than
+the built-in ones.
 
-**`lang` and `dir` of the view.** When the language of the texts differs from the page's (a
-`lang` prop for a language the page does not speak, or a language with no catalogue, so English),
-the view's root says its own `lang` and `dir`, so a screen reader picks the right voice and the
-toolbar the right direction. Where they agree, the view adds nothing: the page's `lang` and `dir`
-apply.
+**The format.** A catalogue is a flat record from a key to a text (`Messages`, in `@paidia/core/data`).
 
-**Right to left.** The chrome uses logical properties, so the toolbar and the tabs follow the
-page's `dir`; code, editors and outputs stay left to right and isolated. Set `dir="rtl"` with
-`lang="ar"` as any page does. A value filled into a right-to-left text, and a value with a
-right-to-left letter or a directional control in a left-to-right one, is set between the
-invisible marks U+2068 and U+2069
-(first strong isolate, pop directional isolate), so that a Latin name does not trade places with
-the number beside it; a test that compares a translated text with a value in it expects them.
+- A text has `{name}` placeholders and no markup.
+- A plural is a family of keys with a suffix from `Intl.PluralRules`: `key_one` and `key_other`, and `key_zero`, `key_two`, `key_few`, `key_many` where the language
+  needs them. `{count}` is the number.
+- Keys that start with `$` or `@` are metadata: `$lang` (the tag), `@name` (the language's name in itself, for a language switcher) and `@dir` (`ltr` or `rtl`, else
+  what CLDR says of the language).
+- A key that a catalogue lacks is English.
 
-**Contributing a translation.** Copy `locales/en.json` to `locales/<tag>.json` and translate the
-values; edit nothing else (not `messages.ts`, which the files are generated from). The first three
-entries name the language: its tag, its name in itself, its direction. `locales/en.notes.json`
-holds, for every key, the note for translators (where the text appears, who reads it), the longest a
-text may be, the `{names}` it must keep and the same as Weblate flags; `locales/en.po` is the same
-as monolingual gettext (`#.` notes, `#,` flags, plural families as `msgid_plural`), for a tool that
-prefers it. Weblate and similar tools read these (JSON as `i18next v4`, or PO); send a translation
-as a pull request. A locale ships once someone other than its translator, a person or an agent, has
-checked it. A translation is contributed under MIT OR Apache-2.0, the licence of
-`locales/`. Check one with `checkCatalogue()` and `catalogueWarnings()` from `@paidia/core/data`: the
-first names an unknown key, placeholders that differ from English's, markup, a text over its limit,
-and a plural family without every category its language uses (those `Intl.PluralRules` gives its
-tag, Arabic six; English's where the runtime lacks the language); a missing key and
-a text equal to English's are warnings, never a reason to refuse a partial translation.
-The types are `Catalogue` (the file's shape: a `Translation` of each `MessageKey`, plural families as
-`PluralKey`s), `Messages` (every key with its English text; a minor release adds keys, so a type
-that implements it whole breaks then: use `MessageOverrides`, a partial of it, as the elements do)
-and `english`, the English texts; `pluralCategories`, the six category names a plural key may end
-in (`zero` to `other`); `checkCatalogue` names those a language needs.
+**Numbers, lists and durations.** Every `Intl` formatter takes the language's tag: numbers through `Intl.NumberFormat`, lists through `Intl.ListFormat`, durations through
+`Intl.DurationFormat` where the browser has it and the catalogue has no text of its own, else as "12 s". When no catalogue speaks the language, the texts are English and
+so are the formats. A language that `Intl` has no data for (Latin) is formatted as English too, never in the reader's system locale, and its lists are joined with
+commas alone.
 
-**Pseudo-locales.** `en-XA` (accented letters, about 40 % longer, in brackets) and `ar-XB`
-(English in Arabic letters, right to left, all six Arabic plural categories) are made for the
-framework's own tests and ship nowhere. A browser test shows a playground in
-each and fails when a toolbar text is cut off or sticks out, at a wide and a narrow width; it shows
-every shipped catalogue the same at the narrow width, with the stepping and language-server
-buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each row in three browsers.
+**`lang` and `dir` of the view.** The language of the texts can differ from the page's: a `lang` for a language that the page does not speak, or a language with no
+catalogue, so English. Then the view's root says its own `lang` and `dir`, so a screen reader picks the right voice and the toolbar the right direction. Where they
+agree, the view adds nothing: the page's `lang` and `dir` apply.
+
+**Right to left.** The toolbar and the tabs follow the page's `dir`. Code, editors and outputs stay left to right and isolated. Set `dir="rtl"` with `lang="ar"` as any page
+does. A value filled into a right-to-left text is set between the invisible marks U+2068 and U+2069 (first strong isolate, pop directional isolate), so that a Latin
+name does not trade places with the number beside it. So is a value with a right-to-left letter or a directional control in a left-to-right text. A test that
+compares a translated text with a value in it expects them.
+
+### Contributing a translation
+
+1. Copy `locales/en.json` to `locales/<tag>.json` and translate the values. The first three entries name the language: its tag, its name in itself, its direction. Edit
+   nothing else, not `messages.ts` either, which the files are generated from.
+2. Read the notes. `locales/en.notes.json` holds, for every key, the note for translators (where the text appears, who reads it), the longest a text may be, the `{names}`
+   it must keep, and the same as Weblate flags. `locales/en.po` is the same as monolingual gettext (`#.` notes, `#,` flags, plural families as `msgid_plural`), for a tool
+   that prefers it. Weblate and similar tools read these (JSON as `i18next v4`, or PO).
+3. Check it with `checkCatalogue()` and `catalogueWarnings()` from `@paidia/core/data` (below).
+4. Send it as a pull request. It ships once someone other than its translator, a person or an agent, has checked it. A translation is contributed under MIT OR
+   Apache-2.0, the licence of `locales/`.
+
+`checkCatalogue()` names an unknown key, placeholders that differ from English's, markup, a text over its limit, and a plural family without every category its language
+uses. Those are what `Intl.PluralRules` gives its tag (Arabic six), or English's where the runtime lacks the language. A missing key and a text equal to English's are
+warnings, never a reason to refuse a partial translation.
+
+| Name | What |
+|---|---|
+| `Catalogue` | the file's shape: a `Translation` of each `MessageKey`, plural families as `PluralKey`s |
+| `Messages` | every key with its English text. A minor release adds keys, so a type that implements it whole breaks then |
+| `MessageOverrides` | a partial of `Messages`: use this one, as the elements do |
+| `english` | the English texts |
+| `pluralCategories` | the six category names a plural key may end in (`zero` to `other`); `checkCatalogue` names those a language needs |
+
+**Pseudo-locales.** `en-XA` (accented letters, about 40 % longer, in brackets) and `ar-XB` (English in Arabic letters, right to left, all six Arabic plural categories) are
+made for the framework's own tests and ship nowhere. A browser test shows a playground in each, and fails when a toolbar text is cut off or sticks out, at a wide and a
+narrow width. It shows every shipped catalogue the same at the narrow width, with the stepping and language-server buttons, in Chromium, and Arabic and the widest
+Latin-script catalogue of each row in three browsers.
 
 ### The keys
 
@@ -1058,80 +1162,3 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `durationSeconds` | `{s} s` | A time under a minute: {s} seconds. Used when the browser has no `Intl.DurationFormat`. |
 | `durationMinutes` | `{m} min {s} s` | A time from a minute: {m} minutes, {s} seconds. |
 <!-- strings:end -->
-
-## Examples
-
-### Match a site: square and flat
-
-```css
-:root {
-  --pg-radius: 0;
-  --pg-font: "IBM Plex Sans", system-ui, sans-serif;
-  --pg-font-mono: "IBM Plex Mono", monospace;
-  --pg-accent: #0b6e4f;
-  --pg-accent-fg: #fff;
-  --pg-code-bg: #f4f1ea;
-  --pg-border: #1b1b1b;
-}
-```
-
-### Editor beside the output, no frame
-
-```css
-paidia-playground {
-  container-type: inline-size;
-}
-paidia-playground::part(root) {
-  border: 0;
-  border-radius: 0;
-}
-@container (min-width: 760px) {
-  paidia-playground::part(root) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr;
-    column-gap: 24px;
-  }
-  paidia-playground::part(toolbar),
-  paidia-playground::part(status) {
-    grid-column: 1 / -1;
-  }
-  paidia-playground::part(editor) {
-    grid-row: 3;
-  }
-  paidia-playground::part(tabs),
-  paidia-playground::part(output) {
-    grid-column: 2;
-  }
-  paidia-playground::part(tabs) {
-    grid-row: 3;
-    align-self: start;
-  }
-}
-```
-
-### Everything of your own
-
-```js
-import { addStyleSheet, setDefaultStyles } from "@paidia/core/element";
-
-setDefaultStyles(false);
-addStyleSheet(`
-  .pg { display: block; font: 15px/1.5 ui-sans-serif, system-ui; color: #e8e6e3; background: #1c1b22;
-        border-radius: 14px; overflow: clip; }
-  .pg-toolbar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; }
-  .pg-language { margin-inline-end: auto; letter-spacing: .04em; }
-  .pg-button { font: inherit; color: inherit; background: none; border: 1px solid transparent;
-               border-radius: 999px; padding: 4px 14px; }
-  .pg-run { background: #f2c94c; color: #1c1b22; }
-  .pg-tabs { display: flex; gap: 14px; padding: 0 14px; }
-  .pg-caption { opacity: .6; }
-  .pg-tab { padding: 0; opacity: .6; }
-  .pg-tab[aria-selected="true"] { opacity: 1; text-decoration: underline; }
-  .pg-output { padding: 12px 14px; font-family: ui-monospace, monospace; }
-  .pg-t-keyword { color: #c792ea; }
-  .pg-t-string { color: #c3e88d; }
-  .cm-editor { background: #15141a; }
-  .cm-editor .cm-scroller { font-family: ui-monospace, monospace; line-height: 1.6; }
-`);
-```
