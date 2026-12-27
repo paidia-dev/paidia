@@ -10,13 +10,13 @@
     "@paidia/astro": "file:.paidia-astro",
     "@paidia/core": "file:.paidia-core",
     "@paidia/solid": "file:.paidia-solid",
-    "@solidjs/web": "2.0.5",
-    "astro": "7.5.2",
-    "solid-js": "2.0.5"
+    "@solidjs/web": "2.0.6",
+    "astro": "7.5.3",
+    "solid-js": "2.0.6"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
-    "@types/node": "24.19.5",
+    "@types/node": "26.6.12",
     "typescript": "6.0.3"
   }
 }

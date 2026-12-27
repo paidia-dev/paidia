@@ -53,7 +53,7 @@
                     ./tsconfig.json
                   ];
                 };
-                nativeBuildInputs = [ pkgs.nodejs_24 ];
+                nativeBuildInputs = [ pkgs.nodejs_26 ];
                 # The package is static files: none may name a store path.
                 allowedReferences = [ ];
               }
@@ -79,7 +79,7 @@
       devShells = eachSystem (pkgs: {
         default = pkgs.mkShellNoCC {
           packages = [
-            pkgs.nodejs_24
+            pkgs.nodejs_26
             paidia.packages.${pkgs.stdenv.hostPlatform.system}.paidia
           ];
         };

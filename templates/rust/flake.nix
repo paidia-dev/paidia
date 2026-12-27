@@ -43,7 +43,7 @@
       outputsFor =
         pkgs:
         let
-          toolchain = (rust-overlay.lib.mkRustBin { } pkgs).stable."1.100.1".minimal.override {
+          toolchain = (rust-overlay.lib.mkRustBin { } pkgs).stable."1.101.0".minimal.override {
             targets = [ "wasm32-unknown-unknown" ];
           };
           craneLib = (crane.mkLib pkgs).overrideToolchain toolchain;
@@ -77,7 +77,7 @@
           };
 
           tools = [
-            pkgs.nodejs_24
+            pkgs.nodejs_26
             pkgs.wasm-bindgen-cli
           ];
           build = craneLib.mkCargoDerivation (

@@ -12,24 +12,24 @@
     "@paidia/svelte": "file:.paidia-svelte",
     "@paidia/vue": "file:.paidia-vue",
     "@preact/signals-core": "1.15.0",
-    "@solidjs/web": "2.0.5",
+    "@solidjs/web": "2.0.6",
     "preact": "11.3.0",
     "preact-render-to-string": "6.8.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "solid-js": "2.0.5",
-    "svelte": "5.61.1",
-    "vue": "3.5.47"
+    "solid-js": "2.0.6",
+    "svelte": "5.63.0",
+    "vue": "3.5.48"
   },
   "devDependencies": {
-    "@sveltejs/vite-plugin-svelte": "7.3.3",
-    "@types/node": "24.19.5",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-vue": "6.1.1",
-    "svelte-check": "4.8.1",
+    "@vitejs/plugin-vue": "6.1.2",
+    "svelte-check": "4.8.2",
     "typescript": "6.0.3",
-    "vite": "8.4.4",
-    "vue-tsc": "3.4.3"
+    "vite": "8.4.6",
+    "vue-tsc": "3.4.5"
   }
 }
