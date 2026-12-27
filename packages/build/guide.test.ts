@@ -23,9 +23,14 @@ async function blocks(heading: string): Promise<[string, string][]> {
 }
 
 it("shows the files that checks.native-exec and native-worker build, and runs every other block", async () => {
-  const [exec, worker, nix, entries, commands, ...more] = await blocks(
-    "## 7. A toolchain that runs on a remote",
-  );
+  const parts = [
+    "### Commands: `exec`",
+    "### A worker of your own: `command`",
+    "### Without `mkLanguage`",
+  ];
+  const [exec, worker, nix, entries, commands, ...more] = (
+    await Promise.all(parts.map((heading) => blocks(heading)))
+  ).flat();
   expect(more).toEqual([]);
   expect(exec).toEqual(["nix", await read(example, "exec.nix")]);
   expect(worker).toEqual(["js", await read(example, "worker.js")]);
