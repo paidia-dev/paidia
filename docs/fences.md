@@ -376,7 +376,7 @@ A page whose notes all have answers is left as it is. `--timeout-ms <ms>` and `-
 (`timeoutMs`, `diagnosticsMs` of `buildPages`) give a slow server longer ([cli.md](cli.md#paidia-pages)). A
 package that says nothing of problems within `--diagnostics-ms` has no error. One that declares `checking` and
 has ranges left to check
-([protocol.md](protocol.md#521-stepping-checking-the-lines-in-view-and-a-tags-detail-d95)) is waited for until
+([protocol.md](protocol.md#521-stepping-checking-the-lines-in-view-and-a-tags-detail)) is waited for until
 it has none, at most `--timeout-ms`. The build fails if it is still checking then, unless the notes allow any
 error.
 
