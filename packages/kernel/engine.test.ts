@@ -134,7 +134,8 @@ type Heard = {
 function spoken(
   hear: (message: Heard, say: (message: object) => void, id: string) => void,
   described: Manifest = manifest(),
-  options: Partial<EngineOptions> = {},
+  /** `away`: its workers run on the site's remote. */
+  { away = false, ...options }: Partial<EngineOptions> & { away?: boolean } = {},
 ) {
   const log: string[] = [];
   const heard: Heard[] = [];
@@ -170,12 +171,20 @@ function spoken(
     },
     close: () => void log.push("close"),
   });
+  const remote: NonNullable<EngineOptions["remote"]> = {
+    name: "run",
+    host: "run.example.org",
+    prefer: "remote",
+    allowed: () => true,
+    launcher: launch,
+  };
   const engine = new Engine({
     manifest: described,
     base,
     launch,
     fetch: fetchFiles,
     missing: () => [],
+    ...(away ? { remote } : {}),
     ...options,
   });
   return {
@@ -2750,7 +2759,7 @@ describe("a run that is stopped, and those behind it (D180)", () => {
    * has no end; one that says `loop loudly` prints once more each 100 ms, and `loop at length` too
    * much after 100 ms. Every other says its text.
    */
-  async function inTurn(options: Partial<EngineOptions> = {}) {
+  async function inTurn(options: Parameters<typeof spoken>[2] = {}) {
     const toy = manifest();
     const outputs = toy.outputs.map((output) => ({ ...output, session: true as const }));
     const texts = new Map<string, string>();
@@ -2846,6 +2855,31 @@ describe("a run that is stopped, and those behind it (D180)", () => {
       engine.close();
     },
   );
+
+  it.each([
+    ["one that somebody asked for", {}, {}, {}, GRACE_MS, "ok"],
+    ["one that nobody asked for", { anew: false }, {}, {}, STOP_MS, "ok"],
+    ["one that names a session", {}, { session: "main" }, {}, STOP_MS, "engine-restarted"],
+    ["one that may reach a network", {}, {}, { network: true }, STOP_MS, "engine-restarted"],
+    ["one on a remote", {}, {}, { away: true }, STOP_MS, "ok"],
+  ])("restarts the workers for %s, behind a stopped run, once its time is up", async (...row) => {
+    const [, asking, more, options, ms, becomes] = row;
+    const { engine, log } = await inTurn(options);
+    const { stop } = await looping(engine);
+    await vi.advanceTimersByTimeAsync(STOP_MS);
+    stop();
+    const other = engine.call(METHOD.produce, params(uri, more), { anew: true, ...asking });
+    const over = other.then(
+      ({ status }) => status,
+      ({ code }) => code,
+    );
+    await vi.advanceTimersByTimeAsync(ms - 1);
+    expect(log).toEqual(["start"]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(log).toEqual(["start", "start"]);
+    expect(await over).toBe(becomes);
+    engine.close();
+  });
 
   it.each([
     ["reached its limit", "loop", "Timeout"],

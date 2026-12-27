@@ -20,9 +20,10 @@
  *   again (D203). The session batches document changes: `session.flush()` before `produce`, so the
  *   worker has the text the reader sees.
  * - **A run that was stopped** (D180). One ended on purpose has `STOP_MS` to end, then the workers
- *   restart, and no fault is counted. A run the worker had not taken up when another run's end
- *   restarted it is sent again, as it was admitted; any other that waited ends with
- *   `engine-restarted`.
+ *   restart, and no fault is counted. It has less (`Sending.hastens`) while a run waits behind it that
+ *   somebody asked for (`anew`), in the sandbox, and that is sent again after the restart. A run the
+ *   worker had not taken up when another run's end restarted it is sent again, as it was admitted; any
+ *   other that waited ends with `engine-restarted`.
  * - **A run whose frame is gone** (D231, `alive.ts`) ends with `engine-restarted`. The frame is asked before the
  *   run goes to it, so one that went while nothing was under way costs no run but one that needs the
  *   workers' memory.
@@ -331,12 +332,13 @@ export async function runRequest<P extends { output: string }>(
     since = (uri === undefined ? undefined : me.documents.open.get(uri))?.since ?? 0;
     options.admit?.();
   };
-  /** What asks the frame that the run goes to (D231); none for a run on a remote. */
-  const watch = () => {
+  /** Whether the run goes to a worker in the sandbox, not on a remote. */
+  const here = () => {
     const placement = placementOf(me.engine.manifest, me.placement.away);
-    const here = workersFor(me.engine.manifest, rolesOf(row as Method)).some((i) => !placement[i]);
-    return here ? me.workers.watch : undefined;
+    return workersFor(me.engine.manifest, rolesOf(row as Method)).some((i) => !placement[i]);
   };
+  /** What asks the frame that the run goes to (D231); none for a run on a remote. */
+  const watch = () => (here() ? me.workers.watch : undefined);
   let over: (() => void) | undefined;
   try {
     const { signal } = options;
@@ -356,7 +358,9 @@ export async function runRequest<P extends { output: string }>(
         over?.();
         over = watch()?.begin();
         usedBy(me, row.role);
-        return me.peer.call(row, params, sending);
+        // A worker on a remote hears a cancel later, and often ends its program itself (D180).
+        const hastens = options.anew === true && repeats && here();
+        return me.peer.call(row, params, { ...sending, hastens });
       });
       try {
         const { status, items = [] } = await sent.result;

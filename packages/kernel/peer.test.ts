@@ -331,6 +331,95 @@ describe("what the peer sends", () => {
     expect(stuck).toHaveBeenCalledTimes(1);
   });
 
+  it("gives a stopped run `GRACE_MS` from its stop while a run that hastens it waits behind it (D180)", () => {
+    /** A run that went on for `ms`, those after it, and how long after `now = 0` it counted as stuck. */
+    const loop = (ms = 5000) => {
+      const { peer, says } = rig();
+      const start = (hastens = false, stuck = () => {}) => {
+        const stop = new AbortController();
+        const options = { signal: stop.signal, timeoutMs: 60_000, hastens, stuck };
+        const { id, result } = peer.call(METHOD.produce, run, { ...options, owner: {} });
+        result.catch(() => {});
+        return { id, stop: () => stop.abort() };
+      };
+      let [now, at] = [0, -1];
+      const wait = (ms: number) => {
+        for (const end = now + ms; now < end; ) {
+          now++;
+          vi.advanceTimersByTime(1);
+        }
+      };
+      const first = start(false, () => (at = now));
+      wait(ms);
+      now = 0;
+      const answer = () => peer.receive(success(first.id, { status: "ok" }));
+      const over = () => {
+        wait(2 * STOP_MS);
+        return at;
+      };
+      return { first, start, says, wait, answer, over };
+    };
+    // It waited already, it is asked for within the time or after it: at once then.
+    for (const [after, over] of [
+      [-1, GRACE_MS],
+      [100, GRACE_MS],
+      [GRACE_MS + 200, GRACE_MS + 201],
+    ] as const) {
+      const it = loop();
+      if (after < 0) it.start(true);
+      it.first.stop();
+      it.wait(Math.max(0, after));
+      if (after >= 0) it.start(true);
+      expect(it.over()).toBe(over);
+    }
+    // One that had its turn a moment ago has a second from then: it may be about to end.
+    const short = loop(600);
+    short.first.stop();
+    short.start(true);
+    expect(short.over()).toBe(STOP_MS - 600);
+    // The second stays behind it: for a run that does not hasten, one that was stopped itself, and one that
+    // the worker took up beside it, which the restart would end.
+    for (const then of [
+      (it: ReturnType<typeof loop>) => void it.start(),
+      (it: ReturnType<typeof loop>) => it.start(true).stop(),
+      (it: ReturnType<typeof loop>) =>
+        it.says("playground/items", { request: it.start(true).id, items: [] }),
+    ]) {
+      const it = loop();
+      it.first.stop();
+      it.wait(100);
+      then(it);
+      expect(it.over()).toBe(STOP_MS);
+    }
+    // A run that goes on is not hastened, and one whose worker ended it in time is not stuck.
+    const goes = loop();
+    goes.start(true);
+    expect(goes.over()).toBe(-1);
+    const ends = loop();
+    ends.first.stop();
+    ends.start(true);
+    ends.wait(GRACE_MS - 1);
+    ends.answer();
+    expect(ends.over()).toBe(-1);
+  });
+
+  it("listens to a page that stood still before it ends a hastened run (D180)", () => {
+    const { peer } = rig();
+    const [stop, stuck] = [new AbortController(), vi.fn()];
+    const first = peer.call(METHOD.produce, run, { signal: stop.signal, stuck });
+    first.result.catch(() => {});
+    vi.advanceTimersByTime(STOP_MS);
+    stop.abort();
+    // The timers did not run meanwhile: the press comes first.
+    const stood = performance.now() + 5000;
+    vi.spyOn(performance, "now").mockImplementation(() => stood);
+    peer.call(METHOD.produce, run, { hastens: true }).result.catch(() => {});
+    vi.advanceTimersByTime(GRACE_MS - 1);
+    expect(stuck).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(stuck).toHaveBeenCalledTimes(1);
+  });
+
   it("hurries no run but those of the same output that were given up (D180)", () => {
     const { peer, says } = rig();
     const owner = {};

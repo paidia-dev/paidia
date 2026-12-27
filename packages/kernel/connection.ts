@@ -393,8 +393,8 @@ export interface CallOptions {
   readonly why?: Why;
   /**
    * Aborting it cancels the request (`$/cancelRequest`); the call rejects with an `AbortError`, a
-   * run's at once. A run's worker then has the rest of the limit to end it, or a second when the
-   * reason is a `PlaygroundError`: then the workers restart (D180).
+   * run's at once. A run's worker then has the rest of the limit to end it, or a second at most when
+   * the reason is a `PlaygroundError`: then the workers restart (D180).
    */
   readonly signal?: AbortSignal;
   /**
@@ -418,7 +418,7 @@ export interface CallOptions {
   /**
    * Somebody asked for it, so it goes also where the document is `stuck` (D208), and the worker is
    * given the text once more. Else a run is over at once with `timeout`, and any other request with
-   * `ContentModified`.
+   * `ContentModified`. A stopped run has less time to end while a run with this waits behind it (D180).
    */
   readonly anew?: boolean;
   /**

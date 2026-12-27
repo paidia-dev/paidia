@@ -673,11 +673,18 @@ steps start the time no more. How long the worker has to end it depends on who c
 
 | Cancelled by | The worker has |
 |---|---|
-| Stop, `stop()`, `run.cancel()`, a `signal` the page aborts, a Run the reader presses for the same output, the site's ceiling | one second, from the run's turn on |
+| Stop, `stop()`, `run.cancel()`, a `signal` the page aborts, a Run the reader presses for the same output, the site's ceiling | one second, from the run's turn on; less while another run waits for the worker (below) |
 | an edit, a newer run the page starts, the cursor | the rest of the run's time |
 
 A worker that is still at it then is restarted as above, from step 3. After a run that was ended on purpose
 (the first row) that is no failure of the worker (below).
+
+**A run that waits shortens that second.** Where the reader, or the page with `run()`, asks for a run while the worker is
+still at one that was ended on purpose, the worker has 250 ms from that end, and at least one second in all from the turn of
+the ended run: a program or a compiler that had just begun may be about to finish. If that time is over already, the
+restart comes at once. An output that follows the code, an edit and `autorun` shorten nothing, nor does a run that would not be
+sent again after a restart (below), one the worker takes up meanwhile, or one on a remote, where a cancel is longer on its way.
+So answer a cancel within 250 ms where you can.
 
 **The runs behind it.** When the host restarts the workers because one run did not end, the other runs
 that waited are sent again after the replay, with the same parameters and their time from the start. Not sent again is a run the worker had taken up: it said something of it, or said

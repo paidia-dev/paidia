@@ -123,7 +123,8 @@ These rules bind each change; the reasons are in `docs/decisions/D131.md`.
   D179) goes through `sync()` alone, as its third argument: the kernel admits the text and the
   files together, or sends neither. The reason of an abort says how a run ends (D180):
   `SUPERSEDED` gives it up, as an edit or a newer run came, and its worker has the rest of the
-  limit; any other ends it on purpose, and the workers restart if it goes on for a second.
+  limit; any other ends it on purpose, and the workers restart if it goes on for a second, or for
+  less while a run that somebody asked for waits behind it.
 - **The model's wall** (D137). Outside `packages/core/model/`, import only its `model.ts`,
   `feature.ts`, `events.ts` and `types.ts`; a feature (`core/features/`) also `core-port.ts`, and
   `features/cells.ts` also `since.ts`. A `Why` or a `provenance:` is written only in

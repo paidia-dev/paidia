@@ -29,9 +29,10 @@ reject from then on with a `PlaygroundError` whose `code` is `cancelled`. Where 
 createPlayground({ language: "ocaml", code })` does it at the block's end.
 
 `run.cancel()` and the `signal` given to `run()` end that run at once, and `pg.stop()` every run, as the Stop
-button does (`pg.stop("run")` one output's). If its worker has not ended it a second later, the worker is
-restarted. The engine stays for the next run. `pg.release()` gives it up: the engine stops, and frees its
-memory, once every playground that shares it has given it up.
+button does (`pg.stop("run")` one output's). If its worker has not ended it a second later, or
+sooner where another run waits for it, the worker is restarted. The engine stays for the next run.
+`pg.release()` gives it up: the engine stops, and frees its memory, once every playground that shares it
+has given it up.
 
 `state.stuck` is true once the language did not come to an end of checking this playground's text, or crashed at it: it
 goes on without it, and checks it again once the text changes, or with a run that is not an output's own.

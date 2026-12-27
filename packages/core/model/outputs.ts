@@ -153,7 +153,7 @@ interface OutState extends RunText {
 
 const DEBOUNCE_MS = 500;
 
-/** Why a run ends that was stopped: the kernel gives its worker a second to end it (D180). */
+/** Why a run ends that was stopped: the kernel gives its worker a second at most to end it (D180). */
 const stopped = () => new PlaygroundError("cancelled", "the run was stopped");
 
 /** Stops the runs under way, of one output or of all, and those asked for that have not begun. */

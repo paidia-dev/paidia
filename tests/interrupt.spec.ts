@@ -3,7 +3,7 @@
  * without yielding, for ever or for the time it says, so it reads no message. Its first variant needs an isolated frame and reads the
  * word there: Stop and the run's time limit end the loop, and the worker goes on with the next run.
  * Chromium isolates that frame by its header. Firefox and WebKit run the second variant, which has
- * no word: the worker is started again, a second after Stop (D180) or at the limit. On a page its
+ * no word: the worker is started again, within a second of Stop (D180) or at the limit. On a page its
  * site isolates whole every browser has the word. The package `deaf` is the same with the second
  * variant alone and a longer time limit. In the package `checks` that worker is the language server too,
  * and does not come out of the check of one text (D208).

@@ -25,9 +25,9 @@ With nothing set, a program runs like this, in Chromium, Firefox and WebKit:
   page marked `autorun` runs its own, unchanged text when it comes near (see "Autorun"), and
   `preload="engine"` starts a language, with no program and told nothing (see "An engine started
   ahead").
-- **Until it is stopped.** Stop ends a run at once, and its worker a second later if the worker did not
-  end the run itself. In Chromium a worker that computes goes on for 2 s after that, and for 2 s more for
-  each worker that a worker of it made.
+- **Until it is stopped.** Stop ends a run at once, and its worker a second later, or sooner where another
+  run waits for it, if the worker did not end the run itself. In Chromium a worker that computes goes on
+  for 2 s after that, and for 2 s more for each worker that a worker of it made.
 - **Within a bound on what your page reads.** What a run prints has a limit. Of anything else a worker may send
   about 20 million characters, and a package's workers together about 4 million more each second. One that sends more
   is stopped, as one that failed, and none of it is read after that. To read 4 million took a laptop at most 0.17 s; a slow phone may

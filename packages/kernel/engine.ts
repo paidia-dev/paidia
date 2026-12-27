@@ -207,7 +207,10 @@ export type Asking = Pick<Sending, "signal" | "timeoutMs" | "during" | "took" | 
    * restart, so the admission at the call is not enough (D149, D180).
    */
   readonly admit?: (() => void) | undefined;
-  /** Somebody asked for it: a document that was held back from the worker is given to it again (D208). */
+  /**
+   * Somebody asked for it: a document that was held back from the worker is given to it again (D208), and a
+   * stopped run that it waits behind has less time to end (D180).
+   */
   readonly anew?: boolean | undefined;
 };
 

@@ -84,6 +84,11 @@ export interface Sending {
    * limit (D180).
    */
   readonly signal?: AbortSignal | undefined;
+  /**
+   * For a run: while it waits its turn, a stopped run before it has `GRACE_MS` from its stop, or what is left of
+   * `STOP_MS` from its own turn if that is more (D180). For one that is sent again if the workers restart meanwhile.
+   */
+  readonly hastens?: boolean | undefined;
   /** How long the worker may take, in ms; by default the row's own limit. */
   readonly timeoutMs?: number | undefined;
   /** Handlers for what the worker sends about this request, before those `serve()` set. */
@@ -148,7 +153,7 @@ export const GRACE_MS = 250;
 
 /**
  * How long a worker has to end a run that was stopped or printed too much, from its turn on, before
- * it counts as stuck (D180, D186).
+ * it counts as stuck (D180, D186). A stopped one has less while a run waits behind it (`Sending.hastens`).
  */
 export const STOP_MS = 1000;
 
@@ -210,9 +215,12 @@ export class Clock {
   #ms: number | undefined;
   readonly #up: () => void;
   readonly #waits: () => boolean;
+  readonly #hastened: () => boolean;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #begun = false;
   #left: number;
+  /** How much of what is left it does not have while it is hastened. */
+  #spare = 0;
   /** When it last went on; undefined while it stands still. */
   #since: number | undefined;
   #hurried = false;
@@ -230,9 +238,15 @@ export class Clock {
   /** It came up late since it last began again, and had `HEAR_MS` more. */
   #listened = false;
 
-  constructor(ms: number | undefined, up: () => void, waits: () => boolean) {
+  constructor(
+    ms: number | undefined,
+    up: () => void,
+    waits: () => boolean,
+    hastened: () => boolean = () => false,
+  ) {
     this.#ms = ms;
     this.#waits = waits;
+    this.#hastened = hastened;
     this.#left = ms ?? Infinity;
     this.#up = up;
   }
@@ -269,11 +283,15 @@ export class Clock {
     this.look();
   }
 
-  /** At most `ms` are left, from now on or from its beginning, and it waits for no file any more. */
-  cap(ms: number): void {
+  /**
+   * At most `ms` are left, from now on or from its beginning, and it waits for no file any more. While it is
+   * `hastened`, `least` of them.
+   */
+  cap(ms: number, least = ms): void {
     this.#hurried = true;
     this.#stand();
     this.#left = Math.min(this.#left, ms);
+    this.#spare = Math.max(this.#spare, this.#left - least);
     this.#ms = Math.min(this.#ms ?? ms, ms);
     this.look();
   }
@@ -292,8 +310,11 @@ export class Clock {
     if (this.#ms === undefined || !this.#begun || this.#over || this.held) return;
     if (!this.#hurried && this.#waits()) return;
     this.#since = performance.now();
-    const due = this.#since + this.#left;
-    this.#timer = setTimeout(() => this.#ring(due), this.#left);
+    // One whose time passed while the page stood still is late, hastened or not (`#ring`).
+    const soonest = Math.min(0, this.#left);
+    const wait = this.#hastened() ? Math.max(soonest, this.#left - this.#spare) : this.#left;
+    const due = this.#since + wait;
+    this.#timer = setTimeout(() => this.#ring(due), wait);
   }
 
   /**
@@ -493,10 +514,12 @@ interface Waiting {
   taken: boolean;
   /** For a run: something other than an answer came for it, or for one sent after it. */
   heard: boolean;
-  /** It is ended on purpose: its worker has `STOP_MS` at most. */
+  /** It is ended on purpose: its worker has `STOP_MS` at most, and less while a run hastens it. */
   hurry(): void;
   /** For a run: it was ended so. */
   stopped: boolean;
+  /** For a run: `Sending.hastens`. */
+  readonly hastens: boolean;
   readonly row: Method;
   readonly owner: Owner | undefined;
   readonly during: ReadonlyMap<Method, Served>;
@@ -690,15 +713,22 @@ export class Peer {
       if (!options.stuck) return fail(late());
       grace = setTimeout(() => stuck(late()), GRACE_MS);
     };
-    const clock = new Clock(ms, up, () => this.waits(row.role));
+    const clock = new Clock(
+      ms,
+      up,
+      () => this.waits(row.role),
+      () => this.#hastened(waiting),
+    );
     const waiting: Waiting = {
       runs,
       taken: false,
       heard: false,
       stopped: false,
+      hastens: options.hastens === true,
       hurry: () => {
         waiting.stopped = true;
-        clock.cap(STOP_MS);
+        // One that had its turn a moment ago may be about to end, and a restart takes longer than that.
+        clock.cap(STOP_MS, Math.max(GRACE_MS, STOP_MS - (clock.went ?? 0)));
       },
       row: row as Method,
       owner,
@@ -737,7 +767,11 @@ export class Peer {
       },
     };
     this.#waiting.set(id, waiting);
-    gone.signal.addEventListener("abort", () => clock.still(false), { once: true });
+    const goes = () => {
+      clock.still(false);
+      if (waiting.hastens) this.#look();
+    };
+    gone.signal.addEventListener("abort", goes, { once: true });
     signal?.addEventListener("abort", abort, { once: true });
     try {
       this.#send(request(id, row.name, params));
@@ -748,6 +782,7 @@ export class Peer {
     }
     if (runs === undefined) clock.begin();
     else this.#turn();
+    if (waiting.hastens) this.#look();
     return {
       id,
       result,
@@ -778,6 +813,21 @@ export class Peer {
     }
   }
 
+  /** Each limit goes on or stands still, as things are now. */
+  #look(): void {
+    for (const { clock } of this.#waiting.values()) clock.look();
+  }
+
+  /**
+   * Whether a run waits behind the run `of` that shortens the time `of` has once it is stopped (D180). Asked
+   * once `of` has its turn: each run before it is over or taken up then.
+   */
+  #hastened(of: Waiting): boolean {
+    return [...this.#waiting.values()].some(
+      (w) => w !== of && w.hastens && !w.taken && !w.gone.signal.aborted,
+    );
+  }
+
   /** Whether a run that was ended on purpose goes on (D180). */
   get stopping(): boolean {
     return [...this.#waiting.values()].some(({ stopped }) => stopped);
@@ -795,13 +845,10 @@ export class Peer {
    */
   wait(roles: readonly Role[]): Disposer {
     const waits = { roles };
-    const look = () => {
-      for (const { clock } of this.#waiting.values()) clock.look();
-    };
     this.#files.add(waits);
-    look();
+    this.#look();
     return () => {
-      if (this.#files.delete(waits)) look();
+      if (this.#files.delete(waits)) this.#look();
     };
   }
 
@@ -820,8 +867,10 @@ export class Peer {
           w.clock.begin();
         }
       }
-      if (w === of) return;
+      if (w === of) break;
     }
+    // One taken up beside a stopped run hastens it no more.
+    this.#look();
   }
 
   /**

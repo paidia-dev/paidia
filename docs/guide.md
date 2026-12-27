@@ -126,7 +126,7 @@ Each message, both ways, is one JSON-RPC 2.0 message as a string, through `postM
 | `textDocument/didOpen`, `didChange`, `didClose` | nothing; publish `textDocument/publishDiagnostics` for each version, an empty list too (protocol §4.4) |
 | `textDocument/hover`, `completion`, … | as LSP says |
 | `playground/produce { output, textDocument, trigger, range?, tests? }` | `{ status, items }`; stream earlier items with `playground/items`, and first of all an empty list of them, which says that the run begins (protocol §4.4) |
-| `$/cancelRequest` | stop if you can within a second; after that, Stop restarts you, with what your memory held gone. A threaded build whose runtime polls an interrupt flag gets one (both in protocol §4.4) |
+| `$/cancelRequest` | stop if you can, best within 250 ms: a second after Stop, or sooner where another run waits for you, the page restarts you, with what your memory held gone. A threaded build whose runtime polls an interrupt flag gets one (both in protocol §4.4) |
 
 **Optional additions** change nothing for a package that ignores them (protocol §7.1 has the table).
 Declare what the language offers: `takes: ["stdin", "argv"]` on an output that reads input
@@ -413,7 +413,7 @@ types from `@paidia/protocol`: npm packages, installed as
 - **`print` and `emit` give `false` once the run is over**: after Stop, past the most a run may send, after
   an item that does not fit. They never throw, as a runtime that is left in the middle of a write may not
   run again. End the program at `false`. A system call that writes answers `EPIPE`, as for a closed pipe; a
-  callback that may throw throws. A program that prints on has a second, then the worker is restarted,
+  callback that may throw throws. A program that prints on has a second at most, then the worker is restarted,
   and with it whatever another playground runs there (`docs/protocol.md` §4.4).
 - Each `emit` is one message, or several for a text too long for one: past 1000 a second for a
   run they wait, and past 16 MiB waiting the run fails. So does a run of more than 20,000

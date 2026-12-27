@@ -166,7 +166,7 @@ export interface ProduceContext {
    * fit are shown), or it has answered. It never
    * throws, so it is safe in a runtime's output callback. End the program at `false`: a system call
    * that writes answers `EPIPE`, as for a closed pipe; a callback that may throw throws. After a
-   * cancel or too much output the host waits a second, then restarts the worker (§4.4).
+   * cancel or too much output the host waits a second at most, then restarts the worker (§4.4).
    */
   emit(items: Item[]): boolean;
   /**
