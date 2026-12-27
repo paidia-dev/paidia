@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import * as fc from "fast-check";
+import { build, type Rolldown } from "vite";
 import { describe, expect, it } from "vitest";
 import {
   array,
@@ -181,4 +182,30 @@ describe("schema", () => {
       }),
     );
   });
+});
+
+it("a bundler leaves out the schemas that a page does not use", async () => {
+  const entry = "\0page";
+  const index = JSON.stringify(`${import.meta.dirname}/index.ts`);
+  const built = (await build({
+    configFile: false,
+    logLevel: "silent",
+    plugins: [
+      {
+        name: "page",
+        resolveId: (id) => (id === entry ? id : null),
+        load: (id) =>
+          id === entry ? `import { isRequest } from ${index}; console.log(isRequest);` : null,
+      },
+    ],
+    build: {
+      write: false,
+      minify: false,
+      rollupOptions: { input: entry, treeshake: { moduleSideEffects: false } },
+    },
+  })) as Rolldown.RolldownOutput;
+  const made = built.output[0].code.matchAll(
+    /^(?:var (\w+) = )?(?:\/\* @__PURE__ \*\/ )?(?:object|string|union|refine)\(/gm,
+  );
+  expect([...made].map(([, name]) => name)).toEqual(["requestId", "requestSchema"]);
 });

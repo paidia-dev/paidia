@@ -11,6 +11,10 @@
  * subset needed here is ~200 lines, and one less package reaches every
  * page. Validation runs on the page (every message from a
  * frame, every output item) and in the frame (every message from the page).
+ *
+ * Each function that makes a schema has the mark `@__NO_SIDE_EFFECTS__`, so that a bundler leaves out the
+ * schemas that a page does not use (docs/plan.md D135). Rolldown and Rollup read it in every file that calls
+ * the function, and there is no such mark for a whole file.
  */
 
 import { freeze } from "./freeze.ts";
@@ -70,6 +74,7 @@ const kindOf = (value: unknown): string =>
  * A schema, frozen with what it was made from (a shape, a list of values, options): nothing
  * changes what it accepts after it is made, also not a script that imports the same module.
  */
+// @__NO_SIDE_EFFECTS__
 export function make<T>(
   kind: string,
   check: (value: unknown, path: string, issues: Issue[]) => boolean,
@@ -110,6 +115,7 @@ export function formatIssues(issues: readonly Issue[], most = issues.length): st
  * A string, with a length and a pattern if given. The pattern is frozen with the schema, so one
  * with the `g` or `y` flag, whose `test()` moves `lastIndex`, is refused here with a `TypeError`.
  */
+// @__NO_SIDE_EFFECTS__
 export function string(
   options: { pattern?: RegExp; minLength?: number; maxLength?: number } = {},
 ): Schema<string> {
@@ -154,6 +160,7 @@ export const packagePath = string({
   maxLength: 512,
 });
 
+// @__NO_SIDE_EFFECTS__
 export function number(
   options: { integer?: boolean; minimum?: number; maximum?: number } = {},
 ): Schema<number> {
@@ -182,6 +189,7 @@ export function number(
   );
 }
 
+// @__NO_SIDE_EFFECTS__
 export function boolean(): Schema<boolean> {
   return make("boolean", (value, path, issues) => {
     if (typeof value === "boolean") return true;
@@ -190,6 +198,7 @@ export function boolean(): Schema<boolean> {
   });
 }
 
+// @__NO_SIDE_EFFECTS__
 export function oneOf<const T extends readonly string[]>(values: T): Schema<T[number]> {
   return make(
     "enum",
@@ -203,6 +212,7 @@ export function oneOf<const T extends readonly string[]>(values: T): Schema<T[nu
 }
 
 /** Anything at all: its own kind decides later (an item's `data`). */
+// @__NO_SIDE_EFFECTS__
 export function unknown(): Schema<unknown> {
   return make("unknown", () => true);
 }
@@ -220,6 +230,7 @@ export interface LeftOut {
  * place of one left out, from the words it named, each with its place in the item, and the item as it
  * was given.
  */
+// @__NO_SIDE_EFFECTS__
 export function array<T>(
   item: Schema<T>,
   options: {
@@ -257,6 +268,7 @@ export function array<T>(
   );
 }
 
+// @__NO_SIDE_EFFECTS__
 export function optional<T>(schema: Schema<T>): Optional<T> {
   return Object.freeze({ ...schema, optional: true });
 }
@@ -290,6 +302,7 @@ export const isPlainObject = (value: unknown): value is Record<string, unknown> 
  * are allowed and ignored, so that a newer package's additions do not break
  * an older host (manifests and items grow by adding optional fields).
  */
+// @__NO_SIDE_EFFECTS__
 export function object<const S extends Shape>(
   shape: S,
   options: { strict?: boolean } = {},
@@ -329,6 +342,7 @@ export function object<const S extends Shape>(
 }
 
 /** An object whose keys are free and whose values all fit `item`. */
+// @__NO_SIDE_EFFECTS__
 export function record<T>(item: Schema<T>): Schema<Record<string, T>> {
   return make(
     "record",
@@ -353,6 +367,7 @@ export function record<T>(item: Schema<T>): Schema<Record<string, T>> {
  * `word`, the values are words, and a later version may allow what the rule refuses now. Never between a
  * recursive schema and itself (`lazy`).
  */
+// @__NO_SIDE_EFFECTS__
 export function refine<T>(
   base: Schema<T>,
   rule: (value: T) => string | undefined,
@@ -372,6 +387,7 @@ export function refine<T>(
   return Object.freeze({ ...made, ...options, base, rule });
 }
 
+// @__NO_SIDE_EFFECTS__
 export function literal<const T extends string | number | boolean | null>(expected: T): Schema<T> {
   return make(
     "literal",
@@ -385,6 +401,7 @@ export function literal<const T extends string | number | boolean | null>(expect
 }
 
 /** An instance of a class that structured clone carries, such as `Blob` or `MessagePort`. */
+// @__NO_SIDE_EFFECTS__
 export function instance<T>(ctor: abstract new (...args: never[]) => T, name: string): Schema<T> {
   return make(
     "instance",
@@ -397,6 +414,7 @@ export function instance<T>(ctor: abstract new (...args: never[]) => T, name: st
   );
 }
 
+// @__NO_SIDE_EFFECTS__
 export function tuple<const T extends readonly Schema<unknown>[]>(
   items: T,
 ): Schema<{ [K in keyof T]: Infer<T[K]> }> {
@@ -439,6 +457,7 @@ const below = (from: string, at: string): number =>
  *
  * Never between a recursive schema and itself (`lazy`): each alternative would seem to fit.
  */
+// @__NO_SIDE_EFFECTS__
 export function union<const T extends readonly Schema<unknown>[]>(
   alternatives: T,
   meant?: (value: Readonly<Record<string, unknown>>) => T[number],
@@ -507,6 +526,7 @@ const MAX_LEVELS = 5000;
  * one's: no `union` or `refine` may stand between a recursive schema and itself. An object that is in the data
  * more than once is checked again only where it lies deeper than before, so one that holds itself is refused too.
  */
+// @__NO_SIDE_EFFECTS__
 export function lazy<T>(name: string, thunk: () => Schema<T>): Schema<T> {
   /** What the value that is checked now holds of its own kind, in order. */
   let inner: { value: unknown; path: string }[] | undefined;
