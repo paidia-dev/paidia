@@ -3,4 +3,4 @@ audience: languages
 kind: feature
 ---
 
-The subpaths that are tools for a package's own tests or that the framework's own packages import (`@paidia/core/conformance`, `/testing/node`, `/fences`, `@paidia/protocol/internal`, `@paidia/remote/testing`) are outside the semver guarantee: their names are held, their members may change in a minor release (`docs/building.md`).
+Four subpaths are outside the semver guarantee, so any release may change them, a patch too: `@paidia/core/testing/node`, `@paidia/core/fences`, `@paidia/protocol/internal` and `@paidia/remote/testing`. Each is a tool for a package's own tests, or a name that the framework's own packages import (`docs/frameworks.md`).
