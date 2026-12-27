@@ -1,9 +1,13 @@
 # A course or a documentation site
 
-From an empty directory to a site of Markdown pages whose code runs: with [Astro](https://astro.build), Python and
-JavaScript. Another generator takes the same Markdown ([sites.md](sites.md#docs-generators)).
+This page goes from an empty directory to a site of Markdown pages whose code runs, with an exercise that
+checks itself. It uses [Astro](https://astro.build), Python and JavaScript, and you need Node.js. With another
+generator the same Markdown works in many cases ([generators.md](generators.md)).
 
 ## The project
+
+**Set it up.** Make the project, install the packages and write the languages into the directory
+`playgrounds`:
 
 ```sh
 npm init -y && npm pkg set type=module
@@ -11,15 +15,23 @@ npm install astro @paidia/core @paidia/astro @paidia/lang-python @paidia/lang-ja
 npx paidia site playgrounds node_modules/@paidia/lang-python node_modules/@paidia/lang-javascript
 ```
 
-The last command writes the languages into the directory `playgrounds`. Run it again when you update a package or
-add a language, and keep the directory out of version control.
+Run the last command again when you update a package or add a language. Keep the directory out of version
+control.
 
 <!-- unpublished -->
-The npm packages of the framework and of the languages come out with 1.0.0. Until then the directory is built with
-[Nix](building.md#with-nix), and the packages come [from the store](frameworks.md#installing-from-the-nix-store).
+The npm packages of the framework and of the languages come out with 1.0.0. Until then Nix builds the languages
+and writes the directory:
+
+```sh
+nix build github:paidia-dev/languages#python --out-link python
+nix build github:paidia-dev/languages#javascript --out-link javascript
+nix run github:paidia-dev/paidia -- site playgrounds python javascript
+```
+
+`@paidia/core` and `@paidia/astro` come [from the store](frameworks.md#installing-from-the-nix-store).
 <!-- /unpublished -->
 
-The whole configuration, `astro.config.mjs`:
+**Configure it.** This is the whole configuration, `astro.config.mjs`:
 
 ```js
 // astro.config.mjs
@@ -43,13 +55,15 @@ export default defineConfig({
 });
 ```
 
-`precompute: "all"` runs every playground when the site builds and puts its output into the page: a reader sees it
-before anything of Python is downloaded.
+`precompute: "all"` runs every playground when the site builds and puts its output into the page. A reader
+sees it before anything of Python is downloaded.
+
+**Write a page** as `src/pages/index.md`, such as [the one below](#a-page). Then run `npx astro dev` and open
+the address that it prints. `npx astro build` writes the site to `dist/`, and computes the outputs.
 
 ## A page
 
-`src/pages/index.md`. A fence with the word `playground` is one, and a plain fence stays a listing. The page's title and
-the way from page to page are the work of a [layout](https://docs.astro.build/en/basics/layouts/#markdown-layouts).
+A fence with the word `playground` becomes one, and a plain fence stays a listing:
 
 ````md
 # Functions
@@ -96,23 +110,24 @@ def double(x):
 ```
 ````
 
-- **The exercise** has a Check button beside Run, which runs the tests and shows a verdict for each. The hints and the
-  solution open when the reader asks. Each language has its own way to write a test
-  ([the list](https://github.com/paidia-dev/languages#a-pages-tests)). Tests and solution are in the page's
-  source, so nothing here is fit for a grade ([playgrounds.md](playgrounds.md#exercises)).
+- **The exercise** has a Check button beside Run, which runs the tests and shows a verdict for each. The hints
+  and the solution open when the reader asks. Each language has its own way to write a test ([the
+  list](https://github.com/paidia-dev/languages/blob/main/docs/languages.md#tests)). Tests and solution are in the page's source,
+  so nothing here is fit for a grade ([playgrounds.md](playgrounds.md#exercises)).
 - **The tabs:** a reader who chooses JavaScript in one group has it in all others that offer it.
-- **The build tests the course.** It runs every playground, and the solution of every exercise against its tests. One
-  that ends with an error fails the build, with its page and its line. A program that is meant to fail says so with the
-  word `fails` ([fences.md](fences.md#words-for-the-build)).
-
-`npx astro dev` shows the site while you write; outputs come with `npx astro build`, which writes the site to `dist/`.
+- **The build tests the course.** It runs every playground, and the solution of every exercise against its
+  tests. One that ends with an error fails the build, with its page and its line. A program that is meant to
+  fail says so with the word `fails` ([fences.md](fences.md#words-for-the-build)).
+- **The page's title** and the way from page to page are the work of a
+  [layout](https://docs.astro.build/en/basics/layouts/#markdown-layouts).
 
 ## The host
 
-- **Cloudflare or Netlify:** publish `dist/`. `host: "cloudflare"`, or `"netlify"`, writes the file `_headers` that both read.
-- **GitHub Pages:** it sends no headers. Set `host: "none"`: the policy is then in each page, and
-  [a few protections are lost](hosts.md#hosts-without-headers-github-pages). If the site is not at the top of its domain
-  (`https://name.github.io/course/`), set Astro's `base: "/course"` too: the playgrounds follow it.
+- **Cloudflare or Netlify:** publish `dist/`. `host: "cloudflare"`, or `"netlify"`, writes the file `_headers`
+  that both read.
+- **GitHub Pages:** it sends no headers. Set `host: "none"`: the policy is then in each page, and [a few
+  protections are lost](hosts.md#hosts-without-headers-github-pages). If the site is not at the top of its
+  domain (`https://name.github.io/course/`), set Astro's `base: "/course"` too: the playgrounds follow it.
 
 Another host: [hosts.md](hosts.md).
 
@@ -121,8 +136,9 @@ Another host: [hosts.md](hosts.md).
 | You want | Read |
 |---|---|
 | cells that build on earlier ones, a notebook, input, files beside the code | [playgrounds.md](playgrounds.md) |
-| everything a fence can say | [fences.md](fences.md) |
+| to keep a reader's code, or let them share it | [playgrounds.md](playgrounds.md#keep-the-readers-code) |
+| everything that a fence can say | [fences.md](fences.md) |
+| the options of the integration | [frameworks.md](frameworks.md#astro-and-the-markdown-plugins) |
 | colours and a dark look, another language for the buttons | [styling.md](styling.md) |
-| to keep a reader's code, or let them share it | [playgrounds.md](playgrounds.md#the-editor) |
-| NumPy or other libraries | [the languages' README](https://github.com/paidia-dev/languages#readme) |
+| NumPy or other libraries | [the languages with Nix](https://github.com/paidia-dev/languages/blob/main/docs/nix.md#add-libraries) |
 | pages by people you do not know | [building.md](building.md#the-build-runs-your-pages-code) |
