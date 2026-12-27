@@ -74,7 +74,7 @@ internal EMBED_EVENTS.input	input: Schema<{}>;
 internal EMBED_EVENTS.input.value	value: string;
 internal EMBED_EVENTS.output	output: Schema<{}>;
 internal EMBED_EVENTS.output.output	output: string;
-internal EMBED_EVENTS.output.status	status: "error" | "ok" | "timeout" | "cancelled" | "idle" | "running" | "failed";
+internal EMBED_EVENTS.output.status	status: "error" | "idle" | "ok" | "timeout" | "cancelled" | "running" | "failed";
 internal EMBED_EVENTS.resize	resize: Schema<{}>;
 internal EMBED_EVENTS.resize.height	height: number;
 name . ActOptions	interface ActOptions { }

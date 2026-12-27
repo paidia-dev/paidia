@@ -6,6 +6,7 @@ ansi.js
 blobs.js
 canvas-item.js
 canvas.js
+close-codes.js
 compiled-grammar.js
 directory.js
 error.js
