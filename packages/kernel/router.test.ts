@@ -97,7 +97,8 @@ describe("the router", () => {
 
   it("hands a string client every message, one too deep for JSON without what it carried", async () => {
     const { router, lsp, heard, tick } = setup();
-    const deep = "[".repeat(1e5) + "]".repeat(1e5);
+    // Under a key that is a number: V8 writes most other nestings at any depth.
+    const deep = `{"1":${"[".repeat(1e5)}${"]".repeat(1e5)}}`;
     router.post(request(1, "textDocument/hover"));
     lsp.send(`{"jsonrpc":"2.0","method":"x","params":{"deep":${deep}}}`);
     lsp.send(`{"jsonrpc":"2.0","id":1,"result":${deep}}`);

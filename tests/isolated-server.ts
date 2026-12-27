@@ -59,7 +59,7 @@ export async function serveIsolated(dir: string, host?: "netlify"): Promise<Test
     requests: () => log.splice(0),
     async close() {
       const ended = new Promise<void>((resolve) => server.close(() => resolve()));
-      // `close()` waits for a connection a browser opened ahead, with no request yet.
+      // `close()` waits for a connection with a request under way.
       server.closeAllConnections();
       await ended;
     },

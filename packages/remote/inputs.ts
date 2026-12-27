@@ -59,7 +59,7 @@ export function readFrame(
   try {
     return { pass: encodeFrame(JSON.stringify(message)) };
   } catch {
-    // Nested deeper than the stack goes.
+    // Nested deeper than Node.js can write.
     return undefined;
   }
 }

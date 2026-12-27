@@ -906,7 +906,8 @@ describe("what the peer serves", () => {
     const cut = expect(deep.result).rejects.toMatchObject({ code: "output-too-long" });
     for (let n = 1; n <= 1000; n++)
       says("playground/items", { request: deep.id, items: [text(`${n}`)] });
-    const nested = JSON.parse(`${"[".repeat(100_000)}${"]".repeat(100_000)}`) as unknown;
+    // Under a key that is a number: V8 writes most other nestings at any depth.
+    const nested = JSON.parse(`{"1":${"[".repeat(1e5)}${"]".repeat(1e5)}}`) as unknown;
     expect(() =>
       says("playground/items", {
         request: deep.id,

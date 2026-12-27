@@ -3,6 +3,6 @@
 # `nodejs' of modules/node-modules.nix is this one, and so is what the functions of `lib' run, of the
 # package set that their caller gives.
 pkgs: {
-  nodejs = pkgs.nodejs_24;
-  slim = pkgs.nodejs-slim_24;
+  nodejs = pkgs.nodejs_26;
+  slim = pkgs.nodejs-slim_26;
 }

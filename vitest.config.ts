@@ -13,5 +13,7 @@ export default defineConfig({
     // `nix flake check` runs this beside VM tests and builds on a loaded machine: five
     // seconds is too tight for a test that starts a process or runs a property.
     testTimeout: 30_000,
+    // Node.js 26 has a `localStorage` that only warns; a test that wants one brings its own.
+    execArgv: ["--no-experimental-webstorage"],
   },
 });

@@ -70,7 +70,8 @@ it("gives the worker the message it checked, however the page wrote it", () => {
 });
 
 it("takes no frame that is no message", () => {
-  const deep = `${"[".repeat(500_000)}${"]".repeat(500_000)}`;
+  // Under a key that is a number: Node.js 26 writes most other nestings at any depth.
+  const deep = `{"1":${"[".repeat(500_000)}${"]".repeat(500_000)}}`;
   const nested = `{"jsonrpc":"2.0","method":"x","params":${deep}}`;
   for (const text of ["x", "7", `[${run({ output: "run" })}]`, nested])
     expect(readFrame(manifest, text)).toBeUndefined();

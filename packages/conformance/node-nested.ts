@@ -2,7 +2,7 @@
  * A worker that a package's worker starts, in a Node.js worker thread (./node-platform.ts starts it):
  * a classic one, with nothing of the package's world, as in a browser.
  */
-import { workerData } from "node:worker_threads";
+import { workerData, type Transferable as Transfer } from "node:worker_threads";
 import {
   type Envelope,
   envelope,
@@ -14,13 +14,12 @@ import {
 } from "./node-platform.ts";
 
 const { url, text, line: port, ...shared } = workerData as Nested;
-const say = (told: Told, transfer: Parameters<typeof port.postMessage>[1] = []) =>
-  port.postMessage(told, transfer);
+const say = (told: Told, transfer: Transfer[] = []) => port.postMessage(told, transfer);
 
 const { run, tell, uncaught } = installPlatform({
   ...shared,
   post: (message, transfer) =>
-    say({ type: "message", ...envelope(message, transfer) }, [...transfer]),
+    say({ type: "message", ...envelope(message, transfer) }, [...transfer] as Transfer[]),
   close: () => say({ type: "closed" }),
   refused: (what) => say({ type: "refused", what }),
   failed(type, error) {

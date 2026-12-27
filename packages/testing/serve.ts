@@ -234,7 +234,7 @@ export async function startTestServer(options: TestServerOptions): Promise<TestS
           return out;
         },
         // With the connections a browser still holds: Node waits for one that has a request under
-        // way, or has had none yet, until the browser ends it.
+        // way, or before 26.4 has had none yet, until the browser ends it.
         close: () =>
           new Promise((done) => {
             server.close(() => done());

@@ -8,8 +8,8 @@ import type { Finding } from "../protocol/finding.ts";
 
 /** Whether the running Node.js has the WebAssembly feature a variant probes for. */
 export const hasProbe = (feature: string): boolean => {
-  // Node.js 24 (V8 13) has GC, tail calls, exceptions (with exnref), SIMD,
-  // memory64 and multi-memory; JSPI only behind a flag.
+  // Node.js 24 has GC, tail calls, exceptions (with exnref), SIMD, memory64 and multi-memory;
+  // JSPI without a flag only since 24.20.
   if (feature === "jspi") return "Suspending" in WebAssembly;
   return true;
 };
