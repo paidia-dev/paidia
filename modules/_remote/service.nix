@@ -37,6 +37,8 @@
 # `supervisor`, and each jail gets a cgroup beside it (cgroup v2 allows a
 # cgroup that holds processes no children that share a controller).
 # `DynamicUser` owns that subtree.
+#
+# docs/remote.md ("On another Linux") has this unit as a file: a setting changed here changes there.
 { self }:
 {
   config,
