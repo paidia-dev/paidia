@@ -15,7 +15,8 @@
 #                      `<out>-markup`, D122), beside a CORS server (tests/cors-server.ts) that
 #                      the listed origin points at (D105)
 #   checks.e2e-<browser>-<i>   Chromium, and the `@cross-browser` tests in Firefox and in WebKit, each
-#                      browser split by Playwright's `--shard=<i>/<n>` (by file)
+#                      browser split by Playwright's `--shard=<i>/<n>` (by file), each part with the
+#                      share of the tests that `shards` gives it
 #   checks.e2e-sites   the specs that serve a consuming site, in three browsers: those that
 #                      name `E2E_CONSUMER` or `E2E_FRAMEWORKS` (modules/dev/consumer.nix). The
 #                      other runs wait for no site's build, and a change only the sites read
@@ -53,7 +54,8 @@
 # command, and e2e-sites and configurations-*, whose sites install @paidia/core, which holds
 # what the command is made of. One to a tool of the repository (`fileSets.repositoryTools`,
 # npm-check.ts, …) reruns none of them. `shards` is chosen from measured times, so that no run is much
-# longer than the others.
+# longer than the others: where the build logs say that one is, move a share. A share that is off, or that
+# Playwright no longer reads, costs time and no test: each test is in exactly one part whatever the shares.
 #
 # The dev shell's `e2e' runs every spec of playwright.config.ts against .cache/e2e (a file,
 # `--project` or `--shard=<i>/<n>` narrows it); it builds the template packages and the sites
@@ -72,10 +74,22 @@
       inherit (config) fileSets;
       inherit (lib) fileset;
 
+      # Each browser's parts, in the order of the files' names, by their shares of its tests. The first files
+      # hold the longest tests.
       shards = {
-        chromium = 3;
-        firefox = 2;
-        webkit = 2;
+        chromium = [
+          8
+          6
+          11
+        ];
+        firefox = [
+          3
+          5
+        ];
+        webkit = [
+          3
+          5
+        ];
       };
       browsers = [
         "chromium"
@@ -265,6 +279,10 @@
 
       sharded = lib.concatMap (
         browser:
+        let
+          shares = shards.${browser};
+          count = lib.length shares;
+        in
         map (
           i:
           let
@@ -273,9 +291,11 @@
           lib.nameValuePair name (e2eRun {
             inherit name;
             files = browserSpecs;
-            args = "--project ${browser} --shard=${toString i}/${toString shards.${browser}}";
+            args = "--project ${browser} --shard=${toString i}/${toString count}";
+            # Playwright splits by the number of tests; this gives each part its share of them.
+            env.PWTEST_SHARD_WEIGHTS = lib.concatMapStringsSep ":" toString shares;
           })
-        ) (lib.range 1 shards.${browser})
+        ) (lib.range 1 count)
       ) browsers;
 
       configurations = map (
