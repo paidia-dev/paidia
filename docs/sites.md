@@ -419,13 +419,13 @@ downloaded or started for every visitor.
 
 | Language | Download | Memory of an engine that waits | Press to output: none / `files` / `engine` |
 |---|---|---|---|
-| Lua | 0.1 MB | below 20 MB | 0.4 / 0.3 / 0.2 s |
-| Python | 6 MB | 60 to 175 MB | 4 / 3 / 0.1 s |
-| Haskell | 52 MB | 0.8 to 2.5 GB | 15 to 26 / 8 to 10 / 0.6 s |
+| Lua | 0.1 MB | below 20 MB | 0.2 / 0.1 / below 0.1 s |
+| Python | 6 MB | 60 to 175 MB | 2 / 1 / below 0.1 s |
+| Haskell | 52 MB | 0.8 to 2.5 GB | 11 to 18 / 2 to 10 / 0.3 s |
 
-In three browsers at 50 Mbit/s; on a slower connection the download is more of the wait. Run's label
-says each language's download. A playground far below the page's text also loads its own code early,
-about 200 kB with the full editor.
+Measured on a laptop in three browsers at 50 Mbit/s. A slow processor doubles the wait, and on a slower
+connection the download is more of it. Run's label says each language's download. A playground far below
+the page's text also loads its own code early, about 150 kB; its editor comes when the reader is near.
 
 - **Use `files`** where most readers will run something and the language is small (Lua) or the page is
   about it.
