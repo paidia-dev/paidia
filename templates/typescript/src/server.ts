@@ -211,7 +211,7 @@ serve({
     },
 
     // The same reduction as `steps`, as one item: a slider goes through the terms, and the code's
-    // term is marked while each is shown (protocol §5.3, "A trace").
+    // term is marked while each is shown (protocol §5.3, "The steps of a run").
     trace({ document }) {
       const program = parsed(document.text);
       if (program instanceof ParseError) return failure(document.text, program);
