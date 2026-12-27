@@ -6,9 +6,8 @@ what only Claude Code uses. -->
 
 ## Claude Code
 
-- **Rules** in `.claude/rules/` load when you read or edit a matching file: `writing.md`
-  (every Markdown file), `printed.md` (what a command prints, and its sources), `nix.md`,
-  `typescript.md`, `protocol.md`, `sandbox.md`, `tests.md`, `claude-infra.md` (this setup).
+- **Rules** in `.claude/rules/` load by themselves when you read or edit a file they cover (AGENTS.md,
+  "Rules by area"). An edit through `sed` or a script loads none: read the rule first.
 - **Skills**: `new-language` makes a language playable (also usable from a language's own
   project, copied there).
 - **Hooks** (`.claude/settings.json`): each edited file is formatted with treefmt; commands
@@ -17,5 +16,5 @@ what only Claude Code uses. -->
   its own jj hooks (snapshot before nix, signing, git-write guard).
 - **Memory** is Claude Code's auto memory; its directory is set per machine in
   `.claude/settings.local.json` (not committed).
-- **Before ending a turn with changes:** `check` passed, the work committed in themes, and
-  every text the change made wrong updated.
+- **Before you say that the work is done:** `check` passed on it, it is committed in themes, and every text that it
+  made wrong is mended. If you stop earlier, say what is not committed or not checked.

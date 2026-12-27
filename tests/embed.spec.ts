@@ -1,6 +1,6 @@
 /**
  * The one-script embed and the hash chain in real browsers (docs/plan.md D88,
- * .claude/rules/sandbox.md): two local origins, the way a page on one site uses files
+ * .claude/rules/embed.md): two local origins, the way a page on one site uses files
  * from a CDN on another. Run by `checks.embed` (and the dev shell's `embed`), which set
  * `E2E_EMBED` to the directory `tests/embed-prepare.ts` built; skipped without it.
  *

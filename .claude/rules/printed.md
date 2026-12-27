@@ -66,6 +66,7 @@ A check fails while one is not what its command prints. After `tokens-gen.ts` an
 | `node packages/element/sizes.ts <dir> --write` | `docs/sizes.md` | D131 says who writes it, and when. Without `--write` it reports each size with its change. The file's header says what `<dir>` is |
 | `node packages/build/npm-check.ts <tarballs> <node_modules> --update` | `packages/build/npm-golden/`, `packages/build/npm-budget.json` | an npm package holds other files, or outgrows its budget (D82, D148) |
 | `node packages/build/api-surface.ts <tarballs> --update` | `packages/build/api-golden/`, the API baseline | after a meant change of the public API; then read its diff (D102) |
+| `npm install`, in the four steps of `modules/dev/consumer.nix`'s header | the npm locks of `tests/consumer` and `tests/consumers/*` | after a changed dependency of a published package |
 | `node packages/build/template-locks.ts <tarballs>` | the versions of `@paidia/*` and the npm locks of `templates/` | after a new version, or a changed dependency of a published package (D212) |
 
 `UPDATE_GOLDEN=1 tests packages/headers/index.test.ts` rewrites `packages/headers/golden/`, the header

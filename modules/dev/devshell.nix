@@ -67,7 +67,7 @@
         devshell.startup.age-gate.text = ''
           if [ "$(date -u +%Y%m%d)" -ge 20270115 ] \
             && grep -qs '^before=' "$PRJ_ROOT/.npmrc" "$PRJ_ROOT/tests/consumer/.npmrc" "$PRJ_ROOT/tests/consumers/vite/.npmrc"; then
-            echo "The age-gate exception ended on 2027-01-15: delete the before= lines in the .npmrc files, and their notes in AGENTS.md, .claude/rules/typescript.md and docs/plan.md D19." >&2
+            echo "The age-gate exception ended on 2027-01-15: delete the before= lines in the .npmrc files, and their notes in .claude/rules/typescript.md and docs/decisions/D19.md." >&2
           fi
         '';
 

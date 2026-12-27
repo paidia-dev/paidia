@@ -233,7 +233,7 @@ in
         '';
 
         # What the published npm packages depend on, read from the lock, is under a
-        # licence of AGENTS.md rule 7's list for what ships, and what their code
+        # licence of .claude/rules/licences.md's list for what ships, and what their code
         # imports is declared (docs/plan.md D73).
         dependency-licences = config.npmTask {
           name = "dependency-licences";

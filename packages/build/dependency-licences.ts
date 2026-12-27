@@ -1,5 +1,5 @@
 /**
- * The licences of what ships (AGENTS.md rule 7, docs/plan.md D73): every package a published
+ * The licences of what ships (.claude/rules/licences.md, docs/decisions/D73.md): every package a published
  * npm package depends on, directly or through others, is under a licence of the list for what
  * ships (`SHIPPED`); the remote's packages also take the GPL-compatible ones (`REMOTE`).
  *
@@ -26,7 +26,7 @@
  * Angular, Astro: its `frameworks`, required peers), which are the site's choice and come under
  * the site's own rules, and what only builds or tests the
  * packages (`devDependencies`), which never ships. The list holds code licences: fonts and data
- * (OFL-1.1, the W3C Document licence) are allowed by rule 7 but judged by hand.
+ * (OFL-1.1, the W3C Document licence) are allowed there but judged by hand.
  *
  * It prints nothing when every licence passes.
  */
@@ -38,7 +38,7 @@ import { join } from "node:path";
 import { parseAst } from "vite";
 import { BUNDLING, names, noticesFile, PACKAGES } from "./npm-common.ts";
 
-/** What ships: the permissive licences of rule 7. */
+/** What ships: the permissive licences of that list. */
 export const SHIPPED: ReadonlySet<string> = new Set([
   "0BSD",
   "Apache-2.0",

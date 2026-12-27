@@ -2,6 +2,7 @@
 paths:
   - "flake.nix"
   - "modules/**"
+  - "nix/inputs/**"
   - ".envrc"
 ---
 
@@ -46,5 +47,8 @@ The dendritic pattern: flake-parts, one module per concern, in two parts.
 - **No import from derivation.** A crate's dependencies are vendored from a lock file in the
   repository, never read from a fetched source at evaluation time. `checks.all-systems-eval`
   evaluates every other system's derivation paths.
-- **After a change:** `nix flake check` (the dev shell's `check`), and `nix flake show` for a
+- **When Node.js or npm moves** (`up`), `packages/build/release-workflow.test.ts` fails until `NODE_STORE` and
+  `NPM_STORE` in `.github/workflows/release.yml` name the dev shell's store paths (of `readlink -f "$(command -v
+  node)"`, the same for `npm`).
+- **After a change:** build what it touches; `check` once before the work is done (AGENTS.md). `nix flake show` gives a
   quick look at the outputs.

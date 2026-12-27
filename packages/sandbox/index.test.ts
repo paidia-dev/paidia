@@ -48,7 +48,7 @@ describe("the switches as directories (D119)", () => {
       for (const name of ["validate.ts", "build.ts", "expected.json"])
         expect(holds(id, name), `${id}/${name}`).toBe(true);
     expect(holds("frame", "expected.json")).toBe(true);
-    // Six switches, and nothing adds one (.claude/rules/sandbox.md). The three lists are of the same.
+    // Six switches, and nothing adds one (.claude/rules/switches.md). The three lists are of the same.
     expect(RULES.map((s) => s.id)).toEqual([
       "network",
       "renderers",

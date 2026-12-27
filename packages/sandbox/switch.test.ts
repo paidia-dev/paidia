@@ -16,7 +16,7 @@ import type { Hook, HookHosts, PageHooks, PageHost, Switch, SwitchPage } from ".
 
 describe("the shape of a switch (D134)", () => {
   it("is closed towards the kernel: what it lends, and where it asks", () => {
-    // A member added here is a new extension point of the kernel (.claude/rules/sandbox.md).
+    // A member added here is a new extension point of the kernel (.claude/rules/switches.md).
     expectTypeOf<keyof PageHost>().toEqualTypeOf<
       "frameSource" | "openFrame" | "openInlineFrame" | "autorunBy"
     >();

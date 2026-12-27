@@ -4,114 +4,108 @@ Instructions for coding agents working in this repository. People start with `RE
 how the code is built is in `docs/architecture.md`, how to contribute in `CONTRIBUTING.md`.
 
 <!-- Maintainers: keep under 200 lines (Claude Code's guidance, code.claude.com/docs/en/memory,
-checked 2026-12-26). Area conventions go in .claude/rules/, procedures in .claude/skills/.
+checked 2026-12-27). Area conventions go in .claude/rules/, procedures in .claude/skills/.
 Block comments like this one are stripped before an agent sees the file. -->
 
 ## What this is
 
-**Paidia** is in-browser code playgrounds as a framework. A **language package** (a
-manifest, a TextMate grammar, and workers speaking LSP plus `playground/*` methods) runs in a
-sandboxed frame on the reader's page. For any static site or app, with or without a framework.
-The wrappers (React, Preact, Vue, Svelte, Solid, Angular) and Astro get integrations of their own.
+**Paidia** is a framework for code playgrounds in the browser. A **language package** (a manifest, a
+TextMate grammar, and workers that speak LSP plus `playground/*` methods) runs in a sandboxed frame on
+the reader's page. It works on any static site or app. React, Preact, Vue, Svelte, Solid and Angular have a wrapper
+each, Astro an integration.
 
-The ready-made languages (OCaml, OxCaml, Koka, Effekt, Haskell, Python, Rust, Rocq, Agda and
-more) and the demo site are not here: they are `paidia-dev/languages`, built on this
-framework (D72). This repository holds no real language; its tests use the echo fixture, the
-test packages and the templates.
+This repository holds no real language. The ready-made ones (OCaml, Python, Rust, Rocq and some sixty
+more) and the demo site are in `paidia-dev/languages`, built on this framework (D72). The tests here use the
+echo fixture, the test packages and the templates.
 
-- `docs/plan.md`: the list of every decision (D1, D2, …; numbers are stable), the languages'
-  too. Each is a file, `docs/decisions/D<n>.md`. Before changing the structure of a file, read
-  the decisions its header cites.
-- `docs/protocol.md`: the package protocol, for implementers.
-- The security baseline binds: a strict CSP sent as a header, no `style` attributes,
-  inline scripts only by hash, never `'unsafe-eval'` or `'wasm-unsafe-eval'` in a page's
-  policy (only in the sandbox frame's own).
+A name such as D72 is a decision: `docs/decisions/D72.md`, with its reason. `docs/plan.md` lists them all.
 
-## Status
+## How to work here
 
-What is built is what `check` builds and tests; a decision's file says what it built. Decided
-and not built:
-
-- `frameSite`, the frames on another site (D105, D109);
-- for a remote: resume, warm pools, tickets in the page, gVisor, an OCI image
-  (D71); the jail's check of a native language server (D99).
-
-Next: 1.0.0. The release candidate is checked; publishing is the author's (D102).
+1. **Read before you change:** the file's header, the decisions it cites, and the rule of its area
+   ("Rules by area" below). Change the structure of a file only once you know why it is so. Look first whether what is
+   asked for exists already (`rg` in `docs/`), and say so if it does, or if the request rests on something untrue.
+2. **Prove the change as you go** with `tests <file>`, and with `e2e <spec>` where only a browser shows it.
+3. **Fix every text the change makes wrong, in the same commit** (a printed one in the last, rule 1): README, `docs/`, comments, module headers,
+   this file, rules, skills. Find them with `rg <name>`, not from memory; `.claude/rules/writing.md` lists the
+   texts that repeat a list. A change that a user of the packages sees also gets `changes/<slug>.md`
+   (`changes/README.md`).
+4. **Print what is printed.** A command writes many files from the code: pages of `docs/`, `schemas/`,
+   `locales/en*`, the themes, the wrappers' `generated/`, the golden lists. Never edit one by hand:
+   `.claude/rules/printed.md` names each file, its source and its command.
+5. **Before a commit** run `nix fmt`, `lint` and `tests` (about a minute together).
+6. **Before the work is done** run `check` once, in the background: it takes about 20 minutes when much
+   changed. Judge it by its own exit code, never through a pipe.
+7. **Report** what changed, what you ran with its result, what you left, and whether `paidia-dev/languages` must move
+   its lock (D72 lists what it depends on).
 
 ## Hard rules
 
-1. **Jujutsu, never a git write.** Commit with `jj commit -m "area: subject" PATHS…`. The
-   subject is lower case after the colon and says what holds now, as in
-   `kernel: roles are checked in full`. One theme per commit, and `nix fmt` before each. A fix
-   to an earlier commit of the same work is folded into it (`jj squash --into <change>`, or
-   `jj absorb --into '<your first change>::@-'`, never without `--into`): no commit only formats,
-   or only repairs the one before. Printed files go alone in the last one, `gen: regenerate printed files` (`.claude/rules/printed.md`).
-   Never `jj new -m`. A machine-wide hook signs commits.
+1. **Jujutsu, never a git write.** Commit with `jj commit -m "area: subject" PATHS…`, never
+   `jj new -m`. A machine-wide hook signs commits. The line `Signed-off-by` is for contributors from outside.
+   - The subject is lower case after the colon and says what holds now: `kernel: roles are checked in full`.
+   - One theme per commit. Fold a fix to an earlier commit of the same work into it (`jj squash --into
+     <change>`, or `jj absorb --into '<your first change>::@-'`, never without `--into`), so that no commit only
+     formats or repairs the one before.
+   - Printed files go alone in the last commit, `gen: regenerate printed files`.
 2. **Never push, move a bookmark, publish or deploy** unless the author asks in this
    session. The remote is `git@github.com:paidia-dev/paidia.git`.
-3. **This repository is public.** A tracked file or commit message may name the author's
-   other projects only if they are public repositories meant for anyone to use (as a flake
-   input, say); never their sites, private projects, people, a local path, or a particular
-   conversation; standing decisions are stated in their own terms. Notes for the projects that
-   use this one go in `private/` (git-ignored). Change nothing outside this repository.
+3. **This repository is public.** In a tracked file or a commit message, name the author's other projects only
+   if they are public repositories meant for anyone to use (a flake input, say). Never name their
+   sites, private projects, people, a local path, or a particular conversation; state a standing decision in its
+   own terms. Notes for the projects that use this one go in `private/` (git-ignored). Change nothing outside this repository.
 4. **Work through the plan without asking** (the author, 2026-11-30). Take its next step
    and any fix-up as soon as it is ready. Choose the best current, idiomatic solution, also
-   over a small detail of a request or brief (2026-12-06; say where you differ); research
-   when unsure. Record each decision as a new file, `docs/decisions/D<n>.md`, under the next
-   free number, with its date and reason; a decision it changes gets a paragraph that starts
-   with **Amended** in its own file (D144). `docs/plan.md` is printed from them, never edited.
-   Ask only before reversing the author's decision or taking an outward action not asked for.
-   Decisions are soft: a recorded decision gives way to a design that is clearly better for
-   modularity, usability or security (the author, 2026-12-15); never a sandbox row, a golden, a
-   licence or an outward act.
+   over a small detail of a request or brief, and say where you differ; research when unsure.
+   - Record each decision as a new file, `docs/decisions/D<n>.md`, under the next free number, with its date and
+     reason. A decision is a choice that a later reader could undo without knowing why: a public name, a default,
+     a wall, a format. One it changes gets a paragraph that starts with **Amended** in its own file (D144). What
+     follows an existing pattern, and a new dependency, get their reason in the commit.
+   - Decisions are soft: one gives way to a design that is clearly better for modularity, usability or
+     security (the author, 2026-12-15). Never so a sandbox row, a golden, a licence or an outward act.
+   - Beyond what rules 5 and 7 and `.claude/rules/protocol.md` name, ask only before reversing the author's own
+     decision, or taking an outward action not asked for.
 5. **The default sandbox is not negotiable.** With `sandbox` unset, the default is D109's
-   table, as built (`docs/decisions/D109.md`), decided protection by protection by the author's
-   rule. Among its rows: the frame
-   is `sandbox="allow-scripts"`, never `allow-same-origin`; no network from a frame or worker;
-   nothing runs without the reader's action (`.claude/rules/sandbox.md`). A site lowers it
-   only through `configure({ sandbox })` and the matching build flags (D105); never from
-   Markdown, an attribute, a manifest, an index, a message or the URL. Changing a row, adding
-   or widening a switch, or editing or moving a default golden or escape table needs the
-   author's approval. Foreign code always runs at the default. Every switch keeps its escape
-   tests in three browsers.
+   table, as built, decided protection by protection by the author's rule. Among its rows: the frame is
+   `sandbox="allow-scripts"`, never `allow-same-origin`; no network from a frame or worker; nothing runs
+   without the reader's action.
+   - Changing a row, adding or widening a switch, or editing or moving a default golden or escape table needs
+     the author's approval.
+   - A site lowers it only through `configure({ sandbox })` and the matching build flags (D105); never
+     from Markdown, an attribute, a manifest, an index, a message or the URL. Foreign code always runs at the
+     default.
+   - Every switch keeps its escape tests in three browsers. Examples, templates, snippets of the docs and test pages use
+     the default: a lowered sandbox appears only in its switch's own tests and in `docs/sandbox.md`.
+   - A page's policy is strict and sent as a header: no `style` attributes, inline scripts only by hash, never
+     `'unsafe-eval'` or `'wasm-unsafe-eval'` (these only in the sandbox frame's own).
 6. **No language name in the core, frame or UI** (D1).
-7. **Licences by part** (D73; each file's SPDX header or `REUSE.toml` says which; `reuse lint`
-   is a check):
-   - **MIT OR Apache-2.0** everywhere, **AGPL-3.0-or-later** for `packages/remote` (its own
-     `LICENSE`, an SPDX header in each file; keep it out of every other npm package),
-     **0BSD** for `templates/` and `packages/conformance/fixtures/echo`. A new file in
-     `packages/protocol`, `packages/data`, `packages/worker`, the wrappers, generated files and
-     the templates copies the SPDX header of its neighbours; a GPL header outside the remote
-     fails `checks.license-headers`.
-   - Dependencies by where they go (the author, 2026-12-16):
-     - **What ships** (a published npm package's dependencies and required peers, through
-       others too): MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, Zlib, 0BSD, BSL-1.0,
-       Unicode-3.0, CC0-1.0, Unlicense, BlueOak-1.0.0, Python-2.0, PSF-2.0; fonts also OFL-1.1,
-       data also the W3C Document licence. `checks.dependency-licences` holds the npm packages'
-       code to it (fonts and data are judged by hand; optional peers are the site's choice).
-     - **What only a build or test tool takes**, never shipped: also MPL-2.0, LGPL-3.0, and
-       CC-BY-4.0 for data (`axe-core`, `caniuse-lite`).
-     - **The remote** (`packages/remote`): also GPL-compatible licences.
-   - A vendored file keeps its licence, noted in `REUSE.toml`. Anything else: ask first.
-   - `LICENSES/` holds exactly the texts used; a contribution is under its directory's
-     licence, with `Signed-off-by` (`CONTRIBUTING.md`).
+7. **Licences by part** (D73): MIT OR Apache-2.0 everywhere, AGPL-3.0-or-later for `packages/remote`, 0BSD for
+   `templates/` and the echo fixture. Before you add a dependency or a vendored file, read
+   `.claude/rules/licences.md`: it lists what is allowed where. Anything else: ask first.
 
-## Writing
+## Rules by area
 
-All text follows `.claude/rules/writing.md`: concise, plain, self-contained, no narration.
-**Every doc stays current** (the author's standing instruction, 2026-12-04). A change fixes
-each text it makes wrong in the same commit: README, `docs/`, comments, module headers, this
-file, rules, skills. Search for what changed (`rg <name>`) rather than recalling where it is
-listed; `.claude/rules/writing.md` lists the texts that repeat a list. After a feature, and
-before a release, read the docs it touches against the code. A change to what `languages`
-depends on (D72 lists it) needs that repository's lock moved.
+`.claude/rules/` holds each area's conventions. Claude Code loads a rule when you open a file it covers; with
+another tool, read it before you change one.
+
+| Rule | Covers |
+|---|---|
+| `typescript.md` | all TypeScript: designing a change, the layers, dependencies |
+| `kernel.md`, `views.md`, `wrappers.md` | the walls of the kernel and the model; the views and the words in them; the frameworks' wrappers |
+| `sandbox.md`, `switches.md`, `reader-press.md`, `embed.md` | containment: the default; its switches; what starts a program and what a server gets; the loader and the embeds |
+| `protocol.md` | the protocol, the worker library, the conformance kit |
+| `tests.md` | which tests to write, and in which browsers |
+| `nix.md` | the flake's modules |
+| `writing.md`, `printed.md` | every text a person reads; the files that a command prints |
+| `licences.md` | new files, dependencies, vendored files |
+| `claude-infra.md` | this file, the rules, the skills, the hooks |
+
+To make a language playable, follow the skill `.claude/skills/new-language/SKILL.md`.
 
 ## Layout
 
-A row is one short line: what one file holds is in its header comment, and the reason in the
-decision it cites. The layers, their walls and the tables a feature adds rows to are in
-`docs/architecture.md` and `.claude/rules/typescript.md`. The licence is MIT OR Apache-2.0
-where a row names no other.
+What one file holds is in its header comment, and the reason in the decision it cites. The layers, their
+walls and the tables a feature adds rows to are in `docs/architecture.md`.
 
 | Path | What |
 |---|---|
@@ -148,31 +142,26 @@ where a row names no other.
 
 ## Commands
 
-Run inside the dev shell (direnv loads it; otherwise `nix develop -c <cmd>`). `menu` lists its
-own commands: `tests`, `lint`, `check`, `e2e`, `embed`, `configurations`, `mutate`, `paidia`,
-`up`.
+Run them inside the dev shell (direnv loads it; otherwise `nix develop -c <cmd>`). `menu` lists its own.
+`<command> [file]` runs that file alone.
 
 | Command | Does |
 |---|---|
-| `tests [file]` | Vitest unit tests |
-| `lint` | Biome lint, then `tsc --noEmit` and `tsc --noEmit -p tsconfig.angular.json` (decorators are only in the Angular wrapper, D127) |
-| `check` | every flake check, side by side (half the cores' jobs, two cores each): the gate before a commit. The browser tests are checks of their own over one preparation (`modules/dev/e2e.nix`): `e2e-<browser>-<i>` (shards), `e2e-sites`, `e2e-docs`, `e2e-remote`, `embed`, `configurations-<browser>`; each reruns only when a file it reads changes |
-| `up` | update `flake.lock` and `nix/inputs/flake.lock` (`nix flake update --flake ./nix/inputs` moves the second alone) and commit both with jj; when Node.js or npm moves, `packages/build/release-workflow.test.ts` fails until `NODE_STORE` and `NPM_STORE` in `.github/workflows/release.yml` name the dev shell's store paths (of `readlink -f "$(command -v node)"`, the same for `npm`) |
-| `nix fmt` | format everything (a hook formats each edited file) |
-| `paidia <command>` | the framework's command: `check`, `exercises`, `site`, `pages`, `headers`, `verify`, `serve`, `engines`, `theme` and the rest. `paidia --help` lists them, `paidia worker --help` a group's, `paidia <command> --help` describes one, `paidia --version` prints the version, and `docs/cli.md` is the same reference (a command or an option is a row of `COMMANDS` in `packages/build/cli.ts`, D142) |
-| `paidia-remote`, here `node packages/remote/cli.ts <engines-dir> --jail unsafe-process` | the remote's program, of `@paidia/remote` (AGPL); `--site <dir>` serves a built site beside it. A setting is a row of `SETTINGS`, a limit one of `LIMITS` or `JAIL_LIMITS` |
-| `e2e [file]` | Playwright: Chromium runs every test, Firefox and WebKit the ones tagged `@cross-browser`, in one go (`--project <browser>` or `--shard=<i>/<n>` narrows it; a part of the gate is split by shares, so to repeat `e2e-<browser>-<i>` set `PWTEST_SHARD_WEIGHTS` too, to the shares of `shards` in `modules/dev/e2e.nix`, as in `8:6:11`); builds the templates' packages, the consumer site and the wrappers' site first (`PLAYGROUND_PACKAGES`, `E2E_CONSUMER`, `E2E_FRAMEWORKS` skip that); serves on ten free ports unless `E2E_PORT` is set |
-| `embed [file]` | Playwright on the one-script embed and the framed embed from local origins (`tests/embed*.spec.ts`), in three browsers |
-| `configurations [file]` | the tested configurations in three browsers (`tests/configurations.spec.ts`, `checks.configurations-<browser>`): files per phase against the golden lists; prints each page's bytes |
-| `node packages/build/npm-staged.ts <tarballs> <tag>` | compare what waits on npm for a release, and its draft on GitHub, with what is built at its tag, before approving and publishing them: the author's, logged in to npm and `gh` (D102) |
-| `mutate [files]` | StrykerJS mutation testing of the unit tests over the files (default: all of `packages/`); slow, never in `check`: run it on the package whose tests you changed |
-| `python3 .claude/hooks/test_hooks.py` | test this repo's agent hooks |
+| `tests [file]` | the unit tests (Vitest) |
+| `lint` | Biome, then `tsc` twice: the second time for the Angular wrapper, the only code with decorators (D127) |
+| `nix fmt` | format everything; a hook formats each file you edit |
+| `e2e [file]` | Playwright: Chromium runs every test, Firefox and WebKit those tagged `@cross-browser`. `--project <browser>` narrows it. It builds the templates' packages and the consuming sites first; `PLAYGROUND_PACKAGES`, `E2E_CONSUMER` and `E2E_FRAMEWORKS` skip that. Runs in two workspaces do not meet; in one workspace run one at a time, since each writes `.cache/e2e` anew |
+| `embed [file]` | Playwright on the two embeds, in three browsers |
+| `configurations [file]` | which files each tested page loads, against the golden lists, in three browsers |
+| `check` | every flake check, side by side: the gate. The browser tests are checks of their own (`e2e-<browser>-<i>`, `e2e-sites`, `e2e-docs`, `e2e-remote`, `embed`, `configurations-<browser>`). A check runs again only when a file it reads changed; to repeat one: `nix build .#checks.x86_64-linux.<name> -L` |
+| `mutate [files]` | mutation testing (StrykerJS): run it on the package whose tests you changed; slow, never in `check` |
+| `up` | update both locks and commit them with jj. Afterwards run `tests packages/build/release-workflow.test.ts` (Node.js or npm moved) and `check` (`playwright-version` fails when nixpkgs' Playwright moved); each says what to change |
+| `paidia <command>` | the framework's own command; `paidia --help` lists all, `docs/cli.md` is the reference. A command is a row of `COMMANDS` in `packages/build/cli.ts` (D142) |
+| `node packages/remote/cli.ts <engines-dir> --jail unsafe-process` | the remote's program (`paidia-remote`); `--site <dir>` serves a built site beside it |
+| `python3 .claude/hooks/test_hooks.py` | test this repository's agent hooks |
 
-**Printed files.** A command writes many files from the code: pages of `docs/`, `schemas/`,
-`locales/en*`, the themes, the wrappers' `generated/`, the golden lists. Before you change one, or
-the table it comes from, read `.claude/rules/printed.md`: each file, its source and its command.
+## Status
 
-## Conventions
-
-Each area's are in `.claude/rules/`: `typescript.md` (code, tests beside it, the age a new npm
-package must have), `nix.md`, `protocol.md`, `sandbox.md`, `tests.md`.
+What `check` builds and tests is built. Decided and not built: `frameSite`, the frames on another site
+(D105, D109); for a remote: resume, warm pools, tickets in the page, gVisor, an OCI image (D71); the jail's
+check of a native language server (D99). Next is 1.0.0: publishing is the author's (D102).

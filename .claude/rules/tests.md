@@ -45,7 +45,9 @@ every feature works as its decision says (`docs/decisions/`).
   (`e2e-sites`), those that import `packages/remote` (`e2e-remote`) and the recipes of `docs/` (`e2e-docs`). A spec lands in its run
   by what it names and imports. A skip for a missing input names its variable in its reason
   (`no consuming site (E2E_CONSUMER)`); the gate fails on such a skip (`tests/missing-inputs.ts`).
-  No `retries`: a spec that fails under the gate's load is fixed at its cause; a new file a spec
+  To repeat a part, build that check (`nix build .#checks.x86_64-linux.e2e-chromium-2 -L`): `e2e --shard`
+  splits another set of specs and does not give the same part. While you mend it, run the one spec
+  (`e2e --project chromium <spec>`). No `retries`: a spec that fails under the gate's load is fixed at its cause; a new file a spec
   reads goes into the runs' sources.
 - **Containment's tables and goldens are never edited** to make a test pass
   (`.claude/rules/sandbox.md`).

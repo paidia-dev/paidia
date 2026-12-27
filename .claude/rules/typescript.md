@@ -8,6 +8,9 @@ paths:
 
 # TypeScript
 
+Beside this file: `kernel.md` (the walls of the kernel and the model), `views.md`, `wrappers.md`, and
+`licences.md` for a new dependency.
+
 ## Designing a change
 
 These rules bind each change; the reasons are in `docs/decisions/D131.md`.
@@ -23,7 +26,7 @@ These rules bind each change; the reasons are in `docs/decisions/D131.md`.
   `CONTROLS` (`core/controls/builtin.ts`), `REGIONS` (`view/regions.ts`), `ITEM_VIEWS`
   (`view/items/table.ts`), `RULES`, `SWITCHES` and `TOOLS` (`sandbox/{rules,index,node}.ts`),
   `MODULES` and `CONFIGURATIONS` (`element/modules.ts`), `generatedFiles()`
-  (`adapters/gen/index.ts`).
+  (`adapters/gen/index.ts`), `COMMANDS` (`build/cli.ts`), `SETTINGS`, `LIMITS` and `JAIL_LIMITS` (`remote/`).
 - **A rule becomes a check that fails**, in the series that builds its seam. In order of
   preference: the type checker, Biome's `noRestrictedImports`, a GritQL rule in `biome-plugins/`
   with a test that lints a bad and a good sample, a unit test that reads the sources. It is an
@@ -81,58 +84,6 @@ These rules bind each change; the reasons are in `docs/decisions/D131.md`.
 - `data` takes no DOM node (D132, D140). Import a name from its module
   (`packages/data/chain.ts`), not from `packages/data/index.ts`, the entry of the npm package
   `@paidia/data`.
-- **No framework in the framework** (`packages/protocol`, `data`, `kernel`, `core`, `frame`, `worker`,
-  `conformance`, `build`, `view`, `element`: all plain DOM and plain TypeScript). A site's framework
-  (React, Preact, Vue, Svelte, Solid, Angular) lives only in `packages/adapters/<name>` (the Solid
-  wrapper is `packages/adapters/solid`, `@paidia/solid`), and each adapter has a Biome
-  `noRestrictedImports` rule: it may import its framework, `@paidia/core/element`, `@paidia/core/element/define`,
-  `@paidia/core/loader` and the generated types, nothing else (`docs/decisions/D78.md`, `D127.md`). A build fails a chunk that holds Solid or
-  `axe-core` (`packages/element/no-framework.ts`; `npm-check.ts` for the npm packages).
-  What a wrapper runs is in ordinary files: `packages/adapters/shared/`, which `gen/` copies into each
-  package's `generated/`, and `<framework>/host.ts`; `gen/` prints types, comments and tables, never a
-  function's body (D219).
-  **No HTML sink in a wrapper:** no `dangerouslySetInnerHTML`, `{@html}`, `innerHTML`, `v-html`
-  or `createStaticVNode`; it builds nodes, and `StaticCode` takes tokens.
-- **Solid 2, not 1** (`docs/decisions/D55.md`), in the Solid wrapper only. Check an API against
-  `node_modules/solid-js/CHEATSHEET.md` before using it: effects take a compute and an apply
-  function, writes never happen in a component body or a compute, async is a memo under
-  `<Loading>`, and `solid-js/web` is `@solidjs/web`.
-- **Views are plain DOM** (`packages/view`, `docs/decisions/D118.md`). Build nodes with `h()` and `s()`
-  of `dom.ts`, never markup; set an attribute or text only through `set()` and `setText()`
-  (a value is written only when it differs); keep a list of nodes with `keyedList()` and a
-  text that grows in blocks with `blocksIn()`; subscribe to the model's `select()` slices. A view that a
-  site may replace takes the host-mount shape `view(host, x, ctx) -> { update, destroy }`. No
-  `style` attribute (the CSP) and no framework import (Biome fails it).
-- **No literal text in the view** (`packages/element`, `packages/view`): every word a reader or
-  a screen reader meets is a key of `Messages` (`packages/data/messages.ts`, with a note for
-  translators) said through the translator: `t("run")`. Biome plugins (`biome-plugins/`) fail a
-  literal text where the view writes one (`setText`, `textContent`, a child of `h()`, `aria-label`,
-  `title`, `placeholder`, `alt`) and a key built from strings. A new key goes in `Messages` and
-  `english`, which is frozen; then print the files made from it (`.claude/rules/printed.md`;
-  `docs/decisions/D81.md`, `D136.md`).
-- **The kernel's wall** (`docs/decisions/D111.md`). Outside `packages/kernel`, import only
-  `kernel/index.ts`; `packages/conformance` and `packages/testing` may also import
-  `kernel/node.ts`, and no browser code may (the element build fails a chunk that holds it).
-  A page reaches an engine only through a `Connection` from `open()`, whose paths admit what
-  they send (`kernel/admit.ts`). Biome fails any other import of a kernel file. Two exceptions:
-  `sandbox/switch.ts`, which takes three files' types (D132), and tests with the helpers
-  `core/lsp-fake.ts`, `core/kernel-fake.ts` and `core/features/node-rig.ts`. Inside the kernel,
-  only `node.ts` and tests import `rpc.ts`, the raw JSON-RPC driver for code under Node. A new export of
-  `index.ts` changes the list in `kernel/index.test.ts`: never a port, a frame, a launcher, an
-  engine or a writable setting. What goes with a document's text (`playground/documentContext`,
-  D179) goes through `sync()` alone, as its third argument: the kernel admits the text and the
-  files together, or sends neither. The reason of an abort says how a run ends (D180):
-  `SUPERSEDED` gives it up, as an edit or a newer run came, and its worker has the rest of the
-  limit; any other ends it on purpose, and the workers restart if it goes on for a second, or for
-  less while a run that somebody asked for waits behind it.
-- **The model's wall** (D137). Outside `packages/core/model/`, import only its `model.ts`,
-  `feature.ts`, `events.ts` and `types.ts`; a feature (`core/features/`) also `core-port.ts`, and
-  `features/cells.ts` also `since.ts`. A `Why` or a `provenance:` is written only in
-  `core/model/document.ts` (`no-why.grit`).
-- **A method is a row** (`docs/decisions/D133.md`). Between the page and a worker, send and serve by
-  the rows of `METHOD`, through `call`, `tell` and `on` of a connection. Its sender, admission,
-  limits and schemas are read from the row. Two Biome plugins fail a comparison with a method's
-  name (`no-method-compare.grit`) and a `JSON.parse` in the kernel (`no-message-parse.grit`).
 - **One door saves a file** (`docs/decisions/D194.md`). `saveFile(event, make)` (`packages/core/save.ts`)
   asks for the reader's press, cleans the name and gives the browser bytes, never a type it would open.
 - **One HTML sink** (`docs/decisions/D111.md`). Markup becomes nodes only through the kernel's
@@ -151,10 +102,10 @@ These rules bind each change; the reasons are in `docs/decisions/D131.md`.
 - **Tests sit beside the code** as `*.test.ts` (Vitest, fast-check for properties). A
   protocol change gets a test of what it accepts and what it refuses. How many, and in
   which browsers: `.claude/rules/tests.md`.
-- **Few dependencies.** Each new npm package is a decision: say why in the commit, and keep
-  `.npmrc`'s 14-day age gate. Nix installs `node_modules`; `npm install`
+- **Few dependencies.** Look first whether the repository does it already. Say in the commit why a new npm package is
+  worth it, and keep `.npmrc`'s 14-day age gate. One that ships also moves the npm locks of the templates and of the
+  consuming sites (`printed.md`, "From a build"). Nix installs `node_modules`; `npm install`
   only updates the lock. Until 2027-01-15 a version released before 2027 is exempt
   from the gate (`before=` in `.npmrc`, the author's temporary exception); a 2027
   release still needs its two weeks or the author's agreement. The exception and
   this note end on 2027-01-15.
-- **Before committing:** `tests`, `lint` (Biome, then `tsc`), and `check` for the full gate.
