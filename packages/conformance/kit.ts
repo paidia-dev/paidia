@@ -78,6 +78,7 @@ import {
   type Manifest,
   manifestSchema,
   checkingParams,
+  declaredFeatures,
   METHOD,
   NO_CONTEXT,
   notification,
@@ -194,7 +195,8 @@ export interface KitOptions {
    * The lines the reader types for a program that asks while it runs (`playground/input`, D97):
    * the kit names the host feature `input`, answers each request with the next line, then with
    * the end of input, and fails a request whose params do not fit the row or that names no
-   * running `produce`. Without it the kit names no host feature, and a worker reads `stdin`.
+   * running `produce`. A manifest that declares the feature in no variant fails, since a page
+   * would give no line. Without it the kit names no host feature, and a worker reads `stdin`.
    */
   input?: readonly string[];
   /**
@@ -809,6 +811,10 @@ async function checkVariant(
   record?: VariantRecord,
 ): Promise<void> {
   const patience = options.patienceMs ?? 60_000;
+  // A page gives no line to a package that does not say it asks for one.
+  const lines = manifest.workers.flatMap(declaredFeatures).includes("input")
+    ? options.input
+    : undefined;
   const started = chosen.map((c) => ({ ...c, node: c.start() }));
   const at = (check: string) => `${label}: ${check}`;
   // The features the package named at `initialize`, once it answered: the session's checks run then.
@@ -845,12 +851,12 @@ async function checkVariant(
         {
           processId: null,
           rootUri: null,
-          // The kit names `checking` to a variant that declares it, `input` only with lines to
-          // answer, and gives the locale a page would (D84).
+          // The kit names `checking` to a variant that declares it, `input` to a package that
+          // declares it and only with lines to answer, and gives the locale a page would (D84).
           locale: "en",
           capabilities: clientCapabilities([
             ...(declared ? ["checking"] : []),
-            ...(options.input ? ["input"] : []),
+            ...(lines ? ["input"] : []),
           ]),
         },
         { timeoutMs: patience },
@@ -1153,6 +1159,8 @@ async function checkVariant(
       }
       streamed.set(params.request, list);
     });
+    if (options.input && !lines)
+      note(at("input"), false, "lines were given, and no variant declares the feature `input`");
     // The produces that run now: a request for input names one of them.
     const running = new Set<Id>();
     const track = <P extends { readonly id: Id; readonly result: Promise<unknown> }>(
@@ -1165,7 +1173,7 @@ async function checkVariant(
       );
       return pending;
     };
-    if (options.input) answerInput(client, options.input, running, (why) => malformed.push(why));
+    if (lines) answerInput(client, lines, running, (why) => malformed.push(why));
     const produce = async (
       output: OutputDecl,
       uri: string,

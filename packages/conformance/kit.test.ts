@@ -761,8 +761,10 @@ function whole(uri) {`,
 
   describe("a program that asks for input (D97)", () => {
     /** The echo worker, whose Run asks for lines until the end of input: ok only if it heard alpha and beta. */
-    const asking = () =>
+    const asking = (declares = true) =>
       echo((server, source) => {
+        if (declares)
+          for (const variant of source.workers[0]?.variants ?? []) variant.features = ["input"];
         // The lines are the first example's: the other would meet the end of input.
         source.examples.pop();
         delete source.readsFiles;
@@ -808,6 +810,12 @@ function hear(id, got) {
       expect(
         report(await checkPackage(await asking(), { ...rest, input: ["alpha", "beta"] })),
       ).not.toContain("FAIL");
+    });
+
+    it("gives no line to a package that does not declare `input`, as a page would not", async () => {
+      expect(
+        report(await checkPackage(await asking(false), { ...options, input: ["alpha", "beta"] })),
+      ).toContain("FAIL server:js: input: lines were given, and no variant declares the feature");
     });
 
     it("names no feature without the option: the request is refused and the program hears nothing", async () => {

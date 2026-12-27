@@ -9,7 +9,7 @@
  *   serve({
  *     name: "toy",
  *     diagnose: (doc) => [...],
- *     produce: { run: async ({ document, print }) => { print("stdout", "…\n"); return "ok"; } },
+ *     produce: { run: async ({ document, print }) => { print("stdout", "…\n"); return "ok" as const; } },
  *   });
  */
 import type {
@@ -314,7 +314,11 @@ export type Requests = {
 export type Answer<T> = T | (null extends T ? undefined : never);
 
 export type Status = "ok" | "error";
-/** What a produce or an action handler returns: a status, or a status with the items to show. */
+/**
+ * What a produce or an action handler returns: a status, or a status with the items to show. An `async`
+ * handler that returns nothing but the word writes `"ok" as const`, since TypeScript reads a plain `"ok"`
+ * there as any string.
+ */
 export type Produced = Status | { status: Status; items?: Item[] };
 
 export interface Server {

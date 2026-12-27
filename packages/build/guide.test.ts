@@ -294,9 +294,6 @@ it.each(SERVERS)(
     const dir = await packaged(files);
     expect(await faults(dir, { ...JSON.parse(kit), ...options })).toEqual([]);
 
-    if (heading === "#### An interpreter in JavaScript")
-      // The kit types a line whether the variant declares `input` or not; a page asks its reader only then.
-      expect(manifest.workers[0].variants[0].features).toEqual(["input"]);
     if (heading === "### Sessions") {
       const pkg = await startPackage(dir);
       try {
