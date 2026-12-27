@@ -146,6 +146,7 @@ cdn/chunks/titles-read-HASH.js
 cdn/chunks/two-versions-HASH.js
 cdn/chunks/undo-redo-HASH.js
 cdn/chunks/undo-reset-HASH.js
+cdn/chunks/unpacker-HASH.js
 cdn/chunks/upgrade-HASH.js
 cdn/chunks/view-canvas-HASH.js
 cdn/chunks/view-code-HASH.js
@@ -332,6 +333,7 @@ cdn/mapped/titles-read-HASH.js
 cdn/mapped/two-versions-HASH.js
 cdn/mapped/undo-redo-HASH.js
 cdn/mapped/undo-reset-HASH.js
+cdn/mapped/unpacker-HASH.js
 cdn/mapped/upgrade-HASH.js
 cdn/mapped/view-canvas-HASH.js
 cdn/mapped/view-code-HASH.js
@@ -413,6 +415,7 @@ dist/conformance/node-platform.js
 dist/conformance/node-worker.js
 dist/conformance/remote-host.js
 dist/conformance/session.js
+dist/conformance/stored.js
 dist/conformance/verdicts.js
 dist/conformance/workers.js
 dist/conformance/world-host.js
@@ -674,6 +677,7 @@ dist/frame/world.js
 dist/headers/index.js
 dist/headers/public.js
 dist/kernel/admit.js
+dist/kernel/brotli/unpacker.js
 dist/kernel/browser.js
 dist/kernel/canvas-host.js
 dist/kernel/catalogue-check.js
@@ -704,6 +708,7 @@ dist/kernel/engine/runs.js
 dist/kernel/engine/start.js
 dist/kernel/engine/starts.js
 dist/kernel/engine/stuck.js
+dist/kernel/engine/unpack.js
 dist/kernel/engine/workers.js
 dist/kernel/fetched.js
 dist/kernel/frames.js
@@ -870,17 +875,21 @@ docs/cdn.md
 docs/cli.md
 docs/course.md
 docs/elements.md
+docs/examples.md
 docs/fences.md
 docs/framed-embed.md
 docs/frameworks.md
+docs/generators.md
 docs/hosts.md
 docs/model.md
 docs/playgrounds.md
 docs/remote.md
 docs/sandbox.md
+docs/server-frameworks.md
 docs/shared.md
 docs/sites.md
 docs/styling.md
+docs/troubleshooting.md
 llms.txt
 locales/af.js
 locales/af.json

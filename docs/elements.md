@@ -2,389 +2,556 @@
 
 <!-- Printed from packages/element/api.ts by packages/adapters/gen/write.ts --write. -->
 
-The reference of the custom elements. `@paidia/core/element/define` defines
-them under these names; `@paidia/core/element` exports the classes alone. How to use them is in
-[sites.md](sites.md); the look, with every custom property and how to add a stylesheet, is in
-[styling.md](styling.md); what the sandbox holds, and that the site's `run()` of a link's
-program waits for the reader, is in [sandbox.md](sandbox.md). A member that is not listed here is not
-part of the API.
+The reference of the custom elements: every attribute, property, method, event, state, part, slot and command. What is not listed here
+is not part of the API. [sites.md](sites.md) says how to put a playground on a page, [playgrounds.md](playgrounds.md) what it can do.
 
-The same description prints the wrappers (`@paidia/react`, `@paidia/preact`, `@paidia/vue`, `@paidia/svelte`, `@paidia/solid`, `@paidia/angular`), the JSX and
-template types of the bare elements (`@paidia/solid/types`, `@paidia/vue/types`, `@paidia/svelte/types`) and the editors'
-data (`custom-elements.json`, `html-custom-data.json`, `web-types.json`). Each wrapper spells a prop as its framework spells the attribute. In the React and Preact wrappers an
-attribute is the camelCase DOM property (`storageKey`, `readOnly`, `htmlFor`, `className`, `runTimeoutMs`); in the Solid, Vue and Svelte
-wrappers and in Angular's inputs it is the attribute's own name, camelCased (`readonly`, `storageKey`, `for`,
-`class`, `runTimeout`). In the React, Preact and Solid wrappers the code is `value` and
-`defaultValue`, `setup`, `prelude`, `tests`, `stdin`, `hints`, `solution`, `afterCode`, `files`, `noteList` and `examples` are props set as properties, a slot is a prop
-(`runIcon`), and an event `playground-x` is the prop `onX` (`playground-state` is `onState(state)`).
-A Vue event is `@x` and a Svelte one the prop `onx` (Svelte 5.7 or later). An edit, `playground-change`, is `onChange(value, detail)` in
-React, `onInput` in Preact and Solid, `@input` beside `v-model` in Vue, and `oninput` beside `bind:value` in Svelte. The
-handler of a cancelable event (`playground-ask`) is given the event beside the detail, in every wrapper.
-Angular's components (Angular 22 or later) take signal inputs and outputs (`[(value)]`, `[formField]`,
-`(edited)`; `(ask)` emits the event), and `@paidia/angular` reads the model as signals; `@angular/forms` 22 or later is for
-`[formField]`. [frameworks.md](frameworks.md) has the rest.
+| Element | What it is | Its members |
+| --- | --- | --- |
+| [`<paidia-playground>`](#paidia-playground) | one program with its editor, toolbar and outputs | [attributes](#attributes), [properties](#properties), [methods](#methods), [events](#events), [states](#states), [parts](#parts), [slots](#slots), [commands](#commands) |
+| [`<paidia-control>`](#paidia-control) | one control of a playground, such as Run, anywhere on the page | [attributes](#attributes-of-paidia-control), [properties](#properties-of-paidia-control), [events](#events-of-paidia-control), [states](#states-of-paidia-control), [parts](#parts-of-paidia-control), [slots](#slots-of-paidia-control) |
+| [`<paidia-output>`](#paidia-output) | an output of a playground, anywhere on the page | [attributes](#attributes-of-paidia-output), [properties](#properties-of-paidia-output), [events](#events-of-paidia-output), [states](#states-of-paidia-output), [parts](#parts-of-paidia-output), [slots](#slots-of-paidia-output) |
+| [`<paidia-tabs>`](#paidia-tabs) | several playgrounds, one at a time, under a row of tabs | [attributes](#attributes-of-paidia-tabs), [properties](#properties-of-paidia-tabs), [methods](#methods-of-paidia-tabs), [states](#states-of-paidia-tabs), [parts](#parts-of-paidia-tabs) |
 
-`upgrade(selector?, options?)` (from `@paidia/core/element`; or `data-upgrade="<selector>"` on the
-one script in `<head>` that loads `define.js`) wraps plain `<pre><code class="language-x">` blocks, the default
-selector, in a `<paidia-playground>`. A block gives the element its text, its language (a class
-`language-x`, `lang-x` or `highlight-x`, `data-lang` or `data-language`, or Pandoc's `sourceCode x`, on the
-`<code>`, the `<pre>` or the one or two `<div>`s around it: the output of Hugo, MkDocs, Sphinx, Jekyll,
-Zola, mdBook and Pandoc, [sites.md](sites.md)) and these `data-pg-*` attributes only: `id`, `depends-on`, `markers` (lines and plain text; a
-`/regex/` is dropped), `argv`, `title`, `label`, `tabs`, `editor` (`none`, `plain`, `basic`, `full`), `inputs`, `readonly`, `autorun` and `wrap` (flags). It never gives
-`remote`, `base`, `scope`, `storage`, `storage-key`, `share` or `load`, and only a language the
-base's index lists is upgraded. What the site says for every playground (`configure({ defaults })`) holds for
-these too, and a flag that says `false` (`data-pg-wrap="false"`) turns it off for one block. This wrap is the only change an element makes to the page's nodes.
-With `{ observe: true, signal }` it also upgrades blocks that arrive later, one pass per frame, until
-the signal aborts; `data-upgrade` observes.
+Then what holds for all of them:
 
-An element loads its code when it comes within one viewport of the visible area, or when its
-`load` attribute says (`idle`, `click`, `eager`); a page below the fold downloads only
-`define.js` until the reader scrolls near. Every element answers before its code has loaded:
-attributes and their properties work at once, and `run()`, `activate()`, `reset()` or `ready` loads
-the code at once and returns a promise that waits for it; `stop()`, `release()` and `focus()`
-return nothing and act once the code is in. A playground makes its model when it is in a document: on an element
-that is not, these promises wait until it is inserted. A property set from script, or a method's
-argument, of the wrong type is a `TypeError` that names the element and the member
-(`<paidia-playground>.examples: …`): a setter, `stop()`, `release()` and `focus()` throw it, and `run()`,
-`activate()` and `reset()` reject with it, as a WebIDL operation does. `null` and `undefined`
-restore a property's default.
+- [When an element loads, and how values are read](#when-an-element-loads-and-how-values-are-read)
+- [`upgrade()`: plain code blocks as playgrounds](#upgrade-plain-code-blocks-as-playgrounds)
+- [Use the result of a run in your page](#use-the-result-of-a-run-in-your-page)
+- [For a page that produces HTML](#for-a-page-that-produces-html): what an element changes on your page, and what a framework may do to it
+- [Extending](#extending): item views, controls, features and editor extensions of your own
+- [In a framework](#in-a-framework): how the wrappers spell the names
 
-What a page sets as a property stays until it sets the property again, or changes the attribute of the same name
-(`live`, `storage`, `markers`): a new model of the element has it too, and it reads back in one form before and
-after the code has loaded. It wins over the `<template>` of the same part.
+The look, with every custom property and how to add a stylesheet, is in [styling.md](styling.md). What the sandbox holds, and
+that your `run()` of a link's program waits for the reader, is in [sandbox.md](sandbox.md).
 
-Markup never stops an element. An attribute with a value it does not take (`editor="nome"`) counts as absent, and
-a list keeps the words it knows. The console says it once, with the element, the value and what fits; it
-does so too for a name in `tabs` or `live` that the package does not have, a name in `toolbar` that is no
-control, and a `for` that has named no playground a second after the page has loaded. An empty number or list of
-words counts as absent, without a warning. The words of a list stand apart by white space. A flag
-(`wrap`, `readonly`, a type `boolean` below) is on where it stands, unless its value is `false`; a build
-(`paidia pages`) reads it so too.
-
-## For a page that produces HTML
-
-These hold for any page, however it is made (a static generator, a framework that re-renders, a
-script):
-
-1. An element never changes its light DOM, its attributes or its siblings, with these exceptions,
-   which a framework that renders those nodes must leave to the element:
-   - `upgrade()`'s one wrap;
-   - a `<paidia-control>`'s own `data-pg-act` and `data-pg-disabled`, the `disabled`,
-     `aria-disabled`, `aria-busy` and `aria-pressed` of the site's element it wraps (only those it set itself), and
-     the `<span data-pg-view>` it appends for a site control's `view`;
-   - the `<div slot="…" data-pg-item>` that a `<paidia-playground>` or a `<paidia-output>` appends for each item
-     that a site's item view draws;
-   - the `aria-busy` of the Run that a build wrote into a `<paidia-playground>`, while the element's code loads after a press on it;
-   - the `<p class="pg-not-loaded" slot="not-loaded">` that a `<paidia-playground>` appends where its code did not come a second
-     time, which tells the reader to load the page again. It goes once the code comes.
-
-   Around it an element changes one thing: where a share link names a `<paidia-playground>`, each `<details>` it is in
-   gets `open`, and each element it is in that the page hides until it is found loses its `hidden`.
-2. Removing an element and putting it back in the same task (a framework moving a node, also
-   across `await`s of promises) keeps its editor, its selection and its undo history; a removal
-   that lasts past the task tears it down.
-3. The page's text is live: a change to the code in the light DOM (the `<pre><code>`) after the start
-   is the site's new text, as a write of `value`, and what Reset brings back, unless point 4 says otherwise. A
-   change of any other `<template>` the element reads (its tests, hints, examples, computed outputs, …) counts
-   too, whether the template is replaced or edited in place (its `innerHTML` or `content`). The same text keeps
-   the reader's edits. Of a change of the code and a write of `value` the later one holds, also while the
-   element is out of the page. Nothing runs by itself.
-4. Every write of `value` counts: after `element.value = text` it reads `text`, whatever the reader has
-   typed. Writing a text back at once, in the listener that hears of it, changes nothing. A page that
-   writes it back later, once a slow store has it, would take away what the reader typed since: it
-   compares the text with those it was told. The packages for React, Preact, Vue and Solid do that
-   ([frameworks.md](frameworks.md)); in Svelte and Angular the binding takes each text at once.
-   A text written into the light DOM is different. One that the element reported (a `playground-change`,
-   `input` or `change`) since the site's last write is an echo there, and is ignored. The element
-   remembers the last 32 texts it reported, also through a change that makes its playground anew (another
-   `language`, a while out of the page). A text written back so is not the page's own: Reset, a form's reset
-   and `value = null` bring back the last one that was. Nor is a share link's program that the page writes
-   into any playground, as `value` or as its code, with other spaces and line breaks too: it waits there for
-   the reader's Run ([sandbox.md](sandbox.md)).
-5. `<paidia-playground>` is form-associated: `name`, `value`, `form` and `labels` as a
-   `<textarea>` has them, and a read-only `defaultValue`, the page's own text. The form submits the code under
-   `name` (before the element's code has loaded, the page's text); a form reset is `reset()`; a disabled
-   `<fieldset>` makes it read-only with its controls unavailable; the browser's restored form state fills it in as the reader's
-   edit, but only where the code is not read-only and `storage` keeps the reader's edits, and never
-   a share link's text: a foreign text gives the form no state to restore. A `<label>`
-   focuses the editor. `input` fires per change by the reader, `change` when the reader leaves the
-   editor with the code changed, both after `value` holds the text.
-6. The framework's event names are lowercase ASCII with dashes (a site feature's have a dot,
-   `acme.graded`); each event bubbles and is composed; every detail is JSON but
-   `playground-bind`'s, which holds the model.
-
-## Extending
-
-What a site adds to the framework. Each seam is the site's own page code,
-registered by name from its own script; none can lower a sandbox switch, reach a frame or a
-port, or be named by content. Foreign code (a share link) and foreign packages never reach a
-site's view.
-
-**An item view** draws one of your own kinds, `application/vnd.<package>.<name>+json`:
-
-```ts
-import { defineItemView } from "@paidia/core/element";
-import { schema } from "@paidia/core/items";
-
-defineItemView({
-  kind: "application/vnd.acme.chart+json",
-  schema: schema.object({ points: schema.array(schema.number()) }),
-  view(host, item, ctx) {
-    const line = document.createElement("p");
-    host.append(line);
-    const draw = (data) => (line.textContent = data.points.join(", "));
-    draw(item.data);
-    return { update: (next) => draw(next.data), destroy: () => line.remove() };
-  },
-});
-```
-
-- A `schema` is required: the framework checks the item's data with it, copies the item and freezes
-  it before the view sees it. An item that fails is drawn the built-in way, with one console error
-  per kind.
-- Refused at the call, with a `TypeError` that names the member: `text/html` and the other
-  kinds the framework draws, a name with no package, a kind that has a view already, a missing
-  `schema`, a `view` that is no function.
-- `host` is an element in the output's light DOM, slotted into its shadow tree: your stylesheet
-  and your framework's contexts reach it. Make nodes with the DOM or with your framework, never
-  from a string of markup. `ctx` is `{ language, translator, linker, output, act, feature }`: the
-  words, the links to the document, the item's output and actions, and `feature(name)`, the frozen
-  API of a feature the playground installed (`ctx.feature("steps")?.inspect(ctx.output, item.id,
-  tag)`). A view that throws is replaced by the built-in one.
-- An item of foreign code or a foreign package is never given to a view.
-
-**In a framework**, write the view as a component of it: `itemView(Component)` and
-`controlView(Component)` of `@paidia/react`, `@paidia/preact`, `@paidia/vue`, `@paidia/svelte`, `@paidia/solid` and
-`@paidia/angular` return the `view` for `defineItemView({ view })` or `defineControl({ view })`. The
-component gets the props `item` and `ctx` (a control: `control`, `context`, `version`) and is
-drawn through the wrapper that owns the element (React and Preact `createPortal`, Vue
-`<Teleport>`, Svelte `mount` with the owner's contexts, Solid `<Portal>`, Angular
-`createComponent` with the owner's injector), so the site's contexts and providers reach it.
-Props are updated in place; the component unmounts with the view. A host no wrapper owns (a bare
-element) gets a root of its own, and no contexts; Angular has none to give and draws the
-built-in view.
-
-A control's view in React; the others differ only in how a component is written. The button follows
-the page's tests and the page's language, since `version` changes with the playground:
-
-```jsx
-import { defineControl } from "@paidia/core/controls";
-import { registerMessages } from "@paidia/core/i18n";
-import { controlView } from "@paidia/react";
-
-const words = registerMessages("acme", { submit: "Submit" }, { tag: "de", texts: { submit: "Abgeben" } });
-
-function Submit({ control, context }) {
-  const { label, disabled } = control.state(context.translator());
-  return (
-    <button type="button" disabled={disabled} onClick={(event) => control.press(event.nativeEvent)}>
-      {label}
-    </button>
-  );
-}
-
-defineControl({
-  name: "acme.submit",
-  state: ({ checks }, t) => ({ label: t(words.key("submit")), disabled: checks?.ok !== true }),
-  press: async (pg) => {
-    await fetch("/submit", { method: "POST", body: pg.code });
-  },
-  view: controlView(Submit),
-});
-```
-
-`state` gets the playground's whole snapshot, your features' keys among them
-(`snapshot.ext?.["acme.points"]`), and over it what only the view knows, such as the `output` it
-stands for. `<paidia-control name="acme.submit">` draws the view; in `toolbar="run acme.submit"` the control is a
-button of the toolbar, with the same label, state and press.
-
-**A feature** adds behaviour to the playgrounds that ask for it, by id (with a dot):
-
-```ts
-import { configure } from "@paidia/core/element/define";
-
-configure({
-  features: {
-    "acme.grader": {
-      when: { option: ({ attributes }) => attributes.has("data-grade") },
-      load: () => import("./grader.ts"),
-    },
-  },
-});
-```
-
-`when` holds a built-in feature's conditions, each asked with plain frozen data and the first that
-holds loading it: `option({ language, attributes, options })` (the playground's declarations),
-`manifest(manifest, declarations)` and `placement(placement, declarations)` once the engine's
-connection is made. A playground made in script names more in its `features` option
-(`createPlayground({ features: ["acme.grader"] })`). `load` is a lazy
-import of a module whose default export, or `feature`, is a `Feature` of `@paidia/core` named the same.
-`load` is the site's own import, like any script of the page: what it loads, and that file's
-integrity, are the site's.
-Features see the public model only (`FeatureHost`), whose interface is stable from 1.0.0 like the rest of the API. A feature's events
-(`host.emit`) reach the page from `<paidia-playground>`, and its states (`host.state`,
-`acme--graded`) are the element's `:state()`.
-
-**CodeMirror extensions** (the `basic` and `full` editors): `configure({ editorExtensions })` takes an
-array or a lazy import of a module whose default export or `extensions` are them, and the
-`editorExtensions` property of a playground adds its own. They come after the editor's own, whose
-keys and marks keep their precedence: a keymap that takes one of
-[the editor's keys](playgrounds.md#the-editor) needs CodeMirror's `Prec.high`. An edit that an extension
-makes by itself makes the code foreign unless it names a `userEvent`
-([sandbox.md](sandbox.md#programs-from-elsewhere)). A bundler must give the
-site and Paidia one copy of `@codemirror/state` and `@codemirror/view`; a failed load leaves the
-editor without them. A completion source of yours needs CodeMirror's `autocompletion()` beside it: the
-editor has a completion of its own only while a language server answers (`full`).
-
-**Words:** `registerMessages` of `@paidia/core/i18n` takes the texts of your controls, features and views,
-by language; their `t`, and `ctx.translator()` and `context.translator()` of a view, say them in the page's language
-([styling.md](styling.md#strings-and-languages)).
-
-**Defaults:** `configure({ defaults })` says an attribute for every playground of the page
-([sites.md](sites.md#defaults-for-every-playground)); the Markdown plugins' `defaults` write it into the page, and
-their `allow` says which fence options content may use ([fences.md](fences.md)). A property that reflects its
-attribute reads what the attribute says, not the site's default: `wrap` is `false` and `toolbar` is `""` on
-a playground that says neither. `storage` and `live` read what holds.
-
-**Reports:** `paidia site` and `paidia check` with `--modules` (and `--json`) print the modules
-a playground of each package loads and their sizes.
+`@paidia/core/element/define` defines the elements under these names; `@paidia/core/element` exports the classes alone.
 
 ## `<paidia-playground>`
 
-An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` (the browser parses what is in a template, and only its text is read: write `<` as `&lt;`) or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's text while the reader has typed nothing there, otherwise the standard input each run sends), an exercise's `hint`s and `solution` and `example`s (`<template data-setup>`, …); each is live, and each is a property too, which wins while it is set. It makes a model (`playground`) that the other two elements can show.
+An editor for one language, with a toolbar and its outputs.
+
+```html
+<paidia-playground language="my-language" toolbar="default copy" storage="local" id="first">
+  <pre><code>the program</code></pre>
+</paidia-playground>
+```
+
+Its children say what it holds. The code is one of the first three; the others are templates. Each is live, and each is a property too,
+which wins while it is set.
+
+| Child | What it gives |
+|---|---|
+| `<pre><code>` | The code. This is the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes. A `class="language-x"` on the `<code>` names the language. |
+| `<template data-code>` | The code, with no static view: nothing shows until the element mounts. The browser parses what is in a template, and only its text is read: write `<` as `&lt;`. |
+| plain text | The code, with no static view: it shows collapsed until the element mounts. |
+| `<template data-setup>`, `data-prelude` | Code that runs before the program: [`setup` and `prelude`](#properties). |
+| `<template data-tests>`, `data-hint`, `data-solution` | An exercise: its tests, its hints, one template each, and its solution. |
+| `<template data-stdin>` | The input. With `inputs` it is the input field's text while the reader has typed nothing there, otherwise the standard input each run sends. |
+| `<template data-example>` | A program for the menu of examples, one template each. |
+| `<template data-after>`, `data-file`, `data-notes` | What [`notes`](#notes) and [`shown`](#shown) read. |
+
+It makes a model (`playground`) that `<paidia-output>` and `<paidia-control>` can show.
 
 ### Attributes
 
-| Attribute | Meaning |
-|---|---|
-| `name` : `string` | The name the code is submitted under in a form (the element is form-associated, like a `<textarea>`). |
-| `language` : `string` | The language package: a name from the package index, or an alias. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
-| `base` : `string` | Where the packages are served from; the default is beside the built element. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
-| `scope` : `string` | Playgrounds share one engine (one loaded runtime and language server) only when their language, base, scope, remote and choice of variants (`variant`) are equal; with none of these set, all of a language's playgrounds on the page share it. A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
-| `remote` : `string` | Where the code runs beside the browser: `off`, or the name of a remote the site set in `configure({ remotes })` (a playground with no `remote` uses the site's `default` one, if it has one). Only a name: a URL, or a name the site does not have, is the error `remote-unknown`. The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `"site"`; a playground marked `autorun` sends its own original text without asking. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
-| `variant` : `string` | Which of the language's variants may run here, in place of what `configure({ variants })` says of the language: `auto` (all of them, in the package's order), `single` (those that need no threads), `threads` (those that do, and no other in their place), or indices in its manifest, in its order, separated by spaces. It only leaves variants out: threads still need a build with them on, a host that sends their headers and the site's own code, and one whose requirement does not hold is passed over with its reason (`snapshot.variant`). With none left the playground says that the language cannot run here, unless the site's remote takes it. Playgrounds share an engine when what they name leaves the same variants; one that names none shares it with the others that name none. Anything else is dropped with one console warning. Not read from content. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
-| `preload` : `string` | What is made ready behind the page, before the reader presses anything: `files` (also `preload` alone) downloads the language; `engine` then starts it too and leaves it waiting, told nothing, so that Run answers at once. Every visitor pays for it, also one who never runs anything: [sites.md](sites.md#ready-before-the-reader-gets-there) says what it costs, when it begins and where not to use it. On a device with little memory, or with a touch screen alone, `engine` only downloads. `none`, the default, is for a playground of a page whose `configure({ defaults: { preload } })` asks for more. Any other word is `none`, with one console warning. Not read from content. |
-| `chrome` : `string` | `none` is the editor alone, with no toolbar, tabs or outputs, in the static view too: an output a build wrote is not drawn. |
-| `wrap` : `boolean` | Long lines of the code wrap instead of scrolling, in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor="none"` and `"plain"` always wrap. Live: the editor keeps its selection and undo history. A fence's word `wrap` and a block's `data-pg-wrap` set it too. At the start, what the reader chose with the control `wrap` before stands over it; after that the later of the two holds. |
-| `tabs` : `string` | The outputs the tabs show: `all` (default), `none`, or ids separated by spaces, of outputs, of their parts (`run.figures`) and of the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows. |
-| `live` : `string` | Which outputs follow the code: `shown` (default), `all`, `none`, or ids. An output that runs on Run follows only where its id is given, and after the reader's first press of it here: then it runs again when they pause in typing. Foreign code never does. |
-| `toolbar` : `string` | The toolbar's items, from the built-in controls' names (`check`, `code-actions`, `copy`, `download`, `edit`, `examples`, `expand`, `format`, `hint`, `keymap`, `pin`, `redo`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `share`, `solution`, `step`, `step-back`, `step-to`, `stop`, `undo`, `undo-reset`, `wrap`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces. `default` stands for the stock toolbar, which is also what stands there without the attribute or with an empty one: `run stop reset`, with `check` after `run` where the page has tests that the package answers. So `default copy` adds Copy, `default -reset` leaves Reset out, `run copy` names every control, and `none` leaves out all. The row of `hint` and `solution` below the code of an exercise stays unless the list names one of the two, or is `none`. A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the language runs, so the toolbar never changes its line (a press starts a server that waits for the reader to turn to the editor), and refuse in a read-only editor. `step-back`, `step` and `step-to` are for a package that checks in steps: Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package they are not there once it has loaded, and the keys stay the editor's. A step is a check: on a foreign document what follows it waits for the reader's Run. `expand` fills the window with the playground, over the page, and leaves it again; while it does the toolbar has the button, named here or not. |
-| `readonly` : `boolean` | The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. |
-| `editor` : `string` | How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `plain` is the browser's own text field (no colours while typing, no language server; a chunk of about 4 kB), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text. |
-| `keymap` : `string` | `vim` for Vim's key bindings; otherwise the default. At the start, what the reader chose with the control `keymap` before stands over it; after that the later of the two holds. |
-| `start` : `string` | `edit` or `focus` starts the language and its server on the reader's first edit or focus, without waiting for Run. |
-| `label` : `string` | The accessible name of the editor. The element is then also a group of this name for a screen reader, unless the page gave it a `role` of its own. |
-| `argv` : `string` | The command line a run sends an output that takes `argv`, and the text of the arguments field while the reader has typed nothing there, when `inputs` shows it: words split at spaces, `'…'` and `"…"` for words with spaces. A fence's `argv` and a block's `data-pg-argv` set it too; a share link or the store never does, and neither carries the reader's arguments. Live: the next run sends it. |
-| `inputs` : `boolean \| string` | Shows the fields an output asks the reader for up front: below the code, standard input, arguments and a group of choices for each option. Present and empty, every field the selected output declares; a list of `stdin`, `argv` and `options`, only those. Live: what the reader typed stays. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, below the code, and their place is not kept before; `<paidia-output>` has none. |
-| `depends-on` : `string` | The `id`s of the playgrounds, in the same root and the same language, whose code comes before this one's: ids separated by spaces. A cell's document is its dependencies' documents (each with its own setup and prelude, and what it depends on, in order, each once), then its own setup, prelude and code. Running this playground runs them all in the one document; the editor shows them folded and read-only with the prelude, the toolbar links to them, and a change in one marks this one's outputs stale. A cycle, another language or an id with no playground fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing`. |
-| `disable` : `string` | Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight` (the other places of the name at the cursor), `folding`, `code-actions`, `search` (Ctrl/⌘+F is the browser's then), `closing-brackets`, `active-line`, `line-numbers`, `problems` (their underlines, texts and keys) and `syntax-highlighting` (the code's colours, with every `editor`: the highlighter is not downloaded for it). |
-| `shown` : `string` | The hidden parts that stand unfolded and read-only beside the code, separated by spaces: `prelude` and `after`. A page's content says the same with the flag `data-shown` on `<template data-prelude>` or `<template data-after>` (a Markdown part fence's word `shown`). The fixed lines are the program's, not the reader's: typing, paste, undo, Reset, Format, Rename and a shared text leave them, and the reader's code, its storage, share link and `code` do not hold them. `after` needs no `notes`: the text is on the page. On `basic` and `full` the text before and after the code are lines of the editor, numbered through, and the language server's document holds them, so errors, hover and definition reach them; on `plain` and `none` each is a block of its own beside the field, and errors in a part are listed with the line the reader sees. |
-| `session` : `string` | The name of a session: playgrounds that share an engine (see `scope`) and have the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`: a run sees what earlier runs defined. A chip at the end of the toolbar says "Session nb · 3 runs", this playground's own run and whether its code changed since, with Reset session. A timeout, a crash or a Stop that had to restart the engine ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. The editor also knows what the earlier playgrounds of the session on the page define, run or not. Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: ["session"]`), `upgrade()` never. Letters, digits, `.`, `_` and `-`, up to 64, starting with a letter or digit. Another name set as the property, or given to `createPlayground()`, is a `TypeError`; in markup the element drops it with one console warning and runs without a session. For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic and survives a restart. |
-| `notes` : `boolean` | The code carries notes ([fences.md](fences.md) "Notes"): the answers a build wrote (`paidia pages`) in `<template data-notes>`, the text after the code in `<template data-after>` and the files beside it in `<template data-file="<path>">`; and its author's notes on lines (`@note:`), each a numbered button at the end of its line that opens the text. The static view and every editor show each answer as text in a box under its line (with `editor="plain"`, at the line's end) and hide the code's hidden spans (none while the document is foreign); a hover asks the language server again once it runs and 500 ms after the reader stops typing. The notes follow the reader's edits and are drawn only for the page's own code, not a stored or shared program. Run and the language server read the whole program: the hidden spans, the text after the code, and the files. An edit that touches a hidden span (enters it, crosses its edge, covers it or takes a line break beside it) is made whole and shows the span from then on. In CodeMirror the cursor steps over a hidden span, the gutter counts the lines shown, and the files are folded above the code; with `editor="plain"` or `"none"` a row above the code holds a button per file, which shows its text. A fence sets it only where the site's build allows it (`allow: ["notes"]`), `upgrade()` never. |
-| `share` : `boolean` | A link can carry this playground's code: `#pg.<id>=…` in the page's address fills it (`#pg=…` where the element has no `id`), and `feature("share")` makes such a link. A page with more than one gives each an `id`. A page opened by such a link brings that playground into the window once, as a link to an `id` does: out of a closed `<details>` and a tab that is not shown, not after the reader has scrolled, and without moving the focus. A link that is damaged fills nothing, and a line below the code says so. |
-| `storage` : `string` | Where edits are kept: `none` (default), `local`, `session`, `indexeddb`. While the browser does not keep them, or two tabs changed the same code, a line below the code says so. |
-| `storage-key` : `string` | The key edits are kept under, for a site that has to keep the keys it has. By default the page's path and query, without what only traces where a visitor came from (`utm_source`, `fbclid` and the like), then `#<id>` where the element has an `id`. A site whose pages differ only in the fragment of the address (`#/lesson-2`) names a key for each. |
-| `run-timeout` : `number` | A ceiling for a whole run, in milliseconds. It can stop a run sooner than the package's own limit for the output (its `timeoutMs`), and never gives it longer. It counts from the press of Run, also while the run waits for another playground's. |
-| `follow-delay` : `number` | Milliseconds the cursor rests in the editor (`basic`, `full`) before an output with `follow: "cursor"` is produced again: 250 by default, 0 at once. While the reader steps, it is produced at the step position at once. On a foreign document the reader presses Run first. Live. Not read from content. |
-| `precompute` : `boolean` | Outputs computed at build time are in a `<template data-outputs>`. Only the build reads it: a change on the page does nothing. |
-| `autorun` : `boolean` | Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), in the browser or on the site's remote (which gets this text alone, without the reader's question), one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: "off" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground. Set later, it marks the new playground only if no playground of this element had the mark; removed before the run, it withdraws the mark. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
-| `markers` : `string` | Lines and words of the code to mark, in the notation of a fence ([fences.md](fences.md)): `{3,5-7} ins={3} del={2} {"A":6-10} "word" /re/`. `ins` and `del` mark inserted and deleted code, a label names a range, `"word"` and `/re/` mark every match. Lines count the code from 1. The editor and the static view draw the same classes (`--pg-mark`, `--pg-ins`, `--pg-del`; `<mark>`, `<ins>`, `<del>` in the static view) and a label, a sign and a hidden word say what colour does; marks follow the reader's edits and leave with their text (the `plain` editor draws none). A `/re/` here is the page's own: `upgrade()` and Markdown never pass one. As a property, an array of `{ lines: [from, to], type?, label? }` and `{ text, type? }` markers. |
-| `bands` : `boolean` | Colours each distinct source range that a part of an output maps to (an item's `source`, a code item's `mappings`, a tree or graph node's `range`) with `--pg-band-1` to `-8`, in the editor and in the output parts alike, with its number in the editor's gutter and by the part. Kept while the reader edits elsewhere. |
-| `diff` : `boolean` | The code has `+` and `-` lines (a space starts a kept one): the text that runs is the "after", the `+` lines are marked `ins`, and each `-` line is shown above its place, struck through and read-only, never in the code. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
-| `unstyled` : `boolean` | Leaves out the default look of this element and its editor; what function needs stays ([styling.md](styling.md)). |
-| `load` : `string` | When the element loads its code: `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. So do, whatever the word is, a page address that has a program for it (a share link, with `share`) and a press of a button that names it with `command`. Loading runs nothing. |
+**The language and its engine**
+
+| Attribute | Takes | Without it | What it does |
+| --- | --- | --- | --- |
+| `language` | text | the class `language-x` of the `<code>` | The language package: a name from the package index, or an alias. |
+| `base` | text | beside the built element | Where the packages are served from. |
+| [`scope`](#scope) | a name | none | A name that keeps this playground's engine apart: only playgrounds of one scope share an engine. |
+| [`remote`](#remote) | `off`, or a remote's name | the site's `default` remote, if it has one | Where the code runs beside the browser: a remote of the site's, or none with `off`. |
+| [`variant`](#variant) | `auto`, `single`, `threads`, or indices | `auto`, or what `configure({ variants })` says of the language | Which builds of the language, its variants, may run here. |
+| [`preload`](#preload) | `none`, `files`, `engine` | `none` | What is made ready behind the page, before the reader presses anything. |
+| `start` | `run`, `edit`, `focus` | `run` | What starts the language and its server: Run, or the reader's first `edit` or `focus`, without waiting for Run. |
+| [`load`](#load) | `visible`, `idle`, `click`, `eager` | `visible` | When the element loads its code. |
+
+**The code and its editor**
+
+| Attribute | Takes | Without it | What it does |
+| --- | --- | --- | --- |
+| [`editor`](#editor) | `none`, `plain`, `basic`, `full` | `full` | How much editor there is, from the page's own text to an editor with the language's tools. |
+| `readonly` | flag | off | The reader cannot edit. A change keeps the editor's selection, scroll position and undo history. |
+| [`wrap`](#wrap) | flag | off | Long lines of the code wrap instead of scrolling. |
+| [`keymap`](#keymap) | `default`, `vim` | `default` | `vim` for Vim's key bindings. |
+| [`disable`](#disable) | names of features | none | Editor features to turn off, separated by spaces. |
+| `label` | text | made from the language's name, `Python code` | The accessible name of the editor. The element is then also a group of this name for a screen reader, unless the page gave it a `role` of its own. |
+| `name` | text | none | The name the code is submitted under in a form (the element is form-associated, like a `<textarea>`). |
+
+**What is drawn around the code**
+
+| Attribute | Takes | Without it | What it does |
+| --- | --- | --- | --- |
+| [`tabs`](#tabs) | `all`, `none`, or ids | `all` | The outputs that get a tab. |
+| [`live`](#live) | `shown`, `all`, `none`, or ids | `shown` | Which outputs follow the code as the reader types. |
+| [`toolbar`](#toolbar) | names of controls, or `none` | `default`: `run stop reset` | The toolbar's items, in order, separated by spaces. |
+| `chrome` | `full`, `none` | `full` | `none` is the editor alone, with no toolbar, tabs or outputs, in the static view too: an output a build wrote is not drawn. |
+| `unstyled` | flag | off | Leaves out the default look of this element and its editor; what function needs stays ([styling.md](styling.md)). |
+
+**A run and its input**
+
+| Attribute | Takes | Without it | What it does |
+| --- | --- | --- | --- |
+| [`inputs`](#inputs) | nothing, or `stdin`, `argv`, `options` | off | Shows the fields an output asks the reader for up front, below the code: standard input, arguments, and a group of choices for each option. |
+| [`argv`](#argv) | text | none | The command line a run sends an output that takes `argv`. |
+| [`autorun`](#autorun) | flag | off | Runs the playground by itself, once, when it comes near the viewport and the document is visible. |
+| [`run-timeout`](#run-timeout) | milliseconds | the package's own limit | A ceiling for a whole run, in milliseconds. |
+| [`follow-delay`](#follow-delay) | milliseconds | 250 | How many milliseconds the cursor rests in the editor (`basic`, `full`) before an output with `follow: "cursor"` is produced again. |
+| `precompute` | flag | off | Outputs computed at build time are in a `<template data-outputs>`. Only the build reads it: a change on the page does nothing. |
+
+**Playgrounds that build on each other**
+
+| Attribute | Takes | Without it | What it does |
+| --- | --- | --- | --- |
+| [`depends-on`](#depends-on) | ids of playgrounds | none | The playgrounds whose code comes before this one's: their `id`s, separated by spaces, in the same root and the same language. |
+| [`session`](#session) | a name | none | The name of a session, in which a run sees what earlier runs defined. |
+
+**Keeping and sharing the reader's code**
+
+| Attribute | Takes | Without it | What it does |
+| --- | --- | --- | --- |
+| [`storage`](#storage) | `none`, `local`, `session`, `indexeddb` | `none` | Where the reader's edits are kept: in their own browser, or nowhere. |
+| [`storage-key`](#storage-key) | text | the page's path and query, then `#<id>` | The key edits are kept under, for a site that has to keep the keys it has. |
+| [`share`](#share) | flag | off | A link can carry this playground's code. |
+
+**Marks and notes on the code**
+
+| Attribute | Takes | Without it | What it does |
+| --- | --- | --- | --- |
+| [`markers`](#markers) | the notation of a fence | none | Lines and words of the code to mark, in the notation of a fence ([fences.md](fences.md)). |
+| [`bands`](#bands) | flag | off | Colours each part of the code and the part of an output that came from it alike. |
+| [`diff`](#diff) | flag | off | The code has `+` and `-` lines (a space starts a kept one). |
+| [`shown`](#shown) | `prelude`, `after` | none | The hidden parts that stand unfolded and read-only beside the code, separated by spaces. |
+| [`notes`](#notes) | flag | off | The code carries notes ([fences.md](fences.md) "Notes"). |
+
+Every attribute can change while the page is open. A change of `language`, `base`, `scope`, `remote`, `variant`, `autorun` or `diff` makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one.
+
+#### `scope`
+
+A name that keeps this playground's engine apart: only playgrounds of one scope share an engine.
+
+Playgrounds share one engine (one loaded runtime and language server) only when their language, base, scope, remote and choice of variants (`variant`) are equal. With none of these set, all of a language's playgrounds on the page share it.
+
+A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes.
+
+#### `remote`
+
+Where the code runs beside the browser: a remote of the site's, or none with `off`.
+
+The name is one that the site set in `configure({ remotes })`. It is only a name: a URL, or a name the site does not have, is the error `remote-unknown`.
+
+The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `"site"`. A playground marked `autorun` sends its own original text without asking.
+
+#### `variant`
+
+Which builds of the language, its variants, may run here.
+
+`auto` is all of them, in the package's order. `single` is those that need no threads, and `threads` those that do, with no other in their place. Indices are places in the package's manifest, in its order, separated by spaces.
+
+It only leaves variants out. Threads still need a build with them on, a host that sends their headers and the site's own code, and a variant whose requirement does not hold is passed over with its reason (`snapshot.variant`). With none left the playground says that the language cannot run here, unless the site's remote takes it.
+
+Playgrounds share an engine when what they name leaves the same variants; one that names none shares it with the others that name none.
+
+Anything else is dropped with one console warning. Not read from content.
+
+#### `preload`
+
+What is made ready behind the page, before the reader presses anything.
+
+`files` (also `preload` alone) downloads the language. `engine` then starts it too and leaves it waiting, told nothing, so that Run answers at once. On a device with little memory, or with a touch screen alone, `engine` only downloads. `none` is for a playground of a page whose `configure({ defaults: { preload } })` asks for more.
+
+Every visitor pays for it, also one who never runs anything: [sites.md](sites.md#ready-before-the-reader-gets-there) says what it costs, when it begins and where not to use it.
+
+Any other word is `none`, with one console warning. Not read from content.
+
+#### `load`
+
+When the element loads its code.
+
+`visible` is when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once.
+
+A page address that has a program for the element (a share link, with `share`) and a press of a button that names it with `command` load it too, whatever the word is. Loading runs nothing.
+
+#### `editor`
+
+How much editor there is, from the page's own text to an editor with the language's tools.
+
+`none` keeps the page's `<pre>` and downloads no editor; read-only is implied. `plain` is the browser's own text field: no colours while typing, no language server, and a chunk of about 4 kB. `basic` is CodeMirror alone. `full` adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own.
+
+A change to a higher one loads what it needs then; a change to a lower one keeps the text.
+
+#### `wrap`
+
+Long lines of the code wrap instead of scrolling.
+
+This holds in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor="none"` and `"plain"` always wrap. A change keeps the editor's selection and undo history. A fence's word `wrap` and a block's `data-pg-wrap` set it too.
+
+At the start, what the reader chose with the control `wrap` before stands over it; after that the later of the two holds.
+
+#### `keymap`
+
+`vim` for Vim's key bindings.
+
+At the start, what the reader chose with the control `keymap` before stands over it; after that the later of the two holds.
+
+#### `disable`
+
+Editor features to turn off, separated by spaces.
+
+The names are `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight` (the other places of the name at the cursor), `folding`, `code-actions`, `search` (Ctrl/⌘+F is the browser's then), `closing-brackets`, `active-line`, `line-numbers`, `problems` (their underlines, texts and keys) and `syntax-highlighting` (the code's colours, with every `editor`: the highlighter is not downloaded for it).
+
+#### `tabs`
+
+The outputs that get a tab.
+
+Ids are separated by spaces. They name outputs, their parts (`run.figures`) and the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows.
+
+#### `live`
+
+Which outputs follow the code as the reader types.
+
+An output that runs on Run follows only where its id is given, and after the reader's first press of it here: then it runs again when they pause in typing. Foreign code never does.
+
+#### `toolbar`
+
+The toolbar's items, in order, separated by spaces.
+
+An item is a built-in control (`check`, `code-actions`, `copy`, `download`, `edit`, `examples`, `expand`, `format`, `hint`, `keymap`, `pin`, `redo`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `share`, `solution`, `step`, `step-back`, `step-to`, `stop`, `undo`, `undo-reset`, `wrap`) or one that the site defined (`defineControl`, `acme.submit`). `default` stands for the stock toolbar, which is also what stands there without the attribute or with an empty one: `run stop reset`, with `check` after `run` where the page has tests that the package answers. So `default copy` adds Copy, `default -reset` leaves Reset out, `run copy` names every control, and `none` leaves out all. Any other name is left out, with one console warning.
+
+The row of `hint` and `solution` below the code of an exercise stays unless the list names one of the two, or is `none`. A word with a minus names it too, so `default -solution` takes the whole row away, the hints with it. To keep one of the two, name that one: `default hint` has Hint in the toolbar and no Solution.
+
+A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted. Its `view` is drawn only by `<paidia-control>`.
+
+`format`, `rename` and `code-actions` ask the language server. They are not there when the package has none or the server cannot do it. They are there and cannot be pressed until the language runs, so the toolbar never changes its line (a press starts a server that waits for the reader to turn to the editor). They refuse in a read-only editor.
+
+`step-back`, `step` and `step-to` are for a package that checks in steps. Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac). For another package they are not there once it has loaded, and the keys stay the editor's. A step is a check: on a foreign document what follows it waits for the reader's Run.
+
+`expand` fills the window with the playground, over the page, and leaves it again; while it does the toolbar has the button, named here or not.
+
+#### `inputs`
+
+Shows the fields an output asks the reader for up front, below the code: standard input, arguments, and a group of choices for each option.
+
+Present and empty, it shows every field the selected output declares; with a list, only those. A change keeps what the reader typed. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied.
+
+A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, and their place is not kept before; `<paidia-output>` has none.
+
+#### `argv`
+
+The command line a run sends an output that takes `argv`.
+
+It is also the text of the arguments field while the reader has typed nothing there, when `inputs` shows it. Words are split at spaces; `'…'` and `"…"` hold words with spaces. The next run sends a change.
+
+A fence's `argv` and a block's `data-pg-argv` set it too. A share link or the store never does, and neither carries the reader's arguments.
+
+#### `autorun`
+
+Runs the playground by itself, once, when it comes near the viewport and the document is visible.
+
+It runs only the page's own text: what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text. It runs in the browser or on the site's remote, which gets this text alone, without the reader's question. One playground runs at a time, in document order, and never with Save-Data set. Anything else shows Run.
+
+The site's `configure({ sandbox: { autorun: "off" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground.
+
+Set later, it marks the new playground only if no playground of this element had the mark; removed before the run, it withdraws the mark.
+
+#### `run-timeout`
+
+A ceiling for a whole run, in milliseconds.
+
+It can stop a run sooner than the package's own limit for the output (its `timeoutMs`), and never gives it longer. It counts from the press of Run, also while the run waits for another playground's.
+
+#### `follow-delay`
+
+How many milliseconds the cursor rests in the editor (`basic`, `full`) before an output with `follow: "cursor"` is produced again.
+
+0 is at once. While the reader steps, it is produced at the step position at once. On a foreign document the reader presses Run first. Not read from content.
+
+#### `depends-on`
+
+The playgrounds whose code comes before this one's: their `id`s, separated by spaces, in the same root and the same language.
+
+A cell's document is its dependencies' documents (each with its own setup and prelude, and what it depends on, in order, each once), then its own setup, prelude and code. Running this playground runs them all in the one document. The editor shows them folded and read-only with the prelude, the toolbar links to them, and a change in one marks this one's outputs stale.
+
+A cycle, another language or an id with no playground fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing`.
+
+#### `session`
+
+The name of a session, in which a run sees what earlier runs defined.
+
+Playgrounds that share an engine (see `scope`) and have the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. The editor also knows what the earlier playgrounds of the session on the page define, run or not.
+
+A chip at the end of the toolbar says "Session nb · 3 runs", this playground's own run and whether its code changed since, with Reset session. A timeout, a crash or a Stop that had to restart the engine ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one.
+
+Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: ["session"]`), `upgrade()` never.
+
+A name has letters, digits, `.`, `_` and `-`, up to 64, and starts with a letter or digit. Another name set as the property, or given to `createPlayground()`, is a `TypeError`; in markup the element drops it with one console warning and runs without a session.
+
+For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic and survives a restart.
+
+#### `storage`
+
+Where the reader's edits are kept: in their own browser, or nowhere.
+
+`none` keeps nothing: the edits are gone once the page is closed or loaded again.
+
+`local` is the browser's `localStorage`: the edits are still there after the browser was closed. Take this one unless you have a reason for another.
+
+`session` is the browser's `sessionStorage`: the edits outlast a reload of the page, and are gone once the reader closes the tab. It has nothing to do with the attribute `session`.
+
+`indexeddb` is a database of the browser's: the edits last as long as with `local`, and there is room for more. Take it for long programs, or for many of them.
+
+Reset removes what is kept. [sites.md](sites.md#what-stays-in-the-readers-browser) says under which names it lies there. A script can set the property `storage` to a store of the site's own.
+
+While the browser does not keep the edits, or two tabs changed the same code, a line below the code says so.
+
+#### `storage-key`
+
+The key edits are kept under, for a site that has to keep the keys it has.
+
+The key made without it leaves out of the query what only traces where a visitor came from (`utm_source`, `fbclid` and the like), and has `#<id>` where the element has an `id`. A site whose pages differ only in the fragment of the address (`#/lesson-2`) names a key for each.
+
+#### `share`
+
+A link can carry this playground's code.
+
+`#pg.<id>=…` in the page's address fills it (`#pg=…` where the element has no `id`), and `feature("share")` makes such a link. A page with more than one gives each an `id`.
+
+A page opened by such a link brings that playground into the window once, as a link to an `id` does: out of a closed `<details>` and a tab that is not shown, not after the reader has scrolled, and without moving the focus. A link that is damaged fills nothing, and a line below the code says so.
+
+#### `markers`
+
+Lines and words of the code to mark, in the notation of a fence ([fences.md](fences.md)).
+
+An example: `{3,5-7} ins={3} del={2} {"A":6-10} "word" /re/`. `ins` and `del` mark inserted and deleted code, a label names a range, `"word"` and `/re/` mark every match. Lines count the code from 1. A `/re/` here is the page's own: `upgrade()` and Markdown never pass one. As a property, it takes an array of `{ lines: [from, to], type?, label? }` and `{ text, type? }` markers.
+
+The editor and the static view draw the same classes (`--pg-mark`, `--pg-ins`, `--pg-del`; `<mark>`, `<ins>`, `<del>` in the static view), and a label, a sign and a hidden word say what colour does. Marks follow the reader's edits and leave with their text (the `plain` editor draws none).
+
+#### `bands`
+
+Colours each part of the code and the part of an output that came from it alike.
+
+Each distinct source range that a part of an output maps to (an item's `source`, a code item's `mappings`, a tree or graph node's `range`) gets `--pg-band-1` to `-8`, in the editor and in the output parts, with its number in the editor's gutter and by the part. The bands are kept while the reader edits elsewhere.
+
+#### `diff`
+
+The code has `+` and `-` lines (a space starts a kept one).
+
+The text that runs is the "after": the `+` lines are marked `ins`, and each `-` line is shown above its place, struck through and read-only, never in the code.
+
+#### `shown`
+
+The hidden parts that stand unfolded and read-only beside the code, separated by spaces.
+
+A page's content says the same with the flag `data-shown` on `<template data-prelude>` or `<template data-after>` (a Markdown part fence's word `shown`). `after` needs no `notes`: the text is on the page.
+
+The fixed lines are the program's, not the reader's: typing, paste, undo, Reset, Format, Rename and a shared text leave them, and the reader's code, its storage, share link and `code` do not hold them.
+
+On `basic` and `full` the text before and after the code are lines of the editor, numbered through, and the language server's document holds them, so errors, hover and definition reach them. On `plain` and `none` each is a block of its own beside the field, and errors in a part are listed with the line the reader sees.
+
+#### `notes`
+
+The code carries notes ([fences.md](fences.md) "Notes").
+
+They are the answers a build wrote (`paidia pages`) in `<template data-notes>`, the text after the code in `<template data-after>` and the files beside it in `<template data-file="<path>">`; and its author's notes on lines (`@note:`), each a numbered button at the end of its line that opens the text.
+
+The static view and every editor show each answer as text in a box under its line (with `editor="plain"`, at the line's end) and hide the code's hidden spans (none while the document is foreign). A hover asks the language server again once it runs and 500 ms after the reader stops typing. The notes follow the reader's edits and are drawn only for the page's own code, not a stored or shared program.
+
+Run and the language server read the whole program: the hidden spans, the text after the code, and the files. An edit that touches a hidden span (enters it, crosses its edge, covers it or takes a line break beside it) is made whole and shows the span from then on. In CodeMirror the cursor steps over a hidden span, the gutter counts the lines shown, and the files are folded above the code. With `editor="plain"` or `"none"` a row above the code holds a button per file, which shows its text.
+
+A fence sets it only where the site's build allows it (`allow: ["notes"]`), `upgrade()` never.
 
 ### Properties
 
-| Property | Meaning |
-|---|---|
-| `value` : `string` | The program: what a form submits, as a `<textarea>`'s `value`, each line break `\n`. Setting it from the page replaces the code (the site's text), whatever the reader has typed; the text that is there already changes nothing. `null` and `undefined` bring the page's own text back. |
-| `defaultValue` : `string` | The page's own text: the `<pre><code>`, the `<template data-code>` or the text, the last one the page wrote there itself: not one it heard from the element, nor a stranger's. A form reset, `reset()` and `value = null` return to it. |
-| `name` : `string` | As the `name` attribute. |
-| `form` : `HTMLFormElement \| null` | The form the element belongs to (read-only). |
-| `labels` : `NodeList` | The `<label>`s of the element (read-only); a click on one focuses the editor. |
-| `setup` : `string \| undefined` | Code run before the program, folded: a line above the program says that it runs first, and shows it. |
-| `prelude` : `string \| undefined` | Code shown before the program. |
-| `tests` : `string \| undefined` | The tests of an exercise, in the form the package documents: Check runs them on the reader's code. The reader can read them. Other tests make the last result stale. |
-| `stdin` : `string \| undefined` | The input text, as `<template data-stdin>` gives it: the text of the input field while the reader has typed nothing there, with `inputs`; otherwise the standard input each run sends. Set, it wins over the template. |
-| `hints` : `readonly string[] \| undefined` | An exercise's hints, in order, as the `<template data-hint>`s give them: the reader opens one after the other with the `hint` control. The page's words, in Markdown, and never part of the program. Set, they win over the templates and are read back as a frozen copy. |
-| `solution` : `string \| undefined` | An exercise's solution, as `<template data-solution>` gives it: the `solution` control opens it as the lines it changes in the reader's code. In the page's source for anyone who looks. Only a text of the page's own: another reader's program is shown with `loadText(text, { provenance: 'foreign' })`. Set, it wins over the template. |
-| `afterCode` : `string \| undefined` | Text after the code, which a run and the language server read, as `<template data-after>` gives it while `notes` is on or `shown` has `after`: the editor shows it only then. Set, it wins over the template, with or without `notes`. Not `after`: that is the DOM's own `after()`. |
-| `files` : `readonly SiblingFile[] \| undefined` | The files beside the code, `{ name, text }` with a relative path, as the `<template data-file="<path>">`s give them while `notes` is on: a run and the language server have them with the code: F12 on a name from a file opens the file above the code. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy. |
-| `noteList` : `readonly Note[] \| undefined` | The notes a build answered (`paidia pages`) and the author's own (`kind: "note"`, a range on one line, `text` in Markdown, `part` for a line of `prelude` or `after` that is shown), set by the page: they win over `<template data-notes>`, which counts while `notes` is on, and count with or without `notes`. Undefined until the page sets them, then a frozen copy: the template's notes are not read back here. |
-| `examples` : `readonly Example[]` | The page's own examples, as the `<template data-example>`s give them (`data-label`, `data-id`); one with no `label` is called "Example 1" by its place in the menu, in the language of the playground (the text `exampleN`). Set, they win over the templates and are read back as a frozen copy. The package's are the model's: `(await element.ready).feature("examples")`. |
-| `live` : `Live` | As the attribute, read as a `Live` before and after the element's code has loaded; set it to the attribute's words as one text or to the outputs' ids. |
-| `storage` : `StorageOption` | As the attribute (a word it does not take reads `none`), or a `ProgramStorage` of the site's own. |
-| `messages` : `MessageOverrides \| undefined` | Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English ([styling.md](styling.md), strings). |
-| `editorExtensions` : `readonly unknown[] \| (() => Promise<unknown>) \| undefined` | CodeMirror extensions for this playground's editor (the `basic` and `full` rungs), after the site's `configure({ editorExtensions })`: an array, or a lazy `() => import(...)` of a module whose default export or `extensions` are them. Set before the editor is made; the `plain` rung ignores them. Needs a bundler that gives the site and Paidia one copy of `@codemirror/state` and `@codemirror/view` ([elements.md](elements.md), "Extending"). |
-| `editorFactory` : `EditorFactory \| undefined` | Makes an editor of the site's own in place of the built-in one: `({ host, doc, onLocalChange, … }) => adapter`, as `pg.attach(host, { editor })` takes it ([model.md](model.md), "An editor of your own"). Set before the editor is made; `editor="none"` has no editor, and `editorExtensions` are for the built-in one. |
-| `playground` : `PlaygroundModel \| undefined` | The model; undefined until the element has made it. Everything the element does not name is the model's: its `state`, `snapshot` (outputs, diagnostics, marks), `output(id)`, `applyChanges`, and its features (`feature("marks")`, `"lsp"`, `"share"`, `"storage"`, `"examples"`). |
-| `ready` : `Promise<PlaygroundModel>` | Resolves with the model once the element has made it, loading the element's code at once: `(await element.ready).feature("marks")`. The model's own `ready` waits for its package. `playground-bind` tells when another model takes its place. |
-| `language` : `string` | As the attribute. |
-| `base` : `string` | As the `base` attribute. |
-| `scope` : `string` | As the `scope` attribute. |
-| `remote` : `string` | As the `remote` attribute. |
-| `variant` : `string` | As the `variant` attribute; set it to its text or to a list of indices. Any other value is a `TypeError`. |
-| `preload` : `string` | As the `preload` attribute. From a script, `(await element.ready).preload("files")` does it at once. |
-| `chrome` : `string` | As the `chrome` attribute. |
-| `tabs` : `string` | As the `tabs` attribute. |
-| `toolbar` : `string` | As the `toolbar` attribute. |
-| `keymap` : `string` | As the `keymap` attribute. |
-| `wrap` : `boolean` | As the `wrap` attribute. |
-| `start` : `string` | As the `start` attribute. |
-| `label` : `string` | As the `label` attribute. |
-| `dependsOn` : `string` | As the `depends-on` attribute. |
-| `argv` : `string` | As the `argv` attribute. |
-| `inputs` : `boolean \| string` | As the `inputs` attribute: `true` for the attribute alone (every field), `false` for none, else its words. Set to an empty text it is none, as HTML's `hidden` is. |
-| `disable` : `string` | As the `disable` attribute. |
-| `shown` : `string` | As the `shown` attribute. |
-| `session` : `string` | As the `session` attribute. |
-| `notes` : `boolean` | As the `notes` attribute: whether the page's notes count. A list of notes goes in `noteList`; here it counts as true, with a warning. |
-| `share` : `boolean` | As the `share` attribute. |
-| `precompute` : `boolean` | As the `precompute` attribute. |
-| `readOnly` : `boolean` | As the `readonly` attribute. |
-| `editor` : `string` | As the `editor` attribute. |
-| `storageKey` : `string` | As the `storage-key` attribute. |
-| `runTimeoutMs` : `number \| undefined` | As the `run-timeout` attribute, in milliseconds: a ceiling that never extends the package's `timeoutMs`: undefined when absent or not a number above zero. |
-| `followDelayMs` : `number \| undefined` | As the `follow-delay` attribute, in milliseconds: undefined when absent or not a number; below 0 counts as 0. |
-| `unstyled` : `boolean` | As the `unstyled` attribute. |
-| `autorun` : `boolean` | As the `autorun` attribute. |
-| `markers` : `string \| readonly Marker[]` | As the `markers` attribute, or markers as data; setting it replaces the attribute's until the attribute changes. |
-| `bands` : `boolean` | As the `bands` attribute. |
-| `diff` : `boolean` | As the `diff` attribute. |
-| `load` : `string` | As the `load` attribute. |
+| Property | Type | What it is |
+| --- | --- | --- |
+| [`value`](#value) | `string` | The program: what a form submits, as a `<textarea>`'s `value`, each line break `\n`. |
+| [`defaultValue`](#defaultvalue) | `string` | The page's own text: the `<pre><code>`, the `<template data-code>` or the text. |
+| `form` | `HTMLFormElement \| null` | The form the element belongs to (read-only). |
+| `labels` | `NodeList` | The `<label>`s of the element (read-only); a click on one focuses the editor. |
+| `setup` | `string \| undefined` | Code run before the program, folded: a line above the program says that it runs first, and shows it. |
+| `prelude` | `string \| undefined` | Code shown before the program. |
+| `tests` | `string \| undefined` | The tests of an exercise, in the form the package documents: Check runs them on the reader's code. The reader can read them. Other tests make the last result stale. |
+| [`stdin`](#stdin) | `string \| undefined` | The input text, as `<template data-stdin>` gives it. |
+| [`hints`](#hints) | `readonly string[] \| undefined` | An exercise's hints, in order, as the `<template data-hint>`s give them. |
+| [`solution`](#solution) | `string \| undefined` | An exercise's solution, as `<template data-solution>` gives it. |
+| [`afterCode`](#aftercode) | `string \| undefined` | Text after the code, which a run and the language server read. |
+| [`files`](#files) | `readonly SiblingFile[] \| undefined` | The files beside the code, `{ name, text }` with a relative path, as the `<template data-file="<path>">`s give them while `notes` is on. |
+| [`noteList`](#notelist) | `readonly Note[] \| undefined` | The notes a build answered (`paidia pages`) and the author's own (`kind: "note"`, a range on one line, `text` in Markdown, `part` for a line of `prelude` or `after` that is shown), set by the page. |
+| [`examples`](#examples) | `readonly Example[]` | The page's own examples, as the `<template data-example>`s give them (`data-label`, `data-id`). |
+| `live` | `Live` | As the attribute, read as a `Live` before and after the element's code has loaded; set it to the attribute's words as one text or to the outputs' ids. |
+| `storage` | `StorageOption` | As the attribute (a word it does not take reads `none`), or a `ProgramStorage` of the site's own. |
+| [`messages`](#messages) | `MessageOverrides \| undefined` | Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). |
+| [`editorExtensions`](#editorextensions) | `readonly unknown[] \| (() => Promise<unknown>) \| undefined` | CodeMirror extensions for this playground's editor (the `basic` and `full` rungs), after the site's `configure({ editorExtensions })`. |
+| [`editorFactory`](#editorfactory) | `EditorFactory \| undefined` | Makes an editor of the site's own in place of the built-in one. |
+| [`playground`](#playground) | `PlaygroundModel \| undefined` | The model; undefined until the element has made it. |
+| [`ready`](#ready) | `Promise<PlaygroundModel>` | Resolves with the model once the element has made it, loading the element's code at once. |
+| `variant` | `string` | As the `variant` attribute; set it to its text or to a list of indices. Any other value is a `TypeError`. |
+| `preload` | `string` | As the `preload` attribute. From a script, `(await element.ready).preload("files")` does it at once. |
+| `inputs` | `boolean \| string` | As the `inputs` attribute: `true` for the attribute alone (every field), `false` for none, else its words. Set to an empty text it is none, as HTML's `hidden` is. |
+| `notes` | `boolean` | As the `notes` attribute: whether the page's notes count. A list of notes goes in `noteList`; here it counts as true, with a warning. |
+| `runTimeoutMs` | `number \| undefined` | As the `run-timeout` attribute, in milliseconds: a ceiling that never extends the package's `timeoutMs`: undefined when absent or not a number above zero. |
+| `followDelayMs` | `number \| undefined` | As the `follow-delay` attribute, in milliseconds: undefined when absent or not a number; below 0 counts as 0. |
+| `markers` | `string \| readonly Marker[]` | As the `markers` attribute, or markers as data; setting it replaces the attribute's until the attribute changes. |
+
+These read and set the attribute of the same name, by type:
+
+- `string`: `name`, `language`, `base`, `scope`, `remote`, `chrome`, `tabs`, `toolbar`, `keymap`, `start`, `label`, `dependsOn`, `argv`, `disable`, `shown`, `session`, `editor`, `storageKey`, `load`
+- `boolean`: `wrap`, `share`, `precompute`, `readOnly`, `unstyled`, `autorun`, `bands`, `diff`
+
+#### `value`
+
+The program: what a form submits, as a `<textarea>`'s `value`, each line break `\n`.
+
+Setting it from the page replaces the code (the site's text), whatever the reader has typed; the text that is there already changes nothing. `null` and `undefined` bring the page's own text back.
+
+#### `defaultValue`
+
+The page's own text: the `<pre><code>`, the `<template data-code>` or the text.
+
+It is the last one the page wrote there itself: not one it heard from the element, nor a stranger's. A form reset, `reset()` and `value = null` return to it.
+
+#### `stdin`
+
+The input text, as `<template data-stdin>` gives it.
+
+It is the text of the input field while the reader has typed nothing there, with `inputs`; otherwise the standard input each run sends. Set, it wins over the template.
+
+#### `hints`
+
+An exercise's hints, in order, as the `<template data-hint>`s give them.
+
+The reader opens one after the other with the `hint` control. They are the page's words, in Markdown, and never part of the program. Set, they win over the templates and are read back as a frozen copy.
+
+#### `solution`
+
+An exercise's solution, as `<template data-solution>` gives it.
+
+The `solution` control opens it as the lines it changes in the reader's code. It is in the page's source for anyone who looks. Only a text of the page's own: another reader's program is shown with `loadText(text, { provenance: 'foreign' })`. Set, it wins over the template.
+
+#### `afterCode`
+
+Text after the code, which a run and the language server read.
+
+`<template data-after>` gives it while `notes` is on or `shown` has `after`: the editor shows it only then. Set, it wins over the template, with or without `notes`. Not `after`: that is the DOM's own `after()`.
+
+#### `files`
+
+The files beside the code, `{ name, text }` with a relative path, as the `<template data-file="<path>">`s give them while `notes` is on.
+
+A run and the language server have them with the code: F12 on a name from a file opens the file above the code. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy.
+
+#### `noteList`
+
+The notes a build answered (`paidia pages`) and the author's own (`kind: "note"`, a range on one line, `text` in Markdown, `part` for a line of `prelude` or `after` that is shown), set by the page.
+
+They win over `<template data-notes>`, which counts while `notes` is on, and count with or without `notes`. Undefined until the page sets them, then a frozen copy: the template's notes are not read back here.
+
+#### `examples`
+
+The page's own examples, as the `<template data-example>`s give them (`data-label`, `data-id`).
+
+One with no `label` is called "Example 1" by its place in the menu, in the language of the playground (the text `exampleN`). Set, they win over the templates and are read back as a frozen copy. The package's are the model's: `(await element.ready).feature("examples")`.
+
+#### `messages`
+
+Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`).
+
+The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English ([styling.md](styling.md), strings).
+
+#### `editorExtensions`
+
+CodeMirror extensions for this playground's editor (the `basic` and `full` rungs), after the site's `configure({ editorExtensions })`.
+
+They are an array, or a lazy `() => import(...)` of a module whose default export or `extensions` are them. Set before the editor is made; the `plain` rung ignores them. Needs a bundler that gives the site and Paidia one copy of `@codemirror/state` and `@codemirror/view` ([elements.md](elements.md), "Extending").
+
+#### `editorFactory`
+
+Makes an editor of the site's own in place of the built-in one.
+
+It is `({ host, doc, onLocalChange, … }) => adapter`, as `pg.attach(host, { editor })` takes it ([model.md](model.md), "An editor of your own"). Set before the editor is made; `editor="none"` has no editor, and `editorExtensions` are for the built-in one.
+
+#### `playground`
+
+The model; undefined until the element has made it.
+
+Everything the element does not name is the model's: its `state`, `snapshot` (outputs, diagnostics, marks), `output(id)`, `applyChanges`, and its features (`feature("marks")`, `"lsp"`, `"share"`, `"storage"`, `"examples"`).
+
+#### `ready`
+
+Resolves with the model once the element has made it, loading the element's code at once.
+
+For example, `(await element.ready).feature("marks")`. The model's own `ready` waits for its package. `playground-bind` tells when another model takes its place.
 
 ### Methods
 
-| Method | Meaning |
-|---|---|
-| `run` : `(output?: string \| readonly string[], options?: RunOptions) => Promise<RunResult>` | Runs, and resolves with the run's result: the run and each output's snapshot. |
-| `activate` : `() => Promise<void>` | Starts the engine and the editor now. |
-| `reset` : `() => Promise<void>` | Restores the original code. |
-| `stop` : `(output?: string) => void` | Ends the run of an output, or every run, as the Stop button does, and keeps the engine. Before the element's code has loaded, it loads it and stops then. |
-| `release` : `() => void` | Ends every run and gives the engine up. The engine stops, and frees its memory, once every playground that shares it (`scope`) has given it up: at once where this is the only one. A playground holds it again as soon as it runs, or asks the language server, again. |
-| `focus` : `(options?: FocusOptions) => void` | Focuses the editor; before the element's code has loaded, once it is there. |
+| Method | Type | What it does |
+| --- | --- | --- |
+| `run` | `(output?: string \| readonly string[], options?: RunOptions) => Promise<RunResult>` | Runs, and resolves with the run's result: the run and each output's snapshot. |
+| `activate` | `() => Promise<void>` | Starts the engine and the editor now. |
+| `reset` | `() => Promise<void>` | Restores the original code. |
+| `stop` | `(output?: string) => void` | Ends the run of an output, or every run, as the Stop button does, and keeps the engine. Before the element's code has loaded, it loads it and stops then. |
+| [`release`](#release) | `() => void` | Ends every run and gives the engine up. |
+| `focus` | `(options?: FocusOptions) => void` | Focuses the editor; before the element's code has loaded, once it is there. |
+
+#### `release`
+
+Ends every run and gives the engine up.
+
+The engine stops, and frees its memory, once every playground that shares it (`scope`) has given it up: at once where this is the only one. A playground holds it again as soon as it runs, or asks the language server, again.
 
 ### Events
 
-| Event | Meaning |
-|---|---|
-| `playground-change` : `{ changes: readonly Change[]; code: string; by: "site" \| "reader" \| "foreign" }` | The code changed; `by` is who changed it. What the reader asked for is their change too: a press of Reset, of Undo reset or of the solution's button, an example, Format, a rename, a fix. `reset()` from your script, a form's reset and `insertText()` are `site`; an edit of a CodeMirror extension that does not show it is the reader's ([sandbox.md](sandbox.md)) is `foreign`. |
-| `input` | The reader changed the code, by typing or by a control (Reset, an example, Format); `value` holds the text. Not fired for a change from the page. |
-| `change` | The reader left the editor with the code changed since they entered it. |
-| `playground-bind` : `{ playground: PlaygroundModel \| undefined }` | The element has its model, `playground`: once its code has loaded, and again when a change of an attribute, such as `language`, made a new one. `undefined` once the element has left the page. |
-| `playground-state` : `PlaygroundState` | The engine, server or editor changed state. |
-| `playground-items` : `ItemsDetail` | An output's items changed. The last one of a Check says in `checks` what the page's tests came to: the reader's browser says it, so it proves nothing to a server. |
-| `playground-diagnostics` : `{ diagnostics: Diagnostic[] }` | The diagnostics changed. |
-| `playground-link` : `{ ranges: CodeRange[] \| null; origin: "hover" \| "mark" }` | Ranges were linked or unlinked: from hovering the editor, or a mark. |
-| `playground-ask` : `AskDetail` | A running program asks the reader for a line. Cancelable: `preventDefault()` keeps the playground's own line away, and the page answers with `playground.feature("input-live")`'s `answer({ text })` or `answer({ eof: true })`. |
+| Event | Detail | When, and what it says |
+| --- | --- | --- |
+| [`playground-change`](#playground-change) | `{ changes: readonly Change[]; code: string; by: "site" \| "reader" \| "foreign" }` | The code changed; `by` is who changed it. |
+| `input` |  | The reader changed the code, by typing or by a control (Reset, an example, Format); `value` holds the text. Not fired for a change from the page. |
+| `change` |  | The reader left the editor with the code changed since they entered it. |
+| `playground-bind` | `{ playground: PlaygroundModel \| undefined }` | The element has its model, `playground`: once its code has loaded, and again when a change of an attribute, such as `language`, made a new one. `undefined` once the element has left the page. |
+| [`playground-state`](#playground-state) | `PlaygroundState` | The engine, server or editor changed state. |
+| [`playground-items`](#playground-items) | `ItemsDetail` | An output's items changed. The last one of a Check says in `checks` what the page's tests came to: the reader's browser says it, so it proves nothing to a server. |
+| `playground-diagnostics` | `{ diagnostics: Diagnostic[] }` | The diagnostics changed. |
+| `playground-link` | `{ ranges: CodeRange[] \| null; origin: "hover" \| "mark" }` | Ranges were linked or unlinked: from hovering the editor, or a mark. |
+| [`playground-ask`](#playground-ask) | `AskDetail` | A running program asks the reader for a line. Cancelable: `preventDefault()` keeps the playground's own line away, and the page answers with `playground.feature("input-live")`'s `answer({ text })` or `answer({ eof: true })`. |
 
 Every other event of the model reaches the element as the model dispatched it, bubbling and composed: `playground-input` (the reader changed an output's fields) and each event a site's feature emits (a name with a dot, `acme.graded`). A feature's event that may be cancelled is cancelled for it by `preventDefault()` on the element. A site declares its events in `PlaygroundEvents` of `@paidia/core`, and the element's listeners are typed by them.
 
-### States (`:state()`)
+#### `playground-change`
 
-| State | Meaning |
-|---|---|
+The code changed; `by` is who changed it.
+
+What the reader asked for is their change too: a press of Reset, of Undo reset or of the solution's button, an example, Format, a rename, a fix. `reset()` from your script, a form's reset and `insertText()` are `site`; an edit of a CodeMirror extension that does not show it is the reader's ([sandbox.md](sandbox.md)) is `foreign`.
+
+#### `playground-state`
+
+The engine, server or editor changed state.
+
+The detail is the whole state as it is now, the same as `playground.snapshot.state`. `package` is `loading`, `loaded` or `failed`. `engine` is `idle`, `loading`, `starting`, `ready`, `restarting` or `failed`. `server`, the language server, is `none`, `off`, `starting`, `ready` or `failed`. `editorReady` says whether the editor is drawn.
+
+`running` and `stale` list the ids of the outputs that run, and of those that show an earlier version of the code. `download` is `{ loaded, total }` in bytes while files come, and `error` (`code`, `message`) says why something failed. The type, exported by `@paidia/core`, describes the rarer fields.
+
+#### `playground-items`
+
+An output's items changed. The last one of a Check says in `checks` what the page's tests came to: the reader's browser says it, so it proves nothing to a server.
+
+The detail is plain data: `output` is the output's id, `items` is what it shows so far, `status` is `running`, `ok`, `error`, `timeout`, `failed` or `cancelled`, and `final` is true on the last event of the run for this output. Each item has a `kind` and its `data` ([protocol.md](protocol.md#53-items) lists the kinds).
+
+Some fields are there only when they have something to say: `error` (`code`, `message`) where Paidia ended the run or could not run it, `checks` (`ok`, `passed`, `total`), `ms`, how long the run took, `code`, the reader's code that it ran, and `foreign`, which is true for foreign code. `run` says who started the run: `run.by` is `reader`, `site` or `auto`.
+
+All fields are listed in [playgrounds.md](playgrounds.md#events-and-the-end-of-a-run), and [elements.md](elements.md#use-the-result-of-a-run-in-your-page) has an example.
+
+#### `playground-ask`
+
+A running program asks the reader for a line. Cancelable: `preventDefault()` keeps the playground's own line away, and the page answers with `playground.feature("input-live")`'s `answer({ text })` or `answer({ eof: true })`.
+
+The detail names the `output` that asks, the `run` it belongs to (an id) and the `prompt`, the text that the program printed before it waits.
+
+### States
+
+In a style sheet: `paidia-playground:state(static)`.
+
+| State | Holds while |
+| --- | --- |
 | `static` | The page's own `<pre>` is the view: the element has not mounted its toolbar and editor. |
 | `mounted` | The toolbar and the editor are drawn; the page's `<pre>` is hidden. |
 | `loading` | The package is loading. |
@@ -405,10 +572,12 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `passed` | The page's tests passed on the code as it is (`snapshot.checks`): gone with the next edit. |
 | `expanded` | The playground fills the window (the `expand` control). |
 
-### Parts (`::part()`)
+### Parts
 
-| Part | Is |
-|---|---|
+In a style sheet: `paidia-playground::part(root)`.
+
+| Part | What it is |
+| --- | --- |
 | `root` | The outer container: restyle or re-lay it out here (`display: grid` puts the editor and the output side by side). |
 | `toolbar` | The toolbar. |
 | `pane-toolbar` | The row with a Refresh of its own, above an output that needs a place in the code. |
@@ -560,10 +729,12 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `graph-save` | A graph's download button. |
 | `full-size` | The button of a picture wider than its place, which shows it at its full size and back. |
 
-### Slots (`slot="…"`)
+### Slots
 
-| Slot | Takes |
-|---|---|
+On a child of the element: `slot="toolbar"`.
+
+| Slot | What it takes |
+| --- | --- |
 | `toolbar` | Your own controls, at the end of the toolbar. |
 | `run-icon` | An icon or any content before Run's label. Run keeps its name and tooltip. |
 | `run-label` | Replaces Run's label with your own content; the name stays the words. |
@@ -612,10 +783,12 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `wrap-icon` | An icon before Wrap lines' label. |
 | `wrap-label` | Replaces Wrap lines' label. |
 
-### Commands (`commandfor`)
+### Commands
 
-| Command | Meaning |
-|---|---|
+On a button anywhere on the page: `<button commandfor="<id>" command="--check">`.
+
+| Command | What it does |
+| --- | --- |
 | `--check` | Runs the page's tests of the exercise, as the Check button; nothing where the page has none or the package answers none. On a foreign document, only on a press that names `run`: the toolbar's button, a `<paidia-control>`, or a button with `data-pg-act="run"`. |
 | `--code-actions` | Lists the language server's code actions at the cursor. On a foreign document, only on a press that names `activate`, as `--step`. |
 | `--copy` | Copies the code to the clipboard; the playground's live region then says "Copied" once, and its Copy button, if it draws one, says it for about 2 s. |
@@ -647,38 +820,64 @@ Every other event of the model reaches the element as the model dispatched it, b
 
 One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Reset, Undo reset, Undo, Redo, Edit, Examples, Keymap, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, or one a site defined. It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled` (`aria-disabled` while that has the focus), `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.
 
-### Attributes
+### Attributes of `<paidia-control>`
 
-| Attribute | Meaning |
-|---|---|
-| `for` : `string` | The id of the `paidia-playground` to control. |
-| `name` : `string` | The control: a built-in's name (`check`, `code-actions`, `copy`, `download`, `edit`, `examples`, `expand`, `format`, `hint`, `keymap`, `pin`, `redo`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `share`, `solution`, `step`, `step-back`, `step-to`, `stop`, `undo`, `undo-reset`, `wrap`) or one the site defined with `defineControl`. |
-| `output` : `string` | The output a control such as Run or Copy is for, or several and their parts, named as on `<paidia-output>`; every output by default. Run then produces each of those outputs once, and Pin holds them whole. Copy then copies the text of what is named (its items' text form, plain text only), and is disabled while it has none. |
-| `unstyled` : `boolean` | Leaves out the default look; what function needs stays. |
-| `load` : `string` | When the element loads its code: `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. |
+| Attribute | Takes | Without it | What it does |
+| --- | --- | --- | --- |
+| `for` | an id | the playground it is in | The id of the `paidia-playground` to control. |
+| [`name`](#name-of-paidia-control) | a control's name | none: it has to be there | Which control it is. |
+| [`output`](#output-of-paidia-control) | ids, separated by spaces | every output | The output a control such as Run or Copy is for, or several and their parts, named as on `<paidia-output>`. |
+| `unstyled` | flag | off | Leaves out the default look; what function needs stays. |
+| [`load`](#load-of-paidia-control) | `visible`, `idle`, `click`, `eager` | `visible` | When the element loads its code. |
 
-### Properties
+#### `name` of `<paidia-control>`
 
-| Property | Meaning |
-|---|---|
-| `playground` : `PlaygroundModel \| undefined` | The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide. |
-| `messages` : `MessageOverrides \| undefined` | Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English ([styling.md](styling.md), strings). |
-| `htmlFor` : `string` | As the `for` attribute. |
-| `name` : `string` | As the `name` attribute. |
-| `output` : `string` | As the `output` attribute. |
-| `unstyled` : `boolean` | As the `unstyled` attribute. |
-| `load` : `string` | As the `load` attribute. |
+Which control it is.
 
-### Events
+The name is a built-in's (`check`, `code-actions`, `copy`, `download`, `edit`, `examples`, `expand`, `format`, `hint`, `keymap`, `pin`, `redo`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `share`, `solution`, `step`, `step-back`, `step-to`, `stop`, `undo`, `undo-reset`, `wrap`) or one the site defined with `defineControl`.
 
-| Event | Meaning |
-|---|---|
-| `playground-bind` : `{ playground: PlaygroundModel \| undefined }` | It found, or lost, its model. |
+#### `output` of `<paidia-control>`
 
-### States (`:state()`)
+The output a control such as Run or Copy is for, or several and their parts, named as on `<paidia-output>`.
 
-| State | Meaning |
-|---|---|
+Run then produces each of those outputs once, and Pin holds them whole. Copy then copies the text of what is named (its items' text form, plain text only), and is disabled while it has none.
+
+#### `load` of `<paidia-control>`
+
+When the element loads its code.
+
+`visible` is when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once.
+
+### Properties of `<paidia-control>`
+
+| Property | Type | What it is |
+| --- | --- | --- |
+| `playground` | `PlaygroundModel \| undefined` | The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide. |
+| [`messages`](#messages-of-paidia-control) | `MessageOverrides \| undefined` | Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). |
+
+These read and set the attribute of the same name (`htmlFor` is `for`), by type:
+
+- `string`: `htmlFor`, `name`, `output`, `load`
+- `boolean`: `unstyled`
+
+#### `messages` of `<paidia-control>`
+
+Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`).
+
+The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English ([styling.md](styling.md), strings).
+
+### Events of `<paidia-control>`
+
+| Event | Detail | When, and what it says |
+| --- | --- | --- |
+| `playground-bind` | `{ playground: PlaygroundModel \| undefined }` | It found, or lost, its model. |
+
+### States of `<paidia-control>`
+
+In a style sheet: `paidia-control:state(mounted)`.
+
+| State | Holds while |
+| --- | --- |
 | `mounted` | The control is bound and drawn or wrapped. |
 | `disabled` | The control cannot be pressed now. |
 | `busy` | The control's action is in progress. |
@@ -687,10 +886,12 @@ One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Re
 | `unavailable` | The control does not apply now (an Edit while the code is editable, Examples with none). |
 | `pressed` | A toggle control is on (Keymap). |
 
-### Parts (`::part()`)
+### Parts of `<paidia-control>`
 
-| Part | Is |
-|---|---|
+In a style sheet: `paidia-control::part(root)`.
+
+| Part | What it is |
+| --- | --- |
 | `root` | The outer container. |
 | `button` | Every button the element draws, beside the part of its own (`button run`): `::part(button)` speaks of all of them, `::part(run)` of one. |
 | `run` | The button, for `name="run"`; the part is the control's name. |
@@ -724,10 +925,12 @@ One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Re
 | `wrap` | The Wrap lines button. |
 | `wrap-label` | Wrap lines' label. |
 
-### Slots (`slot="…"`)
+### Slots of `<paidia-control>`
 
-| Slot | Takes |
-|---|---|
+On a child of the element: `slot="run-icon"`.
+
+| Slot | What it takes |
+| --- | --- |
 | `run-icon` | An icon or any content before the label of `name="run"`; the slot is the control's name and `-icon`. |
 | `run-label` | Replaces the label; the name stays the words. |
 
@@ -735,52 +938,93 @@ One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Re
 
 Shows an output of a `paidia-playground`, a part of one or several, anywhere on the page. It finds the playground by `for` (an id in the same tree) or by its `playground` property. Given `items` or a `snapshot`, it draws those instead, with no playground at all if there is none.
 
-### Attributes
+### Attributes of `<paidia-output>`
 
-| Attribute | Meaning |
-|---|---|
-| `for` : `string` | The id of the `paidia-playground` to show. |
-| `output` : `string` | What to show, by the ids the package declares: an output (`run`), a part of one (`run.figures`), a group, or several of these separated by spaces. Parts of one output are one pane, in the order of the run; several outputs are a section each, with its title. The program runs once, however many panes show its parts. Without the attribute, what the playground's first tab shows by default, once its package has said which outputs it has. |
-| `compare` : `string` | Compares the output, or parts of one, with another instead of showing it: an output's id, a part, or `pinned`, the result a reader pinned from this output (the `pin` control). Several outputs are shown without comparing, with one console warning. A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens. |
-| `layout` : `string` | How `compare` draws the diff: `unified` (default) or `split`, side by side. |
-| `controls` : `boolean` | A run button and the status. |
-| `chrome` : `string` | `full` or `none`. |
-| `language` : `string` | For `items` the page gives, which name no package: the language whose renderers draw them. |
-| `base` : `string` | For `items` or a `snapshot` with no playground: where the packages are served from. |
-| `unstyled` : `boolean` | Leaves out the default look; what function needs stays. |
-| `load` : `string` | When the element loads its code: `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. |
+| Attribute | Takes | Without it | What it does |
+| --- | --- | --- | --- |
+| `for` | an id | none: set the property `playground`, `items` or `snapshot` | The id of the `paidia-playground` to show. |
+| [`output`](#output-of-paidia-output) | ids, separated by spaces | what the playground's first tab shows | What to show, by the ids the package declares. |
+| [`compare`](#compare-of-paidia-output) | an output's id, a part's, or `pinned` | none | Compares the output, or parts of one, with another instead of showing it. |
+| `layout` | `unified`, `split` | `unified` | How `compare` draws the diff: in one column, or side by side with `split`. |
+| `controls` | flag | off | Draws a run button and the status. |
+| `chrome` | `full`, `none` | `full` | `none` draws the output with no padding or least height of its own. |
+| `language` | text | none | For `items` the page gives, which name no package: the language whose renderers draw them. |
+| `base` | text | beside the built element | For `items` or a `snapshot` with no playground: where the packages are served from. |
+| `unstyled` | flag | off | Leaves out the default look; what function needs stays. |
+| [`load`](#load-of-paidia-output) | `visible`, `idle`, `click`, `eager` | `visible` | When the element loads its code. |
 
-### Properties
+#### `output` of `<paidia-output>`
 
-| Property | Meaning |
-|---|---|
-| `playground` : `PlaygroundModel \| undefined` | The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide. |
-| `messages` : `MessageOverrides \| undefined` | Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English ([styling.md](styling.md), strings). |
-| `snapshot` : `OutputSnapshot` | What is shown: the output's snapshot, `idle` while unbound. Of a part it is the whole output's (`partItems` of `@paidia/core/items` gives the part's items), of several outputs the first one's. Set it (a `playground-items` detail, a stored snapshot) to show that instead, as foreign (`provenance`); its items' buttons work while it is what the playground shows now. `undefined` or `null` takes it back. One that does not fit is a `TypeError`. |
-| `items` : `Item[]` | The items of `snapshot`. Set it to show bare items instead, in place of a `snapshot` set before, as foreign (`provenance`); their buttons do nothing. `undefined` or `null` takes them back. An item that does not fit is a `TypeError`. |
-| `provenance` : `"site" \| "foreign"` | Whose the `items` or the `snapshot` set last are: `foreign`, the default, or `site`, which lets the site's own item views (`defineItemView`) draw them, and nothing else. Set it after them, once the element is defined (before that it does not count, with one console warning); the next ones are foreign again. Say `site` only of items your site made itself, never of what a program printed or a reader sent; items that a playground made from foreign code stay foreign whatever it says. From a script only: no attribute, page setting or message has it. Any other word is a `TypeError`. [model.md](model.md), "Items of your own". |
-| `htmlFor` : `string` | As `for`. |
-| `output` : `string` | As the attribute. |
-| `compare` : `string` | As the attribute. |
-| `layout` : `string` | As the attribute. |
-| `controls` : `boolean` | As the attribute. |
-| `chrome` : `string` | As the attribute. |
-| `language` : `string` | As the attribute. |
-| `base` : `string` | As the attribute. |
-| `unstyled` : `boolean` | As the attribute. |
-| `load` : `string` | As the attribute. |
+What to show, by the ids the package declares.
 
-### Events
+An id names an output (`run`), a part of one (`run.figures`) or a group. Parts of one output are one pane, in the order of the run; several outputs are a section each, with its title. The program runs once, however many panes show its parts.
 
-| Event | Meaning |
-|---|---|
-| `playground-bind` : `{ playground: PlaygroundModel \| undefined }` | It found, or lost, its model. |
-| `playground-render` : `{ width: number; height: number }` | Its content's size changed. |
+Without the attribute it shows what the playground's first tab shows by default, once its package has said which outputs it has.
 
-### States (`:state()`)
+#### `compare` of `<paidia-output>`
 
-| State | Meaning |
-|---|---|
+Compares the output, or parts of one, with another instead of showing it.
+
+`pinned` is the result a reader pinned from this output (the `pin` control). It is a line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens. Several outputs are shown without comparing, with one console warning.
+
+#### `load` of `<paidia-output>`
+
+When the element loads its code.
+
+`visible` is when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once.
+
+### Properties of `<paidia-output>`
+
+| Property | Type | What it is |
+| --- | --- | --- |
+| `playground` | `PlaygroundModel \| undefined` | The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide. |
+| [`messages`](#messages-of-paidia-output) | `MessageOverrides \| undefined` | Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). |
+| [`snapshot`](#snapshot-of-paidia-output) | `OutputSnapshot` | What is shown: the output's snapshot, `idle` while unbound. |
+| [`items`](#items-of-paidia-output) | `Item[]` | The items of `snapshot`. |
+| [`provenance`](#provenance-of-paidia-output) | `"site" \| "foreign"` | Whose the `items` or the `snapshot` set last are: `foreign`, the default, or `site`, which lets the site's own item views (`defineItemView`) draw them, and nothing else. |
+
+These read and set the attribute of the same name (`htmlFor` is `for`), by type:
+
+- `string`: `htmlFor`, `output`, `compare`, `layout`, `chrome`, `language`, `base`, `load`
+- `boolean`: `controls`, `unstyled`
+
+#### `messages` of `<paidia-output>`
+
+Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`).
+
+The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English ([styling.md](styling.md), strings).
+
+#### `snapshot` of `<paidia-output>`
+
+What is shown: the output's snapshot, `idle` while unbound.
+
+Of a part it is the whole output's (`partItems` of `@paidia/core/items` gives the part's items), of several outputs the first one's. Set it (a `playground-items` detail, a stored snapshot) to show that instead, as foreign (`provenance`); its items' buttons work while it is what the playground shows now. `undefined` or `null` takes it back. One that does not fit is a `TypeError`.
+
+#### `items` of `<paidia-output>`
+
+The items of `snapshot`.
+
+Set it to show bare items instead, in place of a `snapshot` set before, as foreign (`provenance`); their buttons do nothing. `undefined` or `null` takes them back. An item that does not fit is a `TypeError`.
+
+#### `provenance` of `<paidia-output>`
+
+Whose the `items` or the `snapshot` set last are: `foreign`, the default, or `site`, which lets the site's own item views (`defineItemView`) draw them, and nothing else.
+
+Set it after them, once the element is defined (before that it does not count, with one console warning); the next ones are foreign again. Say `site` only of items your site made itself, never of what a program printed or a reader sent; items that a playground made from foreign code stay foreign whatever it says. From a script only: no attribute, page setting or message has it. Any other word is a `TypeError`. [model.md](model.md), "Items of your own".
+
+### Events of `<paidia-output>`
+
+| Event | Detail | When, and what it says |
+| --- | --- | --- |
+| `playground-bind` | `{ playground: PlaygroundModel \| undefined }` | It found, or lost, its model. |
+| `playground-render` | `{ width: number; height: number }` | Its content's size changed. |
+
+### States of `<paidia-output>`
+
+In a style sheet: `paidia-output:state(mounted)`.
+
+| State | Holds while |
+| --- | --- |
 | `mounted` | It has a model, and shows what it says. |
 | `idle` | The output has not run since the code was loaded or reset. |
 | `running` | The output is running. |
@@ -793,10 +1037,12 @@ Shows an output of a `paidia-playground`, a part of one or several, anywhere on 
 | `seeded` | What it shows is not what the last run of its playground gave on the code as it is, so its buttons do nothing: a result it was given, one of older code, or an earlier run's while the last has none. |
 | `empty` | The run is over and gave this pane nothing to show: `paidia-output:state(empty) { display: none }` hides it. |
 
-### Parts (`::part()`)
+### Parts of `<paidia-output>`
 
-| Part | Is |
-|---|---|
+In a style sheet: `paidia-output::part(root)`.
+
+| Part | What it is |
+| --- | --- |
 | `root` | The outer container. |
 | `output` | The output. |
 | `sections` | Several outputs in one pane, one below the other: a group, a list of names. |
@@ -858,10 +1104,12 @@ Shows an output of a `paidia-playground`, a part of one or several, anywhere on 
 | `graph-save` | A graph's download button. |
 | `full-size` | The button of a picture wider than its place, which shows it at its full size and back. |
 
-### Slots (`slot="…"`)
+### Slots of `<paidia-output>`
 
-| Slot | Takes |
-|---|---|
+On a child of the element: `slot="run-icon"`.
+
+| Slot | What it takes |
+| --- | --- |
 | `run-icon` | An icon or any content before Run's label. |
 | `run-label` | Replaces Run's label, and Refresh's; its name stays the words. |
 | `stop-icon` | An icon before Stop's label. |
@@ -871,40 +1119,370 @@ Shows an output of a `paidia-playground`, a part of one or several, anywhere on 
 
 A group of whole `paidia-playground`s of which one shows at a time, under a row of tabs: the same example in several languages, or in several versions. Each child element is a tab, named by its playground's `label`, else by its language. Each playground keeps its own code, engine and outputs; one that has not been shown loads nothing.
 
-### Attributes
+### Attributes of `<paidia-tabs>`
 
-| Attribute | Meaning |
-|---|---|
-| `label` : `string` | The name of the row of tabs, for screen readers: say what the reader chooses, such as `Language`. |
-| `sync` : `string` | A name: what the reader chooses in one group is chosen in every group of this name that has such a tab, on this page and, kept in the browser's `localStorage`, on the site's other pages. Two tabs are the same choice if their playgrounds' `label`s are equal, or without one their `language`s. |
-| `unstyled` : `boolean` | Leaves out the default look; what function needs stays. |
+| Attribute | Takes | Without it | What it does |
+| --- | --- | --- | --- |
+| `label` | text | none | The name of the row of tabs, for screen readers: say what the reader chooses, such as `Language`. |
+| [`sync`](#sync-of-paidia-tabs) | a name | none | The name of a choice that several groups share. |
+| `unstyled` | flag | off | Leaves out the default look; what function needs stays. |
 
-### Properties
+#### `sync` of `<paidia-tabs>`
 
-| Property | Meaning |
-|---|---|
-| `label` : `string` | As the `label` attribute. |
-| `sync` : `string` | As the `sync` attribute. |
-| `unstyled` : `boolean` | As the `unstyled` attribute. |
+The name of a choice that several groups share.
 
-### Methods
+What the reader chooses in one group is chosen in every group of this name that has such a tab, on this page and, kept in the browser's `localStorage`, on the site's other pages. Two tabs are the same choice if their playgrounds' `label`s are equal, or without one their `language`s.
 
-| Method | Meaning |
-|---|---|
-| `show` : `(playground: Element) => Promise<void>` | Shows the tab of this playground, or of an element inside it. It is not the reader's choice: other groups stay as they are, and nothing is kept. |
+### Properties of `<paidia-tabs>`
 
-### States (`:state()`)
+These read and set the attribute of the same name, by type:
 
-| State | Meaning |
-|---|---|
+- `string`: `label`, `sync`
+- `boolean`: `unstyled`
+
+### Methods of `<paidia-tabs>`
+
+| Method | Type | What it does |
+| --- | --- | --- |
+| `show` | `(playground: Element) => Promise<void>` | Shows the tab of this playground, or of an element inside it. It is not the reader's choice: other groups stay as they are, and nothing is kept. |
+
+### States of `<paidia-tabs>`
+
+In a style sheet: `paidia-tabs:state(mounted)`.
+
+| State | Holds while |
+| --- | --- |
 | `mounted` | The tabs are drawn. |
 
-### Parts (`::part()`)
+### Parts of `<paidia-tabs>`
 
-| Part | Is |
-|---|---|
+In a style sheet: `paidia-tabs::part(root)`.
+
+| Part | What it is |
+| --- | --- |
 | `root` | The container of the row of tabs. |
 | `tabs` | The row of tabs. |
 | `button` | Every button the element draws, beside the part of its own (`button run`): `::part(button)` speaks of all of them, `::part(run)` of one. |
 | `tab` | One tab. |
 | `caption` | The name in the row of the tabs where there is one: no tab. |
+
+## When an element loads, and how values are read
+
+**Loading.** An element loads its code when it comes within one viewport of the visible area, or when its [`load`](#load) attribute
+says. A page below the fold downloads only `define.js` until the reader scrolls near. Every element answers before its code has loaded:
+
+- Attributes and their properties work at once.
+- `run()`, `activate()`, `reset()` and `ready` load the code at once and return a promise that waits for it.
+- `stop()`, `release()` and `focus()` return nothing, and act once the code is in.
+
+A playground makes its model when it is in a document. On an element that is not, these promises wait until it is inserted.
+
+**Values in markup.** Markup never stops an element:
+
+- An attribute with a value it does not take (`editor="nome"`) counts as absent, and a list keeps the words it knows. The console says
+  it once, with the element, the value and what fits.
+- The console also names a name in `tabs` or `live` that the package does not have, a name in `toolbar` that is no control, and a
+  `for` that has named no playground a second after the page has loaded.
+- An empty number or list of words counts as absent, without a warning.
+- The words of a list stand apart by white space.
+- A flag (`wrap`, `readonly`) is on where it stands, unless its value is `false`. A build (`paidia pages`) reads it so too.
+
+**Values from a script.** A property or a method's argument of the wrong type is a `TypeError` that names the element and the member
+(`<paidia-playground>.examples: …`). A setter, `stop()`, `release()` and `focus()` throw it; `run()`, `activate()` and `reset()`
+reject with it, as a WebIDL operation does. `null` and `undefined` restore a property's default.
+
+What a page sets as a property stays until it sets the property again, or changes the attribute of the same name (`live`, `storage`,
+`markers`). A new model of the element has it too, and it reads back in one form before and after the code has loaded. It wins over the
+`<template>` of the same part.
+
+**Defaults for the page.** `configure({ defaults })` says an attribute for every playground of the page
+([sites.md](sites.md#defaults-for-every-playground)). The Markdown plugins' `defaults` write it into the page, and their `allow` says
+which fence options content may use ([fences.md](fences.md)). A property that reflects its attribute reads what the attribute says, not the
+site's default: `wrap` is `false` and `toolbar` is `""` on a playground that says neither. `storage` and `live` read what holds.
+
+## `upgrade()`: plain code blocks as playgrounds
+
+`upgrade(selector?, options?)` wraps plain `<pre><code class="language-x">` blocks, the default selector, in a `<paidia-playground>`.
+It is exported by `@paidia/core/element`. In HTML, `data-upgrade="<selector>"` on the one script in `<head>` that loads `define.js` does
+the same.
+
+A block gives the element three things:
+
+- **Its text.**
+- **Its language:** a class `language-x`, `lang-x` or `highlight-x`, `data-lang` or `data-language`, or Pandoc's `sourceCode x`. It may be on
+  the `<code>`, the `<pre>` or the one or two `<div>`s around it: that is the output of Hugo, MkDocs, Sphinx, Jekyll, Zola, mdBook and
+  Pandoc ([sites.md](sites.md)). Only a language the base's index lists is upgraded.
+- **These `data-pg-*` attributes only:** `id`, `depends-on`, `markers` (lines and plain text; a `/regex/` is dropped), `argv`, `title`,
+  `label`, `tabs`, `editor` (`none`, `plain`, `basic`, `full`), `inputs`, `readonly`, `autorun` and `wrap` (flags).
+
+It never gives `remote`, `base`, `scope`, `storage`, `storage-key`, `share` or `load`. What the site says for every playground
+(`configure({ defaults })`) holds for these too, and a flag that says `false` (`data-pg-wrap="false"`) turns it off for one block.
+
+With `{ observe: true, signal }` it also upgrades blocks that arrive later, one pass per frame, until the signal aborts. `data-upgrade`
+observes. This wrap is the only change an element makes to the page's nodes.
+
+## Use the result of a run in your page
+
+`playground-items` brings what a run gave to your own script. This page shows the printed text in an element of its own, and hands a table
+to a function that draws it:
+
+```html
+<paidia-playground id="squares" language="python">
+  <pre><code>print([n * n for n in range(5)])</code></pre>
+</paidia-playground>
+<pre id="printed"></pre>
+```
+
+```js
+import { itemsToText } from "/paidia/element/items.js"; // with a bundler: "@paidia/core/items"
+
+document.querySelector("#squares").addEventListener("playground-items", ({ detail }) => {
+  if (!detail.final) return; // more is to come
+  if (detail.output === "run") document.querySelector("#printed").textContent = itemsToText(detail.items);
+  for (const { kind, data } of detail.items)
+    if (kind === "application/vnd.playground.table+json") drawTable(data.columns, data.rows);
+});
+
+function drawTable(columns, rows) {
+  console.log(columns, rows); // your chart or grid
+}
+```
+
+- The id of an output (`run`) is the package's. Its manifest lists them, and so does `playground.snapshot.language.outputs`.
+- A program chose what is in the items. Set them as text, as above, and never as HTML.
+- For a run that your script starts, `await element.run()` gives the same: `outputs.run.items`.
+
+## For a page that produces HTML
+
+These hold for any page, however it is made (a static generator, a framework that re-renders, a
+script):
+
+1. An element never changes its light DOM, its attributes or its siblings, with these exceptions,
+   which a framework that renders those nodes must leave to the element:
+   - `upgrade()`'s one wrap;
+   - a `<paidia-control>`'s own `data-pg-act` and `data-pg-disabled`, the `disabled`,
+     `aria-disabled`, `aria-busy` and `aria-pressed` of the site's element it wraps (only those it set itself), and
+     the `<span data-pg-view>` it appends for a site control's `view`;
+   - the `<div slot="…" data-pg-item>` that a `<paidia-playground>` or a `<paidia-output>` appends for each item
+     that a site's item view draws;
+   - the `aria-busy` of the Run that a build wrote into a `<paidia-playground>`, while the element's code loads after a press on it;
+   - the `<p class="pg-not-loaded" slot="not-loaded">` that a `<paidia-playground>` appends where its code did not come a second
+     time, which tells the reader to load the page again. It goes once the code comes.
+
+   Around it an element changes one thing: where a share link names a `<paidia-playground>`, each `<details>` it is in
+   gets `open`, and each element it is in that the page hides until it is found loses its `hidden`.
+2. Removing an element and putting it back in the same task (a framework moving a node, also
+   across `await`s of promises) keeps its editor, its selection and its undo history; a removal
+   that lasts past the task tears it down.
+3. The page's text is live: a change to the code in the light DOM (the `<pre><code>`) after the start
+   is the site's new text, as a write of `value`, and what Reset brings back, unless point 5 says otherwise.
+   - A change of any other `<template>` the element reads (its tests, hints, examples, computed outputs, …) counts
+     too, whether the template is replaced or edited in place (its `innerHTML` or `content`).
+   - The same text keeps the reader's edits.
+   - Of a change of the code and a write of `value` the later one holds, also while the element is out of the page.
+   - Nothing runs by itself.
+4. Every write of `value` counts: after `element.value = text` it reads `text`, whatever the reader has
+   typed. Writing a text back at once, in the listener that hears of it, changes nothing. A page that
+   writes it back later, once a slow store has it, would take away what the reader typed since: it
+   compares the text with those it was told. The packages for React, Preact, Vue and Solid do that
+   ([frameworks.md](frameworks.md)); in Svelte and Angular the binding takes each text at once.
+5. A text written into the light DOM is different. One that the element reported (a `playground-change`,
+   `input` or `change`) since the site's last write is an echo there, and is ignored. The element
+   remembers the last 32 texts it reported, also through a change that makes its playground anew (another
+   `language`, a while out of the page).
+   - A text written back so is not the page's own: Reset, a form's reset and `value = null` bring back the last
+     one that was.
+   - Nor is a share link's program that the page writes into any playground, as `value` or as its code, with
+     other spaces and line breaks too. It waits there for the reader's Run ([sandbox.md](sandbox.md)).
+6. `<paidia-playground>` is form-associated: `name`, `value`, `form` and `labels` as a
+   `<textarea>` has them, and a read-only `defaultValue`, the page's own text.
+   - The form submits the code under `name` (before the element's code has loaded, the page's text). A form reset is
+     `reset()`. A disabled `<fieldset>` makes it read-only with its controls unavailable. A `<label>` focuses the
+     editor.
+   - The browser's restored form state fills it in as the reader's edit, but only where the code is not read-only
+     and `storage` keeps the reader's edits. It never brings a share link's text: a foreign text gives the form no
+     state to restore.
+   - `input` fires per change by the reader, `change` when the reader leaves the editor with the code changed, both
+     after `value` holds the text.
+7. The framework's event names are lowercase ASCII with dashes (a site feature's have a dot,
+   `acme.graded`); each event bubbles and is composed; every detail is JSON but
+   `playground-bind`'s, which holds the model.
+
+## Extending
+
+What a site adds to the framework:
+
+| You want | Use |
+|---|---|
+| to draw an output of a kind of your own | [an item view](#an-item-view) |
+| a button of your own, in a toolbar or anywhere | `defineControl`, with [a view](#a-view-in-a-framework) if a button is not enough |
+| behaviour that some playgrounds have | [a feature](#a-feature) |
+| something in the editor itself | [CodeMirror extensions](#codemirror-extensions) |
+| texts in several languages | [words](#words) |
+
+Each is the site's own page code, registered by name from its own script. None can lower a sandbox switch, reach a frame or a
+port, or be named by content. Foreign code (a share link) and foreign packages never reach a site's view.
+
+### An item view
+
+It draws one of your own kinds, `application/vnd.<package>.<name>+json`:
+
+```ts
+import { defineItemView } from "@paidia/core/element";
+import { schema } from "@paidia/core/items";
+
+defineItemView({
+  kind: "application/vnd.acme.chart+json",
+  schema: schema.object({ points: schema.array(schema.number()) }),
+  view(host, item, ctx) {
+    const line = document.createElement("p");
+    host.append(line);
+    const draw = (data) => (line.textContent = data.points.join(", "));
+    draw(item.data);
+    return { update: (next) => draw(next.data), destroy: () => line.remove() };
+  },
+});
+```
+
+- A `schema` is required: the framework checks the item's data with it, copies the item and freezes
+  it before the view sees it. An item that fails is drawn the built-in way, with one console error
+  per kind.
+- Refused at the call, with a `TypeError` that names the member: `text/html` and the other
+  kinds the framework draws, a name with no package, a kind that has a view already, a missing
+  `schema`, a `view` that is no function.
+- `host` is an element in the output's light DOM, slotted into its shadow tree: your stylesheet
+  and your framework's contexts reach it. Make nodes with the DOM or with your framework, never
+  from a string of markup. `ctx` is `{ language, translator, linker, output, act, feature }`: the
+  words, the links to the document, the item's output and actions, and `feature(name)`, the frozen
+  API of a feature the playground installed (`ctx.feature("steps")?.inspect(ctx.output, item.id,
+  tag)`). A view that throws is replaced by the built-in one.
+- An item of foreign code or a foreign package is never given to a view.
+
+### A view in a framework
+
+Write the view as a component of your framework: `itemView(Component)` and
+`controlView(Component)` of `@paidia/react`, `@paidia/preact`, `@paidia/vue`, `@paidia/svelte`, `@paidia/solid` and
+`@paidia/angular` return the `view` for `defineItemView({ view })` or `defineControl({ view })`. The
+component gets the props `item` and `ctx` (a control: `control`, `context`, `version`) and is
+drawn through the wrapper that owns the element (React and Preact `createPortal`, Vue
+`<Teleport>`, Svelte `mount` with the owner's contexts, Solid `<Portal>`, Angular
+`createComponent` with the owner's injector), so the site's contexts and providers reach it.
+Props are updated in place; the component unmounts with the view. A host no wrapper owns (a bare
+element) gets a root of its own, and no contexts; Angular has none to give and draws the
+built-in view.
+
+A control's view in React; the others differ only in how a component is written. The button follows
+the page's tests and the page's language, since `version` changes with the playground:
+
+```jsx
+import { defineControl } from "@paidia/core/controls";
+import { registerMessages } from "@paidia/core/i18n";
+import { controlView } from "@paidia/react";
+
+const words = registerMessages("acme", { submit: "Submit" }, { tag: "de", texts: { submit: "Abgeben" } });
+
+function Submit({ control, context }) {
+  const { label, disabled } = control.state(context.translator());
+  return (
+    <button type="button" disabled={disabled} onClick={(event) => control.press(event.nativeEvent)}>
+      {label}
+    </button>
+  );
+}
+
+defineControl({
+  name: "acme.submit",
+  state: ({ checks }, t) => ({ label: t(words.key("submit")), disabled: checks?.ok !== true }),
+  press: async (pg) => {
+    await fetch("/submit", { method: "POST", body: pg.code });
+  },
+  view: controlView(Submit),
+});
+```
+
+`state` gets the playground's whole snapshot, your features' keys among them
+(`snapshot.ext?.["acme.points"]`), and over it what only the view knows, such as the `output` it
+stands for. `<paidia-control name="acme.submit">` draws the view; in `toolbar="run acme.submit"` the control is a
+button of the toolbar, with the same label, state and press.
+
+### A feature
+
+A feature adds behaviour to the playgrounds that ask for it, by id (with a dot):
+
+```ts
+import { configure } from "@paidia/core/element/define";
+
+configure({
+  features: {
+    "acme.grader": {
+      when: { option: ({ attributes }) => attributes.has("data-grade") },
+      load: () => import("./grader.ts"),
+    },
+  },
+});
+```
+
+`when` says which playgrounds get it. Each condition is asked with plain frozen data, and the first that holds loads the feature:
+
+- `option({ language, attributes, options })`: the playground's declarations;
+- `manifest(manifest, declarations)`: once the package's manifest is there;
+- `placement(placement, declarations)`: once the engine's connection is made.
+
+A playground made in script names more in its `features` option
+(`createPlayground({ features: ["acme.grader"] })`). `load` is a lazy
+import of a module whose default export, or `feature`, is a `Feature` of `@paidia/core` named the same.
+`load` is the site's own import, like any script of the page: what it loads, and that file's
+integrity, are the site's.
+
+Features see the public model only (`FeatureHost`), whose interface is stable from 1.0.0 like the rest of the API. A feature's events
+(`host.emit`) reach the page from `<paidia-playground>`, and its states (`host.state`,
+`acme--graded`) are the element's `:state()`.
+
+### CodeMirror extensions
+
+They are for the `basic` and `full` editors. `configure({ editorExtensions })` takes an
+array or a lazy import of a module whose default export or `extensions` are them, and the
+`editorExtensions` property of a playground adds its own.
+
+They come after the editor's own, whose
+keys and marks keep their precedence: a keymap that takes one of
+[the editor's keys](playgrounds.md#the-editor) needs CodeMirror's `Prec.high`. An edit that an extension
+makes by itself makes the code foreign unless it names a `userEvent`
+([sandbox.md](sandbox.md#programs-from-elsewhere)).
+
+A bundler must give the
+site and Paidia one copy of `@codemirror/state` and `@codemirror/view`; a failed load leaves the
+editor without them. A completion source of yours needs CodeMirror's `autocompletion()` beside it: the
+editor has a completion of its own only while a language server answers (`full`).
+
+### Words
+
+`registerMessages` of `@paidia/core/i18n` takes the texts of your controls, features and views,
+by language; their `t`, and `ctx.translator()` and `context.translator()` of a view, say them in the page's language
+([styling.md](styling.md#strings-and-languages)).
+
+### What a playground loads
+
+`paidia site` and `paidia check` with `--modules` (and `--json`) print the modules
+a playground of each package loads and their sizes.
+
+## In a framework
+
+The wrappers are `@paidia/react`, `@paidia/preact`, `@paidia/vue`, `@paidia/svelte`, `@paidia/solid` and `@paidia/angular`. They have the same
+members under the names their framework uses. [frameworks.md](frameworks.md) shows each at work.
+
+| | React, Preact | Solid | Vue | Svelte | Angular 22 or later |
+|---|---|---|---|---|---|
+| An attribute | the DOM property: `storageKey`, `readOnly`, `htmlFor`, `className`, `runTimeoutMs` | its own name, camelCased: `readonly`, `storageKey`, `for`, `class`, `runTimeout` | as Solid | as Solid | as Solid, a signal input |
+| The code | `value`, `defaultValue` | `value`, `defaultValue` | `v-model` | `bind:value` | `[(value)]`, `[formField]` |
+| An edit (`playground-change`) | `onChange(value, detail)` in React, `onInput` in Preact | `onInput` | `@input` | `oninput` | `(edited)` |
+| Another event, `playground-x` | `onX`: `onState(state)` | `onX` | `@x` | `onx` (Svelte 5.7 or later) | an output, `(x)` |
+
+- In the React, Preact and Solid wrappers `setup`, `prelude`, `tests`, `stdin`, `hints`, `solution`, `afterCode`, `files`, `noteList` and
+  `examples` are props set as properties, and a slot is a prop (`runIcon`).
+- The handler of a cancelable event (`playground-ask`) is given the event beside the detail, in every wrapper. Angular's `(ask)` emits the
+  event.
+- `@paidia/angular` reads the model as signals. `@angular/forms` 22 or later is for `[formField]`.
+
+The same description prints the wrappers, the JSX and template types of the bare elements (`@paidia/solid/types`, `@paidia/vue/types`,
+`@paidia/svelte/types`) and the editors' data (`custom-elements.json`, `html-custom-data.json`, `web-types.json`).

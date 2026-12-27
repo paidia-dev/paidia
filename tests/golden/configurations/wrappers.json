@@ -21,6 +21,7 @@
       "/assets/items-*.js",
       "/assets/keys-*.js",
       "/assets/log-once-*.js",
+      "/assets/manifest-*.js",
       "/assets/messages-base-*.js",
       "/assets/not-loaded-*.js",
       "/assets/output-*.js",
@@ -50,7 +51,6 @@
       "/react/"
     ],
     "active": [
-      "/assets/channel-*.js",
       "/assets/diagnosis-*.js",
       "/assets/diff-*.js",
       "/assets/editor-lsp-*.js",
@@ -59,8 +59,10 @@
       "/assets/lsp-*.js",
       "/assets/lsp.editor-*.js",
       "/assets/markup-*.js",
+      "/assets/messages-*.js",
       "/assets/sink-*.js",
       "/assets/start-*.js",
+      "/assets/workers-*.js",
       "/paidia/blobs/*.js",
       "/paidia/blobs/*.txt",
       "/paidia/frame/wasm/*.html"
@@ -88,6 +90,7 @@
       "/assets/items-*.js",
       "/assets/keys-*.js",
       "/assets/log-once-*.js",
+      "/assets/manifest-*.js",
       "/assets/messages-base-*.js",
       "/assets/not-loaded-*.js",
       "/assets/output-*.js",
@@ -117,7 +120,6 @@
       "/preact/"
     ],
     "active": [
-      "/assets/channel-*.js",
       "/assets/diagnosis-*.js",
       "/assets/diff-*.js",
       "/assets/editor-lsp-*.js",
@@ -126,8 +128,10 @@
       "/assets/lsp-*.js",
       "/assets/lsp.editor-*.js",
       "/assets/markup-*.js",
+      "/assets/messages-*.js",
       "/assets/sink-*.js",
       "/assets/start-*.js",
+      "/assets/workers-*.js",
       "/paidia/blobs/*.js",
       "/paidia/blobs/*.txt",
       "/paidia/frame/wasm/*.html"
@@ -155,6 +159,7 @@
       "/assets/items-*.js",
       "/assets/keys-*.js",
       "/assets/log-once-*.js",
+      "/assets/manifest-*.js",
       "/assets/messages-base-*.js",
       "/assets/not-loaded-*.js",
       "/assets/output-*.js",
@@ -183,7 +188,6 @@
       "/vue/"
     ],
     "active": [
-      "/assets/channel-*.js",
       "/assets/diagnosis-*.js",
       "/assets/diff-*.js",
       "/assets/editor-lsp-*.js",
@@ -192,8 +196,10 @@
       "/assets/lsp-*.js",
       "/assets/lsp.editor-*.js",
       "/assets/markup-*.js",
+      "/assets/messages-*.js",
       "/assets/sink-*.js",
       "/assets/start-*.js",
+      "/assets/workers-*.js",
       "/paidia/blobs/*.js",
       "/paidia/blobs/*.txt",
       "/paidia/frame/wasm/*.html"
@@ -221,6 +227,7 @@
       "/assets/items-*.js",
       "/assets/keys-*.js",
       "/assets/log-once-*.js",
+      "/assets/manifest-*.js",
       "/assets/messages-base-*.js",
       "/assets/not-loaded-*.js",
       "/assets/output-*.js",
@@ -249,7 +256,6 @@
       "/svelte/"
     ],
     "active": [
-      "/assets/channel-*.js",
       "/assets/diagnosis-*.js",
       "/assets/diff-*.js",
       "/assets/editor-lsp-*.js",
@@ -258,8 +264,10 @@
       "/assets/lsp-*.js",
       "/assets/lsp.editor-*.js",
       "/assets/markup-*.js",
+      "/assets/messages-*.js",
       "/assets/sink-*.js",
       "/assets/start-*.js",
+      "/assets/workers-*.js",
       "/paidia/blobs/*.js",
       "/paidia/blobs/*.txt",
       "/paidia/frame/wasm/*.html"
@@ -287,6 +295,7 @@
       "/assets/items-*.js",
       "/assets/keys-*.js",
       "/assets/log-once-*.js",
+      "/assets/manifest-*.js",
       "/assets/messages-base-*.js",
       "/assets/not-loaded-*.js",
       "/assets/output-*.js",
@@ -315,7 +324,6 @@
       "/solid/"
     ],
     "active": [
-      "/assets/channel-*.js",
       "/assets/diagnosis-*.js",
       "/assets/diff-*.js",
       "/assets/editor-lsp-*.js",
@@ -324,8 +332,10 @@
       "/assets/lsp-*.js",
       "/assets/lsp.editor-*.js",
       "/assets/markup-*.js",
+      "/assets/messages-*.js",
       "/assets/sink-*.js",
       "/assets/start-*.js",
+      "/assets/workers-*.js",
       "/paidia/blobs/*.js",
       "/paidia/blobs/*.txt",
       "/paidia/frame/wasm/*.html"

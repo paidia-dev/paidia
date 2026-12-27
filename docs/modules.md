@@ -1,13 +1,26 @@
 # Modules
 
-What a page can download, module by module, generated from `packages/element/modules.ts`
-(do not edit it by hand: `node packages/adapters/gen/write.ts --write`). A page downloads
-a module only when something declares it, and only when its phase comes. Why and how:
-[`docs/plan.md`](plan.md) D107, D108.
+For a contributor who asks what a page downloads, and why. A page downloads a module only when something
+declares it, and only when its phase comes ([`docs/plan.md`](plan.md) D107, D108).
+
+Printed from `packages/element/modules.ts`: change it there, and run
+`node packages/adapters/gen/write.ts --write`. What each module weighs is in [`sizes.md`](sizes.md).
 
 ## Every module
 
-What each weighs: [`sizes.md`](sizes.md).
+- **Declared by:** what on the page asks for it.
+- **Loads:** when it comes.
+  - `parse`: with the page's script.
+  - `near`: when its element comes within one viewport of the visible area.
+  - `mount`: when the view draws.
+  - `edit`: when the editor is made.
+  - `active`: on Run or Activate.
+  - `item`: with the first item of its kind.
+  - `use`: on the first call or press that needs it.
+- **Needs:** the modules that have to be there first.
+- **Entry:** the source that loads the rest of the module, or the npm package it is.
+- **Reach:** what its code may touch. `kernel`: frames, ports, settings or markup. `page`: the public model
+  only. `data`: it is a sheet.
 
 | Module | Holds | Declared by | Loads | Needs | Entry | Reach |
 |---|---|---|---|---|---|---|
@@ -123,7 +136,8 @@ What each weighs: [`sizes.md`](sizes.md).
 | `editor-vim` | Vim's key bindings | `keymap="vim"`, the keymap control | use | `editor-basic` | `@replit/codemirror-vim` | page |
 | `engine` | the engine (D141): its files, workers, runs and restarts, the peer, the router, and the sandbox frame's launch | when a playground first starts (Run, Activate, the editor's server, `autorun`), the pointer or the focus on a control that starts the workers, with `ahead`, behind the page | active | `playground` | `packages/kernel/engine/start.ts` | kernel |
 | `ahead` | what makes a language ready ahead of the reader (D175): its files, fetched behind the page and kept until the start, and its engine, started and waiting | a playground with `preload`, behind the page, a script's `preload("files" \| "engine")` | active | `engine` | `packages/kernel/engine/early.ts` | kernel |
-| `launch-remote` | the launcher of a worker on the site's remote (D93) | `configure({ remotes })` and a worker with `remote` | active | `engine` | `packages/kernel/launch-remote.ts` | kernel |
+| `unpack` | the script that unpacks a package's files stored as brotli (D19), with brotli's decoder as WebAssembly, for a worker of a sandbox frame | a language package with such a file | active | `engine` | `packages/kernel/brotli/unpacker.ts` | kernel |
+| `launch-remote` | the launcher of a worker on the site's remote (D93), and what the engine does only for workers there: it asks for one that the remote took away once more (D226), and lets one that nobody uses sleep (D240) | `configure({ remotes })` and a worker with `remote` | active | `engine` | `packages/kernel/launch-remote.ts` | kernel |
 | `sandbox-network` | the `network` switch's page side (D119): the frame documents made for the site's list, and the policy each must report | `configure({ sandbox: { network } })`, built by `paidia site --network` | active | `playground` | `packages/sandbox/network/page.ts` | kernel |
 | `sandbox-renderers` | the `renderers` switch's page side (D119): which site packages' own renderers the package index hands out | `configure({ sandbox: { renderers } })`, built by `paidia site --renderers` | active | `playground` | `packages/sandbox/renderers/page.ts` | kernel |
 | `sandbox-canvas` | the `canvas` switch's page side (D203): what runs in the frame of a program's canvas, and the check of what that frame says | a program that asks for a canvas, when `configure({ sandbox: { canvas: "on" } })` | item | `playground` | `packages/sandbox/canvas/page.ts` | kernel |
@@ -140,16 +154,6 @@ What each weighs: [`sizes.md`](sizes.md).
 | `embed` | the one-script embed: the loader with the chunk table inside (D88), in `cdn/` | the page's script | parse | – | `packages/element/embed.ts` | kernel |
 | `embed-frame` | the framed embed's client: a frame of a built directory's `embed/` page and its calls (D101), in `cdn/` | the framing page's script | parse | – | `packages/element/embed-frame.ts` | page |
 | `embed-page` | the framed embed's page script: a playground from the URL's fragment, its parent's calls (D101), in `cdn/` | `embed/index.html` of a built directory | parse | – | `packages/element/embed-page.ts` | page |
-
-**Loads:** `parse` with the page's script; `near` when its element comes within one
-viewport of the visible area; `mount` when the view draws; `edit` when the editor is
-made; `active` on Run or Activate; `item` with the first item of its kind; `use` on
-the first call or press that needs it.
-
-**Entry:** the source that loads the rest of the module, or the npm package it is.
-
-**Reach:** `kernel` touches frames, ports, settings or markup; `page` the public model
-only; `data` is a sheet.
 
 ## Tested configurations
 

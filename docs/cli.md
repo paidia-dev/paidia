@@ -2,10 +2,14 @@
 
 <!-- Printed from the rows of packages/build/cli.ts by `node packages/adapters/gen/write.ts --write`: change them there. -->
 
-`paidia` is the command of the npm package `@paidia/core` (and of the dev shell): it checks a
-language package, builds and checks a playgrounds directory, prints the headers it needs, finishes
-the pages of a site that uses it, and writes the engines of a remote, which `paidia-remote` of
-`@paidia/remote` runs ([remote.md](remote.md)).
+`paidia` is the command of the npm package `@paidia/core`, and of the dev shell. This page is what its `--help` says.
+
+| You have | Use, in order |
+|---|---|
+| a site ([building.md](building.md)) | `paidia site`, `paidia headers`, `paidia pages`, `paidia verify`; `paidia serve` to look at it |
+| a language of your own ([guide.md](guide.md)) | `paidia package`, `paidia check` |
+| exercises or a course ([course.md](course.md)) | `paidia exercises` |
+| a server that runs engines ([remote.md](remote.md)) | `paidia engines`; `paidia-remote` of `@paidia/remote` runs what it writes |
 
 `paidia --version` prints the version. `paidia --help` lists the commands, `paidia worker --help` a group's, and `paidia <command> --help` says what one does and takes.
 
@@ -195,7 +199,7 @@ It runs the code of your pages on this machine, with your rights and not in a re
 
 Run it once, on the pages a site generator has just written. Its steps, in this order, over every `.html` file:
 
-- `fences`: a code block whose fence said `playground` becomes one, and the part fences before it (`setup`, `tests`, `hint`, `solution` and the others) go into it, if the generator kept the fence's words: mdBook does, Hugo with a render hook ([sites.md](sites.md), "Docs generators"). A site whose generator has a Markdown plugin has no such blocks.
+- `fences`: a code block whose fence said `playground` becomes one, and the part fences before it (`setup`, `tests`, `hint`, `solution` and the others) go into it, if the generator kept the fence's words: mdBook does, Hugo with a render hook ([generators.md](generators.md), "With a fence's words"). A site whose generator has a Markdown plugin has no such blocks.
 - `notes`: the notes in the code of each `<paidia-playground notes>` are answered by its package ([fences.md](fences.md), "Notes"). An error the notes do not expect and a note with no answer fail the command.
 - `outputs`: each `<paidia-playground precompute>` gets its outputs. An output that fails or takes too long is said on standard error and left out. The playgrounds of one `session` on a page run in one environment, in the page's order; at the first that fails the later ones are left out ([playgrounds.md](playgrounds.md)). A playground that has outputs keeps them.
 - `runs`: every playground is run, as a press of Run would, and one that ends with an error fails the command, with its line. `fails`, `untested` and an `expected` fence say otherwise ([fences.md](fences.md), "Words for the build").
@@ -314,9 +318,19 @@ paidia verify <site-dir> --base <base> [options]
 
 Checks a playgrounds directory, or a built site that holds one, as its host serves it.
 
-Without --base, &lt;directory> is a playgrounds directory as `paidia site` or Nix built it, and it is checked alone: that every file the build wrote is there and unchanged, by the hashes in `files.json`, and that the packages, the frame documents and the translations are sound. A header file that `paidia headers` wrote there is not looked at, and a file that no build wrote is a warning.
+Without --base, &lt;directory> is a playgrounds directory as `paidia site` or Nix built it, and it is checked alone. Every file the build wrote has to be there and unchanged, by the hashes in `files.json`, and the packages, the frame documents and the translations have to be sound. A header file that `paidia headers` wrote there is not looked at, and a file that no build wrote is a warning.
 
-With --base it reads a whole site as well: it takes the site's header file and applies it as the host does ([hosts.md](hosts.md)). It fails on a frame with no policy or two, a frame document that is not the framework's, a file cached otherwise than the build says, a page policy that does not allow the sources `headers.json` lists for pages or that limits no frame (no `frame-src`, `child-src` or `default-src`, or one that allows any host), and a rule the host would refuse; a page with no policy at all is a warning, except with `--host none`. So is a site none of whose pages shows a playground in its HTML, since no page's policy was checked then: `--page` names those to check. With --online it asks the live site instead of reading the header file, and also fails on a document that is not the directory's.
+With --base it reads a whole site as well: it takes the site's header file and applies it as the host does ([hosts.md](hosts.md)). It fails on:
+
+- a frame with no policy or two, or a frame document that is not the framework's;
+- a file cached otherwise than the build says;
+- a page policy that does not allow the sources `headers.json` lists for pages;
+- a page policy that limits no frame: no `frame-src`, `child-src` or `default-src`, or one that allows any host;
+- a rule the host would refuse.
+
+Two things are warnings. One is a page with no policy at all, except with `--host none`. The other is a site none of whose pages shows a playground in its HTML, since no page's policy was checked then: `--page` names those to check.
+
+With --online it asks the live site instead of reading the header file, and also fails on a document that is not the directory's.
 
 | Option | Does |
 |---|---|
