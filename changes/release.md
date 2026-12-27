@@ -1,7 +1,15 @@
 Paidia puts code playgrounds on a page: an editor with language-server support, a Run button, and outputs such as what the program prints, a tree or a graph. The code runs in the reader's browser.
 
 <!-- candidate -->
-This is a candidate for 1.0.0. npm has it under the tag `next`: in the command below, write `@paidia/core@next`. The language packages are not on npm yet, so the install still fails at `@paidia/lang-python`: [build the directory with Nix](docs/building.md#with-nix) instead.
+This is a candidate for 1.0.0. npm has it under the tag `next`, and the language packages are not on npm yet. So use these commands in place of the two below, with [Nix](https://nixos.org/download/) for the language:
+
+```sh
+npm install @paidia/core@next
+nix build github:paidia-dev/languages#python
+npx paidia site public/paidia --base /paidia/ result
+```
+
+Without the project's [binary cache](https://github.com/paidia-dev/languages/blob/main/docs/nix.md#the-binary-cache) Nix builds the language itself, which takes much longer.
 <!-- /candidate -->
 
 **To try it**, with a web server, and Node.js on the machine that builds the site: install the framework and a language, and write the directory that your site serves (`public/` stands for what it serves at `/`).
