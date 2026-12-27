@@ -63,7 +63,7 @@ export function forUsers([file, text]: [string, string]): [string, string] {
 
 /** The help and the tooltips name a document by its full address; beside the others a link is enough. */
 const besideTheOthers = (text: string) =>
-  text.replace(/https:\S+\/blob\/main\/docs\/([a-z-]+\.md)(#[a-z-]+)?/g, "[$1]($1$2)");
+  text.replace(/https:\S+\/blob\/main\/docs\/([a-z-]+\.md)(#[a-z0-9-]+)?/g, "[$1]($1$2)");
 
 /** What is printed from `api.ts`: the reference, the types, the editors' data and the wrappers. */
 function printedFromTheApi(): [string, string][] {
