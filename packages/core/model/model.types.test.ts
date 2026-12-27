@@ -40,9 +40,9 @@ describe("dependsOn", () => {
 
   it("takes a bare model from createModel() as well as a playground and an id", () => {
     type Earlier = NonNullable<PlaygroundOptions["dependsOn"]>[number];
-    expectTypeOf<ReturnType<typeof createModel>>().toMatchTypeOf<Earlier>();
-    expectTypeOf<PlaygroundModel>().toMatchTypeOf<Earlier>();
-    expectTypeOf<string>().toMatchTypeOf<Earlier>();
+    expectTypeOf<ReturnType<typeof createModel>>().toExtend<Earlier>();
+    expectTypeOf<PlaygroundModel>().toExtend<Earlier>();
+    expectTypeOf<string>().toExtend<Earlier>();
     // The option, the model's property and the playground's agree.
     expectTypeOf<Model["dependsOn"][number]>().toEqualTypeOf<Earlier>();
     expectTypeOf<PlaygroundModel["dependsOn"][number]>().toEqualTypeOf<Earlier>();
@@ -142,7 +142,7 @@ describe("a Reset that can be undone (D171)", () => {
     expectTypeOf<Model["undo"]>().toEqualTypeOf<() => boolean>();
     expectTypeOf<PlaygroundModel["redo"]>().toEqualTypeOf<Model["undo"]>();
     expectTypeOf<Model["snapshot"]["history"]>().toEqualTypeOf<History>();
-    expectTypeOf<Pick<EditorAdapter, "history">>().toMatchTypeOf<{ readonly history?: object }>();
+    expectTypeOf<Pick<EditorAdapter, "history">>().toExtend<{ readonly history?: object }>();
   });
 });
 

@@ -185,7 +185,7 @@ async function bundle(output?: Output): Promise<Graph> {
         ),
         formats: ["es"],
       },
-      rollupOptions: {
+      rolldownOptions: {
         // A chunk that takes one name through the kernel's one entry (`configure`, `packageIndex`) gets
         // that module, not the engine.
         treeshake: { moduleSideEffects: hasSideEffects },

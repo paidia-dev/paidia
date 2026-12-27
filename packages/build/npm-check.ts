@@ -66,7 +66,8 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
-import { type ESTree, parseAst } from "vite";
+import type { ESTree } from "vite";
+import { parsed } from "../element/syntax-tree.ts";
 import { SIDE_EFFECTS } from "../element/side-effects.ts";
 import { brokenLinks } from "./doc-paths.ts";
 import {
@@ -179,7 +180,7 @@ const OWN_EFFECTS = [
  * - what Angular's compiler declares of a class (`ɵɵngDeclareClassMetadata`).
  */
 export function moduleEffects(code: string): string[] {
-  const { body } = parseAst(code);
+  const { body } = parsed(code);
   const builders = new Set(
     body.flatMap((node) =>
       node.type === "ImportDeclaration" && node.source.value === `${names.protocol}/internal`
@@ -911,7 +912,7 @@ export async function check(dir: string): Promise<string[]> {
         `import { build } from "vite";
 try {
   await build({ root: ${JSON.stringify(consumer)}, logLevel: "silent", configFile: false,
-    build: { write: false, rollupOptions: { input: ${JSON.stringify(join(consumer, "page.js"))} } } });
+    build: { write: false, rolldownOptions: { input: ${JSON.stringify(join(consumer, "page.js"))} } } });
   console.log("resolved");
 } catch (e) { console.log(String(e && e.message)); }`,
       ],

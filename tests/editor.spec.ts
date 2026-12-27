@@ -256,7 +256,7 @@ test("the HTML sink's nodes parse again to the same tree, and hold only listed e
   await openPage(page, `${SITE}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   await fc.assert(
-    fc.asyncProperty(markup, async (input) => {
+    fc.property(markup, async (input) => {
       const out = await page.evaluate((m) => window.harness.toNodes(m), input);
       expect(out.outside, out.html).toEqual([]);
       expect(out.stable, out.html).toBe(true);

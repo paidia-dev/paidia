@@ -293,7 +293,7 @@ describe("a feature's host, by concern", () => {
         }));
       },
     };
-    expectTypeOf(feature).toMatchTypeOf<Feature>();
+    expectTypeOf(feature).toExtend<Feature>();
     expectTypeOf<DocumentPart["name"]>().toEqualTypeOf<string>();
     expectTypeOf<DocumentContribution["before"]>().toEqualTypeOf<
       readonly DocumentPart[] | undefined

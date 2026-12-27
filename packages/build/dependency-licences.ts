@@ -35,7 +35,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from "n
 import { isBuiltin } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseAst } from "vite";
+import { parsed } from "../element/syntax-tree.ts";
 import { BUNDLING, names, noticesFile, PACKAGES } from "./npm-common.ts";
 
 /** What ships: the permissive licences of that list. */
@@ -254,7 +254,7 @@ function specifiers(code: string): string[] {
       for (const child of Object.values(node)) walk(child);
     }
   };
-  walk(parseAst(code).body);
+  walk(parsed(code).body);
   return found;
 }
 

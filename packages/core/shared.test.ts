@@ -168,7 +168,7 @@ describe("the code of a shared document", () => {
       insert: fc.oneof(piece, fc.constant("a\r\nb")),
     });
     await fc.assert(
-      fc.asyncProperty(fc.array(edit, { maxLength: 12 }), async (edits) => {
+      fc.property(fc.array(edit, { maxLength: 12 }), async (edits) => {
         const pages = [await page("ab"), await page("ab")] as const;
         pages[0].text.insert(0, "ab");
         await meet(...pages);

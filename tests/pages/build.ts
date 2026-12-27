@@ -32,7 +32,7 @@ async function bundle(out: string, entry: string, file: string): Promise<void> {
         fileName: () => file,
       },
       // One file, so that the sandbox tests can name every request the page makes.
-      rollupOptions: { output: { inlineDynamicImports: true } },
+      rolldownOptions: { output: { codeSplitting: false } },
     },
   });
 }

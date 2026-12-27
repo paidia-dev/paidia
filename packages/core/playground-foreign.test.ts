@@ -995,7 +995,7 @@ describe("a stranger's text that the reader's undo brings back (D115)", () => {
       return createPlayground({ language: "toy", code: "ok", solution: "answer", scope });
     };
     await fc.assert(
-      fc.asyncProperty(steps, fc.boolean(), async (list, attached) => {
+      fc.property(steps, fc.boolean(), async (list, attached) => {
         foreignTexts.clear();
         const [pg, other] = [open(), open()];
         const editor = siteEditor();

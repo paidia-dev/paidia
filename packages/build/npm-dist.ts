@@ -106,7 +106,7 @@ function parserIn(notices: string): Plugin {
           minify: false,
           target: "es2022",
           license: { fileName: "licenses.json" },
-          rollupOptions: { platform: "neutral", input: id },
+          rolldownOptions: { platform: "neutral", input: id },
         },
       })) as Rolldown.RolldownOutput;
       const [script] = built.output;
@@ -148,7 +148,7 @@ export async function buildDist(pkg: string): Promise<void> {
       emptyOutDir: false,
       minify: false,
       target: "es2022",
-      rollupOptions: {
+      rolldownOptions: {
         // Not Vite's choice for `ssr`, "node": the files for a page would import `node:module`.
         platform: "neutral",
         // A wrapper's "use client" stays the first line of its file (`npm-check.ts`).

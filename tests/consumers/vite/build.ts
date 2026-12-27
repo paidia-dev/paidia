@@ -82,7 +82,7 @@ await build({
     outDir: out,
     emptyOutDir: true,
     target: "es2022",
-    rollupOptions: {
+    rolldownOptions: {
       input: {
         "react-client": join(import.meta.dirname, "src/react/client.ts"),
         "preact-client": join(import.meta.dirname, "src/preact/client.ts"),
@@ -103,7 +103,7 @@ await build({
     outDir: out,
     emptyOutDir: false,
     target: "es2022",
-    rollupOptions: {
+    rolldownOptions: {
       input: {
         "vue-client": join(import.meta.dirname, "src/vue/client.ts"),
         "svelte-client": join(import.meta.dirname, "src/svelte/client.ts"),
@@ -126,7 +126,7 @@ await build({
     outDir: out,
     emptyOutDir: false,
     target: "es2022",
-    rollupOptions: {
+    rolldownOptions: {
       input: {
         "ext-client": join(import.meta.dirname, "src/ext/client.ts"),
         "react-views-client": join(import.meta.dirname, "src/react/views-client.ts"),
@@ -146,7 +146,7 @@ for (const name of ["client", "second", "wrapper"])
       outDir: out,
       emptyOutDir: false,
       target: "es2022",
-      rollupOptions: {
+      rolldownOptions: {
         input: { [`bundle-${name}`]: join(import.meta.dirname, `src/bundle/${name}.ts`) },
         output,
       },
@@ -162,7 +162,7 @@ await build({
     outDir: out,
     emptyOutDir: false,
     target: "es2022",
-    rollupOptions: {
+    rolldownOptions: {
       input: {
         "vue-views-client": join(import.meta.dirname, "src/vue/views-client.ts"),
         "svelte-views-client": join(import.meta.dirname, "src/svelte/views-client.ts"),
@@ -350,7 +350,7 @@ for (const [suffix, exported] of [
         minify: true,
         target: "es2022",
         lib: { entry, formats: ["es"], fileName: name },
-        rollupOptions: {
+        rolldownOptions: {
           external: (id: string) =>
             id !== `@paidia/${name}` &&
             /^(react|react-dom|preact|vue|svelte|solid-js|@solidjs|@paidia\/core)(\/|$)/.test(id),

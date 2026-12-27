@@ -22,7 +22,7 @@ import {
 describe("Model", () => {
   it("is what a model and a playground both are, and what a press gets", () => {
     expectTypeOf<ReturnType<typeof createModel>>().toEqualTypeOf<Model>();
-    expectTypeOf<PlaygroundModel>().toMatchTypeOf<Model>();
+    expectTypeOf<PlaygroundModel>().toExtend<Model>();
     expectTypeOf<Parameters<NonNullable<Control["press"]>>[0]>().toEqualTypeOf<Model>();
     const bare = (model: Model, event: Event) => {
       control(model, "run");

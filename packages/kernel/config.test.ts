@@ -790,32 +790,32 @@ describe("frozen when the first engine starts (D105)", () => {
       { network: ["https://c.example"] },
       { renderers: "package" as const, consent: "site" as const, network: ["https://z.example"] },
     ] satisfies SandboxOptions[])
-      expect(() => configure({ sandbox: wider }), JSON.stringify(wider)).toThrowError(frozen);
+      expect(() => configure({ sandbox: wider }), JSON.stringify(wider)).toThrow(frozen);
     expect(sandboxSettings().network).toEqual(["https://a.example", "https://b.example"]);
     // Stricter: applies from the next engine.
     configure({ sandbox: { network: ["https://a.example"], renderers: ["toy"] } });
     expect(sandboxSettings()).toMatchObject({ network: ["https://a.example"], renderers: ["toy"] });
-    expect(() => configure({ sandbox: { renderers: "package" } })).toThrowError(frozen);
-    expect(() => configure({ sandbox: { renderers: ["toy", "other"] } })).toThrowError(frozen);
+    expect(() => configure({ sandbox: { renderers: "package" } })).toThrow(frozen);
+    expect(() => configure({ sandbox: { renderers: ["toy", "other"] } })).toThrow(frozen);
     // Consent tightens along site, notice, ask.
     configure({ sandbox: { consent: "notice" } });
     expect(sandboxSettings().consent).toBe("notice");
     configure({ sandbox: { renderers: "built-in", consent: "ask" } });
     expect(sandboxSettings()).toMatchObject({ renderers: "built-in", consent: "ask" });
-    expect(() => configure({ sandbox: { consent: "notice" } })).toThrowError(frozen);
-    expect(() => configure({ sandbox: { consent: "site" } })).toThrowError(frozen);
+    expect(() => configure({ sandbox: { consent: "notice" } })).toThrow(frozen);
+    expect(() => configure({ sandbox: { consent: "site" } })).toThrow(frozen);
     expect(sandboxSettings().consent).toBe("ask");
     // Autorun goes from "marked" to "off", never back.
     configure({ sandbox: { autorun: "marked" } });
     configure({ sandbox: { autorun: "off" } });
     expect(sandboxSettings().autorun).toBe("off");
-    expect(() => configure({ sandbox: { autorun: "marked" } })).toThrowError(frozen);
+    expect(() => configure({ sandbox: { autorun: "marked" } })).toThrow(frozen);
     expect(sandboxSettings().autorun).toBe("off");
     // Markup goes from "html" to "text", never back (D122).
     configure({ sandbox: { markup: "html" } });
     configure({ sandbox: { markup: "text" } });
     expect(sandboxSettings().markup).toBe("text");
-    expect(() => configure({ sandbox: { markup: "html" } })).toThrowError(frozen);
+    expect(() => configure({ sandbox: { markup: "html" } })).toThrow(frozen);
     expect(sandboxSettings().markup).toBe("text");
   });
 
@@ -828,10 +828,10 @@ describe("frozen when the first engine starts (D105)", () => {
 
   it("freezes the remotes too: the same ones pass, another set is sandbox-frozen", () => {
     configure({ remote: { url: "wss://one.example.org/" } });
-    expect(() => configure({ remote: { url: "wss://two.example.org/" } })).toThrowError(
+    expect(() => configure({ remote: { url: "wss://two.example.org/" } })).toThrow(
       expect.objectContaining({ code: "sandbox-frozen" }),
     );
-    expect(() => configure({ remotes: { extra: { url: "wss://one.example.org/" } } })).toThrowError(
+    expect(() => configure({ remotes: { extra: { url: "wss://one.example.org/" } } })).toThrow(
       expect.objectContaining({ code: "sandbox-frozen" }),
     );
     expect(chooseRemote(undefined)).toMatchObject({ remote: { host: "one.example.org" } });
@@ -840,7 +840,7 @@ describe("frozen when the first engine starts (D105)", () => {
   it("freezes the variants: the same pass, another language or option is sandbox-frozen (D160)", () => {
     configure({ variants: { toy: "single" } });
     for (const variants of [{ toy: "threads" }, { toy: "auto" }, { more: "single" }] as const)
-      expect(() => configure({ variants }), JSON.stringify(variants)).toThrowError(
+      expect(() => configure({ variants }), JSON.stringify(variants)).toThrow(
         expect.objectContaining({ code: "sandbox-frozen" }),
       );
   });
@@ -858,9 +858,9 @@ describe("frozen when the first engine starts (D105)", () => {
       { frameDocument: async () => "<evil>" },
       { integrity: pin("e") },
     ])
-      expect(() => configure(change), JSON.stringify(Object.keys(change))).toThrowError(frozen);
+      expect(() => configure(change), JSON.stringify(Object.keys(change))).toThrow(frozen);
     // A refused call sets nothing, not even its other values.
-    expect(() => configure({ messages: { de: { run: "Los" } }, base: "/x/" })).toThrowError(frozen);
+    expect(() => configure({ messages: { de: { run: "Los" } }, base: "/x/" })).toThrow(frozen);
     expect(defaultBase()).toBe(settled.base);
     expect(frameSettings()).toMatchObject({
       frames: "inline",

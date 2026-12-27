@@ -45,7 +45,7 @@ async function builtWith(files: Record<string, string>): Promise<string> {
     build: {
       outDir: join(dir, "out"),
       lib: { entry, formats: ["es"] },
-      rollupOptions: {
+      rolldownOptions: {
         output: {
           entryFileNames: "element/[name].js",
           chunkFileNames: "chunks/[name]-[hash].js",

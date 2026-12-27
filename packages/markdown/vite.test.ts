@@ -124,7 +124,7 @@ describe("the Vite plugin", () => {
       builder: {},
       environments: {
         client: { build: { outDir: "out/client" } },
-        ssr: { build: { outDir: "out/server", rollupOptions: { input: "server.js" } } },
+        ssr: { build: { outDir: "out/server", rolldownOptions: { input: "server.js" } } },
       },
     });
     await builder.buildApp();

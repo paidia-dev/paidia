@@ -241,6 +241,7 @@ in
             fileSets.npm
             ../../packages/build/dependency-licences.ts
             ../../packages/build/npm-common.ts
+            ../../packages/element/syntax-tree.ts
           ];
           script = "node packages/build/dependency-licences.ts ${config.packages.npm-tarballs} package-lock.json";
         };

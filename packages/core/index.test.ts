@@ -101,12 +101,12 @@ describe("the types a public function takes or a callback receives are exported 
     expectTypeOf<
       Parameters<NonNullable<NonNullable<core.SiteFeatureOptions["when"]>["option"]>>[0]
     >().toEqualTypeOf<core.FeatureDeclarations>();
-    expectTypeOf<core.Source>().toMatchTypeOf<{ base: string }>();
+    expectTypeOf<core.Source>().toExtend<{ base: string }>();
   });
 
   it("a feature's `serve` callback and the language-server and storage calls name their types", () => {
     type Serve = core.FeatureHost["run"]["serve"];
-    expectTypeOf<Parameters<Serve>[0]>().toMatchTypeOf<core.RunRequest<unknown, unknown>>();
+    expectTypeOf<Parameters<Serve>[0]>().toExtend<core.RunRequest<unknown, unknown>>();
     expectTypeOf<Parameters<Parameters<Serve>[1]>[1]>().toEqualTypeOf<core.RunServeContext>();
     expectTypeOf<Parameters<core.LspApi["applyCodeAction"]>[0]>().toEqualTypeOf<core.CodeAction>();
     expectTypeOf<Parameters<core.InputApi["set"]>[1]>().toEqualTypeOf<{

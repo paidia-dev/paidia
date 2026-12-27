@@ -4,7 +4,7 @@
  * `PlaygroundOutput`, `PlaygroundControl`, `PlaygroundTabs`), typed props, events and slots, and
  * the primitives over the model, and `itemView` and `controlView` (a Solid component as the view of
  * an item kind or a control, docs/plan.md D124). The components are printed from the elements' API
- * (`packages/adapters/gen`); they are written with `Dynamic`, so no Solid compiler plugin is
+ * (`packages/adapters/gen`); they are written with `dynamic`, so no Solid compiler plugin is
  * needed for them.
  *
  *   const [code, setCode] = createSignal('print("hi")');

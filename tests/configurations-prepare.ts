@@ -251,7 +251,7 @@ await build({
       formats: ["es"],
       fileName: () => "headless.js",
     },
-    rollupOptions: {
+    rolldownOptions: {
       // It reads the sources: what the package's `sideEffects` says of them, a site's build knows.
       treeshake: { moduleSideEffects: hasSideEffects },
       // A site's app build removes whitespace; library mode alone would keep it.

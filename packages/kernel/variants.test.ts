@@ -93,7 +93,7 @@ it("counts one made after, until the first start: the playgrounds that follow it
   kernel.configure({ variants: { t: "single" } });
   expect(first.package.download.variant).toBe(1);
   await started(first);
-  expect(() => kernel.configure({ variants: { t: "threads" } })).toThrowError(
+  expect(() => kernel.configure({ variants: { t: "threads" } })).toThrow(
     expect.objectContaining({ code: "sandbox-frozen" }),
   );
   await started(second);

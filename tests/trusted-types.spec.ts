@@ -137,7 +137,7 @@ test("under the policy, toNodes gives nodes that parse again to the same tree", 
     "this browser has no Trusted Types",
   );
   await fc.assert(
-    fc.asyncProperty(markup, async (input) => {
+    fc.property(markup, async (input) => {
       const out = await page.evaluate((m) => window.harness.toNodes(m), input);
       expect(out.outside, out.html).toEqual([]);
       expect(out.stable, out.html).toBe(true);

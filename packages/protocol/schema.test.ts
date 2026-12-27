@@ -201,7 +201,7 @@ it("a bundler leaves out the schemas that a page does not use", async () => {
     build: {
       write: false,
       minify: false,
-      rollupOptions: { input: entry, treeshake: { moduleSideEffects: false } },
+      rolldownOptions: { input: entry, treeshake: { moduleSideEffects: false } },
     },
   })) as Rolldown.RolldownOutput;
   const made = built.output[0].code.matchAll(

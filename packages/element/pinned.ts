@@ -41,8 +41,9 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { type ESTree, type Plugin, parseAst, type Rolldown, Visitor } from "vite";
+import { type ESTree, type Plugin, type Rolldown, Visitor } from "vite";
 import { CHUNKS, type ChunkTable, fileAt, GUARD, sri } from "./chunks.ts";
+import { parsed } from "./syntax-tree.ts";
 
 const LOADER = "loader.js";
 
@@ -76,7 +77,7 @@ function named(specifier: string, from: string, prefix?: string): string | undef
 /** The files that the built script `from` imports statically or exports from, each once. */
 export const importsOf = (code: string, from: string, prefix?: string): string[] => [
   ...new Set(
-    parseAst(code).body.flatMap((statement) =>
+    parsed(code).body.flatMap((statement) =>
       "source" in statement && statement.source
         ? [named(statement.source.value, from, prefix) ?? statement.source.value]
         : [],
@@ -101,7 +102,7 @@ export function pinned(): Plugin {
               `${fileName}: ${code.slice(node.start, node.end)} cannot be pinned: an import() names its module by a literal`,
             );
         },
-      }).visit(parseAst(code));
+      }).visit(parsed(code));
       return null;
     },
     generateBundle: {
@@ -189,7 +190,7 @@ export function writeMapped(cdn: string, to: string, prefix: string): ChunkTable
 
 /** The built script `name` as `cdn/mapped/` holds it. */
 function mapped(name: string, code: string, prefix: string): string {
-  const program = parseAst(code);
+  const program = parsed(code);
   const edits: { start: number; end: number; text: string }[] = [];
   const bare = (specifier: string): string => {
     const file = named(specifier, name);
@@ -303,7 +304,7 @@ function unpinned(
   { chunks, prefix }: ChunkTable,
 ): string[] {
   const problems: string[] = [];
-  const program = parseAst(code);
+  const program = parsed(code);
   const fileOf = (specifier: string) => {
     const file = named(specifier, name, prefix);
     return file !== undefined && Object.hasOwn(chunks, file) ? file : undefined;
@@ -325,7 +326,7 @@ function unpinned(
       if (then?.type !== "ArrowFunctionExpression" || then.body.type !== "ImportExpression") return;
       const specifier = specifierOf(then.body);
       if (specifier === undefined || fileOf(specifier) === undefined) return;
-      const [form] = parseAst(guarded(JSON.stringify(specifier))).body;
+      const [form] = parsed(guarded(JSON.stringify(specifier))).body;
       if (
         form?.type === "ExpressionStatement" &&
         isDeepStrictEqual(shape(call), shape(form.expression))

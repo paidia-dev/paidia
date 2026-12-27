@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * What the Solid wrapper of an element runs (docs/plan.md D127, D219): `renderHost` renders the
- * element from its wiring, with `Dynamic` and no JSX, and wires it. Solid 2.
+ * element from its wiring, with `dynamic` and no JSX, and wires it. Solid 2.
  *
  * - Each attribute is read where Solid tracks it, so it follows its prop, and the server's HTML has
  *   it. So has it the program, as the static view `<pre><code>`, made once from the first value: the
@@ -23,7 +23,7 @@ import {
   onSettled,
   runWithOwner,
 } from "solid-js";
-import { applyRef, Dynamic, insert, type JSX } from "@solidjs/web";
+import { applyRef, dynamic, insert, type JSX } from "@solidjs/web";
 import { Host, type Props, textOf, type Wiring } from "./generated/host.ts";
 import { adopt } from "./portals.ts";
 
@@ -33,9 +33,12 @@ export interface Spec<P = Record<string, unknown>> extends Wiring<P> {
   readonly slots: { readonly [K in keyof P]?: string };
 }
 
-/** An element made with `Dynamic`, which renders on a server and hydrates; a getter among `props` is tracked. */
+/** An element made with `dynamic`, which renders on a server and hydrates; a getter among `props` is tracked. */
 const make = (component: string, props: object): JSX.Element =>
-  createComponent(Dynamic, merge(props, { component }) as never);
+  createComponent(
+    dynamic(() => component),
+    props as never,
+  );
 
 export function renderHost(spec: Spec, given: object): JSX.Element {
   const props = given as Props;
