@@ -58,7 +58,7 @@ const NOT_LANGUAGE = /^(?:sourceCode|number|lineAnchors|startFrom|$)/;
  * a class `language-x`, `lang-x` or `highlight-x` (Markdown renderers, Hugo, mdBook, MkDocs,
  * Jekyll, Sphinx), `data-lang` or `data-language` (Hugo, Zola, Jekyll), or the class beside
  * `sourceCode` (Pandoc). The text is read as it is: a generator's colouring spans are text to
- * the element (docs/sites.md).
+ * the element (docs/generators.md).
  */
 export function blockLanguage(chain: readonly Attributes[]): string | undefined {
   for (const attribute of chain) {

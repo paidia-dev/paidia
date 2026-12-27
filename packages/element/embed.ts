@@ -28,7 +28,7 @@
  *   optionally followed by the Subresource Integrity value of that `index.json`; several
  *   are merged, and a language two have is the first one's. Resolved against the page's
  *   own address, never `document.baseURI`, which a `<base>` element moves;
- * - `upgrade`: a selector; matching `<pre><code class="language-x">` blocks, and the generators' (docs/sites.md),
+ * - `upgrade`: a selector; matching `<pre><code class="language-x">` blocks, and the generators' (docs/generators.md),
  *   become playgrounds, those that arrive later too (`upgrade()` with `observe`, docs/plan.md D80, D128);
  * - `frames`: `inline` or `auto` (the default). A URL of frame documents is the site
  *   script's own `configure({ frames })`, never an attribute;

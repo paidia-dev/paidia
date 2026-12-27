@@ -38,12 +38,15 @@ Which pages a task needs, in this order:
 
 ## Putting playgrounds on a site
 
-- [docs/sites.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/sites.md): start here. Installing with npm, Nix or a CDN, a first playground, the settings, documentation generators and server frameworks
+- [docs/sites.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/sites.md): start here. Installing with npm, Nix or a CDN, a first playground, the settings of a site, and the list of these pages
+- [docs/troubleshooting.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/troubleshooting.md): a playground that stays empty or does not run: what the page and the console show, the cause, the fix
 - [docs/course.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/course.md): a site in Markdown with Astro, also a course or a documentation site, on GitHub Pages too: one configuration that builds, an exercise, tabs, outputs made by the build
 - [docs/playgrounds.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/playgrounds.md): what a playground can do, feature by feature, each with an example: outputs, inputs, exercises, notebooks, files, steps, sharing
 - [docs/elements.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/elements.md): the reference, printed from the code: every attribute, property, method, event, part and slot. Long: download it and search it for a name
 - [docs/fences.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/fences.md): a playground written as a Markdown code fence: every word that a fence takes
 - [docs/frameworks.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/frameworks.md): React, Preact, Vue, Svelte, Solid, Angular and Astro, the Markdown plugins, and which npm package holds what
+- [docs/generators.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/generators.md): Docusaurus, MkDocs, Hugo, mdBook, Sphinx, Jekyll, Zola and Pandoc: a recipe or a selector for each
+- [docs/server-frameworks.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/server-frameworks.md): Rails, Django, ASP.NET Core, Phoenix, Laravel; htmx, Turbo and other morphs; Leptos, Blazor, Elm and the like
 - [docs/model.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/model.md): playgrounds driven from a script, and views, controls and features of the site's own
 - [docs/styling.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/styling.md): the look: theme presets, tokens, a stylesheet of your own, dark and light, and the language of the buttons
 - [docs/building.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/building.md): the command that writes the playgrounds directory, building it with Nix, and outputs computed when the site is built

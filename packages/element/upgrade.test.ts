@@ -4,7 +4,7 @@ import { allowedAttributes, type Attributes, blockLanguage } from "./upgrade.ts"
 /**
  * The opening tags of one block each generator wrote for a fence in python (go for Hugo's,
  * Ruby for a Liquid tag), up to the `<code>` or, with none, the `<pre>`. Each is the output
- * of the version named, 2026-12-06 (docs/sites.md); the chain is read as `upgrade()` reads it.
+ * of the version named, 2026-12-06 (docs/generators.md); the chain is read as `upgrade()` reads it.
  */
 const GENERATORS: [string, string, string | undefined][] = [
   [

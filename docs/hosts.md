@@ -28,7 +28,7 @@ paidia verify dist --base /paidia/ --host cloudflare
 | [Caddy](#caddy) | `caddy` | a file that the site block imports |
 | [Apache](#apache) | `apache` | the file `.htaccess` in the directory |
 | [GitHub Pages, an object bucket, a plain file server](#hosts-without-headers-github-pages) | `none` | nowhere: each page carries its policy itself |
-| a server framework | `--json` in place of `--host` | the framework's own settings ([sites.md](sites.md#server-frameworks-and-headers)) |
+| a server framework | `--json` in place of `--host` | the framework's own settings ([server-frameworks.md](server-frameworks.md#the-headers-of-the-frames)) |
 | [a server of your own in JavaScript](#a-server-of-your-own) | | the server's code |
 
 The Astro integration, the Vite plugin and the Nix module do both steps for you ([frameworks.md](frameworks.md),

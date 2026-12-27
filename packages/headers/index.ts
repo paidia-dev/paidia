@@ -985,7 +985,7 @@ export function toApache(list: Rule[]): string {
  * `*`), `name`, `value`. A rule's detaches come first, each with `value: null`, which means
  * "remove the header"; then its sets. For a server framework that sends the files itself (Rails,
  * Django, Phoenix, ASP.NET Core): a loop over the list, not a file in a host's syntax
- * (docs/sites.md).
+ * (docs/server-frameworks.md).
  */
 export function toJson(list: Rule[]): string {
   const entries = list.flatMap((rule) => [

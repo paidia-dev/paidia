@@ -2,7 +2,7 @@
  * The fences in a page that a generator with no plugin wrote (docs/plan.md D195): the step `fences` of
  * `paidia pages` (`pages.ts`). Such a generator makes a code block of every fence, a `solution` too,
  * and keeps the fence's words somewhere in its HTML: mdBook in the class of the `<code>`, Hugo where a
- * render hook writes them, as `data-meta` (docs/sites.md, "Docs generators"). Each block whose words
+ * render hook writes them, as `data-meta` (docs/generators.md, "With a fence's words"). Each block whose words
  * ask for it becomes what the Markdown plugins write, by their own transform
  * (`packages/markdown/fences.ts`): a playground coloured and marked, with the part fences before it as
  * templates. What a fence may set is the same there and here. A block that names no such word stays.

@@ -1,4 +1,4 @@
-# The generators that docs/sites.md names for playgrounds with a fence's words (docs/plan.md D195),
+# The generators that docs/generators.md names for playgrounds with a fence's words (docs/plan.md D195),
 # with the output they really write: a book of mdBook and a site of Hugo, each with an exercise,
 # built here and finished by `lib.mkPages'. Hugo's render hook is the one that the document shows.
 #
@@ -53,7 +53,7 @@ in
         mkdir -p site/content site/layouts/_default/_markup
         printf 'baseURL = "https://example.org/"\ntitle = "A site"\n' > site/hugo.toml
         echo '<!doctype html><title>{{ .Title }}</title>{{ .Content }}' > site/layouts/_default/single.html
-        sed -n '/^```go-html-template$/,/^```$/p' ${../../docs/sites.md} | sed '1d;$d' \
+        sed -n '/^```go-html-template$/,/^```$/p' ${../../docs/generators.md} | sed '1d;$d' \
           > site/layouts/_default/_markup/render-codeblock.html
         [ -s site/layouts/_default/_markup/render-codeblock.html ]
         cp ${

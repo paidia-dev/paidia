@@ -190,7 +190,7 @@ button.addEventListener("click", (event) => pg.run(undefined, { by: event }));
 `type="button"`, a text of its own and no `<label>`. Without them it works in all your tests, since it runs your page's own code,
 and is refused (`foreign-code`) for a reader who came by a link with code in it.
 
-[sites.md](sites.md#buttons-controls-and-commands) has more ways to draw one, also from a script.
+There are more ways to draw one: [as an element](playgrounds.md#buttons-of-your-own) and [from a script](model.md#buttons-drawn-by-a-script).
 
 ### What counts as the reader's press
 

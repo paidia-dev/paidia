@@ -4,7 +4,7 @@
  *
  *   node packages/build/npm-docs.ts core|worker <package-dir>
  *
- * - `@paidia/core`: `docs/`, the pages for a site's author (the table at the top of `docs/sites.md`), and
+ * - `@paidia/core`: `docs/`, the pages for a site's author (the tables at the end of `docs/sites.md`), and
  *   `llms.txt`, the index;
  * - `@paidia/worker`: `skills/new-language/SKILL.md`, the procedure for a coding agent.
  *
@@ -20,10 +20,9 @@ import { unified } from "unified";
 import { nodesOf } from "./doc-paths.ts";
 import { PROJECT, pinned, readRepo, root, tagOf } from "./npm-common.ts";
 
-/** The pages for a site's author: `docs/sites.md`, and those that the table at its top names. */
+/** The pages for a site's author: `docs/sites.md`, and those that its tables of pages name. */
 export function sitePages(sites: string): string[] {
-  const [top = ""] = sites.split("\n## ", 1);
-  const named = [...top.matchAll(/^\| \[([a-z-]+\.md)\]\(\1\) \|/gm)].map((m) => `docs/${m[1]}`);
+  const named = [...sites.matchAll(/^\| \[([a-z-]+\.md)\]\(\1\) \|/gm)].map((m) => `docs/${m[1]}`);
   return ["docs/sites.md", ...named];
 }
 

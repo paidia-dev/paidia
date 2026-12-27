@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { cliReference } from "./cli.ts";
 import { anchors, brokenLinks, ELSEWHERE, unknownPaths } from "./doc-paths.ts";
+import { sitePages } from "./npm-docs.ts";
 
 const tracked = ["AGENTS.md", "packages/kernel/admit.ts", "packages/kernel/peer.ts"];
 const unknown = (text: string) => unknownPaths(text, tracked).map(({ name }) => name);
@@ -91,12 +92,9 @@ const inside = (text: string) =>
 
 describe("texts for people who have no checkout", () => {
   const read = (path: string) => readFileSync(join(import.meta.dirname, "../..", path), "utf8");
-  const [table] = read("docs/sites.md").split("\n## ", 1);
-  const pages = [...(table as string).matchAll(/^\| \[([a-z-]+\.md)\]/gm)].map(
-    (m) => m[1] as string,
-  );
+  const pages = sitePages(read("docs/sites.md")).map((page) => page.slice("docs/".length));
 
-  test.each(["sites.md", ...pages])("docs/%s", (page) => {
+  test.each(pages)("docs/%s", (page) => {
     expect(inside(read(`docs/${page}`))).toEqual([]);
   });
 

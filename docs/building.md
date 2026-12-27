@@ -177,7 +177,7 @@ The command goes over every `.html` file under `<site>`, in this order:
 | `states` | checks a proof one step at a time and stores what each step shows ([playgrounds.md](playgrounds.md#proof-states)) |
 
 - **`fences`** reads the words of a fence: mdBook keeps them, Hugo with a render hook
-  ([sites.md](sites.md#with-a-fences-words)). The part fences go into their playground, so no reader sees a
+  ([generators.md](generators.md#with-a-fences-words)). The part fences go into their playground, so no reader sees a
   `solution` before they ask.
 - **`outputs`** runs the playgrounds of one `session` in one environment
   ([playgrounds.md](playgrounds.md#a-notebook-with-its-results-in-the-page)). It puts images of pixels into the site's
