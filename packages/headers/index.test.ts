@@ -486,7 +486,7 @@ describe("headers", () => {
     expect(/## The page's policy\n[^`]*`[^`]*`[^`]*```text\n(.*)\n```/.exec(page)?.[1]).toBe(
       policy,
     );
-    expect(page.split(policy).length, "the page's one line, in each host's block").toBe(6);
+    expect(page.split(policy).length, "the page's one line, in each host's block").toBe(7);
     expect(mergeCsp(policy, data.page)).toBe(policy);
     for (const host of HOSTS.filter((one) => one !== "none")) {
       const lines = renderFor(host, data, options).split("\n");
