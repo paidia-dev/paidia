@@ -13,21 +13,20 @@ import { describe, expect, it } from "vitest";
 import { sri } from "../element/chunks.ts";
 import { readRepo, root } from "./npm-common.ts";
 import {
-  type Fragment,
-  documentsBelow,
-  fold,
   absoluteLinks,
+  documentsBelow,
+  type Fragment,
+  fold,
   GITHUB_TEXT_LIMIT,
   hasUnpublished,
   integrityOf,
   PINNED,
-  parseArgs,
   parseFragment,
-  parseSizes,
+  parseOpening,
+  release,
+  releaseText,
   renderIntegrity,
   renderNotes,
-  renderSizes,
-  releaseText,
   sectionOf,
   UNPUBLISHED,
   withoutUnpublished,
@@ -54,7 +53,7 @@ describe("parseFragment", () => {
   });
 });
 
-describe("the fragments in changes/", () => {
+describe("the texts in changes/", () => {
   const root = join(import.meta.dirname, "../..");
   const base = "https://example.invalid/blob/v1.0.0/";
 
@@ -63,16 +62,17 @@ describe("the fragments in changes/", () => {
     for (const file of readdirSync(join(root, "changes"))) {
       if (!file.endsWith(".md") || file === "README.md") continue;
       let text: string;
+      const source = readFileSync(join(root, "changes", file), "utf8");
       try {
-        ({ text } = parseFragment(
-          file.slice(0, -3),
-          readFileSync(join(root, "changes", file), "utf8"),
-        ));
+        text =
+          file === "release.md"
+            ? parseOpening(source, "1.0.0-rc.1")
+            : parseFragment(file.slice(0, -3), source).text;
       } catch (e) {
         faults.push(String(e));
         continue;
       }
-      // The links the release text makes absolute are those relative to the root.
+      // The links that the fold makes absolute are those relative to the root.
       for (const [, link = ""] of absoluteLinks(text, base).matchAll(/\]\(([^)\s]+)\)/g)) {
         if (!link.startsWith(base)) continue;
         const target = link.slice(base.length).replace(/#.*$/, "");
@@ -99,33 +99,84 @@ describe("renderNotes", () => {
     expect(notes).not.toContain("Language packages");
   });
 
-  it("says so when there is nothing", () => {
-    expect(renderNotes("1.0.0", [])).toContain("No changes");
+  it("links once to the page of old names, where the text names it", () => {
+    const notes = renderNotes("1.0.0-rc.1", [
+      fragment("a", "sites", "breaking", "See `docs/migrating.md`."),
+      fragment("b", "sites", "breaking", "Gone ([migrating](docs/migrating.md#gone))."),
+      fragment("c", "sites", "breaking", "Gone ([`docs/migrating.md`](docs/migrating.md))."),
+    ]);
+    expect(notes.match(/^- .*/gm)).toEqual([
+      "- See [`docs/migrating.md`](docs/migrating.md).",
+      "- Gone ([migrating](docs/migrating.md#gone)).",
+      "- Gone ([`docs/migrating.md`](docs/migrating.md)).",
+    ]);
+  });
+});
+
+describe("the opening, changes/release.md", () => {
+  it("is a text for people, a part of it for a candidate alone", () => {
+    const source = "What it is.\n\n<!-- candidate -->\nNot yet.\n<!-- /candidate -->\n\nMore.\n";
+    expect(parseOpening(source, "1.0.0-rc.1")).toBe("What it is.\n\nNot yet.\n\nMore.");
+    expect(parseOpening(source, "1.0.0")).toBe("What it is.\n\nMore.");
+    expect(() => parseOpening("A.\n\n## B\n", "1.0.0")).toThrow("####");
+    expect(() => parseOpening("# B\n\nA.\n", "1.0.0")).toThrow("####");
+    const shell = "A.\n\n```sh\n# a comment\n```";
+    expect(parseOpening(shell, "1.0.0")).toBe(shell);
+    expect(() => parseOpening("A. <!-- candidate -->B.\n", "1.0.0-rc.1")).toThrow("partner");
+    expect(() => parseOpening("\n", "1.0.0")).toThrow("no text");
+  });
+});
+
+describe("the release commit", () => {
+  it("folds the notes, and leaves the opening until the release itself", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "release-fold-"));
+    mkdirSync(join(dir, "changes"));
+    const write = (file: string, text: string) => writeFileSync(join(dir, file), text);
+    const versions = (version: string, protocolVersion = version) =>
+      write("package.json", JSON.stringify({ paidia: { version, protocolVersion } }));
+    write("changes/README.md", "About.\n");
+    write("changes/release.md", "What it is ([sites](docs/sites.md)).\n");
+    write("changes/a.md", "---\naudience: sites\nkind: breaking\n---\n\nGone.\n");
+    const at = (tag: string) => `https://github.com/paidia-dev/paidia/blob/${tag}/docs`;
+    const opening = (tag: string) => `What it is ([sites](${at(tag)}/sites.md)).\n`;
+
+    versions("1.0.0-rc.1");
+    const candidate = `## 1.0.0-rc.1\n\n${opening("v1.0.0-rc.1")}\n### Sites\n\n#### Breaking\n\n- Gone. ([migrating](${at("v1.0.0-rc.1")}/migrating.md))\n`;
+    expect(await release(dir, "1.0.0-rc.1", false)).toBe(candidate);
+    expect(existsSync(join(dir, "changes/a.md"))).toBe(true);
+    expect(await release(dir, "1.0.0-rc.1", true)).toBe(candidate);
+    expect(readdirSync(join(dir, "changes")).sort()).toEqual(["README.md", "release.md"]);
+
+    // Nothing changed since: the opening stands alone, and goes.
+    versions("1.0.0");
+    expect(await release(dir, "1.0.0", true)).toBe(`## 1.0.0\n\n${opening("v1.0.0")}`);
+    expect(readdirSync(join(dir, "changes"))).toEqual(["README.md"]);
+    expect(readFileSync(join(dir, "CHANGES.md"), "utf8")).toBe(
+      `# Changes\n\n## 1.0.0\n\n${opening("v1.0.0")}\n${candidate}`,
+    );
+
+    // A version of the protocol train alone has only that train's tag.
+    versions("1.0.0", "1.0.1");
+    write("changes/a.md", "---\naudience: languages\nkind: fix\n---\n\n[A](docs/a.md).\n");
+    expect(await release(dir, "1.0.1", false)).toContain(`- [A](${at("protocol-v1.0.1")}/a.md).`);
+    versions("1.0.1");
+    expect(await release(dir, "1.0.2", true)).not.toContain("No changes");
+    expect(await release(dir, "1.0.3", true)).toContain("No changes for users of the packages.");
   });
 });
 
 describe("the section of a version", () => {
   it("is what the fold wrote", () => {
-    const notes = renderNotes("1.0.0-rc.1", [fragment("a", "sites", "fix", "A fix.")], "### Sizes");
+    const notes = renderNotes(
+      "1.0.0-rc.1",
+      [fragment("a", "sites", "fix", "A fix.")],
+      "What it is.",
+    );
     const older = "# Changes\n\n## 0.5.0\n\n- Old.\n";
     const changes = fold(older, notes);
     expect(sectionOf(changes, "1.0.0-rc.1")).toBe(notes);
     expect(sectionOf(changes, "0.5.0")).toBe("## 0.5.0\n\n- Old.\n");
     expect(sectionOf(changes, "1.0.0")).toBeUndefined();
-  });
-});
-
-describe("the command line", () => {
-  it("takes the version first, with or without the sizes of an earlier release", () => {
-    expect(parseArgs(["1.0.0-rc.1", "--fold"])).toEqual({
-      version: "1.0.0-rc.1",
-      since: undefined,
-      fold: true,
-    });
-    expect(parseArgs(["--sizes-since", "old=a.md", "1.0.0"])).toMatchObject({
-      version: "1.0.0",
-      since: "old=a.md",
-    });
   });
 });
 
@@ -162,21 +213,6 @@ describe("a sentence that is true only until the first release", () => {
   });
 });
 
-describe("the size report", () => {
-  const sizes = (run: number) =>
-    `# Sizes\n\n## Tested configurations\n\n| Configuration | parse | near | active | edit | total |\n|---|---:|---:|---:|---:|---:|\n| \`run\` | ${run} | – | 0 | – | ${run} |\n| \`headless\` | – | – | – | – | – |\n\n## Modules\n\n| \`run\` | 1 |\n`;
-
-  it("gives each configuration at parse and in total, its target and its growth", () => {
-    expect(parseSizes(sizes(81750)).get("run")).toEqual({ parse: 81750, total: 81750 });
-    const report = renderSizes(parseSizes(sizes(81750)), {
-      label: "before",
-      sizes: parseSizes(sizes(74847)),
-    });
-    expect(report).toContain("| `run` | 81.8 kB | 81.8 kB | 48 kB | 74.8 kB | +9.2 % |");
-    expect(report).toContain("| `headless` | – | – | 34 kB | – | – |");
-  });
-});
-
 describe("the integrity of the files a page pins by hand (D88)", () => {
   it("is in the release text, from the core's tarball, equal to sri() of each file", async () => {
     const dir = mkdtempSync(join(tmpdir(), "release-integrity-"));
@@ -205,19 +241,20 @@ describe("the integrity of the files a page pins by hand (D88)", () => {
     for (const file of PINNED) expect(text).toContain(`| \`${file}\` | \`${integrity[file]}\` |`);
 
     // The whole text, which the workflow gives the draft: the protocol train pins nothing.
-    const changes = "# Changes\n\n## 1.0.0\n\n- A fix ([page](docs/a.md)).\n";
-    const at = (tag: string) =>
-      `## 1.0.0\n\n- A fix ([page](https://github.com/paidia-dev/paidia/blob/${tag}/docs/a.md)).\n`;
-    expect(await releaseText(changes, "v1.0.0", dir)).toBe(`${at("v1.0.0")}\n${text}`);
-    expect(await releaseText(changes, "protocol-v1.0.0", dir)).toBe(at("protocol-v1.0.0"));
+    const section = "## 1.0.0\n\nWhat it is.\n\n### Sites\n\n#### Fixes\n\n- A fix.\n";
+    const changes = `# Changes\n\n${section}`;
+    expect(await releaseText(changes, "v1.0.0", dir)).toBe(`${section}\n${text}`);
+    expect(await releaseText(changes, "protocol-v1.0.0", dir)).toBe(section);
     await expect(releaseText(changes, "v1.0.1", dir)).rejects.toThrow("no section for v1.0.1");
 
-    // GitHub refuses a longer text: the notes give way to a link, the hashes never do.
-    const long = `# Changes\n\n## 1.0.0\n\n${"- A fix.\n".repeat(GITHUB_TEXT_LIMIT / 9)}`;
-    const linked = (tag: string) =>
-      `## 1.0.0\n\nThe notes are longer than a release on GitHub may be: they are in [CHANGES.md](https://github.com/paidia-dev/paidia/blob/${tag}/CHANGES.md).\n`;
+    // GitHub refuses a longer text: the notes give way to a link, the opening and the hashes never do.
+    const long = changes + "- A fix.\n".repeat(GITHUB_TEXT_LIMIT / 9);
+    const linked = (tag: string, opening = "What it is.\n\n") =>
+      `## 1.0.0\n\n${opening}The changes are too many to list here: they are in [CHANGES.md](https://github.com/paidia-dev/paidia/blob/${tag}/CHANGES.md).\n`;
     expect(await releaseText(long, "v1.0.0", dir)).toBe(`${linked("v1.0.0")}\n${text}`);
     expect(await releaseText(long, "protocol-v1.0.0", dir)).toBe(linked("protocol-v1.0.0"));
+    const bare = long.replace("What it is.\n\n", "");
+    expect(await releaseText(bare, "protocol-v1.0.0", dir)).toBe(linked("protocol-v1.0.0", ""));
   });
 
   it("is of the files that the page on CDNs names", () => {

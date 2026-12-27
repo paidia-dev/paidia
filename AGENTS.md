@@ -141,7 +141,7 @@ where a row names no other.
 | `templates/` | the λ-calculus as three projects to copy, each with a flake of its own, which this repository builds too: `typescript/`, `rust/` and `native/` (D32, D99, D212). 0BSD |
 | `docs/` | the documents for people, a page per reader (README's table) |
 | `docs/decisions/` | a file per decision, and `background.md`, the first plan's other parts (D144) |
-| `changes/` | a fragment per visible change, for the release notes (D82) |
+| `changes/` | a fragment per visible change, for the release notes, and at times `changes/release.md`, the text that opens them (D82) |
 | `.github/workflows/` | the release workflow, never run (D82) |
 | `biome-plugins/` | the repository's own lint rules in GritQL, with their tests |
 | `LICENSES/`, `REUSE.toml`, `CONTRIBUTING.md`, `SECURITY.md` | the licence texts, the licence of each path, a contributor's start (D73), how a hole is reported (D250) |

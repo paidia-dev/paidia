@@ -107,6 +107,7 @@ export const ELSEWHERE: Readonly<Record<string, string>> = {
   "print.html": "mdBook's page of all chapters (docs/sites.md)",
   "layouts/_default/_markup/render-codeblock.html": "Hugo's render hook in a site (docs/sites.md)",
   "private/": "notes that are not committed",
+  "changes/release.md": "the opening of the next release, which that release takes (D82)",
   "playground/v2/": "the methods of a second version of the protocol, not a path",
 };
 

@@ -1,17 +1,18 @@
 /**
  * Release notes from the change fragments in `changes/` (docs/plan.md D82, D102): each
  * `changes/<slug>.md` has front matter `audience: sites | languages | operators` and
- * `kind: breaking | feature | fix`, then the text.
+ * `kind: breaking | feature | fix`, then the text. `changes/release.md`, where there is one, has
+ * none: it is the text for people that opens the section of the release.
  *
- *   node packages/build/release-notes.ts <version> [--fold] [--sizes-since <label>=<sizes.md>]
+ *   node packages/build/release-notes.ts <version> [--fold]
  *   node packages/build/release-notes.ts --text <tag> <tarballs-dir>
  *
- * The first form prints the notes, grouped by audience and, in each, breaking changes first (a
- * breaking change links to `docs/migrating.md`), then the size report: the bytes of each tested
- * configuration at parse and in total from `docs/sizes.md`, against D108's targets, and against
- * an earlier `docs/sizes.md` with `--sizes-since`. `--fold` also prepends the notes to
- * `CHANGES.md`, removes the fragments, and takes the sentences that are true only until the first
- * release out of the documents (`withoutUnpublished`): the release commit does that. `--text` prints the text of
+ * The first form prints the version's section: the opening, then the notes, grouped by audience and,
+ * in each, breaking changes first (a breaking change links to `docs/migrating.md`). Each link leads to
+ * the file as it was at the version's tag. `--fold` also prepends the section to `CHANGES.md`, removes
+ * the fragments, and takes the sentences that are true only until the first release out of the documents
+ * (`withoutUnpublished`): the release commit does that. A candidate leaves `changes/release.md` in
+ * place, and the release takes it. `--text` prints the text of
  * the release on GitHub (`releaseText`), which the workflow gives its draft and `npm-staged.ts`
  * compares that draft with. It fails if `CHANGES.md` has no section for the tag's version.
  */
@@ -19,8 +20,9 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
+import { parseArgs } from "node:util";
 import { sri } from "../element/chunks.ts";
-import { names, packageOfTarball, PROJECT, root } from "./npm-common.ts";
+import { names, PROJECT, packageOfTarball, type Repo, root } from "./npm-common.ts";
 
 export const audiences = ["sites", "languages", "operators"] as const;
 export const kinds = ["breaking", "feature", "fix"] as const;
@@ -54,81 +56,22 @@ export function parseFragment(slug: string, source: string): Fragment {
   return { slug, audience, kind, text };
 }
 
-/** The bytes of one tested configuration, from `docs/sizes.md`. */
-export interface Size {
-  parse: number | undefined;
-  total: number | undefined;
+/** The page with the old names and the new. `1.0.0` empties it, so a note links to it at its own tag. */
+const MIGRATING = "docs/migrating.md";
+
+/** A note as one line. The page of old names is a link where the text names it, else after a breaking change. */
+function line(f: Fragment): string {
+  const text = f.text
+    .replace(/\n+/g, " ")
+    .replace(new RegExp(`(?<!\\[)\`${MIGRATING}\``, "g"), `[\`${MIGRATING}\`](${MIGRATING})`);
+  const link = f.kind === "breaking" && !text.includes(`](${MIGRATING}`);
+  return `- ${text}${link ? ` ([migrating](${MIGRATING}))` : ""}`;
 }
 
-/** The table of tested configurations in a `docs/sizes.md`, by configuration. */
-export function parseSizes(markdown: string): Map<string, Size> {
-  const out = new Map<string, Size>();
-  const section = markdown.split(/^## /m).find((s) => s.startsWith("Tested configurations"));
-  for (const line of (section ?? "").split("\n")) {
-    const cells = line.split("|").map((c) => c.trim());
-    const name = /^`([a-z-]+)`$/.exec(cells[1] ?? "")?.[1];
-    if (name === undefined) continue;
-    const number = (cell: string | undefined) => (cell && /^\d+$/.test(cell) ? +cell : undefined);
-    out.set(name, { parse: number(cells[2]), total: number(cells[6]) });
-  }
-  return out;
-}
-
-/** D108's targets for each tested configuration: guidance, never a gate (D131). */
-const TARGETS: Readonly<Record<string, string>> = {
-  static: "0",
-  "below-fold": "6 kB until near",
-  upgrade: "21 kB until near",
-  run: "48 kB",
-  parts: "`run` + 1 kB",
-  "readonly-none": "`run` until Edit",
-  plain: "51 kB",
-  basic: "172 kB (157 kB with a precompiled grammar)",
-  full: "196 kB",
-  headless: "34 kB",
-  embed: "`basic` + 4 kB",
-  wrappers: "`full` + 2 kB of wrapper",
-};
-
-const kB = (n: number | undefined) => (n === undefined ? "–" : `${(n / 1000).toFixed(1)} kB`);
-
-/** The size report: each configuration at parse and in total, its target, and its growth. */
-export function renderSizes(
-  now: ReadonlyMap<string, Size>,
-  since?: { label: string; sizes: ReadonlyMap<string, Size> },
-): string {
-  const head = ["Configuration", "at parse", "in total", "D108's target"];
-  if (since) head.push(`in total, ${since.label}`, "change");
-  const out = [
-    "### Sizes",
-    "",
-    "What a page downloads of the elements, in brotli bytes with the package `echo`, from " +
-      "`docs/sizes.md`: a report, not a gate (docs/plan.md D131). `headless` and `wrappers` are " +
-      "bundled by the site; the `configurations` test prints their bytes.",
-    "",
-    `| ${head.join(" | ")} |`,
-    `|---|${head
-      .slice(1)
-      .map(() => "---:")
-      .join("|")}|`,
-  ];
-  for (const [name, size] of now) {
-    const cells = [`\`${name}\``, kB(size.parse), kB(size.total), TARGETS[name] ?? "–"];
-    if (since) {
-      const before = since.sizes.get(name)?.total;
-      cells.push(kB(before));
-      const change =
-        before && size.total !== undefined ? ((size.total - before) / before) * 100 : undefined;
-      cells.push(change === undefined ? "–" : `${change >= 0 ? "+" : ""}${change.toFixed(1)} %`);
-    }
-    out.push(`| ${cells.join(" | ")} |`);
-  }
-  return out.join("\n");
-}
-
-/** The notes of a release, as Markdown, with the size report when there is one. */
-export function renderNotes(version: string, fragments: Fragment[], sizes?: string): string {
+/** The section of a release, as Markdown: `opening`, the text for people, then the notes. */
+export function renderNotes(version: string, fragments: Fragment[], opening?: string): string {
   const out = [`## ${version}`];
+  if (opening !== undefined) out.push("", opening);
   for (const audience of audiences) {
     const mine = fragments.filter((f) => f.audience === audience);
     if (mine.length === 0) continue;
@@ -138,16 +81,37 @@ export function renderNotes(version: string, fragments: Fragment[], sizes?: stri
         .filter((f) => f.kind === kind)
         .sort((a, b) => a.slug.localeCompare(b.slug));
       if (these.length === 0) continue;
-      out.push("", `#### ${headings[kind]}`, "");
-      for (const f of these) {
-        const link = kind === "breaking" ? " ([migrating](docs/migrating.md))" : "";
-        out.push(`- ${f.text.replace(/\n+/g, " ")}${link}`);
-      }
+      out.push("", `#### ${headings[kind]}`, "", ...these.map(line));
     }
   }
   if (out.length === 1) out.push("", "No changes for users of the packages.");
-  if (sizes !== undefined) out.push("", sizes);
   return `${out.join("\n")}\n`;
+}
+
+/** The file of the opening, in `changes/`. */
+const OPENING = "release.md";
+
+/**
+ * The opening of `version`, from the source of `changes/release.md`. What stands between `<!-- candidate -->` and
+ * `<!-- /candidate -->`, each on a line of its own, is for a version with a prerelease part alone.
+ */
+export function parseOpening(source: string, version: string): string {
+  // `## ` cuts the section also in a block of code; `# ` is a shell's comment there.
+  const prose = source.replace(/^```[\s\S]*?^```/gm, "");
+  if (/^#{2,3} /m.test(source) || /^# /m.test(prose))
+    throw new Error(`${OPENING}: a heading begins with ####, below those of the section`);
+  const plain = source.replace(/^<!-- candidate -->\n[\s\S]*?^<!-- \/candidate -->\n\n?/gm, "");
+  if (/<!--\s*\/?candidate\b/.test(plain))
+    throw new Error(`${OPENING}: a marker of the candidate has no partner, or no line of its own`);
+  const text = version.includes("-") ? source.replace(/^<!-- \/?candidate -->\n/gm, "") : plain;
+  if (!text.trim()) throw new Error(`${OPENING}: no text`);
+  return text.trim();
+}
+
+/** The opening of a section of `CHANGES.md`: what stands before its first audience. */
+function openingOf(section: string): string {
+  const end = section.search(new RegExp(`^### (?:${Object.values(titles).join("|")})$`, "m"));
+  return section.slice(section.indexOf("\n"), end < 0 ? undefined : end).trim();
 }
 
 /** `CHANGES.md` with the notes of a release prepended below its title. */
@@ -196,7 +160,9 @@ export async function documentsBelow(root: string, dir = root): Promise<string[]
 
 export async function readFragments(dir: string): Promise<Fragment[]> {
   if (!existsSync(dir)) return [];
-  const files = (await readdir(dir)).filter((f) => f.endsWith(".md") && f !== "README.md");
+  const files = (await readdir(dir)).filter(
+    (f) => f.endsWith(".md") && f !== "README.md" && f !== OPENING,
+  );
   return Promise.all(
     files.map(async (f) => parseFragment(f.slice(0, -3), await readFile(join(dir, f), "utf8"))),
   );
@@ -252,70 +218,68 @@ export async function integrityOf(dir: string): Promise<Record<string, string>> 
   );
 }
 
+/** The repository's files as they were at a tag. */
+const filesAt = (tag: string) => `${PROJECT}/blob/${tag}/`;
+
 /**
- * The text of a release on GitHub: the section of `changes` (`CHANGES.md`) for the tag's version, its
- * relative links made absolute at the tag, and for the framework train the integrity of each file that
- * a page pins by hand, from the core's tarball in `tarballs`: the one place a site takes them from
- * (docs/cdn.md). Where that is longer than GitHub takes, a link to `CHANGES.md` stands for the section.
+ * The text of a release on GitHub: the section of `changes` (`CHANGES.md`) for the tag's version, and
+ * for the framework train the integrity of each file that a page pins by hand, from the core's tarball in
+ * `tarballs`: the one place a site takes them from (docs/cdn.md). Where that is longer than GitHub takes,
+ * the opening of the section stays, and a link to `CHANGES.md` stands for the notes.
  */
 export async function releaseText(changes: string, tag: string, tarballs: string): Promise<string> {
   const [, protocol, version = ""] = /^(protocol-)?v(.*)$/.exec(tag) ?? [];
   const section = sectionOf(changes, version);
   if (section === undefined)
     throw new Error(`CHANGES.md has no section for ${tag}: the release commit folds it`);
-  const files = `${PROJECT}/blob/${tag}/`;
   const integrity = protocol ? "" : `\n${renderIntegrity(await integrityOf(tarballs))}`;
-  const text = absoluteLinks(section, files) + integrity;
-  if (Buffer.byteLength(text) <= GITHUB_TEXT_LIMIT) return text;
-  return `## ${version}\n\nThe notes are longer than a release on GitHub may be: they are in [CHANGES.md](${files}CHANGES.md).\n${integrity}`;
+  if (Buffer.byteLength(section + integrity) <= GITHUB_TEXT_LIMIT) return section + integrity;
+  const opening = openingOf(section);
+  return `## ${version}\n\n${opening && `${opening}\n\n`}The changes are too many to list here: they are in [CHANGES.md](${filesAt(tag)}CHANGES.md).\n${integrity}`;
 }
 
-/** The command line of the notes: the version, `--fold` and the value of `--sizes-since`. */
-export function parseArgs(args: readonly string[]) {
-  const at = args.indexOf("--sizes-since");
-  return {
-    version: args.find((a, i) => !a.startsWith("--") && (at < 0 || i !== at + 1)),
-    since: at < 0 ? undefined : args[at + 1],
-    fold: args.includes("--fold"),
-  };
+/**
+ * The section of `version` for the repository in `dir`. With `folding` it also goes into `CHANGES.md`, and
+ * the repository changes as the release commit has it (the file's header).
+ */
+export async function release(dir: string, version: string, folding: boolean): Promise<string> {
+  const fragmentsDir = join(dir, "changes");
+  const fragments = await readFragments(fragmentsDir);
+  const openingFile = join(fragmentsDir, OPENING);
+  const opening = existsSync(openingFile)
+    ? parseOpening(await readFile(openingFile, "utf8"), version)
+    : undefined;
+  const { paidia } = JSON.parse(await readFile(join(dir, "package.json"), "utf8")) as Repo;
+  const train = paidia.protocolVersion === version && paidia.version !== version ? "protocol-" : "";
+  const section = absoluteLinks(
+    renderNotes(version, fragments, opening),
+    filesAt(`${train}v${version}`),
+  );
+  if (!folding) return section;
+  const changesFile = join(dir, "CHANGES.md");
+  const before = existsSync(changesFile) ? await readFile(changesFile, "utf8") : undefined;
+  await writeFile(changesFile, fold(before, section));
+  for (const f of fragments) await rm(join(fragmentsDir, `${f.slug}.md`));
+  if (!version.includes("-")) await rm(openingFile, { force: true });
+  for (const path of await documentsBelow(dir)) {
+    const text = await readFile(join(dir, path), "utf8");
+    if (hasUnpublished(text)) await writeFile(join(dir, path), withoutUnpublished(text));
+  }
+  return section;
 }
 
 if (import.meta.main) {
-  const args = process.argv.slice(2);
-  const { version, since: sinceArg, fold: folding } = parseArgs(args);
-  const [, tag, tarballs] = args[0] === "--text" ? args : [];
-  if (args[0] === "--text" ? !tag || !tarballs : !version) {
-    console.error(
-      "usage: release-notes.ts <version> [--fold] [--sizes-since <label>=<sizes.md>] | --text <tag> <tarballs-dir>",
-    );
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: { fold: { type: "boolean" }, text: { type: "boolean" } },
+  });
+  const [first, tarballs] = positionals;
+  if (!first || positionals.length !== (values.text ? 2 : 1)) {
+    console.error("usage: release-notes.ts <version> [--fold] | --text <tag> <tarballs-dir>");
     process.exit(2);
   }
-  const changesFile = join(root, "CHANGES.md");
-  if (tag && tarballs)
-    process.stdout.write(await releaseText(await readFile(changesFile, "utf8"), tag, tarballs));
-  else if (version) {
-    const dir = join(root, "changes");
-    const fragments = await readFragments(dir);
-    let since: { label: string; sizes: Map<string, Size> } | undefined;
-    if (sinceArg !== undefined) {
-      const eq = sinceArg.indexOf("=");
-      const sizes = parseSizes(await readFile(sinceArg.slice(eq + 1), "utf8"));
-      since = { label: sinceArg.slice(0, eq), sizes };
-    }
-    const sizesFile = join(root, "docs", "sizes.md");
-    const sizes = existsSync(sizesFile)
-      ? renderSizes(parseSizes(await readFile(sizesFile, "utf8")), since)
-      : undefined;
-    const notes = renderNotes(version, fragments, sizes);
-    process.stdout.write(notes);
-    if (folding) {
-      const before = existsSync(changesFile) ? await readFile(changesFile, "utf8") : undefined;
-      await writeFile(changesFile, fold(before, notes));
-      for (const f of fragments) await rm(join(dir, `${f.slug}.md`));
-      for (const path of await documentsBelow(root)) {
-        const text = await readFile(join(root, path), "utf8");
-        if (hasUnpublished(text)) await writeFile(join(root, path), withoutUnpublished(text));
-      }
-    }
-  }
+  if (tarballs) {
+    const changes = await readFile(join(root, "CHANGES.md"), "utf8");
+    process.stdout.write(await releaseText(changes, first, tarballs));
+  } else process.stdout.write(await release(root, first, values.fold === true));
 }
