@@ -207,8 +207,8 @@ async function bundle(output?: Output): Promise<Graph> {
           },
           // Library mode keeps whitespace in ES output, for a bundler's pure annotations.
           // These files go to browsers as they are (from a site, a CDN, the npm package's `cdn/`),
-          // so they lose it too (D110).
-          ...(minify ? { minify: true } : {}),
+          // so they lose it too (D110), with those annotations.
+          ...(minify ? { minify: true, comments: { annotation: false } } : {}),
         },
       },
     },
