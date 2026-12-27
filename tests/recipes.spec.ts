@@ -15,7 +15,7 @@ function blocks(page: string, heading: string, language: string): string[] {
   const [part = ""] = under.split(/\n#{2,4} (?=[^\n]*\n\n)/);
   return [...part.matchAll(new RegExp(`^\`\`\`${language}\n(.*?)^\`\`\`$`, "gms"))].map((m) =>
     (m[1] as string)
-      .replace(/language="(python|my-language)"/g, 'language="echo" base="/"')
+      .replace(/language="python"/g, 'language="echo" base="/"')
       .replaceAll("/paidia/element/", "/element/"),
   );
 }
