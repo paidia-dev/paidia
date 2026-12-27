@@ -145,7 +145,7 @@ export const withoutUnpublished = (text: string): string =>
     .replace(/^<!-- unpublished -->\n[\s\S]*?^<!-- \/unpublished -->\n\n?/gm, "")
     .replace(/ *<!-- unpublished -->[\s\S]*?<!-- \/unpublished -->/g, "");
 
-/** The documents that may have one: every Markdown file but the decisions, installed and hidden ones. */
+/** The documents that may have one: `llms.txt`, and every Markdown file but the decisions, installed and hidden ones. */
 export async function documentsBelow(root: string, dir = root): Promise<string[]> {
   const found: string[] = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -153,7 +153,8 @@ export async function documentsBelow(root: string, dir = root): Promise<string[]
     if (entry.isDirectory()) {
       if (!/^\.|^(?:node_modules|private|decisions)$/.test(entry.name))
         found.push(...(await documentsBelow(root, path)));
-    } else if (entry.name.endsWith(".md")) found.push(relative(root, path));
+    } else if (entry.name.endsWith(".md") || entry.name === "llms.txt")
+      found.push(relative(root, path));
   }
   return found;
 }

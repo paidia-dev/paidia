@@ -33,20 +33,22 @@ describe("the documents of the core package", () => {
       expect(onMain(text), file).toEqual([]);
     }
     expect(barePaths(packed.get("llms.txt") as string, files)).toEqual([
-      "docs/migrating.md",
       "docs/guide.md",
       "docs/protocol.md",
       "docs/architecture.md",
       "docs/plan.md",
       "docs/modules.md",
       "docs/sizes.md",
+      "docs/migrating.md",
     ]);
   });
 });
 
 test("llms.txt names each page of docs/ and each template once, docs/sites.md first", () => {
   const named = [
-    ...read("llms.txt").matchAll(/\]\(https:\/\/[^)]*\/main\/((?:docs|templates)\/[^)]*)\)/g),
+    ...read("llms.txt").matchAll(
+      /\]\(https:\/\/[^)]*\/paidia\/main\/((?:docs|templates)\/[^)]*)\)/g,
+    ),
   ].map((m) => m[1] as string);
   expect(named[0]).toBe("docs/sites.md");
   const all = [
