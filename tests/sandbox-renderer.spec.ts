@@ -31,9 +31,9 @@ const host =
 const LOOPBACK = "127.0.0.1";
 
 /**
- * `test` with a Firefox that connects ahead, as readers' does: as a link is pressed, before it follows it. Playwright
- * turns that off. The other tests here keep Playwright's value: with Firefox's own a `<link rel=preconnect>` connects
- * too, but only to loopback, so what they see would depend on whether the machine has another address (D105).
+ * `test` with a Firefox that connects ahead, as readers' does: for a `<link rel=preconnect>`, and as a link is pressed,
+ * before it follows it. Playwright turns that off. It connects to loopback alone here, so a test of it listens there
+ * (`LOOPBACK`); the others keep Playwright's value, or what they see would depend on the machine's address (D105).
  */
 const aheadTest = test.extend({
   page: async ({ page, playwright, browserName, launchOptions }, use) => {
@@ -92,15 +92,21 @@ const renderer = (page: Page, frame = "#p iframe.pg-render-frame"): FrameLocator
 /**
  * Runs the probe, or with `item` makes the package output another item (`html`, `meta`, `link`:
  * HTML for the built-in renderer; `navigate`: a renderer that navigates in the way `only` names), and returns the probe's
- * rows and what the servers saw. `act` acts on the drawn item before the servers are read.
+ * rows and what the servers saw. `act` acts on the drawn item before the servers are read. The servers listen at
+ * `address`: for a link and a navigation loopback, for the others `host`, unless it is given.
  */
 async function probe(
   page: Page,
   site: string,
-  options: { only?: string; item?: string; act?: (frame: FrameLocator) => Promise<void> } = {},
+  options: {
+    only?: string;
+    item?: string;
+    address?: string;
+    act?: (frame: FrameLocator) => Promise<void>;
+  } = {},
 ) {
   const { only = "", item = "probe" } = options;
-  const address = item === "link" || item === "navigate" ? LOOPBACK : host;
+  const { address = item === "link" || item === "navigate" ? LOOPBACK : host } = options;
   const heard = await listeners(address);
   try {
     await openPage(page, `${site}/escape-renderer.html`);
@@ -140,7 +146,8 @@ async function probe(
 // refused, and a frame it nests is another opaque origin, where no script of its own loads. WebKit opens a TCP
 // connection for `<link rel=preconnect>` whatever the policy says: nothing in a header or
 // meta tag stops that for a package's own renderer, so it stays open there (the built-in
-// `text/html` renderer drops `<link>`). Firefox does too with its own settings, which Playwright changes: these tests do not see it. `rel=dns-prefetch` cannot be seen from a test server.
+// `text/html` renderer drops `<link>`). Firefox does too with its own settings, which Playwright changes: a test of
+// its own below runs Firefox with them. `rel=dns-prefetch` cannot be seen from a test server.
 for (const [mode, site] of Object.entries(SITES)) {
   test(`${mode}: a hostile renderer reaches no address but WebKit's preconnect`, {
     tag: "@cross-browser",
@@ -295,6 +302,25 @@ aheadTest(
       await expect.poll(() => heard.tcp).toEqual(["connection"]);
     } finally {
       await heard.close();
+    }
+  },
+);
+
+// The author accepted this one connection (docs/plan.md D105), and nothing beside it: every attempt of the hostile
+// renderer, in a Firefox with its own settings. Exactly one, so that a Firefox that never connects ahead fails too.
+aheadTest(
+  "a hostile renderer in a reader's Firefox opens the preconnect's connection and no other",
+  {
+    tag: "@cross-browser",
+  },
+  async ({ page, browserName }) => {
+    aheadTest.skip(browserName !== "firefox", "the others have their own settings in every test");
+    for (const [mode, site] of Object.entries(SITES)) {
+      const seen = await probe(page, site, { address: LOOPBACK });
+      console.log(`AHEAD ${browserName} ${mode} ${JSON.stringify(seen)}`);
+      expect(seen.rows.length, mode).toBeGreaterThan(8);
+      expect(seen.udp, mode).toEqual([]);
+      expect(seen.tcp, mode).toEqual(["connection"]);
     }
   },
 );
