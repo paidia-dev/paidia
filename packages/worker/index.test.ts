@@ -85,7 +85,7 @@ describe("serve", () => {
     expect(begun).toEqual([2, 5].map((request) => ({ request, items: [] })));
   });
 
-  it("begins a run when the one before has ended, but a live output's and one of `sideBySide` at once (D184)", async () => {
+  it("begins a run when the one before has ended, a live output's and one of `sideBySide` at once, each behind the answer of the one it waits for (D184)", async () => {
     const interrupt = new Int32Array(2);
     vi.stubGlobal("playground", { interrupt });
     const out: Record<string, unknown>[] = [];
@@ -148,6 +148,8 @@ describe("serve", () => {
     ends[0]?.();
     await tick();
     expect({ begun: begun(), word: interrupt[1] }).toEqual({ begun: [2, 5, 4], word: 4 });
+    // The one before has answered, as the next may compute for long.
+    expect(out.slice(-2)).toMatchObject([{ id: 2 }, { params: { request: 4 } }]);
     ends[1]?.();
     await tick();
     expect(ran).toEqual(["old", "old"]);
@@ -162,6 +164,23 @@ describe("serve", () => {
     for (const id of [6, 7]) run(id, "run");
     await tick();
     expect(begun().slice(3)).toEqual([6, 7]);
+
+    // Behind a stopped one it begins after that one's answer, and soon where none comes.
+    const stop = (id: number) => send({ method: "$/cancelRequest", params: { id } });
+    stop(6);
+    run(8, "run");
+    await tick();
+    expect(begun().slice(5)).toEqual([]);
+    ends[2]?.();
+    await vi.waitFor(() => expect(begun().slice(5)).toEqual([8]));
+    expect(out.slice(-2)).toMatchObject([{ id: 6 }, { params: { request: 8 } }]);
+    stop(7);
+    run(9, "run");
+    await vi.waitFor(() => expect(begun().slice(6)).toEqual([9]));
+    expect(out.some((m) => m["id"] === 7)).toBe(false);
+    // An edit hurries nobody.
+    run(10, "run", "change");
+    expect(begun().slice(7)).toEqual([10]);
     vi.unstubAllGlobals();
   });
 

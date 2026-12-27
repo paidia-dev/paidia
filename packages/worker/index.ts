@@ -453,6 +453,9 @@ export function stdioEndpoint(): Endpoint {
 
 class Cancelled extends Error {}
 
+/** How long a run waits for the answers of stopped ones before it begins beside them, in ms (D184). */
+const STOPPED_MS = 100;
+
 /** Whether work ended because it was cancelled: by the host, a runtime's interrupt or an `AbortSignal`. */
 const isCancel = (error: unknown): boolean =>
   error instanceof Cancelled ||
@@ -694,7 +697,10 @@ function serveNow(server: Server, endpoint: Endpoint): Serving {
     const codeEnd = Math.max(codeStart, told.text.length - afterLength);
     return { ...told, files, firstLine, codeStart, codeEnd };
   };
-  const running = new Map<Id, AbortController>();
+  /** The requests under way: what stops each, and when its answer went out. */
+  const running = new Map<Id, { readonly controller: AbortController; answered?: Promise<void> }>();
+  /** Those of them that are runs or actions. */
+  const runs = new Set<Id>();
   /**
    * What the worker has begun and not ended: a request, by its id, or a check of a document. Not a
    * run that waits for a line.
@@ -821,12 +827,21 @@ function serveNow(server: Server, endpoint: Endpoint): Serving {
     flush();
     return more ? undefined : tooLong();
   };
+  /** When the run `id` is answered, if it was stopped and is not yet. */
+  const answerOfStopped = (id: Id) => {
+    const { controller, answered } = running.get(id) ?? {};
+    return controller?.signal.aborted ? [answered] : [];
+  };
   /** Settles once no run that goes in turn is under way or waits; undefined while there is none. */
   let last: Promise<unknown> | undefined;
   /**
    * Computes a run of `output` that `trigger` asked for, or an action: at once, or in its turn (D184),
    * and then the run is not begun until then, so an interrupt is for the one that computes. One
    * stopped while it waits never begins.
+   *
+   * It begins behind the answer of a run that was stopped, or after `STOPPED_MS` without one: a program
+   * that computed through Stop has ended by then, and its answer must not wait for the next program, or
+   * the host takes it for one that goes on (D180).
    */
   const compute = <T>(
     output: string,
@@ -835,25 +850,42 @@ function serveNow(server: Server, endpoint: Endpoint): Serving {
     work: () => T | Promise<T>,
   ) => {
     const { id, signal } = run;
+    runs.add(id);
     const starts = async (): Promise<T> => {
       // Before it computes: the host then knows which runs have begun (D180).
       say(run, []);
       return work();
     };
-    if (server.sideBySide?.includes(output) ?? (trigger === "change" || trigger === "demand"))
-      return starts();
-    const before = last;
+    const beside =
+      server.sideBySide?.includes(output) ?? (trigger === "change" || trigger === "demand");
+    // One that an edit asked for hurries nobody, so it does not wait for the ones before it.
+    const stopped = trigger === "change" ? [] : [...runs].flatMap(answerOfStopped);
+    const before = beside ? undefined : last;
+    const first =
+      stopped.length === 0
+        ? before
+        : Promise.all([
+            before,
+            Promise.race([
+              Promise.allSettled(stopped),
+              new Promise((r) => setTimeout(r, STOPPED_MS)),
+            ]),
+          ]);
     let mine: Promise<T>;
-    if (before) {
+    if (first) {
       begun.delete(id);
       mine = new Promise<unknown>((resolve, reject) => {
         signal.addEventListener("abort", () => reject(new Cancelled()), { once: true });
-        void before.then(resolve);
+        void first.then(resolve);
       }).then(() => begin(id, starts));
     } else mine = starts();
-    const all = Promise.allSettled([before, mine]).then(() => {
-      if (last === all) last = undefined;
-    });
+    if (beside) return mine;
+    const all = Promise.allSettled([before, mine])
+      // Its answer too: the next program may compute at once.
+      .then(() => Promise.allSettled([running.get(id)?.answered]))
+      .then(() => {
+        if (last === all) last = undefined;
+      });
     last = all;
     return mine;
   };
@@ -1173,7 +1205,7 @@ function serveNow(server: Server, endpoint: Endpoint): Serving {
   on(METHOD.documentContext, true, ({ textDocument, ...context }) => {
     contexts.set(textDocument.uri, context);
   });
-  on(METHOD.cancelRequest, true, ({ id }) => running.get(id)?.abort());
+  on(METHOD.cancelRequest, true, ({ id }) => running.get(id)?.controller.abort());
   on(METHOD.canvasEvents, true, (p) => canvases.get(p.request)?.hear(p.events));
   on(METHOD.release, true, ({ refs, sessions }) => server.release?.(refs, sessions ?? []));
   on(METHOD.exit, false, () => (globalThis as { close?: () => void }).close?.());
@@ -1294,14 +1326,15 @@ function serveNow(server: Server, endpoint: Endpoint): Serving {
       return;
     }
     const controller = new AbortController();
-    running.set(message.id, controller);
+    const request: { controller: AbortController; answered?: Promise<void> } = { controller };
+    running.set(message.id, request);
     const failed = (error: unknown): ResponseMessage =>
       controller.signal.aborted || error instanceof Cancelled
         ? failure(message.id, ErrorCodes.RequestCancelled, "cancelled")
         : error instanceof RpcError
           ? failure(message.id, error.code, error.message, error.data)
           : failure(message.id, ErrorCodes.InternalError, messageOf(error));
-    void begin(message.id, () =>
+    request.answered = begin(message.id, () =>
       handle(message.method, message.params, message.id, controller.signal),
     )
       .then((result) => {
@@ -1317,7 +1350,10 @@ function serveNow(server: Server, endpoint: Endpoint): Serving {
           endpoint.post(encode(message.method, failed(long)));
         }
       })
-      .finally(() => running.delete(message.id));
+      .finally(() => {
+        running.delete(message.id);
+        runs.delete(message.id);
+      });
   });
 
   return {

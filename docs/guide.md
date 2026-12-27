@@ -195,6 +195,8 @@ Then say so, with the outputs whose runs each have their own state: `serve({ …
 | absent | outputs that an edit or the page asks for (`change`, `demand`) | Run and the items' actions |
 | a list | the outputs in it | all others, live ones too: give `[]` where every output uses the one runtime |
 
+A run that was stopped answers first, if it does within a tenth of a second.
+
 The kit sends runs at the same time and compares each with itself alone. It also says when the runs of a
 program that waits go in turn.
 
