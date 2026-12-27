@@ -155,7 +155,7 @@ Run them inside the dev shell (direnv loads it; otherwise `nix develop -c <cmd>`
 | `configurations [file]` | which files each tested page loads, against the golden lists, in three browsers |
 | `check` | every flake check, side by side: the gate. The browser tests are checks of their own (`e2e-<browser>-<i>`, `e2e-sites`, `e2e-docs`, `e2e-remote`, `embed`, `configurations-<browser>`). A check runs again only when a file it reads changed; to repeat one: `nix build .#checks.x86_64-linux.<name> -L` |
 | `mutate [files]` | mutation testing (StrykerJS): run it on the package whose tests you changed; slow, never in `check` |
-| `up` | update both locks and commit them with jj. Afterwards run `tests packages/build/release-workflow.test.ts` (Node.js or npm moved) and `check` (`playwright-version` fails when nixpkgs' Playwright moved); each says what to change |
+| `up` | update both locks and commit them with jj. Afterwards run `tests packages/build/release-workflow.test.ts` (Node.js or npm moved) and `check` (`playwright-version` fails when nixpkgs' Playwright moved, `brotli-decoder` when brotli or clang did); each says what to change |
 | `paidia <command>` | the framework's own command; `paidia --help` lists all, `docs/cli.md` is the reference. A command is a row of `COMMANDS` in `packages/build/cli.ts` (D142) |
 | `node packages/remote/cli.ts <engines-dir> --jail unsafe-process` | the remote's program (`paidia-remote`); `--site <dir>` serves a built site beside it |
 | `python3 .claude/hooks/test_hooks.py` | test this repository's agent hooks |

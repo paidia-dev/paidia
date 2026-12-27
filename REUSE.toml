@@ -4,7 +4,7 @@ version = 1
 # layer, of packages/data, of the wrappers or of the 0BSD set also says so in an SPDX
 # header; the entries here cover the files that cannot carry one (JSON, data, lock
 # files, images, generated files) and the default. `reuse lint` is the `reuse` flake check.
-# Nothing in this repository is vendored.
+# One file holds another project's code: brotli's decoder, compiled (below).
 
 # The default: the framework, its wrappers, the protocol layer, the message
 # catalogues, the documentation and the logos.
@@ -33,6 +33,14 @@ path = [
 precedence = "aggregate"
 SPDX-FileCopyrightText = "The authors of the Solarized, Nord, Dracula, gruvbox, Catppuccin, Tokyo Night and One colour schemes"
 SPDX-License-Identifier = "MIT AND Apache-2.0"
+
+# Brotli's decoder as WebAssembly, printed from brotli's sources by `nix run .#brotli-decoder`; its
+# licence is the LICENSE beside it, as brotli has it.
+[[annotations]]
+path = "packages/kernel/brotli/decoder-wasm.ts"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 The Paidia contributors", "2009, 2010, 2013-2016 The Brotli Authors"]
+SPDX-License-Identifier = "(MIT OR Apache-2.0) AND MIT"
 
 # The templates and the echo fixture: made to be copied.
 [[annotations]]

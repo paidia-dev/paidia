@@ -19,7 +19,8 @@
  * - A sheet imported as text is a module beside its source: `view/playground.css.js`.
  * - parse5, which reads a site's pages (`html.ts`), is the one package held here, in `build/parse5.js`:
  *   a site installs no parser for its build (D176). `dist/licenses.json` and `dist/licenses.md` are its
- *   notices.
+ *   notices, and those of brotli, whose decoder is in `kernel/brotli/unpacker.js` (D19): the script that a page hands
+ *   to a sandbox frame, a finished text that a site's bundler leaves as it is.
  *
  * The declarations are the compiler's (`tsconfig.npm.json`), and so is the Angular wrapper
  * (`tsconfig.npm-angular.json`).
@@ -31,7 +32,8 @@ import { build, type Plugin, type Rolldown } from "vite";
 import { constantsOf } from "../element/constants.ts";
 import { noFramework } from "../element/no-framework.ts";
 import { nodeEntryForNode } from "../element/no-node-entry.ts";
-import { type Licence, renderNotices } from "../element/notices.ts";
+import { brotliLicence, type Licence, renderNotices, UNPACKER_MODULE } from "../element/notices.ts";
+import { scriptText } from "../element/script-text.ts";
 import { minifyRawCss } from "../element/sheets.ts";
 import { hasSideEffects } from "../element/side-effects.ts";
 import { PACKAGES as ROWS, scopedName } from "./npm-common.ts";
@@ -110,10 +112,13 @@ function parserIn(notices: string): Plugin {
       const [script] = built.output;
       const listed = built.output.find(({ fileName }) => fileName === "licenses.json");
       if (listed?.type !== "asset") throw new Error("the bundler listed no licences");
-      const list = (JSON.parse(String(listed.source)) as Licence[]).map((licence) => ({
-        ...licence,
-        files: [PARSER.file],
-      }));
+      const list = [
+        ...(JSON.parse(String(listed.source)) as Licence[]).map((licence) => ({
+          ...licence,
+          files: [PARSER.file],
+        })),
+        { ...(await brotliLicence()), files: [UNPACKER_MODULE.replace(/ts$/, "js")] },
+      ];
       await mkdir(notices, { recursive: true });
       await writeFile(join(notices, "licenses.json"), `${JSON.stringify(list, null, 2)}\n`);
       await writeFile(join(notices, "licenses.md"), renderNotices(list));
@@ -126,7 +131,14 @@ export async function buildDist(pkg: string): Promise<void> {
   await build({
     configFile: false,
     logLevel: "warn",
-    plugins: [scoped, parserIn(join(pkg, "dist")), minifyRawCss, nodeEntryForNode, noFramework],
+    plugins: [
+      scoped,
+      parserIn(join(pkg, "dist")),
+      minifyRawCss,
+      scriptText,
+      nodeEntryForNode,
+      noFramework,
+    ],
     resolve: { preserveSymlinks: true },
     define: constantsOf("dist"),
     build: {

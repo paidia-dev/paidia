@@ -19,6 +19,7 @@ paths:
   - "packages/element/generated/**"
   - "packages/element/static.css"
   - "packages/headers/golden/**"
+  - "packages/kernel/brotli/**"
   - "packages/protocol/*.ts"
   - "packages/remote/{commands,limits,settings}.ts"
   - "packages/sandbox/*/build.ts"
@@ -55,6 +56,7 @@ A check fails while one is not what its command prints. After `tokens-gen.ts` an
 | `node packages/themes/generate.ts --write` | `packages/themes/css/` | the tokens, and the presets in `packages/themes` |
 | `node packages/remote/docs-gen.ts --write` | the tables of `docs/remote.md` | `packages/remote/{settings,limits,commands}.ts` |
 | `nix run .#logos` | `docs/logo/*.svg` | `docs/logo/make.py` |
+| `nix run .#brotli-decoder` | `packages/kernel/brotli/decoder-wasm.ts` | `decoder.c` beside it, with brotli's sources and clang from nixpkgs |
 
 ## From a build
 

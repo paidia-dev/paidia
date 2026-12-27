@@ -39,8 +39,16 @@ import { MODULES, type ModuleSpec } from "./modules.ts";
 import { unnamed } from "./named.ts";
 import { noFramework } from "./no-framework.ts";
 import { noNodeEntry } from "./no-node-entry.ts";
-import { type Licence, NOTICES, notices, OWN_LICENCES, renderNotices } from "./notices.ts";
+import {
+  brotliLicence,
+  type Licence,
+  NOTICES,
+  notices,
+  OWN_LICENCES,
+  renderNotices,
+} from "./notices.ts";
 import { checkPinned, importsOf, pinned } from "./pinned.ts";
+import { scriptText } from "./script-text.ts";
 import { minifyCss, minifyRawCss } from "./sheets.ts";
 
 const PACKAGES = join(import.meta.dirname, "..");
@@ -151,6 +159,7 @@ async function bundle(output?: Output): Promise<Graph> {
     plugins: [
       noNodeEntry,
       noFramework,
+      scriptText,
       ...(output ? [named] : []),
       pinned(),
       account(graph),
@@ -225,7 +234,7 @@ export async function buildElement(out: string): Promise<Graph> {
   const graph = await bundle({ dir: out, groups: groupsOf(await bundle(), MODULES) });
   const bundled = join(out, BUNDLED);
   const licences = JSON.parse(await readFile(bundled, "utf8")) as Licence[];
-  const list = notices(licences, graph);
+  const list = notices([...licences, await brotliLicence()], graph);
   await writeFile(bundled, `${JSON.stringify(list, null, 2)}\n`);
   await writeFile(join(out, NOTICES), renderNotices(list));
   for (const file of OWN_LICENCES)

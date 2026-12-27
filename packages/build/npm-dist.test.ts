@@ -5,6 +5,8 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, normalize } from "node:path";
+import { brotliCompressSync } from "node:zlib";
+import { build } from "esbuild";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { listFiles } from "./npm-check.ts";
 import { buildDist } from "./npm-dist.ts";
@@ -90,8 +92,32 @@ test("the parser of pages is held in one file, with its notices, and imported by
   expect([...scripts].filter(([, code]) => /\bfrom\s*["']parse5["']/.test(code))).toEqual([]);
   expect(reached(["build/page.js"], STATIC, LAZY).files).toContain("build/parse5.js");
   const notices = JSON.parse(scripts.get("licenses.json") ?? "[]") as { name: string }[];
-  expect(notices.map(({ name }) => name)).toEqual(["entities", "parse5"]);
+  expect(notices.map(({ name }) => name)).toEqual(["entities", "parse5", "brotli"]);
   expect(scripts.get("licenses.md")).toContain("Bundled in: `build/parse5.js`");
+});
+
+test("the script that unpacks a package's files is a finished text: a site's bundler leaves it whole", async () => {
+  const text = "a packed file";
+  // As Angular's build does for `async` with zone.js.
+  const options = { supported: { "async-await": false }, keepNames: true, bundle: true } as const;
+  const entry = join(pkg, "dist", "kernel/brotli/unpacker.js");
+  const { outputFiles } = await build({
+    ...options,
+    entryPoints: [entry],
+    format: "iife",
+    globalName: "made",
+    write: false,
+  });
+  const script = new Function(`${outputFiles[0]?.text}\nreturn made.UNPACKER;`)() as string;
+  const said = await new Promise<{ file?: Blob }>((postMessage) => {
+    const self: { postMessage: typeof postMessage; onmessage?: (event: object) => void } = {
+      postMessage,
+    };
+    new Function("self", script)(self);
+    const file = new Blob([new Uint8Array(brotliCompressSync(text))]);
+    self.onmessage?.({ data: { file, size: text.length, type: "" } });
+  });
+  expect(await said.file?.text()).toBe(text);
 });
 
 test("the build adds no preload: the site's bundler adds its own", () => {
