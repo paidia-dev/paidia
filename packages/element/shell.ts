@@ -884,7 +884,12 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
             checkArgs(spec, name, args);
             const impl = this.#impl;
             if (impl) call(impl, name, args);
-            else void this.#load().then((made) => call(made, name, args));
+            // It answers nothing, so a load that failed is said by `#load` alone.
+            else
+              void this.#load().then(
+                (made) => call(made, name, args),
+                () => {},
+              );
           },
         });
     }

@@ -146,13 +146,14 @@ interface Changed {
 
 /**
  * A shell of `spec` whose chunk is `impl`, made without a DOM; `own` is what the page had set on the
- * element before it was defined, and `made` hears what the chunk is given.
+ * element before it was defined, and `made` hears what the chunk is given. With `lost` the chunk does not come.
  */
 async function shellOf(
   spec: ShellSpec,
   impl: object = {},
   own: object = {},
   made: (held: Held<HeldTable>) => void = () => {},
+  lost?: () => Promise<never>,
 ) {
   vi.stubGlobal(
     "HTMLElement",
@@ -179,14 +180,16 @@ async function shellOf(
   const loaded = {
     ...spec,
     needs: undefined,
-    load: async () => (_host: unknown, _states: unknown, _internals: unknown, held: never) => {
-      made(held);
-      // The accessors of `impl` stay accessors.
-      return Object.defineProperties(
-        { attributes: {}, properties: {} },
-        Object.getOwnPropertyDescriptors(impl),
-      ) as never;
-    },
+    load:
+      lost ??
+      (async () => (_host: unknown, _states: unknown, _internals: unknown, held: never) => {
+        made(held);
+        // The accessors of `impl` stay accessors.
+        return Object.defineProperties(
+          { attributes: {}, properties: {} },
+          Object.getOwnPropertyDescriptors(impl),
+        ) as never;
+      }),
   };
   const Shell = makeShell(loaded as unknown as ShellSpec);
   return new Shell() as unknown as FakeElement & Record<string, unknown>;
@@ -423,4 +426,26 @@ it("says without the words' file what the catalogue says (D247)", async () => {
   vi.stubGlobal("HTMLElement", class {});
   const { NOT_LOADED } = await import("./shell.ts");
   expect(NOT_LOADED).toBe(english.pageUpdated);
+});
+
+it("says once that its code did not come, and a method that answers nothing adds no error of its own (D247)", async () => {
+  const said = vi.spyOn(console, "error").mockImplementation(() => {});
+  const unhandled: unknown[] = [];
+  const hear = (reason: unknown) => unhandled.push(reason);
+  process.on("unhandledRejection", hear);
+  const element = await shellOf(
+    paidiaPlayground,
+    {},
+    {},
+    () => {},
+    () => Promise.reject(new TypeError("Importing a module script failed.")),
+  );
+  for (const name of ["stop", "focus"]) (element[name] as () => void)();
+  // Node.js reports what nobody handled once its microtasks have run.
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  process.off("unhandledRejection", hear);
+  expect(unhandled).toEqual([]);
+  expect(said).toHaveBeenCalledTimes(1);
+  said.mockRestore();
+  vi.unstubAllGlobals();
 });
