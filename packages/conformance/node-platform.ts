@@ -428,9 +428,11 @@ export function installPlatform(options: PlatformOptions): Platform {
   define(Navigator.prototype, "userAgent", "Mozilla/5.0");
   // A loader that finds `process` takes Node.js's file system, not the world's `fetch`.
   define(globalThis, "process", undefined);
+  // Node.js 22 reads its `fetch` when it is first asked for, and that needs `global`.
+  void scope["Response"];
   for (const name of [
     // `Buffer` stays: Node.js's own `Response` takes it from there.
-    ...["global", "setImmediate", "clearImmediate", "localStorage", "sessionStorage"],
+    ...["global", "setImmediate", "clearImmediate", "Storage", "localStorage", "sessionStorage"],
     // What the frame's policy forbids.
     ...["XMLHttpRequest", "WebSocket", "EventSource"],
     ...(isolated ? [] : ["SharedArrayBuffer"]),

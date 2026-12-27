@@ -9,6 +9,9 @@
 #   checks.paidia
 #       that program, started: its version, a package built and checked by it, a site, the frame
 #       documents and an engine each written twice into one directory, and no file of the remote in it
+#   checks.paidia-oldest-node
+#       the same on Node.js 22, the oldest that the npm packages allow (`engines.node', D150): all else
+#       here runs on the newest
 {
   perSystem =
     {
@@ -20,6 +23,28 @@
     let
       inherit ((lib.importJSON ../package.json).paidia) version;
       echo = ../packages/conformance/fixtures/echo;
+
+      # `paidia' of `program', started.
+      started =
+        name: program:
+        pkgs.runCommand name { nativeBuildInputs = [ program ]; } ''
+          [ "$(paidia --version)" = ${version} ]
+          paidia package ${echo} package
+          diff -r package ${config.packages.echo}
+          paidia check package
+          paidia package ${echo} npm --npm echo-language
+          # Twice: the command's own files and the package are the store's, which nobody may write,
+          # and each of these is written again over itself.
+          for again in 1 2; do
+            paidia site site npm --base /
+            paidia frames frames
+            paidia engines ${config.packages.echo} engines
+          done
+          paidia verify site --base / --host none
+          remote=$(find ${config.packages.paidia}/ -path '*@paidia/remote*')
+          [ -z "$remote" ] || { echo "the remote (AGPL-3.0-or-later) is in the package: $remote" >&2; exit 1; }
+          touch $out
+        '';
     in
     {
       packages.default = config.packages.paidia;
@@ -57,25 +82,11 @@
               --add-flags $modules/@paidia/core/dist/build/cli.js
           '';
 
-      checks.paidia =
-        pkgs.runCommand "check-paidia" { nativeBuildInputs = [ config.packages.default ]; }
-          ''
-            [ "$(paidia --version)" = ${version} ]
-            paidia package ${echo} package
-            diff -r package ${config.packages.echo}
-            paidia check package
-            paidia package ${echo} npm --npm echo-language
-            # Twice: the command's own files and the package are the store's, which nobody may write,
-            # and each of these is written again over itself.
-            for again in 1 2; do
-              paidia site site npm --base /
-              paidia frames frames
-              paidia engines ${config.packages.echo} engines
-            done
-            paidia verify site --base / --host none
-            remote=$(find ${config.packages.paidia}/ -path '*@paidia/remote*')
-            [ -z "$remote" ] || { echo "the remote (AGPL-3.0-or-later) is in the package: $remote" >&2; exit 1; }
-            touch $out
-          '';
+      checks.paidia = started "check-paidia" config.packages.paidia;
+      checks.paidia-oldest-node = started "check-paidia-oldest-node" (
+        pkgs.writeShellScriptBin "paidia" ''
+          exec ${lib.getExe pkgs.nodejs-slim_22} ${config.packages.paidia}/lib/node_modules/@paidia/core/dist/build/cli.js "$@"
+        ''
+      );
     };
 }
