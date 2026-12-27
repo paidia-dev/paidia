@@ -76,6 +76,7 @@ import {
   keymap,
   lineNumbers,
   ViewPlugin,
+  type ViewUpdate,
   WidgetType,
 } from "@codemirror/view";
 import { Tag, tagHighlighter } from "@lezer/highlight";
@@ -608,11 +609,28 @@ export interface EditorDecorations {
 /** What `disable` may name (docs/plan.md D69): the words of the attribute's row, `EDITOR_AIDS`. */
 export type { EditorAid };
 
-/** Whether the last change of the text or the cursor was the reader's typing: a server that comes later asks (D178). */
-export const justTyped = StateField.define<boolean>({
-  create: () => false,
-  update: (typed, tr) => (tr.docChanged || tr.selection ? tr.isUserEvent("input.type") : typed),
-});
+/**
+ * Whether typing was the last thing the reader did in the editor: a server that comes later asks then (D178).
+ * A key ends it until it types something, so a run by the keys and Escape do too.
+ */
+export const justTyped = ViewPlugin.define(
+  () => ({
+    typed: false,
+    update({ transactions }: ViewUpdate) {
+      for (const tr of transactions)
+        if (tr.docChanged || tr.selection) this.typed = tr.isUserEvent("input.type");
+    },
+  }),
+  {
+    // An observer: it hears the keys too that a handler takes.
+    eventObservers: {
+      keydown({ key }) {
+        // Not Ctrl+Space, which asks for the list, nor a modifier alone. A space typed is an input of its own.
+        if (key !== " " && !/^(Shift|Control|Alt|AltGraph|Meta)$/.test(key)) this.typed = false;
+      },
+    },
+  },
+);
 
 /** Reads the hover at the cursor as text for a screen reader; the language-server extensions provide it. */
 export const hoverReader = Facet.define<

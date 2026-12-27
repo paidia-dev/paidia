@@ -213,15 +213,17 @@ export function sessionCompletion(): CompletionSource {
 }
 
 /**
- * The server came while the cursor stands behind a trigger that the reader typed (D178): asks now, as
- * nobody was there to ask then. In a turn of its own, as an update of the editor brings the session.
+ * The server came while the cursor stands behind a word or a trigger that the reader typed last (D178):
+ * asks now, as nobody was there to ask then. In a turn of its own, as an update of the editor brings the
+ * session.
  */
 const late = ViewPlugin.define((view) => {
   const timer = setTimeout(() => {
     const { state, hasFocus } = view;
+    if (!hasFocus || !view.plugin(justTyped)?.typed) return;
     const at = state.selection.main.head;
     const triggers = linkOf(view)?.session.triggerCharacters("completion") ?? [];
-    if (hasFocus && state.field(justTyped, false) && triggers.includes(state.sliceDoc(at - 1, at)))
+    if (wordBefore(state, at) < at || triggers.includes(state.sliceDoc(at - 1, at)))
       startCompletion(view);
   });
   return { destroy: () => clearTimeout(timer) };

@@ -187,8 +187,16 @@ test("a press on Format brings the server to a stranger's text the reader has no
   await expect(format).toHaveCount(0);
 });
 
-for (const moves of [false, true])
-  test(`a "." typed before the server is there is completed once it is${moves ? ", unless the cursor moved" : ""} (D178)`, {
+for (const [typed, then, keys] of [
+  [".", "", []],
+  // Who asks for the list, or presses a modifier alone, still waits for it.
+  [" dot", "", ["Control+Space", "Shift"]],
+  // Back behind it: not where the typing left it.
+  [" dot", ", unless the cursor moved", ["ArrowLeft", "ArrowRight"]],
+  [" dot", ", unless the reader ran it since", ["ControlOrMeta+Enter"]],
+  [" dot", ", unless Escape was pressed since", ["Escape"]],
+] as const)
+  test(`"${typed}" typed before the server is there is completed once it is${then} (D178)`, {
     tag: "@cross-browser",
   }, async ({ page }) => {
     const { a, fetched, letGo } = await twoPlaygrounds(page);
@@ -196,14 +204,13 @@ for (const moves of [false, true])
     await expect(a.locator(".pg-output")).toContainText("from roles: !one");
     await a.locator(".cm-content").click();
     await page.keyboard.press("ControlOrMeta+End");
-    await page.keyboard.type(".");
-    // Back behind it: not where the typing left it.
-    if (moves) for (const key of ["ArrowLeft", "ArrowRight"]) await page.keyboard.press(key);
+    await page.keyboard.type(typed);
+    for (const key of keys) await page.keyboard.press(key);
     await expect.poll(() => fetched).toContain("roles-lsp");
     letGo();
     await expect(a.locator(".cm-lintRange-error")).toHaveCount(1);
     await settle(page);
     const list = a.locator(".cm-tooltip-autocomplete");
-    if (moves) await expect(list).toHaveCount(0);
+    if (then) await expect(list).toHaveCount(0);
     else await expect(list).toContainText("dotted");
   });
