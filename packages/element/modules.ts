@@ -1114,7 +1114,8 @@ export const MODULES = {
     reach: "kernel",
   },
   "launch-remote": {
-    holds: "the launcher of a worker on the site's remote (D93)",
+    holds:
+      "the launcher of a worker on the site's remote (D93), and what the engine does only for workers there: it asks for one that the remote took away once more (D226), and lets one that nobody uses sleep (D240)",
     by: ["`configure({ remotes })` and a worker with `remote`"],
     loads: "active",
     needs: ["engine"],

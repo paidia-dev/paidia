@@ -15,7 +15,12 @@
  * Three waits, each with a limit of its own (D226): the site's ticket, before there is a socket,
  * since a remote drops a page that says nothing for 5 s; the worker's start, from the socket on;
  * and the remote's queue, whose length is the remote's to limit.
+ *
+ * What the engine does only for workers on a remote is in this chunk too, and leaves by it
+ * (`WorkersState.atRemote`): `engine/again.ts` and `engine/asleep.ts`.
  */
+export { askAgain, noneAgain } from "./engine/again.ts";
+export { fellAsleep, resting, restChanged, usedBy, wake } from "./engine/asleep.ts";
 import { PlaygroundError } from "../protocol/error.ts";
 import {
   type CloseWord,

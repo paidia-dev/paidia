@@ -54,7 +54,6 @@ import {
 } from "../../protocol/index.ts";
 import type { Asking } from "../engine.ts";
 import { Clock, type Sending, type Sent } from "../peer.ts";
-import { usedBy } from "./asleep.ts";
 import { RpcError, rowOf, Timeout } from "./rows.ts";
 import { type Generation, Restarted, Stopped, until } from "./generation.ts";
 import type { EngineParts } from "./parts.ts";
@@ -357,7 +356,7 @@ export async function runRequest<P extends { output: string }>(
         me.files.missed.clear();
         over?.();
         over = watch()?.begin();
-        usedBy(me, row.role);
+        me.workers.atRemote?.usedBy(me, row.role);
         // A worker on a remote hears a cancel later, and often ends its program itself (D180).
         const hastens = options.anew === true && repeats && here();
         return me.peer.call(row, params, { ...sending, hastens });

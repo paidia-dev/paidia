@@ -9,7 +9,8 @@
  *   Node and in the tests' harness.
  *
  * The class is the public object (D133). Its jobs are modules of functions over one record of the
- * engine's state (`engine/parts.ts`), each taking it first, as `me`; no other file imports them:
+ * engine's state (`engine/parts.ts`), each taking it first, as `me`. No other file imports them, except
+ * that the remote's launcher imports two (below):
  *
  * - `engine/again.ts`: when the page asks a remote that refused once more;
  * - `engine/alive.ts`: whether the frame still lives;
@@ -23,6 +24,9 @@
  * - `engine/runs.ts`: a request under its limit, and the watchdog;
  * - `engine/stuck.ts`: a text that the worker does not come out of, held back;
  * - `engine/workers.ts`: the workers started by role, joined, restarted and stopped.
+ *
+ * `again.ts` and `asleep.ts` come with the remote's launcher (`WorkersState.atRemote`), so a page with no
+ * remote never has them.
  */
 
 import type { Fallback, SkippedVariant } from "../data/snapshot.ts";
@@ -54,7 +58,6 @@ import {
 } from "../protocol/index.ts";
 import type { Channel } from "./channel.ts";
 import type { Ahead } from "./engine/ahead.ts";
-import { resting, wake } from "./engine/asleep.ts";
 import { DocumentsState, type Judge, trackDocument } from "./engine/documents.ts";
 import { FilesState } from "./engine/files.ts";
 import { PlacementState } from "./engine/judge.ts";
@@ -380,12 +383,12 @@ export class Engine {
    * their way back (D240); undefined while one runs. The state stays `ready`; `onArriving` tells.
    */
   resting(role?: Role): "asleep" | "waking" | undefined {
-    return resting(this.#m, role);
+    return this.#m.workers.atRemote?.resting(this.#m, role);
   }
 
   /** The reader is back at a text: the worker that checks it starts again if it sleeps (D240). */
   wake(): void {
-    wake(this.#m);
+    this.#m.workers.atRemote?.wake(this.#m);
   }
 
   /**

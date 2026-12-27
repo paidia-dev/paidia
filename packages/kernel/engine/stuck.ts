@@ -34,7 +34,6 @@ import {
 import { member } from "../../protocol/freeze.ts";
 import type { Given } from "../line.ts";
 import { checks, type RoutedWorker } from "../router.ts";
-import { usedBy, wake } from "./asleep.ts";
 import {
   contextParams,
   type Judge,
@@ -207,7 +206,7 @@ export function tellDocument(
   const moved = trackDocument(documents, engine.manifest, row, params, judge, context);
   const doc = documents.open.get(uri);
   const edited = row === METHOD.didChange && doc !== undefined && doc.text !== text && !doc.here;
-  if (edited) usedBy(me, "every");
+  if (edited) me.workers.atRemote?.usedBy(me, "every");
   if (!router || replaying) return;
   const message = notification(row.name, params);
   if (row === METHOD.didClose) {
@@ -227,7 +226,7 @@ export function tellDocument(
     had.filter((worker) => worker.remote && known && !may.includes(worker)),
   );
   // One that sleeps is told the text as it joins (D240).
-  if (edited) wake(me);
+  if (edited) me.workers.atRemote?.wake(me);
 }
 
 /**

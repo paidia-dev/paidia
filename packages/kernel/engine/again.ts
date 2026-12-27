@@ -31,11 +31,11 @@ const WAIT_S = 10;
 const MAX_WAIT_S = 3_600;
 
 /** The next attempt, or that there is none. */
-export class AgainState {
+export interface AgainState {
   /** While an attempt is to come: about how many seconds after the remote last said so. */
   seconds: number | undefined;
   /** The page's attempt asked the remote: the next is somebody's. One that still waits for a restart did not. */
-  spent = false;
+  spent: boolean;
   /** Takes the attempt away: one that is to come, and one that waits for a restart to end. */
   stop: (() => void) | undefined;
 }

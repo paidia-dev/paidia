@@ -62,10 +62,10 @@ import { Listeners, textOf } from "../channel.ts";
 import { logOnce } from "../../data/log-once.ts";
 import { freezeSandbox } from "../config.ts";
 import type { EngineRemote } from "../engine.ts";
+import type * as AtRemote from "../launch-remote.ts";
 import type { Speaker } from "../peer.ts";
+import type { AgainState } from "./again.ts";
 import { FrameWatch, frameGone, starting } from "./alive.ts";
-import { AgainState, askAgain, noneAgain } from "./again.ts";
-import { fellAsleep, restChanged } from "./asleep.ts";
 import { asTimeout, RpcError } from "./rows.ts";
 import { checks, type RoutedWorker, Router } from "../router.ts";
 import type { Launched, Launcher } from "../sandbox.ts";
@@ -116,6 +116,9 @@ const INTERRUPT: WorkerFeature = "interrupt";
 
 const isEmptyList = (value: unknown): boolean => Array.isArray(value) && value.length === 0;
 
+/** The chunk of the remote's launcher, which holds what the engine does only for workers there: `launcher()` loaded it. */
+const AT_REMOTE = { load: () => import("../launch-remote.ts") };
+
 /** The workers: their launchers, the router over them, and what starts and restarts them again. */
 export class WorkersState {
   readonly listeners = new Listeners();
@@ -131,8 +134,10 @@ export class WorkersState {
   readonly ran = new Set<number>();
   /** The remote's launcher, once a worker went there. */
   remoteLauncher: Launcher | undefined;
+  /** What the engine does only for workers on a remote (`again.ts`, `asleep.ts`): undefined until one goes there. */
+  atRemote: typeof AtRemote | undefined;
   /** Whether the page asks the remote once more by itself, and when (D226). */
-  readonly again = new AgainState();
+  readonly again: AgainState = { seconds: undefined, spent: false, stop: undefined };
   /** The activation under way of each set of roles, shared by every call for it. */
   readonly activations = new Map<string, Promise<void>>();
   /** Those of the remote's that ended because nobody used them (D240, `asleep.ts`). */
@@ -183,7 +188,7 @@ export async function activateRoles(
   const needed = workersFor(me.engine.manifest, roles);
   // Somebody asks for a worker that waits for the remote: it is asked now, and may be again after.
   if (!needed.every((i) => workers.generation.running.has(i))) {
-    noneAgain(me);
+    me.workers.atRemote?.noneAgain(me);
     workers.again.spent = false;
   }
   await bringRoles(me, needed, initialize);
@@ -257,7 +262,7 @@ async function startEach(
     for (const i of asked) if (!mine.running.has(i)) mine.drop(i);
     throw error;
   } finally {
-    if (slept) restChanged(me);
+    if (slept) me.workers.atRemote?.restChanged(me);
   }
 }
 
@@ -514,10 +519,13 @@ async function startWorkers(
       });
   }
   // The remote's code loads here, when a worker goes there: a page with no remote never has it.
-  if (away.length > 0 && !me.workers.remoteLauncher)
-    await opened(mine, (remote as EngineRemote).launcher(), (launcher) => {
-      me.workers.remoteLauncher = launcher;
-    });
+  if (away.length > 0) {
+    if (!me.workers.remoteLauncher)
+      await opened(mine, (remote as EngineRemote).launcher(), (launcher) => {
+        me.workers.remoteLauncher = launcher;
+      });
+    me.workers.atRemote ??= await until(mine.signal, AT_REMOTE.load());
+  }
   mine.signal.throwIfAborted();
   const watch = wanted.some((i) => !placement[i]) ? me.workers.watch : undefined;
   // A worker that an earlier try of this start left ready (the remote refused another) is kept.
@@ -543,7 +551,7 @@ async function startWorkers(
       },
     );
   }
-  if (wanted.some((i) => me.workers.asleep.has(i))) restChanged(me);
+  if (wanted.some((i) => me.workers.asleep.has(i))) me.workers.atRemote?.restChanged(me);
   const launched = wanted.map((i) => mine.launched[i] as Launched);
   const ready = launched.map((l, k) => {
     const i = wanted[k] as number;
@@ -607,7 +615,7 @@ async function startWorkers(
   }
   // The remote took a worker: the page has its own attempt again. No worker is missing: none is to come.
   if (away.length > 0) me.workers.again.spent = false;
-  if (missing(me).length === 0) noneAgain(me);
+  if (missing(me).length === 0) me.workers.atRemote?.noneAgain(me);
   me.workers.started = true;
 }
 
@@ -859,13 +867,13 @@ const ITS_END: ReadonlySet<unknown> = /* @__PURE__ */ new Set<CloseWord>([
 function workerFailed(me: EngineParts, mine: Generation, i: number, fault: PlaygroundError): void {
   // A worker of a generation that ended is no news: a restart or `close()` stopped it.
   if (me.workers.generation !== mine) return;
-  if (fellAsleep(me, mine, i, fault)) return;
+  if (me.workers.atRemote?.fellAsleep(me, mine, i, fault)) return;
   // The frame ended it for what it sent while a stopped run went on: that run's doing, not of those that wait (D180).
   if (fault.code === "output-too-long" && me.peer.stopping) {
     void restartEngine(me, "a run did not end when it was stopped", true);
     return;
   }
-  askAgain(me, fault, (taken) => void reconnect(me, taken));
+  me.workers.atRemote?.askAgain(me, fault, (taken) => void reconnect(me, taken));
   const { code } = fault;
   const crash =
     code === "worker-failed" || code === "output-too-long" || ITS_END.has(member(fault, "word"));
@@ -909,7 +917,7 @@ export function workersFaulted(
     void restartEngine(me, fault.message, again, said);
     return;
   }
-  noneAgain(me);
+  me.workers.atRemote?.noneAgain(me);
   me.workers.failures = 0;
   // The console has a crash already: that the restarts end is news of its own.
   logOnce(
@@ -958,7 +966,7 @@ async function restartWorkers(me: EngineParts, reason: Restarted, reopen: boolea
     // remote refuses now is asked for again by the next restart, by an activation of its role, and
     // once by the page itself where the refusal is one that passes (D226).
     const refusal = await startEach(me, mine, running, "restart");
-    askAgain(me, refusal, (taken) => void reconnect(me, taken));
+    me.workers.atRemote?.askAgain(me, refusal, (taken) => void reconnect(me, taken));
     mine.signal.throwIfAborted();
     if (me.workers.initialize !== undefined) {
       const timeoutMs = me.workers.initializeTimeoutMs;
@@ -987,7 +995,7 @@ async function restartWorkers(me: EngineParts, reason: Restarted, reopen: boolea
     // A limit that was over is the page's `timeout`, as for a request of its own.
     const failed = asTimeout(error, undefined);
     me.failure = failed;
-    askAgain(me, failed, (taken) => void reconnect(me, taken));
+    me.workers.atRemote?.askAgain(me, failed, (taken) => void reconnect(me, taken));
     const why = failed instanceof Error ? failed : new Error(String(failed));
     mine.end(why);
     setState(me, { kind: "failed", reason: why.message });
@@ -1047,7 +1055,7 @@ export function serves(me: EngineParts, row: Method): boolean {
 
 export function closeEngine(me: EngineParts): void {
   me.runs.over();
-  noneAgain(me);
+  me.workers.atRemote?.noneAgain(me);
   me.workers.again.spent = false;
   // Whoever closes the engine ends its runs on purpose.
   const reason = new PlaygroundError("cancelled", "the connection closed");
