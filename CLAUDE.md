@@ -9,7 +9,7 @@ what only Claude Code uses. -->
 - **Rules** in `.claude/rules/` load by themselves when you read or edit a file they cover (AGENTS.md,
   "Rules by area"). An edit through `sed` or a script loads none: read the rule first.
 - **Skills**: `new-language` makes a language playable (also usable from a language's own
-  project, copied there).
+  project, copied there); `update-framework` moves everything to its newest version and adapts the code.
 - **Hooks** (`.claude/settings.json`): each edited file is formatted with treefmt; commands
   that reach outside the machine (push, bookmarks, deploys) ask first; one that could stop
   programs it did not start (`pkill`, a group, a computed list) is refused. The machine adds

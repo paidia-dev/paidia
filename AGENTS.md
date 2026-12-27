@@ -100,7 +100,8 @@ another tool, read it before you change one.
 | `licences.md` | new files, dependencies, vendored files |
 | `claude-infra.md` | this file, the rules, the skills, the hooks |
 
-To make a language playable, follow the skill `.claude/skills/new-language/SKILL.md`.
+To make a language playable, follow the skill `.claude/skills/new-language/SKILL.md`; to move dependencies and tools to
+newer versions, `.claude/skills/update-framework/SKILL.md`.
 
 ## Layout
 
