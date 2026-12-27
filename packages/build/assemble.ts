@@ -13,23 +13,25 @@
  * against its own before it is written.
  *
  * A file whose extension hosts do not compress (see `HOST_COMPRESSED`) is
- * stored as a gzip stream when that saves at least `MIN_SAVING`; its entry
- * says `encoding: "gzip"` and the decoded size, and the host decodes it
- * (docs/protocol.md §1).
+ * stored compressed when that saves at least `MIN_SAVING`: as gzip, which every browser unpacks
+ * itself, or as brotli, where that saves enough more (`packedFiles`) and only variants that run WebAssembly
+ * have the file. Its entry says so (`encoding`) and gives the
+ * decoded size, and the host decodes it (docs/protocol.md §1).
  *
  * A file over `partBytes` (default `PART_BYTES`, 16 MiB) is stored as parts:
  * Cloudflare Workers static assets refuse a file over 25 MiB, and CDNs that
  * mirror npm limit files too (docs/protocol.md §1, docs/plan.md D88). The file
  * is replaced by `<path>.part0`, `.part1`, … of at most `partBytes` each, and
  * its entry lists them; the host joins them again. A file is compressed before
- * it is split, so the parts are pieces of the gzip stream.
+ * it is split, so the parts are pieces of the compressed stream.
  */
 import { createHash } from "node:crypto";
 import { access, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
-import { parseArgs } from "node:util";
-import { brotliCompressSync, constants, gzipSync } from "node:zlib";
+import { parseArgs, promisify } from "node:util";
+import { brotliCompress, brotliCompressSync, constants, gzip } from "node:zlib";
 import {
+  type Encoding,
   type FileEntry,
   formatIssues,
   type Manifest,
@@ -64,7 +66,7 @@ export function parseSize(text: string): number {
 /**
  * Extensions of the files hosts compress on the wire (Cloudflare: JavaScript,
  * WebAssembly, JSON, HTML, CSS, SVG, plain text, source maps). Any other file
- * goes out as it is stored, so `assemble` gzips it.
+ * goes out as it is stored, so `assemble` compresses it.
  */
 export const HOST_COMPRESSED = new Set([
   "js",
@@ -77,16 +79,78 @@ export const HOST_COMPRESSED = new Set([
   "txt",
   "map",
 ]);
-/** A file is gzipped only if that makes it at least this much smaller (a fraction). */
+/** A file is stored compressed only if that makes it at least this much smaller (a fraction). */
 export const MIN_SAVING = 0.1;
+/** A file is stored as brotli only if that is at least this many bytes smaller than gzip. */
+export const BROTLI_SAVING = 32 * 1024;
+/**
+ * And only if what a page fetches at a time is at least this much smaller so: the files that a start needs together,
+ * and a `lazy` one by itself. To unpack them the page opens one more frame and starts a decoder, about 20 ms on each
+ * visit: what a line of 200 Mbit/s brings meanwhile.
+ */
+export const BROTLI_TOTAL_SAVING = 512 * 1024;
 
-/** The gzip stream of a file, if `assemble` stores it as one: its extension is not compressed by hosts and gzip saves enough. */
-function gzipped(path: string, bytes: Uint8Array): Uint8Array | undefined {
+const asGzip = promisify(gzip);
+const asBrotli = promisify(brotliCompress);
+
+/** Whether hosts compress the file at `path` themselves. */
+function hostCompresses(path: string): boolean {
   const dot = path.lastIndexOf(".");
-  if (dot > path.lastIndexOf("/") && HOST_COMPRESSED.has(path.slice(dot + 1).toLowerCase()))
-    return undefined;
-  const stream = gzipSync(bytes, { level: 9, memLevel: 9 });
-  return stream.byteLength <= bytes.byteLength * (1 - MIN_SAVING) ? stream : undefined;
+  return dot > path.lastIndexOf("/") && HOST_COMPRESSED.has(path.slice(dot + 1).toLowerCase());
+}
+
+/** What a file is stored as: its compressed stream. */
+interface Packed {
+  encoding: Encoding;
+  stream: Uint8Array;
+}
+
+/** How a package's variants use a file: whether all of them run WebAssembly, and whether it is `lazy` in all. */
+interface Use {
+  wasm: boolean;
+  lazy: boolean;
+}
+
+/**
+ * The files of the package in `dir` that are stored compressed, by path: those that hosts do not compress and that
+ * shrink enough. Brotli, which a page unpacks with WebAssembly, is for the files that only variants with it have. It is
+ * at its strongest level, with the largest window of its standard, 16 MiB (RFC 7932).
+ */
+async function packedFiles(
+  dir: string,
+  files: ReadonlyMap<string, Use>,
+): Promise<Map<string, Packed>> {
+  const made = await Promise.all(
+    [...files].flatMap(([path, { wasm, lazy }]) =>
+      hostCompresses(path)
+        ? []
+        : fileIn(dir, path).then(async (bytes) => {
+            const params = {
+              [constants.BROTLI_PARAM_QUALITY]: constants.BROTLI_MAX_QUALITY,
+              [constants.BROTLI_PARAM_LGWIN]: constants.BROTLI_MAX_WINDOW_BITS,
+              [constants.BROTLI_PARAM_SIZE_HINT]: bytes.byteLength,
+            };
+            const [gzipped, brotli] = await Promise.all([
+              asGzip(bytes, { level: 9, memLevel: 9 }),
+              wasm ? asBrotli(bytes, { params }) : undefined,
+            ]);
+            const small = (stream: Uint8Array | undefined) =>
+              stream && stream.byteLength <= bytes.byteLength * (1 - MIN_SAVING)
+                ? stream
+                : undefined;
+            const [gzip, dense] = [small(gzipped), small(brotli)];
+            const saved = dense ? (gzip ?? bytes).byteLength - dense.byteLength : 0;
+            return { path, lazy, gzip, brotli: saved >= BROTLI_SAVING ? dense : undefined, saved };
+          }),
+    ),
+  );
+  const atStart = made.reduce((sum, f) => sum + (f.brotli && !f.lazy ? f.saved : 0), 0);
+  const packed = new Map<string, Packed>();
+  for (const { path, lazy, gzip, brotli, saved } of made)
+    if (brotli && (lazy ? saved : atStart) >= BROTLI_TOTAL_SAVING)
+      packed.set(path, { encoding: "brotli", stream: brotli });
+    else if (gzip) packed.set(path, { encoding: "gzip", stream: gzip });
+  return packed;
 }
 
 type SourceWorker = ManifestSource["workers"][number];
@@ -224,12 +288,25 @@ export async function assemble(
     }
     return known;
   };
+  const uses = new Map<string, Use>();
+  for (const v of source.workers.flatMap((w) => w.variants))
+    for (const f of v.files) {
+      const { path: listed, lazy = false } = typeof f === "string" ? { path: f } : f;
+      for (const path of await expand(dir, listed)) {
+        const use = uses.get(path) ?? { wasm: true, lazy: true };
+        uses.set(path, {
+          wasm: use.wasm && v.runtime === "wasm" && v.policy !== "plain",
+          lazy: use.lazy && lazy,
+        });
+      }
+    }
+  const packed = await packedFiles(dir, uses);
   const file = async (path: string): Promise<FileEntry> => {
     const original = await fileIn(dir, path);
-    // An encoded file's stored bytes are its gzip stream, written over it.
-    const stream = gzipped(path, original);
+    // An encoded file's stored bytes are its compressed stream, written over it.
+    const { stream, encoding } = packed.get(path) ?? {};
     const bytes = stream ?? original;
-    const encoded = stream ? { encoding: "gzip" as const, decoded: original.byteLength } : {};
+    const encoded = encoding ? { encoding, decoded: original.byteLength } : {};
     // What a reader downloads of an encoded piece is the piece itself.
     const sizing = (data: Uint8Array) => {
       return stream

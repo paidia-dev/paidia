@@ -34,6 +34,8 @@ The npm packages of the framework and of the languages come out with 1.0.0. Unti
 - `public/paidia` is where the directory goes. `public/` stands for what your site serves at `/`.
 - `--base` is the URL path under which your site serves the directory. With it the build also writes the folder `headers/`, with the
   header rules for each host ([hosts.md](hosts.md)).
+- A language's large files lie there compressed, as gzip or brotli, and the page unpacks them. Your server needs no setting for
+  them, and your page's policy none either.
 - A language that you built yourself, with `paidia package` or Nix, goes into the same command: name its directory
   (`../my-language/dist`) beside the others.
 - [frameworks.md](frameworks.md#the-npm-packages) has other ways to run `paidia`.

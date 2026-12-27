@@ -160,7 +160,7 @@ type DirectoryOptions = Omit<SiteOptions, keyof SwitchOptions>;
 
 /**
  * Extensions of the files hosts compress (Cloudflare's list), as
- * `assemble`'s `HOST_COMPRESSED`: `assemble` stores any other file gzipped
+ * `assemble`'s `HOST_COMPRESSED`: `assemble` stores any other file compressed
  * already. A part (`<file>.part<N>`) counts by its file's extension.
  */
 const COMPRESSIBLE = /\.(js|mjs|json|wasm|html|css|svg|txt|map)(\.part\d+)?$/i;

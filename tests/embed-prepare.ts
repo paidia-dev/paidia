@@ -6,8 +6,8 @@
  *   cdn-root/paidia/cdn/   embed.js, embed-frame.js, embed-page.js, element/, chunks/ and mapped/,
  *                          frames/
  *   cdn-root/paidia/themes/   the theme presets
- *   cdn-root/echo/cdn/, cdn-root/escape/cdn/   two languages as npm packages (`npm-language.ts`)
- *   site/   a playgrounds directory of the two, with the framed embed's page (`embed/`), as
+ *   cdn-root/{echo,escape,packed}/cdn/   three languages as npm packages (`npm-language.ts`)
+ *   site/   a playgrounds directory of them, with the framed embed's page (`embed/`), as
  *           `paidia site --embed-page` writes it
  *
  *   node tests/embed-prepare.ts [out]
@@ -22,6 +22,7 @@ import { assembleSite } from "../packages/build/site.ts";
 import { buildElement } from "../packages/element/build.ts";
 import { buildEmbed } from "../packages/element/embed-build.ts";
 import { buildFrames } from "../packages/frame/build.ts";
+import { writePacked } from "./packed.ts";
 
 const root = join(import.meta.dirname, "..");
 const out = process.argv[2] ?? join(root, ".cache", "embed");
@@ -47,13 +48,18 @@ for (const [id, dir] of Object.entries(languages)) {
   await cp(dir, target, { recursive: true });
   const source = JSON.parse(await readFile(join(target, "source.json"), "utf8")) as ManifestSource;
   await assemble(target, source);
+}
+await writePacked(join(parts, "packages", "packed"));
+const ids = [...Object.keys(languages), "packed"];
+for (const id of ids) {
+  const target = join(parts, "packages", id);
   await writeLanguageNpm({ out: join(out, "cdn-root", id), packageDir: target, frames, name: id });
 }
 await assembleSite({
   out: join(out, "site"),
   frames: join(framework, "cdn"),
   element: join(framework, "cdn"),
-  packages: Object.keys(languages).map((id) => join(out, "cdn-root", id)),
+  packages: ids.map((id) => join(out, "cdn-root", id)),
   embedPage: join(framework, "cdn", "embed-page.js"),
 });
 console.log(`prepared ${out}`);

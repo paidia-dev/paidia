@@ -2528,10 +2528,11 @@ Size:
 - [ ] No file in the built package is over 16 MiB: the build stores a larger one as parts
       (`partBytes` changes the size), which the page joins, so the worker sees it whole.
       Cloudflare Workers static assets accept no file over 25 MiB. A worker entry script must stay under the limit.
-- [ ] Nothing to do for size on a static host: the build gzips every file whose extension
+- [ ] Nothing to do for size on a static host: the build compresses every file whose extension
       hosts do not compress (anything but `.js`, `.mjs`, `.json`, `.wasm`, `.html`, `.css`,
       `.svg`, `.txt`, `.map`) when that saves 10 %, and the host decodes it, so the worker reads
-      the original bytes. Data gzip barely shrinks is left alone.
+      the original bytes. It takes gzip, or brotli where every variant with the file runs WebAssembly and that saves
+      much more: 32 KiB in the file, and 512 KiB in all that a start fetches, or in a `lazy` file by itself. Data that barely shrinks is left alone.
       To keep a file as it is, give it one of those extensions.
 - [ ] A file of some MB that most programs do without is `lazy`
       ([A large file that few programs need](#a-large-file-that-few-programs-need)).

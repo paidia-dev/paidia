@@ -3,12 +3,14 @@
  * outputs worker and one in its language server, and a program says what the worker fetches. The page
  * fetches a lazy file when the program first asks for it, by the manifest's own address, once; asked
  * for anything else it sends nothing. A run waits for one with its time standing still and the page
- * saying so, and one that does not come is the run's error, by name.
+ * saying so, and one that does not come is the run's error, by name. The `packed` package has files that are
+ * stored as brotli (D19), which the frame unpacks before the worker gets them.
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { packedTexts } from "./packed.ts";
 import { FULL, servePage, openPage } from "./sites.ts";
 
 /** Where the page fetches a file of the package: its blob, by the sha256 of its bytes. */
@@ -20,11 +22,15 @@ const ONE = blob("data/one.txt");
 const TWO = blob("data/two.txt");
 
 /** A page with one playground on `program`, and every request made after it was there. */
-async function open(page: Page, program: string): Promise<{ at: Locator; asked: string[] }> {
+async function open(
+  page: Page,
+  program: string,
+  language = "lazy",
+): Promise<{ at: Locator; asked: string[] }> {
   await servePage(
     page,
     `${FULL}/lazy.html`,
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Lazy</title><script type="module" src="/element/define.js"></script></head><body><main><h1>Lazy</h1><paidia-playground id="a" language="lazy" base="/">${program}</paidia-playground></main></body></html>`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Lazy</title><script type="module" src="/element/define.js"></script></head><body><main><h1>Lazy</h1><paidia-playground id="a" language="${language}" base="/">${program}</paidia-playground></main></body></html>`,
   );
   await openPage(page, `${FULL}/lazy.html`);
   const at = page.locator("#a");
@@ -101,4 +107,22 @@ test("a run waits past its limit for a lazy file and says so; one that fails is 
   await expect(at.locator(".pg-indicator")).toHaveAttribute("aria-label", /^Downloading Lazy…/);
   await expect(output).toContainText("data/one.txt: 20 of 20\nthe second lazy file");
   expect(texts(asked)).toEqual([ONE, TWO, ONE, TWO]);
+});
+
+test("files stored as brotli come unpacked, at the start and later, by a frame that then goes", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const paths = ["data/start.bin", "data/late.bin"] as const;
+  const { at, asked } = await open(page, paths.map((path) => `end ${path}`).join("\n"), "packed");
+  await at.locator(".pg-run").click();
+  const said = paths.map((path) => {
+    const text = packedTexts()[path];
+    return `${path}: ${text.length} ${text.slice(-8)}`;
+  });
+  await expect(at.locator(".pg-output")).toContainText(said.join("\n"));
+  // The first file, and the two parts of the second.
+  expect(asked.filter((path) => path.startsWith("/blobs/") && !path.endsWith(".js"))).toHaveLength(
+    3,
+  );
+  await expect(page.locator("iframe")).toHaveCount(1);
 });

@@ -2,11 +2,12 @@ import { createHash, randomBytes } from "node:crypto";
 import { cp, mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gunzipSync } from "node:zlib";
+import { brotliDecompressSync, gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import {
   type AssembleOptions,
   assemble,
+  BROTLI_TOTAL_SAVING,
   expand,
   HOST_COMPRESSED,
   MAX_FILE_BYTES,
@@ -153,7 +154,56 @@ async function assembleWith(files: Record<string, Uint8Array>, options: Assemble
 
 const text = (n: number) => new TextEncoder().encode("a line of text that repeats\n".repeat(n));
 
-describe("assemble's gzip encoding", () => {
+describe("assemble's encodings", () => {
+  it("stores a file as brotli where that saves much more than gzip in what a page fetches at a time, and every variant with it runs WebAssembly", async () => {
+    // Twice the same noise, further apart than gzip's window reaches: brotli stores it once.
+    const twice = (length: number) => {
+      const noise = randomBytes(length);
+      return new Uint8Array(Buffer.concat([noise, noise]));
+    };
+    const enough = twice(BROTLI_TOTAL_SAVING + 1000);
+    const tooLittle = twice(BROTLI_TOTAL_SAVING - 1000);
+    const assembled = async (files: Record<"wasm.bin" | "both.bin" | "late.bin", Uint8Array>) => {
+      const dir = await mkdtemp(join(tmpdir(), "assemble-"));
+      await cp(echo, dir, { recursive: true });
+      const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
+      const [first] = source.workers[0]?.variants ?? [];
+      if (!first) throw new Error("the echo package has no variant");
+      for (const [name, bytes] of Object.entries(files)) await writeFile(join(dir, name), bytes);
+      first.files.push("both.bin");
+      source.workers[0]?.variants.unshift({
+        ...first,
+        runtime: "wasm",
+        policy: "wasm",
+        files: [...first.files, "wasm.bin", { path: "late.bin", lazy: true }],
+      });
+      const manifest = await assemble(dir, source);
+      const made = manifest.workers[0]?.variants[0]?.files ?? [];
+      const entry = (path: string) => made.find((f) => f.path === path);
+      const encodings = Object.keys(files).map((path) => entry(path)?.encoding);
+      return { dir, entry, encodings };
+    };
+    const { dir, entry, encodings } = await assembled({
+      "wasm.bin": enough,
+      // Gzip does not shrink it, so where brotli may not be it stays as it is.
+      "both.bin": enough,
+      "late.bin": tooLittle,
+    });
+    expect(encodings).toEqual(["brotli", undefined, undefined]);
+    const { encoding, bytes, hash, decoded } = entry("wasm.bin") ?? {};
+    const stored = await readFile(join(dir, "wasm.bin"));
+    expect({ encoding, bytes, hash, decoded }).toEqual({
+      encoding: "brotli",
+      bytes: stored.byteLength,
+      hash: sha256(stored),
+      decoded: enough.byteLength,
+    });
+    expect(Buffer.compare(brotliDecompressSync(stored), enough)).toBe(0);
+    // A lazy file comes by itself, so what it saves does not count for the start.
+    const late = { "wasm.bin": tooLittle, "both.bin": tooLittle, "late.bin": enough };
+    expect((await assembled(late)).encodings).toEqual([undefined, undefined, "brotli"]);
+  });
+
   it("stores a file hosts do not compress as gzip, with the hash and size of the stored bytes", async () => {
     const original = text(2000);
     const { dir, entry } = await assembleWith({ "pack.bin": original });

@@ -49,6 +49,7 @@ import { buildFrames } from "../packages/frame/build.ts";
 import { buildThemeBuilder } from "../packages/themes/builder/build.ts";
 import { customValues, themeCss } from "../packages/themes/theme.ts";
 import { ROWS } from "./markup-rows.ts";
+import { writePacked } from "./packed.ts";
 import { buildHarness, buildShared } from "./pages/build.ts";
 import { LISTED, NETWORK, NETWORK_FULL, UNLISTED } from "./sites.ts";
 
@@ -120,6 +121,12 @@ for (const [id, dir] of Object.entries(packages)) {
     .filter((o) => o.id === "graph")
     .map(({ follow: _, ...output }) => output);
   await assemble(target, { ...source, id: "places", name: "Places", outputs });
+  dirs.push(target);
+}
+// A package with files stored as brotli (D19).
+{
+  const target = join(parts, "packages", "packed");
+  await writePacked(target);
   dirs.push(target);
 }
 // The steps package as one that runs on a remote only (D162): no browser variant, its features

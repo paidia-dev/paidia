@@ -1336,7 +1336,7 @@ More: [hosts.md](hosts.md#hosts-without-headers-github-pages).
 
 ### A heavy language, only on a press
 
-Haskell is a download of some 50 MB. The page shows the program and what it prints. The Run button says how large
+Haskell is a download of some 36 MB. The page shows the program and what it prints. The Run button says how large
 the download is, and nothing of Haskell comes before the reader presses it.
 
 ```html

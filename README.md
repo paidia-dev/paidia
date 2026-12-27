@@ -30,7 +30,7 @@ table, a picture, a tree or a graph.
   site.
 - **What it costs your page.** About 20 kB of script at first. A playground's own code, about 230 kB with the
   full editor, comes when the reader scrolls near it. The language comes when they press Run, and the button
-  says how big it is: 0.1 MB for Lua, 6 MB for Python, 52 MB for Haskell. All playgrounds of one language on a
+  says how big it is: 0.1 MB for Lua, 6 MB for Python, 36 MB for Haskell. All playgrounds of one language on a
   page share it.
 - **Is it safe?** By default a program has no network, no storage and no way to the page around it, and
   nothing runs until the reader presses Run. You can mark a playground of your own to run by itself. [What the

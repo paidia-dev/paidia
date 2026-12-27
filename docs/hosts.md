@@ -176,7 +176,7 @@ server {
 - **Files compressed once.** `paidia site --precompress` (Nix: `precompress = true`) writes a `.gz` and a
   `.br` beside each file, and the rendered rules then send the `.gz` (`gzip_static`, which the
   packages of nginx.org and the distributions have). The size on the Run button counts brotli: with
-  `.gz` a reader downloads somewhat more (Python: 6.4 MB for 5.5 MB). With the module ngx_brotli, put
+  `.gz` a reader downloads somewhat more (Python: 6.1 MB for 5.2 MB). With the module ngx_brotli, put
   `brotli_static on;` in the `server` block to send the `.br`.
 - **A `location` of your own that has an `add_header`** inherits none from the `server` block. Give it the policy of your pages
   again.

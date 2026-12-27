@@ -307,6 +307,15 @@ test("the page loads the elements, a language and an inline frame from the CDN, 
   expect(await frame.getAttribute("src")).toBeNull();
 });
 
+test("a language with a file stored as brotli runs from the CDN: an inline frame unpacks it", async ({
+  page,
+}) => {
+  await openPage(page, register("packed", { language: "packed", code: "end data/start.bin" }));
+  const element = page.locator("#p");
+  await element.locator(".pg-run").click();
+  await expect(element.locator(".pg-output")).toContainText("data/start.bin: 1800000 ");
+});
+
 test("a page that enforces Trusted Types loads the files through the loader's policy and runs in a served frame", async ({
   page,
 }) => {

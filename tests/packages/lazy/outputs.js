@@ -1,7 +1,8 @@
 // The outputs worker of a package with lazy files (D189). A program is lines, done in their order:
 // `fetch <what>` prints the text of what it names, or `refused`; `both <what>` asks twice at the same
 // time and once more after; `need <what>` fails the run if it does not come; `loop <what>` asks
-// twenty times and prints how many came. Written without this repo's libraries.
+// twenty times and prints how many came; `end <what>` prints how long its text is, and its last eight
+// characters. Written without this repo's libraries.
 var documents = {};
 function send(message) {
   postMessage(JSON.stringify(message));
@@ -22,6 +23,9 @@ var COMMANDS = {
     });
   },
   need: text,
+  end: function (what) {
+    return text(what).then(function (t) { return what + ": " + t.length + " " + t.slice(-8); });
+  },
   loop: async function (what) {
     var came = 0;
     for (var i = 0; i < 20; i++) await text(what).then(function () { came++; }, function () {});

@@ -308,8 +308,8 @@ reader try afterwards, that download can happen while they read:
 | Language | Download | Memory of an engine that waits | Press to output: none / `files` / `engine` |
 |---|---|---|---|
 | Lua | 0.1 MB | below 20 MB | 0.2 / 0.1 / below 0.1 s |
-| Python | 6 MB | 60 to 175 MB | 2 / 1 / below 0.1 s |
-| Haskell | 52 MB | 0.8 to 2.5 GB | 11 to 18 / 2 to 10 / 0.3 s |
+| Python | 5 MB | 90 to 205 MB | 2 / 1 / below 0.1 s |
+| Haskell | 36 MB | 0.8 to 2.5 GB | 8 to 13 / 2 to 10 / 0.3 s |
 
 Measured on a laptop in three browsers at 50 Mbit/s. A slow processor doubles the wait, and on a slower
 connection the download is more of it. Run's label says each language's download. A playground far below the
@@ -348,8 +348,8 @@ Details:
 - A visitor who asked for less data (Save-Data), or whose connection is as slow as 2G, gets nothing ahead.
   Only Chromium's browsers tell a page: an iPhone on mobile data downloads it all.
 - At most 128 MiB are kept on a page, counted unpacked, and the first language is kept whatever it weighs.
-  Python (13 MiB of a 6 MB download), Haskell (50 MiB) and TypeScript (52 MiB of 10 MB) fit together. After
-  them there is no room for Go (89 MiB). One that does not fit downloads at the press.
+  Python (20 MiB of a 5 MB download), Haskell (34 MiB) and TypeScript (52 MiB of 10 MB) fit together. After
+  them there is no room for Go (85 MiB). One that does not fit downloads at the press.
 
 ## Which variant runs
 

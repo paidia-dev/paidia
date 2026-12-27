@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,6 +15,7 @@ import {
   type RemoteOptions,
   report,
 } from "./kit.ts";
+import { startPackage } from "./language.ts";
 
 const fixture = join(import.meta.dirname, "fixtures", "echo");
 
@@ -581,20 +583,23 @@ describe.concurrent("the conformance kit", () => {
   });
 
   describe("an encoded file", () => {
-    const PAD = "pad ".repeat(500);
-    /** The echo package whose worker reads `data/pad.bin`, stored as gzip, before it starts. */
-    async function withPad() {
+    const SHORT = "pad ".repeat(500);
+    /** The echo package whose worker reads `data/pad.bin`, stored encoded, before it starts. */
+    async function withPad(pad = SHORT, runs: { runtime?: "wasm"; policy?: "wasm" } = {}) {
       const dir = await mkdtemp(join(tmpdir(), "kit-"));
       await cp(fixture, dir, { recursive: true });
-      await writeFile(join(dir, "data", "pad.bin"), PAD);
+      await writeFile(join(dir, "data", "pad.bin"), pad);
       const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
-      for (const v of source.workers[0]?.variants ?? []) v.files.push("data/pad.bin");
+      for (const v of source.workers[0]?.variants ?? []) {
+        v.files.push("data/pad.bin");
+        Object.assign(v, runs);
+      }
       const server = (await readFile(join(dir, "server.js"), "utf8")).replace(
         'var started = fetch("data/greeting.txt").then(function (r) {\n  return r.text();\n});',
         `var started = fetch("data/pad.bin")
   .then(function (r) { return r.text(); })
   .then(function (t) {
-    if (t !== ${JSON.stringify(PAD)}) throw new Error("pad.bin is not decoded");
+    if (t !== ${JSON.stringify(pad)}) throw new Error("pad.bin is not decoded");
     return fetch("data/greeting.txt");
   })
   .then(function (r) { return r.text(); });`,
@@ -604,25 +609,33 @@ describe.concurrent("the conformance kit", () => {
       return dir;
     }
 
-    it("passes, and the worker reads it decoded", async () => {
-      const dir = await withPad();
-      const manifest = JSON.parse(await readFile(join(dir, "manifest.json"), "utf8"));
-      expect(manifest.workers[0].variants[0].files.at(-1)).toMatchObject({
-        path: "data/pad.bin",
-        encoding: "gzip",
-        decoded: PAD.length,
-      });
-      expect(report(await checkPackage(dir, options))).not.toContain("FAIL");
+    it("passes, and the worker reads it decoded, for the kit and for `startPackage`", async () => {
+      // The same twice, further apart than gzip looks back: `assemble` takes brotli, for a variant that runs WebAssembly.
+      const noise = randomBytes(600_000).toString("hex");
+      for (const [encoding, pad, runs] of [
+        ["gzip", SHORT, {}],
+        ["brotli", noise + noise, { runtime: "wasm", policy: "wasm" }],
+      ] as const) {
+        const dir = await withPad(pad, runs);
+        const manifest = JSON.parse(await readFile(join(dir, "manifest.json"), "utf8"));
+        const file = { path: "data/pad.bin", encoding, decoded: pad.length };
+        expect(manifest.workers[0].variants[0].files.at(-1)).toMatchObject(file);
+        expect(report(await checkPackage(dir, options))).not.toContain("FAIL");
+        const pkg = await startPackage(dir);
+        await pkg.close();
+      }
     });
 
-    it("fails when the manifest lists another decoded size", async () => {
+    it.each([
+      [1, /it decodes to 2000 bytes, the manifest lists 2001/],
+      // Unpacked no further than that.
+      [-1, /it decodes to more than 1999 bytes, which the manifest lists/],
+    ])("fails when the manifest lists another decoded size (%i)", async (more, why) => {
       const dir = await withPad();
       const manifest = JSON.parse(await readFile(join(dir, "manifest.json"), "utf8"));
-      manifest.workers[0].variants[0].files.at(-1).decoded = PAD.length + 1;
+      manifest.workers[0].variants[0].files.at(-1).decoded = SHORT.length + more;
       await writeFile(join(dir, "manifest.json"), JSON.stringify(manifest));
-      expect(report(await checkPackage(dir, options))).toMatch(
-        /FAIL file data\/pad\.bin: it decodes to 2000 bytes, the manifest lists 2001/,
-      );
+      expect(report(await checkPackage(dir, options))).toMatch(why);
     });
 
     it("fails when a stored byte is changed", async () => {
