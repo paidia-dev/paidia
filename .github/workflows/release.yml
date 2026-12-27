@@ -1,8 +1,8 @@
-# Publishes the npm packages (docs/plan.md D82, D102). Not run yet: the author
-# publishes the first version of each name by hand and then pushes its tag, for which
-# this workflow stages nothing and makes the draft. Then the author sets a trusted
-# publisher on each package (npmjs.com: this repository, this file's name, the
-# environment `npm') and "require two-factor authentication and disallow tokens".
+# Publishes the npm packages (docs/plan.md D82, D102). Not run yet. Once, before the
+# first release, the author makes each name by staging `main' by hand, sets a trusted
+# publisher on each package (npm trust: this repository, this file's name, the
+# environment `npm'), rejects what was staged by hand, and sets "require two-factor
+# authentication and disallow tokens" (D102 has the commands).
 #
 # Starts on a tag the author pushes, and on nothing else:
 #   v<version>            the framework train: @paidia/core, the framework packages (@paidia/react,
@@ -54,7 +54,6 @@
 #   4. only if it finds no difference: approve on npmjs.com the versions it lists
 #   5. then publish the draft on GitHub. Until then its hashes do not stand where a site copies them
 #      (whoever is signed in to GitHub can read them in the run's artifact, for 7 days)
-# The first version of each name is published by hand between 1 and 2, and 4 falls away.
 #
 # A run after one that failed stages what is missing: it leaves alone a version that is published
 # with the same tarball. npm takes no second version of one that waits, so the maintainer first
