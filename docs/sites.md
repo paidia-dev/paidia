@@ -502,6 +502,7 @@ The pages for a site's author, by what you want to do:
 
 | Page | What it holds |
 |---|---|
+| [examples.md](examples.md) | pages to copy, found by who you are and what you want to show |
 | [course.md](course.md) | a course or a documentation site, from an empty directory to its host |
 | [playgrounds.md](playgrounds.md) | what a playground can do: editor, hidden code, exercises, input, outputs, tabs, buttons |
 | [troubleshooting.md](troubleshooting.md) | what to look at when a playground stays empty or does not run |

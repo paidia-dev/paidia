@@ -108,6 +108,11 @@ export const ELSEWHERE: Readonly<Record<string, string>> = {
   "mkdocs.yml": "the settings of a reader's MkDocs site (docs/generators.md)",
   "overrides/main.html": "a template of a reader's MkDocs theme (docs/generators.md)",
   "site/": "what `mkdocs build` writes (docs/generators.md)",
+  "main.html": "a template of a reader's MkDocs theme (docs/examples.md)",
+  "baseof.html": "the base template of a reader's Hugo theme (docs/examples.md)",
+  "_layouts/default.html": "the layout of a reader's Jekyll theme (docs/examples.md)",
+  "_templates/layout.html": "a template of a reader's Sphinx site (docs/examples.md)",
+  "slider.js": "a file beside the page of an example (docs/examples.md)",
   "layouts/_default/_markup/render-codeblock.html":
     "Hugo's render hook in a site (docs/generators.md)",
   "private/": "notes that are not committed",
