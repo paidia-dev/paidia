@@ -6,6 +6,7 @@
 import { appendFile, chmod, cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
+  hasSiteFile,
   type Host,
   type RenderOptions,
   renderFor,
@@ -27,7 +28,8 @@ export function joinBase(...parts: string[]): string {
 /**
  * Copies the playgrounds into a built site at `base`, and renders their
  * headers for the site: `render.base` is the URL base (Astro's own base
- * included), by default `base`.
+ * included), by default `base`. For Vercel and Firebase Hosting it writes none: their rules are part of
+ * a file of the site's own, which a build does not change (./site-file.ts).
  */
 export async function copyInto(
   from: string,
@@ -43,7 +45,7 @@ export async function copyInto(
   for (const entry of await readdir(target, { recursive: true, withFileTypes: true }))
     await chmod(join(entry.parentPath, entry.name), entry.isDirectory() ? 0o755 : 0o644);
   const { host = "cloudflare", ...options } = render;
-  if (!headers || host === "none") return;
+  if (!headers || host === "none" || hasSiteFile(host)) return;
   const data = validateHeadersData(JSON.parse(await readFile(join(from, "headers.json"), "utf8")));
   const text = renderFor(host, data, { ...options, base: options.base ?? base });
   const own = SERVER_FILES[host];

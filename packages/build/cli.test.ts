@@ -1,7 +1,17 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -296,6 +306,43 @@ describe("the paidia command", () => {
     const c = capture();
     expect(await run(["headers", dir, "--base", "/p/", "--host", "iis"], c.io)).toBe(2);
     expect(await run(["headers", dir, "--base", "/p/"], capture().io)).toBe(2);
+  });
+
+  it("joins the rules into the site's own JSON file, and says what to do for a host with another", async () => {
+    const dir = await echoDirectory();
+    const file = join(await mkdtemp(join(tmpdir(), "cli-")), "firebase.json");
+    const into = async (host: string, ...more: string[]) => {
+      const c = capture();
+      const code = await run(["headers", dir, "--base", "/p/", "--host", host, ...more], c.io);
+      return { code, out: c.out.join("\n"), err: c.err.join("\n") };
+    };
+    const printed = await into("firebase");
+    expect(printed.err).toMatch(
+      /^For the playgrounds directory.*\n.*\n {2}Content-Security-Policy: /,
+    );
+    expect(await into("firebase", "--into", file)).toMatchObject({
+      code: 0,
+      out: expect.stringMatching(/written with the \d+ rules for \/p\//),
+      err: expect.stringContaining('needs "public"'),
+    });
+    const text = await readFile(file, "utf8");
+    expect(text.trimEnd()).toBe(printed.out);
+    await chmod(file, 0o666); // which a umask would take from a new file
+    expect((await into("firebase", "--into", file)).out).toMatch(/holds the \d+ rules .* already$/);
+    await into("firebase", "--into", file, "--x-frame-options", "detach", "--embed-ancestors", "*");
+    await into("firebase", "--into", file, "--frame-ancestors", "https://a.example");
+    expect(await readFile(file, "utf8")).toBe(
+      text.replaceAll("frame-ancestors 'self'", "frame-ancestors https://a.example"),
+    );
+    expect((await stat(file)).mode & 0o777).toBe(0o666);
+    const refused = [
+      ["netlify", />> <site>\/_headers/],
+      ["nginx", />.*headers\/nginx\.conf/],
+    ] as const;
+    for (const [host, says] of refused) {
+      const { code, err } = await into(host, "--into", file);
+      expect([code, err]).toEqual([2, expect.stringMatching(says)]);
+    }
   });
 
   it("leaves the isolating headers out with --threads off (D160)", async () => {

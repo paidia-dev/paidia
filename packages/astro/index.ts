@@ -16,7 +16,8 @@
  *   the output at `base`, writable, renders its `headers.json` for the site's
  *   own base (`url`) and appends the rules to the output's `_headers` (created
  *   if absent), or for nginx, Caddy and Apache writes their file in the copy
- *   (`host`); for `host: "none"` it writes none. It then verifies the result as the host will serve it
+ *   (`host`); for `host: "none"` it writes none, and for Vercel and Firebase Hosting neither, whose rules
+ *   are part of a file of the site's own that `paidia headers --into` joins them into (`hostFile`, D254). It then verifies the result as the host will serve it
  *   (packages/build/verify.ts): a failure fails the build (`verify: "warn"`
  *   only says it; `page` names the pages on which only a script makes a playground). It adds no inline script or style, so a site's CSP-hash
  *   step is unaffected, whichever runs first.
@@ -102,14 +103,23 @@ export interface Options extends Omit<MarkdownOptions, "base"> {
   sandbox?: SandboxBuild;
   /** Where the site serves the playgrounds directory, which the elements in its bundle are told (default `/paidia/`, below Astro's own `base`). */
   base?: string;
-  /** Render the header rules for the site (default true): `_headers`, or the file of nginx, Caddy or Apache. Never for `host: "none"`. */
+  /**
+   * Render the header rules for the site (default true): `_headers`, or the file of nginx, Caddy or Apache. Never for
+   * `host: "none"`, and for `vercel` and `firebase` the site's own file holds them (`hostFile`).
+   */
   headers?: boolean;
   /**
    * The host that serves the site (default `cloudflare`; `netlify` shares its
    * `_headers`). `none` is a host that sends no headers (GitHub Pages): no
-   * header file is written, and the build verifies the `<meta>` policies instead.
+   * header file is written, and the build verifies the `<meta>` policies instead. For `vercel` and
+   * `firebase` the build writes none either, and verifies that `hostFile` holds the rules.
    */
   host?: Host;
+  /**
+   * With `host: "vercel"` or `"firebase"`: the site's file that holds its header rules, with those that `paidia
+   * headers --into` joined into it (default `vercel.json` or `firebase.json` in the working directory).
+   */
+  hostFile?: string;
   /** Who may frame the frame documents (default `'self'`). */
   frameAncestors?: string;
   /** `detach` removes `X-Frame-Options` from the frames (default `keep`). */
@@ -151,6 +161,7 @@ const OPTIONS: Readonly<Record<keyof Options, true>> = {
   sandbox: true,
   headers: true,
   host: true,
+  hostFile: true,
   frameAncestors: true,
   xFrameOptions: true,
   verify: true,
@@ -266,6 +277,7 @@ export default function paidia(options: Options): Integration {
     base: _base,
     headers: _headers,
     host: _host,
+    hostFile,
     frameAncestors: _frameAncestors,
     xFrameOptions: _xFrameOptions,
     verify: _verify,
@@ -396,6 +408,7 @@ export default function paidia(options: Options): Integration {
         const findings = await verifySite(site, {
           ...render(),
           host,
+          ...(hostFile === undefined ? {} : { hostFile }),
           directory: base,
           ...(page === undefined ? {} : { page }),
         });

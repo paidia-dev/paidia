@@ -34,13 +34,14 @@
 #   lib.checkPlaygrounds pkgs directory
 #       A derivation that fails unless the directory is whole and unchanged
 #       (`paidia verify <directory>`).
-#   lib.checkSite pkgs { site, base, host ? "cloudflare", frameAncestors ? null,
+#   lib.checkSite pkgs { site, base, host ? "cloudflare", hostFile ? null, frameAncestors ? null,
 #                        xFrameOptions ? null, embedAncestors ? null, threads ? null, page ? [ ] }
 #       A derivation that fails unless a site that holds the directory at
 #       `base' serves it as `host' would (`paidia verify`). `host'
-#       is cloudflare, netlify, nginx, caddy, apache, or none (a host that sends no
+#       is cloudflare, netlify, vercel, firebase, nginx, caddy, apache, or none (a host that sends no
 #       headers, as GitHub Pages: the pages' and frames' meta policies are
-#       checked instead, D75). The others are what the site gave `paidia headers'
+#       checked instead, D75). For vercel and firebase `hostFile' is the site's own vercel.json
+#       or firebase.json, which holds the directory's rules (D254). The others are what the site gave `paidia headers'
 #       for its header file. `page' lists pages on which only a script makes the playgrounds, each
 #       by its file's path in `site'.
 #   flakeModules.default
@@ -65,7 +66,7 @@
 #         paidia.messages = null; paidia.titles = null; paidia.embedPage = false;
 #         paidia.sandbox = { network = [ ]; renderers = null; autorun = null; markup = null; threads = null; canvas = null; };   (D105)
 #         paidia.site = <a built site>;   (optional)
-#         paidia.host = "cloudflare";   (and frameAncestors, xFrameOptions, embedAncestors, threads, page)
+#         paidia.host = "cloudflare";   (and hostFile, frameAncestors, xFrameOptions, embedAncestors, threads, page)
 #       gives packages.playgrounds and checks.playgrounds, and with `site'
 #       checks.playgrounds-site (`checkSite' at `base', "/paidia/" when
 #       null); `paidia.languagePackages' is each language's package,
@@ -145,9 +146,9 @@ let
         ''
     );
 
-  # `paidia verify` with these arguments, as a check.
+  # `paidia verify` with these arguments, as a check, `before' run where it is.
   verify =
-    pkgs: name: args:
+    pkgs: name: args: before:
     withSystem pkgs.stdenv.hostPlatform.system (
       { config, ... }:
       pkgs.runCommand name { nativeBuildInputs = [ (nodejsOf pkgs).nodejs ]; } ''
@@ -155,12 +156,13 @@ let
         cp -r ${tools} kit
         chmod -R u+w kit
         ln -s ${config.packages.node-modules}/node_modules kit/node_modules
+        ${before}
         node kit/packages/build/cli.ts verify ${args}
         touch $out
       ''
     );
 
-  checkPlaygrounds = pkgs: directory: verify pkgs "check-playgrounds" "${directory}";
+  checkPlaygrounds = pkgs: directory: verify pkgs "check-playgrounds" "${directory}" "";
 
   # The site, as its host serves it.
   checkSite =
@@ -169,6 +171,7 @@ let
       site,
       base,
       host ? "cloudflare",
+      hostFile ? null,
       frameAncestors ? null,
       xFrameOptions ? null,
       embedAncestors ? null,
@@ -188,7 +191,18 @@ let
           ;
       };
     in
-    verify pkgs "check-site" "${site} --settings ${settings}";
+    assert lib.assertMsg
+      (
+        (hostFile != null) == lib.elem host [
+          "vercel"
+          "firebase"
+        ]
+      )
+      "lib.checkSite: the hosts vercel and firebase need `hostFile', the site's own file, and no other takes it";
+    # Under its usual name, so that the command a failure names is one to run in the site.
+    verify pkgs "check-site" "${site} --settings ${settings}" (
+      lib.optionalString (hostFile != null) "cp ${hostFile} ${host}.json"
+    );
 
   self = inputs.self;
 
@@ -283,6 +297,8 @@ let
               type = lib.types.enum [
                 "cloudflare"
                 "netlify"
+                "vercel"
+                "firebase"
                 "nginx"
                 "caddy"
                 "apache"
@@ -290,6 +306,12 @@ let
               ];
               default = "cloudflare";
               description = "The host that serves `site`. `none` is a host that sends no headers (GitHub Pages): `checks.playgrounds-site` then checks the pages' and frames' meta policies.";
+            };
+            hostFile = lib.mkOption {
+              type = lib.types.nullOr lib.types.path;
+              default = null;
+              example = lib.literalExpression "./vercel.json";
+              description = "With `host` `vercel` or `firebase`: the site's own file that holds its header rules, with those that `paidia headers --into` joined into it.";
             };
             precompress = lib.mkOption {
               type = lib.types.bool;
@@ -474,6 +496,7 @@ let
                 inherit (cfg)
                   site
                   host
+                  hostFile
                   frameAncestors
                   xFrameOptions
                   embedAncestors

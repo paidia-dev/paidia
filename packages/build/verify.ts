@@ -40,7 +40,9 @@
  *   - one of those pages that is sent the headers which isolate a page whole gets both, and the
  *     directory has frames that load there (D160).
  *
- * `cloudflare` and `netlify` read `_headers`; `nginx`, `caddy` and `apache` send the pages'
+ * `cloudflare` and `netlify` read `_headers`. `vercel` and `firebase` read one JSON file of the whole site, which lies
+ * outside of it (`hostFile`, ./site-file.ts, D254): it must hold the directory's rules as the build gives them, and what
+ * is sent is judged as with them in it. `nginx`, `caddy` and `apache` send the pages'
  * headers from the server's own configuration, so there is no header file to apply here, and the
  * one `paidia headers` renders for them (`SERVER_FILES`: `headers/nginx.conf`, `headers/Caddyfile`,
  * `.htaccess` in the directory) must be the one `headers.json` renders for the base.
@@ -78,6 +80,7 @@
 import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { basename, dirname, join, posix, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import type { Finding } from "../protocol/finding.ts";
 import type { FrameHeaders } from "../sandbox/node.ts";
 import { ISOLATION_HEADERS } from "../sandbox/threads/build.ts";
@@ -86,6 +89,7 @@ import {
   type Host,
   HOSTS,
   headersAt,
+  hasSiteFile,
   headersData,
   NO_DETACH,
   normaliseBase,
@@ -94,6 +98,7 @@ import {
   type Rule,
   rulesFor,
   SERVER_FILES,
+  SITE_FILES,
   validateHeadersData,
 } from "../headers/index.ts";
 import { type Catalogue, checkCatalogue } from "../data/messages.ts";
@@ -132,6 +137,7 @@ import {
   withoutSecrets,
 } from "./online.ts";
 import { aliasesDiffer, embedPageDocument, pieces } from "./site.ts";
+import { readRules, readSiteFile, type SiteFile, siteFileFindings } from "./site-file.ts";
 
 export interface VerifyOptions
   extends Pick<RenderOptions, "frameAncestors" | "xFrameOptions" | "embedAncestors" | "threads"> {
@@ -147,6 +153,11 @@ export interface VerifyOptions
   directory?: string;
   /** Default `cloudflare`. `none`: a host that sends no headers. */
   host?: Host;
+  /**
+   * With the host `vercel` or `firebase`: the site's own file that holds its header rules, which lies outside of
+   * `siteDir` (default `vercel.json` or `firebase.json` in the working directory).
+   */
+  hostFile?: string;
   /**
    * The origin of the live site (`https://example.org`): what it answers is read in place of the
    * header file, which may then be absent. Only `GET` requests, to that origin alone.
@@ -202,7 +213,7 @@ export interface ServedPage extends Served {
   runs: boolean;
   /** The languages its HTML names for that code. */
   languages: readonly string[];
-  /** What the site's `_headers` sets there, where there is one and its host reads it one way. */
+  /** What the site's header file sets there, where there is one and its host reads it one way. */
   file: Sent | undefined;
 }
 
@@ -218,6 +229,8 @@ export interface LoadedSite {
   options: VerifyOptions;
   index: DirectoryIndex;
   data: HeadersData;
+  /** The JSON file that holds the whole site's rules, joined with the directory's, where the host has one. */
+  siteFile: SiteFile | undefined;
   /** `build`: the hash of its manifest, by which a remote knows it. */
   manifests: { path: string; manifest: Manifest; build: string }[];
   /** Empty where nothing says what they are sent with (`none`, or no header file). */
@@ -1018,7 +1031,7 @@ const metaPagesCheck: Check = ({ host, pages, others }) => {
  * host does not take, and detaching no header the host reserves.
  */
 const headersFileCheck: Check = async ({ site, base, host, options, documents, pages }) => {
-  if (host in SERVER_FILES || host === "none") return [];
+  if (host in SERVER_FILES || host === "none" || hasSiteFile(host)) return [];
   const findings: Finding[] = [];
   const text = await readFile(join(site, "_headers"), "utf8").catch(() => undefined);
   if (text === undefined && options.online !== undefined) return [];
@@ -1096,7 +1109,10 @@ async function builtRules(loaded: LoadedSite): Promise<Rule[]> {
     frames,
     ...(embedded ? { embed: { header: embedPageDocument().policy } } : {}),
   });
-  return rulesFor(built, { base, ...pick(options) });
+  const rules = rulesFor(built, { base, ...pick(options) });
+  // `embed` is the same page, where a host sends it there (`documentsOf`).
+  const page = rules.find(({ pattern }) => pattern === `${base}embed/*`);
+  return page === undefined ? rules : [...rules, { ...page, pattern: `${base}embed` }];
 }
 
 /**
@@ -1221,7 +1237,7 @@ const frameHeadersCheck: Check = async (loaded) => {
           findings.push(
             fail(
               name,
-              `is sent ${header}: ${value}, with which it loads no frame and runs nothing: take the header off ${base}embed/ (in _headers: ! ${header})`,
+              `is sent ${header}: ${value}, with which it loads no frame and runs nothing: take the header off ${base}embed/${hasSiteFile(host) ? "" : ` (in _headers: ! ${header})`}`,
             ),
           );
       } else
@@ -1333,6 +1349,17 @@ const cachingCheck: Check = async (loaded) => {
     : [ok(`caching (${options.online ?? host})`, "nothing sent says otherwise than the build")];
 };
 
+/**
+ * A host whose rules are part of the site's own JSON file: joining the directory's into it changes nothing. Online
+ * a file at its usual place is held to that, if there is one.
+ */
+const siteFileCheck: Check = ({ options, siteFile }) => {
+  if (siteFile === undefined) return [];
+  const live = options.online !== undefined;
+  if (live && siteFile.text === undefined && options.hostFile === undefined) return [];
+  return siteFileFindings(siteFile, live);
+};
+
 /** A host that sends the pages' headers by itself: the rendered file is the one `headers.json` makes for the base. */
 const renderedFileCheck: Check = async ({ dir, base, host, data, options }) => {
   const name = SERVER_FILES[host];
@@ -1405,7 +1432,7 @@ const UNLIMITED =
  * nothing there stops a playground. Where the page's headers are the server's own (`SERVER_FILES`),
  * only its meta policies are read, and a page that none of them limits is a warning too.
  */
-const pagesCheck: Check = ({ host, data, pages, others }) => {
+const pagesCheck: Check = ({ host, data, pages, others, siteFile }) => {
   if (pages.length === 0) return [noneJudged(others)];
   const findings: Finding[] = [];
   const unread: string[] = [];
@@ -1466,7 +1493,8 @@ const pagesCheck: Check = ({ host, data, pages, others }) => {
       warning: true,
       message: `${bare.join(", ")}: no Content-Security-Policy, so ${UNLIMITED}. docs/hosts.md has the policy, and Astro's security.csp writes one`,
     });
-  if (unread.length > 0)
+  // Of a host whose file cannot be joined, `siteFileCheck` says so.
+  if (unread.length > 0 && siteFile === undefined)
     findings.push({
       check: "pages' headers",
       ok: true,
@@ -1487,7 +1515,7 @@ const isolates = (headers: Sent): boolean =>
 /**
  * A page with a playground that is sent the headers which isolate it whole (docs/hosts.md,
  * "Threads") gets both: with `Cross-Origin-Embedder-Policy` alone it is not isolated and still loads
- * no frame but the isolated ones. One that `_headers` isolates is isolated by what the server sends,
+ * no frame but the isolated ones. One that the header file isolates is isolated by what the server sends,
  * and the directory has frames that load there. It fails where no code can run; a page of items
  * alone, or one all of whose languages a remote may run, is a warning.
  */
@@ -1521,7 +1549,10 @@ const isolatedPagesCheck: Check = (loaded) => {
         noFrame(`is isolated whole, where only a frame sent ${COEP} loads, and ${why}`);
     } else if (file !== undefined && isolates(file))
       findings.push(
-        fail(check, `is isolated by _headers, and is sent ${sent(COOP)} and ${sent(COEP)}`),
+        fail(
+          check,
+          `is isolated by ${loaded.siteFile?.file ?? "_headers"}, and is sent ${sent(COOP)} and ${sent(COEP)}`,
+        ),
       );
     else if (embedderOf(headers) !== undefined)
       noFrame(
@@ -1609,6 +1640,7 @@ export const CHECKS: readonly Check[] = [
   headersFileCheck,
   frameHeadersCheck,
   cachingCheck,
+  siteFileCheck,
   renderedFileCheck,
   pagesCheck,
   isolatedPagesCheck,
@@ -1621,12 +1653,20 @@ export const CHECKS: readonly Check[] = [
 /**
  * The rules of the site's header file as its host runs them (./header-readings.ts): `_headers`, or
  * for a host of `SERVER_FILES` what `headers.json` renders (`renderedFileCheck` holds the file to it), which
- * has the directory's paths only. Empty where there is no file.
+ * has the directory's paths only, or for one of `SITE_FILES` the site's file with the directory's rules joined
+ * (`siteFileCheck` holds it to them), a reading for each site of it. Empty where there is no file.
  */
 async function fileRules(files: Files): Promise<readonly FileReading[]> {
-  const { site, host, base, data, options } = files;
+  const { site, host, base, data, options, siteFile } = files;
   if (host in SERVER_FILES) return readingsOf(host, rulesFor(data, { base, ...pick(options) }));
   if (host === "none") return [];
+  if (hasSiteFile(host))
+    return (siteFile?.joined?.sites ?? []).flatMap(({ name, settings }) =>
+      readingsOf(host, readRules(host, settings).rules).map((reading) => ({
+        ...reading,
+        ...(name === undefined ? {} : { product: name }),
+      })),
+    );
   const text = await readFile(join(site, "_headers"), "utf8").catch(() => undefined);
   return text === undefined ? [] : readingsOf(host, parseHeadersFile(text).blocks);
 }
@@ -1644,7 +1684,11 @@ async function documentsOf({ dir, base, host, index }: Files) {
       name: EMBED_PAGE,
       file: "embed/index.html",
       guarded: GUARDED,
-      paths: [`${base}embed/`, `${base}embed/index.html`],
+      // The last by the settings of a site on Vercel or Firebase Hosting; elsewhere it leads to the first.
+      paths: [
+        ...[`${base}embed/`, `${base}embed/index.html`],
+        ...(hasSiteFile(host) ? [`${base}embed`] : []),
+      ],
     });
   return found;
 }
@@ -1677,11 +1721,30 @@ interface Page {
   named: boolean;
   page: ReadPage;
   path: string;
+  /** Another path at which the host sends it as well. */
+  also: string | undefined;
   /**
    * First where the host itself has the file: a host with clean URLs leads `/foo.html` to `/foo`,
    * another may not know `/foo` and answer it with its page for unknown paths.
    */
   urls: readonly string[];
+}
+
+/**
+ * The paths at which Vercel or Firebase Hosting sends an HTML file, by the site's settings, first the one that others
+ * lead to. Without `trailingSlash` a directory's page has the slash, and both send it without one too, Firebase only with
+ * `cleanUrls` (its emulator, version 15.39).
+ */
+function addressesOf(host: Host, path: string, settings: SiteFile["joined"]): string[] {
+  const { cleanUrls, trailingSlash } = settings?.sites[0]?.settings ?? {};
+  const isIndex = path.endsWith("/index.html");
+  if (!isIndex && cleanUrls !== true) return [path];
+  const bare = path.replace(isIndex ? /\/index\.html$/ : /\.html$/, "");
+  if (bare === "") return ["/"];
+  const slash = typeof trailingSlash === "boolean" ? trailingSlash : isIndex;
+  const both =
+    isIndex && typeof trailingSlash !== "boolean" && (host === "vercel" || cleanUrls === true);
+  return both ? [`${bare}/`, bare] : [slash ? `${bare}/` : bare];
 }
 
 /**
@@ -1691,10 +1754,14 @@ interface Page {
 async function pagesOf(
   files: Files,
 ): Promise<{ judge: Page[]; others: number; missing: Finding[] }> {
-  const { site, dir, prefix, host, options } = files;
-  const cleans = host === "cloudflare" || host === "netlify";
-  /** Where a host with clean URLs serves a file. */
-  const clean = (path: string) => path.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+  const { site, dir, prefix, host, options, siteFile } = files;
+  /** Whether the first address of a file is one that the host itself has. */
+  const cleans = host === "cloudflare" || host === "netlify" || hasSiteFile(host);
+  /** Where the host serves a file, or for one of `SERVER_FILES` and `none` where one with clean URLs does. */
+  const addresses = (path: string): string[] =>
+    hasSiteFile(host)
+      ? addressesOf(host, path, siteFile?.joined)
+      : [path.replace(/\/index\.html$/, "/").replace(/\.html$/, "")];
   // Where the directory is the root of the output, whatever address that has, the pages of the site
   // stand beside the files that the build of the directory wrote.
   const atRoot = resolve(dir) === resolve(site);
@@ -1722,8 +1789,10 @@ async function pagesOf(
     const page = readPage(html, named.has(file));
     if (page === undefined) continue;
     const url = `${prefix}${encodeURI(file).replace(/[?#]/g, encodeURIComponent)}`;
-    const urls = cleans || clean(url).endsWith("/") ? [clean(url), url] : [url, clean(url)];
-    judge.push({ file, named: named.has(file), page, path: clean(`${prefix}${file}`), urls });
+    const [path = "", also] = addresses(`${prefix}${file}`);
+    const [first = ""] = addresses(url);
+    const urls = cleans || first.endsWith("/") ? [first, url] : [url, first];
+    judge.push({ file, named: named.has(file), page, path, also, urls });
   }
   return { judge, others: all.length - judge.length, missing };
 }
@@ -1747,12 +1816,17 @@ async function servedByFiles(files: Files): Promise<Reading> {
   const cached = (await cachedOf(files)).flatMap(({ path }) =>
     readAt(path, readings).map((at) => ({ path, ...at })),
   );
-  const known = !(files.host in SERVER_FILES);
+  const known = !(files.host in SERVER_FILES) && files.siteFile?.problem === undefined;
   const pages: ServedPage[] = [];
   const { judge, others, missing } = await pagesOf(files);
-  for (const { page, path } of judge) {
-    const sent = known ? readAt(path, readings.length > 0 ? readings : NOTHING) : UNKNOWN;
+  const sentAt = (path: string) =>
+    known ? readAt(path, readings.length > 0 ? readings : NOTHING) : UNKNOWN;
+  for (const { page, path, also } of judge) {
+    const sent = sentAt(path);
     pages.push(...sent.map((at) => ({ path, ...at, file: at.headers, ...page })));
+    const more = also === undefined ? sent : sentAt(also);
+    if (also !== undefined && !isDeepStrictEqual(more, sent))
+      pages.push(...more.map((at) => ({ path: also, ...at, file: at.headers, ...page })));
   }
   return { documents, cached, pages, others, findings: missing };
 }
@@ -1795,7 +1869,7 @@ const FALLBACKS = ["index.html", "404.html", "200.html"];
  */
 async function pagesFrom(files: Files, listed: readonly Page[], ask: Ask): Promise<ServedPage[]> {
   const { site, host, prefix } = files;
-  const readings = host === "cloudflare" || host === "netlify" ? await fileRules(files) : [];
+  const readings = host in SERVER_FILES ? [] : await fileRules(files);
   const textOf = (body: Buffer | undefined) => body && withoutScripts(body.toString("utf8"));
   // Asked for as any page is, but a host may send its answer with their status.
   const unknown =
@@ -1977,6 +2051,11 @@ export async function verifySite(siteDir: string, options: VerifyOptions = {}): 
     throw new TypeError(`verifySite: ${stray[0]} is about a site: it needs base`);
   const host = options.host ?? "cloudflare";
   if (!HOSTS.includes(host)) throw new Error(`unknown host ${host}: ${HOSTS.join(", ")}`);
+  const { hostFile } = options;
+  if (hostFile !== undefined && !hasSiteFile(host))
+    throw new TypeError(
+      `verifySite: hostFile is for ${Object.keys(SITE_FILES).join(" and ")}, whose file is the site's own`,
+    );
   const origin = options.online === undefined ? undefined : siteOrigin(options.online);
   if (options.online !== undefined && origin === undefined)
     throw new TypeError(`verifySite: online is not ${ORIGIN}`);
@@ -2004,7 +2083,18 @@ export async function verifySite(siteDir: string, options: VerifyOptions = {}): 
       if (result.ok) manifests.push({ path: entry.path, manifest: result.value, build });
       else problems.push(fail(`manifest ${entry.id}`, formatIssues(result.issues)));
     }
-    const files = { site: siteDir, dir, base, prefix, host, options, index, data, manifests };
+    const siteFile =
+      hasSiteFile(host) && !alone
+        ? await readSiteFile({
+            host,
+            file: hostFile,
+            dir,
+            data,
+            render: { base, ...pick(options) },
+          })
+        : undefined;
+    const around = { site: siteDir, dir, base, prefix, host, options, siteFile };
+    const files: Files = { ...around, index, data, manifests };
     if (alone) {
       const loaded: LoadedSite = { ...files, documents: [], cached: [], pages: [], others: 0 };
       const found = await Promise.all(DIRECTORY_CHECKS.map((check) => check(loaded)));

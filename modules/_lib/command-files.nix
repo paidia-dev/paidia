@@ -21,7 +21,10 @@ let
       ../../packages/conformance/exercise-files.ts
       ../../packages/conformance/exercises.ts
     ];
-    headers = [ ../../packages/headers/index.ts ];
+    headers = [
+      ../../packages/headers/index.ts
+      ../../packages/build/site-file.ts
+    ];
     pack = [ ../../packages/build/pack.ts ];
     package = [ ../../packages/build/npm-language.ts ];
     pages = [

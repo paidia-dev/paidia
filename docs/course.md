@@ -112,6 +112,8 @@ def double(x):
 
 - **Cloudflare or Netlify:** publish `dist/`. `host: "cloudflare"`, or `"netlify"`, writes the file `_headers`
   that both read.
+- **Vercel or Firebase Hosting:** `host: "vercel"`, or `"firebase"`. The header rules go into your own `vercel.json` or
+  `firebase.json` with one command, which the build names if they are missing ([hosts.md](hosts.md#vercel-and-firebase-hosting)).
 - **GitHub Pages:** it sends no headers. Set `host: "none"`: the policy is then in each page, and [a few
   protections are lost](hosts.md#hosts-without-headers-github-pages). If the site is not at the top of its
   domain (`https://name.github.io/course/`), set Astro's `base: "/course"` too: the playgrounds follow it.

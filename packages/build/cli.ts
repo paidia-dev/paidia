@@ -591,7 +591,7 @@ const FRAMES = command({
 });
 
 /** The options of `headers` that say how a directory is served. */
-const OF_DIRECTORY = ["base", "host", "json", ...Object.keys(RENDER_OPTIONS)];
+const OF_DIRECTORY = ["base", "host", "json", "into", ...Object.keys(RENDER_OPTIONS)];
 /** The options of `headers` that are a page's own policy, each with the one it goes with. */
 const OF_PAGE: Readonly<Record<string, string | undefined>> = {
   cdn: undefined,
@@ -624,16 +624,19 @@ function fitting(dir: string | undefined, values: Readonly<Record<string, unknow
 
 const HEADERS = command({
   name: "headers",
-  summary: "Prints the headers a playgrounds directory needs, or what a page adds to its policy.",
+  summary:
+    "Prints the headers a playgrounds directory needs, or joins them into the site's own file, or prints what a page adds to its policy.",
   args: [
     "<dir> --base <base> --host <host>",
+    "<dir> --base <base> --host <vercel|firebase> --into <file>",
     "<dir> --base <base> --json",
     "--cdn <url>… [--importmap <url>] [--trusted-types]",
     "--importmap <url> [--trusted-types]",
     "--trusted-types",
   ],
   details: [
-    "With a directory: the header file for the directory served under `<base>`, from its `headers.json`, on the standard output. The file begins with a comment: the policy that a page with a playground needs, which the site's own headers send (https://github.com/paidia-dev/paidia/blob/main/docs/hosts.md). Every other form is about a page's own policy, and takes no directory.",
+    "With a directory: the header file for the directory served under `<base>`, from its `headers.json`, on the standard output. The file begins with a comment: the policy that a page with a playground needs, which the site's own headers send (https://github.com/paidia-dev/paidia/blob/main/docs/hosts.md). JSON has no comments, so for `vercel` and `firebase` standard error says it. Every other form is about a page's own policy, and takes no directory.",
+    "With --into: Vercel and Firebase Hosting read one JSON file of the whole site, and the command joins the directory's rules into it: they take the place of those that an earlier run wrote, after the site's own, and every other setting stays. A second run changes nothing. A file with comments, which only Firebase takes, would lose them: the command says so and writes nothing.",
     "With --cdn: what a page that loads the elements and languages from a CDN adds to its policy: `script-src` and `connect-src` for the CDN's prefixes, `img-src` for the images a program draws, and what the flags below add. Never `'unsafe-eval'`.",
     "With --importmap: the import map of a page that loads the elements from a CDN, `<url>` the core package's URL there: the `<script type=\"importmap\">` line, then its hash in `script-src`, alone or with the rest of a CDN page's additions.",
     "With --trusted-types: the two directives of a page that enforces Trusted Types, `require-trusted-types-for 'script'` and `trusted-types paidia paidia-loader`. A page's own scripts that use a sink add their policies by hand; an inline frame cannot run under them (serve the frames).",
@@ -646,8 +649,14 @@ const HEADERS = command({
     },
     host: {
       type: "string",
-      choices: ["cloudflare", "netlify", "nginx", "caddy", "apache"],
+      choices: ["cloudflare", "netlify", "vercel", "firebase", "nginx", "caddy", "apache"],
       description: "With a directory: the host whose file it is.",
+    },
+    into: {
+      type: "string",
+      value: "<file>",
+      description:
+        "With `--host vercel` or `firebase`: the site's own `vercel.json` or `firebase.json`, which the rules are joined into; a new one if there is none.",
     },
     json: {
       type: "boolean",
@@ -752,11 +761,40 @@ const HEADERS = command({
     const [dir] = positionals;
     if (!dir || !values.base || (values.host === undefined) === !values.json)
       throw new UsageError("headers needs a directory, --base, and --host or --json");
-    const { host } = values;
+    const { host, into } = values;
+    if (into !== undefined && (host === undefined || !headers.hasSiteFile(host))) {
+      const own = host && headers.SERVER_FILES[host];
+      const instead = own ? `> ${join(dir, own)}` : ">> <site>/_headers";
+      throw new UsageError(
+        host === undefined
+          ? "--into needs --host vercel or firebase"
+          : `--into is for vercel and firebase, which read one JSON file of the whole site. For ${host} leave it out, and write what is printed with ${instead}`,
+      );
+    }
     const render = { base: values.base, ...renderOptions(values) };
     const data = headers.validateHeadersData(
       JSON.parse(await readFile(join(dir, "headers.json"), "utf8")),
     );
+    if (host !== undefined && headers.hasSiteFile(host)) {
+      io.err(headers.policyNote(data).join("\n"));
+      if (into !== undefined) {
+        const { joinInto } = await import("./site-file.ts");
+        const site = await joinInto({ host, file: into, dir, data, render });
+        const { file, did, joined } = site;
+        const rules = count(site.rules.length, "rule");
+        io.out(
+          did === "kept"
+            ? `${file} holds the ${rules} for ${render.base} already`
+            : `${file}: ${did === "started" ? "written with" : "now holds"} the ${rules} for ${render.base}`,
+        );
+        if (
+          host === "firebase" &&
+          joined.sites.some(({ settings: s }) => !(s["public"] ?? s["source"]))
+        )
+          io.err('Firebase Hosting needs "public" beside "headers": the folder of the built site.');
+        return 0;
+      }
+    }
     io.out(
       (host === undefined
         ? headers.toJson(headers.rulesFor(data, render))
@@ -1412,9 +1450,15 @@ const VERIFY_OPTIONS = {
   },
   host: {
     type: "string",
-    choices: ["cloudflare", "netlify", "nginx", "caddy", "apache", "none"],
+    choices: ["cloudflare", "netlify", "vercel", "firebase", "nginx", "caddy", "apache", "none"],
     description:
       "The host (default `cloudflare`); `none` sends no headers, so each page carries its policy in a meta element.",
+  },
+  "host-file": {
+    type: "string",
+    value: "<file>",
+    description:
+      "With `--host vercel` or `firebase`: the site's own file that holds its header rules (default `vercel.json` or `firebase.json` in the working directory). It must hold those of the directory as `paidia headers --into` joins them.",
   },
   online: {
     type: "string",
@@ -1450,7 +1494,7 @@ const VERIFY = command({
     "Checks a playgrounds directory, a pack, or a built site that holds one, as its host serves it.",
   args: ["<directory>", "<site-dir> --base <base>", "<page.html>"],
   details:
-    "Without --base, <directory> is a playgrounds directory as `paidia site` or Nix built it, and it is checked alone. Every file the build wrote has to be there and unchanged, by the hashes in `files.json`, and the packages, the frame documents and the translations have to be sound. A header file that `paidia headers` wrote there is not looked at, and a file that no build wrote is a warning.\n\nWith --base it reads a whole site as well: it takes the site's header file and applies it as the host does (https://github.com/paidia-dev/paidia/blob/main/docs/hosts.md). It fails on:\n\n- a frame with no policy or two, or a frame document that is not the framework's;\n- a file cached otherwise than the build says;\n- a page policy that does not allow the sources `headers.json` lists for pages;\n- a page policy that limits no frame: no `frame-src`, `child-src` or `default-src`, or one that allows any host;\n- a rule the host would refuse.\n\nTwo things are warnings. One is a page with no policy at all, except with `--host none`. The other is a site none of whose pages shows a playground in its HTML, since no page's policy was checked then: `--page` names those to check.\n\nWith --online it asks the live site instead of reading the header file, and also fails on a document that is not the directory's.\n\nWhat `paidia pack` wrote is checked for a page that is opened as a file: the folder, a site that has the folder at `--base`, or one HTML file. The files of the folder have to be unchanged. A page has to load the pack before every module script and import map, with no policy that limits its scripts, and to load no module from a file and no script or sheet from another host. An import map of the page's own is a warning, since browsers before Chrome 133, Safari 18.4 and Firefox 162 take one map alone, which is the pack's.",
+    "Without --base, <directory> is a playgrounds directory as `paidia site` or Nix built it, and it is checked alone. Every file the build wrote has to be there and unchanged, by the hashes in `files.json`, and the packages, the frame documents and the translations have to be sound. A header file that `paidia headers` wrote there is not looked at, and a file that no build wrote is a warning.\n\nWith --base it reads a whole site as well: it takes the site's header file and applies it as the host does (https://github.com/paidia-dev/paidia/blob/main/docs/hosts.md). It fails on:\n\n- a frame with no policy or two, or a frame document that is not the framework's;\n- a file cached otherwise than the build says;\n- a page policy that does not allow the sources `headers.json` lists for pages;\n- a page policy that limits no frame: no `frame-src`, `child-src` or `default-src`, or one that allows any host;\n- a rule the host would refuse;\n- on Vercel and Firebase Hosting, a settings file that does not hold the directory's rules as the build gives them now, with the command that joins them.\n\nTwo things are warnings. One is a page with no policy at all, except with `--host none`. The other is a site none of whose pages shows a playground in its HTML, since no page's policy was checked then: `--page` names those to check.\n\nWith --online it asks the live site instead of reading the header file, and also fails on a document that is not the directory's.\n\nWhat `paidia pack` wrote is checked for a page that is opened as a file: the folder, a site that has the folder at `--base`, or one HTML file. The files of the folder have to be unchanged. A page has to load the pack before every module script and import map, with no policy that limits its scripts, and to load no module from a file and no script or sheet from another host. An import map of the page's own is a warning, since browsers before Chrome 133, Safari 18.4 and Firefox 162 take one map alone, which is the pack's.",
   options: {
     ...VERIFY_OPTIONS,
     ...SETTINGS_FILE,
@@ -1476,6 +1520,11 @@ const VERIFY = command({
     if (values.base === undefined && stray !== undefined)
       throw new UsageError(`--${stray} needs --base: it is about a site that holds the directory`);
     const { host = "cloudflare" } = values;
+    const hostFile = values["host-file"];
+    if (hostFile !== undefined) {
+      const { hasSiteFile } = await import("../headers/index.ts");
+      if (!hasSiteFile(host)) throw new UsageError("--host-file needs --host vercel or firebase");
+    }
     const render = renderOptions(values);
     const { ORIGIN, REMOTE_ADDRESS, remoteAddress, siteOrigin } = await import("./online.ts");
     if (values.online !== undefined && siteOrigin(values.online) === undefined)
@@ -1489,6 +1538,7 @@ const VERIFY = command({
     if (values.remote !== undefined && remoteAddress(values.remote) === undefined)
       throw new UsageError(`--remote takes ${REMOTE_ADDRESS}`);
     const asked = {
+      ...(hostFile === undefined ? {} : { hostFile }),
       ...(values.online === undefined ? {} : { online: values.online }),
       ...(values.origin === undefined ? {} : { origin: values.origin }),
       ...(values.remote === undefined ? {} : { remote: values.remote }),

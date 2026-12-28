@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build, createBuilder, createServer, type InlineConfig, preview } from "vite";
 import { describe, expect, it, onTestFinished } from "vitest";
+import { run } from "../build/cli.ts";
 import { echoDirectory } from "../build/fixtures.ts";
 import paidia, { type ViteOptions } from "./vite.ts";
 
@@ -99,7 +100,7 @@ describe("the Vite plugin", () => {
     const { config, dir, at } = await site();
     expect(() => paidia({ dir, host: "none", bsae: "/play/" } as ViteOptions)).toThrow(
       new TypeError(
-        'paidia(): unknown option "bsae": the options are dir, sandbox, base, headers, host, frameAncestors, xFrameOptions',
+        'paidia(): unknown option "bsae": the options are dir, sandbox, base, headers, host, hostFile, frameAncestors, xFrameOptions',
       ),
     );
     const wrong = { ...config, plugins: [paidia({ dir: at("nowhere") })] };
@@ -115,6 +116,22 @@ describe("the Vite plugin", () => {
     await build({ ...config, build: { outDir: "out" } });
     expect(await there(at("out", "p", "index.json"))).toBe(true);
     expect(await there(at("out", "_headers"))).toBe(false);
+  });
+
+  it("fails a build whose site file does not hold the rules, and names the command that joins them (D254)", async () => {
+    const { config, dir, at } = await site();
+    const hostFile = at("vercel.json");
+    const plugins = [paidia({ dir, host: "vercel", hostFile })];
+    const built = () => build({ ...config, plugins });
+    const command = /run paidia (headers \S+ --base \/sub\/paidia\/ --host vercel --into \S+),/;
+    const said = await built().then(
+      () => "",
+      (error: Error) => error.message,
+    );
+    const io = { out: () => {}, err: () => {} };
+    expect(await run(command.exec(said)?.[1]?.split(" ") ?? [], io), said).toBe(0);
+    await built();
+    expect(await there(at("dist", "_headers"))).toBe(false);
   });
 
   it("copies the directory once, with the header rules for Vite's base, into the output for browsers where a build has a server's part too", async () => {

@@ -15,12 +15,14 @@ import {
   renderFor,
   rulesFor,
   SERVER_FILES,
+  SITE_FILES,
   toHeadersFile,
 } from "../headers/index.ts";
 import { serveDirectory, toNodeHandler } from "../serve/index.ts";
 import { echoPackage, fakeElement, fakeFrames, HOST_READING } from "./fixtures.ts";
 import { FRAME_HEADERS } from "../sandbox/frame/policy.ts";
 import { readAt, readingsOf } from "./header-readings.ts";
+import { run } from "./cli.ts";
 import { askSite } from "./online.ts";
 import { writeFiles } from "./built-files.ts";
 import { assembleSite } from "./site.ts";
@@ -1780,6 +1782,120 @@ describe("a host's reading of _headers", () => {
     const narrowed = HOST_READING.rows.filter((row) => row.headers["Content-Security-Policy"]);
     expect(new Set((await failures(root)).map((f) => f.check))).toEqual(
       new Set(narrowed.map((row) => `page ${row.path}`)),
+    );
+  });
+});
+
+describe("a host whose rules are in the site's own JSON file (D254)", () => {
+  /** A site and its file beside it: `headers` and more, then the directory's rules by the command, unless `bare`. */
+  async function around(
+    host: "vercel" | "firebase",
+    settings: { headers?: unknown[]; [name: string]: unknown },
+    {
+      bare = false,
+      options = {},
+    }: { bare?: boolean; options?: Parameters<typeof verifySite>[1] } = {},
+  ) {
+    const root = await site(
+      (parts) => {
+        parts.page = '<!doctype html><paidia-playground language="echo">x</paidia-playground>';
+      },
+      await embedOptions(),
+    );
+    const hostFile = join(await mkdtemp(join(tmpdir(), "host-")), SITE_FILES[host]);
+    await writeFile(
+      hostFile,
+      JSON.stringify(host === "vercel" ? settings : { hosting: settings }, null, 2),
+    );
+    const checked = async (more: Parameters<typeof verifySite>[1] = {}) =>
+      (await verifySite(root, { base: "/paidia/", host, hostFile, ...options, ...more }))
+        .filter((f) => !f.ok || f.warning)
+        .map((f) => `${f.check}: ${f.message}`.replaceAll(hostFile, "FILE"));
+    /** Runs the command that a finding names. */
+    const mend = async (finding = "") => {
+      const [, command = ""] = /: run paidia (.*), and commit/.exec(finding) ?? [];
+      const words = command.replaceAll("FILE", hostFile).match(/"[^"]*"|\S+/g) ?? [];
+      const io = { out: () => {}, err: () => {} };
+      expect(
+        await run(
+          words.map((word) => word.replaceAll('"', "")),
+          io,
+        ),
+        finding,
+      ).toBe(0);
+    };
+    if (!bare) await mend((await checked())[0]);
+    return { root, hostFile, checked, mend };
+  }
+  const policy = (source: string, value = PAGE_POLICY) => ({
+    source,
+    headers: [{ key: "Content-Security-Policy", value }],
+  });
+  const all = { vercel: "/(.*)", firebase: "**" };
+
+  it("passes once the file holds the directory's rules as the build gives them, and else names the command that mends it", async () => {
+    for (const host of ["vercel", "firebase"] as const) {
+      const site = [
+        policy(all[host]),
+        {
+          source: all[host],
+          headers: [{ key: "Cross-Origin-Resource-Policy", value: "same-site" }],
+        },
+      ];
+      const { hostFile, checked, mend } = await around(host, { headers: site }, { bare: true });
+      const [stale, ...more] = await checked();
+      expect(stale, host).toMatch(/^FILE: does not hold the rules that headers\.json gives/);
+      expect(more, host).toEqual([]);
+      await mend(stale);
+      expect(await checked(), host).toEqual([]);
+      // Another option of the site's, a value of two words: the command says it.
+      const wider = { embedAncestors: "'self' https://example.org" };
+      const [other] = await checked(wider);
+      await mend(other);
+      expect(await checked(wider), host).toEqual([]);
+      await rm(hostFile);
+      expect(await checked(), host).toEqual([
+        expect.stringMatching(/^FILE: there is no such file: run paidia headers /),
+        expect.stringMatching(/^pages' policy: \/page\/: no Content-Security-Policy/),
+      ]);
+      await writeFile(hostFile, "{");
+      expect(await checked(), host).toEqual([
+        expect.stringMatching(
+          /^FILE: was not read: it is no JSON.*what paidia headers \S+ --base \/paidia\/ --host \w+ prints/,
+        ),
+      ]);
+    }
+  });
+
+  it("judges a page by the site's own rules for it, at the path the host sends it at, and names a rule it does not read", async () => {
+    const open = PAGE_POLICY.replace("frame-src 'self'", "frame-src *");
+    const last = await around("vercel", { headers: [policy("/(.*)", open), policy("/page/")] });
+    // Sent without the slash as well, where the second rule is not for it.
+    expect(await last.checked()).toEqual([
+      expect.stringMatching(/^page \/page: its frame-src allows any host/),
+    ]);
+    const unslashed = await around("vercel", {
+      trailingSlash: false,
+      headers: [policy("/(.*)", open), policy("/page")],
+    });
+    expect(await unslashed.checked()).toEqual([
+      expect.stringMatching(/^FILE: has "trailingSlash": false, which leads \/paidia\/embed\/ to/),
+    ]);
+    const odd = await around("vercel", {
+      routes: [],
+      headers: [policy("/(.*)"), { ...policy("/:lang(en|de)/(.*)"), missing: [] }],
+    });
+    expect(await odd.checked()).toEqual([
+      expect.stringMatching(
+        /^FILE: headers\[1\], \/:lang.* sets content-security-policy, and is left out/,
+      ),
+      expect.stringMatching(/^FILE: has `routes`/),
+    ]);
+  });
+
+  it("is no option of another host's", async () => {
+    await expect(verifySite(".", { base: "/", hostFile: "a" })).rejects.toThrow(
+      /for vercel and firebase/,
     );
   });
 });

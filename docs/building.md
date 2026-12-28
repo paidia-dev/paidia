@@ -28,7 +28,7 @@ npx paidia verify public/paidia    # every file that the build wrote is there an
 
 - `public/paidia` is where the directory goes. `public/` stands for what your site serves at `/`.
 - `--base` is the URL path under which your site serves the directory. With it the build also writes the folder `headers/`, with the
-  header rules for each host ([hosts.md](hosts.md)).
+  header file of each host that takes one ([hosts.md](hosts.md)).
 - A language's large files lie there compressed, as gzip or brotli, and the page unpacks them. Your server needs no setting for
   them, and your page's policy none either.
 - A language that you built yourself, with `paidia package` or Nix, goes into the same command: name its directory
@@ -43,6 +43,8 @@ Run the same command again. The new directory replaces the old one as a whole on
   holds any other file, or one that you changed, at whatever depth, the build refuses it.
 - **Run `paidia headers` again after each build** if you wrote a header file with it into the directory (`_headers`, `.htaccess`,
   `headers/nginx.conf` or `headers/Caddyfile`). That file stays as it was, unless `--base` has the build write it.
+- **On Vercel and Firebase Hosting** the rules are in your own `vercel.json` or `firebase.json`. Join them again after an update of
+  Paidia, or with other options or languages ([hosts.md](hosts.md#vercel-and-firebase-hosting)).
 
 ### Options
 
@@ -92,7 +94,7 @@ You get two outputs:
 site:
 
 ```sh
-paidia headers result --base /paidia/ --host cloudflare   # or netlify, nginx, caddy, apache
+paidia headers result --base /paidia/ --host cloudflare   # or netlify, vercel, firebase, nginx, caddy, apache
 paidia verify site --base /paidia/ --host cloudflare      # a built site, as the host serves it
 paidia verify site --base /paidia/ --host none            # a host that sends no headers
 paidia serve result --base /paidia/                       # the directory with its headers, on this machine
@@ -171,7 +173,7 @@ derivation does not have. `--frames` and `--element` are the flake's own.
 |---|---|
 | `packages.playgrounds` | `inputs.paidia.lib.mkPlaygrounds pkgs { packages = [ … ]; }` |
 | `checks.playgrounds` | `lib.checkPlaygrounds pkgs directory` |
-| `checks.playgrounds-site` | `lib.checkSite pkgs { site; base; host; }` |
+| `checks.playgrounds-site` | `lib.checkSite pkgs { site; base; host; }`, for Vercel and Firebase Hosting with `hostFile` |
 
 ### Details
 
@@ -192,7 +194,7 @@ It is the same with Nix and with `paidia site`:
 | `frame/<policy>/` | the documents of the sandbox frames |
 | `element/`, `chunks/` | the elements, and their scripts with a hash in the name |
 | `headers.json` | the response headers as data, with no base |
-| `headers/` | the header rules for each host, if you gave a base |
+| `headers/` | the header file of each host that takes one, if you gave a base |
 | `licenses.txt` | whose code all this is and under which licence, for your site to link ([sites.md](sites.md#licences)) |
 
 ## A built site's pages
@@ -410,8 +412,9 @@ export default { plugins: [paidia({ dir: "./public-playgrounds" })] };
 |---|---|---|
 | `dir` | the built playgrounds directory | required |
 | `base` | where the site serves the directory, below Vite's own `base`. The elements in your bundle are told, so the page need not say it | `/paidia/` |
-| `host` | the host that serves the site: `cloudflare`, `netlify`, `nginx`, `caddy`, `apache` or `none` ([hosts.md](hosts.md)) | `cloudflare` |
-| `headers` | render the header rules for the site: `_headers`, or the file of nginx, Caddy or Apache | `true` |
+| `host` | the host that serves the site: `cloudflare`, `netlify`, `vercel`, `firebase`, `nginx`, `caddy`, `apache` or `none` ([hosts.md](hosts.md)) | `cloudflare` |
+| `hostFile` | for `vercel` and `firebase`: your own file that holds the rules, which the build checks and does not write ([hosts.md](hosts.md#vercel-and-firebase-hosting)) | `vercel.json` or `firebase.json` in the working directory |
+| `headers` | render the header rules for the site: `_headers`, or the file of nginx, Caddy or Apache. `false` also leaves out the check of `hostFile` | `true` |
 | `sandbox` | the sandbox that the directory was built for ([below](#the-options-in-detail)) | none |
 | `frameAncestors` | who may frame the frame documents, as a CSP `frame-ancestors` source list | `'self'` |
 | `xFrameOptions` | `detach` removes `X-Frame-Options` from the frame documents, for a page on another origin; `keep` leaves it | `keep` |

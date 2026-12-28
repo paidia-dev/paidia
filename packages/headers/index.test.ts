@@ -7,6 +7,7 @@ import { FRAME_HEADERS, policies, renderPolicy } from "../sandbox/frame/policy.t
 import { ISOLATION_HEADERS } from "../sandbox/threads/build.ts";
 import {
   DENY_ALL_FEATURES,
+  hasSiteFile,
   headersAt,
   headersData,
   HOSTS,
@@ -17,6 +18,7 @@ import {
   type RenderOptions,
   renderFor,
   rulesFor,
+  siteRules,
   toApache,
   toCaddy,
   toHeadersFile,
@@ -486,9 +488,9 @@ describe("headers", () => {
     expect(/## The page's policy\n[^`]*`[^`]*`[^`]*```text\n(.*)\n```/.exec(page)?.[1]).toBe(
       policy,
     );
-    expect(page.split(policy).length, "the page's one line, in each host's block").toBe(7);
+    expect(page.split(policy).length, "the page's one line, in each host's block").toBe(9);
     expect(mergeCsp(policy, data.page)).toBe(policy);
-    for (const host of HOSTS.filter((one) => one !== "none")) {
+    for (const host of HOSTS.filter((one) => one !== "none" && !hasSiteFile(one))) {
       const lines = renderFor(host, data, options).split("\n");
       expect(lines).toContain(`#   Content-Security-Policy: ${policy}`);
       expect(
@@ -500,6 +502,24 @@ describe("headers", () => {
       renderFor("nginx", data, options).endsWith(`\n\n${toNginx(rulesFor(data, options))}`),
     ).toBe(true);
     expect(renderFor("none", data, options)).toBe("");
+  });
+
+  it("give Vercel and Firebase Hosting a whole JSON file, whose sources match what the patterns do (D254)", () => {
+    const options = { base: "/a+b/" };
+    const [vercel, firebase] = (["vercel", "firebase"] as const).map((host) =>
+      JSON.parse(renderFor(host, data, options)),
+    );
+    const sources = (rules: { source: string }[]) => rules.map(({ source }) => source);
+    expect(sources(vercel.headers)).toContain("/a\\+b/frame/wasm/(.*)");
+    expect(sources(firebase.hosting.headers)).toContain("/a+b/frame/wasm/**");
+    // Neither takes a header off: the neutral value takes the place of the site's.
+    const wasm = vercel.headers.find(({ source }: { source: string }) => source.includes("wasm"));
+    expect(wasm.headers).toContainEqual({ key: "Document-Isolation-Policy", value: "none" });
+    const valued = (value: string) => [{ pattern: "/x", detach: [], set: { "X-A": value } }];
+    expect(() => siteRules("vercel", valued("a$1"))).toThrow(/Vercel cannot send X-A at \/x/);
+    expect(siteRules("firebase", valued("a$1"))[0]?.headers).toEqual([
+      { key: "X-A", value: "a$1" },
+    ]);
   });
 
   it("refuse a _headers line over the hosts' limit", () => {

@@ -103,6 +103,13 @@ describe("the build hook", () => {
         "astro:build:done"
       ]({ dir: pathToFileURL(`${other}/`) }),
     ).resolves.toBeUndefined();
+    // The rules of Vercel and Firebase Hosting are the site's own file's, which no build writes (D254).
+    const hostFile = join(site, "..", "no-such-firebase.json");
+    await expect(
+      paidia({ dir: from, precompute: false, host: "firebase", hostFile }).hooks[
+        "astro:build:done"
+      ](context),
+    ).rejects.toThrow(/no-such-firebase\.json: there is no such file: run paidia headers/);
   });
 
   it.each(["none", "cloudflare"] as const)(

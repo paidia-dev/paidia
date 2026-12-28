@@ -24,6 +24,7 @@ paidia verify dist --base /paidia/ --host cloudflare
 | Host | `--host` | Where the headers go |
 |---|---|---|
 | [Cloudflare, Netlify](#cloudflare-and-netlify) | `cloudflare`, `netlify` | the file `_headers` of the site |
+| [Vercel, Firebase Hosting](#vercel-and-firebase-hosting) | `vercel`, `firebase` | your `vercel.json` or `firebase.json` |
 | [nginx](#nginx) | `nginx` | a file that the `server` block includes |
 | [Caddy](#caddy) | `caddy` | a file that the site block imports |
 | [Apache](#apache) | `apache` | the file `.htaccess` in the directory |
@@ -32,8 +33,8 @@ paidia verify dist --base /paidia/ --host cloudflare
 | [a server of your own in JavaScript](#a-server-of-your-own) | | the server's code |
 
 The Astro integration, the Vite plugin and the Nix module do both steps for you ([frameworks.md](frameworks.md),
-[building.md](building.md)). A directory that was built with `--base` already holds the header file of each host, in
-its folder `headers/`.
+[building.md](building.md)). For Vercel and Firebase Hosting they do the second one alone, since the file is your own. A directory that
+was built with `--base` already holds the header file of each other host, in its folder `headers/`.
 
 To look at a directory with its headers on your own machine, run `paidia serve dist/paidia`. It listens on `127.0.0.1`
 alone. `--listen 0.0.0.0:8080` opens it to every network that the machine is on.
@@ -47,7 +48,7 @@ script-src 'self'; style-src 'self'; connect-src 'self'; frame-src 'self'; img-s
 ```
 
 If your site has a policy already, add to it what it lacks of this line. `paidia headers` prints the same line as a comment
-at the top of each host's file. Each part has its purpose:
+at the top of each host's file, and for Vercel and Firebase Hosting on standard error. Each part has its purpose:
 
 | Part | It allows |
 |---|---|
@@ -134,6 +135,117 @@ between your own and the directory's:
 ```text
 /paidia/frame/*
   ! Connection-Allowlist
+```
+
+## Vercel and Firebase Hosting
+
+Each reads one JSON file that holds the settings of your whole site: `vercel.json` or `firebase.json`, at the root of your project. The
+file is yours and is in your repository. So the command joins the rules of the directory into it, and you commit the
+result.
+
+1. Write the rule for your own pages. In `vercel.json`:
+
+   ```json
+   {
+     "headers": [
+       {
+         "source": "/(.*)",
+         "headers": [
+           {
+             "key": "Content-Security-Policy",
+             "value": "script-src 'self'; style-src 'self'; connect-src 'self'; frame-src 'self'; img-src 'self' blob:"
+           }
+         ]
+       }
+     ]
+   }
+   ```
+
+   In `firebase.json`:
+
+   ```json
+   {
+     "hosting": {
+       "public": "dist",
+       "headers": [
+         {
+           "source": "**",
+           "headers": [
+             {
+               "key": "Content-Security-Policy",
+               "value": "script-src 'self'; style-src 'self'; connect-src 'self'; frame-src 'self'; img-src 'self' blob:"
+             }
+           ]
+         }
+       ]
+     }
+   }
+   ```
+
+2. Build your site, join the rules, and check the result. For Firebase write `firebase` and `firebase.json`:
+
+   ```sh
+   paidia headers dist/paidia --base /paidia/ --host vercel --into vercel.json
+   paidia verify dist --base /paidia/ --host vercel
+   ```
+
+3. Commit the file and deploy. Then [ask the live site](#the-live-site).
+
+**Run step 2 again after an update of Paidia, and when you build the directory with other options or languages.** The rules name the
+one script that a frame may run, so with those of an older version a playground may not start. Run `verify` in your build too: it
+fails where the file is out of date, and names the command that mends it. A build step cannot mend it for the same deploy, because
+Vercel reads the file before the build.
+
+### Details
+
+**What the command changes.** It puts its rules at the end of the list `headers`, in place of those that it wrote before. Every
+other setting stays, and so does the indentation. If the file holds the rules already, it is left as it is.
+
+- It knows its own rules by their paths and by the headers that they set. If you change a value in one, the next run sets it back. If you
+  add a header to one, it counts as yours: it stays, and the command puts its own rule after it.
+- If the directory moves to another base, delete the rules of the old one yourself.
+- If `hosting` is a list of sites, each one whose `public` folder holds the directory gets the rules.
+- It does not write into a `firebase.json` with comments, because they would be lost. Nor does it into a `vercel.ts` or `vercel.toml`,
+  and beside one of these Vercel takes no `vercel.json`. Leave out `--into` to have the rules printed, and put them after your own.
+  `verify` does not read such a file either: check the live site with `--online`.
+
+**How rules combine.** On both hosts every rule that matches a path counts, in the order of the file. Where two set one header, the
+later value takes the place of the earlier one. So the rules of the directory must come last. As [on Netlify](#cloudflare-and-netlify),
+nothing takes a header off a path: the frames are sent the values that isolate nothing, and your site's own
+`X-Frame-Options` stays on them. Firebase's page on headers does not say which value wins; its emulator and its
+developers do.
+
+**What `verify` reads.** The file at its usual place in the working directory, or the one that `--host-file` names. It judges your
+pages by your own rules in it, at the addresses that `cleanUrls` and `trailingSlash` give them.
+
+- It reads these forms of `source`: plain paths, on Vercel `(.*)`, `:name` and `:name*`, on Firebase `*`, `**` and
+  `regex`. It warns of a rule in another form, or with a condition (`has`, `missing`), if the rule sets a policy or
+  a header that isolates a page.
+- It does not read `routes` of `vercel.json`, and warns of them. They come before `headers`.
+
+**Settings that do not fit.**
+
+- `"trailingSlash": false` breaks the [framed embed's page](framed-embed.md), which does not find its script at an address without
+  the slash. If the directory has that page, `verify` fails: take the setting out, or build without `--embed-page`.
+- Serve the directory under a path of ASCII letters. Neither host says how it matches a `%` in a path.
+- `paidia headers --host vercel` refuses a header value with a `$`, which Vercel reads as a part of the address.
+
+**Where the file lies.** Vercel reads it from the root directory of the project that you deploy. If you deploy the built folder alone, the
+file belongs in that folder: name it there with `--into` and `--host-file`.
+
+**On a preview address of Vercel** `--online` may meet a login, and the script of Vercel's toolbar in your pages. Ask the address that
+your readers see.
+
+**With Astro or Vite** set `host: "vercel"` or `"firebase"`. The build then writes no rules. It fails where the file does not hold them, and
+names the command. `hostFile` names a file at another place.
+
+**With Nix** give `lib.checkSite` the file as `hostFile = ./vercel.json`, or set `paidia.hostFile`. The build does not have the folders of
+several Firebase sites, so give it a file with the one site alone:
+
+```nix
+hostFile = builtins.toFile "firebase.json" (
+  builtins.toJSON { hosting = builtins.head (lib.importJSON ./firebase.json).hosting; }
+);
 ```
 
 ## nginx
@@ -459,7 +571,7 @@ minutes; the finding then names what was not read. An answer is read, as it is u
 
 ## Deploying
 
-Cloudflare, Netlify and GitHub Pages publish a version at once, so you need no steps there. The files of the
+Cloudflare, Netlify, Vercel, Firebase Hosting and GitHub Pages publish a version at once, so you need no steps there. The files of the
 version before go with it: a page that was open then may have to be loaded again.
 
 On a server of your own, copy the files in the right order. A visitor must never get an `index.json` that names a file the host does not
@@ -571,7 +683,7 @@ It fails:
   isolated, and still loads no frame but the one for threads;
 - a page isolated as a whole, if the directory has no frame for threads;
 - a frame, or the framed embed's page, that `Cross-Origin-Embedder-Policy` or `Document-Isolation-Policy` isolates;
-- with `--online`, a page that your `_headers` isolates and the server does not.
+- with `--online`, a page that your `_headers`, `vercel.json` or `firebase.json` isolates and the server does not.
 
 The second and third are warnings in two cases: a remote may run every language that the page's HTML names (any of the
 directory, where it names none), or the page holds only `<paidia-output>`s, where text shows and HTML does not. It also
@@ -582,7 +694,7 @@ warns of a `Cross-Origin-Embedder-Policy` that no browser reads, as two rules th
 
 The rendered rules take your site's `Cross-Origin-Embedder-Policy` and
 `Document-Isolation-Policy` off the frame documents and off the framed embed's page (`embed/`), because
-with either they would load no frame. In `_headers` they also set both to the value that isolates nothing, for Netlify.
+with either they would load no frame. For Netlify, Vercel and Firebase Hosting they set both to the value that isolates nothing.
 
 The rules cannot take away what is added after them: by an edge function or a proxy in front, by nginx's
 `add_header_inherit merge`, or by a deferred `header` of a Caddy site whose `import` stands in a `route` or a
@@ -657,7 +769,7 @@ handle_path /remote/* {
 }
 ```
 
-Cloudflare and Netlify static hosting cannot run a remote. Put it on a machine of your own
+The static hosting of Cloudflare, Netlify, Vercel and Firebase cannot run a remote. Put it on a machine of your own
 and give the page its `wss://` URL.
 
 ## What `verify` checks
@@ -679,7 +791,9 @@ With `--base` it fails on:
   does not take (a second `*` on Cloudflare; on Netlify a `:name` that does not start its segment, or
   one with a `*` in the same segment);
 - **a rendered file** for nginx, Caddy or Apache that is not what `headers.json` gives for the base and
-  the options.
+  the options;
+- **your `vercel.json` or `firebase.json`,** if it does not hold the rules that `headers.json` gives for them. The finding names the
+  command that joins them.
 
 A page with no policy at all is a warning, since nothing there stops a playground. With `--host none`, where the policy can only be on
 the page, it is a failure.
@@ -710,6 +824,8 @@ in the head, and `Content-Security-Policy-Report-Only` not at all.
   for one path segment. The case of a header's name does not matter. Where several rules match one path,
   they run in [the host's order](#cloudflare-and-netlify). Without `--online`, every rule whose pattern names a host
   (`https://…`) is skipped, also one that your host applies.
+- **`vercel.json` and `firebase.json`** are read as [above](#vercel-and-firebase-hosting), with the rules of the directory in them. So a file
+  that is out of date is one failure, not one for each frame.
 
 ### Cache headers
 

@@ -169,6 +169,9 @@ in
             chmod u+w $out
             paidia headers ${made} --base / --host netlify --embed-ancestors https://example.org > $out/_headers
           '';
+          vercel = pkgs.runCommand "vercel.json" { nativeBuildInputs = [ config.packages.paidia ]; } ''
+            paidia headers ${made} --base / --host vercel --into $out
+          '';
         in
         pkgs.runCommand "check-playgrounds-settings"
           {
@@ -178,6 +181,12 @@ in
               base = "/";
               host = "netlify";
               embedAncestors = "https://example.org";
+            };
+            onVercel = self.lib.checkSite pkgs {
+              site = made;
+              base = "/";
+              host = "vercel";
+              hostFile = vercel;
             };
           }
           ''

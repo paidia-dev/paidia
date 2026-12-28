@@ -423,7 +423,9 @@ integration's `inlineScripts`, as its text or its `sha256-` hash, and its hash j
 the site's URL base and checks the built site (`verify`, an error by default; a page with no policy at all is
 a warning). `host: "none"` is for a host that sends no headers, such as GitHub Pages. It writes no header
 file, moves each page's `<meta>` policy to the start of the head, and verifies that and the frames' own
-([hosts.md](hosts.md#hosts-without-headers-github-pages)).
+([hosts.md](hosts.md#hosts-without-headers-github-pages)). For `vercel` and `firebase` it writes none either: it checks that
+your `vercel.json` or `firebase.json` (`hostFile`) holds the rules, and names the command that joins them
+([hosts.md](hosts.md#vercel-and-firebase-hosting)).
 
 The check reads a page's policy where the page's HTML shows a playground. A page whose playgrounds are all in
 islands with `client:only` shows none. Name it, by its file's path in the output, and it is checked too:
@@ -595,7 +597,7 @@ plugin do around a build. In the order of a build:
 | `checkSandboxRecord(dir, sandbox)` | throws where `dir` is no directory, or was built for another `sandbox` than the site's (left out: the default). Call it first |
 | `joinUrlPath(siteBase, base)` | the address of the directory on the site, `/docs/` and `/paidia/` as `/docs/paidia/`: one slash at each end |
 | `inlineScriptHashes(scripts)` | the `sha256-…` of each inline script, given as its text or its hash, for the page's `script-src` |
-| `copyInto(dir, site, base, headers, { host })` | after the build: copies the directory into the site's output under `base`, and with `headers` true writes its header rules for the host |
+| `copyInto(dir, site, base, headers, { host })` | after the build: copies the directory into the site's output under `base`, and with `headers` true writes its header rules for the host (none for `vercel` and `firebase`, whose file is the site's own) |
 | `formatFindings(findings)` | what `verifySite()` found, as the text that `paidia verify` prints |
 
 ## Installing from the Nix store

@@ -17,9 +17,11 @@
  *   toNginx(rules)           `location` blocks
  *   toCaddy(rules)           a `header` block per path
  *   toApache(rules)          an `<If>` block per path
+ *   siteRules(host, rules)   the entries of `headers` in `vercel.json` and `firebase.json` (D254)
  *   toJson(rules)            `[{ path, name, value }]`, for a server framework's own settings
  *   renderFor(host, data, o) the file for one host: the page's policy as a comment, Apache's file
- *                            handler (`APACHE_FILES`), then the rules
+ *                            handler (`APACHE_FILES`), then the rules. For Vercel and Firebase JSON,
+ *                            which has no comments; `policyNote` is what the others say there
  *   mergeCsp(policy, adds)   a page's CSP with the additions merged in
  *
  * A host that sends no headers (`none`) gets no file: its pages and frames
@@ -484,7 +486,7 @@ function ancestors(name: "embedAncestors" | "frameAncestors", value: string): st
  * space or a line break ends the line or the pattern, `*` and `:x` are wildcards, `;`, `{` and `}`
  * end a directive or a block.
  */
-function headerBase(base: string): string {
+export function headerBase(base: string): string {
   const normal = normaliseBase(base);
   if (!/^\/(?:[\w.~%@+-]+\/)*$/.test(normal))
     throw new TypeError(
@@ -987,6 +989,61 @@ export function toApache(list: Rule[]): string {
     .concat("\n");
 }
 
+/** A header rule as `vercel.json` and `firebase.json` hold one. */
+export interface SiteRule {
+  source: string;
+  headers: { key: string; value: string }[];
+}
+
+/**
+ * How each host of `SITE_FILES` writes the paths of a pattern that is exact or ends in `*`.
+ *
+ * Vercel reads path-to-regexp 6: `(.*)` is any characters, and those with a meaning are escaped, of which a base
+ * may hold `+`. No `:name*`: then Vercel would read each `:` in a value as a parameter too, and a `/` alone would not match.
+ *
+ * Firebase Hosting reads a glob, in which `**` as a whole segment is any number of segments, none of which begins with a
+ * dot. The build writes no file with such a name (docs/plan.md D68).
+ */
+const SOURCES: Readonly<Record<SiteFileHost, (pattern: string) => string>> = {
+  vercel: (pattern) =>
+    pattern
+      .replace(/\*$/, "")
+      .replace(/[\\:*+?(){}]/g, "\\$&")
+      .concat(pattern.endsWith("*") ? "(.*)" : ""),
+  firebase: (pattern) => {
+    if (/[^/]\*$/.test(pattern))
+      throw new Error(
+        `Firebase Hosting cannot match ${pattern}: only a whole segment stands for any path there`,
+      );
+    return pattern.replace(/\*$/, "**");
+  },
+};
+
+/** A header value as Vercel sends it as it is: it reads `$` as a part of the path, and has no escape for it. */
+function vercelValue(rule: Rule, name: string, value: string): string {
+  if (value.includes("$"))
+    throw new Error(
+      `Vercel cannot send ${name} at ${rule.pattern}: ${JSON.stringify(value)} holds "$", which Vercel reads as a part of the path`,
+    );
+  return value;
+}
+
+/**
+ * The rules as entries of the list `headers` in the site's file for a host of `SITE_FILES`. By the site's settings
+ * both hosts send the embed's page at `embed` too, which `embed/*` does not match: a second entry does.
+ */
+export const siteRules = (host: SiteFileHost, list: readonly Rule[]): SiteRule[] =>
+  list.flatMap((rule) => {
+    const headers = settled(rule).map(([key, value]) => ({
+      key,
+      value: host === "vercel" ? vercelValue(rule, key, value) : value,
+    }));
+    const patterns = rule.pattern.endsWith(`/${EMBED_PATTERN}`)
+      ? [rule.pattern, rule.pattern.replace(/\/\*$/, "")]
+      : [rule.pattern];
+    return patterns.map((pattern) => ({ source: SOURCES[host](pattern), headers }));
+  });
+
 /**
  * One entry per header of each rule, in rule order: `path` (a pattern, exact or ending in
  * `*`), `name`, `value`. A rule's detaches come first, each with `value: null`, which means
@@ -1008,14 +1065,43 @@ export function toJson(list: Rule[]): string {
  * `verify` checks the policies the pages and frames carry in `<meta>`
  * elements instead (docs/hosts.md, D75).
  */
-export const HOSTS = ["cloudflare", "netlify", "nginx", "caddy", "apache", "none"] as const;
+export const HOSTS = [
+  "cloudflare",
+  "netlify",
+  "vercel",
+  "firebase",
+  "nginx",
+  "caddy",
+  "apache",
+  "none",
+] as const;
 export type Host = (typeof HOSTS)[number];
 
 /**
  * The hosts that take no header off a path, each as its makers write its name: there a later rule can only give a
  * header another value, which takes the place of an earlier one's (`settled`).
  */
-export const NO_DETACH: Readonly<Partial<Record<Host, string>>> = { netlify: "Netlify" };
+export const NO_DETACH: Readonly<Partial<Record<Host, string>>> = {
+  netlify: "Netlify",
+  vercel: "Vercel",
+  firebase: "Firebase Hosting",
+};
+
+/**
+ * The hosts whose header rules are part of one JSON file of the whole site, with its usual name. It is the
+ * site's own and lies outside of what is built, so the build writes none: `paidia headers --into` joins the
+ * directory's rules into it, and `verify` holds it to them (packages/build/site-file.ts, docs/plan.md D254).
+ */
+export const SITE_FILES = {
+  vercel: "vercel.json",
+  firebase: "firebase.json",
+} as const satisfies Partial<Record<Host, string>>;
+export type SiteFileHost = keyof typeof SITE_FILES;
+export const hasSiteFile = (host: Host): host is SiteFileHost => host in SITE_FILES;
+
+/** The whole of such a file where the site says nothing else in it. */
+const siteText = (host: SiteFileHost, headers: readonly SiteRule[]): string =>
+  `${JSON.stringify(host === "vercel" ? { headers } : { hosting: { headers } }, null, 2)}\n`;
 
 /**
  * Apache's own handler for every file of the directory whose `.htaccess` holds this. A site's handler for a
@@ -1037,14 +1123,16 @@ const APACHE_FILES = `# Every file here is sent as it is, whatever program the s
 
 /**
  * Each host's file as the build names it in the directory's `headers/`, how its rules are written, and
- * what stands before them (`first`).
+ * what stands before them (`first`). The build writes no file for a host of `SITE_FILES`.
  */
 const FILES: Record<
   Exclude<Host, "none">,
-  { file: string; write: (list: Rule[]) => string; first?: string }
+  { file?: string; write: (list: Rule[]) => string; first?: string }
 > = {
   cloudflare: { file: "_headers", write: toHeadersFile },
   netlify: { file: "_headers", write: toHeadersFile },
+  vercel: { write: (list) => siteText("vercel", siteRules("vercel", list)) },
+  firebase: { write: (list) => siteText("firebase", siteRules("firebase", list)) },
   nginx: { file: "nginx.conf", write: toNginx },
   caddy: { file: "Caddyfile", write: toCaddy },
   apache: { file: "htaccess", write: toApache, first: APACHE_FILES },
@@ -1063,22 +1151,30 @@ export const SERVER_FILES: Readonly<Partial<Record<Host, string>>> = {
 
 /** The names of the files in a directory's `headers/`, each with a host it is for. */
 export const headerFiles = (): [file: string, host: Host][] => [
-  ...new Map(Object.entries(FILES).map(([host, { file }]) => [file, host as Host])),
+  ...new Map(
+    Object.entries(FILES).flatMap(([host, { file }]): [string, Host][] =>
+      file === undefined ? [] : [[file, host as Host]],
+    ),
+  ),
+];
+
+/** What a host's file says of the site's own pages, whose policy the directory's rules do not set: in lines. */
+export const policyNote = (data: HeadersData): string[] => [
+  "For the playgrounds directory. The site's own headers send each page with a playground a",
+  `policy that allows at least this (docs/hosts.md, "The page's policy"):`,
+  `  Content-Security-Policy: ${pagePolicy(data.page)}`,
 ];
 
 /**
  * One host's file for a directory served as `options` say: the policy its pages need, as a comment
  * (`pagePolicy`: the file's rules are for the directory alone), for Apache the handler of its files, then
- * the rules (`rulesFor`). The empty string for `none`.
+ * the rules (`rulesFor`). For a host of `SITE_FILES` the JSON of a site that has no such file yet, without the
+ * comment. The empty string for `none`.
  */
 export function renderFor(host: Host, data: HeadersData, options: RenderOptions): string {
   if (host === "none") return "";
   const { first = "", write } = FILES[host];
-  return [
-    "# For the playgrounds directory. The site's own headers send each page with a playground a",
-    `# policy that allows at least this (docs/hosts.md, "The page's policy"):`,
-    `#   Content-Security-Policy: ${pagePolicy(data.page)}`,
-    "",
-    first + write(rulesFor(data, options)),
-  ].join("\n");
+  const rules = write(rulesFor(data, options));
+  if (hasSiteFile(host)) return rules;
+  return [...policyNote(data).map((line) => `# ${line}`), "", first + rules].join("\n");
 }

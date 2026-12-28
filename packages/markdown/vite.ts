@@ -4,7 +4,8 @@
  * output) in a Vite site. The dev server and `vite preview` serve it at
  * `base` with the headers `host` will send; a build copies it into the output for
  * browsers (none of a server's part), writable, and renders its header rules
- * for the site, as the Astro integration does.
+ * for the site, as the Astro integration does. For Vercel and Firebase Hosting it writes no rules: the build
+ * fails where the site's own file does not hold them (`hostFile`, D254).
  *
  *   // vite.config.ts
  *   import paidia from "@paidia/core/vite";
@@ -22,11 +23,18 @@
  *
  * Typed structurally, so this package needs no `vite`.
  */
-import { resolve } from "node:path";
+import { readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { copyInto, joinBase } from "../build/copy-site.ts";
 import { checkSandboxRecord, type SandboxBuild } from "../build/sandbox-record.ts";
-import type { Host, RenderOptions } from "../headers/index.ts";
+import { readSiteFile, siteFileFindings } from "../build/site-file.ts";
+import {
+  hasSiteFile,
+  type Host,
+  type RenderOptions,
+  validateHeadersData,
+} from "../headers/index.ts";
 import { serveDirectory, toNodeHandler } from "../serve/index.ts";
 import { onlyOptions } from "./option-names.ts";
 
@@ -40,10 +48,18 @@ export interface ViteOptions {
   sandbox?: SandboxBuild;
   /** Where the site serves it, which the elements in its bundle are told (default `/paidia/`, below Vite's own `base`). */
   base?: string;
-  /** Render the header rules for the site (default true): `_headers`, or the file of nginx, Caddy or Apache. */
+  /**
+   * Render the header rules for the site (default true): `_headers`, or the file of nginx, Caddy or Apache. For
+   * `vercel` and `firebase`, fail the build where `hostFile` does not hold them.
+   */
   headers?: boolean;
   /** The host that serves the site (default `cloudflare`). */
   host?: Host;
+  /**
+   * With `host: "vercel"` or `"firebase"`: the site's file that holds its header rules, with those that `paidia
+   * headers --into` joined into it (default `vercel.json` or `firebase.json` in the working directory).
+   */
+  hostFile?: string;
   /** Who may frame the frame documents (default `'self'`). */
   frameAncestors?: string;
   /** `detach` removes `X-Frame-Options` from the frames (default `keep`). */
@@ -56,6 +72,7 @@ const OPTIONS: Readonly<Record<keyof ViteOptions, true>> = {
   base: true,
   headers: true,
   host: true,
+  hostFile: true,
   frameAncestors: true,
   xFrameOptions: true,
 };
@@ -101,6 +118,8 @@ export default function paidia(options: ViteOptions): VitePlugin {
   onlyOptions("paidia", options, OPTIONS);
   const own = joinBase(options.base ?? "/paidia/");
   const host = options.host ?? "cloudflare";
+  if (options.hostFile !== undefined && !hasSiteFile(host))
+    throw new TypeError("paidia({ hostFile }) goes with the host vercel or firebase");
   let config: ResolvedConfig | undefined;
   /** The URL base of the directory, Vite's base and then ours: what the elements are told, and where it is served. */
   let url = own;
@@ -136,7 +155,16 @@ export default function paidia(options: ViteOptions): VitePlugin {
       // The dev server closes its bundles too, and a build with a server's part closes one for each.
       if (config?.command !== "build" || this.environment.config.consumer !== "client") return;
       const out = resolve(config.root, this.environment.config.build.outDir);
-      await copyInto(options.dir, out, own, options.headers ?? true, { ...render(), host });
+      const headers = options.headers ?? true;
+      await copyInto(options.dir, out, own, headers, { ...render(), host });
+      if (!headers || !hasSiteFile(host)) return;
+      const text = await readFile(join(options.dir, "headers.json"), "utf8");
+      const data = validateHeadersData(JSON.parse(text));
+      const { hostFile: file } = options;
+      const read = await readSiteFile({ host, file, dir: join(out, own), data, render: render() });
+      const failed = siteFileFindings(read).filter(({ ok }) => !ok);
+      if (failed.length > 0)
+        throw new Error(failed.map(({ check, message }) => `${check}: ${message}`).join("\n"));
     },
   };
 }
