@@ -164,8 +164,12 @@ describe("Download, of the project", () => {
       snapshot: { ...snap(), files: files.map((name) => ({ name, text: `[${name}]` })) },
     });
     await pressControl(pg, "download", PRESS);
-    // Each file's text, as the archive stores it, is its name in brackets.
-    const kept = Array.from((await saved[0]?.text())?.matchAll(/\[(.+?)\]/g) ?? [], (m) => m[1]);
+    // Each file's text, as the archive stores it, is its name in brackets. Only the letters of a name count:
+    // the archive also holds the time, whose bytes can be brackets around another one.
+    const kept = Array.from(
+      (await saved[0]?.text())?.matchAll(/\[([\w./]+)\]/g) ?? [],
+      (m) => m[1],
+    );
     expect(kept).toEqual(["code", "./a", "c/d", "ab/c"]);
   });
 });
