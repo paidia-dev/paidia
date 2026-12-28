@@ -672,6 +672,7 @@ A value that is another token follows it. `--pgd-…` in a value is that token's
 | `--pg-radius-small` | `calc(var(--pg-radius, var(--pgd-radius, 8px)) / 4)` |  | Corner radius of a highlighted span. |
 | `--pg-radius-control` | `calc(var(--pg-radius, var(--pgd-radius, 8px)) * 0.75)` |  | Corner radius of buttons, menus and tooltips. |
 | `--pg-control-height` | `28px` |  | Least height of a button and a field: a larger text makes it higher, and a coarse pointer at least 44px. |
+| `--pg-tab-height` | `--pg-control-height` |  | Least height of a tab. One below a button's changes nothing. |
 | `--pg-indicator-size` | `16px` |  | Size of the status indicator beside Run. |
 | `--pg-indicator-width` | `2` |  | Stroke width of the indicator's ring, in sixteenths of its size. |
 | `--pg-indicator-color` | `--pg-accent` |  | The indicator's arc. |
@@ -684,6 +685,7 @@ A value that is another token follows it. `--pgd-…` in a value is that token's
 | `--pg-font-size-code` | `0.875em` |  | Size of code and output text. |
 | `--pg-line-height` | `1.5` |  | Line height of code and output text. |
 | `--pg-output-max-height` | `calc(24 * var(--pg-line-height, var(--pgd-line-height, 1.5)) * var(--pg-font-size-code, var(--pgd-font-size-code, 0.875em)))` |  | Greatest height of an output on screen, without the space around it: 24 lines of its text. A longer one scrolls in itself; `none` lets it grow. |
+| `--pg-output-min-height` | `--pg-space-6` |  | Least height of an output, without the space around it, from the first paint: a result up to this height moves nothing below it. |
 | `--pg-editor-bg` | `--pg-code-bg` |  | The editor's background. |
 | `--pg-editor-border` | `none` |  | The editor's border (a `border` shorthand). |
 | `--pg-editor-radius` | `0` |  | The editor's corner radius. |

@@ -1639,6 +1639,7 @@ name . PlaygroundOptions.variant	variant?: VariantOption;
 name . PlaygroundOptions.wrap	wrap?: boolean;
 name . PlaygroundSnapshot	type PlaygroundSnapshot = CoreKeys & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys & NotesKeys & HintsKeys & ChecksKeys & StepsKeys;
 name . PlaygroundState	interface PlaygroundState { }
+name . PlaygroundState.awaitsEngine	awaitsEngine?: true;
 name . PlaygroundState.download	download?: {};
 name . PlaygroundState.download.loaded	loaded: number;
 name . PlaygroundState.download.total	total: number;
@@ -3000,6 +3001,7 @@ name ./element PlaygroundModel.select	select<T>(pick: (snapshot: PlaygroundSnaps
 name ./element PlaygroundModel.snapshot	readonly snapshot: PlaygroundSnapshot;
 name ./element PlaygroundSnapshot	type PlaygroundSnapshot = CoreKeys & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys & NotesKeys & HintsKeys & ChecksKeys & StepsKeys;
 name ./element PlaygroundState	interface PlaygroundState { }
+name ./element PlaygroundState.awaitsEngine	awaitsEngine?: true;
 name ./element PlaygroundState.download	download?: {};
 name ./element PlaygroundState.download.loaded	loaded: number;
 name ./element PlaygroundState.download.total	total: number;

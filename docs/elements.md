@@ -658,6 +658,7 @@ In a style sheet: `paidia-playground::part(root)`.
 | `files` | The files beside the code, above it, with `editor="plain"` or `"none"` and `notes`: a row of buttons and the text of the file shown. |
 | `file` | One file's button, named by its path: shows or hides its text. |
 | `file-text` | The text of the file shown, read only. |
+| `note-file` | A file beside the code in the editors above `plain`, with `notes`: a line in the code's box with its name, and its text once it is open. |
 | `editor` | The box that holds the editor, or the static code before the editor loads. |
 | `editor-view` | CodeMirror's own box, inside the editor: the editor's background and border. |
 | `editor-scroller` | The editor's scrolling area, gutters and lines. |

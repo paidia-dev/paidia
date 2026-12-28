@@ -361,6 +361,7 @@ element paidia-control css-property --pg-muted
 element paidia-control css-property --pg-ok	
 element paidia-control css-property --pg-orange	
 element paidia-control css-property --pg-output-max-height	
+element paidia-control css-property --pg-output-min-height	
 element paidia-control css-property --pg-pad	
 element paidia-control css-property --pg-pointed	
 element paidia-control css-property --pg-purple	
@@ -378,6 +379,7 @@ element paidia-control css-property --pg-space-4
 element paidia-control css-property --pg-space-5	
 element paidia-control css-property --pg-space-6	
 element paidia-control css-property --pg-surface	
+element paidia-control css-property --pg-tab-height	
 element paidia-control css-property --pg-token-changed	
 element paidia-control css-property --pg-token-comment	
 element paidia-control css-property --pg-token-constant	
@@ -528,6 +530,7 @@ element paidia-output css-property --pg-muted
 element paidia-output css-property --pg-ok	
 element paidia-output css-property --pg-orange	
 element paidia-output css-property --pg-output-max-height	
+element paidia-output css-property --pg-output-min-height	
 element paidia-output css-property --pg-pad	
 element paidia-output css-property --pg-pointed	
 element paidia-output css-property --pg-purple	
@@ -545,6 +548,7 @@ element paidia-output css-property --pg-space-4
 element paidia-output css-property --pg-space-5	
 element paidia-output css-property --pg-space-6	
 element paidia-output css-property --pg-surface	
+element paidia-output css-property --pg-tab-height	
 element paidia-output css-property --pg-token-changed	
 element paidia-output css-property --pg-token-comment	
 element paidia-output css-property --pg-token-constant	
@@ -764,6 +768,7 @@ element paidia-playground css-property --pg-muted
 element paidia-playground css-property --pg-ok	
 element paidia-playground css-property --pg-orange	
 element paidia-playground css-property --pg-output-max-height	
+element paidia-playground css-property --pg-output-min-height	
 element paidia-playground css-property --pg-pad	
 element paidia-playground css-property --pg-pointed	
 element paidia-playground css-property --pg-purple	
@@ -781,6 +786,7 @@ element paidia-playground css-property --pg-space-4
 element paidia-playground css-property --pg-space-5	
 element paidia-playground css-property --pg-space-6	
 element paidia-playground css-property --pg-surface	
+element paidia-playground css-property --pg-tab-height	
 element paidia-playground css-property --pg-token-changed	
 element paidia-playground css-property --pg-token-comment	
 element paidia-playground css-property --pg-token-constant	
@@ -948,6 +954,7 @@ element paidia-playground part keymap
 element paidia-playground part lacks	
 element paidia-playground part language	
 element paidia-playground part note	
+element paidia-playground part note-file	
 element paidia-playground part option	
 element paidia-playground part outdated	
 element paidia-playground part output	
@@ -1161,6 +1168,7 @@ element paidia-tabs css-property --pg-muted
 element paidia-tabs css-property --pg-ok	
 element paidia-tabs css-property --pg-orange	
 element paidia-tabs css-property --pg-output-max-height	
+element paidia-tabs css-property --pg-output-min-height	
 element paidia-tabs css-property --pg-pad	
 element paidia-tabs css-property --pg-pointed	
 element paidia-tabs css-property --pg-purple	
@@ -1178,6 +1186,7 @@ element paidia-tabs css-property --pg-space-4
 element paidia-tabs css-property --pg-space-5	
 element paidia-tabs css-property --pg-space-6	
 element paidia-tabs css-property --pg-surface	
+element paidia-tabs css-property --pg-tab-height	
 element paidia-tabs css-property --pg-token-changed	
 element paidia-tabs css-property --pg-token-comment	
 element paidia-tabs css-property --pg-token-constant	

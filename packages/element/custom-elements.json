@@ -1236,6 +1236,10 @@
               "description": "The text of the file shown, read only."
             },
             {
+              "name": "note-file",
+              "description": "A file beside the code in the editors above `plain`, with `notes`: a line in the code's box with its name, and its text once it is open."
+            },
+            {
               "name": "editor",
               "description": "The box that holds the editor, or the static code before the editor loads."
             },
@@ -1983,6 +1987,11 @@
               "default": "28px"
             },
             {
+              "name": "--pg-tab-height",
+              "description": "Least height of a tab. One below a button's changes nothing.",
+              "default": "28px"
+            },
+            {
               "name": "--pg-indicator-size",
               "description": "Size of the status indicator beside Run.",
               "default": "16px"
@@ -2041,6 +2050,11 @@
               "name": "--pg-output-max-height",
               "description": "Greatest height of an output on screen, without the space around it: 24 lines of its text. A longer one scrolls in itself; `none` lets it grow.",
               "default": "calc(24 * var(--pg-line-height, var(--pgd-line-height, 1.5)) * var(--pg-font-size-code, var(--pgd-font-size-code, 0.875em)))"
+            },
+            {
+              "name": "--pg-output-min-height",
+              "description": "Least height of an output, without the space around it, from the first paint: a result up to this height moves nothing below it.",
+              "default": "32px"
             },
             {
               "name": "--pg-editor-bg",
@@ -2809,6 +2823,11 @@
               "default": "28px"
             },
             {
+              "name": "--pg-tab-height",
+              "description": "Least height of a tab. One below a button's changes nothing.",
+              "default": "28px"
+            },
+            {
               "name": "--pg-indicator-size",
               "description": "Size of the status indicator beside Run.",
               "default": "16px"
@@ -2867,6 +2886,11 @@
               "name": "--pg-output-max-height",
               "description": "Greatest height of an output on screen, without the space around it: 24 lines of its text. A longer one scrolls in itself; `none` lets it grow.",
               "default": "calc(24 * var(--pg-line-height, var(--pgd-line-height, 1.5)) * var(--pg-font-size-code, var(--pgd-font-size-code, 0.875em)))"
+            },
+            {
+              "name": "--pg-output-min-height",
+              "description": "Least height of an output, without the space around it, from the first paint: a result up to this height moves nothing below it.",
+              "default": "32px"
             },
             {
               "name": "--pg-editor-bg",
@@ -3877,6 +3901,11 @@
               "default": "28px"
             },
             {
+              "name": "--pg-tab-height",
+              "description": "Least height of a tab. One below a button's changes nothing.",
+              "default": "28px"
+            },
+            {
               "name": "--pg-indicator-size",
               "description": "Size of the status indicator beside Run.",
               "default": "16px"
@@ -3935,6 +3964,11 @@
               "name": "--pg-output-max-height",
               "description": "Greatest height of an output on screen, without the space around it: 24 lines of its text. A longer one scrolls in itself; `none` lets it grow.",
               "default": "calc(24 * var(--pg-line-height, var(--pgd-line-height, 1.5)) * var(--pg-font-size-code, var(--pgd-font-size-code, 0.875em)))"
+            },
+            {
+              "name": "--pg-output-min-height",
+              "description": "Least height of an output, without the space around it, from the first paint: a result up to this height moves nothing below it.",
+              "default": "32px"
             },
             {
               "name": "--pg-editor-bg",
@@ -4518,6 +4552,11 @@
               "default": "28px"
             },
             {
+              "name": "--pg-tab-height",
+              "description": "Least height of a tab. One below a button's changes nothing.",
+              "default": "28px"
+            },
+            {
               "name": "--pg-indicator-size",
               "description": "Size of the status indicator beside Run.",
               "default": "16px"
@@ -4576,6 +4615,11 @@
               "name": "--pg-output-max-height",
               "description": "Greatest height of an output on screen, without the space around it: 24 lines of its text. A longer one scrolls in itself; `none` lets it grow.",
               "default": "calc(24 * var(--pg-line-height, var(--pgd-line-height, 1.5)) * var(--pg-font-size-code, var(--pgd-font-size-code, 0.875em)))"
+            },
+            {
+              "name": "--pg-output-min-height",
+              "description": "Least height of an output, without the space around it, from the first paint: a result up to this height moves nothing below it.",
+              "default": "32px"
             },
             {
               "name": "--pg-editor-bg",

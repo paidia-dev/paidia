@@ -1,7 +1,7 @@
 {
   "core": {
-    "packed": 3764224,
-    "unpacked": 12311552
+    "packed": 3757056,
+    "unpacked": 12281856
   },
   "react": {
     "packed": 41984,
@@ -13,7 +13,7 @@
   },
   "vue": {
     "packed": 50176,
-    "unpacked": 197632
+    "unpacked": 196608
   },
   "svelte": {
     "packed": 39936,
@@ -21,7 +21,7 @@
   },
   "solid": {
     "packed": 39936,
-    "unpacked": 123904
+    "unpacked": 122880
   },
   "angular": {
     "packed": 56320,
@@ -40,11 +40,11 @@
     "unpacked": 124928
   },
   "data": {
-    "packed": 110592,
-    "unpacked": 355328
+    "packed": 111616,
+    "unpacked": 358400
   },
   "remote": {
     "packed": 152576,
-    "unpacked": 489472
+    "unpacked": 488448
   }
 }
