@@ -107,6 +107,52 @@ Each host's steps, and the policy that your pages need, are in [hosts.md](hosts.
 - With `paidia.precompress = true` each file that a host would compress gets a `<file>.br` and a `<file>.gz`, and the rules for nginx and
   Caddy serve them.
 
+### With components from npm
+
+A site that takes `@paidia/react`, or another framework's components, from npm needs a directory of the same version of Paidia. A flake's
+module writes the directory with the flake's version, which may be another. So let the `paidia` command among the site's own packages
+write it, and take only the languages from the flake. This is a whole `flake.nix` for a site that Vite builds:
+
+```nix
+{
+  inputs.languages.url = "github:paidia-dev/languages";
+  inputs.nixpkgs.follows = "languages/nixpkgs";
+  outputs =
+    { nixpkgs, languages, ... }:
+    let
+      system = "x86_64-linux";
+      pkgs = nixpkgs.legacyPackages.${system};
+      # The packages of package-lock.json, as npm has them.
+      nodeModules = pkgs.importNpmLock.buildNodeModules {
+        npmRoot = ./.;
+        inherit (pkgs) nodejs;
+      };
+    in
+    {
+      packages.${system}.default = pkgs.stdenvNoCC.mkDerivation {
+        name = "site";
+        src = ./.;
+        nativeBuildInputs = [ pkgs.nodejs ];
+        buildPhase = ''
+          ln -s ${nodeModules}/node_modules node_modules
+          export PATH=$PWD/node_modules/.bin:$PATH
+          paidia site playgrounds --base /paidia/ ${languages.packages.${system}.python}
+          vite build --outDir $out
+          paidia verify $out --base /paidia/ --host cloudflare
+        '';
+        dontInstall = true;
+      };
+    };
+}
+```
+
+- The Vite plugin puts the directory into the site: `paidia({ dir: "./playgrounds" })` ([below](#in-a-vite-site)). With another
+  bundler, copy it to the place that `--base` names.
+- A language with libraries of your own goes into the same command: `${languages.engines.lua pkgs { libraries = [ "inspect" ]; }}`.
+- `npm update` moves the components and the directory together. The languages move with `nix flake update`.
+- Without libraries of your own a language can come from npm too: install `@paidia/lang-python`, name
+  `node_modules/@paidia/lang-python` in the command, and the flake needs no `languages`.
+
 ### Options by the names of the command
 
 **Every option of `paidia site` and `paidia verify` is there by the same name**, in the module

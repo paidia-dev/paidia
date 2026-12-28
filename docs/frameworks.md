@@ -598,8 +598,11 @@ plugin do around a build. In the order of a build:
 
 ## Installing from the Nix store
 
-This is for a site that takes a commit of the framework which no release has. Its flake has the
-framework as an input, here `paidia`, and the npm packages come from there (here for a page with React):
+This is for a site that takes a commit of the framework which no release has. With the released packages the way is
+shorter: [building.md](building.md#with-components-from-npm).
+
+The site's flake has the framework as an input, here `paidia`, and the npm packages come from there (here for a
+page with React):
 
 1. Link the packages into the site: `@paidia/core`, the framework's package that the site uses, and the two
    that the core depends on. Without those two npm looks for them on its registry, not in this commit.
