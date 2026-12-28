@@ -16,11 +16,14 @@ import type { Produced } from "../conformance/index.ts";
 import { runOutputs } from "../core/runs.ts";
 import type { Item, Manifest, OutputDecl, Range, Trigger } from "../protocol/index.ts";
 import { itemsToText } from "../protocol/items-text.ts";
+import { arrange, namesIn } from "../protocol/parts.ts";
 
 /** What a playground is run for, which says the outputs that are produced. */
 export interface Want {
   /** Its outputs are written into the page: those of Run and of a change. */
   write?: boolean;
+  /** The playground's `tabs`: an output on demand that they name is written too. */
+  tabs?: string | undefined;
   /** It is held to what the page says: what a press of Run produces. */
   check?: boolean;
   /** And the outputs that judge its hidden tests. */
@@ -54,24 +57,34 @@ const VERDICTS = "application/vnd.playground.verdicts+json";
 export interface Produces extends Pick<Ended, "run" | "judges"> {
   output: OutputDecl;
   trigger: Trigger;
+  /** What it shows goes into the page. */
+  written: boolean;
 }
 
 /**
  * What of a package's outputs `want` takes, in the package's order. One that answers only on demand
- * and needs a place in the code is not asked: there is no cursor here.
+ * and needs a place in the code is not asked: there is no cursor here. One that needs none is written
+ * where the page names it.
  */
-export function producedFor({ outputs }: Pick<Manifest, "outputs">, want: Want): Produces[] {
+export function producedFor(
+  declared: Pick<Manifest, "outputs" | "groups">,
+  want: Want,
+): Produces[] {
+  const { outputs } = declared;
   const byRun = runOutputs(outputs);
+  const named = arrange(declared, want.write ? namesIn(want.tabs ?? "") : []).shown;
   return outputs.flatMap((output): Produces[] => {
     const { triggers, needs, kinds } = output;
     const run = byRun.includes(output);
     const judges = want.tests === true && kinds.includes(VERDICTS);
     // What answers the page's tests is Check's (D193): the build asks it of a solution alone.
     if (output.tests && !judges) return [];
-    const as = (trigger: Trigger) => [{ output, trigger, run, judges }];
+    const asked = named.some((one) => one.output === output.id);
+    const written = want.write === true && (asked || !triggers.every((t) => t === "demand"));
+    const as = (trigger: Trigger) => [{ output, trigger, run, judges, written }];
     if (triggers.includes("run")) return as("run");
     if (triggers.includes("change") && (want.write || judges)) return as("change");
-    if (triggers.includes("demand") && !needs && ((want.check && run) || judges))
+    if (triggers.includes("demand") && !needs && ((want.check && run) || judges || asked))
       return as("demand");
     return [];
   });

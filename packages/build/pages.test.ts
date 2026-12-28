@@ -323,6 +323,15 @@ describe("the pages of a built site (D195)", () => {
     expect(asked({ check: true, tests: true })).toEqual(expect.arrayContaining(["run", "check"]));
   });
 
+  it('write an output on demand where the playground\'s "tabs" name it, unless it needs a place in the code', async () => {
+    const manifest = JSON.parse(await readFile(join(await echoPackage(), "manifest.json"), "utf8"));
+    const written = (tabs?: string) =>
+      producedFor(manifest, { write: true, tabs }).flatMap((o) => (o.written ? o.output.id : []));
+    expect(written()).toEqual(["run", "lines"]);
+    expect(written("all")).toEqual(["run", "lines"]);
+    expect(written("run rich graph")).toEqual(["run", "lines", "rich"]);
+  });
+
   it("run a package the remote holds through it, and the others in this process", async () => {
     // A Node.js without what the first variant of `other` asks for.
     vi.spyOn(WebAssembly, "validate").mockReturnValue(false);

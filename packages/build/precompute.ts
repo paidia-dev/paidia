@@ -27,8 +27,8 @@
  * The playgrounds of a page that name one `session` (D98) run in one environment, in document
  * order (`precompute-session.ts`, D176).
  *
- * Outputs that run on Run or on change are written; demand outputs, which
- * need the reader's selection, are not. An output that fails, or one of whose
+ * Outputs that run on Run or on change are written, and one on demand that the playground's `tabs` name and
+ * that needs no selection of the reader's. An output that fails, or one of whose
  * steps takes longer than the limit, is left out (and its workers started
  * again for the next).
  */
@@ -178,7 +178,12 @@ export async function runPage(
     const empty = parts.code.trim() === "" && !build.solution;
     if (check && empty) hears.leave?.(name, "the page holds no code for it");
     const checks = check && !empty;
-    if (writes || checks) wants.set(playground, { write: writes, check: checks });
+    if (writes || checks)
+      wants.set(playground, {
+        write: writes,
+        check: checks,
+        tabs: playground.attributes.get("tabs"),
+      });
   }
   // Asked for all at once: each package runs in the page's order, and packages side by side.
   // What is said of the sessions comes first.
@@ -209,7 +214,7 @@ export async function runPage(
     const once = (given: readonly Used[], what: Want) =>
       hearing(name, own, () => runner.run(language, parts, given, what));
     const [ran, checked] = await Promise.all([
-      both || want.write ? once(uses, both ? want : { write: true }) : undefined,
+      both || want.write ? once(uses, both ? want : { ...want, check: false }) : undefined,
       both ? undefined : once(solved, { check: true }),
     ]);
     await judge(playground, checked ?? ran, own);
@@ -375,7 +380,7 @@ async function outputsOf(
   let failed: string | undefined;
   let trace: string | undefined;
   let spent = false;
-  for (const { output, trigger, run, judges } of producedFor(manifest, want)) {
+  for (const { output, trigger, run, judges, written } of producedFor(manifest, want)) {
     const inSession = kept !== undefined && trigger === "run" && keepsSession(output);
     if (kept?.only && !inSession) continue;
     const takes = output.takes ?? [];
@@ -412,7 +417,7 @@ async function outputsOf(
       failed = errorOf(one);
       trace = traceOf(one);
     }
-    if (items.length > 0 && want.write && trigger !== "demand")
+    if (items.length > 0 && written)
       outputs.push({
         snapshot: 1,
         output: output.id,
@@ -469,15 +474,16 @@ export class Precomputer implements PageRunner {
     language: string,
     parts: ElementParts,
     uses: readonly Used[],
-    { write = false, check = false, tests = false, states }: Want,
+    { write = false, check = false, tests = false, tabs, states }: Want,
   ): Promise<Ran> {
-    const key = `${language}\0${JSON.stringify([parts, uses, write, check, tests, states])}`;
+    const key = `${language}\0${JSON.stringify([parts, uses, write, check, tests, tabs, states])}`;
     let done = this.#done.get(key);
     if (!done) {
       done = this.#alone(language, parts, uses, {
         write,
         check,
         tests,
+        tabs,
         ...(states ? { states } : {}),
       });
       this.#done.set(key, done);
