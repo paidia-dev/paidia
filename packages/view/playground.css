@@ -346,8 +346,8 @@
     color: var(--pg-muted, var(--pgd-muted));
   }
   /*
-   * The language's name in its own direction, cut at its end. With no room for four letters of it, it
-   * wraps below its box, which shows one line: gone from the screen, and still read out.
+   * The language's name in its own direction, whole; one of more than twelve letters may be cut at its end. Without
+   * the room for that it wraps below its box, which shows one line: gone from the screen, and still read out.
    */
   .pg-toolbar > .pg-language {
     display: flex;
@@ -360,7 +360,7 @@
       margin-inline-start: calc(-1 * var(--pg-space-2, var(--pgd-space-2)));
     }
     > bdi {
-      flex: 1 1 4ch;
+      flex: 1 1 12ch;
       min-width: 0;
       max-width: max-content;
       overflow: hidden;

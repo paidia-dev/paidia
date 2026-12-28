@@ -528,18 +528,22 @@ test("a package's example comes with its input, into the field and the store, an
   await expect(kept).toHaveValue("another");
 });
 
-test("the language's name shows four letters or more, or none, and keeps its words and its direction", {
+test("the language's name shows whole or twelve letters of it, or not at all, and keeps its words and its direction", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  const langs = ["en", "ja", "ar"];
+  const names: Record<string, string> = {
+    en: "Lambda",
+    ja: "Lambda (typed)",
+    ar: "Lambda (typed)",
+  };
   await serveFile(
     page,
     `${FULL}/name-site.js`,
     "text/javascript",
     `import { configure } from "/element/define.js";
-configure({ titles: { echo: ${JSON.stringify(Object.fromEntries(langs.map((lang) => [lang, { name: "Lambda (typed)" }])))} } });`,
+configure({ titles: { echo: ${JSON.stringify(Object.fromEntries(Object.entries(names).map(([lang, name]) => [lang, { name }])))} } });`,
   );
-  for (const lang of langs) {
+  for (const [lang, words] of Object.entries(names)) {
     await servePage(
       page,
       `${FULL}/name.html`,
@@ -548,14 +552,14 @@ configure({ titles: { echo: ${JSON.stringify(Object.fromEntries(langs.map((lang)
     for (const width of [280, 320, 360, 420, 640]) {
       await page.setViewportSize({ width, height: 640 });
       await openPage(page, `${FULL}/name.html`);
-      await expect(page.locator("#p .pg-language")).toHaveText("Lambda (typed)");
+      await expect(page.locator("#p .pg-language")).toHaveText(words);
       const name = await page.locator("#p .pg-language").evaluate((outer) => {
         const inner = outer.firstElementChild as HTMLElement;
         const [box, its] = [outer.getBoundingClientRect(), inner.getBoundingClientRect()];
-        const four = Number.parseFloat(getComputedStyle(outer).fontSize) * 2;
+        const twelve = Number.parseFloat(getComputedStyle(outer).fontSize) * 6;
         return {
           shown: its.top < box.bottom - 1,
-          room: its.width >= four - 1,
+          room: its.width >= twelve - 1 || inner.scrollWidth <= inner.clientWidth,
           high: box.height,
           direction: getComputedStyle(inner).direction,
         };

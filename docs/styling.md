@@ -571,7 +571,7 @@ A playground works at every width, and you need no rule for it. The default look
 `(pointer: coarse)`, reduced motion, forced colours and print, and its one container query for a size is the toolbar's own.
 
 - **The default toolbar keeps one row in every language,** so the code stays where it is when Stop comes. Where the words have too little room, the language's name
-  is cut, and goes from the screen with no room for four letters of it. Then Run and Check drop their size, and last the buttons' labels are cut. A button's name
+  is cut to no fewer than twelve letters, and goes from the screen without the room for that. Then Run and Check drop their size, and last the buttons' labels are cut. A button's name
   and tooltip keep the whole.
 - **A toolbar with other controls,** or with yours in the slot `toolbar`, wraps instead, as the tabs do.
 - **Long code and wide outputs** scroll inside their own box, never the page.
