@@ -414,6 +414,16 @@ snapshots, never the live values.
   and any file on a page without `crypto.subtle` (use https). A package read before the pin was set starts no engine from that read.
 - **A directory that `sources` lists** is matched by its resolved URL, never by prefix. It is fetched with that source's own pin, the one in force when its
   index is fetched.
+- **A source may give its files itself,** by a function in place of the page's `fetch`: files behind a login, in a cache of yours, or in the page.
+  It changes where the bytes come from and nothing else. The same sources need a pin, and the page checks each file against its hash,
+  `index.json` against the pin too.
+
+  ```ts
+  configure({
+    sources: [{ base: "https://files.example.com/paidia/", integrity: "sha384-…", fetch: (url, init) => fetch(url, { ...init, headers: { authorization } }) }],
+  });
+  ```
+
 - **The directory beside the elements,** used when no source is given, needs no pin without the loader: the page's code came from there anyway. Under
   `embed.js` or `defineFrom()`, on another origin, nothing of it is read unless `configure({ integrity })` pins it. Such a page names its
   directories in `data-sources` or `sources`, each pinned.

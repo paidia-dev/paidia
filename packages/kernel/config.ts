@@ -151,7 +151,16 @@ export type FrameDocument = (kind: FrameKind) => Promise<string>;
 export interface Source {
   base: string;
   integrity?: string;
+  /**
+   * What gives the page the directory's files, in place of its own `fetch` (D251): it is called with a
+   * file's URL below `base`, as `fetch` is, and answers with a `Response`. For files behind a login, in
+   * a cache or in the page itself. Each file is held to its hash as any other is.
+   */
+  fetch?: (url: URL, init?: RequestInit) => Promise<Response>;
 }
+
+/** What gives the files of a source, in place of the page's `fetch` (D251). */
+export type SourceFetch = NonNullable<Source["fetch"]>;
 
 /** What `configure` takes: each key has its row in `SECTIONS`. */
 export interface ConfigureOptions {
@@ -466,7 +475,13 @@ const integritySchema = freeze(
   ),
 );
 const sourcesSchema = freeze(
-  array(closed({ base: string(), integrity: optional(integritySchema) })),
+  array(
+    closed({
+      base: string(),
+      integrity: optional(integritySchema),
+      fetch: optional(func<SourceFetch>("a function that gives a file as fetch does")),
+    }),
+  ),
 );
 
 /** The names a remote may have; `off` is the attribute's own word. */
@@ -801,7 +816,9 @@ function checkFrozen(next: State, before: State): void {
       "configure({ sandbox }) widened or changed a setting after the first engine started: set it once, before any playground runs (a later call may only make a switch stricter)",
     );
   const changed = Object.entries({
-    sources: JSON.stringify(next.sources) !== JSON.stringify(before.sources),
+    sources:
+      JSON.stringify(next.sources) !== JSON.stringify(before.sources) ||
+      next.sources.some((source, i) => source.fetch !== before.sources[i]?.fetch),
     base: next.base !== before.base,
     frames: next.frames !== before.frames,
     frameDocument: next.frameDocument !== before.frameDocument,
@@ -909,6 +926,22 @@ export function pinOf(base: string | URL): string | undefined {
     ? now.integrity
     : undefined;
 }
+
+/** What gives the files of the directory (D251): the function of the source that names it, else none. */
+export function fetchOf(base: string | URL): SourceFetch | undefined {
+  const directory = directoryOf(base);
+  return now.sources.find(
+    (source) => source.fetch !== undefined && directoryOf(source.base) === directory,
+  )?.fetch;
+}
+
+/** How a file of the directory is asked for (`Asked` in `fetched.ts`): what gives it, and whether it needs a hash. */
+export const askedOf = (
+  base: string | URL,
+): { readonly pinned: boolean; readonly get: SourceFetch | undefined } => ({
+  pinned: pinOf(base) !== undefined,
+  get: fetchOf(base),
+});
 
 /** Which remote a playground uses (D93): the page's choice, by name. */
 export type RemoteChoice =

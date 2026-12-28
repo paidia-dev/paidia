@@ -11,6 +11,7 @@
 import { codeOf } from "../data/not-loaded.ts";
 import { PlaygroundError, type PlaygroundErrorCode } from "../protocol/error.ts";
 import { own } from "../protocol/freeze.ts";
+import type { SourceFetch } from "./config.ts";
 import { watchPolicy } from "./policy.ts";
 
 /** A file as an index or a manifest lists it, and how it is asked for. */
@@ -23,8 +24,8 @@ export interface Asked {
   readonly listedBy?: "index" | "manifest";
   /** The site pinned the `index.json` that the hash comes from. */
   readonly pinned?: boolean;
-  /** Fetches it (default: the page's `fetch`). */
-  readonly get?: (url: URL) => Promise<Response>;
+  /** Fetches it (default: the page's `fetch`): the source's own function (D251), or the page's with options. */
+  readonly get?: SourceFetch | undefined;
 }
 
 /** The hex sha256 of `data`, or undefined outside a secure context, where there is nothing to check with. */
@@ -85,7 +86,9 @@ export async function fetchChecked<Data extends ArrayBuffer | Blob>(
   read: (response: Response) => Promise<Data>,
 ): Promise<Data> {
   // The own keys: no `get` or `hash` that a script put on every object is read.
-  const { name, get = (at: URL) => fetch(at) } = own(asked);
+  const { name, get } = own(asked);
+  // A site's function may also throw at the call.
+  const ask = async (): Promise<Response> => (get === undefined ? fetch(url) : get(url));
   const failed = (
     why: string,
     options?: { cause: unknown },
@@ -95,7 +98,7 @@ export async function fetchChecked<Data extends ArrayBuffer | Blob>(
   const policy = watchPolicy("connect-src", url);
   let data: Data;
   try {
-    const response = await get(url).catch(async (cause: unknown) => {
+    const response = await ask().catch(async (cause: unknown) => {
       throw failed((await policy.refused()) ?? said(cause), { cause });
     });
     if (!response.ok) throw failed(`HTTP ${response.status}`, undefined, codeOf(response.status));

@@ -10,7 +10,7 @@
  * grammar.
  */
 import type { Manifest } from "../protocol/index.ts";
-import { fetchBytes, jsonOf } from "./fetched.ts";
+import { type Asked, fetchBytes, jsonOf } from "./fetched.ts";
 
 /** A grammar as a package ships it: TextMate JSON with a name and a scopeName. */
 export interface Grammar {
@@ -26,14 +26,17 @@ export interface GrammarSource {
   compiledForm?: unknown;
 }
 
+/** How the package's directory is asked for a file (`askedOf`). */
+type From = Pick<Asked, "pinned" | "get">;
+
 /** A grammar file's bytes, checked against the hash the manifest lists (D51), as a grammar. */
 async function fetchJson(
   url: URL,
   hash: string | undefined,
   path: string,
-  pinned: boolean,
+  from: From,
 ): Promise<unknown> {
-  return jsonOf(url, path, await fetchBytes(url, { name: path, hash, pinned }));
+  return jsonOf(url, path, await fetchBytes(url, { ...from, name: path, hash }));
 }
 
 /**
@@ -42,13 +45,13 @@ async function fetchJson(
  * form holds the grammar, is checked against the hash the manifest lists, and must name the
  * grammar file the manifest lists. Without one, or if it is not usable (one console note),
  * the grammar file is fetched and checked against its own hash, and the highlighter
- * translates its patterns. `pinned`: the site pinned the directory, so a file without a hash
+ * translates its patterns. With `pinned` in `from` (the site pinned the directory) a file without a hash
  * is refused (`fetched.ts`).
  */
 export async function loadGrammar(
   manifest: Manifest,
   base: URL,
-  pinned = false,
+  from: From = {},
 ): Promise<GrammarSource> {
   const compiled = manifest.grammar.compiled;
   if (compiled) {
@@ -57,7 +60,7 @@ export async function loadGrammar(
         new URL(compiled.path, base),
         compiled.hash,
         compiled.path,
-        pinned,
+        from,
       )) as {
         compiled: unknown;
         grammar: unknown;
@@ -80,7 +83,7 @@ export async function loadGrammar(
       new URL(manifest.grammar.path, base),
       manifest.grammar.hash,
       manifest.grammar.path,
-      pinned,
+      from,
     )) as Grammar,
   };
 }

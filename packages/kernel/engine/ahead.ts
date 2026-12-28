@@ -75,8 +75,6 @@ interface Kept {
   readonly way: { came: number; heard?: Came };
 }
 
-const lowly = (url: URL): Promise<Response> => fetch(url, { priority: "low" });
-
 export class Ahead {
   readonly #from: PackageFiles;
   readonly #kept = new Map<string, Kept>();
@@ -181,7 +179,7 @@ export class Ahead {
       for (const [hash, { file, piece }] of todo) {
         await mayGoOn();
         if (this.#over) return NOT;
-        const get = this.#from.fetch ?? lowly;
+        const get = (url: URL) => (this.#from.fetch ?? fetch)(url, { priority: "low" });
         const way: Kept["way"] = { came: 0 };
         const came = (bytes: number): void => {
           way.came = bytes;

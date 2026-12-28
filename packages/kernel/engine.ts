@@ -57,6 +57,7 @@ import {
   validate,
 } from "../protocol/index.ts";
 import type { Channel } from "./channel.ts";
+import type { SourceFetch } from "./config.ts";
 import type { Ahead } from "./engine/ahead.ts";
 import { DocumentsState, type Judge, trackDocument } from "./engine/documents.ts";
 import { FilesState } from "./engine/files.ts";
@@ -155,7 +156,8 @@ export interface EngineOptions {
    * one whose workers share memory (D160), or rejects.
    */
   launch(policy: Policy, isolated: boolean): Promise<Launcher>;
-  fetch?: (url: URL) => Promise<Response>;
+  /** Gives the package's files (default: the page's `fetch`). */
+  fetch?: SourceFetch;
   /** Which of these probes fail here (default: `missingProbes`). */
   missing?: (probes: readonly string[]) => readonly string[];
   /** The engine runs foreign code (D105): what a requirement is judged on (D160). */

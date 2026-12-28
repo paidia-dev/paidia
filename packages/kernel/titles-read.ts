@@ -17,7 +17,7 @@ import {
   validate,
 } from "../protocol/index.ts";
 import type { PackageEntry } from "./package-index.ts";
-import { pinOf } from "./config.ts";
+import { askedOf } from "./config.ts";
 import { fetchBytes, jsonOf } from "./fetched.ts";
 import type { TitleSources, TitlesFile } from "./titles.ts";
 
@@ -29,11 +29,7 @@ const warn = (name: string, message: string): void =>
 
 async function read(entry: PackageEntry, file: TitlesFile): Promise<L10nFile> {
   const { url, path, hash } = file;
-  const bytes = await fetchBytes(url, {
-    name: path,
-    hash,
-    pinned: pinOf(entry.root) !== undefined,
-  });
+  const bytes = await fetchBytes(url, { name: path, hash, ...askedOf(entry.root) });
   const result = validate(l10nFile, await jsonOf(url, path, bytes));
   if (!result.ok) throw new Error(`${file.path}: ${formatIssues(result.issues)}`);
   return result.value;

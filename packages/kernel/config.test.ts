@@ -155,6 +155,10 @@ describe("the keys of configure (D134)", () => {
       'configure({ sources })[0]: unknown key "integrty"',
     ],
     [{ sources: [{ base: "/", integrity: "" }] }, 'configure({ sources })[0].integrity: "" is no'],
+    [
+      { sources: [{ base: "/", fetch: "/files/" }] },
+      "configure({ sources })[0].fetch: expected a function",
+    ],
     [{ base: 5 }, "configure({ base }): expected a string, got a number"],
     [{ base: {} }, "configure({ base }): expected a string, got an object"],
     [{ variants: "single" }, "configure({ variants }): expected an object, got a string"],
@@ -753,10 +757,11 @@ describe("configure({ remotes }) (D93)", () => {
 // Last: it freezes this module's settings for the rest of the file.
 describe("frozen when the first engine starts (D105)", () => {
   const document = async () => "<doc>";
+  const files = async () => new Response("");
   const settled = {
     base: "https://cdn.example/a/",
     sources: [
-      { base: "https://cdn.example/a/", integrity: pin("a") },
+      { base: "https://cdn.example/a/", integrity: pin("a"), fetch: files },
       { base: "https://cdn.example/b/", integrity: pin("b") },
     ],
     frames: "inline",
@@ -851,6 +856,7 @@ describe("frozen when the first engine starts (D105)", () => {
     const frozen = expect.objectContaining({ code: "sandbox-frozen" });
     for (const change of [
       { sources: [settled.sources[1]] },
+      { sources: [{ ...settled.sources[0], fetch: async () => files() }, settled.sources[1]] },
       { sources: [...settled.sources, { base: "https://evil.example/p/" }] },
       { base: "https://evil.example/p/" },
       { frames: "https://evil.example/f/" },

@@ -32,6 +32,7 @@ import { mintAutorun } from "./admit.ts";
 import type { FrameOpener } from "../sandbox/switch.ts";
 import {
   asStrict,
+  fetchOf,
   onConfigure,
   type RemoteSettings,
   sandboxSettings,
@@ -341,6 +342,8 @@ export class Registry {
     const files = {
       manifest: entry.provenance === "foreign" ? withNoneLazy(manifest) : manifest,
       base,
+      // Asked at each file: `configure` may list the directory after this.
+      fetch: (url: URL, init?: RequestInit) => (fetchOf(entry.root) ?? fetch)(url, init),
       ...(blobs === undefined ? {} : { blobs: new URL(blobs, root) }),
     };
     let engine: EngineHandle | undefined;

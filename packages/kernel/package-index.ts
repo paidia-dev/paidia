@@ -32,11 +32,14 @@ import {
 import { freeze } from "../protocol/freeze.ts";
 import { readKnown } from "../protocol/readable.ts";
 import {
+  askedOf,
   configure,
   defaultBase,
   directoryOf,
+  fetchOf,
   frameSettings,
   pinOf,
+  type SourceFetch,
   unpinnedDefault,
 } from "./config.ts";
 import { fetchBytes, fitsPin, jsonOf, sha256 } from "./fetched.ts";
@@ -106,8 +109,7 @@ export interface PackageIndex {
 export const packageFile = (
   { base, root }: Pick<PackageEntry, "base" | "root">,
   { path, hash }: { readonly path: string; readonly hash?: string | undefined },
-): Promise<ArrayBuffer> =>
-  fetchBytes(new URL(path, base), { name: path, hash, pinned: pinOf(root) !== undefined });
+): Promise<ArrayBuffer> => fetchBytes(new URL(path, base), { name: path, hash, ...askedOf(root) });
 
 /**
  * Whether the page lets a site package's own renderers run: answered by the renderers switch
@@ -125,6 +127,8 @@ export function useRendererGate(gate: (id: string) => Promise<boolean>): void {
 export interface Directory {
   /** What its `index.json` must match (a Subresource Integrity value). */
   readonly pin: string | undefined;
+  /** What gives its files (D251), if not the page's `fetch`. */
+  readonly fetch?: SourceFetch | undefined;
   /** Whether the site named it (D115): its packages are `site`'s. */
   readonly site: boolean;
   /** Further directories of packages (D88): asked when this one lacks a name. */
@@ -163,7 +167,7 @@ export class IndexReader implements PackageIndex {
 
   constructor(base: string | URL) {
     this.#baseInput = base;
-    this.#directory = () => ({ pin: pinOf(base), site: true, more: [] });
+    this.#directory = () => ({ pin: pinOf(base), fetch: fetchOf(base), site: true, more: [] });
   }
 
   static {
@@ -180,6 +184,7 @@ export class IndexReader implements PackageIndex {
     const kept = this.#kept;
     if (
       kept?.pin === said.pin &&
+      kept?.fetch === said.fetch &&
       kept?.site === said.site &&
       kept?.refused === said.refused &&
       kept.more.length === said.more.length &&
@@ -235,11 +240,25 @@ export class IndexReader implements PackageIndex {
    * The bytes of `index.json`; with a pin (a Subresource Integrity value) the browser refuses others. It
    * says of them what it says of no answer, so the page asks once more without the pin and compares
    * what comes with it: `integrity` for bytes it saw differ, `network` for the rest. Those bytes
-   * are used for nothing else.
+   * are used for nothing else. What a source's own function gives (D251) no browser checks, so the page
+   * does, and uses nothing that it could not check.
    */
-  async #indexBytes(url: URL, integrity?: string): Promise<ArrayBuffer> {
+  async #indexBytes(url: URL, { pin: integrity, fetch: get }: Directory): Promise<ArrayBuffer> {
     const name = url.pathname;
-    if (integrity === undefined) return fetchBytes(url, { name });
+    if (integrity === undefined) return fetchBytes(url, { name, get });
+    const differs = `${name} is not the file the site pinned: its bytes do not match ${integrity}`;
+    if (get !== undefined) {
+      const bytes = await fetchBytes(url, { name, get });
+      const fits = await fitsPin(bytes, integrity);
+      if (fits === true) return bytes;
+      throw new PlaygroundError(
+        "integrity",
+        fits === false
+          ? differs
+          : `${name} cannot be checked against its pin: this page has no crypto.subtle (it is not a secure context: use https)`,
+        { url: url.href },
+      );
+    }
     try {
       return await fetchBytes(url, { name, get: (at) => fetch(at, { integrity }) });
     } catch (cause) {
@@ -255,12 +274,7 @@ export class IndexReader implements PackageIndex {
           { url: url.href },
           { cause },
         );
-      throw new PlaygroundError(
-        "integrity",
-        `${name} is not the file the site pinned: its bytes do not match ${integrity}`,
-        { url: url.href },
-        { cause },
-      );
+      throw new PlaygroundError("integrity", differs, { url: url.href }, { cause });
     }
   }
 
@@ -274,7 +288,7 @@ export class IndexReader implements PackageIndex {
       const refused = read.refused;
       read.index ??= (
         refused === undefined
-          ? this.#index(read.pin)
+          ? this.#index(read)
           : Promise.reject(
               new PlaygroundError("integrity-required", refused, {
                 url: new URL("index.json", this.base).href,
@@ -288,9 +302,9 @@ export class IndexReader implements PackageIndex {
     });
   }
 
-  async #index(pin: string | undefined): Promise<DirectoryIndex> {
+  async #index(read: Directory): Promise<DirectoryIndex> {
     const url = new URL("index.json", this.base);
-    const json = await jsonOf(url, url.pathname, await this.#indexBytes(url, pin));
+    const json = await jsonOf(url, url.pathname, await this.#indexBytes(url, read));
     const result = readKnown(directoryIndex, json);
     if (!result.ok)
       throw new PlaygroundError("package-invalid", `${url.href}: ${formatIssues(result.issues)}`, {
@@ -362,11 +376,13 @@ export class IndexReader implements PackageIndex {
       return undefined;
     }
     const url = new URL(entry.path, new URL("index.json", this.base));
+    const { pin, fetch: get } = this.#read;
     const bytes = await fetchBytes(url, {
       name: entry.path,
       hash: entry.hash,
       listedBy: "index",
-      pinned: this.#read.pin !== undefined,
+      pinned: pin !== undefined,
+      get,
     });
     const text = new TextDecoder().decode(bytes).trim();
     const match = /^export default ([\s\S]*?);?$/.exec(text);
@@ -433,16 +449,17 @@ export class IndexReader implements PackageIndex {
 
   /**
    * `manifest.json`, checked against the index's hash when it lists one, and its build: the
-   * hash the index gives, else the sha256 of the bytes just read. Under a pin (`pinned`) an
+   * hash the index gives, else the sha256 of the bytes just read. Under a pin an
    * entry with no hash is refused, never loaded unchecked.
    */
   async #manifest(
     url: URL,
     hash: string | undefined,
-    pinned: boolean,
+    { pin, fetch: get }: Directory,
   ): Promise<{ json: unknown; build: string | undefined }> {
     const name = url.pathname;
-    const bytes = await fetchBytes(url, { name, hash, listedBy: "index", pinned });
+    const pinned = pin !== undefined;
+    const bytes = await fetchBytes(url, { name, hash, listedBy: "index", pinned, get });
     return {
       json: await jsonOf(url, name, bytes),
       build: hash ?? (await sha256(bytes)),
@@ -450,14 +467,14 @@ export class IndexReader implements PackageIndex {
   }
 
   async #load(id: string, read: Read): Promise<PackageEntry> {
-    const { site, pin } = read;
+    const { site, pin, fetch: get } = read;
     const index = await this.layout();
     const found = index.packages.find((p) => p.id === id);
     // A new pin or another list of sources since the name was found.
     if (found === undefined) throw await this.#notFound(id);
     const base = new URL(found.path.endsWith("/") ? found.path : `${found.path}/`, this.base);
     const manifestUrl = new URL("manifest.json", base);
-    const loaded = await this.#manifest(manifestUrl, found.hash, pin !== undefined);
+    const loaded = await this.#manifest(manifestUrl, found.hash, read);
     const result = readManifest(loaded.json);
     if (!result.ok)
       throw new PlaygroundError("package-invalid", `${found.id}: ${formatIssues(result.issues)}`, {
@@ -484,11 +501,13 @@ export class IndexReader implements PackageIndex {
             ? Promise.resolve({
                 grammar: { name: manifest.id, scopeName: manifest.grammar.scopeName, patterns: [] },
               })
-            : loadGrammar(manifest, base, pin !== undefined).catch((error: unknown) => {
-                // The next ask fetches it anew (D247).
-                source = undefined;
-                throw error;
-              });
+            : loadGrammar(manifest, base, { pinned: pin !== undefined, get }).catch(
+                (error: unknown) => {
+                  // The next ask fetches it anew (D247).
+                  source = undefined;
+                  throw error;
+                },
+              );
         return source;
       },
       index,
@@ -528,7 +547,7 @@ export async function releaseFrames(): Promise<Release> {
  * by prefix, is the site's, and the first one's package index also asks the others. The elements' own
  * directory is the site's too (D115), unless the loader gave the elements and it is on another
  * origin with no pin: then nothing of it is read (`unpinnedDefault`, D109 row 19). Any other is
- * foreign. `pinOf` says what each is fetched with.
+ * foreign. `pinOf` and `fetchOf` say what each is fetched with.
  */
 export function packageIndex(base: string | URL = defaultBase()): PackageIndex {
   return indexReader(base);
@@ -547,6 +566,7 @@ export function indexReader(base: string | URL = defaultBase()): IndexReader {
       const refused = key === directoryOf(defaultBase()) ? unpinnedDefault() : undefined;
       return {
         pin: pinOf(key),
+        fetch: fetchOf(key),
         site: refused === undefined && (listed.includes(key) || key === directoryOf(defaultBase())),
         more: others.map((directory) => indexReader(directory)),
         refused,

@@ -163,6 +163,77 @@ describe("a pinned index.json, which the browser checks (D88, D226)", () => {
   });
 });
 
+describe("a source that gives its files itself (D251)", () => {
+  const base = "https://own.test/pg/";
+  const pinOf = (text: string) => `sha384-${createHash("sha384").update(text).digest("base64")}`;
+  /** A new page with that source, whose `index.json` is `listed` and pinned; its own `fetch` is asked nothing. */
+  const page = async (listed: string, give?: (path: string) => Promise<Response>) => {
+    vi.resetModules();
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: URL) => {
+      throw new Error(`the page's fetch was asked for ${url}`);
+    });
+    const files: Record<string, string> = {
+      "index.json": listed,
+      "toy/manifest.json": manifest,
+      "toy/g.json": "the file listed",
+      "toy/r.js": "the file listed",
+      "messages/de.js": "the file listed",
+    };
+    const get = async (url: URL) => {
+      const path = url.href.slice(base.length);
+      asked.push(path);
+      const text = files[path];
+      return text === undefined ? new Response("", { status: 404 }) : new Response(text);
+    };
+    const { configure } = await import("./config.ts");
+    const { indexReader, packageFile, useRendererGate } = await import("./package-index.ts");
+    useRendererGate(async () => true);
+    const fetch = give ? (url: URL) => give(url.href.slice(base.length)) : get;
+    configure({ sources: [{ base, integrity: pinOf(index()), fetch }] });
+    return { asked, packages: indexReader(), packageFile };
+  };
+
+  it("is asked for every file of the directory, each checked as any other", async () => {
+    const { asked, packages, packageFile } = await page(index());
+    const toy = await packages.language("toy");
+    // Neither holds what it should: they are read only once they came and fitted their hashes.
+    await expect(toy.grammarSource()).rejects.toMatchObject({ code: "package-invalid" });
+    await expect(packages.messages("de")).rejects.not.toHaveProperty("code");
+    expect(await packages.renderer(toy, "application/vnd.toy.plot+json")).toBeInstanceOf(Blob);
+    await expect(packageFile(toy, { path: "g.json", hash: sha("another") })).rejects.toMatchObject({
+      code: "integrity",
+    });
+    expect(new Set(asked)).toEqual(
+      new Set(["index.json", "toy/manifest.json", "toy/g.json", "toy/r.js", "messages/de.js"]),
+    );
+  });
+
+  it("gives no index.json but the pinned one, and none that the page cannot check", async () => {
+    const other = await page(index("another manifest"));
+    await expect(other.packages.index()).rejects.toMatchObject({
+      code: "integrity",
+      message: expect.stringContaining("do not match sha384-"),
+    });
+    const unchecked = await page(index());
+    vi.stubGlobal("crypto", {});
+    await expect(unchecked.packages.index()).rejects.toMatchObject({
+      code: "integrity",
+      message: expect.stringContaining("no crypto.subtle"),
+    });
+  });
+
+  it("fails as a request does, also when it throws at the call", async () => {
+    const { packages } = await page(index(), () => {
+      throw new Error("signed out");
+    });
+    await expect(packages.index()).rejects.toMatchObject({
+      code: "network",
+      message: "/pg/index.json: signed out",
+    });
+  });
+});
+
 describe("a request that the page's own policy refuses", () => {
   /** A page that hears `event` as its request fails, `late` ms after. */
   const refused = async (address: string, event: object, late = 0) => {

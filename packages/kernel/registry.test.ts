@@ -402,6 +402,29 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
     expect(opened).toEqual([]);
   });
 
+  it("asks the source's own function for the workers' files, also one set after the page asked for the engine (D251)", async () => {
+    let give: ((url: URL, init?: RequestInit) => Promise<Response>) | undefined;
+    replaced.Engine = class {
+      constructor({ fetch }: { fetch: typeof give }) {
+        give = fetch;
+        throw new Error("made");
+      }
+    };
+    const { Registry, configure } = await page();
+    serveAt({ fits: true });
+    const base = "https://pin.test/pg/";
+    const { engine } = (await new Registry(base).hold("toy")).language;
+    const own = vi.fn(async (url: URL) =>
+      url.pathname.includes("/blobs/") ? new Response("the page's own") : fetch(url),
+    );
+    configure({ sources: [{ base, fetch: own }] });
+    await expect(engine.activate()).rejects.toThrow(/made/);
+    const init = { priority: "low" } as const;
+    const file = await give?.(new URL("blobs/x.js", base), init);
+    expect(await file?.text()).toBe("the page's own");
+    expect(own).toHaveBeenLastCalledWith(new URL("blobs/x.js", base), init);
+  });
+
   it("lets no engine that waits open the site's remote, whoever agreed, and the start that takes it (D175)", async () => {
     const allowed: boolean[] = [];
     replaced.Engine = class {
