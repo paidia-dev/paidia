@@ -2,7 +2,7 @@
   "name": "paidia",
   "version": "0.5.0",
   "paidia": {
-    "version": "1.0.0",
+    "version": "1.1.0",
     "protocolVersion": "1.0.0"
   },
   "private": true,
