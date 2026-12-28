@@ -131,7 +131,7 @@ programs run in, are served from it.
 - [docs/protocol.md](docs/protocol.md): what a language package holds, and how a page talks to it.
 - [docs/modules.md](docs/modules.md) and [docs/sizes.md](docs/sizes.md): every module a page can download, and
   what it weighs.
-- [docs/migrating.md](docs/migrating.md): the old names and what replaces them.
+- [docs/migrating.md](docs/migrating.md): what a change that breaks something asks of you.
 
 **What to expect of it**
 

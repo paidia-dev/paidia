@@ -80,4 +80,4 @@ Which pages a task needs, in this order:
 - [docs/plan.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/plan.md): every decision, each linked to its file with the reasons
 - [docs/modules.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/modules.md): every module a page can download, and what loads it
 - [docs/sizes.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/sizes.md): what each module and each tested page weighs
-- [docs/migrating.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/migrating.md): old names and what replaces them, only for a site made with an earlier version. Very long: search it
+- [docs/migrating.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/migrating.md): old names and what replaces them, only for a site made with an earlier version

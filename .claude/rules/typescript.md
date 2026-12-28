@@ -56,8 +56,8 @@ These rules bind each change; the reasons are in `docs/decisions/D131.md`.
 - **Every attribute is live:** changing it after the element is built has its documented effect.
 - **The toolchain does the tool's work:** the bundler makes the chunks, its minifier minifies,
   a style sheet is a `.css` file.
-- **Until 1.0.0 a breaking change needs no shim, alias or fallback**, only its row in
-  `docs/migrating.md` and its change fragment.
+- **A breaking change waits for the next major version.** Until then the old name stays, works, and is marked
+  `@deprecated`. In the major version it goes, with its row in `docs/migrating.md` and its change fragment.
 - **The elements' size is reported, never gated.** To save bytes, never defer or weaken a check
   of untrusted data, write an untrue type, copy code, reach across a layer, steer the chunks with
   a list of paths and no measurement, put a small module into eager code, or remove a text, an
