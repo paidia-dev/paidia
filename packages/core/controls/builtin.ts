@@ -15,9 +15,6 @@ import type { Control, ControlSnapshot, ControlState } from "./control.ts";
 
 const LOADING = ["loading", "starting"];
 
-/** Whether the engine downloads or starts. */
-const loading = (s: ControlSnapshot) => LOADING.includes(s.state.engine);
-
 /**
  * The outputs the control's name stands for (D174): the output itself, that of a part, those of a
  * group; the name as it is while no package says what it is. Undefined for the playground's own.
@@ -121,7 +118,7 @@ export const run: Control = {
         : asked.includes(remote?.host ?? "")
           ? asked
           : `Run on ${remote?.host}`;
-    const busy = running(s) || loading(s);
+    const busy = running(s) || s.state.awaitsEngine === true;
     return {
       label,
       disabled: busy,

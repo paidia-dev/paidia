@@ -104,6 +104,9 @@ errors.subscribe(() => show(errors.get()));
   ends that wait, and the run resolves with no output of its own.
 - **`state.download`** has the bytes that came and those to come while the language loads, at most ten times a
   second.
+- **`state.awaitsEngine`** is true while the engine loads or starts because this playground asked for it. The
+  playgrounds of a language share an engine, so `state.engine` says `loading` in all of them. Disable a
+  button by `awaitsEngine`: a press in another playground waits for the same start.
 - **`state.stuck`** is true once the language did not come to an end of checking this playground's text, or
   crashed at it. It goes on without the text, and checks it again once it changes, or with a run that is not
   an output's own.

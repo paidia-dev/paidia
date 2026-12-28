@@ -60,8 +60,8 @@ describe("the step controls", () => {
     expect(stepTo.state(snap(), t).label).toBe("<stepTo>");
     for (const state of [
       { package: "loading" },
-      { engine: "loading" },
-      { engine: "starting" },
+      { engine: "loading", awaitsEngine: true },
+      { engine: "starting", awaitsEngine: true },
     ] as const)
       expect(step.state(snap(state), t).disabled).toBe(true);
   });

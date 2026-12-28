@@ -13,8 +13,6 @@ import { downloadOf } from "./builtin.ts";
 import { packageCame } from "../model/model.ts";
 import type { Control } from "./control.ts";
 
-const LOADING = ["loading", "starting"];
-
 export const check: Control = {
   name: "check",
   starts: true,
@@ -22,8 +20,8 @@ export const check: Control = {
   state(s, t) {
     const answers = s.language?.outputs.some((o) => o.tests);
     if (!s.tests || (s.state.package === "loaded" && !answers)) return { label: "", hidden: true };
-    const busy =
-      s.state.waiting === true || s.state.running.length > 0 || LOADING.includes(s.state.engine);
+    const { waiting, awaitsEngine, running } = s.state;
+    const busy = waiting === true || awaitsEngine === true || running.length > 0;
     const label = t("check");
     return { label, disabled: busy, busy, act: "run", ...downloadOf(s, t, label) };
   },

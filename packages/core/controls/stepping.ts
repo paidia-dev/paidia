@@ -4,7 +4,7 @@
  * `<paidia-control>`, a `command` button or their key first names one.
  *
  * - A site names them for a package that steps; they are not in the stock toolbar. Each can be
- *   pressed once the package is loaded and its engine is not loading. Once the package is loaded
+ *   pressed once the package is loaded, unless this playground waits for its engine. Once the package is loaded
  *   and its manifest declares no steps, they are not there (`hidden`), as Format is without a
  *   server: the manifest says it, so none is drawn and then taken away.
  * - Each names the act `activate`: a step checks the document, so a foreign document steps only on
@@ -24,8 +24,6 @@ import type { Control } from "./control.ts";
 import type { StepTo } from "../features/steps.ts";
 import type { Model } from "../facade.ts";
 
-const LOADING = ["loading", "starting"];
-
 function stepControl(name: string, message: MessageKey, to: (pg: Model) => StepTo): Control {
   return {
     name,
@@ -35,7 +33,7 @@ function stepControl(name: string, message: MessageKey, to: (pg: Model) => StepT
         ? { label: "", hidden: true }
         : {
             label: t(message),
-            disabled: s.state.package !== "loaded" || LOADING.includes(s.state.engine),
+            disabled: s.state.package !== "loaded" || s.state.awaitsEngine === true,
             act: "activate",
           },
     async press(pg, event, s) {

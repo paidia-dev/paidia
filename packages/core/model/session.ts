@@ -907,6 +907,8 @@ async function started(
   begin(me);
   askAgain(me);
   me.session.activated = true;
+  // Another playground may have the engine they share loading already: this one waits for it now too.
+  refresh(me);
   wantsServer(me);
   // Their press may come before the package, which says where its workers run, and before the feature that asks them.
   await me.session.ready;

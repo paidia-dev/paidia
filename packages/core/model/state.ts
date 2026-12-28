@@ -104,10 +104,14 @@ function computeState(me: Parts): PlaygroundState {
           ...(engine.fallbackInfo ? { fallback: engine.fallbackInfo } : {}),
         } as const)
       : {};
+  // Whose act the shared engine starts for (D12): the others' buttons stay as they are.
+  const { going, waits: waiting } = me.outputs;
+  const asked = me.session.activated || going.size > 0 || waiting.size > 0;
   return {
     package: me.session.packageError ? "failed" : l ? "loaded" : "loading",
     editorReady: me.attach.editor !== undefined,
     engine: kind,
+    ...(asked && (kind === "loading" || kind === "starting") ? { awaitsEngine: true } : {}),
     server,
     ...(download ? { download } : {}),
     ...runs,

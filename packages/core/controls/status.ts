@@ -80,7 +80,9 @@ export function playgroundStatus(pg: PlaygroundModel, t: Translator = pageLangua
   if (state.package === "loading" && state.waiting) return t("downloadingUnnamed");
   if (state.package === "failed")
     return helpFor(state.error?.code, t, isKept(pg)) ?? t("packageNotLoaded");
-  const remote = state.remote;
+  // Another playground started the engine they share: nothing goes on in this one (D12).
+  const { engine, remote } = state;
+  if ((engine === "loading" || engine === "starting") && !state.awaitsEngine) return "";
   if (remote?.status === "queued")
     return t("remoteQueued", { host: remote.host, place: t.number(remote.queued ?? 1) });
   // Not when all it refused is a server that another playground of the engine wants.

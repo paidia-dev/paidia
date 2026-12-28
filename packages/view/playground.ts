@@ -393,8 +393,7 @@ export function mountPlayground(
   /** The outputs a tab shows. */
   const shownIn = (tab = current()): readonly string[] => tab?.outputs ?? (tab ? [tab.id] : []);
   const runOutputs = () => pg.outputs.filter((o) => o.triggers.includes("run") && !o.tests);
-  const loading = () =>
-    pg.state.waiting === true || ["loading", "starting"].includes(pg.state.engine);
+  const loading = () => pg.state.waiting === true || pg.state.awaitsEngine === true;
   const stock = () => (pg.tests ? TESTS_TOOLBAR : STOCK_TOOLBAR);
   /** The toolbar's names; while the playground fills the window, always the button that leaves it. */
   const toolbarItems = (): readonly string[] => {

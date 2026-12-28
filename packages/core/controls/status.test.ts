@@ -74,7 +74,13 @@ describe("the toolbar's activity", () => {
   test("the remote's waiting is busy; its refusal, with the same words, a problem (D93)", () => {
     const remote = { name: "run", host: "run.example.org" };
     const queued = playgroundActivity(
-      fake({ state: { engine: "starting", remote: { ...remote, status: "queued", queued: 2 } } }),
+      fake({
+        state: {
+          engine: "starting",
+          awaitsEngine: true,
+          remote: { ...remote, status: "queued", queued: 2 },
+        },
+      }),
       0,
       t,
     );
@@ -106,7 +112,9 @@ describe("the toolbar's activity", () => {
   });
 
   test("a download of a known size has a fraction and a percentage in its words", () => {
-    const pg = fake({ state: { engine: "loading", download: { loaded: 50, total: 200 } } });
+    const pg = fake({
+      state: { engine: "loading", awaitsEngine: true, download: { loaded: 50, total: 200 } },
+    });
     expect(playgroundActivity(pg, 0, t)).toEqual({
       kind: "busy",
       text: "Downloading Echo… 25%",
@@ -129,27 +137,32 @@ describe("the toolbar's activity", () => {
   });
 
   test("a download of an unknown size has no fraction", () => {
-    const pg = fake({ state: { engine: "loading", download: { loaded: 50, total: 0 } } });
+    const pg = fake({
+      state: { engine: "loading", awaitsEngine: true, download: { loaded: 50, total: 0 } },
+    });
     expect(playgroundActivity(pg, 0, t)).toEqual({ kind: "busy", text: "Downloading Echo…" });
-    expect(playgroundActivity(fake({ state: { engine: "loading" } }), 0, t).fraction).toBe(
-      undefined,
-    );
+    expect(
+      playgroundActivity(fake({ state: { engine: "loading", awaitsEngine: true } }), 0, t).fraction,
+    ).toBe(undefined);
   });
 
   test("a fraction stays between 0 and 1", () => {
-    const pg = fake({ state: { engine: "loading", download: { loaded: 300, total: 200 } } });
+    const pg = fake({
+      state: { engine: "loading", awaitsEngine: true, download: { loaded: 300, total: 200 } },
+    });
     expect(playgroundActivity(pg, 0, t).fraction).toBe(1);
   });
 
   test("starting, restarting and the language server are busy", () => {
-    expect(playgroundActivity(fake({ state: { engine: "starting" } }), 0, t).text).toBe(
-      "Starting Echo…",
-    );
+    const starting = { engine: "starting", awaitsEngine: true };
+    expect(playgroundActivity(fake({ state: starting }), 0, t).text).toBe("Starting Echo…");
+    // Nothing goes on in a playground that did not ask for the engine (D12).
+    expect(playgroundActivity(fake({ state: { engine: "starting" } }), 0, t).kind).toBe("none");
     expect(playgroundActivity(fake({ state: { engine: "restarting" } }), 0, t).text).toBe(
       "Restarting Echo…",
     );
     // Before the package names its language: a whole sentence, no noun filled in (D103).
-    const unnamed = { ...fake({ state: { engine: "starting" } }), language: undefined };
+    const unnamed = { ...fake({ state: starting }), language: undefined };
     expect(playgroundActivity(unnamed, 0, t).text).toBe("Starting the language…");
     const server = playgroundActivity(fake({ state: { server: "starting" } }), 0, t);
     expect(server.kind).toBe("busy");

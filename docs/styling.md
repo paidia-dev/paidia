@@ -338,8 +338,10 @@ known, else a turning quarter) and, for a failure, an `indicator-cross`. Paidia 
   playground is disabled. Style it with `paidia-playground:state(running)::part(run)`.
 - **Reduced motion** slows the turn to four times its duration (6 s) instead of stopping it.
 - **Tokens:** `--pg-indicator-size`, `-width` (in sixteenths of the size), `-color`, `-track`, `-error`, `-duration`.
+- **Only where the reader pressed.** The playgrounds of a language share one engine. While it loads, the ring shows in the playground that asked for it. Run in the
+  others stays as it is, and a press there waits for the same start.
 - **States** on the element, for rules of your own: `:state(busy)` while the ring shows activity, `:state(problem)` while it shows a failure, and `loading`,
-  `activating`, `running` and `failed`. `:state(passed)` holds while an exercise's tests have passed on the code as it is. Colour alone does not say it to every
+  `activating`, `running` and `failed`. `:state(activating)` holds in every playground of the language while the engine loads. `:state(passed)` holds while an exercise's tests have passed on the code as it is. Colour alone does not say it to every
   reader: the verdicts and what a screen reader hears do.
 
 ### Where a failure shows

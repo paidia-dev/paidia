@@ -203,6 +203,11 @@ export interface PlaygroundState {
   /** `starting`: the files are here and the workers start. */
   engine: "idle" | "loading" | "starting" | "ready" | "restarting" | "failed";
   /**
+   * This playground waits for the engine that is `loading` or `starting`: its run or `activate()` asked for it.
+   * Absent where only another playground that shares the engine did.
+   */
+  awaitsEngine?: true;
+  /**
    * `none`: the package has no language server. `off`: it does not run; one with a worker of its own
    * waits for the reader to turn to the editor (D178). `starting`: workers run, `initialize` not yet
    * answered.

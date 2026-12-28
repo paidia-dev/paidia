@@ -253,11 +253,15 @@ describe("the built-in definitions", () => {
   });
 
   test("Run is disabled and busy while the engine loads, starts and runs", () => {
-    for (const engine of ["loading", "starting"] as const)
+    for (const engine of ["loading", "starting"] as const) {
+      const state = { engine, awaitsEngine: true } as const;
+      expect(stateOf("run", snap({ state }))).toMatchObject({ disabled: true, busy: true });
+      // Another playground started the engine they share: a press here waits for the same start (D12).
       expect(stateOf("run", snap({ state: { engine } }))).toMatchObject({
-        disabled: true,
-        busy: true,
+        disabled: false,
+        busy: false,
       });
+    }
     expect(stateOf("run", snap({ state: { engine: "ready", running: ["run"] } }))).toMatchObject({
       label: "Run",
       disabled: true,

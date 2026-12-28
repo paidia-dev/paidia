@@ -275,14 +275,19 @@ test("a press of Run counts, whatever changes before the release", {
     return box;
   };
 
-  await test.step("another playground starts the engine they share: Run loses its size and is disabled", async () => {
+  await test.step("another playground starts the engine they share: nothing goes on in the others, and Run loses its size", async () => {
     await expect(page.locator("#a .cm-editor")).toBeVisible();
     await press(run("b").locator(".pg-size"));
     // The site's own button, by the keyboard.
     await page.locator("#own").focus();
     await page.keyboard.down("Space");
     const ran = siteRuns();
-    await expect(run("d")).toBeDisabled();
+    // The ring of the one that runs is there, so another's would be too (D12).
+    await expect(run("a")).toBeDisabled();
+    await expect(page.locator("#a .pg-indicator")).toHaveAttribute("data-state", "busy");
+    await expect(page.locator("#d .pg-indicator")).toHaveAttribute("data-state", "none");
+    await expect(run("d")).toBeEnabled();
+    await expect(run("d")).not.toHaveAttribute("aria-busy");
     await page.mouse.up();
     await page.keyboard.up("Space");
     files.release();

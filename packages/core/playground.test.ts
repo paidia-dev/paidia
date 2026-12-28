@@ -411,6 +411,36 @@ describe("the model: running", () => {
     expect((await pg.run("run")).outputs["run"]).not.toHaveProperty("ms");
   });
 
+  it("waits for the engine only where a run or activate() asked for it, and a press meanwhile waits for the same start (D12)", async () => {
+    const { pg, engine } = rig();
+    const scope = `rig-${rigs}`;
+    const beside = createPlayground({ language: "toy", code: "b", scope });
+    const third = createPlayground({ language: "toy", code: "c", scope });
+    const all = [pg, beside, third];
+    await Promise.all(all.map((one) => one.ready));
+    let come = () => {};
+    const files = new Promise<void>((resolve) => {
+      come = resolve;
+    });
+    engine.activate = async () => {
+      if (engine.state.kind === "idle") engine.set({ kind: "loading", loaded: 0, total: 10 });
+      await files;
+      engine.set({ kind: "ready", variant: 0 });
+    };
+    const waits = () => all.map((one) => one.state.awaitsEngine);
+    const first = pg.run("run");
+    await vi.waitFor(() => expect(beside.state.engine).toBe("loading"));
+    expect(waits()).toEqual([true, undefined, undefined]);
+    const second = beside.run("run");
+    const activated = third.activate();
+    await vi.waitFor(() => expect(waits()).toEqual([true, true, true]));
+    come();
+    const results = await Promise.all([first, second]);
+    await activated;
+    expect(results.map((r) => r.outputs["run"]?.status)).toEqual(["ok", "ok"]);
+    expect(waits()).toEqual([undefined, undefined, undefined]);
+  });
+
   it("says that its check was stopped, and gives the text again for a run asked for alone (D208)", async () => {
     const { pg, engine } = rig({ live: ["lines"] });
     await pg.run("run");
