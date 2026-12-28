@@ -98,7 +98,7 @@ programs run in, are served from it.
 
 | You want to | Start with | Then |
 |---|---|---|
-| put playgrounds on a site | [docs/sites.md](docs/sites.md) | [examples.md](docs/examples.md) for pages to copy, [playgrounds.md](docs/playgrounds.md) for what they can do, [building.md](docs/building.md) for their files |
+| put playgrounds on a site | [docs/sites.md](docs/sites.md) | [examples.md](docs/examples.md) for pages to copy, [playgrounds.md](docs/playgrounds.md) for what they can do, [building.md](docs/building.md) for their files. With Nix, `nix flake init -t github:paidia-dev/languages` starts a site |
 | make a course or a documentation site, or any new site with Astro | [docs/course.md](docs/course.md) | [fences.md](docs/fences.md), [generators.md](docs/generators.md) |
 | find out why a playground does not work | [docs/troubleshooting.md](docs/troubleshooting.md) | [hosts.md](docs/hosts.md) |
 | make a language playable | [docs/guide.md](docs/guide.md) | [protocol.md](docs/protocol.md), the templates in [`templates/`](templates/) (`nix flake init -t github:paidia-dev/paidia`) |

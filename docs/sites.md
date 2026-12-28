@@ -19,7 +19,7 @@ Choose the way that fits your site. The first one is described here, the others 
 | is made by Docusaurus, MkDocs, Hugo, mdBook, Sphinx or another generator | [generators.md](generators.md) |
 | is built with Astro, Vite, React, Vue, Svelte, Solid, Angular or a bundler | [frameworks.md](frameworks.md) |
 | comes from Rails, Django, Phoenix or another server framework | [server-frameworks.md](server-frameworks.md) |
-| is built with Nix | [building.md](building.md#with-nix) |
+| is built with Nix | [the template](https://github.com/paidia-dev/languages/blob/main/docs/nix.md#from-the-template) for a new site, [building.md](building.md#with-nix) for a flake that you have |
 | has no build, and may load files from a CDN | [cdn.md](cdn.md) |
 | allows no script, or only a frame | [framed-embed.md](framed-embed.md) |
 

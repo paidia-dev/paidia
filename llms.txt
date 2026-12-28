@@ -31,6 +31,7 @@ Which pages a task needs, in this order:
 | an exercise with tests, a notebook, inputs, files, steps | playgrounds.md, elements.md |
 | the look | styling.md |
 | "is it safe", programs from visitors, network access | sandbox.md |
+| a site built with Nix | languages/docs/nix.md (`nix flake init -t github:paidia-dev/languages` starts one), building.md |
 | no build, or no script on the page | cdn.md, framed-embed.md |
 | which languages there are, and what each can do | languages/docs/languages.md |
 | a page to copy for a certain use | examples.md |

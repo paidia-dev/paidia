@@ -67,8 +67,12 @@ every option. The most used are:
 
 ## With Nix
 
-Nix builds the same directory. It is also the way to a language with libraries of your own. In a flake built with
-flake-parts, import the module and choose languages:
+Nix builds the same directory. It is also the way to a language with libraries of your own.
+
+**For a new site** there is a [template with the ready-made languages](https://github.com/paidia-dev/languages/blob/main/docs/nix.md#from-the-template).
+`nix flake init -t github:paidia-dev/languages` writes it into an empty directory, and `nix run` serves the site.
+
+**In a flake that you have,** built with flake-parts, import the module and choose languages:
 
 ```nix
 {
