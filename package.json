@@ -2,8 +2,8 @@
   "name": "paidia",
   "version": "0.5.0",
   "paidia": {
-    "version": "1.0.0-rc.0",
-    "protocolVersion": "1.0.0-rc.0"
+    "version": "1.0.0-rc.1",
+    "protocolVersion": "1.0.0-rc.1"
   },
   "private": true,
   "type": "module",

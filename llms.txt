@@ -15,12 +15,6 @@ Four things to know before writing any code:
 - A program runs in a sandboxed frame, and only after the reader's press. The elements make the frame. Do not lower
   `sandbox` or a page's policy to make something work before you have read `docs/sandbox.md`.
 
-<!-- unpublished -->
-Nothing is on npm before Paidia 1.0.0, so an `npm install` of `@paidia/…` fails. Until then Nix builds the directory:
-`nix build github:paidia-dev/languages#python`, then
-`nix run github:paidia-dev/paidia -- site public/paidia --base /paidia/ result`.
-<!-- /unpublished -->
-
 Which pages a task needs, in this order:
 
 | Task | Pages |

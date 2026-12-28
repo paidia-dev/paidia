@@ -349,8 +349,7 @@ export default defineConfig({
 ```
 
 `dir` is the playgrounds directory, built before the site by
-`npx paidia site playgrounds node_modules/@paidia/lang-python`<!-- unpublished --> once the languages are on
-npm, and until then with Nix<!-- /unpublished --> ([building.md](building.md)). `base` is where your site
+`npx paidia site playgrounds node_modules/@paidia/lang-python` ([building.md](building.md)). `base` is where your site
 serves it. Leave out `mdx()` if you have no `.mdx` pages. Then a page, `src/pages/index.md` or
 `src/pages/index.mdx`:
 
@@ -599,8 +598,7 @@ plugin do around a build. In the order of a build:
 
 ## Installing from the Nix store
 
-This is for a site that takes a commit of the framework which no release has.<!-- unpublished --> Until the
-first release, that is every site: nothing is on npm's registry yet.<!-- /unpublished --> Its flake has the
+This is for a site that takes a commit of the framework which no release has. Its flake has the
 framework as an input, here `paidia`, and the npm packages come from there (here for a page with React):
 
 1. Link the packages into the site: `@paidia/core`, the framework's package that the site uses, and the two

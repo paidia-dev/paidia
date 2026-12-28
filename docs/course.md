@@ -18,19 +18,6 @@ npx paidia site playgrounds node_modules/@paidia/lang-python node_modules/@paidi
 Run the last command again when you update a package or add a language. Keep the directory out of version
 control.
 
-<!-- unpublished -->
-The npm packages of the framework and of the languages come out with 1.0.0. Until then Nix builds the languages
-and writes the directory:
-
-```sh
-nix build github:paidia-dev/languages#python --out-link python
-nix build github:paidia-dev/languages#javascript --out-link javascript
-nix run github:paidia-dev/paidia -- site playgrounds python javascript
-```
-
-`@paidia/core` and `@paidia/astro` come [from the store](frameworks.md#installing-from-the-nix-store).
-<!-- /unpublished -->
-
 **Configure it.** This is the whole configuration, `astro.config.mjs`:
 
 ```js

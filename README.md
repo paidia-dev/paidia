@@ -42,12 +42,6 @@ table, a picture, a tree or a graph.
 [one of your own](docs/remote.md). It does not meet every criterion of WCAG 2.2, and [the
 list](docs/accessibility.md) says which.
 
-<!-- unpublished -->
-**Can you use it today?** Not from npm yet. This is the work before 1.0.0, and the packages of the framework
-and of the languages come out with that version. Until then [two commands with
-Nix](docs/sites.md#with-npm-and-a-web-server) write the same files.
-<!-- /unpublished -->
-
 ## A playground on a page
 
 These steps are for a site with a web server. `public/` stands for the directory that it serves at `/`.

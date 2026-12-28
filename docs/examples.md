@@ -53,10 +53,6 @@ npm install @paidia/core @paidia/lang-python @paidia/lang-sql
 npx paidia site public/paidia --base /paidia/ node_modules/@paidia/lang-python node_modules/@paidia/lang-sql
 ```
 
-<!-- unpublished -->
-The npm packages come out with 1.0.0. Until then the directory is built with [Nix](building.md#with-nix).
-<!-- /unpublished -->
-
 An example that is no whole page goes into the `<body>` of this one:
 
 ```html

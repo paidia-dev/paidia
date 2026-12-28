@@ -26,11 +26,6 @@ npx paidia site public/paidia --base /paidia/ node_modules/@paidia/lang-python n
 npx paidia verify public/paidia    # every file that the build wrote is there and unchanged
 ```
 
-<!-- unpublished -->
-The npm packages of the framework and of the languages come out with 1.0.0. Until then the directory is built with
-[Nix](#with-nix).
-<!-- /unpublished -->
-
 - `public/paidia` is where the directory goes. `public/` stands for what your site serves at `/`.
 - `--base` is the URL path under which your site serves the directory. With it the build also writes the folder `headers/`, with the
   header rules for each host ([hosts.md](hosts.md)).

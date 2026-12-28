@@ -52,9 +52,7 @@ With the TypeScript one:
    npm run check
    ```
 
-   With Nix, `nix build` makes the package, as `result/`, and `nix flake check` checks it.<!-- unpublished --> Until 1.0.0
-   that is the only way, for the npm packages come out with it. The command of step 3 is then
-   `nix run github:paidia-dev/paidia -- site public/paidia --base /paidia/ result`.<!-- /unpublished -->
+   With Nix, `nix build` makes the package, as `result/`, and `nix flake check` checks it.
 3. **Put it on a page.** This writes the directory that the page loads the language from:
 
    ```sh
@@ -258,9 +256,7 @@ npx paidia check dist
 ```
 
 `dist/` is the package, and step 3 [above](#from-a-template-to-a-playground) puts it on a page, with
-`language="sums"`.<!-- unpublished --> Until 1.0.0 the npm packages are not there. Take the
-[protocol's `server.js`](protocol.md#a-whole-exchange), which needs no bundler, into `build/`. For `npx paidia`
-write `nix run github:paidia-dev/paidia --`.<!-- /unpublished -->
+`language="sums"`.
 
 The same language without the library, with every message between the page and its worker, is in
 [protocol.md](protocol.md#a-whole-exchange).
@@ -2124,9 +2120,7 @@ then shows `y`. `--jail unsafe-process` holds nothing back: a
 program runs with your rights. Use it only on your own machine, and with code that you trust.
 [remote.md](remote.md) has the rest: a jail, a site of your own, tickets.
 
-`paidia` is the command of `@paidia/core`, and `paidia-remote` that of `@paidia/remote`.<!-- unpublished --> Until 1.0.0,
-write `nix run github:paidia-dev/paidia --` for the one and `nix run github:paidia-dev/paidia#remote --` for the
-other.<!-- /unpublished -->
+`paidia` is the command of `@paidia/core`, and `paidia-remote` that of `@paidia/remote`.
 
 ### Commands: `exec`
 

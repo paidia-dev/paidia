@@ -71,21 +71,6 @@ Choose the way that fits your site. The first one is described here, the others 
    none, such as GitHub Pages. If your pages have a `Content-Security-Policy`, it needs [one line
    more](hosts.md#the-pages-policy).
 
-<!-- unpublished -->
-The npm packages of the framework and of the languages come out with 1.0.0. Until then you
-need [Nix](https://nixos.org/download/) in place of Node.js, and no flake of your own. These two commands take
-the place of the two in step 1:
-
-```sh
-nix build github:paidia-dev/languages#python
-nix run github:paidia-dev/paidia -- site public/paidia --base /paidia/ result
-```
-
-The first gets the language and links it as `result`, the second writes the directory. Without [the project's
-binary cache](https://github.com/paidia-dev/languages/blob/main/docs/nix.md#the-binary-cache) Nix builds the language itself, which
-takes much longer. A site that is itself built with Nix sets the directory up in [its flake](building.md#with-nix).
-<!-- /unpublished -->
-
 The `<pre><code>` and the stylesheet show the code before any script has run, and to a reader without scripts.
 You can leave both out:
 

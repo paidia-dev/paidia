@@ -5,10 +5,6 @@ the languages from a CDN that mirrors npm, such as jsDelivr, and checks each fil
 first. A site that has a build, or serves its own directory, needs none of this
 ([sites.md](sites.md#install)).
 
-<!-- unpublished -->
-Nothing is published yet: this is how it will work, and it works today from a local build of `@paidia/core`.
-<!-- /unpublished -->
-
 ## A page
 
 **In `<head>`,** put an import map, the stylesheet and one script, the import map before any module script.
