@@ -106,15 +106,18 @@ export function marksPart(side: MarksSide): (context: EditorContext) => Extensio
       const decorate = (decorations: EditorDecorations | null): void => {
         drawn = decorations;
         if (!decorations && !markers) return;
-        void MARKERS.load().then((create) => {
-          if (gone) return;
-          markers ??= create({
-            view,
-            slot: marking,
-            t: (key) => createTranslator(resolveLanguage(view.dom))(key),
-          });
-          markers.draw(drawn);
-        });
+        void MARKERS.load().then(
+          (create) => {
+            if (gone) return;
+            markers ??= create({
+              view,
+              slot: marking,
+              t: (key) => createTranslator(resolveLanguage(view.dom))(key),
+            });
+            markers.draw(drawn);
+          },
+          (error: unknown) => console.error("the code is shown without its marks:", error),
+        );
       };
       const off = side.mounted({
         mark: (ranges, scroll) => setMarks(view, marked.set, ranges, scroll),

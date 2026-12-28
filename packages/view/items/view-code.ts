@@ -127,15 +127,19 @@ const view: ItemViewFactory = (host, first, ctx) => {
       );
     refresh();
     if (tags?.length && code.textContent === now.text)
-      void TAGS.load().then((m) => {
-        if (data !== now || !m.taggable(ctx, current)) return;
-        m.wrapTags(code, tags ?? []);
-        // A tag is a button itself, and none may stand in another: its range is worked through it.
-        for (const span of code.querySelectorAll(".pg-map:has(.pg-tag)"))
-          for (const name of ["role", "tabindex"]) span.removeAttribute(name);
-        tagging ??= m.tagger(host, pre, ctx, () => current);
-        tagging.drawn();
-      });
+      void TAGS.load().then(
+        (m) => {
+          if (data !== now || !m.taggable(ctx, current)) return;
+          m.wrapTags(code, tags ?? []);
+          // A tag is a button itself, and none may stand in another: its range is worked through it.
+          for (const span of code.querySelectorAll(".pg-map:has(.pg-tag)"))
+            for (const name of ["role", "tabindex"]) span.removeAttribute(name);
+          tagging ??= m.tagger(host, pre, ctx, () => current);
+          tagging.drawn();
+        },
+        (error: unknown) =>
+          console.error("the code of an output is shown without its tags:", error),
+      );
   }
 
   async function highlight(now: Code): Promise<void> {

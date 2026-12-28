@@ -102,7 +102,10 @@ export function paintBand(
   ranges: readonly Range[],
 ): void {
   if (linker?.bands?.().length || element.hasAttribute("data-pg-band"))
-    void BANDS.load().then((paint) => paint(element, linker, ranges));
+    void BANDS.load().then(
+      (paint) => paint(element, linker, ranges),
+      (error: unknown) => console.error("an output is shown without its bands:", error),
+    );
 }
 
 /** Whether a part with `range` is linked now (hover, here or in another output) or marked by the page. */
