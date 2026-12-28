@@ -13,7 +13,11 @@
       content: "";
     }
     display: block;
-    height: calc(var(--pg-space-6, var(--pgd-space-6)) + 2 * var(--pg-space-3, var(--pgd-space-3)));
+    height: calc(
+      var(--pg-output-min-height, var(--pgd-output-min-height)) +
+      2 *
+      var(--pg-space-3, var(--pgd-space-3))
+    );
   }
   /* The sections scroll as one pane (D224), which has no padding. */
   .pg-section > .pg-output {

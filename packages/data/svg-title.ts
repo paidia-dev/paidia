@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * What an `image/svg+xml` item says of itself: its words, the image's text alternative (docs/plan.md
- * D185), and how wide it is where the browser cannot tell (D236).
+ * D185), and its size (D236), which its place has before the browser has read it.
  */
 import { oneLine } from "./one-line.ts";
 
@@ -65,15 +65,46 @@ export function svgTitle(svg: string): string {
 /** A tag from its name to its end, quoted values whole. */
 const ROOT = /<svg(?:[^<>"']|"[^"]*"|'[^']*')*>/y;
 
+/** What an SVG's root says of its size. */
+export interface SvgSize {
+  /** Its width in CSS pixels; none of one that gives no size, or a share of its place: it is as wide as that. */
+  readonly width?: number;
+  /** The width and height it is drawn in, whose proportions it keeps. */
+  readonly box: readonly [width: number, height: number];
+}
+
+/** CSS pixels in each unit; a length without one is in pixels, and an `em` is of the SVG's own text. */
+const UNITS: Readonly<Record<string, number>> = {
+  "": 1,
+  px: 1,
+  pt: 4 / 3,
+  pc: 16,
+  em: 16,
+  in: 96,
+  cm: 96 / 2.54,
+  mm: 96 / 25.4,
+};
+
 /**
- * The width in CSS pixels of an SVG whose root gives no size but a `viewBox`, or a share of its place: the
- * `viewBox`'s, in which its texts have their written size. Nothing of one that gives a width or a height: the
- * browser tells it as the image's `naturalWidth`.
+ * The size of an SVG by its root's `width`, `height` and `viewBox`, as a browser reads it for an image; nothing where they
+ * do not say its proportions. In the `viewBox` its texts have their written size.
  */
-export function svgWidth(svg: string): number | undefined {
+export function svgSize(svg: string): SvgSize | undefined {
   ROOT.lastIndex = Math.max(0, svg.slice(0, SEARCHED).search(/<svg[\s>]/));
   const root = ROOT.exec(svg)?.[0] ?? "";
-  if (/\s(?:width|height)\s*=\s*["'][^"'%]*["']/.test(root)) return undefined;
-  const width = Number(/\sviewBox\s*=\s*["']\s*(?:[^\s,"']+[\s,]+){2}([\d.]+)/.exec(root)?.[1]);
-  return width > 0 ? width : undefined;
+  const length = (name: string): number | undefined => {
+    const [, value, unit = ""] =
+      new RegExp(`\\s${name}\\s*=\\s*["']\\s*([\\d.]+)([a-z]*)\\s*["']`).exec(root) ?? [];
+    const pixels = Number(value) * (UNITS[unit] ?? Number.NaN);
+    return pixels > 0 && Number.isFinite(pixels) ? pixels : undefined;
+  };
+  const [, x, y] =
+    /\sviewBox\s*=\s*["']\s*(?:[^\s,"']+[\s,]+){2}([\d.]+)[\s,]+([\d.]+)\s*["']/.exec(root) ?? [];
+  const box = Number(x) > 0 && Number(y) > 0 ? ([Number(x), Number(y)] as const) : undefined;
+  const wide = length("width");
+  const high = length("height");
+  if (wide && high) return { width: wide, box: [wide, high] };
+  if (!box) return undefined;
+  const width = wide ?? (high && (high * box[0]) / box[1]);
+  return width ? { width, box } : { box };
 }

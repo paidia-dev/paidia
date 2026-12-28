@@ -303,6 +303,11 @@ describe("itemsToHtml", () => {
       );
     expect(itemsToHtml([{ kind: "text/html", data: "<script>x</script>" }])).toBe("");
     expect(itemsToHtml([{ kind: "image/svg+xml", data: "<svg onload=x />" }])).toBe("");
+    // Of a picture nothing but its size and its words: the view draws it.
+    const picture = '<svg onload=x width="30" height="20"><title>A &lt;b&gt;</title><b/></svg>';
+    expect(itemsToHtml([{ kind: "image/svg+xml", data: picture }])).toBe(
+      '<div class="pg-item"><svg class="pg-item-svg pg-picture-place" aria-hidden="true" width="30" viewBox="0 0 30 20"></svg><span class="pg-picture-words">A &lt;b&gt;</span></div>',
+    );
     expect(itemsToHtml([{ kind: "application/vnd.acme.thing+json", data: {} }])).toBe("");
     expect(
       itemsToHtml([

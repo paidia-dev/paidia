@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { describe, expect, it } from "vitest";
-import { svgTitle, svgWidth } from "./svg-title.ts";
+import { svgTitle, svgSize } from "./svg-title.ts";
 
 describe("svgTitle", () => {
   it("reads the title that is the root's child, as text", () => {
@@ -59,24 +59,26 @@ describe("svgTitle", () => {
   });
 });
 
-describe("svgWidth (D236)", () => {
-  it("is the viewBox's where the root gives no width of its own", () => {
+describe("svgSize (D236)", () => {
+  it("is what a browser reads of the root: its width and height, or the viewBox's proportions", () => {
     const box = 'viewBox="0 0 800.5 100"';
-    expect(
-      svgWidth(`<?xml version="1.0"?><!-- c --><svg xmlns="x" ${box}><rect width="3"/></svg>`),
-    ).toBe(800.5);
-    expect(svgWidth(`<svg width="100%" viewBox='-4,-4, 640,480'>`)).toBe(640);
-    expect(svgWidth(`<svg height="100%" stroke-width="3" line-height="2" ${box}>`)).toBe(800.5);
-    for (const root of [
-      `<svg width="800" ${box}>`,
-      `<svg width="6in" ${box}>`,
-      // By the height and the `viewBox`, as the browser knows too.
-      `<svg height="100" ${box}>`,
-      `<svg width="100%" height="1in" ${box}>`,
-      "<svg>",
-      '<svg viewBox="0 0 x 1">',
-      "",
-    ])
-      expect(svgWidth(root), root).toBeUndefined();
+    for (const [root, size] of [
+      [
+        `<?xml version="1.0"?><!-- c --><svg xmlns="x" ${box}><rect width="3"/></svg>`,
+        { box: [800.5, 100] },
+      ],
+      [`<svg width="100%" viewBox='-4,-4, 640,480'>`, { box: [640, 480] }],
+      [`<svg height="100%" stroke-width="3" line-height="2" ${box}>`, { box: [800.5, 100] }],
+      [`<svg width="30" height="20" ${box}>`, { width: 30, box: [30, 20] }],
+      [`<svg width="6in" height="72pt">`, { width: 576, box: [576, 96] }],
+      [`<svg width='1601' ${box}>`, { width: 1601, box: [800.5, 100] }],
+      [`<svg width="100%" height="50px" ${box}>`, { width: 400.25, box: [800.5, 100] }],
+      ["<svg>", undefined],
+      ['<svg width="30">', undefined],
+      ['<svg width="0" height="20">', undefined],
+      ['<svg viewBox="0 0 x 1">', undefined],
+      ["", undefined],
+    ] as const)
+      expect(svgSize(root), root).toEqual(size);
   });
 });

@@ -72,7 +72,7 @@ export interface ItemView {
   destroy(): void;
 }
 
-/** A view whose first item needs a chunk more gives a promise (a long table, D194). */
+/** A view whose first item needs a chunk more gives a promise (a long table, D194; a graph's layout). */
 export type ItemViewFactory = (
   host: HTMLElement,
   item: Item,

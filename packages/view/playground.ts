@@ -42,7 +42,7 @@ import { placesHelp, STOCK_TOOLBAR, TESTS_TOOLBAR, toolbarNames } from "../data/
 import { settings } from "../kernel/index.ts";
 import { codeLines } from "./code-lines.ts";
 import { type DrawnControl, drawControl, type ExampleEntry, standsIn } from "./controls.ts";
-import { type Entry, h, keyedList, set, setText } from "./dom.ts";
+import { buttonNames, type Entry, h, keyedList, set, setText } from "./dom.ts";
 import { fixedBlock } from "./fixed.ts";
 import { keepFocus, leaveFocus } from "./focus.ts";
 import { createIndicator } from "./indicator.ts";
@@ -289,12 +289,15 @@ export function mountPlayground(
     part: "status",
     role: "alert",
   });
-  // The place of the tabs and the pane until the package says which outputs it has.
-  const copyTabs = h("div", { class: "pg-tabs", "aria-hidden": "true" }, caption(undefined, " "));
+  // The place of the tabs and the pane until the package says which outputs it has. They have the parts of
+  // what comes there, so a site's rules for those give it the same size.
+  const copyName = caption(undefined, " ");
+  const copyTab = h("span", buttonNames("tab"), " ");
+  const copyTabs = h("div", { class: "pg-tabs", part: "tabs", "aria-hidden": "true" });
   const copySlot = h("slot");
   // The place of the line above it that says an output may be out of date (D185).
-  const copyLine = h("p", { class: "pg-dated" });
-  const copyPane = h("div", { class: "pg-output" }, copyLine, copySlot);
+  const copyLine = h("p", { class: "pg-dated", part: "outdated" });
+  const copyPane = h("div", { class: "pg-output", part: "output" }, copyLine, copySlot);
   /** A tab, by its name: an output's, a part's or a group's (D174). */
   interface Tab {
     id: string;
@@ -770,6 +773,8 @@ export function mountPlayground(
         : undefined,
     );
     staticCode.classList.toggle("pg-reserve", slice.reserve);
+    staticCode.classList.toggle("pg-filed", slice.files > 0);
+    staticCode.style.setProperty("--_files", String(slice.files));
     staticCode.classList.toggle("pg-wraps", slice.wrap);
     staticCode.classList.toggle("pg-numbered", slice.numbered);
     staticCode.classList.toggle("pg-gutterless", slice.gutterless);
@@ -832,15 +837,17 @@ export function mountPlayground(
     tabs.set(list);
     set(tabs.node, "aria-label", list.length > 1 && t()("outputsLabel"));
     // While the package loads, the tabs and the pane keep the place the static view gave them
-    // (D80), the page's copy of an output in it.
-    const copy =
-      list.length === 0 && !bare()
-        ? options.host?.querySelector(':scope > [slot^="output-"]')?.getAttribute("slot")
-        : undefined;
+    // (D80), the page's copy of an output in it. With `tabs="none"` there is no place to keep.
+    shown.held = known === undefined;
+    const copy = shown.held
+      ? options.host?.querySelector(':scope > [slot^="output-"]')?.getAttribute("slot")
+      : undefined;
     // Always a name: the unnamed slot would show the page's `<pre>`.
     set(copySlot, "name", copy ?? "output-");
     set(copyLine, "hidden", !copy);
-    shown.held = Boolean(copy) || known === undefined;
+    // One that the page names is alone there, and has no tab.
+    const alone = Array.isArray(options.tabs) && options.tabs.length === 1;
+    if (shown.held) copyTabs.replaceChildren(alone ? copyName : copyTab);
     drawPane();
   }
 
@@ -1083,7 +1090,14 @@ export function mountPlayground(
   const parts = {
     toolbar: part(toolbarSlice(pg, facts, siteStates), drawToolbar),
     code: part(
-      codeSlice(pg, () => options.coloured),
+      codeSlice(
+        pg,
+        () => options.coloured,
+        () =>
+          (options.host?.getAttribute("notes") ?? "false") === "false"
+            ? 0
+            : (options.host?.querySelectorAll(":scope > template[data-file]").length ?? 0),
+      ),
       drawCode,
     ),
     fixed: part(

@@ -480,6 +480,7 @@ const EDITOR_PARTS: [selector: string, part: string][] = [
   [".cm-lineNumbers", "editor-line-numbers"],
   [".cm-tooltip", "editor-tooltip"],
   [".pg-prelude-toggle", "prelude-toggle"],
+  [".pg-note-file", "note-file"],
 ];
 export const EDITOR_PART_NAMES = [
   "editor-view",

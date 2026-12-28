@@ -267,7 +267,8 @@ export function createPane(options: PaneOptions): Pane {
   /** Whether items took the place of the page's copy. */
   let replaced = false;
   slot.addEventListener("slotchange", () => {
-    slotted = slot.assignedNodes().length > 0;
+    // The copy of an output that a build could not compute is empty: it keeps the place until here.
+    slotted = slot.assignedElements().some((copy) => !copy.matches(".pg-static-output:empty"));
     update();
   });
 

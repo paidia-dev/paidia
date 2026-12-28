@@ -246,6 +246,12 @@ export const TOKENS: Token[] = [
     light: "28px",
     doc: "Least height of a button and a field: a larger text makes it higher, and a coarse pointer at least 44px.",
   },
+  {
+    name: "tab-height",
+    light: "28px",
+    from: "control-height",
+    doc: "Least height of a tab. One below a button's changes nothing.",
+  },
   // The status indicator beside Run (D106).
   { name: "indicator-size", light: "16px", doc: "Size of the status indicator beside Run." },
   {
@@ -287,6 +293,12 @@ export const TOKENS: Token[] = [
     name: "output-max-height",
     light: `calc(24 * ${use("line-height", "1.5")} * ${use("font-size-code", "0.875em")})`,
     doc: "Greatest height of an output on screen, without the space around it: 24 lines of its text. A longer one scrolls in itself; `none` lets it grow.",
+  },
+  {
+    name: "output-min-height",
+    light: "32px",
+    from: "space-6",
+    doc: "Least height of an output, without the space around it, from the first paint: a result up to this height moves nothing below it.",
   },
   // The editor.
   { name: "editor-bg", light: ink(4), from: "code-bg", doc: "The editor's background." },

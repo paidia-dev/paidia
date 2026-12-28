@@ -91,6 +91,8 @@ export interface CodeSlice {
    * setup or a prelude that will fold (D92, D242). Under a prelude that is shown that room is above the prelude's.
    */
   readonly reserve: boolean;
+  /** How many files beside the code the editor that follows will name above it, a line each (D96). */
+  readonly files: number;
   /**
    * Long lines wrap, as the editor that follows wraps them: the `none` and `plain` rungs do, and
    * CodeMirror (`basic`, `full`) if the site asks (`wrap`, D170), else it scrolls them; so the box
@@ -117,6 +119,8 @@ export const codeSlice =
   (
     pg: PlaygroundModel,
     coloured: () => { code: string; tokens: readonly Token[] } | undefined,
+    /** The files that the page wrote with its code, before the feature has read them. */
+    written: () => number,
   ): ((s: PlaygroundSnapshot) => CodeSlice | undefined) =>
   (s) => {
     if (s.state.editorReady) return undefined;
@@ -130,6 +134,7 @@ export const codeSlice =
           ? kept.tokens
           : pg.tokens(),
       reserve: !s.fixed.prelude && folds(s, pg.dependsOn.length > 0),
+      files: field ? 0 : (s.files?.length ?? written()),
       wrap,
       numbered: !field,
       gutterless: s.disable.includes("line-numbers"),

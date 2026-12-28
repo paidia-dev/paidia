@@ -1085,8 +1085,10 @@ The static view is your code as it stands in the page's HTML, before a script ha
 - **A reader, a crawler and a browser without scripts** have the code as text. `element/static.css` draws it
   in the box that the playground will have.
 - **Nothing moves when the playground loads.** The sheet keeps the place of the toolbar, of one row of tabs,
-  of the empty output pane and, on `basic` and `full`, of the line numbers, for up to three digits. Tabs that
-  wrap to a second row and the input fields (`inputs`) still appear below the code.
+  of the empty output pane and, on `basic` and `full`, of the line numbers, for up to three digits, and of up to
+  four files beside the code. Tabs that wrap to a second row and the input fields (`inputs`) still appear below the code.
+- **A higher tab or output** has its place too if you set its height with a token (`--pg-tab-height`,
+  `--pg-output-min-height`). A height that you give a part (`::part(tab)`) is not known before the script.
 - **`tabs="none"` and `chrome="none"`** keep no place for tabs and no pane. A package that has no outputs
   needs `tabs="none"`, which the sheet cannot know. The Markdown plugins and the Astro integration write it,
   and you do in HTML of your own.

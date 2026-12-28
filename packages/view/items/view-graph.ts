@@ -26,7 +26,7 @@ import { saveFile } from "../../core/save.ts";
 import { addDefaultSheet } from "../../core/styles.ts";
 import { buttonNames, h, s, set, setText } from "../dom.ts";
 import { createLinks } from "./links.ts";
-import type { ItemViewFactory } from "./types.ts";
+import type { ItemView, ItemViewFactory } from "./types.ts";
 import css from "./view-graph.css?raw";
 
 /** A worker's `kind` as at most one class token (D105): the item's data never adds a class. */
@@ -107,7 +107,7 @@ export function graphList(
 
 let nextArrow = 0;
 
-const view: ItemViewFactory = (host, _first, ctx) => {
+const view: ItemViewFactory = async (host, first, ctx) => {
   addDefaultSheet(css);
   const links = createLinks(ctx);
   /** Each graph has its own arrowhead: one id per page would end with the first graph shown. */
@@ -237,7 +237,9 @@ const view: ItemViewFactory = (host, _first, ctx) => {
     );
   }
 
-  return {
+  /** Until the graph shown last is laid out. */
+  let laying: Promise<void> | undefined;
+  const graph: ItemView = {
     update(item) {
       const t = ctx.translator();
       setText(loading, t("layingOutGraph"));
@@ -248,7 +250,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
         shown = item.data;
         linked = !!ctx.linker;
         const data = item.data as KindData<"application/vnd.playground.graph+json">;
-        void layoutGraph(data).then(
+        laying = layoutGraph(data).then(
           (laid) => {
             if (destroyed || shown !== data) return;
             if (laid) draw(laid);
@@ -269,6 +271,10 @@ const view: ItemViewFactory = (host, _first, ctx) => {
       host.replaceChildren();
     },
   };
+  // The view is there once its first graph is: until then the pane keeps the page's own copy (D86).
+  graph.update(first);
+  await laying;
+  return graph;
 };
 
 export default view;

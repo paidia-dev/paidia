@@ -18,7 +18,7 @@ export function kindOf(name: string): Kind | undefined {
   )
     return undefined;
   if (
-    /^(space-\d|pad|gap|border-width|radius.*|control-height|indicator-size|font-size-.*|editor-radius|tooltip-radius)$/.test(
+    /^(space-\d|pad|gap|border-width|radius.*|control-height|tab-height|indicator-size|font-size-.*|editor-radius|tooltip-radius)$/.test(
       name,
     )
   )

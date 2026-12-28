@@ -70,12 +70,18 @@
   }
   .cm-editor .pg-note-file summary {
     cursor: pointer;
-    /* Files stand one under the other: each a target of its own (WCAG 2.5.8, D34). */
+    /*
+     * Files stand one under the other: each a target of its own (WCAG 2.5.8, D34). One line, as high in each
+     * browser, whatever font its marker has: the still picture and the view keep that place.
+     */
     box-sizing: border-box;
-    min-block-size: 24px;
+    block-size: max(1lh, 24px);
     align-content: center;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     @media (pointer: coarse) {
-      min-block-size: 44px;
+      block-size: max(1lh, 44px);
     }
   }
   .cm-editor .pg-note-file pre {

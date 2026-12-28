@@ -91,6 +91,15 @@ An output is at most 24 lines high and then scrolls in itself. Another limit, or
 }
 ```
 
+A least height keeps what is below an output where it is while a result comes. It holds from the first paint, before the
+playground's script:
+
+```css
+#squares {
+  --pg-output-min-height: 8rem;
+}
+```
+
 For no frame around it, add `border: 0; border-radius: 0` to the rule for `root`.
 
 ### Another name for a language

@@ -45,11 +45,20 @@ const read = (html: string): string[] =>
     );
 
 describe("the static copies of outputs", () => {
-  test("are one for each output, in their order, with no groups or parts named", () => {
+  test("are one for each output, first the one that the element shows, with no groups or parts named", () => {
     const plain = ["check: |fine", "run: |a|Error output:|b", "lines: |1"];
+    const [check, run, lines] = plain;
     expect(read(outputCopies(outputs))).toEqual(plain);
     expect(read(outputCopies(outputs, { declared: { outputs: declared.outputs } }))).toEqual(plain);
-    expect(read(outputCopies(outputs, { declared, tabs: "run" }))).toEqual(plain);
+    expect(read(outputCopies(outputs, { declared, tabs: "run" }))).toEqual([run, check, lines]);
+    // One that a build could not compute keeps the place, empty as the element shows it.
+    expect(read(outputCopies(outputs.slice(0, 1), { declared, tabs: "lines" }))).toEqual([
+      "lines: ",
+      check,
+    ]);
+    expect(outputCopies([], { declared, tabs: "lines" })).toBe("");
+    // Also where nobody says what the package declares.
+    expect(read(outputCopies(outputs, { tabs: "lines" }))).toEqual([lines, check, run]);
     expect(read(outputCopies(outputs, { declared, tabs: "none" }))).toEqual(plain);
   });
 

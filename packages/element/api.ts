@@ -1146,6 +1146,11 @@ A fence sets it only where the site's build allows it (\`allow: ["notes"]\`), \`
       ),
       m("file", "", "One file's button, named by its path: shows or hides its text."),
       m("file-text", "", "The text of the file shown, read only."),
+      m(
+        "note-file",
+        "",
+        "A file beside the code in the editors above `plain`, with `notes`: a line in the code's box with its name, and its text once it is open.",
+      ),
       m("editor", "", "The box that holds the editor, or the static code before the editor loads."),
       m(
         "editor-view",

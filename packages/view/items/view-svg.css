@@ -4,6 +4,7 @@
  */
 @layer paidia {
   .pg-item-svg {
+    display: block;
     max-width: 100%;
   }
   /* The scheme and the text's colour that its image is drawn with (D170). */

@@ -34,6 +34,7 @@ import { type ImageKind, type ImagePlan, planImages } from "./images.ts";
 import { PAGE_ROWS } from "./long-table.ts";
 import { TREE_LEVELS } from "./tree-levels.ts";
 import { oneLine } from "./one-line.ts";
+import { svgSize, svgTitle } from "./svg-title.ts";
 import { turnsHtml } from "./turns.ts";
 
 /** `&`, `<` and `>` as entities: for text between tags. */
@@ -303,7 +304,7 @@ function itemHtml(
   const words = { ...ENGLISH, ...options.words };
   switch (item.kind) {
     case "text/plain":
-      return `<pre class="pg-item pg-item-text">${preText(escapeText(String(item.data)))}</pre>`;
+      return textItem(String(item.data));
     case "text/x-ansi": {
       const { stream, text } = item.data as KindData<"text/x-ansi">;
       const runs = parseAnsi(text)
@@ -402,7 +403,7 @@ function itemHtml(
     }
     case "application/vnd.playground.graph+json":
     case "application/vnd.playground.goals+json":
-      return `<pre class="pg-item pg-item-text">${preText(escapeText(itemsToText([item])))}</pre>`;
+      return textItem(itemsToText([item]));
     case "image/png":
     case "image/jpeg":
     case "image/webp": {
@@ -469,13 +470,25 @@ function itemHtml(
       const { alt } = item.data as KindData<"application/vnd.playground.canvas+json">;
       return `<p class="pg-item pg-item-canvas">${escapeText(alt)}</p>`;
     }
+    case "image/svg+xml": {
+      // In the page's colours, which only the view knows (D39): here is its place, and the words for it.
+      const svg = String(item.data);
+      const size = svgSize(svg);
+      const said = item.text || svgTitle(svg);
+      if (!size) return said ? textItem(said) : "";
+      const width = size.width === undefined ? "" : ` width="${size.width}"`;
+      const place = `<svg class="pg-item-svg pg-picture-place" aria-hidden="true"${width} viewBox="0 0 ${size.box.join(" ")}"></svg>`;
+      const words = said ? `<span class="pg-picture-words">${escapeText(said)}</span>` : "";
+      return `<div class="pg-item">${place}${words}</div>`;
+    }
     default:
-      // SVG, HTML, a package's own kind or one of a later version: a frame draws it, or nothing.
-      return item.text
-        ? `<pre class="pg-item pg-item-text">${preText(escapeText(item.text))}</pre>`
-        : "";
+      // HTML, a package's own kind or one of a later version: a frame draws it, or nothing.
+      return item.text ? textItem(item.text) : "";
   }
 }
+
+const textItem = (text: string): string =>
+  `<pre class="pg-item pg-item-text">${preText(escapeText(text))}</pre>`;
 
 /**
  * An output's items as HTML, ops applied (`applyItems`), each item checked

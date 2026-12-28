@@ -137,7 +137,11 @@ function parts(pg: PlaygroundModel) {
     ),
     watch(
       pg,
-      codeSlice(pg, () => undefined),
+      codeSlice(
+        pg,
+        () => undefined,
+        () => 0,
+      ),
       count("code"),
     ),
     watch(pg, tabsSlice, count("tabs")),
@@ -266,7 +270,11 @@ describe("the view's parts", () => {
   it("the code wraps where the editor that follows will, beside its numbers only in CodeMirror (D170)", () => {
     const pg = rig();
     const drawn = () => {
-      const slice = codeSlice(pg, () => undefined)(pg.snapshot);
+      const slice = codeSlice(
+        pg,
+        () => undefined,
+        () => 0,
+      )(pg.snapshot);
       return [slice?.wrap, slice?.numbered, slice?.label !== undefined, slice?.edited];
     };
     pg.update({ label: "The code" });
@@ -287,7 +295,12 @@ describe("the view's parts", () => {
   it("what `disable` names is off before the editor too: no colours, no place for the numbers (D228)", () => {
     const pg = rig();
     const kept = { code: pg.code, tokens: [{ from: 0, to: 1, classes: "pg-t-keyword" }] };
-    const drawn = () => codeSlice(pg, () => kept)(pg.snapshot);
+    const drawn = () =>
+      codeSlice(
+        pg,
+        () => kept,
+        () => 0,
+      )(pg.snapshot);
     expect(drawn()).toMatchObject({ tokens: kept.tokens, gutterless: false });
     pg.update({ disable: ["syntax-highlighting", "line-numbers"] });
     expect(drawn()).toMatchObject({ tokens: [], gutterless: true });

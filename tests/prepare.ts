@@ -918,6 +918,109 @@ await writeFile(
   ].join("\n"),
 );
 
+// What has a place before its script (D80, D86): an output that is not the package's first, one that was not
+// computed, one that the page shows nowhere, pictures, the files beside the code, and the heights that a site sets.
+const place = (
+  id: string,
+  outputs: Record<string, unknown[]>,
+  attributes: StaticAttributes = {},
+  code = `echo "${id}"`,
+) =>
+  `${renderStatic(
+    {
+      language: "echo",
+      code,
+      outputs: Object.entries(outputs).map(([output, items]) => ({
+        snapshot: 1,
+        output,
+        language: "echo",
+        status: "ok",
+        items,
+      })),
+      attributes: { id, ...attributes },
+    },
+    { base: "/", notes: { comment: "//" }, declared: () => echoDeclares },
+  )}<p id="after-${id}">after ${id}</p>`;
+const echoDeclares = JSON.parse(
+  await readFile(join(root, "packages/conformance/fixtures/echo/source.json"), "utf8"),
+);
+const words = (data: string) => [{ kind: "text/plain", data }];
+const drawing = (size: string) => ({
+  kind: "image/svg+xml",
+  data: `<svg xmlns="http://www.w3.org/2000/svg" ${size}><title>a drawing</title><rect width="9" height="9"/></svg>`,
+});
+const pageOfPlaces = (name: string, ...places: string[]) =>
+  writeFile(
+    join(out, `${name}.html`),
+    `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Playgrounds static places test</title>
+<link rel="stylesheet" href="/static-places.css">
+<link rel="stylesheet" href="/element/static.css">
+<script type="module" src="/element/define.js"></script></head>
+<body><main>
+${places.join("\n")}
+</main></body>
+</html>
+`,
+  );
+await pageOfPlaces(
+  "static-places",
+  place(
+    "second",
+    { run: words("one line"), lines: words("three\nlines\nhere") },
+    { tabs: "lines" },
+  ),
+  place("uncomputed", { run: words("three\nlines\nhere") }, { tabs: "lines" }),
+  place("nowhere", { run: words("shown nowhere") }, { tabs: "none" }),
+  place("pictures", {
+    run: [drawing('width="90pt" height="60pt"'), drawing('viewBox="0 0 20 1"')],
+  }),
+  place(
+    "filed",
+    {},
+    {},
+    ["// @filename: a.echo", "a", "// @filename: b.echo", "b", "// @filename: main.echo", "c"].join(
+      "\n",
+    ),
+  ),
+  place("high", { run: words("one line") }),
+  place("high-empty", {}),
+);
+// Sizes that the static view cannot know: those that a site's own rules for the parts give, and a graph's.
+await pageOfPlaces(
+  "static-parts",
+  place("parts", { run: words("one line") }),
+  place("parts-one", { run: words("one line") }, { tabs: "run" }),
+  place("parts-empty", {}, { tabs: "run" }),
+  place(
+    "graphed",
+    {
+      graph: [
+        {
+          kind: "application/vnd.playground.graph+json",
+          data: {
+            nodes: ["a", "b"].map((id) => ({ id, label: id })),
+            edges: [{ from: "a", to: "b" }],
+          },
+        },
+      ],
+    },
+    { tabs: "graph" },
+  ),
+);
+await writeFile(
+  join(out, "static-places.css"),
+  `main { max-width: 40rem }
+#high, #high-empty { --pg-tab-height: 3.5rem; --pg-output-min-height: 6rem; --pg-line-height: 1.6 }
+#parts::part(tab) { min-height: 4rem }
+:is(#parts-one, #parts-empty)::part(caption) { display: none }
+:is(#parts, #parts-one, #parts-empty)::part(tabs) { border-bottom: 0 }
+:is(#parts, #parts-one, #parts-empty)::part(output) { min-height: 7rem }
+:is(#parts, #parts-one, #parts-empty)::part(outdated) { min-height: 3rem }
+`,
+);
+
 // A playground with notes (D96), written by `renderStatic` and answered as `paidia pages`
 // answers, here by a stand-in whose hover is markup: the box shows it as text.
 await writeFile(

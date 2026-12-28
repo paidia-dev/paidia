@@ -131,6 +131,7 @@
       calc(var(--pg-radius, var(--pgd-radius, 8px)) * 0.75)
     );
     --pgd-control-height: var(--pgt-control-height, 28px);
+    --pgd-tab-height: var(--pgt-tab-height, var(--pg-control-height, var(--pgd-control-height)));
     --pgd-indicator-size: var(--pgt-indicator-size, 16px);
     --pgd-indicator-width: var(--pgt-indicator-width, 2);
     --pgd-indicator-color: var(--pgt-indicator-color, var(--pg-accent, var(--pgd-accent)));
@@ -162,6 +163,7 @@
         var(--pg-font-size-code, var(--pgd-font-size-code, 0.875em))
       )
     );
+    --pgd-output-min-height: var(--pgt-output-min-height, var(--pg-space-6, var(--pgd-space-6)));
     --pgd-editor-bg: var(--pgt-editor-bg, var(--pg-code-bg, var(--pgd-code-bg)));
     --pgd-editor-border: var(--pgt-editor-border, none);
     --pgd-editor-radius: var(--pgt-editor-radius, 0);
@@ -965,6 +967,14 @@
       max(1lh, 24px)
     );
   }
+  /* The lines of the files beside the code, which the editor draws first in it (D96): their place, as in `notes.css`. */
+  .pg .pg-static.pg-filed::before {
+    @media not print {
+      content: "";
+    }
+    display: block;
+    block-size: calc(var(--_files) * max(1lh, 24px, var(--_touch)));
+  }
   .pg-region[data-region="hidden-code"][data-held],
   .pg-hidden-bar {
     box-sizing: border-box;
@@ -1020,12 +1030,15 @@
     border-radius: 0;
     margin-bottom: calc(-1 * var(--pg-border-width, var(--pgd-border-width)));
   }
+  .pg-tab,
+  .pg-caption {
+    min-height: max(var(--_ctl), var(--pg-tab-height, var(--pgd-tab-height)));
+  }
   /* The name of the one there is, in a tab's place and as tall. */
   .pg-caption {
     box-sizing: border-box;
     display: inline-flex;
     align-items: center;
-    min-height: var(--_ctl);
     margin-bottom: calc(-1 * var(--pg-border-width, var(--pgd-border-width)));
     padding-block-end: 2px;
     color: var(--pg-muted, var(--pgd-muted));
@@ -1056,7 +1069,7 @@
     /* Its padding below: what stands at the lower edge of a pane that scrolls lies over it (`items/view-tags.css`). */
     --_pane-end: var(--pg-space-3, var(--pgd-space-3));
     padding: var(--pg-space-3, var(--pgd-space-3)) var(--pg-pad, var(--pgd-pad));
-    min-height: var(--pg-space-6, var(--pgd-space-6));
+    min-height: var(--pg-output-min-height, var(--pgd-output-min-height));
   }
   /* A long output scrolls in itself (D224); what stands in it by its own place scrolls with it. */
   .pg-output,
@@ -1087,7 +1100,7 @@
         var(--pg-border-width, var(--pgd-border-width))
       ) +
       var(--pg-border-width, var(--pgd-border-width)) +
-      var(--pg-space-6, var(--pgd-space-6))
+      var(--pg-output-min-height, var(--pgd-output-min-height))
     );
   }
   .pg-output.pg-bare {

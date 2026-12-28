@@ -100,6 +100,7 @@
       calc(var(--pg-radius, var(--pgd-radius, 8px)) * 0.75)
     );
     --pgd-control-height: var(--pgt-control-height, 28px);
+    --pgd-tab-height: var(--pgt-tab-height, var(--pg-control-height, var(--pgd-control-height)));
     --pgd-font: var(--pgt-font, inherit);
     --pgd-font-mono: var(
       --pgt-font-mono,
@@ -122,6 +123,7 @@
         var(--pg-font-size-code, var(--pgd-font-size-code, 0.875em))
       )
     );
+    --pgd-output-min-height: var(--pgt-output-min-height, var(--pg-space-6, var(--pgd-space-6)));
     --pgd-editor-bg: var(--pgt-editor-bg, var(--pg-code-bg, var(--pgd-code-bg)));
     --pgd-editor-padding-block: var(
       --pgt-editor-padding-block,
@@ -179,6 +181,7 @@
       2 *
       var(--pg-border-width, var(--pgd-border-width))
     );
+    --_tab: max(var(--_ctl), var(--pg-tab-height, var(--pgd-tab-height)));
     @media (pointer: coarse) {
       --_touch: 44px;
     }
@@ -187,6 +190,19 @@
     display: block;
     min-width: 0;
     max-width: 100%;
+    /* How many files stand beside the code: as many lines of the editor are theirs (below). */
+    --_files: 1;
+  }
+  paidia-playground:where(:has(> template[data-file] ~ template[data-file])) {
+    --_files: 2;
+  }
+  paidia-playground:where(:has(> template[data-file] ~ template[data-file] ~ template[data-file])) {
+    --_files: 3;
+  }
+  paidia-playground:where(
+    :has(> template[data-file] ~ template[data-file] ~ template[data-file] ~ template[data-file])
+  ) {
+    --_files: 4;
   }
   /* Apart from what stands before and after it, as a `<pre>` is. No weight: any rule of the site's wins. */
   :where(paidia-playground:not(paidia-tabs *), paidia-tabs) {
@@ -372,13 +388,13 @@
     paidia-playground:not(:state(mounted)):not([chrome="none"]):not([tabs="none"]):not(
       :has(> [slot^="output-"])
     ) {
-      --_tabs: max(var(--_ctl), 1lh + 2px);
+      --_tabs: max(var(--_tab), 1lh + 2px);
       --_out: calc(
         var(--pg-border-width, var(--pgd-border-width)) +
         var(--_tabs) +
         2 *
         var(--_s3) +
-        var(--pg-space-6, var(--pgd-space-6))
+        var(--pg-output-min-height, var(--pgd-output-min-height))
       );
       &::after {
         @media not print {
@@ -428,6 +444,23 @@
       }
     }
     /*
+     * The files beside the code where CodeMirror comes, which names them first in the code's box, a line each
+     * (D96): the place of up to four.
+     */
+    paidia-playground[notes]:not(
+        [notes="false"],
+        [editor="none"],
+        [editor="plain"],
+        :state(mounted)
+      ):has(> template[data-file])
+      > pre:not([data-part])::before {
+      @media not print {
+        content: "";
+      }
+      display: block;
+      block-size: calc(var(--_files) * max(1lh, 24px, var(--_touch)));
+    }
+    /*
      * The line above the code that unfolds what is hidden before it: a cell that builds on others
      * (depends-on) gets it once its dependencies resolve, a setup or a prelude of its own once the editor
      * is there (D49, D242). Its place, `--_above`, is free from the start, so nothing moves (D106). On
@@ -473,7 +506,7 @@
       &::before {
         content: "";
         display: block;
-        height: max(var(--_ctl), 1lh + 2px);
+        height: max(var(--_tab), 1lh + 2px);
         margin-block-end: var(--pg-space-1, var(--pgd-space-1));
         font-family: var(--pg-font, var(--pgd-font));
         font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
@@ -730,23 +763,33 @@
   /*
    * The copy of an output, where the pane will draw it: the tab row (a tab is `--_ctl` tall, or its
    * line plus its 2 px border if that is taller; the row's other pixel is the pane's top line),
-   * then the pane's padding and items. Same tokens as `.pg-tabs` and `.pg-output` (D80).
+   * then the pane's padding and items. Same tokens as `.pg-tabs` and `.pg-output` (D80). `--_dated`: above
+   * the items, as in the pane, the place of the line that says the output may be out of date (D185).
    */
   paidia-playground:not(:state(mounted)) > .pg-static-output {
-    padding: var(--_s3) var(--_px);
+    --_dated: calc(1.3 * var(--_pg-ui) + 4px);
+    padding: var(--_dated) var(--_px) var(--_s3);
     border-top: var(--_line);
-    min-height: calc(var(--_ctl) + var(--pg-space-6, var(--pgd-space-6)));
+    box-sizing: border-box;
+    --_frame: calc(var(--pg-border-width, var(--pgd-border-width)) + var(--_tab) + 2 * var(--_s3));
+    min-height: calc(var(--_frame) + var(--pg-output-min-height, var(--pgd-output-min-height)));
   }
   /* As high as the pane gets, which scrolls (D224). Without a script nothing takes its place, and all of it shows. */
   @media screen and (scripting: enabled) {
     paidia-playground:not(:state(mounted)) > .pg-static-output {
-      max-height: calc(var(--_ctl) + var(--pg-output-max-height, var(--pgd-output-max-height)));
+      max-height: calc(var(--_frame) + var(--pg-output-max-height, var(--pgd-output-max-height)));
       overflow: auto;
     }
   }
   /* The editor alone: no output beside it, as in the playground. */
   paidia-playground[chrome="none"]:not(:state(mounted)) > [slot^="output-"] {
     display: none;
+  }
+  /* With `tabs="none"` neither, once its script draws it: a copy is for a reader without one. */
+  @media screen and (scripting: enabled) {
+    paidia-playground[tabs="none"]:not(:state(mounted)) > [slot^="output-"] {
+      display: none;
+    }
   }
   /* A mounted playground shows one output's pane: the first copy; the others stay in the page. */
   paidia-playground:not(:state(mounted)) > .pg-static-output ~ .pg-static-output {
@@ -758,9 +801,8 @@
     }
     display: block;
     box-sizing: border-box;
-    min-height: var(--_ctl);
-    /* Below it, as in the pane, the place of the line that says the output may be out of date (D185). */
-    margin: calc(-1 * var(--_s3)) calc(-1 * var(--_px)) calc(1.3em + 4px);
+    min-height: var(--_tab);
+    margin: calc(-1 * var(--_dated)) calc(-1 * var(--_px)) var(--_dated);
     padding-bottom: var(--pg-border-width, var(--pgd-border-width));
     border-bottom: var(--_line);
     font-family: var(--pg-font, var(--pgd-font));
@@ -937,6 +979,10 @@
     .pg-item-image[width] {
       height: auto;
     }
+    .pg-item-svg {
+      display: block;
+      max-width: 100%;
+    }
     .pg-item-table {
       display: block;
       max-width: 100%;
@@ -1095,6 +1141,20 @@
     margin-inline-start: var(--pg-space-2, var(--pgd-space-2));
     color: var(--pg-muted, var(--pgd-muted));
   }
+  /*
+   * A picture that the view draws has its place here, empty, in its size (D86). Where no script draws it, the
+   * words for it are there instead.
+   */
+  .pg-static-output .pg-picture-words {
+    @media screen and (scripting: enabled) {
+      display: none;
+    }
+  }
+  .pg-static-output .pg-picture-place {
+    @media print, (scripting: none) {
+      display: none;
+    }
+  }
   /* Of a group (D174): a section with its title for each output, the boxes `arranged.css` draws. */
   .pg-static-output > .pg-section {
     margin: 0 calc(-1 * var(--pg-pad, var(--pgd-pad)));
@@ -1199,6 +1259,13 @@
       min-height: 0;
       &::before {
         content: none;
+      }
+      /* The place of an output that was not computed: the one after it is there to read. */
+      &:empty {
+        display: none;
+        + .pg-static-output {
+          display: block;
+        }
       }
     }
   }

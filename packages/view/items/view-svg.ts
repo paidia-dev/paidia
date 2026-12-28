@@ -11,7 +11,7 @@
  */
 import { addDefaultSheet } from "../../core/styles.ts";
 import { themeSvg } from "../../data/svg.ts";
-import { svgTitle, svgWidth } from "../../data/svg-title.ts";
+import { type SvgSize, svgSize, svgTitle } from "../../data/svg-title.ts";
 import { h, set } from "../dom.ts";
 import { tokenAt, watchTheme } from "../tokens.ts";
 import { fullSize } from "./full-size.ts";
@@ -25,7 +25,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
     part: "item-svg",
     alt: "",
     onload: () => {
-      size.wide(svgWidth(svg) ?? img.naturalWidth);
+      size.wide(measured && measured.width === undefined ? measured.box[0] : img.naturalWidth);
       read(img);
     },
     onerror: () => failed(img),
@@ -43,6 +43,8 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   let svg = "";
   /** The title it gives itself (D185). */
   let own = "";
+  /** The size it gives itself: its place before the image has read it, so that nothing moves then. */
+  let measured: SvgSize | undefined;
   const drawn = new Map<HTMLImageElement, { text: string; url: string; read?: true }>();
   /** The image has read its file, which it keeps: its address opens nothing from now on. */
   const read = (image: HTMLImageElement) => {
@@ -81,6 +83,11 @@ const view: ItemViewFactory = (host, _first, ctx) => {
       if (other) {
         svg = text;
         own = svgTitle(svg);
+        measured = svgSize(svg);
+        for (const image of [img, paper]) {
+          set(image, "width", measured && (measured.width ?? "100%"));
+          image.style.aspectRatio = measured ? `auto ${measured.box.join(" / ")}` : "";
+        }
       }
       // The output's title follows the page's language (D205).
       for (const image of [img, paper]) set(image, "alt", own || (ctx.title ?? ""));

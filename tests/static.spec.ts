@@ -81,6 +81,18 @@ test.describe("with scripts off", () => {
     await expect(page.locator("#off-bare > div")).toHaveCount(0);
     await expect(page.locator("#off-hand > div")).toBeHidden();
   });
+
+  test("what a script would draw has no place: another output is read for one that was not computed, and a picture's words (D86)", {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    await openPage(page, `${FULL}/static-places.html`);
+    const seen = (id: string) => page.locator(`#${id} > .pg-static-output:visible`);
+    await expect(seen("second")).toHaveText("three\nlines\nhere");
+    await expect(seen("uncomputed")).toHaveText("three\nlines\nhere");
+    await expect(seen("nowhere")).toHaveText("shown nowhere");
+    await expect(seen("pictures")).toHaveText("a drawinga drawing");
+    await expect(page.locator("#pictures svg:visible")).toHaveCount(0);
+  });
 });
 
 test('with `chrome="none"` a playground is the editor alone, whatever output the page holds (D230)', {
@@ -601,6 +613,90 @@ test("an output a build wrote stays visible when the element mounts, and nothing
   // A run replaces it.
   await element.locator(".pg-run").click();
   await expect(element.locator(".pg-output")).toContainText('echo "ahead"');
+});
+
+test("what comes late has its place from the first paint: the output that the tabs name, a picture, the files, a site's heights (D80, D86)", {
+  tag: "@cross-browser",
+}, async ({ page, browserName }) => {
+  const ids = ["second", "uncomputed", "nowhere", "pictures", "filed", "high", "high-empty"];
+  await page.setViewportSize({ width: 1000, height: 4000 });
+  await watchPositions(
+    page,
+    ids.map((id) => `after-${id}`),
+  );
+  await openPage(page, `${FULL}/static-places.html`);
+  for (const id of ids) await expect(page.locator(`#${id} .cm-editor`)).toBeVisible();
+  await expect(page.locator("#second .pg-output")).toContainText("three");
+  await expect(page.locator("#uncomputed .pg-output")).toHaveText("");
+  await expect(page.locator("#nowhere .pg-output")).toHaveCount(0);
+  await expect(page.locator("#filed .pg-note-file")).toHaveCount(2);
+  const pictures = page.locator("#pictures img:visible");
+  await expect(pictures).toHaveCount(2);
+  await expect(pictures.first()).toHaveCSS("height", "80px");
+  await page.waitForTimeout(500);
+  const seen = await page.evaluate(
+    () => (window as unknown as { tops: Record<string, number[]> }).tops,
+  );
+  for (const [id, tops] of Object.entries(seen)) expect(tops, `${id}: ${tops}`).toHaveLength(1);
+  if (browserName === "chromium")
+    expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(
+      0.001,
+    );
+});
+
+test("the page's copy of a graph stays until the graph is laid out (D86)", async ({ page }) => {
+  let come = () => {};
+  const waits = new Promise<void>((resolve) => {
+    come = resolve;
+  });
+  let asked = 0;
+  await page.route("**/chunks/dagre-*", async (route) => {
+    asked++;
+    await waits;
+    await route.continue();
+  });
+  await openPage(page, `${FULL}/static-parts.html`);
+  const copy = page.locator("#graphed > .pg-static-output");
+  await expect.poll(() => asked).toBe(1);
+  await expect(copy).toBeVisible();
+  come();
+  await expect(page.locator('#graphed [part~="item-graph"]')).toBeVisible();
+  await expect(copy).toBeHidden();
+});
+
+test("the place kept while a package loads has the parts of what comes there, for a site's rules (D80)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  let come = () => {};
+  const waits = new Promise<void>((resolve) => {
+    come = resolve;
+  });
+  await page.route("**/manifest.json", async (route) => {
+    await waits;
+    await route.continue();
+  });
+  await openPage(page, `${FULL}/static-parts.html`);
+  const ids = ["parts", "parts-one", "parts-empty"];
+  const below = () =>
+    page.evaluate(
+      (ids) =>
+        ids.map((id) => {
+          const root = document.getElementById(id)?.shadowRoot;
+          const height = (part: string) =>
+            root?.querySelector(`[part~="${part}"]`)?.getBoundingClientRect().height;
+          return { id, tabs: height("tabs"), output: height("output") };
+        }),
+      ids,
+    );
+  for (const id of ids)
+    await expect(page.locator(`#${id} [part~="tabs"][aria-hidden]`)).toHaveCount(1);
+  const kept = await below();
+  come();
+  for (const id of ids) {
+    await expect(page.locator(`#${id} [part~="tabs"]:not([aria-hidden])`)).toHaveCount(1);
+    await expect(page.locator(`#${id} .cm-editor`)).toBeVisible();
+  }
+  expect(await below()).toEqual(kept);
 });
 
 test("a page under idiomorph keeps the reader's edits, takes the site's new text, and is observed (D128)", async ({
