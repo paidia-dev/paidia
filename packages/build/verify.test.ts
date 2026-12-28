@@ -1701,6 +1701,16 @@ describe("a host's reading of _headers", () => {
     ]);
   });
 
+  it("takes a rule's own paths in place of its pattern, where its host has patterns of another kind", () => {
+    const rules = [
+      { pattern: "/:path*", paths: /^\/a(?:\/[^/]+)*$/, detach: [], set: { A: "1" } },
+      { pattern: "/a/*", detach: [], set: { A: "2" } },
+    ];
+    expect(readAt("/a", readingsOf("netlify", rules))).toEqual([{ headers: { A: "1" } }]);
+    expect(readAt("/a/b", readingsOf("netlify", rules))).toEqual([{ headers: { A: "2" } }]);
+    expect(readAt("/b", readingsOf("netlify", rules))).toEqual([{ headers: {} }]);
+  });
+
   it("gives each frame, the embed page and the pages their own headers beside the site's, by the rendered rules (D190)", async () => {
     const SITE = `/*\n  Content-Security-Policy: ${PAGE_POLICY}\n  Cross-Origin-Resource-Policy: same-site\n  Referrer-Policy: no-referrer\n`;
     const COEP = "  Cross-Origin-Embedder-Policy: require-corp\n";

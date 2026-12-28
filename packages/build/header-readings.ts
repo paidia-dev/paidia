@@ -15,13 +15,19 @@
  * both readings.
  */
 import { isDeepStrictEqual } from "node:util";
-import { type Host, headersAt, type Rule } from "../headers/index.ts";
+import { type Host, headersAt, NO_DETACH, type Rule } from "../headers/index.ts";
+
+/** A rule as its host runs it. */
+export interface ReadRule extends Rule {
+  /** The paths it is for, where its host's patterns are none of those that `patternMatches` reads. */
+  paths?: RegExp;
+}
 
 /** One product's reading of a header file. */
 export interface Reading {
   /** The product, where the host has more than one. */
   product?: string;
-  rules: readonly Rule[];
+  rules: readonly ReadRule[];
 }
 
 /** What a reading gives at a path; `product` only where the host's products differ there. */
@@ -47,12 +53,20 @@ function workers(blocks: readonly Rule[]): Rule[] {
   });
 }
 
-const netlify = (blocks: readonly Rule[]): Rule[] =>
-  blocks.map((block) => ({ ...block, detach: Object.keys(block.set) }));
+/** The rules of a host of `NO_DETACH`. */
+const replacing = (rules: readonly ReadRule[]): ReadRule[] =>
+  rules.map((rule) => ({ ...rule, detach: Object.keys(rule.set) }));
+
+/** The rules that may match `path`, each as `headersAt` reads one. */
+const rulesAt = (path: string, rules: readonly ReadRule[]): Rule[] =>
+  rules.flatMap(({ paths, ...rule }) => {
+    if (paths === undefined) return [rule];
+    return paths.test(path) ? [{ ...rule, pattern: "*" }] : [];
+  });
 
 /** The readings of a file's blocks that a site on `host` must be right in. */
-export function readingsOf(host: Host, blocks: readonly Rule[]): Reading[] {
-  if (host === "netlify") return [{ rules: netlify(blocks) }];
+export function readingsOf(host: Host, blocks: readonly ReadRule[]): Reading[] {
+  if (host in NO_DETACH) return [{ rules: replacing(blocks) }];
   if (host !== "cloudflare") return [{ rules: blocks }];
   return [
     { product: "Cloudflare Workers", rules: workers(blocks) },
@@ -64,7 +78,7 @@ export function readingsOf(host: Host, blocks: readonly Rule[]): Reading[] {
 export function readAt(path: string, readings: readonly Reading[]): ReadAt[] {
   const all = readings.map(({ rules, ...reading }) => ({
     ...reading,
-    headers: headersAt(path, rules),
+    headers: headersAt(path, rulesAt(path, rules)),
   }));
   const [first] = all;
   return first !== undefined &&

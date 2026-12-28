@@ -87,6 +87,7 @@ import {
   HOSTS,
   headersAt,
   headersData,
+  NO_DETACH,
   normaliseBase,
   renderFor,
   type RenderOptions,
@@ -1230,12 +1231,13 @@ const frameHeadersCheck: Check = async (loaded) => {
     }
     const frameOptions = headerOf(headers, "X-Frame-Options");
     if (frameOptions === undefined) continue;
+    const keeps = NO_DETACH[host];
     if (options.xFrameOptions === "detach")
       findings.push(
         fail(
           name,
-          host === "netlify"
-            ? `is sent X-Frame-Options: ${frameOptions}, which Netlify cannot take off: set it by rules that do not match ${base}`
+          keeps !== undefined
+            ? `is sent X-Frame-Options: ${frameOptions}, which ${keeps} cannot take off: set it by rules that do not match ${base}`
             : `is sent X-Frame-Options: ${frameOptions}, which --x-frame-options detach removes`,
         ),
       );

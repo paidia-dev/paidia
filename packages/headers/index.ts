@@ -761,20 +761,27 @@ export function mergeCsp(policy: string, additions: Record<string, string[]>): s
 }
 
 /**
+ * What a rule sets for a host that takes no header off a path, where only another value takes the place
+ * of the site's: its headers, after the neutral value of each one that isolates a document and that the
+ * rule detaches.
+ */
+const settled = ({ detach, set }: Rule): [name: string, value: string][] => [
+  ...Object.entries(NEUTRAL).filter(([name]) => detach.includes(name) && !(name in set)),
+  ...Object.entries(set),
+];
+
+/**
  * Cloudflare's and Netlify's `_headers`: a pattern, then its headers indented.
  * Both hosts match it against the path they serve, which for an HTML file
  * is the path without `.html`; the frames' patterns end in `*`, so both forms
- * match. Netlify has no detach, a line with `!`: there only another value takes the place of the
- * site's. So a rule that detaches a header that isolates a document sets the neutral value after it.
+ * match. Netlify has no detach, a line with `!`, so the file says what Netlify needs too (`settled`).
  */
 export function toHeadersFile(list: Rule[]): string {
   const lines: string[] = [];
   for (const rule of list) {
     lines.push(rule.pattern);
     for (const name of rule.detach) lines.push(`  ! ${name}`);
-    for (const [name, value] of Object.entries(NEUTRAL))
-      if (rule.detach.includes(name) && !(name in rule.set)) lines.push(`  ${name}: ${value}`);
-    for (const [name, value] of Object.entries(rule.set)) lines.push(`  ${name}: ${value}`);
+    for (const [name, value] of settled(rule)) lines.push(`  ${name}: ${value}`);
   }
   for (const line of lines)
     if (line.length > 2000)
@@ -1003,6 +1010,12 @@ export function toJson(list: Rule[]): string {
  */
 export const HOSTS = ["cloudflare", "netlify", "nginx", "caddy", "apache", "none"] as const;
 export type Host = (typeof HOSTS)[number];
+
+/**
+ * The hosts that take no header off a path, each as its makers write its name: there a later rule can only give a
+ * header another value, which takes the place of an earlier one's (`settled`).
+ */
+export const NO_DETACH: Readonly<Partial<Record<Host, string>>> = { netlify: "Netlify" };
 
 /**
  * Apache's own handler for every file of the directory whose `.htaccess` holds this. A site's handler for a
