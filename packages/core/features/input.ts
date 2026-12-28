@@ -21,7 +21,7 @@
  */
 import type { Manifest, OutputDecl } from "../../protocol/index.ts";
 import { variantsAt } from "../../protocol/roles.ts";
-import { coreFeature } from "../model/core-port.ts";
+import { type CorePort, coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 import type { InputKeys, InputKind, InputValues } from "../model/types.ts";
 import type { ProgramInput } from "../storage.ts";
@@ -108,7 +108,7 @@ type Given = Partial<Pick<InputValues, "stdin" | "argv" | "options">>;
 
 export const input = coreFeature({
   name: "input",
-  install: (host: FeatureHost): InputApi => {
+  install: (host: FeatureHost, core: CorePort): InputApi => {
     const model = host.model;
     /** What the reader typed and chose, by output. */
     let given: ReadonlyMap<string, Given> = new Map();
@@ -146,9 +146,19 @@ export const input = coreFeature({
       );
     };
     const slice = host.slice<InputKeys>({ input: {} }, () => ({ input: fields() }));
-    const give = (next: ReadonlyMap<string, Given>): void => {
+    /** What each output's run is sent of the fields, as one text to compare. */
+    const sent = (): Map<string, string> =>
+      new Map(
+        Object.entries(fields()).map(([id, { stdin, argv, options }]) => [
+          id,
+          JSON.stringify([stdin, argv, options]),
+        ]),
+      );
+    const give = (next: ReadonlyMap<string, Given>, reset = false): void => {
+      const before = sent();
       given = next;
       slice.set({});
+      for (const [id, now] of sent()) if (before.get(id) !== now) core.renew(id, reset);
     };
 
     const set: InputApi["set"] = (output, values) => {
@@ -215,7 +225,7 @@ export const input = coreFeature({
     host.onReset(() => {
       const was = given;
       const before = JSON.stringify(fields());
-      give(new Map());
+      give(new Map(), true);
       if (JSON.stringify(fields()) === before) return;
       return () => give(new Map([...given, ...was]));
     });

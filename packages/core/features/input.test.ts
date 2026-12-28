@@ -117,6 +117,24 @@ describe("the input feature", () => {
     expect(out).toContain("X|calltwo words three");
   }, 30000);
 
+  it("produces what follows the code again as the reader chooses another option of it, and after a Reset", async () => {
+    const model = echoModel(
+      { code: 'echo "said"', inputs: ["options"], live: ["run"] },
+      { follows: true },
+    );
+    const api = model.use(input);
+    const shown = () => JSON.stringify(model.output("run").items);
+    await model.activate();
+    await vi.waitFor(() => expect(shown()).toContain("said"));
+    api.set("run", { options: { mode: "upper" } });
+    // What is there until then is of the option before.
+    expect(model.state.stale).toContain("run");
+    await vi.waitFor(() => expect(shown()).toContain("SAID"));
+    expect(model.state.stale).not.toContain("run");
+    await model.reset();
+    await vi.waitFor(() => expect(shown()).toContain("said"));
+  });
+
   it("ignores a stored program's input without the feature, and sends the page's argv alone, as it is now", async () => {
     const store: ProgramStorage = {
       list: async () => ({ entries: [] }),

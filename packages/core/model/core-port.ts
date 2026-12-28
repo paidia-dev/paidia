@@ -320,6 +320,12 @@ export interface CorePort {
    */
   seedAt(snapshots: readonly OutputSnapshot[]): void;
   /**
+   * Says that what `output` is sent beside the text changed, as an option that the reader chose did. If it follows the
+   * code, its result is stale then, and a live one is produced again. `reset`: it is the page's again, and so
+   * is a result that the page gave.
+   */
+  renew(output: string, reset?: boolean): void;
+  /**
    * Whether an output's last run was this playground's own, of the text as it is, whatever the output
    * shows: an earlier run's result stays until the last one has its own (D229). What produces an output
    * again by itself asks this; `isCurrent()` asks it of what is shown.

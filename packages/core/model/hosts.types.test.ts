@@ -480,6 +480,7 @@ describe("the core's own features", () => {
       sync(by: By): Promise<void>;
       published(): { source: StatesSource; code: string } | undefined;
       seedAt(snapshots: readonly OutputSnapshot[]): void;
+      renew(output: string, reset?: boolean): void;
       ran(output: string): boolean;
       engineId(): number | undefined;
       mayGo(role?: Role): boolean;

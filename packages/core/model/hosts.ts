@@ -66,6 +66,7 @@ import {
   invalidate,
   heldNow,
   ran,
+  renew,
   run,
   scheduleLive,
   seed,
@@ -914,6 +915,7 @@ function port(me: Parts, name: string, registered: Disposer[]): CorePort {
     onSlept: (handler) => keep(hook(me.hosts.hooks.slept, guard(name, "onSlept", handler))),
     published: () => me.hosts.published,
     seedAt: (snapshots) => seed(me, snapshots, false),
+    renew: (output, reset) => renew(me, output, reset),
     ran: (output) => ran(me, output),
     hold: (question) =>
       keep(

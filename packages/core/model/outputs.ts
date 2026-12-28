@@ -539,6 +539,18 @@ export function invalidate(me: Parts, ids: Iterable<string>): void {
   }
 }
 
+/**
+ * What `output` is sent beside the text changed (`CorePort.renew`): the result of one that follows the code is of the
+ * old, and a live one is produced again as after an edit.
+ */
+export function renew(me: Parts, output: string, reset = false): void {
+  const decl = me.model.outputs.find((o) => o.id === output);
+  if (!decl?.triggers.includes("change")) return;
+  if (reset && isPages(me, me.outputs.page.get(output))) return;
+  invalidate(me, [output]);
+  scheduleLive(me);
+}
+
 /** Every output is empty again, as before its first run: one that runs is given up, and ends here. */
 export function clearOutputs(me: Parts): void {
   for (const run of [...me.outputs.going.values()]) run.leave(SUPERSEDED);

@@ -181,8 +181,9 @@ The kernel decides what reaches a worker. Seven rules hold, each with its test:
 | `beforeRun`, `runFor`, `asks`, `held` | A run that holds back what runs for it once the reader's press was for another program (D230), and what Reset runs again, or keeps until the reader answers the question for the site's remote (D249). Only `session` runs something first; a site's feature has `host.run.beforeRun` |
 | `ran` | Whether an output's last run was the playground's own, on the code as it is, whatever the output still shows. Only `follow` and `steps` ask, to produce it again; `isCurrent()` says it of a run's event |
 | `seedAt` | `model.seed()` for the outputs as they stand at a step of the published states: no result of the page's code as a whole, so a Reset does not bring it back. Only `steps` has such states |
+| `renew` | The new result of an output that follows the code, once what it is sent beside the text changed. A site's feature calls `outputs.invalidate()` and `model.run()` |
 
-None of the last twelve rows is a matter of security. Each can become public once a site needs it, while a
+None of the last thirteen rows is a matter of security. Each can become public once a site needs it, while a
 public member is a promise from 1.0.0 on.
 
 A feature's `host.engine.call` makes the `Why` itself and refuses a row that admits a run: a feature runs an

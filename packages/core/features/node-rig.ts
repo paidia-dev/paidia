@@ -37,6 +37,8 @@ export interface TestEngine {
    * finds missing only as it starts: it then runs the second.
    */
   fallsBack?: boolean;
+  /** The output `run`, which has an option, follows the code too. */
+  follows?: boolean;
 }
 
 /** A site's remote, as a test sets it while the model lives. */
@@ -93,7 +95,14 @@ export async function echoLanguage(
     variants.flatMap((v) => [{ ...v, features: ["input" as const], requires: ["threads"] }, v]);
   const whole = driven.fallsBack
     ? { ...echo, workers: echo.workers.map((w) => ({ ...w, variants: twice(w.variants) })) }
-    : echo;
+    : driven.follows
+      ? {
+          ...echo,
+          outputs: echo.outputs.map((o) =>
+            o.id === "run" ? { ...o, triggers: [...o.triggers, "change" as const] } : o,
+          ),
+        }
+      : echo;
   const manifest: Manifest = server
     ? {
         ...whole,
