@@ -89,9 +89,9 @@ scope for it included), nothing from the CDN runs, and the console names the lin
 A page with a `Content-Security-Policy` adds a few sources, which this command prints:
 
 ```sh
-paidia headers --importmap https://cdn.jsdelivr.net/npm/@paidia/core@1.0.0/ \
-  --cdn https://cdn.jsdelivr.net/npm/@paidia/core@1.0.0/ \
-  --cdn https://cdn.jsdelivr.net/npm/@paidia/lang-python@1.0.0/
+paidia headers --importmap https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/ \
+  --cdn https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/ \
+  --cdn https://cdn.jsdelivr.net/npm/@paidia/lang-python@VERSION/
 ```
 
 First comes the import map in one spelling, then the lines:
@@ -165,7 +165,7 @@ If your page enforces Trusted Types, let the command add the two directives of
 [sandbox.md](sandbox.md#trusted-types) to the lines:
 
 ```sh
-paidia headers --cdn https://cdn.jsdelivr.net/npm/@paidia/core@1.0.0/ --trusted-types
+paidia headers --cdn https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/ --trusted-types
 ```
 
 A worker cannot start in an inline frame of such a page. Serve copies of [the frame](#the-sandbox-frame), and
