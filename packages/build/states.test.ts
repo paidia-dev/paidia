@@ -62,6 +62,22 @@ describe("the proof states of a page (D199)", () => {
     expect(file?.steps[3]?.outputs?.[0]?.items[0]).toEqual(file?.steps[2]?.outputs?.[0]?.items[0]);
   });
 
+  it("begin behind a hidden setup, whose steps are not the reader's", async () => {
+    const playgrounds = await echoDirectory({ packages: [await stepsPackage()] });
+    const site = await siteOf({
+      "p.html": pageOf(playgrounds, [
+        ["steps setup", "intro s.\nintro t."],
+        ["steps playground states", PROOF],
+      ]),
+    });
+    expect(await buildPages(site, { playgrounds })).toMatchObject({ states: 1 });
+    const [name = ""] = await readdir(join(site, "paidia-states"));
+    const file = validateStates(
+      JSON.parse(await readFile(join(site, "paidia-states", name), "utf8")),
+    );
+    expect(file?.steps.map((s) => s.at)).toEqual([0, 8, 17, 24]);
+  });
+
   it("are written for every proof with the option, and not for a language that does not step", async () => {
     const playgrounds = await echoDirectory({
       packages: [await stepsPackage(), await echoPackage()],

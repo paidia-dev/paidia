@@ -123,8 +123,9 @@ export async function statesOf(
   };
 
   let at = 0;
-  let from: Position | undefined;
   let place = positionOf(text, document.codeStart);
+  // What comes before the code, such as a hidden setup, is no step of the reader's.
+  let from = document.codeStart > 0 ? place : undefined;
   let reached = document.codeStart;
   if (await produceAt(0, place)) {
     for (let n = 0; n < MAX_STATE_STEPS + 1; n++) {
@@ -148,8 +149,7 @@ export async function statesOf(
         break;
       }
       const offset = offsetAt(text, moved);
-      // A step that goes nowhere ends the proof; one inside what comes before the code, or after it,
-      // is no step of the reader's.
+      // A step that goes nowhere ends the proof; one behind the code is no step of the reader's.
       if (offset <= reached) break;
       reached = offset;
       from = moved;

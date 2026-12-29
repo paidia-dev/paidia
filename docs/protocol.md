@@ -1791,7 +1791,8 @@ result: { position: Position }
 
 This moves the end of the checked text, which is everything before a position of the document.
 
-- **`from`** is where the host holds it; absent, nothing is checked yet.
+- **`from`** is where the host holds it; absent, nothing is checked yet. The first step begins at the reader's code, so
+  behind a setup, a prelude or the cells before it `from` is where these end.
 - **`to`** is one step on or back, or the place to check up to (the last step that ends at or before it).
 - **The result** is where the checked text ends now: the start of the document when nothing is checked.
 

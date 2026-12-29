@@ -163,6 +163,15 @@ describe("the steps feature", () => {
     expect(keys(model).checked).toBeUndefined();
   }, 30000);
 
+  it("the first step goes on from a hidden setup, not into it", async () => {
+    const { model, api } = await stepping();
+    model.update({ setup: "intro s.\nintro t." });
+    await api.step("next");
+    expect(keys(model).checked).toMatchObject({ from: 0, to: 8 });
+    await api.step("previous");
+    expect(keys(model).checked).toMatchObject({ from: 0, to: 0 });
+  }, 30000);
+
   it("a press on Step made while the feature loads is for the text it saw: a foreign text that comes meanwhile is not stepped, nor admitted", async () => {
     /** The reader presses Step, `meanwhile` happens, and only then the feature is in. */
     const pressed = async (model: Model, api: StepsApi, meanwhile: () => void) => {

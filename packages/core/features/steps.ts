@@ -299,11 +299,14 @@ export const steps = coreFeature({
           : typeof to === "object"
             ? documentPosition(layout, offsetAt(layout.code, to))
             : to;
+      // The first step begins at the reader's code: behind a hidden setup, a prelude or the cells before it.
+      const from = documentPosition(layout, at ?? 0);
+      const begun = at !== undefined || from.line > 0 || from.character > 0;
       let answered: Position;
       try {
         ({ position: answered } = await host.engine.call(
           METHOD.step,
-          { ...(at === undefined ? {} : { from: documentPosition(layout, at) }), to: place },
+          { ...(begun ? { from } : {}), to: place },
           { by, signal: controller.signal },
         ));
       } catch (error) {
