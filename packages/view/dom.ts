@@ -11,6 +11,7 @@
  *   document) and `insertBefore()` elsewhere.
  * - `blocksIn()` cuts a long text into blocks of whole lines, and `frame()` waits for the next frame.
  * - `buttonNames()` gives a button its class and its part.
+ * - `showLabel()` shows one of several labels that a button holds.
  * - `turning()` makes a button one that its press turns into the way back (D171).
  * - `drawnIn()`, `inside()`, `groundAt()` and `isOver()` read the tree as it is drawn, through slots and
  *   shadow roots: what an element is in, the colour behind it, and whether an event is in something shown over it.
@@ -293,10 +294,19 @@ export interface Turning {
 }
 
 /**
+ * Shows one of the labels stacked in a button, or hides it and keeps its room, so that the button's box is
+ * the same with each (`.pg-says`, D143).
+ */
+export function showLabel(label: HTMLElement, shown: boolean): void {
+  set(label, "class", shown ? undefined : "pg-ghost");
+  set(label, "aria-hidden", shown ? undefined : "true");
+}
+
+/**
  * Makes `button`, which holds the labels `first` and `back`, one whose press makes it the way back
  * (D171, D172): Reset, then Undo reset; "Use the solution", then Undo. It stays the same element, so
  * the focus stays where the reader pressed. Both labels are stacked in it, the one not shown hidden,
- * so its box is the same with either (`.pg-says`, D143). `press` keeps its presses (`holdPress`).
+ * so its box is the same with either (`showLabel`). `press` keeps its presses (`holdPress`).
  */
 export function turning(
   button: HTMLElement,
@@ -310,11 +320,7 @@ export function turning(
   /** When it last did, and whether a press was the cause. */
   let at = Number.NEGATIVE_INFINITY;
   let byPress = false;
-  const show = (label: HTMLElement, shown: boolean): void => {
-    set(label, "class", shown ? undefined : "pg-ghost");
-    set(label, "aria-hidden", shown ? undefined : "true");
-  };
-  show(back, false);
+  showLabel(back, false);
   // Nor does a key held down press what the button has become.
   button.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && event.repeat) event.preventDefault();
@@ -336,8 +342,8 @@ export function turning(
       at = performance.now();
       byPress = pressed;
       pressed = false;
-      show(first, !turned);
-      show(back, turned);
+      showLabel(first, !turned);
+      showLabel(back, turned);
       return true;
     },
   };

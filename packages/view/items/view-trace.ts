@@ -12,13 +12,15 @@
 import { addDefaultSheet } from "../../core/styles.ts";
 import type { Item, KindData, Range } from "../../protocol/index.ts";
 import { buttonNames, type Entry, h, set, setText } from "../dom.ts";
-import type { Linker } from "../linker.ts";
+import { restingOn } from "../linker.ts";
+import barCss from "./slider-bar.css?raw";
 import type { ItemViewFactory } from "./types.ts";
 import css from "./view-trace.css?raw";
 
 type Trace = KindData<"application/vnd.playground.trace+json">;
 
 const view: ItemViewFactory = (host, _first, ctx) => {
+  addDefaultSheet(barCss);
   addDefaultSheet(css);
   let data: Trace | undefined;
   let at = 0;
@@ -75,15 +77,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
     return r && !ctx.stale ? [r] : [];
   };
   /** What a frame in the step shows of the code: what it points at, else the step's range. */
-  const inner = (): Linker | undefined => {
-    const outer = ctx.linker;
-    return (
-      outer && {
-        ...outer,
-        show: (ranges, scroll) => outer.show(ranges.length > 0 ? ranges : range(), scroll),
-      }
-    );
-  };
+  const inner = () => restingOn(ctx.linker, range);
   const words = () => {
     const step = steps()[at];
     return `${ctx.translator()("traceStep", { n: at + 1, total: steps().length })}${step?.title === undefined ? "" : ` ${step.title}`}`;

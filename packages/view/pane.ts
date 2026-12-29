@@ -297,6 +297,7 @@ export function createPane(options: PaneOptions): Pane {
     translator: options.translator,
     linker: () => linker,
     stale: () => pg.state.stale.includes(output),
+    stopped: () => pg.output(output).status === "cancelled",
     live: (item) => pg.isCurrent(output) && !!item.id,
     act: (item, action, args, event) =>
       void pg

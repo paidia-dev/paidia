@@ -200,7 +200,7 @@ export const NEWER: readonly Newer[] = [
   {
     id: "accent-color",
     use: /accent-color:/,
-    asks: ["view/items/drawn-page.css", "view/items/view-trace.css", "view/playground.css"],
+    asks: ["view/items/drawn-page.css", "view/items/slider-bar.css", "view/playground.css"],
   },
   { id: "atomics-pause", since: "2025-04-01", use: /Atomics\.pause/ },
   { id: "iterator-concat", since: "2026-03-24", use: /Iterator\.concat/ },

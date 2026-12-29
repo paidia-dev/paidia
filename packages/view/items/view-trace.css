@@ -1,31 +1,11 @@
 /*
  * The steps of a run (docs/plan.md D198): adopted with its view's chunk, after `playground.css` and in
- * its cascade layer. The bar is as tall as its buttons, as the static copy keeps it (`static.css`); the
- * step's items stay at least as tall as the tallest step the reader has seen, so that going back and
+ * its cascade layer; its bar is `slider-bar.css`'s. The step's items stay at least as tall as the tallest step the reader has seen, so that going back and
  * forth moves nothing below.
  */
 @layer paidia {
   .pg-item-trace {
     white-space: normal;
-  }
-  .pg-trace-bar {
-    display: flex;
-    align-items: center;
-    gap: var(--pg-space-2, var(--pgd-space-2));
-    min-height: var(--_ctl);
-  }
-  .pg-trace-slider {
-    flex: 1 1 8em;
-    min-width: 0;
-    margin: 0;
-    accent-color: var(--pg-accent, var(--pgd-accent));
-    cursor: pointer;
-    /* A pointer's target is at least 24 px high (D227); the buttons beside it are higher. */
-    min-height: max(24px, var(--_touch));
-  }
-  /* Inside: the bar is at the top of the panel, which would cut a ring around it. */
-  .pg-trace-slider:focus-visible {
-    outline-offset: -2px;
   }
   .pg-trace-place {
     margin: var(--pg-space-1, var(--pgd-space-1)) 0;

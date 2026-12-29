@@ -27,7 +27,7 @@ export interface Links {
   clear(): void;
 }
 
-export function createLinks(ctx: ItemCtx): Links {
+export function createLinks(ctx: Pick<ItemCtx, "linker">): Links {
   addDefaultSheet(css);
   let linked: { element: Element; range: Range; takesFocus: Element }[] = [];
   const focused = () => linked.filter((l) => l.takesFocus.matches(":focus")).map((l) => l.range);

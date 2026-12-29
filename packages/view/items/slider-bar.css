@@ -1,0 +1,29 @@
+/*
+ * A bar with a slider and its buttons: the steps of a run (docs/plan.md D198), a sound (D258). Adopted with the
+ * view that draws one, after `playground.css` and in its cascade layer. The bar is as tall as its buttons, as the
+ * static copy keeps it (`static.css`).
+ */
+@layer paidia {
+  .pg-trace-bar,
+  .pg-sound-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--pg-space-2, var(--pgd-space-2));
+    min-height: var(--_ctl);
+  }
+  .pg-trace-slider,
+  .pg-sound-slider {
+    flex: 1 1 8em;
+    min-width: 0;
+    margin: 0;
+    accent-color: var(--pg-accent, var(--pgd-accent));
+    cursor: pointer;
+    /* A pointer's target is at least 24 px high (D227); the buttons beside it are higher. */
+    min-height: max(24px, var(--_touch));
+  }
+  /* Inside: the bar is at the top of the panel, which would cut a ring around it. */
+  .pg-trace-slider:focus-visible,
+  .pg-sound-slider:focus-visible {
+    outline-offset: -2px;
+  }
+}

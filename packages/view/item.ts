@@ -35,6 +35,8 @@ export interface ItemEnv {
   items(): readonly Item[];
   /** Whether the output's code has been edited since it ran: what its items say of the code is no longer true. */
   stale?(): boolean;
+  /** Whether the reader stopped the run the items are of. */
+  stopped?(): boolean;
   /** Whether the item's buttons work now (its snapshot is live and it has an id). */
   live(item: Item): boolean;
   /** Runs an action of an item. */

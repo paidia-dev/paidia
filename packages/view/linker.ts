@@ -89,6 +89,19 @@ export function linkerFor(pg: PlaygroundModel, firstLine: () => number | undefin
   };
 }
 
+/**
+ * The linker of what an item shows inside it (a step's items, a sound's words): `outer`, but once a part
+ * there shows nothing any more, what the item itself is at stays marked, the ranges of `rest`.
+ */
+export const restingOn = (
+  outer: Linker | undefined,
+  rest: () => readonly Range[],
+): Linker | undefined =>
+  outer && {
+    ...outer,
+    show: (ranges, scroll) => outer.show(ranges.length > 0 ? ranges : rest(), scroll),
+  };
+
 /** Paints bands: a module of its own, loaded only on a page with bands. */
 const BANDS = { load: () => import("./bands.ts").then((m) => m.paint) };
 

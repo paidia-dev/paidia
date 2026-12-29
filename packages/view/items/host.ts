@@ -71,6 +71,9 @@ export async function mountItemView(
     get stale() {
       return env.stale?.() === true;
     },
+    get stopped() {
+      return env.stopped?.() === true;
+    },
     entry: (first, among, nested, drawn) =>
       createItemEntry(
         {

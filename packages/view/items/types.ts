@@ -53,6 +53,8 @@ export interface ItemCtx extends SiteItemCtx {
   readonly items: readonly Item[];
   /** Whether the output the item belongs to is of code that has been edited since (its marks are no longer true). */
   readonly stale: boolean;
+  /** Whether the reader stopped the run the item is of: what still goes on in it ends. */
+  readonly stopped: boolean;
   /**
    * The frame of an item that is drawn inside this one, a step's (D198): the same frame an output
    * gives its items, among `among`, linking through `linker`, with no buttons. `drawn` is called when
