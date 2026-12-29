@@ -185,6 +185,27 @@ describe("the session feature", () => {
     expect(await said(asks.model)).toBe("session nb: run 1\na: undefined\nplanted: undefined");
   }, 30000);
 
+  it("ends the cell it waits for with its own Stop, its time limit and its end (D98)", async () => {
+    const status = (model: Model) => model.output("session").status;
+    for (const [how, ends, by] of [
+      ["Stop", "cancelled", (model: Model) => model.stop()],
+      ["limit", "timeout", () => {}],
+      ["end", undefined, (model: Model) => model.dispose()],
+    ] as const) {
+      const cell = page();
+      const a = cell({ code: "hang", id: "a", session: how });
+      const limit = how === "limit" ? { runTimeoutMs: 400 } : {};
+      const b = cell({ code: "own", id: "b", session: how, dependsOn: ["a"], ...limit });
+      await Promise.all([a.model.ready, b.model.ready]);
+      const done = b.model.run("session", { by: readerToken() });
+      await vi.waitFor(() => expect(status(a.model), how).toBe("running"));
+      by(b.model);
+      const { outputs } = await done;
+      if (ends) expect(outputs["session"]?.status, how).toBe(ends);
+      await vi.waitFor(() => expect(status(a.model), how).toBe(ends ?? "cancelled"));
+    }
+  }, 30000);
+
   it("counts a run that was refused as none, whatever the output showed before (D230)", async () => {
     const cell = page();
     const a = cell({ code: "def a", id: "a", session: "nb" });

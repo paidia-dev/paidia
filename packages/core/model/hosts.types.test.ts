@@ -78,6 +78,7 @@ import type {
   PlaygroundSnapshot,
   PlaygroundUpdate,
   RemoteState,
+  RunOptions,
   RunResult,
 } from "./types.ts";
 
@@ -497,9 +498,17 @@ describe("the core's own features", () => {
       onSlept(handler: () => void): Disposer;
       hold(question: (start: CoreStartQuestion) => boolean): Disposer;
       beforeRun(
-        hook: (kind: "reader" | "site" | "auto", check: () => void) => void | Promise<void>,
+        hook: (
+          kind: "reader" | "site" | "auto",
+          check: () => void,
+          signal: AbortSignal,
+        ) => void | Promise<void>,
       ): Disposer;
-      runFor(outputs: readonly string[], check: () => void, by?: By): Promise<RunResult>;
+      runFor(
+        outputs: readonly string[],
+        check: () => void,
+        options?: Pick<RunOptions, "by" | "signal">,
+      ): Promise<RunResult>;
       asks(by: By): () => void;
       held(by: By, again: (by: Event) => Promise<unknown>): boolean;
       activateFor(role: Role, by: By, again: (by: Event) => Promise<unknown>): Promise<boolean>;

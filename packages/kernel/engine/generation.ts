@@ -44,17 +44,6 @@ export class Restarted extends Stopped {
   }
 }
 
-/** What `wait` gives, or the reason of `signal` if it is aborted first. */
-export function until<T>(signal: AbortSignal | undefined, wait: Promise<T>): Promise<T> {
-  if (!signal) return wait;
-  return new Promise((resolve, reject) => {
-    const stop = () => reject(signal.reason);
-    if (signal.aborted) stop();
-    signal.addEventListener("abort", stop, { once: true });
-    void wait.then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
-  });
-}
-
 export class Generation {
   /** The launched workers, by their index in the manifest: those that start, and those that run. */
   readonly launched: (Launched | undefined)[] = [];

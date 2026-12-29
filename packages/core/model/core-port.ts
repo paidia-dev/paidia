@@ -29,7 +29,7 @@ import type {
 import type { HeldDocument, LspLink } from "../lsp-session.ts";
 import type { Provenance } from "../storage.ts";
 import type { Disposer, Feature, FeatureHost, StartQuestion } from "./feature.ts";
-import type { PlaygroundState, RemoteState, RunResult } from "./types.ts";
+import type { PlaygroundState, RemoteState, RunOptions, RunResult } from "./types.ts";
 
 /**
  * A start about to happen as a feature of the core's own sees it (`CorePort.hold`): also who asks,
@@ -388,10 +388,15 @@ export interface CorePort {
    * `FeatureHost.run.beforeRun` with a question for a hook that itself runs something first, as the
    * session runs the cells a playground builds on: `check()` throws once the run is not to be, since its
    * press was for another program than the one that is there by then (D230). The hook asks it before
-   * each thing it runs, and hands it to what it runs (`runFor`). The press stays with the model.
+   * each thing it runs, and hands it to what it runs (`runFor`). The press stays with the model. `signal` is the run's:
+   * its Stop, its time limit and a later run end the wait for the hook, and with it what the hook hands the signal to.
    */
   beforeRun(
-    hook: (kind: "reader" | "site" | "auto", check: () => void) => void | Promise<void>,
+    hook: (
+      kind: "reader" | "site" | "auto",
+      check: () => void,
+      signal: AbortSignal,
+    ) => void | Promise<void>,
   ): Disposer;
   /**
    * `model.run(outputs)` by `by`, the site's call by default, for a run of another playground that waits for it, as a
@@ -400,7 +405,11 @@ export interface CorePort {
    * the last time in the turn it is sent. A run that it refuses leaves the output as it was and rejects with
    * what `check` threw. It can only hold the run back: admission decides as for `model.run()`.
    */
-  runFor(outputs: readonly string[], check: () => void, by?: By): Promise<RunResult>;
+  runFor(
+    outputs: readonly string[],
+    check: () => void,
+    options?: Pick<RunOptions, "by" | "signal">,
+  ): Promise<RunResult>;
   /**
    * The question for a later `runFor` of this playground, whose run is `by`'s: what it builds on goes along as with a Run
    * of the reader's in it (D249), however long the runs before it take.

@@ -126,10 +126,14 @@ export class HostsState {
     hold: new Set<(start: CoreStartQuestion) => boolean>(),
     /**
      * A run is about to start; it waits for each (`run.beforeRun`). `check` throws once the run is not to
-     * be (`CorePort.beforeRun`).
+     * be, and `signal` ends the wait (`CorePort.beforeRun`).
      */
     beforeRun: new Set<
-      (kind: "reader" | "site" | "auto", check: () => void) => void | Promise<void>
+      (
+        kind: "reader" | "site" | "auto",
+        check: () => void,
+        signal: AbortSignal,
+      ) => void | Promise<void>
     >(),
     /** What a run is given up front (`run.inputs`). */
     inputs: new Set<(output: string, given: RunInputs, trigger: Trigger) => RunInputs>(),
@@ -932,8 +936,9 @@ function port(me: Parts, name: string, registered: Disposer[]): CorePort {
           guardQuestion(name, "hold", question, () => true),
         ),
       ),
-    beforeRun: (before) => hook(me.hosts.hooks.beforeRun, (kind, check) => before(kind, check)),
-    runFor: (outputs, check, by = "site") => run(me, outputs, { by }, check),
+    beforeRun: (before) =>
+      hook(me.hosts.hooks.beforeRun, (kind, check, signal) => before(kind, check, signal)),
+    runFor: (outputs, check, options) => run(me, outputs, { by: "site", ...options }, check),
     asks: (by) => asksBy(me, by),
     held: (by, again) => heldNow(me, by, again),
     activateFor: (role, by, again) => activateFor(me, role, by, again),

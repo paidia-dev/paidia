@@ -91,8 +91,8 @@ interface Member {
   takes(other: Cell): boolean;
   /** The question of a run of it by `by` (`CorePort.asks`). */
   asks(by: By): () => void;
-  /** Runs it for a run that asks `check`, as the site's call or by `by` (`CorePort.runFor`). */
-  runFor(check: () => void, by?: By): Promise<RunResult>;
+  /** Runs it for a run that asks `check` (`CorePort.runFor`). */
+  runFor(check: () => void, options?: Parameters<CorePort["runFor"]>[2]): Promise<RunResult>;
 }
 
 /** The environment the playgrounds of one session share. */
@@ -181,7 +181,7 @@ export const session = coreFeature<SessionApi>({
       rereads: () => reads.invalidate(),
       takes: (other) => chainOf(cell, registry).cells.includes(other),
       asks: (by) => core.asks(by),
-      runFor: (check, by) => core.runFor(sessionOutputs(model), check, by),
+      runFor: (check, options) => core.runFor(sessionOutputs(model), check, options),
     };
 
     const slice = host.slice<SessionKeys>({ session: undefined }, () => {
@@ -365,8 +365,9 @@ export const session = coreFeature<SessionApi>({
     // not run there goes whole in this run's text (`ran()` leaves it in), which the press that
     // runs this one admits with it. A press for one program (D230) is asked before each cell, since the one
     // before it took its time, and goes with the cell's own run, which waits for its editor before it is sent:
-    // no cell runs for a program that is there no more, and the refusal ends this run too.
-    core.beforeRun(async (kind, check) => {
+    // no cell runs for a program that is there no more, and the refusal ends this run too. What ends this run, such as
+    // its Stop, ends the cell's that it waits for.
+    core.beforeRun(async (kind, check, signal) => {
       join();
       if (!env || kind === "auto" || host.document.composed().provenance === "foreign") return;
       for (const c of chainOf(cell, registry).cells) {
@@ -374,7 +375,7 @@ export const session = coreFeature<SessionApi>({
         if (!member) continue;
         if (!env.lost && member.run !== undefined && member.hash === member.now()) continue;
         check();
-        const result = await member.runFor(check);
+        const result = await member.runFor(check, { signal });
         for (const output of Object.values(result.outputs)) {
           const { error } = output;
           if ((output.status === "timeout" || output.status === "failed") && error)
@@ -407,7 +408,7 @@ export const session = coreFeature<SessionApi>({
         await before;
         for (const [member, check] of asks) {
           if (!member.current()) continue;
-          if (member === me) await member.runFor(check, by).catch(() => {});
+          if (member === me) await member.runFor(check, { by }).catch(() => {});
           // One that ran there only with another's Run runs with that one again.
           else if (member.turned()) await member.runFor(check).catch(() => {});
         }

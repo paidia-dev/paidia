@@ -14,6 +14,7 @@ import {
   validateSnapshot,
 } from "../../data/snapshot.ts";
 import { logOnce } from "../../data/log-once.ts";
+import { until } from "../../data/until.ts";
 import {
   type By,
   type Connection,
@@ -1327,7 +1328,8 @@ async function produce(
     // A dependency's text that changed a moment ago is put in the editor first, which the server
     // reads the document from (D92); then what the features do before a run, which it waits for.
     prefixNow(me);
-    for (const before of [...me.hosts.hooks.beforeRun]) await before(info.by, asks);
+    for (const before of [...me.hosts.hooks.beforeRun])
+      await until(signal, Promise.resolve(before(info.by, asks, signal)));
     await me.attach.editorMaking?.catch(() => {});
     await installed(me);
     await connect(me, conn);

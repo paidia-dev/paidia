@@ -34,6 +34,7 @@
  */
 
 import { logOnce } from "../../data/log-once.ts";
+import { until } from "../../data/until.ts";
 import { own } from "../../protocol/freeze.ts";
 import {
   checkRunInputs,
@@ -55,7 +56,7 @@ import {
 import type { Asking } from "../engine.ts";
 import { Clock, type Sending, type Sent } from "../peer.ts";
 import { RpcError, rowOf, Timeout } from "./rows.ts";
-import { type Generation, Restarted, Stopped, until } from "./generation.ts";
+import { type Generation, Restarted, Stopped } from "./generation.ts";
 import type { EngineParts } from "./parts.ts";
 import { placementOf } from "./placement.ts";
 import { ahead, behind, blame, CHECK_MS, give } from "./stuck.ts";
