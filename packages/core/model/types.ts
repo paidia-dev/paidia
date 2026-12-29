@@ -357,6 +357,8 @@ export interface CoreKeys {
   /** Counts the changes of the snapshot. */
   readonly version: number;
   readonly code: string;
+  /** The page's own text, which Reset brings back: the option `code`, until `update({ code })` gives another. */
+  readonly original: string;
   /** Who wrote the code (D105): the site, the reader, or a foreign source (a share link, another user). */
   readonly provenance: Provenance;
   /**
@@ -446,7 +448,11 @@ export interface Band {
 /** The keys of the `marks` feature (D39, D52, D90, D117). */
 export interface MarksKeys {
   readonly marked: readonly CodeRange[];
+  /** What `mark()` was given last, if that was a notation (D261) and no ranges. */
+  readonly markedAs: string | undefined;
   readonly linked: readonly CodeRange[];
+  /** As `markedAs`, of `link()`. */
+  readonly linkedAs: string | undefined;
   /** The range the pointer is over in the editor. */
   readonly hovered: CodeRange | undefined;
   /** With `bands`: each distinct source range the outputs map to, in the order of the code. */

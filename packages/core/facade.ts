@@ -315,6 +315,8 @@ export interface PlaygroundModel extends Model {
 /** The snapshot keys of the features, empty until one is installed. */
 const EMPTY = {
   marked: [],
+  markedAs: undefined,
+  linkedAs: undefined,
   linked: [],
   hovered: undefined,
   bands: [],

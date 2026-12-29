@@ -309,10 +309,14 @@ export interface EditorPart {
    * `plain`, `none`: loaded once, then called with the lines of every field or static code that is
    * shown and whenever its context changes; the disposer it gives is called when they go, before
    * a call for new ones. On `basic` and `full` only a part that was there when the static code was
-   * first drawn is loaded and called, until the editor is there (D182).
+   * first drawn is loaded and called, until the editor is there (D182); a later one too if it says that
+   * it is `still`: nothing it draws changes a line's size (D261).
    */
   readonly lines?:
-    | { load(): Promise<(lines: CodeLines, context: LinesContext) => Disposer> }
+    | {
+        readonly still?: true;
+        load(): Promise<(lines: CodeLines, context: LinesContext) => Disposer>;
+      }
     | undefined;
 }
 

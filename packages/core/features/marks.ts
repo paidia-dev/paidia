@@ -5,7 +5,8 @@
  * and `del`, labels), the deleted lines of a `diff` fence, the bands and the problems a run's
  * diagnostics items name (D169). They are drawn by the
  * feature's part of every editor on the `basic` and `full` rungs (`marks.editor.ts`, D138), the page's
- * `markers` and deleted lines also on the static code (`marks.lines.ts`, D188), kept
+ * `markers` and deleted lines also on the static code (`marks.lines.ts`, D188), what is marked and
+ * linked there and on `plain` (D261), kept
  * in the snapshot, and announced as `playground-link` events, so a view and the
  * page's own script follow one another.
  *
@@ -23,15 +24,31 @@ import { coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 import type { Band, MarksKeys, PlaygroundOptions } from "../model/types.ts";
 import type { MarksDrawer, MarksSide } from "./marks.editor.ts";
-import type { MarksLinesSide } from "./marks.lines.ts";
+import type { MarksLinesSide, RangesKey, RangesLinesSide } from "./marks.lines.ts";
 
 /** What `feature("marks")` gives. */
 export interface MarksApi {
-  /** Marks `ranges` (none clears them); `scroll` brings the first into view. */
-  mark(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void;
-  /** The ranges the site links to what the reader points at. */
-  link(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void;
+  /**
+   * Marks `places` (none clears them) until the next call. The notation of
+   * `markers` (`{2-3} "total"`) names lines of the page's own text and words of the code as it is: they
+   * are marked where they are after each edit (D261). `snapshot.markedAs` holds it.
+   */
+  mark(places: MarkPlaces, options?: MarkOptions): void;
+  /** The places the site links to what the reader points at, as `mark()` takes them; `snapshot.linkedAs` holds a notation. */
+  link(places: MarkPlaces, options?: MarkOptions): void;
 }
+
+export interface MarkOptions {
+  /**
+   * Brings the first place into view: `true` in an editor that is there. `"always"` also on the static code and in the
+   * `plain` field, and in the editor that takes their place, unless the reader has scrolled away by then. It
+   * is for a press of the reader's: a page that does it as it loads jumps.
+   */
+  readonly scroll?: boolean | "always";
+}
+
+/** Ranges of the code, or the notation of `markers`. */
+export type MarkPlaces = string | readonly RangeInput[] | null;
 
 declare module "../model/feature.ts" {
   interface FeatureApis {
@@ -42,8 +59,11 @@ declare module "../model/feature.ts" {
 /** The feature's part of the editor: a chunk of its own, loaded with an editor on the `basic` or `full` rung. */
 const PART = { load: () => import("./marks.editor.ts").then((m) => m.marksPart) };
 
-/** Its part on the static code: a chunk of its own, loaded when the page declares marks or deleted lines (D188). */
-const LINES = { load: () => import("./marks.lines.ts").then((m) => m.marksLines) };
+/** Its parts on the static code: a chunk of its own, loaded when the page declares marks or deleted lines (D188). */
+const LINES = { load: () => import("./marks.lines.ts") };
+
+/** What finds the places of a notation: a chunk of its own, loaded by the first that names places so (D261). */
+const PLACES = { load: () => import("./marks.places.ts").then((m) => m.placesOf) };
 
 /** How many colours bands cycle through (`--pg-band-1` to `-8`). */
 export const BAND_COLOURS = 8;
@@ -114,7 +134,14 @@ export const marks = coreFeature({
   name: "marks",
   install: (host: FeatureHost): MarksApi => {
     const model = host.model;
-    const slice = host.slice<MarksKeys>({ marked: [], linked: [], hovered: undefined, bands: [] });
+    const slice = host.slice<MarksKeys>({
+      marked: [],
+      markedAs: undefined,
+      linked: [],
+      linkedAs: undefined,
+      hovered: undefined,
+      bands: [],
+    });
     /** The editors mounted now that draw the marks (`marks.editor.ts`). */
     const drawers = new Set<MarksDrawer>();
     const layout = () => layoutOf(host);
@@ -203,6 +230,7 @@ export const marks = coreFeature({
           marked: slice.get().marked.map((r) => toDocumentRange(r, at)),
           linked: slice.get().linked.map((r) => toDocumentRange(r, at)),
           decorations: decorations("all"),
+          scroll: arrived(),
         };
       },
       mounted: (drawer) => {
@@ -238,7 +266,7 @@ export const marks = coreFeature({
           statics.add(redraw);
           return () => void statics.delete(redraw);
         };
-        const lines = { load: () => LINES.load().then((make) => make({ declared, mounted })) };
+        const lines = { load: () => LINES.load().then((m) => m.marksLines({ declared, mounted })) };
         host.editor.part({ lines });
       }
       for (const redraw of statics) redraw();
@@ -252,29 +280,101 @@ export const marks = coreFeature({
       drawLines();
     });
 
+    /** The static code and the `plain` fields that draw what is marked and linked. */
+    const fields = new Set<(scroll: boolean) => void>();
+    let onFields = false;
+    /** The code whose places the ranges are: an editor moves its marks through an edit, a field has none then. */
+    const placed = { marked: "", linked: "" };
+    /** What the reader asked to see (`scroll: "always"`), until an editor shows it or they scroll away. */
+    let goal: RangesKey | undefined;
+    const arrived = () => {
+      const now = goal;
+      goal = undefined;
+      return now;
+    };
+    const rangesSide: RangesLinesSide = {
+      ranges: () => {
+        const own = (key: RangesKey) =>
+          placed[key] === model.code ? slice.get()[key].filter((r) => r.part === undefined) : [];
+        return { marked: own("marked"), linked: own("linked") };
+      },
+      goal: () => goal,
+      left: () => void arrived(),
+      mounted: (draw) => {
+        fields.add(draw);
+        return () => void fields.delete(draw);
+      },
+    };
+
     /** Resolves ranges in the code, draws them in each editor, and keeps them in the snapshot. */
     const show = (
-      key: "marked" | "linked",
+      key: RangesKey,
       ranges: readonly RangeInput[] | null,
-      scroll: boolean,
+      scroll: MarkOptions["scroll"] = false,
     ): CodeRange[] => {
       const at = layout();
       const resolved = (ranges ?? []).map((r) => resolveRange(r, at));
       const shown = resolved.map((r) => toDocumentRange(r, at));
       for (const drawer of drawers)
-        if (key === "marked") drawer.mark(shown, scroll);
-        else drawer.link(shown, scroll);
+        if (key === "marked") drawer.mark(shown, scroll !== false);
+        else drawer.link(shown, scroll !== false);
+      placed[key] = model.code;
       slice.set(key === "marked" ? { marked: resolved } : { linked: resolved });
+      const waits = scroll === "always" && resolved.length > 0 && drawers.size === 0;
+      if (waits) goal = key;
+      else if (goal === key) goal = undefined;
+      for (const draw of fields) draw(waits);
+      if (!onFields && resolved.length > 0) {
+        onFields = true;
+        const load = () => LINES.load().then((m) => m.rangesLines(rangesSide));
+        host.editor.part({ lines: { still: true, load } });
+      }
       return resolved;
     };
 
+    /** How often places of each kind were named: a call that still loads what finds them is over with the next. */
+    const calls = { marked: 0, linked: 0 };
+    const name = (key: RangesKey, as: string | undefined) =>
+      slice.set(key === "marked" ? { markedAs: as } : { linkedAs: as });
+    /** Shows `places`, those of a notation once the chunk that reads it is in, and calls `then` with their ranges. */
+    const place = (
+      key: RangesKey,
+      places: MarkPlaces,
+      scroll?: MarkOptions["scroll"],
+      then?: (ranges: readonly CodeRange[]) => void,
+    ): void => {
+      if (typeof places !== "string") {
+        // It throws at a range that the code has not: then all is as it was.
+        const shown = show(key, places, scroll);
+        calls[key]++;
+        name(key, undefined);
+        then?.(shown);
+        return;
+      }
+      const call = ++calls[key];
+      name(key, places);
+      void PLACES.load().then(
+        (placesOf) => {
+          if (call !== calls[key]) return;
+          const ranges = placesOf(places, model.snapshot.original, model.code);
+          const shown = show(key, ranges, scroll);
+          then?.(shown);
+        },
+        (error: unknown) => console.error("a part of the code is not marked:", error),
+      );
+    };
+    // An editor moves ranges through an edit; what a notation names is found again, on every rung.
+    host.document.onCode(() => {
+      const { markedAs, linkedAs } = slice.get();
+      if (markedAs !== undefined) place("marked", markedAs);
+      if (linkedAs !== undefined) place("linked", linkedAs);
+    });
+
     return {
-      mark(ranges, options = {}) {
-        announce(show("marked", ranges, options.scroll ?? false), "mark");
-      },
-      link(ranges, options = {}) {
-        announce(show("linked", ranges, options.scroll ?? false), "hover");
-      },
+      mark: (places, { scroll } = {}) =>
+        place("marked", places, scroll, (ranges) => announce(ranges, "mark")),
+      link: (places, { scroll } = {}) =>
+        place("linked", places, scroll, (ranges) => announce(ranges, "hover")),
     };
   },
 });

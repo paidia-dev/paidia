@@ -657,10 +657,22 @@ export const MODULES = {
     entry: "element/diff-host.ts",
     reach: "page",
   },
+  "marks-places": {
+    holds:
+      "where the notation of `markers` points in the code as the reader's edits left it (D261), and a line diff",
+    by: ['`feature("marks")` with a notation for its places'],
+    loads: "use",
+    needs: ["marks"],
+    entry: "core/features/marks.places.ts",
+    reach: "page",
+  },
   "marks-lines": {
     holds:
-      "the `marks` feature's part on the static code (D188): the page's marks and deleted lines before the editor is there and with none, and their look",
-    by: ["a playground with `markers` or a `diff` fence, on every rung but `plain`"],
+      "the `marks` feature's parts on the static code, before the editor is there and with none: the page's marks and deleted lines (D188), what is marked and linked now, on the `plain` field too (D261), and their look",
+    by: [
+      "a playground with `markers` or a `diff` fence, on every rung but `plain`",
+      "ranges marked or linked where no CodeMirror draws them",
+    ],
     loads: "near",
     needs: ["marks", "editor-lines"],
     entry: "core/features/marks.lines.ts",

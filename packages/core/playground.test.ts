@@ -1899,6 +1899,38 @@ describe("the model: code, events and subscription", () => {
     expect(() => marks.mark([{ from: -1, to: 2 }])).toThrow(RangeError);
   });
 
+  it("marks what the notation of markers names, where each edit leaves it, until the next call (D261)", async () => {
+    const { pg } = rig({ code: "a = 1\nfor b\n  a\n" });
+    await pg.ready;
+    const marks = await pg.feature("marks");
+    const marked = () => pg.snapshot.marked.map(({ from, to }) => pg.code.slice(from, to));
+    marks.mark("{2-3}", { scroll: true });
+    marks.link('"a"');
+    await vi.waitFor(() => expect(marked()).toEqual(["for b", "a"]));
+    expect(pg.snapshot).toMatchObject({ markedAs: "{2-3}", original: pg.code });
+    await vi.waitFor(() => expect(pg.snapshot.linked).toHaveLength(2));
+    const edit = async (text: string) => {
+      pg.applyChanges([{ from: 0, to: pg.code.length, insert: text }], { provenance: "reader" });
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+    await edit("# x\na = 1\nfor b, c\n  a\n");
+    expect(marked()).toEqual(["for b, c", "a"]);
+    expect(pg.snapshot.linkedAs).toBe('"a"');
+    expect(pg.snapshot.linked.map(({ from }) => from)).toEqual([4, 21]);
+    await edit("# x\na = 1\n");
+    expect(marked()).toEqual([]);
+    await pg.reset();
+    await vi.waitFor(() => expect(marked()).toEqual(["for b", "a"]));
+    // Ranges of the page's own take its place, also of one that is still to be found.
+    marks.mark("{1}");
+    expect(() => marks.mark([{ from: -1, to: 2 }])).toThrow(RangeError);
+    expect(pg.snapshot.markedAs).toBe("{1}");
+    marks.mark([{ from: 0, to: 1 }]);
+    await edit("a = 2\nfor b\n  a\n");
+    expect(pg.snapshot.markedAs).toBeUndefined();
+    expect(marked()).toEqual(["a"]);
+  });
+
   it("converts an item's document range to code terms", async () => {
     const { pg } = rig({ setup: "S", code: "hello" });
     await pg.ready;

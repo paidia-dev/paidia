@@ -212,6 +212,7 @@ function coreSlices(me: Parts): CoreSlices {
   return {
     document: slice(() => ({
       code: me.model.code,
+      original: me.document.original,
       provenance: me.document.provenance,
       canUndoReset: me.document.beforeReset !== undefined,
       share: me.options.share === true,

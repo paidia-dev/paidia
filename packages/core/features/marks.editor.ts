@@ -18,6 +18,7 @@ import type { createMarks } from "../editor/markers.ts";
 import { giveProblems, problemOf } from "../editor/problems.ts";
 import { createTranslator, resolveLanguage } from "../i18n.ts";
 import type { EditorContext } from "../model/feature.ts";
+import type { RangesKey } from "./marks.lines.ts";
 
 /** What a mounted editor draws for the feature: ranges in the document's positions. */
 export interface MarksDrawer {
@@ -31,10 +32,14 @@ export interface MarksDrawer {
 
 /** The feature's side, as an editor sees it. */
 export interface MarksSide {
-  /** What an editor draws as it mounts: the marked and linked ranges, and the page's decorations (none when it declares none). */
+  /**
+   * What an editor draws as it mounts: the marked and linked ranges, to the first of which it scrolls, if to
+   * any, and the page's decorations (none when it declares none).
+   */
   initial(): {
     marked: readonly Range[];
     linked: readonly Range[];
+    scroll: RangesKey | undefined;
     decorations: EditorDecorations | null;
   };
   /** An editor that draws the marks mounted; the function returned is called when it goes. */
@@ -137,9 +142,9 @@ export function marksPart(side: MarksSide): (context: EditorContext) => Extensio
       // What was marked or linked before this editor existed; a plugin may not dispatch while it is made.
       queueMicrotask(() => {
         if (gone) return;
-        const { marked: ranges, linked: links, decorations } = side.initial();
-        if (ranges.length > 0) setMarks(view, marked.set, ranges, false);
-        if (links.length > 0) setMarks(view, linked.set, links, false);
+        const { marked: ranges, linked: links, scroll, decorations } = side.initial();
+        if (ranges.length > 0) setMarks(view, marked.set, ranges, scroll === "marked");
+        if (links.length > 0) setMarks(view, linked.set, links, scroll === "linked");
         decorate(decorations);
       });
       return {

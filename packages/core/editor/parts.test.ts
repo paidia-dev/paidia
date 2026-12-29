@@ -292,23 +292,25 @@ describe("a feature's lines part (D152)", () => {
     const host = {} as HTMLElement;
     // `attach()` passes `lines` on.
     const attached = (model as unknown as PlaygroundModel).attach(host, { lines: shown });
-    // A part that comes after the first drawing waits for the editor (D182).
+    // A part that comes after the first drawing waits for the editor (D182), but one that moves nothing (D261).
     const late: string[] = [];
-    addPart(model, "acme.late", {
-      lines: {
-        load:
-          async () =>
-          (_, { rung }) => {
-            late.push(rung);
-            return () => {};
-          },
-      },
-    });
+    for (const still of [undefined, true] as const)
+      addPart(model, `acme.late${still ? "-still" : ""}`, {
+        lines: {
+          ...(still && { still }),
+          load:
+            async () =>
+            (lines, { rung }) => {
+              late.push(`${still ? "still" : "late"} ${lines.elements() === elements} ${rung}`);
+              return () => {};
+            },
+        },
+      });
     await attached;
     await vi.waitFor(() =>
       expect(calls).toEqual(["on static plain ", "off static", "on field1 plain "]),
     );
-    expect(late).toEqual(["plain"]);
+    expect(late.sort()).toEqual(["late false plain", "still false plain", "still true plain"]);
 
     // Down to none: the field's lines go, the core's of the static code come.
     model.update({ editor: "none" });

@@ -150,7 +150,7 @@ is `PlaygroundUpdate`). To change one of these, make a new playground. The parts
 - **`insertText(text)`** puts text into the editor, a step of its own to undo.
   `act({ output, item, action, args, by: event })` presses an item's button.
 
-**Reset.** `reset()` puts the page's text back. `undoReset()` puts back what it replaced, while
+**Reset.** `reset()` puts the page's text back, which `snapshot.original` holds. `undoReset()` puts back what it replaced, while
 `snapshot.canUndoReset`: the text with its `provenance`, the reader's input and the stored entry. Setting the
 code (`pg.code = …`) ends that, for a page that several readers share. An output again shows the result that
 `seed()` was given for the page's own code.
@@ -546,8 +546,8 @@ marks for characters that turn the letters after them. Link `element/playground.
 `bindShared()` binds the code and the outputs to a document of Yjs that several people edit
 ([shared.md](shared.md)). With a shared document of another kind, listen for `playground-change`,
 `playground-items` and `playground-state`, and call `applyChanges()`, `seed()` and `run()`, or set `code`. The
-shared document holds `\n` as line break too. The `marks` feature's `mark(ranges)` keeps ranges marked in the
-editor and every output, and `playground-link` tells what is linked.
+shared document holds `\n` as line break too. The `marks` feature's [`mark()`](#a-smaller-bundle-only-the-features-you-name) keeps ranges marked in the
+code and every output, and `playground-link` tells what is linked.
 
 ### A button for your remote
 
@@ -813,6 +813,17 @@ of one, typed:
 | `share` | `shareFeature` | a link that carries the code | with `share` |
 | `steps` | `stepsFeature` | checks a program step by step | whose package can |
 | `storage` | `storageFeature` | keeps the reader's edits ([below](#where-edits-are-kept)) | with `storage` |
+
+**Marks in a script.** `const marks = await pg.feature("marks")`, then `marks.mark("{2-3}", { scroll: true })` marks
+lines 2 and 3 of the page's own text, where the reader's edits have put them, and brings them into view in the editor.
+Words (`"total"`) and ranges (`[{ from: 0, to: 5 }]`) work too. The mark stays until the next call, and
+`marks.mark(null)` takes it away. `link()` takes the same, in the look of what the reader points at.
+
+- **`scroll: "always"`** is for a press of the reader's. It also scrolls to the code before its editor is there, and with
+  `editor="plain"` and `"none"`. A page that does so as it loads jumps.
+- **The snapshot** has the ranges, `marked` and `linked`, and the notation, `markedAs` and `linkedAs`.
+- **With `editor="plain"`** the first edit takes away what was marked by ranges, since a text field cannot move them
+  along.
 
 **An exercise in a script.** `snapshot.hints` has the hints that are open (`shown`), how many are left
 (`left`), and `solution`: its `text`, whether it is open (`shown`) and whether it is the code now (`used`).

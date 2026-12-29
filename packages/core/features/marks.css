@@ -1,7 +1,8 @@
 /*
  * The page's marks and deleted lines on the static code the view draws (docs/plan.md D90, D188), as the
  * static view (`static.css`) and the editor (`editor/markers.css`) have them: a tint, a bar and a sign for
- * a line, a line below a word, a row for a deleted line. `marks.lines.ts` adds it to every root, in
+ * a line, a line below a word, a row for a deleted line. What is marked and linked now (D261) is as
+ * `editor.css` has it, on the `plain` field's lines too. `marks.lines.ts` adds it to every root, in
  * the default look's cascade layer. The defaults between the markers are generated from
  * packages/core/tokens.ts, as in `editor.css`.
  */
@@ -10,6 +11,7 @@
   --pgd-red: var(--pgt-red, light-dark(#97423e, #eea099));
   --pgd-yellow: var(--pgt-yellow, light-dark(#7a5b00, #d3b36e));
   --pgd-green: var(--pgt-green, light-dark(#23723b, #8bc997));
+  --pgd-blue: var(--pgt-blue, light-dark(#2e61a0, #8ebaf4));
   --pgd-mark: var(
     --pgt-mark,
     color-mix(
@@ -32,6 +34,23 @@
   );
   --pgd-muted: var(--pgt-muted, color-mix(in oklab, currentColor 70%, transparent));
   --pgd-gutter: var(--pgt-gutter, color-mix(in oklab, currentColor 66%, transparent));
+  --pgd-accent: var(--pgt-accent, var(--pg-blue, var(--pgd-blue)));
+  --pgd-linked: var(
+    --pgt-linked,
+    color-mix(
+      in oklab,
+      var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 6%,
+      transparent
+    )
+  );
+  --pgd-pointed: var(
+    --pgt-pointed,
+    color-mix(
+      in oklab,
+      var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 8%,
+      transparent
+    )
+  );
   --pgd-space-4: var(--pgt-space-4, 16px);
   --pgd-pad: var(--pgt-pad, var(--pg-space-4, var(--pgd-space-4)));
   --pgd-editor-padding-inline: var(--pgt-editor-padding-inline, 16px 16px);
@@ -114,6 +133,14 @@
     .pg-removed-line del {
       text-decoration: line-through;
     }
+  }
+  :is(.pg-static, .pg-lines) .pg-marked {
+    background: var(--pg-pointed, var(--pgd-pointed));
+    border-block-end: 2px dashed var(--pg-accent, var(--pgd-accent));
+  }
+  :is(.pg-static, .pg-lines) .pg-linked {
+    background: var(--pg-linked, var(--pgd-linked));
+    border-block-end: 2px solid var(--pg-accent, var(--pgd-accent));
   }
   /* Beside the place of the line numbers (D170, D230), as in the editor. */
   .pg-static.pg-numbered > :is(.pg-line, .pg-removed-line):not([hidden]) {

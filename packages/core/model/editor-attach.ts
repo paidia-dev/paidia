@@ -429,8 +429,8 @@ function linesNow(me: Parts): { lines: CodeLines; context: LinesContext } | unde
 
 /**
  * The parts that draw on the lines shown now. Where an editor follows the static code, only those
- * that were there when it was first drawn: a later one would move the code twice, and the editor
- * soon has it (D182).
+ * that were there when it was first drawn, and those that move nothing (`still`, D261): another would move
+ * the code twice, and the editor soon has it (D182).
  */
 function linesParts(me: Parts): EditorPart[] {
   const parts = [...me.hosts.editorParts.keys()].filter((part) => linesOf(part));
@@ -439,7 +439,8 @@ function linesParts(me: Parts): EditorPart[] {
     return editorRung(me) === "plain" && me.attach.editorPlain && me.attach.editor ? parts : [];
   shown.drawn ??= new Set(parts);
   const { drawn } = shown;
-  if (editorRung(me) !== "none") return parts.filter((part) => drawn.has(part));
+  if (editorRung(me) !== "none")
+    return parts.filter((part) => drawn.has(part) || linesOf(part)?.still);
   for (const part of parts) drawn.add(part);
   return parts;
 }
