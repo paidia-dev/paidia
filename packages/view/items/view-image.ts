@@ -75,7 +75,7 @@ const view: ItemViewFactory = (host, first, ctx) => {
       for (const says of [img, text]) set(says, "lang", item.lang);
       set(img, "alt", alt);
       setText(text, alt);
-      size.say(ctx.translator());
+      size.say(ctx.translator(), item);
       const plan = planImages(ctx.items).get(item);
       if (!plan?.fits) {
         release();

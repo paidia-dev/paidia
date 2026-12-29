@@ -137,6 +137,7 @@ function items(text) {
       kind: "image/svg+xml",
       data:
         '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><title>A square in the page\'s colour</title><rect width="20" height="20" fill="var(--pg-fg, #ff00ff)"/></svg>',
+      text: "A square in the page's colour.\nIt is twenty pixels wide.\nNothing stands in it.",
     },
     {
       kind: "application/vnd.links.steps+json",

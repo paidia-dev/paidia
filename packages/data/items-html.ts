@@ -8,7 +8,8 @@
  * `text/html` and SVG need a renderer frame (D13), so they, and a package's
  * own kinds, draw the item's `text` (D211), or nothing without one; a graph and goals draw as the text `itemsToText` gives (a goal's
  * tags as nothing). An image of pixels (D168) is an `<img>` of the file the caller wrote for it
- * (`imageUrl`), and its `alt` as text without one: the address is the caller's, never the item's.
+ * (`imageUrl`), with the item's `text` beside it for a screen reader (D185), and its `alt` as text without one:
+ * the address is the caller's, never the item's.
  * A file (D194) is its name: the page that draws the item saves it. A formula is MathML written from
  * the tree that `formula.ts` reads, or its words.
  * Item data is never put in markup: every string is escaped, and the classes
@@ -36,7 +37,7 @@ import { type ImageKind, type ImagePlan, planImages } from "./images.ts";
 import { PAGE_ROWS } from "./long-table.ts";
 import { stateGroupClass } from "./state-class.ts";
 import { TREE_LEVELS } from "./tree-levels.ts";
-import { oneLine } from "./one-line.ts";
+import { linesBeside, oneLine } from "./one-line.ts";
 import { severityWord } from "./severity.ts";
 import { svgSize, svgTitle } from "./svg-title.ts";
 import { tableClasses } from "./table-columns.ts";
@@ -446,7 +447,12 @@ function itemHtml(
       if (src === undefined) return text;
       // The box the page's view gives it: the item's, else the file's.
       const box = width === undefined || height === undefined ? plan.size : { width, height };
-      return `<img class="pg-item pg-item-image" src="${escapeAttribute(src)}" alt="${escapeAttribute(alt)}" width="${box.width}" height="${box.height}"${lang}>`;
+      const img = (its: string) =>
+        `<img class="${its}pg-item-image" src="${escapeAttribute(src)}" alt="${escapeAttribute(alt)}" width="${box.width}" height="${box.height}"${lang}>`;
+      const beside = linesBeside(alt, item.text).map((line) => `<p>${escapeText(line)}</p>`);
+      return beside.length === 0
+        ? img("pg-item ")
+        : `<div class="pg-item">${img("")}<div class="pg-sr"${lang}>${beside.join("")}</div></div>`;
     }
     case "application/mathml+xml": {
       const { alt } = item.data as KindData<"application/mathml+xml">;

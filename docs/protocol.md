@@ -1921,7 +1921,7 @@ An item is one thing that an output shows:
 interface Item {
   kind: string;            // what it is, below
   data: unknown;           // shape fixed by kind
-  text?: string;           // what stands for the item where its kind is not drawn or copied
+  text?: string;           // what stands for the item where its kind is not drawn or copied; beside a picture for a screen reader
   lang?: string;           // the language of its words, where it is not the page's: "ja", "pt-BR"
   id?: string;             // a later item with the same id replaces it; at most 256 characters, as `ref`
   // default append; clear removes the item with this id, and has kind and data too
@@ -1980,6 +1980,11 @@ text, a page as Markdown.
 An item of a kind that the host does not know, a media type of at most 128 characters that a later version adds,
 is refused without `text` and shown as its `text` with it. Where the host draws the kind, or prints it as text
 itself (a table), it does not show `text`. So say in it nothing that the item does not.
+
+**A picture's `text`,** of SVG or of pixels, also in a step of a run, reaches who does not see it: a screen reader finds
+it right after the picture's name, a line at a time. A line that only says the name again is left out. It is not
+announced as the picture comes, nor on the screen, nor in what the reader selects and copies. A host up to version 1.2
+gives a drawn picture's `text` to nobody.
 
 #### The language of an item's words
 
@@ -2109,7 +2114,7 @@ name has 1 to 256 characters (`MAX_GOALS`, `MAX_HYPOTHESES`, `MAX_HYPOTHESIS_NAM
 The drawing is an image: its scripts never run, and its address opens as no page.
 
 - **Its text alternative** is a `<title>` that is a child of the root, at most 300 characters of the first
-  65,536 of the file.
+  65,536 of the file. What takes more words goes into the item's [`text`](#a-text-in-place-of-a-kind): no host reads a `<desc>`.
 - **Its colours** can be the page's: `var(--pg-<name>)` (with an optional fallback) and `currentColor` take the
   page's values, so `fill="var(--pg-fg)"` follows the site's theme. The names are `fg`, `bg`, `muted`, `border`,
   `code-bg`, `accent`, `error`, `warning`, `ok`, `info`, `token-*` and `ansi-0`–`ansi-15`.
@@ -2125,7 +2130,7 @@ page's colours.
 - **It is never an address.** A host decodes it, and ignores a `src`, `url` or `href` beside the file; the kit
   reports one as a mistake.
 - **`alt`** says what the image shows, in a sentence, for a reader who does not see it. It is required, and
-  empty (`""`) only when the image is decoration.
+  empty (`""`) only when the image is decoration. What takes more words goes into the item's [`text`](#a-text-in-place-of-a-kind).
 - **`width` and `height`**, whole CSS pixels from 1 to 65,535 (`MAX_IMAGE_BOX_SIDE`), are the box that the host
   keeps for the image before it is decoded. Send both or neither, in the image's own proportions, so that
   nothing moves. An image drawn at twice the density has half its pixels as its box.

@@ -139,6 +139,7 @@ test("fits a 320 px screen before and after a run, with every output open and a 
     await page.evaluate(() => {
       const view = document.createElement("paidia-output") as HTMLElement & { items: unknown[] };
       view.id = "pictures";
+      view.setAttribute("chrome", "none");
       const canvas = Object.assign(document.createElement("canvas"), { width: 800, height: 100 });
       canvas.getContext("2d")?.fillRect(0, 0, 700, 90);
       const base64 = canvas.toDataURL("image/png").split(",")[1];
@@ -151,13 +152,17 @@ test("fits a 320 px screen before and after a run, with every output open and a 
         svg("", "without a size"),
         svg('width="200" height="25"', "small"),
         svg('height="25"', "low"),
-        { kind: "image/png", data: { base64, alt: "pixels" } },
+        { kind: "image/png", data: { base64, alt: "pixels" }, text: "pixels\nin a row" },
       ];
       document.querySelector("main")?.append(view);
     });
     const view = page.locator("#pictures");
     const sizes = view.getByRole("button", { name: "Full size", exact: true });
     await expect(sizes).toHaveCount(3);
+    // The hidden words after the last picture add no pixel to scroll by, though the pane has no padding.
+    await expect(view.getByRole("paragraph")).toHaveText(["in a row"]);
+    const pane = view.locator(".pg-output");
+    expect(await pane.evaluate((e) => e.scrollHeight - e.clientHeight)).toBe(0);
     for (const [i, name] of ["drawn", "without a size", "pixels"].entries()) {
       const picture = view.getByRole("img", { name, exact: true });
       const width = () => picture.evaluate((e) => e.getBoundingClientRect().width);

@@ -614,7 +614,8 @@ export const item = object({
   data: unknown(),
   /**
    * What stands for the item where its kind is not drawn, copied as text or stored as such (D211): on
-   * a page with no renderer for it, in Copy, in a static page, on a host older than the kind.
+   * a page with no renderer for it, in Copy, in a static page, on a host older than the kind. A screen
+   * reader reads it beside a picture (D185).
    */
   text: optional(string()),
   /** The language of the words the item brings, its `text` and its buttons' too, where it is not the page's (D266). */

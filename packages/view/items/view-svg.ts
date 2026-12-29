@@ -7,7 +7,8 @@
  * shown (`data/svg.ts`), again when those change. A second image
  * has the values of paper, which are the light ones (D170): an image loads too late to be drawn again
  * as the page is printed. The sheet shows one of the two. Its own `<title>` names it, else the title
- * of its output (D185). One wider than its place has a button for its full size (D236).
+ * of its output, and a screen reader has the item's `text` after it (D185). One wider than its place has a button
+ * for its full size (D236).
  */
 import { addDefaultSheet } from "../../core/styles.ts";
 import { themeSvg } from "../../data/svg.ts";
@@ -94,7 +95,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
         set(image, "alt", own || (ctx.title ?? ""));
         set(image, "lang", own ? item.lang : undefined);
       }
-      size.say(ctx.translator());
+      size.say(ctx.translator(), item);
       size.areas(item, measured?.view);
       if (other) theme.look();
     },

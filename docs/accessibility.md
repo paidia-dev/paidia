@@ -59,8 +59,8 @@ print(number * number)</code></pre>
 
 **In what you show**
 
-- Show pictures whose package gives them a `<title>`, or an `alt` with words, or say beside the playground what they show (1.1.1). A
-  picture may also hold words of its own (1.4.5).
+- Show pictures whose package gives them a `<title>`, or an `alt` with words, or say beside the playground what they show (1.1.1). Where
+  that takes more than a sentence, the package gives them a `text` too. A picture may also hold words of its own (1.4.5).
 - Give a recording of speech the words that are said, as the texts of its cues ([protocol.md](protocol.md#sounds)) (1.2.1).
 - Offer the input before Run (`inputs="stdin"`): that field has no time limit (2.2.1).
 - Show a program that reads keys, not the pointer alone (2.1.1).
@@ -144,6 +144,8 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 - **A formula** is named by its words.
 - **An SVG** has the text of its own `<title>`. One that has none is named after its output, which does not say what it shows: this part
   fails.
+- **What a picture shows in full,** SVG or pixels, is there for a screen reader right after the name, line by line, where the package gives
+  the item a `text`. It is not announced as the picture comes, and nobody else sees it: it only says in words what is drawn.
 
 ### 1.2.1 Audio-only and Video-only (Prerecorded) (A)
 

@@ -7,10 +7,14 @@
  *
  * In the same box lie the areas of a picture that has some (D268), a chunk of their own (`areas.ts`), and then the
  * box is a group with the picture's name.
+ *
+ * After the box stands what the item's `text` says, for a screen reader alone (D185): a line at a time, and never
+ * announced, since the picture's name is what came.
  */
 import type { Translator } from "../../core/i18n.ts";
 import { addDefaultSheet } from "../../core/styles.ts";
 import type { Box } from "../../data/areas.ts";
+import { linesBeside } from "../../data/one-line.ts";
 import type { Item } from "../../protocol/index.ts";
 import { buttonNames, h, set, setText } from "../dom.ts";
 import type { Areas } from "./areas.ts";
@@ -20,12 +24,12 @@ import type { ItemCtx } from "./types.ts";
 const AREAS = { load: () => import("./areas.ts").then((m) => m.areasOver) };
 
 export interface FullSize {
-  /** The button and the box around the picture, for the item's place. */
-  readonly nodes: readonly [HTMLElement, HTMLElement];
+  /** The button, the box around the picture and the words for it, for the item's place. */
+  readonly nodes: readonly [HTMLElement, HTMLElement, HTMLElement];
   /** The picture's own width in CSS pixels, once it is known and when it changes. */
   wide(width: number): void;
-  /** The button's word, in the view's language, and the picture's name. */
-  say(t: Translator): void;
+  /** The button's word, in the view's language, the picture's name, and the item's words beside it. */
+  say(t: Translator, item: Item): void;
   /** The item's areas and what is linked in them now; `view` is what the picture shows, in their units. */
   areas(item: Item, view: Box | undefined): void;
   stop(): void;
@@ -53,6 +57,8 @@ export function fullSize(
     },
   });
   const box = h("div", { class: "pg-picture" }, picture);
+  const words = h("div", { class: "pg-sr", "aria-live": "off" });
+  let said = "";
   const show = (): void => {
     // A part of a pixel is no reason for a button. What has the focus keeps it: it goes once that has moved on.
     const wider = width >= space + 1;
@@ -76,15 +82,20 @@ export function fullSize(
   sizes.observe(box);
   for (const node of [button, box]) node.addEventListener("blur", show);
   return {
-    nodes: [button, box],
+    nodes: [button, box, words],
     wide(now) {
       if (now === width) return;
       width = now;
       show();
     },
-    say(t) {
+    say(t, item) {
       word = t("fullSize");
       show();
+      const lines = linesBeside(picture.alt, item.text);
+      set(words, "lang", item.lang);
+      if (said === lines.join("\n")) return;
+      said = lines.join("\n");
+      words.replaceChildren(...lines.map((line) => h("p", {}, line)));
     },
     areas(item, view) {
       hasAreas = !!item.areas?.length && !!ctx.linker;

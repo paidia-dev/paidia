@@ -334,6 +334,10 @@ describe("itemsToHtml", () => {
     expect(itemsToHtml([image({})], { imageUrl })).toBe(
       `<img class="pg-item pg-item-image" ${src} alt="" width="40" height="20">`,
     );
+    // What its text says beyond its name, for a screen reader (D185).
+    expect(itemsToHtml([{ ...image({ alt: "A" }), text: "A\nb <b>\n\nc" }], { imageUrl })).toBe(
+      `<div class="pg-item"><img class="pg-item-image" ${src} alt="A" width="40" height="20"><div class="pg-sr"><p>b &lt;b&gt;</p><p>c</p></div></div>`,
+    );
     const text = '<p class="pg-item pg-item-image">"&gt;&lt;script&gt;x&lt;/script&gt;</p>';
     expect(itemsToHtml([image({ alt })])).toBe(text);
     expect(itemsToHtml([image({ alt })], { imageUrl: () => undefined })).toBe(text);

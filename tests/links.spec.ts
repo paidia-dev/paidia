@@ -120,7 +120,16 @@ test("tree and graph nodes link to their ranges; the graph's edges stay inside i
   }
   // Each node once: the hidden list describes the buttons.
   await expect(el.getByRole("listitem").filter({ hasText: "→" })).toHaveCount(0);
-  await expect(el.getByRole("img", { name: "A square in the page's colour" })).toHaveCount(1);
+  const square = page.getByRole("img", { name: "A square in the page's colour" });
+  await expect(square).toHaveCount(1);
+  // What its text says beside the title is there for a screen reader alone, a line at a time, and not announced.
+  const beside = el.locator(".pg-item-frame", { has: square }).locator(".pg-sr");
+  await expect(beside.getByRole("paragraph")).toHaveText([
+    "It is twenty pixels wide.",
+    "Nothing stands in it.",
+  ]);
+  await expect(beside).toHaveAttribute("aria-live", "off");
+  expect(await beside.boundingBox()).toMatchObject({ width: 1, height: 1 });
 });
 
 test("a playground that shows a graph leaves the page without an error", async ({ page }) => {

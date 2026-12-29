@@ -17,3 +17,17 @@ export function oneLine(text: string): string {
   // The cut leaves no half of a character that takes two units.
   return line.slice(0, LONGEST).replace(line.length > LONGEST ? /[\ud800-\udbff]$/ : "", "");
 }
+
+/** How many lines of a text a screen reader gets one by one. */
+const LINES = 500;
+
+/**
+ * What an item's `text` says beside its picture, for a screen reader (docs/plan.md D185): line by line, without
+ * one that only says the picture's `name` again, be it with a full stop. After the first 500 the rest is one
+ * line, so that a foreign text cannot fill the page with nodes.
+ */
+export function linesBeside(name: string, text = ""): string[] {
+  const flat = (line: string) => line.replace(/\s+/g, " ").trim().replace(/\.$/, "");
+  const lines = text.split("\n").filter((line) => flat(line) && flat(line) !== flat(name));
+  return lines.length > LINES ? [...lines.slice(0, LINES), lines.slice(LINES).join(" ")] : lines;
+}

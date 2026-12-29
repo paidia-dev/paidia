@@ -583,7 +583,8 @@ of your own. Protocol §5.3 has the exact shape of each.
 - **Say which part of the code a thing is about,** and the reader finds one from the other: `range` on a node of a tree
   or a graph, `mappings` on code, `ranges` beside a table's `rows`.
 - **Give an item whose kind is no text a `text`:** what it says, in plain text. A page that does not know the kind shows
-  it. A copy as text and a page without scripts have it too, and so do kinds of your own where no renderer may run.
+  it. A copy as text and a page without scripts have it too, and so do kinds of your own where no renderer may run. Beside
+  a [picture](#images) a screen reader reads it.
 
 #### Items to copy
 
@@ -1324,8 +1325,12 @@ an address, which the page would not load (protocol §5.3).
   root's `width`, else the width of its `viewBox`.
 - **The limit:** a page draws at most 64 Mi pixels in one image and 128 Mi in one output. Of any other the reader gets
   the `alt`. Write a plot at the size it is read at.
-- **Give the item a `text`,** and name `text/plain` beside the image's kind in the output's `kinds`, so that an older
-  page still has a kind for it.
+- **Give the item a `text`:** all that the picture shows, in plain lines, such as each line of a proof or each move of a
+  board. A screen reader reads it after the title or the `alt`, line by line. A copy as text has it, and so has a page
+  without scripts.
+- **Print no item beside a picture that says what the picture shows:** who sees it reads everything twice. That belongs in
+  the `text`. Print what the picture does not show, such as what was taken from the board.
+- **Name `text/plain`** beside the image's kind in the output's `kinds`, so that an older page still has a kind for it.
 
 **A drawing that you make yourself,** as SVG. This program is a list of numbers, and its output a bar for each:
 
