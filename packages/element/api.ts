@@ -1146,7 +1146,7 @@ A fence sets it only where the site's build allows it (\`allow: ["notes"]\`), \`
       m(
         "note",
         "",
-        "A note in the toolbar: `JavaScript fallback`, or `This browser lacks jspi` where the variant that runs is WebAssembly too.",
+        "A note in the toolbar: `JavaScript fallback`, or `This browser lacks jspi` where the variant that runs is WebAssembly too. Not there where the page itself left the first variant out (`variant`).",
       ),
       m(
         "status",

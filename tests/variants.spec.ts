@@ -163,6 +163,8 @@ test("a site that says single runs the variant without threads, in the default's
       index: 1,
       skipped: [{ index: 0, kind: "excluded" }],
     });
+    // The page chose it, so the toolbar speaks of no fallback.
+    await expect(v.locator("[part=note]"), name).toHaveCount(0);
     // Nor is a frame opened to find out whether it could have run.
     expect(isolated(threaded.requests()), name).toEqual([]);
   }

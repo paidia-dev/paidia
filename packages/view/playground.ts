@@ -738,11 +738,12 @@ export function mountPlayground(
     );
     // What runs is the running variant's own word: a second one can be WebAssembly too, and then
     // there is only what the browser lacks to say (D8). Why a variant did not start is the
-    // developer's to read: the console has it (D226).
+    // developer's to read: the console has it (D226). One that the site left out is no news to anybody:
+    // the page chose the variant that runs.
     const { fallback: f, runtime } = pg.state;
     const lacks =
       f?.kind === "missing" ? tr("missingFeatures", { features: tr.list(f.probes) }) : null;
-    const said = f && runtime === "js" ? tr("jsFallback") : lacks;
+    const said = f && f.kind !== "excluded" && runtime === "js" ? tr("jsFallback") : lacks;
     if (said) {
       setText(note, said);
       set(note, "title", said === lacks ? null : lacks);
