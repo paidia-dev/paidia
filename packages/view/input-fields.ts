@@ -1,17 +1,22 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /// <reference types="vite/client" />
 /**
- * The fields an output asks the reader for up front (docs/plan.md D91): a text area for its
- * standard input, a line for its command-line arguments and a radio group for each option,
- * below the code. A region (D140, `regions.ts`): its chunk loads for the selected output once it
- * `takes` input or declares `options` and the `input` feature holds values for it. The values
+ * The fields an output asks the reader for up front (docs/plan.md D91, D255): a text area for its
+ * standard input, a line for its command-line arguments, a radio group for each option and a field for
+ * each parameter, by its type, below the code. A region (D140, `regions.ts`): its chunk loads for the selected
+ * output once it asks for something and the `input` feature holds values for it. The values
  * live in the model (the snapshot's `input` key); typing writes them through the feature, and
  * every run of the output sends them. Where the variant that runs can pause a program for input, the
  * empty stdin field says the program will ask (D177); where it lacks that (D94, D97), a note under
- * the field says to type the input before Run. Parts `input`, `stdin`, `argv`, `option`,
+ * the field says to type the input before Run. Parts `input`, `stdin`, `argv`, `option`, `param`,
  * `stdin-note`.
  */
-import type { OutputDecl } from "../protocol/index.ts";
+import {
+  type OutputDecl,
+  type OutputParam,
+  PARAM_TEXT,
+  type ParamValue,
+} from "../protocol/index.ts";
 import type { Translator } from "../core/i18n.ts";
 import type { InputApi } from "../core/features/input.ts";
 import type { InputValues } from "../core/model/types.ts";
@@ -21,6 +26,80 @@ import css from "./input-fields.css?raw";
 import type { InputFields, RegionView } from "./regions.ts";
 
 let nextId = 0;
+
+/** The field of a parameter: `show` writes its value there, unless the reader is about to type another. */
+function paramField(
+  param: OutputParam,
+  id: string,
+  set: (value: ParamValue) => void,
+): { node: HTMLElement; title: Text; show(value: ParamValue): void } {
+  const { type, minimum, maximum, maxLength } = param;
+  const title = document.createTextNode("");
+  const shared = { id, part: "param", "data-param": param.id };
+  if (type === "boolean") {
+    const box = h("input", { ...shared, type: "checkbox", onchange: () => set(box.checked) });
+    const node = h("div", { class: "pg-field" }, h("label", { class: "pg-choice" }, box, title));
+    return {
+      node,
+      title,
+      show: (value) => {
+        box.checked = value === true;
+      },
+    };
+  }
+  const label = h("label", { class: "pg-field-label", for: id }, title);
+  const line = (input: HTMLInputElement) => h("div", { class: "pg-field" }, label, input);
+  if (type === "string") {
+    const input = h("input", {
+      ...shared,
+      class: "pg-field-text",
+      type: "text",
+      maxlength: maxLength ?? PARAM_TEXT.default,
+      spellcheck: false,
+      autocomplete: "off",
+      oninput: () => set(input.value),
+    });
+    return {
+      node: line(input),
+      title,
+      show: (value) => {
+        if (input.value !== value) input.value = String(value);
+      },
+    };
+  }
+  let held: ParamValue = param.default;
+  /** Whether the field says a number that the parameter takes; while the reader types it may not yet. */
+  const right = () => input.value !== "" && input.validity.valid;
+  const input = h("input", {
+    ...shared,
+    class: "pg-field-text",
+    type: "number",
+    step: type === "integer" ? 1 : "any",
+    ...(minimum === undefined ? {} : { min: minimum }),
+    ...(maximum === undefined ? {} : { max: maximum }),
+    autocomplete: "off",
+    oninput: () => {
+      if (right()) set(input.valueAsNumber);
+    },
+    // The reader is done: the nearest number that it takes, or the one that holds.
+    onchange: () => {
+      if (right()) return;
+      const typed = type === "integer" ? Math.round(input.valueAsNumber) : input.valueAsNumber;
+      if (!Number.isNaN(typed))
+        set(Math.min(Math.max(typed, minimum ?? -Infinity), maximum ?? Infinity));
+      input.value = String(held);
+    },
+  });
+  return {
+    node: line(input),
+    title,
+    show: (value) => {
+      held = value;
+      if (input.valueAsNumber === value || (input.matches(":focus") && !right())) return;
+      input.value = String(value);
+    },
+  };
+}
 
 /**
  * The fields of `decl`: `nodes` gives those the page asks for (`kinds`), the same ones at each call;
@@ -90,6 +169,13 @@ function build(
     return { option, legend, radios, node };
   });
 
+  const params = (decl.params ?? []).map((param) => ({
+    id: param.id,
+    ...paramField(param, `${uid}-param-${param.id}`, (value) =>
+      set({ params: { [param.id]: value } }),
+    ),
+  }));
+
   const stdinField = field(stdinLabel, stdin, cannotPause);
   const argvField = field(argvLabel, argv);
   const shows = (kinds: readonly string[], kind: "stdin" | "argv") =>
@@ -97,7 +183,7 @@ function build(
   const nodes = (kinds: readonly string[]): Node[] => [
     ...(shows(kinds, "stdin") ? [stdinField] : []),
     ...(shows(kinds, "argv") ? [argvField] : []),
-    ...(kinds.includes("options") ? groups.map((g) => g.node) : []),
+    ...(kinds.includes("options") ? [...groups, ...params].map((field) => field.node) : []),
   ];
 
   function update({ decl: now, values: v, cannotPause: cannot }: InputFields, t: Translator): void {
@@ -119,6 +205,11 @@ function build(
         r.radio.checked = r.id === chosen;
         setText(r.title, option?.values.find((value) => value.id === r.id)?.title ?? "");
       }
+    }
+    for (const p of params) {
+      const param = now.params?.find((one) => one.id === p.id);
+      setText(p.title, param?.title ?? "");
+      p.show(v.params[p.id] ?? param?.default ?? "");
     }
   }
   return { nodes, update };

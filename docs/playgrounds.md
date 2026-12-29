@@ -471,7 +471,7 @@ in the page: one that passes there passes for the reader.
 
 ## Input
 
-`inputs` shows fields below the code for a program's standard input, its arguments and its options:
+`inputs` shows fields below the code for a program's standard input, its arguments, and its options and parameters:
 
 ```html
 <paidia-playground language="python" inputs="stdin" argv="--fast">
@@ -481,8 +481,8 @@ in the page: one that passes there passes for the reader.
 ```
 
 - **`inputs`** alone shows every field that the language takes. A list of `stdin`, `argv` and `options`
-  chooses. Without `inputs` a playground has no field and keeps its height. An output has fields if its
-  package declares `takes` or `options`.
+  chooses, and `options` stands for the parameters too. Without `inputs` a playground has no field and keeps its
+  height. An output has fields if its package declares `takes`, `options` or `params`.
 - **`argv`** is the arguments, and the text of their field until the reader types in it.
 - **`<template data-stdin>`** is the standard input, and the text of its field. In Markdown it is a fence
   marked `stdin`. A script's option, the element's property and each component's prop have the name `stdin`.
@@ -568,8 +568,8 @@ own.
 
 ### Parameters that stand in no code
 
-Some outputs take parameters of the page: a seed, a number of samples, the name of a data set. The language says which,
-and one of your own can read any ([guide.md](guide.md#run-a-program)). Set them by the output's id:
+Some outputs take parameters: a seed, a number of samples, the most steps of a search. The language says which, and one of
+your own can declare any ([guide.md](guide.md#parameters)). Set them by the output's id:
 
 ```js
 const program = document.querySelector("#sample");
@@ -584,7 +584,10 @@ document.querySelector("#seed").addEventListener("input", (event) => {
 - **A new value makes the last result out of date.** An output that follows the code is then produced again by itself.
   For a program your page calls `run()`, as above.
 - **For one run only,** give them to the call: `program.run("run", { args: { seed: 7 } })`.
-- **They stay on the page.** No share link and no storage holds them.
+- **For fields without a script,** give the playground the attribute `inputs`. The reader then gets one for each
+  parameter that the language declares, and it begins with your page's value. A value that they set goes before yours, and is
+  kept and shared with their code.
+- **Yours stay on the page.** No share link and no storage holds them.
 
 ### The result of an earlier run
 
@@ -1206,7 +1209,7 @@ attribute wins over the site's word: `wrap="false"`, `inputs="false"`, `toolbar=
 | Format | yes | `disable="format"` | `disable: "format"` | – |
 | The playground's own scripts before the reader clicks it | yes | `load="click"` | `load: "click"` | `playground` |
 | One more button, here Copy | no | `toolbar="default copy"` | `toolbar: "default copy"` | `control-copy` |
-| Fields for standard input, arguments and options | no | `inputs` | `inputs: true` | `input`, `input-fields` |
+| Fields for standard input, arguments, options and parameters | no | `inputs` | `inputs: true` | `input`, `input-fields` |
 | Long lines broken, not scrolled | no | `wrap` | `wrap: true` | – |
 | Vim's keys | no | `keymap="vim"` | `keymap: "vim"` | `editor-vim` |
 | A run after each pause in typing, once the reader pressed Run | no | `live="run"` | `live: "run"` | – |

@@ -101,7 +101,7 @@ import {
 } from "./hosts.ts";
 import {
   act,
-  argsChanged,
+  changeArgs,
   awaited,
   clearOutputs,
   pageOutputs,
@@ -259,15 +259,17 @@ export class ModelCore extends EventTarget implements Model {
     // Before anything changes: a model that began has the features its options ask for.
     if (me.hosts.begun) hasFeatures(me, { ...me.options, ...changes });
     const options = me.options as unknown as Record<string, unknown>;
-    const { args } = me.options;
     const changed = new Set<keyof PlaygroundUpdate>();
-    for (const [name, value] of Object.entries(changes)) {
-      const key = name as keyof PlaygroundUpdate;
-      if (same(key, options[key], value)) continue;
-      if (value === undefined) delete options[key];
-      else options[key] = value;
-      changed.add(key);
-    }
+    // With other `args` or `inputs` the outputs may have other parameters (D252, D255).
+    changeArgs(me, () => {
+      for (const [name, value] of Object.entries(changes)) {
+        const key = name as keyof PlaygroundUpdate;
+        if (same(key, options[key], value)) continue;
+        if (value === undefined) delete options[key];
+        else options[key] = value;
+        changed.add(key);
+      }
+    });
     const some = (...names: (keyof PlaygroundUpdate)[]) => names.some((name) => changed.has(name));
     // Also a text that the option already had: the code may have changed since.
     if ("code" in changes) pageCode(me, changes.code ?? "");
@@ -277,7 +279,6 @@ export class ModelCore extends EventTarget implements Model {
         me,
         this.outputs.filter((o) => o.tests).map((o) => o.id),
       );
-    if (some("args")) argsChanged(me, args);
     if (some("live") && this.live !== "none") queueMicrotask(() => produceDue(me));
     if (some("keymap")) void me.attach.editor?.setKeymap?.(me.options.keymap ?? "default");
     if (some("readOnly", "editor")) me.attach.editor?.setReadOnly(readOnly(me));

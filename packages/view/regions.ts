@@ -23,7 +23,7 @@ import { tellReader } from "../core/said.ts";
 import { share } from "../core/store.ts";
 import { type PackageIndex, wentOn } from "../kernel/index.ts";
 import type { SiblingFile } from "../data/notes.ts";
-import type { OutputDecl } from "../protocol/index.ts";
+import { hasFields, type OutputDecl } from "../protocol/index.ts";
 import type { DrawnControl } from "./controls.ts";
 import { h } from "./dom.ts";
 import { drawnByView, foldedCode } from "./slices.ts";
@@ -294,7 +294,7 @@ const inputFields: RegionRow<InputFields> = {
     return {
       decl,
       values,
-      several: outputs.filter((o) => o.takes || o.options).length > 1,
+      several: outputs.filter(hasFields).length > 1,
       cannotPause: s.degraded.includes("input"),
     };
   },

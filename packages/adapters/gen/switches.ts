@@ -84,7 +84,14 @@ export const SWITCHES: Readonly<Record<Attribute, readonly Switch[]>> = {
   ],
   readonly: [on("", "Typing in the code")],
   disable: Object.entries(AIDS).map(([word, [what, ...modules]]) => on(word, what, ...modules)),
-  inputs: [off("", "Fields for standard input, arguments and options", "input", "input-fields")],
+  inputs: [
+    off(
+      "",
+      "Fields for standard input, arguments, options and parameters",
+      "input",
+      "input-fields",
+    ),
+  ],
   wrap: [off("", "Long lines broken, not scrolled")],
   keymap: [off("vim", "Vim's keys", "editor-vim")],
   live: [off("run", "A run after each pause in typing, once the reader pressed Run")],

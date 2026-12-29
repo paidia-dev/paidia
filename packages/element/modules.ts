@@ -788,9 +788,9 @@ export const MODULES = {
   },
   input: {
     holds:
-      "the `input` feature (D91): the values of an output's stdin, argv and option fields, handed to every run and kept with the code",
+      "the `input` feature (D91): the values of an output's fields (stdin, argv, options and parameters), handed to every run and kept with the code",
     by: [
-      "a playground with `inputs` and an output that `takes` input or declares `options`, once its package is loaded",
+      "a playground with `inputs` and an output that `takes` input or declares `options` or `params`, once its package is loaded",
     ],
     loads: "near",
     needs: ["playground"],

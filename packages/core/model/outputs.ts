@@ -39,6 +39,8 @@ import {
   type Range,
   releasedRefs,
   type Role,
+  type ParamValue,
+  paramValues,
 } from "../../protocol/index.ts";
 import { own } from "../../protocol/freeze.ts";
 import { codeRangeOf, resolveRange, toDocumentRange } from "../code-range.ts";
@@ -59,6 +61,7 @@ import type { CanvasServing } from "./core-port.ts";
 import type { RunInputs, Trigger } from "./feature.ts";
 import { forAct, forRun } from "../given.ts";
 import { alike } from "../options.ts";
+import { isPlainObject } from "../../protocol/schema.ts";
 import { begin, installed } from "./hosts.ts";
 import type { Parts } from "./parts.ts";
 import {
@@ -73,7 +76,7 @@ import {
   syncHeadless,
 } from "./session.ts";
 import { fire, refresh, touched } from "./state.ts";
-import type { ActOptions, Live, PlaygroundOptions, Run, RunOptions } from "./types.ts";
+import type { ActOptions, Live, Run, RunOptions } from "./types.ts";
 
 /** A model's outputs: each one's snapshot, the runs under way, what follows the code. */
 export class OutputsState {
@@ -100,6 +103,8 @@ export class OutputsState {
   /** How often `stop()` was called for an output, or for all (undefined): a run skips what was cancelled before it started. */
   readonly cancels = new Map<string | undefined, number>();
   readonly autoTried = new Map<string, string>();
+  /** What the reader set of an output's parameters (D255); none while no feature gives them. */
+  given: ((output: string) => Readonly<Record<string, ParamValue>> | undefined) | undefined;
   /** The result the page gave each output for its own code (`seed()`), which Reset shows again (D229). */
   readonly page = new Map<string, OutState>();
 }
@@ -525,7 +530,7 @@ function staleness(
   hash = () => composedDocument(me).hash,
 ): boolean {
   if (!out) return false;
-  if (!alike(out.args, argsFor(me, id))) return true;
+  if (!sameArgs(me, id, out.args, argsFor(me, id))) return true;
   if (out.documentHash !== undefined) return out.documentHash !== hash();
   return out.code !== undefined && out.code !== me.model.code;
 }
@@ -579,18 +584,40 @@ export function renew(me: Parts, output: string, reset = false): void {
   scheduleLive(me, [output]);
 }
 
-/** The page's own parameters for `output` (D252), as they are now or as `args` had them. */
-const argsFor = (me: Parts, output: string, args = me.options.args): unknown =>
+/** The page's own parameters for `output` (D252). */
+const pageArgs = ({ options: { args } }: Parts, output: string): unknown =>
   args && Object.hasOwn(args, output) ? args[output] : undefined;
 
+/** `above` laid over `under` where both are objects; else `above`, and `under` where there is none. */
+const laidOver = (above: unknown, under: unknown): unknown =>
+  above === undefined
+    ? under
+    : isPlainObject(under) && isPlainObject(above)
+      ? { ...under, ...above }
+      : above;
+
+/** The parameters that a run of `output` is sent: the page's, and what the reader set of them (D255). */
+const argsFor = (me: Parts, output: string): unknown =>
+  laidOver(me.outputs.given?.(output), pageArgs(me, output));
+
+/** Whether two `args` of `output` are the same to its run: one that names no parameter has the default. */
+function sameArgs(me: Parts, output: string, one: unknown, other: unknown): boolean {
+  const decl = me.model.outputs.find((o) => o.id === output);
+  const whole = (args: unknown) => (decl ? paramValues(decl, args) : args);
+  return alike(whole(one), whole(other));
+}
+
 /**
- * The page's parameters are others than `before`: a result of those is stale (`staleness`), and an output that
- * follows the code is produced again, also where a run of the old ones was stopped or came to nothing.
+ * Makes `change`, after which outputs may have other parameters than before. A result of the old ones is stale then
+ * (`staleness`), and an output that follows the code is produced again, also where a run of the old ones was
+ * stopped or came to nothing.
  */
-export function argsChanged(me: Parts, before: PlaygroundOptions["args"]): void {
-  const changed = me.model.outputs
-    .map(({ id }) => id)
-    .filter((id) => !alike(argsFor(me, id, before ?? {}), argsFor(me, id)));
+export function changeArgs(me: Parts, change: () => void): void {
+  const before = me.model.outputs.map(({ id }) => ({ id, args: argsFor(me, id) }));
+  change();
+  const changed = before
+    .filter(({ id, args }) => !sameArgs(me, id, args, argsFor(me, id)))
+    .map(({ id }) => id);
   if (changed.length === 0) return;
   for (const id of changed) {
     delete me.outputs.outs.get(id)?.stopped;
@@ -695,7 +722,8 @@ export const ran = (me: Parts, id: string): boolean => ranHere(me, id, me.output
 
 export function isStale(me: Parts, snapshot: OutputSnapshot | ItemsDetail): boolean {
   if (snapshot.items.length === 0 && snapshot.status === "idle") return false;
-  if (argsOf.has(snapshot) && !alike(argsOf.get(snapshot), argsFor(me, snapshot.output)))
+  const { output } = snapshot;
+  if (argsOf.has(snapshot) && !sameArgs(me, output, argsOf.get(snapshot), argsFor(me, output)))
     return true;
   if (snapshot.documentHash !== undefined)
     return snapshot.documentHash !== composedDocument(me).hash;
@@ -1368,9 +1396,11 @@ async function produce(
       ...(limit === undefined ? {} : { timeoutMs: limit }),
     };
     // As they are now, with the text: the engine may have taken a while to start.
-    const own = argsFor(me, id);
+    const reader = pagesAlone(me, by) ? undefined : me.outputs.given?.(id);
+    const own = laidOver(reader, pageArgs(me, id));
     if (fresh) (state.next ?? state).args = own;
-    const args = options.args === undefined ? own : options.args;
+    // The call's stand in place of the page's (D252), and what the reader set stays beside them.
+    const args = options.args === undefined ? own : laidOver(options.args, reader);
     const result = extra.action
       ? await conn.call(
           METHOD.action,
@@ -1477,9 +1507,14 @@ function runInputs(
   };
   let inputs = named;
   for (const give of me.hosts.hooks.inputs) inputs = give(id, inputs, trigger) ?? inputs;
-  const conn = me.session.conn;
+  return pagesAlone(me, by) ? named : inputs;
+}
+
+/** Whether a run is wholly the page's, with nothing that the reader set: an autorun, and what a check shows at a remote. */
+function pagesAlone(me: Parts, by: By | "auto"): boolean {
+  const { conn } = me.session;
   const shows = isShown(by) && conn && reachesRemote(conn, "outputs") && !conn.remote.follows;
-  return isAutorun(by) || shows ? named : inputs;
+  return isAutorun(by) || shows === true;
 }
 
 /** The range an output that `needs` one gets: the host's, else the editor's selection. */

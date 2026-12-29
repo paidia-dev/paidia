@@ -30,7 +30,7 @@ The language is the text up to the first space. The words after it are separated
 | `editor="none"` | how much of an editor: `none`, `plain`, `basic` or `full` ([playgrounds.md](playgrounds.md#the-editor)) |
 | `readonly` | the reader cannot change the code |
 | `wrap` | long lines break instead of scrolling |
-| `inputs` | fields for input below the code: all of them, or a list of `stdin`, `argv` and `options` |
+| `inputs` | fields for input below the code: all of them, or a list of `stdin`, `argv` and `options` (choices and parameters) |
 | `argv="--fast"` | the arguments of the program |
 | `tabs="run"` | which outputs have a tab ([playgrounds.md](playgrounds.md#outputs-apart-marks-and-comparisons)) |
 | `depends-on="defs"` | the playgrounds that this one builds on, by their `id` |

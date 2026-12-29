@@ -24,6 +24,7 @@ import type {
   Item,
   METHOD,
   Role,
+  ParamValue,
 } from "../../protocol/index.ts";
 import type { HeldDocument, LspLink } from "../lsp-session.ts";
 import type { Provenance } from "../storage.ts";
@@ -325,6 +326,10 @@ export interface CorePort {
    * is a result that the page gave.
    */
   renew(output: string, reset?: boolean): void;
+  /** What the reader set of each output's parameters (D255), asked when a run starts and when a result's age is weighed. */
+  params(given: (output: string) => Readonly<Record<string, ParamValue>> | undefined): Disposer;
+  /** Makes `change`, after which `params` answers otherwise: a result of the old answers is stale, as after an edit. */
+  changeParams(change: () => void): void;
   /**
    * Whether an output's last run was this playground's own, of the text as it is, whatever the output
    * shows: an earlier run's result stays until the last one has its own (D229). What produces an output

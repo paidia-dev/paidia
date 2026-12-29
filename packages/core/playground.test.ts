@@ -606,6 +606,63 @@ describe("the model: running", () => {
     expect(pg.state.stale).toEqual(["run"]);
   });
 
+  it("sends what the reader set of an output's parameters over the page's, one by one, and weighs a result by both (D255)", async () => {
+    const depth = { id: "depth", title: "Depth", type: "integer", default: 5, maximum: 9 };
+    const trace = { id: "trace", title: "Trace", type: "boolean", default: false };
+    const m = manifest({
+      outputs: [
+        { id: "run", title: "Output", triggers: ["run"], params: [depth, trace] },
+        { id: "lines", title: "Lines", triggers: ["change"], params: [depth] },
+      ] as OutputDecl[],
+    });
+    vi.useFakeTimers();
+    const args = { run: { depth: 2, more: "x" } };
+    const { pg, engine } = rig({ live: "all", inputs: ["options"], args }, m);
+    const sent = () =>
+      engine.produced.splice(0).map((p) => [p.output, (p as { args?: unknown }).args]);
+    const pause = () => vi.advanceTimersByTimeAsync(500);
+    await pg.activate();
+    await pause();
+    expect(sent()).toEqual([["lines", undefined]]);
+    const fields = await pg.feature("input");
+    const values = () => pg.snapshot.input["run"]?.params;
+    expect(values()).toEqual({ depth: 2, trace: false });
+    await pg.run("run");
+    // What the default says already is nothing new: the result stands, and nothing is produced again.
+    fields.set("run", { params: { trace: false } });
+    fields.set("lines", { params: { depth: 5 } });
+    expect(pg.state.stale).toEqual([]);
+    // Nor is a value that the parameter does not take.
+    fields.set("run", { params: { depth: 10 } });
+    expect(values()).toEqual({ depth: 2, trace: false });
+    fields.set("run", { params: { trace: true } });
+    fields.set("lines", { params: { depth: 6 } });
+    expect([...pg.state.stale].sort()).toEqual(["lines", "run"]);
+    await pause();
+    // The parameter that the reader left alone follows the page.
+    pg.update({ args: { run: { depth: 3 } } });
+    expect(values()).toEqual({ depth: 3, trace: true });
+    await pg.run("run");
+    await pg.run("run", { args: { depth: 1 } });
+    expect(sent()).toEqual([
+      ["run", { depth: 2, more: "x" }],
+      ["lines", { depth: 6 }],
+      ["run", { depth: 3, trace: true }],
+      ["run", { depth: 1, trace: true }],
+    ]);
+    // The reader's are kept as their options are, and the page's never.
+    expect(fields.carried()).toEqual({
+      run: { params: { trace: true } },
+      lines: { params: { depth: 6 } },
+    });
+    fields.take({ run: { params: { depth: 7, trace: "yes", gone: 1 } } });
+    expect(values()).toEqual({ depth: 7, trace: false });
+    // Where the page shows no such field, a run is the page's alone.
+    pg.update({ inputs: ["stdin"] });
+    await pg.run("run");
+    expect(sent()).toContainEqual(["run", { depth: 3 }]);
+  });
+
   it("gives the session the page's locale (D81)", async () => {
     const initializes = (engine: FakeEngine) =>
       engine.sent

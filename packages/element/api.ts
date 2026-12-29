@@ -530,7 +530,7 @@ A site's control is drawn as a button with its label, state and press once it is
         inputs: {
           takes: "nothing, or `stdin`, `argv`, `options`",
           default: "off",
-          text: `Shows the fields an output asks the reader for up front, below the code: standard input, arguments, and a group of choices for each option.
+          text: `Shows the fields an output asks the reader for up front, below the code: standard input, arguments, and with \`options\` a group of choices for each option and a field for each parameter.
 
 Present and empty, it shows every field the selected output declares; with a list, only those. A change keeps what the reader typed. Without it no field is drawn, a run sends only the page's \`argv\` and \`stdin\`, and nothing stored or shared is applied.
 
@@ -1094,7 +1094,7 @@ A fence sets it only where the site's build allows it (\`allow: ["notes"]\`), \`
       m(
         "input",
         "",
-        "The fields below the code, for a playground with `inputs`: standard input, arguments, one group of choices for each option, as far as the selected output declares them.",
+        "The fields below the code, for a playground with `inputs`: standard input, arguments, one group of choices for each option and a field for each parameter, as far as the selected output declares them.",
       ),
       m(
         "stdin",
@@ -1103,6 +1103,11 @@ A fence sets it only where the site's build allows it (\`allow: ["notes"]\`), \`
       ),
       m("argv", "", "The command-line arguments' field."),
       m("option", "", "The group of choices for one of the output's options."),
+      m(
+        "param",
+        "",
+        "The field for one of the output's parameters: a number, a line of text or a checkbox. `data-param` holds its id.",
+      ),
       m(
         "stdin-note",
         "",

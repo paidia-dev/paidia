@@ -17,6 +17,7 @@
 
 import { documentHash } from "../data/prefix.ts";
 import type { Provenance } from "../kernel/index.ts";
+import type { ParamValue } from "../protocol/index.ts";
 
 export type { Provenance };
 
@@ -39,10 +40,13 @@ function marksOf(
 }
 
 /**
- * The reader's input kept beside the code (D91), by output id: its `stdin` and the options
- * chosen. Never `argv`: a stored or shared program cannot pass arguments the page did not write.
+ * The reader's input kept beside the code (D91), by output id: its `stdin`, the options chosen and the
+ * parameters set (D255). Never `argv`: a stored or shared program cannot pass arguments the page did not write.
  */
-export type ProgramInput = Record<string, { stdin?: string; options?: Record<string, string> }>;
+export type ProgramInput = Record<
+  string,
+  { stdin?: string; options?: Record<string, string>; params?: Record<string, ParamValue> }
+>;
 
 export interface Program {
   /** A package id. */

@@ -244,6 +244,7 @@ describe("the input feature", () => {
       asks: false,
       argv: "page",
       options: { mode: "upper" },
+      params: {},
     });
     api.set("run", { stdin: "more", argv: "typed" });
     await model.use(storage).flush();

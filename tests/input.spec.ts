@@ -743,7 +743,7 @@ test("the line is asked for once: in the pane whose Run was pressed, else in one
   await expect(page.locator("#second .pg-output")).toContainText("end of input");
 });
 
-test.describe("a package with two outputs", () => {
+test.describe("packages of these tests alone", () => {
   const root = join(import.meta.dirname, "..");
   let dir: string;
   let server: TestServer;
@@ -764,14 +764,29 @@ test.describe("a package with two outputs", () => {
     source.outputs.push(second);
     await writeFile(join(two, "source.json"), JSON.stringify(source));
     await assemble(two, source);
+    // One that prints the `args` of its run, with a parameter of each type (D255).
+    const set = join(dir, "set");
+    await cp(join(root, "tests", "packages", "links"), set, { recursive: true });
+    const links = JSON.parse(await readFile(join(set, "source.json"), "utf8"));
+    links.outputs[0].params = [
+      { id: "depth", title: "Depth", type: "integer", default: 5, minimum: 1, maximum: 9 },
+      { id: "scale", title: "Scale", type: "number", default: 0.5 },
+      { id: "trace", title: "Trace", type: "boolean", default: false },
+      { id: "goal", title: "Goal", type: "string", default: "x", maxLength: 8 },
+    ];
+    await assemble(set, links);
     const frames = join(dir, "frames");
     await buildFrames(frames);
     const element = process.env["E2E_DIR"] ?? join(root, ".cache", "e2e");
     const out = join(dir, "site");
-    await assembleSite({ out, frames, element, packages: [two] });
+    await assembleSite({ out, frames, element, packages: [two, set] });
     await writeFile(
       join(out, "page.html"),
       '<!doctype html><html lang="en"><title>Two outputs</title><script type="module" src="/element/define.js"></script><main><paidia-playground id="two" language="degrade" base="/"><pre><code>Name?</code></pre></paidia-playground></main></html>',
+    );
+    await writeFile(
+      join(out, "params.html"),
+      '<!doctype html><html lang="en"><title>Parameters</title><script type="module" src="/element/define.js"></script><main><paidia-playground id="set" language="links" base="/" inputs><pre><code>plain</code></pre></paidia-playground></main></html>',
     );
     server = await startTestServer({ dir: out });
   });
@@ -807,5 +822,44 @@ test.describe("a package with two outputs", () => {
     await expect(ask.locator("[part=ask-prompt]")).toHaveText("Name?");
     await ask.getByRole("button", { name: "End of input" }).click();
     await expect(ask).toHaveCount(0);
+  });
+
+  test("a parameter has a field of its type: it begins with the page's value, keeps to its bounds, and the run is told it (D255)", {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    await openPage(page, `${server.url}/params.html`);
+    const set = page.locator("#set");
+    const fields = set.locator(".pg-input");
+    const depth = fields.getByLabel("Depth");
+    await expect(depth).toHaveValue("5");
+    const pageSets = (args: object) =>
+      set.evaluate((e, args) => {
+        (e as unknown as { args: object }).args = { run: args };
+      }, args);
+    await pageSets({ depth: 3, seed: 7 });
+    await expect(depth).toHaveValue("3");
+    await fields.getByLabel("Trace").check();
+    await fields.getByLabel("Goal").fill("λ");
+    const scale = fields.getByLabel("Scale");
+    await scale.fill("0.25");
+    // The nearest that it takes, once the reader is done; nothing is no number, and the last one stands.
+    await depth.fill("40");
+    await depth.press("Tab");
+    await expect(depth).toHaveValue("9");
+    await scale.fill("");
+    await scale.press("Tab");
+    await expect(scale).toHaveValue("0.25");
+    // The page's word on what the reader set waits until they give it up; on the rest it counts.
+    await pageSets({ depth: 4, seed: 8 });
+    await expect(depth).toHaveValue("9");
+    await set.locator(".pg-run").click();
+    await expect(set.locator(".pg-output")).toContainText(
+      'args {"depth":9,"scale":0.25,"trace":true,"goal":"λ","seed":8}',
+    );
+    const { violations } = await new AxeBuilder({ page })
+      .include("#set")
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
   });
 });

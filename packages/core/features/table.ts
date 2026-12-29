@@ -18,7 +18,7 @@ import {
   siteSettings,
 } from "../../kernel/index.ts";
 import { freeze, own } from "../../protocol/freeze.ts";
-import { CANVAS_KIND, declaredFeatures, type Manifest } from "../../protocol/index.ts";
+import { CANVAS_KIND, declaredFeatures, hasFields, type Manifest } from "../../protocol/index.ts";
 import { stepsIn, variantsAt } from "../../protocol/roles.ts";
 import type { WorkState } from "../model/core-port.ts";
 import type { Feature, FeatureApis } from "../model/feature.ts";
@@ -81,9 +81,8 @@ export function lackedFeatures(manifest: Pick<Manifest, "workers">, index: numbe
   ];
 }
 
-/** Whether an output of the package takes input up front: stdin, argv or options (D91). */
-const asksInput = (manifest: Manifest) =>
-  manifest.outputs.some((o) => o.takes?.length || o.options?.length);
+/** Whether an output of the package asks the reader for something up front (D91, D255). */
+const asksInput = (manifest: Manifest) => manifest.outputs.some(hasFields);
 
 export const FEATURES: readonly AnyFeatureRow[] = [
   {

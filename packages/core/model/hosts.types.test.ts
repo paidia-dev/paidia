@@ -14,6 +14,7 @@ import {
   type Manifest,
   METHOD,
   type PageRequest,
+  type ParamValue,
   type Published,
   type Role,
   type WorkerMethod,
@@ -481,6 +482,8 @@ describe("the core's own features", () => {
       published(): { source: StatesSource; code: string } | undefined;
       seedAt(snapshots: readonly OutputSnapshot[]): void;
       renew(output: string, reset?: boolean): void;
+      params(given: (output: string) => Readonly<Record<string, ParamValue>> | undefined): Disposer;
+      changeParams(change: () => void): void;
       ran(output: string): boolean;
       engineId(): number | undefined;
       mayGo(role?: Role): boolean;

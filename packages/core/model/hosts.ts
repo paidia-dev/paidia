@@ -66,6 +66,7 @@ import {
   invalidate,
   heldNow,
   ran,
+  changeArgs,
   renew,
   run,
   scheduleLive,
@@ -916,6 +917,13 @@ function port(me: Parts, name: string, registered: Disposer[]): CorePort {
     published: () => me.hosts.published,
     seedAt: (snapshots) => seed(me, snapshots, false),
     renew: (output, reset) => renew(me, output, reset),
+    params: (given) => {
+      me.outputs.given = given;
+      return keep(() => {
+        me.outputs.given = undefined;
+      });
+    },
+    changeParams: (change) => changeArgs(me, change),
     ran: (output) => ran(me, output),
     hold: (question) =>
       keep(
