@@ -167,7 +167,16 @@ class Point extends WidgetType {
 /** The class of the code a tag is about (LSP's `DiagnosticTag`); a tag without one draws nothing. */
 const TAGGED: Readonly<Record<number, string>> = { 1: "pg-unnecessary", 2: "pg-deprecated" };
 
+/**
+ * How many marks lie over each other at most. Each is an element in the one before it, and a browser's tab
+ * crashes on some thousand of them, which a package reaches with as many problems of one place.
+ */
+const MARKS_OVER = 100;
+
+/** The marks of `problems`, which come in the order of the document. */
 function drawn(doc: Text, problems: readonly Problem[]): DecorationSet {
+  /** The ends of the marks that a new one would lie over. */
+  let over: number[] = [];
   return Decoration.set(
     problems.flatMap((problem) => {
       const { from, to, severity, tags = [] } = problem;
@@ -178,7 +187,10 @@ function drawn(doc: Text, problems: readonly Problem[]): DecorationSet {
       // A hint whose tag is drawn needs no line below it too.
       if (severity !== 4 || classes.length === 0) classes.push(`cm-lintRange cm-lintRange-${name}`);
       // Each a mark of its own: the lines of two lie over each other, those of one do not.
-      return classes.map((c) => Decoration.mark({ class: c }).range(from, to));
+      over = over.filter((end) => end > from);
+      const most = classes.slice(0, MARKS_OVER - over.length);
+      over.push(...most.map(() => to));
+      return most.map((c) => Decoration.mark({ class: c }).range(from, to));
     }),
     true,
   );

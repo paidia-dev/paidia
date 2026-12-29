@@ -144,6 +144,21 @@ describe("the editor's problems", () => {
     ).toEqual([line("error"), "pg-deprecated"]);
   });
 
+  it("have at most 100 marks over each other, and are all listed", () => {
+    // Two at each place, each place within the one before, then one behind them all.
+    const many = Array.from({ length: 2000 }, (_, i) => problem(`p${i}`, i >> 1, 1000));
+    const { state } = EditorState.create({ doc: "x".repeat(1010), extensions }).update({
+      effects: giveProblems.of({ by: SERVER, problems: [...many, problem("last", 1000, 1010)] }),
+    });
+    const over = Array<number>(1010).fill(0);
+    for (const set of state.facet(EditorView.decorations))
+      (set as DecorationSet).between(0, state.doc.length, (from, to) => {
+        for (let place = from; place < to; place++) over[place] = (over[place] ?? 0) + 1;
+      });
+    expect([Math.max(...over), over[999], over[1000]]).toEqual([100, 100, 1]);
+    expect(problemsOf(state)).toHaveLength(2001);
+  });
+
   it("keep the one chosen in the list: the same words, nearest to where it was", () => {
     const list = [problem("a", 0, 3), problem("b", 4, 7), problem("a", 8, 13)];
     const chosen = (message: string, from: number) =>
