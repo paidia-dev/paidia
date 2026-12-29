@@ -42,6 +42,7 @@ import type {
 } from "./feature.ts";
 import { installed } from "./hosts.ts";
 import type { Parts } from "./parts.ts";
+import { settingsNow } from "./outputs.ts";
 import { placeEngine, syncHeadless } from "./session.ts";
 import { fire, refresh, touched } from "./state.ts";
 import type { PlaygroundOptions } from "./types.ts";
@@ -528,11 +529,12 @@ export const besideKeys = (me: Parts): string[] => beside(me).map(fileKey);
  * What goes with `text`, the document as it is about to be told (D179).
  * An editor's text may still have the hidden text before the code as it was a moment ago
  * (`prefixSoon`): the code starts where the text's own end says. Of the files, those that fit
- * (`filesThatFit`): a run refuses the others.
+ * (`filesThatFit`): a run refuses the others. A language server that asks for it hears what the outputs are set to.
  */
 export function documentContext(me: Parts, text: string): DocumentContext {
   const doc = composedDocument(me);
   const rest = doc.text.slice(doc.codeStart);
+  const settings = settingsNow(me);
   const codeStart = text.endsWith(rest)
     ? text.length - rest.length
     : Math.min(doc.codeStart, text.length);
@@ -541,6 +543,7 @@ export function documentContext(me: Parts, text: string): DocumentContext {
     codeStart,
     afterLength: doc.text.length - doc.codeEnd,
     files: filesThatFit(beside(me)),
+    ...(settings ? { settings } : {}),
   };
 }
 

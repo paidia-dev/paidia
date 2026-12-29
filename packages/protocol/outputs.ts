@@ -741,6 +741,13 @@ export const documentContextParams = object({
   files: refine(array(object({ name: filePath, text: string() })), (files) =>
     pathClash(files.map(({ name }) => name)),
   ),
+  /**
+   * What the outputs are set to now (D265), by the output's id: the options and the parameters that a run of it
+   * would be sent. Only for a package that `readsSettings`, and never on a remote.
+   */
+  settings: optional(
+    record(object({ options: optional(record(choiceId)), args: optional(unknown()) })),
+  ),
 });
 export type DocumentContextParams = Infer<typeof documentContextParams>;
 /** The same without the version it is told for: what the document has, whatever is typed. */

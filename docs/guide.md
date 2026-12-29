@@ -753,6 +753,7 @@ the others are as in [Sums](#a-small-language-whole).
 | takes a number, a switch or a text, such as a bound or a seed | `params` on the output | [Parameters](#parameters) |
 | asks for a line while the program runs | `features: ["input"]` on the variant | [Input during a run](#input-during-a-run) |
 | is written with symbols that no keyboard has | `editor.abbreviations` | [Symbols by name](#symbols-by-name) |
+| checks the code by what the reader chose, such as a dialect | `readsSettings` | [The editor and the reader's choices](#the-editor-and-the-readers-choices) |
 | uses files beside the code | `readsFiles` | [Files beside the code](#files-beside-the-code) |
 | keeps what earlier runs defined | `session` on the output | [Sessions](#sessions) |
 | can check an exercise | `tests` on the output | [Tests](#tests) |
@@ -877,6 +878,25 @@ Whoever uses your package now has two ways to set them, and you write nothing fo
 them, as they give a standard input once.
 
 The TypeScript and the Rust template declare one, the most steps that a reduction may take.
+
+### The editor and the reader's choices
+
+A choice may decide what is right: a word that one dialect knows is a mistake in the other. Say `"readsSettings": true` in
+`source.json`, beside `outputs`. The document that `diagnose`, `hover` and the other functions get then has `settings`: for
+each output, by its id, the `options` and `args` that a run of it would get. The code is checked again when one changes.
+
+```ts
+serve({
+  name: "spelling",
+  diagnose({ text, settings }) {
+    const dialect = settings?.run?.options?.dialect ?? "american";
+    return misspelled(text, dialect);
+  },
+  // …
+});
+```
+
+`settings` is missing on a site whose Paidia is older than 1.2, and in a language server that runs on the site's remote.
 
 ### Input during a run
 

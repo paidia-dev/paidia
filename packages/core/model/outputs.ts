@@ -27,6 +27,7 @@ import { OtherProgram, questionOf } from "../pressed-for.ts";
 import { type AskedBy, askedBy, runOutputs } from "../runs.ts";
 import {
   applyItems,
+  type DocumentContext,
   type Id,
   type Item,
   type ItemIssue,
@@ -106,6 +107,8 @@ export class OutputsState {
   readonly autoTried = new Map<string, string>();
   /** What the reader set of an output's parameters (D255); none while no feature gives them. */
   given: ((output: string) => Readonly<Record<string, ParamValue>> | undefined) | undefined;
+  /** The same of its options (D265). */
+  chosen: ((output: string) => Readonly<Record<string, string>> | undefined) | undefined;
   /** The result the page gave each output for its own code (`seed()`), which Reset shows again (D229). */
   readonly page = new Map<string, OutState>();
 }
@@ -604,10 +607,29 @@ const laidOver = (above: unknown, under: unknown): unknown =>
 const argsFor = (me: Parts, output: string): unknown =>
   laidOver(me.outputs.given?.(output), pageArgs(me, output));
 
-/** Whether two `args` of `output` are the same to its run: one that names no parameter or option has the default. */
+/** What a run of `decl` is sent with the parameters `given` (`argsFor`): an option that the reader chose is theirs. */
+function sentWith(me: Parts, decl: OutputDecl, given: unknown) {
+  const { args, options } = pageSettings(decl, given);
+  return settingsOf(decl, { args, options: { ...options, ...me.outputs.chosen?.(decl.id) } });
+}
+
+/** What the outputs are set to now, as their runs are sent it, for a language server that reads it (D265). */
+export function settingsNow(me: Parts): DocumentContext["settings"] {
+  if (!me.session.conn?.package.manifest.readsSettings) return undefined;
+  return Object.fromEntries(
+    me.model.outputs
+      .filter((decl) => decl.options || decl.params)
+      .map((decl) => [decl.id, sentWith(me, decl, argsFor(me, decl.id))]),
+  );
+}
+
+/**
+ * Whether two `args` of `output` are the same to its run: one that names no parameter or option has the default, and
+ * the page's value of an option that the reader chose says nothing.
+ */
 function sameArgs(me: Parts, output: string, one: unknown, other: unknown): boolean {
   const decl = me.model.outputs.find((o) => o.id === output);
-  const whole = (args: unknown) => (decl ? settingsOf(decl, pageSettings(decl, args)) : args);
+  const whole = (args: unknown) => (decl ? sentWith(me, decl, args) : args);
   return alike(whole(one), whole(other));
 }
 
@@ -619,6 +641,10 @@ function sameArgs(me: Parts, output: string, one: unknown, other: unknown): bool
 export function changeArgs(me: Parts, change: () => void): void {
   const before = me.model.outputs.map(({ id }) => ({ id, args: argsFor(me, id) }));
   change();
+  // The language server that reads them checks the text again (D265), once the rest of an update is there too;
+  // `syncHeadless` says it only where it moved.
+  if (me.session.conn?.package.manifest.readsSettings)
+    queueMicrotask(() => void syncHeadless(me).catch(() => {}));
   const changed = before
     .filter(({ id, args }) => !sameArgs(me, id, args, argsFor(me, id)))
     .map(({ id }) => id);

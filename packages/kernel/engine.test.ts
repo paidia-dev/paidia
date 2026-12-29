@@ -2237,10 +2237,18 @@ describe("a role placed on a remote (D125)", () => {
     const body = FILES_BY_ROLE[url.pathname.replace(/^\//, "")];
     return body === undefined ? new Response("", { status: 404 }) : new Response(body);
   };
+  /** Where a document was checked, and what the outputs were set to there. */
+  const checked: unknown[] = [];
+  const diagnose = (where: string): NonNullable<Server["diagnose"]> => {
+    return ({ settings }) => {
+      checked.push([where, settings]);
+      return [];
+    };
+  };
   const served = (run = async () => "ok" as const): Launched => {
     const [host, remote] = pair();
     serve(
-      { name: "toy", produce: { run } },
+      { name: "toy", produce: { run }, diagnose: diagnose("away") },
       { post: (m) => remote.send(m), listen: (h) => remote.subscribe((m) => h(m)) },
     );
     return {
@@ -2271,7 +2279,10 @@ describe("a role placed on a remote (D125)", () => {
     } = {},
   ) {
     const run = () => (over.hangs ? new Promise<"ok">(() => {}) : Promise.resolve("ok" as const));
-    const here = launcher(() => ({ name: "toy", produce: { run } }), over.broken);
+    const here = launcher(
+      () => ({ name: "toy", produce: { run }, diagnose: diagnose("here") }),
+      over.broken,
+    );
     const away: string[] = [];
     const state = { agreed: false };
     /** Ends the worker that started last on the remote, or the last of that name, as a close of its socket does. */
@@ -2331,6 +2342,34 @@ describe("a role placed on a remote (D125)", () => {
     state.agreed = true;
     await engine.activate(["lsp"]);
     expect(away).toEqual(["lsp"]);
+  });
+
+  it("tells no worker on the remote what the outputs are set to (D265)", async () => {
+    const { engine, state } = rig();
+    state.agreed = true;
+    await engine.activate(["outputs"]);
+    await engine.initialize({});
+    const settings = { run: { args: { n: 1 } } };
+    const context = { firstLine: 0, codeStart: 0, afterLength: 0, files: [], settings };
+    const change = (version: number) => ({
+      textDocument: { uri, version },
+      contentChanges: [{ text: `v${version}` }],
+    });
+    const document = { uri, languageId: "toy", version: 1, text: "v1" };
+    checked.length = 0;
+    engine.sync(METHOD.didOpen, { textDocument: document }, undefined, context);
+    // Neither as it joins, nor at a change.
+    await engine.activate(["lsp"]);
+    await engine.initialize({});
+    const moved = { run: { args: { n: 2 } } };
+    engine.sync(METHOD.didChange, change(2), undefined, { ...context, settings: moved });
+    await vi.waitFor(() => expect(checked).toHaveLength(4));
+    expect(checked).toEqual([
+      ["here", settings],
+      ["away", undefined],
+      ["here", moved],
+      ["away", undefined],
+    ]);
   });
 
   it("falls back to the browser for the role whose remote drops, and moves no other role", async () => {

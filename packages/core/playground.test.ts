@@ -707,6 +707,70 @@ describe("the model: running", () => {
     expect(shown()).toEqual({ dialect: "american", form: "table" });
     await pg.run("run");
     expect(sent()).toEqual([[{ dialect: "american", form: "table" }, undefined]]);
+    // The page's own value of what the reader chose changes nothing that a run is sent.
+    pg.update({ args: { run: { dialect: "american", form: "table" } } });
+    expect(pg.state.stale).toEqual([]);
+  });
+
+  it("tells a language server that reads them what the outputs are set to, and again when that changes (D265)", async () => {
+    const dialect = {
+      id: "dialect",
+      title: "Dialect",
+      values: ["american", "british"].map((id) => ({ id, title: id })),
+    };
+    const outputs = [
+      {
+        ...{ id: "run", title: "Output", triggers: ["run"], options: [dialect] },
+        params: [{ id: "n", title: "N", type: "integer", default: 3 }],
+      },
+      { id: "plain", title: "Plain", triggers: ["run"] },
+    ] as OutputDecl[];
+    const args = { run: { dialect: "british" } };
+    const begin = async (readsSettings: boolean) => {
+      const { pg, engine } = rig({ args, inputs: true }, manifest({ outputs, readsSettings }));
+      const fields = await pg.feature("input");
+      await pg.activate();
+      await settle();
+      const told = () =>
+        engine.sent
+          .splice(0)
+          .map((text) => JSON.parse(text) as { method: string; params: { settings?: unknown } })
+          .filter(({ method }) => method !== "initialize" && method !== "initialized")
+          .map(({ method, params }) => [method, params.settings]);
+      return { pg, fields, told };
+    };
+    const { pg, fields, told } = await begin(true);
+    const run = (options: object, n = 3) => ({ run: { options, args: { n } } });
+    const context = "playground/documentContext";
+    expect(told()).toEqual([
+      [context, run({ dialect: "british" })],
+      ["textDocument/didOpen", undefined],
+    ]);
+    // The reader's choice goes above the page's, and the text is told again, so that the server checks it.
+    fields.set("run", { options: { dialect: "american" }, params: { n: 4 } });
+    await settle();
+    expect(told()).toEqual([
+      [context, run({ dialect: "american" }, 4)],
+      ["textDocument/didChange", undefined],
+    ]);
+    // What is set as it was is nothing new.
+    fields.set("run", { options: { dialect: "american" }, params: { n: 4 } });
+    pg.update({ args: { run: { dialect: "american" } } });
+    await settle();
+    expect(told()).toEqual([]);
+    // Several changes in one update are one text to check.
+    pg.update({ args: { run: { n: 5 } }, inputs: false, setup: "setup", code: "new" });
+    await settle();
+    expect(told()).toEqual([
+      [context, run({ dialect: "american" }, 5)],
+      ["textDocument/didChange", undefined],
+    ]);
+
+    const plain = await begin(false);
+    expect(plain.told()).toEqual([["textDocument/didOpen", undefined]]);
+    plain.fields.set("run", { options: { dialect: "american" } });
+    await settle();
+    expect(plain.told()).toEqual([]);
   });
 
   it("asks once for what several outputs take alike (D255)", async () => {

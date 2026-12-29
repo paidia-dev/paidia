@@ -63,6 +63,7 @@ largest:
 | runs on a server of the site | [§3.2](#32-a-worker-on-a-remote), [§8](#8-the-wire-to-a-remote) |
 | needs threads, or has a second build | [§3](#variants) |
 | uses files beside the code | [§4.2](#the-files-beside-the-code) |
+| checks the code by what the reader chose | [§4.2](#what-the-outputs-are-set-to) |
 | has a runtime that can be interrupted | [§4.4](#the-interrupt-word) |
 | asks the reader for input, keeps sessions, has buttons in its results | [§5.2](#52-methods) |
 | checks a proof step by step | [§5.2.1](#521-stepping-checking-the-lines-in-view-and-a-tags-detail) |
@@ -332,6 +333,7 @@ These are optional:
 | `editor?` | how the language is typed ([below](#editor)) |
 | `document?` | `{ terminator? }`: text that closes a phrase, such as OCaml's `;;`. The host puts it on a line of its own after a hidden setup and after a prelude, where they are not empty (§4.2) |
 | `readsFiles?` | `true`: the language can use the files beside the code ([below](#readsfiles)) |
+| `readsSettings?` | `true`: the language server looks at what the outputs' options and parameters are set to, which the host then tells it with the document ([§4.2](#what-the-outputs-are-set-to)) |
 | `groups?` | outputs that a page shows together under one name, one below the other: `{ id, title, shows }[]`, at most 8 (§5.1). A group's `id` is no output's, and no id in `replaces` or `retired` |
 | `retired?` | ids of outputs that are gone: a host that holds stored results drops those of these outputs (§5.1, `replaces`) |
 | `renderers?` | `{ kind, module, hash? }` for each kind of your own (§5.4) |
@@ -1008,6 +1010,7 @@ params: {
   codeStart: number;      // the offset where it starts
   afterLength: number;    // the length of the hidden text after it
   files: { name: string; text: string }[];
+  settings?: Record<string, { options?: Record<string, string>; args?: unknown }>; // below
 }
 ```
 
@@ -1048,6 +1051,25 @@ params: {
 
 `serve()` gives your functions a document with `files`, `firstLine`, `codeStart` and `codeEnd`. A run's is
 `ctx.document`, and the text after the code is `ctx.after` too.
+
+#### What the outputs are set to
+
+*Only for a language server that checks the code by it.*
+
+A dialect that the reader chose for a run changes what is wrong with the code. A package whose manifest says
+`readsSettings: true` is told it in `playground/documentContext`, as `settings`: for each output with `options` or
+`params`, by the output's id, the `options` and `args` that a run of it would carry (§5.2), defaults included.
+
+```json
+{ "run": { "options": { "dialect": "british" }, "args": { "depth": 5 } } }
+```
+
+- When the reader or the page changes a value, the context comes again and a `didChange` with the same text after it, as
+  for a file.
+- A run has its own `options` and `args`. They count for it, also where they differ.
+- A worker on a remote is told no `settings`, nor is one on a page older than 1.2. Take your defaults then.
+
+`serve()` gives them as `document.settings`.
 
 #### The functions that compose a document
 
@@ -2473,6 +2495,7 @@ none. Each later addition adds its row.
 | tags and goals | `tags` on `text/plain` and code items, the goals kind (§5.3); the request `playground/inspect` (§5.2.1); `inspect` in `variants[].features` or `remote.features` | the kind by `kinds` (§4.1); `inspect` by worker feature `inspect` | lists no goals kind, so is sent none; shows a tagged text without its tags | sends no goals and no tags |
 | goal names | `name?` on a goal of the goals kind (§5.3) | the goals kind by `kinds` (§4.1) | shows the goal without its name | names none |
 | files beside the code | the notification `playground/documentContext`, host to worker (§4.2), for checks and runs | none: every worker is told it | tells nothing: the worker sees the one document | ignores it |
+| what the outputs are set to | manifest `readsSettings?` (§2); `settings?` of `playground/documentContext` (§4.2) | declared | tells none: the server takes its defaults | declares none, and is told none |
 | a language that reads files | manifest `readsFiles?` (§2) | declared | says nothing to the site's author | declares none: a page that gives it files says that it works on one |
 | symbols typed by name | manifest `editor.abbreviations?` and its file (§2) | declared | leaves the names as they are typed | declares none |
 | a language without line numbers | manifest `editor.lineNumbers?` (§2) | declared | numbers the lines | says nothing: the lines have numbers |

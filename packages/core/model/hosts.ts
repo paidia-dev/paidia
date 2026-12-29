@@ -917,10 +917,10 @@ function port(me: Parts, name: string, registered: Disposer[]): CorePort {
     published: () => me.hosts.published,
     seedAt: (snapshots) => seed(me, snapshots, false),
     renew: (output, reset) => renew(me, output, reset),
-    params: (given) => {
-      me.outputs.given = given;
+    params: (given, chosen) => {
+      Object.assign(me.outputs, { given, chosen });
       return keep(() => {
-        me.outputs.given = undefined;
+        Object.assign(me.outputs, { given: undefined, chosen: undefined });
       });
     },
     changeParams: (change) => changeArgs(me, change),

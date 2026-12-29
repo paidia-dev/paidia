@@ -33,7 +33,7 @@ import {
 } from "../../protocol/index.ts";
 import { member } from "../../protocol/freeze.ts";
 import type { Given } from "../line.ts";
-import { checks, type RoutedWorker } from "../router.ts";
+import { checks, type RoutedWorker, type Router } from "../router.ts";
 import {
   contextParams,
   type Judge,
@@ -156,11 +156,30 @@ export function give(me: EngineParts, row: Method, params: unknown, anew = false
   open(me, uri, me.workers.generation.router?.those(true) ?? []);
 }
 
+/**
+ * Sends `workers` what one of `opening()`'s rows says of a document. One on the site's remote is not told what the
+ * outputs are set to (D265): the reader agreed to a check of their code there, and nothing here says whether a value
+ * is the page's or theirs.
+ */
+function tell(
+  router: Router | undefined,
+  workers: readonly RoutedWorker[],
+  row: Method,
+  params: unknown,
+): void {
+  const { settings, ...rest } = params as { settings?: unknown };
+  const away = settings === undefined ? [] : workers.filter((worker) => worker.remote);
+  router?.sendTo(
+    workers.filter((worker) => !away.includes(worker)),
+    notification(row.name, params),
+  );
+  router?.sendTo(away, notification(row.name, rest));
+}
+
 /** Tells `workers` a document that they were not given. */
 function open(me: EngineParts, uri: string, workers: readonly RoutedWorker[]): void {
   const { router } = me.workers.generation;
-  for (const { row, params } of opening(me.documents, uri))
-    router?.sendTo(workers, notification(row.name, params));
+  for (const { row, params } of opening(me.documents, uri)) tell(router, workers, row, params);
   // The page asks again whether the document is stuck: once who told the text knows that it was sent.
   queueMicrotask(() => {
     for (const heard of [...me.files.listeners]) heard();
@@ -216,7 +235,7 @@ export function tellDocument(
   const may = workers.filter((worker) => (doc ? takes(doc, worker) : !(here && worker.remote)));
   const to = known ? may.filter((worker) => had.includes(worker)) : may;
   const told = moved ? contextParams(documents, uri) : undefined;
-  if (told) router.sendTo(to, notification(METHOD.documentContext.name, told));
+  if (told) tell(router, to, METHOD.documentContext, told);
   router.sendTo(to, message, doc?.text);
   const fresh = may.filter((worker) => !to.includes(worker));
   if (fresh.length > 0) open(me, uri, fresh);
@@ -253,8 +272,10 @@ export function replay(me: EngineParts, only?: RoutedWorker): void {
   const all = only ? [only] : (router?.those() ?? []);
   for (const [uri, doc] of me.documents.open)
     for (const { row, params } of opening(me.documents, uri))
-      router?.sendTo(
+      tell(
+        router,
         all.filter((worker) => takes(doc, worker)),
-        notification(row.name, params),
+        row,
+        params,
       );
 }

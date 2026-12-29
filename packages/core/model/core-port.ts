@@ -326,8 +326,14 @@ export interface CorePort {
    * is a result that the page gave.
    */
   renew(output: string, reset?: boolean): void;
-  /** What the reader set of each output's parameters (D255), asked when a run starts and when a result's age is weighed. */
-  params(given: (output: string) => Readonly<Record<string, ParamValue>> | undefined): Disposer;
+  /**
+   * What the reader set of each output's parameters (D255), asked when a run starts and when a result's age is weighed;
+   * `chosen`: of its options, for a language server that reads them (D265).
+   */
+  params(
+    given: (output: string) => Readonly<Record<string, ParamValue>> | undefined,
+    chosen: (output: string) => Readonly<Record<string, string>> | undefined,
+  ): Disposer;
   /** Makes `change`, after which `params` answers otherwise: a result of the old answers is stale, as after an edit. */
   changeParams(change: () => void): void;
   /**

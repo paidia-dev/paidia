@@ -198,11 +198,17 @@ export const input = coreFeature({
       return inputs === true ? KINDS : inputs || [];
     };
     // What a run is told and a result weighed by: the reader's, while the page shows the fields.
-    core.params((output) => {
+    const setOf = (output: string): Given => {
       const decl = shown().includes("options") && model.outputs.find((o) => o.id === output);
-      const params = decl ? givenTo(held, decl).params : undefined;
-      return params && Object.keys(params).length > 0 ? params : undefined;
-    });
+      return decl ? givenTo(held, decl) : {};
+    };
+    core.params(
+      (output) => {
+        const { params = {} } = setOf(output);
+        return Object.keys(params).length > 0 ? params : undefined;
+      },
+      (output) => setOf(output).options,
+    );
 
     /** What the page gives an output of its options and parameters. */
     const pages = (decl: OutputDecl) => {

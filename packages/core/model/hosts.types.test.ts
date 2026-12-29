@@ -482,7 +482,10 @@ describe("the core's own features", () => {
       published(): { source: StatesSource; code: string } | undefined;
       seedAt(snapshots: readonly OutputSnapshot[]): void;
       renew(output: string, reset?: boolean): void;
-      params(given: (output: string) => Readonly<Record<string, ParamValue>> | undefined): Disposer;
+      params(
+        given: (output: string) => Readonly<Record<string, ParamValue>> | undefined,
+        chosen: (output: string) => Readonly<Record<string, string>> | undefined,
+      ): Disposer;
       changeParams(change: () => void): void;
       ran(output: string): boolean;
       engineId(): number | undefined;

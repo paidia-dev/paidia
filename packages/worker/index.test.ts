@@ -712,7 +712,8 @@ describe("a document's context (D179)", () => {
     // A name that leaves the directory refuses the whole: what was told before stays.
     tell("playground/documentContext", context([{ name: "../x.h", text: "" }]));
     change("pre\ncodes!\n;;", 3);
-    tell("playground/documentContext", context([], { afterLength: 0 }));
+    const settings = { run: { options: { dialect: "british" } } };
+    tell("playground/documentContext", context([], { afterLength: 0, settings }));
     change("pre\ncode", 4);
     tell("textDocument/didClose", { textDocument: { uri } });
     tell("textDocument/didOpen", open("code"));
@@ -731,9 +732,15 @@ describe("a document's context (D179)", () => {
       { files: [lib], firstLine: 2, codeStart: 5, codeEnd: 10, text: "a\nbc\ncodes\n;;" },
       { files: [lib], ...at, codeEnd: 9 },
       { files: [lib], ...at, codeEnd: 10 },
-      { files: [], ...at, codeEnd: 8 },
+      { files: [], ...at, codeEnd: 8, settings },
       { files: [], firstLine: 0, codeStart: 0, codeEnd: 4 },
       { files: [], text: "code", codeEnd: 4 },
+    ]);
+    expect(seen.map((document) => document?.settings)).toEqual([
+      ...Array(5).fill(undefined),
+      settings,
+      undefined,
+      undefined,
     ]);
     // A run has the hidden text after the code from it, with a text of its own too.
     expect(runs).toEqual([{ after: ";;" }, { after: ";;" }, {}]);

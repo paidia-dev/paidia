@@ -81,6 +81,12 @@ export interface TextDocument {
   codeStart: number;
   /** The offset where it ends: what follows is hidden text. */
   codeEnd: number;
+  /**
+   * What the outputs are set to now, by the output's id: what `ctx.options` and `ctx.args` of a run would be. When one
+   * changes, the document is checked again. For a package that says `readsSettings` in its manifest, on a page that
+   * tells it; on a remote and on a page before 1.2 there is none, so take the defaults then.
+   */
+  settings?: DocumentContext["settings"];
 }
 
 export type { Canvas, CanvasOptions, CompletionItem, Diagnostic, Position };
@@ -699,9 +705,10 @@ function serveNow(server: Server, endpoint: Endpoint): Serving {
   const documentOf = (
     told: Pick<TextDocument, "uri" | "languageId" | "version" | "text">,
   ): TextDocument => {
-    const { files, firstLine, codeStart, afterLength } = contexts.get(told.uri) ?? NO_CONTEXT;
+    const context = contexts.get(told.uri) ?? NO_CONTEXT;
+    const { files, firstLine, codeStart, afterLength, settings } = context;
     const codeEnd = Math.max(codeStart, told.text.length - afterLength);
-    return { ...told, files, firstLine, codeStart, codeEnd };
+    return { ...told, files, firstLine, codeStart, codeEnd, ...(settings ? { settings } : {}) };
   };
   /** The requests under way: what stops each, and when its answer went out. */
   const running = new Map<Id, { readonly controller: AbortController; answered?: Promise<void> }>();

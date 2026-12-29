@@ -268,6 +268,12 @@ describe.concurrent("the conformance kit", () => {
         ...{ check, ok: false },
         message: expect.stringMatching(message),
       });
+    // One that reads what the outputs are set to is told it with each text (D265).
+    const reads = await echo((s, source) => {
+      source.readsSettings = true;
+      return s.replace(keeps, `if (m.params.settings?.run?.options?.mode === "as-is") ${keeps}`);
+    });
+    expect(await of(reads)).toEqual({ check, ok: true });
     // The files that it is given are named as a page's are.
     for (const [names, message] of [
       [["lib/a.echo", "./lib/a.echo"], /are the same file/],

@@ -396,6 +396,13 @@ function itemMistake(item: Item): string | undefined {
   return undefined;
 }
 
+/** What the outputs are set to when nobody set one, for a package whose language server reads it (D265). */
+function settingsRead(manifest: Manifest): Pick<DocumentContext, "settings"> {
+  if (!manifest.readsSettings) return {};
+  const set = manifest.outputs.filter((output) => output.options || output.params);
+  return { settings: Object.fromEntries(set.map((output) => [output.id, settingsOf(output)])) };
+}
+
 /**
  * What an example brings its run (D177), for an output that takes it, as the host sends a reader's,
  * with the default of each option and parameter.
@@ -943,7 +950,11 @@ async function checkVariant(
       const uri = `playground:///conformance/${name}${manifest.extensions[0] ?? ""}`;
       const textDocument = { uri, version: ++version };
       checked.opened(uri, version);
-      client.notify(METHOD.documentContext.name, { ...beside, textDocument });
+      client.notify(METHOD.documentContext.name, {
+        ...beside,
+        ...settingsRead(manifest),
+        textDocument,
+      });
       if (again)
         client.notify("textDocument/didChange", { textDocument, contentChanges: [{ text }] });
       else {

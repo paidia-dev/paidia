@@ -495,6 +495,11 @@ const written = refine(
      * D237). Absent, the language works on one file, and a page that gives it others says so to its author.
      */
     readsFiles: optional(boolean()),
+    /**
+     * The language server looks at what the outputs' options and parameters are set to (D265): a page tells it with
+     * the document, and the document again when one changes. Absent, it is told none.
+     */
+    readsSettings: optional(boolean()),
     workers: array(workerDecl, { maxItems: 8 }),
     outputs: array(outputDecl, { maxItems: MAX_OUTPUTS }),
     /** Outputs that one name shows together (D174). */
