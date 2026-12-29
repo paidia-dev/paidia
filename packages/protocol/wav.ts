@@ -5,7 +5,7 @@
  * and a file has as many samples as it has room for, so a small one never becomes a large one. What it does not
  * take, it names.
  */
-import { SOUND_RATES } from "../protocol/sound.ts";
+import { SOUND_RATES } from "./sound.ts";
 
 /** A WAV file that a page plays. */
 export interface Wav {
@@ -21,8 +21,8 @@ export interface Wav {
   read(channel: number, out: Float32Array): void;
 }
 
-/** The channels that a page plays: one for each ear. */
-export const WAV_CHANNELS: number = 2;
+/** The most channels that a page plays: one for each ear. */
+export const MAX_SOUND_CHANNELS: number = 2;
 
 /** How a sample is read, by the format's tag (1: whole numbers, 3: floating point) and its bits. */
 const SAMPLE: Readonly<Record<string, (view: DataView, at: number) => number>> = {
@@ -69,8 +69,8 @@ export function readWav(bytes: Uint8Array): Wav | string {
       const read = Object.hasOwn(SAMPLE, `${tag}/${bits}`) && SAMPLE[`${tag}/${bits}`];
       if (!read)
         return `in a format that is not played (${tag}, ${bits} bits): write PCM of 8, 16, 24 or 32 bits, or floating point of 32 or 64`;
-      if (channels < 1 || channels > WAV_CHANNELS)
-        return `of ${channels} channels: one or ${WAV_CHANNELS} are played`;
+      if (channels < 1 || channels > MAX_SOUND_CHANNELS)
+        return `of ${channels} channels: one or ${MAX_SOUND_CHANNELS} are played`;
       const [least, most] = SOUND_RATES;
       if (rate < least || rate > most)
         return `of ${rate} samples a second: ${least} to ${most} are played`;
@@ -101,35 +101,4 @@ export function readWav(bytes: Uint8Array): Wav | string {
     at = body + size + (size % 2);
   }
   return "damaged: it holds no samples";
-}
-
-/** The most frames that are looked at in a slice of a wave. */
-const LOOKS = 256;
-const GOLDEN = (Math.sqrt(5) - 1) / 2;
-
-/**
- * How loud the sound is along its length, for a picture of it: the loudest sample of each of `slices` equal parts, over
- * all channels, as a share of the loudest of all. Silence is zeros. A sound of fewer frames has a part for each.
- *
- * Of a long part it looks at some frames alone, so that the longest file takes a few milliseconds. They lie off an even
- * step, each by another share of it: a steady tone whose wave fits into the step would else be met at one height
- * always, and drawn too low.
- */
-export function waveOf(wav: Wav, slices: number): number[] {
-  const count = Math.min(slices, wav.frames);
-  const loudest = Array.from({ length: count }, (_, slice) => {
-    const from = Math.floor((slice * wav.frames) / count);
-    const frames = Math.floor(((slice + 1) * wav.frames) / count) - from;
-    const looks = Math.min(frames, LOOKS);
-    const step = frames / looks;
-    let most = 0;
-    for (let look = 0; look < looks; look++) {
-      const off = step > 1 ? (look * look * GOLDEN) % 1 : 0;
-      const frame = from + Math.floor((look + off) * step);
-      for (let c = 0; c < wav.channels; c++) most = Math.max(most, Math.abs(wav.at(c, frame)));
-    }
-    return most;
-  });
-  const most = Math.max(...loudest);
-  return most > 0 ? loudest.map((loud) => loud / most) : loudest;
 }

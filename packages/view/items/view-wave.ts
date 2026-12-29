@@ -15,7 +15,7 @@
  *   axis and how tracks lie, which this reads (`shape()`), again whenever the page's look or the width changes.
  */
 import { addDefaultSheet } from "../../core/styles.ts";
-import { waveOf } from "../../data/wav.ts";
+import { waveOf } from "../../data/wave.ts";
 import type { Sound, SoundTrack } from "../../protocol/index.ts";
 import { h, s, set, setText } from "../dom.ts";
 import { watchTheme } from "../tokens.ts";

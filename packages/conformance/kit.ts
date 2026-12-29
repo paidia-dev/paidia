@@ -55,7 +55,7 @@ import { parseFormula } from "../data/formula.ts";
 import { imageSize, isImage } from "../data/images.ts";
 import { svgSize } from "../data/svg-title.ts";
 import { strayTitles } from "../data/titles.ts";
-import { readWav } from "../data/wav.ts";
+import { readWav } from "../protocol/wav.ts";
 import { translate } from "../core/highlight-translate.ts";
 import { type Grammar, Highlighter } from "../core/highlight.ts";
 import { clientCapabilities } from "../core/queries/client.ts";

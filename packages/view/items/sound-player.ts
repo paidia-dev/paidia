@@ -10,7 +10,7 @@
  * - A browser without a way to sound (no device) starts no clock. The place then goes on by the page's own, as a
  *   media element's does, so that the words can still be followed.
  */
-import type { Wav } from "../../data/wav.ts";
+import type { Wav } from "../../protocol/wav.ts";
 import { isReaderPress } from "../../kernel/index.ts";
 import { evenClock } from "./even-clock.ts";
 

@@ -9,7 +9,7 @@
 import { rangeHas } from "../../core/ranges.ts";
 import { bytesOf } from "../../data/base64.ts";
 import { cueEnds, nextCue } from "../../data/cues.ts";
-import { readWav, type Wav } from "../../data/wav.ts";
+import { readWav, type Wav } from "../../protocol/wav.ts";
 import type { Position, Sound, SoundCue } from "../../protocol/index.ts";
 import { soundPlayer } from "./sound-player.ts";
 

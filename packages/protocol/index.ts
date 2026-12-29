@@ -50,6 +50,7 @@ export * from "./steps.ts";
 export * from "./table-cell.ts";
 export * from "./text.ts";
 export * from "./uris.ts";
+export * from "./wav.ts";
 export {
   formatIssues,
   type Infer,
