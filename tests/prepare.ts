@@ -938,7 +938,8 @@ await writeFile(
 );
 
 // What has a place before its script (D80, D86): an output that is not the package's first, one that was not
-// computed, one that the page shows nowhere, pictures, the files beside the code, and the heights that a site sets.
+// computed, one that the page shows nowhere, pictures, the files beside the code, the heights that a site sets, and
+// an output on its own.
 const place = (
   id: string,
   outputs: Record<string, unknown[]>,
@@ -972,6 +973,8 @@ const drawing = (size: string) => ({
   kind: "image/svg+xml",
   data: `<svg xmlns="http://www.w3.org/2000/svg" ${size}><title>a drawing</title><rect width="9" height="9"/></svg>`,
 });
+const apart = (id: string, attributes: string) =>
+  `<div><paidia-output id="${id}" ${attributes}></paidia-output></div><p id="after-${id}">after ${id}</p>`;
 const pageOfPlaces = (name: string, ...places: string[]) =>
   writeFile(
     join(out, `${name}.html`),
@@ -1010,6 +1013,20 @@ await pageOfPlaces(
   place("high", { run: words("one line") }),
   place("high-empty", {}),
   place("high-group", {}, {}, "out hi", "parts"),
+  apart("apart", 'for="high-empty"'),
+  apart("apart-controls", 'for="high-empty" controls'),
+);
+// Where an output on its own has a place before its script, and where none (D106).
+await pageOfPlaces(
+  "static-apart",
+  place("drawn", {}),
+  apart("apart", 'for="drawn"'),
+  apart("apart-none", 'for="drawn" controls chrome="none"'),
+  apart("apart-unstyled", 'for="drawn" controls unstyled'),
+  apart("apart-compare", 'for="drawn" controls compare="pinned"'),
+  apart("apart-hidden", 'for="drawn" controls hidden'),
+  apart("apart-given", "controls"),
+  apart("apart-lost", 'for="nobody" controls'),
 );
 // Sizes that the static view cannot know: those that a site's own rules for the parts give, and a graph's.
 await pageOfPlaces(
@@ -1038,6 +1055,7 @@ await writeFile(
   `main { max-width: 40rem }
 #high, #high-empty { --pg-tab-height: 3.5rem; --pg-output-min-height: 6rem; --pg-line-height: 1.6 }
 #high-group { --pg-output-min-height: 16rem }
+#apart-controls { --pg-output-min-height: 14rem; --pg-border-width: 3px }
 #parts::part(tab) { min-height: 4rem }
 :is(#parts-one, #parts-empty)::part(caption) { display: none }
 :is(#parts, #parts-one, #parts-empty)::part(tabs) { border-bottom: 0 }

@@ -90,15 +90,19 @@ export abstract class BoundView {
         !(root instanceof Document || root instanceof ShadowRoot)
       )
         return;
-      if (root.getElementById(id)?.localName !== "paidia-playground")
-        tell(
-          this.host,
-          "for",
-          id,
-          "takes the id of a <paidia-playground> of the same document or shadow root, and none has this one",
-        );
+      if (root.getElementById(id)?.localName === "paidia-playground") return;
+      tell(
+        this.host,
+        "for",
+        id,
+        "takes the id of a <paidia-playground> of the same document or shadow root, and none has this one",
+      );
+      this.notFound();
     }, SETTLED_MS);
   };
+
+  /** The page has settled, and `for` has named no playground: the view gives up a place kept for it. */
+  protected notFound(): void {}
 
   /** `playground-bind`, when the model shown is another than the one last named. */
   protected announce(model: PlaygroundModel | undefined): void {

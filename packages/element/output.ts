@@ -43,6 +43,12 @@ const COMPARE = { load: () => import("../view/compare.ts").then((m) => m.createC
 const ITEMS = { load: () => import("../view/items-view.ts").then((m) => m.mountItems) };
 const TOOLBAR = { load: () => import("../view/pane-toolbar.ts").then((m) => m.createPaneToolbar) };
 
+/**
+ * A state for `static.css` alone, and no part of the API: the element, not drawn, needs no place. That one
+ * holds the place of its empty pane from the first paint until it is drawn (D106).
+ */
+const NO_PLACE = "_no-place";
+
 /** What the page gives to show: a snapshot, or bare items. */
 type Given =
   | { readonly snapshot: OutputSnapshot | ItemsDetail; readonly items?: undefined }
@@ -221,8 +227,8 @@ class OutputImpl extends BoundView implements Implementation<Table, ViewHeld>, O
 
   #syncGiven(): void {
     const { snapshot } = this.#given ?? {};
-    const wanted: string[] = snapshot ? [snapshot.status] : [];
-    if (this.bound) wanted.push("mounted");
+    const wanted: string[] = [this.bound ? "mounted" : NO_PLACE];
+    if (snapshot) wanted.push(snapshot.status);
     if (snapshot && this.bound?.isStale(snapshot)) wanted.push("stale");
     if (this.items.length === 0) wanted.push("empty");
     else if (!this.#items?.live) wanted.push("seeded");
@@ -391,10 +397,16 @@ class OutputImpl extends BoundView implements Implementation<Table, ViewHeld>, O
   }
 
   protected unbind(): void {
+    // The place is for the first pane: one that was drawn, and whose playground went, leaves none.
+    const drawn = this.bound || this.states?.has(NO_PLACE);
     this.#unmount();
     this.bound = undefined;
     this.#asked = "";
-    setStates(this.states, []);
+    setStates(this.states, drawn ? [NO_PLACE] : []);
+  }
+
+  protected override notFound(): void {
+    if (!this.bound) this.states?.add(NO_PLACE);
   }
 
   /** Each attribute but `unstyled` says what the pane shows: it binds again (D139). */

@@ -520,7 +520,9 @@ them that link to the code, the session chip, the remote's question, the input f
 the toolbar, the tabs and the empty output pane is included, and the code is coloured (`.pg-t-*`). It is the layer `paidia.static`. It reads the same tokens
 (`--pg-*`) and defaults as `playground.css`, a preset's included, and your unlayered rules win over it.
 
-It draws a `<pre>` child and nothing else. Plain-text code shows collapsed until the element mounts, and a `<template data-code>` shows nothing.
+It also keeps the place of an empty `<paidia-output for="…">`, as an empty frame.
+
+Of a playground it draws a `<pre>` child and nothing else. Plain-text code shows collapsed until the element mounts, and a `<template data-code>` shows nothing.
 
 **A rule of yours for every `<details>` or `<pre>`** also reaches the ones it draws. Where hidden code runs first, the line that says so before a press is a
 `<details class="pg-static-prelude">`: a margin or a padding on it moves the code until the playground is drawn. Leave it out with

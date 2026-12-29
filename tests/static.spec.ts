@@ -615,18 +615,21 @@ test("an output a build wrote stays visible when the element mounts, and nothing
   await expect(element.locator(".pg-output")).toContainText('echo "ahead"');
 });
 
-test("what comes late has its place from the first paint: the output that the tabs name, a picture, the files, a site's heights (D80, D86)", {
+test("what comes late has its place from the first paint: the output that the tabs name, a picture, the files, a site's heights, an output on its own (D80, D86, D106)", {
   tag: "@cross-browser",
 }, async ({ page, browserName }) => {
   const high = ["high", "high-empty", "high-group"];
   const ids = ["second", "uncomputed", "nowhere", "pictures", "filed", ...high];
-  await page.setViewportSize({ width: 1000, height: 4000 });
+  const apart = ["apart", "apart-controls"];
+  await page.setViewportSize({ width: 1000, height: 5000 });
   await watchPositions(
     page,
-    ids.map((id) => `after-${id}`),
+    [...ids, ...apart].map((id) => `after-${id}`),
   );
   await openPage(page, `${FULL}/static-places.html`);
   for (const id of ids) await expect(page.locator(`#${id} .cm-editor`)).toBeVisible();
+  await expect(page.locator("#apart .pg-output")).toHaveText("Press Run.");
+  await expect(page.locator("#apart-controls .pg-pane-toolbar .pg-run")).toBeVisible();
   await expect(page.locator("#second .pg-output")).toContainText("three");
   await expect(page.locator("#uncomputed .pg-output")).toHaveText("");
   await expect(page.locator("#nowhere .pg-output")).toHaveCount(0);
@@ -652,6 +655,35 @@ test("what comes late has its place from the first paint: the output that the ta
     () => (window as unknown as { tops: Record<string, number[]> }).tops["after-high-group"],
   );
   expect(tops, `${tops}`).toHaveLength(1);
+});
+
+test("an output on its own has a place only where its empty pane will have one, and for a playground that is there (D106)", {
+  tag: "@cross-browser",
+}, async ({ page, browser }) => {
+  const url = `${FULL}/static-apart.html`;
+  /** The outputs that take a place, by their ids. */
+  const placed = (on = page) =>
+    on
+      .locator("div:has(> paidia-output)")
+      .evaluateAll((boxes) =>
+        boxes.flatMap((box) => (box.clientHeight > 0 ? [box.firstElementChild?.id] : [])),
+      );
+  await page.route("**/element/define.js", (route) => route.abort());
+  await openPage(page, url);
+  expect(await placed()).toEqual(["apart", "apart-lost"]);
+  await page.emulateMedia({ media: "print" });
+  expect(await placed()).toEqual([]);
+  await page.emulateMedia({ media: "screen" });
+  const off = await browser.newContext({ javaScriptEnabled: false });
+  const still = await off.newPage();
+  await openPage(still, url);
+  expect(await placed(still)).toEqual([]);
+  await off.close();
+  // With the script the element says that no playground has the id: its place goes.
+  await page.unroute("**/element/define.js");
+  await openPage(page, url);
+  await expect(page.locator("#apart .pg-output")).toBeVisible();
+  await expect.poll(() => placed()).not.toContain("apart-lost");
 });
 
 test("the page's copy of a graph stays until the graph is laid out (D86)", async ({ page }) => {
