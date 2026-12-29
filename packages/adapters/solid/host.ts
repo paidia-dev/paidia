@@ -24,7 +24,7 @@ import {
   runWithOwner,
 } from "solid-js";
 import { applyRef, dynamic, insert, type JSX } from "@solidjs/web";
-import { Host, type Props, textOf, type Wiring } from "./generated/host.ts";
+import { Host, type Props, textOf, type Wiring, whole } from "./generated/host.ts";
 import { adopt } from "./portals.ts";
 
 /** The wiring of a component whose slots and events are props. */
@@ -51,7 +51,7 @@ export function renderHost(spec: Spec, given: object): JSX.Element {
     ...spec.objects,
     ...(spec.value ? [spec.value, "defaultValue"] : []),
   ];
-  const now = () => Object.fromEntries(wired.map((name) => [name, props[name]]));
+  const now = () => whole(spec, Object.fromEntries(wired.map((name) => [name, props[name]])));
   /** The props of the first rendering, kept: a later one makes no other static view. */
   const first = createMemo<Props>((kept) => kept ?? now());
   let latest: Props | undefined;

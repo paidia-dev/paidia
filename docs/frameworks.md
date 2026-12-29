@@ -122,6 +122,8 @@ What the elements can do ([elements.md](elements.md)) is a prop.
   the code; `after` is the DOM's own method), `files` (`{ name, text }[]`), `noteList` (a build's notes, and
   your own on lines) and `examples`. The prop wins over the template. The templates `data-after`, `data-file`
   and `data-notes` count only with the attribute `notes`. The props count without it.
+- **A change within an object or a list** (`files[0].text = "…"`) reaches the element in Vue, Svelte and Solid, whose
+  state tells of it. React, Preact and Angular need a new object, as for any component there.
 - **A prop that you take away** (`undefined`, `null`, or left out) has its default back. One that you never
   gave leaves the element's own children alone.
 - **HTML's own props and handlers** (`id`, `role`, `onClick`) go to the element, except `style`, which a

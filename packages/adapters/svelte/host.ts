@@ -8,7 +8,7 @@
  * compiles it; a prop read here is tracked where Svelte calls it.
  */
 import { type Snippet, untrack } from "svelte";
-import { attributesOf, Host, type Props, type Wiring } from "./generated/host.ts";
+import { attributesOf, Host, type Props, type Wiring, whole } from "./generated/host.ts";
 import { adopt } from "./portals.ts";
 
 /** The wiring of a component whose slots and events are props. */
@@ -81,9 +81,9 @@ export class Wired {
     });
   }
 
-  /** Gives the element the properties and the program among `props`; every prop is read. */
+  /** Gives the element the properties and the program among `props`; every prop is read, and all within it. */
   give(props: object): void {
-    const now = { ...props } as Props;
+    const now = whole(this.#spec, props as Props);
     untrack(() => this.#host?.give(now));
   }
 }

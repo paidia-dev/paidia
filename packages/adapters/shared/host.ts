@@ -108,6 +108,25 @@ export function same(a: unknown, b: unknown): boolean {
   );
 }
 
+/**
+ * The props, with the plain objects and lists among the properties copied to their leaves. A framework whose state is a
+ * proxy (Vue, Svelte, Solid) then knows that they were read whole: a change within one (`args.run.seed = 8`) reaches the
+ * element like a new object, and what the element was given before stays to compare with. All else stays itself: a
+ * function, an editor's extension, an element.
+ */
+export function whole(spec: Wiring, props: Props): Props {
+  const copy = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(copy)
+      : plain(value)
+        ? Object.fromEntries(Object.entries(value).map(([name, inner]) => [name, copy(inner)]))
+        : value;
+  const read: Record<string, unknown> = { ...props };
+  for (const name of [...spec.properties, ...spec.objects])
+    if (name in read) read[name] = copy(read[name]);
+  return read;
+}
+
 /** A listener for an event of `el` itself: one of an element within it passes by. */
 function listen(el: Element, type: string, heard: (event: Event) => void): () => void {
   const own = (event: Event) => {

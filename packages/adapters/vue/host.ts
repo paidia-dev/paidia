@@ -8,7 +8,7 @@
  * defined (it takes over a property that was set on it before).
  */
 import { h, onBeforeUnmount, onMounted, shallowRef, type VNode, watchPostEffect } from "vue";
-import { attributesOf, Host, type Props, type Wiring } from "./generated/host.ts";
+import { attributesOf, Host, type Props, type Wiring, whole } from "./generated/host.ts";
 import { adopt, drawPortals, newPortals } from "./portals.ts";
 
 /** The wiring of a component: its events by the name it emits them under, its slots by theirs. */
@@ -60,7 +60,7 @@ export function useHost(spec: Spec, given: object, context: Context): () => VNod
     });
     const leave = host.start();
     // The effect below ran before this, with no host yet.
-    host.give({ ...props });
+    host.give(whole(spec, props));
     stop = () => {
       leave();
       release();
@@ -68,8 +68,8 @@ export function useHost(spec: Spec, given: object, context: Context): () => VNod
   });
   onBeforeUnmount(() => stop());
   watchPostEffect(() => {
-    // Every prop is read, so a change of any runs this again.
-    const now = { ...props };
+    // Every prop is read, so a change of any, or within one, runs this again.
+    const now = whole(spec, props);
     host?.give(now);
   });
   return () => {
