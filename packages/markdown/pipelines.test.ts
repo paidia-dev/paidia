@@ -833,19 +833,23 @@ describe("allow and defaults", () => {
     expect(two).toContain('run-timeout="500"');
   });
 
-  test("a language whose lines wrap says so in its still code, unless the fence or the site says `false` (D259)", async () => {
+  test("a language whose lines wrap or have no numbers says so in its still code; the fence or the site may say `wrap=false` (D259)", async () => {
     const dir = await playgroundsDir();
     const file = join(dir, "packages", "echo.abc", "manifest.json");
     const manifest = JSON.parse(await readFile(file, "utf8")) as { editor: object };
     await writeFile(
       file,
-      JSON.stringify({ ...manifest, editor: { ...manifest.editor, wrap: true } }),
+      JSON.stringify({
+        ...manifest,
+        editor: { ...manifest.editor, wrap: true, lineNumbers: false },
+      }),
     );
     const written = (meta: string, wrap?: boolean) => {
       const defaults = wrap === undefined ? {} : { wrap };
       const html = fencesFor({ dir, base: "/", defaults })
         .document()
         .convert({ lang: "echo", meta: `playground ${meta}`, value: "a" });
+      expect(html).toContain(' data-pg-numbers="none"');
       return / wrap(="\w*")?(?=[ >])/.exec(html ?? "")?.[0];
     };
     expect(written("")).toBe(" wrap");

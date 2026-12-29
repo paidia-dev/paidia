@@ -123,14 +123,18 @@ for (const [id, dir] of Object.entries(packages)) {
   await assemble(target, { ...source, id: "places", name: "Places", outputs });
   dirs.push(target);
 }
-// A language with symbols typed by name (D260): the echo package with a table of them.
+// A language with symbols typed by name (D260) and no line numbers (D259): the echo package with a table of them.
 {
   const target = join(parts, "packages", "symbols");
   await cp(packages["echo"] as string, target, { recursive: true });
   const source = JSON.parse(await readFile(join(target, "source.json"), "utf8")) as ManifestSource;
   const table = { to: "→", top: "𝕋", r: "→", alpha: "α", "()": "⦅$0⦆" };
   await writeFile(join(target, "symbols.json"), JSON.stringify(table));
-  const editor = { ...source.editor, abbreviations: { path: "symbols.json" } };
+  const editor = {
+    ...source.editor,
+    abbreviations: { path: "symbols.json" },
+    lineNumbers: false,
+  };
   await assemble(target, { ...source, id: "symbols", name: "Symbols", editor });
   dirs.push(target);
 }
@@ -1455,10 +1459,10 @@ const wrapCode = [
   `\ttab\tand ${"a tab ".repeat(20)}`,
   "last",
 ].join("\n");
-const wrapBlock = (id: string, more: StaticAttributes = {}, attributes = {}) =>
+const wrapBlock = (id: string, more: StaticAttributes = {}, attributes = {}, language = "echo") =>
   renderStatic(
     {
-      language: "echo",
+      language,
       code: wrapCode,
       markers: "{2} ins={3}",
       attributes: { id, tabs: "none", ...more },
@@ -1492,6 +1496,7 @@ await writeFile(
     wrapBlock("wrap-cell", { wrap: true, "depends-on": "wrap-full" }),
     wrapBlock("wrap-unnumbered", { wrap: true }),
     wrapBlock("wrap-gutterless", { wrap: true }, { disable: "line-numbers" }),
+    wrapBlock("wrap-by-language", { wrap: true }, { "data-pg-numbers": "none" }, "symbols"),
     wrapBlock("wrap-plain", { wrap: true, editor: "plain" }),
     await wrapNoted(),
     wrapBlock("scrolls"),

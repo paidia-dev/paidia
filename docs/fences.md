@@ -518,6 +518,7 @@ resolved.
 - **A group of tabs** is one `<paidia-tabs>` around its playgrounds, in the place of the last.
 - **The language's name** is in `data-pg-name` of every playground. A tab without a `label` has it, and with
   scripts off it stands above the code.
+- **A language without line numbers** has `data-pg-numbers="none"`, so the code stands where the editor will put it.
 - **Hidden code:** a `setup`, and a prelude that is not `shown`, are there a second time, coloured and folded
   in one `<details class="pg-static-prelude">` before the code. It shows on a page without scripts, and with
   `load="click"` or a Run from the build until the playground is drawn.

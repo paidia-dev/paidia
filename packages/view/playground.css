@@ -893,7 +893,11 @@
       --_gutter: 0px;
     }
   }
-  /* The line numbers are turned off (`disable`): the editor that follows has no place for them. */
+  /*
+   * The line numbers are turned off (`disable`), or the language has none, which the page may say before the package
+   * is here (D259): the editor that follows has no place for them.
+   */
+  :host([data-pg-numbers="none"]) .pg-static.pg-numbered,
   .pg .pg-static.pg-gutterless {
     --_gutter: 0px;
   }

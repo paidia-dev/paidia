@@ -1290,7 +1290,8 @@ The static view is your code as it stands in the page's HTML, before a script ha
   `--pg-output-min-height`). A height that you give a part (`::part(tab)`) is not known before the script.
 - **`tabs="none"` and `chrome="none"`** keep no place for tabs and no pane. A package that has no outputs
   needs `tabs="none"`, which the sheet cannot know. The Markdown plugins and the Astro integration write it,
-  and you do in HTML of your own.
+  and you do in HTML of your own. For a language without line numbers, such as `chess`, they also write
+  `data-pg-numbers="none"`, which keeps no place for them.
 - **The element reads the `<pre>` and never changes it.** It drops the one line feed after the code that a
   generator writes. An HTML comment in the element is no code.
 - **Other forms have no static view.** Code as plain text shows collapsed until the playground loads, since

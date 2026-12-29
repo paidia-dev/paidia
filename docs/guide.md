@@ -1836,7 +1836,8 @@ option `wordCompletion` checks it.
 
 The editor numbers the lines. Set `editor.lineNumbers` to `false` where those numbers would mislead: in a text with
 numbers of its own, such as the moves of a chess game, or in one that nobody reads by its lines. Keep them where a
-message names a line, as a compiler's do.
+message names a line, as a compiler's do. The Markdown plugins write it into the page, so that the code without scripts
+stands at the same place.
 
 ### Long lines
 

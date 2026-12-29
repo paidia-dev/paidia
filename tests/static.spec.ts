@@ -937,6 +937,8 @@ test("code stands and breaks at the same places before the script, before the ed
     "wrap-cell",
     "wrap-unnumbered",
     "wrap-gutterless",
+    // A language without line numbers, as a build writes it (D259).
+    "wrap-by-language",
     // A note wider than the box and a hidden line change neither (D182).
     "wrap-noted",
   ];

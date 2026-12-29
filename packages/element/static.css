@@ -338,7 +338,7 @@
     @media print, (scripting: none) {
       --_gutter: 0px;
     }
-    :where(paidia-playground[disable~="line-numbers"]) > & {
+    :where(paidia-playground:is([disable~="line-numbers"], [data-pg-numbers="none"])) > & {
       --_gutter: 0px;
     }
     > code {
