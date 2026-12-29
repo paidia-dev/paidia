@@ -32,7 +32,9 @@ your own. Each example says what its reader sees, what to change, and where the 
 | a logician, a mathematician | a proof with its goals | [A proof, step by step](#a-proof-step-by-step) |
 | somebody with data | questions to a table | [Questions to a database](#questions-to-a-database) |
 | | a program that reads the reader's own file | [The reader's own file](#the-readers-own-file) |
+| | a program that goes on with a query's rows | [A query and the program that reads it](#a-query-and-the-program-that-reads-it) |
 | | a web page drawn beside its source | [A web page beside its source](#a-web-page-beside-its-source) |
+| | the page and its stylesheet, each in an editor | [A page and its stylesheet](#a-page-and-its-stylesheet) |
 | the developer of an app | an editor in React, Vue or Svelte, and its result in the app | [An editor inside an app](#an-editor-inside-an-app) |
 | | buttons of your own | [A button of your own](#a-button-of-your-own) |
 | | the readers' programs on your server | [Programs kept on your server](#programs-kept-on-your-server) |
@@ -1008,6 +1010,40 @@ tab Schema shows the tables and their columns.
 
 More: [playgrounds.md](playgrounds.md#hidden-code).
 
+### A query and the program that reads it
+
+The reader asks a database in SQL, and a Python program reads the rows as a CSV file. Run on the program runs the query
+first where it has changed.
+
+```html
+<paidia-playground id="books" language="sql">
+  <template data-setup>
+CREATE TABLE book (title TEXT, author TEXT, year INTEGER);
+INSERT INTO book VALUES
+  ('Emma', 'Austen', 1815),
+  ('Persuasion', 'Austen', 1817),
+  ('Middlemarch', 'Eliot', 1871),
+  ('Dracula', 'Stoker', 1897);
+  </template>
+  <pre><code>SELECT title, year
+FROM book
+WHERE year > 1815;</code></pre>
+</paidia-playground>
+<paidia-playground id="ages" language="python" notes>
+  <pre><code>import csv
+
+with open("books.csv") as file:
+    years = [int(row["year"]) for row in csv.DictReader(file)]
+print(len(years), "books, from", min(years), "to", max(years))</code></pre>
+  <template data-file="books.csv" data-from="books" data-output="run"></template>
+</paidia-playground>
+```
+
+**For your own:** `data-from` is the `id` of the playground that makes the file, and `data-output` the output that is in it. With
+`live="run"` on the second one its result follows each run of the first.
+
+More: [playgrounds.md](playgrounds.md#a-file-that-another-playground-makes).
+
 ### The reader's own file
 
 The reader picks a table from their disk, and the program reads it. Until then it reads yours.
@@ -1055,7 +1091,8 @@ yours, which they can open.
 <link rel="stylesheet" href="/beside.css">
 <div class="beside">
   <paidia-playground id="card" language="html" tabs="none" notes autorun>
-    <pre><code>&lt;article class="card">
+    <pre><code>&lt;link rel="stylesheet" href="card.css">
+&lt;article class="card">
   &lt;h2>Kiwi&lt;/h2>
   &lt;p>A bird that does not fly.&lt;/p>
   &lt;button>More&lt;/button>
@@ -1093,6 +1130,57 @@ them. The page is drawn without its scripts, so JavaScript has a playground of i
 is the console.
 
 More: [playgrounds.md](playgrounds.md#an-output-that-is-a-web-page).
+
+### A page and its stylesheet
+
+The reader edits the HTML and the CSS, each in an editor of its own, and the drawn page follows both.
+
+```html
+<link rel="stylesheet" href="/both.css">
+<div class="both">
+  <paidia-playground id="page" language="html" tabs="none" notes autorun>
+    <pre><code>&lt;link rel="stylesheet" href="card.css">
+&lt;article class="card">
+  &lt;h2>Kiwi&lt;/h2>
+  &lt;p>A bird that does not fly.&lt;/p>
+&lt;/article></code></pre>
+    <template data-file="card.css" data-from="style"></template>
+  </paidia-playground>
+  <paidia-playground id="style" language="css" chrome="none">
+    <pre><code>.card {
+  max-width: 18rem;
+  padding: 1rem;
+  border: 1px solid;
+  border-radius: 1rem;
+}</code></pre>
+  </paidia-playground>
+  <paidia-output for="page" output="page"></paidia-output>
+</div>
+```
+
+```css
+/* both.css */
+.both {
+  display: grid;
+  gap: 1rem;
+}
+.both > * {
+  margin: 0;
+}
+@media (min-width: 60rem) {
+  .both {
+    grid-template-columns: 1fr 1fr;
+  }
+  .both > paidia-output {
+    grid-area: 1 / 2 / span 2;
+  }
+}
+```
+
+**For your own:** a third editor is one more playground and one more `<template data-file>`. Give each file the name that your
+program reads it by.
+
+More: [playgrounds.md](playgrounds.md#a-file-that-another-playground-makes).
 
 ## In an app
 

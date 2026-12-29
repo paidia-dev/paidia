@@ -613,6 +613,41 @@ const HERE: Readonly<Record<string, (page: Page, name: string) => Promise<void>>
     await runs(page, /CREATE TABLE book.*FROM book/s);
   },
 
+  "A query and the program that reads it": async (page, name) => {
+    await openExample(page, name, {
+      words: [
+        ['with open("books.csv") as file:', "include books.csv"],
+        // The output that is a table, and that a `!` ends with an error.
+        ['data-output="run"', 'data-output="lines"'],
+      ],
+    });
+    const [books, ages] = [page.locator("#books"), page.locator("#ages")];
+    await expect(ages.locator(".pg-uses")).toContainText("Uses: books");
+    // One press runs both.
+    await run(ages);
+    const file = output(ages).getByText(/\[file books\.csv: \d+\]/);
+    await expect(file).toBeVisible();
+    await books.getByRole("tab", { name: "Lines" }).click();
+    await expect(output(books).getByRole("cell", { name: "WHERE year > 1815;" })).toBeVisible();
+    const before = await file.textContent();
+    await books.locator(".cm-content").getByText("WHERE").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" -- the later ones");
+    await expect(output(ages)).toContainText("This output may be out of date.");
+    // A query that fails gives no file: the reader is told which program to turn to.
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("!");
+    await run(ages);
+    await expect(ages).toContainText(
+      "This program needs the result of another one on this page. Run that one first.",
+    );
+    await books.locator(".cm-content").focus();
+    await page.keyboard.press("Backspace");
+    await run(ages);
+    await expect(file).not.toHaveText(before ?? "");
+    await expect(ages).not.toContainText("Run that one first.");
+  },
+
   "The reader's own file": async (page, name) => {
     await openExample(page, name, {
       words: [['with open("data.csv") as file:', "include data.csv"]],
@@ -632,7 +667,8 @@ const HERE: Readonly<Record<string, (page: Page, name: string) => Promise<void>>
     await openExample(page, name, { as: { html: "page" } });
     const drawn = drawnPage(page.locator("paidia-output"));
     await expect(drawn.getByRole("heading", { name: "Kiwi" })).toBeVisible();
-    await expect(page.getByText("card.css")).toBeVisible();
+    await expect(drawn.locator(".card")).toHaveCSS("border-top-width", "1px");
+    await expect(page.locator(".pg-note-file")).toContainText("card.css");
     await page.locator(".cm-content").getByText("bird").click();
     await page.keyboard.press("Home");
     await page.keyboard.type("Typed ");
@@ -646,6 +682,27 @@ const HERE: Readonly<Record<string, (page: Page, name: string) => Promise<void>>
       await page.locator("paidia-output").boundingBox(),
     ];
     expect(code?.y).toBe(side?.y);
+  },
+
+  "A page and its stylesheet": async (page, name) => {
+    await openExample(page, name, { as: { html: "page" } });
+    const card = drawnPage(page.locator("paidia-output")).locator(".card");
+    await expect(card).toHaveCSS("border-top-width", "1px");
+    await page.locator("#style .cm-content").getByText("border: 1px solid").click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.type(" red; border-width: 5px");
+    // A file that the reader opened above the page's code follows the other editor, and stays open.
+    const file = page.locator("#page .pg-note-file");
+    await file.locator("summary").click();
+    await page.locator("#style .cm-content").press("End");
+    await page.keyboard.type(" ");
+    await expect(file).toHaveAttribute("open");
+    await expect(file).toContainText("border-width: 5px");
+    const last = await page.locator("iframe.pg-render-frame").elementHandle();
+    await run(page.locator("#page"));
+    await page.waitForFunction((frame) => !frame?.isConnected, last);
+    await expect(card).toHaveCSS("border-top-width", "5px");
   },
 
   "An editor inside an app": async (page, name) => {
