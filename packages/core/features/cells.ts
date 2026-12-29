@@ -17,7 +17,7 @@
 import { type Cell, CELL, cellOf, cellsOf, chainOf, type Use, usesOf } from "../cells.ts";
 import { coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
-import { textSince } from "../model/since.ts";
+import { inForeignPackage, textSince } from "../model/since.ts";
 import type { CellsKeys } from "../model/types.ts";
 import type { Provenance } from "../storage.ts";
 import type { SessionApi } from "./session.ts";
@@ -36,9 +36,11 @@ declare module "../model/feature.ts" {
 
 /**
  * Who wrote `cell`, as the cell or its class says (a model's getter), never what `Object.prototype`
- * holds: a cell that says nothing is foreign (D117).
+ * holds: a cell that says nothing is foreign (D117). So is one in a foreign package, whoever wrote its code: an example of
+ * that package may be in it, which the site and the reader know nothing of.
  */
-function provenanceOf(cell: object): Provenance | undefined {
+function provenanceOf(cell: Cell): Provenance | undefined {
+  if (inForeignPackage(cell[CELL])) return "foreign";
   for (let at: object | null = cell; at !== null && at !== Object.prototype; ) {
     if (Object.hasOwn(at, "provenance")) return (cell as { provenance?: Provenance }).provenance;
     at = Object.getPrototypeOf(at) as object | null;

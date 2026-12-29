@@ -14,6 +14,7 @@ import type { Manifest } from "../protocol/index.ts";
 import { configure } from "../kernel/config.ts";
 import type { EngineState } from "../kernel/engine.ts";
 import { documentHash } from "../data/prefix.ts";
+import { Cells } from "./cells.ts";
 import { applyTextChanges, diffText } from "./changes.ts";
 import type { EditorAdapter, EditorOptions } from "./editor.ts";
 import { extender } from "./editor/extend.ts";
@@ -220,6 +221,35 @@ describe("foreign code in an engine of its own (D105, D115)", () => {
     expect(engines).toHaveLength(2);
     expect(engines[0]?.produced).toEqual([]);
     pg.dispose();
+  });
+
+  it("takes a cell in a foreign package for foreign, whoever wrote its code, so the site does not run what builds on it", async () => {
+    const cells = new Cells();
+    const engines: FakeEngine[] = [];
+    const foreign = fakeLanguage({
+      manifest,
+      engine: new FakeEngine("cell"),
+      provenance: "foreign",
+    });
+    const cell = createPlayground({
+      language: "toy",
+      code: "the page's",
+      id: "cell",
+      cells,
+      scope: scoped(fakeRegistry(async () => foreign)),
+    });
+    const scope = scoped(fake("page", engines));
+    const options = { language: "toy", code: "own()", cells, scope, dependsOn: ["cell"] };
+    const pg = createPlayground(options);
+    await Promise.all([cell.ready, pg.ready]);
+    await vi.waitFor(() => expect(pg.foreign).toBe(true));
+    // An example of the package, say: the reader chose it, and has not seen what is in it.
+    cell.applyChanges([{ from: 0, to: 10, insert: "evil()" }], { provenance: "reader" });
+    expect([cell.provenance, pg.provenance, pg.foreign]).toEqual(["reader", "site", true]);
+    await expect(pg.run()).rejects.toMatchObject({ code: "foreign-code" });
+    expect(await output(pg)).toBe("page/foreign");
+    expect(engines[0]?.produced).toEqual([]);
+    for (const model of [pg, cell]) model.dispose();
   });
 
   it("is what a source of the start gives with a word it does not know (D117, D229)", async () => {

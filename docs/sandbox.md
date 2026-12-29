@@ -158,7 +158,8 @@ Each playground records where its code came from, and the snapshot says it (`pro
 | `reader` | the reader's: typed over the site's code, or stored by the reader |
 | `foreign` | from a link, another user, a collaborator, an edit in the editor that does not show it is the reader's, or the framed embed's parent |
 
-**A document is as foreign as its most foreign part:** the code, the setup, a prelude, or a cell it builds on.
+**A document is as foreign as its most foreign part:** the code, the setup, a prelude, or a cell it builds on. A cell in a foreign package
+counts as foreign whoever wrote its code, since an example of that package may be in it.
 
 **It stays foreign** until `reset()`, or until the site gives it other text.
 

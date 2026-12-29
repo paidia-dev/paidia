@@ -216,7 +216,10 @@ export class ModelCore extends EventTarget implements Model {
     startSnapshot(me, facade?.empty);
     // The reader typed in a field: an edit, as one of the code is (D171).
     this.addEventListener("playground-input", () => resetStands(me));
-    trackSince(this, () => me.document.since);
+    trackSince(this, {
+      since: () => me.document.since,
+      foreignPackage: () => me.session.conn?.packageProvenance === "foreign",
+    });
     trackKnown(this, () => knownNow(me));
     const made = { ...options };
     trackBeside(this, { first: () => besideCode(me, made), now: () => besideCode(me) });

@@ -1,16 +1,30 @@
 /**
- * When each model's composed text last changed (`performance.now()`), for the cells that build
- * on it: a press admits the text it saw, so a cell reads how old the text of its dependencies is
- * (docs/plan.md D115, D117).
+ * What a cell asks of the models it builds on (docs/plan.md D115, D117), beside what they say themselves: when the
+ * composed text last changed (`performance.now()`), as a press admits the text it saw, and whether the package is a
+ * foreign one, which no `configure({ sources })` of the site lists.
  */
-const sinces = new WeakMap<object, () => number>();
+interface Asked {
+  since(): number;
+  /**
+   * The answer is no until the package is loaded: until then none of its words, such as an example's code, can be in the
+   * program.
+   */
+  foreignPackage(): boolean;
+}
 
-/** Records where a model keeps its own time. */
-export function trackSince(model: object, since: () => number): void {
-  sinces.set(model, since);
+const models = new WeakMap<object, Asked>();
+
+/** Records what a model answers. */
+export function trackSince(model: object, its: Asked): void {
+  models.set(model, its);
 }
 
 /** The time a model's text last changed; 0 for an object that keeps none. */
 export function textSince(model: object): number {
-  return sinces.get(model)?.() ?? 0;
+  return models.get(model)?.since() ?? 0;
+}
+
+/** Whether a model runs a foreign package; false for an object that is no model of the core. */
+export function inForeignPackage(model: object): boolean {
+  return models.get(model)?.foreignPackage() ?? false;
 }
