@@ -24,8 +24,8 @@ const TABLE = {
 };
 
 /** The code `before`, the cursor at its end, and `text` typed there key by key; `|` is the cursor. */
-function editor(before = "", leader = "\\") {
-  const { typing, settled, list, symbolAt } = abbreviations(TABLE, leader);
+function editor(before = "", leader = "\\", table: Record<string, string> = TABLE) {
+  const { typing, settled, list, symbolAt } = abbreviations(table, leader);
   let state = EditorState.create({
     doc: before,
     selection: { anchor: before.length },
@@ -86,6 +86,15 @@ describe("a symbol typed by its name (D260)", () => {
     expect(editor().type("\\to\\top").code()).toBe("→⊤|");
     // Another leader, such as BQN's.
     expect(editor("", "`").type("`to`r").code()).toBe("→→|");
+  });
+
+  it("takes the space for a name where the table has it, and shows it with a sign", () => {
+    const e = editor("", "\\", { " ": "‿", r: "↑" });
+    expect(e.type("1\\ 2 \\").code()).toBe("1‿2 \\|");
+    expect(e.list()).toEqual(["‿ \\␣", "↑ \\r"]);
+    expect(e.symbolAt(1)?.text).toBe("‿ \\␣");
+    // A line that ends with the leader goes on in the next one.
+    expect(e.type("\n").code()).toBe("1‿2 \\\n|");
   });
 
   it("puts the cursor where the symbol says, and what is typed on goes there", () => {

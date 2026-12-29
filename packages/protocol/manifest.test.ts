@@ -44,9 +44,9 @@ describe("manifest", () => {
       const r = validate(abbreviationsFile, table);
       return r.ok ? "ok" : formatIssues(r.issues);
     };
-    expect(read({ to: "→", "<>": "⟨$0⟩", _: "⦅$0", "\\": "\\" })).toBe("ok");
-    expect(read({ "a b": "→" })).toMatch(/"a b" is no name/);
-    expect(read({ "": "→" })).toMatch(/"" is no name/);
+    expect(read({ to: "→", "<>": "⟨$0⟩", _: "⦅$0", "\\": "\\", " ": "‿" })).toBe("ok");
+    for (const name of ["", "a b", "a ", "  ", "\t", "\n"])
+      expect(read({ [name]: "→" })).toContain(`${JSON.stringify(name)} is no name`);
     expect(read({ p: "$0($0)" })).toMatch(/"p" has `\$0` twice/);
     // Text that would show other code than there is (D242), and what is no line.
     for (const symbol of ["", "\n", "\u202e", "x".repeat(65), 1])

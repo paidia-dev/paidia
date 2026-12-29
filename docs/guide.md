@@ -1869,7 +1869,8 @@ what the reader sees.
 - **Take the names that your readers know**, from the language's other editors (Lean's extension, Agda's input
   method). Put the most useful symbols first. Several names may give one symbol.
 - **`leader`** is another character than `\` where that one is often used in your language: ``"leader": "`"``.
-- **Names may be as short as one character**, so a table serves for the keys of a language like APL too.
+- **Names may be as short as one character**, so a table serves for the keys of a language like APL too. The space alone
+  may be a name as well (`" ": "‿"`), but no other name has white space.
 - A name that begins a longer one (`to` and `top`) is replaced when the reader types a character that ends it, such as
   a space. The space stays.
 - In a string nothing is replaced, since `\n` is the language's own there. The grammar says what a string is.

@@ -8,8 +8,8 @@ import { type Infer, record, refine, string } from "./schema.ts";
 import { TURNS } from "./turns.ts";
 
 export const MAX_ABBREVIATIONS = 8192;
-/** A name ends at white space, so it has none. */
-const NAME = /^\S{1,64}$/;
+/** A name ends at white space, so it has none. The space alone is a name too: it is a key of BQN's. */
+const NAME = /^(?:\S{1,64}| )$/;
 /** One line of what a reader sees: no control character, line break or character that turns the text (D242). */
 const symbol = /* @__PURE__ */ string({
   maxLength: 64,
@@ -21,7 +21,7 @@ export const abbreviationsFile = /* @__PURE__ */ refine(/* @__PURE__ */ record(s
   if (names.length > MAX_ABBREVIATIONS) return `more than ${MAX_ABBREVIATIONS} names`;
   const bad = names.find((name) => !NAME.test(name));
   if (bad !== undefined)
-    return `${JSON.stringify(bad)} is no name: 1 to 64 characters, none of them white space`;
+    return `${JSON.stringify(bad)} is no name: 1 to 64 characters without white space, or one space`;
   const twice = names.find((name) => (table[name] as string).split("$0").length > 2);
   if (twice !== undefined) return `${JSON.stringify(twice)} has \`$0\` twice`;
   return undefined;

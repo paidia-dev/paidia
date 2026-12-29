@@ -96,6 +96,8 @@ function inString(state: EditorState, at: number): boolean {
   const opens = STRING.test(name) || (name.includes(LITERAL) && /^\p{L}*["'`]/u.test(before));
   return opens && !/.["'`]$/s.test(before);
 }
+/** A name as the reader sees it: a space has a sign. */
+const shown = (name: string) => name.replace(" ", "␣");
 /** What a keyboard has needs no telling. */
 const TYPED = /^[ -~]*$/;
 
@@ -116,7 +118,7 @@ export function abbreviations(table: AbbreviationsFile, leader: string) {
       after,
       completion: {
         label: before + after,
-        detail: leader + name,
+        detail: leader + shown(name),
         apply: (view, completion, from, to) =>
           view.dispatch(
             put(view.state, { from, to, end: to, entry }, pickedCompletion.of(completion)),
@@ -247,7 +249,7 @@ export function abbreviations(table: AbbreviationsFile, leader: string) {
   const names = new Map<string, string[]>();
   for (const { name, before, after } of entries)
     for (const piece of [before, after])
-      if (!TYPED.test(piece)) names.set(piece, [...(names.get(piece) ?? []), leader + name]);
+      if (!TYPED.test(piece)) names.set(piece, [...(names.get(piece) ?? []), leader + shown(name)]);
   /** The longest symbol of the table over the character at `at`, and how it is typed. */
   const symbolAt = (state: EditorState, at: number): (Span & { text: string }) | undefined => {
     const line = state.doc.lineAt(at);

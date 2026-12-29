@@ -397,7 +397,7 @@ the leader, to its symbol:
 { "to": "→", "bN": "ℕ", "<>": "⟨$0⟩" }
 ```
 
-- **A name** has 1 to 64 characters, none of them white space. There are at most 8192.
+- **A name** has 1 to 64 characters, none of them white space, or it is one space alone. There are at most 8192.
 - **A symbol** is one line of 1 to 64 characters. `$0` in it, at most once, is where the reader types on; without it,
   that is after the symbol. No character in it turns the direction of the text (U+202A to U+202E, U+2066 to U+2069).
 
@@ -2573,6 +2573,7 @@ none. Each later addition adds its row.
 | what the outputs are set to | manifest `readsSettings?` (§2); `settings?` of `playground/documentContext` (§4.2) | declared | tells none: the server takes its defaults | declares none, and is told none |
 | a language that reads files | manifest `readsFiles?` (§2) | declared | says nothing to the site's author | declares none: a page that gives it files says that it works on one |
 | symbols typed by name | manifest `editor.abbreviations?` and its file (§2) | declared | leaves the names as they are typed | declares none |
+| a symbol whose name is a space | the name `" "` in the file of `editor.abbreviations` (§2) | declared | takes no name of that file | has none |
 | a language without line numbers | manifest `editor.lineNumbers?` (§2) | declared | numbers the lines | says nothing: the lines have numbers |
 | an extension with `_` | manifest `extensions` (§2) | declared | refuses the package | has none |
 | a language whose long lines wrap | manifest `editor.wrap?` (§2) | declared | scrolls them | says nothing: they scroll |
