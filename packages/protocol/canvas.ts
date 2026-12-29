@@ -21,9 +21,7 @@ import {
 } from "./schema.ts";
 
 export * from "./canvas-item.ts";
-
-/** The most pixels a page has a canvas drawn with, whatever the screen: iOS shows no larger one. */
-export const MAX_CANVAS_PIXELS: number = 16_777_216;
+export * from "./canvas-pixels.ts";
 
 /** The most events in one message. The page sends one for each picture of its own, or several at once after a wait for the focus. */
 export const MAX_CANVAS_EVENTS: number = 64;

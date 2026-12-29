@@ -84,7 +84,8 @@ no line here changes by itself.
 - **Validate both ways.** The page checks every message from the frame (`parseMessage`,
   `checkItem`); the frame checks every message from the page. Strict shapes between page and
   frame. `frame/messages.ts` imports the validators of `protocol/schema.ts` alone: a frame's
-  document holds no schema of a manifest (`frame.test.ts`).
+  document holds no schema of a manifest or an item, and the frame imports no module that has one
+  (`frame.test.ts`).
 - **Strings are text.** Output never becomes markup on the page. A formula's MathML is read by
   `packages/data/formula.ts` alone, into a closed list whose elements the view makes one by one
   (D194). `text/html` and custom kinds render only in a renderer frame of their own.

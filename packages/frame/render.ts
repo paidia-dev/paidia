@@ -20,7 +20,7 @@
  * It tells the page only its height, an item's actions, and the document ranges it
  * links to (D53); the page tells it the ranges linked and marked now (`links`).
  */
-import { range, type Range } from "../protocol/outputs.ts";
+import { range, type Range } from "../protocol/range.ts";
 import {
   array,
   instance,

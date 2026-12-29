@@ -21,12 +21,20 @@ function fakeWindow(origin: string, ownParent: boolean, policy = "default-src 'n
 }
 
 describe("a frame's document", () => {
-  it.each(["main.ts", "render-main.ts"])("holds no schema of a manifest: %s", async (entry) => {
+  /** The one module of the protocol with schemas that each may import: an answer's, and a place's. */
+  it.each([
+    ["main.ts", "packages/protocol/jsonrpc.ts"],
+    ["render-main.ts", "packages/protocol/range.ts"],
+  ])("holds no schema of a manifest or an item: %s", async (entry, only) => {
     const entryPoints = [join(import.meta.dirname, entry)];
     const { metafile } = await build({ entryPoints, bundle: true, write: false, metafile: true });
-    const inputs = Object.keys(metafile.inputs);
-    expect(inputs.filter((path) => path.endsWith("protocol/schema.ts"))).toHaveLength(1);
-    expect(inputs.filter((path) => path.endsWith("protocol/manifest.ts"))).toEqual([]);
+    const inputs = Object.entries(metafile.inputs);
+    const schema = "packages/protocol/schema.ts";
+    expect(inputs.filter(([path]) => path === schema)).toHaveLength(1);
+    const withSchemas = inputs.filter(([, { imports }]) => imports.some((i) => i.path === schema));
+    expect(
+      withSchemas.map(([path]) => path).filter((path) => path.startsWith("packages/protocol/")),
+    ).toEqual([only]);
   });
 });
 

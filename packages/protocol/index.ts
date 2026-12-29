@@ -25,6 +25,7 @@ export * from "./items.ts";
 export * from "./items-text.ts";
 export * from "./jsonrpc.ts";
 export * from "./l10n.ts";
+export * from "./lines.ts";
 export * from "./manifest.ts";
 export {
   type Admits,

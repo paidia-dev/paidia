@@ -41,9 +41,9 @@
  *   it, on a port of its own: one for each run, and none once the run is answered.
  * - It unpacks the files that the page asks it to (`./unpack.ts`).
  */
-import { MAX_CANVAS_PIXELS } from "../protocol/canvas.ts";
-import { linesIn } from "../protocol/items.ts";
+import { MAX_CANVAS_PIXELS } from "../protocol/canvas-pixels.ts";
 import { isResponse } from "../protocol/jsonrpc.ts";
+import { linesIn } from "../protocol/lines.ts";
 import {
   array,
   type Infer,
