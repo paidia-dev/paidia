@@ -864,6 +864,10 @@ sandboxed on an opaque origin, so framing one gives a site nothing.
   playgrounds' text in that engine. Foreign documents share the foreign engine. It cannot send it anywhere. A site that shows many
   users' programs gives each user's entry a `scope` of its own.
 - **Processor and memory.** The watchdog and the limits end a run. Until then a program uses the reader's processor and memory.
+- **The graphics card.** A program can compute and draw on it without a question to the reader, as every web page can: with WebGL, and with
+  WebGPU where the browser gives it to a worker (Chromium does not here). So can a package's own renderer, if you let it draw
+  ([Renderers](#renderers)). What a program computes there stays in the sandbox like everything else. Stop does not end a shader that runs too
+  long: the browser does, after some seconds, and other pages may have to draw anew.
 - **The page's other playgrounds.** A program that takes all memory can end the process it runs in.
   - In Chromium that is the process of the page's sandbox frames, and with it goes what every playground of the page was running. The page
     stays. Within some ten seconds each of those runs ends with "The engine was restarted. Run it again.", and the next Run of any

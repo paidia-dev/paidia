@@ -585,8 +585,8 @@ is opaque, and its policy allows no request.
 
 - **No network.** `fetch` answers only the package's own files. `XMLHttpRequest`, `WebSocket` and `EventSource` fail.
 - **No storage.** IndexedDB, caches and cookies are unavailable.
-- **No secure context.** In Chromium the worker has no `crypto.subtle` and no `crypto.randomUUID`. The kit's world has
-  neither.
+- **No secure context.** In Chromium the worker has no `crypto.subtle`, no `crypto.randomUUID` and no WebGPU (`navigator.gpu`). The kit's world has
+  none of them.
 
 One addition: a site may list origins for its own programs (`sandbox.network`, [sandbox.md](sandbox.md)). The
 frame's policy then has `connect-src` with the list, and `fetch` of a listed origin goes to the browser's
