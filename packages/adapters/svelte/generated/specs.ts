@@ -46,10 +46,11 @@ export const playgroundSpec = {
     notes: "notes",
   },
   booleans: ["readonly", "wrap", "unstyled", "autorun", "precompute", "share", "bands", "diff", "notes"],
+  byLanguage: ["wrap"],
   flags: {
     inputs: "stdin argv options",
   },
-  properties: ["setup", "prelude", "tests", "stdin", "hints", "solution", "afterCode", "files", "noteList", "examples", "messages", "editorExtensions", "editorFactory"],
+  properties: ["setup", "prelude", "tests", "stdin", "args", "hints", "solution", "afterCode", "files", "noteList", "examples", "messages", "editorExtensions", "editorFactory"],
   objects: ["storage", "markers"],
   events: {
     oninput: "playground-change",
@@ -119,6 +120,7 @@ export const playgroundControlSpec = {
     for: "for",
     name: "name",
     output: "output",
+    markers: "markers",
     unstyled: "unstyled",
     load: "load",
   },

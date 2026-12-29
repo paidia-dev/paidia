@@ -12,6 +12,7 @@ name . Options.execute	execute?: boolean;
 name . Options.frameAncestors	frameAncestors?: string;
 name . Options.headers	headers?: boolean;
 name . Options.host	host?: Host;
+name . Options.hostFile	hostFile?: string;
 name . Options.inlineScripts	inlineScripts?: readonly string[];
 name . Options.notes	notes?: boolean;
 name . Options.page	page?: readonly string[];

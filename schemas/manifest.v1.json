@@ -39,7 +39,7 @@
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^\\.[A-Za-z0-9.+-]{1,16}$"
+        "pattern": "^\\.[A-Za-z0-9_.+-]{1,16}$"
       }
     },
     "grammar": {
@@ -154,6 +154,33 @@
           "type": "string",
           "pattern": "^[^\\sA-Za-z0-9_]+$",
           "maxLength": 16
+        },
+        "lineNumbers": {
+          "type": "boolean"
+        },
+        "wrap": {
+          "type": "boolean"
+        },
+        "abbreviations": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[A-Za-z0-9._@+-]+(?:\\/[A-Za-z0-9._@+-]+)*$",
+              "maxLength": 512
+            },
+            "hash": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "leader": {
+              "type": "string",
+              "pattern": "^[^\\sA-Za-z0-9]$"
+            }
+          },
+          "required": [
+            "path"
+          ]
         }
       },
       "required": []
@@ -171,6 +198,9 @@
       "required": []
     },
     "readsFiles": {
+      "type": "boolean"
+    },
+    "readsSettings": {
       "type": "boolean"
     },
     "workers": {
@@ -432,6 +462,7 @@
                     "application/vnd.playground.diagnostics+json",
                     "application/vnd.playground.goals+json",
                     "application/vnd.playground.verdicts+json",
+                    "application/vnd.playground.state+json",
                     "application/vnd.playground.trace+json",
                     "application/vnd.playground.file+json",
                     "application/mathml+xml",
@@ -440,6 +471,7 @@
                     "image/png",
                     "image/jpeg",
                     "image/webp",
+                    "audio/wav",
                     "text/html"
                   ]
                 },
@@ -518,6 +550,63 @@
             },
             "maxItems": 8
           },
+          "params": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][A-Za-z0-9_-]{0,31}$"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "type": {
+                  "enum": [
+                    "integer",
+                    "number",
+                    "boolean",
+                    "string"
+                  ]
+                },
+                "default": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  ]
+                },
+                "minimum": {
+                  "type": "number"
+                },
+                "maximum": {
+                  "type": "number"
+                },
+                "maxLength": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4096
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "type",
+                "default"
+              ]
+            },
+            "maxItems": 8
+          },
           "follow": {
             "enum": [
               "cursor"
@@ -558,6 +647,7 @@
                           "application/vnd.playground.diagnostics+json",
                           "application/vnd.playground.goals+json",
                           "application/vnd.playground.verdicts+json",
+                          "application/vnd.playground.state+json",
                           "application/vnd.playground.trace+json",
                           "application/vnd.playground.file+json",
                           "application/mathml+xml",
@@ -566,6 +656,7 @@
                           "image/png",
                           "image/jpeg",
                           "image/webp",
+                          "audio/wav",
                           "text/html"
                         ]
                       },
@@ -678,6 +769,14 @@
               "error"
             ]
           },
+          "fails": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "maxItems": 32
+          },
           "setup": {
             "type": "string",
             "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[A-Za-z0-9._@+-]+(?:\\/[A-Za-z0-9._@+-]+)*$",
@@ -748,6 +847,13 @@
               "maxLength": 4096
             },
             "maxItems": 64
+          },
+          "hashes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
           }
         },
         "required": [

@@ -588,6 +588,114 @@
         ]
       }
     },
+    "application/vnd.playground.state+json": {
+      "type": "object",
+      "properties": {
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "maxLength": 256
+              },
+              "layout": {
+                "enum": [
+                  "grid",
+                  "stack"
+                ]
+              },
+              "cells": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "maxLength": 256
+                    },
+                    "value": {
+                      "type": "string",
+                      "maxLength": 4096
+                    },
+                    "was": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 4096
+                        },
+                        {
+                          "const": null
+                        }
+                      ]
+                    },
+                    "note": {
+                      "type": "string",
+                      "maxLength": 256
+                    },
+                    "range": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "object",
+                          "properties": {
+                            "line": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "character": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "character"
+                          ]
+                        },
+                        "end": {
+                          "type": "object",
+                          "properties": {
+                            "line": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "character": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "character"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "value"
+                  ]
+                },
+                "maxItems": 1000
+              }
+            },
+            "required": [
+              "cells"
+            ]
+          },
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "groups"
+      ]
+    },
     "application/vnd.playground.trace+json": {
       "type": "object",
       "properties": {
@@ -657,6 +765,11 @@
                     "text": {
                       "type": "string"
                     },
+                    "lang": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8}){0,4}$",
+                      "maxLength": 35
+                    },
                     "source": {
                       "type": "object",
                       "properties": {
@@ -699,6 +812,92 @@
                         "start",
                         "end"
                       ]
+                    },
+                    "areas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "box": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              }
+                            ],
+                            "minItems": 4,
+                            "maxItems": 4
+                          },
+                          "ranges": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "start": {
+                                  "type": "object",
+                                  "properties": {
+                                    "line": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    },
+                                    "character": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    }
+                                  },
+                                  "required": [
+                                    "line",
+                                    "character"
+                                  ]
+                                },
+                                "end": {
+                                  "type": "object",
+                                  "properties": {
+                                    "line": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    },
+                                    "character": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    }
+                                  },
+                                  "required": [
+                                    "line",
+                                    "character"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "start",
+                                "end"
+                              ]
+                            },
+                            "maxItems": 5000
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "box",
+                          "ranges",
+                          "label"
+                        ]
+                      },
+                      "maxItems": 5000
                     }
                   },
                   "required": [
@@ -869,6 +1068,91 @@
         "alt"
       ]
     },
+    "audio/wav": {
+      "type": "object",
+      "properties": {
+        "base64": {
+          "type": "string",
+          "pattern": "^UklGR[g-v][A-Za-z0-9+/]{4}[BFJNRVZdhlptx159]XQVZF[A-Za-z0-9+/]*={0,2}$",
+          "maxLength": 12582912
+        },
+        "alt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "startMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "endMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "range": {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "type": "object",
+                    "properties": {
+                      "line": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "character": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "line",
+                      "character"
+                    ]
+                  },
+                  "end": {
+                    "type": "object",
+                    "properties": {
+                      "line": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "character": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "line",
+                      "character"
+                    ]
+                  }
+                },
+                "required": [
+                  "start",
+                  "end"
+                ]
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 1000
+              }
+            },
+            "required": [
+              "startMs"
+            ]
+          },
+          "maxItems": 10000
+        }
+      },
+      "required": [
+        "base64",
+        "alt"
+      ]
+    },
     "text/html": {
       "type": "string"
     }
@@ -883,6 +1167,7 @@
     "application/vnd.playground.diagnostics+json",
     "application/vnd.playground.goals+json",
     "application/vnd.playground.verdicts+json",
+    "application/vnd.playground.state+json",
     "application/vnd.playground.trace+json",
     "application/vnd.playground.file+json",
     "application/mathml+xml",
@@ -891,6 +1176,7 @@
     "image/png",
     "image/jpeg",
     "image/webp",
+    "audio/wav",
     "text/html"
   ],
   "$defs": {

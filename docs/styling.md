@@ -671,8 +671,8 @@ A value that is another token follows it. `--pgd-…` in a value is that token's
 | `--pg-warning` | `--pg-yellow` |  | Warnings. |
 | `--pg-ok` | `--pg-green` |  | Success. |
 | `--pg-info` | `--pg-blue` |  | Information. |
-| `--pg-linked` | `color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 6%, transparent)` |  | Code linked to a hovered item. |
-| `--pg-pointed` | `color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 8%, transparent)` |  | Code the page's script points at (`mark()`). |
+| `--pg-linked` | `color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 6%, transparent)` |  | Code linked to a hovered item, or to a phrase of the text (`<paidia-control name="mark">`). |
+| `--pg-pointed` | `color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 8%, transparent)` |  | Code that a script marks (`mark()`), or a press of such a phrase. |
 | `--pg-checked` | `color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 7%, transparent)` |  | The code before the step position, checked by a language that checks in steps. |
 | `--pg-highlight-read` | `--pg-accent` |  | The thin ring around other places that read the name at the cursor (the server's document highlights). |
 | `--pg-highlight-write` | `--pg-accent` |  | The thick ring around the places that write the name at the cursor (the server's document highlights). |
@@ -699,6 +699,7 @@ A value that is another token follows it. `--pgd-…` in a value is that token's
 | `--pg-indicator-duration` | `1.5s` |  | One turn of the indicator while the size is unknown (6s with reduced motion, which slows it instead of stopping it). |
 | `--pg-font` | `inherit` |  | Interface font: the page's. |
 | `--pg-font-mono` | `ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace` |  | Code font. |
+| `--pg-font-math` | `"STIX Two Math", "Cambria Math", "Latin Modern Math", "Noto Sans Math", math` |  | Font of formulas: one made for mathematics. |
 | `--pg-font-size-ui` | `0.875em` |  | Size of the toolbar, tabs and status. |
 | `--pg-font-size-code` | `0.875em` |  | Size of code and output text. |
 | `--pg-line-height` | `1.5` |  | Line height of code and output text. |
@@ -998,6 +999,7 @@ Latin-script catalogue of each row in three browsers.
 | `linkTooLong` | `Link too long` | What the Share button says instead when the link to the code would be too long to send: nothing was copied. |
 | `changesNotSaved` | `Your changes are not being saved.` | Below the code, for as long as it is so: what the reader types is not kept for their next visit, as the browser or the site's store does not take it. |
 | `linkNotOpened` | `The program in this link could not be opened.` | Below the code, on a page opened by a link that holds a program: the link is damaged, or too long, so the page shows its own code. |
+| `exampleIncomplete` | `Part of this example is missing here, such as its files or its input. It may not run as it should.` | Below the code, when the program is one of the language's examples that has more than its code, such as files, and that rest did not load or cannot be used on this page. |
 | `twoVersions` | `There are two versions of this code, for example from another tab. Choose the one to keep.` | The question below the code when this code was changed in another tab too: the text in the editor is one version, the other is kept. Two buttons follow it, `keepThis` and `showOther`. |
 | `keepThis` | `Keep this one` | Button after `twoVersions`: the version in the editor stays, and the other one is gone. |
 | `showOther` | `Show the other` | Button after `twoVersions`: the other version comes into the editor. The question stays, and the same button shows the first one again. |
@@ -1030,8 +1032,9 @@ Latin-script catalogue of each row in three browsers.
 | `noWebAssembly` | `This language needs WebAssembly, which is turned off or missing in this browser.` | The language needs WebAssembly, a part of the browser that some settings turn off (Lockdown Mode on an iPhone, say). "WebAssembly" is a name: it stays as it is. |
 | `browserTooOld` | `This browser is too old to run code on this page. Update it or use another one.` | The browser is older than this page supports, so no code runs in it. |
 | `codeTooLong` | `The code is too long. Make it shorter and try again.` | The code, or the files beside it, are longer than what can be checked or run (millions of characters). |
+| `needsResult` | `This program needs the result of another one on this page. Run that one first.` | Said in the place of the output, where the program reads a file that is the result of another program on the page, with a Run of its own: that one was not run yet, or its run gave no result. |
 | `pressFailed` | `That did not work. Load the page again if it does not work the next time either.` | Said below the code when a button did nothing, for an error of the page's own program that has no better sentence. It names no button. |
-| `downloading` | `Downloading {name}…` | The language downloads: {name} is the language. |
+| `downloading` | `Downloading {name}…` | The language, or what one of its examples needs, downloads: {name} is the name of the language or of the example. |
 | `downloadingUnnamed` | `Downloading the language…` | The language downloads, before its name is known. |
 | `downloadingPercent` | `Downloading {name}… {percent}` | The same with progress: {percent} is a percentage ("42%"). |
 | `downloadingPercentUnnamed` | `Downloading the language… {percent}` | The language downloads, before its name is known: {percent} is a percentage ("42%"). |
@@ -1109,6 +1112,10 @@ Latin-script catalogue of each row in three browsers.
 | `traceNext` | `Next` | Button that goes to the step after the one shown. |
 | `traceMore` | `The run has more steps than these.` | Said where the steps of a run end, when the run has more steps than the page got. A sentence. |
 | `traceShown` | `Showing the first {count} of {total} steps.` | Under the list of steps that a static copy holds, when it holds the first ones only: {count} of {total} steps. Two numbers. |
+| `soundPlay` | `Play` | Button that plays a sound: a tune, a recording, spoken words. While it plays, the button says `soundPause`. |
+| `soundPause` | `Pause` | Button that stops a sound that plays where it is, so that it can go on from there; in the place of `soundPlay`. |
+| `soundPosition` | `Position` | The name of the slider that moves through a sound in time, said to a screen reader. |
+| `soundPlace` | `{at} of {total}` | Where in a sound the reader is, said to a screen reader: {at} is the time since its start, {total} how long it lasts, both as "3.2 s" or "1 min 5 s". |
 | `treeShown` | `Showing the first {count} levels of the tree.` | Under a tree that a program or the language made, when it is so deep that only its first levels are drawn: {count} is how many, 128. A sentence. |
 | `fileFromOutside` | `A program from outside this site made this file.` | Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say). |
 | `pauseMotion` | `Pause motion` | Button above a web page that a program made and the output shows: it holds what moves in the page still, and looks pressed while it does. |
@@ -1167,6 +1174,7 @@ Latin-script catalogue of each row in three browsers.
 | `phraseHint` | `Hint: {text}` | Said when the cursor goes to a hint about the code, the mildest kind: {text} is the compiler's own text (screen readers). |
 | `phraseProblems` | `Problems` | The editor's own phrase: the name of the list of errors and warnings in the code (screen readers). |
 | `phraseNoProblems` | `No problems` | The editor's own phrase: the list's only line when the code has no error or warning; also said when the reader asks for the next one. |
+| `phraseOtherPlaces` | `other places: {n}` | Said after a problem in the code, in brackets: it has to do with other places too, such as the first of two declarations. {n} is how many (screen readers). |
 | `phraseFind` | `Find` | The editor's own phrase: the field for the text to search for in the code. |
 | `phraseNext` | `next` | The editor's own phrase: the button that goes to the next match of the search; the word agrees with that for a match. |
 | `phrasePrevious` | `previous` | The editor's own phrase: the button that goes to the match before; the word agrees with that for a match. |

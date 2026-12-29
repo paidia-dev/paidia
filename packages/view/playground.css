@@ -152,6 +152,14 @@
       Consolas,
       monospace
     );
+    --pgd-font-math: var(
+      --pgt-font-math,
+      "STIX Two Math",
+      "Cambria Math",
+      "Latin Modern Math",
+      "Noto Sans Math",
+      math
+    );
     --pgd-font-size-ui: var(--pgt-font-size-ui, 0.875em);
     --pgd-font-size-code: var(--pgt-font-size-code, 0.875em);
     --pgd-line-height: var(--pgt-line-height, 1.5);

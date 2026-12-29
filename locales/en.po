@@ -201,6 +201,11 @@ msgstr "Your changes are not being saved."
 msgid "linkNotOpened"
 msgstr "The program in this link could not be opened."
 
+#. Below the code, when the program is one of the language's examples that has more than its code, such as files, and that rest did not load or cannot be used on this page.
+#, max-length:200
+msgid "exampleIncomplete"
+msgstr "Part of this example is missing here, such as its files or its input. It may not run as it should."
+
 #. The question below the code when this code was changed in another tab too: the text in the editor is one version, the other is kept. Two buttons follow it, `keepThis` and `showOther`.
 #, max-length:180
 msgid "twoVersions"
@@ -361,12 +366,17 @@ msgstr "This browser is too old to run code on this page. Update it or use anoth
 msgid "codeTooLong"
 msgstr "The code is too long. Make it shorter and try again."
 
+#. Said in the place of the output, where the program reads a file that is the result of another program on the page, with a Run of its own: that one was not run yet, or its run gave no result.
+#, max-length:160
+msgid "needsResult"
+msgstr "This program needs the result of another one on this page. Run that one first."
+
 #. Said below the code when a button did nothing, for an error of the page's own program that has no better sentence. It names no button.
 #, max-length:160
 msgid "pressFailed"
 msgstr "That did not work. Load the page again if it does not work the next time either."
 
-#. The language downloads: {name} is the language.
+#. The language, or what one of its examples needs, downloads: {name} is the name of the language or of the example.
 #, max-length:40, placeholders:"{name}", python-brace-format
 msgid "downloading"
 msgstr "Downloading {name}…"
@@ -753,6 +763,26 @@ msgstr "The run has more steps than these."
 msgid "traceShown"
 msgstr "Showing the first {count} of {total} steps."
 
+#. Button that plays a sound: a tune, a recording, spoken words. While it plays, the button says `soundPause`.
+#, max-length:14
+msgid "soundPlay"
+msgstr "Play"
+
+#. Button that stops a sound that plays where it is, so that it can go on from there; in the place of `soundPlay`.
+#, max-length:14
+msgid "soundPause"
+msgstr "Pause"
+
+#. The name of the slider that moves through a sound in time, said to a screen reader.
+#, max-length:20
+msgid "soundPosition"
+msgstr "Position"
+
+#. Where in a sound the reader is, said to a screen reader: {at} is the time since its start, {total} how long it lasts, both as "3.2 s" or "1 min 5 s".
+#, max-length:30, placeholders:"{at}":"{total}", python-brace-format
+msgid "soundPlace"
+msgstr "{at} of {total}"
+
 #. Under a tree that a program or the language made, when it is so deep that only its first levels are drawn: {count} is how many, 128. A sentence.
 #, max-length:70, placeholders:"{count}", python-brace-format
 msgid "treeShown"
@@ -1036,6 +1066,11 @@ msgstr "Problems"
 #, max-length:40
 msgid "phraseNoProblems"
 msgstr "No problems"
+
+#. Said after a problem in the code, in brackets: it has to do with other places too, such as the first of two declarations. {n} is how many (screen readers).
+#, max-length:40, placeholders:"{n}", python-brace-format
+msgid "phraseOtherPlaces"
+msgstr "other places: {n}"
 
 #. The editor's own phrase: the field for the text to search for in the code.
 #, max-length:24

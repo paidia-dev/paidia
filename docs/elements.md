@@ -47,6 +47,7 @@ which wins while it is set.
 | `<template data-setup>`, `data-prelude` | Code that runs before the program: [`setup` and `prelude`](#properties). |
 | `<template data-tests>`, `data-hint`, `data-solution` | An exercise: its tests, its hints, one template each, and its solution. |
 | `<template data-stdin>` | The input. With `inputs` it is the input field's text while the reader has typed nothing there, otherwise the standard input each run sends. |
+| `<template data-args>` | What each run of an output is told, as JSON: [`args`](#args). |
 | `<template data-example>` | A program for the menu of examples, one template each. |
 | `<template data-after>`, `data-file`, `data-notes` | What [`notes`](#notes) and [`shown`](#shown) read. |
 
@@ -93,7 +94,7 @@ It makes a model (`playground`) that `<paidia-output>` and `<paidia-control>` ca
 
 | Attribute | Takes | Without it | What it does |
 | --- | --- | --- | --- |
-| [`inputs`](#inputs) | nothing, or `stdin`, `argv`, `options` | off | Shows the fields an output asks the reader for up front, below the code: standard input, arguments, and a group of choices for each option. |
+| [`inputs`](#inputs) | nothing, or `stdin`, `argv`, `options` | off | Shows the fields an output asks the reader for up front, below the code: standard input, arguments, and with `options` a group of choices for each option and a field for each parameter. |
 | [`argv`](#argv) | text | none | The command line a run sends an output that takes `argv`. |
 | [`autorun`](#autorun) | flag | off | Runs the playground by itself, once, when it comes near the viewport and the document is visible. |
 | [`run-timeout`](#run-timeout) | milliseconds | the package's own limit | A ceiling for a whole run, in milliseconds. |
@@ -187,7 +188,9 @@ Long lines of the code wrap instead of scrolling.
 
 This holds in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor="none"` and `"plain"` always wrap. A change keeps the editor's selection and undo history. A fence's word `wrap` and a block's `data-pg-wrap` set it too.
 
-At the start, what the reader chose with the control `wrap` before stands over it; after that the later of the two holds.
+At the start, what the reader chose with the control `wrap` before stands over it; after that the later of the two holds. A language may wrap of its own accord (`editor.wrap` in its manifest): that holds where nobody says otherwise, and `wrap="false"` makes it scroll.
+
+The property reads what the page says. Whether the lines wrap now, whoever said it, is `playground.snapshot.wrap`: a button of your own writes `el.wrap = !el.playground.snapshot.wrap`.
 
 #### `keymap`
 
@@ -213,6 +216,8 @@ Which outputs follow the code as the reader types.
 
 An output that runs on Run follows only where its id is given, and after the reader's first press of it here: then it runs again when they pause in typing. Foreign code never does.
 
+With `none` no output follows, also one that a `<paidia-output>` shows: it stays as the last run left it, and says that it may be out of date.
+
 #### `toolbar`
 
 The toolbar's items, in order, separated by spaces.
@@ -231,7 +236,7 @@ A site's control is drawn as a button with its label, state and press once it is
 
 #### `inputs`
 
-Shows the fields an output asks the reader for up front, below the code: standard input, arguments, and a group of choices for each option.
+Shows the fields an output asks the reader for up front, below the code: standard input, arguments, and with `options` a group of choices for each option and a field for each parameter.
 
 Present and empty, it shows every field the selected output declares; with a list, only those. A change keeps what the reader typed. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied.
 
@@ -243,7 +248,7 @@ The command line a run sends an output that takes `argv`.
 
 It is also the text of the arguments field while the reader has typed nothing there, when `inputs` shows it. Words are split at spaces; `'…'` and `"…"` hold words with spaces. The next run sends a change.
 
-A fence's `argv` and a block's `data-pg-argv` set it too. A share link or the store never does, and neither carries the reader's arguments.
+A fence's `argv` and a block's `data-pg-argv` set it too. A share link or the store sets no arguments but those of an example of the package that it names, and neither carries the reader's.
 
 #### `autorun`
 
@@ -353,7 +358,7 @@ On `basic` and `full` the text before and after the code are lines of the editor
 
 The code carries notes ([fences.md](fences.md) "Notes").
 
-They are the answers a build wrote (`paidia pages`) in `<template data-notes>`, the text after the code in `<template data-after>` and the files beside it in `<template data-file="<path>">`; and its author's notes on lines (`@note:`), each a numbered button at the end of its line that opens the text.
+They are the answers a build wrote (`paidia pages`) in `<template data-notes>`, the text after the code in `<template data-after>` and the files beside it in `<template data-file="<path>">` (with `data-from`, those that another playground makes); and its author's notes on lines (`@note:`), each a numbered button at the end of its line that opens the text.
 
 The static view and every editor show each answer as text in a box under its line (with `editor="plain"`, at the line's end) and hide the code's hidden spans (none while the document is foreign). A hover asks the language server again once it runs and 500 ms after the reader stops typing. The notes follow the reader's edits and are drawn only for the page's own code, not a stored or shared program.
 
@@ -373,6 +378,7 @@ A fence sets it only where the site's build allows it (`allow: ["notes"]`), `upg
 | `prelude` | `string \| undefined` | Code shown before the program. |
 | `tests` | `string \| undefined` | The tests of an exercise, in the form the package documents: Check runs them on the reader's code. The reader can read them. Other tests make the last result stale. |
 | [`stdin`](#stdin) | `string \| undefined` | The input text, as `<template data-stdin>` gives it. |
+| [`args`](#args) | `Readonly<Record<string, unknown>> \| undefined` | The page's own parameters for the outputs: `{ run: { seed: 7 } }`, any JSON by an output's id, in the form that the package documents, as `<template data-args>` gives them. The value of an option goes by the option's id too. |
 | [`hints`](#hints) | `readonly string[] \| undefined` | An exercise's hints, in order, as the `<template data-hint>`s give them. |
 | [`solution`](#solution) | `string \| undefined` | An exercise's solution, as `<template data-solution>` gives it. |
 | [`afterCode`](#aftercode) | `string \| undefined` | Text after the code, which a run and the language server read. |
@@ -417,6 +423,12 @@ The input text, as `<template data-stdin>` gives it.
 
 It is the text of the input field while the reader has typed nothing there, with `inputs`; otherwise the standard input each run sends. Set, it wins over the template.
 
+#### `args`
+
+The page's own parameters for the outputs: `{ run: { seed: 7 } }`, any JSON by an output's id, in the form that the package documents, as `<template data-args>` gives them. The value of an option goes by the option's id too.
+
+Every run of the output is sent them, whoever starts it, and `run(id, { args })` takes others for one run. New ones make the output's last result stale, and an output that follows the code is produced again. Set, they win over the template and are read back as a frozen copy. A share link and storage never hold them.
+
 #### `hints`
 
 An exercise's hints, in order, as the `<template data-hint>`s give them.
@@ -438,6 +450,8 @@ Text after the code, which a run and the language server read.
 #### `files`
 
 The files beside the code, `{ name, text }` with a relative path, as the `<template data-file="<path>">`s give them while `notes` is on.
+
+With `from`, the `id` of another playground, a file is that one's program, and with `output` too what that output of it shows (`data-from` and `data-output` on the template). `text` stands until there is one. A run asks for such an output first, and fails with `dependency-failed` where it gives no result.
 
 A run and the language server have them with the code: F12 on a name from a file opens the file above the code. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy.
 
@@ -636,10 +650,11 @@ In a style sheet: `paidia-playground::part(root)`.
 | `step-label` | Step's label. |
 | `step-to` | The Step to cursor button, where the page names `step-to` in `toolbar`. |
 | `step-to-label` | Step to cursor's label. |
-| `input` | The fields below the code, for a playground with `inputs`: standard input, arguments, one group of choices for each option, as far as the selected output declares them. |
+| `input` | The fields below the code, for a playground with `inputs`: standard input, arguments, one group of choices for each option and a field for each parameter, as far as the selected output declares them. |
 | `stdin` | The standard input's text area. Empty, its placeholder says when the program can ask while it runs. |
 | `argv` | The command-line arguments' field. |
 | `option` | The group of choices for one of the output's options. |
+| `param` | The field for one of the output's parameters: a number, a line of text or a checkbox. `data-param` holds its id. |
 | `stdin-note` | A note under the standard input's text area: here a program cannot pause for input, so the reader types it before Run. |
 | `ask` | The line below the output from a running program's first request for a line until the run is over: the prompt, the field and the end-of-input button. While the program does not wait for the reader it has no `data-waits`, and its prompt is hidden in its place. Drawn unless a listener of `playground-ask` cancelled it, or `chrome="none"`. |
 | `ask-prompt` | The prompt the program gave, the field's label. |
@@ -653,7 +668,7 @@ In a style sheet: `paidia-playground::part(root)`.
 | `keymap` | The Vim keys checkbox and its label. |
 | `wrap` | The Wrap lines button, where the page names `wrap` in `toolbar`: pressed while long lines wrap. Not there with `editor="plain"` or `"none"`, which always wrap. |
 | `wrap-label` | Wrap lines' label. |
-| `note` | A note in the toolbar: `JavaScript fallback`, or `This browser lacks jspi` where the variant that runs is WebAssembly too. |
+| `note` | A note in the toolbar: `JavaScript fallback`, or `This browser lacks jspi` where the variant that runs is WebAssembly too. Not there where the page itself left the first variant out (`variant`). |
 | `status` | A line below the code: why the package, the engine or the language server failed, or that checking the code did not finish. Everything else is the indicator's. |
 | `files` | The files beside the code, above it, with `editor="plain"` or `"none"` and `notes`: a row of buttons and the text of the file shown. |
 | `file` | One file's button, named by its path: shows or hides its text. |
@@ -711,12 +726,22 @@ In a style sheet: `paidia-playground::part(root)`.
 | `item-graph` | A graph, drawn as SVG, or as a list where it is too large. |
 | `item-svg` | An SVG image. |
 | `item-image` | An image of pixels (PNG, JPEG, WebP), or its text where it is not drawn. |
+| `area` | A part of a picture that shows a part of the code: a button over it, with no look of its own until it is linked, marked or focused. |
 | `item-file` | A file the program hands the reader: its name, its size, Download (`action`). |
 | `item-trace` | The steps of a run: the bar, the step's place and its items, each in its own part. |
 | `trace-bar` | The bar of a trace: Back (`action`), the slider (`trace-slider`) and Next (`action`). |
 | `trace-slider` | The slider that moves through the steps of a trace. |
 | `trace-place` | The step's place, in words, and its title. |
 | `trace-body` | The items of the step shown. |
+| `item-sound` | A sound: what is heard, in words, its bar, and what is said in it. |
+| `sound-alt` | What is heard in a sound, in words. |
+| `sound-bar` | The bar of a sound: Play or Pause (`action`), the slider (`sound-slider`) and the time (`sound-time`). |
+| `sound-slider` | The slider that moves through a sound in time. |
+| `sound-time` | Where the sound is, and how long it lasts. |
+| `sound-text` | What is said in a sound. |
+| `sound-cue` | One part of what is said; it has `aria-current` while it is heard. |
+| `item-state` | The state of a program: its groups of named values. |
+| `state-cell` | One value of a state, with its name, what it was before and its note. |
 | `item-goals` | The goals of a proof. |
 | `goal` | One goal: its hypotheses, a rule and its conclusion. |
 | `tag` | A span of an item's text the reader can point at: its detail comes after a rest of 300 ms, or on Enter; the arrow keys move between tags. |
@@ -819,7 +844,7 @@ On a button anywhere on the page: `<button commandfor="<id>" command="--check">`
 
 ## `<paidia-control>`
 
-One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Reset, Undo reset, Undo, Redo, Edit, Examples, Keymap, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, or one a site defined. It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled` (`aria-disabled` while that has the focus), `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.
+One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Reset, Undo reset, Undo, Redo, Edit, Examples, Keymap, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, a phrase that marks its place in the code (`mark`), or one a site defined. It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled` (`aria-disabled` while that has the focus), `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.
 
 ### Attributes of `<paidia-control>`
 
@@ -828,6 +853,7 @@ One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Re
 | `for` | an id | the playground it is in | The id of the `paidia-playground` to control. |
 | [`name`](#name-of-paidia-control) | a control's name | none: it has to be there | Which control it is. |
 | [`output`](#output-of-paidia-control) | ids, separated by spaces | every output | The output a control such as Run or Copy is for, or several and their parts, named as on `<paidia-output>`. |
+| [`markers`](#markers-of-paidia-control) | the notation of `<paidia-playground markers>` | none | For `name="mark"`: the lines and words of the code that the button inside points at, as `{2-3} "total"`. |
 | `unstyled` | flag | off | Leaves out the default look; what function needs stays. |
 | [`load`](#load-of-paidia-control) | `visible`, `idle`, `click`, `eager` | `visible` | When the element loads its code. |
 
@@ -835,13 +861,19 @@ One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Re
 
 Which control it is.
 
-The name is a built-in's (`check`, `code-actions`, `copy`, `download`, `edit`, `examples`, `expand`, `format`, `hint`, `keymap`, `pin`, `redo`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `share`, `solution`, `step`, `step-back`, `step-to`, `stop`, `undo`, `undo-reset`, `wrap`) or one the site defined with `defineControl`.
+The name is a built-in's (`check`, `code-actions`, `copy`, `download`, `edit`, `examples`, `expand`, `format`, `hint`, `keymap`, `mark`, `pin`, `redo`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `share`, `solution`, `step`, `step-back`, `step-to`, `stop`, `undo`, `undo-reset`, `wrap`) or one the site defined with `defineControl`.
 
 #### `output` of `<paidia-control>`
 
 The output a control such as Run or Copy is for, or several and their parts, named as on `<paidia-output>`.
 
 Run then produces each of those outputs once, and Pin holds them whole. Copy then copies the text of what is named (its items' text form, plain text only), and is disabled while it has none.
+
+#### `markers` of `<paidia-control>`
+
+For `name="mark"`: the lines and words of the code that the button inside points at, as `{2-3} "total"`.
+
+They are marked while the pointer rests on the button or the keyboard's focus is there. A press brings the first of them into view and keeps the mark, until it is pressed again or another `mark` of the same playground is. Lines count the page's own text from 1, and are found where the reader's edits moved them; `"word"` and `/re/` mean every match in the code as it is. `ins`, `del` and labels change nothing here. While nothing of it is left in the code, the button is disabled.
 
 #### `load` of `<paidia-control>`
 
@@ -858,7 +890,7 @@ When the element loads its code.
 
 These read and set the attribute of the same name (`htmlFor` is `for`), by type:
 
-- `string`: `htmlFor`, `name`, `output`, `load`
+- `string`: `htmlFor`, `name`, `output`, `markers`, `load`
 - `boolean`: `unstyled`
 
 #### `messages` of `<paidia-control>`
@@ -885,7 +917,7 @@ In a style sheet: `paidia-control:state(mounted)`.
 | `running` | A run is in progress. |
 | `problem` | The package, the engine or a run failed. |
 | `unavailable` | The control does not apply now (an Edit while the code is editable, Examples with none). |
-| `pressed` | A toggle control is on (Keymap). |
+| `pressed` | A toggle control is on (Keymap; `mark` while its mark is kept). |
 
 ### Parts of `<paidia-control>`
 
@@ -925,6 +957,8 @@ In a style sheet: `paidia-control::part(root)`.
 | `keymap` | The Vim keys checkbox and its label. |
 | `wrap` | The Wrap lines button. |
 | `wrap-label` | Wrap lines' label. |
+| `mark` | The button of `mark` where nothing is inside: it names the line it goes to. |
+| `mark-label` | Its label. |
 
 ### Slots of `<paidia-control>`
 
@@ -1086,12 +1120,22 @@ In a style sheet: `paidia-output::part(root)`.
 | `item-graph` | A graph, drawn as SVG, or as a list where it is too large. |
 | `item-svg` | An SVG image. |
 | `item-image` | An image of pixels (PNG, JPEG, WebP), or its text where it is not drawn. |
+| `area` | A part of a picture that shows a part of the code: a button over it, with no look of its own until it is linked, marked or focused. |
 | `item-file` | A file the program hands the reader: its name, its size, Download (`action`). |
 | `item-trace` | The steps of a run: the bar, the step's place and its items, each in its own part. |
 | `trace-bar` | The bar of a trace: Back (`action`), the slider (`trace-slider`) and Next (`action`). |
 | `trace-slider` | The slider that moves through the steps of a trace. |
 | `trace-place` | The step's place, in words, and its title. |
 | `trace-body` | The items of the step shown. |
+| `item-sound` | A sound: what is heard, in words, its bar, and what is said in it. |
+| `sound-alt` | What is heard in a sound, in words. |
+| `sound-bar` | The bar of a sound: Play or Pause (`action`), the slider (`sound-slider`) and the time (`sound-time`). |
+| `sound-slider` | The slider that moves through a sound in time. |
+| `sound-time` | Where the sound is, and how long it lasts. |
+| `sound-text` | What is said in a sound. |
+| `sound-cue` | One part of what is said; it has `aria-current` while it is heard. |
+| `item-state` | The state of a program: its groups of named values. |
+| `state-cell` | One value of a state, with its name, what it was before and its note. |
 | `item-goals` | The goals of a proof. |
 | `goal` | One goal: its hypotheses, a rule and its conclusion. |
 | `tag` | A span of an item's text the reader can point at: its detail comes after a rest of 300 ms, or on Enter; the arrow keys move between tags. |
@@ -1300,9 +1344,9 @@ script):
    - The form submits the code under `name` (before the element's code has loaded, the page's text). A form reset is
      `reset()`. A disabled `<fieldset>` makes it read-only with its controls unavailable. A `<label>` focuses the
      editor.
-   - The browser's restored form state fills it in as the reader's edit, but only where the code is not read-only
-     and `storage` keeps the reader's edits. It never brings a share link's text: a foreign text gives the form no
-     state to restore.
+   - After a reload or Back `storage` brings the reader's code back, not the browser. The browser restores the form
+     only with an edit that `storage` could not keep (`state.notKept`), as the reader's edit again, and never with a
+     share link's text, a solution or an example.
    - `input` fires per change by the reader, `change` when the reader leaves the editor with the code changed, both
      after `value` holds the text.
 7. The framework's event names are lowercase ASCII with dashes (a site feature's have a dot,
@@ -1479,7 +1523,7 @@ members under the names their framework uses. [frameworks.md](frameworks.md) sho
 | An edit (`playground-change`) | `onChange(value, detail)` in React, `onInput` in Preact | `onInput` | `@input` | `oninput` | `(edited)` |
 | Another event, `playground-x` | `onX`: `onState(state)` | `onX` | `@x` | `onx` (Svelte 5.7 or later) | an output, `(x)` |
 
-- In the React, Preact and Solid wrappers `setup`, `prelude`, `tests`, `stdin`, `hints`, `solution`, `afterCode`, `files`, `noteList` and
+- In the React, Preact and Solid wrappers `setup`, `prelude`, `tests`, `stdin`, `args`, `hints`, `solution`, `afterCode`, `files`, `noteList` and
   `examples` are props set as properties, and a slot is a prop (`runIcon`).
 - The handler of a cancelable event (`playground-ask`) is given the event beside the detail, in every wrapper. Angular's `(ask)` emits the
   event.

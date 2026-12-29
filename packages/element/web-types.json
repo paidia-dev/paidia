@@ -8,7 +8,7 @@
       "elements": [
         {
           "name": "paidia-playground",
-          "description": "An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` (the browser parses what is in a template, and only its text is read: write `<` as `&lt;`) or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class=\"language-x\"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's text while the reader has typed nothing there, otherwise the standard input each run sends), an exercise's `hint`s and `solution` and `example`s (`<template data-setup>`, …); each is live, and each is a property too, which wins while it is set. It makes a model (`playground`) that the other two elements can show.",
+          "description": "An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` (the browser parses what is in a template, and only its text is read: write `<` as `&lt;`) or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class=\"language-x\"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's text while the reader has typed nothing there, otherwise the standard input each run sends), `args` (JSON), an exercise's `hint`s and `solution` and `example`s (`<template data-setup>`, …); each is live, and each is a property too, which wins while it is set. It makes a model (`playground`) that the other two elements can show.",
           "attributes": [
             {
               "name": "language",
@@ -91,7 +91,7 @@
             },
             {
               "name": "wrap",
-              "description": "Long lines of the code wrap instead of scrolling. This holds in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor=\"none\"` and `\"plain\"` always wrap. A change keeps the editor's selection and undo history. A fence's word `wrap` and a block's `data-pg-wrap` set it too. At the start, what the reader chose with the control `wrap` before stands over it; after that the later of the two holds.",
+              "description": "Long lines of the code wrap instead of scrolling. This holds in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor=\"none\"` and `\"plain\"` always wrap. A change keeps the editor's selection and undo history. A fence's word `wrap` and a block's `data-pg-wrap` set it too. At the start, what the reader chose with the control `wrap` before stands over it; after that the later of the two holds. A language may wrap of its own accord (`editor.wrap` in its manifest): that holds where nobody says otherwise, and `wrap=\"false\"` makes it scroll. The property reads what the page says. Whether the lines wrap now, whoever said it, is `playground.snapshot.wrap`: a button of your own writes `el.wrap = !el.playground.snapshot.wrap`.",
               "value": {
                 "kind": "no-value"
               }
@@ -138,7 +138,7 @@
             },
             {
               "name": "live",
-              "description": "Which outputs follow the code as the reader types. An output that runs on Run follows only where its id is given, and after the reader's first press of it here: then it runs again when they pause in typing. Foreign code never does.",
+              "description": "Which outputs follow the code as the reader types. An output that runs on Run follows only where its id is given, and after the reader's first press of it here: then it runs again when they pause in typing. Foreign code never does. With `none` no output follows, also one that a `<paidia-output>` shows: it stays as the last run left it, and says that it may be out of date.",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -169,7 +169,7 @@
             },
             {
               "name": "inputs",
-              "description": "Shows the fields an output asks the reader for up front, below the code: standard input, arguments, and a group of choices for each option. Present and empty, it shows every field the selected output declares; with a list, only those. A change keeps what the reader typed. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, and their place is not kept before; `<paidia-output>` has none.",
+              "description": "Shows the fields an output asks the reader for up front, below the code: standard input, arguments, and with `options` a group of choices for each option and a field for each parameter. Present and empty, it shows every field the selected output declares; with a list, only those. A change keeps what the reader typed. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, and their place is not kept before; `<paidia-output>` has none.",
               "value": {
                 "kind": "plain",
                 "type": "string",
@@ -178,7 +178,7 @@
             },
             {
               "name": "argv",
-              "description": "The command line a run sends an output that takes `argv`. It is also the text of the arguments field while the reader has typed nothing there, when `inputs` shows it. Words are split at spaces; `'…'` and `\"…\"` hold words with spaces. The next run sends a change. A fence's `argv` and a block's `data-pg-argv` set it too. A share link or the store never does, and neither carries the reader's arguments.",
+              "description": "The command line a run sends an output that takes `argv`. It is also the text of the arguments field while the reader has typed nothing there, when `inputs` shows it. Words are split at spaces; `'…'` and `\"…\"` hold words with spaces. The next run sends a change. A fence's `argv` and a block's `data-pg-argv` set it too. A share link or the store sets no arguments but those of an example of the package that it names, and neither carries the reader's.",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -285,7 +285,7 @@
             },
             {
               "name": "notes",
-              "description": "The code carries notes (https://github.com/paidia-dev/paidia/blob/main/docs/fences.md \"Notes\"). They are the answers a build wrote (`paidia pages`) in `<template data-notes>`, the text after the code in `<template data-after>` and the files beside it in `<template data-file=\"<path>\">`; and its author's notes on lines (`@note:`), each a numbered button at the end of its line that opens the text. The static view and every editor show each answer as text in a box under its line (with `editor=\"plain\"`, at the line's end) and hide the code's hidden spans (none while the document is foreign). A hover asks the language server again once it runs and 500 ms after the reader stops typing. The notes follow the reader's edits and are drawn only for the page's own code, not a stored or shared program. Run and the language server read the whole program: the hidden spans, the text after the code, and the files. An edit that touches a hidden span (enters it, crosses its edge, covers it or takes a line break beside it) is made whole and shows the span from then on. In CodeMirror the cursor steps over a hidden span, the gutter counts the lines shown, and the files are folded above the code. With `editor=\"plain\"` or `\"none\"` a row above the code holds a button per file, which shows its text. A fence sets it only where the site's build allows it (`allow: [\"notes\"]`), `upgrade()` never.",
+              "description": "The code carries notes (https://github.com/paidia-dev/paidia/blob/main/docs/fences.md \"Notes\"). They are the answers a build wrote (`paidia pages`) in `<template data-notes>`, the text after the code in `<template data-after>` and the files beside it in `<template data-file=\"<path>\">` (with `data-from`, those that another playground makes); and its author's notes on lines (`@note:`), each a numbered button at the end of its line that opens the text. The static view and every editor show each answer as text in a box under its line (with `editor=\"plain\"`, at the line's end) and hide the code's hidden spans (none while the document is foreign). A hover asks the language server again once it runs and 500 ms after the reader stops typing. The notes follow the reader's edits and are drawn only for the page's own code, not a stored or shared program. Run and the language server read the whole program: the hidden spans, the text after the code, and the files. An edit that touches a hidden span (enters it, crosses its edge, covers it or takes a line break beside it) is made whole and shows the span from then on. In CodeMirror the cursor steps over a hidden span, the gutter counts the lines shown, and the files are folded above the code. With `editor=\"plain\"` or `\"none\"` a row above the code holds a button per file, which shows its text. A fence sets it only where the site's build allows it (`allow: [\"notes\"]`), `upgrade()` never.",
               "value": {
                 "kind": "no-value"
               }
@@ -339,6 +339,11 @@
                 "type": "string | undefined"
               },
               {
+                "name": "args",
+                "description": "The page's own parameters for the outputs: `{ run: { seed: 7 } }`, any JSON by an output's id, in the form that the package documents, as `<template data-args>` gives them. The value of an option goes by the option's id too. Every run of the output is sent them, whoever starts it, and `run(id, { args })` takes others for one run. New ones make the output's last result stale, and an output that follows the code is produced again. Set, they win over the template and are read back as a frozen copy. A share link and storage never hold them.",
+                "type": "Readonly<Record<string, unknown>> | undefined"
+              },
+              {
                 "name": "hints",
                 "description": "An exercise's hints, in order, as the `<template data-hint>`s give them. The reader opens one after the other with the `hint` control. They are the page's words, in Markdown, and never part of the program. Set, they win over the templates and are read back as a frozen copy.",
                 "type": "readonly string[] | undefined"
@@ -355,7 +360,7 @@
               },
               {
                 "name": "files",
-                "description": "The files beside the code, `{ name, text }` with a relative path, as the `<template data-file=\"<path>\">`s give them while `notes` is on. A run and the language server have them with the code: F12 on a name from a file opens the file above the code. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy.",
+                "description": "The files beside the code, `{ name, text }` with a relative path, as the `<template data-file=\"<path>\">`s give them while `notes` is on. With `from`, the `id` of another playground, a file is that one's program, and with `output` too what that output of it shows (`data-from` and `data-output` on the template). `text` stands until there is one. A run asks for such an output first, and fails with `dependency-failed` where it gives no result. A run and the language server have them with the code: F12 on a name from a file opens the file above the code. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy.",
                 "type": "readonly SiblingFile[] | undefined"
               },
               {
@@ -611,7 +616,7 @@
         },
         {
           "name": "paidia-control",
-          "description": "One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Reset, Undo reset, Undo, Redo, Edit, Examples, Keymap, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, or one a site defined. It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled` (`aria-disabled` while that has the focus), `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
+          "description": "One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Reset, Undo reset, Undo, Redo, Edit, Examples, Keymap, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, a phrase that marks its place in the code (`mark`), or one a site defined. It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled` (`aria-disabled` while that has the focus), `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
           "attributes": [
             {
               "name": "for",
@@ -623,7 +628,7 @@
             },
             {
               "name": "name",
-              "description": "Which control it is. The name is a built-in's (`check`, `code-actions`, `copy`, `download`, `edit`, `examples`, `expand`, `format`, `hint`, `keymap`, `pin`, `redo`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `share`, `solution`, `step`, `step-back`, `step-to`, `stop`, `undo`, `undo-reset`, `wrap`) or one the site defined with `defineControl`.",
+              "description": "Which control it is. The name is a built-in's (`check`, `code-actions`, `copy`, `download`, `edit`, `examples`, `expand`, `format`, `hint`, `keymap`, `mark`, `pin`, `redo`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `share`, `solution`, `step`, `step-back`, `step-to`, `stop`, `undo`, `undo-reset`, `wrap`) or one the site defined with `defineControl`.",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -632,6 +637,14 @@
             {
               "name": "output",
               "description": "The output a control such as Run or Copy is for, or several and their parts, named as on `<paidia-output>`. Run then produces each of those outputs once, and Pin holds them whole. Copy then copies the text of what is named (its items' text form, plain text only), and is disabled while it has none.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "markers",
+              "description": "For `name=\"mark\"`: the lines and words of the code that the button inside points at, as `{2-3} \"total\"`. They are marked while the pointer rests on the button or the keyboard's focus is there. A press brings the first of them into view and keeps the mark, until it is pressed again or another `mark` of the same playground is. Lines count the page's own text from 1, and are found where the reader's edits moved them; `\"word\"` and `/re/` mean every match in the code as it is. `ins`, `del` and labels change nothing here. While nothing of it is left in the code, the button is disabled.",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -678,6 +691,11 @@
               {
                 "name": "output",
                 "description": "As the `output` attribute.",
+                "type": "string"
+              },
+              {
+                "name": "markers",
+                "description": "As the `markers` attribute.",
                 "type": "string"
               },
               {

@@ -9,4 +9,6 @@ index.js
 package.json
 print.js
 skills/new-language/SKILL.md
+sound.js
+state.js
 trace.js

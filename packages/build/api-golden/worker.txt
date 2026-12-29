@@ -103,7 +103,7 @@ name . Server	interface Server { }
 name . Server.action	action?(ctx: ActionContext): Produced | Promise<Produced>;
 name . Server.capabilities	capabilities?: Record<string, unknown>;
 name . Server.completion	completion?(document: TextDocument, position: Position): CompletionItem[] | Promise<CompletionItem[]>;
-name . Server.diagnose	diagnose?(document: TextDocument, signal: AbortSignal): Diagnostic[] | Promise<Diagnostic[]>;
+name . Server.diagnose	diagnose?(document: TextDocument, signal: AbortSignal): ServerDiagnostic[] | Promise<ServerDiagnostic[]>;
 name . Server.diagnoseAfter	diagnoseAfter?: number;
 name . Server.features	features?: string[];
 name . Server.hover	hover?(document: TextDocument, position: Position): string | null | Promise<string | null>;
@@ -117,6 +117,7 @@ name . Server.sideBySide	sideBySide?: readonly string[];
 name . Server.step	step?(ctx: StepContext): Position | Promise<Position>;
 name . Server.version	version?: string;
 name . Server.viewRange	viewRange?(document: TextDocument, range: Range): void;
+name . ServerDiagnostic	type ServerDiagnostic = Diagnostic & { relatedInformation?: { location: { uri: string; range: Range; }; message: string; }[]; };
 name . Serving	interface Serving { }
 name . Serving.checking	checking(document: Pick<TextDocument, "uri" | "version">, ranges: Range[]): void;
 name . Serving.interrupt	readonly interrupt: Int32Array | undefined;
@@ -135,11 +136,12 @@ name . TextDocument.files.name	name: string;
 name . TextDocument.files.text	text: string;
 name . TextDocument.firstLine	firstLine: number;
 name . TextDocument.languageId	languageId: string;
+name . TextDocument.settings	settings?: DocumentContext["settings"];
 name . TextDocument.text	text: string;
 name . TextDocument.uri	uri: string;
 name . TextDocument.version	version: number;
 name . TraceStep	interface TraceStep { }
-name . TraceStep.items	items: Pick<Item, "kind" | "data" | "source">[];
+name . TraceStep.items	items: Pick<Item, "kind" | "data" | "text" | "lang" | "source" | "areas">[];
 name . TraceStep.range	range?: Range;
 name . TraceStep.title	title?: string;
 name . World	interface World { }
@@ -150,5 +152,8 @@ name . World.picture	picture?(request: number, picture: ImageBitmap): void;
 name . World.starting	starting(promise: PromiseLike<unknown>): void;
 name . World.url	url(path: string): string;
 name . serve	function serve(server: Server | PromiseLike<Server>, endpoint?: Endpoint): Serving;
+name . soundItem	function soundItem(wav: Uint8Array, alt: string, cues?: readonly SoundCue[]): Item;
+name . stateChanges	function stateChanges(groups: readonly StateGroup[], before?: readonly StateGroup[]): StateGroup[];
 name . stdioEndpoint	function stdioEndpoint(): Endpoint;
 name . traceItem	function traceItem(steps: readonly TraceStep[], more?: boolean): Item;
+name . wavFile	function wavFile(samples: Float32Array | readonly [ Float32Array, Float32Array ], rate: number): Uint8Array<ArrayBuffer>;

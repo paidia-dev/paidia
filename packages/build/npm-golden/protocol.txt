@@ -2,9 +2,13 @@ LICENSES/Apache-2.0.txt
 LICENSES/MIT.txt
 README.md
 REUSE.toml
+abbreviations.js
 ansi.js
+areas.js
+base64-file.js
 blobs.js
 canvas-item.js
+canvas-pixels.js
 canvas.js
 close-codes.js
 compiled-grammar.js
@@ -23,6 +27,7 @@ json-schemas.js
 jsonrpc.js
 kinds.js
 l10n.js
+lines.js
 manifest.js
 methods.js
 outputs.js
@@ -32,12 +37,14 @@ parts.js
 public.js
 published.js
 queries.js
+range.js
 readable.js
 remote.js
 renderers.js
 roles.js
 schema-json.js
 schema.js
+schemas/abbreviations.v1.json
 schemas/action.v1.json
 schemas/capabilities.v1.json
 schemas/compiled-grammar.v1.json
@@ -51,7 +58,9 @@ schemas/produce.v1.json
 schemas/progress.v1.json
 schemas/remote.v1.json
 schemas/source.v1.json
+sound.js
 source.js
+state.js
 steps.js
 table-cell.js
 text.js

@@ -36,6 +36,7 @@ attribute ATTRIBUTES variant	{"type":"string"}
 attribute ATTRIBUTES wrap	{"type":"boolean","content":{"fence":"default","upgrade":true,"static":true}}
 attribute CONTROL_ATTRIBUTES for	{"type":"string"}
 attribute CONTROL_ATTRIBUTES load	{"type":"string","values":["visible","idle","click","eager"]}
+attribute CONTROL_ATTRIBUTES markers	{"type":"string"}
 attribute CONTROL_ATTRIBUTES name	{"type":"string"}
 attribute CONTROL_ATTRIBUTES output	{"type":"string"}
 attribute CONTROL_ATTRIBUTES unstyled	{"type":"boolean"}
@@ -93,6 +94,7 @@ catalogue editorLabelNamed	key
 catalogue engineFailed	key
 catalogue engineRestarted	key
 catalogue errorStream	key
+catalogue exampleIncomplete	key
 catalogue exampleN	key
 catalogue examples	key
 catalogue expand	key
@@ -151,6 +153,7 @@ catalogue missingFeatures	key
 catalogue modCommand	key
 catalogue modControl	key
 catalogue needsRenderer	key
+catalogue needsResult	key
 catalogue networkFailed	key
 catalogue noGoals	key
 catalogue noVariant	key
@@ -184,6 +187,7 @@ catalogue phraseNoCodeActions	key
 catalogue phraseNoProblems	key
 catalogue phraseNoReferences	key
 catalogue phraseOnLine	key
+catalogue phraseOtherPlaces	key
 catalogue phrasePrevious	key
 catalogue phraseProblems	key
 catalogue phraseReferences	key
@@ -246,6 +250,10 @@ catalogue sizeKB	key
 catalogue sizeMB	key
 catalogue skipped	key
 catalogue solution	key
+catalogue soundPause	key
+catalogue soundPlace	key
+catalogue soundPlay	key
+catalogue soundPosition	key
 catalogue srCodeBack	key
 catalogue srCodeReplaced	key
 catalogue srError	key
@@ -288,6 +296,7 @@ catalogue vimKeys	key
 catalogue wrapLines	key
 element paidia-control attribute for	string
 element paidia-control attribute load	string
+element paidia-control attribute markers	string
 element paidia-control attribute name	string
 element paidia-control attribute output	string
 element paidia-control attribute unstyled	boolean
@@ -337,6 +346,7 @@ element paidia-control css-property --pg-error
 element paidia-control css-property --pg-fg	
 element paidia-control css-property --pg-focus	
 element paidia-control css-property --pg-font	
+element paidia-control css-property --pg-font-math	
 element paidia-control css-property --pg-font-mono	
 element paidia-control css-property --pg-font-size-code	
 element paidia-control css-property --pg-font-size-ui	
@@ -404,6 +414,7 @@ element paidia-control css-property --pg-yellow
 element paidia-control event playground-bind	{ playground: PlaygroundModel | undefined }
 element paidia-control member htmlFor	field string
 element paidia-control member load	field string
+element paidia-control member markers	field string
 element paidia-control member messages	field MessageOverrides | undefined
 element paidia-control member name	field string
 element paidia-control member output	field string
@@ -421,6 +432,8 @@ element paidia-control part examples-menu
 element paidia-control part format	
 element paidia-control part format-label	
 element paidia-control part keymap	
+element paidia-control part mark	
+element paidia-control part mark-label	
 element paidia-control part pin	
 element paidia-control part pin-label	
 element paidia-control part redo	
@@ -506,6 +519,7 @@ element paidia-output css-property --pg-error
 element paidia-output css-property --pg-fg	
 element paidia-output css-property --pg-focus	
 element paidia-output css-property --pg-font	
+element paidia-output css-property --pg-font-math	
 element paidia-output css-property --pg-font-mono	
 element paidia-output css-property --pg-font-size-code	
 element paidia-output css-property --pg-font-size-ui	
@@ -589,6 +603,7 @@ element paidia-output member snapshot	field OutputSnapshot
 element paidia-output member unstyled	field boolean
 element paidia-output part action	
 element paidia-output part actions	
+element paidia-output part area	
 element paidia-output part button	
 element paidia-output part degraded	
 element paidia-output part full-size	
@@ -609,6 +624,8 @@ element paidia-output part item-formula
 element paidia-output part item-goals	
 element paidia-output part item-graph	
 element paidia-output part item-image	
+element paidia-output part item-sound	
+element paidia-output part item-state	
 element paidia-output part item-svg	
 element paidia-output part item-table	
 element paidia-output part item-text	
@@ -633,6 +650,13 @@ element paidia-output part running
 element paidia-output part section	
 element paidia-output part section-title	
 element paidia-output part sections	
+element paidia-output part sound-alt	
+element paidia-output part sound-bar	
+element paidia-output part sound-cue	
+element paidia-output part sound-slider	
+element paidia-output part sound-text	
+element paidia-output part sound-time	
+element paidia-output part state-cell	
 element paidia-output part status	
 element paidia-output part stop	
 element paidia-output part stop-label	
@@ -744,6 +768,7 @@ element paidia-playground css-property --pg-error
 element paidia-playground css-property --pg-fg	
 element paidia-playground css-property --pg-focus	
 element paidia-playground css-property --pg-font	
+element paidia-playground css-property --pg-font-math	
 element paidia-playground css-property --pg-font-mono	
 element paidia-playground css-property --pg-font-size-code	
 element paidia-playground css-property --pg-font-size-ui	
@@ -819,6 +844,7 @@ element paidia-playground event playground-link	{ ranges: CodeRange[] | null; or
 element paidia-playground event playground-state	PlaygroundState
 element paidia-playground member activate	method
 element paidia-playground member afterCode	field string | undefined
+element paidia-playground member args	field Readonly<Record<string, unknown>> | undefined
 element paidia-playground member argv	field string
 element paidia-playground member autorun	field boolean
 element paidia-playground member bands	field boolean
@@ -880,6 +906,7 @@ element paidia-playground member variant	field string
 element paidia-playground member wrap	field boolean
 element paidia-playground part action	
 element paidia-playground part actions	
+element paidia-playground part area	
 element paidia-playground part argv	
 element paidia-playground part ask	
 element paidia-playground part ask-end	
@@ -943,6 +970,8 @@ element paidia-playground part item-formula
 element paidia-playground part item-goals	
 element paidia-playground part item-graph	
 element paidia-playground part item-image	
+element paidia-playground part item-sound	
+element paidia-playground part item-state	
 element paidia-playground part item-svg	
 element paidia-playground part item-table	
 element paidia-playground part item-text	
@@ -961,6 +990,7 @@ element paidia-playground part output
 element paidia-playground part page-controls	
 element paidia-playground part page-width	
 element paidia-playground part pane-toolbar	
+element paidia-playground part param	
 element paidia-playground part placeholder	
 element paidia-playground part prelude-text	
 element paidia-playground part prelude-toggle	
@@ -995,6 +1025,13 @@ element paidia-playground part show-version
 element paidia-playground part solution	
 element paidia-playground part solution-diff	
 element paidia-playground part solution-label	
+element paidia-playground part sound-alt	
+element paidia-playground part sound-bar	
+element paidia-playground part sound-cue	
+element paidia-playground part sound-slider	
+element paidia-playground part sound-text	
+element paidia-playground part sound-time	
+element paidia-playground part state-cell	
 element paidia-playground part status	
 element paidia-playground part stdin	
 element paidia-playground part stdin-note	
@@ -1144,6 +1181,7 @@ element paidia-tabs css-property --pg-error
 element paidia-tabs css-property --pg-fg	
 element paidia-tabs css-property --pg-focus	
 element paidia-tabs css-property --pg-font	
+element paidia-tabs css-property --pg-font-math	
 element paidia-tabs css-property --pg-font-mono	
 element paidia-tabs css-property --pg-font-size-code	
 element paidia-tabs css-property --pg-font-size-ui	

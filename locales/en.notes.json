@@ -227,6 +227,12 @@
     "placeholders": [],
     "flags": "max-length:90"
   },
+  "exampleIncomplete": {
+    "note": "Below the code, when the program is one of the language's examples that has more than its code, such as files, and that rest did not load or cannot be used on this page.",
+    "max": 200,
+    "placeholders": [],
+    "flags": "max-length:200"
+  },
   "twoVersions": {
     "note": "The question below the code when this code was changed in another tab too: the text in the editor is one version, the other is kept. Two buttons follow it, `keepThis` and `showOther`.",
     "max": 180,
@@ -419,6 +425,12 @@
     "placeholders": [],
     "flags": "max-length:105"
   },
+  "needsResult": {
+    "note": "Said in the place of the output, where the program reads a file that is the result of another program on the page, with a Run of its own: that one was not run yet, or its run gave no result.",
+    "max": 160,
+    "placeholders": [],
+    "flags": "max-length:160"
+  },
   "pressFailed": {
     "note": "Said below the code when a button did nothing, for an error of the page's own program that has no better sentence. It names no button.",
     "max": 160,
@@ -426,7 +438,7 @@
     "flags": "max-length:160"
   },
   "downloading": {
-    "note": "The language downloads: {name} is the language.",
+    "note": "The language, or what one of its examples needs, downloads: {name} is the name of the language or of the example.",
     "max": 40,
     "placeholders": ["name"],
     "flags": "max-length:40, placeholders:\"{name}\""
@@ -893,6 +905,30 @@
     "placeholders": ["count", "total"],
     "flags": "max-length:70, placeholders:\"{count}\":\"{total}\""
   },
+  "soundPlay": {
+    "note": "Button that plays a sound: a tune, a recording, spoken words. While it plays, the button says `soundPause`.",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
+  },
+  "soundPause": {
+    "note": "Button that stops a sound that plays where it is, so that it can go on from there; in the place of `soundPlay`.",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
+  },
+  "soundPosition": {
+    "note": "The name of the slider that moves through a sound in time, said to a screen reader.",
+    "max": 20,
+    "placeholders": [],
+    "flags": "max-length:20"
+  },
+  "soundPlace": {
+    "note": "Where in a sound the reader is, said to a screen reader: {at} is the time since its start, {total} how long it lasts, both as \"3.2 s\" or \"1 min 5 s\".",
+    "max": 30,
+    "placeholders": ["at", "total"],
+    "flags": "max-length:30, placeholders:\"{at}\":\"{total}\""
+  },
   "treeShown": {
     "note": "Under a tree that a program or the language made, when it is so deep that only its first levels are drawn: {count} is how many, 128. A sentence.",
     "max": 70,
@@ -1240,6 +1276,12 @@
     "max": 40,
     "placeholders": [],
     "flags": "max-length:40"
+  },
+  "phraseOtherPlaces": {
+    "note": "Said after a problem in the code, in brackets: it has to do with other places too, such as the first of two declarations. {n} is how many (screen readers).",
+    "max": 40,
+    "placeholders": ["n"],
+    "flags": "max-length:40, placeholders:\"{n}\""
   },
   "phraseFind": {
     "note": "The editor's own phrase: the field for the text to search for in the code.",

@@ -9,7 +9,7 @@
         {
           "kind": "class",
           "name": "PaidiaPlayground",
-          "description": "An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` (the browser parses what is in a template, and only its text is read: write `<` as `&lt;`) or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class=\"language-x\"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's text while the reader has typed nothing there, otherwise the standard input each run sends), an exercise's `hint`s and `solution` and `example`s (`<template data-setup>`, …); each is live, and each is a property too, which wins while it is set. It makes a model (`playground`) that the other two elements can show.",
+          "description": "An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` (the browser parses what is in a template, and only its text is read: write `<` as `&lt;`) or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class=\"language-x\"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's text while the reader has typed nothing there, otherwise the standard input each run sends), `args` (JSON), an exercise's `hint`s and `solution` and `example`s (`<template data-setup>`, …); each is live, and each is a property too, which wins while it is set. It makes a model (`playground`) that the other two elements can show.",
           "customElement": true,
           "tagName": "paidia-playground",
           "superclass": {
@@ -91,7 +91,7 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "Long lines of the code wrap instead of scrolling. This holds in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor=\"none\"` and `\"plain\"` always wrap. A change keeps the editor's selection and undo history. A fence's word `wrap` and a block's `data-pg-wrap` set it too. At the start, what the reader chose with the control `wrap` before stands over it; after that the later of the two holds."
+              "description": "Long lines of the code wrap instead of scrolling. This holds in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor=\"none\"` and `\"plain\"` always wrap. A change keeps the editor's selection and undo history. A fence's word `wrap` and a block's `data-pg-wrap` set it too. At the start, what the reader chose with the control `wrap` before stands over it; after that the later of the two holds. A language may wrap of its own accord (`editor.wrap` in its manifest): that holds where nobody says otherwise, and `wrap=\"false\"` makes it scroll. The property reads what the page says. Whether the lines wrap now, whoever said it, is `playground.snapshot.wrap`: a button of your own writes `el.wrap = !el.playground.snapshot.wrap`."
             },
             {
               "name": "keymap",
@@ -133,7 +133,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Which outputs follow the code as the reader types. An output that runs on Run follows only where its id is given, and after the reader's first press of it here: then it runs again when they pause in typing. Foreign code never does."
+              "description": "Which outputs follow the code as the reader types. An output that runs on Run follows only where its id is given, and after the reader's first press of it here: then it runs again when they pause in typing. Foreign code never does. With `none` no output follows, also one that a `<paidia-output>` shows: it stays as the last run left it, and says that it may be out of date."
             },
             {
               "name": "toolbar",
@@ -161,14 +161,14 @@
               "type": {
                 "text": "boolean | string"
               },
-              "description": "Shows the fields an output asks the reader for up front, below the code: standard input, arguments, and a group of choices for each option. Present and empty, it shows every field the selected output declares; with a list, only those. A change keeps what the reader typed. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, and their place is not kept before; `<paidia-output>` has none."
+              "description": "Shows the fields an output asks the reader for up front, below the code: standard input, arguments, and with `options` a group of choices for each option and a field for each parameter. Present and empty, it shows every field the selected output declares; with a list, only those. A change keeps what the reader typed. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, and their place is not kept before; `<paidia-output>` has none."
             },
             {
               "name": "argv",
               "type": {
                 "text": "string"
               },
-              "description": "The command line a run sends an output that takes `argv`. It is also the text of the arguments field while the reader has typed nothing there, when `inputs` shows it. Words are split at spaces; `'…'` and `\"…\"` hold words with spaces. The next run sends a change. A fence's `argv` and a block's `data-pg-argv` set it too. A share link or the store never does, and neither carries the reader's arguments."
+              "description": "The command line a run sends an output that takes `argv`. It is also the text of the arguments field while the reader has typed nothing there, when `inputs` shows it. Words are split at spaces; `'…'` and `\"…\"` hold words with spaces. The next run sends a change. A fence's `argv` and a block's `data-pg-argv` set it too. A share link or the store sets no arguments but those of an example of the package that it names, and neither carries the reader's."
             },
             {
               "name": "autorun",
@@ -266,7 +266,7 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "The code carries notes (https://github.com/paidia-dev/paidia/blob/main/docs/fences.md \"Notes\"). They are the answers a build wrote (`paidia pages`) in `<template data-notes>`, the text after the code in `<template data-after>` and the files beside it in `<template data-file=\"<path>\">`; and its author's notes on lines (`@note:`), each a numbered button at the end of its line that opens the text. The static view and every editor show each answer as text in a box under its line (with `editor=\"plain\"`, at the line's end) and hide the code's hidden spans (none while the document is foreign). A hover asks the language server again once it runs and 500 ms after the reader stops typing. The notes follow the reader's edits and are drawn only for the page's own code, not a stored or shared program. Run and the language server read the whole program: the hidden spans, the text after the code, and the files. An edit that touches a hidden span (enters it, crosses its edge, covers it or takes a line break beside it) is made whole and shows the span from then on. In CodeMirror the cursor steps over a hidden span, the gutter counts the lines shown, and the files are folded above the code. With `editor=\"plain\"` or `\"none\"` a row above the code holds a button per file, which shows its text. A fence sets it only where the site's build allows it (`allow: [\"notes\"]`), `upgrade()` never."
+              "description": "The code carries notes (https://github.com/paidia-dev/paidia/blob/main/docs/fences.md \"Notes\"). They are the answers a build wrote (`paidia pages`) in `<template data-notes>`, the text after the code in `<template data-after>` and the files beside it in `<template data-file=\"<path>\">` (with `data-from`, those that another playground makes); and its author's notes on lines (`@note:`), each a numbered button at the end of its line that opens the text. The static view and every editor show each answer as text in a box under its line (with `editor=\"plain\"`, at the line's end) and hide the code's hidden spans (none while the document is foreign). A hover asks the language server again once it runs and 500 ms after the reader stops typing. The notes follow the reader's edits and are drawn only for the page's own code, not a stored or shared program. Run and the language server read the whole program: the hidden spans, the text after the code, and the files. An edit that touches a hidden span (enters it, crosses its edge, covers it or takes a line break beside it) is made whole and shows the span from then on. In CodeMirror the cursor steps over a hidden span, the gutter counts the lines shown, and the files are folded above the code. With `editor=\"plain\"` or `\"none\"` a row above the code holds a button per file, which shows its text. A fence sets it only where the site's build allows it (`allow: [\"notes\"]`), `upgrade()` never."
             }
           ],
           "members": [
@@ -344,6 +344,14 @@
             },
             {
               "kind": "field",
+              "name": "args",
+              "type": {
+                "text": "Readonly<Record<string, unknown>> | undefined"
+              },
+              "description": "The page's own parameters for the outputs: `{ run: { seed: 7 } }`, any JSON by an output's id, in the form that the package documents, as `<template data-args>` gives them. The value of an option goes by the option's id too. Every run of the output is sent them, whoever starts it, and `run(id, { args })` takes others for one run. New ones make the output's last result stale, and an output that follows the code is produced again. Set, they win over the template and are read back as a frozen copy. A share link and storage never hold them."
+            },
+            {
+              "kind": "field",
               "name": "hints",
               "type": {
                 "text": "readonly string[] | undefined"
@@ -372,7 +380,7 @@
               "type": {
                 "text": "readonly SiblingFile[] | undefined"
               },
-              "description": "The files beside the code, `{ name, text }` with a relative path, as the `<template data-file=\"<path>\">`s give them while `notes` is on. A run and the language server have them with the code: F12 on a name from a file opens the file above the code. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy."
+              "description": "The files beside the code, `{ name, text }` with a relative path, as the `<template data-file=\"<path>\">`s give them while `notes` is on. With `from`, the `id` of another playground, a file is that one's program, and with `output` too what that output of it shows (`data-from` and `data-output` on the template). `text` stands until there is one. A run asks for such an output first, and fails with `dependency-failed` where it gives no result. A run and the language server have them with the code: F12 on a name from a file opens the file above the code. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy."
             },
             {
               "kind": "field",
@@ -1149,7 +1157,7 @@
             },
             {
               "name": "input",
-              "description": "The fields below the code, for a playground with `inputs`: standard input, arguments, one group of choices for each option, as far as the selected output declares them."
+              "description": "The fields below the code, for a playground with `inputs`: standard input, arguments, one group of choices for each option and a field for each parameter, as far as the selected output declares them."
             },
             {
               "name": "stdin",
@@ -1162,6 +1170,10 @@
             {
               "name": "option",
               "description": "The group of choices for one of the output's options."
+            },
+            {
+              "name": "param",
+              "description": "The field for one of the output's parameters: a number, a line of text or a checkbox. `data-param` holds its id."
             },
             {
               "name": "stdin-note",
@@ -1217,7 +1229,7 @@
             },
             {
               "name": "note",
-              "description": "A note in the toolbar: `JavaScript fallback`, or `This browser lacks jspi` where the variant that runs is WebAssembly too."
+              "description": "A note in the toolbar: `JavaScript fallback`, or `This browser lacks jspi` where the variant that runs is WebAssembly too. Not there where the page itself left the first variant out (`variant`)."
             },
             {
               "name": "status",
@@ -1448,6 +1460,10 @@
               "description": "An image of pixels (PNG, JPEG, WebP), or its text where it is not drawn."
             },
             {
+              "name": "area",
+              "description": "A part of a picture that shows a part of the code: a button over it, with no look of its own until it is linked, marked or focused."
+            },
+            {
               "name": "item-file",
               "description": "A file the program hands the reader: its name, its size, Download (`action`)."
             },
@@ -1470,6 +1486,42 @@
             {
               "name": "trace-body",
               "description": "The items of the step shown."
+            },
+            {
+              "name": "item-sound",
+              "description": "A sound: what is heard, in words, its bar, and what is said in it."
+            },
+            {
+              "name": "sound-alt",
+              "description": "What is heard in a sound, in words."
+            },
+            {
+              "name": "sound-bar",
+              "description": "The bar of a sound: Play or Pause (`action`), the slider (`sound-slider`) and the time (`sound-time`)."
+            },
+            {
+              "name": "sound-slider",
+              "description": "The slider that moves through a sound in time."
+            },
+            {
+              "name": "sound-time",
+              "description": "Where the sound is, and how long it lasts."
+            },
+            {
+              "name": "sound-text",
+              "description": "What is said in a sound."
+            },
+            {
+              "name": "sound-cue",
+              "description": "One part of what is said; it has `aria-current` while it is heard."
+            },
+            {
+              "name": "item-state",
+              "description": "The state of a program: its groups of named values."
+            },
+            {
+              "name": "state-cell",
+              "description": "One value of a state, with its name, what it was before and its note."
             },
             {
               "name": "item-goals",
@@ -1893,12 +1945,12 @@
             },
             {
               "name": "--pg-linked",
-              "description": "Code linked to a hovered item.",
+              "description": "Code linked to a hovered item, or to a phrase of the text (`<paidia-control name=\"mark\">`).",
               "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 6%, transparent)"
             },
             {
               "name": "--pg-pointed",
-              "description": "Code the page's script points at (`mark()`).",
+              "description": "Code that a script marks (`mark()`), or a press of such a phrase.",
               "default": "color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 8%, transparent)"
             },
             {
@@ -2030,6 +2082,11 @@
               "name": "--pg-font-mono",
               "description": "Code font.",
               "default": "ui-monospace, \"SF Mono\", SFMono-Regular, \"Cascadia Code\", Menlo, Consolas, monospace"
+            },
+            {
+              "name": "--pg-font-math",
+              "description": "Font of formulas: one made for mathematics.",
+              "default": "\"STIX Two Math\", \"Cambria Math\", \"Latin Modern Math\", \"Noto Sans Math\", math"
             },
             {
               "name": "--pg-font-size-ui",
@@ -2266,7 +2323,7 @@
         {
           "kind": "class",
           "name": "PaidiaControl",
-          "description": "One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Reset, Undo reset, Undo, Redo, Edit, Examples, Keymap, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, or one a site defined. It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled` (`aria-disabled` while that has the focus), `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
+          "description": "One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Reset, Undo reset, Undo, Redo, Edit, Examples, Keymap, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, a phrase that marks its place in the code (`mark`), or one a site defined. It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled` (`aria-disabled` while that has the focus), `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
           "customElement": true,
           "tagName": "paidia-control",
           "superclass": {
@@ -2285,7 +2342,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Which control it is. The name is a built-in's (`check`, `code-actions`, `copy`, `download`, `edit`, `examples`, `expand`, `format`, `hint`, `keymap`, `pin`, `redo`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `share`, `solution`, `step`, `step-back`, `step-to`, `stop`, `undo`, `undo-reset`, `wrap`) or one the site defined with `defineControl`."
+              "description": "Which control it is. The name is a built-in's (`check`, `code-actions`, `copy`, `download`, `edit`, `examples`, `expand`, `format`, `hint`, `keymap`, `mark`, `pin`, `redo`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `share`, `solution`, `step`, `step-back`, `step-to`, `stop`, `undo`, `undo-reset`, `wrap`) or one the site defined with `defineControl`."
             },
             {
               "name": "output",
@@ -2293,6 +2350,13 @@
                 "text": "string"
               },
               "description": "The output a control such as Run or Copy is for, or several and their parts, named as on `<paidia-output>`. Run then produces each of those outputs once, and Pin holds them whole. Copy then copies the text of what is named (its items' text form, plain text only), and is disabled while it has none."
+            },
+            {
+              "name": "markers",
+              "type": {
+                "text": "string"
+              },
+              "description": "For `name=\"mark\"`: the lines and words of the code that the button inside points at, as `{2-3} \"total\"`. They are marked while the pointer rests on the button or the keyboard's focus is there. A press brings the first of them into view and keeps the mark, until it is pressed again or another `mark` of the same playground is. Lines count the page's own text from 1, and are found where the reader's edits moved them; `\"word\"` and `/re/` mean every match in the code as it is. `ins`, `del` and labels change nothing here. While nothing of it is left in the code, the button is disabled."
             },
             {
               "name": "unstyled",
@@ -2352,6 +2416,14 @@
             },
             {
               "kind": "field",
+              "name": "markers",
+              "type": {
+                "text": "string"
+              },
+              "description": "As the `markers` attribute."
+            },
+            {
+              "kind": "field",
               "name": "unstyled",
               "type": {
                 "text": "boolean"
@@ -2403,7 +2475,7 @@
             },
             {
               "name": "pressed",
-              "description": "A toggle control is on (Keymap)."
+              "description": "A toggle control is on (Keymap; `mark` while its mark is kept)."
             }
           ],
           "cssParts": [
@@ -2534,6 +2606,14 @@
             {
               "name": "wrap-label",
               "description": "Wrap lines' label."
+            },
+            {
+              "name": "mark",
+              "description": "The button of `mark` where nothing is inside: it names the line it goes to."
+            },
+            {
+              "name": "mark-label",
+              "description": "Its label."
             }
           ],
           "slots": [
@@ -2729,12 +2809,12 @@
             },
             {
               "name": "--pg-linked",
-              "description": "Code linked to a hovered item.",
+              "description": "Code linked to a hovered item, or to a phrase of the text (`<paidia-control name=\"mark\">`).",
               "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 6%, transparent)"
             },
             {
               "name": "--pg-pointed",
-              "description": "Code the page's script points at (`mark()`).",
+              "description": "Code that a script marks (`mark()`), or a press of such a phrase.",
               "default": "color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 8%, transparent)"
             },
             {
@@ -2866,6 +2946,11 @@
               "name": "--pg-font-mono",
               "description": "Code font.",
               "default": "ui-monospace, \"SF Mono\", SFMono-Regular, \"Cascadia Code\", Menlo, Consolas, monospace"
+            },
+            {
+              "name": "--pg-font-math",
+              "description": "Font of formulas: one made for mathematics.",
+              "default": "\"STIX Two Math\", \"Cambria Math\", \"Latin Modern Math\", \"Noto Sans Math\", math"
             },
             {
               "name": "--pg-font-size-ui",
@@ -3534,6 +3619,10 @@
               "description": "An image of pixels (PNG, JPEG, WebP), or its text where it is not drawn."
             },
             {
+              "name": "area",
+              "description": "A part of a picture that shows a part of the code: a button over it, with no look of its own until it is linked, marked or focused."
+            },
+            {
               "name": "item-file",
               "description": "A file the program hands the reader: its name, its size, Download (`action`)."
             },
@@ -3556,6 +3645,42 @@
             {
               "name": "trace-body",
               "description": "The items of the step shown."
+            },
+            {
+              "name": "item-sound",
+              "description": "A sound: what is heard, in words, its bar, and what is said in it."
+            },
+            {
+              "name": "sound-alt",
+              "description": "What is heard in a sound, in words."
+            },
+            {
+              "name": "sound-bar",
+              "description": "The bar of a sound: Play or Pause (`action`), the slider (`sound-slider`) and the time (`sound-time`)."
+            },
+            {
+              "name": "sound-slider",
+              "description": "The slider that moves through a sound in time."
+            },
+            {
+              "name": "sound-time",
+              "description": "Where the sound is, and how long it lasts."
+            },
+            {
+              "name": "sound-text",
+              "description": "What is said in a sound."
+            },
+            {
+              "name": "sound-cue",
+              "description": "One part of what is said; it has `aria-current` while it is heard."
+            },
+            {
+              "name": "item-state",
+              "description": "The state of a program: its groups of named values."
+            },
+            {
+              "name": "state-cell",
+              "description": "One value of a state, with its name, what it was before and its note."
             },
             {
               "name": "item-goals",
@@ -3807,12 +3932,12 @@
             },
             {
               "name": "--pg-linked",
-              "description": "Code linked to a hovered item.",
+              "description": "Code linked to a hovered item, or to a phrase of the text (`<paidia-control name=\"mark\">`).",
               "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 6%, transparent)"
             },
             {
               "name": "--pg-pointed",
-              "description": "Code the page's script points at (`mark()`).",
+              "description": "Code that a script marks (`mark()`), or a press of such a phrase.",
               "default": "color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 8%, transparent)"
             },
             {
@@ -3944,6 +4069,11 @@
               "name": "--pg-font-mono",
               "description": "Code font.",
               "default": "ui-monospace, \"SF Mono\", SFMono-Regular, \"Cascadia Code\", Menlo, Consolas, monospace"
+            },
+            {
+              "name": "--pg-font-math",
+              "description": "Font of formulas: one made for mathematics.",
+              "default": "\"STIX Two Math\", \"Cambria Math\", \"Latin Modern Math\", \"Noto Sans Math\", math"
             },
             {
               "name": "--pg-font-size-ui",
@@ -4458,12 +4588,12 @@
             },
             {
               "name": "--pg-linked",
-              "description": "Code linked to a hovered item.",
+              "description": "Code linked to a hovered item, or to a phrase of the text (`<paidia-control name=\"mark\">`).",
               "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 6%, transparent)"
             },
             {
               "name": "--pg-pointed",
-              "description": "Code the page's script points at (`mark()`).",
+              "description": "Code that a script marks (`mark()`), or a press of such a phrase.",
               "default": "color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 8%, transparent)"
             },
             {
@@ -4595,6 +4725,11 @@
               "name": "--pg-font-mono",
               "description": "Code font.",
               "default": "ui-monospace, \"SF Mono\", SFMono-Regular, \"Cascadia Code\", Menlo, Consolas, monospace"
+            },
+            {
+              "name": "--pg-font-math",
+              "description": "Font of formulas: one made for mathematics.",
+              "default": "\"STIX Two Math\", \"Cambria Math\", \"Latin Modern Math\", \"Noto Sans Math\", math"
             },
             {
               "name": "--pg-font-size-ui",

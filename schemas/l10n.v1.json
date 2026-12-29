@@ -40,6 +40,13 @@
               "required": []
             }
           },
+          "params": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
           "parts": {
             "type": "object",
             "additionalProperties": {

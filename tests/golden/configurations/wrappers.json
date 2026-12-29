@@ -5,6 +5,7 @@
       "/assets/bind-*.js",
       "/assets/bound-*.js",
       "/assets/canvas-*.js",
+      "/assets/canvas-pixels-*.js",
       "/assets/code-*.js",
       "/assets/code-text-*.js",
       "/assets/common-*.js",
@@ -50,6 +51,7 @@
       "/react/"
     ],
     "active": [
+      "/assets/definition-*.js",
       "/assets/diagnosis-*.js",
       "/assets/diff-*.js",
       "/assets/editor-lsp-*.js",
@@ -73,6 +75,7 @@
       "/assets/bind-*.js",
       "/assets/bound-*.js",
       "/assets/canvas-*.js",
+      "/assets/canvas-pixels-*.js",
       "/assets/code-*.js",
       "/assets/code-text-*.js",
       "/assets/common-*.js",
@@ -118,6 +121,7 @@
       "/preact/"
     ],
     "active": [
+      "/assets/definition-*.js",
       "/assets/diagnosis-*.js",
       "/assets/diff-*.js",
       "/assets/editor-lsp-*.js",
@@ -141,6 +145,7 @@
       "/assets/bind-*.js",
       "/assets/bound-*.js",
       "/assets/canvas-*.js",
+      "/assets/canvas-pixels-*.js",
       "/assets/code-*.js",
       "/assets/code-text-*.js",
       "/assets/common-*.js",
@@ -185,6 +190,7 @@
       "/vue/"
     ],
     "active": [
+      "/assets/definition-*.js",
       "/assets/diagnosis-*.js",
       "/assets/diff-*.js",
       "/assets/editor-lsp-*.js",
@@ -208,6 +214,7 @@
       "/assets/bind-*.js",
       "/assets/bound-*.js",
       "/assets/canvas-*.js",
+      "/assets/canvas-pixels-*.js",
       "/assets/code-*.js",
       "/assets/code-text-*.js",
       "/assets/common-*.js",
@@ -252,6 +259,7 @@
       "/svelte/"
     ],
     "active": [
+      "/assets/definition-*.js",
       "/assets/diagnosis-*.js",
       "/assets/diff-*.js",
       "/assets/editor-lsp-*.js",
@@ -275,6 +283,7 @@
       "/assets/bind-*.js",
       "/assets/bound-*.js",
       "/assets/canvas-*.js",
+      "/assets/canvas-pixels-*.js",
       "/assets/code-*.js",
       "/assets/code-text-*.js",
       "/assets/common-*.js",
@@ -319,6 +328,7 @@
       "/solid/"
     ],
     "active": [
+      "/assets/definition-*.js",
       "/assets/diagnosis-*.js",
       "/assets/diff-*.js",
       "/assets/editor-lsp-*.js",
