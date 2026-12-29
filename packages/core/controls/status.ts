@@ -204,17 +204,18 @@ export function playgroundFailure(
 
 /**
  * What becomes of the reader's work, where that is not what they expect (D246): nothing keeps what they type, two
- * versions of the code wait for their choice, the link that opened the page holds no program for it, or the rest of
- * the example that the code belongs to is missing. The code can run all the same, so the indicator and a run's result
+ * versions of the code wait for their choice, the page's link holds no program for it, or one that their code is in the
+ * way of, or the rest of the example that the code belongs to is missing. The code can run all the same, so the indicator and a run's result
  * stay as they are.
  */
 export function playgroundNotice(
   pg: PlaygroundModel,
   t: Translator = pageLanguage(),
 ): string | undefined {
-  const { notKept, linkFailed, exampleFailed } = pg.state;
+  const { notKept, linkFailed, linkWaits, exampleFailed } = pg.state;
   const says = [
     linkFailed && t("linkNotOpened"),
+    linkWaits && t("linkWaits"),
     exampleFailed && t("exampleIncomplete"),
     notKept && t(notKept === "conflict" ? "twoVersions" : "changesNotSaved"),
   ].filter(Boolean);

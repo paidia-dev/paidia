@@ -372,7 +372,8 @@ Nothing that the reader typed is lost without a word:
 |---|---|---|
 | `notKept: "failed"` | the store refuses, or does not answer: it is full, blocked, or your server is not reached | it is asked again at the next edit, when the page is shown again and when the browser is online |
 | `notKept: "conflict"` | the store holds a program that this page never showed, most often another tab's, and the reader changed theirs | `keepThis()` or `showOther()` of `feature("storage")` |
-| `linkFailed: true` | the page was opened by a share link that is damaged, or holds a program of another language | it is gone once the code changes |
+| `linkFailed: true` | the page's address is a share link that is damaged, or holds a program of another language | it is gone once the code changes |
+| `linkWaits: true` | the address became a share link while the page was open, and the reader has work here, which stays | a reload opens the link; it is gone once the code or the address changes |
 | `exampleFailed: true` | the code belongs to an example of the package whose files, hidden parts, tests or input are not there: the console says why | it is gone with the next program; the store and a link still name the example |
 | `exampleLoading: "<name>"` | the files, hidden parts, tests or input of the example that the reader or a link chose are on their way | nothing: they come |
 

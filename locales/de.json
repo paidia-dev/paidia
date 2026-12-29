@@ -37,6 +37,7 @@
   "linkTooLong": "Link zu lang",
   "changesNotSaved": "Ihre Änderungen werden nicht gespeichert.",
   "linkNotOpened": "Das Programm in diesem Link konnte nicht geöffnet werden.",
+  "linkWaits": "Dieser Link enthält ein anderes Programm. Der Code hier bleibt stehen, bis Sie die Seite neu laden.",
   "exampleIncomplete": "Ein Teil dieses Beispiels fehlt hier, etwa seine Dateien oder seine Eingabe. Es läuft vielleicht nicht so, wie es soll.",
   "twoVersions": "Es gibt zwei Fassungen dieses Codes, zum Beispiel aus einem anderen Tab. Wählen Sie, welche Sie behalten.",
   "keepThis": "Diese behalten",

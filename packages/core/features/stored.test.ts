@@ -1,6 +1,6 @@
 /**
  * What a reader typed is never lost without a word (docs/plan.md D246): a store that does not answer, two tabs
- * with one key, and a link that cannot be opened. In which order the store hears what is in
+ * with one key, a link that cannot be opened, and one that the page's address gets while the page is open (D270). In which order the store hears what is in
  * `../model/model.test.ts`; that a page that is left keeps the last edit in three browsers is in `tests/kept.spec.ts`.
  */
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -143,6 +143,11 @@ function page() {
   return {
     show: () => void document.dispatchEvent(new Event("visibilitychange")),
     online: () => void window.dispatchEvent(new Event("online")),
+    /** The page's address gets this fragment. */
+    go: (hash: string) => {
+      vi.stubGlobal("location", { pathname: "/p", search: "", hash });
+      window.dispatchEvent(new Event("hashchange"));
+    },
   };
 }
 
@@ -443,5 +448,115 @@ describe("a link that cannot be opened", () => {
     const { model: foreign } = await link(`#pg.x=${other}`);
     await vi.waitFor(() => expect(foreign.state.linkFailed).toBe(true));
     expect(warned.at(-1)).toMatch(/another language/);
+  });
+});
+
+describe("a link that the address gets while the page is open (D270)", () => {
+  const link = async (text: string, rest?: Partial<Program>) =>
+    `#pg.x=${await encodeProgram(program(text, rest))}`;
+  /** A playground that opens links, on a page whose address has none yet. */
+  const begin = async (options: Partial<PlaygroundOptions> = {}) => {
+    const its = page();
+    its.go("");
+    return { ...its, ...(await open({ id: "x", share: true, storage: noStorage(), ...options })) };
+  };
+
+  /** Long enough for a link to be read. */
+  const read = () => new Promise((resolve) => setTimeout(resolve, 30));
+
+  it("opens as a stranger's, and the last one counts, also where it comes while one is read", async () => {
+    const { model, go, type } = await begin();
+    const codes: string[] = [];
+    model.subscribe(() => void (codes.at(-1) === model.code || codes.push(model.code)));
+    const [one, two] = [await link("one"), await link("two")];
+    const { DecompressionStream } = globalThis;
+    vi.stubGlobal(
+      "DecompressionStream",
+      class extends DecompressionStream {
+        constructor(format: CompressionFormat) {
+          super(format);
+          vi.stubGlobal("DecompressionStream", DecompressionStream);
+          go(two);
+        }
+      },
+    );
+    go(one);
+    await vi.waitFor(() => expect(model.code).toBe("two"));
+    expect(model.provenance).toBe("foreign");
+    go(one);
+    await vi.waitFor(() => expect(model.code).toBe("one"));
+    // Neither another playground's link nor none at all is one for this, and the reader has had this one.
+    type("1");
+    for (const hash of ["#top", (await link("other")).replace("pg.x", "pg.y"), one]) go(hash);
+    await read();
+    expect(model.state.linkWaits).toBeUndefined();
+    expect(codes).toEqual(["two", "one", "one1"]);
+  });
+
+  it.each<
+    [string, Partial<PlaygroundOptions>, (its: Awaited<ReturnType<typeof begin>>) => unknown]
+  >([
+    ["wrote", {}, ({ type }) => type("b")],
+    [
+      "typed in a field",
+      { inputs: true },
+      ({ model }) => model.installed("input")?.set("run", { stdin: "mine" }),
+    ],
+    [
+      "opened",
+      { storage: webStorage({ store: local().store }) },
+      ({ api }) => api.openKey("example", "e"),
+    ],
+    [
+      "kept on an earlier visit",
+      {
+        storage: webStorage({
+          store: local(new Map([["paidia:k", JSON.stringify(program("kept"))]])).store,
+        }),
+      },
+      ({ model }) => vi.waitFor(() => expect(model.code).toBe("kept")),
+    ],
+  ])(
+    "leaves what the reader %s, says so, and opens after a Reset",
+    async (_what, options, work) => {
+      const its = await begin(options);
+      const { model, go } = its;
+      await work(its);
+      const { code } = model;
+      const shared = await link("shared", { input: { run: { stdin: "theirs" } } });
+      go(shared);
+      await vi.waitFor(() => expect(model.state.linkWaits).toBe(true));
+      expect(model.code).toBe(code);
+      // Back to where the address was: it has no other program now.
+      go("");
+      expect(model.state.linkWaits).toBeUndefined();
+      await model.reset();
+      go(shared);
+      await vi.waitFor(() => expect(model.code).toBe("shared"));
+      expect(model.state.linkWaits).toBeUndefined();
+    },
+  );
+
+  it("asks the store nothing when it is damaged, and leaves the site's own text without a word", async () => {
+    const store = { ...noStorage(), load: vi.fn(async () => undefined) };
+    const { model, go } = await begin({ storage: store });
+    await vi.waitFor(() => expect(store.load).toHaveBeenCalledOnce());
+    go((await link("shared")).slice(0, -4));
+    await vi.waitFor(() => expect(model.state.linkFailed).toBe(true));
+    expect(store.load).toHaveBeenCalledOnce();
+    expect(model.code).toBe("a");
+    model.loadText("the site's");
+    expect(model.state.linkFailed).toBeUndefined();
+    go(await link("shared"));
+    await read();
+    expect([model.code, model.state.linkWaits]).toEqual(["the site's", undefined]);
+  });
+
+  it("is ignored where the code is read-only", async () => {
+    const { model, go } = await begin({ readOnly: true });
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    go(await link("shared"));
+    await vi.waitFor(() => expect(info).toHaveBeenCalledOnce());
+    expect([model.code, model.state.linkWaits]).toEqual(["a", undefined]);
   });
 });

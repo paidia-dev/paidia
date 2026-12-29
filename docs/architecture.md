@@ -169,7 +169,7 @@ The kernel decides what reaches a worker. Seven rules hold, each with its test:
 | `hold` | It gets the press itself; a site's `host.hold` gets what kind of start it is |
 | `canvas` | It gets the run's canvas from the kernel |
 | `source`, `loadStored`, `fallback`, `replace` | They say who wrote the code, on which admission decides |
-| `says` | It says that the reader's work is not kept, or not all there, as `state.notKept`, `state.linkFailed` and `state.exampleFailed` do, and that an example's files are on their way. Only `storage`, `share` and `examples` know. A site's feature has `host.state` for a word of its own |
+| `says` | It says that the reader's work is not kept, or not all there, as `state.notKept`, `state.linkFailed`, `state.linkWaits` and `state.exampleFailed` do, and that an example's files are on their way. Only `storage`, `share` and `examples` know. A site's feature has `host.state` for a word of its own |
 | `opened`, `reopen`, `onOpened`, `edit`, `openKept` | They say which program the code is, the playground's own or an example, and with it which hidden parts and files go with it and what a link and the store keep (D263). Only `examples`, `storage` and `share` ask. A site's feature hears each change with `host.document.onCode()` |
 | `onNamed` | What an `update()` says of the page's options, also where it changes nothing: an open example may have the same in their place. Only `examples` lays such options; a site's feature has `host.onOptions()` |
 | `edited` | Whether the code as it is came from an edit in the editor, and nobody set it since. Only `storage` asks, as it arrives, to keep what the reader typed before; a site's feature hears each change with `host.document.onCode()` |

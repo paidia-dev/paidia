@@ -842,7 +842,7 @@ function port(me: Parts, name: string, registered: Disposer[]): CorePort {
   };
   return {
     source: (source) => keep(hook(me.document.sources, source)),
-    loadStored: (force, asked) => loadStored(me, force, asked),
+    loadStored: (...given) => loadStored(me, ...given),
     fallback: (...given) => fallbackText(me, ...given),
     edited: () => me.document.byEdit,
     replace: (...given) => replaceForReader(me, ...given),

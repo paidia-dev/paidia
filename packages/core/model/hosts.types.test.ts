@@ -474,7 +474,7 @@ describe("the core's own features", () => {
     >();
     expectTypeOf<CorePort>().toEqualTypeOf<{
       source(source: StoredSource): () => void;
-      loadStored(force: boolean, asked?: boolean): Promise<boolean>;
+      loadStored(force: boolean, asked?: boolean, only?: StoredSource): Promise<boolean>;
       fallback(text: string, asked?: boolean, stdin?: string, opened?: Opened): void;
       edited(): boolean;
       replace(

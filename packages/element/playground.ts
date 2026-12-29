@@ -47,7 +47,7 @@ import {
   type PlaygroundViewOptions,
 } from "../view/playground.ts";
 import { fieldsOf, keepFields } from "../core/fields.ts";
-import { isOwn, type Opened, openedOf, reopen } from "../core/opened.ts";
+import { isOwn, type Opened, openedOf, reopen, sayWork, workIn } from "../core/opened.ts";
 import { type Beside, besideOf, pressFor } from "../core/pressed-for.ts";
 import { tellReader } from "../core/said.ts";
 import { sharedPart } from "../core/share-address.ts";
@@ -228,6 +228,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
   #opened: Opened = {};
   /** What the reader gave its fields (D91). */
   #fields: ReturnType<typeof fieldsOf> | undefined;
+  /** Whether the kept code or the fields are work of the reader's (D270); nothing where the site wrote the code. */
+  #work: boolean | undefined;
   #language: string | undefined;
   /** What each row of `#content` gave when the model last took it, as JSON. */
   readonly #applied = new Map<string, string | undefined>();
@@ -711,6 +713,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
       // The kept code comes back as it was: a share link's text stays foreign, never the page's
       // (D105); any other text is the site's, as a write of `value` is.
       model.loadText(this.#code, this.#foreign ? { provenance: "foreign" } : {});
+      if (this.#work !== undefined) sayWork(model, this.#work);
     }
     // It is the program that it was, not only its text: the example's, under its key (D263). Another package has not that one.
     const its = wrote === undefined && options.language === this.#language;
@@ -902,6 +905,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     this.#code = text;
     this.#foreign = foreignTexts.has(text);
     this.#opened = {};
+    this.#work = undefined;
   }
 
   /**
@@ -1026,6 +1030,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     this.#foreign = model.provenance === "foreign";
     this.#opened = openedOf(model);
     this.#fields = fieldsOf(model);
+    this.#work = workIn(model);
     this.#unseed = undefined;
     model.dispose();
     this.#model = undefined;

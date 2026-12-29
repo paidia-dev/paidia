@@ -33,13 +33,20 @@ export interface OpenedStep {
   readonly after: Beside;
 }
 
-const records = new WeakMap<object, { now(): Opened; set(opened: Opened): void }>();
+/** How a model says and takes what is open in it. */
+interface Its {
+  now(): Opened;
+  set(opened: Opened): void;
+  /** Whether the reader has work there that no link takes the place of (D270); nothing where the site wrote the code. */
+  work(): boolean | undefined;
+  /** The code it was just given is not the site's: an element had it in another model, with work of the reader's or without. */
+  had(work: boolean): void;
+}
+
+const records = new WeakMap<object, Its>();
 
 /** Records how `model` says and takes what is open. */
-export function trackOpened(
-  model: object,
-  its: { now(): Opened; set(opened: Opened): void },
-): void {
+export function trackOpened(model: object, its: Its): void {
   records.set(model, its);
 }
 
@@ -48,3 +55,7 @@ export const openedOf = (model: object): Opened => records.get(model)?.now() ?? 
 
 /** Says what the code of `model` is, which the element had before in another model. */
 export const reopen = (model: object, opened: Opened): void => records.get(model)?.set(opened);
+
+/** `Its.work` of `model`, and the same said to the next model of its element. */
+export const workIn = (model: object): boolean | undefined => records.get(model)?.work();
+export const sayWork = (model: object, work: boolean): void => records.get(model)?.had(work);

@@ -37,6 +37,7 @@
   "linkTooLong": "Tautan terlalu panjang",
   "changesNotSaved": "Perubahan Anda tidak disimpan.",
   "linkNotOpened": "Program di tautan ini tidak dapat dibuka.",
+  "linkWaits": "Tautan ini berisi program lain. Kode di sini tetap ada sampai Anda memuat ulang halaman ini.",
   "exampleIncomplete": "Sebagian dari contoh ini tidak ada di sini, seperti berkas atau inputnya. Contoh ini mungkin tidak berjalan sebagaimana mestinya.",
   "twoVersions": "Ada dua versi kode ini, misalnya dari tab lain. Pilih yang ingin disimpan.",
   "keepThis": "Simpan yang ini",

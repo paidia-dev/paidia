@@ -65,8 +65,12 @@ export interface StoredSource {
       }
     | undefined
   >;
+  /** What it gives is the reader's work, of an earlier visit: a link that comes later leaves it (`loadStored`, `only`). */
+  readonly keeps?: true;
   /** What `lookup` gave last is the code now, and its input the fields'. Else the site or the reader was first. */
   taken?(): void;
+  /** Asked alone (`loadStored`, `only`), it gave a program that the reader's work here is in the way of. */
+  left?(): void;
   /** `CorePort.openKept`, where this source keeps programs. */
   readonly open?: CorePort["openKept"];
 }
@@ -74,7 +78,7 @@ export interface StoredSource {
 /** What the features that keep the reader's work, open links and open examples say of it (`CorePort.says`). */
 export type WorkState = Pick<
   PlaygroundState,
-  "notKept" | "linkFailed" | "exampleFailed" | "exampleLoading"
+  "notKept" | "linkFailed" | "linkWaits" | "exampleFailed" | "exampleLoading"
 >;
 
 /** The site's remote and the engine as they are now (`RemoteLink.now()`): data, made at each call. */
@@ -265,9 +269,11 @@ export interface CorePort {
    * Looks the sources up again and takes what they hold, unless the site wrote the code or the
    * reader edited it (`force`: the store alone is asked, and what it holds replaces the code
    * whatever happened). True when there was some. A read-only playground takes none (D117).
-   * `asked`: the reader's press asked for it, so the page hears the change as theirs.
+   * `asked`: the reader's press asked for it, so the page hears the change as theirs. `only`: this source alone
+   * is asked, which has another program now that the page is open (D270). It leaves all that the reader has here, also
+   * what they gave the fields, chose, or kept on an earlier visit.
    */
-  loadStored(force: boolean, asked?: boolean): Promise<boolean>;
+  loadStored(force: boolean, asked?: boolean, only?: StoredSource): Promise<boolean>;
   /**
    * Makes `text` the code, as the page's own, without the site having written it: what a storage
    * key starts with when nothing is kept under it. A read-only playground ignores it. `asked` as

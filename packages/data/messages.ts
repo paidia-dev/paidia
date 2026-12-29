@@ -94,8 +94,10 @@ export interface Messages {
   linkTooLong: string;
   /** Below the code, for as long as it is so: what the reader types is not kept for their next visit, as the browser or the site's store does not take it. */
   changesNotSaved: string;
-  /** Below the code, on a page opened by a link that holds a program: the link is damaged, or too long, so the page shows its own code. */
+  /** Below the code, where the page's address is a link that holds a program: the link is damaged, or too long, so the code is what it was without it. */
   linkNotOpened: string;
+  /** Below the code, when the reader follows a link that holds another program for it while the page is open, and has written or chosen code here: that code stays, and a reload of the page puts the link's program in its place. */
+  linkWaits: string;
   /** Below the code, when the program is one of the language's examples that has more than its code, such as files, and that rest did not load or cannot be used on this page. */
   exampleIncomplete: string;
   /** The question below the code when this code was changed in another tab too: the text in the editor is one version, the other is kept. Two buttons follow it, `keepThis` and `showOther`. */

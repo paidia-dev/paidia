@@ -64,6 +64,8 @@ import {
   besideCode,
   DocumentState,
   documentLayout,
+  hadBefore,
+  hasWork,
   insertText,
   loadText,
   pageCode,
@@ -229,7 +231,12 @@ export class ModelCore extends EventTarget implements Model {
       runFor: (outputs, check, options) => run(me, outputs, { by: "site", ...options }, check),
     });
     trackKnown(this, () => knownNow(me));
-    trackOpened(this, { now: () => me.document.opened, set: (opened) => reopen(me, opened) });
+    trackOpened(this, {
+      now: () => me.document.opened,
+      set: (opened) => reopen(me, opened),
+      work: () => (me.document.hostOwned === true ? undefined : hasWork(me)),
+      had: (work) => hadBefore(me, work),
+    });
     const made = { ...options };
     trackBeside(this, { first: () => besideCode(me, made), now: () => besideCode(me) });
     trackNotCome(this, (ask, what, error) => {

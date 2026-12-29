@@ -108,7 +108,7 @@ why the page opens only the elements' own documents.
 
 A program is **foreign** when neither your site nor the reader wrote it. It can come from:
 
-- a share link (`share`);
+- a share link (`share`), also one that is pressed while the page is open: its program then takes the place of a code that the reader left alone;
 - another user's stored entry (`openKey`);
 - a collaborator's change (`applyChanges`);
 - the page that frames the [framed embed](framed-embed.md) (`embed/`);

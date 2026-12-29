@@ -27,6 +27,7 @@ import {
 import { type DocumentLayout, layoutFrom } from "../code-range.ts";
 import { lineFeeds } from "../dedent.ts";
 import type { EditorAdapter, HistoryNote } from "../editor.ts";
+import { fieldsOf } from "../fields.ts";
 import { foreignTexts } from "../foreign-texts.ts";
 import { isSame, type Opened, type OpenedStep } from "../opened.ts";
 import type { Provenance } from "../storage.ts";
@@ -87,8 +88,11 @@ export class DocumentState {
   loads = 0;
   // The page's cells: this one is found by its id, and what it builds on is the `cells` feature's (D92, D117).
   offCell: (() => void) | undefined;
-  /** The site's script wrote the code: a stored or shared program never replaces it. */
-  hostOwned = false;
+  /**
+   * The site's script wrote the code: a stored or shared program never replaces it. `before`: the element had it in
+   * another model. Nothing that is looked up at the start replaces it, and a later link finds it as it was there (D270).
+   */
+  hostOwned: boolean | "before" = false;
   /** Who wrote the code (D105). */
   provenance: Provenance = "site";
   /** Other text took a foreign one's place: an editor's undo may bring it back (`historyMoved`). */
@@ -122,6 +126,10 @@ export class DocumentState {
   /** Where code may come from at the start: a share link, a store. */
   readonly sources = new Set<StoredSource>();
   edited = false;
+  /** The store gave the code, or an example or a key of the site's was opened. */
+  kept = false;
+  /** What the link that gave the code put in the fields: what they hold else is the reader's. */
+  linked: ReturnType<typeof fieldsOf> | undefined;
   /**
    * The code as it is came from an edit in the editor, no collaborator's: nobody set it since, or the undo of what did
    * brought it back.
@@ -889,9 +897,15 @@ export const whose = (me: Parts): "site" | "reader" =>
  * features) and takes it unless the site wrote or the reader edited; `force`: only the store
  * is asked, and what it holds replaces the code whatever happened. True if there was some.
  * A read-only playground takes none: its code is the site's text (D117). `asked`: the reader's press
- * asked for it, and the page hears the change as theirs.
+ * asked for it, and the page hears the change as theirs. `only`: this source alone is asked, now that the page is open
+ * (D270); it leaves all that the reader has here (`hasWork`).
  */
-export async function loadStored(me: Parts, force = false, asked = false): Promise<boolean> {
+export async function loadStored(
+  me: Parts,
+  force = false,
+  asked = false,
+  only?: StoredSource,
+): Promise<boolean> {
   const options = me.options;
   try {
     await me.session.ready;
@@ -906,7 +920,8 @@ export async function loadStored(me: Parts, force = false, asked = false): Promi
   const names = new Set([options.language, id, ...aliases]);
   let found: Awaited<ReturnType<StoredSource["lookup"]>>;
   let from: StoredSource | undefined;
-  for (const source of [...me.document.sources].sort((a, b) => a.rank - b.rank)) {
+  const sources = only ? [only] : [...me.document.sources].sort((a, b) => a.rank - b.rank);
+  for (const source of sources) {
     found = await source.lookup(names, force);
     from = source;
     if (found) break;
@@ -916,7 +931,14 @@ export async function loadStored(me: Parts, force = false, asked = false): Promi
     ignored(me);
     return false;
   }
-  if (!force && (me.document.hostOwned || me.document.edited)) return true;
+  if (!force) {
+    const { hostOwned, edited } = me.document;
+    if (hostOwned === true || (hostOwned && !only)) return true;
+    if (only ? hasWork(me) : edited) {
+      only?.left?.();
+      return true;
+    }
+  }
   // What the sources gave is the code now: the reader has not edited it yet.
   me.document.edited = false;
   const { text } = found;
@@ -926,9 +948,28 @@ export async function loadStored(me: Parts, force = false, asked = false): Promi
   told(me, asked, () => load(me, "foreign", text, provenance, { opened, begins: !newer }));
   // The reader's input that came with it (D91).
   if (Object.hasOwn(found, "input")) me.model.installed("input")?.take(found.input);
+  me.document.kept = from?.keeps === true;
+  me.document.linked = me.document.kept ? undefined : fieldsOf(me.model);
   from?.taken?.();
   touched(me);
   return true;
+}
+
+/**
+ * Whether the reader has something here that a program in its place would take from them: code that they wrote, chose or
+ * kept on an earlier visit, or what they gave a field. The page's own text, as after a Reset, is none of it.
+ */
+export function hasWork(me: Parts): boolean {
+  const { edited, kept, original, linked } = me.document;
+  const held = fieldsOf(me.model);
+  return ((edited || kept) && me.model.code !== original) || (held.size > 0 && held !== linked);
+}
+
+/** The code, which the element just gave this model, is what it had in another one: with `work` of the reader's or without. */
+export function hadBefore(me: Parts, work: boolean): void {
+  me.document.hostOwned = "before";
+  me.document.edited = work;
+  me.document.linked = work ? undefined : fieldsOf(me.model);
 }
 
 /**
@@ -949,6 +990,7 @@ export function fallbackText(
     return;
   }
   me.document.edited = false;
+  me.document.kept = true;
   told(me, asked, () => load(me, "site", text, "site", { opened, begins: true }));
   const reads = me.model.outputs.filter((o) => o.takes?.includes("stdin"));
   me.model

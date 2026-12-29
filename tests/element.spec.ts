@@ -273,6 +273,9 @@ test("a share link pre-fills one playground and runs nothing", async ({ page }) 
     .toBe(true);
   expect(await first.evaluate((el) => (el as El).playground.provenance)).toBe("foreign");
   expect(await first.evaluate((el) => (el as El).playground.code)).toBe("echo shared");
+  // It is still nobody's work: the next link opens in its place (D270).
+  await page.evaluate((hash) => location.assign(`#${hash}`), shareLink("first", "echo next"));
+  await expect(first.locator(".cm-content")).toContainText("echo next");
   await first.evaluate((el) => (el as El).reset());
   expect(
     await first.evaluate((el) => [(el as El).value === (el as El).defaultValue, (el as El).value]),
@@ -295,6 +298,9 @@ test("a share link pre-fills one playground and runs nothing", async ({ page }) 
       ),
     )
     .toBe(true);
+  // Theirs there too: a link that comes now waits (D270).
+  await page.evaluate((hash) => location.assign(`#${hash}`), shareLink("second", "echo next"));
+  await expect(second.getByRole("alert")).toContainText("This link has another program.");
   expect(await second.evaluate((el) => (el as El).value)).toContain(" typed");
   await second.evaluate((el) => (el as El).reset());
   expect(

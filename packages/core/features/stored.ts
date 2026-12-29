@@ -670,6 +670,7 @@ export const storage = coreFeature({
     // entry that says nothing is foreign, whichever store it came from (D115).
     core.source({
       rank: 1,
+      keeps: true,
       async lookup(names, force) {
         const asked = opening;
         const next = asked ?? core.opened();

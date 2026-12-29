@@ -306,6 +306,9 @@ own, such as your server, is in [model.md](model.md).
 - The link holds the code, the standard input and the options that the reader chose. It does not hold the
   arguments or the files beside the code. An [example of the language](#the-menu-of-examples) brings its own.
 - One longer than 8000 characters is not given ("Link too long"), since mail and chat programs cut it.
+- **A link on the page itself opens in place,** so a line of your text can put another program into a playground
+  ("Try it with a loop"). What the reader wrote, chose or typed into the fields stays: a line below the code then says
+  that the link opens once they reload the page. So does a program that `storage` kept.
 - A line below the code says when a link is damaged.
 - A program from a link waits for the reader's own Run ([sandbox.md](sandbox.md#programs-from-elsewhere)).
 

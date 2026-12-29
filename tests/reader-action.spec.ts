@@ -524,6 +524,61 @@ test.describe("a document from a link", () => {
     }
   });
 
+  test("that the address gets while the page is open runs nothing by itself, and needs a press that came after it (D270)", {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    const said: string[] = [];
+    page.on("console", (m) => said.push(m.text()));
+    await openPage(page, `${SITE}/reader.html`);
+    const a = page.locator("#a");
+    const code = a.locator(".cm-content");
+    const output = a.locator(".pg-output");
+    /** Puts a link to `text` in the page, as its author or somebody who wrote a comment did. */
+    const link = (text: string) =>
+      page.evaluate(
+        (hash) => {
+          const at = document.createElement("a");
+          at.href = `#${hash}`;
+          at.textContent = "Try it";
+          document.querySelector("main")?.prepend(at);
+        },
+        shareLink("a", text),
+      );
+    // The page's own program runs, and its output follows the code.
+    await a.evaluate((el) => el.setAttribute("live", "run"));
+    await a.locator(".pg-run").click();
+    await expect(output).toContainText('echo "a"');
+    await link("echo from the link");
+    // The pointer is down on Run as the text comes.
+    await a.locator(".pg-run").hover();
+    await page.mouse.down();
+    await page.evaluate(() => document.querySelector("a")?.click());
+    await expect(code).toContainText("echo from the link");
+    await page.mouse.up();
+    await expect(output).toContainText("Could not run.");
+    expect(said.filter((text) => text.startsWith("run() was refused"))).toHaveLength(1);
+    expect(await runWith(page, "'site'")).toBe("foreign-code");
+    // Longer than an output waits that follows the code.
+    await page.waitForTimeout(1500);
+    await expect(output).not.toContainText("from the link");
+    expect(await page.locator("iframe").count()).toBe(1);
+    await a.locator(".pg-run").click();
+    await expect(output).toContainText("from the link");
+
+    // What the reader wrote stays, and the line under it says so.
+    await code.click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type(", mine");
+    await link("echo another");
+    await page.getByRole("link", { name: "Try it" }).first().click();
+    await expect(a.getByRole("alert")).toHaveText(
+      "This link has another program. The code here stays until you reload the page.",
+    );
+    await expect(code).toContainText("echo from the link, mine");
+    await page.reload();
+    await expect(code).toContainText("echo another");
+  });
+
   test("is admitted by Space held on Run and released there: one press (D158)", {
     tag: "@cross-browser",
   }, async ({ page }) => {

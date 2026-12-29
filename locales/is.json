@@ -37,6 +37,7 @@
   "linkTooLong": "Tengill of langur",
   "changesNotSaved": "Breytingarnar þínar eru ekki vistaðar.",
   "linkNotOpened": "Ekki tókst að opna forritið í þessum tengli.",
+  "linkWaits": "Í þessum tengli er annað forrit. Kóðinn hér verður áfram þar til þú hleður síðunni aftur.",
   "exampleIncomplete": "Hluta þessa dæmis vantar hér, svo sem skrárnar eða inntakið. Ekki er víst að það keyri eins og það á að gera.",
   "twoVersions": "Til eru tvær útgáfur af þessum kóða, til dæmis úr öðrum flipa. Veldu hvora á að halda.",
   "keepThis": "Halda þessari",

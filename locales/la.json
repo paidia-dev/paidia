@@ -37,6 +37,7 @@
   "linkTooLong": "Nexus nimis longus",
   "changesNotSaved": "Mutationes tuae non servantur.",
   "linkNotOpened": "Programma huius nexus aperiri non potuit.",
+  "linkWaits": "Hic nexus aliud programma habet. Codex qui hic est manet donec paginam iterum oneres.",
   "exampleIncomplete": "Pars huius exempli hic deest, ut documenta eius aut inductio. Fortasse non recte agetur.",
   "twoVersions": "Duae sunt huius codicis formae, exempli gratia ex alia fenestella. Elige utram serves.",
   "keepThis": "Hanc serva",

@@ -251,6 +251,11 @@ export interface PlaygroundState {
    */
   linkFailed?: true;
   /**
+   * The page's address got another program for this playground while the page was open, and the reader has work here,
+   * which stays (D270). A reload opens the link. Until the code changes, or the address does again.
+   */
+  linkWaits?: true;
+  /**
    * The code belongs to an example of the package that has more than its code, and the rest is not here (D263): a link or
    * the store named one that the package no longer has or that cannot stand beside the page's own parts, or a file
    * did not load. Until another program is there.

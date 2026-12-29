@@ -37,6 +37,7 @@
   "linkTooLong": "Ligação longa demais",
   "changesNotSaved": "As suas alterações não estão a ser guardadas.",
   "linkNotOpened": "Não foi possível abrir o programa desta ligação.",
+  "linkWaits": "Esta ligação tem outro programa. O código que está aqui mantém-se até recarregar a página.",
   "exampleIncomplete": "Falta aqui uma parte deste exemplo, como os ficheiros ou a entrada. Pode não ser executado como deveria.",
   "twoVersions": "Há duas versões deste código, por exemplo de outro separador. Escolha qual manter.",
   "keepThis": "Manter esta",
