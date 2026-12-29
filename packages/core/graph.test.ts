@@ -95,6 +95,19 @@ describe("graph layout", () => {
     expect(svg.match(/<rect /g)).toHaveLength(2);
     expect(svg.match(/marker-end="url\(#a\)"/g)).toHaveLength(1);
     expect(svg).toContain('fill="currentColor"');
+    expect(svg).not.toContain('font-weight="700"');
+    // What stands out has a wider line and bold words, and an edge without a direction no arrow.
+    const [a, b] = data.nodes as [Data["nodes"][number], Data["nodes"][number]];
+    const strong = {
+      nodes: [{ ...a, strong: true }, b],
+      edges: [{ from: "a", to: "b", strong: true }],
+    };
+    const marked = graphSvg(await laidOut(strong));
+    expect(marked.match(/<g font-weight="700"><(?:rect|path)[^>]*stroke-width="2"/g)).toHaveLength(
+      2,
+    );
+    expect(marked).toContain('marker-end="url(#b)"');
+    expect(graphSvg(await laidOut({ ...strong, directed: false }))).not.toContain("marker-end");
     // One layout per data object.
     expect(graphDataSvg(data)).toBe(graphDataSvg(data));
     expect(await graphDataSvg(data)).toBe(svg);

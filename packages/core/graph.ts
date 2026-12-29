@@ -26,6 +26,8 @@ export interface LaidOutNode {
   kind?: string;
   /** The part of the document the node stands for. */
   range?: Range;
+  /** Drawn so that it stands out. */
+  strong?: boolean;
   /** Centre. */
   x: number;
   y: number;
@@ -37,6 +39,8 @@ export interface LaidOutEdge {
   from: string;
   to: string;
   label?: string;
+  /** Drawn so that it stands out. */
+  strong?: boolean;
   points: { x: number; y: number }[];
 }
 
@@ -45,6 +49,8 @@ export interface Layout {
   height: number;
   nodes: LaidOutNode[];
   edges: LaidOutEdge[];
+  /** Its edges have no arrows. */
+  undirected?: true;
 }
 
 /** The size of a label's letters, in the picture's own units; `CHAR` is how wide one is. */
@@ -270,6 +276,7 @@ export async function layoutGraph(data: GraphData): Promise<Layout | undefined> 
       label: n.label,
       ...(n.kind ? { kind: n.kind } : {}),
       ...(n.range ? { range: n.range } : {}),
+      ...(n.strong ? { strong: n.strong } : {}),
       x: laid.x,
       y: laid.y,
       width: laid.width,
@@ -286,10 +293,11 @@ export async function layoutGraph(data: GraphData): Promise<Layout | undefined> 
       from: e.from,
       to: e.to,
       ...(e.label ? { label: e.label } : {}),
+      ...(e.strong ? { strong: e.strong } : {}),
       points: self ? selfLoop(self) : (laid.points ?? []),
     });
   });
-  return intoBox(nodes, edges);
+  return { ...intoBox(nodes, edges), ...(data.directed === false ? { undirected: true } : {}) };
 }
 
 /** A loop out of a node's right side and back, as a polyline. */
@@ -326,7 +334,8 @@ function intoBox(nodes: LaidOutNode[], edges: LaidOutEdge[]): Layout {
     add(n.x - n.width / 2, n.y - n.height / 2, n.x + n.width / 2, n.y + n.height / 2);
   for (const e of edges) {
     for (const p of e.points) add(p.x, p.y, p.x, p.y);
-    for (const { text, x, y } of edgeLines(e)) add(x, y - 10, x + text.length * CHAR, y + 4);
+    for (const { text, x, y } of edgeLines(e))
+      add(x, y - 10, x + text.length * CHAR, y + 4);
   }
   if (minX > maxX) return { width: 2 * MARGIN, height: 2 * MARGIN, nodes, edges };
   const dx = MARGIN - minX;
@@ -356,10 +365,22 @@ const escapeXml = (text: string) =>
 
 const num = (n: number) => String(Number(n.toFixed(1)));
 
+/**
+ * The two arrowheads of a picture, for its edges and for the strong ones among them: `size` in widths of the
+ * line, which is twice as wide in a strong edge.
+ */
+export const ARROWS = [
+  { strong: false, size: 6, opacity: 0.6 },
+  { strong: true, size: 4, opacity: 1 },
+] as const;
+
 /** An edge's path through its points. */
 export function edgePath(points: readonly { x: number; y: number }[]): string {
   return points.map((p, i) => `${i === 0 ? "M" : "L"}${num(p.x)},${num(p.y)}`).join(" ");
 }
+
+/** The words of what stands out in the file. */
+const BOLD = ' font-weight="700"';
 
 /**
  * A laid-out graph as one SVG document that stands on its own (D37): the
@@ -378,7 +399,9 @@ export function graphSvg(layout: Layout): string {
           `<text x="${num(x)}" y="${num(y)}" unicode-bidi="plaintext" fill="currentColor" stroke="none">${escapeXml(text)}</text>`,
       )
       .join("");
-    return `<g><path d="${edgePath(e.points)}" fill="none" stroke="currentColor" stroke-opacity="0.6" marker-end="url(#a)"/>${label}</g>`;
+    const line = e.strong ? ' stroke-width="2"' : ' stroke-opacity="0.6"';
+    const arrow = layout.undirected ? "" : ` marker-end="url(#${e.strong ? "b" : "a"})"`;
+    return `<g${e.strong ? BOLD : ""}><path d="${edgePath(e.points)}" fill="none" stroke="currentColor"${line}${arrow}/>${label}</g>`;
   });
   const nodes = layout.nodes.map((n) => {
     const { anchor, lines } = nodeLines(n);
@@ -386,12 +409,17 @@ export function graphSvg(layout: Layout): string {
       ({ text, x, y }) =>
         `<text x="${num(x)}" y="${num(y)}" text-anchor="${anchor}" dominant-baseline="central" unicode-bidi="plaintext" fill="currentColor">${escapeXml(text)}</text>`,
     );
-    return `<g><rect x="${num(n.x - n.width / 2)}" y="${num(n.y - n.height / 2)}" width="${num(n.width)}" height="${num(n.height)}" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.4"/>${label.join("")}</g>`;
+    const line = n.strong ? ' stroke-width="2"' : ' stroke-opacity="0.4"';
+    return `<g${n.strong ? BOLD : ""}><rect x="${num(n.x - n.width / 2)}" y="${num(n.y - n.height / 2)}" width="${num(n.width)}" height="${num(n.height)}" rx="4" fill="none" stroke="currentColor"${line}/>${label.join("")}</g>`;
   });
+  const arrows = ARROWS.map(
+    ({ strong, size, opacity }) =>
+      `<marker id="${strong ? "b" : "a"}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="${size}" markerHeight="${size}" orient="auto-start-reverse">` +
+      `<path d="M0,0 L10,5 L0,10 z" fill="currentColor" fill-opacity="${opacity}"/></marker>`,
+  );
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="ui-monospace, monospace" font-size="${FONT_SIZE}" direction="ltr" xml:space="preserve">` +
-    `<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">` +
-    `<path d="M0,0 L10,5 L0,10 z" fill="currentColor" fill-opacity="0.6"/></marker></defs>` +
+    `<defs>${arrows.join("")}</defs>` +
     `${edges.join("")}${nodes.join("")}</svg>`
   );
 }

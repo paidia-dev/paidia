@@ -1957,7 +1957,7 @@ The host validates every item, and treats every string as text, never as markup.
 | `text/x-ansi` | `{ stream: "stdout" \| "stderr", text }` | [what a program prints](#what-a-program-prints), with colours |
 | `application/vnd.playground.code+json` | `{ language, text, mappings? }` | [code](#code), highlighted |
 | `application/vnd.playground.tree+json` | `{ label, kind?, range?, children? }` | [a collapsible tree](#trees-and-graphs) |
-| `application/vnd.playground.graph+json` | `{ nodes: { id, label, kind?, range? }[], edges: { from, to, label? }[], layout? }` | [a graph](#trees-and-graphs) that the host lays out (`layered`, `tree` or `force`) |
+| `application/vnd.playground.graph+json` | `{ nodes: { id, label, kind?, range?, strong? }[], edges: { from, to, label?, strong? }[], layout?, directed? }` | [a graph](#trees-and-graphs) that the host lays out (`layered`, `tree` or `force`) |
 | `application/vnd.playground.table+json` | `{ columns: string[], rows: (string \| number \| boolean \| null)[][], ranges?: (Range \| null)[], null?: string }` | [a table](#tables) |
 | `application/vnd.playground.diagnostics+json` | LSP `Diagnostic[]` | [errors and warnings](#diagnostics), linked to the editor |
 | `application/vnd.playground.verdicts+json` | `{ name, ok, skipped?, message?, expected?, got? }[]` | [the results of tests](#verdicts) |
@@ -2044,6 +2044,9 @@ item is refused. `JSON.stringify` in a worker in Chromium fails past about 1,000
 - Self-loops are drawn. A line feed in a `label` starts a new line. Several lines start at the left and keep
   their spaces, and at most 50 are drawn. Begin the first with the node's name, by which an edge names it in
   words.
+- `strong: true` on a node or an edge makes it stand out: the path that was found, the state that a machine is
+  in. A host draws it with a wider line and bold words.
+- `directed: false` is for edges that join two nodes and lead from neither to the other: they have no arrows.
 - A host draws a graph while its nodes, its edges and the levels that its edges cross are at most 5000, all
   together. A tree of 1000 nodes counts about 3000, whatever its shape. It shows a larger one as a list of its
   nodes and what their edges go to, so send the part that matters.
@@ -2394,7 +2397,7 @@ Then:
 | sound | its `alt`, as a line, then the texts of its cues, one after the other |
 | trace | for each step a line `Step n of N: title` (the line `Step n of N` without a title), then its items as they print alone; at the end `The run has more steps than these.` where there is `more` |
 | tree | one label a line, indented two spaces a level, for the first 64 levels; a deeper label is indented as they are |
-| graph | `a -> b label` for each edge (the first line of the nodes' labels, or ids; the edge's label on one line), then the label of each node that no edge touches or whose label has several lines |
+| graph | `a -> b label` for each edge, `a -- b label` where they are not directed (the first line of the nodes' labels, or ids; the edge's label on one line), then the label of each node that no edge touches or whose label has several lines |
 | verdicts | `ok name`, `FAIL name: message: expected 4, got 0` and `SKIP name: reason`, without what the verdict has not |
 | diagnostics | `line:col severity: message`, from 1, severity `error`, `warning`, `info` or `hint` |
 | state | for each group its title on a line, then a line `name: value (note), was before` for each cell, or `, new` at its end, without what the cell has not |

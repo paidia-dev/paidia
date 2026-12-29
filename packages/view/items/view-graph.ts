@@ -6,13 +6,15 @@
  * (D241). It shrinks to fit down to three quarters
  * of its size; a wider one scrolls in its own box (`pg-graph-wide`), so its labels stay
  * readable on a phone (D34), and is a tab stop while it does. To a screen reader that box is an image,
- * with a hidden list beside it: each node, and what its edges go to. Where nodes are buttons it is a
+ * with a hidden list beside it: each node, and what its edges go to. What stands out has a line twice as wide and
+ * bold words, in the picture and in the list. Where nodes are buttons it is a
  * group, and the list describes them (D185). A graph too large to lay out is that list, in sight, under
  * a sentence that says so. Its attributes draw the picture in the text's colour, as the file
  * that is saved (`graphSvg`); the sheet, which `unstyled` leaves out, sets the look's.
  */
 import { classToken } from "../../data/items-html.ts";
 import {
+  ARROWS,
   edgeLines,
   edgePath,
   FONT_SIZE,
@@ -40,7 +42,11 @@ export function graphNode(n: Layout["nodes"][number]): SVGGElement {
   const { anchor, lines } = nodeLines(n);
   return s(
     "g",
-    { class: ["pg-graph-node", kindClass(n.kind)].filter(Boolean).join(" ") },
+    {
+      class: ["pg-graph-node", kindClass(n.kind), n.strong && "pg-graph-strong"]
+        .filter(Boolean)
+        .join(" "),
+    },
     s("rect", {
       x: n.x - n.width / 2,
       y: n.y - n.height / 2,
@@ -70,37 +76,55 @@ export function graphNode(n: Layout["nodes"][number]): SVGGElement {
 
 /** What the list needs of a graph: one laid out, or the item's data. */
 type ListedGraph = {
-  nodes: readonly { id: string; label: string }[];
-  edges: readonly { from: string; to: string; label?: string }[];
+  nodes: readonly { id: string; label: string; strong?: boolean }[];
+  edges: readonly { from: string; to: string; label?: string; strong?: boolean }[];
 };
 
 /**
  * The graph as a list: each node, and under it an arrow to each node its edges go to, by the first
- * line of its label. What `described` gives for a node, its button's description, is read there and hidden in the list.
+ * line of its label. Of an `undirected` one each node has all that it is joined with, so an edge is told at both of its
+ * ends. What `described` gives for a node, its button's description, is read there and hidden in the list.
  */
 export function graphList(
   { nodes, edges }: ListedGraph,
+  undirected = false,
   described: (index: number) => string | undefined = () => undefined,
 ): HTMLElement {
   const label = new Map(nodes.map((n) => [n.id, n.label.split(/\r?\n/, 1)[0]]));
   const from = new Map<string, ListedGraph["edges"][number][]>();
-  for (const e of edges) {
+  const add = (e: ListedGraph["edges"][number]) => {
     const same = from.get(e.from);
     if (same) same.push(e);
     else from.set(e.from, [e]);
+  };
+  for (const e of edges) {
+    add(e);
+    if (undirected && e.from !== e.to) add({ ...e, from: e.to, to: e.from });
   }
   // Each word is the package's: isolated, none turns the letters of another.
-  const said = (text: string) => h("bdi", {}, text);
+  const said = (text: string, strong?: boolean) =>
+    h("bdi", {}, strong ? h("strong", {}, text) : text);
   return h(
     "ul",
     // From the left on every page, as the picture: the arrow would point away from its node.
     { dir: "ltr" },
     ...nodes.map((n, index) => {
       const id = described(index);
-      const to = (from.get(n.id) ?? []).map(({ to, label: word }) =>
-        h("li", {}, "→ ", said(label.get(to) ?? to), ...(word ? [" ", said(word)] : [])),
+      const to = (from.get(n.id) ?? []).map(({ to, label: word, strong }) =>
+        h(
+          "li",
+          {},
+          undirected ? "— " : "→ ",
+          said(label.get(to) ?? to, strong),
+          ...(word ? [" ", said(word, strong)] : []),
+        ),
       );
-      return h("li", { hidden: !!id }, said(n.label), to.length > 0 && h("ul", { id }, ...to));
+      return h(
+        "li",
+        { hidden: !!id },
+        said(n.label, n.strong),
+        to.length > 0 && h("ul", { id }, ...to),
+      );
     }),
   );
 }
@@ -110,8 +134,9 @@ let nextArrow = 0;
 const view: ItemViewFactory = async (host, first, ctx) => {
   addDefaultSheet(css);
   const links = createLinks(ctx);
-  /** Each graph has its own arrowhead: one id per page would end with the first graph shown. */
+  /** Each graph has its own arrowheads: one id per page would end with the first graph shown. */
   const arrow = `pg-arrow-${++nextArrow}`;
+  const headOf = (strong?: boolean) => (strong ? `${arrow}-strong` : arrow);
   let shown: unknown;
   let lang: string | undefined;
   let linked = false;
@@ -156,13 +181,13 @@ const view: ItemViewFactory = async (host, first, ctx) => {
     const edges = laid.edges.map((e) =>
       s(
         "g",
-        { class: "pg-graph-edge" },
+        { class: e.strong ? "pg-graph-edge pg-graph-strong" : "pg-graph-edge" },
         s("path", {
           d: edgePath(e.points),
           fill: "none",
           stroke: "currentColor",
           "stroke-opacity": 0.6,
-          "marker-end": `url(#${arrow})`,
+          "marker-end": laid.undirected ? undefined : `url(#${headOf(e.strong)})`,
         }),
         ...edgeLines(e).map(({ text, x, y }) =>
           s("text", { x, y, "unicode-bidi": "plaintext", fill: "currentColor" }, text),
@@ -171,7 +196,9 @@ const view: ItemViewFactory = async (host, first, ctx) => {
     );
     const described = (index: number) =>
       ctx.linker && laid.nodes[index]?.range ? `${arrow}-${index}` : undefined;
-    const starts = new Set(laid.edges.map((e) => e.from));
+    const starts = new Set(
+      laid.edges.flatMap((e) => (laid.undirected ? [e.from, e.to] : [e.from])),
+    );
     const nodes = laid.nodes.map((n, index) => {
       const g = graphNode(n);
       links.add(g, n.range);
@@ -204,29 +231,31 @@ const view: ItemViewFactory = async (host, first, ctx) => {
       s(
         "defs",
         {},
-        s(
-          "marker",
-          {
-            id: arrow,
-            viewBox: "0 0 10 10",
-            refX: 9,
-            refY: 5,
-            markerWidth: 6,
-            markerHeight: 6,
-            orient: "auto-start-reverse",
-          },
-          s("path", {
-            class: "pg-graph-arrow",
-            d: "M0,0 L10,5 L0,10 z",
-            fill: "currentColor",
-            "fill-opacity": 0.6,
-          }),
+        ...ARROWS.map(({ strong, size, opacity }) =>
+          s(
+            "marker",
+            {
+              id: headOf(strong),
+              viewBox: "0 0 10 10",
+              refX: 9,
+              refY: 5,
+              markerWidth: size,
+              markerHeight: size,
+              orient: "auto-start-reverse",
+            },
+            s("path", {
+              class: strong ? "pg-graph-arrow pg-graph-strong" : "pg-graph-arrow",
+              d: "M0,0 L10,5 L0,10 z",
+              fill: "currentColor",
+              "fill-opacity": opacity,
+            }),
+          ),
         ),
       ),
       s("g", { "font-size": FONT_SIZE }, ...edges, ...nodes),
     );
     box.replaceChildren(svg, em);
-    const list = graphList(laid, described);
+    const list = graphList(laid, laid.undirected, described);
     list.classList.add("pg-sr");
     set(list, "lang", lang);
     host.replaceChildren(save, box, list);
@@ -236,11 +265,11 @@ const view: ItemViewFactory = async (host, first, ctx) => {
     observer.observe(em);
   }
 
-  function list(data: ListedGraph): void {
+  function list(data: KindData<"application/vnd.playground.graph+json">): void {
     layout = undefined;
     links.clear();
     observer.disconnect();
-    const nodes = graphList(data);
+    const nodes = graphList(data, data.directed === false);
     set(nodes, "lang", lang);
     host.replaceChildren(
       h("div", { class: "pg-item pg-graph-list", part: "item-graph" }, tooLarge, nodes),

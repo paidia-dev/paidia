@@ -82,7 +82,9 @@ function printed(item: Item): string {
         .join("");
     }
     case "application/vnd.playground.graph+json": {
-      const { nodes, edges } = item.data as KindData<"application/vnd.playground.graph+json">;
+      const graph = item.data as KindData<"application/vnd.playground.graph+json">;
+      const { nodes, edges } = graph;
+      const joined = graph.directed === false ? "--" : "->";
       // A label of several lines is named by its first, and printed whole below.
       const first = (label: string) => label.split(/\r?\n/)[0] as string;
       const label = new Map(nodes.map((n) => [n.id, first(n.label)]));
@@ -91,7 +93,7 @@ function printed(item: Item): string {
       return [
         ...edges.map(
           (e) =>
-            `${named(e.from)} -> ${named(e.to)}${e.label ? ` ${e.label.split(/\r?\n/).join(" ")}` : ""}\n`,
+            `${named(e.from)} ${joined} ${named(e.to)}${e.label ? ` ${e.label.split(/\r?\n/).join(" ")}` : ""}\n`,
         ),
         ...nodes
           .filter((n) => !linked.has(n.id) || n.label.includes("\n"))

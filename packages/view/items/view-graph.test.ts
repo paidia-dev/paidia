@@ -66,6 +66,12 @@ test("a graph's list says each node and what its edges go to, each word of the p
   expect(read(graphList({ nodes, edges } as never) as unknown as Said)).toBe(
     "<ul><li><bdi>na</bdi><ul><li>→ <bdi>nb</bdi> <bdi>goes</bdi></li><li>→ <bdi>na</bdi></li></ul></li><li><bdi>nb</bdi></li></ul>",
   );
+  // Without a direction an edge is told at both of its ends, and what stands out is said to.
+  const strong = [{ ...nodes[0], strong: true }, nodes[1]];
+  const chosen = [{ ...edges[0], strong: true }, edges[1]];
+  expect(read(graphList({ nodes: strong, edges: chosen } as never, true) as unknown as Said)).toBe(
+    "<ul><li><bdi><strong>na</strong></bdi><ul><li>— <bdi><strong>nb</strong></bdi> <bdi><strong>goes</strong></bdi></li><li>— <bdi>na</bdi></li></ul></li><li><bdi>nb</bdi><ul><li>— <bdi><strong>na</strong></bdi> <bdi><strong>goes</strong></bdi></li></ul></li></ul>",
+  );
   expect(read(graphList({ nodes: several, edges: [edges[0]] } as never) as unknown as Said)).toBe(
     "<ul><li><bdi>na\nmore</bdi><ul><li>→ <bdi>nb</bdi> <bdi>goes</bdi></li></ul></li><li><bdi>nb\nmore</bdi></li></ul>",
   );

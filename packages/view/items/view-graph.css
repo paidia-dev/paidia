@@ -51,6 +51,17 @@
     fill: var(--pg-muted, var(--pgd-muted));
     fill-opacity: 1;
   }
+  /* What stands out: by the width of its line and the weight of its words, in the text's own colour. */
+  .pg-graph-strong {
+    font-weight: 700;
+  }
+  .pg-graph-strong > :is(rect, path) {
+    stroke: var(--pg-fg, var(--pgd-fg));
+    stroke-width: 2;
+  }
+  .pg-graph-arrow.pg-graph-strong {
+    fill: var(--pg-fg, var(--pgd-fg));
+  }
   .pg-graph-save {
     --_side: var(--pg-space-2, var(--pgd-space-2));
     display: flex;
@@ -97,7 +108,8 @@
     .pg-graph-arrow {
       fill: CanvasText;
     }
-    .pg-graph-edge path {
+    .pg-graph-edge path,
+    .pg-graph-strong > rect {
       stroke: CanvasText;
     }
     .pg-graph-node:is(.pg-linked, .pg-marked, .pg-linkable:is(:hover, :focus-visible)) rect {

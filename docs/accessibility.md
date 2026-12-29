@@ -140,7 +140,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 - **The status icon** has words.
 - **An image of pixels** has its `alt`, shown as text where the image fails.
 - **A canvas** that a program draws on has a description, which the program must give.
-- **A graph** has its nodes, and where their edges go, in words that a screen reader reads. One too large to draw shows them to everybody.
+- **A graph** has its nodes, and where their edges go, in words that a screen reader reads. What stands out does so by the width of its line and bold words, not by a colour. One too large to draw shows them to everybody.
 - **A formula** is named by its words.
 - **An SVG** has the text of its own `<title>`. One that has none is named after its output, which does not say what it shows: this part
   fails.

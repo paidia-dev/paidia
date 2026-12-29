@@ -316,6 +316,8 @@ export const KINDS = Object.freeze({
         label: string(),
         kind: optional(string({ maxLength: 64 })),
         range: optional(range),
+        /** It stands out: a node of the path that was found, the state that a machine is in (D241). */
+        strong: optional(boolean()),
       }),
     ),
     edges: array(
@@ -323,9 +325,13 @@ export const KINDS = Object.freeze({
         from: string({ maxLength: 256 }),
         to: string({ maxLength: 256 }),
         label: optional(string()),
+        /** As a node's. */
+        strong: optional(boolean()),
       }),
     ),
     layout: optional(oneOf(["layered", "tree", "force"] as const)),
+    /** `false`: an edge joins two nodes and leads from neither to the other, so it has no arrow (D241). */
+    directed: optional(boolean()),
   }),
   "application/vnd.playground.table+json": object({
     columns: array(string()),
