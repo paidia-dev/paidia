@@ -39,8 +39,9 @@ import {
   type Range,
   releasedRefs,
   type Role,
+  pageSettings,
   type ParamValue,
-  paramValues,
+  settingsOf,
 } from "../../protocol/index.ts";
 import { own } from "../../protocol/freeze.ts";
 import { codeRangeOf, resolveRange, toDocumentRange } from "../code-range.ts";
@@ -219,10 +220,11 @@ function errorOf(error: unknown): NonNullable<OutState["error"]> {
   };
 }
 
-/** The run inputs an output declares, from what the caller gave (D84); the rest are left out. */
+/** The run inputs an output declares, from what the caller gave (D84), over the `page`'s options; the rest are left out. */
 function inputsOf(
   decl: OutputDecl,
   inputs: RunInputs,
+  page: Readonly<Record<string, string>> | undefined,
 ): Pick<ProduceParams, "stdin" | "argv" | "options"> {
   // What the caller and the features gave, and what the output declares, by own keys: a `stdin`
   // or a `takes` on `Object.prototype` puts no input in a run.
@@ -230,7 +232,9 @@ function inputsOf(
   const takes = (Object.hasOwn(decl, "takes") && decl.takes) || [];
   const declared = (Object.hasOwn(decl, "options") && decl.options) || [];
   const options = Object.fromEntries(
-    Object.entries(given.options ?? {}).filter(([id]) => declared.some((o) => o.id === id)),
+    Object.entries({ ...page, ...given.options }).filter(([id]) =>
+      declared.some((o) => o.id === id),
+    ),
   );
   return {
     ...(given.stdin !== undefined && takes.includes("stdin") ? { stdin: given.stdin } : {}),
@@ -584,7 +588,7 @@ export function renew(me: Parts, output: string, reset = false): void {
   scheduleLive(me, [output]);
 }
 
-/** The page's own parameters for `output` (D252). */
+/** The page's own parameters for `output` (D252), and the values that it gives its options (D264). */
 const pageArgs = ({ options: { args } }: Parts, output: string): unknown =>
   args && Object.hasOwn(args, output) ? args[output] : undefined;
 
@@ -600,10 +604,10 @@ const laidOver = (above: unknown, under: unknown): unknown =>
 const argsFor = (me: Parts, output: string): unknown =>
   laidOver(me.outputs.given?.(output), pageArgs(me, output));
 
-/** Whether two `args` of `output` are the same to its run: one that names no parameter has the default. */
+/** Whether two `args` of `output` are the same to its run: one that names no parameter or option has the default. */
 function sameArgs(me: Parts, output: string, one: unknown, other: unknown): boolean {
   const decl = me.model.outputs.find((o) => o.id === output);
-  const whole = (args: unknown) => (decl ? paramValues(decl, args) : args);
+  const whole = (args: unknown) => (decl ? settingsOf(decl, pageSettings(decl, args)) : args);
   return alike(whole(one), whole(other));
 }
 
@@ -1399,8 +1403,9 @@ async function produce(
     const reader = pagesAlone(me, by) ? undefined : me.outputs.given?.(id);
     const own = laidOver(reader, pageArgs(me, id));
     if (fresh) (state.next ?? state).args = own;
+    const page = pageSettings(decl, own);
     // The call's stand in place of the page's (D252), and what the reader set stays beside them.
-    const args = options.args === undefined ? own : laidOver(options.args, reader);
+    const args = options.args === undefined ? page.args : laidOver(options.args, reader);
     const result = extra.action
       ? await conn.call(
           METHOD.action,
@@ -1422,7 +1427,7 @@ async function produce(
             ...(range ? { range } : {}),
             ...(me.options.tests ? { tests: me.options.tests } : {}),
             ...(args === undefined ? {} : { args }),
-            ...inputsOf(decl, runInputs(me, id, options, kind, by)),
+            ...inputsOf(decl, runInputs(me, id, options, kind, by), page.options),
             // The model's name, never a feature's (D145).
             ...(session === undefined ? {} : { session }),
           },

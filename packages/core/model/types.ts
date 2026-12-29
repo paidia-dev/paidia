@@ -494,7 +494,7 @@ export interface InputValues {
   readonly stdin: string;
   /** The command line, as typed; the run gets it split into arguments. */
   readonly argv: string;
-  /** The options the reader chose: an option's id and one of its values' ids. */
+  /** The options that the reader chose, else those that the page's `args` name (D264): an option's id and one of its values' ids. */
   readonly options: Readonly<Record<string, string>>;
   /** Each parameter that the output declares (D255), by its id: the reader's value, else the page's, else the default. */
   readonly params: Readonly<Record<string, ParamValue>>;
@@ -710,11 +710,12 @@ export interface PlaygroundOptions {
   /** The tests of an exercise, which the package's output for tests answers (D193). */
   tests?: string;
   /**
-   * The page's own parameters for the outputs (D252): by an output's id an object with the parameters that the
-   * package declares for it (D255), or any JSON that it documents. Every run of the output is sent them, whoever starts it: the page, a button, a key,
-   * an edit that it follows. A run's own `args` win. Live: new ones make the output's last result stale, and
-   * one that follows the code is produced again. With `inputs`, the fields show them until the reader sets others.
-   * A share link and storage never hold them.
+   * The page's own parameters for the outputs (D252): by an output's id an object with values for the parameters and
+   * the options that the package declares for it (D255, D264), or any JSON that it documents. Every run of the output
+   * is sent them, whoever starts it: the page, a button, a key, an edit that it follows. A run's own `args` stand in
+   * place of the parameters, and its `options` go over the options. Live: new ones make the output's last result
+   * stale, and one that follows the code is produced again. With `inputs`, the fields show them until the reader
+   * sets others. A share link and storage never hold them.
    */
   args?: Readonly<Record<string, unknown>>;
   /**

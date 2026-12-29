@@ -14,11 +14,10 @@
  * - `argv` is the site's `argv` option (the element's attribute, a fence's `argv`, a block's
  *   `data-pg-argv`) until the reader types; theirs is never stored and never in a share link, so
  *   no stored program or link can pass arguments the page did not write;
- * - `stdin` is the site's `stdin` option (a part fence's `<template data-stdin>`, D152), the
- *   chosen options empty; the reader's are kept with the code where `storage` and `share` are on;
- * - a parameter is what the page's `args` give the output, else the default; its field comes with those of
- *   the options, and the reader's are kept as theirs are. The model weighs them with the page's
- *   (`CorePort.params`).
+ * - `stdin` is the site's `stdin` option (a part fence's `<template data-stdin>`, D152); the reader's is kept
+ *   with the code where `storage` and `share` are on;
+ * - an option and a parameter are what the page's `args` give the output (D264), else the default; the reader's
+ *   are kept as their input is. The model weighs the parameters with the page's (`CorePort.params`).
  *
  * The fields are the site's choice: the table loads it only for a playground with the `inputs`
  * option (the element's `inputs` attribute, a fence's `inputs`) once the package is in and an
@@ -31,6 +30,7 @@ import {
   type OutputDecl,
   type OutputOption,
   type OutputParam,
+  pageSettings,
   paramProblem,
   type ParamValue,
   paramValues,
@@ -204,6 +204,12 @@ export const input = coreFeature({
       return params && Object.keys(params).length > 0 ? params : undefined;
     });
 
+    /** What the page gives an output of its options and parameters. */
+    const pages = (decl: OutputDecl) => {
+      const { args } = host.options();
+      return pageSettings(decl, args && ownValue(args, decl.id));
+    };
+
     /** Each output's fields: the page's values as the options are now, and what the reader gave over them. */
     const fields = (): Record<string, InputValues> => {
       const page = host.options();
@@ -219,6 +225,7 @@ export const input = coreFeature({
       return Object.fromEntries(
         model.outputs.filter(hasFields).map((decl) => {
           const reader = givenTo(held, decl);
+          const own = pages(decl);
           /** The reader's, while the page shows the field. */
           const typed = <K extends Field>(field: K): InputValues[K] | undefined =>
             kinds.includes(field === "params" ? "options" : field)
@@ -230,11 +237,11 @@ export const input = coreFeature({
               kinds,
               stdin: decl.takes?.includes("stdin") ? (typed("stdin") ?? page.stdin ?? "") : "",
               argv: typed("argv") ?? page.argv ?? "",
-              options: typed("options") ?? {},
+              options: { ...own.options, ...typed("options") },
               params: paramsOf(
                 decl,
                 paramValues(decl, {
-                  ...paramsOf(decl, page.args && ownValue(page.args, decl.id)),
+                  ...paramsOf(decl, own.args),
                   ...typed("params"),
                 }),
               ),
@@ -274,7 +281,10 @@ export const input = coreFeature({
         if (Object.hasOwn(values, kind)) hold(kind, values[kind]);
       if (Object.hasOwn(values, "options")) {
         const chosen = optionsOf(decl, values.options);
-        for (const [id, key] of choicesOf(decl)) hold(key, chosen[id]);
+        const { options: own } = pages(decl);
+        // One that says what the page's does, and that the reader left alone, still follows the page.
+        for (const [id, key] of choicesOf(decl))
+          hold(key, chosen[id] === own?.[id] && !held.has(key) ? undefined : chosen[id]);
       }
       if (Object.hasOwn(values, "params")) {
         const told = paramsOf(decl, values.params);

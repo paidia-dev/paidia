@@ -664,6 +664,51 @@ describe("the model: running", () => {
     expect(sent()).toContainEqual(["run", { depth: 3 }]);
   });
 
+  it("begins an option with the value that the page's `args` name, under the reader's and a call's (D264)", async () => {
+    const option = (id: string, ...values: string[]) => ({
+      id,
+      title: id,
+      values: values.map((value) => ({ id: value, title: value })),
+    });
+    const options = [option("dialect", "american", "british"), option("form", "tree", "table")];
+    const m = manifest({
+      outputs: [
+        { id: "run", title: "Output", triggers: ["run"], options },
+        { id: "lines", title: "Lines", triggers: ["change"], options },
+      ] as OutputDecl[],
+    });
+    const args = { run: { dialect: "british", form: "gone", n: 1 } };
+    const { pg, engine } = rig({ args }, m);
+    const sent = () =>
+      engine.produced.splice(0).map((p) => {
+        const { options: chosen, args: own } = p as { options?: unknown; args?: unknown };
+        return [chosen, own];
+      });
+    // A value that the option does not have is none, and no option's value is a parameter too.
+    await pg.run("run");
+    await pg.run("run", { args: { n: 2 }, options: { form: "table" } });
+    expect(sent()).toEqual([
+      [{ dialect: "british" }, { n: 1 }],
+      [{ dialect: "british", form: "table" }, { n: 2 }],
+    ]);
+    // The default said anew is nothing new.
+    pg.update({ args: { run: { ...args.run, form: "tree" } } });
+    expect(pg.state.stale).toEqual([]);
+
+    pg.update({ inputs: true });
+    const fields = await pg.feature("input");
+    const shown = () => pg.snapshot.input["run"]?.options;
+    expect(shown()).toEqual({ dialect: "british", form: "tree" });
+    // As the fields give them: all that they show, of which the reader chose one.
+    fields.set("run", { options: { dialect: "british", form: "table" } });
+    expect(fields.carried()).toEqual({ run: { options: { form: "table" } } });
+    pg.update({ args: { run: { dialect: "american", form: "tree" } } });
+    expect(pg.state.stale).toEqual(["run"]);
+    expect(shown()).toEqual({ dialect: "american", form: "table" });
+    await pg.run("run");
+    expect(sent()).toEqual([[{ dialect: "american", form: "table" }, undefined]]);
+  });
+
   it("asks once for what several outputs take alike (D255)", async () => {
     const mode = (first: string) => ({
       id: "mode",

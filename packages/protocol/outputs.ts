@@ -573,6 +573,9 @@ export const outputDecl = refine(
       const ids = (o[key] ?? []).map((x) => x.id);
       if (new Set(ids).size !== ids.length) return `two ${key} share an id`;
     }
+    // A page names either by its id alone (`pageSettings`).
+    if (o.options?.some(({ id }) => o.params?.some((param) => param.id === id)))
+      return "an option and a parameter share an id";
     return undefined;
   },
 );
@@ -864,6 +867,10 @@ export function checkRunInputs(
   return undefined;
 }
 
+/** The output's options, by its own key: ones on `Object.prototype` are none. */
+const optionsIn = (decl: OutputDecl): readonly OutputOption[] =>
+  (member(decl, "options") as readonly OutputOption[] | undefined) ?? [];
+
 /**
  * Each of the output's options with its value, as a host sends them: the one given, else its default,
  * else its first. A worker knows neither the options nor their defaults: they are the manifest's.
@@ -873,7 +880,7 @@ export function optionValues(
   given: Record<string, string> = {},
 ): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const o of decl.options ?? [])
+  for (const o of optionsIn(decl))
     out[o.id] =
       (Object.hasOwn(given, o.id) ? given[o.id] : undefined) ??
       o.default ??
@@ -898,6 +905,48 @@ export function paramValues(decl: OutputDecl, given?: unknown): unknown {
   return { ...own, ...args, ...own };
 }
 
+/**
+ * What a page's `args` for an output say (D264): the values of the options that they name, and the rest, which are
+ * its parameters. A value that the option does not have is left out, and so is one that a declared parameter does not
+ * take: the run would be refused for it. `wrongSettings` names them.
+ */
+export function pageSettings(
+  decl: OutputDecl,
+  given: unknown,
+): { options?: Record<string, string>; args?: unknown } {
+  const declared = optionsIn(decl);
+  const { params = [] } = decl;
+  if (given === undefined) return {};
+  if (declared.length + params.length === 0 || !isPlainObject(given))
+    return params.length > 0 ? {} : { args: given };
+  const options: Record<string, string> = {};
+  const args = { ...given };
+  for (const param of params)
+    if (paramProblem(param, args[param.id]) !== undefined) delete args[param.id];
+  for (const { id, values } of declared) {
+    if (!Object.hasOwn(args, id)) continue;
+    const value = values.find((one) => one.id === args[id]);
+    if (value) options[id] = value.id;
+    delete args[id];
+  }
+  return {
+    ...(declared.length > 0 ? { options } : {}),
+    ...(Object.keys(args).length > 0 ? { args } : {}),
+  };
+}
+
+/** Each value of a page's `args` for an output that its option or parameter does not take, or undefined. */
+export function wrongSettings(decl: OutputDecl, given: unknown): string | undefined {
+  if (!isPlainObject(given)) return checkRunInputs(decl, { args: given });
+  const options = optionsIn(decl);
+  const wrong = Object.entries(given).flatMap(([id, value]) => {
+    const one = { [id]: value };
+    const isOption = options.some((option) => option.id === id);
+    return checkRunInputs(decl, isOption ? { options: one } : { args: one }) ?? [];
+  });
+  return wrong.length > 0 ? wrong.join("; ") : undefined;
+}
+
 /** What a host sends an output of its settings when nobody set one: each option and parameter with its default. */
 export const settingsOf = (
   decl: OutputDecl,
@@ -905,7 +954,7 @@ export const settingsOf = (
 ): { options?: Record<string, string>; args?: unknown } => {
   const args = paramValues(decl, given.args);
   return {
-    ...(decl.options ? { options: optionValues(decl, given.options) } : {}),
+    ...(member(decl, "options") ? { options: optionValues(decl, given.options) } : {}),
     ...(args === undefined ? {} : { args }),
   };
 };

@@ -71,8 +71,8 @@ promise.
   `PlaygroundError` whose `code` is `cancelled`. Where a model lives as long as a block,
   `using pg = createPlayground({ language: "ocaml", code })` disposes of it at the block's end.
 - **To give every run parameters of the page,** set `args` by the output's id:
-  `pg.update({ args: { run: { seed: 7 } } })`. For one run alone, call `run(output, { args })`. Those that the package
-  declares are in `pg.outputs`, as `params`.
+  `pg.update({ args: { run: { seed: 7 } } })`, and an option's value by its id there. For one run alone, call
+  `run(output, { args, options })`. What the package declares is in `pg.outputs`, as `params` and `options`.
 - **To give a run its own command line,** `argv` is a list: `run("run", { argv: ["-v"] })`.
 - **`await pg.run()`** with no name produces every output that runs on Run, as the Run button does.
 

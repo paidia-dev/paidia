@@ -12,8 +12,10 @@ import {
   hostNegotiation,
   initializeParams,
   optionValues,
+  pageSettings,
   paramValues,
   settingsOf,
+  wrongSettings,
   outputDecl,
   produceParams,
   serverCapability,
@@ -190,6 +192,7 @@ describe("a parameter that an output declares (D255)", () => {
     ] as const)
       expect(why(outputDecl, decl({ ...depth, ...more })), JSON.stringify(more)).toMatch(reason);
     expect(why(outputDecl, decl(depth, depth))).toMatch(/two params share an id/);
+    expect(why(outputDecl, decl({ ...depth, id: "mode" }))).toMatch(/an option and a parameter/);
     expect(
       why(
         outputDecl,
@@ -229,6 +232,18 @@ describe("a parameter that an output declares (D255)", () => {
     // An output that declares none has what the page gave, and nothing where it gave nothing.
     expect(paramValues(run as Loose, 7)).toBe(7);
     expect(settingsOf({ ...run, options: undefined } as Loose)).toEqual({});
+  });
+
+  it("is left out where the page gives one that does not fit, and each is named (D264)", () => {
+    const given = { mode: "loud", depth: "many", scale: 1, goalTerm: "four", more: [1] };
+    expect(pageSettings(params, given)).toEqual({ options: {}, args: { scale: 1, more: [1] } });
+    expect(wrongSettings(params, given)?.split("; ")).toEqual([
+      "option mode of run has no value loud",
+      "parameter depth of run is no integer",
+      "parameter goalTerm of run is longer than 3 characters",
+    ]);
+    // No object at all, which only an output without parameters may take.
+    expect([pageSettings(params, 7), pageSettings(run as Loose, 7)]).toEqual([{}, { args: 7 }]);
   });
 });
 

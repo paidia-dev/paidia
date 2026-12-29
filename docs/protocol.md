@@ -1415,6 +1415,10 @@ It waits 500 ms and the time that the last run took. It never does so for foreig
 `[a-z][a-z0-9-]*` (at most 32 characters), none twice. `default` is one of them; without it, the first. The host
 shows each option as a choice, and sends its value, chosen or not, as `produce.options[id]` (§5.2).
 
+The page may name another value to begin with, by the option's id in the output's `args`, as it sets a
+[parameter](#parameters). The worker still finds it in `produce.options` alone. So no parameter of the output has the id of
+an option.
+
 Outputs that declare an option alike (the same id, values and default) share the reader's choice. With another default it
 is another option: each output has a choice of its own.
 

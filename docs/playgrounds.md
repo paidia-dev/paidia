@@ -587,8 +587,9 @@ own.
 
 ### Parameters that stand in no code
 
-Some outputs take parameters: a seed, a number of samples, the most steps of a search. The language says which, and one of
-your own can declare any ([guide.md](guide.md#parameters)). Set them by the output's id:
+Some outputs take parameters: a seed, a number of samples, the most steps of a search. Some give a choice, such as a
+dialect. The language says which, and one of your own can declare any ([guide.md](guide.md#parameters)). Set them by the
+output's id:
 
 ```js
 const program = document.querySelector("#sample");
@@ -602,10 +603,12 @@ document.querySelector("#seed").addEventListener("input", (event) => {
   the slider shows.
 - **A new value makes the last result out of date.** An output that follows the code is then produced again by itself.
   For a program your page calls `run()`, as above.
-- **For one run only,** give them to the call: `program.run("run", { args: { seed: 7 } })`.
+- **A choice** is set like a parameter, to the id of one of its values: `{ run: { seed: 7, dialect: "british" } }`.
+- **For one run only,** give them to the call: `program.run("run", { args: { seed: 7 } })`. There a choice goes into
+  `options`: `{ options: { dialect: "british" } }`.
 - **For fields without a script,** give the playground the attribute `inputs`. The reader then gets one for each
-  parameter that the language declares, and it begins with your page's value. A value that they set goes before yours, and is
-  kept and shared with their code.
+  parameter and choice that the language declares, and it begins with your page's value. A value that they set goes before
+  yours, and is kept and shared with their code.
 - **Yours stay on the page.** No share link and no storage holds them.
 
 ### The result of an earlier run
