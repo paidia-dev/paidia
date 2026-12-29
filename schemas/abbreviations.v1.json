@@ -3,8 +3,31 @@
   "$id": "https://paidia-dev.github.io/schemas/abbreviations.v1.json",
   "type": "object",
   "additionalProperties": {
-    "type": "string",
-    "pattern": "^[^\\p{Cc}\\p{Zl}\\p{Zp}\\u202A-\\u202E\\u2066-\\u2069]+$",
-    "maxLength": 64
+    "anyOf": [
+      {
+        "type": "string",
+        "pattern": "^[^\\p{Cc}\\p{Zl}\\p{Zp}\\u202A-\\u202E\\u2066-\\u2069]+$",
+        "maxLength": 64
+      },
+      {
+        "type": "object",
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "pattern": "^[^\\p{Cc}\\p{Zl}\\p{Zp}\\u202A-\\u202E\\u2066-\\u2069]+$",
+            "maxLength": 64
+          },
+          "title": {
+            "type": "string",
+            "pattern": "^[^\\p{Cc}\\p{Zl}\\p{Zp}\\u202A-\\u202E\\u2066-\\u2069]+$",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "symbol",
+          "title"
+        ]
+      }
+    ]
   }
 }

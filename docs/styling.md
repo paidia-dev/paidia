@@ -820,8 +820,8 @@ A value that is another token follows it. `--pgd-…` in a value is that token's
 | `--pg-ansi-15` | `#424242` | `#eeeeee` | ANSI colour 15. |
 | `--pg-wave-height` | `4.5rem` |  | Height of a sound's wave. |
 | `--pg-wave-shape` | `smooth` |  | The wave's shape: `smooth` (a curve), `bars` or `steps`. |
-| `--pg-wave-bar-width` | `3px` |  | Width of a bar, in `px`, with `bars`. |
-| `--pg-wave-bar-gap` | `2px` |  | Space between two bars, in `px`. |
+| `--pg-wave-bar-width` | `3px` |  | Width of a bar, with `bars`. |
+| `--pg-wave-bar-gap` | `2px` |  | Space between two bars. |
 | `--pg-wave-fill` | `color-mix(in oklab, currentColor 50%, transparent)` |  | Fill of what is still to be heard; `none` leaves the outline. |
 | `--pg-wave-fill-heard` | `--pg-accent` |  | Fill of what has been heard. |
 | `--pg-wave-stroke` | `--pg-muted` |  | Outline of what is still to be heard. |
@@ -833,7 +833,7 @@ A value that is another token follows it. `--pgd-…` in a value is that token's
 | `--pg-wave-axis` | `none` |  | `block` shows times below the wave, `none` hides them. |
 | `--pg-wave-tracks` | `rows` |  | The tracks of a sound that tells them: `rows`, `layers` in one wave, or `none` (the wave of all together). |
 | `--pg-wave-track-height` | `2.25rem` |  | Height of a track's row. |
-| `--pg-wave-track-stroke-width` | `1px` |  | Width of a track's outline, in `px`. |
+| `--pg-wave-track-stroke-width` | `1px` |  | Width of a track's outline. |
 | `--pg-wave-track-opacity` | `0.25` |  | Opacity of a track's fill where it is still to be heard; `0` leaves the outline. |
 | `--pg-wave-track-1` | `oklch(from var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 0.34 calc(c * 1.3) h)` | `oklch(from var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 0.61 calc(c * 1.3) h)` | Colour of the first track, from `blue`. |
 | `--pg-wave-track-2` | `oklch(from var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 0.6 calc(c * 1.3) h)` | `oklch(from var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 0.85 calc(c * 1.3) h)` | Colour of the second track, from `yellow`. |
@@ -1212,6 +1212,8 @@ Latin-script catalogue of each row in three browsers.
 | `soundPosition` | `Position` | The name of the slider that moves through a sound in time, said to a screen reader. |
 | `soundPlace` | `{at} of {total}` | Where in a sound the reader is, said to a screen reader: {at} is the time since its start, {total} how long it lasts, both as "3.2 s" or "1 min 5 s". |
 | `treeShown` | `Showing the first {count} levels of the tree.` | Under a tree that a program or the language made, when it is so deep that only its first levels are drawn: {count} is how many, 128. A sentence. |
+| `stateUnused_one` | `{count} more, not used` | Beside the title of a group of a program's values, "Registers" or "Variables", under which the used ones are drawn: how many more the group has that the program does not use. One. |
+| `stateUnused_other` | `{count} more, not used` | The same for {count} values. |
 | `fileFromOutside` | `A program from outside this site made this file.` | Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say). |
 | `pauseMotion` | `Pause motion` | Button above a web page that a program made and the output shows: it holds what moves in the page still, and looks pressed while it does. |
 | `pageWidth` | `Page width` | Name of a slider above a web page that a program made and the output shows: it makes that page narrower, as on a phone. |

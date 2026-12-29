@@ -32,6 +32,7 @@ manifest.js
 methods.js
 outputs.js
 package.json
+part-views.js
 parts-check.js
 parts.js
 public.js
@@ -67,4 +68,5 @@ text.js
 turns.js
 unknown-keys.js
 uris.js
+wav.js
 world.js

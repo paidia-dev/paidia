@@ -142,6 +142,7 @@ export const playgroundOutputSpec = {
   attributes: {
     for: "for",
     output: "output",
+    view: "view",
     compare: "compare",
     layout: "layout",
     controls: "controls",

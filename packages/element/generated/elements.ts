@@ -52,7 +52,7 @@ export interface PaidiaPlaygroundAttributes {
   "label"?: string;
   /** The name the code is submitted under in a form (the element is form-associated, like a `<textarea>`). */
   "name"?: string;
-  /** The outputs that get a tab. Ids are separated by spaces. They name outputs, their parts (`run.figures`) and the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows. */
+  /** The outputs that get a tab. Ids are separated by spaces. They name outputs, their parts (`run.figures`) and the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows whole. */
   "tabs"?: string;
   /** Which outputs follow the code as the reader types. An output that runs on Run follows only where its id is given, and after the reader's first press of it here: then it runs again when they pause in typing. Foreign code never does. With `none` no output follows, also one that a `<paidia-output>` shows: it stays as the last run left it, and says that it may be out of date. */
   "live"?: string;
@@ -351,6 +351,8 @@ export interface PaidiaOutputAttributes {
   "for"?: string;
   /** What to show, by the ids the package declares. An id names an output (`run`), a part of one (`run.figures`) or a group. Parts of one output are one pane, in the order of the run; several outputs are a section each, with its title. The program runs once, however many panes show its parts. Without the attribute it shows what the playground's first tab shows by default, once its package has said which outputs it has. */
   "output"?: string;
+  /** Draws what it shows in another way: `wave` shows a sound as its wave, `cells` the state of a program as memory cells. It is for `items` or a `snapshot` that the page gives, and for an output whose package declares no part with that view. A part that has a view of its own is drawn in that. What the view does not draw is drawn as usual. */
+  "view"?: "wave" | "cells";
   /** Compares the output, or parts of one, with another instead of showing it. `pinned` is the result a reader pinned from this output (the `pin` control). It is a line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens. Several outputs are shown without comparing, with one console warning. */
   "compare"?: string;
   /** How `compare` draws the diff: in one column, or side by side with `split`. */
@@ -377,7 +379,7 @@ export interface PaidiaOutputEventMap {
 }
 
 /** The properties of `<paidia-output>` a page may set. */
-export type PaidiaOutputProperties = Partial<Pick<PaidiaOutputElement, "messages" | "htmlFor" | "output" | "compare" | "controls" | "language" | "base" | "unstyled">> & { playground?: PlaygroundModel | Element | null | undefined; snapshot?: OutputSnapshot | ItemsDetail | null | undefined; items?: Item[] | null | undefined; provenance?: "site" | "foreign" | null | undefined; layout?: "unified" | "split" | null | undefined; chrome?: "full" | "none" | null | undefined; load?: "visible" | "idle" | "click" | "eager" | null | undefined };
+export type PaidiaOutputProperties = Partial<Pick<PaidiaOutputElement, "messages" | "htmlFor" | "output" | "compare" | "controls" | "language" | "base" | "unstyled">> & { playground?: PlaygroundModel | Element | null | undefined; snapshot?: OutputSnapshot | ItemsDetail | null | undefined; items?: Item[] | null | undefined; provenance?: "site" | "foreign" | null | undefined; view?: "wave" | "cells" | null | undefined; layout?: "unified" | "split" | null | undefined; chrome?: "full" | "none" | null | undefined; load?: "visible" | "idle" | "click" | "eager" | null | undefined };
 
 /** Shows an output of a `paidia-playground`, a part of one or several, anywhere on the page. It finds the playground by `for` (an id in the same tree) or by its `playground` property. Given `items` or a `snapshot`, it draws those instead, with no playground at all if there is none. */
 export interface PaidiaOutputElement extends HTMLElement {
@@ -399,6 +401,9 @@ export interface PaidiaOutputElement extends HTMLElement {
   htmlFor: string;
   /** As the attribute. */
   output: string;
+  /** As the attribute. */
+  get view(): string;
+  set view(value: "wave" | "cells" | null | undefined);
   /** As the attribute. */
   compare: string;
   /** As the attribute. */

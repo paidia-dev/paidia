@@ -39,6 +39,7 @@ name . PaidiaOutputElement.provenance	get provenance(): "site" | "foreign"; ; se
 name . PaidiaOutputElement.removeEventListener	removeEventListener<K extends keyof PaidiaOutputEventMap>(type: K, listener: (this: PaidiaOutputElement, event: PaidiaOutputEventMap[K]) => unknown, options?: boolean | EventListenerOptions): void; ; removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
 name . PaidiaOutputElement.snapshot	get snapshot(): OutputSnapshot; ; set snapshot(value: OutputSnapshot | ItemsDetail | null | undefined);
 name . PaidiaOutputElement.unstyled	unstyled: boolean;
+name . PaidiaOutputElement.view	get view(): string; ; set view(value: "wave" | "cells" | null | undefined);
 name . PaidiaOutputEventMap	interface PaidiaOutputEventMap { }
 name . PaidiaOutputEventMap."playground-bind"	"playground-bind": CustomEvent<{}>;
 name . PaidiaOutputEventMap."playground-bind".playground	playground: PlaygroundModel | undefined;
@@ -176,6 +177,7 @@ name . PlaygroundOutputProps.snapshot	snapshot?: OutputSnapshot | ItemsDetail | 
 name . PlaygroundOutputProps.stopIcon	stopIcon?: ReactNode;
 name . PlaygroundOutputProps.stopLabel	stopLabel?: ReactNode;
 name . PlaygroundOutputProps.unstyled	unstyled?: boolean;
+name . PlaygroundOutputProps.view	view?: "wave" | "cells";
 name . PlaygroundProps	interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundElement>, "style" | "children" | "dangerouslySetInnerHTML" | "onChange"> { }
 name . PlaygroundProps.[]	[data: `data-${string}`]: string | number | boolean | undefined;
 name . PlaygroundProps.afterCode	afterCode?: string | undefined;

@@ -126,7 +126,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "The outputs that get a tab. Ids are separated by spaces. They name outputs, their parts (`run.figures`) and the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows."
+              "description": "The outputs that get a tab. Ids are separated by spaces. They name outputs, their parts (`run.figures`) and the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows whole."
             },
             {
               "name": "live",
@@ -1529,7 +1529,7 @@
             },
             {
               "name": "item-state",
-              "description": "The state of a program: its groups of named values."
+              "description": "The state of a program: its groups of named values, as lists or, in a part of an output that shows them so, as memory cells."
             },
             {
               "name": "state-cell",
@@ -2347,12 +2347,12 @@
             },
             {
               "name": "--pg-wave-bar-width",
-              "description": "Width of a bar, in `px`, with `bars`.",
+              "description": "Width of a bar, with `bars`.",
               "default": "3px"
             },
             {
               "name": "--pg-wave-bar-gap",
-              "description": "Space between two bars, in `px`.",
+              "description": "Space between two bars.",
               "default": "2px"
             },
             {
@@ -2412,7 +2412,7 @@
             },
             {
               "name": "--pg-wave-track-stroke-width",
-              "description": "Width of a track's outline, in `px`.",
+              "description": "Width of a track's outline.",
               "default": "1px"
             },
             {
@@ -3326,12 +3326,12 @@
             },
             {
               "name": "--pg-wave-bar-width",
-              "description": "Width of a bar, in `px`, with `bars`.",
+              "description": "Width of a bar, with `bars`.",
               "default": "3px"
             },
             {
               "name": "--pg-wave-bar-gap",
-              "description": "Space between two bars, in `px`.",
+              "description": "Space between two bars.",
               "default": "2px"
             },
             {
@@ -3391,7 +3391,7 @@
             },
             {
               "name": "--pg-wave-track-stroke-width",
-              "description": "Width of a track's outline, in `px`.",
+              "description": "Width of a track's outline.",
               "default": "1px"
             },
             {
@@ -3449,6 +3449,13 @@
                 "text": "string"
               },
               "description": "What to show, by the ids the package declares. An id names an output (`run`), a part of one (`run.figures`) or a group. Parts of one output are one pane, in the order of the run; several outputs are a section each, with its title. The program runs once, however many panes show its parts. Without the attribute it shows what the playground's first tab shows by default, once its package has said which outputs it has."
+            },
+            {
+              "name": "view",
+              "type": {
+                "text": "string"
+              },
+              "description": "Draws what it shows in another way: `wave` shows a sound as its wave, `cells` the state of a program as memory cells. It is for `items` or a `snapshot` that the page gives, and for an output whose package declares no part with that view. A part that has a view of its own is drawn in that. What the view does not draw is drawn as usual."
             },
             {
               "name": "compare",
@@ -3559,6 +3566,14 @@
             {
               "kind": "field",
               "name": "output",
+              "type": {
+                "text": "string"
+              },
+              "description": "As the attribute."
+            },
+            {
+              "kind": "field",
+              "name": "view",
               "type": {
                 "text": "string"
               },
@@ -3930,7 +3945,7 @@
             },
             {
               "name": "item-state",
-              "description": "The state of a program: its groups of named values."
+              "description": "The state of a program: its groups of named values, as lists or, in a part of an output that shows them so, as memory cells."
             },
             {
               "name": "state-cell",
@@ -4576,12 +4591,12 @@
             },
             {
               "name": "--pg-wave-bar-width",
-              "description": "Width of a bar, in `px`, with `bars`.",
+              "description": "Width of a bar, with `bars`.",
               "default": "3px"
             },
             {
               "name": "--pg-wave-bar-gap",
-              "description": "Space between two bars, in `px`.",
+              "description": "Space between two bars.",
               "default": "2px"
             },
             {
@@ -4641,7 +4656,7 @@
             },
             {
               "name": "--pg-wave-track-stroke-width",
-              "description": "Width of a track's outline, in `px`.",
+              "description": "Width of a track's outline.",
               "default": "1px"
             },
             {
@@ -5347,12 +5362,12 @@
             },
             {
               "name": "--pg-wave-bar-width",
-              "description": "Width of a bar, in `px`, with `bars`.",
+              "description": "Width of a bar, with `bars`.",
               "default": "3px"
             },
             {
               "name": "--pg-wave-bar-gap",
-              "description": "Space between two bars, in `px`.",
+              "description": "Space between two bars.",
               "default": "2px"
             },
             {
@@ -5412,7 +5427,7 @@
             },
             {
               "name": "--pg-wave-track-stroke-width",
-              "description": "Width of a track's outline, in `px`.",
+              "description": "Width of a track's outline.",
               "default": "1px"
             },
             {

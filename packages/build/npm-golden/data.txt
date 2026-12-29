@@ -41,6 +41,7 @@ save-data.js
 severity.js
 site-answers.js
 snapshot.js
+state-cells.js
 state-class.js
 states.js
 static-outputs.js
@@ -53,4 +54,4 @@ tree-levels.js
 turns.js
 until.js
 variant.js
-wav.js
+wave.js

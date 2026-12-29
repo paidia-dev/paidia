@@ -1640,7 +1640,7 @@ name . PackageIndex.index	index(): Promise<IndexPackage[]>;
 name . PackageIndex.language	language(name: string): Promise<PackageEntry>;
 name . PackageIndex.messages	messages(tag: string): Promise<Catalogue | undefined>;
 name . PackageIndex.renderer	renderer(language: PackageEntry, kind: string): Promise<Blob | undefined>;
-name . PackageIndex.rendererFrameSource	rendererFrameSource(): Promise<FrameSource>;
+name . PackageIndex.rendererFrameSource	rendererFrameSource(policy?: "wasm"): Promise<FrameSource>;
 name . PackageInfo	interface PackageInfo { }
 name . PackageInfo.base	readonly base: URL;
 name . PackageInfo.manifest	readonly manifest: Manifest;
@@ -1806,7 +1806,7 @@ name . RemoteConfig	interface RemoteConfig { }
 name . RemoteConfig.limits	limits?: PageLimits;
 name . RemoteConfig.prefer	prefer?: "local" | "remote";
 name . RemoteConfig.roles	roles?: ("outputs" | "lsp")[];
-name . RemoteConfig.ticket	ticket?: () => Promise<string>;
+name . RemoteConfig.ticket	ticket?: string | (() => Promise<string>);
 name . RemoteConfig.url	url: string;
 name . RemoteState	interface RemoteState { }
 name . RemoteState.again	again?: number;
@@ -2077,7 +2077,7 @@ name ./build ManifestSource.outputs.parts.id	id: string;
 name ./build ManifestSource.outputs.parts.kinds	kinds: string[];
 name ./build ManifestSource.outputs.parts.stream	stream?: "stderr" | "stdout";
 name ./build ManifestSource.outputs.parts.title	title: string;
-name ./build ManifestSource.outputs.parts.view	view?: "wave";
+name ./build ManifestSource.outputs.parts.view	view?: "cells" | "wave";
 name ./build ManifestSource.outputs.replaces	replaces?: string[];
 name ./build ManifestSource.outputs.session	session?: true;
 name ./build ManifestSource.outputs.takes	takes?: ("argv" | "stdin")[];
@@ -2097,6 +2097,7 @@ name ./build ManifestSource.renderers	renderers?: Omit<{}, "hash">[];
 name ./build ManifestSource.renderers.hash	hash?: string;
 name ./build ManifestSource.renderers.kind	kind: string;
 name ./build ManifestSource.renderers.module	module: string;
+name ./build ManifestSource.renderers.policy	policy?: "wasm";
 name ./build ManifestSource.retired	retired?: string[];
 name ./build ManifestSource.version	version: string;
 name ./build ManifestSource.workers	workers: {}[];
@@ -2430,6 +2431,7 @@ name ./data ItemImage	interface ItemImage { }
 name ./data ItemImage.base64	base64: string;
 name ./data ItemImage.kind	kind: ImageKind;
 name ./data ItemWords	interface ItemWords { }
+name ./data ItemWords.download	download: string;
 name ./data ItemWords.error	error: string;
 name ./data ItemWords.errorStream	errorStream: string;
 name ./data ItemWords.expected	expected: string;
@@ -2440,6 +2442,9 @@ name ./data ItemWords.imageTooLarge	imageTooLarge: string;
 name ./data ItemWords.information	information: string;
 name ./data ItemWords.passed	passed: string;
 name ./data ItemWords.skipped	skipped: string;
+name ./data ItemWords.stateUnused	stateUnused: string;
+name ./data ItemWords.tableNext	tableNext: string;
+name ./data ItemWords.tablePrevious	tablePrevious: string;
 name ./data ItemWords.tableRows	tableRows: string;
 name ./data ItemWords.testsPassed	testsPassed: string;
 name ./data ItemWords.traceLabel	traceLabel: string;
@@ -2679,6 +2684,8 @@ name ./data Messages.srTests	srTests: string;
 name ./data Messages.srTimedOut	srTimedOut: string;
 name ./data Messages.starting	starting: string;
 name ./data Messages.startingUnnamed	startingUnnamed: string;
+name ./data Messages.stateUnused_one	stateUnused_one: string;
+name ./data Messages.stateUnused_other	stateUnused_other: string;
 name ./data Messages.step	step: string;
 name ./data Messages.stepBack	stepBack: string;
 name ./data Messages.stepTo	stepTo: string;
@@ -2994,6 +3001,7 @@ name ./element PaidiaOutputAttributes."layout"	"layout"?: "unified" | "split";
 name ./element PaidiaOutputAttributes."load"	"load"?: "visible" | "idle" | "click" | "eager";
 name ./element PaidiaOutputAttributes."output"	"output"?: string;
 name ./element PaidiaOutputAttributes."unstyled"	"unstyled"?: boolean;
+name ./element PaidiaOutputAttributes."view"	"view"?: "wave" | "cells";
 name ./element PaidiaOutputElement	interface PaidiaOutputElement extends HTMLElement { }
 name ./element PaidiaOutputElement.addEventListener	addEventListener<K extends keyof PaidiaOutputEventMap>(type: K, listener: (this: PaidiaOutputElement, event: PaidiaOutputEventMap[K]) => unknown, options?: boolean | AddEventListenerOptions): void; ; addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
 name ./element PaidiaOutputElement.base	base: string;
@@ -3012,13 +3020,14 @@ name ./element PaidiaOutputElement.provenance	get provenance(): "site" | "foreig
 name ./element PaidiaOutputElement.removeEventListener	removeEventListener<K extends keyof PaidiaOutputEventMap>(type: K, listener: (this: PaidiaOutputElement, event: PaidiaOutputEventMap[K]) => unknown, options?: boolean | EventListenerOptions): void; ; removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
 name ./element PaidiaOutputElement.snapshot	get snapshot(): OutputSnapshot; ; set snapshot(value: OutputSnapshot | ItemsDetail | null | undefined);
 name ./element PaidiaOutputElement.unstyled	unstyled: boolean;
+name ./element PaidiaOutputElement.view	get view(): string; ; set view(value: "wave" | "cells" | null | undefined);
 name ./element PaidiaOutputEventMap	interface PaidiaOutputEventMap { }
 name ./element PaidiaOutputEventMap."playground-bind"	"playground-bind": CustomEvent<{}>;
 name ./element PaidiaOutputEventMap."playground-bind".playground	playground: PlaygroundModel | undefined;
 name ./element PaidiaOutputEventMap."playground-render"	"playground-render": CustomEvent<{}>;
 name ./element PaidiaOutputEventMap."playground-render".height	height: number;
 name ./element PaidiaOutputEventMap."playground-render".width	width: number;
-name ./element PaidiaOutputProperties	type PaidiaOutputProperties = Partial<Pick<PaidiaOutputElement, "messages" | "htmlFor" | "output" | "compare" | "controls" | "language" | "base" | "unstyled">> & { playground?: PlaygroundModel | Element | null | undefined; snapshot?: OutputSnapshot | ItemsDetail | null | undefined; items?: Item[] | null | undefined; provenance?: "site" | "foreign" | null | undefined; layout?: "unified" | "split" | null | undefined; chrome?: "full" | "none" | null | undefined; load?: "visible" | "idle" | "click" | "eager" | null | undefined; };
+name ./element PaidiaOutputProperties	type PaidiaOutputProperties = Partial<Pick<PaidiaOutputElement, "messages" | "htmlFor" | "output" | "compare" | "controls" | "language" | "base" | "unstyled">> & { playground?: PlaygroundModel | Element | null | undefined; snapshot?: OutputSnapshot | ItemsDetail | null | undefined; items?: Item[] | null | undefined; provenance?: "site" | "foreign" | null | undefined; view?: "wave" | "cells" | null | undefined; layout?: "unified" | "split" | null | undefined; chrome?: "full" | "none" | null | undefined; load?: "visible" | "idle" | "click" | "eager" | null | undefined; };
 name ./element PaidiaPlayground	const PaidiaPlayground: ElementClass<PaidiaPlaygroundElement>
 name ./element PaidiaPlaygroundAttributes	interface PaidiaPlaygroundAttributes { }
 name ./element PaidiaPlaygroundAttributes."argv"	"argv"?: string;
@@ -3188,7 +3197,7 @@ name ./element RemoteConfig	interface RemoteConfig { }
 name ./element RemoteConfig.limits	limits?: PageLimits;
 name ./element RemoteConfig.prefer	prefer?: "local" | "remote";
 name ./element RemoteConfig.roles	roles?: ("outputs" | "lsp")[];
-name ./element RemoteConfig.ticket	ticket?: () => Promise<string>;
+name ./element RemoteConfig.ticket	ticket?: string | (() => Promise<string>);
 name ./element RemoteConfig.url	url: string;
 name ./element RunOptions	interface RunOptions { }
 name ./element RunOptions.args	args?: unknown;
@@ -3323,6 +3332,7 @@ name ./element/define PaidiaOutputElement.provenance	get provenance(): "site" | 
 name ./element/define PaidiaOutputElement.removeEventListener	removeEventListener<K extends keyof PaidiaOutputEventMap>(type: K, listener: (this: PaidiaOutputElement, event: PaidiaOutputEventMap[K]) => unknown, options?: boolean | EventListenerOptions): void; ; removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
 name ./element/define PaidiaOutputElement.snapshot	get snapshot(): OutputSnapshot; ; set snapshot(value: OutputSnapshot | ItemsDetail | null | undefined);
 name ./element/define PaidiaOutputElement.unstyled	unstyled: boolean;
+name ./element/define PaidiaOutputElement.view	get view(): string; ; set view(value: "wave" | "cells" | null | undefined);
 name ./element/define PaidiaOutputEventMap	interface PaidiaOutputEventMap { }
 name ./element/define PaidiaOutputEventMap."playground-bind"	"playground-bind": CustomEvent<{}>;
 name ./element/define PaidiaOutputEventMap."playground-bind".playground	playground: PlaygroundModel | undefined;
@@ -3422,7 +3432,7 @@ name ./element/define RemoteConfig	interface RemoteConfig { }
 name ./element/define RemoteConfig.limits	limits?: PageLimits;
 name ./element/define RemoteConfig.prefer	prefer?: "local" | "remote";
 name ./element/define RemoteConfig.roles	roles?: ("outputs" | "lsp")[];
-name ./element/define RemoteConfig.ticket	ticket?: () => Promise<string>;
+name ./element/define RemoteConfig.ticket	ticket?: string | (() => Promise<string>);
 name ./element/define RemoteConfig.url	url: string;
 name ./element/define SandboxOptions	interface SandboxOptions extends SwitchOptions { }
 name ./element/define SandboxOptions.consent	consent?: Consent;
@@ -3752,6 +3762,8 @@ name ./i18n Messages.srTests	srTests: string;
 name ./i18n Messages.srTimedOut	srTimedOut: string;
 name ./i18n Messages.starting	starting: string;
 name ./i18n Messages.startingUnnamed	startingUnnamed: string;
+name ./i18n Messages.stateUnused_one	stateUnused_one: string;
+name ./i18n Messages.stateUnused_other	stateUnused_other: string;
 name ./i18n Messages.step	step: string;
 name ./i18n Messages.stepBack	stepBack: string;
 name ./i18n Messages.stepTo	stepTo: string;
@@ -4109,7 +4121,7 @@ name ./static StaticInput.outputs	outputs?: readonly unknown[];
 name ./static StaticInput.parts	parts?: Partial<Record<Exclude<FenceRole, "hint" | "solution">, string>>;
 name ./static StaticInput.shown	shown?: readonly ShownPart[];
 name ./static StaticInput.solution	solution?: string;
-name ./static StaticOptions	interface StaticOptions extends Omit<ItemsHtmlOptions, "words"> { }
+name ./static StaticOptions	interface StaticOptions extends Omit<ItemsHtmlOptions, "words" | "view"> { }
 name ./static StaticOptions.args	args?: Readonly<Record<string, unknown>>;
 name ./static StaticOptions.attributes	attributes?: Readonly<Record<string, string | boolean>>;
 name ./static StaticOptions.base	base?: string;

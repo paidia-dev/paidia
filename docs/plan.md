@@ -284,3 +284,6 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D268](decisions/D268.md). Areas of a picture lead to the code (2026-12-29)
 - [D269](decisions/D269.md). The wave of a sound, as a part with a view (2026-12-29)
 - [D270](decisions/D270.md). A share link opens in place (2026-12-29)
+- [D271](decisions/D271.md). A state drawn as memory cells (2026-12-29)
+- [D272](decisions/D272.md). Every colour that a program prints is drawn (2026-12-30)
+- [D273](decisions/D273.md). A package's renderer may compile WebAssembly, where the site lets it draw (2026-12-30) *(approved by the author)*

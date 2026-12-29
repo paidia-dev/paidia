@@ -159,6 +159,7 @@ cdn/chunks/undo-reset-HASH.js
 cdn/chunks/unpacker-HASH.js
 cdn/chunks/upgrade-HASH.js
 cdn/chunks/view-canvas-HASH.js
+cdn/chunks/view-cells-HASH.js
 cdn/chunks/view-code-HASH.js
 cdn/chunks/view-diagnostics-HASH.js
 cdn/chunks/view-file-HASH.js
@@ -360,6 +361,7 @@ cdn/mapped/undo-reset-HASH.js
 cdn/mapped/unpacker-HASH.js
 cdn/mapped/upgrade-HASH.js
 cdn/mapped/view-canvas-HASH.js
+cdn/mapped/view-cells-HASH.js
 cdn/mapped/view-code-HASH.js
 cdn/mapped/view-diagnostics-HASH.js
 cdn/mapped/view-file-HASH.js
@@ -675,6 +677,7 @@ dist/data/save-data.js
 dist/data/severity.js
 dist/data/site-answers.js
 dist/data/snapshot.js
+dist/data/state-cells.js
 dist/data/state-class.js
 dist/data/states.js
 dist/data/static-outputs.js
@@ -686,7 +689,7 @@ dist/data/toolbar.js
 dist/data/turns.js
 dist/data/until.js
 dist/data/variant.js
-dist/data/wav.js
+dist/data/wave.js
 dist/element/asks.js
 dist/element/bind.js
 dist/element/bound.js
@@ -807,6 +810,7 @@ dist/sandbox/canvas/frame.js
 dist/sandbox/canvas/page.js
 dist/sandbox/canvas/validate.js
 dist/sandbox/frame/copies.js
+dist/sandbox/frame/draws-output.js
 dist/sandbox/frame/policy.js
 dist/sandbox/index.js
 dist/sandbox/markup/build.js
@@ -820,6 +824,7 @@ dist/sandbox/network/verify.js
 dist/sandbox/node.js
 dist/sandbox/renderers/build.js
 dist/sandbox/renderers/page.js
+dist/sandbox/renderers/policy.js
 dist/sandbox/renderers/validate.js
 dist/sandbox/rules.js
 dist/sandbox/threads/build.js
@@ -886,6 +891,8 @@ dist/view/items/sound-player.js
 dist/view/items/sound.js
 dist/view/items/table.js
 dist/view/items/view-canvas.js
+dist/view/items/view-cells.css.js
+dist/view/items/view-cells.js
 dist/view/items/view-code.css.js
 dist/view/items/view-code.js
 dist/view/items/view-diagnostics.css.js

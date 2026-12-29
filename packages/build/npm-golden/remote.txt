@@ -30,6 +30,7 @@ session.js
 settings.js
 shared/build/cli-table.js
 shared/headers/index.js
+shared/sandbox/frame/draws-output.js
 shared/sandbox/network/policy.js
 shared/serve/index.js
 site.js

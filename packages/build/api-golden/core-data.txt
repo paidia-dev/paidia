@@ -52,6 +52,7 @@ attribute OUTPUT_ATTRIBUTES layout	{"type":"string","values":["unified","split"]
 attribute OUTPUT_ATTRIBUTES load	{"type":"string","values":["visible","idle","click","eager"]}
 attribute OUTPUT_ATTRIBUTES output	{"type":"string"}
 attribute OUTPUT_ATTRIBUTES unstyled	{"type":"boolean"}
+attribute OUTPUT_ATTRIBUTES view	{"type":"string","values":["wave","cells"]}
 attribute TABS_ATTRIBUTES label	{"type":"string"}
 attribute TABS_ATTRIBUTES sync	{"type":"string"}
 attribute TABS_ATTRIBUTES unstyled	{"type":"boolean"}
@@ -266,6 +267,8 @@ catalogue srTests	key
 catalogue srTimedOut	key
 catalogue starting	key
 catalogue startingUnnamed	key
+catalogue stateUnused_one	key
+catalogue stateUnused_other	key
 catalogue step	key
 catalogue stepBack	key
 catalogue stepTo	key
@@ -497,6 +500,7 @@ element paidia-output attribute layout	string
 element paidia-output attribute load	string
 element paidia-output attribute output	string
 element paidia-output attribute unstyled	boolean
+element paidia-output attribute view	string
 element paidia-output css-property --pg-accent	
 element paidia-output css-property --pg-accent-fg	
 element paidia-output css-property --pg-active-line	
@@ -648,6 +652,7 @@ element paidia-output member playground	field PlaygroundModel | undefined
 element paidia-output member provenance	field "site" | "foreign"
 element paidia-output member snapshot	field OutputSnapshot
 element paidia-output member unstyled	field boolean
+element paidia-output member view	field string
 element paidia-output part action	
 element paidia-output part actions	
 element paidia-output part area	

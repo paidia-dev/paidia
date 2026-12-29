@@ -208,7 +208,7 @@ The names are `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, 
 
 The outputs that get a tab.
 
-Ids are separated by spaces. They name outputs, their parts (`run.figures`) and the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows.
+Ids are separated by spaces. They name outputs, their parts (`run.figures`) and the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows whole.
 
 #### `live`
 
@@ -743,7 +743,7 @@ In a style sheet: `paidia-playground::part(root)`.
 | `sound-time` | Where the sound is, and how long it lasts. |
 | `sound-text` | What is said in a sound. |
 | `sound-cue` | One part of what is said; it has `aria-current` while it is heard. |
-| `item-state` | The state of a program: its groups of named values. |
+| `item-state` | The state of a program: its groups of named values, as lists or, in a part of an output that shows them so, as memory cells. |
 | `state-cell` | One value of a state, with its name, what it was before and its note. |
 | `item-goals` | The goals of a proof. |
 | `goal` | One goal: its hypotheses, a rule and its conclusion. |
@@ -982,6 +982,7 @@ Shows an output of a `paidia-playground`, a part of one or several, anywhere on 
 | --- | --- | --- | --- |
 | `for` | an id | none: set the property `playground`, `items` or `snapshot` | The id of the `paidia-playground` to show. |
 | [`output`](#output-of-paidia-output) | ids, separated by spaces | what the playground's first tab shows | What to show, by the ids the package declares. |
+| [`view`](#view-of-paidia-output) | `wave`, `cells` | none | Draws what it shows in another way: `wave` shows a sound as its wave, `cells` the state of a program as memory cells. |
 | [`compare`](#compare-of-paidia-output) | an output's id, a part's, or `pinned` | none | Compares the output, or parts of one, with another instead of showing it. |
 | `layout` | `unified`, `split` | `unified` | How `compare` draws the diff: in one column, or side by side with `split`. |
 | `controls` | flag | off | Draws a run button and the status. |
@@ -998,6 +999,12 @@ What to show, by the ids the package declares.
 An id names an output (`run`), a part of one (`run.figures`) or a group. Parts of one output are one pane, in the order of the run; several outputs are a section each, with its title. The program runs once, however many panes show its parts.
 
 Without the attribute it shows what the playground's first tab shows by default, once its package has said which outputs it has.
+
+#### `view` of `<paidia-output>`
+
+Draws what it shows in another way: `wave` shows a sound as its wave, `cells` the state of a program as memory cells.
+
+It is for `items` or a `snapshot` that the page gives, and for an output whose package declares no part with that view. A part that has a view of its own is drawn in that. What the view does not draw is drawn as usual.
 
 #### `compare` of `<paidia-output>`
 
@@ -1023,7 +1030,7 @@ When the element loads its code.
 
 These read and set the attribute of the same name (`htmlFor` is `for`), by type:
 
-- `string`: `htmlFor`, `output`, `compare`, `layout`, `chrome`, `language`, `base`, `load`
+- `string`: `htmlFor`, `output`, `view`, `compare`, `layout`, `chrome`, `language`, `base`, `load`
 - `boolean`: `controls`, `unstyled`
 
 #### `messages` of `<paidia-output>`
@@ -1140,7 +1147,7 @@ In a style sheet: `paidia-output::part(root)`.
 | `sound-time` | Where the sound is, and how long it lasts. |
 | `sound-text` | What is said in a sound. |
 | `sound-cue` | One part of what is said; it has `aria-current` while it is heard. |
-| `item-state` | The state of a program: its groups of named values. |
+| `item-state` | The state of a program: its groups of named values, as lists or, in a part of an output that shows them so, as memory cells. |
 | `state-cell` | One value of a state, with its name, what it was before and its note. |
 | `item-goals` | The goals of a proof. |
 | `goal` | One goal: its hypotheses, a rule and its conclusion. |

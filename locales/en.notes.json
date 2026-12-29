@@ -941,6 +941,18 @@
     "placeholders": ["count"],
     "flags": "max-length:70, placeholders:\"{count}\""
   },
+  "stateUnused_one": {
+    "note": "Beside the title of a group of a program's values, \"Registers\" or \"Variables\", under which the used ones are drawn: how many more the group has that the program does not use. One.",
+    "max": 44,
+    "placeholders": [],
+    "flags": "max-length:44"
+  },
+  "stateUnused_other": {
+    "note": "The same for {count} values.",
+    "max": 44,
+    "placeholders": [],
+    "flags": "max-length:44"
+  },
   "fileFromOutside": {
     "note": "Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say).",
     "max": 70,

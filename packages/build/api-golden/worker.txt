@@ -121,6 +121,9 @@ name . ServerDiagnostic	type ServerDiagnostic = Diagnostic & { relatedInformatio
 name . Serving	interface Serving { }
 name . Serving.checking	checking(document: Pick<TextDocument, "uri" | "version">, ranges: Range[]): void;
 name . Serving.interrupt	readonly interrupt: Int32Array | undefined;
+name . SoundOptions	interface SoundOptions { }
+name . SoundOptions.cues	cues?: readonly SoundCue[] | undefined;
+name . SoundOptions.tracks	tracks?: readonly { title?: string | undefined; samples: Float32Array | readonly Float32Array[]; }[] | undefined;
 name . Status	type Status = "ok" | "error";
 name . StepContext	interface StepContext { }
 name . StepContext.document	document: TextDocument;
@@ -140,6 +143,9 @@ name . TextDocument.settings	settings?: DocumentContext["settings"];
 name . TextDocument.text	text: string;
 name . TextDocument.uri	uri: string;
 name . TextDocument.version	version: number;
+name . TraceOptions	interface TraceOptions { }
+name . TraceOptions.more	more?: boolean;
+name . TraceOptions.start	start?: number;
 name . TraceStep	interface TraceStep { }
 name . TraceStep.items	items: Pick<Item, "kind" | "data" | "text" | "lang" | "source" | "areas">[];
 name . TraceStep.range	range?: Range;
@@ -152,9 +158,8 @@ name . World.picture	picture?(request: number, picture: ImageBitmap): void;
 name . World.starting	starting(promise: PromiseLike<unknown>): void;
 name . World.url	url(path: string): string;
 name . serve	function serve(server: Server | PromiseLike<Server>, endpoint?: Endpoint): Serving;
-name . soundItem	function soundItem(wav: Uint8Array, alt: string, cues?: readonly SoundCue[], tracks?: readonly SoundTrack[]): Item;
-name . soundTracks	function soundTracks(tracks: readonly { title: string; samples: Float32Array | readonly Float32Array[]; }[]): SoundTrack[];
+name . soundItem	function soundItem(wav: Uint8Array, alt: string, options?: readonly SoundCue[] | SoundOptions): Item;
 name . stateChanges	function stateChanges(groups: readonly StateGroup[], before?: readonly StateGroup[]): StateGroup[];
 name . stdioEndpoint	function stdioEndpoint(): Endpoint;
-name . traceItem	function traceItem(steps: readonly TraceStep[], more?: boolean): Item;
+name . traceItem	function traceItem(steps: readonly TraceStep[], options?: boolean | TraceOptions): Item;
 name . wavFile	function wavFile(samples: Float32Array | readonly [ Float32Array, Float32Array ], rate: number): Uint8Array<ArrayBuffer>;

@@ -202,6 +202,9 @@
                   "start",
                   "end"
                 ]
+              },
+              "strong": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -225,6 +228,9 @@
               },
               "label": {
                 "type": "string"
+              },
+              "strong": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -239,6 +245,9 @@
             "tree",
             "force"
           ]
+        },
+        "directed": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -676,6 +685,56 @@
                         "start",
                         "end"
                       ]
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    },
+                    "first": {
+                      "anyOf": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "const": null
+                        }
+                      ]
+                    },
+                    "size": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "to": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "maxLength": 256
+                        },
+                        "index": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ]
+                    },
+                    "flags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 256
+                      },
+                      "maxItems": 1000
+                    },
+                    "unused": {
+                      "const": true
+                    },
+                    "section": {
+                      "type": "string",
+                      "maxLength": 256
                     }
                   },
                   "required": [
@@ -683,6 +742,11 @@
                   ]
                 },
                 "maxItems": 1000
+              },
+              "room": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
               }
             },
             "required": [
@@ -916,6 +980,10 @@
         },
         "more": {
           "const": true
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "required": [
@@ -1168,7 +1236,6 @@
               }
             },
             "required": [
-              "title",
               "wave"
             ]
           },

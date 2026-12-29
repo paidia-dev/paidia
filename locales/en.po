@@ -793,6 +793,13 @@ msgstr "{at} of {total}"
 msgid "treeShown"
 msgstr "Showing the first {count} levels of the tree."
 
+#. The same for {count} values.
+#, max-length:44, python-brace-format
+msgid "stateUnused"
+msgid_plural "stateUnused"
+msgstr[0] "{count} more, not used"
+msgstr[1] "{count} more, not used"
+
 #. Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say).
 #, max-length:70
 msgid "fileFromOutside"
