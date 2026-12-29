@@ -23,7 +23,7 @@ const area = refine(
     box: tuple([number(), number(), side, side]),
     /** The places in the document that it shows. A press goes to the first. */
     ranges: array(range, { maxItems: MAX_AREAS }),
-    /** What is there, in a few words: a screen reader reads it as the name of a button. */
+    /** What is there, in a few words: the tooltip at the pointer, and the name that a screen reader reads. */
     label: string({ minLength: 1 }),
   }),
   ({ ranges }) => (ranges.length > 0 ? undefined : "an area has at least one range"),

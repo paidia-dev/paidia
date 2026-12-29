@@ -54,6 +54,8 @@ test("an area lies over its part of the picture and nowhere else, and works by p
   await test.step("the pointer, and the smaller on top", async () => {
     await word("beta").hover();
     await expect(linked(el)).toHaveText(["beta", "beta"]);
+    // What the browser shows there, to a reader who sees the picture.
+    await expect(word("beta")).toHaveAttribute("title", "the word beta");
     await words.hover({ position: { x: 20, y: 50 } });
     await expect(linked(el)).toHaveText(["areas"]);
   });

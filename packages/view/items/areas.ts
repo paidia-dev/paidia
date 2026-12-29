@@ -11,6 +11,7 @@
  * - None can be pressed outside the item, where a sheet lets the picture reach over the page.
  * - They are one tab stop: the arrow keys move between them in the order they are given, Home and End go to the
  *   first and the last, as with tags. The box around them is their group (`full-size.ts`).
+ * - The label is the name of each, and the browser's tooltip at the pointer, as with the view's buttons.
  * - Without a playground to link to there are none.
  */
 import { addDefaultSheet } from "../../core/styles.ts";
@@ -101,7 +102,8 @@ export function areasOver(
     const placed = shown.flatMap(({ box, label, ranges }) => {
       const share = shareOf(box, units);
       if (!share) return [];
-      const area = h("div", { class: "pg-area", part: "area", "aria-label": oneLine(label) });
+      const words = oneLine(label);
+      const area = h("div", { class: "pg-area", part: "area", title: words, "aria-label": words });
       const [left, top, width, height] = share.map((part) => `${part * 100}%`);
       const sides = { left, top, width, height };
       Object.assign(area.style, { position: "absolute", pointerEvents: "auto", ...sides });

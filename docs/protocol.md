@@ -2166,8 +2166,9 @@ no area until the next run.
 - **Where two overlap,** the smaller is on top.
 - **`ranges`** hold every place that speaks of the part: a node's own line and each edge that names it. An area is marked
   with whatever overlaps them, so give a group the range of its name, not of all that is in it.
-- **`label`,** not empty, names the area to a screen reader, which reads at most its first 300 characters. The kit
-  reports one of spaces and marks alone.
+- **`label`,** not empty, says to every reader what is there: the browser shows it as a tooltip at the pointer, and a
+  screen reader reads it as the name of the area. At most its first 300 characters are used. The kit reports one of
+  spaces and marks alone.
 - **The order** of the list is the one in which the arrow keys go from area to area.
 - **At most 5,000 areas,** each with at most 5,000 ranges (`MAX_AREAS`), and 20,000 ranges in all (`MAX_AREA_RANGES`).
 

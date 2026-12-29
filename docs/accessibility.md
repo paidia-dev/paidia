@@ -103,7 +103,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | 1.4.10 Reflow (AA) | met | At 320 px the page does not scroll sideways: what is wide scrolls in its own box. [More](#1410-reflow-aa) | T8, T26, T50, T61, T80 |
 | 1.4.11 Non-text Contrast (AA) | met | The status icon, the focus ring, the borders of the editor's fields and the lines that mark a text reach 3:1. [More](#1411-non-text-contrast-aa) | T34, T35, T36, T87, T109 |
 | 1.4.12 Text Spacing (AA) | met | With the spacing the criterion asks for, no word is cut, 1000 and 320 px wide (tested in English). | T26 |
-| 1.4.13 Content on Hover or Focus (AA) | met | Escape closes the editor's tooltip, which stays while the pointer is on it, and the detail of a term in an output, which is drawn below the item or at the lower edge of its output. The pointer need not move. | T33, T49, T97, T119 |
+| 1.4.13 Content on Hover or Focus (AA) | met | Escape closes the editor's tooltip, which stays while the pointer is on it, and the detail of a term in an output, which is drawn below the item or at the lower edge of its output. The pointer need not move. The tooltip of a button and of an area of a picture is the browser's own (`title`), which the criterion leaves to the browser. It repeats the name. | T33, T49, T97, T119 |
 | 2.1.1 Keyboard (A) | met | The controls, the editor, tabs, lists, terms and sliders work by key. A program that reads the pointer alone does not. [More](#211-keyboard-a) | T1, T3, T6, T9, T16, T26, T28, T33, T43, T45, T52, T56, T60, T61, T69, T71, T75, T81, T84, T89, T90, T91, T115, T118, T120, T121 |
 | 2.1.2 No Keyboard Trap (A) | met | Escape, then Tab, leaves the editor, and its description says so. [More](#212-no-keyboard-trap-a) | T1, T6, T10, T71, T81, T90 |
 | 2.1.4 Character Key Shortcuts (A) | met | No control takes a bare letter as its key: a letter typed in the code is text. A program that draws hears letters only while its canvas has the focus. | T7, T40, T71 |
@@ -279,7 +279,8 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 
 - **A phrase that points at code** is a button that says whether its mark is kept, and to which line a press goes.
 - **The number of a note on a line** is a button, "Note 1", and the text it opens a dialog of the same name.
-- **An area of a picture** is a button with the name that the package gives it, in a group with the picture's name.
+- **An area of a picture** is a button with the name that the package gives it, in a group with the picture's name. Who sees the picture
+  reads that name at the pointer.
 - **The frame of a web page** is named by the page's title, else by the title of its output, as that of a package's renderer is.
 - **The steps of a run** are a native slider with a name and, once the reader settles, the words of its step as its value.
 - **A sound** is a group named by what is heard, with a button and a slider in it. The slider's value says the time and the length once the

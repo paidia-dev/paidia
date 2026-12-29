@@ -1387,8 +1387,10 @@ function png(bytes: Uint8Array, title: string): Item {
 ```
 
 **A picture whose parts lead to the code.** Give the item `areas`, one for each part that shows a part of the text:
-where it is in the drawing, its places in the text, and a few words for a screen reader. The reader points at a bar and
+where it is in the drawing, its places in the text, and a few words that say what it is. The reader points at a bar and
 sees its number marked in the code, or puts the cursor on a number and sees its bar. A press on a bar goes to the number.
+The words show as a tooltip at the pointer, and a screen reader reads them. So say what the drawing alone does not, such as
+the number that a bar stands for.
 The page marks the areas itself, so the output needs no `follow: "cursor"`. For the bars:
 
 ```ts
