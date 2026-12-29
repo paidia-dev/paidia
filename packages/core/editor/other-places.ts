@@ -31,25 +31,29 @@ export function placesOf(
   version: number | undefined,
   named: NonNullable<DiagnosticAnswer["relatedInformation"]>,
 ): OtherPlace[] {
-  return named.map(({ location, message }) => {
+  const places = named.map(({ location, message }) => {
     const { uri, range } = location;
     const { state } = view;
     const own = uri === link.session.uri;
     const from = own ? link.place(version, range.start, 1) : null;
     const line = from === null ? undefined : gutterNumber(state, from);
+    // A server may name a place and say nothing of it: its line of the code then.
+    const shown = from === null || line === undefined ? "" : state.doc.lineAt(from).text;
     const name = own ? "" : nameOf(uri);
     const at =
       from !== null && line !== undefined
         ? `${line}:${positionAt(state.doc, from).character + 1} `
         : name && `${name}:${range.start.line + 1} `;
     return {
-      words: oneLine(at + message),
+      words: oneLine(at + (message.trim() || shown)),
       go: goTo(view, link, version, location),
       ...(from === null || line === undefined
         ? {}
         : { from, to: Math.max(from, link.place(version, range.end, -1) ?? from) }),
     };
   });
+  // One in code that the reader does not see, of which nothing is said, tells them nothing.
+  return places.filter(({ words }) => words !== "");
 }
 
 /** Puts `places` into `list`, a list of the problem's tooltip. */

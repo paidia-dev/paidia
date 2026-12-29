@@ -43,6 +43,9 @@ describe("the editor's problems", () => {
     expect(said(beside).map(([message]) => message)).toEqual(["both", "server"]);
     const cleared = given.update({ effects: giveProblems.of({ by: SERVER, problems: [] }) }).state;
     expect(said(cleared).map(([message]) => message)).toEqual(["run", "both"]);
+    // The same words with other line breaks are the same problem.
+    const broken = giveProblems.of({ by: "run", problems: [problem("both\n", 4, 7)] });
+    expect(said(given.update({ effects: broken }).state)).toHaveLength(2);
   });
 
   it("move with an edit, and go with the code they are about", () => {

@@ -137,7 +137,8 @@ function merged(given: Kept["given"]): Problem[] {
   const each = new Map<string, Problem>();
   for (const problem of [...given.values()].flat()) {
     const { from, to, severity, message } = problem;
-    const key = JSON.stringify([from, to, severity, message]);
+    // A compiler breaks and indents its lines otherwise than its language server does.
+    const key = JSON.stringify([from, to, severity, message.replace(/\s+/g, " ").trim()]);
     const had = each.get(key);
     const kept = !had || told(problem) > told(had) ? problem : had;
     // What only the other of the two says stays with it.
