@@ -1505,6 +1505,12 @@ An id names an output (\`run\`), a part of one (\`run.figures\`) or a group. Par
 
 Without the attribute it shows what the playground's first tab shows by default, once its package has said which outputs it has.`,
       },
+      view: {
+        default: "none",
+        text: `Draws what it shows in another way: \`wave\` shows a sound as its wave.
+
+It is for \`items\` or a \`snapshot\` that the page gives, and for an output whose package declares no part with that view. A part that has a view of its own is drawn in that. What the view does not draw is drawn as usual.`,
+      },
       compare: {
         takes: "an output's id, a part's, or `pinned`",
         default: "none",
@@ -1555,6 +1561,7 @@ Without the attribute it shows what the playground's first tab shows by default,
       ),
       m("htmlFor", "string", "As `for`."),
       m("output", "string", "As the attribute."),
+      m("view", "string", "As the attribute."),
       m("compare", "string", "As the attribute."),
       m("layout", "string", "As the attribute."),
       m("controls", "boolean", "As the attribute."),

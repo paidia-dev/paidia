@@ -10,7 +10,8 @@
  */
 import { applyItems } from "./items.ts";
 import type { OutputGroup } from "./manifest.ts";
-import type { Item, OutputPart, PartView } from "./outputs.ts";
+import type { Item, OutputPart } from "./outputs.ts";
+import type { PartView } from "./part-views.ts";
 
 /** The declarations a name is read against: a manifest, or what a page knows of one. */
 export interface Arranged {

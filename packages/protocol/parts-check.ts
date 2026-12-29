@@ -4,13 +4,8 @@
  * asks of a package's author. A host does not ask: it draws what it reads (`readManifest`).
  */
 import type { Manifest } from "./manifest.ts";
-import {
-  hasFields,
-  isPageWord,
-  type KnownKind,
-  type OutputDecl,
-  type PartView,
-} from "./outputs.ts";
+import { hasFields, isPageWord, type KnownKind, type OutputDecl } from "./outputs.ts";
+import type { PartView } from "./part-views.ts";
 
 const ANSI = "text/x-ansi";
 

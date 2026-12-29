@@ -331,6 +331,31 @@ test("its wave is a part of the output, and a second view of the one player", {
     expect(await place(el)).toBe(await place(w));
   });
 
+  await test.step("`view` shows it of what the page gives, and of an output without such a part", async () => {
+    await page.evaluate(() => {
+      const own = document.createElement("paidia-output");
+      own.id = "own";
+      own.setAttribute("view", "wave");
+      document.body.append(own);
+      own.items = (document.querySelector("#w") as typeof own).items;
+      const run = document.createElement("paidia-output");
+      Object.assign(run, { id: "whole", htmlFor: "p", output: "run", view: "wave" });
+      document.body.append(run);
+    });
+    for (const id of ["#own", "#whole"]) {
+      const one = page.locator(id);
+      await expect(one.locator(".pg-wave")).toBeVisible();
+      await slider(w).press("Home");
+      await expect.poll(() => place(one)).toBe(0);
+      await slider(one).press("End");
+      await expect.poll(() => place(w)).toBe(2000);
+      await one.evaluate((one) => one.removeAttribute("view"));
+      await expect(one.locator(".pg-wave")).toHaveCount(0);
+      await expect(one.getByText("gamma")).toBeVisible();
+      await one.evaluate((one) => one.remove());
+    }
+  });
+
   await test.step("the page says how it looks", async () => {
     const shape = () => wave.getAttribute("d");
     const smooth = await shape();

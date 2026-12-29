@@ -612,7 +612,9 @@ document.querySelector("#greeting").items = [
 
 **For your own:** a cue says when it begins, in milliseconds, and what is said then. The texts stand one after the other,
 so each brings its own space, or a line break (`\n`). The file is a WAV file of at most 9 MiB, which every sound editor
-writes. Programs can make sounds too: a package that sends such an item marks the place in the code that is heard.
+writes. With `<paidia-output id="greeting" view="wave">` the reader sees the wave of the recording instead of the words.
+Two elements with the same `items`, one of them with the wave, are one player. Programs can make sounds too: a package
+that sends such an item marks the place in the code that is heard.
 
 More: [protocol.md](protocol.md#sounds), [guide.md](guide.md#sounds).
 

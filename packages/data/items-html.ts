@@ -25,10 +25,10 @@ import {
   type Diagnostic,
   type Item,
   type KindData,
-  type PartView,
   tallyOf,
   type Tree,
 } from "../protocol/outputs.ts";
+import type { PartView } from "../protocol/part-views.ts";
 import { type Sound, transcriptOf } from "../protocol/sound.ts";
 import type { State, StateCell } from "../protocol/state.ts";
 import type { LineMark, WordMark } from "./fence.ts";

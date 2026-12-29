@@ -68,4 +68,4 @@ not taken as a value: attach autorun bands base chrome class compare consent con
                       language layout live load markers name notes onclick output part precompute
                       preload readonly remote remotes run-timeout sandbox scope session share shown
                       slot sources src srcdoc start storage storage-key style sync toolbar unstyled
-                      variant wrap
+                      variant view wrap

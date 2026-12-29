@@ -34,6 +34,7 @@ import { featureList, isLocaleTag, localeTag, MAX_FEATURES, RUN_INPUT_LIMITS } f
 import { freeze, member } from "./freeze.ts";
 import { checkTags, GOALS_KIND, goals, tags, taggedTexts } from "./goals.ts";
 import { FRAMEWORK_KIND_PREFIX, MAX_VENDOR_KIND_LENGTH, MEDIA_TYPE, VENDOR_KIND } from "./kinds.ts";
+import { PART_VIEWS } from "./part-views.ts";
 import { position, type Range, range } from "./range.ts";
 import {
   array,
@@ -498,10 +499,6 @@ export type OutputParam = Infer<typeof outputParam>;
 
 /** At most this many parts an output is cut into. */
 export const MAX_PARTS = 16;
-
-/** The ways to show a part's items besides the usual one (D174): `wave` draws a sound as its wave (D269). */
-export const PART_VIEWS = ["wave"] as const;
-export type PartView = (typeof PART_VIEWS)[number];
 
 /**
  * A part of an output (D174): the items of these kinds, under a name of their own. A page shows it

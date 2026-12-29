@@ -1073,6 +1073,8 @@ test("every attribute is live: a change does what its row's `live` says (D139)",
   await walk("wo", OUTPUT_ATTRIBUTES, {
     for: "shadow",
     output: "shadow",
+    // The wave of a sound: this output is text.
+    view: null,
     compare: "shadow",
     // How a comparison is laid out: unified or side by side, an output compared with itself.
     layout: { effect: "shadow", with: { compare: "run" }, drawn: ".pg-diff-row" },

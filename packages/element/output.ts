@@ -95,7 +95,7 @@ class OutputImpl extends BoundView implements Implementation<Table, ViewHeld>, O
   }
 
   /** An attribute whose row has words or is a flag, read against it (D228). */
-  #value<K extends "layout" | "chrome" | "controls">(name: K) {
+  #value<K extends "layout" | "chrome" | "controls" | "view">(name: K) {
     return attributeValue(this.host, OUTPUT_ATTRIBUTES, name);
   }
 
@@ -117,7 +117,8 @@ class OutputImpl extends BoundView implements Implementation<Table, ViewHeld>, O
     const wanted = target && (names || language?.outputs.length) ? target : undefined;
     const isOutput = (name: string) => !language || language.outputs.some((o) => o.id === name);
     const plain = isOutput(names) && (["", "pinned"].includes(compare) || isOutput(compare));
-    const how = [this.#value("layout"), this.#value("chrome"), this.#value("controls")];
+    const view = this.#value("view");
+    const how = [this.#value("layout"), this.#value("chrome"), this.#value("controls"), view];
     const asked = JSON.stringify([names, compare, plain, how]);
     if (wanted === this.bound && (!wanted || asked === this.#asked)) return;
     this.unbind();
@@ -132,6 +133,7 @@ class OutputImpl extends BoundView implements Implementation<Table, ViewHeld>, O
       pg: wanted,
       translator: () => this.#messages.translator(),
       chrome: this.#value("chrome") ?? "full",
+      view,
       role: "group",
       asks: this.#place?.of,
       owner: this.host,
@@ -208,6 +210,7 @@ class OutputImpl extends BoundView implements Implementation<Table, ViewHeld>, O
       language: this.#attr("language") || undefined,
       base: this.#attr("base") || undefined,
       chrome: this.#value("chrome") ?? "full",
+      view: this.#value("view"),
       messages: this.overrides,
       owner: this.#provenance === "site" && !this.#givenForeign() ? this.host : undefined,
     } as const;
@@ -413,6 +416,7 @@ class OutputImpl extends BoundView implements Implementation<Table, ViewHeld>, O
   readonly attributes: AttributeHandlers<Table> = {
     htmlFor: () => this.changed(),
     output: () => this.changed(),
+    view: () => this.changed(),
     compare: () => this.changed(),
     layout: () => this.changed(),
     controls: () => this.changed(),

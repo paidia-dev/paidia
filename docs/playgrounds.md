@@ -1243,6 +1243,9 @@ console says so), and you place it by its name, alone, in a tab or below the pla
 A press on the wave goes to that place, and the line glides along as the sound plays. The wave and the player are two views of one
 sound, wherever each of them stands on the page. [Its shape, its colours and an axis of time](styling.md#the-wave-of-a-sound) are yours to set.
 
+For a package that offers no such part, and for a sound of your own (`items`), write `view="wave"` on the `<paidia-output>`: it shows each
+sound as its wave, and everything else as usual.
+
 If the package tells the tracks of a sound (its instruments, or who speaks), each has a wave of its own, with its name if it has one: in rows, or
 [one on top of the other](styling.md#the-tracks-of-a-sound). They are played together, always.
 

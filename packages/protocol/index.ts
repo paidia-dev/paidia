@@ -43,6 +43,7 @@ export {
 export * from "./outputs.ts";
 export * from "./sound.ts";
 export * from "./state.ts";
+export * from "./part-views.ts";
 export * from "./parts.ts";
 export * from "./remote.ts";
 export * from "./roles.ts";

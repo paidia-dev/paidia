@@ -15,6 +15,7 @@
  */
 
 import { own } from "../protocol/freeze.ts";
+import { PART_VIEWS } from "../protocol/part-views.ts";
 import { PRELOADS } from "./preload.ts";
 
 /**
@@ -340,6 +341,7 @@ const FOR = { type: "string", live: "view", property: "htmlFor" } as const;
 export const OUTPUT_ATTRIBUTES = /* @__PURE__ */ table({
   for: FOR,
   output: { type: "string", live: "view" },
+  view: { type: "string", live: "view", values: PART_VIEWS },
   compare: { type: "string", live: "view" },
   layout: { type: "string", live: "view", values: ["unified", "split"] },
   controls: { type: "boolean", live: "view" },

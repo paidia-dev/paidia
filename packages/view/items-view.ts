@@ -16,7 +16,7 @@ import type { PlaygroundModel } from "../core/facade.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
 import { hearPresses, type PackageIndex, packageIndex } from "../kernel/index.ts";
 import { type ItemsDetail, type OutputSnapshot, validateSnapshot } from "../data/snapshot.ts";
-import { applyItems, type Item, validateItems } from "../protocol/index.ts";
+import { applyItems, type Item, type PartView, validateItems } from "../protocol/index.ts";
 import { h, keyedList, set, stopWhileScrolling } from "./dom.ts";
 import { createItemEntry, type ItemEnv } from "./item.ts";
 import { drawItems } from "./item-actions.ts";
@@ -35,6 +35,8 @@ export interface ItemsViewProps {
   language?: string | undefined;
   base?: string | undefined;
   chrome?: "full" | "none" | undefined;
+  /** How they are drawn, if in another way than usual (`view` of the element, D269). */
+  view?: PartView | undefined;
   /**
    * The element whose light DOM the site's own item views draw in (D124), when the page said that these
    * items are the site's (D225): the caller passes it for no foreign one. Without it no such view draws.
@@ -93,6 +95,9 @@ export function mountItems(
     output,
     title: () => undefined,
     items: () => content.items,
+    get view() {
+      return props.view;
+    },
     live: (item) => live && !!output() && !!item.id,
     act: (item, action, args, event) =>
       void props.playground
@@ -116,7 +121,7 @@ export function mountItems(
 
   function update(next: ItemsViewProps): void {
     // Which view draws an item is settled when it is drawn: each is drawn anew.
-    if (next.owner !== props.owner) items.set([]);
+    if (next.owner !== props.owner || next.view !== props.view) items.set([]);
     props = next;
     const pg = props.playground;
     const { snapshot, items: plain } = props;

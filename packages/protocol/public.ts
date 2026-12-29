@@ -94,7 +94,6 @@ export {
   type OutputParam,
   type OutputPart,
   type ParamValue,
-  type PartView,
   PROTOCOL_VERSION,
   type ProduceParams,
   type ProduceResult,
@@ -106,6 +105,7 @@ export {
   type Tree,
   type Trigger,
 } from "./outputs.ts";
+export type { PartView } from "./part-views.ts";
 export { partItems } from "./parts.ts";
 export {
   MAX_CUE_TEXT_LENGTH,

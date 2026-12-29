@@ -143,7 +143,8 @@ function narrowed(options: Omit<PaneOptions, "output" | "items">, one: Shown): P
     output: one.output,
     name: options.name ?? nameOf(one),
     items: one.items,
-    view: one.view,
+    // A part that has a view is that.
+    view: one.view ?? options.view,
   });
   set(pane.root, "data-parts", one.parts?.map((part) => part.id).join(" "));
   return pane;
