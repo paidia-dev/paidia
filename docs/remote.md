@@ -78,8 +78,9 @@ So:
 - **Linux with cgroups v2** (the unified hierarchy) **and unprivileged user namespaces:** `kernel.unprivileged_userns_clone` or
   `user.max_user_namespaces` not zero. The jails use namespaces, and nothing needs root.
 - **No AppArmor rule against such namespaces.** Ubuntu 24.04 and later have one, and other distributions may. With it the start ends with
-  `no jail starts on this machine`. `sysctl kernel.apparmor_restrict_unprivileged_userns` says 1 where the rule is on; with 0 or an unknown
-  key there is nothing to do. Lift it as root:
+  `no jail starts on this machine`, and the message names the rule and the command that lifts it until the machine restarts.
+  `sysctl kernel.apparmor_restrict_unprivileged_userns` says 1 where the rule is on; with 0 or an unknown key there is nothing to do.
+  Lift it for good as root:
 
   ```sh
   echo 'kernel.apparmor_restrict_unprivileged_userns = 0' > /etc/sysctl.d/60-paidia-remote.conf
@@ -330,8 +331,8 @@ It checks the settings, takes the control socket, reads the engines, works out t
 then opens the port. What fails is one message and exit 1:
 
 - an engine that is not its build, or whose command is neither in its closure nor in its own directory;
-- a machine where no jail starts (`no jail starts on this machine (exit 1): bwrap: …`): see [what the machine needs](#what-the-machine-needs), and
-  AppArmor's rule there first;
+- a machine where no jail starts (`no jail starts on this machine (exit 1): bwrap: …`): the message says what bubblewrap said, and names
+  AppArmor's rule where that is on. The rest is in [what the machine needs](#what-the-machine-needs);
 - a directory in `engines` that holds no engine. One that holds other things beside engines gets a `warning` that names them.
 
 Where another remote answers on the control socket, it ends there, and the sessions of the other go on. Without `controlSocket` it finds the

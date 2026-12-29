@@ -23,7 +23,13 @@ import { tmpdir, totalmem } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { encodeFrame, FrameDecoder } from "../protocol/index.ts";
-import { bubblewrap, bubblewrapArgs, jailCommand, watchesFault } from "./bubblewrap.ts";
+import {
+  bubblewrap,
+  bubblewrapArgs,
+  jailCommand,
+  namespacesFault,
+  watchesFault,
+} from "./bubblewrap.ts";
 import { serviceBudget } from "./cgroup.ts";
 import { listenOptions } from "./configure.ts";
 import type { Jail, JailLimits } from "./sandbox.ts";
@@ -232,6 +238,20 @@ describe("the epoll watches of the remote's user", () => {
     expect(watchesFault(16_777_216, 2048)).toBeUndefined();
     // A kernel that names no number.
     expect(watchesFault(Number.NaN, 2048)).toBeUndefined();
+  });
+});
+
+describe("a jail that did not start under AppArmor's rule", () => {
+  it("names the rule and how to lift it, only where the rule is on and bubblewrap is what failed", () => {
+    const said = "bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted\n";
+    expect(namespacesFault("1\n", said)).toMatch(
+      /^kernel\.apparmor_restrict_unprivileged_userns is 1: .*sysctl -w kernel\.apparmor_restrict_unprivileged_userns=0$/,
+    );
+    expect(namespacesFault("0\n", said)).toBeUndefined();
+    // A kernel without the rule, and failures that have nothing to do with it.
+    expect(namespacesFault("", said)).toBeUndefined();
+    for (const other of ["landlock-exec: Permission denied", "bwrap: execvp /x: No such file", ""])
+      expect(namespacesFault("1\n", other)).toBeUndefined();
   });
 });
 

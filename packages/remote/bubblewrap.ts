@@ -214,6 +214,19 @@ export function watchesFault(most: number, memoryMiB: number): string | undefine
   return `fs.epoll.max_user_watches is ${most}: the engines can use them all, and the remote then ends with every session; as root: sysctl -w fs.epoll.max_user_watches=${needed}`;
 }
 
+/** AppArmor's rule against the namespaces of a program without a profile, which Ubuntu turns on (24.04 and later). */
+const USERNS_RULE = "kernel.apparmor_restrict_unprivileged_userns";
+
+/**
+ * What to say when the first jail did not start under AppArmor's rule (`rule` is its value, "1" where it is on).
+ * Bubblewrap then says only that something was not permitted, and names no setting as it does for the kernel's own.
+ * Undefined where it `said` anything else: lifting the rule, which is the whole machine's, would not help.
+ */
+export function namespacesFault(rule: string, said: string): string | undefined {
+  if (rule.trim() !== "1" || !/^bwrap: .*(permission|not permitted)/im.test(said)) return undefined;
+  return `${USERNS_RULE} is 1: AppArmor keeps bubblewrap from making a jail's namespaces; as root: sysctl -w ${USERNS_RULE}=0`;
+}
+
 /** What `make` gives, made once; one that fails is made again at the next call. */
 function once<T>(make: () => Promise<T>): () => Promise<T> {
   let made: Promise<T> | undefined;
@@ -260,7 +273,9 @@ async function tryJail(sandbox: Sandbox, launcher: string): Promise<void> {
   const how = late
     ? `it had not ended after ${TRIAL.wallSeconds} s`
     : (limit ?? signal ?? `exit ${code}`);
-  throw new Error(`no jail starts on this machine (${how})${said ? `: ${said.trim()}` : ""}`);
+  const rule = await readFile(`/proc/sys/${USERNS_RULE.replace(".", "/")}`, "utf8").catch(() => "");
+  const why = [said.trim(), namespacesFault(rule, said)].filter(Boolean).join("\n");
+  throw new Error(`no jail starts on this machine (${how})${why && `: ${why}`}`);
 }
 
 export function bubblewrap(options: BubblewrapOptions): Sandbox {
