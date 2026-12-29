@@ -511,6 +511,7 @@ describe("the core's own features", () => {
         check: () => void,
         options?: Pick<RunOptions, "by" | "signal">,
       ): Promise<RunResult>;
+      follow(): void;
       asks(by: By): () => void;
       held(by: By, again: (by: Event) => Promise<unknown>): boolean;
       activateFor(role: Role, by: By, again: (by: Event) => Promise<unknown>): Promise<boolean>;

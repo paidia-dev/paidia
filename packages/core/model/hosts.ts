@@ -63,6 +63,7 @@ import { checkFeatures } from "../options.ts";
 import { because, report, tell } from "../tell.ts";
 import {
   asksBy,
+  followTyping,
   invalidate,
   heldNow,
   ran,
@@ -939,6 +940,7 @@ function port(me: Parts, name: string, registered: Disposer[]): CorePort {
     beforeRun: (before) =>
       hook(me.hosts.hooks.beforeRun, (kind, check, signal) => before(kind, check, signal)),
     runFor: (outputs, check, options) => run(me, outputs, { by: "site", ...options }, check),
+    follow: () => followTyping(me),
     asks: (by) => asksBy(me, by),
     held: (by, again) => heldNow(me, by, again),
     activateFor: (role, by, again) => activateFor(me, role, by, again),

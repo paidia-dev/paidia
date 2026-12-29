@@ -416,11 +416,11 @@ function typedOutputs(me: Parts): OutputDecl[] {
 }
 
 /**
- * The outputs that run on Run and follow the reader's typing (D193). A run of the text that is gone ends
- * now; the next one waits for a pause, longer by the time the last one took, so that a slow language
- * does not run at each rest of the fingers.
+ * The outputs that run on Run and follow the reader's typing (D193), and what the playground is built on, once that
+ * has its result (`CorePort.follow`, D262). A run of the text that is gone ends now; the next one waits for a pause,
+ * longer by the time the last one took, so that a slow language does not run at each rest of the fingers.
  */
-function followTyping(me: Parts): void {
+export function followTyping(me: Parts): void {
   const { outs, due, going } = me.outputs;
   clearTimeout(me.outputs.typingTimer);
   due.clear();

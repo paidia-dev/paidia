@@ -411,6 +411,11 @@ export interface CorePort {
     options?: Pick<RunOptions, "by" | "signal">,
   ): Promise<RunResult>;
   /**
+   * What the playground is built on has changed and has its result: an output that `live` names, and that the reader ran
+   * here before, runs again after a pause, as after the reader's typing (D193, D262). Never a stranger's text.
+   */
+  follow(): void;
+  /**
    * The question for a later `runFor` of this playground, whose run is `by`'s: what it builds on goes along as with a Run
    * of the reader's in it (D249), however long the runs before it take.
    */

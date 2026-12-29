@@ -179,12 +179,13 @@ The kernel decides what reaches a worker. Seven rules hold, each with its test:
 | `prepare` | `model.preload()` with when to ask again, for the page's own queue |
 | `activateFor` | `model.activate()` for a step: the question for the site's remote is about the worker that steps, and its button does the step. Only `steps` needs it |
 | `beforeRun`, `runFor`, `asks`, `held` | A run that holds back what runs for it once the reader's press was for another program (D230), and what Reset runs again, or keeps until the reader answers the question for the site's remote (D249). Only `session` runs something first; a site's feature has `host.run.beforeRun` |
+| `follow` | What the playground is built on has a new result: an output that `live` names, and that the reader ran here before, runs again (D262). Only `cells` knows of the others; a site's feature calls `model.run()` |
 | `ran` | Whether an output's last run was the playground's own, on the code as it is, whatever the output still shows. Only `follow` and `steps` ask, to produce it again; `isCurrent()` says it of a run's event |
 | `seedAt` | `model.seed()` for the outputs as they stand at a step of the published states: no result of the page's code as a whole, so a Reset does not bring it back. Only `steps` has such states |
 | `renew` | The new result of an output that follows the code, once what it is sent beside the text changed. A site's feature calls `outputs.invalidate()` and `model.run()` |
 | `params`, `changeParams` | What the reader set of an output's parameters (D255), which the model weighs with the page's `args`. Only `input` has fields for them; a site's feature sets `args` with `model.update()` |
 
-None of the last fourteen rows is a matter of security. Each can become public once a site needs it, while a
+None of the last fifteen rows is a matter of security. Each can become public once a site needs it, while a
 public member is a promise from 1.0.0 on.
 
 A feature's `host.engine.call` makes the `Why` itself and refuses a row that admits a run: a feature runs an
