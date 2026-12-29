@@ -620,7 +620,7 @@ const HERE: Readonly<Record<string, (page: Page, name: string) => Promise<void>>
     await page.getByRole("tab", { name: "Reduction" }).click();
     await expect(page.locator(".pg-trace-place")).toContainText("Step 1 of");
     await page.getByRole("button", { name: /^Examples/ }).click();
-    await page.getByRole("menuitem", { name: "Identity" }).click();
+    await page.getByRole("menuitem", { name: "Two times three" }).click();
     await expect(page.locator(".cm-content")).not.toContainText("two id");
   },
 

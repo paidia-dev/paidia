@@ -66,7 +66,7 @@ export const ELSEWHERE: Readonly<Record<string, string>> = {
   "cdn/pack.js": "a pack's code among them (D251)",
   "handout/": "a pack that a reader makes (docs/offline.md, D251)",
   "handout/index.html": "its page",
-  "squares.html": "a page that a reader packs (docs/offline.md)",
+  "planets.html": "a page that a reader packs (docs/offline.md)",
   "lesson.html": "the same (docs/examples.md)",
   "to-take-home.html": "the one file that it becomes",
   "../paidia/pack.js": "a pack's script in another folder of a reader's (docs/offline.md)",

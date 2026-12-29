@@ -1,0 +1,7 @@
+-- Truth out of nothing but functions:
+-- true takes the first of two things, false the second.
+true = \a. \b. a;
+false = \a. \b. b;
+not = \p. p false true;
+and = \p. \q. p q false;
+and true (not false)

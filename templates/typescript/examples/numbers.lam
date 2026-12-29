@@ -1,0 +1,5 @@
+-- Numbers out of nothing but functions: n does a thing n times.
+two = \f. \x. f (f x);
+three = \f. \x. f (f (f x));
+times = \m. \n. \f. m (n f);
+times two three

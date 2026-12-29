@@ -45,14 +45,16 @@ Choose the way that fits your site. The first one is described here, the others 
    <html lang="en">
      <head>
        <meta charset="utf-8">
-       <title>Squares</title>
+       <title>Planets</title>
        <link rel="stylesheet" href="/paidia/element/static.css">
        <script type="module" src="/paidia/element/define.js"></script>
      </head>
      <body>
        <paidia-playground language="python">
-         <pre><code>squares = [n * n for n in range(6)]
-   print(squares)</code></pre>
+         <pre><code># How wide are the rocky planets, in thousands of km?
+   planets = {"Mercury": 4.9, "Venus": 12.1, "Earth": 12.8, "Mars": 6.8}
+   for name, width in planets.items():
+       print(f"{name:8}", "●" * round(width))</code></pre>
        </paidia-playground>
      </body>
    </html>

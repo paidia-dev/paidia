@@ -94,14 +94,14 @@
   ],
   "examples": [
     {
-      "name": "Identity",
-      "path": "examples/identity.lam",
-      "expected": "examples/identity.expected"
+      "name": "Two times three",
+      "path": "examples/numbers.lam",
+      "expected": "examples/numbers.expected"
     },
     {
-      "name": "Church numerals",
-      "path": "examples/church.lam",
-      "expected": "examples/church.expected"
+      "name": "True, false, and, not",
+      "path": "examples/choice.lam",
+      "expected": "examples/choice.expected"
     },
     {
       "name": "A syntax error",

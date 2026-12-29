@@ -625,12 +625,12 @@ describe("the paidia command", () => {
       native: { exec: entry },
     });
     const cells = await mkdtemp(join(tmpdir(), "cli-cells-"));
-    await cp(join(pkg, "examples", "identity.lam"), join(cells, "identity.lam"));
+    await cp(join(pkg, "examples", "numbers.lam"), join(cells, "numbers.lam"));
     const a = capture();
     expect(await run(["exercises", pkg, cells, "--engines", engines], a.io), a.out.join("\n")).toBe(
       0,
     );
-    expect(a.out.join("\n")).toContain("ok   remote: cell identity.lam");
+    expect(a.out.join("\n")).toContain("ok   remote: cell numbers.lam");
     // A worker that will not start: the check ends at once, and says what the worker said.
     const bad = { ...entry, command: entry.command.filter((a) => !a.startsWith("build=")) };
     bad.command.splice(bad.command.indexOf("--step"), 1);

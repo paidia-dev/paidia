@@ -35,7 +35,7 @@ only the language that they use ([sites.md](sites.md#install)).
    <html lang="en">
      <head>
        <meta charset="utf-8">
-       <title>Squares</title>
+       <title>Planets</title>
        <link rel="stylesheet" href="paidia/element/static.css">
        <script src="paidia/pack.js"></script>
        <script type="module">
@@ -44,8 +44,10 @@ only the language that they use ([sites.md](sites.md#install)).
      </head>
      <body>
        <paidia-playground language="python">
-         <pre><code>squares = [n * n for n in range(6)]
-   print(squares)</code></pre>
+         <pre><code># How wide are the rocky planets, in thousands of km?
+   planets = {"Mercury": 4.9, "Venus": 12.1, "Earth": 12.8, "Mars": 6.8}
+   for name, width in planets.items():
+       print(f"{name:8}", "●" * round(width))</code></pre>
        </paidia-playground>
      </body>
    </html>
@@ -75,10 +77,10 @@ languages already, so leave `sources` and `frames` out.
 Write the page as above, for the folder. Then have it written as one file:
 
 ```sh
-npx paidia pack --page handout/index.html handout/squares.html node_modules/@paidia/lang-python
+npx paidia pack --page handout/index.html handout/planets.html node_modules/@paidia/lang-python
 ```
 
-`squares.html` holds `pack.js`, the style sheets of Paidia that the page links, and the licence texts. You need not
+`planets.html` holds `pack.js`, the style sheets of Paidia that the page links, and the licence texts. You need not
 have written the folder first.
 
 The command names what else the page loads, such as a picture, a font in its CSS or a script of yours, and leaves it
@@ -214,7 +216,7 @@ This was tried in Chrome. Safari has no sandboxed pages for extensions, and Fire
 changed since:
 
 ```sh
-npx paidia verify handout/squares.html
+npx paidia verify handout/planets.html
 npx paidia verify handout --base /paidia/
 ```
 

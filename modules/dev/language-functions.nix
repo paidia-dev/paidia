@@ -85,7 +85,7 @@ in
       ];
       closure = [ server ];
       grammar = "native-template.tmLanguage.json";
-      example = "examples/identity.lam";
+      example = "examples/choice.lam";
       native-forms = nativeForms {
         runner = { inherit command closure; };
         server = {
@@ -252,9 +252,9 @@ in
         mode = "gaps";
         src = pkgs.runCommand "template-exercises" { } ''
           mkdir -p $out/gap
-          cp ${examples}/church.lam ${examples}/identity.lam $out
-          cp ${examples}/identity.lam $out/gap/template.lam
-          cp ${examples}/church.lam $out/gap/solution.lam
+          cp ${examples}/numbers.lam ${examples}/choice.lam $out
+          cp ${examples}/choice.lam $out/gap/template.lam
+          cp ${examples}/numbers.lam $out/gap/solution.lam
         '';
       };
     };

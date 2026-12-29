@@ -1,0 +1,3 @@
+-- One test a line: the two terms have the same normal form.
+times two three = times three two
+times two two = \f. \x. f (f (f (f x)))

@@ -101,15 +101,15 @@
   ],
   "examples": [
     {
-      "name": "Identity",
-      "path": "examples/identity.lam",
-      "expected": "examples/identity.expected"
+      "name": "Two times three",
+      "path": "examples/numbers.lam",
+      "expected": "examples/numbers.expected",
+      "tests": "examples/numbers.tests"
     },
     {
-      "name": "Church numerals",
-      "path": "examples/church.lam",
-      "expected": "examples/church.expected",
-      "tests": "examples/church.tests"
+      "name": "True, false, and, not",
+      "path": "examples/choice.lam",
+      "expected": "examples/choice.expected"
     },
     { "name": "A syntax error", "path": "examples/error.lam", "status": "error" }
   ],

@@ -10,8 +10,10 @@ below it. The program runs in their own browser, so you need no server that runs
 
 ```html
 <paidia-playground language="python">
-  <pre><code>squares = [n * n for n in range(6)]
-print(squares)</code></pre>
+  <pre><code># How wide are the rocky planets, in thousands of km?
+planets = {"Mercury": 4.9, "Venus": 12.1, "Earth": 12.8, "Mars": 6.8}
+for name, width in planets.items():
+    print(f"{name:8}", "●" * round(width))</code></pre>
 </paidia-playground>
 ```
 
@@ -21,7 +23,7 @@ table, a picture, a tree or a graph.
 
 ## Is it for you?
 
-- **Languages.** More than sixty are ready: Python, JavaScript, C++, Haskell, OCaml, SQL, Rocq, Agda, Typst
+- **Languages.** More than eighty are ready: Python, JavaScript, C++, Haskell, OCaml, SQL, Rocq, Agda, Typst
   and others. [Their list](https://github.com/paidia-dev/languages#languages) says what each can do. You can
   [add your own](docs/guide.md).
 - **A language that you are designing.** The readers of your paper can try it in their browser: with its types and
@@ -64,8 +66,10 @@ These steps are for a site with a web server. `public/` stands for the directory
    <script type="module" src="/paidia/element/define.js"></script>
 
    <paidia-playground language="python">
-     <pre><code>squares = [n * n for n in range(6)]
-   print(squares)</code></pre>
+     <pre><code># How wide are the rocky planets, in thousands of km?
+   planets = {"Mercury": 4.9, "Venus": 12.1, "Earth": 12.8, "Mars": 6.8}
+   for name, width in planets.items():
+       print(f"{name:8}", "●" * round(width))</code></pre>
    </paidia-playground>
    ```
 

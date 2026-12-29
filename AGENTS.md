@@ -14,7 +14,7 @@ TextMate grammar, and workers that speak LSP plus `playground/*` methods) runs i
 the reader's page. It works on any static site or app. React, Preact, Vue, Svelte, Solid and Angular have a wrapper
 each, Astro an integration.
 
-This repository holds no real language. The ready-made ones (OCaml, Python, Rust, Rocq and some sixty
+This repository holds no real language. The ready-made ones (OCaml, Python, Rust, Rocq and some eighty
 more) and the demo site are in `paidia-dev/languages`, built on this framework (D72). The tests here use the
 echo fixture, the test packages and the templates.
 

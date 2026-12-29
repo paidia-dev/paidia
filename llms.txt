@@ -3,7 +3,7 @@
 > In-browser code playgrounds as a framework: a language package (a manifest, a TextMate
 > grammar, workers speaking LSP plus `playground/*` methods) runs sandboxed in the reader's
 > browser. A page uses it through the `<paidia-playground>` element or a wrapper for its framework.
-> The ready-made languages (Python, C++, SQL, OCaml, Haskell and some sixty more) are in
+> The ready-made languages (Python, C++, SQL, OCaml, Haskell and some eighty more) are in
 > [paidia-dev/languages](https://github.com/paidia-dev/languages).
 
 Four things to know before writing any code:
