@@ -169,6 +169,26 @@ And this an outline that is filled as far as the sound has been heard:
 
 [All tokens](#all-tokens) has the rest, with the line at the place. A page can set them on one `<paidia-output>` alone.
 
+### The tracks of a sound
+
+A sound may tell its tracks, such as the instruments of a tune. Then the wave is one for each, in rows with their names. This lays them
+on top of each other instead, with the names above:
+
+```css
+:root {
+  --pg-wave-tracks: layers; /* or rows, or none: the one wave of the whole */
+}
+```
+
+- **Rows** are the clearer choice from three tracks on, and in layers more than five are rows all the same: there are five colours, which
+  repeat after that. Where the reader's system has few colours, layers are rows too.
+- **The colours** come from the hues of the theme, so a preset changes them. Set `--pg-wave-track-1` to `--pg-wave-track-5` for your
+  own. Take ones that differ in lightness too, for readers who do not see all hues.
+- **What has been heard** is filled, and what is ahead is an outline with a faint fill: `--pg-wave-track-stroke-width` and
+  `--pg-wave-track-opacity`. The shape, the line at the place and the axis are those of the wave above, but `--pg-wave-fill`,
+  `--pg-wave-stroke` and their kin are of the one wave alone.
+- **`--pg-wave-track-height`** is the height of a row, and `--pg-wave-height` that of the layers.
+
 ### Another name for a language
 
 The name of a language in the toolbar is its package's. Say another in the site's script, by the language and the tag of the page's language:
@@ -810,6 +830,15 @@ A value that is another token follows it. `--pgd-…` in a value is that token's
 | `--pg-wave-playhead-width` | `2px` |  | Width of that line. |
 | `--pg-wave-zero` | `none` |  | The line of silence, through the middle: a colour, or `none`. |
 | `--pg-wave-axis` | `none` |  | `block` shows times below the wave, `none` hides them. |
+| `--pg-wave-tracks` | `rows` |  | The tracks of a sound that tells them: `rows`, `layers` in one wave, or `none` (the wave of all together). |
+| `--pg-wave-track-height` | `2.25rem` |  | Height of a track's row. |
+| `--pg-wave-track-stroke-width` | `1px` |  | Width of a track's outline, in `px`. |
+| `--pg-wave-track-opacity` | `0.25` |  | Opacity of a track's fill where it is still to be heard; `0` leaves the outline. |
+| `--pg-wave-track-1` | `oklch(from var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 0.34 calc(c * 1.3) h)` | `oklch(from var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 0.61 calc(c * 1.3) h)` | Colour of the first track, from `blue`. |
+| `--pg-wave-track-2` | `oklch(from var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 0.6 calc(c * 1.3) h)` | `oklch(from var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 0.85 calc(c * 1.3) h)` | Colour of the second track, from `yellow`. |
+| `--pg-wave-track-3` | `oklch(from var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 0.38 calc(c * 1.3) h)` | `oklch(from var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 0.67 calc(c * 1.3) h)` | Colour of the third track, from `orange`. |
+| `--pg-wave-track-4` | `oklch(from var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 0.64 calc(c * 1.3) h)` | `oklch(from var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 0.79 calc(c * 1.3) h)` | Colour of the fourth track, from `purple`. |
+| `--pg-wave-track-5` | `oklch(from var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 0.48 calc(c * 1.3) h)` | `oklch(from var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 0.91 calc(c * 1.3) h)` | Colour of the fifth track, from `cyan`. |
 <!-- tokens:end -->
 
 ## Strings and languages

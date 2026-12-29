@@ -515,9 +515,12 @@ function itemHtml(
       // In a part with the view of its wave the words are what is there without scripts, in the room of the wave.
       const wave = options.view === "wave";
       const said = wave ? "" : escapeText(transcriptOf(sound));
+      const names = ((wave && sound.tracks) || [])
+        .map(({ title }) => `<li dir="auto">${escapeText(title)}</li>`)
+        .join("");
       return `<div class="pg-item pg-item-sound${wave ? " pg-item-wave" : ""}"${lang}><p class="pg-sound-alt" dir="auto">${escapeText(sound.alt)}</p>${
         said.trim() && `<p class="pg-sound-text" dir="auto">${said}</p>`
-      }</div>`;
+      }${names && `<ul class="pg-wave-names">${names}</ul>`}</div>`;
     }
     case "application/vnd.playground.file+json": {
       const { name } = item.data as KindData<"application/vnd.playground.file+json">;

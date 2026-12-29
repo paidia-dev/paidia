@@ -1243,6 +1243,9 @@ console says so), and you place it by its name, alone, in a tab or below the pla
 A press on the wave goes to that place, and the line glides along as the sound plays. The wave and the player are two views of one
 sound, wherever each of them stands on the page. [Its shape, its colours and an axis of time](styling.md#the-wave-of-a-sound) are yours to set.
 
+If the package tells the tracks of a sound (its instruments, or who speaks), each has a wave of its own with its name: in rows, or
+[one on top of the other](styling.md#the-tracks-of-a-sound). They are played together, always.
+
 ## Proof states
 
 A language that checks its code a sentence at a time (a proof assistant: the reader's Step buttons) can have

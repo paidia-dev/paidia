@@ -352,6 +352,11 @@ const itemParts = (): Member[] => [
     "",
     "The times below the wave, an SVG; hidden unless `--pg-wave-axis` is `block`.",
   ),
+  m(
+    "sound-track",
+    "",
+    "The name of a track of a sound, beside or above its wave (`--pg-wave-tracks`).",
+  ),
   m("sound-time", "", "Where the sound is, and how long it lasts."),
   m("sound-text", "", "What is said in a sound."),
   m("sound-cue", "", "One part of what is said; it has `aria-current` while it is heard."),

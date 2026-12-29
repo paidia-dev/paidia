@@ -1091,7 +1091,9 @@
   .pg-output {
     /* Its padding below: what stands at the lower edge of a pane that scrolls lies over it (`items/view-tags.css`). */
     --_pane-end: var(--pg-space-3, var(--pgd-space-3));
-    padding: var(--pg-space-3, var(--pgd-space-3)) var(--pg-pad, var(--pgd-pad));
+    /* At its sides a sound's slider lies over it (`items/view-wave.css`). */
+    --_pane-side: var(--pg-pad, var(--pgd-pad));
+    padding: var(--pg-space-3, var(--pgd-space-3)) var(--_pane-side);
     min-height: calc(var(--_pane-bar) + var(--pg-output-min-height, var(--pgd-output-min-height)));
   }
   /* Several outputs in one place hold it together, as high as one with its padding: a run that fills them one by one moves nothing. */
@@ -1137,6 +1139,7 @@
   }
   .pg-output.pg-bare {
     --_pane-end: 0px;
+    --_pane-side: 0px;
     padding: 0;
   }
   :is(.pg-output, .pg-sections).pg-bare {

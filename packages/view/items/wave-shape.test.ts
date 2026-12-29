@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SHAPES } from "./wave-shape.ts";
+import { fewer, SHAPES } from "./wave-shape.ts";
 
 /** The outline of a sound's wave (docs/plan.md D269). */
 describe("the shapes of a wave", () => {
@@ -68,6 +68,11 @@ describe("the shapes of a wave", () => {
 
   it("steps: one outline, flat over each slice", () => {
     expect(SHAPES.steps([0.5, 1])).toBe("M0 1V0.5h1V0h1V2h-1V1.5h-1z");
+  });
+
+  it("fewer heights keep each peak", () => {
+    expect(fewer(heights, 4)).toEqual([0.9, 0.9, 0.5, 1]);
+    expect(fewer(heights, 9)).toBe(heights);
   });
 
   it("each draws a single slice", () => {

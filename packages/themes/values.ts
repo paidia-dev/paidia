@@ -10,15 +10,15 @@ export type Kind = "colour" | "length" | "number" | "font";
 /** The tokens a theme sets, by what their value is. Others (borders, shorthands, `flex`) are the page's. */
 export function kindOf(name: string): Kind | undefined {
   if (/^(font|font-mono|font-math|tooltip-font)$/.test(name)) return "font";
-  if (name === "line-height" || name === "indicator-width") return "number";
+  if (/^(line-height|indicator-width|wave-track-opacity)$/.test(name)) return "number";
   if (
-    /^(editor-border|editor-padding-.*|editor-gutters|tooltip-border|indicator-duration|wave-shape|wave-axis)$/.test(
+    /^(editor-border|editor-padding-.*|editor-gutters|tooltip-border|indicator-duration|wave-shape|wave-axis|wave-tracks)$/.test(
       name,
     )
   )
     return undefined;
   if (
-    /^(space-\d|pad|gap|border-width|radius.*|control-height|tab-height|indicator-size|font-size-.*|editor-radius|tooltip-radius|wave-height|wave-.*-width|wave-bar-gap)$/.test(
+    /^(space-\d|pad|gap|border-width|radius.*|control-height|tab-height|indicator-size|font-size-.*|editor-radius|tooltip-radius|wave-(track-)?height|wave-.*-width|wave-bar-gap)$/.test(
       name,
     )
   )

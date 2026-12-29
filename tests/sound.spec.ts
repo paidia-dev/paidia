@@ -347,6 +347,69 @@ test("its wave is a part of the output, and a second view of the one player", {
   });
 });
 
+test("its tracks have a wave each, in rows or as layers, under one line and one slider", {
+  tag: "@cross-browser",
+}, async ({ page, browserName }) => {
+  await run(
+    page,
+    "play\ntracks",
+    '<paidia-output id="w" for="p" output="run.wave"></paidia-output>',
+  );
+  const w = page.locator("#w");
+  const names = w.getByRole("listitem");
+  await expect(names).toHaveText(["Voice", "Bass"]);
+  await expect(slider(w)).toHaveCount(1);
+  const look = (value: string) =>
+    w.evaluate((w: HTMLElement, value) => w.style.setProperty("--pg-wave-tracks", value), value);
+  /** The top and the bottom of each wave, the louder first, and of each name's row: tenths of the whole drawing. */
+  const drawn = () =>
+    w.locator(".pg-wave").evaluate((svg) => {
+      const whole = svg.getBoundingClientRect();
+      const spans = (list: Iterable<Element>) =>
+        Array.from(list, (node) => {
+          const { top, bottom } = node.getBoundingClientRect();
+          return [top, bottom].map((y) =>
+            Math.abs(Math.round((10 * (y - whole.top)) / whole.height)),
+          );
+        });
+      return {
+        waves: spans(svg.querySelectorAll(".pg-wave-ahead path")),
+        rows: spans((svg.getRootNode() as ShadowRoot).querySelectorAll("li")),
+      };
+    });
+  // The bass is 0.4 as loud as the voice at its loudest, and louder than that on the whole.
+  const rows = {
+    waves: [
+      [7, 9],
+      [0, 5],
+    ],
+    rows: [
+      [0, 5],
+      [5, 10],
+    ],
+  };
+  await expect.poll(drawn).toEqual(rows);
+  expect((await new AxeBuilder({ page }).include("#w").analyze()).violations).toEqual([]);
+
+  await look("layers");
+  const layers = [
+    [3, 7],
+    [0, 10],
+  ];
+  await expect.poll(async () => (await drawn()).waves).toEqual(layers);
+  await expect(names).toHaveText(["Voice", "Bass"]);
+  // Where the reader's system has few colours, no layer is told from another.
+  if (browserName !== "webkit") {
+    await page.emulateMedia({ forcedColors: "active" });
+    await expect.poll(drawn).toEqual(rows);
+    await page.emulateMedia({ forcedColors: null });
+  }
+
+  await look("none");
+  await expect.poll(async () => (await drawn()).waves).toEqual([[0, 10]]);
+  await expect(names).toHaveCount(0);
+});
+
 test("Stop ends the sound of a run that goes on", async ({ page }) => {
   const el = await run(page, `play\nprint${"\nlonger".repeat(20)}`);
   await button(el, "Play").click();

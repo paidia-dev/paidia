@@ -186,6 +186,8 @@
     --pgd-ansi-15: var(--pgt-ansi-15, light-dark(#424242, #eeeeee));
     --pgd-wave-height: var(--pgt-wave-height, 4.5rem);
     --pgd-wave-axis: var(--pgt-wave-axis, none);
+    --pgd-wave-tracks: var(--pgt-wave-tracks, rows);
+    --pgd-wave-track-height: var(--pgt-wave-track-height, 2.25rem);
     /* tokens:end */
   }
   /* A control's least height, as `.pg` of `playground.css` has it: the places kept here read it. */
@@ -1329,8 +1331,78 @@
       );
     }
   }
+  /* With tracks: a row for each name, and the words beside them, or in the row above them where it is narrow. */
+  .pg-static-output .pg-item-wave:has(> .pg-wave-names) {
+    display: grid;
+    grid-template-columns: fit-content(30%) minmax(0, 1fr);
+    column-gap: var(--pg-space-2, var(--pgd-space-2));
+    align-items: center;
+  }
+  .pg-static-output .pg-sound-alt:has(+ .pg-wave-names) {
+    grid-area: 1 / 2;
+    min-height: 0;
+  }
+  .pg-static-output .pg-wave-names {
+    display: grid;
+    grid-area: 1 / 1;
+    row-gap: var(--pg-space-1, var(--pgd-space-1));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+    line-height: 1.3;
+    & > li {
+      height: var(--pg-wave-track-height, var(--pgd-wave-track-height));
+      align-content: center;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+    }
+  }
+  @container (max-width: 30em) {
+    .pg-static-output .pg-sound-alt:has(+ .pg-wave-names) {
+      grid-area: 1 / 1 / auto / -1;
+      align-self: start;
+      min-height: calc(var(--_ctl) + var(--pg-space-2, var(--pgd-space-2)));
+    }
+    .pg-static-output .pg-wave-names {
+      grid-area: 2 / 1 / auto / -1;
+      padding: 4px 8px 0;
+      & > li {
+        height: auto;
+        padding-block-end: var(--pg-wave-track-height, var(--pgd-wave-track-height));
+      }
+    }
+  }
+  /* What the page wants instead: a line of names over the one wave, or that wave alone. */
+  @media (forced-colors: none) {
+    @container style(--pg-wave-tracks: layers) {
+      .pg-static-output .pg-wave-names:not(:has(> :nth-child(6))) {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 var(--pg-space-3, var(--pgd-space-3));
+        grid-column: 1 / -1;
+        padding-block: 0 var(--pg-wave-height, var(--pgd-wave-height));
+        & > li {
+          height: auto;
+          padding-block: 0;
+          padding-inline-start: 1.15em;
+        }
+      }
+    }
+  }
+  @container style(--pg-wave-tracks: none) {
+    .pg-static-output .pg-wave-names {
+      grid-column: 1 / -1;
+      height: var(--pg-wave-height, var(--pgd-wave-height));
+      padding-block: 0;
+      & > li {
+        display: none;
+      }
+    }
+  }
   .pg-static-output .pg-item-wave::after {
     display: var(--pg-wave-axis, var(--pgd-wave-axis));
+    grid-column: 1 / -1;
     height: 1.6em;
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
     content: "";

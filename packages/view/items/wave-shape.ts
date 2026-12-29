@@ -56,6 +56,16 @@ function smooth(heights: readonly number[]): string {
   ].join("");
 }
 
+/** `heights` in at most `count`: the greatest of each part, so that no peak is lost. */
+export function fewer(heights: readonly number[], count: number): readonly number[] {
+  const { length } = heights;
+  if (length <= count) return heights;
+  const start = (part: number) => Math.floor((part * length) / count);
+  return Array.from({ length: count }, (_, i) =>
+    Math.max(...heights.slice(start(i), start(i + 1))),
+  );
+}
+
 /** The shapes by their words; `gap` is the share of a unit between two bars. */
 export const SHAPES = {
   smooth,

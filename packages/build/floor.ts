@@ -108,6 +108,8 @@ export const NEWER: readonly Newer[] = [
     id: "relative-color",
     since: "2024-09-16",
     use: /\b(?:oklch|oklab|rgb|hsl|lch|lab|color)\(from /,
+    // The tracks of a sound then have the colour of its one wave.
+    asks: ["core/tokens-wave.ts"],
   },
   {
     id: "contrast-color",
@@ -227,7 +229,8 @@ export const NEWER: readonly Newer[] = [
   { id: "has-slotted", use: /:has-slotted/ },
   { id: "heading-selectors", use: /:heading\b/ },
   { id: "backdrop-filter", since: "2024-09-16", use: /backdrop-filter:/ },
-  { id: "line-clamp", use: /line-clamp:/ },
+  // `-webkit-line-clamp`, which each browser has.
+  { id: "line-clamp", use: /line-clamp:/, asks: ["view/items/view-wave.css"] },
   { id: "scrollbar-color", since: "2025-12-12", use: /scrollbar-color:/ },
   { id: "sibling-count", since: "2026-08-18", use: /sibling-(?:count|index)\(/ },
   { id: "supports-at-rule", since: "2026-12-14", use: /at-rule\(@/ },

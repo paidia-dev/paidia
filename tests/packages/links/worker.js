@@ -10,7 +10,7 @@
 //   description is no link, and one per line `!{…}`, whose JSON is what it adds (D169);
 // - the run's args, if the page gave any (D52), and its options, if it declares some (D84);
 // - for a first line `play`, only a sound (D258): half a second of a tone for each line, and a cue that
-//   says the line and names its place, the first one as long as two;
+//   says the line and names its place, the first one as long as two; with a line `tracks` it tells two (D269);
 // - for a first line `areas`, only two pictures with areas (D268): a wide drawing with a part for each
 //   word of the lines, all their places its ranges, the first word's around the others, and an image of
 //   pixels with the third line's;
@@ -81,6 +81,9 @@ function items(text) {
             if (i === 0) cue.endMs = 1000;
             return cue;
           }),
+          tracks: lines.includes("tracks")
+            ? [{ title: "Voice", wave: [0, 1, 0.5, 0] }, { title: "Bass", wave: [0.4] }]
+            : undefined,
         },
       },
     ];

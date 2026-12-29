@@ -20,6 +20,70 @@
     --pgd-wave-playhead-width: var(--pgt-wave-playhead-width, 2px);
     --pgd-wave-zero: var(--pgt-wave-zero, none);
     --pgd-wave-axis: var(--pgt-wave-axis, none);
+    --pgd-wave-tracks: var(--pgt-wave-tracks, rows);
+    --pgd-wave-track-height: var(--pgt-wave-track-height, 2.25rem);
+    --pgd-wave-track-stroke-width: var(--pgt-wave-track-stroke-width, 1px);
+    --pgd-wave-track-opacity: var(--pgt-wave-track-opacity, 0.25);
+    --pgd-wave-track-1: var(
+      --pgt-wave-track-1,
+      light-dark(
+        oklch(
+          from var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 0.34 calc(c * 1.3) h
+        ),
+        oklch(
+          from var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 0.61 calc(c * 1.3) h
+        )
+      )
+    );
+    --pgd-wave-track-2: var(
+      --pgt-wave-track-2,
+      light-dark(
+        oklch(
+          from var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 0.6 calc(c * 1.3) h
+        ),
+        oklch(
+          from var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 0.85 calc(c * 1.3)
+            h
+        )
+      )
+    );
+    --pgd-wave-track-3: var(
+      --pgt-wave-track-3,
+      light-dark(
+        oklch(
+          from var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 0.38 calc(c * 1.3)
+            h
+        ),
+        oklch(
+          from var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 0.67 calc(c * 1.3)
+            h
+        )
+      )
+    );
+    --pgd-wave-track-4: var(
+      --pgt-wave-track-4,
+      light-dark(
+        oklch(
+          from var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 0.64 calc(c * 1.3)
+            h
+        ),
+        oklch(
+          from var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 0.79 calc(c * 1.3)
+            h
+        )
+      )
+    );
+    --pgd-wave-track-5: var(
+      --pgt-wave-track-5,
+      light-dark(
+        oklch(
+          from var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 0.48 calc(c * 1.3) h
+        ),
+        oklch(
+          from var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 0.91 calc(c * 1.3) h
+        )
+      )
+    );
     /* tokens:end */
   }
   .pg-item-wave {
@@ -37,7 +101,8 @@
     flex: 1 1 8em;
     min-width: 0;
   }
-  /* Where the wave would be short, Play and the time are a row above it. */
+  /* Where the wave would be short, Play and the time are a row above it, and it is as wide as they are: the slider
+     reaches half a thumb into the padding of the pane, as far as there is some. */
   @container (max-width: 30em) {
     .pg-item-wave > .pg-sound-bar {
       flex-wrap: wrap;
@@ -46,6 +111,7 @@
     .pg-wave-box {
       flex-basis: 100%;
       order: 1;
+      margin-inline: calc(-1 * min(var(--_thumb) / 2, var(--_pane-side, 0px)));
     }
   }
   .pg-wave-track {
@@ -64,16 +130,25 @@
       stroke-linejoin: round;
       vector-effect: non-scaling-stroke;
     }
-    & > svg > path {
+    & > svg {
       stroke-width: var(--pg-wave-stroke-width, var(--pgd-wave-stroke-width));
     }
-    & > .pg-wave-ahead > path {
+    & > .pg-wave-ahead {
       fill: var(--pg-wave-fill, var(--pgd-wave-fill));
       stroke: var(--pg-wave-stroke, var(--pgd-wave-stroke));
     }
-    & > .pg-wave-heard > path {
+    & > .pg-wave-heard {
       fill: var(--pg-wave-fill-heard, var(--pgd-wave-fill-heard));
       stroke: var(--pg-wave-stroke-heard, var(--pgd-wave-stroke-heard));
+    }
+    /* A track in its colour, and paler what is still to be heard. A browser without such colours has those above. */
+    & [class^="pg-wave-colour"] {
+      fill: var(--_track);
+      stroke: var(--_track);
+      stroke-width: var(--pg-wave-track-stroke-width, var(--pgd-wave-track-stroke-width));
+    }
+    & > .pg-wave-ahead [class^="pg-wave-colour"] {
+      fill-opacity: var(--pg-wave-track-opacity, var(--pgd-wave-track-opacity));
     }
     & > .pg-wave-zero {
       stroke: var(--pg-wave-zero, var(--pgd-wave-zero));
@@ -130,6 +205,109 @@
       text-anchor: start;
     }
   }
+  /* A row for each track (`tracks`): its name beside the wave, or above it where it is narrow. */
+  .pg-wave-names {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+    line-height: 1.3;
+    &:empty {
+      display: none;
+    }
+    & > li {
+      display: grid;
+    }
+  }
+  .pg-wave-name {
+    overflow-wrap: anywhere;
+  }
+  .pg-wave-rows {
+    display: grid;
+    grid-template-columns: fit-content(30%) minmax(0, 1fr);
+    & > .pg-wave-names {
+      display: grid;
+      row-gap: var(--pg-space-1, var(--pgd-space-1));
+      /* As far from Play as a wave without names. */
+      margin-inline-start: calc(var(--_thumb) / 2);
+      & > li {
+        align-items: center;
+        & > .pg-wave-name {
+          grid-area: 1 / 1;
+          display: -webkit-box;
+          overflow: hidden;
+          -webkit-box-orient: vertical;
+          -webkit-line-clamp: 2;
+        }
+        & > .pg-wave-room {
+          grid-area: 1 / 1;
+          height: var(--pg-wave-track-height, var(--pgd-wave-track-height));
+        }
+      }
+    }
+    & > .pg-wave-track {
+      height: auto;
+    }
+    & > .pg-wave-axis {
+      grid-column: 2;
+    }
+  }
+  @container (max-width: 30em) {
+    .pg-wave-rows {
+      grid-template-columns: minmax(0, 1fr);
+      & > :is(.pg-wave-names, .pg-wave-track) {
+        grid-area: 1 / 1;
+      }
+      & > .pg-wave-names {
+        margin: 4px calc(var(--_thumb) / 2) 0;
+        & > li > .pg-wave-name {
+          display: block;
+        }
+        & > li > .pg-wave-room {
+          grid-row: 2;
+        }
+      }
+      & > .pg-wave-axis {
+        grid-column: 1;
+      }
+    }
+  }
+  /* The names as a legend over the one wave. */
+  .pg-wave-layers {
+    & > .pg-wave-names {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 var(--pg-space-3, var(--pgd-space-3));
+      margin-inline: calc(var(--_thumb) / 2);
+      & > li {
+        align-items: baseline;
+        grid-template-columns: auto minmax(0, 1fr);
+        column-gap: 0.4em;
+        &::before {
+          width: 0.75em;
+          height: 0.75em;
+          border-radius: 2px;
+          background: var(--_track);
+          content: "";
+        }
+      }
+    }
+  }
+  .pg-wave-colour-1 {
+    --_track: var(--pg-wave-track-1, var(--pgd-wave-track-1));
+  }
+  .pg-wave-colour-2 {
+    --_track: var(--pg-wave-track-2, var(--pgd-wave-track-2));
+  }
+  .pg-wave-colour-3 {
+    --_track: var(--pg-wave-track-3, var(--pgd-wave-track-3));
+  }
+  .pg-wave-colour-4 {
+    --_track: var(--pg-wave-track-4, var(--pgd-wave-track-4));
+  }
+  .pg-wave-colour-5 {
+    --_track: var(--pg-wave-track-5, var(--pgd-wave-track-5));
+  }
   /* A range input runs from the right where the text does. */
   .pg-wave-box:dir(rtl) {
     & .pg-wave {
@@ -140,11 +318,11 @@
     }
   }
   @media (forced-colors: active) {
-    .pg-wave > .pg-wave-ahead > path {
+    .pg-wave > .pg-wave-ahead path {
       fill: GrayText;
       stroke: GrayText;
     }
-    .pg-wave > .pg-wave-heard > path {
+    .pg-wave > .pg-wave-heard path {
       fill: Highlight;
       stroke: Highlight;
     }

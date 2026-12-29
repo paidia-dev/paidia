@@ -95,7 +95,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | 1.3.2 Meaningful Sequence (A) | not tested | The toolbar, the code and the outputs are drawn in the order they are read in. | |
 | 1.3.3 Sensory Characteristics (A) | not tested | The playground's texts name a control by its word, never by its place or shape. | |
 | 1.3.4 Orientation (AA) | not tested | Nothing depends on how the screen is turned. | |
-| 1.4.1 Use of Color (A) | met | What a colour says, a word, a sign or a line says too. [More](#141-use-of-color-a) | T3, T23, T25, T37, T42, T43, T45, T48 |
+| 1.4.1 Use of Color (A) | met | What a colour says, a word, a sign or a line says too. [More](#141-use-of-color-a) | T3, T23, T25, T37, T42, T43, T45, T48, T126 |
 | 1.4.2 Audio Control (A) | met | No sound begins without a press on its Play, which then says Pause. One plays at a time. | T115, T116, T117 |
 | 1.4.3 Contrast (Minimum) (AA) | met | Text reaches 4.5:1 on each ground it stands on, in the default look and each preset. [More](#143-contrast-minimum-aa) | T1, T25, T34, T35, T41, T45, T82, T92 |
 | 1.4.4 Resize Text (AA) | met | Text grows with the page's. At 200 % no word is cut. [More](#144-resize-text-aa) | T26, T85, T108 |
@@ -167,6 +167,8 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 - **Inserted, deleted and marked lines** have a bar, in a comparison too. The first two have `+` and `-` too.
 - **A marked word** has a line below it, and a hidden word before it.
 - **What is linked to a pointed part** has a line too. So has the code that a phrase of the text points at.
+- **The tracks of a sound** have their names beside their waves. What has been heard of them is filled, and what is ahead is an outline.
+  A site can lay them on top of each other. Then a mark before each name has the track's colour, and the colours differ in lightness too.
 
 ### 1.4.3 Contrast (Minimum) (AA)
 
@@ -193,6 +195,8 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 - This holds in the default look and each preset.
 - The line around an area of a picture stands on a ground of the page's, as the picture has colours of its own.
 - The line at the place in a sound's wave has the colour of the text, and the wave as far as it has been heard that of the accent.
+- A track of a sound has its outline and its fill in one of five colours. They reach 3:1 in the default look and in each preset but one,
+  the light Tokyo Night, where one is at 2.8:1. In rows, the default, a track's name stands beside its wave.
 - In forced colours each control has a border, and the words of each kind of item, a graph's too, stand out from their ground.
 
 ### 2.1.1 Keyboard (A)
@@ -440,6 +444,7 @@ A change to one of these changes the rows that name it. "Three" is Chromium, Fir
 | T114 | `tests/focus.spec.ts` | a key on Send agrees for the text that the question was raised for, and for no foreign one that came since (D158) | three |
 | T115 | `tests/sound.spec.ts` | a press plays it, and what is heard is marked in its words and in the code | three |
 | T125 | `tests/sound.spec.ts` | its wave is a part of the output, and a second view of the one player | three |
+| T126 | `tests/sound.spec.ts` | its tracks have a wave each, in rows or as layers, under one line and one slider | three |
 | T116 | `tests/sound.spec.ts` | Stop ends the sound of a run that goes on | Chromium |
 | T117 | `tests/sound.spec.ts` | a page's own sounds: one plays at a time, a new item and the element's leaving end it, and what cannot be played is told | three |
 | T118 | `tests/abbreviations.spec.ts` | a name becomes its symbol as it is typed, from the list and by Tab, and one undo gives it back (D260) | three |
