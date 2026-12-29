@@ -441,6 +441,23 @@ describe("a sound (D258)", () => {
       expect(typeof sound({ cues: [bad] }), JSON.stringify(bad)).toBe("string");
   });
 
+  it("has the wave of each of its tracks, if the package tells it (D269)", () => {
+    const track = { title: "Piano", wave: [0, 0.5, 1] };
+    expect(typeof sound({ tracks: [track, { title: "Bass", wave: [] }] })).toBe("object");
+    expect(typeof sound({ tracks: Array(16).fill({ ...track, wave: Array(1000).fill(1) }) })).toBe(
+      "object",
+    );
+    for (const [bad, where] of [
+      [Array(17).fill(track), "data.tracks"],
+      [[{ ...track, wave: Array(1001).fill(1) }], "data.tracks[0].wave"],
+      [[{ ...track, wave: [1.01] }], "data.tracks[0].wave[0]"],
+      [[{ ...track, wave: [-0.1] }], "data.tracks[0].wave[0]"],
+      [[{ ...track, title: "" }], "data.tracks[0].title"],
+      [[{ ...track, title: "x".repeat(101) }], "data.tracks[0].title"],
+    ] as const)
+      expect(sound({ tracks: bad }), where).toContain(where);
+  });
+
   it("is, as text, what is heard and then what is said", () => {
     const cues = [{ startMs: 0, text: "do " }, { startMs: 5 }, { startMs: 9, text: "re" }];
     const text = (data: object) =>

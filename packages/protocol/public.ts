@@ -114,6 +114,7 @@ export {
   type Sound,
   SOUND_KIND,
   type SoundCue,
+  type SoundTrack,
 } from "./sound.ts";
 export {
   MAX_STATE_CELLS,

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * A sound (docs/protocol.md §5.3, docs/plan.md D258): a WAV file, what is heard in words, and its cues, which
- * say what of the document sounds when, and what is said there.
+ * say what of the document sounds when, and what is said there. Its tracks (D269) say how loud each of the voices is
+ * that the file has mixed: no page can hear that out of it.
  */
 import { base64File } from "./base64-file.ts";
 import { range } from "./range.ts";
@@ -19,6 +20,11 @@ export const MAX_CUE_TEXT_LENGTH: number = 1000;
 /** The least and the most samples a second of a file that a page plays: what the Web Audio API asks of every browser. */
 export const SOUND_RATES: readonly [least: number, most: number] = Object.freeze([8000, 96_000]);
 
+/** The most tracks of a sound, the heights of one, and the length of its name, in UTF-16 code units. */
+export const MAX_SOUND_TRACKS: number = 16;
+export const MAX_TRACK_HEIGHTS: number = 1000;
+export const MAX_TRACK_TITLE_LENGTH: number = 100;
+
 const time = () => number({ minimum: 0 });
 
 const cue = object({
@@ -33,6 +39,14 @@ const cue = object({
 });
 export type SoundCue = Infer<typeof cue>;
 
+const track = object({
+  /** Its name, in the document's language: an instrument, who speaks, the left ear. */
+  title: string({ minLength: 1, maxLength: MAX_TRACK_TITLE_LENGTH }),
+  /** How loud it is along the whole sound, at even steps: shares of the loudest place of all tracks, from 0 to 1. */
+  wave: array(number({ minimum: 0, maximum: 1 }), { maxItems: MAX_TRACK_HEIGHTS }),
+});
+export type SoundTrack = Infer<typeof track>;
+
 /** The sound kind's data. */
 export const sound = refine(
   object({
@@ -46,6 +60,8 @@ export const sound = refine(
     alt: string({ minLength: 1 }),
     /** In the order in which they begin; one with an `endMs` may last into the next. */
     cues: optional(array(cue, { maxItems: MAX_SOUND_CUES })),
+    /** What the file has mixed, for a page that draws the wave of each (`view` of a part, D269). */
+    tracks: optional(array(track, { maxItems: MAX_SOUND_TRACKS })),
   }),
   ({ cues = [] }) => {
     for (const [i, { startMs, endMs }] of cues.entries()) {

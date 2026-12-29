@@ -92,7 +92,7 @@ export interface TextDocument {
 
 export type { Canvas, CanvasOptions, CompletionItem, Diagnostic, Position, ServerDiagnostic };
 export type { World };
-export { soundItem, wavFile } from "./sound.ts";
+export { soundItem, soundTracks, wavFile } from "./sound.ts";
 export { stateChanges } from "./state.ts";
 export { type TraceStep, traceItem } from "./trace.ts";
 

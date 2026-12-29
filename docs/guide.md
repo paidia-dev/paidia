@@ -1550,6 +1550,22 @@ tune({ document: { text } }) {
   ```
 
   For an output `tune` a page names it `tune.wave`, and it is one player with the whole output.
+- **Tracks:** if your worker mixes the sound itself, it can tell what is in it, and the page draws a wave for each. They
+  may be instruments, the speakers of a dialogue, or the left and the right ear. Give the samples of each as they are in
+  the mix, and a name in the document's language:
+
+  ```ts
+  import { soundItem, soundTracks, wavFile } from "@paidia/worker";
+
+  const mix = piano.map((sample, i) => sample + (bass[i] ?? 0));
+  const tracks = soundTracks([
+    { title: "Piano", samples: piano },
+    { title: "Bass", samples: bass },
+  ]);
+  const item = soundItem(wavFile(mix, RATE), "A tune for two", cues, tracks);
+  ```
+
+  Only their heights are sent, some 6 KiB a track, and not the sound of each.
 - **An older page** plays none: check `ctx.host.kinds` as for an image.
 
 ### The steps of a run

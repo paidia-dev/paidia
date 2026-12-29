@@ -1550,7 +1550,7 @@ kinds are in the other parts all the same, and an output may have such parts alo
 
 | `view` | Kinds | What the page draws |
 |---|---|---|
-| `wave` | `audio/wav` | the wave of the sound, with a slider over it, Play and the time. It is one player with that of the whole output |
+| `wave` | `audio/wav` | the wave of the sound, or of each of its `tracks`, with a slider over it, Play and the time. It is one player with that of the whole output |
 
 **A group** `shows` two to 16 outputs, whole, by their ids, in the order in which they are drawn. It is one
 arrangement of what the package has already, never the only way to an output. In the tabs of a playground that
@@ -2242,6 +2242,10 @@ A tune, a recording, words that are read aloud. It plays when the reader presses
     range?: Range;    // the part of the document that is heard then
     text?: string;    // what is said or sung then
   }[];
+  tracks?: {          // what the file has mixed: instruments, voices, the two ears
+    title: string;    // the track's name, in the document's language; not empty
+    wave: number[];   // how loud it is along the whole sound, at even steps, from 0 to 1
+  }[];
 }
 ```
 
@@ -2254,12 +2258,18 @@ A tune, a recording, words that are read aloud. It plays when the reader presses
   notes of a chord do. They only mark: nothing in them changes what is heard.
 - **The transcript** is the texts of all cues, one after the other as they are. So a text brings its own space or line
   break: `"Good "`, `"morning.\n"`. Send one with every recording of speech, for who cannot hear it.
+- **`tracks`** are for a page that shows the wave of the sound (§5.1, "A part with a `view`"): it can draw one for each
+  track, which nobody can find in the mixed file. Each height is a share of the loudest place of all tracks, so a quiet
+  track looks quiet. Only the heights are sent, and no page plays a track alone. A host that does not know `tracks` shows
+  the sound without them.
 
 `base64` has at most 12,582,912 characters (`MAX_SOUND_DATA_LENGTH`), which is 9 MiB of file: 98 seconds of 16 bits
 in one channel at 48,000 samples a second, or seven minutes at 11,025. There are at most 10,000 cues
-(`MAX_SOUND_CUES`), whose texts have at most 1,000 characters each (`MAX_CUE_TEXT_LENGTH`).
+(`MAX_SOUND_CUES`), whose texts have at most 1,000 characters each (`MAX_CUE_TEXT_LENGTH`). There are at most 16 tracks,
+with 1,000 heights and a name of 100 characters each.
 
-`wavFile(samples, rate)` of `@paidia/worker` makes a file of samples, and `soundItem(wav, alt, cues?)` the item.
+`wavFile(samples, rate)` of `@paidia/worker` makes a file of samples, `soundTracks(tracks)` the tracks of the samples of
+each, and `soundItem(wav, alt, cues?, tracks?)` the item.
 
 #### The state of a program
 
@@ -2600,6 +2610,7 @@ none. Each later addition adds its row.
 | interrupt word | `self.playground.interrupt` (§4.4); `interrupt` in `variants[].features` (§3), beside `requires: ["threads"]` | declared, and only in an isolated frame; the worker feature `interrupt` says it too | gives no word: a computation that yields to nothing ends with a restart | declares none, gets none, is restarted as before |
 | parts and groups | `outputs[].parts?`, manifest `groups?`; their titles in the `l10n` files (§2, §5.1) | declared | ignores them: each output in its tab | declares none: each output is shown whole |
 | a part shown in another way | `outputs[].parts[].view?` (§5.1) | declared | leaves the part out | declares none |
+| the tracks of a sound | `tracks?` of an `audio/wav` item (§5.3) | nothing | shows the sound without them | sends none |
 | tests | `outputs[].tests?: true` (§5.1); `produce.tests` (§5.2) | declared | ignores it: Run produces the output with the others, and a page hears of no result | declares none: no Check, and no result |
 | a jail's process count | `remote.json` `workers[].limits.pids?` (§8.2) | declared | gives the jail its default count | states none: the jail gets the remote's default |
 | a page for a diagnostic's code | `codeDescription?: { href }` of a diagnostic, in `publishDiagnostics` and the diagnostics kind (§5.3) | LSP's capability `publishDiagnostics.codeDescriptionSupport`; in the kind, declared | shows the diagnostic without it | sends none |

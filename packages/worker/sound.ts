@@ -1,7 +1,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /** A sound that a program made, as a WAV file and as the item that carries it (docs/protocol.md §5.3, docs/plan.md D258). */
-import { type Item, MAX_SOUND_DATA_LENGTH, SOUND_KIND, type SoundCue } from "../protocol/public.ts";
-import { SOUND_RATES } from "../protocol/sound.ts";
+import {
+  type Item,
+  MAX_SOUND_DATA_LENGTH,
+  SOUND_KIND,
+  type SoundCue,
+  type SoundTrack,
+} from "../protocol/public.ts";
+import {
+  MAX_SOUND_TRACKS,
+  MAX_TRACK_HEIGHTS,
+  MAX_TRACK_TITLE_LENGTH,
+  SOUND_RATES,
+} from "../protocol/sound.ts";
 import { base64Of } from "./file.ts";
 
 /**
@@ -49,15 +60,55 @@ export function wavFile(
 }
 
 /**
+ * How loud each track of a sound is along its length, for `soundItem`: `samples` of one channel or a list of
+ * channels, as they are in the mix, each from its start. A page can then draw a wave for each. It draws the first 16.
+ */
+export function soundTracks(
+  tracks: readonly { title: string; samples: Float32Array | readonly Float32Array[] }[],
+): SoundTrack[] {
+  const some = tracks.slice(0, MAX_SOUND_TRACKS).map(({ title, samples }) => ({
+    // Cut, and not in the middle of a character.
+    title: title.slice(0, MAX_TRACK_TITLE_LENGTH).replace(/[\uD800-\uDBFF]$/, ""),
+    channels: samples instanceof Float32Array ? [samples] : samples,
+  }));
+  const frames = Math.max(0, ...some.flatMap(({ channels }) => channels.map((c) => c.length)));
+  const count = Math.min(frames, MAX_TRACK_HEIGHTS);
+  const waves = some.map(({ channels }) => {
+    const wave = new Array<number>(count).fill(0);
+    for (const channel of channels)
+      channel.forEach((sample, i) => {
+        const at = Math.floor((i * count) / frames);
+        // What is louder than the loudest is cut in the file too, and what is no number is silence there.
+        const loud = Math.min(1, Math.abs(sample));
+        if (loud > (wave[at] as number)) wave[at] = loud;
+      });
+    return wave;
+  });
+  const most = Math.max(...waves.flat()) || 1;
+  return some.map(({ title }, i) => ({
+    title,
+    wave: (waves[i] as number[]).map((loud) => Math.round((loud / most) * 1000) / 1000),
+  }));
+}
+
+/**
  * The item of a sound: a WAV file of at most 9 MiB (`MAX_SOUND_DATA_LENGTH`), what is heard in words, and its cues in
  * the order in which they begin. A page marks the `range` of the cue that is heard in the code, and shows the texts.
- * Throws a `RangeError` for a longer file.
+ * `tracks` are what the file has mixed (`soundTracks`). Throws a `RangeError` for a longer file.
  */
-export function soundItem(wav: Uint8Array, alt: string, cues?: readonly SoundCue[]): Item {
+export function soundItem(
+  wav: Uint8Array,
+  alt: string,
+  cues?: readonly SoundCue[],
+  tracks?: readonly SoundTrack[],
+): Item {
   const most = (MAX_SOUND_DATA_LENGTH / 4) * 3;
   if (wav.length > most)
     throw new RangeError(
       `the sound has ${wav.length} bytes, and a page takes ${most}: send fewer samples a second, one channel, or a shorter sound`,
     );
-  return { kind: SOUND_KIND, data: { base64: base64Of(wav), alt, ...(cues ? { cues } : {}) } };
+  return {
+    kind: SOUND_KIND,
+    data: { base64: base64Of(wav), alt, ...(cues && { cues }), ...(tracks && { tracks }) },
+  };
 }
