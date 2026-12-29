@@ -439,6 +439,15 @@ test("a formula is laid out by the browser and named by its words, which stand i
       "a over b",
     ],
     [long, "a long sum"],
+    [
+      `<math><mtable columnalign="right left">${["long", "s"]
+        .map(
+          (id) =>
+            `<mtr><mtd><mi>${id}</mi><mo>+</mo></mtd><mtd><mtext>${id} too</mtext></mtd></mtr>`,
+        )
+        .join("")}</mtable></math>`,
+      "two lines",
+    ],
   ]);
   // MathML's elements, not HTML's unknown ones: the numerator is above the denominator.
   await expect(page.getByRole("math", { name: "a over b" })).toBeVisible();
@@ -452,6 +461,28 @@ test("a formula is laid out by the browser and named by its words, which stand i
       .first()
       .evaluate((e) => [e, ...e.querySelectorAll("*")].map((x) => x.getAttributeNames())),
   ).toEqual([["aria-label"], [], [], []]);
+  // The columns of a table stand where `columnalign` puts them.
+  const [left, right] = await Promise.all(
+    ["left", "right"].map((side) =>
+      el
+        .locator(side === "right" ? "mi" : "mtext")
+        .filter({ hasText: /^(long|s)( too)?$/ })
+        .evaluateAll(
+          (cells, side) =>
+            cells.map((cell) => cell.getBoundingClientRect()[side as "left" | "right"]),
+          side,
+        ),
+    ),
+  );
+  for (const edges of [left, right]) {
+    expect(edges).toHaveLength(2);
+    expect(Math.abs((edges?.[0] ?? 0) - (edges?.[1] ?? 9))).toBeLessThan(1.5);
+  }
+  // Not so what is in a cell: WebKit draws an operator that is aligned onto the letter beside it.
+  const inCells = el.locator("mtd > *");
+  expect(await inCells.evaluateAll((all) => all.map((e) => getComputedStyle(e).textAlign))).toEqual(
+    Array(6).fill("center"),
+  );
   // In a font for mathematics, the site's where it names one.
   const font = () =>
     el

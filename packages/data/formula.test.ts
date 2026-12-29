@@ -67,6 +67,30 @@ describe("parseFormula (D194)", () => {
     );
   });
 
+  it("gives each cell its column's side: its own, else its row's, else its table's, the last for the rest", () => {
+    const sides = (text: string) =>
+      read(`<math>${text}</math>`)
+        .match(/mtd[^()]*/g)
+        ?.map((cell) => cell.split("columnalign=")[1] ?? "");
+    const row = "<mtd/><mtd/><mtd/>";
+    expect(
+      sides(
+        `<mtable columnalign="right  left"><mtr>${row}</mtr><mtr columnalign="center left right">${row}</mtr><mtr><mtd columnspan="2"/><mtd columnalign="center"/></mtr></mtable>`,
+      ),
+    ).toEqual(["right", "left", "left", "", "left", "right", "right", ""]);
+    // A table in a cell has its own.
+    expect(
+      sides(
+        `<mtable columnalign="left"><mtr><mtd><mtable><mtr><mtd/></mtr></mtable></mtd></mtr></mtable>`,
+      ),
+    ).toEqual(["left", ""]);
+    for (const value of ["start", "left;color:red", "left, right", "LEFT", ""])
+      expect(
+        sides(`<mtable columnalign="${value}"><mtr><mtd columnalign="${value}"/></mtr></mtable>`),
+      ).toEqual([""]);
+    expect(read('<math><mrow columnalign="left"/></math>')).toBe("math(mrow())");
+  });
+
   it("refuses the whole formula for what is not in the list, and for what is no XML", () => {
     for (const [text, why] of [
       ["<math><maction><mi>x</mi></maction></math>", "<maction> is not taken"],

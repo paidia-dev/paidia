@@ -14,4 +14,18 @@
     font-family: var(--pg-font-math, var(--pgd-font-math));
     font-size: 1.15em;
   }
+  /*
+   * The browsers centre every cell: MathML Core leaves `columnalign` to the page. Chromium lays a cell's content out as a
+   * block, which plain `left` and `right` do not move.
+   */
+  .pg-item-formula mtd[columnalign="left"] {
+    text-align: -webkit-left;
+  }
+  .pg-item-formula mtd[columnalign="right"] {
+    text-align: -webkit-right;
+  }
+  /* Only the cell's content moves: WebKit would draw an operator that inherits this onto the next letter. */
+  .pg-item-formula mtd[columnalign] > * {
+    text-align: center;
+  }
 }

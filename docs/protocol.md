@@ -2174,6 +2174,9 @@ host shows `alt` in its place, and the kit reports it.
   and `mathvariant`, the operators' (`form`, `lspace`, `rspace`, `minsize`, `maxsize`, `stretchy`, `symmetric`,
   `largeop`, `movablelimits`), `width`, `height`, `depth`, `voffset`, `linethickness`, `accent`, `accentunder`,
   `columnspan` and `rowspan` where they belong. A length is a number below 1000 with its unit.
+- **`columnalign`** too, which MathML Core left out, on `mtable`, `mtr` and `mtd`: `left`, `center` or `right` for each
+  column, the last for those that follow (`columnalign="right left"` for equations one below the other). A cell without
+  one is centred.
 - **The host leaves out any other:** a link, a style, a class, a colour, a size of text.
 
 #### Files for the reader

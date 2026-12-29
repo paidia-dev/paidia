@@ -9,7 +9,8 @@
  * refuses the whole formula, and its words stand in its place: a formula with a part missing would be
  * another formula. An attribute that is not in the list, or whose value is not, is left out: tools
  * write many that say nothing here (`class`, `xmlns`), and a link, a style, an `id` or a handler is one
- * of them. `semantics` is its first child, and an `annotation` is not read.
+ * of them. `semantics` is its first child, and an `annotation` is not read. `columnalign`, which MathML Core
+ * leaves to CSS, is read from a table, a row or a cell and is in the tree at each cell that it moves to a side, for the sheet.
  */
 
 import type { Item, KindData } from "../protocol/outputs.ts";
@@ -36,6 +37,8 @@ const TOKENS = new Set(["mi", "mn", "mo", "ms", "mtext"]);
 const LENGTH = /^[+-]?(?:\d{1,3}(?:\.\d{1,4})?|\.\d{1,4})(?:em|ex|px|pt|pc|cm|mm|in|%)$|^0$/;
 const FLAG = /^(?:true|false)$/;
 const SPAN = /^[1-9]\d?$/;
+/** A side for each column, from the first on; the last one holds for the columns after it. */
+const SIDES = /^(?:left|center|right)(?:\s+(?:left|center|right))*$/;
 
 /** What every element takes. No colours and no sizes of text: the page's hold (D185). */
 const GLOBAL = { dir: /^(?:ltr|rtl)$/, displaystyle: FLAG, scriptlevel: /^[+-]?\d$/ };
@@ -75,9 +78,9 @@ const ELEMENTS: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
   munderover: { accent: FLAG, accentunder: FLAG },
   mmultiscripts: {},
   mprescripts: {},
-  mtable: {},
-  mtr: {},
-  mtd: { columnspan: SPAN, rowspan: SPAN },
+  mtable: { columnalign: SIDES },
+  mtr: { columnalign: SIDES },
+  mtd: { columnspan: SPAN, rowspan: SPAN, columnalign: /^(?:left|center|right)$/ },
 };
 
 /** XML's five, and the invisible operators, which programs write by name. */
@@ -124,6 +127,9 @@ interface Open {
   readonly children: (FormulaNode | string)[];
   /** In an `annotation`: read past, whatever it is. */
   readonly skipped: boolean;
+  /** Its `columnalign`, and in a row the column that the next cell begins. */
+  readonly sides?: readonly string[] | undefined;
+  column: number;
 }
 
 /** The tree of `text`, whose root is `math`; a string says why there is none. */
@@ -216,6 +222,7 @@ function read(text: string): FormulaNode {
       if (stack.length >= MAX_FORMULA_DEPTH) throw new Refused("nested too deep");
     }
     const attributes: [string, string][] = [];
+    let sides: string[] | undefined;
     for (let found = take(ATTRIBUTE); found; found = take(ATTRIBUTE)) {
       const [key, value] = [found[1] as string, (found[2] ?? found[3] ?? "").trim()];
       const takes = Object.hasOwn(GLOBAL, key)
@@ -223,12 +230,20 @@ function read(text: string): FormulaNode {
         : element && Object.hasOwn(element, key)
           ? element[key]
           : undefined;
-      if (!skipped && takes?.test(value) && !attributes.some(([other]) => other === key))
-        attributes.push([key, value]);
+      if (skipped || !takes?.test(value)) continue;
+      if (key === "columnalign") sides ??= value.split(/\s+/);
+      else if (!attributes.some(([other]) => other === key)) attributes.push([key, value]);
+    }
+    if (name === "mtd" && parent) {
+      // The cell's own, else its row's, else its table's. A cell from a row above that reaches into this one is not counted.
+      const given = sides ?? parent.sides ?? stack.at(-2)?.sides;
+      const side = given?.[Math.min(parent.column, given.length - 1)];
+      if (side && side !== "center") attributes.push(["columnalign", side]);
+      parent.column += Number(attributes.find(([key]) => key === "columnspan")?.[1] ?? 1);
     }
     const end = take(CLOSE);
     if (!end) throw new Refused(`<${name.slice(0, 32)}> is no XML`);
-    const open: Open = { name, attributes, children: [], skipped };
+    const open: Open = { name, attributes, children: [], skipped, sides, column: 0 };
     if (end[1]) close(open);
     else stack.push(open);
   }
