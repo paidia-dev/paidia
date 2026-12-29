@@ -700,10 +700,13 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       internals.ariaLabel = name;
     }
 
-    /** Before the implementation is there, the form has the page's text under the element's `name`. */
+    /**
+     * Before the implementation is there, the form has the page's text under the element's `name`. It is no state
+     * to restore: the page may have another one by then (D246).
+     */
     #formValue(): void {
       if (spec.form && !this.#impl && this.hasAttribute("name"))
-        this.#internals?.setFormValue(spec.form.value(this));
+        this.#internals?.setFormValue(spec.form.value(this), null);
     }
 
     formDisabledCallback(disabled: boolean): void {

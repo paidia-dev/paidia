@@ -394,6 +394,9 @@ show.onclick = (event) => storage.showOther({ by: event });
   which to keep (`"conflict"`). Until it comes, `state.notKept` is `"failed"`.
 - **Fields that the reader filled in** stay as they are where a newer program comes from a store of your own
   that names no `input`.
+- **An edit that was not kept may still come back** when the reader leaves the page and presses Back, and in
+  Firefox after a reload: the browser gives it to the playground as it does the text of a `<textarea>`. It is
+  the reader's edit again, and the store is asked anew.
 - **What can still be lost** is an edit of the last second before the page is left. That happens if another
   tab had saved the same program since this one read it (with `"indexeddb"` the console says so once the
   program is loaded or saved next), if your server cannot be reached then, or if the store had not answered

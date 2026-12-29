@@ -765,16 +765,18 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
   }
 
   /**
-   * The code is what the form submits under the element's `name`, and the state the browser
-   * restores after Back as the reader's edit (`formRestore`). A foreign text keeps no state: a
-   * restore would make a share link's text the reader's (D105). Nor does an exercise's solution
-   * that nobody edited (D172): a reload then finds what the reader wrote before, in the store. Nor does an
-   * example (D263): the text alone would come back as the playground's own program, and the store has it.
+   * The code is what the form submits under the element's `name`. The store brings the reader's edits back, so
+   * the browser gets a state to restore (`formRestore`) only of an edit that the store has not (`notKept`): any
+   * other would put an older text over what another tab, another computer or the page's author wrote since
+   * (D246). Three texts never are one: a foreign one, which a restore would make the reader's (D105), an
+   * exercise's solution that nobody edited (D172), and an example, which would come back as the playground's
+   * own program (D263).
    */
   #setForm(value: string): void {
     const model = this.#model;
+    const lost = model?.state.notKept !== undefined && value !== this.#page();
     const theirs = model?.provenance === "foreign" || model?.snapshot.hints?.solution?.used;
-    const state = theirs || (model && !isOwn(openedOf(model))) ? null : value;
+    const state = model && lost && !theirs && isOwn(openedOf(model)) ? value : null;
     if (this.#form && this.#form.value === value && this.#form.state === state) return;
     this.#form = { value, state };
     this.#internals?.setFormValue(value, state);
@@ -959,7 +961,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     if (this.#expanded) wanted.push("expanded");
     if (model.code !== this.#page()) wanted.push("edited");
     setStates(this.#states, wanted);
-    // The provenance may change without the text (D115): the form's state follows it.
+    // The provenance (D115) and what the store keeps may change without the text: the form's state follows them.
     this.#setForm(model.code);
     this.#readLive(model);
     this.#readArgs(model);
@@ -1306,8 +1308,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
   }
 
   formRestore(state: string, mode: "restore" | "autocomplete"): void {
-    // Only what the browser kept for this element, and only where the page keeps the reader's
-    // edits and lets them edit; never run (D118).
+    // An edit that the store did not take (`#setForm`), and only where the page still keeps the reader's edits
+    // and lets them edit; never run (D118). It comes before the store answers, which holds it to what it has.
     if (mode !== "restore" || this.#give("readOnly")) return;
     if (this.#give("storage") === undefined) return;
     this.#later((model) => {

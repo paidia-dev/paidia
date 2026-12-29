@@ -1,22 +1,28 @@
 /**
  * What a reader typed is never lost without a word (docs/plan.md D246), in the browser: the last edit before the page is
- * left, two tabs with one key, a browser that gives no store, and a link that holds no program. What the store hears, and
- * when, is in `packages/core/features/stored.test.ts`.
+ * left, two tabs with one key, a browser that gives no store, a link that holds no program, and what the browser itself
+ * brings back. What the store hears, and when, is in `packages/core/features/stored.test.ts`.
  */
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { FULL, openPage, servePage } from "./sites.ts";
 
-const playground = (attributes: string) =>
+const playground = (attributes: string, code = "a") =>
   [
     "<!doctype html>",
     '<html lang="en"><head><meta charset="utf-8"><title>kept</title>',
     '<link rel="stylesheet" href="/element/static.css">',
     '<script type="module" src="/element/define.js"></script></head>',
     `<body><main><paidia-playground id="p" language="echo" base="/" load="eager" editor="plain" ${attributes}>`,
-    "<pre><code>a</code></pre></paidia-playground></main></body></html>",
+    `<pre><code>${code}</code></pre></paidia-playground></main></body></html>`,
   ].join("\n");
 
 const NAME = `${FULL}/kept-test.html`;
+
+/** Leaves the page for another one. */
+async function leave(page: Page): Promise<void> {
+  await servePage(page, `${FULL}/kept-else.html`, "<!doctype html><title>else</title>");
+  await openPage(page, `${FULL}/kept-else.html`);
+}
 
 /** Opens the page with a playground of these attributes, and gives its text field. */
 async function open(page: Page, attributes: string, hash = "") {
@@ -56,8 +62,7 @@ for (const storage of ["local", "indexeddb"])
       await type(page, code, text.at(-1) as string);
       await expect(code).toHaveValue(text);
       // Before the second that an edit waits.
-      await servePage(page, `${FULL}/kept-else.html`, "<!doctype html><title>else</title>");
-      await openPage(page, `${FULL}/kept-else.html`);
+      await leave(page);
       const again = await open(page, `storage="${storage}"`);
       await expect(again.code).toHaveValue(text);
     }
@@ -116,6 +121,59 @@ test("a browser that gives no store, and a link that holds no program: the page 
   await el.getByRole("button", { name: "Run" }).click();
   await expect(el.locator(".pg-output")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("Back shows the page as it is now, and brings an edit that no store has", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  // The browser loads the page again at Back, and restores what the page's form fields had. Firefox does so at a
+  // reload too, which "Programs kept on your server" of recipes.spec.ts holds.
+  const write = (code: string) => {
+    const [p, waits] = [
+      'name="p" storage="local"',
+      'name="waits" storage="local" load="click"',
+    ].map((attributes) => playground(attributes, code)) as [string, string];
+    const second = /<paidia-playground.*<\/paidia-playground>/s.exec(waits)?.[0];
+    const html = p.replace("</main>", `${second?.replace('id="p"', 'id="waits"')}</main>`);
+    return servePage(page, NAME, html, { "cache-control": "no-store" });
+  };
+  const el = page.locator("#p");
+  const code = el.getByRole("textbox").first();
+
+  await test.step("the author corrected the program, and nobody had changed it", async () => {
+    await write("a");
+    await openPage(page, NAME);
+    await expect(code).toHaveValue("a");
+    await leave(page);
+    await write("b");
+    await page.goBack();
+    await expect(code).toHaveValue("b");
+    // One whose code had not loaded when the page was left.
+    const waits = await page.locator("#waits").evaluate(async (node) => {
+      const element = node as HTMLElement & { value: string; activate(): Promise<unknown> };
+      await element.activate();
+      return element.value;
+    });
+    expect(waits).toBe("b");
+  });
+
+  await test.step("the store refuses the reader's edit", async () => {
+    await page.addInitScript(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+      };
+    });
+    await leave(page);
+    await openPage(page, NAME);
+    await expect(code).toHaveValue("b");
+    await type(page, code, "1");
+    const alert = el.getByRole("alert");
+    await expect(alert).toHaveText("Your changes are not being saved.");
+    await leave(page);
+    await page.goBack();
+    await expect(code).toHaveValue("b1");
+    await expect(alert).toHaveText("Your changes are not being saved.");
+  });
 });
 
 test("the files that keep the edits or open a link do not come: the page says so", async ({

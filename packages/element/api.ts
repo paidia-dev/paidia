@@ -1959,9 +1959,9 @@ script):
    - The form submits the code under \`name\` (before the element's code has loaded, the page's text). A form reset is
      \`reset()\`. A disabled \`<fieldset>\` makes it read-only with its controls unavailable. A \`<label>\` focuses the
      editor.
-   - The browser's restored form state fills it in as the reader's edit, but only where the code is not read-only
-     and \`storage\` keeps the reader's edits. It never brings a share link's text: a foreign text gives the form no
-     state to restore. Nor does an example that is open in the place of the playground's own program: \`storage\` has it.
+   - After a reload or Back \`storage\` brings the reader's code back, not the browser. The browser restores the form
+     only with an edit that \`storage\` could not keep (\`state.notKept\`), as the reader's edit again, and never with a
+     share link's text, a solution or an example.
    - \`input\` fires per change by the reader, \`change\` when the reader leaves the editor with the code changed, both
      after \`value\` holds the text.
 7. The framework's event names are lowercase ASCII with dashes (a site feature's have a dot,
