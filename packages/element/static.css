@@ -1087,25 +1087,29 @@
       flex-wrap: wrap;
       align-items: flex-start;
       gap: var(--pg-space-3, var(--pgd-space-3)) var(--pg-space-5, var(--pgd-space-5));
-      font-family: var(--pg-font-mono, var(--pgd-font-mono));
+      font-family: var(--pg-font, var(--pgd-font));
+      container-type: inline-size;
+    }
+    .pg-item-state > * {
+      font-size: clamp(0.875em, 100cqi / 26.5, 1em);
     }
     .pg-state-group {
-      flex: 1 1 44ch;
+      flex: 1 1 26.4em;
       min-width: 0;
     }
     .pg-state-stack {
       flex: 0 1 auto;
-      min-width: min(36ch, 100%);
+      min-width: min(21.6em, 100%);
     }
     .pg-state-title {
       margin: 0 0 var(--pg-space-1, var(--pgd-space-1));
       color: var(--pg-muted, var(--pgd-muted));
-      font-family: var(--pg-font, var(--pgd-font));
       font-weight: 500;
     }
     .pg-state-cells {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(22ch, 100%), 1fr));
+      font-family: var(--pg-font-mono, var(--pgd-font-mono));
       margin: 0;
       padding: 0;
       list-style: none;
