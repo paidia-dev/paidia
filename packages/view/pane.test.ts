@@ -75,6 +75,7 @@ beforeEach(() => {
     createTextNode: make,
     addEventListener: () => {},
   });
+  vi.stubGlobal("Document", class {});
   vi.stubGlobal("addEventListener", () => {});
   vi.stubGlobal(
     "ResizeObserver",

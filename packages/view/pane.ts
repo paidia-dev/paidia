@@ -40,6 +40,7 @@ import { settings } from "../kernel/index.ts";
 import type { Item } from "../protocol/index.ts";
 import { h, keyedList, set, setText, stopWhileScrolling } from "./dom.ts";
 import { createItemEntry, type ItemEnv } from "./item.ts";
+import { drawItems } from "./item-actions.ts";
 import { type Linker, linkerFor } from "./linker.ts";
 import { type AskPlace, createRegions, regionContext } from "./regions.ts";
 
@@ -464,7 +465,7 @@ export function createPane(options: PaneOptions): Pane {
       set(placeholder, "aria-live", empty ? "off" : undefined);
       if (!placeholder.parentNode) root.insertBefore(placeholder, itemsStart);
     } else placeholder.remove();
-    items.set(its);
+    drawItems(root, pg, () => items.set(its));
     showItems();
     time?.draw(root);
     scrolling.look();

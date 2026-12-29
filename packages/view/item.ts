@@ -3,7 +3,7 @@
  * One item in its frame (docs/plan.md D40, D65, D69, D118, D126): what an output pane and
  * the view of a page's own items draw for each. The frame keeps what every kind shares: hover and focus
  * on the item mark its source in the editor, `pg-linked` and `pg-marked` follow the document,
- * the item's buttons (`act`). What a program wrote to its error stream has a hidden word before it,
+ * the item's buttons (`item-actions.ts`). What a program wrote to its error stream has a hidden word before it,
  * outside its text, which is copied as the program wrote it (D185). Text without tags and ANSI are
  * drawn here, in the base; any other kind, and text with tags (D95), is a view of its own
  * (`items/`), loaded with the first item of its kind.
@@ -12,7 +12,8 @@ import { openEscapeAt, parseAnsi, type Run, sgrAt } from "../protocol/ansi.ts";
 import type { Translator } from "../core/i18n.ts";
 import type { PackageIndex } from "../kernel/index.ts";
 import type { Item, Range } from "../protocol/index.ts";
-import { blocksIn, buttonNames, type Entry, h, frame as nextFrame, set, setText } from "./dom.ts";
+import { blocksIn, type Entry, h, frame as nextFrame, set, setText } from "./dom.ts";
+import { createItemActions } from "./item-actions.ts";
 import { siteViews } from "./site-views.ts";
 import { type Linker, linkState, paintBand } from "./linker.ts";
 import type { ItemView } from "./items/types.ts";
@@ -190,7 +191,7 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
   const frame = h("div", { part: "item", class: "pg-item-frame" });
   // The body adds no box: a view's own element is the item.
   const body = h("div", { class: "pg-item-body" });
-  const actions = h("div", { class: "pg-actions", part: "actions" });
+  const actions = createItemActions(({ id, args }, event) => env.act(current, id, args, event));
   frame.append(body);
   let current = first;
   let kind: string | undefined;
@@ -204,7 +205,6 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
   let view: ItemView | undefined;
   let loading: string | undefined;
   let destroyed = false;
-  let offered = "";
   // The editor shows a part's ranges while one is hovered or focused, else the item's source
   // while the pointer or focus is on the item: one place decides, whatever order the events
   // of the item and its part come in.
@@ -318,35 +318,9 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
       paintBand(frame, outer(), range ? [range] : []);
       // The actions: buttons that act on this item while it is live.
       const list = item.actions ?? [];
-      if (list.length === 0) {
-        actions.remove();
-        offered = "";
-      } else {
-        const live = env.live(item);
-        const signature = JSON.stringify([live, list.map((a) => [a.id, a.title])]);
-        // The buttons stay as they are (and keep focus) unless what they offer changed.
-        if (signature !== offered) {
-          offered = signature;
-          actions.replaceChildren(
-            ...list.map((a, index) =>
-              h(
-                "button",
-                {
-                  type: "button",
-                  ...buttonNames("action"),
-                  "data-pg-act": "run",
-                  disabled: !live,
-                  onclick: (event: Event) =>
-                    // Ids need not be unique (docs/protocol.md): the button's own action, by place.
-                    env.act(current, a.id, current.actions?.[index]?.args, event),
-                },
-                a.title,
-              ),
-            ),
-          );
-        }
-        if (!actions.parentNode) frame.append(actions);
-      }
+      actions.update(list, env.live(item));
+      if (list.length === 0) actions.node.remove();
+      else if (!actions.node.parentNode) frame.append(actions.node);
     },
     destroy() {
       destroyed = true;

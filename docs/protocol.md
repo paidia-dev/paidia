@@ -1716,6 +1716,11 @@ result: same as produce
 This is a button that an item offered (`item.actions`), pressed by the reader. Its items update the output,
 usually by `replace` of the item's `id`.
 
+A reader who works with the keyboard goes on from the button that they pressed. If it is gone, the focus moves to the
+nearest action with the same `id`, else to the nearest one: of the same item, of those after it, of those before it. So
+give the actions that lead on, such as the choices in a story, one `id` and tell them apart by `args`, and send them
+with the first items of the answer.
+
 **`playground/release`** (notification, host → worker)
 
 ```ts

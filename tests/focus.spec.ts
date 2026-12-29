@@ -152,6 +152,103 @@ for (const { what, playground, code, press, after, alone = after } of ROWS)
     }
   });
 
+/** The button that has the focus, by its words. */
+const pressed = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    let at = document.activeElement;
+    while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+    return at?.matches("button") ? (at.textContent ?? "") : "no button";
+  });
+
+test("the focus of an item's button goes to what stands in its place after the press, and a key held down is one press (D185)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await open(
+    page,
+    '<paidia-playground id="p" language="parts" base="/"><pre><code>play</code></pre></paidia-playground>',
+  );
+  const output = page.locator('#p .pg-output[data-output="run"]');
+  const action = (words: string) => output.getByRole("button", { name: words, exact: true });
+  await page.locator("#p .pg-run").click();
+  await action("Go right in 1").focus();
+  await expect(action("Go right in 1")).toBeInViewport();
+  const at = await page.evaluate(() => scrollY);
+  await test.step("the first of the actions with the same id, which the key held down does not press", async () => {
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.down("Enter");
+      await page.waitForTimeout(50);
+    }
+    await page.keyboard.up("Enter");
+    await page.keyboard.press("Space");
+    await expect(output).toContainText("seen: 2");
+    expect(await pressed(page)).toBe("Go left in 2");
+  });
+  await test.step("the first action there is, where none has its id", async () => {
+    await reads(page);
+    await page.keyboard.press("Enter");
+    await expect(output).toContainText("seen: 3");
+    expect(await pressed(page)).toBe("Back");
+  });
+  await test.step("the same button, which the next key presses, while its item offers it, else another of that item", async () => {
+    await reads(page);
+    await page.keyboard.press("Enter");
+    await expect(output).toContainText("seen: 2");
+    expect(await pressed(page)).toBe("Back");
+    await page.keyboard.press("Enter");
+    await expect(output).toContainText("seen: 1");
+    expect(await pressed(page)).toBe("Stay");
+  });
+  await test.step("a button that cannot be pressed for a while says so, and is `disabled` once the reader has gone on", async () => {
+    await page.evaluate(() => {
+      (document.querySelector("#p") as HTMLElement & { value: string }).value = "play on";
+    });
+    await expect(action("Stay")).toHaveAttribute("aria-disabled", "true");
+    expect(await pressed(page)).toBe("Stay");
+    await page.locator("#before").evaluate((el) => el.focus({ preventScroll: true }));
+    await expect(action("Stay")).not.toHaveAttribute("aria-disabled");
+    await expect(action("Stay")).toBeDisabled();
+  });
+  expect(await page.evaluate(() => scrollY)).toBe(at);
+});
+
+test("steady keys press an item's action whose words change at each press, though never in the half second after new words, and the last of a list leaves the focus to the one before (D185)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await open(
+    page,
+    '<paidia-playground id="p" language="parts" base="/"><pre><code>list</code></pre></paidia-playground>',
+  );
+  const action = (words: string) => page.locator("#p").getByRole("button", { name: words });
+  await page.locator("#p .pg-run").click();
+  await action("Add to c (0)").focus();
+  // How long the words had stood at each key, and at each press that came of one.
+  await page.locator('#p .pg-output[data-output="run"]').evaluate((output) => {
+    const log = { keydown: [] as number[], click: [] as number[] };
+    const words = () => [...output.querySelectorAll("button")].map((b) => b.textContent).join();
+    let [since, last] = [Number.NEGATIVE_INFINITY, words()];
+    new MutationObserver(() => {
+      if (words() !== last) since = performance.now();
+      last = words();
+    }).observe(output, { childList: true, subtree: true });
+    for (const type of ["keydown", "click"] as const)
+      window.addEventListener(type, () => log[type].push(performance.now() - since), true);
+    Object.assign(window, { log });
+  });
+  for (let i = 0; i < 10; i++) await page.keyboard.press("Enter", { delay: 300 });
+  const { keydown, click } = await page.evaluate(
+    () => (window as unknown as { log: Record<"keydown" | "click", number[]> }).log,
+  );
+  expect(click.length, `${keydown}`).toBeGreaterThanOrEqual(3);
+  expect(Math.min(...click), `${keydown}`).toBeGreaterThan(490);
+  expect(Math.min(...keydown), "one came early").toBeLessThan(400);
+  expect(await pressed(page)).toBe(`Add to c (${click.length})`);
+
+  await action("Delete c").focus();
+  await page.keyboard.press("Enter");
+  await expect(action("Delete c")).toHaveCount(0);
+  expect(await pressed(page)).toBe("Delete b");
+});
+
 test("the focus of Stop goes to Run as the run ends, or to Reset where there is neither Run nor an editor (D185)", {
   tag: "@cross-browser",
 }, async ({ page }) => {

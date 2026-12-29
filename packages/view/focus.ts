@@ -11,12 +11,13 @@
  * 3. Run, the editor, Reset, of the same playground: first in the same view, then elsewhere on the page.
  *
  * If the reader has gone on meanwhile the focus stays where they are. A button that cannot be pressed for a while
- * needs none of this: it says so and keeps the focus (`controls.ts`).
+ * needs none of this: it says so and keeps the focus (`controls.ts`). An item's action leaves it to another (`item-actions.ts`).
  *
  * Enter and Space press nothing on a control that the focus came to in this way, or on the Send of a question
  * (`askFocus()`), while the reader may still be at something else (`lend()`): in the first half second, in the half
  * second after one that came too early, and while they write a line: until its Enter, or for Space until a second after
- * its last character, but on Send. When the line for a program's
+ * its last character, but on Send. On what takes the place of the button that they have just pressed (`passFocus()`)
+ * a key that came too early starts no other half second: who presses on steadily is at nothing else. When the line for a program's
  * input goes is up to the program: who types into it would press Run with the next space. Where that would run a
  * foreign text that the reader's last press of Run was not on, waiting is not enough: they leave the control and come back.
  */
@@ -123,6 +124,8 @@ interface Lent {
   readonly pg: PlaygroundModel;
   /** It is the Send of a question: who writes there has not read it, so a pause does not end their line. */
   readonly asks: boolean;
+  /** It stands where the reader has just pressed: a key that comes too early does not start the half second again. */
+  readonly follows: boolean;
   /** Before this time (`performance.now()`) Enter and Space were meant for something else. */
   unread: number;
   /** The reader is writing a line, which goes nowhere: when its last character came. Its Enter ends it, and presses nothing. */
@@ -161,7 +164,7 @@ function onKey(event: KeyboardEvent): void {
       lent.pressed = key;
       return;
     }
-    lent.unread = timeStamp + UNREAD_MS;
+    if (repeat || !lent.follows) lent.unread = timeStamp + UNREAD_MS;
     if (key === "Enter") lent.wrote = undefined;
     else if (writes) lent.wrote = timeStamp;
   } else if (its) return;
@@ -184,13 +187,18 @@ function own(event: Event): void {
 function lend(
   element: Element,
   pg: PlaygroundModel,
-  { asks = false, writes = false }: { asks?: boolean; writes?: boolean },
+  {
+    asks = false,
+    follows = false,
+    writes = false,
+  }: { asks?: boolean; follows?: boolean; writes?: boolean },
 ): void {
   lent = undefined;
   if (!(element instanceof HTMLElement)) return;
   if (element.isContentEditable || element.matches(TYPED)) return;
   const now = performance.now();
-  lent = { on: element, pg, asks, unread: now + UNREAD_MS, wrote: writes ? now : undefined };
+  const unread = now + UNREAD_MS;
+  lent = { on: element, pg, asks, follows, unread, wrote: writes ? now : undefined };
   for (const type of ["keydown", "keyup"] as const)
     element.addEventListener(type, onKey, { capture: true });
   for (const type of ["pointerdown", "blur"]) element.addEventListener(type, own);
@@ -200,6 +208,15 @@ function lend(
 export function askFocus(button: HTMLElement, pg: PlaygroundModel): void {
   button.focus();
   lend(button, pg, { asks: true });
+}
+
+/** Gives the focus to `button`, which came in the place of another that had it; `follows`: of one just pressed. */
+export function passFocus(
+  button: HTMLElement | undefined,
+  pg: PlaygroundModel,
+  follows: boolean,
+): void {
+  if (button && giveFocus(button)) lend(button, pg, { follows });
 }
 
 /**

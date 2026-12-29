@@ -239,7 +239,8 @@ which the page then moved under the finger. The output says that the run was ref
 program ends, a question as it is answered, a frame as its output is cleared. The reader may still be typing then. So Enter and Space on
 that control do nothing
 
-- in the first half second, and in the half second after one that came too early;
+- in the first half second, and in the half second after one that came too early. A button of an item that takes the place of the one the
+  reader has just pressed has the first alone: who presses on steadily is not at something else;
 - while the reader writes a line there, until its Enter (for Space on any control but Send, until a second after the last character);
 - where they would run a foreign document on which the reader has not pressed Run, until the reader's own key or pointer brings the
   focus.

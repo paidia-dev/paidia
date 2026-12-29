@@ -110,7 +110,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | 2.2.1 Timing Adjustable (A) | partly | A program that asks for a line waits ten minutes. Then its own time limit counts and a note says so, but the reader cannot extend it. | T39 |
 | 2.2.2 Pause, Stop, Hide (A) | met | Stop ends a run. What moves by itself has a Pause button, but for an animated image. [More](#222-pause-stop-hide-a) | T30, T70, T72, T75, T115 |
 | 2.3.1 Three Flashes or Below Threshold (A) | not tested | The playground draws nothing that flashes. A program can. | |
-| 2.4.3 Focus Order (A) | met | What opens gives the focus back; what goes away gives it to the next control in the same playground. [More](#243-focus-order-a) | T3, T11, T16, T30, T31, T52, T81, T96, T98, T102, T103, T105, T106, T107, T110, T111, T112, T113, T114 |
+| 2.4.3 Focus Order (A) | met | What opens gives the focus back; what goes away gives it to the next control in the same playground. [More](#243-focus-order-a) | T3, T11, T16, T30, T31, T52, T81, T96, T98, T102, T103, T105, T106, T107, T110, T111, T112, T113, T114, T122 |
 | 2.4.4 Link Purpose (In Context) (A) | met | A problem's code that is a link names the host it opens. | T23, T24 |
 | 2.4.6 Headings and Labels (AA) | met | Buttons and fields are named for what they do, and the code's field after its language ("Python code"). The button of a program's file names the file. A playground's `label` names it whole, beside its editor. | T6, T20, T59, T95 |
 | 2.4.7 Focus Visible (AA) | met | A ring shows the focus, on the code's box, on each control and on each part of an output that takes it; a `<paidia-control>` clips none of it. A node of a graph that takes the focus from the keyboard is scrolled into sight. | T4, T26, T43, T88, T108 |
@@ -245,6 +245,8 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
   and so does Space, a second after the last character. This holds for the toolbar and for a `<paidia-control>` anywhere.
 - **Another person's program** may have come meanwhile, on which the reader has not pressed Run. Only then the two keys do nothing on Run
   or Send until the reader tabs away and back, and nothing says so.
+- **The button of an item in an output** that a press replaces, such as a choice in a story, leaves the focus to the same action where there is
+  one, of its item or the nearest, else to the nearest action that the output offers.
 - **Two versions of the code:** of the two buttons that ask which to keep, "Keep this one" gives the focus to the code.
 - **A share link** brings its playground into the window and leaves the focus where it was.
 - **The Run that a build drew** gives its focus to the playground's own.
@@ -437,3 +439,4 @@ A change to one of these changes the rows that name it. "Three" is Chromium, Fir
 | T119 | `tests/abbreviations.spec.ts` | a symbol says how it is typed, under the pointer and to a screen reader (D260) | Chromium |
 | T120 | `tests/mentions.spec.ts` | a phrase marks its lines while it is pointed at, and a press goes there and keeps them (D261) | three |
 | T121 | `tests/areas.spec.ts` | an area lies over its part of the picture and nowhere else, and works by pointer, key and cursor (D268) | three |
+| T122 | `tests/focus.spec.ts` | the focus of an item's button goes to what stands in its place after the press, and a key held down is one press (D185) | three |

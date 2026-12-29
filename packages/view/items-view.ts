@@ -19,6 +19,7 @@ import { type ItemsDetail, type OutputSnapshot, validateSnapshot } from "../data
 import { applyItems, type Item, validateItems } from "../protocol/index.ts";
 import { h, keyedList, set, stopWhileScrolling } from "./dom.ts";
 import { createItemEntry, type ItemEnv } from "./item.ts";
+import { drawItems } from "./item-actions.ts";
 import { type Linker, linkerFor } from "./linker.ts";
 import { createViewMessages } from "./messages.ts";
 
@@ -140,7 +141,7 @@ export function mountItems(
     const spoken = messages.attrs();
     set(root, "lang", spoken.lang);
     set(root, "dir", spoken.dir);
-    items.set(content.items);
+    drawItems(pane, pg, () => items.set(content.items));
     scrolling.look();
     if (changed) onChange();
   }
