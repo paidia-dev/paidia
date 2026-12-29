@@ -216,6 +216,15 @@ export const MODULES = {
     entry: "view/items/view-formula.ts",
     reach: "page",
   },
+  "view-state": {
+    holds:
+      "the view of a state item (D256): named values in groups, in columns or as a stack, each changed one with what it was",
+    by: ["a state item"],
+    loads: "item",
+    needs: ["item-host"],
+    entry: "view/items/view-state.ts",
+    reach: "page",
+  },
   "view-trace": {
     holds:
       "the view of a trace item (D198): the slider, Back and Next, the step's place in words, and the frames of the step's items",

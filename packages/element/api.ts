@@ -326,6 +326,8 @@ const itemParts = (): Member[] => [
   m("trace-slider", "", "The slider that moves through the steps of a trace."),
   m("trace-place", "", "The step's place, in words, and its title."),
   m("trace-body", "", "The items of the step shown."),
+  m("item-state", "", "The state of a program: its groups of named values."),
+  m("state-cell", "", "One value of a state, with its name, what it was before and its note."),
   m("item-goals", "", "The goals of a proof."),
   m("goal", "", "One goal: its hypotheses, a rule and its conclusion."),
   m(

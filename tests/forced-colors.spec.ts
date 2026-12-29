@@ -44,6 +44,12 @@ const ITEMS: { [K in keyof typeof KINDS]: KindData<K> } = {
     { name: "adds", ok: true },
     { name: "subtracts", ok: false, message: "it does not", expected: "3", got: "4" },
   ],
+  "application/vnd.playground.state+json": {
+    groups: [
+      { title: "Registers", cells: [{ name: "rax", value: "6", was: "2", note: "0x6" }] },
+      { layout: "stack", cells: [{ value: "0x401023", note: "fact+15" }, { value: "3" }] },
+    ],
+  },
   "application/vnd.playground.trace+json": {
     steps: [{ title: "step", items: [{ kind: "text/plain", data: "of a step" }] }],
   },

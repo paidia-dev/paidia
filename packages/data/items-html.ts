@@ -33,6 +33,7 @@ import { fileName } from "./file-name.ts";
 import { type FormulaNode, planFormulas } from "./formula.ts";
 import { type ImageKind, type ImagePlan, planImages } from "./images.ts";
 import { PAGE_ROWS } from "./long-table.ts";
+import { stateGroupClass } from "./state-class.ts";
 import { TREE_LEVELS } from "./tree-levels.ts";
 import { oneLine } from "./one-line.ts";
 import { svgSize, svgTitle } from "./svg-title.ts";
@@ -442,10 +443,10 @@ function itemHtml(
     case "application/vnd.playground.state+json":
       return `<div class="pg-item pg-item-state">${(item.data as State).groups
         .map(
-          ({ title, layout, cells }) =>
-            `<div class="pg-state-group${layout === "stack" ? " pg-state-stack" : ""}">${
-              title ? `<p class="pg-state-title">${escapeText(title)}</p>` : ""
-            }<ul class="pg-state-cells">${cells.map(stateHtml).join("")}</ul></div>`,
+          (group) =>
+            `<div class="${stateGroupClass(group)}">${
+              group.title ? `<p class="pg-state-title">${escapeText(group.title)}</p>` : ""
+            }<ul class="pg-state-cells">${group.cells.map(stateHtml).join("")}</ul></div>`,
         )
         .join("")}</div>`;
     case "application/vnd.playground.trace+json": {

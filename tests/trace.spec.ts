@@ -159,3 +159,65 @@ test("a page's own trace: tables, the title as text, steps not sent, and a heigh
     [],
   );
 });
+
+test("a state in a trace: what changed is told by weight and by what it was, and nothing below it moves", {
+  tag: "@cross-browser",
+}, async ({ page: p }) => {
+  const url = `${FULL}/trace-state.html`;
+  await servePage(p, url, page("<paidia-output></paidia-output>"));
+  await openPage(p, url);
+  await p.evaluate(() => {
+    const at = (line: number) => ({ start: { line, character: 0 }, end: { line, character: 3 } });
+    const step = (rax: object, stack: object[]) => ({
+      items: [
+        {
+          kind: "application/vnd.playground.state+json",
+          data: {
+            groups: [
+              {
+                title: "Registers",
+                cells: [
+                  { name: "rax", ...rax },
+                  { name: "rbx", value: "0" },
+                ],
+              },
+              { title: "Stack", layout: "stack", cells: stack },
+            ],
+          },
+        },
+      ],
+    });
+    const back = { name: "0x7ff8", value: "0x401023", note: "fact+15", range: at(2) };
+    const out = document.querySelector("paidia-output") as HTMLElement & { items: object[] };
+    out.items = [
+      {
+        kind: "application/vnd.playground.trace+json",
+        data: {
+          steps: [
+            step({ value: "3" }, [back]),
+            step({ value: "9223372036854775807", was: "3".repeat(80) }, [
+              { name: "0x7ff0", value: "3", was: null },
+              back,
+            ]),
+          ],
+        },
+      },
+    ];
+  });
+  const out = p.locator("paidia-output");
+  const registers = out.getByRole("list").first();
+  const cells = out.getByRole("listitem");
+  await expect(cells).toHaveText(["rax3", "rbx0", "0x7ff80x401023fact+15"]);
+  const place = async () => (await cells.nth(1).boundingBox())?.y;
+  const before = await place();
+  await out.getByRole("button", { name: "Next" }).click();
+  await expect(registers.getByRole("strong")).toHaveText("9223372036854775807");
+  await expect(registers.getByRole("deletion")).toHaveText("3".repeat(80));
+  await expect(cells.nth(2)).toHaveText("0x7ff03");
+  await expect(cells.nth(2)).toHaveClass(/pg-state-changed/);
+  await expect(cells.nth(3)).not.toHaveClass(/pg-state-changed/);
+  expect(await place()).toBe(before);
+  expect((await new AxeBuilder({ page: p }).include("paidia-output").analyze()).violations).toEqual(
+    [],
+  );
+});

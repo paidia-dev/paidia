@@ -162,7 +162,7 @@ describe("itemsToHtml", () => {
     };
     expect(itemsToHtml([{ kind: "application/vnd.playground.state+json", data }])).toBe(
       '<div class="pg-item pg-item-state">' +
-        '<div class="pg-state-group"><p class="pg-state-title">Registers&lt;</p><ul class="pg-state-cells">' +
+        '<div class="pg-state-group pg-state-short"><p class="pg-state-title">Registers&lt;</p><ul class="pg-state-cells">' +
         '<li class="pg-state-cell pg-state-changed"><span class="pg-state-name">rax</span> <strong class="pg-state-value">6</strong> <span class="pg-state-note">0x6</span> <del class="pg-state-was">2</del></li>' +
         '<li class="pg-state-cell pg-state-changed"><strong class="pg-state-value">&lt;b&gt;</strong></li></ul></div>' +
         '<div class="pg-state-group pg-state-stack"><ul class="pg-state-cells"><li class="pg-state-cell"><span class="pg-state-value">3</span></li></ul></div></div>',

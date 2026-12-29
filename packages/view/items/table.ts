@@ -49,6 +49,10 @@ export const ITEM_VIEWS: readonly ItemViewRow[] = [
     load: () => import("./view-formula.ts").then((m) => m.default),
   },
   {
+    kind: "application/vnd.playground.state+json",
+    load: () => import("./view-state.ts").then((m) => m.default),
+  },
+  {
     kind: "application/vnd.playground.trace+json",
     load: () => import("./view-trace.ts").then((m) => m.default),
   },
