@@ -131,9 +131,14 @@ const view: ItemViewFactory = async (host, first, ctx) => {
     resize();
   });
   const named = () => ctx.translator()("graphLabel", { count: layout?.nodes.length ?? 0 });
-  /** Wider than its place it scrolls, and takes the focus so that the arrow keys scroll it. */
+  /**
+   * Wider than its place it scrolls, and takes the focus so that the arrow keys scroll it. Out of the document, as
+   * for a moment while its playground leaves the page, it has no size, and Chromium throws when asked for one:
+   * the observer calls again if it comes back.
+   */
   const resize = () => {
-    const wide = !!svg && svg.width.baseVal.value * 0.75 > space;
+    if (!svg?.isConnected) return;
+    const wide = svg.width.baseVal.value * 0.75 > space;
     box.classList.toggle("pg-graph-wide", wide);
     set(box, "tabindex", wide && 0);
   };

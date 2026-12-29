@@ -123,6 +123,24 @@ test("tree and graph nodes link to their ranges; the graph's edges stay inside i
   await expect(el.getByRole("img", { name: "A square in the page's colour" })).toHaveCount(1);
 });
 
+test("a playground that shows a graph leaves the page without an error", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const el = await run(page);
+  await expect(el.locator("svg.pg-item-graph")).toBeVisible();
+  // Its view goes in a task of its own: a frame before that measures a drawing that is in no document.
+  await el.evaluate(
+    (e) =>
+      new Promise<void>((done) =>
+        requestAnimationFrame(() => {
+          e.remove();
+          requestAnimationFrame(() => done());
+        }),
+      ),
+  );
+  expect(errors).toEqual([]);
+});
+
 test("diagnostics and a table's rows link to their ranges, and the editor marks tree and graph nodes", async ({
   page,
 }) => {
