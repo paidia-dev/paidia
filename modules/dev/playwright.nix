@@ -3,7 +3,7 @@
 # and the e2e checks alike: Chromium, Firefox and WebKit, since sandboxing
 # and WebAssembly support differ between them (docs/plan.md D20).
 # `playwrightEnv' is what a check needs to run them in the Nix sandbox, the one fonts file
-# (with the generic-family rules) included; every check that runs a browser takes it.
+# (with the generic-family rules) and the list of file types included; every check that runs a browser takes it.
 #
 # The npm @playwright/test version must equal nixpkgs' playwright-driver
 # version, or Playwright looks for a browser revision that is not there and
@@ -63,8 +63,10 @@
           LD_LIBRARY_PATH = "${pkgs.mesa}/lib";
           EGL_PLATFORM = "surfaceless";
           LIBGL_ALWAYS_SOFTWARE = "1";
+          # WebKit asks this list for the type of a file on a disk: without it a page of `file://` is shown as text.
+          XDG_DATA_DIRS = "${pkgs.shared-mime-info}/share";
         };
-        defaultText = lib.literalMD "the browsers above, fonts, and Mesa's software renderer for WebKit";
+        defaultText = lib.literalMD "the browsers above, fonts, and Mesa's software renderer and the types of files for WebKit";
         description = "The environment of a check that runs Playwright in the Nix sandbox.";
       };
 

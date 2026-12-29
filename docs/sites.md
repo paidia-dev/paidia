@@ -22,6 +22,7 @@ Choose the way that fits your site. The first one is described here, the others 
 | is built with Nix | [the template](https://github.com/paidia-dev/languages/blob/main/docs/nix.md#from-the-template) for a new site, [building.md](building.md#with-nix) for a flake that you have |
 | has no build, and may load files from a CDN | [cdn.md](cdn.md) |
 | allows no script, or only a frame | [framed-embed.md](framed-embed.md) |
+| is opened as a file, or has no network | [offline.md](offline.md) |
 
 ### With npm and a web server
 
@@ -500,6 +501,7 @@ The pages for a site's author, by what you want to do:
 | [hosts.md](hosts.md) | serving the directory with its headers, per host |
 | [cdn.md](cdn.md) | the elements and the languages from a CDN, each file checked by its hash |
 | [framed-embed.md](framed-embed.md) | a playground in a frame of the playgrounds' host, for a page that runs no element |
+| [offline.md](offline.md) | a page that is opened as a file, one HTML file with everything in it, the languages inside an app |
 | [shared.md](shared.md) | a playground whose code and outputs several people share, with Yjs |
 | [remote.md](remote.md) | running languages on a server of your own |
 

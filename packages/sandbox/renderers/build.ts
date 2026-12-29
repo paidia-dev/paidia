@@ -23,6 +23,6 @@ export const renderersBuild = Object.freeze<SwitchBuild<"built-in" | Renderers>>
     if (!manifest.renderers || manifest.renderers.length === 0) return undefined;
     if (value === "package" || (value !== "built-in" && value.includes(manifest.id)))
       return undefined;
-    return `${manifest.id} declares renderers (${manifest.renderers.map((r) => r.kind).join(", ")}); they draw only if the site allows them: paidia site --renderers package (or --renderers ${manifest.id}), and configure({ sandbox: { renderers } }) to match`;
+    return `${manifest.id} declares renderers (${manifest.renderers.map((r) => r.kind).join(", ")}); they draw only on a site that allows them: paidia site --renderers package (or --renderers ${manifest.id}), and configure({ sandbox: { renderers } }) to match`;
   },
 });

@@ -86,7 +86,7 @@ export interface Report {
   /**
    * Brotli bytes of every file by its path from `element/`: those there and in `../chunks/`, and
    * where there are any the scripts of `cdn/` a row names (`../embed.js`, `../embed-frame.js`,
-   * `../embed-page.js`) and those of `../mapped/`, which only a page's sizes count.
+   * `../embed-page.js`, `../pack.js`) and those of `../mapped/`, which only a page's sizes count.
    */
   files: Record<string, number>;
   modules: Record<string, ModuleSize>;

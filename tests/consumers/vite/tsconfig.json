@@ -20,7 +20,8 @@
     "src/vue",
     "src/server.ts",
     "src/ext",
-    "src/bundle"
+    "src/bundle",
+    "src/offline"
   ],
   "exclude": [".paidia-*", "dist"]
 }

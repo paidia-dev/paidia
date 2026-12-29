@@ -79,6 +79,13 @@ const directives = (additions: Record<string, string[]>): string =>
 
 // ---- Option groups that several commands share ------------------------------------------------
 
+/** Where a command takes the framework's files from. */
+const CDN_FROM = {
+  type: "string",
+  value: "<dir>",
+  description: "The framework's `cdn/` directory (default: this npm package's).",
+} as const satisfies Options[string];
+
 /**
  * Where `check`, `exercises` and `pages` run the workers: in this process, or through a remote.
  */
@@ -540,11 +547,7 @@ const FRAMES = command({
   details:
     "Copies the frame documents (`<policy>/<hash>.html`) of the framework's npm package into `<out-dir>`: serve it as `text/html`, call `configure({ frames: \"<its URL>\" })`, and give the page's policy `frame-src 'self'`. A switch's flag also writes the frames made for its value.",
   options: {
-    from: {
-      type: "string",
-      value: "<dir>",
-      description: "The framework's `cdn/` directory (default: this npm package's).",
-    },
+    from: CDN_FROM,
     ...switchOptions(FRAME_TOOLS),
   },
   async run({ positionals, values }, io) {
@@ -1236,6 +1239,61 @@ const SITE = command({
   },
 });
 
+const PACK = command({
+  name: "pack",
+  summary:
+    "Writes the elements and chosen languages as one script, for a page that is opened as a file.",
+  args: [
+    "<out-dir> <package>…",
+    "--page <page.html> <out.html> <package>…",
+    "--module <out-dir> <package>…",
+  ],
+  details:
+    'For pages whose playgrounds run where no server is: opened from a disk or a zip file, in a learning platform, or with no network (https://github.com/paidia-dev/paidia/blob/main/docs/offline.md).\n\nThe first form writes a folder, `<out-dir>`: `pack.js`, which holds everything that runs, the style sheets in `element/`, and the licence texts. Its pages load `pack.js` first, with `<script src="…/pack.js"></script>`, and import `@paidia/core/element` as they would from npm. The folder is new or empty, or it holds an earlier pack, which is replaced.\n\nThe second form reads a page that is written for such a folder and writes it as one file, with the script, the sheets that it links and the licence texts in it. The page is in UTF-8. What else its elements, its CSS and its modules load is named, and stays as it is.\n\nThe third form is for a page whose own bundler has the elements from npm, with CodeMirror extensions or a framework, say: `pack.js` is then a module that holds the languages alone, and its default export goes to `configure()`. Each language is a module of its own beside it, which the page loads when a reader first needs it, if the bundler keeps them apart.\n\nA `<package>` is what `paidia site` takes: a built package, a language\'s npm package or a playgrounds directory. One that runs only with threads or on a server is refused. The sandbox is the default. `paidia verify` checks what the first two forms write: the folder, the file, or a site that holds them.',
+  options: {
+    page: {
+      type: "string",
+      value: "<page.html>",
+      description: "The page to write as one file, with the pack in it.",
+    },
+    module: {
+      type: "boolean",
+      description: "Write the languages alone, as a module for the page's own bundler.",
+    },
+    messages: SITE_OPTIONS.messages,
+    titles: SITE_OPTIONS.titles,
+    from: CDN_FROM,
+  },
+  async run({ positionals, values }, io) {
+    const [out, ...packages] = positionals;
+    if (!out || packages.length === 0)
+      throw new UsageError(
+        `pack needs ${values.page === undefined ? "an output directory" : "a file to write"} and a package`,
+      );
+    const { page, module = false } = values;
+    if (module && page !== undefined)
+      throw new UsageError("--module and --page are two forms of a pack: name one");
+    const { packPage, writePack } = await import("./pack.ts");
+    const options = {
+      cdn: values.from ?? frameworkCdn(),
+      packages,
+      version: await frameworkVersion(),
+      ...(values.messages === undefined ? {} : { messages: values.messages }),
+      ...(values.titles === undefined ? {} : { titles: values.titles }),
+    };
+    const { ids, bytes, asks, moved } =
+      page === undefined
+        ? await writePack(out, options, { module })
+        : await packPage(page, out, options);
+    io.out(`wrote ${out}: ${ids.join(", ")} (${(bytes / 1e6).toFixed(1)} MB)`);
+    if (asks.length > 0)
+      io.err(
+        `note: ${out} still loads what is not in it: ${asks.join(", ")}${moved ? ". It stands in another directory than the page, so these addresses now start from there" : ""}`,
+      );
+    return 0;
+  },
+});
+
 const TEST_SERVER = command({
   name: "test-server",
   summary: "Serves a built directory to browser tests, with strict headers.",
@@ -1388,10 +1446,11 @@ const VERIFY_OPTIONS = {
 
 const VERIFY = command({
   name: "verify",
-  summary: "Checks a playgrounds directory, or a built site that holds one, as its host serves it.",
-  args: ["<directory>", "<site-dir> --base <base>"],
+  summary:
+    "Checks a playgrounds directory, a pack, or a built site that holds one, as its host serves it.",
+  args: ["<directory>", "<site-dir> --base <base>", "<page.html>"],
   details:
-    "Without --base, <directory> is a playgrounds directory as `paidia site` or Nix built it, and it is checked alone. Every file the build wrote has to be there and unchanged, by the hashes in `files.json`, and the packages, the frame documents and the translations have to be sound. A header file that `paidia headers` wrote there is not looked at, and a file that no build wrote is a warning.\n\nWith --base it reads a whole site as well: it takes the site's header file and applies it as the host does (https://github.com/paidia-dev/paidia/blob/main/docs/hosts.md). It fails on:\n\n- a frame with no policy or two, or a frame document that is not the framework's;\n- a file cached otherwise than the build says;\n- a page policy that does not allow the sources `headers.json` lists for pages;\n- a page policy that limits no frame: no `frame-src`, `child-src` or `default-src`, or one that allows any host;\n- a rule the host would refuse.\n\nTwo things are warnings. One is a page with no policy at all, except with `--host none`. The other is a site none of whose pages shows a playground in its HTML, since no page's policy was checked then: `--page` names those to check.\n\nWith --online it asks the live site instead of reading the header file, and also fails on a document that is not the directory's.",
+    "Without --base, <directory> is a playgrounds directory as `paidia site` or Nix built it, and it is checked alone. Every file the build wrote has to be there and unchanged, by the hashes in `files.json`, and the packages, the frame documents and the translations have to be sound. A header file that `paidia headers` wrote there is not looked at, and a file that no build wrote is a warning.\n\nWith --base it reads a whole site as well: it takes the site's header file and applies it as the host does (https://github.com/paidia-dev/paidia/blob/main/docs/hosts.md). It fails on:\n\n- a frame with no policy or two, or a frame document that is not the framework's;\n- a file cached otherwise than the build says;\n- a page policy that does not allow the sources `headers.json` lists for pages;\n- a page policy that limits no frame: no `frame-src`, `child-src` or `default-src`, or one that allows any host;\n- a rule the host would refuse.\n\nTwo things are warnings. One is a page with no policy at all, except with `--host none`. The other is a site none of whose pages shows a playground in its HTML, since no page's policy was checked then: `--page` names those to check.\n\nWith --online it asks the live site instead of reading the header file, and also fails on a document that is not the directory's.\n\nWhat `paidia pack` wrote is checked for a page that is opened as a file: the folder, a site that has the folder at `--base`, or one HTML file. The files of the folder have to be unchanged. A page has to load the pack before every module script and import map, with no policy that limits its scripts, and to load no module from a file and no script or sheet from another host. An import map of the page's own is a warning, since browsers before Chrome 133, Safari 18.4 and Firefox 162 take one map alone, which is the pack's.",
   options: {
     ...VERIFY_OPTIONS,
     ...SETTINGS_FILE,
@@ -1406,7 +1465,14 @@ const VERIFY = command({
     const values = { ...file.values, ...given };
     const [site] = positionals;
     if (!site) throw new UsageError("verify needs a playgrounds directory, or a site and --base");
+    const { verifyPack } = await import("./verify-pack.ts");
+    const pack = await verifyPack(site, values.base);
     const stray = Object.keys(values).find((option) => option !== "json" && option !== "settings");
+    const other = Object.keys(values).find(
+      (option) => !["json", "settings", "base"].includes(option),
+    );
+    if (pack !== undefined && other !== undefined)
+      throw new UsageError(`--${other} is not for a pack, which no host's settings change`);
     if (values.base === undefined && stray !== undefined)
       throw new UsageError(`--${stray} needs --base: it is about a site that holds the directory`);
     const { host = "cloudflare" } = values;
@@ -1430,10 +1496,12 @@ const VERIFY = command({
     };
     const { verifySite } = await import("./verify.ts");
     const { report } = await import("../conformance/findings.ts");
-    const findings = await verifySite(
-      site,
-      values.base === undefined ? {} : { base: values.base, host, ...asked, ...render },
-    );
+    const findings =
+      pack ??
+      (await verifySite(
+        site,
+        values.base === undefined ? {} : { base: values.base, host, ...asked, ...render },
+      ));
     if (values.json) {
       io.out(JSON.stringify(findings, null, 2));
       return findings.every((f) => f.ok) ? 0 : 1;
@@ -1459,6 +1527,7 @@ export const COMMANDS: readonly Command[] = [
   EXERCISES,
   FRAMES,
   HEADERS,
+  PACK,
   PACKAGE,
   PAGES,
   SERVE,
@@ -1486,6 +1555,7 @@ const INTRO = `# The paidia command
 |---|---|
 | a site (https://github.com/paidia-dev/paidia/blob/main/docs/building.md) | \`paidia site\`, \`paidia headers\`, \`paidia pages\`, \`paidia verify\`; \`paidia serve\` to look at it |
 | a language of your own (https://github.com/paidia-dev/paidia/blob/main/docs/guide.md) | \`paidia package\`, \`paidia check\` |
+| a page that is opened as a file, or an app (https://github.com/paidia-dev/paidia/blob/main/docs/offline.md) | \`paidia pack\`, \`paidia verify\` |
 | exercises or a course (https://github.com/paidia-dev/paidia/blob/main/docs/course.md) | \`paidia exercises\` |
 | a server that runs engines (https://github.com/paidia-dev/paidia/blob/main/docs/remote.md) | \`paidia engines\`; \`paidia-remote\` of \`@paidia/remote\` runs what it writes |`;
 

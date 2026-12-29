@@ -38,6 +38,7 @@ your own. Each example says what its reader sees, what to change, and where the 
 | | your own colours, light and dark | [A look of your own](#a-look-of-your-own) |
 | anybody with a special place for it | a playground on a page that is not yours | [On somebody else's page](#on-somebody-elses-page) |
 | | no build and no files of your own | [From a CDN, with no build](#from-a-cdn-with-no-build) |
+| | a page that is opened as a file, with no network | [One file for a disk](#one-file-for-a-disk) |
 | | a host that sends no headers | [On GitHub Pages](#on-github-pages) |
 | | a language of many megabytes | [A heavy language, only on a press](#a-heavy-language-only-on-a-press) |
 | | a language that runs in no browser | [A language on your server](#a-language-on-your-server) |
@@ -1291,6 +1292,41 @@ page checks each file by its hash.
 language's README state.
 
 More: [cdn.md](cdn.md).
+
+### One file for a disk
+
+A page that you hand out: the reader opens it with a double click, with no web server and no network.
+
+```html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width">
+    <meta name="color-scheme" content="light dark">
+    <title>To take home</title>
+    <link rel="stylesheet" href="paidia/element/static.css">
+    <script src="paidia/pack.js"></script>
+    <script type="module">
+      import "@paidia/core/element/define";
+    </script>
+  </head>
+  <body>
+    <paidia-playground language="python"><pre><code>print("Hello from a disk")</code></pre></paidia-playground>
+  </body>
+</html>
+```
+
+```sh
+npx paidia pack --page lesson.html to-take-home.html node_modules/@paidia/lang-python
+```
+
+`lesson.html` is the page above, and `to-take-home.html` the same page with Paidia and Python in it.
+
+**For your own:** name each language that the page uses at the end of the command. A script of your own stands in the
+page, as the one above does, since a browser reads no module from a disk.
+
+More: [offline.md](offline.md), also for several pages with one pack, and for a page that a bundler builds.
 
 ### On GitHub Pages
 

@@ -325,6 +325,45 @@ for (const [name, base, options] of [
     build: { outDir: join(out, "moved", name, base), emptyOutDir: true, target: "es2022" },
   });
 
+// A page that a reader opens from a disk (tests/dist.spec.ts): one classic script, with the languages that
+// `paidia pack --module` wrote into .paidia-pack/, and the package's sheet beside it.
+await build({
+  configFile: false,
+  logLevel: "warn",
+  build: {
+    outDir: join(out, "offline"),
+    emptyOutDir: true,
+    target: "es2022",
+    lib: {
+      entry: join(import.meta.dirname, "src/offline/client.ts"),
+      formats: ["iife"],
+      name: "offline",
+      fileName: () => "client.js",
+    },
+  },
+});
+await cp(
+  join(import.meta.dirname, "node_modules/@paidia/core/dist/element/static.css"),
+  join(out, "offline", "static.css"),
+);
+await writeFile(
+  join(out, "offline", "index.html"),
+  `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>From a disk</title>
+    <link rel="stylesheet" href="static.css" />
+  </head>
+  <body>
+    ${playground("lesson")}
+    <paidia-playground id="hostile" language="escape">go</paidia-playground>
+    <script src="client.js"></script>
+  </body>
+</html>
+`,
+);
+
 // Each wrapper's own module, as a site's production build keeps it: the wrapper bundled alone,
 // minified, with its framework and `@paidia/core` left out (brotli bytes, which
 // tests/configurations.spec.ts prints).

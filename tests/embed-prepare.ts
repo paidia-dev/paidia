@@ -1,14 +1,16 @@
 /**
- * Builds what `tests/embed.spec.ts` and `tests/embed-frame.spec.ts` serve (docs/plan.md D88,
- * D101), into `.cache/embed` (or the given directory), the way a CDN that mirrors npm would
+ * Builds what `tests/embed.spec.ts` and `tests/embed-frame.spec.ts` serve, and what
+ * `tests/embed-pack.spec.ts` opens (docs/plan.md D88, D101, D251), into `.cache/embed` (or the given directory), the way a CDN that mirrors npm would
  * hold it:
  *
- *   cdn-root/paidia/cdn/   embed.js, embed-frame.js, embed-page.js, element/, chunks/ and mapped/,
- *                          frames/
+ *   cdn-root/paidia/cdn/   embed.js, embed-frame.js, embed-page.js, pack.js, element/, chunks/ and
+ *                          mapped/, frames/
  *   cdn-root/paidia/themes/   the theme presets
  *   cdn-root/{echo,escape,packed}/cdn/   three languages as npm packages (`npm-language.ts`)
  *   site/   a playgrounds directory of them, with the framed embed's page (`embed/`), as
  *           `paidia site --embed-page` writes it
+ *   offline/paidia/   a pack of them, as `paidia pack` writes it
+ *   offline/a/   the page `tests/embed-pack/page.html` that loads it, and the same as one file, `one.html`
  *
  *   node tests/embed-prepare.ts [out]
  */
@@ -18,6 +20,7 @@ import { join } from "node:path";
 import { assemble, type ManifestSource } from "../packages/build/assemble.ts";
 import { writeLanguageNpm } from "../packages/build/npm-language.ts";
 import { writeCoreMapped } from "../packages/build/npm-mapped.ts";
+import { packPage, writePack } from "../packages/build/pack.ts";
 import { assembleSite } from "../packages/build/site.ts";
 import { buildElement } from "../packages/element/build.ts";
 import { buildEmbed } from "../packages/element/embed-build.ts";
@@ -62,4 +65,14 @@ await assembleSite({
   packages: ids.map((id) => join(out, "cdn-root", id)),
   embedPage: join(framework, "cdn", "embed-page.js"),
 });
+const pack = {
+  cdn: join(framework, "cdn"),
+  packages: ids.map((id) => join(out, "cdn-root", id)),
+  version: "0.0.0",
+};
+const offline = join(out, "offline");
+await writePack(join(offline, "paidia"), pack);
+await cp(join(import.meta.dirname, "embed-pack"), join(offline, "a"), { recursive: true });
+const page = join(offline, "a", "page.html");
+await packPage(page, join(offline, "a", "one.html"), pack);
 console.log(`prepared ${out}`);

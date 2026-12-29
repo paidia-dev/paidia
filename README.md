@@ -115,6 +115,7 @@ programs run in, are served from it.
 - [docs/styling.md](docs/styling.md): the look, its theme presets, and the languages of the page.
 - [docs/cdn.md](docs/cdn.md): the elements and the languages from a CDN, for a page with no build.
 - [docs/framed-embed.md](docs/framed-embed.md): a playground in a frame, for a page that runs no element.
+- [docs/offline.md](docs/offline.md): a page that is opened as a file, or languages inside an app, with no server.
 - [docs/shared.md](docs/shared.md): a playground whose code and outputs several people share.
 - [docs/building.md](docs/building.md): building the directory of languages and frames.
 - [docs/hosts.md](docs/hosts.md): serving it, host by host.

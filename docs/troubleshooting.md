@@ -48,7 +48,8 @@ does.
 The page shows the code, and nothing happens when you click where Run should be.
 
 - **The page is open as a file.** An address that begins with `file://` loads no module script. Open the page
-  through a web server, such as `python3 -m http.server -d public`.
+  through a web server, such as `python3 -m http.server -d public`. If your readers open it as a file, write a pack for
+  it ([offline.md](offline.md)).
 - **The script is not at that address.** The console says `404` for `define.js`. Open the address of the
   script tag in the browser. It should show JavaScript. If your site lives under a path
   (`https://example.org/course/`), the address needs that path too.

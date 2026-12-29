@@ -22,6 +22,7 @@ let
       ../../packages/conformance/exercises.ts
     ];
     headers = [ ../../packages/headers/index.ts ];
+    pack = [ ../../packages/build/pack.ts ];
     package = [ ../../packages/build/npm-language.ts ];
     pages = [
       ../../packages/build/pages.ts
@@ -37,7 +38,10 @@ let
       ../../packages/themes/theme.ts
       ../../packages/build/site.ts
     ];
-    verify = [ ../../packages/build/verify.ts ];
+    verify = [
+      ../../packages/build/verify.ts
+      ../../packages/build/verify-pack.ts
+    ];
     worker = [
       ../../packages/conformance/world-host.ts
       ../../packages/build/native-exec.ts

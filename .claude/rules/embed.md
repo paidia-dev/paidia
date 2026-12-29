@@ -3,7 +3,9 @@ paths:
   - "packages/element/{loader,loader-core,pinned}.ts"
   - "packages/element/embed*.ts"
   - "packages/build/npm-{dist,mapped}.ts"
-  - "docs/{cdn,framed-embed}.md"
+  - "packages/element/pack.ts"
+  - "packages/build/*pack*.ts"
+  - "docs/{cdn,framed-embed,offline}.md"
   - "tests/embed*.ts"
 ---
 
@@ -33,3 +35,8 @@ Beside `sandbox.md`, which has what needs the author's approval.
   origin); one closed table of message types and strict shapes (`embed-messages.ts`),
   ten-second timeouts, no `eval`, `Function` or dynamic import from a message. The client's outer iframe has no `sandbox`
   attribute (a cross-origin page), and the `allow-same-origin` bundle check passes on it.
+- **A pack** (D251, `tests/embed-pack.spec.ts`). `cdn/pack.js` and the files that `paidia pack` writes with it bring a page
+  its modules, its languages and its frame documents. It opens nothing: the frame is the inline one with the default's
+  policy, every file is checked against the hash of the index, and no site setting goes into a pack. Its script is text of
+  the page's author, so it needs no guard of a loader, and no new sink: the import map is the one element that it adds. A
+  package that needs threads or a server is refused when the pack is written.

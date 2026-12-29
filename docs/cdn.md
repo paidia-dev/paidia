@@ -49,7 +49,7 @@ The script reads these attributes:
   `dist/` or `cdn/element/` in place of `cdn/mapped/`.
 
 A page that may not load the elements at all frames a page of a playgrounds directory instead:
-[framed-embed.md](framed-embed.md).
+[framed-embed.md](framed-embed.md). One that has no network, or is opened as a file, takes a pack: [offline.md](offline.md).
 
 ### The hashes
 

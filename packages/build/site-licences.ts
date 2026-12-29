@@ -51,7 +51,7 @@ const directoryOf = (path: string): string => path.slice(0, path.lastIndexOf("/"
  * names. `source.json` is what the manifest was made from. Those among the examples are left out: the
  * input and the expected output of one.
  */
-function besideManifest({ manifest, files }: Held): string[] {
+export function besideManifest({ manifest, files }: Held): string[] {
   const named = new Set(["manifest.json", "source.json", ...stringsOf(manifest)]);
   const examples = new Set(
     stringsOf(manifest.examples)
@@ -65,8 +65,32 @@ function besideManifest({ manifest, files }: Held): string[] {
 /** A package's own words on one line, so that none reads as another entry. */
 const line = (text: string): string => text.replace(/\s+/g, " ").trim();
 
+/** What holds the code that a list is of: a playgrounds directory, a pack's folder, one for a bundler, or a page with a pack in it (D251). */
+export type Holder = "directory" | "pack" | "module" | "page";
+
+/** How a list for each begins, and where the elements are in it. */
+const WORDS: Readonly<Record<Holder, { first: string; elements: string }>> = {
+  directory: {
+    first: "this directory holds. Each path is relative to this file.",
+    elements: "element/ and chunks/",
+  },
+  pack: { first: "this directory holds. Each path is relative to this file.", elements: "pack.js" },
+  module: {
+    first: "this directory holds. Each path is relative to this file.",
+    elements: "the npm package's elements, which are not here",
+  },
+  page: {
+    first: "this page holds. The files named below follow, each after a line with its path.",
+    elements: "its first script",
+  },
+};
+
 /** The list, as text: a browser shows it as it is. */
-export function licenceList(packages: readonly Held[], version?: string): string {
+export function licenceList(
+  packages: readonly Held[],
+  version?: string,
+  holder: Holder = "directory",
+): string {
   const entry = (title: string, license: string, where: string, files: readonly string[]) => [
     "",
     line(title),
@@ -75,11 +99,15 @@ export function licenceList(packages: readonly Held[], version?: string): string
     ...files.map((file) => `    ${line(file)}`),
   ];
   return [
-    `${UTF8_MARK}Licenses of what this directory holds. Each path is relative to this file.`,
+    `${UTF8_MARK}Licenses of what ${WORDS[holder].first}`,
     ...entry(`Paidia${version === undefined ? "" : ` ${version}`}`, "MIT OR Apache-2.0", "", [
       ...OWN_LICENCES,
-      `${NOTICES} (the packages bundled in element/ and chunks/)`,
-      "element/themes/all.css (its first lines: the colour schemes that the theme presets follow)",
+      `${NOTICES} (the packages bundled in ${WORDS[holder].elements})`,
+      ...(holder === "page" || holder === "module"
+        ? []
+        : [
+            "element/themes/all.css (its first lines: the colour schemes that the theme presets follow)",
+          ]),
       "https://github.com/paidia-dev/paidia",
     ]),
     ...packages.flatMap((held) => {

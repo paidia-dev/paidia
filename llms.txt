@@ -27,6 +27,7 @@ Which pages a task needs, in this order:
 | "is it safe", programs from visitors, network access | sandbox.md |
 | a site built with Nix | languages/docs/nix.md (`nix flake init -t github:paidia-dev/languages` starts one), building.md |
 | no build, or no script on the page | cdn.md, framed-embed.md |
+| a page opened as a file, one HTML file, no network, a browser extension or a desktop app | offline.md |
 | which languages there are, and what each can do | languages/docs/languages.md |
 | a page to copy for a certain use | examples.md |
 | a new language | the skill new-language, guide.md, protocol.md |
@@ -50,6 +51,7 @@ Which pages a task needs, in this order:
 - [docs/sandbox.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/sandbox.md): what a program can and cannot do on the page, programs from links and from other users, and the `sandbox` setting. Read it before lowering anything
 - [docs/cdn.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/cdn.md): all from a CDN, with no build: the import map, the policy of the page, the sandbox frame
 - [docs/framed-embed.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/framed-embed.md): a playground in an iframe, for a page that allows no script of its own
+- [docs/offline.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/offline.md): a page that works when opened as a file, one HTML file with all of it, or the languages as a module for the site's own bundler
 - [docs/shared.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/shared.md): a playground whose code and outputs several people share
 - [docs/remote.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/remote.md): running engines on a server of the site's own
 - [docs/cli.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/cli.md): the `paidia` command, printed from the code: every command and option

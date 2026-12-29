@@ -2,13 +2,14 @@
  * The npm package's `dist/` in a site's own bundle (docs/plan.md D135; the pages are
  * tests/consumers/vite/src/bundle): one kernel and one CodeMirror for the model, the elements and
  * the site, the default's escape table where another bundler built the kernel, a second copy that
- * does not start, and a wrapper beside a script tag, which works. And two
+ * does not start, a page that a reader opens from a disk, and a wrapper beside a script tag, which works. And two
  * sites of the Vite plugin whose playgrounds are not at `/paidia/` (src/moved).
  *
  * Needs E2E_FRAMEWORKS (the built site), which the `e2e-sites` check and the `e2e` command set.
  */
 import { expect, type Page, test } from "@playwright/test";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { playground } from "../packages/testing/index.ts";
 import { startTestServer } from "../packages/testing/serve.ts";
 import { checkAttempts, escapeRows, escapeTable } from "./escape-table.ts";
@@ -97,6 +98,25 @@ for (const [name, path] of [
     expect(seen.caches).not.toContain(table.pageMustNotSee.caches);
     expect(seen.databases).not.toContain(table.pageMustNotSee.databases);
   });
+
+test("a bundle with the languages of a pack runs from a disk, with the site's own extension (D251)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const said = consoleOf(page);
+  const elsewhere: string[] = [];
+  page.on("request", (request) => {
+    if (!/^(?:file|blob|data|about):/.test(request.url())) elsewhere.push(request.url());
+  });
+  const file = join(process.env["E2E_FRAMEWORKS"] ?? "", "offline", "index.html");
+  await openPage(page, pathToFileURL(file).href);
+  expect((await playground(page, "#lesson").run("run")).status).toBe("ok");
+  await expect(page.locator('#lesson .cm-editor[data-own="yes"]')).toBeVisible();
+  // Before the hostile package runs: some browsers name its attempts on the console. Firefox tells of the order of its
+  // own microtasks where a page's modules are one script.
+  expect(said.filter((line) => !line.includes("execution of microtasks"))).toEqual([]);
+  checkAttempts(await escapeRows(page, "#hostile"), escapeTable("frame"));
+  expect(elsewhere).toEqual([]);
+});
 
 test("a second copy on the page does not start, and the first runs on", {
   tag: "@cross-browser",

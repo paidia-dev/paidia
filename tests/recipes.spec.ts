@@ -138,6 +138,8 @@ const ELSEWHERE: Readonly<Record<string, string>> = {
   "On somebody else's page":
     "its address is a second site with the framed embed: tests/embed-frame.spec.ts",
   "From a CDN, with no build": "its hashes are a release's: tests/embed.spec.ts",
+  "One file for a disk":
+    "`paidia pack` writes it, and it opens from a disk: tests/embed-pack.spec.ts",
 };
 
 /** What each generator of the example's table writes for a fence of `echo`. */

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <title>A page from a disk</title>
+    <!-- For tests/embed-pack.spec.ts. tests/embed-prepare.ts copies it beside a pack, and packs it as one file. -->
+    <link rel="stylesheet" href="../paidia/element/static.css" media="all">
+    <script src="../paidia/pack.js"></script>
+    <script src="harness.js"></script>
+    <script type="module">
+      import { defineItemView } from "@paidia/core/element";
+      import { schema } from "@paidia/core/items";
+      import "@paidia/core/element/define";
+
+      defineItemView({
+        kind: "application/vnd.echo.shout+json",
+        schema: schema.object({ text: schema.string() }),
+        view(host, item) {
+          const draw = ({ data }) => {
+            host.textContent = `the page's own: ${data.text}`;
+          };
+          draw(item);
+          return { update: draw, destroy: () => host.replaceChildren() };
+        },
+      });
+      // Where the hostile package looks for the page's files.
+      document.querySelector("#hostile").code = `site=${new URL(".", location.href).href.slice(0, -1)}`;
+    </script>
+  </head>
+  <body>
+    <paidia-playground id="echo" lang="de" language="echo">echo "from a disk"</paidia-playground>
+    <paidia-output for="echo" output="rich"></paidia-output>
+    <paidia-playground id="packed" language="packed">data/start.bin</paidia-playground>
+    <paidia-playground id="hostile" language="escape">go</paidia-playground>
+  </body>
+</html>

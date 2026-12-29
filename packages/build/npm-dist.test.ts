@@ -122,6 +122,12 @@ test("the script that unpacks a package's files is a finished text: a site's bun
 
 test("the build adds no preload: the site's bundler adds its own", () => {
   const preloads = [...scripts].filter(([, code]) => /modulepreload|__vitePreload/.test(code));
-  // The loader refuses a page's preload without the table's hash.
-  expect(preloads.map(([name]) => name)).toEqual(["element/loader-core.js", "element/loader.js"]);
+  expect(preloads.map(([name]) => name)).toEqual([
+    // `paidia pack` and `paidia verify` read a page for its own.
+    "build/pack-page.js",
+    "build/verify-pack.js",
+    // The loader refuses a page's preload without the table's hash.
+    "element/loader-core.js",
+    "element/loader.js",
+  ]);
 });

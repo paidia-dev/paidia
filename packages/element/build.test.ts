@@ -135,7 +135,7 @@ test("the protocol's schemas and lists are frozen as the page's file makes them"
 
 test("each row has one file, and it holds the row's entry", () => {
   // The scripts of `cdn/` are `embed-build.ts`'s, which this build does not run.
-  const { embed: _, "embed-frame": _client, "embed-page": _page, ...rows } = MODULES;
+  const { embed: _, "embed-frame": _client, "embed-page": _page, pack: _pack, ...rows } = MODULES;
   const table: Record<string, ModuleSpec> = rows;
   // Only which file is whose counts here: compressing them all takes seconds.
   const report = measure(dir, table, () => 0);

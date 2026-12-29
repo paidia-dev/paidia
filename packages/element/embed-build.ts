@@ -12,8 +12,8 @@
  * against it (`pinned.ts`), and writes `cdn/embed.js`: `embed.ts` with that table inside. Then
  * `cdn/embed-frame.js`, the client a framing page imports (`embed-frame.ts`), and
  * `cdn/embed-page.js`, the script of the page `paidia site --embed-page` writes
- * (`embed-page.ts`), for the framed embed (D101). Each is one file; none names
- * `allow-same-origin`.
+ * (`embed-page.ts`), for the framed embed (D101); and `cdn/pack.js`, the code that `paidia pack` writes
+ * into a pack (`pack.ts`, D251). Each is one file; none names `allow-same-origin`.
  */
 import {
   copyFileSync,
@@ -52,12 +52,13 @@ function assets(
 /**
  * One script of `cdn/`, `entry` and what it imports bundled into one minified file. None of
  * them makes a sandboxed frame, so none may name the token a sandboxed frame must never carry
- * (D105): the framed embed's client makes a frame of another origin, without the attribute.
+ * (D105): the framed embed's client makes a frame of another origin, without the attribute. It is a module, or
+ * with `name` the text of a classic script that puts the entry's exports in the variable `name`.
  */
 async function bundleOne(
   entry: string,
   file: string,
-  define: Record<string, string> = {},
+  { define = {}, name }: { define?: Record<string, string>; name?: string } = {},
 ): Promise<string> {
   const result = await build({
     configFile: false,
@@ -69,7 +70,11 @@ async function bundleOne(
       write: false,
       minify: process.env["PG_NOMINIFY"] === undefined,
       target: "es2022",
-      lib: { entry: join(import.meta.dirname, entry), formats: ["es"], fileName: () => file },
+      lib: {
+        entry: join(import.meta.dirname, entry),
+        ...(name === undefined ? { formats: ["es"] } : { formats: ["iife"], name }),
+        fileName: () => file,
+      },
     },
   });
   const chunks = (Array.isArray(result) ? result : [result]).flatMap((output) =>
@@ -112,12 +117,17 @@ export async function buildEmbed(pkg: string, frames: string): Promise<ChunkTabl
   const cdn = join(pkg, "cdn");
   writeFileSync(
     join(cdn, "embed.js"),
-    await bundleOne("embed.ts", "embed.js", { __PG_TABLE__: JSON.stringify(table) }),
+    await bundleOne("embed.ts", "embed.js", { define: { __PG_TABLE__: JSON.stringify(table) } }),
   );
   // The framed embed (D101): the framing page's client, and the script of the page that
   // `paidia site --embed-page` writes into a built directory.
   writeFileSync(join(cdn, "embed-frame.js"), await bundleOne("embed-frame.ts", "embed-frame.js"));
   writeFileSync(join(cdn, "embed-page.js"), await bundleOne("embed-page.ts", "embed-page.js"));
+  // A pack's code (D251), in the variable that its writer calls (`packages/build/pack.ts`).
+  writeFileSync(
+    join(cdn, "pack.js"),
+    await bundleOne("pack.ts", "pack.js", { name: "paidiaPack" }),
+  );
   return table;
 }
 

@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import { documentFor, NESTED_FRAME, policies, renderPolicy } from "../frame/build.ts";
 import { FRAME_HEADERS } from "../sandbox/frame/policy.ts";
 import type { Rule } from "../headers/index.ts";
+import type { ChunkTable } from "../element/chunks.ts";
 import { NOTICES, OWN_LICENCES } from "../element/notices.ts";
 import { assemble, type ManifestSource } from "./assemble.ts";
 import { writeEngine } from "./engines.ts";
@@ -81,6 +82,39 @@ export async function fakeElement(): Promise<string> {
   }
   for (const file of [...OWN_LICENCES, NOTICES]) await writeFile(join(dir, file), `${file}\n`);
   return dir;
+}
+
+/**
+ * The framework's `cdn/` as `paidia pack` takes it: elements of text, the frame documents, and in place of a
+ * pack's code a script that leaves what `start()` was given in `globalThis.started`, and gives back what
+ * `settingsOf()` was given. The text of `modules` is that
+ * of the files of `mapped/`.
+ */
+export async function fakeCdn(modules: Record<string, string> = {}): Promise<string> {
+  const [cdn, frames] = [await fakeElement(), await fakeFrames()];
+  const listed = JSON.parse(await readFile(join(frames, "frames.json"), "utf8")) as Record<
+    string,
+    { path: string }
+  >;
+  const table: ChunkTable = { prefix: "@paidia/core/cdn/mapped/", chunks: {}, frames: {} };
+  await mkdir(join(cdn, "mapped"));
+  for (const [kind, { path }] of Object.entries(listed)) {
+    const to = path.replace(/^frame/, "frames");
+    await cp(join(frames, path), join(cdn, to));
+    table.frames = { ...table.frames, [kind]: { path: `../${to}`, hash: "" } };
+  }
+  for (const [name, text] of Object.entries({ "loader.js": "", "index.js": "", ...modules })) {
+    await writeFile(join(cdn, "mapped", name), text);
+    table.chunks = { ...table.chunks, [name]: { hash: "", imports: [] } };
+  }
+  await writeFile(join(cdn, "mapped", "chunks.json"), JSON.stringify(table));
+  for (const sheet of ["static.css", "playground.css"])
+    await writeFile(join(cdn, "element", sheet), `.${sheet} > a::after { content: "é" }\n`);
+  await writeFile(
+    join(cdn, "pack.js"),
+    "var paidiaPack={start(pack){globalThis.started=pack},settingsOf:(languages)=>languages};\n",
+  );
+  return cdn;
 }
 
 /** A playgrounds directory of the echo package; the directory's path. */

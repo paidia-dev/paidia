@@ -1283,6 +1283,16 @@ export const MODULES = {
     file: "../embed-page.js",
     reach: "page",
   },
+  pack: {
+    holds:
+      "a pack's code: the import map of the modules it carries, and the files of its languages (D251); in `cdn/`, for `paidia pack` to write into the script that a page loads",
+    by: ["the script that `paidia pack` wrote"],
+    loads: "parse",
+    needs: [],
+    entry: "element/pack.ts",
+    file: "../pack.js",
+    reach: "page",
+  },
 } as const satisfies Record<string, ModuleSpec>;
 
 export type ModuleName = keyof typeof MODULES;

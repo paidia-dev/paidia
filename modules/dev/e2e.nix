@@ -194,6 +194,7 @@
 
       embedFiles = [
         ../../tests/embed-prepare.ts
+        ../../tests/embed-pack
         (buildOf [ ../../tests/embed-prepare.ts ])
       ];
       e2ePrepared = prepare {

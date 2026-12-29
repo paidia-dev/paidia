@@ -272,6 +272,8 @@
             mkdir node_modules
             ln -s ${frameworksModules}/node_modules/* node_modules/
             export HOME=$TMPDIR
+            # The languages for a bundle that a page takes from a disk (src/offline).
+            node node_modules/@paidia/core/dist/build/cli.js pack --module .paidia-pack ${frameworksPlaygrounds}
             # The wrappers' types, as a site's type check sees them (Vue's templates and Svelte's
             # components have their own checkers).
             node node_modules/vue-tsc/bin/vue-tsc.js -p tsconfig.json

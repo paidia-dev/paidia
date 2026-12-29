@@ -264,6 +264,8 @@ it, and an engine does not start if its chunk fails to load:
    each module as a script with its hash, imports first, so each chunk is checked before it runs,
    whatever a CDN redirects; the build fails for an `import()` that is not guarded
    (`element/loader.ts`, D88, D151). `cdn/element/`, for a page's own origin, has neither.
+   A pack (D251) carries the files of `cdn/mapped/` in one classic script, `cdn/pack.js`, which makes a `blob:`
+   module of each and inserts the import map that finds them.
 5. **The engine.** The package index (`index.json`, a package's manifest, its grammar as data) loads
    when a playground needs its language (`kernel/package-index.ts`). Until the first start the page
    holds the engine's handle (`kernel/engine/handle.ts`): Run's download, the documents' text,

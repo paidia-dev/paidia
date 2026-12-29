@@ -219,8 +219,8 @@ minified; every export but \`/embed\` points into it. \`cdn/\` is for a page tha
 as they are, by their URL: \`cdn/element/\` and \`cdn/chunks/\` (the built elements, for a page on
 the site that serves both), \`cdn/mapped/\` (the same files for the loader, which a page on another
 origin reaches through its import map), each with \`chunks.json\`, the hash of each file, \`cdn/embed.js\`,
-\`cdn/frames/\` (the frame documents), and the framed embed's client and page script,
-\`cdn/embed-frame.js\` and \`cdn/embed-page.js\`. \`cdn/licenses.md\`, \`cdn/LICENSE-MIT.txt\` and
+\`cdn/frames/\` (the frame documents), the framed embed's client and page script,
+\`cdn/embed-frame.js\` and \`cdn/embed-page.js\`, and \`cdn/pack.js\`, which \`paidia pack\` writes into a pack. \`cdn/licenses.md\`, \`cdn/LICENSE-MIT.txt\` and
 \`cdn/LICENSE-APACHE.txt\` are the licences of what it holds: a copy of it keeps them.
 A page uses one of the two.
 

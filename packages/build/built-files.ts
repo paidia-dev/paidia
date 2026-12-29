@@ -1,8 +1,8 @@
 /**
  * `files.json` of a built directory (docs/plan.md D217): every file that the build wrote, by its path, with
  * its SHA-256. `paidia verify` tells by it what is missing, changed or added since, and the next build into the
- * directory replaces what is listed there and refuses to touch anything else (`PLAYGROUNDS` and
- * `NPM_PACKAGE`, for `replaceOutput`).
+ * directory replaces what is listed there and refuses to touch anything else (`PLAYGROUNDS`,
+ * `NPM_PACKAGE` and `PACK`, for `replaceOutput`).
  */
 import { createHash } from "node:crypto";
 import type { Dirent } from "node:fs";
@@ -105,6 +105,19 @@ export const PLAYGROUNDS: Form = Object.freeze({
   async others(out: string) {
     const { foreign, stay } = await othersIn(out);
     return { foreign: some(foreign), stay };
+  },
+});
+
+/** The script of a pack's folder (`writePack`, D251). */
+export const PACK_SCRIPT = "pack.js";
+
+/** The folder of a pack: its list names the script, which no other build writes. */
+export const PACK: Form = Object.freeze({
+  name: "pack",
+  wrote: async (out: string) => (await writtenIn(out))?.has(PACK_SCRIPT) ?? false,
+  async others(out: string) {
+    const { foreign, stay } = await othersIn(out);
+    return { foreign: some([...foreign, ...stay]) };
   },
 });
 
