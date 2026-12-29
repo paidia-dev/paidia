@@ -1083,11 +1083,21 @@
     /* Its padding below: what stands at the lower edge of a pane that scrolls lies over it (`items/view-tags.css`). */
     --_pane-end: var(--pg-space-3, var(--pgd-space-3));
     padding: var(--pg-space-3, var(--pgd-space-3)) var(--pg-pad, var(--pgd-pad));
-    min-height: var(--pg-output-min-height, var(--pgd-output-min-height));
+    min-height: calc(var(--_pane-bar) + var(--pg-output-min-height, var(--pgd-output-min-height)));
+  }
+  /* Several outputs in one place hold it together, as high as one with its padding: a run that fills them one by one moves nothing. */
+  .pg-sections {
+    min-height: calc(
+      var(--_pane-bar) +
+      var(--pg-output-min-height, var(--pgd-output-min-height)) +
+      2 *
+      var(--pg-space-3, var(--pgd-space-3))
+    );
   }
   /* A long output scrolls in itself (D224); what stands in it by its own place scrolls with it. */
   .pg-output,
   .pg-sections {
+    --_pane-bar: 0px;
     position: relative;
     max-height: var(--pg-output-max-height, var(--pgd-output-max-height));
     overflow: auto;
@@ -1100,9 +1110,9 @@
     outline-offset: -2px;
   }
   /* With a toolbar of its own, the empty pane keeps its height below it: "Press Run" moves nothing (D106). */
-  .pg-output:has(> .pg-pane-toolbar) {
+  :is(.pg-output, .pg-sections):has(> .pg-pane-toolbar) {
     /* `--_ctl` in the toolbar's text, which is smaller than the pane's. */
-    min-height: calc(
+    --_pane-bar: calc(
       2 *
       var(--pg-space-2, var(--pgd-space-2)) +
       max(
@@ -1113,13 +1123,14 @@
         2 *
         var(--pg-border-width, var(--pgd-border-width))
       ) +
-      var(--pg-border-width, var(--pgd-border-width)) +
-      var(--pg-output-min-height, var(--pgd-output-min-height))
+      var(--pg-border-width, var(--pgd-border-width))
     );
   }
   .pg-output.pg-bare {
     --_pane-end: 0px;
     padding: 0;
+  }
+  :is(.pg-output, .pg-sections).pg-bare {
     min-height: 0;
   }
   /* An output on its own (`<paidia-output>`, `<PlaygroundOutput>`, D40): its toolbar bleeds to the frame. */

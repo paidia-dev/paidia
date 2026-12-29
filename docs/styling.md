@@ -110,7 +110,7 @@ An output is at most 24 lines high and then scrolls in itself. Another limit, or
 ```
 
 A least height keeps what is below an output where it is while a result comes. It holds from the first paint, before the
-playground's script:
+playground's script. Several outputs in one place have it together:
 
 ```css
 #squares {

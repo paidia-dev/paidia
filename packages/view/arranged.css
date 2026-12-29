@@ -3,25 +3,10 @@
  * `playground.css` and in its cascade layer. It reads the tokens `playground.css` sets.
  */
 @layer paidia {
-  /* While no section shows, the pane keeps the height an empty one has: what comes moves nothing (D106). */
-  .pg-sections:not(
-    .pg-bare,
-    :has(> .pg-section:not([hidden]), > .pg-sections-head > :not(.pg-sr))
-  )::after {
-    /* Paper has nothing to come (D170). */
-    @media not print {
-      content: "";
-    }
-    display: block;
-    height: calc(
-      var(--pg-output-min-height, var(--pgd-output-min-height)) +
-      2 *
-      var(--pg-space-3, var(--pgd-space-3))
-    );
-  }
-  /* The sections scroll as one pane (D224), which has no padding. */
+  /* The sections scroll as one pane (D224), which has no padding, and the pane has the least height for all (D106). */
   .pg-section > .pg-output {
     --_pane-end: 0px;
+    min-height: 0;
     max-height: none;
     overflow: visible;
   }
@@ -46,7 +31,6 @@
   }
   .pg-section-title:not([hidden]) + .pg-output {
     padding-top: var(--pg-space-1, var(--pgd-space-1));
-    min-height: 0;
   }
   .pg-sections > .pg-took {
     margin: 0;

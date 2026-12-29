@@ -944,25 +944,29 @@ const place = (
   outputs: Record<string, unknown[]>,
   attributes: StaticAttributes = {},
   code = `echo "${id}"`,
+  language: keyof typeof declares = "echo",
 ) =>
   `${renderStatic(
     {
-      language: "echo",
+      language,
       code,
       outputs: Object.entries(outputs).map(([output, items]) => ({
         snapshot: 1,
         output,
-        language: "echo",
+        language,
         status: "ok",
         items,
       })),
       attributes: { id, ...attributes },
     },
-    { base: "/", notes: { comment: "//" }, declared: () => echoDeclares },
+    { base: "/", notes: { comment: "//" }, declared: () => declares[language] },
   )}<p id="after-${id}">after ${id}</p>`;
-const echoDeclares = JSON.parse(
-  await readFile(join(root, "packages/conformance/fixtures/echo/source.json"), "utf8"),
-);
+const declaresOf = async (dir: string) =>
+  JSON.parse(await readFile(join(root, dir, "source.json"), "utf8"));
+const declares = {
+  echo: await declaresOf("packages/conformance/fixtures/echo"),
+  parts: await declaresOf("tests/packages/parts"),
+};
 const words = (data: string) => [{ kind: "text/plain", data }];
 const drawing = (size: string) => ({
   kind: "image/svg+xml",
@@ -1005,6 +1009,7 @@ await pageOfPlaces(
   ),
   place("high", { run: words("one line") }),
   place("high-empty", {}),
+  place("high-group", {}, {}, "out hi", "parts"),
 );
 // Sizes that the static view cannot know: those that a site's own rules for the parts give, and a graph's.
 await pageOfPlaces(
@@ -1032,6 +1037,7 @@ await writeFile(
   join(out, "static-places.css"),
   `main { max-width: 40rem }
 #high, #high-empty { --pg-tab-height: 3.5rem; --pg-output-min-height: 6rem; --pg-line-height: 1.6 }
+#high-group { --pg-output-min-height: 16rem }
 #parts::part(tab) { min-height: 4rem }
 :is(#parts-one, #parts-empty)::part(caption) { display: none }
 :is(#parts, #parts-one, #parts-empty)::part(tabs) { border-bottom: 0 }

@@ -304,7 +304,7 @@ export const TOKENS: Token[] = [
     name: "output-min-height",
     light: "32px",
     from: "space-6",
-    doc: "Least height of an output, without the space around it, from the first paint: a result up to this height moves nothing below it.",
+    doc: "Least height of an output, or of several in one place together, without the space around it, from the first paint: a result up to this height moves nothing below it.",
   },
   // The editor.
   { name: "editor-bg", light: ink(4), from: "code-bg", doc: "The editor's background." },

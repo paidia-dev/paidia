@@ -618,7 +618,8 @@ test("an output a build wrote stays visible when the element mounts, and nothing
 test("what comes late has its place from the first paint: the output that the tabs name, a picture, the files, a site's heights (D80, D86)", {
   tag: "@cross-browser",
 }, async ({ page, browserName }) => {
-  const ids = ["second", "uncomputed", "nowhere", "pictures", "filed", "high", "high-empty"];
+  const high = ["high", "high-empty", "high-group"];
+  const ids = ["second", "uncomputed", "nowhere", "pictures", "filed", ...high];
   await page.setViewportSize({ width: 1000, height: 4000 });
   await watchPositions(
     page,
@@ -642,6 +643,15 @@ test("what comes late has its place from the first paint: the output that the ta
     expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(
       0.001,
     );
+  // Several outputs in one place hold a site's height together, while a run fills them one by one (D106).
+  const group = page.locator("#high-group");
+  await group.locator(".pg-run").click();
+  await expect(group.locator(".pg-section:visible")).toHaveCount(3);
+  await expect(group.locator(".pg-section").nth(1)).toContainText("hi");
+  const tops = await page.evaluate(
+    () => (window as unknown as { tops: Record<string, number[]> }).tops["after-high-group"],
+  );
+  expect(tops, `${tops}`).toHaveLength(1);
 });
 
 test("the page's copy of a graph stays until the graph is laid out (D86)", async ({ page }) => {
