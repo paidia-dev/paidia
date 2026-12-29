@@ -72,6 +72,8 @@
   );
   --pgd-highlight-read: var(--pgt-highlight-read, var(--pg-accent, var(--pgd-accent)));
   --pgd-highlight-write: var(--pgt-highlight-write, var(--pg-accent, var(--pgd-accent)));
+  --pgd-space-1: var(--pgt-space-1, 4px);
+  --pgd-space-2: var(--pgt-space-2, 8px);
   --pgd-space-3: var(--pgt-space-3, 12px);
   --pgd-space-4: var(--pgt-space-4, 16px);
   --pgd-pad: var(--pgt-pad, var(--pg-space-4, var(--pgd-space-4)));
@@ -531,6 +533,20 @@
 .cm-editor .cm-completionInfo,
 .cm-editor .cm-lsp-signature-tooltip {
   font-family: var(--pg-tooltip-font, var(--pgd-tooltip-font));
+}
+/* The cards that open at the pointer and at a call; the one beside a completion has room of its own. */
+.cm-editor .cm-tooltip-hover .cm-lsp-documentation,
+.cm-editor .cm-lsp-signature-tooltip {
+  padding: var(--pg-space-1, var(--pgd-space-1)) var(--pg-space-2, var(--pgd-space-2));
+}
+.cm-editor .cm-lsp-documentation > :first-child {
+  margin-block-start: 0;
+}
+.cm-editor .cm-lsp-documentation > :last-child {
+  margin-block-end: 0;
+}
+.cm-editor .cm-lsp-signature + .cm-lsp-documentation {
+  margin-block-start: var(--pg-space-1, var(--pgd-space-1));
 }
 .cm-editor .cm-lsp-signature-count {
   color: var(--pg-muted, var(--pgd-muted));
