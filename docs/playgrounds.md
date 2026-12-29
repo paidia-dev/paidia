@@ -247,6 +247,8 @@ brings a table of names, the reader types a leader, mostly `\`, and the name: `\
 - **When.** The name is replaced once no other name goes on from it, or else with the next character that ends it, such
   as a space. One undo gives back what was typed, and Escape leaves it.
 - **How to type a symbol** says the pointer on it, and Ctrl/⌘+I to a screen reader.
+- **By what it is called.** For some languages the list also says what a symbol does, such as "Take, Prefixes" for BQN's
+  `↑`. The reader can then write `take` and press Ctrl+Space.
 - **Not in a string**, where a `\` is mostly the language's own. Ctrl+Space after a name offers its symbols there too.
 - `disable="completion"` takes the list away and `disable="hover"` what the pointer says. The names stay.
 - `plain` and `none` go without all of it, and so does an editor of your own.

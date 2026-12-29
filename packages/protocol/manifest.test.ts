@@ -48,6 +48,8 @@ describe("manifest", () => {
     for (const name of ["", "a b", "a ", "  ", "\t", "\n"])
       expect(read({ [name]: "→" })).toContain(`${JSON.stringify(name)} is no name`);
     expect(read({ p: "$0($0)" })).toMatch(/"p" has `\$0` twice/);
+    expect(read({ r: { symbol: "↑", title: "Take, Prefixes" } })).toBe("ok");
+    expect(read({ r: { symbol: "↑", title: "a\nb" } })).toMatch(/^r\.title/);
     // Text that would show other code than there is (D242), and what is no line.
     for (const symbol of ["", "\n", "\u202e", "x".repeat(65), 1])
       expect(read({ s: symbol })).not.toBe("ok");

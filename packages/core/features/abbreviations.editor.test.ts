@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { textmate } from "../editor.ts";
 import { translate } from "../highlight-translate.ts";
 import { type Grammar, Highlighter } from "../highlight.ts";
+import type { AbbreviationsFile } from "../../protocol/index.ts";
 import { abbreviations } from "./abbreviations.editor.ts";
 
 const TABLE = {
@@ -24,7 +25,7 @@ const TABLE = {
 };
 
 /** The code `before`, the cursor at its end, and `text` typed there key by key; `|` is the cursor. */
-function editor(before = "", leader = "\\", table: Record<string, string> = TABLE) {
+function editor(before = "", leader = "\\", table: AbbreviationsFile = TABLE) {
   const { typing, settled, list, symbolAt } = abbreviations(table, leader);
   let state = EditorState.create({
     doc: before,
@@ -95,6 +96,22 @@ describe("a symbol typed by its name (D260)", () => {
     expect(e.symbolAt(1)?.text).toBe("‿ \\␣");
     // A line that ends with the leader goes on in the next one.
     expect(e.type("\n").code()).toBe("1‿2 \\\n|");
+  });
+
+  it("says what a symbol is called, and finds it by a word of that where the reader asks", () => {
+    const table = {
+      r: { symbol: "↑", title: "Take, Prefixes" },
+      c: { symbol: "↓", title: "Drop, Suffixes" },
+      "[": "←",
+    };
+    expect(editor("", "\\", table).type("\\").list()).toEqual([
+      "↑ \\r Take, Prefixes",
+      "↓ \\c Drop, Suffixes",
+      "← \\[",
+    ]);
+    expect(editor("2 Pre", "\\", table).list(true)).toEqual(["↑ \\r Take, Prefixes"]);
+    for (const before of ["2 Pre", "p", "ake"])
+      expect(editor(before, "\\", table).list(before !== "2 Pre")).toBeUndefined();
   });
 
   it("puts the cursor where the symbol says, and what is typed on goes there", () => {

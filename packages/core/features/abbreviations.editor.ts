@@ -4,7 +4,7 @@
  *
  * - **A name is open** from the leader, typed outside a string, to the cursor, while some name goes on that
  *   way. It is underlined, and a list shows the symbols with their names. It ends when the reader moves
- *   away, presses Escape or types what is in no name.
+ *   away, presses Escape or types what is in no name. Ctrl+Space after a word finds the symbols by their titles.
  * - **The symbol takes its place** as soon as no longer name begins with it (`\alpha`), or with the next
  *   character that is part of none, which stays (`\to `). Tab and Enter take the list's choice.
  * - **A step of its own to undo,** which gives back the text as it was typed; nothing replaces it again.
@@ -40,7 +40,7 @@ import {
   type TransactionSpec,
 } from "@codemirror/state";
 import { Decoration, EditorView, hoverTooltip, ViewPlugin } from "@codemirror/view";
-import type { AbbreviationsFile } from "../../protocol/index.ts";
+import { abbreviationOf, type AbbreviationsFile } from "../../protocol/index.ts";
 import { hoverWords } from "../editor.ts";
 import { namesSymbol } from "../editor/typing.ts";
 import type { EditorContext } from "../model/feature.ts";
@@ -51,6 +51,7 @@ interface Entry {
   readonly name: string;
   readonly before: string;
   readonly after: string;
+  readonly title: string;
   readonly completion: Completion;
 }
 
@@ -110,15 +111,17 @@ const underline = Decoration.mark({ class: "pg-symbol-name" });
 
 /** The names of a table as the editor asks them. */
 export function abbreviations(table: AbbreviationsFile, leader: string) {
-  const entries = Object.entries(table).map(([name, symbol]): Entry => {
+  const entries = Object.entries(table).map(([name, value]): Entry => {
+    const { symbol, title } = abbreviationOf(value);
     const [before = "", after = ""] = symbol.split("$0");
     const entry: Entry = {
       name,
       before,
       after,
+      title,
       completion: {
         label: before + after,
-        detail: leader + shown(name),
+        detail: `${leader}${shown(name)} ${title}`.trimEnd(),
         apply: (view, completion, from, to) =>
           view.dispatch(
             put(view.state, { from, to, end: to, entry }, pickedCompletion.of(completion)),
@@ -231,18 +234,41 @@ export function abbreviations(table: AbbreviationsFile, leader: string) {
     return same && !state.readOnly ? put(state, done) : { effects: leave.of(null) };
   };
 
-  /** The list for the open name, and, where the reader asks for it, for any leader before the cursor. */
+  /** The word of a title that the reader has begun before `pos`, from two letters on, and the symbols that have it. */
+  const called = (doc: Text, pos: number): { from: number; entries: Entry[] } | undefined => {
+    const word = /\p{L}{2,}$/u.exec(doc.sliceString(Math.max(0, pos - 100), pos))?.[0];
+    if (word === undefined) return undefined;
+    const begins = word.toLowerCase();
+    const found = entries.filter(({ title }) =>
+      title
+        .toLowerCase()
+        .split(/[^\p{L}\p{N}]+/u)
+        .some((one) => one.startsWith(begins)),
+    );
+    return found.length > 0 ? { from: pos - word.length, entries: found } : undefined;
+  };
+  /**
+   * The list for the open name, and, where the reader asks for it, for any leader before the cursor or for the
+   * word there.
+   */
   const list = (state: EditorState, pos: number, asked: boolean): CompletionResult | null => {
     const { open } = state.field(typing);
     const at = open?.from ?? (asked ? leaderBefore(state.doc, pos, 0) : undefined);
     const name = at === undefined ? undefined : nameAt(state.doc, at, pos);
-    if (at === undefined || name === undefined) return null;
-    return {
-      from: at,
-      options: from(name).map(({ completion }) => completion),
-      filter: false,
-      update: (_result, _from, _to, now) => list(now.state, now.pos, asked),
-    };
+    const found =
+      at !== undefined && name !== undefined
+        ? { from: at, entries: from(name) }
+        : asked
+          ? called(state.doc, pos)
+          : undefined;
+    return found
+      ? {
+          from: found.from,
+          options: found.entries.map(({ completion }) => completion),
+          filter: false,
+          update: (_result, _from, _to, now) => list(now.state, now.pos, asked),
+        }
+      : null;
   };
 
   /** By each piece of a symbol that a keyboard has not: how the symbol is typed. */

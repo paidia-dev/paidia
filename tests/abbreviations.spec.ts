@@ -43,7 +43,7 @@ test("a name becomes its symbol as it is typed, from the list and by Tab, and on
   // The list has the symbols alone, though the language server completes too. It is there after a name that the
   // next one's leader ends.
   await page.keyboard.type(" \\to\\");
-  await expect(options).toHaveText(["→\\to", "𝕋\\top", "→\\r", "α\\alpha", "⦅⦆\\()"]);
+  await expect(options).toHaveText(["→\\to", "𝕋\\top", "→\\r", "α\\alpha Greek letter", "⦅⦆\\()"]);
   await expect(el.locator(".pg-symbol-name")).toHaveText("\\");
   await page.keyboard.type("t");
   await expect(options).toHaveText(["→\\to", "𝕋\\top"]);
@@ -74,6 +74,12 @@ test("a name becomes its symbol as it is typed, from the list and by Tab, and on
   await expect(chosen).toHaveText("→\\to");
   await page.keyboard.press("Enter");
   await expect.poll(code).toBe("echo α →𝕋→⦅x⦆\\to \\\n→");
+  // By what it is called, once the reader asks.
+  await page.keyboard.type(" gre");
+  await page.keyboard.press("Control+Space");
+  await expect(options.first()).toHaveText("α\\alpha Greek letter");
+  await options.first().click();
+  await expect.poll(code).toBe("echo α →𝕋→⦅x⦆\\to \\\n→ α");
   await expect(content).toBeFocused();
 });
 

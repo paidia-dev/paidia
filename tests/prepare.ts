@@ -129,7 +129,8 @@ for (const [id, dir] of Object.entries(packages)) {
   const target = join(parts, "packages", "symbols");
   await cp(packages["echo"] as string, target, { recursive: true });
   const source = JSON.parse(await readFile(join(target, "source.json"), "utf8")) as ManifestSource;
-  const table = { to: "→", top: "𝕋", r: "→", alpha: "α", "()": "⦅$0⦆" };
+  const alpha = { symbol: "α", title: "Greek letter" };
+  const table = { to: "→", top: "𝕋", r: "→", alpha, "()": "⦅$0⦆" };
   await writeFile(join(target, "symbols.json"), JSON.stringify(table));
   const grammar = JSON.parse(await readFile(join(target, "echo.tmLanguage.json"), "utf8"));
   grammar.patterns.push({ match: "->", name: "keyword.operator.arrow" });

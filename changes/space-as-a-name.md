@@ -3,4 +3,4 @@ audience: languages
 kind: feature
 ---
 
-A table of symbols (`editor.abbreviations`) may have the space alone as a name, `{ " ": "‿" }`, for a language whose keys include the space bar. An older version refuses the whole table, so a package with such a name needs this one ([docs/guide.md](docs/guide.md#symbols-by-name)).
+A table of symbols (`editor.abbreviations`) can now serve the keys of an array language. It may have the space alone as a name, `{ " ": "‿" }`, and a symbol may say what it is called, `{ "r": { "symbol": "↑", "title": "Take, Prefixes" } }`: the list shows that, and Ctrl+Space after `take` finds the symbol. An older version refuses such a table as a whole, so a package with one needs this version ([docs/guide.md](docs/guide.md#symbols-by-name)).

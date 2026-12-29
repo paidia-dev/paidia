@@ -1907,6 +1907,8 @@ what the reader sees.
 - **`leader`** is another character than `\` where that one is often used in your language: ``"leader": "`"``.
 - **Names may be as short as one character**, so a table serves for the keys of a language like APL too. The space alone
   may be a name as well (`" ": "‿"`), but no other name has white space.
+- **Say what a symbol is called** where its name does not: `"r": { "symbol": "↑", "title": "Take, Prefixes" }`. The list
+  then shows the title too, and a reader who writes `take` and presses Ctrl+Space finds the symbol.
 - A name that begins a longer one (`to` and `top`) is replaced when the reader types a character that ends it, such as
   a space. The space stays.
 - In a string nothing is replaced, since `\n` is the language's own there. The grammar says what a string is.
