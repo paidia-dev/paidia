@@ -1510,6 +1510,8 @@
      the place and the first step. The list is of no height while it is closed. */
   .pg-static-output .pg-item-trace > details > summary {
     cursor: pointer;
+    /* Its triangle may come from another font, which would make the line higher. */
+    block-size: 1lh;
     line-height: var(--_ctl);
     color: var(--pg-muted, var(--pgd-muted));
     font-family: var(--pg-font, var(--pgd-font));
