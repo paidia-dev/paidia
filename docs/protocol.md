@@ -1358,7 +1358,8 @@ No output, part or group has the id `all`, `none` or `shown`: a page's `tabs` an
 #### What runs when
 
 An output is **live** when a tab shows it, when a pane or a bound items element shows it, or when the page's
-`live` setting names it. (`live="all"` is every `change` and `demand` output; the default is those shown.)
+`live` setting names it. (`live="all"` is every `change` and `demand` output; the default is those shown. With
+`live="none"` none follows an edit, also one that is shown; a `demand` output is still produced when it is first shown.)
 Nothing is produced before the engine is ready, and no row below starts it.
 
 | Triggers | The host produces the output |
@@ -1545,8 +1546,8 @@ What the page or the reader adds, where the output declared it:
   standard input, and it is never a command.
 - **`tests`** is the text of the page's tests for its exercise, for an output that answers them (§5.1). It is
   hidden from the reader.
-- **`args`** are the page's parameters for this run, passed through as the page gave them (`el.run(output, {
-  args })`). Read what your outputs understand, and ignore the rest.
+- **`args`** are the page's parameters for this run, passed through as the page gave them (the element's `args`, or
+  `el.run(output, { args })`). Read what your outputs understand, and ignore the rest.
 
 A page's setup and prelude, and the files beside the code, are not here. They are in the document and told with
 it (§4.2), so the language server sees them too.

@@ -921,6 +921,7 @@ export function besideCode(me: Parts, made?: PlaygroundOptions): string {
     tests,
     stdin,
     argv = "",
+    args,
     session,
     dependsOn,
   } = made ?? me.options;
@@ -928,7 +929,9 @@ export function besideCode(me: Parts, made?: PlaygroundOptions): string {
     ? undefined
     : Object.values(me.model.snapshot.input ?? {}).find((field) => field.argv !== argv);
   return JSON.stringify([
-    ...[setup, prelude, afterCode, files, tests, stdin, argv, session].map((part) => part ?? null),
+    ...[setup, prelude, afterCode, files, tests, stdin, argv, args, session].map(
+      (part) => part ?? null,
+    ),
     dependsOn?.map((cell) => (typeof cell === "string" ? cell : cell.id)) ?? null,
     (made ? undefined : me.model.installed("input")?.carried()) ?? null,
     typed?.argv ?? null,

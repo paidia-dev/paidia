@@ -437,8 +437,8 @@ export function createPane(options: PaneOptions): Pane {
       clock = undefined;
     }
     // An output that follows the code is produced again by itself while the engine is there.
-    const follows =
-      due || (running && itself) || (triggers.includes("change") && pg.state.engine === "ready");
+    const changes = triggers.includes("change") && pg.live !== "none";
+    const follows = due || (running && itself) || (changes && pg.state.engine === "ready");
     old = stale && its.length > 0 && !follows;
     const copied = slotted && !ran.has(output);
     earlier = none ? copied : before === true && its.length > 0;
@@ -456,11 +456,7 @@ export function createPane(options: PaneOptions): Pane {
     // What the last run left empty stays so while the next one runs: nothing moves at a press.
     empty = its.length === 0 && (running ? empty : !idle && !message);
     const waits =
-      none &&
-      (!slotted || ran.has(output)) &&
-      idle &&
-      triggers.includes("run") &&
-      !triggers.includes("change");
+      none && (!slotted || ran.has(output)) && idle && triggers.includes("run") && !changes;
     if (waits || empty) {
       setText(placeholder, t(empty ? "nothingToShow" : decl?.tests ? "pressCheck" : "pressRun"));
       // Not for a live region to say: it is what is missing, not what came.

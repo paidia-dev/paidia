@@ -70,8 +70,9 @@ promise.
 - **After `dispose()`,** `ready`, `run()` and the other calls that answer with a promise reject with a
   `PlaygroundError` whose `code` is `cancelled`. Where a model lives as long as a block,
   `using pg = createPlayground({ language: "ocaml", code })` disposes of it at the block's end.
-- **To give a run its own parameters,** call `run(output, { args })`. `argv` is a list there:
-  `run("run", { argv: ["-v"] })`.
+- **To give every run parameters of the page,** set `args` by the output's id:
+  `pg.update({ args: { run: { seed: 7 } } })`. For one run alone, call `run(output, { args })`.
+- **To give a run its own command line,** `argv` is a list: `run("run", { argv: ["-v"] })`.
 - **`await pg.run()`** with no name produces every output that runs on Run, as the Run button does.
 
 **What an earlier run showed** stays until a run has something of its own. `output(id)` says so with

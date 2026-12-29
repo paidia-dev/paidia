@@ -413,7 +413,7 @@ may return items with it: `{ status, items }`.
 | `trigger`, `range` | what asked for the output, and the reader's cursor or selection where the output `needs` one |
 | `stdin`, `argv`, `options`, `input()` | the reader's input ([Input and options before Run](#input-and-options-before-run), [Input during a run](#input-during-a-run)) |
 | `tests`, `after`, `session` | the tests of an exercise, hidden text after the code, the [session](#sessions) |
-| `args` | the page's own parameters for this run |
+| `args` | the page's own parameters for this run, any JSON: say in your README which you read |
 | `host.features`, `host.kinds`, `host.locale` | what this page can do and show, and the language it is in |
 
 **Print each write as it comes.** Keep no buffer, set no timer, and do not wait for whole lines. The first writes are

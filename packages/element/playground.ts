@@ -91,7 +91,7 @@ function rawTemplate(host: Element, role: string): string | undefined {
  * What the element reads beside its code: the templates that are properties too, and those that are
  * not (D225). It reads each at the start and again when it changes.
  */
-type Content = keyof typeof TEMPLATES | "notes" | "shown" | "outputs" | "states";
+type Content = keyof typeof TEMPLATES | "args" | "notes" | "shown" | "outputs" | "states";
 
 /** The rows that the attributes `notes` and `shown` have a say in. */
 const GATED: readonly Content[] = ["afterCode", "files", "notes", "shown"];
@@ -373,6 +373,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     tests: { read: () => this.#held.get("tests") },
     // A part fence's `stdin` (D152): the input's first text, the reader's from there.
     stdin: { read: () => this.#held.get("stdin") },
+    args: { read: () => this.#held.get("args") },
     // An exercise's (D172).
     hints: { read: () => this.#held.get("hints") },
     solution: { read: () => this.#held.get("solution") },
@@ -400,6 +401,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     prelude: () => this.#set("prelude"),
     tests: () => this.#set("tests"),
     stdin: () => this.#set("stdin"),
+    args: () => this.#set("args"),
     hints: () => this.#set("hints"),
     solution: () => this.#set("solution"),
     afterCode: () => this.#set("afterCode"),
@@ -581,7 +583,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     const extensions = this.#held.get("editorExtensions");
     const beside: Record<string, unknown> = {};
     for (const name of [
-      ...(["setup", "prelude", "tests", "stdin"] as const),
+      ...(["setup", "prelude", "tests", "stdin", "args"] as const),
       ...(["afterCode", "files", "hints", "solution"] as const),
     ]) {
       const value = this.#held.get(name);

@@ -529,6 +529,83 @@ describe("the model: running", () => {
     ]);
   });
 
+  it("sends the page's `args` with every run of their output, whoever starts it, and makes its result stale with new ones (D252)", async () => {
+    const m = manifest({
+      outputs: [
+        { id: "run", title: "Output", triggers: ["run"] },
+        { id: "lines", title: "Lines", triggers: ["change"] },
+        { id: "other", title: "Other", triggers: ["change"] },
+        { id: "plain", title: "Plain", triggers: ["run"] },
+      ] as OutputDecl[],
+    });
+    vi.useFakeTimers();
+    const { pg, engine } = rig({ live: "all", args: { run: { n: 1 }, lines: 1 } }, m);
+    const sent = () =>
+      engine.produced.splice(0).map((p) => [p.output, (p as { args?: unknown }).args]);
+    const pause = () => vi.advanceTimersByTimeAsync(500);
+    await pg.activate();
+    await pause();
+    expect(sent()).toEqual([
+      ["lines", 1],
+      ["other", undefined],
+    ]);
+    await pg.run("run");
+    await pg.run(["run", "plain"], { args: null });
+    expect(sent()).toEqual([
+      ["run", { n: 1 }],
+      ["run", null],
+      ["plain", null],
+    ]);
+    // Only what is new for an output says anything of its result, and only that output is produced again.
+    const plain = pg.output("plain");
+    pg.update({ args: { run: { n: 1 }, lines: 2, plain: 3 } });
+    expect([...pg.state.stale].sort()).toEqual(["lines", "plain"]);
+    expect(pg.isStale(plain)).toBe(true);
+    await pause();
+    expect(sent()).toEqual([["lines", 2]]);
+    // With the ones before again, the result is of them.
+    pg.update({ args: { run: { n: 1 }, lines: 2 } });
+    expect(pg.state.stale).toEqual([]);
+    pg.update({ args: undefined });
+    await pg.run("run");
+    expect(sent()).toContainEqual(["run", undefined]);
+    expect(() => pg.update({ args: 5 as never })).toThrow(TypeError);
+  });
+
+  it("sends the `args` as they are once the engine is there, and keeps with a given result those it was given beside (D252)", async () => {
+    const { pg, engine } = rig({ args: { run: 1 } });
+    const run = pg.run("run");
+    pg.update({ args: { run: 2 } });
+    await run;
+    expect((engine.produced[0] as { args?: unknown }).args).toBe(2);
+    expect(pg.state.stale).toEqual([]);
+    const items: Item[] = [{ kind: "text/plain", data: "2" }];
+    pg.seed({
+      snapshot: 1,
+      output: "both",
+      language: "toy",
+      items,
+      status: "ok",
+      code: "let x = 1",
+    });
+    pg.seed({
+      snapshot: 1,
+      output: "run",
+      language: "toy",
+      items,
+      status: "ok",
+      code: "let x = 1",
+    });
+    await settle();
+    pg.update({ args: { run: 3 } });
+    await pg.run("run");
+    expect(pg.state.stale).toEqual([]);
+    // A Reset shows the page's result again, which is of other parameters by now.
+    pg.reset();
+    expect(pg.output("run").items).toEqual(items);
+    expect(pg.state.stale).toEqual(["run"]);
+  });
+
   it("gives the session the page's locale (D81)", async () => {
     const initializes = (engine: FakeEngine) =>
       engine.sent
@@ -1305,6 +1382,30 @@ describe("the model: stale, live and the table of what runs when", () => {
     await pg.activate();
     await settle();
     expect(engine.produced).toHaveLength(0);
+  });
+
+  it("with live=none runs no output that is shown after an edit, and gives an opened one what it asks for (D252)", async () => {
+    vi.useFakeTimers();
+    const { pg, engine } = rig({ live: "none" });
+    await pg.activate();
+    const { type } = await typist(pg);
+    for (const id of ["lines", "tree", "both"]) pg.showing(id);
+    await vi.advanceTimersByTimeAsync(0);
+    const by = () => engine.produced.splice(0).map((p) => [p.output, p.trigger]);
+    expect(by().sort()).toEqual([
+      ["both", "demand"],
+      ["tree", "demand"],
+    ]);
+    type("x");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(by()).toEqual([]);
+    expect(pg.state.stale).toEqual(expect.arrayContaining(["both", "tree"]));
+    // Another view of one of them asks for that one alone.
+    pg.showing("tree");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(by()).toEqual([["tree", "demand"]]);
+    await pg.run("lines");
+    expect(by().map(([output]) => output)).toEqual(["lines"]);
   });
 
   it("lets a demand output that `live` names stay and turn stale after the site's write, and refresh on request", async () => {

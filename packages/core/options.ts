@@ -18,6 +18,7 @@ import {
   type Issue,
   number,
   oneOf,
+  record,
   refine,
   type Schema,
   string,
@@ -131,6 +132,7 @@ const OPTIONS: Rows = {
   },
   storageKey: { takes: string() },
   start: { takes: oneOf(start.values) },
+  args: { takes: record(unknown()) },
   argv: { takes: string(), features: ["argv", "input"] },
   stdin: { takes: string(), features: ["argv", "input"] },
   inputs: { takes: union([boolean(), array(oneOf(inputs.values))]), features: ["input"] },
@@ -206,7 +208,7 @@ export function keep(call: Call, given: Record<string, unknown>): void {
 }
 
 /** Whether two values, as the model keeps them, hold the same. */
-const alike = (a: unknown, b: unknown): boolean => {
+export const alike = (a: unknown, b: unknown): boolean => {
   if (Object.is(a, b)) return true;
   if (!isData(a) || !isData(b) || Array.isArray(a) !== Array.isArray(b)) return false;
   const keys = Object.keys(a);

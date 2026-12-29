@@ -101,6 +101,7 @@ import {
 } from "./hosts.ts";
 import {
   act,
+  argsChanged,
   awaited,
   clearOutputs,
   pageOutputs,
@@ -258,6 +259,7 @@ export class ModelCore extends EventTarget implements Model {
     // Before anything changes: a model that began has the features its options ask for.
     if (me.hosts.begun) hasFeatures(me, { ...me.options, ...changes });
     const options = me.options as unknown as Record<string, unknown>;
+    const { args } = me.options;
     const changed = new Set<keyof PlaygroundUpdate>();
     for (const [name, value] of Object.entries(changes)) {
       const key = name as keyof PlaygroundUpdate;
@@ -275,7 +277,8 @@ export class ModelCore extends EventTarget implements Model {
         me,
         this.outputs.filter((o) => o.tests).map((o) => o.id),
       );
-    if (some("live")) queueMicrotask(() => produceDue(me));
+    if (some("args")) argsChanged(me, args);
+    if (some("live") && this.live !== "none") queueMicrotask(() => produceDue(me));
     if (some("keymap")) void me.attach.editor?.setKeymap?.(me.options.keymap ?? "default");
     if (some("readOnly", "editor")) me.attach.editor?.setReadOnly(readOnly(me));
     if (some("wrap")) me.attach.editor?.setWrap?.(me.options.wrap === true);

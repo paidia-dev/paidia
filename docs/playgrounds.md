@@ -528,6 +528,8 @@ use it for a program that should not run twice, such as one that asks for input.
   until a run. Your page calls that run itself, as below.
 - `live="all"` and `live="shown"` are for the outputs that follow the code by themselves. They do not run a
   program.
+- With `live="none"` no output follows the code, wherever on the page it is shown. Each stays as the last run left it,
+  under "This output may be out of date." after an edit.
 
 ### A slider beside the program
 
@@ -562,6 +564,26 @@ much that is, or turn the field on after the first run (`playground-items` tells
 with the error `foreign-code`, while the playground holds code from a link or another person
 ([sandbox.md](sandbox.md#what-foreign-code-cannot-do)). A text that your page sets, as here, is your page's
 own.
+
+### Parameters that stand in no code
+
+Some outputs take parameters of the page: a seed, a number of samples, the name of a data set. The language says which,
+and one of your own can read any ([guide.md](guide.md#run-a-program)). Set them by the output's id:
+
+```js
+const program = document.querySelector("#sample");
+document.querySelector("#seed").addEventListener("input", (event) => {
+  program.args = { run: { seed: Number(event.target.value) } };
+  program.run("run");
+});
+```
+
+- **Every run of that output has them,** also one that the reader starts with Run. So the result always belongs to what
+  the slider shows.
+- **A new value makes the last result out of date.** An output that follows the code is then produced again by itself.
+  For a program your page calls `run()`, as above.
+- **For one run only,** give them to the call: `program.run("run", { args: { seed: 7 } })`.
+- **They stay on the page.** No share link and no storage holds them.
 
 ### The result of an earlier run
 

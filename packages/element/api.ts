@@ -500,7 +500,9 @@ Ids are separated by spaces. They name outputs, their parts (\`run.figures\`) an
           default: "`shown`",
           text: `Which outputs follow the code as the reader types.
 
-An output that runs on Run follows only where its id is given, and after the reader's first press of it here: then it runs again when they pause in typing. Foreign code never does.`,
+An output that runs on Run follows only where its id is given, and after the reader's first press of it here: then it runs again when they pause in typing. Foreign code never does.
+
+With \`none\` no output follows, also one that a \`<paidia-output>\` shows: it stays as the last run left it, and says that it may be out of date.`,
         },
         toolbar: {
           takes: "names of controls, or `none`",
@@ -708,6 +710,11 @@ A fence sets it only where the site's build allows it (\`allow: ["notes"]\`), \`
         "stdin",
         "string | undefined",
         "The input text, as `<template data-stdin>` gives it.\n\nIt is the text of the input field while the reader has typed nothing there, with `inputs`; otherwise the standard input each run sends. Set, it wins over the template.",
+      ),
+      m(
+        "args",
+        "Readonly<Record<string, unknown>> | undefined",
+        "The page's own parameters for the outputs: `{ run: { seed: 7 } }`, any JSON by an output's id, in the form that the package documents.\n\nEvery run of the output is sent them, whoever starts it, and `run(id, { args })` takes others for one run. New ones make the output's last result stale, and an output that follows the code is produced again. Undefined until the page sets them, then a frozen copy. A share link and storage never hold them.",
       ),
       m(
         "hints",
@@ -2149,7 +2156,7 @@ members under the names their framework uses. [frameworks.md](frameworks.md) sho
 | An edit (\`playground-change\`) | \`onChange(value, detail)\` in React, \`onInput\` in Preact | \`onInput\` | \`@input\` | \`oninput\` | \`(edited)\` |
 | Another event, \`playground-x\` | \`onX\`: \`onState(state)\` | \`onX\` | \`@x\` | \`onx\` (Svelte 5.7 or later) | an output, \`(x)\` |
 
-- In the React, Preact and Solid wrappers \`setup\`, \`prelude\`, \`tests\`, \`stdin\`, \`hints\`, \`solution\`, \`afterCode\`, \`files\`, \`noteList\` and
+- In the React, Preact and Solid wrappers \`setup\`, \`prelude\`, \`tests\`, \`stdin\`, \`args\`, \`hints\`, \`solution\`, \`afterCode\`, \`files\`, \`noteList\` and
   \`examples\` are props set as properties, and a slot is a prop (\`runIcon\`).
 - The handler of a cancelable event (\`playground-ask\`) is given the event beside the detail, in every wrapper. Angular's \`(ask)\` emits the
   event.

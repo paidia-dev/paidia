@@ -54,6 +54,7 @@ const BUILTIN = new Set([
   "NodeList",
   "Array",
   "Record",
+  "Readonly",
   "Partial",
 ]);
 

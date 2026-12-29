@@ -58,6 +58,7 @@ import { asError, disposedError } from "./errors.ts";
 import type { CanvasServing } from "./core-port.ts";
 import type { RunInputs, Trigger } from "./feature.ts";
 import { forAct, forRun } from "../given.ts";
+import { alike } from "../options.ts";
 import { begin, installed } from "./hosts.ts";
 import type { Parts } from "./parts.ts";
 import {
@@ -72,7 +73,7 @@ import {
   syncHeadless,
 } from "./session.ts";
 import { fire, refresh, touched } from "./state.ts";
-import type { ActOptions, Live, Run, RunOptions } from "./types.ts";
+import type { ActOptions, Live, PlaygroundOptions, Run, RunOptions } from "./types.ts";
 
 /** A model's outputs: each one's snapshot, the runs under way, what follows the code. */
 export class OutputsState {
@@ -86,6 +87,8 @@ export class OutputsState {
   pressedOn: string | undefined;
   /** The wait between a change of the code and the live outputs it brings up to date. */
   changeTimer: ReturnType<typeof setTimeout> | undefined;
+  /** What that timer produces again of the outputs that follow the code: all, or these. */
+  changeDue: "all" | Set<string> = new Set();
   /** The outputs that run on Run and wait for the reader's pause (`followTyping`), and the wait. */
   readonly due = new Set<string>();
   typingTimer: ReturnType<typeof setTimeout> | undefined;
@@ -116,8 +119,10 @@ interface Going {
 /** Which outputs stay current: the `live` option, `shown` without it. */
 export const liveNow = (me: Parts): Live => me.options.live ?? "shown";
 
-/** The text a run is of. */
-type RunText = Pick<OutputSnapshot, "code" | "firstLine" | "documentHash">;
+/** What a result is of: the text, and the page's parameters for the output as they then were (D252). */
+interface RunText extends Pick<OutputSnapshot, "code" | "firstLine" | "documentHash"> {
+  args?: unknown;
+}
 
 /** What a model keeps per output; its own text is that of the items. */
 interface OutState extends RunText {
@@ -323,13 +328,22 @@ function runHandle(
   }) as Run;
 }
 
-export function scheduleLive(me: Parts): void {
+/** After a pause, produces the live outputs that follow the code again: all of them, or the `ids` alone. */
+export function scheduleLive(me: Parts, ids?: readonly string[]): void {
   const l = me.session.conn;
   if (l?.state.kind !== "ready") return;
+  const { changeDue } = me.outputs;
+  me.outputs.changeDue = ids && changeDue !== "all" ? new Set([...changeDue, ...ids]) : "all";
   clearTimeout(me.outputs.changeTimer);
   me.outputs.changeTimer = setTimeout(() => {
+    const wanted = me.outputs.changeDue;
+    me.outputs.changeDue = new Set();
     const due = l.package.manifest.outputs.filter(
-      (o) => o.triggers.includes("change") && isLiveOutput(me, o.id) && !wasStopped(me, o.id),
+      (o) =>
+        (wanted === "all" || wanted.has(o.id)) &&
+        bySelf(me, o) === "change" &&
+        isLiveOutput(me, o.id) &&
+        !wasStopped(me, o.id),
     );
     for (const o of due) void produce(me, o.id, "auto", "change").catch(() => {});
   }, DEBOUNCE_MS);
@@ -338,7 +352,7 @@ export function scheduleLive(me: Parts): void {
 /** A view shows `output`: it stays current while live. Returns the release. */
 export function showing(me: Parts, output: string): () => void {
   me.outputs.follows.set(output, (me.outputs.follows.get(output) ?? 0) + 1);
-  queueMicrotask(() => produceDue(me));
+  queueMicrotask(() => produceDue(me, output));
   let held = true;
   return () => {
     if (!held) return;
@@ -374,7 +388,7 @@ function followsTyping(me: Parts, o: OutputDecl): boolean {
     ownTrigger(o) === "run" &&
     !o.triggers.includes("change") &&
     out?.pressed === true &&
-    (behind(me, out) || out.status === "cancelled") &&
+    (behind(me, o.id, out) || out.status === "cancelled") &&
     !(keepsSession(o) && me.options.session !== undefined) &&
     !me.model.foreign &&
     !wasStopped(me, o.id)
@@ -429,6 +443,16 @@ function followTyping(me: Parts): void {
 const wasStopped = (me: Parts, id: string): boolean =>
   me.outputs.outs.get(id)?.stopped === composedDocument(me).hash;
 
+/**
+ * What an output is produced by with no run that asks for it: the code, else a view that shows it. With
+ * `live="none"` none follows the code (D252), and a view that is opened still asks for its own.
+ */
+function bySelf(me: Parts, { triggers }: OutputDecl): "change" | "demand" | undefined {
+  if (triggers.includes("change") && liveNow(me) !== "none") return "change";
+  return triggers.includes("demand") ? "demand" : undefined;
+}
+
+/** Whether an output is on the page, or named by `live`. */
 function isLiveOutput(me: Parts, id: string): boolean {
   if (me.outputs.follows.has(id)) return true;
   const live = liveNow(me);
@@ -472,44 +496,48 @@ export function holds(
 
 /**
  * Produces the live `change` and `demand` outputs that are empty or stale, once the engine is
- * ready; not one that a run in progress has still to come to, which would be produced twice.
+ * ready; not one that a run in progress has still to come to, which would be produced twice. When a view has
+ * `opened` an output, a stale `demand` output is produced only if it is that one: the others wait for a Run.
  */
-export function produceDue(me: Parts): void {
+export function produceDue(me: Parts, opened?: string): void {
   const l = me.session.conn;
   if (!l || me.disposed || l.state.kind !== "ready") return;
   for (const o of l.package.manifest.outputs) {
-    if (!o.triggers.includes("change") && !o.triggers.includes("demand")) continue;
+    const trigger = bySelf(me, o);
+    if (!trigger) continue;
     if (!isLiveOutput(me, o.id) || me.outputs.going.has(o.id) || wasStopped(me, o.id)) continue;
     if ([...me.outputs.coming].some((ids) => ids.has(o.id))) continue;
     const out = me.outputs.outs.get(o.id);
     const empty = !out || (out.items.length === 0 && out.status === "idle");
-    const old = !empty && behind(me, out);
+    const old = !empty && behind(me, o.id, out);
+    if (old && trigger === "demand" && opened !== undefined && opened !== o.id) continue;
     if (me.outputs.autoTried.get(o.id) === composedDocument(me).hash && !old) continue;
     if (!empty && !old) continue;
     me.outputs.autoTried.set(o.id, composedDocument(me).hash);
-    void produce(me, o.id, "auto", o.triggers.includes("change") ? "change" : "demand").catch(
-      () => {},
-    );
+    void produce(me, o.id, "auto", trigger).catch(() => {});
   }
 }
 
 function staleness(
   me: Parts,
+  id: string,
   out: RunText | undefined,
   hash = () => composedDocument(me).hash,
 ): boolean {
   if (!out) return false;
+  if (!alike(out.args, argsFor(me, id))) return true;
   if (out.documentHash !== undefined) return out.documentHash !== hash();
   return out.code !== undefined && out.code !== me.model.code;
 }
 
-/** Whether the output's last run was of other text, whichever run's items it shows. */
-const behind = (me: Parts, out: OutState): boolean => staleness(me, out.next ?? out);
+/** Whether the output's last run was of other text or parameters, whichever run's items it shows. */
+const behind = (me: Parts, id: string, out: OutState): boolean =>
+  staleness(me, id, out.next ?? out);
 
 function isStaleOut(me: Parts, id: string, hash: () => string): boolean {
   const o = me.outputs.outs.get(id);
   if (!o || (o.items.length === 0 && o.status === "idle")) return false;
-  return staleness(me, o, hash);
+  return staleness(me, id, o, hash);
 }
 
 /** The outputs whose items came from other code; the document is composed once for all of them. */
@@ -548,7 +576,28 @@ export function renew(me: Parts, output: string, reset = false): void {
   if (!decl?.triggers.includes("change")) return;
   if (reset && isPages(me, me.outputs.page.get(output))) return;
   invalidate(me, [output]);
-  scheduleLive(me);
+  scheduleLive(me, [output]);
+}
+
+/** The page's own parameters for `output` (D252), as they are now or as `args` had them. */
+const argsFor = (me: Parts, output: string, args = me.options.args): unknown =>
+  args && Object.hasOwn(args, output) ? args[output] : undefined;
+
+/**
+ * The page's parameters are others than `before`: a result of those is stale (`staleness`), and an output that
+ * follows the code is produced again, also where a run of the old ones was stopped or came to nothing.
+ */
+export function argsChanged(me: Parts, before: PlaygroundOptions["args"]): void {
+  const changed = me.model.outputs
+    .map(({ id }) => id)
+    .filter((id) => !alike(argsFor(me, id, before ?? {}), argsFor(me, id)));
+  if (changed.length === 0) return;
+  for (const id of changed) {
+    delete me.outputs.outs.get(id)?.stopped;
+    me.outputs.autoTried.delete(id);
+    outputMoved(me, id);
+  }
+  scheduleLive(me, changed);
 }
 
 /** Every output is empty again, as before its first run: one that runs is given up, and ends here. */
@@ -578,10 +627,21 @@ export function pageOutputs(me: Parts): void {
   }
 }
 
+/**
+ * The page's parameters that a snapshot's run had (D252), for `isStale()`: no field of a snapshot, which a page may
+ * store, holds them. One that this model did not make has none here, and is judged by its text alone.
+ */
+const argsOf = new WeakMap<object, unknown>();
+
+const withArgs = <T extends object>(snapshot: T, args: unknown): T => {
+  argsOf.set(snapshot, args);
+  return snapshot;
+};
+
 /** What an output shows. */
 export function snapshotOf(me: Parts, id: string): OutputSnapshot {
   const o = me.outputs.outs.get(id);
-  return {
+  const snapshot: OutputSnapshot = {
     snapshot: 1,
     output: id,
     language: me.session.conn?.package.manifest.id ?? me.options.language,
@@ -595,6 +655,7 @@ export function snapshotOf(me: Parts, id: string): OutputSnapshot {
     ...(o?.error === undefined ? {} : { error: o.error }),
     ...(o?.ms === undefined || o.status === "running" ? {} : { ms: o.ms }),
   };
+  return withArgs(snapshot, o?.args);
 }
 
 /**
@@ -606,7 +667,8 @@ function givenOf(me: Parts, id: string): OutputSnapshot {
   const shown = snapshotOf(me, id);
   if (!next) return shown;
   const { foreign: _, earlier: __, ...rest } = shown;
-  return { ...rest, ...next, items: [] };
+  const { args, ...text } = next;
+  return withArgs({ ...rest, ...text, items: [] }, args);
 }
 
 /** What a run gave an output that it did not come to, or was not let start: nothing, as stopped (D229). */
@@ -619,17 +681,22 @@ const nothing = (me: Parts, id: string): OutputSnapshot => ({
 });
 
 /** Whether the output's last run was this playground's own, of the text as it is. */
-const ranHere = (me: Parts, o: OutState | undefined): o is OutState & { run: RunInfo } =>
-  !!o?.run && !behind(me, o);
+const ranHere = (
+  me: Parts,
+  id: string,
+  o: OutState | undefined,
+): o is OutState & { run: RunInfo } => !!o?.run && !behind(me, id, o);
 
 /**
  * Whether the output has such a run, whatever it shows: what produces an output again by itself asks this,
  * since an earlier run's result stays until the last one has its own (`CorePort.ran`, D229).
  */
-export const ran = (me: Parts, id: string): boolean => ranHere(me, me.outputs.outs.get(id));
+export const ran = (me: Parts, id: string): boolean => ranHere(me, id, me.outputs.outs.get(id));
 
 export function isStale(me: Parts, snapshot: OutputSnapshot | ItemsDetail): boolean {
   if (snapshot.items.length === 0 && snapshot.status === "idle") return false;
+  if (argsOf.has(snapshot) && !alike(argsOf.get(snapshot), argsFor(me, snapshot.output)))
+    return true;
   if (snapshot.documentHash !== undefined)
     return snapshot.documentHash !== composedDocument(me).hash;
   return snapshot.code !== undefined && snapshot.code !== me.model.code;
@@ -640,8 +707,9 @@ export function isStale(me: Parts, snapshot: OutputSnapshot | ItemsDetail): bool
  * it is: what the output shows, by its id, or a run's snapshot.
  */
 export function isCurrent(me: Parts, snapshot: string | OutputSnapshot | ItemsDetail): boolean {
-  const o = me.outputs.outs.get(typeof snapshot === "string" ? snapshot : snapshot.output);
-  if (!ranHere(me, o)) return false;
+  const id = typeof snapshot === "string" ? snapshot : snapshot.output;
+  const o = me.outputs.outs.get(id);
+  if (!ranHere(me, id, o)) return false;
   return typeof snapshot === "string"
     ? !o.next
     : "run" in snapshot && snapshot.run?.id === o.run.id;
@@ -653,12 +721,13 @@ function emit(me: Parts, id: string, final: boolean): void {
   // What the page's tests came to, as the `checks` feature counts it (D193).
   const answers = final && me.model.outputs.some((decl) => decl.id === id && decl.tests);
   const checks = answers ? me.state.store.get().checks : undefined;
-  fire(me, "playground-items", {
+  const detail: ItemsDetail = {
     ...givenOf(me, id),
     run: o.run,
     final,
     ...(checks ? { checks } : {}),
-  } satisfies ItemsDetail);
+  };
+  fire(me, "playground-items", withArgs(detail, (o.next ?? o).args));
 }
 
 /**
@@ -737,6 +806,7 @@ export function seed(
         ...(snapshot.code === undefined ? {} : { code: snapshot.code }),
         ...(snapshot.firstLine === undefined ? {} : { firstLine: snapshot.firstLine }),
         ...(snapshot.documentHash === undefined ? {} : { documentHash: snapshot.documentHash }),
+        args: argsFor(me, id),
       };
       const items = applyItems([], snapshot.items);
       const out: OutState = {
@@ -977,17 +1047,17 @@ function refused(
     state.error = errorOf(error);
     delete state.step;
     // As a run that could not start: what an earlier run showed stays, as that (D229).
-    if (state.items.length > 0) state.next = textNow(me);
+    if (state.items.length > 0) state.next = textNow(me, id);
     else show(me, id, [], true);
     outputMoved(me, id);
     emit(me, id, true);
   }
 }
 
-/** The text a run that starts now is of. */
-function textNow(me: Parts): Required<RunText> {
+/** What a run of the output that starts now is of. */
+function textNow(me: Parts, id: string): RunText {
   const { hash, firstLine } = composedDocument(me);
-  return { code: me.model.code, firstLine, documentHash: hash };
+  return { code: me.model.code, firstLine, documentHash: hash, args: argsFor(me, id) };
 }
 
 /**
@@ -1107,7 +1177,7 @@ async function produce(
   state.startedAt = Date.now();
   // What an earlier run showed stays until this one has items, or ends with none of its own: its
   // first take the place (D229). An item's action adds to what is there.
-  const text = { code: me.model.code, firstLine: doc.firstLine, documentHash: doc.hash };
+  const text = textNow(me, id);
   const over = fresh && state.items.length > 0;
   if (over) state.next = text;
   else {
@@ -1297,6 +1367,10 @@ async function produce(
       },
       ...(limit === undefined ? {} : { timeoutMs: limit }),
     };
+    // As they are now, with the text: the engine may have taken a while to start.
+    const own = argsFor(me, id);
+    if (fresh) (state.next ?? state).args = own;
+    const args = options.args === undefined ? own : options.args;
     const result = extra.action
       ? await conn.call(
           METHOD.action,
@@ -1317,7 +1391,7 @@ async function produce(
             trigger: kind,
             ...(range ? { range } : {}),
             ...(me.options.tests ? { tests: me.options.tests } : {}),
-            ...(options.args === undefined ? {} : { args: options.args }),
+            ...(args === undefined ? {} : { args }),
             ...inputsOf(decl, runInputs(me, id, options, kind, by)),
             // The model's name, never a feature's (D145).
             ...(session === undefined ? {} : { session }),

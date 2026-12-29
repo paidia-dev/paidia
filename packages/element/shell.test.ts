@@ -73,7 +73,7 @@ it("gives <paidia-playground> the small surface: a form control's, its content's
     ...["value", "defaultValue", "form", "labels"],
     ...["setup", "prelude", "tests", "examples", "messages", "markers", "editorExtensions"],
     "editorFactory",
-    ...["stdin", "hints", "solution", "afterCode", "files", "noteList"],
+    ...["stdin", "args", "hints", "solution", "afterCode", "files", "noteList"],
     ...["storage", "live", "playground", "ready"],
     ...["run", "activate", "stop", "release", "reset", "focus"],
   ];
@@ -320,6 +320,7 @@ const SETS: Record<string, [given: unknown, read?: unknown]> = {
   prelude: ["def b"],
   tests: ["check c"],
   stdin: ["typed"],
+  args: [{ run: { seed: 7 } }],
   hints: [["one", "two"]],
   solution: ["answer"],
   afterCode: ["after"],

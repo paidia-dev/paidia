@@ -201,6 +201,7 @@ const CHECK = {
   provenance: oneOf(["site", "foreign"]),
   /** `run()`'s outputs: an id or ids. */
   outputs: union([string(), array(string())]),
+  args: record(unknown()),
   options: record(unknown()),
   element: refine(unknown(), (v) =>
     typeof Element !== "undefined" && v instanceof Element ? undefined : "expected an element",
@@ -263,6 +264,11 @@ const playgroundHeld = {
   prelude: { page: TEMPLATES.prelude, check: CHECKS.text },
   tests: { page: TEMPLATES.tests, check: CHECKS.text },
   stdin: { page: TEMPLATES.stdin, check: CHECKS.text },
+  args: {
+    page: none as () => PlaygroundOptions["args"],
+    check: CHECKS.args,
+    keep: plainCopy<Readonly<Record<string, unknown>>>,
+  },
   hints: { page: TEMPLATES.hints, check: CHECKS.hints, keep: plainCopy<readonly string[]> },
   solution: { page: TEMPLATES.solution, check: CHECKS.text },
   afterCode: { page: TEMPLATES.afterCode, check: CHECKS.text },

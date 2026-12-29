@@ -647,6 +647,7 @@ export interface ActOptions {
 }
 
 export interface RunOptions {
+  /** The page's own parameters for this run, any JSON (default: the option `args` of the playground). */
   args?: unknown;
   /**
    * The reader's input text (D84), at most 1 MiB, for an output that `takes`
@@ -696,6 +697,13 @@ export interface PlaygroundOptions {
   prelude?: string;
   /** The tests of an exercise, which the package's output for tests answers (D193). */
   tests?: string;
+  /**
+   * The page's own parameters for the outputs (D252): any JSON, by an output's id, in the form that the
+   * package documents. Every run of the output is sent them, whoever starts it: the page, a button, a key,
+   * an edit that it follows. A run's own `args` win. Live: new ones make the output's last result stale, and
+   * one that follows the code is produced again. A share link and storage never hold them.
+   */
+  args?: Readonly<Record<string, unknown>>;
   /**
    * The hidden parts that stand unfolded and read-only beside the code (D197): the prelude, and the
    * text after the code (`afterCode`). They are the program's and not the reader's: no edit, Reset,
