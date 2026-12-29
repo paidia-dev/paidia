@@ -43,8 +43,8 @@ The script reads these attributes:
   it and that one is in `<head>`. A second tag, or one in `<body>`, configures nothing and says why on the
   console. The reason is that content placed in a page (Markdown, a comment) can add a tag to the body, never
   to the head. `data-sources` resolve against the page's address, never a `<base>` element's.
-- **jsDelivr serves no package over 150 MiB,** counted unpacked. Of the ready-made languages that is Go: serve
-  it from your own site ([building.md](building.md#with-the-paidia-command)).
+- **jsDelivr serves no package over 150 MiB,** counted unpacked. All the ready-made languages are smaller, Go only
+  just. Serve a larger package of your own from your site ([building.md](building.md#with-the-paidia-command)).
 - **Not beside the elements of another copy** ([sites.md](sites.md#which-files-a-page-loads)), and never
   `dist/` or `cdn/element/` in place of `cdn/mapped/`.
 
