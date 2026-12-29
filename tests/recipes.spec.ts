@@ -143,6 +143,15 @@ const ELSEWHERE: Readonly<Record<string, string>> = {
     "`paidia pack` writes it, and it opens from a disk: tests/embed-pack.spec.ts",
 };
 
+/** The examples that run in three browsers, each with what a browser decides in it and no other test holds. */
+const BY_BROWSER: Readonly<Record<string, string>> = {
+  "Slides for a lecture": "whether Page Down stops at the next slide",
+  "An editor inside an app":
+    "whether what a framework copies from a template becomes an element (WebKit alone leaves it out)",
+  "Programs kept on your server":
+    "what a reload puts back (Firefox restores a form), and the requests to a site's own store",
+};
+
 /** What each generator of the example's table writes for a fence of `echo`. */
 const GENERATED: Readonly<Record<string, string>> = {
   MkDocs: '<pre><code class="language-echo">plain</code></pre>',
@@ -220,6 +229,16 @@ async function openExample(page: Page, name: string, { as = {}, words = [], scri
 
 const run = (part: Page | Locator) => part.getByRole("button", { name: /^Run/ }).click();
 const output = (part: Page | Locator) => part.locator(".pg-output");
+
+/**
+ * Puts `text` in place of all the code, with a reader's keys. Playwright's `fill` leaves the code as it is in WebKit, whose
+ * selection takes no range in a shadow root.
+ */
+async function rewrite(part: Page | Locator, text: string) {
+  const code = part.locator(".cm-content");
+  await code.press("ControlOrMeta+a");
+  await code.page().keyboard.insertText(text);
+}
 
 /** The web page that an output draws, in the frame of the frame. */
 const drawnPage = (part: Page | Locator) =>
@@ -339,9 +358,7 @@ const HERE: Readonly<Record<string, (page: Page, name: string) => Promise<void>>
     await expect(exercise).toContainText("join two questions");
     await exercise.getByRole("button", { name: "Solution" }).click();
     await expect(exercise).toContainText("(year % 100 != 0 or year % 400 == 0)");
-    await exercise
-      .locator(".cm-content")
-      .fill("def leap(year):\n# year % 100 != 0 year % 400 == 0");
+    await rewrite(exercise, "def leap(year):\n# year % 100 != 0 year % 400 == 0");
     await check.click();
     await expect(output(exercise)).toContainText("3 of 3");
   },
@@ -457,7 +474,7 @@ const HERE: Readonly<Record<string, (page: Page, name: string) => Promise<void>>
   "Homework that is handed in": async (page, name) => {
     await openExample(page, name);
     await page.getByLabel("Your name").fill("Ada");
-    await page.locator(".cm-content").fill("print(2)");
+    await rewrite(page, "print(2)");
     await expect
       .poll(() =>
         page.evaluate(() => [...new FormData(document.querySelector("form") as HTMLFormElement)]),
@@ -548,8 +565,8 @@ const HERE: Readonly<Record<string, (page: Page, name: string) => Promise<void>>
     await expect
       .poll(async () => (await page.locator("#try .pg-editor").boundingBox())?.height)
       .toBeGreaterThan(height / 2);
-    // Somebody else opens the link: their program, not started.
-    await page.reload();
+    // Somebody else opens the link, and not on the page that is open: their program, not started.
+    await openPage(page, "about:blank");
     await openPage(page, `${FULL}/example.html#${shareLink("try", "from a link")}`);
     await expect(page.locator(".cm-content")).toHaveText("from a link");
     await expect(output(page)).not.toContainText("from a link");
@@ -723,7 +740,7 @@ const HERE: Readonly<Record<string, (page: Page, name: string) => Promise<void>>
         await expect(page.getByText("12 characters.")).toBeVisible();
         await run(page);
         await expect(page.locator("#app output")).toContainText("print(6 * 7)");
-        await page.locator(".cm-content").fill("typed");
+        await rewrite(page, "typed");
         await expect(page.getByText("5 characters.")).toBeVisible();
         if (kind !== "jsx") return;
         await page.getByRole("button", { name: "Another program" }).click();
@@ -737,7 +754,8 @@ const HERE: Readonly<Record<string, (page: Page, name: string) => Promise<void>>
     await expect(page.getByRole("button")).toHaveText(["Run the poem", "Start over"]);
     await page.getByRole("button", { name: "Run the poem" }).click();
     await expect(output(page)).toContainText("Roses are red");
-    await page.locator(".cm-content").fill("mine");
+    await rewrite(page, "mine");
+    await expect(page.locator(".cm-content")).toHaveText("mine");
     await page.getByRole("button", { name: "Start over" }).click();
     await expect(page.locator(".cm-content")).toHaveText('print("Roses are red")');
   },
@@ -784,9 +802,9 @@ const HERE: Readonly<Record<string, (page: Page, name: string) => Promise<void>>
       await openExample(one, name, { scripts });
       await expect(one.locator(".cm-content")).toHaveText('print("Lesson 3")');
     }
-    await other.locator(".cm-content").fill("later");
+    await rewrite(other, "later");
     await expect.poll(() => sent).toBe(true);
-    await editor.fill("mine");
+    await rewrite(page, "mine");
     await expect.poll(() => kept?.body).toContain("mine");
     // The other page had found no program: its first save does not write over this one.
     done = true;
@@ -805,7 +823,7 @@ const HERE: Readonly<Record<string, (page: Page, name: string) => Promise<void>>
     kept = { body, version: 100 };
     await page.reload();
     await expect(editor).toHaveText("a stranger's");
-    await editor.fill("a stranger's, changed");
+    await rewrite(page, "a stranger's, changed");
     await expect.poll(() => kept?.body).toContain("changed");
     await page.reload();
     await expect(editor).toHaveText("a stranger's, changed");
@@ -879,7 +897,7 @@ const HERE: Readonly<Record<string, (page: Page, name: string) => Promise<void>>
     await openExample(page, name);
     const button = page.getByRole("button", { name: /^Run/ });
     await expect(button).toContainText(/\(\d.*B\)/);
-    await page.locator(".cm-content").fill("typed");
+    await rewrite(page, "typed");
     await page.waitForLoadState("networkidle");
     expect(engine()).toEqual([]);
     await runs(page, "typed");
@@ -909,7 +927,7 @@ test.describe("docs/examples.md", () => {
   });
 
   for (const [name, step] of Object.entries(HERE))
-    test(name, async ({ page }) => {
+    test(name, { tag: name in BY_BROWSER ? "@cross-browser" : [] }, async ({ page }) => {
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(String(error)));
       await step(page, name);

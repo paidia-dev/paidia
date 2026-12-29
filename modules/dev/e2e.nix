@@ -24,7 +24,8 @@
 #   checks.e2e-remote  the specs that import packages/remote (engines on a remote, D93), in
 #                      three browsers: the only runs that read the remote and the command line
 #   checks.e2e-docs    tests/recipes.spec.ts: the recipes of three pages of docs/, as they stand there,
-#                      in Chromium: the one run that a change to a document reruns
+#                      in Chromium, and the `@cross-browser` ones in Firefox and in WebKit: the one run
+#                      that a change to a document reruns
 #   embed-prepared, checks.embed
 #                      the one-script embed from two local origins, as a page uses a CDN
 #                      (docs/plan.md D88): tests/embed-prepare.ts builds the elements, the
@@ -339,7 +340,6 @@
             ../../docs/playgrounds.md
             ../../docs/styling.md
           ];
-          args = "--project chromium";
         };
         # The remote's engine runs the `paidia` command: packages/build but for the repository's tools.
         e2e-remote = e2eRun {
