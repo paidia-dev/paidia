@@ -29,7 +29,7 @@ import { brings } from "./brought.ts";
 import { positionAt, readersCode } from "./code.ts";
 import { linkOf, type SessionLink } from "./link.ts";
 import { begun, choicesHere, offerChoices } from "./places.ts";
-import { wordBefore } from "./typing.ts";
+import { namesSymbol, wordBefore } from "./typing.ts";
 
 /** CodeMirror's completion type for LSP's `CompletionItemKind`. */
 const TYPES: Record<number, string> = {
@@ -169,6 +169,7 @@ function toCompletion(
 /** The completion source for an editor that is a client of a session (the link must be installed). */
 export function sessionCompletion(): CompletionSource {
   return async (context: CompletionContext): Promise<CompletionResult | null> => {
+    if (context.state.facet(namesSymbol).some((names) => names(context.state))) return null;
     const here = context.explicit ? choicesHere(context.state) : undefined;
     // While the reader has not typed there: then it is the server's to complete.
     if (here?.choices.includes(context.state.sliceDoc(here.from, here.to)))

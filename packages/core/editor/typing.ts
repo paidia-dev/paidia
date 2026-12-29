@@ -20,7 +20,13 @@ import {
   indentUnit,
   syntaxTree,
 } from "@codemirror/language";
-import { CharCategory, EditorState, type Extension, findClusterBreak } from "@codemirror/state";
+import {
+  CharCategory,
+  EditorState,
+  type Extension,
+  Facet,
+  findClusterBreak,
+} from "@codemirror/state";
 import type { Manifest } from "../../protocol/index.ts";
 import { LITERAL, TEXT } from "../token-roles.ts";
 
@@ -39,6 +45,9 @@ const BRACKETS: [string, string][] = [
   ["[", "]"],
   ["{", "}"],
 ];
+
+/** Whether the reader is typing the name of a symbol (D260), which the language server is not asked to complete. */
+export const namesSymbol = Facet.define<(state: EditorState) => boolean>();
 
 /** The start of the word that ends at `pos` in its line; `pos` itself without one. */
 export function wordBefore(state: EditorState, pos: number): number {

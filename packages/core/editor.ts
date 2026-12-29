@@ -641,6 +641,9 @@ export const hoverReader = Facet.define<
   combine: (values) => values[0],
 });
 
+/** What an editor part knows of the text at the cursor without a server (D260), read out before the server's hover. */
+export const hoverWords = Facet.define<(state: EditorState) => string | undefined>();
+
 /**
  * What the model needs of an editor (D114): the interface a site's own editor implements
  * (`attach(host, { editor })`); the built-in one is `createEditor`. What an editor may lack is
@@ -777,7 +780,7 @@ function keysDescription(
   ].join(" ");
 }
 
-/** The problem at the cursor, else the language server's hover there, as plain text for a screen reader. */
+/** The problem at the cursor, else what the parts and the language server say there, as plain text for a screen reader. */
 async function hoverText(
   view: EditorView,
   problems: string,
@@ -785,9 +788,11 @@ async function hoverText(
   nothing: () => string,
 ): Promise<string> {
   if (problems) return problems;
+  const words = view.state.facet(hoverWords).flatMap((say) => say(view.state) ?? []);
   const read = view.state.facet(hoverReader);
-  if (!read) return unavailable();
-  return (await read(view).catch(() => null)) ?? nothing();
+  const said = await read?.(view).catch(() => null);
+  if (said) words.push(said);
+  return words.join("\n") || (read ? nothing() : unavailable());
 }
 
 /** The language server's diagnostics, as LSP gives them, at their places in the document now. */
