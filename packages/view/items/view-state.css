@@ -32,9 +32,9 @@
     padding: 0;
     list-style: none;
   }
-  /* Two columns on a phone, each with room for an address of 64 bits. */
+  /* Two columns on a phone, each with room for an address of 64 bits; where there is more, for a value before too. */
   .pg-state-short .pg-state-cells {
-    grid-template-columns: repeat(auto-fit, minmax(min(18ch, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(clamp(18ch, 50%, 24ch), 100%), 1fr));
   }
   .pg-state-cell {
     display: flex;
