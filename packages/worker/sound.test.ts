@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { expect, test } from "vitest";
-import { checkItem } from "../protocol/public.ts";
-import { soundItem, soundTracks, wavFile } from "./sound.ts";
+import { checkItem, type Sound, type SoundTrack } from "../protocol/public.ts";
+import { type SoundOptions, soundItem, wavFile } from "./sound.ts";
 
 test("samples become a WAV file of 16 bits, left and right in turn, and an item that a page takes (D258)", () => {
   const right = Float32Array.of(1, Number.NaN, -3, 0, 0);
@@ -35,15 +35,22 @@ test("samples become a WAV file of 16 bits, left and right in turn, and an item 
 });
 
 test("each track of a mix is as high as it is loud in it, over the whole sound (D269)", () => {
+  type Tracks = NonNullable<SoundOptions["tracks"]>;
+  const heights = (mix: Float32Array, tracks: Tracks) => {
+    const item = soundItem(wavFile(mix, 8000), "A tune", { tracks });
+    // A page takes them as they come, whatever the names are.
+    expect(typeof checkItem(item)).toBe("object");
+    return (item.data as Sound).tracks as SoundTrack[];
+  };
   const long = Float32Array.from({ length: 2000 }, (_, i) => (i < 1000 ? 0.5 : -0.25));
-  const [piano, bass, none] = soundTracks([
+  const [piano, bass, none] = heights(long, [
     { title: "Piano", samples: long },
     // Two ears, and shorter than the whole; a value over the loudest is cut, as in the file.
     {
       title: `${"b".repeat(99)}\u{1f3b8}`,
       samples: [Float32Array.of(0, 0.1), Float32Array.of(-3, Number.NaN)],
     },
-    { title: "Rests", samples: new Float32Array(0) },
+    { title: "", samples: new Float32Array(0) },
   ]);
   expect(piano?.wave).toHaveLength(1000);
   expect([piano?.wave[0], piano?.wave[499], piano?.wave[500], piano?.wave[999]]).toEqual([
@@ -51,11 +58,23 @@ test("each track of a mix is as high as it is loud in it, over the whole sound (
   ]);
   expect(bass?.wave.slice(0, 3)).toEqual([1, 0, 0]);
   expect(bass?.title).toBe("b".repeat(99));
+  expect(none).not.toHaveProperty("title");
   expect(none?.wave.every((height) => height === 0)).toBe(true);
-  // A page takes them as they come, whatever the names are.
-  const wav = wavFile(long, 8000);
-  const tracks = [piano, bass, none] as NonNullable<Parameters<typeof soundItem>[3]>;
-  expect(typeof checkItem(soundItem(wav, "A tune", undefined, tracks))).toBe("object");
-  expect(soundTracks(Array(17).fill({ title: "x", samples: long }))).toHaveLength(16);
-  expect(soundTracks([])).toEqual([]);
+  // The file says how long the sound is: a track that ends before it is silent then, and one that is longer is cut.
+  const mix = new Float32Array(4);
+  const ones = (length: number) => ({ samples: new Float32Array(length).fill(1) });
+  expect(heights(mix, [ones(2), ones(8)]).map(({ wave }) => wave)).toEqual([
+    [1, 1, 0, 0],
+    [1, 1, 1, 1],
+  ]);
+  expect(heights(mix, Array(17).fill(ones(4)))).toHaveLength(16);
+  // Beside the cues, as these alone.
+  const cues = [{ startMs: 0 }];
+  expect(soundItem(wavFile(mix, 8000), "x", { cues })).toEqual(
+    soundItem(wavFile(mix, 8000), "x", cues),
+  );
+  // Of what no page plays there is no wave.
+  expect(soundItem(new Uint8Array(1), "x", { tracks: [ones(1)] }).data).not.toHaveProperty(
+    "tracks",
+  );
 });

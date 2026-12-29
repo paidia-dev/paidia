@@ -2272,8 +2272,9 @@ in one channel at 48,000 samples a second, or seven minutes at 11,025. There are
 (`MAX_SOUND_CUES`), whose texts have at most 1,000 characters each (`MAX_CUE_TEXT_LENGTH`). There are at most 16 tracks,
 with 1,000 heights and a name of 100 characters each.
 
-`wavFile(samples, rate)` of `@paidia/worker` makes a file of samples, `soundTracks(tracks)` the tracks of the samples of
-each, and `soundItem(wav, alt, cues?, tracks?)` the item.
+`wavFile(samples, rate)` of `@paidia/worker` makes a file of samples, and `soundItem(wav, alt, cues)` or
+`soundItem(wav, alt, { cues, tracks })` the item. It finds the `wave` of each track in its samples. In TypeScript a track of
+the item is a `SoundTrack` of `@paidia/protocol`.
 
 #### The state of a program
 

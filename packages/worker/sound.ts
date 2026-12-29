@@ -13,6 +13,7 @@ import {
   MAX_TRACK_TITLE_LENGTH,
   SOUND_RATES,
 } from "../protocol/sound.ts";
+import { readWav } from "../protocol/wav.ts";
 import { base64Of } from "./file.ts";
 
 /**
@@ -59,24 +60,31 @@ export function wavFile(
   return new Uint8Array(view.buffer);
 }
 
-/**
- * How loud each track of a sound is along its length, for `soundItem`: `samples` of one channel or a list of
- * channels, as they are in the mix, each from its start. A page can then draw a wave for each. It draws the first 16.
- */
-export function soundTracks(
-  tracks: readonly { title: string; samples: Float32Array | readonly Float32Array[] }[],
-): SoundTrack[] {
-  const some = tracks.slice(0, MAX_SOUND_TRACKS).map(({ title, samples }) => ({
-    // Cut, and not in the middle of a character.
-    title: title.slice(0, MAX_TRACK_TITLE_LENGTH).replace(/[\uD800-\uDBFF]$/, ""),
-    channels: samples instanceof Float32Array ? [samples] : samples,
-  }));
-  const frames = Math.max(0, ...some.flatMap(({ channels }) => channels.map((c) => c.length)));
+/** What goes with a sound: `soundItem` takes it. */
+export interface SoundOptions {
+  /**
+   * What is heard when, in the order in which they begin. A page marks the `range` of the cue that is heard in the
+   * code, and shows the texts.
+   */
+  cues?: readonly SoundCue[] | undefined;
+  /**
+   * What the file has mixed: `samples` of one channel or a list of channels, as they are in the mix, each from the
+   * start of the sound and at the file's rate. A page that shows the wave of the sound can then draw one for each, with
+   * its `title` if it has one. It draws the first 16. Only how loud they are is sent.
+   */
+  tracks?:
+    | readonly { title?: string | undefined; samples: Float32Array | readonly Float32Array[] }[]
+    | undefined;
+}
+
+/** How loud each track is along a sound of `frames` samples a channel: silent after its end, and cut at the sound's. */
+function wavesOf(tracks: NonNullable<SoundOptions["tracks"]>, frames: number): SoundTrack[] {
   const count = Math.min(frames, MAX_TRACK_HEIGHTS);
-  const waves = some.map(({ channels }) => {
+  const some = tracks.slice(0, MAX_SOUND_TRACKS);
+  const waves = some.map(({ samples }) => {
     const wave = new Array<number>(count).fill(0);
-    for (const channel of channels)
-      channel.forEach((sample, i) => {
+    for (const channel of samples instanceof Float32Array ? [samples] : samples)
+      channel.subarray(0, frames).forEach((sample, i) => {
         const at = Math.floor((i * count) / frames);
         // What is louder than the loudest is cut in the file too, and what is no number is silence there.
         const loud = Math.min(1, Math.abs(sample));
@@ -85,30 +93,40 @@ export function soundTracks(
     return wave;
   });
   const most = Math.max(...waves.flat()) || 1;
-  return some.map(({ title }, i) => ({
-    title,
-    wave: (waves[i] as number[]).map((loud) => Math.round((loud / most) * 1000) / 1000),
-  }));
+  return some.map(({ title = "" }, i) => {
+    // Cut, and not in the middle of a character.
+    const name = title.slice(0, MAX_TRACK_TITLE_LENGTH).replace(/[\uD800-\uDBFF]$/, "");
+    return {
+      ...(name && { title: name }),
+      wave: (waves[i] as number[]).map((loud) => Math.round((loud / most) * 1000) / 1000),
+    };
+  });
 }
 
 /**
- * The item of a sound: a WAV file of at most 9 MiB (`MAX_SOUND_DATA_LENGTH`), what is heard in words, and its cues in
- * the order in which they begin. A page marks the `range` of the cue that is heard in the code, and shows the texts.
- * `tracks` are what the file has mixed (`soundTracks`). Throws a `RangeError` for a longer file.
+ * The item of a sound: a WAV file of at most 9 MiB (`MAX_SOUND_DATA_LENGTH`), what is heard in words, and what goes
+ * with it, or its cues alone. Throws a `RangeError` for a longer file.
  */
 export function soundItem(
   wav: Uint8Array,
   alt: string,
-  cues?: readonly SoundCue[],
-  tracks?: readonly SoundTrack[],
+  options: readonly SoundCue[] | SoundOptions = {},
 ): Item {
   const most = (MAX_SOUND_DATA_LENGTH / 4) * 3;
   if (wav.length > most)
     throw new RangeError(
       `the sound has ${wav.length} bytes, and a page takes ${most}: send fewer samples a second, one channel, or a shorter sound`,
     );
+  const { cues, tracks }: SoundOptions = "length" in options ? { cues: options } : options;
+  // A file that no page plays has no wave.
+  const file = tracks && readWav(wav);
   return {
     kind: SOUND_KIND,
-    data: { base64: base64Of(wav), alt, ...(cues && { cues }), ...(tracks && { tracks }) },
+    data: {
+      base64: base64Of(wav),
+      alt,
+      ...(cues && { cues }),
+      ...(tracks && typeof file === "object" && { tracks: wavesOf(tracks, file.frames) }),
+    },
   };
 }
