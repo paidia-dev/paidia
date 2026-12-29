@@ -80,17 +80,21 @@ const WAYS: Readonly<Record<string, 1 | -1>> = {
   PageUp: -1,
 };
 
-/** What the syntax tree calls a string or a character. */
-const QUOTED = new RegExp(String.raw`\bpg-t-string|${LITERAL}`);
+/** What the syntax tree calls a string. */
+const STRING = /\bpg-t-string/;
 /**
  * Whether the leader at `at` stands in a string, where it is the language's own (`"\n"`). Where nothing
- * follows it a grammar may call it something else: then what is before it tells, if it is not closed.
+ * follows it a grammar may call it something else: then what is before it tells, if it is not closed. A number
+ * before it is a literal too, but opens nothing.
  */
 function inString(state: EditorState, at: number): boolean {
   const tree = syntaxTree(state);
-  const { name, from, to } = tree.resolveInner(at, -1);
-  const closed = to - from > 1 && /["'`]/.test(state.sliceDoc(at - 1, at));
-  return QUOTED.test(tree.resolveInner(at, 1).name) || (QUOTED.test(name) && !closed);
+  const here = tree.resolveInner(at, 1).name;
+  if (STRING.test(here) || here.includes(LITERAL)) return true;
+  const { name, from } = tree.resolveInner(at, -1);
+  const before = state.sliceDoc(from, at);
+  const opens = STRING.test(name) || (name.includes(LITERAL) && /^\p{L}*["'`]/u.test(before));
+  return opens && !/.["'`]$/s.test(before);
 }
 /** What a keyboard has needs no telling. */
 const TYPED = /^[ -~]*$/;

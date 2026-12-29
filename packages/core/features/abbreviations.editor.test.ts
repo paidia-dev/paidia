@@ -110,7 +110,10 @@ describe("a symbol typed by its name (D260)", () => {
 
   it("leaves the leader in a string to the language, and is there in a comment", () => {
     expect(editor('s = "').type("\\r\\alpha").code()).toBe('s = "\\r\\alpha|');
+    expect(editor("c = '").type("\\alpha").code()).toBe("c = '\\alpha|");
     expect(editor('f "a"').type("\\alpha").code()).toBe('f "a"α|');
+    // A number is no string.
+    expect(editor("f 1").type("\\to 2").code()).toBe("f 1→ 2|");
     expect(editor("x # ").type("\\alpha").code()).toBe("x # α|");
   });
 
