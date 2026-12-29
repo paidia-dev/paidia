@@ -11,6 +11,7 @@ export interface Capabilities {
   signatureHelp: boolean;
   definition: boolean;
   references: boolean;
+  /** The places in the document that say the name at the cursor: by the server's highlights, else by its references. */
   highlight: boolean;
   folding: boolean;
   inlayHints: boolean;
@@ -42,10 +43,16 @@ type Obj = Record<string, unknown>;
 const obj = (value: unknown): Obj | undefined =>
   typeof value === "object" && value !== null ? (value as Obj) : undefined;
 
+/** Whether an `initialize` result's `capabilities` object announces `key`. */
+export function announces(server: unknown, key: string): boolean {
+  const value = obj(server)?.[key];
+  return value !== undefined && value !== false && value !== null;
+}
+
 /** The capabilities an `initialize` result's `capabilities` object announces. */
 export function capabilitiesOf(server: unknown): Capabilities {
   const c = obj(server) ?? {};
-  const has = (key: string) => c[key] !== undefined && c[key] !== false && c[key] !== null;
+  const has = (key: string) => announces(c, key);
   const tokens = obj(c["semanticTokensProvider"]);
   return {
     hover: has("hoverProvider"),
@@ -53,7 +60,7 @@ export function capabilitiesOf(server: unknown): Capabilities {
     signatureHelp: has("signatureHelpProvider"),
     definition: has("definitionProvider"),
     references: has("referencesProvider"),
-    highlight: has("documentHighlightProvider"),
+    highlight: has("documentHighlightProvider") || has("referencesProvider"),
     folding: has("foldingRangeProvider"),
     inlayHints: has("inlayHintProvider"),
     codeActions: has("codeActionProvider"),

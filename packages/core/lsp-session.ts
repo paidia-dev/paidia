@@ -41,7 +41,12 @@ import { offsetAt, takesRanges } from "../protocol/text.ts";
 import { type Calls, type Disposer, type DocumentSync, RpcError } from "../kernel/index.ts";
 import { diffText } from "./changes.ts";
 import { positionOf } from "./code-range.ts";
-import { type Capabilities, capabilitiesOf, NO_CAPABILITIES } from "./queries/capabilities.ts";
+import {
+  announces,
+  type Capabilities,
+  capabilitiesOf,
+  NO_CAPABILITIES,
+} from "./queries/capabilities.ts";
 import { clientCapabilities } from "./queries/client.ts";
 import * as shape from "./queries/shape.ts";
 import { indented } from "./queries/snippet.ts";
@@ -719,23 +724,35 @@ export class LspSession {
     return shape.fileText(await this.#answer(METHOD.textDocumentContent, { uri }));
   }
 
-  async references(at: Position, includeDeclaration = true): Promise<shape.Location[]> {
+  async references(
+    at: Position,
+    includeDeclaration = true,
+    { signal }: Asked = {},
+  ): Promise<shape.Location[]> {
     return this.#ownShown(
       shape.locations(
         await this.#ask(
           METHOD.references,
           { position: at, context: { includeDeclaration } },
           this.capabilities.references,
+          signal,
         ),
       ),
     );
   }
 
-  async highlights(at: Position, { signal }: Asked = {}): Promise<shape.Highlight[]> {
+  /** The places that say the name at `at`; of a server that has no highlights, its references in the document. */
+  async highlights(at: Position, asked: Asked = {}): Promise<shape.Highlight[]> {
     const { highlight } = this.capabilities;
+    if (highlight && !announces(this.#connection.server, "documentHighlightProvider")) {
+      const places = await this.references(at, true, asked);
+      return places
+        .filter(({ uri }) => uri === this.uri)
+        .map(({ range }) => ({ range, kind: "text" }));
+    }
     return this.#shown(
       shape.highlights(
-        await this.#ask(METHOD.documentHighlight, { position: at }, highlight, signal),
+        await this.#ask(METHOD.documentHighlight, { position: at }, highlight, asked.signal),
       ),
       (h) => h.range.start,
     );

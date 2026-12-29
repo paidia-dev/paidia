@@ -555,7 +555,9 @@ export const MODULES = {
   "editor-capable": {
     holds:
       "what only some servers offer (D94, D130): document highlights, and folding by the server's ranges",
-    by: ['`editor="full"` and a server that offers `documentHighlight` or `foldingRange`'],
+    by: [
+      '`editor="full"` and a server that offers `documentHighlight`, `references` or `foldingRange`',
+    ],
     loads: "active",
     needs: ["editor-lsp"],
     entry: "core/editor/capable.ts",

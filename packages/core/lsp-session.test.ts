@@ -495,6 +495,18 @@ describe("the session's queries, with a server written for the test", () => {
     expect(asked).toHaveLength(2);
   });
 
+  it("marks the references in the document where the server has no highlights of its own", async () => {
+    const elsewhere = { uri: "playground:///t/other.echo", range: range(4, 5) };
+    const answers = {
+      "textDocument/references": () => [{ uri: URI, range: range(4, 5) }, elsewhere],
+    };
+    const session = await open(answers, "let x = 1", { documentHighlightProvider: false });
+    expect(session.capabilities.highlight).toBe(true);
+    expect(await session.highlights({ line: 0, character: 4 })).toEqual([
+      { range: range(4, 5), kind: "text" },
+    ]);
+  });
+
   it("answers nothing, not an error, when the server says the document moved on", async () => {
     const session = await open({
       "textDocument/documentHighlight": () => {
