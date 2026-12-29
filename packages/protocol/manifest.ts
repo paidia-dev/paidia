@@ -415,6 +415,8 @@ export const editorSyntax = object({
   wordChars: optional(string({ maxLength: 16, pattern: /^[^\sA-Za-z0-9_]+$/ })),
   /** `false` for a text that nobody reads by its lines, or that has numbers of its own (D259); absent, `true`. */
   lineNumbers: optional(boolean()),
+  /** `true` for a text of long lines, such as prose: they wrap unless the page or the reader says otherwise (D259). */
+  wrap: optional(boolean()),
   /** The symbols that a reader types by a name (D260): `path` is a JSON file of the package (`abbreviationsFile`). */
   abbreviations: optional(
     object({

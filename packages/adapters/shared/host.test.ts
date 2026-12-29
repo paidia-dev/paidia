@@ -12,9 +12,11 @@ const spec: Wiring = {
     tabs: "tabs",
     storage: "storage",
     readOnly: "readonly",
+    wrap: "wrap",
     inputs: "inputs",
   },
-  booleans: ["readOnly"],
+  booleans: ["readOnly", "wrap"],
+  byLanguage: ["wrap"],
   flags: { inputs: "stdin argv" },
   properties: ["tests", "messages"],
   objects: ["storage"],
@@ -212,6 +214,14 @@ test("a list of words and a flag are attributes; an object goes to the property 
     attributesOf(spec, { language: "x", tabs: ["a", "b"], storage: "local", readOnly: true }, ""),
   ).toEqual({ language: "x", tabs: "a b", storage: "local", readonly: "" });
   expect(attributesOf(spec, { storage: provider, readOnly: false }, "")).toEqual({});
+  // One that a language may say too: a `false` that was given is written (D259).
+  for (const [wrapped, text] of [
+    [true, ""],
+    [false, "false"],
+    ["false", "false"],
+  ])
+    expect(attributesOf(spec, { wrap: wrapped }, "")).toEqual({ wrap: text });
+  expect(attributesOf(spec, { wrap: undefined }, "")).toEqual({});
   // A flag with words: alone it is every word, and an empty list is none.
   for (const [inputs, text] of [
     [true, "stdin argv"],

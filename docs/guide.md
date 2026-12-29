@@ -1777,6 +1777,13 @@ The editor numbers the lines. Set `editor.lineNumbers` to `false` where those nu
 numbers of its own, such as the moves of a chess game, or in one that nobody reads by its lines. Keep them where a
 message names a line, as a compiler's do.
 
+### Long lines
+
+A long line scrolls inside the editor's box. Set `editor.wrap` to `true` for a text that is mostly prose, such as a
+document with code between its paragraphs: its long lines then wrap. A page says otherwise with `wrap="false"`, and the
+reader with the button Wrap lines. The Markdown plugins write the choice into the page, so that the code without scripts
+has the same lines.
+
 ### Symbols by name
 
 If your language is written with symbols that no keyboard has, let the reader type them by name. Name a table in

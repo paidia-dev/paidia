@@ -24,7 +24,7 @@ import {
   runWithOwner,
 } from "solid-js";
 import { applyRef, dynamic, insert, type JSX } from "@solidjs/web";
-import { Host, type Props, textOf, type Wiring, whole } from "./generated/host.ts";
+import { Host, type Props, renderedOf, type Wiring, whole } from "./generated/host.ts";
 import { adopt } from "./portals.ts";
 
 /** The wiring of a component whose slots and events are props. */
@@ -130,10 +130,7 @@ export function renderHost(spec: Spec, given: object): JSX.Element {
     if (attribute !== undefined)
       Object.defineProperty(own, attribute, {
         enumerable: true,
-        get: () => {
-          const text = textOf(spec, props, prop);
-          return text !== undefined && spec.booleans.includes(prop) ? true : text;
-        },
+        get: () => renderedOf(spec, props, prop, true),
       });
   const handled = [
     ...wired,

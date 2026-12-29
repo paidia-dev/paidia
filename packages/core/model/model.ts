@@ -122,6 +122,7 @@ import {
 import type { Parts } from "./parts.ts";
 import { activate, language, loadPackage, preload, SessionState, unnameAll } from "./session.ts";
 import { AgainState, askAgain, missed, onItsWay, unwatchMissed } from "./again.ts";
+import { wraps } from "./aids.ts";
 import { trackSince } from "./since.ts";
 import { trackNotCome } from "../not-come.ts";
 import { trackWait } from "./wait.ts";
@@ -282,7 +283,7 @@ export class ModelCore extends EventTarget implements Model {
     if (some("live") && this.live !== "none") queueMicrotask(() => produceDue(me));
     if (some("keymap")) void me.attach.editor?.setKeymap?.(me.options.keymap ?? "default");
     if (some("readOnly", "editor")) me.attach.editor?.setReadOnly(readOnly(me));
-    if (some("wrap")) me.attach.editor?.setWrap?.(me.options.wrap === true);
+    if (some("wrap")) me.attach.editor?.setWrap?.(wraps(me));
     if (some("editor")) rungChanged(me);
     // Also one that is the page's language now: from here on it does not follow the page.
     if ("locale" in changes) chooseLanguage(me);

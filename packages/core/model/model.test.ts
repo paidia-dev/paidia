@@ -1327,6 +1327,23 @@ describe("the tokens", () => {
     expect(model.snapshot.disable).toEqual(["hover", "line-numbers"]);
   });
 
+  it("a language's long lines wrap, unless the page or the reader says otherwise (D259)", async () => {
+    const wrapping = { ...toy, editor: { wrap: true } };
+    const { model } = rig({}, wrapping);
+    const make = vi.fn(siteEditor().make);
+    await model.attach({} as HTMLElement, { editor: make });
+    expect(make.mock.calls[0]?.[0].wrap).toBe(true);
+    const seen = [model.snapshot.wrap];
+    for (const wrap of [false, undefined]) {
+      model.update({ wrap });
+      seen.push(model.snapshot.wrap);
+    }
+    expect(seen).toEqual([true, false, true]);
+    const { model: refused } = rig({ wrap: false }, wrapping);
+    await refused.ready;
+    expect(refused.snapshot.wrap).toBe(false);
+  });
+
   it("are made once a change, when they are read, and announced once when they can be", async () => {
     const { model } = rig({ code: "let x" });
     const settled = () => new Promise((done) => setTimeout(done));

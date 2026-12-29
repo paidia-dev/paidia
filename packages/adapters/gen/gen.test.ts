@@ -33,6 +33,7 @@ describe("files printed from the elements' API (docs/plan.md D87)", () => {
     const playground = elements().find((e) => e.tag === "paidia-playground");
     expect(playground?.attributes.map((a) => a.prop)).toContain("readOnly");
     expect(playground?.attributes.map((a) => a.prop)).toContain("storageKey");
+    expect(playground?.attributes.filter((a) => a.byLanguage).map((a) => a.prop)).toEqual(["wrap"]);
     expect(playground?.attributes.map((a) => a.prop)).not.toContain("outputs");
     expect(playground?.properties.map((p) => p.prop)).toEqual(
       expect.arrayContaining(["setup", "prelude", "tests", "examples"]),

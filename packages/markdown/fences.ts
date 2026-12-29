@@ -255,6 +255,8 @@ export interface Language {
    * tabs and a pane, which the mounted playground would take away (D80, D190).
    */
   tabs: { tabs?: "none" };
+  /** The manifest's `editor.wrap`: its long lines wrap where nobody says (D259). */
+  wraps: boolean;
 }
 
 /** The languages of a directory, by id and by alias. */
@@ -286,7 +288,7 @@ export function load(dir: string): Languages {
   const entries = index.packages.map((entry) => {
     const manifest = JSON.parse(readFileSync(join(dir, entry.path, "manifest.json"), "utf8")) as {
       grammar: { path: string };
-      editor?: { comments?: { line?: string } };
+      editor?: { comments?: { line?: string }; wrap?: boolean };
       document?: { terminator?: string };
       outputs?: unknown[];
     };
@@ -300,6 +302,7 @@ export function load(dir: string): Languages {
       comment: manifest.editor?.comments?.line,
       terminator: manifest.document?.terminator,
       tabs,
+      wraps: manifest.editor?.wrap === true,
     };
   });
   // Build time, in Node: every grammar is translated, whatever compiled forms its package has (D121).
@@ -308,7 +311,7 @@ export function load(dir: string): Languages {
     { translate: (p) => defaultJavaScriptRegexConstructor(p, { target: "auto" }) },
   );
   const languages: Languages = new Map();
-  for (const { entry, grammar, comment, terminator, tabs } of entries) {
+  for (const { entry, grammar, comment, terminator, tabs, wraps } of entries) {
     const language = {
       id: entry.id,
       name: entry.name ?? entry.id,
@@ -317,6 +320,7 @@ export function load(dir: string): Languages {
       comment,
       terminator,
       tabs,
+      wraps,
     };
     for (const name of [entry.id, ...entry.aliases]) languages.set(name, language);
   }
@@ -689,6 +693,10 @@ export class Fences {
       defaults[name] !== undefined;
     // The flags are the static renderer's own: what the fence says, else what the site does.
     const flag = (name: "readonly" | "autorun" | "wrap") => flags[name] || holds(name);
+    // A language's own word is written, so that the code without scripts breaks its lines where the editor will.
+    const refused = off.includes("wrap") || this.options.defaults?.wrap === false;
+    const wrap = flag("wrap") || (language.wraps && !refused);
+    if (language.wraps && !wrap) site["wrap"] = "false";
     const fromSite = Object.fromEntries(
       Object.entries(defaults).filter(([name]) => !isFlag(name) && holds(name)),
     );
@@ -713,7 +721,7 @@ export class Fences {
           ...here,
           readonly: flag("readonly"),
           autorun: flag("autorun"),
-          wrap: flag("wrap"),
+          wrap,
           diff: flags.diff,
           bands: flags.bands,
           precompute:

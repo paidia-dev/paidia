@@ -219,6 +219,16 @@ it("reads a property of an attribute as its row's type, set and absent", async (
       expect(element[name], `${spec.tag}.${name}`).toBe(values[type][1]);
     }
   }
+  // `wrap = false` stands against the package, which speaks again once the property is gone (D259).
+  const told: unknown[] = [];
+  const wrapped = await shellOf(paidiaPlayground, {
+    attributes: { wrap: (on: unknown) => void told.push(on) },
+    run: async () => undefined,
+  });
+  await (wrapped["run"] as () => Promise<unknown>)();
+  told.length = 0;
+  for (const value of [false, true, "false", undefined]) wrapped["wrap"] = value;
+  expect([told, wrapped.getAttribute("wrap")]).toEqual([[false, true, false, undefined], null]);
   const pg = await shellOf(paidiaPlayground);
   pg.setAttribute("run-timeout", "soon");
   expect(pg["runTimeoutMs"]).toBeUndefined();

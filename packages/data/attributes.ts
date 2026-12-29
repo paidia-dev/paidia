@@ -66,6 +66,8 @@ export interface AttributeRow {
   readonly flag?: true;
   /** Whether the site may say it for every playground (`data/defaults.ts`, D228). */
   readonly site?: SiteDefault;
+  /** A flag that a package may say for its language (`editor.wrap`, D259): it holds where nobody says one. */
+  readonly byLanguage?: true;
   /** What the attribute alone says, and what `false` says, of a row with one word: JSX writes both. */
   readonly bare?: { readonly on: string; readonly off: string };
   /** Which notation of page content may set it; absent: none, only the site. */
@@ -244,7 +246,7 @@ export const ATTRIBUTES = /* @__PURE__ */ table({
   },
   autorun: { type: "boolean", live: "remake", content: EVERYWHERE, site: "all" },
   // The layout of the block's own code (D170): it fetches nothing and runs nothing.
-  wrap: { type: "boolean", live: "update", content: EVERYWHERE, site: "all" },
+  wrap: { type: "boolean", live: "update", content: EVERYWHERE, site: "all", byLanguage: true },
   diff: { type: "boolean", live: "remake", content: FENCE_FLAG, site: "one" },
   bands: { type: "boolean", live: "update", content: FENCE_FLAG, site: "one" },
   // Which hidden parts stand unfolded and read-only beside the code (D197). A site's attribute: the
@@ -405,7 +407,7 @@ type WordOf<R extends AttributeRow> = R extends { readonly values: readonly (inf
 
 /** An attribute's value as its row reads it: absent is `undefined`, but a boolean is `false`. */
 export type AttributeValue<R extends AttributeRow> = R["type"] extends "boolean"
-  ? boolean
+  ? boolean | (R["byLanguage"] extends true ? undefined : never)
   : R["type"] extends "words"
     ? readonly WordOf<R>[] | undefined
     : R["type"] extends "number" | "duration-ms"

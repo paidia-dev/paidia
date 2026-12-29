@@ -231,15 +231,16 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
     });
 
     await test.step("a flag follows its prop, on an element that is there and on a new one", async () => {
-      await expect(element).not.toHaveAttribute("wrap");
+      // The page's `false` is in the server's HTML, where it stands against a language that wraps (D259).
+      await expect(element).toHaveJSProperty("wrap", false);
       await page.locator("#wrap").click();
-      await expect(element).toHaveAttribute("wrap");
+      await expect(element).toHaveJSProperty("wrap", true);
       await page.locator("#toggle").click();
       await expect(element).toHaveCount(0);
       await page.locator("#toggle").click();
-      await expect(element).toHaveAttribute("wrap");
+      await expect(element).toHaveJSProperty("wrap", true);
       await page.locator("#wrap").click();
-      await expect(element).not.toHaveAttribute("wrap");
+      await expect(element).toHaveJSProperty("wrap", false);
     });
 
     if (framework === "preact")

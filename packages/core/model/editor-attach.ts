@@ -20,7 +20,7 @@ import type { MessageKey } from "../i18n.ts";
 import { lineFeeds } from "../dedent.ts";
 import { watchScrolls } from "../scrolls.ts";
 import { missed, watchMissed } from "./again.ts";
-import { turnedOff } from "./aids.ts";
+import { turnedOff, wraps } from "./aids.ts";
 import {
   codeChanged,
   editorPrefix,
@@ -771,7 +771,7 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
     language: l.grammar,
     readOnly: readOnly(me),
     ...(options.keymap ? { keymap: options.keymap } : {}),
-    ...(options.wrap === true ? { wrap: true } : {}),
+    ...(wraps(me) ? { wrap: true } : {}),
     ...(off.length > 0 ? { disabled: new Set(off) } : {}),
     ...(options.label === undefined ? {} : { label: options.label }),
     name: l.manifest.name,

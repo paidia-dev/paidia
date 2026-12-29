@@ -111,6 +111,8 @@ export interface AttributeProp {
    * two read `""` differently (`element/shell.ts`); the words say to both what the attribute alone says.
    */
   alone?: string;
+  /** Of a flag that a language may say too (D259): `false` is written, and is another thing than none. */
+  byLanguage?: true;
   /** What its text may be, as TypeScript: the words where they are fixed. */
   text: string;
   /** What the prop takes: also a list where it is several words, and data. */
@@ -207,6 +209,7 @@ function build(api: ElementApi): ElementModel {
     attribute: a.name,
     type: a.type,
     ...(a.row.flag ? { alone: wordsOf(a) } : {}),
+    ...(a.row.byLanguage ? { byLanguage: true } : {}),
     text: tsType(a.text, imports),
     accepts: tsType(a.accepts, imports),
     object: a.row.type === "string" && writable.has(a.name),

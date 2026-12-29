@@ -399,7 +399,7 @@ export interface CoreKeys {
   readonly keymap: Keymap | undefined;
   /** A link may carry the code: the `share` option. */
   readonly share: boolean;
-  /** Long lines wrap: what the reader chose (D191), else the `wrap` option. */
+  /** Long lines wrap: what the reader chose (D191), else the `wrap` option, else the language's `editor.wrap`. */
   readonly wrap: boolean;
   /**
    * The editor features and server requests that are off: the words `disable` names, and
@@ -828,6 +828,7 @@ export interface PlaygroundOptions {
    * Long lines wrap in CodeMirror (`basic`, `full`) instead of scrolling; `none` and `plain` always
    * wrap (D170). Live: the editor keeps its selection and history. At the start, what the reader
    * chose with the control `wrap` before stands over it; after that the later of the two holds (D191).
+   * Unset, the language's own word holds (`editor.wrap` in its manifest).
    */
   wrap?: boolean;
   label?: string;

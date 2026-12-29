@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { evaluate } from "@mdx-js/mdx";
@@ -831,6 +831,27 @@ describe("allow and defaults", () => {
     for (const flag of ["readonly", "wrap", "inputs"])
       expect(two).toMatch(new RegExp(` ${flag}(="")?[ >]`));
     expect(two).toContain('run-timeout="500"');
+  });
+
+  test("a language whose lines wrap says so in its still code, unless the fence or the site says `false` (D259)", async () => {
+    const dir = await playgroundsDir();
+    const file = join(dir, "packages", "echo.abc", "manifest.json");
+    const manifest = JSON.parse(await readFile(file, "utf8")) as { editor: object };
+    await writeFile(
+      file,
+      JSON.stringify({ ...manifest, editor: { ...manifest.editor, wrap: true } }),
+    );
+    const written = (meta: string, wrap?: boolean) => {
+      const defaults = wrap === undefined ? {} : { wrap };
+      const html = fencesFor({ dir, base: "/", defaults })
+        .document()
+        .convert({ lang: "echo", meta: `playground ${meta}`, value: "a" });
+      return / wrap(="\w*")?(?=[ >])/.exec(html ?? "")?.[0];
+    };
+    expect(written("")).toBe(" wrap");
+    expect(written("wrap=false")).toBe(' wrap="false"');
+    expect(written("", false)).toBe(' wrap="false"');
+    expect(written("wrap", false)).toBe(" wrap");
   });
 
   test("each default that the check takes is in the page, as the site wrote it (D228)", async () => {

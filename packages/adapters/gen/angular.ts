@@ -56,6 +56,11 @@ function attributeInput(
   const field = fieldOf(a);
   const options = (list: readonly string[]) => (list.length ? `, { ${list.join(", ")} }` : "");
   const alias = field === a.camel ? [] : [`alias: ${lit(a.camel)}`];
+  if (a.byLanguage)
+    return {
+      declaration: `input<boolean | undefined, unknown>(undefined${options(["transform: said", ...alias])})`,
+      binding: `${field}() === false ? 'false' : ${field}() ? '' : null`,
+    };
   if (a.type === "boolean")
     return {
       declaration: `input<boolean, unknown>(false${options(["transform: booleanAttribute", ...alias])})`,
@@ -175,7 +180,7 @@ import {
 } from "@angular/core";
 import type { FormValueControl } from "@angular/forms/signals";
 import type { ${importNames(all)} } from "@paidia/core/element";
-import { flag, numeric, type Spec, wire, words } from "../host.ts";
+import { flag, numeric, said, type Spec, wire, words } from "../host.ts";
 
 ${all.map(component).join("\n")}
 export type { ${all.map((e) => `${e.element}, ${e.className}EventMap`).join(", ")} };

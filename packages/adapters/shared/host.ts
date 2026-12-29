@@ -21,6 +21,8 @@ export interface Wiring<P = Record<string, unknown>> {
   readonly attributes: { readonly [K in keyof P]?: string };
   /** The props that are boolean attributes. */
   readonly booleans: readonly (keyof P)[];
+  /** Those of them that a language may say too (D259): a `false` that the page gives is written, against the language. */
+  readonly byLanguage?: readonly (keyof P)[];
   /** The props that are a flag with words, each with all its words. */
   readonly flags: { readonly [K in keyof P]?: string };
   /** Props set as properties: values that are not text. */
@@ -70,14 +72,28 @@ export const flagOf = (all: string, value: unknown): string | undefined =>
 
 /** The text of the attribute that `prop` is; undefined for none, and for an object. */
 export function textOf(spec: Wiring, props: Props, prop: string): string | undefined {
+  const { [prop]: given } = props;
+  if (given === false && spec.byLanguage?.includes(prop)) return "false";
   const all = spec.flags[prop];
-  return all === undefined ? attributeOf(props[prop]) : flagOf(all, props[prop]);
+  return all === undefined ? attributeOf(given) : flagOf(all, given);
 }
 
 /**
- * The attributes the component renders, by name. A flag that is on is `on`, what the framework makes
- * an empty attribute of and a property's `true`.
+ * What the framework is given for the attribute that `prop` is: its text. A flag that is on is `on`, what the framework
+ * makes an empty attribute of and a property's `true`.
  */
+export function renderedOf<F extends string | true>(
+  spec: Wiring,
+  props: Props,
+  prop: string,
+  on: F,
+): string | F | undefined {
+  const text = textOf(spec, props, prop);
+  if (text === undefined || !spec.booleans.includes(prop)) return text;
+  return text === "false" && spec.byLanguage?.includes(prop) ? text : on;
+}
+
+/** The attributes the component renders, by name. */
 export function attributesOf<F extends string | true>(
   spec: Wiring,
   props: Props,
@@ -85,9 +101,8 @@ export function attributesOf<F extends string | true>(
 ): Record<string, string | F> {
   const given: Record<string, string | F> = {};
   for (const [prop, attribute] of Object.entries(spec.attributes)) {
-    const text = textOf(spec, props, prop);
-    if (attribute !== undefined && text !== undefined)
-      given[attribute] = spec.booleans.includes(prop) ? on : text;
+    const rendered = renderedOf(spec, props, prop, on);
+    if (attribute !== undefined && rendered !== undefined) given[attribute] = rendered;
   }
   return given;
 }
@@ -292,12 +307,15 @@ export class Host {
    * leaves an empty one, which can mean something (no toolbar).
    */
   give(props: Props): void {
-    const { attributes, properties, objects, value } = this.#spec;
+    const { attributes, byLanguage, properties, objects, value } = this.#spec;
     const rendered = new Set<string>();
     for (const [prop, attribute = ""] of Object.entries(attributes))
       if (textOf(this.#spec, props, prop) !== undefined) rendered.add(attribute);
-    for (const attribute of this.#rendered)
-      if (!rendered.has(attribute)) this.#el.removeAttribute(attribute);
+      else if (this.#rendered.has(attribute)) {
+        this.#el.removeAttribute(attribute);
+        // Vue writes `false` to the property of a flag that is gone, which would stand against the language.
+        if (byLanguage?.includes(prop)) this.#write(attribute, undefined);
+      }
     this.#rendered = rendered;
     const write = () => {
       let written = false;

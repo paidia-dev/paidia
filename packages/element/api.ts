@@ -483,7 +483,9 @@ A change to a higher one loads what it needs then; a change to a lower one keeps
 
 This holds in the static view, before the editor is there and in the editor (\`basic\`, \`full\`); the line numbers stay with their lines. \`editor="none"\` and \`"plain"\` always wrap. A change keeps the editor's selection and undo history. A fence's word \`wrap\` and a block's \`data-pg-wrap\` set it too.
 
-At the start, what the reader chose with the control \`wrap\` before stands over it; after that the later of the two holds.`,
+At the start, what the reader chose with the control \`wrap\` before stands over it; after that the later of the two holds. A language may wrap of its own accord (\`editor.wrap\` in its manifest): that holds where nobody says otherwise, and \`wrap="false"\` makes it scroll.
+
+The property reads what the page says. Whether the lines wrap now, whoever said it, is \`playground.snapshot.wrap\`: a button of your own writes \`el.wrap = !el.playground.snapshot.wrap\`.`,
         keymap: {
           default: "`default`",
           text: `\`vim\` for Vim's key bindings.

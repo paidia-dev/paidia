@@ -50,7 +50,7 @@ import { siteAnswers } from "../data/site-answers.ts";
 import { isReaderPress, onConfigure, startReader } from "../kernel/index.ts";
 import { inStill, programOf, type Seen, stillRun } from "./early.ts";
 import { Held, type HeldRow, type HeldTable } from "./held.ts";
-import { attributeValue, flagOff, inDocument } from "./read.ts";
+import { attributeValue, flagOff, flagRefused, inDocument } from "./read.ts";
 
 /**
  * What a change of each attribute of a table does: one function per row, named by the row's
@@ -761,8 +761,11 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
           get(this: HTMLElement) {
             return reflectedValue({ type, flag }, this.getAttribute(attribute));
           },
-          set(this: HTMLElement, value: unknown) {
+          set(this: InstanceType<typeof shell>, value: unknown) {
             check(spec.tag, name, spec.checks[name], value);
+            const byLanguage = spec.table[attribute]?.byLanguage;
+            // A wrapper gives the element the text of its `false`, as a property or as an attribute.
+            if (byLanguage && value === "false") value = false;
             // A number row's property takes a number: a string is its attribute's to parse.
             if (
               (type === "number" || type === "duration-ms") &&
@@ -781,6 +784,11 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
               const is = reflectedValue({ type }, this.getAttribute(attribute));
               if (!value) off();
               else if (!is) put("");
+              if (byLanguage) {
+                flagRefused(this, value === false);
+                const now = this.getAttribute(attribute);
+                this.attributeChangedCallback(attribute, now, now);
+              }
             }
             // A flag: `true` is the attribute alone, whatever it said before.
             else if (flag && value === true) put("");

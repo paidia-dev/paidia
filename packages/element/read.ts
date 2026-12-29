@@ -100,6 +100,13 @@ export function siteDefault(name: string, row: AttributeRow, host?: Element): un
   return hasOwnName(host, name) ? value : undefined;
 }
 
+/** The elements whose property refused a flag that a package may say: no attribute tells of it. */
+const refused = new WeakSet<Element>();
+
+/** The property of such a flag was set: `false` holds against the package, and nothing (`undefined`) lets it speak. */
+export const flagRefused = (host: Element, off: boolean): void =>
+  void refused[off ? "add" : "delete"](host);
+
 /**
  * What unsets a flag on an element: undefined to take the attribute away, or `false` where the site says
  * it for every playground, which would hold then.
@@ -109,7 +116,10 @@ export function flagOff(name: string, row: AttributeRow | undefined): "false" | 
   return all === undefined || all === false ? undefined : "false";
 }
 
-/** The value of the attribute `name` of `host` by its row in `table`, else the site's default. */
+/**
+ * The value of the attribute `name` of `host` by its row in `table`, else the site's default. A flag that nobody
+ * says is `false`, or undefined where the package may say it.
+ */
 export function attributeValue<T extends AttributeTable, K extends keyof T & string>(
   host: Element,
   table: T,
@@ -123,5 +133,6 @@ export function attributeValue<T extends AttributeTable, K extends keyof T & str
   const all = said === undefined && !read?.off ? siteDefault(name, row, host) : undefined;
   if (all !== undefined)
     return readAttribute(row, defaultText(row, all)).value as AttributeValue<T[K]>;
-  return (said ?? (row.type === "boolean" ? false : undefined)) as AttributeValue<T[K]>;
+  const off = row.type === "boolean" && (!row.byLanguage || refused.has(host));
+  return (said ?? (off ? false : undefined)) as AttributeValue<T[K]>;
 }

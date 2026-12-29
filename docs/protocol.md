@@ -370,7 +370,7 @@ field. Without that field (`inputs`) it leaves the example out.
 
 #### `editor`
 
-`{ comments?, brackets?, quotes?, indentAfter?, indentUnit?, wordChars?, lineNumbers?, abbreviations? }`
+`{ comments?, brackets?, quotes?, indentAfter?, indentUnit?, wordChars?, lineNumbers?, wrap?, abbreviations? }`
 
 | Key | Meaning | Absent |
 |---|---|---|
@@ -381,6 +381,7 @@ field. Without that field (`inputs`) it leaves the example out.
 | `indentUnit` | one step of an indent: one to eight spaces, or a tab. A formatting request names it in its `options` | two spaces |
 | `wordChars` | the characters a word has besides letters, digits and `_` (Koka's `-'?`, OCaml's `'`): completion filters by the word at the cursor | |
 | `lineNumbers` | `false` for a text that nobody reads by its lines, or that has numbers of its own, such as a chess game: the editor then shows none | `true` |
+| `wrap` | `true` for a text of long lines, such as prose: they wrap, unless the page or the reader says otherwise | `false` |
 | `abbreviations` | `{ path, hash?, leader? }`: symbols that the reader types by a name, such as `→` by `\to`. `path` is a JSON file of the package, `leader` the character that begins a name: no letter, digit or white space | none; the leader, `\` |
 
 The file of `abbreviations` has the schema `schemas/abbreviations.v1.json`. It is an object from each name, without
@@ -2473,6 +2474,7 @@ none. Each later addition adds its row.
 | a language that reads files | manifest `readsFiles?` (§2) | declared | says nothing to the site's author | declares none: a page that gives it files says that it works on one |
 | symbols typed by name | manifest `editor.abbreviations?` and its file (§2) | declared | leaves the names as they are typed | declares none |
 | a language without line numbers | manifest `editor.lineNumbers?` (§2) | declared | numbers the lines | says nothing: the lines have numbers |
+| a language whose long lines wrap | manifest `editor.wrap?` (§2) | declared | scrolls them | says nothing: they scroll |
 | an example's files | manifest `examples[].files?` (§2) | declared | shows and runs the example's code alone | has none |
 | interrupt word | `self.playground.interrupt` (§4.4); `interrupt` in `variants[].features` (§3), beside `requires: ["threads"]` | declared, and only in an isolated frame; the worker feature `interrupt` says it too | gives no word: a computation that yields to nothing ends with a restart | declares none, gets none, is restarted as before |
 | parts and groups | `outputs[].parts?`, manifest `groups?`; their titles in the `l10n` files (§2, §5.1) | declared | ignores them: each output in its tab | declares none: each output is shown whole |

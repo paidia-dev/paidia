@@ -42,6 +42,8 @@ it("reads an absent attribute as absent, whatever another script put on Object.p
       expect(absent(name), name).toBeUndefined();
     for (const name of ["share", "autorun", "readonly"] as const)
       expect(absent(name), name).toBe(false);
+    // The package may say it (D259).
+    expect(absent("wrap")).toBeUndefined();
   } finally {
     for (const key of Object.keys(put)) Reflect.deleteProperty(Object.prototype, key);
   }

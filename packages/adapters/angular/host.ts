@@ -8,6 +8,7 @@
 import {
   afterNextRender,
   afterRenderEffect,
+  booleanAttribute,
   DestroyRef,
   ElementRef,
   inject,
@@ -39,6 +40,10 @@ export const flag =
   (all: string) =>
   (value: boolean | string | readonly string[] | undefined): string | undefined =>
     flagOf(all, value);
+
+/** An input that is a flag which a language may say too: a `false` is told from none. */
+export const said = (value: unknown): boolean | undefined =>
+  value === undefined || value === null ? undefined : booleanAttribute(value);
 
 /** Wires `component` to its element. Call in the component's constructor. */
 export function wire(component: object, spec: Spec): void {

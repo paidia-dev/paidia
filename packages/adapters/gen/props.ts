@@ -124,10 +124,12 @@ export function propLines(e: ElementModel, spelling: Spelling): string {
 /** What the wiring's type (`shared/host.ts`) names, in a framework's spelling. */
 export function wiring(e: ElementModel, spelling: Spelling): Record<string, unknown> {
   const { attribute } = spelling;
+  const byLanguage = e.attributes.filter((a) => a.byLanguage).map((a) => a[attribute]);
   return {
     tag: e.tag,
     attributes: Object.fromEntries(e.attributes.map((a) => [a[attribute], a.attribute])),
     booleans: e.attributes.filter((a) => a.type === "boolean").map((a) => a[attribute]),
+    ...(byLanguage.length > 0 ? { byLanguage } : {}),
     flags: Object.fromEntries(
       e.attributes.flatMap((a) => (a.alone === undefined ? [] : [[a[attribute], a.alone]])),
     ),

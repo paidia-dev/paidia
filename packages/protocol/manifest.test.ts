@@ -27,7 +27,7 @@ describe("manifest", () => {
     // Newer packages load: unknown keys are ignored.
     expect(check({ ...toyManifest(), future: { anything: 1 } })).toBe("ok");
     expect(check({ ...toyManifest(), editor: { wordChars: "-'?" } })).toBe("ok");
-    expect(check({ ...toyManifest(), editor: { lineNumbers: false } })).toBe("ok");
+    expect(check({ ...toyManifest(), editor: { lineNumbers: false, wrap: true } })).toBe("ok");
     const abbreviations = { path: "symbols.json", leader: "`" };
     expect(check({ ...toyManifest(), editor: { abbreviations } })).toBe("ok");
     const typed = { quotes: ['"', "'"], indentAfter: [":", "of object"] };
