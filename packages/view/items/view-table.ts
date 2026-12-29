@@ -11,6 +11,7 @@
 import { addDefaultSheet } from "../../core/styles.ts";
 import { PAGE_ROWS } from "../../data/long-table.ts";
 import { oneLine } from "../../data/one-line.ts";
+import { tableClasses } from "../../data/table-columns.ts";
 import type { Range } from "../../protocol/index.ts";
 import { tableCell } from "../../protocol/table-cell.ts";
 import { h, set } from "../dom.ts";
@@ -41,6 +42,7 @@ const view: ItemViewFactory = async (host, first, ctx) => {
   /** The table to draw, and the one drawn: another while the chunk of the first long one loads. */
   let wanted: TableData | undefined;
   let shown: TableData | undefined;
+  let classes: ReturnType<typeof tableClasses> | undefined;
   let linked = false;
   /** The rows drawn, by their places in the item. */
   let drawn: readonly number[] = [];
@@ -63,7 +65,13 @@ const view: ItemViewFactory = async (host, first, ctx) => {
     const first = range && ctx.linker ? texts.findIndex((text) => text.trim()) : -1;
     // A row stays a row to a screen reader: what is pressed is a text in it.
     const control = first >= 0 ? h("span", {}, said[first]) : undefined;
-    const tr = h("tr", {}, ...said.map((text, i) => h("td", {}, i === first ? control : text)));
+    const tr = h(
+      "tr",
+      {},
+      ...said.map((text, i) =>
+        h("td", { class: classes?.cell(i, texts[i] ?? "") }, i === first ? control : text),
+      ),
+    );
     if (range && control) links.add(tr, range, control);
     return tr;
   };
@@ -84,10 +92,10 @@ const view: ItemViewFactory = async (host, first, ctx) => {
   const show = (data: TableData) => {
     shown = data;
     linked = !!ctx.linker;
-    table.replaceChildren(
-      h("thead", {}, h("tr", {}, ...data.columns.map((c) => h("th", { scope: "col" }, c)))),
-      body,
-    );
+    const now = tableClasses(data);
+    classes = now;
+    const heads = data.columns.map((c, i) => h("th", { scope: "col", class: now.head(i) }, c));
+    table.replaceChildren(h("thead", {}, h("tr", {}, ...heads)), body);
     if (pages && isLong(data)) {
       long ??= pages(table, draw);
       long.update(data, ctx.translator());

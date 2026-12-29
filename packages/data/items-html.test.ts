@@ -80,8 +80,8 @@ describe("itemsToHtml", () => {
         data: { label: "root", children: [{ label: "leaf<", kind: "x" }] },
       },
     ]);
-    expect(html).toContain('<th scope="col">a&lt;</th>');
-    expect(html).toContain("<td>1</td><td></td><td>x&amp;</td>");
+    expect(html).toContain('<th scope="col" class="pg-number">a&lt;</th>');
+    expect(html).toContain('<td class="pg-number">1</td><td></td><td>x&amp;</td>');
     expect(html).toContain(
       '<li class="pg-severity-warning"><span class="pg-place">2:3</span> <span class="pg-severity">Warning:</span> ',
     );

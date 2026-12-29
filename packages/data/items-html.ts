@@ -38,6 +38,7 @@ import { stateGroupClass } from "./state-class.ts";
 import { TREE_LEVELS } from "./tree-levels.ts";
 import { oneLine } from "./one-line.ts";
 import { svgSize, svgTitle } from "./svg-title.ts";
+import { tableClasses } from "./table-columns.ts";
 import { turnsHtml } from "./turns.ts";
 
 /** `&`, `<` and `>` as entities: for text between tags. */
@@ -347,9 +348,14 @@ function itemHtml(
     case "application/vnd.playground.table+json": {
       const table = item.data as KindData<"application/vnd.playground.table+json">;
       const { columns, rows } = table;
-      const cell = (c: (typeof rows)[number][number]) => {
-        const text = escapeText(tableCell(c, table.null));
-        return c === null && text ? `<span class="pg-null">${text}</span>` : text;
+      const classes = tableClasses(table);
+      const attribute = (name: string | undefined) => (name ? ` class="${name}"` : "");
+      const cell = (c: (typeof rows)[number][number], i: number) => {
+        const said = tableCell(c, table.null);
+        const text = escapeText(said);
+        return `<td${attribute(classes.cell(i, said))}>${
+          c === null && text ? `<span class="pg-null">${text}</span>` : text
+        }</td>`;
       };
       // The first page of a long one, as the pane draws it, and how many rows there are (D194).
       const shown = rows.slice(0, PAGE_ROWS);
@@ -365,9 +371,9 @@ function itemHtml(
             )}</p>`
           : "";
       return `${pages}<table class="pg-item pg-item-table"${lang}><thead><tr>${columns
-        .map((c) => `<th scope="col">${escapeText(c)}</th>`)
+        .map((c, i) => `<th scope="col"${attribute(classes.head(i))}>${escapeText(c)}</th>`)
         .join("")}</tr></thead><tbody>${shown
-        .map((r) => `<tr>${r.map((c) => `<td>${cell(c)}</td>`).join("")}</tr>`)
+        .map((r) => `<tr>${r.map(cell).join("")}</tr>`)
         .join("")}</tbody></table>`;
     }
     case "application/vnd.playground.diagnostics+json":

@@ -38,6 +38,15 @@
       background: none;
     }
   }
+  /* The sign on the other side of the words, which so end where the numbers do. */
+  .pg-number > .pg-table-sort {
+    display: inline-flex;
+    flex-direction: row-reverse;
+    align-items: baseline;
+    & > [aria-hidden] {
+      margin-inline: 0 0.4em;
+    }
+  }
   [aria-sort] > .pg-table-sort {
     color: var(--pg-fg, var(--pgd-fg));
     & > [aria-hidden] {

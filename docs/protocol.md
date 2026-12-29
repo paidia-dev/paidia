@@ -2030,8 +2030,12 @@ item is refused. `JSON.stringify` in a worker in Chromium fails past about 1,000
 #### Tables
 
 A host draws 100 rows at a time and lets the reader sort by a column. So send the rows in the order that means
-something, and a number as a number. `ranges` holds the part of the document that each row is about, in the
-rows' order, `null` for a row about none; that row highlights it.
+something, and a number as a number. A column of nothing else stands at the right, so that its digits line up, and
+sorts by size. So does one of texts that are numbers with one and the same unit (`12.50 EUR`, `8%`). Do not pad a
+cell with spaces.
+
+`ranges` holds the part of the document that each row is about, in the rows' order, `null` for a row about none; that
+row highlights it.
 
 **A cell without a value** is `null`, and drawn empty, as an empty text is. Where the two differ in your
 language, send its word with the table: `null: "NULL"` for SQL.

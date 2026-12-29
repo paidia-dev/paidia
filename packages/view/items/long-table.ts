@@ -14,7 +14,7 @@
 import type { Translator } from "../../core/i18n.ts";
 import { addDefaultSheet } from "../../core/styles.ts";
 import { PAGE_ROWS } from "../../data/long-table.ts";
-import { NUMERAL } from "../../data/numeral.ts";
+import { columnNumbers } from "../../data/table-columns.ts";
 import type { KindData } from "../../protocol/index.ts";
 import { buttonNames, h, set, setText } from "../dom.ts";
 import css from "./long-table.css?raw";
@@ -37,9 +37,7 @@ export function sortedRows(
   locale: string,
 ): number[] {
   const cells = rows.map((row) => (row[column] === "" ? null : (row[column] ?? null)));
-  const numbers = cells.every(
-    (cell) => cell === null || typeof cell === "number" || NUMERAL.test(String(cell)),
-  );
+  const numbers = columnNumbers(rows, column);
   const order = rows.map((_, i) => i);
   const sorted = <T>(values: readonly (T | null)[], compare: (a: T, b: T) => number) =>
     order.sort((a, b) => {
@@ -48,10 +46,7 @@ export function sortedRows(
       return down ? compare(y, x) : compare(x, y);
     });
   return numbers
-    ? sorted<number>(
-        cells.map((cell) => (cell === null ? null : Number(cell))),
-        (a, b) => a - b,
-      )
+    ? sorted<number>(numbers, (a, b) => a - b)
     : sorted<string>(
         cells.map((cell) => (cell === null ? null : String(cell))),
         new Intl.Collator(locale).compare,

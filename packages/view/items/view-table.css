@@ -24,6 +24,27 @@
     color: var(--pg-muted, var(--pgd-muted));
     font-weight: 500;
   }
+  /*
+   * Numbers (D194): at the right on every page, as figures are written, so that digits of one worth line up. Their
+   * sign stands before them. (`unicode-bidi: plaintext` says so too, but WebKit then loses the cell's padding.)
+   */
+  .pg-item-table .pg-number {
+    text-align: right;
+  }
+  .pg-item-table td.pg-number {
+    direction: ltr;
+  }
+  /* A table scrolls, so it need not break a date or draw prose a word wide; paper does not. */
+  @media screen {
+    .pg-item-table :is(td.pg-number, .pg-whole) {
+      white-space: pre;
+    }
+    .pg-item-table .pg-prose {
+      /* The same in a static copy, whose page may have set another one for all. */
+      box-sizing: content-box;
+      min-width: 16ch;
+    }
+  }
   /* A cell without a value, in the word its table has for it (D236). */
   .pg-null {
     color: var(--pg-muted, var(--pgd-muted));

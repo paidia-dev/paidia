@@ -14,7 +14,7 @@ const DRAWN = new Set(
     "diagnostic-code ok fail skip verdict verdict-message verdict-values note-line table-bar trace-place " +
     "step-place step-title step-head tree-leaf null item-state state-group state-stack state-title state-cells " +
     "state-cell state-changed state-name state-value state-was state-note " +
-    "item-sound sound-alt sound-text"
+    "item-sound sound-alt sound-text number whole prose"
   )
     .split(" ")
     .map((name) => `pg-${name}`),

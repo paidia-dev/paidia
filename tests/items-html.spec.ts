@@ -474,6 +474,59 @@ test("an item's words name their language, and the page's words beside them do n
   await expect(output.locator(":is(img, pre, table)[lang]")).toHaveCount(0);
 });
 
+test("the numbers of a table stand under one another, a date is whole, and prose is more than a word wide (D194)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await servePage(
+    page,
+    `${FULL}/ledger.html`,
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Ledger</title><script type="module" src="/element/define.js"></script></head><body><main><paidia-output></paidia-output></main></body></html>',
+  );
+  await openPage(page, `${FULL}/ledger.html`);
+  const output = page.locator("paidia-output");
+  const about = "What there was in the account at the very start of the month";
+  await output.evaluate((e, about) => {
+    const rows = [
+      ["2026-09-01", about, "640.00 EUR", "Assets:Bank", 1640],
+      ["2026-09-02", about, "-1,420.00 EUR", "Expenses:Rent", 7],
+    ];
+    const columns = ["Date", "Narration", "Position", "Account", "Balance of all the accounts"];
+    (e as HTMLElement & { items: object[] }).items = [
+      { kind: "application/vnd.playground.table+json", data: { columns, rows } },
+    ];
+  }, about);
+  const cells = output.locator("td");
+  await expect(cells).toHaveCount(10);
+  for (const dir of ["ltr", "rtl"]) {
+    await page.evaluate((dir) => {
+      document.documentElement.dir = dir;
+    }, dir);
+    /** Of the text of each head and cell: where its last line ends at the right, the space from there, and its lines. */
+    const texts = await output.locator("th, td").evaluateAll((all) =>
+      all.map((cell) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        const boxes = [...range.getClientRects()];
+        const right = boxes.at(-1)?.right ?? 0;
+        const space = cell.getBoundingClientRect().right - right;
+        return { right, space, lines: new Set(boxes.map((box) => box.top)).size };
+      }),
+    );
+    const [, , position, , balance, date, words, first, , small, , , second, , large] = texts;
+    for (const [a, b] of [
+      [first, second],
+      [small, large],
+      [position, first],
+      [balance, small],
+    ])
+      expect(Math.abs((a?.right ?? 0) - (b?.right ?? 9)), dir).toBeLessThan(1);
+    expect(Math.abs((first?.space ?? 0) - (date?.space ?? 9)), dir).toBeLessThan(1);
+    expect([date?.lines, first?.lines, second?.lines]).toEqual([1, 1, 1]);
+    expect(words?.lines, "of 60 letters").toBeLessThan(7);
+  }
+});
+
 test("a formula is laid out by the browser and named by its words, which stand in for one that holds more (D194)", {
   tag: "@cross-browser",
 }, async ({ page }) => {
