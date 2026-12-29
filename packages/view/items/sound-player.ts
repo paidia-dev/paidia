@@ -6,12 +6,13 @@
  * - It begins with a press of the reader's and nothing else, and one sound plays on a page: another's Play
  *   pauses it.
  * - The place is what the reader hears now: the clock of the samples, less the time they take to the ear. A picture is
- *   drawn for each frame of the screen.
+ *   drawn for each frame of the screen, by a clock that goes evenly from one to the next (`even-clock.ts`).
  * - A browser without a way to sound (no device) starts no clock. The place then goes on by the page's own, as a
  *   media element's does, so that the words can still be followed.
  */
 import type { Wav } from "../../data/wav.ts";
 import { isReaderPress } from "../../kernel/index.ts";
+import { evenClock } from "./even-clock.ts";
 
 export interface SoundPlayer {
   readonly playing: boolean;
@@ -88,7 +89,8 @@ export function soundPlayer(
     source.connect(its.destination);
     source.start(0, from / 1000);
     const begun = its.currentTime;
-    clock = () => from + (its.currentTime - begun - late()) * 1000;
+    const even = evenClock(() => from + (its.currentTime - begun - late()) * 1000);
+    clock = () => (its.currentTime > begun ? even() : from);
     // Its last samples are still on their way to the ear.
     source.onended = () => {
       timer = setTimeout(() => stand(wav.durationMs), late() * 1000);
