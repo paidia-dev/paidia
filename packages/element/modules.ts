@@ -945,7 +945,7 @@ export const MODULES = {
   },
   "input-fields": {
     holds:
-      "a region: the fields of an output that asks for input up front (a text area, a line, radio groups) and their layout (D140)",
+      "a region: the fields of an output that asks for input up front (a text area, a line, radio groups, lists) and their layout (D140)",
     by: ["a playground with `inputs`, once its selected output declares input"],
     loads: "mount",
     needs: ["playground", "input"],

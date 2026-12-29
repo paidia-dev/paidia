@@ -796,6 +796,15 @@ test.describe("packages of these tests alone", () => {
       { id: "trace", title: "Trace", type: "boolean", default: false },
       { id: "goal", title: "Goal", type: "string", default: "x", maxLength: 8 },
     ];
+    // One value more than are radios.
+    links.outputs[0].options = [
+      {
+        id: "target",
+        title: "Target",
+        default: "t2",
+        values: Array.from({ length: 8 }, (_, i) => ({ id: `t${i}`, title: `Target ${i}` })),
+      },
+    ];
     await assemble(set, links);
     const frames = join(dir, "frames");
     await buildFrames(frames);
@@ -862,6 +871,13 @@ test.describe("packages of these tests alone", () => {
     await expect(depth).toHaveValue("3");
     await fields.getByLabel("Trace").check();
     await fields.getByLabel("Goal").fill("λ");
+    // An option of many values is a list, as wide as its words and as high as the other fields (D91).
+    const target = fields.getByRole("combobox", { name: "Target", exact: true });
+    await expect(target).toHaveValue("t2");
+    await target.selectOption({ label: "Target 7" });
+    const [list, field] = await Promise.all([target, depth].map((one) => one.boundingBox()));
+    expect(list?.width).toBeLessThan(200);
+    expect(Math.abs((list?.height ?? 0) - (field?.height ?? 0))).toBeLessThan(4);
     const scale = fields.getByLabel("Scale");
     await scale.fill("0.25");
     // The nearest that it takes, once the reader is done; nothing is no number, and the last one stands.
@@ -878,6 +894,7 @@ test.describe("packages of these tests alone", () => {
     await expect(set.locator(".pg-output")).toContainText(
       'args {"depth":9,"scale":0.25,"trace":true,"goal":"λ","seed":8}',
     );
+    await expect(set.locator(".pg-output")).toContainText('options {"target":"t7"}');
     const { violations } = await new AxeBuilder({ page })
       .include("#set")
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])

@@ -411,8 +411,8 @@ export const PAGE_KINDS: readonly KnownKind[] = Object.freeze(Object.keys(KINDS)
 const choiceId = string({ pattern: /^[a-z][a-z0-9-]{0,31}$/ });
 
 /**
- * A choice the reader makes for an output (D84): `values` as a segmented
- * control, sent as `produce.options[id]`, the default until the reader chooses.
+ * A choice the reader makes for an output (D84): `values` as radios or, where they are many, a
+ * list (D91), sent as `produce.options[id]`, the default until the reader chooses.
  */
 export const outputOption = refine(
   object({

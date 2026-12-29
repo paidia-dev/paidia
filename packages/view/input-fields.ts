@@ -2,8 +2,8 @@
 /// <reference types="vite/client" />
 /**
  * The fields an output asks the reader for up front (docs/plan.md D91, D255): a text area for its
- * standard input, a line for its command-line arguments, a radio group for each option and a field for
- * each parameter, by its type, below the code. A region (D140, `regions.ts`): its chunk loads for the selected
+ * standard input, a line for its command-line arguments, a radio group or, of many values, a list for each option,
+ * and a field for each parameter, by its type, below the code. A region (D140, `regions.ts`): its chunk loads for the selected
  * output once it asks for something and the `input` feature holds values for it. The values
  * live in the model (the snapshot's `input` key); typing writes them through the feature, and
  * every run of the output sends them. Where the variant that runs can pause a program for input, the
@@ -26,6 +26,12 @@ import css from "./input-fields.css?raw";
 import type { InputFields, RegionView } from "./regions.ts";
 
 let nextId = 0;
+
+/**
+ * From this many values on an option is a list that opens. Radios show every choice and take one press, but on a phone eight fill
+ * more rows than a short program has lines.
+ */
+const LISTED = 8;
 
 /** The field of a parameter: `show` writes its value there, unless the reader is about to type another. */
 function paramField(
@@ -140,33 +146,50 @@ function build(
     oninput: () => set({ argv: argv.value }),
   });
 
-  /** One radio group per option, its inputs by value id. */
+  /** The field of each option, with the nodes of its titles, the values' in their order. */
   const groups = (decl.options ?? []).map((option) => {
-    const legend = h("legend", { class: "pg-field-label" });
+    const id = `${uid}-${option.id}`;
+    const choose = (value: string) => set({ options: { ...values?.options, [option.id]: value } });
+    const outer = { class: "pg-field", part: "option", "data-option": option.id };
+    if (option.values.length >= LISTED) {
+      const name = h("label", { class: "pg-field-label", for: id });
+      const titles = option.values.map((value) => h("option", { value: value.id }));
+      const list = h(
+        "select",
+        { id, class: "pg-field-text pg-field-list", onchange: () => choose(list.value) },
+        ...titles,
+      );
+      const show = (chosen: string | undefined) => {
+        if (chosen !== undefined && list.value !== chosen) list.value = chosen;
+      };
+      return { option, name, titles, show, node: h("div", outer, name, list) };
+    }
+    const name = h("legend", { class: "pg-field-label" });
+    const titles = option.values.map(() => document.createTextNode(""));
     const radios = option.values.map((value) => {
       const radio = h("input", {
         type: "radio",
-        name: `${uid}-${option.id}`,
+        name: id,
         value: value.id,
         onchange: () => {
-          if (radio.checked) set({ options: { ...values?.options, [option.id]: value.id } });
+          if (radio.checked) choose(value.id);
         },
       });
-      const title = document.createTextNode("");
-      return {
-        radio,
-        id: value.id,
-        title,
-        label: h("label", { class: "pg-choice" }, radio, title, " "),
-      };
+      return radio;
     });
-    const node = h(
-      "fieldset",
-      { class: "pg-field", part: "option", "data-option": option.id },
-      legend,
-      h("div", undefined, ...radios.map((r) => r.label)),
+    const labels = radios.map((radio, i) =>
+      h("label", { class: "pg-choice" }, radio, titles[i], " "),
     );
-    return { option, legend, radios, node };
+    const show = (chosen: string | undefined) => {
+      for (const radio of radios) radio.checked = radio.value === chosen;
+    };
+    return {
+      option,
+      name,
+      titles,
+      show,
+      node: h("fieldset", outer, name, h("div", undefined, ...labels)),
+    };
   });
 
   const params = (decl.params ?? []).map((param) => ({
@@ -200,11 +223,12 @@ function build(
       const chosen = v.options[g.option.id] ?? g.option.default ?? g.option.values[0]?.id;
       // The titles follow the page's language (D205); the fields stay, with the reader's focus.
       const option = now.options?.find((o) => o.id === g.option.id);
-      setText(g.legend, option?.title ?? "");
-      for (const r of g.radios) {
-        r.radio.checked = r.id === chosen;
-        setText(r.title, option?.values.find((value) => value.id === r.id)?.title ?? "");
-      }
+      setText(g.name, option?.title ?? "");
+      g.option.values.forEach(({ id }, i) => {
+        const title = g.titles[i];
+        if (title) setText(title, option?.values.find((value) => value.id === id)?.title ?? "");
+      });
+      g.show(chosen);
     }
     for (const p of params) {
       const param = now.params?.find((one) => one.id === p.id);

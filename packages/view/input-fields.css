@@ -20,6 +20,14 @@
   .pg-field-text {
     width: 100%;
   }
+  /* As wide as its longest value. The list that opens has this background, which must be a colour. */
+  .pg-field-list {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    padding-block: 0;
+    background: var(--pg-surface, var(--pgd-surface));
+  }
   /* The box itself stands at the fields' left edge: the space around it is for the pointer. */
   .pg-field > .pg-choice {
     margin-inline: calc(-1 * var(--pg-space-2, var(--pgd-space-2)))

@@ -8,7 +8,7 @@
 // - an SVG filled with the page's foreground colour, with a title;
 // - a diagnostic on the second line, whose code a page describes, and one on the fourth, whose
 //   description is no link, and one per line `!{…}`, whose JSON is what it adds (D169);
-// - the run's args, if the page gave any (D52);
+// - the run's args, if the page gave any (D52), and its options, if it declares some (D84);
 // - for a first line `play`, only a sound (D258): half a second of a tone for each line, and a cue that
 //   says the line and names its place, the first one as long as two;
 // - for a first line `areas`, only two pictures with areas (D268): a wide drawing with a part for each
@@ -197,6 +197,7 @@ addEventListener("message", function (event) {
     var text = m.params.textDocument.text ?? documents[m.params.textDocument.uri] ?? "";
     var found = items(text).concat(
       m.params.args === undefined ? [] : [{ kind: "text/plain", data: "args " + JSON.stringify(m.params.args) }],
+      m.params.options === undefined ? [] : [{ kind: "text/plain", data: "options " + JSON.stringify(m.params.options) }],
     );
     if (text.split("\n").indexOf("print") < 0)
       return send({ jsonrpc: "2.0", id: m.id, result: { status: "ok", items: found } });

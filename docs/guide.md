@@ -774,7 +774,8 @@ capability that you answer at `initialize` (protocol §4.1).
 An output that reads input declares `takes: ["stdin", "argv"]`, or one of them. The run gets `ctx.stdin` (a text) and
 `ctx.argv` (a list of strings).
 
-A choice for the reader is an entry of the output's `options`, with its values and its default (protocol §5.1).
+A choice for the reader is an entry of the output's `options`, with its values and its default (protocol §5.1). The page
+shows up to seven values as radios, more as a list.
 `ctx.options` holds one value for each option, also where the reader chose none. A page can begin with another value than
 your default, as it sets a [parameter](#parameters).
 
