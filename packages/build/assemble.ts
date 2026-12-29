@@ -32,6 +32,7 @@ import {
   manifestSchema,
   type RemoteWorker,
   nativeEntries,
+  partsOf,
   remoteWorkerSchema,
   sha256Hex,
   validate,
@@ -256,11 +257,15 @@ export async function assemble(
       : {}),
     // The examples a page offers, the translation files and the project's sources are fetched by the page too (D84).
     examples: await Promise.all(
-      source.examples.map(async ({ stdin, ...e }) => ({
-        ...e,
-        hash: await hashOf(e.path),
-        ...(stdin === undefined ? {} : { stdin: { path: stdin, hash: await hashOf(stdin) } }),
-      })),
+      source.examples.map(async ({ stdin, ...e }) => {
+        const hashes = partsOf(e).map(async (path) => [path, await hashOf(path)] as const);
+        return {
+          ...e,
+          hash: await hashOf(e.path),
+          ...(stdin === undefined ? {} : { stdin: { path: stdin, hash: await hashOf(stdin) } }),
+          ...(hashes.length === 0 ? {} : { hashes: Object.fromEntries(await Promise.all(hashes)) }),
+        };
+      }),
     ),
     ...(source.l10n
       ? {

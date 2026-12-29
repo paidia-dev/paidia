@@ -137,6 +137,7 @@ const sourceWorker = refine(
 );
 
 const { manifest: _version, ...kept } = ofManifest;
+const { hashes: _hashes, ...ofExample } = fieldsOf(unhashed(itemOf(ofManifest.examples)));
 
 /** The rules over a whole manifest, none of which looks at a hash, a size or a worker's files. */
 const rules: ((source: unknown) => string | undefined)[] = [];
@@ -159,7 +160,7 @@ export const sourceSchema = refine(
     renderers: optional(array(unhashed(itemOf(ofManifest.renderers)))),
     examples: array(
       object({
-        ...fieldsOf(unhashed(itemOf(ofManifest.examples))),
+        ...ofExample,
         stdin: optional(packagePath),
       }),
     ),

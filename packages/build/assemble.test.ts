@@ -45,20 +45,27 @@ describe("assemble's hashes of the files the page fetches itself", () => {
     expect(renderer?.hash).toBe(sha256(await readFile(join(dir, renderer?.module ?? ""))));
   });
 
-  it("gives an example's code and input theirs, and hashedFiles lists both (D51)", async () => {
+  it("gives an example's code, input and parts theirs, and hashedFiles lists them all (D51, D263)", async () => {
     const dir = await mkdtemp(join(tmpdir(), "assemble-"));
     await cp(echo, dir, { recursive: true });
     await writeFile(join(dir, "examples/in.txt"), "typed");
+    await writeFile(join(dir, "examples/set.echo"), "set");
     const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
     const [first] = source.examples;
     if (!first) throw new Error("the echo package has an example");
-    source.examples = [{ ...first, stdin: "examples/in.txt" }];
+    const files = [{ path: "beside.txt", source: "examples/in.txt" }];
+    const { tests: _, ...plain } = first;
+    source.examples = [{ ...plain, stdin: "examples/in.txt", setup: "examples/set.echo", files }];
     const manifest = await assemble(dir, source);
     const code = { path: first.path, hash: sha256(await readFile(join(dir, first.path))) };
     const stdin = { path: "examples/in.txt", hash: sha256(Buffer.from("typed")) };
-    expect(manifest.examples).toEqual([{ ...first, ...code, stdin }]);
+    const setup = { path: "examples/set.echo", hash: sha256(Buffer.from("set")) };
+    const hashes = { [setup.path]: setup.hash, [stdin.path]: stdin.hash };
+    expect(manifest.examples).toEqual([
+      { ...plain, ...code, stdin, setup: setup.path, files, hashes },
+    ]);
     expect(hashedFiles(manifest)).toEqual(
-      expect.arrayContaining([code, stdin].map((file) => expect.objectContaining(file))),
+      expect.arrayContaining([code, stdin, setup].map((file) => expect.objectContaining(file))),
     );
   });
 });

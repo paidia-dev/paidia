@@ -350,7 +350,7 @@ JavaScript at build time, which a page reads in place of `path` (§6).
 
 #### `examples`
 
-`{ name, path, hash?, expected?, status?, fails?, setup?, prelude?, tests?, files?, stdin?, argv? }`
+`{ name, path, hash?, expected?, status?, fails?, setup?, prelude?, tests?, files?, hashes?, stdin?, argv? }`
 
 The conformance kit runs each example. It composes the document as a host does (§4.2), and sends the files, the
 tests and the input as a page would.
@@ -368,9 +368,10 @@ tests and the input as a page would.
   `path` (§4.2).
 - **`stdin`** (a file, `{ path, hash? }` or its path alone) and **`argv`** (a list of strings) are the input and the
   arguments. They are sent to each output that `takes` them (§5.2), and refused where no output does.
+- **`hashes`** is the sha256 (hex) of each file that `setup`, `prelude`, `tests` and `files` name, by its path in the
+  package. `assemble` writes it.
 
-A page's menu offers an example that needs nothing beside its code but `stdin`, which it puts in the input
-field. Without that field (`inputs`) it leaves the example out.
+A page's menu opens an example with all of this. Without `hashes` it leaves out one that has hidden parts, tests or files.
 
 #### `editor`
 
@@ -2550,6 +2551,7 @@ none. Each later addition adds its row.
 | follow the cursor | `outputs[].follow?: "cursor"` (§5.1) | declared | produces on demand, as before | ignores it |
 | project | manifest `project?` (§2) | declared | offers no project files | ignores it |
 | example hashes | `examples[].hash?`, `examples[].stdin` as `{ path, hash? }` beside a path alone (§2) | declared | does not check the examples | has none: the host reads the examples unchecked, or under a pin not at all |
+| the hashes of an example's other files | `examples[].hashes?` (§2) | declared | its menu leaves out an example with hidden parts, tests or files | has none: the menu leaves them out |
 | translations | manifest `l10n?` and its files (§2) | declared | shows English | ignores it |
 | a site's titles | `index.json` entries' `l10n?` (§1) | declared | shows the package's own | not involved |
 | variant features | `variants[].features?` (§3) | declared | ignores it | ignores it |

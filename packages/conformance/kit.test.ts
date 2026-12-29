@@ -1029,7 +1029,12 @@ describe.concurrent("the kit's checks of D67", () => {
   it("composes an example's hidden parts, tells where the code starts, sends the tests, and honours the terminator", {
     timeout: 30_000,
   }, async () => {
-    const dir = await echo((server, source) => {
+    const hidden = {
+      "examples/world.setup": "S\n",
+      "examples/world.prelude": "P",
+      "examples/world.tests": "world",
+    };
+    const composes = (server: string, source: ManifestSource) => {
       (source as { document?: unknown }).document = { terminator: ";;" };
       Object.assign(source.examples[0] as object, {
         setup: "examples/world.setup",
@@ -1041,10 +1046,8 @@ describe.concurrent("the kit's checks of D67", () => {
         "text: text }",
         'text: text + "|" + (own === undefined ? contexts[m.params.textDocument.uri] : m.params.textDocument).firstLine + "|tests:" + m.params.tests }',
       );
-    });
-    await writeFile(join(dir, "examples", "world.setup"), "S\n");
-    await writeFile(join(dir, "examples", "world.prelude"), "P");
-    await writeFile(join(dir, "examples", "world.tests"), "world");
+    };
+    const dir = await echo(composes, undefined, hidden);
     await writeFile(
       join(dir, "examples", "world.out"),
       "hello, S\n;;\nP\n;;\nworld\n|4|tests:world",
@@ -1059,8 +1062,9 @@ describe.concurrent("the kit's checks of D67", () => {
       edit?: (server: string, source: { examples: object[] }) => string,
       tests = "world\n",
     ) => {
-      const dir = await echo((s, source) => (edit ? edit(s, source as never) : s));
-      await writeFile(join(dir, "examples", "world.tests"), tests);
+      const dir = await echo((s, source) => (edit ? edit(s, source as never) : s), undefined, {
+        "examples/world.tests": tests,
+      });
       return report(await checkPackage(dir, options));
     };
     const good = await checked();

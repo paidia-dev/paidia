@@ -529,10 +529,7 @@ const written = refine(
         setup: optional(packagePath),
         prelude: optional(packagePath),
         tests: optional(packagePath),
-        /**
-         * The files beside this example's code (D179): `path` as the code names it, `source` a file
-         * of the package. The kit alone reads them.
-         */
+        /** The files beside this example's code (D179): `path` as the code names it, `source` a file of the package. */
         files: optional(
           refine(array(object({ path: filePath, source: packagePath })), (files) =>
             pathClash(files.map((f) => f.path)),
@@ -549,6 +546,11 @@ const written = refine(
             maxItems: RUN_INPUT_LIMITS.argvItems,
           }),
         ),
+        /**
+         * sha256, hex, of the files that `setup`, `prelude`, `tests` and `files` name, by their path in the package:
+         * `assemble` writes them. A page offers an example with such parts only if each has one (D263).
+         */
+        hashes: optional(record(sha256Field)),
       }),
     ),
     /** Output ids that are gone: a host drops snapshots stored under them. */
@@ -606,6 +608,17 @@ export const inputOf = ({
 }: Manifest["examples"][number]): { path: string; hash?: string } | undefined =>
   typeof stdin === "string" ? { path: stdin } : stdin;
 
+/** The files of an example that a page fetches for what it has beside its code and its input (D263). */
+export const partsOf = ({
+  setup,
+  prelude,
+  tests,
+  files = [],
+}: Pick<Manifest["examples"][number], "setup" | "prelude" | "tests" | "files">): string[] =>
+  [setup, prelude, tests, ...files.map(({ source }) => source)].filter(
+    (path) => path !== undefined,
+  );
+
 /** The files a page itself fetches of a package that the manifest gives a hash (D51, D84). */
 export function hashedFiles(manifest: Manifest): { path: string; hash: string }[] {
   const { grammar, editor, renderers = [], examples, project, l10n = {} } = manifest;
@@ -614,7 +627,11 @@ export function hashedFiles(manifest: Manifest): { path: string; hash: string }[
     ...(grammar.compiled ? [grammar.compiled] : []),
     ...(editor?.abbreviations ? [editor.abbreviations] : []),
     ...renderers.map(({ module, hash }) => ({ path: module, hash })),
-    ...examples.flatMap((example) => [example, inputOf(example) ?? []].flat()),
+    ...examples.flatMap((example) => [
+      example,
+      ...[inputOf(example) ?? []].flat(),
+      ...Object.entries(example.hashes ?? {}).map(([path, hash]) => ({ path, hash })),
+    ]),
     ...(project?.files ?? []).map(({ source, hash }) => ({ path: source, hash })),
     ...Object.values(l10n),
   ].flatMap(({ path, hash }) => (hash === undefined ? [] : [{ path, hash }]));
