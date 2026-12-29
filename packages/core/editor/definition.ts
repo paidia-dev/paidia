@@ -1,6 +1,6 @@
 /**
  * Going to the definition of a name (docs/plan.md D85, D179, D187): with F12 the one at the cursor, with
- * Ctrl (⌘ on a Mac) and a click the one pressed. A definition may be
+ * Ctrl (⌘ on a Mac) and a click the one pressed, in the code or in an inlay hint (D253). A definition may be
  *
  * - in the document: the cursor goes there, and folded code unfolds; a cell that this one only reads (D201) shows nothing;
  * - in a file beside the code: the file's box opens;
@@ -12,9 +12,11 @@
  */
 import { EditorSelection, type Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import type { Location } from "../queries/shape.ts";
+import { hintsAt, pointedHint } from "../inlay-hints.ts";
+import type { InlayHintPart, Location } from "../queries/shape.ts";
 import { positionAt, readersCode, showing } from "./code.ts";
 import { linkOf, type SessionLink } from "./link.ts";
+import { hintsPlugin } from "./tokens.ts";
 
 /** Reads a file of the server's own below the code. */
 const LIBRARY = { load: () => import("./library.ts").then((m) => m.openLibrary) };
@@ -29,7 +31,7 @@ export async function definitionAt(
   view: EditorView,
   pos: number,
   asker: "key" | "pointer",
-): Promise<(() => void) | undefined> {
+): Promise<Definition | undefined> {
   const link = linkOf(view);
   if (!link?.session.capabilities.definition) return undefined;
   const version = link.sync();
@@ -39,18 +41,79 @@ export async function definitionAt(
     })
     .catch(() => []);
   for (const place of found) {
-    const go =
-      place.uri === link.session.uri
-        ? inDocument(view, link.place(version, place.range.start, 1))
-        : (besideCode(view, place.uri, link.session.uri) ?? inLibrary(view, link, place));
-    if (go) return go;
+    const go = goTo(view, link, version, place);
+    if (!go) continue;
+    const own = place.uri === link.session.uri;
+    const from = own ? link.place(version, place.range.start, 1) : null;
+    const to = own ? link.place(version, place.range.end, -1) : null;
+    return { go, here: from !== null && to !== null && from <= pos && pos <= to };
   }
   return undefined;
 }
 
-/** F12: goes to the definition of the name at the cursor. */
+/** What goes to a definition, and whether it is where it was asked from. */
+export interface Definition {
+  readonly go: () => void;
+  readonly here: boolean;
+}
+
+/** What goes to `place`, of the document as the server had it at `version`; undefined if the editor does not show it. */
+const goTo = (
+  view: EditorView,
+  link: SessionLink,
+  version: number | undefined,
+  place: Location,
+): (() => void) | undefined =>
+  place.uri === link.session.uri
+    ? inDocument(view, link.place(version, place.range.start, 1))
+    : (besideCode(view, place.uri, link.session.uri) ?? inLibrary(view, link, place));
+
+/** The offset of the place in this document that a part of a hint names (D253). */
+export const partPlace = (view: EditorView, link: SessionLink, { location }: InlayHintPart) =>
+  location?.uri === link.session.uri
+    ? link.place(view.plugin(hintsPlugin)?.version, location.range.start, 1)
+    : null;
+
+/**
+ * What goes where a part of a hint leads: to the definition of the name at its place, as LSP has it, and to that place
+ * where the server gives none.
+ */
+function partDefinition(
+  view: EditorView,
+  part: InlayHintPart,
+  asker: "key" | "pointer",
+): (() => void) | undefined {
+  const link = linkOf(view);
+  const go =
+    link && part.location && goTo(view, link, view.plugin(hintsPlugin)?.version, part.location);
+  if (!go) return undefined;
+  const at = partPlace(view, link, part);
+  if (at === null) return go;
+  return () => void definitionAt(view, at, asker).then((found) => (found?.go ?? go)());
+}
+
+/** What goes where the part of a hint under the pointer leads, with the part's element. */
+export function hintDefinition(
+  view: EditorView,
+): { readonly go: () => void; readonly element: Element } | undefined {
+  const { part, element } = pointedHint(view) ?? {};
+  const go = part && partDefinition(view, part, "pointer");
+  return go && element && { go, element };
+}
+
+/**
+ * F12: goes to the definition of the name at the cursor. Where the server gives none, or the name is written here, it
+ * goes where the first hint at the cursor leads: the type after a name, say.
+ */
 export async function goToDefinition(view: EditorView): Promise<void> {
-  (await definitionAt(view, view.state.selection.main.head, "key"))?.();
+  const at = view.state.selection.main.head;
+  const found = await definitionAt(view, at, "key");
+  const hinted = () =>
+    hintsAt(view.state, at)
+      .flatMap(({ parts = [] }) => parts)
+      .map((part) => partDefinition(view, part, "key"))
+      .find((go) => go !== undefined);
+  ((!found || found.here ? hinted() : undefined) ?? found?.go)?.();
 }
 
 function inDocument(view: EditorView, at: number | null): (() => void) | undefined {
@@ -147,7 +210,9 @@ export const definitionPointer: Extension = EditorView.domEventHandlers({
   click(event, view) {
     if (event.button !== 0 || !definitionKey(event) || !view.state.selection.main.empty)
       return false;
-    void goToDefinition(view);
+    const hinted = hintDefinition(view);
+    if (hinted) hinted.go();
+    else void goToDefinition(view);
     return true;
   },
   mousemove: pointed,

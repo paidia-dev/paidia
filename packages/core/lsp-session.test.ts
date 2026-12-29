@@ -246,6 +246,7 @@ describe("the session's queries, with a server written for the test", () => {
     documentRangeFormattingProvider: true,
     renameProvider: true,
     codeActionProvider: { resolveProvider: true },
+    inlayHintProvider: true,
   };
   const range = (a: number, b: number) => ({
     start: { line: 0, character: a },
@@ -281,6 +282,15 @@ describe("the session's queries, with a server written for the test", () => {
         { startLine: 0, endLine: 2 },
       ],
       "textDocument/formatting": () => [{ range: at(2, 0, 6), newText: "assert" }],
+      "textDocument/inlayHint": () => [
+        {
+          position: { line: 0, character: 5 },
+          label: [0, 2].map((line) => ({
+            value: "x",
+            location: { uri: URI, range: at(line, 7, 8) },
+          })),
+        },
+      ],
     });
     const session = await sessionOver(server.channel, URI, "toy", code + suffix);
     session.update(code + suffix, suffix.length);
@@ -296,6 +306,11 @@ describe("the session's queries, with a server written for the test", () => {
       "playground:///t/other.toy",
     ]);
     expect(await session.foldingRanges()).toEqual([{ startLine: 0, endLine: 0 }]);
+    // A part of a hint keeps its words, and leads only to what the editor shows (D253).
+    expect((await session.inlayHints()).hints[0]?.parts).toEqual([
+      { value: "x", location: { uri: URI, range: at(0, 7, 8) } },
+      { value: "x" },
+    ]);
     // An answer is for the whole text, or for what an editor shows of it, which keeps the rest.
     expect(session.isCurrent(1, code + suffix)).toBe(true);
     expect(session.isCurrent(1, code)).toBe(true);

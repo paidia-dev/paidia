@@ -685,6 +685,11 @@ export class LspSession {
     return locations.filter((l) => l.uri !== this.uri || this.#shows(l.range.start, end));
   }
 
+  /** A part of a hint, without a place that the editor does not show. */
+  #shownPart({ location, ...part }: shape.InlayHintPart): shape.InlayHintPart {
+    return location && this.#ownShown([location]).length > 0 ? { ...part, location } : part;
+  }
+
   async definition(at: Position, { signal }: Asked = {}): Promise<shape.Location[]> {
     return this.#ownShown(
       shape.locations(
@@ -750,6 +755,7 @@ export class LspSession {
     { signal }: Asked = {},
   ): Promise<{ hints: shape.InlayHintAnswer[]; version: number }> {
     this.flush();
+    const version = this.#version;
     const whole = {
       start: { line: 0, character: 0 },
       end: positionOf(this.#sent, this.#sent.length),
@@ -760,7 +766,10 @@ export class LspSession {
       this.capabilities.inlayHints,
       signal,
     );
-    return { hints: this.#shown(shape.inlayHints(raw), (h) => h.position), version: this.#version };
+    const hints = this.#shown(shape.inlayHints(raw), (h) => h.position).map(({ parts, ...hint }) =>
+      parts ? { ...hint, parts: parts.map((part) => this.#shownPart(part)) } : hint,
+    );
+    return { hints, version };
   }
 
   /**

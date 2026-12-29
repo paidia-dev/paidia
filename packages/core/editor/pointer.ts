@@ -1,13 +1,14 @@
 /**
- * The name under the pointer that a click goes to the definition of (docs/plan.md D187): underlined
- * while Ctrl (⌘ on a Mac) is held, once the server says that it has one. A chunk of its own, loaded the
+ * The name under the pointer that a click goes to the definition of (docs/plan.md D187), in the code or in
+ * an inlay hint (D253): underlined while Ctrl (⌘ on a Mac) is held, once the server says that it has one. A chunk of its own, loaded the
  * first time the pointer moves over the code with the key held (`definition.ts`).
  */
 import { StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView } from "@codemirror/view";
-import { definitionAt, definitionKey } from "./definition.ts";
+import { definitionAt, definitionKey, hintDefinition } from "./definition.ts";
 
-const NAME = Decoration.mark({ class: "pg-definition" });
+const DEFINED = "pg-definition";
+const NAME = Decoration.mark({ class: DEFINED });
 
 const underline = StateEffect.define<DecorationSet>();
 const underlined = StateField.define<DecorationSet>({
@@ -36,15 +37,20 @@ export function point(view: EditorView, event: MouseEvent | KeyboardEvent): void
     over.set(view, { ...over.get(view), x: event.clientX, y: event.clientY });
   const place = over.get(view);
   const { state } = view;
-  const pos = place && definitionKey(event) ? view.posAtCoords(place) : null;
+  const held = place !== undefined && definitionKey(event);
+  const hinted = held ? hintDefinition(view)?.element : undefined;
+  for (const part of view.contentDOM.querySelectorAll(`.pg-inlay-hint > .${DEFINED}`))
+    if (part !== hinted) part.classList.remove(DEFINED);
+  hinted?.classList.add(DEFINED);
+  const pos = held && !hinted ? view.posAtCoords(place) : null;
   const word = pos === null ? null : state.wordAt(pos);
   const named = word ? `${word.from}-${word.to}` : undefined;
   if (place && place.word === named) return;
   if (place) place.word = named;
   draw(view, Decoration.none);
   if (!word || pos === null) return;
-  void definitionAt(view, pos, "pointer").then((go) => {
-    if (go && over.get(view)?.word === named && view.state.doc === state.doc)
+  void definitionAt(view, pos, "pointer").then((found) => {
+    if (found && over.get(view)?.word === named && view.state.doc === state.doc)
       draw(view, Decoration.set(NAME.range(word.from, word.to)));
   });
 }

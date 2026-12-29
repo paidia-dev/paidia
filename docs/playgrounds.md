@@ -141,7 +141,8 @@ completion:
 | The reader | Gets |
 |---|---|
 | puts the cursor on a name | its other places in a ring, a thicker one where the name is written (`--pg-highlight-read`, `--pg-highlight-write`) |
-| presses F12, or clicks with Ctrl (⌘ on a Mac) held | the definition. A name that has one is underlined while the key is held |
+| presses F12, or clicks with Ctrl (⌘ on a Mac) held | the definition. A name that has one is underlined while the key is held. In a type that stands between the code a click goes to that type's definition, and so does F12 at the name before it |
+| points at a type or a name that the server writes between the code | what the server says of it, and with Ctrl or ⌘ held the way to where that type or name is written, if the server says where |
 | presses F2 | a box for a new name |
 | presses Shift+F12 | the list of references |
 | presses Ctrl+. | fixes and other code actions |

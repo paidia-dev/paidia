@@ -12,7 +12,7 @@ import {
   ViewPlugin,
   type ViewUpdate,
 } from "@codemirror/view";
-import { hintText, Hint, hintsField, setHints } from "../inlay-hints.ts";
+import { Hint, hintsField, setHints } from "../inlay-hints.ts";
 import { classOf, mark, setTokens, tokensField } from "../semantic-tokens.ts";
 import { linkOf } from "./link.ts";
 
@@ -73,6 +73,8 @@ class TokenRefresher extends Refresher {
 }
 
 class HintRefresher extends Refresher {
+  /** The version of the document that the hints drawn are for. */
+  version: number | undefined;
   constructor(view: EditorView) {
     super(view, 500);
   }
@@ -85,19 +87,21 @@ class HintRefresher extends Refresher {
     if (signal.aborted) return;
     const length = this.view.state.doc.length;
     const placed = hints
-      .map((h) => ({ at: link.place(version, h.position, 1), text: hintText(h) }))
-      .flatMap((h) => (h.at === null || h.at > length || h.text.trim() === "" ? [] : [h]))
+      .map((hint) => ({ at: link.place(version, hint.position, 1), hint }))
+      .flatMap((h) => (h.at === null || h.at > length || h.hint.label.trim() === "" ? [] : [h]))
       .sort((a, b) => (a.at as number) - (b.at as number));
     const builder = new RangeSetBuilder<Decoration>();
     for (const h of placed)
       builder.add(
         h.at as number,
         h.at as number,
-        Decoration.widget({ widget: new Hint(h.text), side: 1 }),
+        Decoration.widget({ widget: new Hint(h.hint), side: 1 }),
       );
+    this.version = version;
     this.view.dispatch({ effects: setHints.of(builder.finish() as DecorationSet) });
   }
 }
 
 export const tokensExtension = [tokensField, ViewPlugin.fromClass(TokenRefresher)];
-export const hintsExtension = [hintsField, ViewPlugin.fromClass(HintRefresher)];
+export const hintsPlugin = ViewPlugin.fromClass(HintRefresher);
+export const hintsExtension = [hintsField, hintsPlugin];

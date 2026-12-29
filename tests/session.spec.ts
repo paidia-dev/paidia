@@ -3,7 +3,8 @@
  * (docs/plan.md D85, D114): diagnostics, hover, completion, signature help, semantic
  * tokens and inlay hints; and the requests that ask the reader (D94): format, highlights,
  * folding, references, rename and code actions, and the note when a fallback variant lacks
- * a feature; a completion's import and the definitions a click or F12 goes to (D187).
+ * a feature; a completion's import and the definitions a click or F12 goes to (D187); what an inlay hint
+ * says and leads to (D253).
  */
 import { createHash } from "node:crypto";
 import { expect, type Locator, type Page, test } from "@playwright/test";
@@ -409,6 +410,63 @@ test("a completion brings its import, and a definition is gone to in the code an
   await expect(library).toHaveCount(0);
   await expect(code).toBeFocused();
   expect(await value()).toMatch(/\nlater$/);
+});
+
+test("an inlay hint says what the server says of it, and a part of it leads to the name it is of (D253)", {
+  tag: "@cross-browser",
+}, async ({ page, browserName }) => {
+  await requestsPage(page);
+  const r = page.locator("#r");
+  await r.locator(".cm-content").first().click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("\nlet like");
+  const hint = r.locator(".pg-inlay-hint");
+  await expect(hint).toHaveText(": foo", { timeout: 15000 });
+  const part = hint.locator("span", { hasText: "foo" });
+  // Of the part under the pointer first, then of the whole; WebKit's headless pointer opens no box, as above.
+  if (browserName !== "webkit") {
+    const said = page.locator(".cm-tooltip .cm-lsp-documentation p");
+    await part.hover();
+    await expect(said).toHaveText(["The first name.", "What like is like."]);
+    // The next part has a box of its own, though it is at the same place in the code.
+    await hint.locator("span", { hasText: ":" }).hover();
+    await expect(said).toHaveText(["What like is like."]);
+  }
+  // The pointer over a hint is at its place in the code, for a page that follows it.
+  const hovered = () =>
+    page.evaluate(async () => {
+      type Marks = {
+        snapshot: { hovered?: { start: unknown } };
+        feature(name: string): Promise<unknown>;
+      };
+      const { playground } = document.getElementById("r") as { playground?: Marks };
+      await playground?.feature("marks");
+      return playground?.snapshot.hovered?.start;
+    });
+  await hovered();
+  await expect(async () => {
+    await part.hover({ position: { x: 2, y: 4 } });
+    await part.hover({ position: { x: 4, y: 4 } });
+    expect(await hovered()).toEqual({ line: 5, character: 8 });
+  }).toPass({ timeout: 10_000 });
+  // Ctrl+I reads it at the cursor, to whom does not see the box.
+  await page.keyboard.press("ControlOrMeta+i");
+  await expect(r.locator("[aria-live]", { hasText: "What like is like." })).toBeAttached();
+  // With the key held the part is a link to the name.
+  await page.keyboard.down("ControlOrMeta");
+  await part.hover({ position: { x: 2, y: 4 } });
+  await part.hover({ position: { x: 4, y: 4 } });
+  await expect(hint.locator(".pg-definition")).toHaveText("foo");
+  await part.click();
+  const active = r.locator(".cm-activeLine");
+  await expect(active).toHaveText(/^let foo = 1/);
+  await page.keyboard.up("ControlOrMeta");
+  await expect(r.locator(".pg-definition")).toHaveCount(0);
+  // F12 at a name that is written here goes where its hint leads.
+  await page.keyboard.press("ControlOrMeta+End");
+  await expect(active).toHaveText(/^let like/);
+  await page.keyboard.press("F12");
+  await expect(active).toHaveText(/^let foo = 1/);
 });
 
 test("a control the server cannot answer is not there, and the toolbar keeps its line with every control declared (D94, D106)", async ({

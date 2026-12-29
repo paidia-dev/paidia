@@ -109,10 +109,21 @@ export interface FoldingRange {
   kind?: string;
 }
 
+/** A part of a hint's label, with what the server says of it and the place that it names. */
+export interface InlayHintPart {
+  value: string;
+  tooltip?: Markup;
+  location?: Location;
+}
+
 export interface InlayHintAnswer {
   position: Position;
   /** The label's parts joined. */
   label: string;
+  /** The parts, where the server gave the label in parts. */
+  parts?: InlayHintPart[];
+  /** What the server says of the whole hint. */
+  tooltip?: Markup;
   kind?: number;
   paddingLeft?: boolean;
   paddingRight?: boolean;
@@ -387,11 +398,23 @@ export const foldingRanges = each<FoldingRange>(
   ),
 );
 
-const labelParts = each(fields({ value: text }, {}, (part) => part.value));
+/** Words with something in them, plain unless the server says otherwise. */
+const tooltip = (value: unknown) => {
+  const said = markup(value);
+  return said?.value === "" ? undefined : said;
+};
+const labelParts = each<InlayHintPart>(fields({ value: text }, { tooltip, location }));
+const hintLabel = (value: unknown): Pick<InlayHintAnswer, "label" | "parts"> => {
+  const label = text(value);
+  if (label !== undefined) return { label };
+  const parts = labelParts(value);
+  return { label: parts.map((part) => part.value).join(""), parts };
+};
 export const inlayHints = each<InlayHintAnswer>(
   fields(
-    { position, label: (value: unknown) => text(value) ?? labelParts(value).join("") },
-    { kind: uint, paddingLeft: yes, paddingRight: yes },
+    { position, label: hintLabel },
+    { kind: uint, paddingLeft: yes, paddingRight: yes, tooltip },
+    ({ label, ...hint }) => ({ ...hint, ...label }),
   ),
 );
 

@@ -106,7 +106,7 @@ export async function render(
     parts
       .map((p) =>
         p.kind === "plaintext"
-          ? escapeHtml(p.value).replace(/\n/g, "<br>")
+          ? `<p>${escapeHtml(p.value).replace(/\n/g, "<br>")}</p>`
           : marked.parse(p.value, {
               async: false,
               walkTokens: (token) => {

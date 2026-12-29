@@ -860,6 +860,12 @@ a page gets.
 | `codeAction`, `codeAction/resolve` | `resolveSupport` for `edit` |
 | `workspace/textDocumentContent` | [below](#a-definition-in-a-library) |
 
+Of an inlay hint the page shows the `label`. Over it, it shows the `tooltip` of the part under the pointer and of the
+hint, then the hover at the part's `location`. Where a hint has none of these, it shows the hover at the hint's place.
+Ctrl/⌘ and a click on a part, or F12 at the hint's place, go to the definition of the name at that `location`, or to
+the `location` itself where the server gives none. Send them with the hint: `inlayHint/resolve` is not asked, and
+`textEdits` and `command` are not read.
+
 A server may also ask for an edit itself: `workspace.applyEdit` is announced. Positions are UTF-16. Of a list
 the page reads the first 10,000 entries; of semantic tokens, five numbers each, the first 2,000.
 

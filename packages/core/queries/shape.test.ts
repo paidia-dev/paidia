@@ -307,8 +307,8 @@ const answers: Record<string, [what: string, read: unknown, expected: unknown][]
       ]),
       [
         { position: at(0, 1), label: ": int", kind: 1, paddingLeft: true, paddingRight: true },
-        { position: at(0, 2), label: "ac" },
-        { position: at(0, 3), label: "" },
+        { position: at(0, 2), label: "ac", parts: [{ value: "a" }, { value: "c" }] },
+        { position: at(0, 3), label: "", parts: [] },
       ],
     ],
     ["no list", shape.inlayHints("a"), []],

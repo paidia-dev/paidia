@@ -340,7 +340,7 @@ export const lsp = /* @__PURE__ */ coreFeature({
         const answer = await ask(undefined, (s) => s.inlayHints(doc));
         return (answer?.hints ?? [])
           .filter((h) => h.position.line >= first)
-          .map((h) => ({
+          .map(({ parts: _parts, tooltip: _tooltip, ...h }) => ({
             ...h,
             position: { line: h.position.line - first, character: h.position.character },
           }));

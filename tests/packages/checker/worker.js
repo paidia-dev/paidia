@@ -4,7 +4,8 @@
 // The server also formats (trailing spaces go; a document with the word "whole" is written anew), renames,
 // but to no name that begins with a digit, and lists references. A call has two
 // signatures, whatever is called. A name is defined at its `let`; one with none, but for `lost`, in
-// the library, whose text the server gives; that name completes, and brings its import. `print`, `class`,
+// the library, whose text the server gives; that name completes, and brings its import. The word `like` has
+// a hint after it: the document's first name, whose part leads to it. `print`, `class`,
 // `tag` and `mode` complete to snippets, for a host that takes them. Written without this repo's libraries.
 var documents = {};
 var snippets = false;
@@ -95,6 +96,7 @@ addEventListener("message", function (event) {
           documentRangeFormattingProvider: true,
           completionProvider: { resolveProvider: true },
           definitionProvider: true,
+          inlayHintProvider: true,
           workspace: { textDocumentContent: { schemes: ["playground"] } },
           signatureHelpProvider: { triggerCharacters: ["("] },
         },
@@ -158,6 +160,19 @@ addEventListener("message", function (event) {
     return respond(
       m,
       line < 0 ? [] : [{ uri: "playground://outside/std/list.checker", range: { start: { line: line, character: 4 }, end: { line: line, character: 4 } } }],
+    );
+  }
+  if (m.method === "textDocument/inlayHint") {
+    var first = names(uri).filter(function (n) { return n.write; })[0];
+    return respond(
+      m,
+      names(uri).filter(function (n) { return n.word === "like"; }).map(function (n) {
+        return {
+          position: rangeOf(n).end,
+          label: [{ value: ": " }, { value: first.word, tooltip: "The first name.", location: { uri: uri, range: rangeOf(first) } }],
+          tooltip: { kind: "markdown", value: "What `like` is like." },
+        };
+      }),
     );
   }
   if (m.method === "workspace/textDocumentContent")
