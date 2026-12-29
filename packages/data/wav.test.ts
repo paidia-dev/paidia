@@ -2,7 +2,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { SOUND_RATES } from "../protocol/sound.ts";
-import { readWav, WAV_CHANNELS, type Wav } from "./wav.ts";
+import { readWav, WAV_CHANNELS, type Wav, waveOf } from "./wav.ts";
 
 const u16 = (n: number) => [n & 255, n >>> 8];
 const u32 = (n: number) => [...u16(n & 0xffff), ...u16(n >>> 16)];
@@ -151,5 +151,51 @@ describe("the reader of a WAV file (D258)", () => {
       }),
       { numRuns: 2000 },
     );
+  });
+});
+
+describe("the wave of a sound (D269)", () => {
+  const waveIn = (file: Wav | string, slices: number) => {
+    if (typeof file === "string") throw new Error(file);
+    return waveOf(file, slices);
+  };
+
+  it.each<[string, Uint8Array, number[]]>([
+    [
+      "the loudest sample of each slice",
+      wav({ bits: 8 }, [128, 0, 160, 192, 128, 128]),
+      [1, 0.5, 0],
+    ],
+    ["the louder channel", wav({ bits: 8, channels: 2 }, [64, 128, 128, 0, 128, 128]), [0.5, 1, 0]],
+    ["a quiet sound as high as a loud one", wav({ bits: 8 }, [128, 130, 129]), [0, 1, 0.5]],
+    ["silence as none", wav({ bits: 8 }, [128, 128, 128, 128]), [0, 0, 0]],
+    ["a slice for each sample, where there are fewer", wav({ bits: 8 }, [0, 192]), [1, 0.5]],
+  ])("shows %s", (_, file, shares) => {
+    expect(waveIn(readWav(file), 3)).toEqual(shares);
+  });
+
+  it("finds how loud a long sound is by few of its samples, whatever tone it holds", () => {
+    // 98 seconds. The first period fits into the even step between two looks, as do its fractions.
+    const [frames, slices] = [4_704_000, 240];
+    const step = frames / slices / 256;
+    for (const period of [step, step / 2, step / 7, 1000, 44.72, 23.69]) {
+      let reads = 0;
+      const tone: Wav = {
+        rate: 48_000,
+        channels: 1,
+        frames,
+        durationMs: 98_000,
+        at: (_, frame) => {
+          reads++;
+          // Louder for one moment at the start, against which the rest is held.
+          return frame === 0 ? 1 : 0.5 * Math.sin((2 * Math.PI * frame) / period);
+        },
+        read: () => {},
+      };
+      const [first, ...rest] = waveOf(tone, slices);
+      expect(first).toBe(1);
+      expect(Math.min(...rest)).toBeGreaterThan(0.49);
+      expect(reads).toBeLessThanOrEqual(slices * 256);
+    }
   });
 });

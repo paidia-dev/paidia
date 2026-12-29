@@ -15,6 +15,8 @@ export interface Wav {
   /** Samples of each channel. */
   readonly frames: number;
   readonly durationMs: number;
+  /** One sample of a channel, both counted from 0, from -1 to 1. */
+  at(channel: number, frame: number): number;
   /** Puts the samples of a channel, counted from 0, into `out`, each from -1 to 1. */
   read(channel: number, out: Float32Array): void;
 }
@@ -88,6 +90,7 @@ export function readWav(bytes: Uint8Array): Wav | string {
         channels,
         frames,
         durationMs: (frames / rate) * 1000,
+        at: (channel, frame) => bounded(read(view, body + frame * block + channel * width)),
         read(channel, out) {
           const from = body + channel * width;
           for (let i = 0; i < frames; i++) out[i] = bounded(read(view, from + i * block));
@@ -98,4 +101,35 @@ export function readWav(bytes: Uint8Array): Wav | string {
     at = body + size + (size % 2);
   }
   return "damaged: it holds no samples";
+}
+
+/** The most frames that are looked at in a slice of a wave. */
+const LOOKS = 256;
+const GOLDEN = (Math.sqrt(5) - 1) / 2;
+
+/**
+ * How loud the sound is along its length, for a picture of it: the loudest sample of each of `slices` equal parts, over
+ * all channels, as a share of the loudest of all. Silence is zeros. A sound of fewer frames has a part for each.
+ *
+ * Of a long part it looks at some frames alone, so that the longest file takes a few milliseconds. They lie off an even
+ * step, each by another share of it: a steady tone whose wave fits into the step would else be met at one height
+ * always, and drawn too low.
+ */
+export function waveOf(wav: Wav, slices: number): number[] {
+  const count = Math.min(slices, wav.frames);
+  const loudest = Array.from({ length: count }, (_, slice) => {
+    const from = Math.floor((slice * wav.frames) / count);
+    const frames = Math.floor(((slice + 1) * wav.frames) / count) - from;
+    const looks = Math.min(frames, LOOKS);
+    const step = frames / looks;
+    let most = 0;
+    for (let look = 0; look < looks; look++) {
+      const off = step > 1 ? (look * look * GOLDEN) % 1 : 0;
+      const frame = from + Math.floor((look + off) * step);
+      for (let c = 0; c < wav.channels; c++) most = Math.max(most, Math.abs(wav.at(c, frame)));
+    }
+    return most;
+  });
+  const most = Math.max(...loudest);
+  return most > 0 ? loudest.map((loud) => loud / most) : loudest;
 }
