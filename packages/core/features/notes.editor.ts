@@ -121,6 +121,13 @@ class File extends WidgetType {
     details.append(summary, text);
     return details;
   }
+  /** The new text of a file, such as one that another playground makes (D262), leaves its box as the reader has it, open or not. */
+  override updateDOM(dom: HTMLElement): boolean {
+    const [summary, text] = dom.children;
+    if (summary?.textContent !== this.file.name) return false;
+    text?.replaceChildren(...codeText(this.file.text));
+    return true;
+  }
   // The reader opens and closes it, and selects its text; the editor does not take those events.
   override ignoreEvent(): boolean {
     return true;

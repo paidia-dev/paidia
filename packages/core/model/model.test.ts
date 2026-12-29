@@ -22,7 +22,7 @@ import { createPlayground, type Model } from "../facade.ts";
 import { createModel } from "./model.ts";
 import { snapshotOf } from "./outputs.ts";
 import { HIGHLIGHTER } from "./tokens.ts";
-import { textSince } from "./since.ts";
+import { textSince } from "./source.ts";
 import type { CodeChange, ResetUndo } from "./feature.ts";
 import type { CellsKeys, InputKeys, LspKeys, PlaygroundOptions } from "./types.ts";
 

@@ -267,6 +267,11 @@ export function asksFor(feature: keyof FeatureApis, options: Given): boolean {
   return NAMES.some((name) => OPTIONS[name].features?.includes(feature) && asks(options, name));
 }
 
+/** Whether another playground makes one of the files beside the code (D262). */
+export const linksFiles = ({ files }: Given): boolean =>
+  Array.isArray(files) &&
+  files.some((file: unknown) => isObject(file) && file["from"] !== undefined);
+
 /** The name `@paidia/core` exports a built-in feature by. */
 const exported = (feature: string): string =>
   `${feature.replace(/-(.)/g, (_, letter: string) => letter.toUpperCase())}Feature`;
@@ -276,13 +281,17 @@ const exported = (feature: string): string =>
  * model whose features are those that `use()` installs.
  */
 export function checkFeatures(options: Given, has: (feature: string) => boolean): void {
-  for (const name of NAMES) {
-    const { features, alone } = OPTIONS[name];
-    if (!features || alone || !asks(options, name) || features.some(has)) continue;
+  const needs = (name: string, features: readonly string[]): void => {
+    if (features.some(has)) return;
     throw new TypeError(
       `the option ${JSON.stringify(name)} needs the feature ${features.map((f) => JSON.stringify(f)).join(" or ")}, which this model does not have: import ${features.map(exported).join(" or ")} from @paidia/core and install it with use()`,
     );
+  };
+  for (const name of NAMES) {
+    const { features, alone } = OPTIONS[name];
+    if (features && !alone && asks(options, name)) needs(name, features);
   }
+  if (linksFiles(options)) needs("files", ["linked-files"]);
   const missing = options.features?.find((name) => !has(name));
   if (missing !== undefined)
     throw new TypeError(

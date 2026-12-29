@@ -821,6 +821,15 @@ export const MODULES = {
     entry: "core/features/cells.ts",
     reach: "page",
   },
+  "linked-files": {
+    holds:
+      "the `linked-files` feature (D262): the text of a file beside the code that another playground makes, its program or what an output of it shows, and the run of that one first",
+    by: ["a playground with `notes` and a `<template data-file>` that has `data-from`"],
+    loads: "near",
+    needs: ["cells", "notes"],
+    entry: "core/features/linked-files.ts",
+    reach: "page",
+  },
   remote: {
     holds:
       "the `remote` feature (D93, D117): the reader's agreement to send code to the site's remote",

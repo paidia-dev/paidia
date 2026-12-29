@@ -44,6 +44,7 @@ const NAMES: Record<keyof FeatureApis, true> = {
   hints: true,
   input: true,
   "input-live": true,
+  "linked-files": true,
   lsp: true,
   marks: true,
   notes: true,

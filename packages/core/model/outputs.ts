@@ -118,6 +118,8 @@ export class OutputsState {
 interface Going {
   /** Ends it for its worker (Stop, `cancel()`, a text that is gone): it is over once the kernel says so. */
   readonly controller: AbortController;
+  /** Everything that ends it, its caller's signal too. */
+  readonly signal: AbortSignal;
   /**
    * Ends it here and now, given up for `reason`: something else takes the output, a later run or a Reset.
    * Its last event and its result are what it gave until then (D229), and what its worker still sends is
@@ -185,13 +187,19 @@ export function stopRuns(me: Parts, output?: string, left = false): void {
 
 /**
  * Ends the runs under way as stopped. `left`: the playground goes, is reset or moves to another
- * engine, so a run that only followed the code is given up, and costs no other playground a restart.
+ * engine, so a run that only followed the code is given up, and costs no other playground a restart. `moves`: it
+ * moves, so a run that was not sent yet was asked for another program than the one there is now, and nobody stopped it.
  */
-export function endRuns(me: Parts, output?: string, left = false): void {
+export function endRuns(me: Parts, output?: string, left = false, moves = false): void {
   const { going, outs } = me.outputs;
-  for (const [id, { controller }] of [...going])
-    if (output === undefined || id === output)
-      controller.abort(left && outs.get(id)?.run?.by === "auto" ? SUPERSEDED : stopped());
+  for (const [id, { controller }] of [...going]) {
+    if (output !== undefined && id !== output) continue;
+    const { run, sentAt } = outs.get(id) as OutState;
+    const unsent = moves && sentAt === undefined;
+    controller.abort(
+      left && run?.by === "auto" ? SUPERSEDED : unsent ? new OtherProgram() : stopped(),
+    );
+  }
 }
 
 let nextRun = 0;
@@ -210,6 +218,7 @@ const SAID: readonly PlaygroundErrorCode[] = [
   "dependency-cycle",
   "dependency-language",
   "dependency-missing",
+  "dependency-failed",
 ];
 
 /** The parts of a `PlaygroundError` an output's snapshot keeps. The console has the rest (D226). */
@@ -546,6 +555,12 @@ function staleness(
 /** Whether the output's last run was of other text or parameters, whichever run's items it shows. */
 const behind = (me: Parts, id: string, out: OutState): boolean =>
   staleness(me, id, out.next ?? out);
+
+/** Whether a run of the program as it is, or of `any`, gives that output, now or once it comes to it: none that is ending. */
+export const runsNow = (me: Parts, id: string, any = false): boolean =>
+  [...me.outputs.coming].some((ids) => ids.has(id)) ||
+  (me.outputs.going.get(id)?.signal.aborted === false &&
+    (any || !behind(me, id, me.outputs.outs.get(id) as OutState)));
 
 function isStaleOut(me: Parts, id: string, hash: () => string): boolean {
   const o = me.outputs.outs.get(id);
@@ -1056,8 +1071,8 @@ async function runMany(
   me.outputs.coming.add(coming);
   try {
     for (const id of ids) {
-      coming.delete(id);
-      if (over(id) || options.signal?.aborted) {
+      if (over(id) || options.signal?.aborted || ceiling.signal.reason instanceof OtherProgram) {
+        coming.delete(id);
         result.outputs[id] = nothing(me, id);
         continue;
       }
@@ -1066,12 +1081,15 @@ async function runMany(
         run,
         ceiling,
         asks,
+        begins: () => coming.delete(id),
         ...(handed ? { handed } : {}),
       });
     }
   } finally {
     clear();
     me.outputs.coming.delete(coming);
+    // Who waits for an output that it did not come to hears of it (`runNeeded`).
+    if (!me.disposed) refresh(me);
   }
   return result;
 }
@@ -1167,6 +1185,8 @@ async function produce(
     handed?: () => void;
     /** The run's question for what it has other playgrounds run, where it began before this (`asksBy`). */
     asks?: () => void;
+    /** Hears that the output runs now. */
+    begins?: () => void;
   } = {},
 ): Promise<OutputSnapshot> {
   // Own keys only: an `action`, `run` or `timeoutMs` on `Object.prototype` is no part of this run.
@@ -1220,10 +1240,9 @@ async function produce(
   const check = questionOf(by, extra.handed);
   const asks = extra.asks ?? asksBy(me, by === "auto" ? "site" : by, check);
   // What a refusal leaves of a run that nobody pressed for (an autorun, D123; an output that follows
-  // the code or the typing, or comes once the engine is there), or of a run for a press whose program is
+  // the code or the typing, or comes once the engine is there), or of a run whose program is
   // gone (D230): the output as it was.
-  const before =
-    isAutorun(by) || by === "auto" || check ? { ...state, items: [...state.items] } : undefined;
+  const before = { ...state, items: [...state.items] };
   me.outputs.outs.set(id, state);
   if (info.by === "reader" && fresh) state.pressed = true;
   delete state.sentAt;
@@ -1302,12 +1321,14 @@ async function produce(
   };
   const mine: Going = {
     controller,
+    signal,
     leave: (reason) => {
       controller.abort(reason);
       aborted();
     },
   };
   me.outputs.going.set(id, mine);
+  extra.begins?.();
   // An output that follows the code, and an autorun, are nobody's act: the Reset can still be undone.
   if (by !== "auto" && !isAutorun(by)) resetStands(me);
   outputMoved(me, id);
@@ -1486,13 +1507,16 @@ async function produce(
     // weighed it), or a run that came by itself (a stranger's text that the reader admitted for a
     // check alone, D157), draws nothing: the output is as it was, and the ordinary Run stays (D123). So does
     // a press for a program that is there no more (D230).
+    const other = error instanceof OtherProgram;
     if (
-      before &&
-      (error instanceof OtherProgram ||
-        (!check &&
-          error instanceof PlaygroundError &&
-          /^(foreign-code|remote-consent)$/.test(error.code)))
+      other ||
+      (!check &&
+        (isAutorun(by) || by === "auto") &&
+        error instanceof PlaygroundError &&
+        /^(foreign-code|remote-consent)$/.test(error.code))
     ) {
+      // Nor is what the same press would run next.
+      if (other) extra.ceiling?.abort(error);
       me.outputs.going.delete(id);
       me.outputs.outs.set(id, before);
       outputMoved(me, id);

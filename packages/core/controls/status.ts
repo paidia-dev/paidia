@@ -40,6 +40,7 @@ function helpFor(code: string | undefined, t: Translator, kept: boolean): string
   if (code === "no-webassembly") return t("noWebAssembly");
   if (code === "browser-too-old") return t("browserTooOld");
   if (code === "code-too-long") return t("codeTooLong");
+  if (code === "dependency-failed") return t("needsResult");
   if (code === "network") return t("networkFailed");
   // The server answered, and the file is not there or is another one: a new version of the page, most often.
   if (code === "file-not-found" || code === "integrity")

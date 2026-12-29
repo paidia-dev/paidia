@@ -548,6 +548,8 @@ use it for a program that should not run twice, such as one that asks for input.
   code goes there](sandbox.md#running-on-a-remote)).
 - A text that your page sets is no typing. The last result stays, under "This output may be out of date.",
   until a run. Your page calls that run itself, as below.
+- A change of another playground that this one [builds on](#cells-that-build-on-earlier-cells) or has
+  [a file of](#a-file-that-another-playground-makes) counts once that one has run, or at once where the file is its program.
 - `live="all"` and `live="shown"` are for the outputs that follow the code by themselves. They do not run a
   program.
 - With `live="none"` no output follows the code, wherever on the page it is shown. Each stays as the last run left it,
@@ -656,6 +658,49 @@ print(area(2, 3))</code></pre>
   file (`a` and `./a`), and none is another's directory (`a` and `a/b`). Otherwise Run is refused, and the
   browser's console says why.
 - **From a script** they are the property `files`, a list of `{ name, text }`.
+
+### A file that another playground makes
+
+`data-from` names a playground of the page by its `id`. The file is then that one's program, as the reader has it. Here they
+edit a stylesheet in one playground, and the page in the other is drawn with it:
+
+```html
+<paidia-playground id="style" language="css" chrome="none">
+  <pre><code>h2 { color: teal; }</code></pre>
+</paidia-playground>
+<paidia-playground language="html" notes>
+  <pre><code>&lt;link rel="stylesheet" href="card.css">
+&lt;h2>Kiwi&lt;/h2></code></pre>
+  <template data-file="card.css" data-from="style"></template>
+</paidia-playground>
+```
+
+`data-output` names an output of that playground, and the file is what the output shows, such as the rows of a query:
+
+```html
+<template data-file="books.csv" data-from="books" data-output="run"></template>
+```
+
+[A page and its stylesheet](examples.md#a-page-and-its-stylesheet) and
+[A query and the program that reads it](examples.md#a-query-and-the-program-that-reads-it) are whole examples.
+
+- **A program** is what Run of that playground runs: its code, after its setup, its prelude and what it `depends-on`. The languages
+  may differ. Two playgrounds may each have the other's program.
+- **An output** gives its last table as CSV. One without a table gives its text, without warnings and errors. The name is one that
+  [`tabs`](#outputs-apart-marks-and-comparisons) takes, also of a part.
+- **Run** runs the playground of such an output first, if it has no result or its code has changed. If that ends in an error, the
+  reader reads that this program needs the result of another one, which they are to run first. Stop ends both runs; one that the
+  reader had begun there is waited for and goes on.
+- **The reader sees** in the toolbar what this playground uses, with a link. A change there marks its outputs as out of date.
+- **What you write in the template** is the file until the other playground has given it a text. In a page that
+  [your build drew](building.md) the file is there from the start, as the build made it.
+- **A mistake** fails the run with `dependency-missing` (no such `id` or output) or `dependency-cycle` (two that need each
+  other's result).
+- **A stranger's program** makes a stranger's file: what has it runs on the reader's press alone.
+- **`autorun`** does not run a playground whose file is an output, since what the reader typed into the other one may be in it. To
+  show its result at once, compute it [when the site builds](building.md).
+- **In a script** the row of `files` is `{ name, text, from, output }`. `precompute` makes the files too, and for an output it
+  runs the other playground.
 
 ### A file of the reader's
 
@@ -1044,7 +1089,7 @@ and its detail holds:
 | `run` | who started it (`by`: `reader`, `site` for a script, `auto`), why (`trigger`: `run`, `change`, `demand`), its `id`, and `action` for a button of an item |
 | `language`, `code` | the language's id, and the reader's code that ran |
 | `foreign` | `true` for the output of a stranger's code, such as that of a share link |
-| `firstLine`, `documentHash` | where that code begins in the lines that the items name, and a hash of the program with its hidden parts |
+| `firstLine`, `documentHash` | where that code begins in the lines that the items name, and a hash of the program with its hidden parts and with the files that other playgrounds make |
 | `snapshot` | `1`, the version of this format |
 
 A field that does not apply is absent.

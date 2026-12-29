@@ -114,6 +114,7 @@ import {
   OutputsState,
   produceDue,
   run,
+  runsNow,
   seed,
   sessionName,
   snapshotOf,
@@ -123,7 +124,7 @@ import type { Parts } from "./parts.ts";
 import { activate, language, loadPackage, preload, SessionState, unnameAll } from "./session.ts";
 import { AgainState, askAgain, missed, onItsWay, unwatchMissed } from "./again.ts";
 import { wraps } from "./aids.ts";
-import { trackSince } from "./since.ts";
+import { trackSource } from "./source.ts";
 import { trackNotCome } from "../not-come.ts";
 import { trackWait } from "./wait.ts";
 import { chooseLanguage, speak } from "./speech.ts";
@@ -216,9 +217,12 @@ export class ModelCore extends EventTarget implements Model {
     startSnapshot(me, facade?.empty);
     // The reader typed in a field: an edit, as one of the code is (D171).
     this.addEventListener("playground-input", () => resetStands(me));
-    trackSince(this, {
+    trackSource(this, {
       since: () => me.document.since,
       foreignPackage: () => me.session.conn?.packageProvenance === "foreign",
+      rules: () => me.session.conn?.package.manifest,
+      runs: (output, any) => !me.disposed && runsNow(me, output, any),
+      runFor: (outputs, check, options) => run(me, outputs, { by: "site", ...options }, check),
     });
     trackKnown(this, () => knownNow(me));
     const made = { ...options };

@@ -23,7 +23,7 @@ import { stepsIn, variantsAt } from "../../protocol/roles.ts";
 import type { WorkState } from "../model/core-port.ts";
 import type { Feature, FeatureApis } from "../model/feature.ts";
 import type { PlaygroundOptions } from "../model/types.ts";
-import { asks, asksFor } from "../options.ts";
+import { asks, asksFor, linksFiles } from "../options.ts";
 import { sharedPart } from "../share-address.ts";
 
 /** Where the engine runs, once its connection is made (the kernel's type, which a site's condition reads too). */
@@ -159,6 +159,12 @@ export const FEATURES: readonly AnyFeatureRow[] = [
       manifest: (m) => m.workers.some((w) => declaredFeatures(w).includes("input")),
     },
     load: () => import("./input-live.ts").then((m) => m.inputLive),
+  },
+  {
+    name: "linked-files",
+    // A file beside the code is another playground's program, or what that one shows (D262).
+    when: { option: linksFiles },
+    load: () => import("./linked-files.ts").then((m) => m.linkedFiles),
   },
   // Loaded by the session when the engine is ready and a server is wanted (D113).
   { name: "lsp", when: {}, load: () => import("./lsp.ts").then((m) => m.lsp) },

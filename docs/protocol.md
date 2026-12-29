@@ -1081,8 +1081,9 @@ A dialect that the reader chose for a run changes what is wrong with the code. A
   an `after` text) and gives a `ChainDocument`. That adds `usesEnd` and `usesLines`, where the dependencies'
   documents end, and `codeEnd`, where the cell's code ends and its suffix starts. Each cell's suffix follows its
   own code.
-- `documentHash(text)` is the `documentHash` of an `OutputSnapshot`: a hash for telling documents apart, not
-  cryptographic, and never a proof of anything.
+- `documentHash(text, files)` is the `documentHash` of an `OutputSnapshot`: a hash for telling documents apart, not
+  cryptographic, and never a proof of anything. `files` are those that other playgrounds make
+  ([`MadeFile`s](playgrounds.md#a-file-that-another-playground-makes)); without one the hash is the text's.
 
 ### 4.3 The router
 

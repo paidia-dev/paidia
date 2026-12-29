@@ -69,6 +69,7 @@
   "noWebAssembly": "此語言需要 WebAssembly，但它在此瀏覽器中已關閉或不存在。",
   "browserTooOld": "此瀏覽器版本過舊，無法在此頁面上執行程式碼。請更新瀏覽器或使用其他瀏覽器。",
   "codeTooLong": "程式碼太長。請縮短後再試一次。",
+  "needsResult": "此程式需要本頁面上另一個程式的結果。請先執行那個程式。",
   "pressFailed": "操作未成功。如果下次仍不成功，請重新載入頁面。",
   "downloading": "正在下載 {name}…",
   "downloadingUnnamed": "正在下載語言…",

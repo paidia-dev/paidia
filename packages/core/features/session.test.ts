@@ -206,6 +206,39 @@ describe("the session feature", () => {
     }
   }, 30000);
 
+  it("runs a cell once for all that wait for it: the Stop of one is not the others', its own is", async () => {
+    const cell = page();
+    let go = () => {};
+    const held: Feature = {
+      name: "test.held",
+      install: (host) =>
+        void host.run.beforeRun(() => new Promise<void>((resolve) => (go = resolve))),
+    };
+    const a = cell({ code: "def a", id: "a", session: "nb" }, [held]);
+    const users = ["b", "c"].map((id) =>
+      cell({ code: "use a", id, session: "nb", dependsOn: ["a"] }),
+    );
+    await Promise.all([a, ...users].map(({ model }) => model.ready));
+    const press = async () => {
+      const runs = users.map(({ model }) => model.run("session", { by: readerToken() }));
+      await vi.waitFor(() => expect(a.model.output("session").status).toBe("running"));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return async () => (await Promise.all(runs)).map(({ outputs }) => outputs["session"]);
+    };
+    const first = await press();
+    users[0]?.model.stop();
+    go();
+    expect((await first()).map((run) => run?.status)).toEqual(["cancelled", "ok"]);
+    expect(state(a.model)).toMatchObject({ runs: 2, run: 1 });
+
+    a.model.code = "def a\ndef d";
+    const second = await press();
+    a.model.stop();
+    expect((await second()).map((run) => run?.error?.code)).toEqual([
+      ...["dependency-failed", "dependency-failed"],
+    ]);
+  }, 30000);
+
   it("counts a run that was refused as none, whatever the output showed before (D230)", async () => {
     const cell = page();
     const a = cell({ code: "def a", id: "a", session: "nb" });

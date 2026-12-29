@@ -69,6 +69,7 @@
   "noWebAssembly": "Haec lingua WebAssembly requirit, quod in hoc navigatro aut exstinctum est aut deest.",
   "browserTooOld": "Hoc navigatrum vetustius est quam ut codicem in hac pagina exsequatur. Id renova aut alio utere.",
   "codeTooLong": "Codex nimis longus est. Eum breviorem fac et iterum conare.",
+  "needsResult": "Hoc programma effectum alterius programmatis huius paginae requirit. Illud prius exsequere.",
   "pressFailed": "Id non successit. Si proxime quoque non succedet, paginam iterum onera.",
   "downloading": "{name} depromitur…",
   "downloadingUnnamed": "Lingua depromitur…",

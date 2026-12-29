@@ -69,6 +69,7 @@
   "noWebAssembly": "Bahasa ini memerlukan WebAssembly, yang dimatikan atau tidak ada di browser ini.",
   "browserTooOld": "Browser ini terlalu lama untuk menjalankan kode di halaman ini. Perbarui atau gunakan browser lain.",
   "codeTooLong": "Kodenya terlalu panjang. Persingkat lalu coba lagi.",
+  "needsResult": "Program ini memerlukan hasil program lain di halaman ini. Jalankan program itu lebih dulu.",
   "pressFailed": "Itu tidak berhasil. Jika lain kali juga tidak berhasil, muat ulang halaman ini.",
   "downloading": "Mengunduh {name}…",
   "downloadingUnnamed": "Mengunduh bahasa…",

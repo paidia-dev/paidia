@@ -162,6 +162,8 @@ export interface Messages {
   browserTooOld: string;
   /** The code, or the files beside it, are longer than what can be checked or run (millions of characters). */
   codeTooLong: string;
+  /** Said in the place of the output, where the program reads a file that is the result of another program on the page, with a Run of its own: that one was not run yet, or its run gave no result. */
+  needsResult: string;
   /** Said below the code when a button did nothing, for an error of the page's own program that has no better sentence. It names no button. */
   pressFailed: string;
   /** The language downloads: {name} is the language. */

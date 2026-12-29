@@ -108,7 +108,7 @@ Narrower rules inside the layers, each an error of `biome.json` or of a GritQL r
   holds (D111).
 - **The model's record.** Outside `packages/core/model`, code imports only its `model.ts`,
   `feature.ts`, `events.ts` and `types.ts`; a feature (`core/features/`) also `core-port.ts`
-  (and `cells.ts` also `since.ts`). A feature reaches the model through `FeatureHost` and
+  (and `cells.ts`, `linked-files.ts` and `needed.ts` also `source.ts`). A feature reaches the model through `FeatureHost` and
   `CorePort`, never its internals (D137).
 - **Methods by row.** No `case`, `===` or `switch` on a method's name in `kernel`, `core` or
   `worker`: code compares the row object (`no-method-compare.grit`, D133).
@@ -178,7 +178,7 @@ The kernel decides what reaches a worker. Seven rules hold, each with its test:
 | `mayGo`, `turned` | Whether the playground's text may go where its worker runs, and whether the site's own run of it may: on the site's remote both wait for the reader. Only `session` and `input-live` ask; a site's feature reads `state.remote` |
 | `prepare` | `model.preload()` with when to ask again, for the page's own queue |
 | `activateFor` | `model.activate()` for a step: the question for the site's remote is about the worker that steps, and its button does the step. Only `steps` needs it |
-| `beforeRun`, `runFor`, `asks`, `held` | A run that holds back what runs for it once the reader's press was for another program (D230), and what Reset runs again, or keeps until the reader answers the question for the site's remote (D249). Only `session` runs something first; a site's feature has `host.run.beforeRun` |
+| `beforeRun`, `runFor`, `asks`, `held` | A run that holds back what runs for it once the reader's press was for another program (D230), and what Reset runs again, or keeps until the reader answers the question for the site's remote (D249). Only `session` and `linked-files` run something first; a site's feature has `host.run.beforeRun` |
 | `follow` | What the playground is built on has a new result: an output that `live` names, and that the reader ran here before, runs again (D262). Only `cells` knows of the others; a site's feature calls `model.run()` |
 | `ran` | Whether an output's last run was the playground's own, on the code as it is, whatever the output still shows. Only `follow` and `steps` ask, to produce it again; `isCurrent()` says it of a run's event |
 | `seedAt` | `model.seed()` for the outputs as they stand at a step of the published states: no result of the page's code as a whole, so a Reset does not bring it back. Only `steps` has such states |

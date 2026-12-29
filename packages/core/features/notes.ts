@@ -6,7 +6,8 @@
  *
  * - **The document.** The text after the code and the files are the feature's contribution
  *   (`host.document.contribute`), the page's own: a run and the language server read the whole
- *   program, and the editor's lines stay the reader's. The workers are told the files with it. Of
+ *   program, and the editor's lines stay the reader's. The workers are told the files with it. One that
+ *   another playground makes has its text from there, and who wrote it (`madeFiles`, D262). Of
  *   files whose names are none or clash (D179), those that fit are shown, and a run says what is wrong.
  * - **An author's notes** (`kind: "note"`, D206) are numbered once, over the code and the parts fixed
  *   beside it, so a number stays its note's. What draws them on every rung is a chunk of its own
@@ -28,16 +29,18 @@
  */
 import { SHOWN_PARTS, type ShownPart } from "../../data/attributes.ts";
 import { numbered } from "../../data/note-text.ts";
-import { checkFiles, checkNotes, type Note } from "../../data/notes.ts";
+import { checkFiles, checkNotes, type Note, type SiblingFile } from "../../data/notes.ts";
 import { filesThatFit, type Position } from "../../protocol/index.ts";
 import { offsetAt } from "../../protocol/text.ts";
 import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
 import { positionOf } from "../code-range.ts";
 import { lineFeeds } from "../dedent.ts";
 import { reaches } from "../editor/lines.ts";
+import { madeFiles } from "../made-files.ts";
 import { coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 import type { FixedParts, NotesKeys, PlaygroundOptions } from "../model/types.ts";
+import { alike } from "../options.ts";
 import type { NoteButtons } from "./notes.button.ts";
 import { notesLines } from "./notes.lines.ts";
 
@@ -75,11 +78,8 @@ export interface PlacedNote {
   readonly part?: ShownPart | undefined;
 }
 
-/** A file beside the reader's code: its path and text. */
-export interface NoteFile {
-  readonly name: string;
-  readonly text: string;
-}
+/** A file beside the reader's code: its path and text as they are now. */
+export type NoteFile = Readonly<SiblingFile>;
 
 /** What a drawing part asks the feature, and how it hears that the notes changed. */
 export interface NotesSide {
@@ -194,8 +194,8 @@ const textOf = (n: Kept): string | undefined =>
 
 /** The files beside the code as the page gave them, checked by their schema: a list it refuses is none. */
 const filesOf = (options: Readonly<PlaygroundOptions>): NoteFile[] =>
-  checkFiles(options.files ?? []).map(({ name, text }) =>
-    Object.freeze({ name, text: lineFeeds(text) }),
+  checkFiles(options.files ?? []).map((file) =>
+    Object.freeze({ ...file, text: lineFeeds(file.text) }),
   );
 
 export const notes = coreFeature({
@@ -248,7 +248,6 @@ export const notes = coreFeature({
       source = options.notes === undefined ? [] : numberedNotes(checkNotes(options.notes));
       after = options.afterCode || undefined;
       files = filesOf(options);
-      shown = filesThatFit(files);
     };
     read();
     restart();
@@ -283,15 +282,29 @@ export const notes = coreFeature({
         const { text } = fixed[part] ?? {};
         return text === undefined ? [] : placed(text, source, part).map((note) => ({ note, text }));
       });
+    /** What another playground gives each file that it makes: its text now, and who wrote that (D262). */
+    const madeOf = (file: NoteFile) => madeFiles.get(model)?.(file);
+    /** Those to show, as they are now: the same list until one is another. */
+    const showing = (): NoteFile[] => {
+      const now = files.map((file) =>
+        Object.freeze({ ...file, text: madeOf(file)?.text ?? file.text }),
+      );
+      const fit = filesThatFit(now);
+      if (!alike(fit, shown)) shown = fit;
+      return shown;
+    };
     // The files in the snapshot: the `plain` and `none` rungs draw them in a region (D164).
-    const slice = host.slice<Required<NotesKeys>>({ files: shown });
+    host.slice<Required<NotesKeys>>({ files: showing() }, () => ({ files: showing() }));
 
     const contribution = host.document.contribute(() => {
       if (after === undefined && files.length === 0) return undefined;
       return {
         after:
           after === undefined ? [] : [{ name: "after", code: after, provenance: "site", since }],
-        files: files.map((f) => ({ name: f.name, text: f.text, provenance: "site", since })),
+        files: files.map((file) => {
+          const { name, text } = file;
+          return { name, text, provenance: "site" as const, since, ...madeOf(file) };
+        }),
       };
     });
     host.onDispose(() => contribution.remove());
@@ -305,7 +318,6 @@ export const notes = coreFeature({
       if (parts) {
         since = performance.now();
         contribution.invalidate();
-        slice.set({ files: shown });
       }
       redraw();
     });
@@ -336,7 +348,7 @@ export const notes = coreFeature({
           part: note.part,
         }));
       },
-      files: () => shown,
+      files: showing,
       fixed: () => fixed,
       buttons: () => buttons,
       mounted: (draw) => {
@@ -407,12 +419,14 @@ export const notes = coreFeature({
       redraw();
     });
     let server = model.snapshot.state.server;
+    let drawn = shown;
     host.onDispose(
       model.subscribe(() => {
         if (current()) redraw();
-        if (model.foreign !== foreign || model.snapshot.fixed !== fixed) {
+        if (model.foreign !== foreign || model.snapshot.fixed !== fixed || shown !== drawn) {
           foreign = model.foreign;
           fixed = model.snapshot.fixed;
+          drawn = shown;
           redraw();
         }
         const now = model.snapshot.state.server;

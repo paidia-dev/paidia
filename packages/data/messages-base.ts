@@ -94,6 +94,7 @@ export const english: Readonly<Messages> = Object.freeze({
   noWebAssembly: "This language needs WebAssembly, which is turned off or missing in this browser.",
   browserTooOld: "This browser is too old to run code on this page. Update it or use another one.",
   codeTooLong: "The code is too long. Make it shorter and try again.",
+  needsResult: "This program needs the result of another one on this page. Run that one first.",
   pressFailed: "That did not work. Load the page again if it does not work the next time either.",
   downloading: "Downloading {name}…",
   downloadingUnnamed: "Downloading the language…",

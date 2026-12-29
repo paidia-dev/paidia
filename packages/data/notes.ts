@@ -60,7 +60,12 @@ export interface NoteRequest {
 export interface SiblingFile {
   /** Its path, relative, as the package sees it. */
   name: string;
+  /** With `from`: what the file holds until the other playground gives it a text, and where there is no script. */
   text: string;
+  /** The `id` of a playground on the page: the file is that one's program (D262). */
+  from?: string | undefined;
+  /** An output of that playground, or a part of one (`run`, `run.stdout`): the file is what it shows instead. */
+  output?: string | undefined;
 }
 
 /** A text read for its notes. */
@@ -373,9 +378,14 @@ export function checkNotes(value: unknown): Note[] {
   return found.ok ? found.value : [];
 }
 
-/** A file beside the code, as a page gives it: a name of at most 256 characters, its text. */
+/** A file beside the code, as a page gives it: a name of at most 256 characters, its text, and what makes it. */
 const fileSchema = object(
-  { name: string({ minLength: 1, maxLength: 256 }), text: string() },
+  {
+    name: string({ minLength: 1, maxLength: 256 }),
+    text: string(),
+    from: optional(string({ minLength: 1 })),
+    output: optional(string({ minLength: 1 })),
+  },
   { strict: true },
 );
 
@@ -383,7 +393,7 @@ const fileSchema = object(
  * The files beside the code a page carries, checked: a value that is not a list of files is none.
  * Whether each name is a file's, and no two clash, is for `isFilePath` and `pathClash` to say.
  */
-export function checkFiles(value: unknown): { name: string; text: string }[] {
+export function checkFiles(value: unknown): SiblingFile[] {
   const found = validate(array(fileSchema, { maxItems: NOTES_LIMITS.files }), value);
   return found.ok ? found.value : [];
 }

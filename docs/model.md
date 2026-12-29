@@ -807,6 +807,7 @@ of one, typed:
 | `hints` | `hintsFeature` | an exercise's hints and solution | with either |
 | `input` | `inputFeature` | the fields for input, arguments and options | with `inputs` |
 | `input-live` | `inputLiveFeature` | a running program asks for a line | whose package can |
+| `linked-files` | `linkedFilesFeature` | gets a file from the playground [that makes it](playgrounds.md#a-file-that-another-playground-makes) | with such a file |
 | `lsp` | `lspFeature` | the language server: diagnostics and the [queries](#queries-without-a-view) | with the editor `full` |
 | `marks` | `marksFeature` | marked, inserted and linked ranges of the code | with `markers`, `bands` or `diff`, or when a script asks |
 | `notes` | `notesFeature` | the page's notes, `files` and `afterCode` | with any of them |

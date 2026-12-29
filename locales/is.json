@@ -69,6 +69,7 @@
   "noWebAssembly": "Þetta forritunarmál þarf WebAssembly, sem slökkt er á eða vantar í þennan vafra.",
   "browserTooOld": "Þessi vafri er of gamall til að keyra kóða á þessari síðu. Uppfærðu hann eða notaðu annan.",
   "codeTooLong": "Kóðinn er of langur. Styttu hann og reyndu aftur.",
+  "needsResult": "Þetta forrit þarf niðurstöðu úr öðru forriti á þessari síðu. Keyrðu hitt forritið fyrst.",
   "pressFailed": "Þetta tókst ekki. Ef það tekst ekki heldur næst skaltu hlaða síðunni aftur.",
   "downloading": "Sækir {name}…",
   "downloadingUnnamed": "Sækir forritunarmálið…",

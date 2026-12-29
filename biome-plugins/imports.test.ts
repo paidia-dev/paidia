@@ -131,7 +131,7 @@ const files: Record<string, { passes: string[]; refused: string[] }> = {
     ],
     refused: [
       // Only the cells read how old a model's text is; `trackSince` writes what admission reads.
-      "../model/since.ts",
+      "../model/source.ts",
       ...["../model/hosts.ts", "../model/parts.ts", "../model/session.ts", "../model/state.ts"],
       ...["../model/document.ts", "../model/outputs.ts", "../model/editor-attach.ts"],
       ...[
@@ -142,12 +142,12 @@ const files: Record<string, { passes: string[]; refused: string[] }> = {
     ],
   },
   "packages/core/features/cells.ts": {
-    passes: ["../model/since.ts", "../model/core-port.ts"],
+    passes: ["../model/source.ts", "../model/core-port.ts"],
     refused: ["../model/hosts.ts", "../model/parts.ts"],
   },
   "packages/core/controls/x.ts": {
     passes: ["../model/model.ts", "../model/types.ts", "../features/table.ts"],
-    refused: ["../model/core-port.ts", "../model/since.ts", "../model/hosts.ts"],
+    refused: ["../model/core-port.ts", "../model/source.ts", "../model/hosts.ts"],
   },
   "packages/core/model/x.ts": {
     passes: ["./hosts.ts", "./session.ts", "./core-port.ts", "../features/table.ts"],

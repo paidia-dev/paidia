@@ -350,7 +350,7 @@ export function placeEngine(me: Parts): void {
   for (const leave of me.hosts.hooks.leave) leave();
   me.session.offEngine?.call(me.model);
   me.session.offEngine = undefined;
-  endRuns(me, undefined, true);
+  endRuns(me, undefined, true, true);
   dropConnection(me);
   current.close();
   const placing = connectEngine(me, current).catch(() => {});

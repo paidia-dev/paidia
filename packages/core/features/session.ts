@@ -39,6 +39,7 @@ import type { DocumentPart, FeatureHost } from "../model/feature.ts";
 import type { Model } from "../facade.ts";
 import type { SessionKeys, SessionLost, SessionState } from "../model/types.ts";
 import { byOf } from "../given.ts";
+import { runNeeded } from "./needed.ts";
 
 /** What `feature("session")` gives. */
 export interface SessionApi {
@@ -365,8 +366,8 @@ export const session = coreFeature<SessionApi>({
     // not run there goes whole in this run's text (`ran()` leaves it in), which the press that
     // runs this one admits with it. A press for one program (D230) is asked before each cell, since the one
     // before it took its time, and goes with the cell's own run, which waits for its editor before it is sent:
-    // no cell runs for a program that is there no more, and the refusal ends this run too. What ends this run, such as
-    // its Stop, ends the cell's that it waits for.
+    // no cell runs for a program that is there no more, and the refusal ends this run too. One that the reader stopped
+    // there gives this run nothing to build on.
     core.beforeRun(async (kind, check, signal) => {
       join();
       if (!env || kind === "auto" || host.document.composed().provenance === "foreign") return;
@@ -374,16 +375,16 @@ export const session = coreFeature<SessionApi>({
         const member = c === cell ? undefined : env.members.get(c);
         if (!member) continue;
         if (!env.lost && member.run !== undefined && member.hash === member.now()) continue;
-        check();
-        const result = await member.runFor(check, { signal });
-        for (const output of Object.values(result.outputs)) {
-          const { error } = output;
-          if ((output.status === "timeout" || output.status === "failed") && error)
-            throw new PlaygroundError(
-              error.code as PlaygroundError["code"],
-              `the cell ${c.id ?? c.label ?? "it builds on"} did not finish: ${error.message}`,
-              error.ms === undefined ? {} : { ms: error.ms },
-            );
+        const outputs = sessionOutputs(member.model);
+        await runNeeded(member.model, outputs, check, signal);
+        for (const id of outputs) {
+          const { status, error } = member.model.output(id);
+          if (status !== "timeout" && status !== "failed" && status !== "cancelled") continue;
+          throw new PlaygroundError(
+            (error?.code ?? "dependency-failed") as PlaygroundError["code"],
+            `the cell ${c.id ?? c.label ?? "it builds on"} did not finish: ${error?.message ?? "it was stopped"}`,
+            error?.ms === undefined ? {} : { ms: error.ms },
+          );
         }
       }
     });

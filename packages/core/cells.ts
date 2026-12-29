@@ -117,14 +117,14 @@ export function chainOf(cell: Cell, cells: Cells): { cells: Cell[]; error?: Play
   return { cells: result.order };
 }
 
-/** The cells `cell` names itself, as links: those found, in the order named. */
-export function usesOf(cell: Cell, cells: Cells): Use[] {
-  const out: Use[] = [];
-  for (const dep of cell.dependsOn) {
-    const found = typeof dep === "string" ? cells.get(dep) : dep[CELL];
-    if (!found) continue;
-    const id = found.id ?? (typeof dep === "string" ? dep : "");
-    out.push({ id, label: found.label || id });
+/** The cells that `names` say, as links: those found, each once, in the order named. */
+export function usesOf(names: Cell["dependsOn"], cells: Cells): Use[] {
+  const found = new Map<Cell, Use>();
+  for (const name of names) {
+    const cell = typeof name === "string" ? cells.get(name) : name[CELL];
+    if (!cell || found.has(cell)) continue;
+    const id = cell.id ?? (typeof name === "string" ? name : "");
+    found.set(cell, { id, label: cell.label || id });
   }
-  return out;
+  return [...found.values()];
 }

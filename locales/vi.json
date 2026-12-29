@@ -69,6 +69,7 @@
   "noWebAssembly": "Ngôn ngữ này cần WebAssembly, nhưng trình duyệt này đã tắt hoặc không có.",
   "browserTooOld": "Trình duyệt này quá cũ để chạy mã trên trang này. Hãy cập nhật hoặc dùng trình duyệt khác.",
   "codeTooLong": "Mã quá dài. Hãy rút ngắn rồi thử lại.",
+  "needsResult": "Chương trình này cần kết quả của một chương trình khác trên trang này. Hãy chạy chương trình đó trước.",
   "pressFailed": "Thao tác không thành công. Nếu lần sau vẫn không được, hãy tải lại trang.",
   "downloading": "Đang tải xuống {name}…",
   "downloadingUnnamed": "Đang tải xuống ngôn ngữ…",

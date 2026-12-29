@@ -26,7 +26,7 @@ paths:
   less while a run that somebody asked for waits behind it.
 - **The model's wall** (D137). Outside `packages/core/model/`, import only its `model.ts`,
   `feature.ts`, `events.ts` and `types.ts`; a feature (`core/features/`) also `core-port.ts`, and
-  `features/cells.ts` also `since.ts`. A `Why` or a `provenance:` is written only in
+  `features/cells.ts`, `linked-files.ts` and `needed.ts` also `source.ts`. A `Why` or a `provenance:` is written only in
   `core/model/document.ts` (`no-why.grit`).
 - **A method is a row** (`docs/decisions/D133.md`). Between the page and a worker, send and serve by
   the rows of `METHOD`, through `call`, `tell` and `on` of a connection. Its sender, admission,

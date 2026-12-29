@@ -31,6 +31,7 @@ export const ERROR_CODES = [
   "dependency-cycle",
   "dependency-language",
   "dependency-missing",
+  "dependency-failed",
   "remote-unknown",
   "remote-unavailable",
   "remote-consent",

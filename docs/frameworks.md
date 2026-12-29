@@ -119,7 +119,8 @@ What the elements can do ([elements.md](elements.md)) is a prop.
   the script, so the server's HTML lacks it.
 - **What the element reads from a `<template>`** is a prop too, set by the script: `setup`, `prelude`, `tests`
   (`onItems` gets what they came to as `checks`), `stdin`, `hints`, `solution`, `afterCode` (hidden text after
-  the code; `after` is the DOM's own method), `files` (`{ name, text }[]`), `noteList` (a build's notes, and
+  the code; `after` is the DOM's own method), `files` (`{ name, text }[]`, with `from` and `output` where [another
+  playground makes the file](playgrounds.md#a-file-that-another-playground-makes)), `noteList` (a build's notes, and
   your own on lines) and `examples`. The prop wins over the template. The templates `data-after`, `data-file`
   and `data-notes` count only with the attribute `notes`. The props count without it.
 - **A change within an object or a list** (`files[0].text = "…"`) reaches the element in Vue, Svelte and Solid, whose

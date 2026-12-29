@@ -69,6 +69,7 @@
   "noWebAssembly": "Diese Sprache braucht WebAssembly, das in diesem Browser ausgeschaltet ist oder fehlt.",
   "browserTooOld": "Dieser Browser ist zu alt, um auf dieser Seite Code auszuführen. Aktualisieren Sie ihn oder verwenden Sie einen anderen.",
   "codeTooLong": "Der Code ist zu lang. Kürzen Sie ihn und versuchen Sie es erneut.",
+  "needsResult": "Dieses Programm braucht das Ergebnis eines anderen auf dieser Seite. Führen Sie zuerst das andere aus.",
   "pressFailed": "Das hat nicht funktioniert. Laden Sie die Seite neu, wenn es auch beim nächsten Mal nicht funktioniert.",
   "downloading": "{name} wird heruntergeladen…",
   "downloadingUnnamed": "Die Sprache wird heruntergeladen…",

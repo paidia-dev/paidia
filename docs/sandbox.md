@@ -158,8 +158,8 @@ Each playground records where its code came from, and the snapshot says it (`pro
 | `reader` | the reader's: typed over the site's code, or stored by the reader |
 | `foreign` | from a link, another user, a collaborator, an edit in the editor that does not show it is the reader's, or the framed embed's parent |
 
-**A document is as foreign as its most foreign part:** the code, the setup, a prelude, or a cell it builds on. A cell in a foreign package
-counts as foreign whoever wrote its code, since an example of that package may be in it.
+**A document is as foreign as its most foreign part:** the code, the setup, a prelude, a cell it builds on, or a file that another
+playground makes. A playground in a foreign package counts there as foreign whoever wrote its code, since an example of that package may be in it.
 
 **It stays foreign** until `reset()`, or until the site gives it other text.
 
@@ -548,6 +548,7 @@ A marked playground whose package runs a worker on your remote runs there withou
 reader who scrolls to one starts a session there.
 
 **What goes to the remote** is wholly the page's: this text, the page's files beside it, the playground's own `stdin` and `argv`, and nothing else.
+A playground whose file is another one's output waits for the reader's Run.
 It is not the reader's agreement. Nothing they wrote or typed (an edit, a stored edit, an input field's text or option), and no file that
 changed after the run started, goes there before they agree and turn to that playground. Their own press asks as for any other run
 there, a step too. Which tag they open goes, as a check of the page's text.
@@ -711,7 +712,7 @@ running, if the first question was about checking.
 
 **What a no covers.** In a playground where they answered no, they are asked until they agree there: a yes in another one does not overrule
 it. Until then its text, with what they typed into its input fields, goes only as part of another playground that builds on it
-(`depends-on`): once the reader ran that one or went into its editor, also as they go on typing in this one. A no ends when the page unloads, or
+(`depends-on`) or has it as a file: once the reader ran that one or went into its editor, also as they go on typing in this one. A no ends when the page unloads, or
 once the element was out of the page for more than 30 seconds. Put back later, it is a new playground, whose text goes as the reader
 turns to it if they agreed in another one.
 
@@ -726,6 +727,7 @@ its editor with a click, a tap or a key. It then goes as they type.
 
 - A Run also sends what its program is made of: the cells it builds on, what the reader typed into their input fields, and its files.
 - With `depends-on`, going into an editor sends the cells that this playground builds on as well, as they are and as they change.
+  A [file that another playground makes](playgrounds.md#a-file-that-another-playground-makes) goes along in the same way.
 - Of any other playground they have not turned to nothing goes, neither its text nor the names of its files. A focus that a script gives does
   not count.
 - A playground you marked `autorun` sends its own text and the page's files beside it without asking, and nothing else

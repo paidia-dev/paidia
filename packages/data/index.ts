@@ -83,6 +83,7 @@ export {
   type DocumentParts,
   type DocumentRules,
   documentHash,
+  type MadeFile,
 } from "./prefix.ts";
 export {
   type CodeRange,

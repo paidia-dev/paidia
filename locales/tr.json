@@ -69,6 +69,7 @@
   "noWebAssembly": "Bu dil WebAssembly gerektiriyor; bu tarayıcıda ise kapalı ya da yok.",
   "browserTooOld": "Bu tarayıcı, bu sayfada kod çalıştırmak için çok eski. Güncelleyin veya başka bir tarayıcı kullanın.",
   "codeTooLong": "Kod çok uzun. Kısaltıp yeniden deneyin.",
+  "needsResult": "Bu programın, bu sayfadaki başka bir programın sonucuna ihtiyacı var. Önce onu çalıştırın.",
   "pressFailed": "Bu işe yaramadı. Bir dahaki sefere de yaramazsa sayfayı yeniden yükleyin.",
   "downloading": "{name} indiriliyor…",
   "downloadingUnnamed": "Dil indiriliyor…",

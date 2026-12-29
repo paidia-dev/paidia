@@ -34,6 +34,7 @@ const CORE_EXPORTS = [
   "httpStorage",
   "inputFeature",
   "inputLiveFeature",
+  "linkedFilesFeature",
   "lspFeature",
   "marksFeature",
   "notesFeature",

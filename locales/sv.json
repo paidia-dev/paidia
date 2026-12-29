@@ -69,6 +69,7 @@
   "noWebAssembly": "Det här språket behöver WebAssembly, som är avstängt eller saknas i den här webbläsaren.",
   "browserTooOld": "Den här webbläsaren är för gammal för att köra kod på den här sidan. Uppdatera den eller använd en annan.",
   "codeTooLong": "Koden är för lång. Korta ner den och försök igen.",
+  "needsResult": "Det här programmet behöver resultatet från ett annat program på den här sidan. Kör det programmet först.",
   "pressFailed": "Det fungerade inte. Ladda om sidan om det inte fungerar nästa gång heller.",
   "downloading": "Laddar ner {name}…",
   "downloadingUnnamed": "Laddar ner språket…",

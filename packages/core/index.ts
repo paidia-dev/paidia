@@ -190,6 +190,10 @@ export type { Capabilities } from "./queries/capabilities.ts";
 export type { Cell, Cells, Use } from "./cells.ts";
 export type { TextChange } from "./changes.ts";
 export type { DiffKind, DiffLine, LineDiff } from "./diff.ts";
+export {
+  type LinkedFilesApi,
+  linkedFiles as linkedFilesFeature,
+} from "./features/linked-files.ts";
 export { type LspApi, lsp as lspFeature } from "./features/lsp.ts";
 export {
   type MarkOptions,

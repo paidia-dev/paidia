@@ -429,9 +429,9 @@ export interface LspKeys {
 
 /** The keys of the `cells` feature (D92, D117). */
 export interface CellsKeys {
-  /** The cells this one builds on that exist now (D92), in the order named. */
+  /** The cells this one builds on that exist now (D92), in the order named, then those that make its files (D262). */
   readonly uses: readonly Use[];
-  /** Why the cells it builds on cannot be joined (D92): a cycle, another language, a missing cell. */
+  /** Why the cells it builds on cannot be joined, or a file not made: a cycle, another language, a missing cell or output. */
   readonly usesError: { code: string; message: string } | undefined;
 }
 
@@ -870,7 +870,9 @@ export interface PlaygroundOptions {
   /**
    * Files beside the code (D152), earlier first, by their paths, checked by their schema (a list it
    * refuses is none): a relative path each. A run with a name that is none is refused, and with two that are one
-   * file, or one the other's directory. Loads the `notes` feature. The page's own text, like `argv`.
+   * file, or one the other's directory. Loads the `notes` feature. The page's own text, like `argv`, but for one
+   * that another playground makes (`from`, `output`), which has that one's text and provenance: with one it
+   * loads `linked-files` too (D262).
    */
   files?: readonly SiblingFile[];
   /**

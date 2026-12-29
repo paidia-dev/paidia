@@ -18,7 +18,7 @@ import { lsp } from "../features/lsp.ts";
 import { remote } from "../features/remote.ts";
 import type { Model } from "../facade.ts";
 import { createModel, type ModelCore } from "./model.ts";
-import { textSince } from "./since.ts";
+import { textSince } from "./source.ts";
 import type { MarksKeys, PlaygroundOptions } from "./types.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
