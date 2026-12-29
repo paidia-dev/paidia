@@ -12,6 +12,6 @@
     "npm": "paidia package build npm --npm lambda-template-rust"
   },
   "devDependencies": {
-    "@paidia/core": "1.1.0"
+    "@paidia/core": "1.2.0"
   }
 }

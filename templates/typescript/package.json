@@ -12,9 +12,9 @@
     "npm": "paidia package build npm --npm lambda-template"
   },
   "devDependencies": {
-    "@paidia/core": "1.1.0",
-    "@paidia/protocol": "1.0.0",
-    "@paidia/worker": "1.0.0",
+    "@paidia/core": "1.2.0",
+    "@paidia/protocol": "1.2.0",
+    "@paidia/worker": "1.2.0",
     "@types/node": "26.6.12",
     "typescript": "6.0.3",
     "vite": "8.4.6"
