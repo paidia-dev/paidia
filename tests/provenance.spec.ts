@@ -8,7 +8,7 @@
  * so is one that the reader's undo, or the site itself, brought back after the site's own text took
  * its place.
  */
-import { FULL, NETWORK_FULL, serveFile, servePage, openPage } from "./sites.ts";
+import { FULL, NETWORK_FULL, serveFile, servePage, shareLink, openPage } from "./sites.ts";
 import { expect, type Page, test } from "@playwright/test";
 
 const SITES = { "a default page": FULL, "a page with sandbox.network": NETWORK_FULL } as const;
@@ -227,6 +227,37 @@ for (const rung of ["full", "plain"])
     expect(await siteRun(page, "p")).toBe("foreign-code");
     expect(await frames(page)).toEqual([]);
   });
+
+test("a stranger's program beside the code makes a stranger's of what has it: a press alone runs it, at the default (D262)", async ({
+  page,
+}) => {
+  const url = `${NETWORK_FULL}/beside.html`;
+  await servePage(
+    page,
+    url,
+    [
+      "<!doctype html>",
+      '<html lang="en"><head><meta charset="utf-8"><title>beside</title>',
+      '<script type="module" src="/element/sandbox.js"></script></head><body><main>',
+      '<paidia-playground id="a" language="echo" base="/" share><pre><code>ours</code></pre></paidia-playground>',
+      '<paidia-playground id="b" language="echo" base="/" notes><pre><code>include a.echo</code></pre>',
+      '<template data-file="a.echo" data-from="a"></template></paidia-playground></main></body></html>',
+    ].join("\n"),
+  );
+  const output = page.locator("#b .pg-output");
+  await openPage(page, url);
+  expect(await siteRun(page, "b")).toBe("ran");
+  await expect(output).toContainText("[file a.echo: 4]");
+  expect((await frames(page)).join()).toContain("/frame/network/");
+
+  await page.goto("about:blank");
+  await openPage(page, `${url}#${shareLink("a", "from the link")}`);
+  await expect(page.locator("#a .cm-content")).toHaveText("from the link");
+  expect(await siteRun(page, "b")).toBe("foreign-code");
+  await page.locator("#b .pg-run").click();
+  await expect(output).toContainText("[file a.echo: 13]");
+  expect((await frames(page)).join()).not.toContain("/frame/network/");
+});
 
 test("a link's text that the site sets again stays foreign over another language, as the element's children and while it has no playground", async ({
   page,

@@ -668,7 +668,7 @@ On \`basic\` and \`full\` the text before and after the code are lines of the ed
         },
         notes: `The code carries notes (https://github.com/paidia-dev/paidia/blob/main/docs/fences.md "Notes").
 
-They are the answers a build wrote (\`paidia pages\`) in \`<template data-notes>\`, the text after the code in \`<template data-after>\` and the files beside it in \`<template data-file="<path>">\`; and its author's notes on lines (\`@note:\`), each a numbered button at the end of its line that opens the text.
+They are the answers a build wrote (\`paidia pages\`) in \`<template data-notes>\`, the text after the code in \`<template data-after>\` and the files beside it in \`<template data-file="<path>">\` (with \`data-from\`, those that another playground makes); and its author's notes on lines (\`@note:\`), each a numbered button at the end of its line that opens the text.
 
 The static view and every editor show each answer as text in a box under its line (with \`editor="plain"\`, at the line's end) and hide the code's hidden spans (none while the document is foreign). A hover asks the language server again once it runs and 500 ms after the reader stops typing. The notes follow the reader's edits and are drawn only for the page's own code, not a stored or shared program.
 
@@ -758,7 +758,7 @@ A fence sets it only where the site's build allows it (\`allow: ["notes"]\`), \`
       m(
         "files",
         "readonly SiblingFile[] | undefined",
-        'The files beside the code, `{ name, text }` with a relative path, as the `<template data-file="<path>">`s give them while `notes` is on.\n\nA run and the language server have them with the code: F12 on a name from a file opens the file above the code. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy.',
+        'The files beside the code, `{ name, text }` with a relative path, as the `<template data-file="<path>">`s give them while `notes` is on.\n\nWith `from`, the `id` of another playground, a file is that one\'s program, and with `output` too what that output of it shows (`data-from` and `data-output` on the template). `text` stands until there is one. A run asks for such an output first, and fails with `dependency-failed` where it gives no result.\n\nA run and the language server have them with the code: F12 on a name from a file opens the file above the code. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy.',
       ),
       m(
         "noteList",

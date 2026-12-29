@@ -64,12 +64,19 @@ import {
   type TEMPLATES,
   programIn,
   programOf,
+  takenBy,
   type Seen,
   trackSends,
 } from "./early.ts";
 import type { Held } from "./held.ts";
 import { attributeValue, tell } from "./read.ts";
-import { type AttributeHandlers, type Factory, type Implementation, onceTurned } from "./shell.ts";
+import {
+  type AttributeHandlers,
+  type Factory,
+  type Implementation,
+  onceTurned,
+  wake,
+} from "./shell.ts";
 import type { PlaygroundHeld, PlaygroundMembers, TabsMembers } from "./specs.ts";
 
 type Table = typeof ATTRIBUTES;
@@ -551,6 +558,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
       else update[name] = value;
     }
     if (Object.keys(update).length > 0) model.update(update as PlaygroundUpdate);
+    if ("files" in update) for (const element of takenBy(this.#host)) wake(element);
     for (const apply of applies) apply();
   }
 
@@ -568,11 +576,20 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
 
   /**
    * The text after the code and the files hide code that a run evaluates, so they count only with the
-   * attribute `notes` (D96), or, the text, while it is shown (D197): a template without it is said once.
+   * attribute `notes` (D96), or, the text, while it is shown (D197): a template without it is said once. So is an
+   * output of no playground (D262).
    */
   #warnGated(): void {
-    if (notesOn(this.#host)) return;
     const has = (role: string) => this.#host.querySelector(`:scope > template[data-${role}]`);
+    if (notesOn(this.#host)) {
+      if (this.#host.querySelector(":scope > template[data-output]:not([data-from])"))
+        this.#dropped(
+          "template",
+          "data-output",
+          "counts with `data-from`, the playground it is of",
+        );
+      return;
+    }
     if (has("after") && !this.#held.has("afterCode") && !shownOf(this.#host).includes("after"))
       this.#dropped(
         "template",

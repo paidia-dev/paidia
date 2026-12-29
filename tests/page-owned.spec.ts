@@ -527,12 +527,13 @@ test("a property the page set stays through a new model, until the page takes it
   await expect(p.locator("#p").getByRole("button", { name: "Go", exact: true })).toBeVisible();
 });
 
-test("examples without a label are named in the page's language, and a gated template is said once", async ({
+test("examples without a label are named in the page's language, and a template that does not count is said once", async ({
   page: p,
 }) => {
   const warnings: string[] = [];
   p.on("console", (m) => m.type() === "warning" && warnings.push(m.text()));
-  const body = `<paidia-playground id="p" language="echo" base="/" toolbar="run examples"><pre><code>x</code></pre><template data-example>a</template><template data-example data-label="Zwei">b</template><template data-after>def u</template></paidia-playground>`;
+  const body = `<paidia-playground id="p" language="echo" base="/" toolbar="run examples"><pre><code>x</code></pre><template data-example>a</template><template data-example data-label="Zwei">b</template><template data-after>def u</template></paidia-playground>
+<paidia-playground id="q" language="echo" base="/" notes><pre><code>x</code></pre><template data-file="a.csv" data-output="run"></template></paidia-playground>`;
   await servePage(p, `${FULL}/page-owned.html`, page(body, "de"));
   await openPage(p, `${FULL}/page-owned.html`);
   const el = p.locator("#p");
@@ -549,8 +550,9 @@ test("examples without a label are named in the page's language, and a gated tem
       el.evaluate((el) => (el as never as { examples: { code: string }[] }).examples[0]?.code),
     )
     .toBe("c");
-  expect(warnings.filter((text) => text.includes("data-after"))).toEqual([
+  expect(warnings.filter((text) => text.includes(" template=")).sort()).toEqual([
     '<paidia-playground id="p"> template="data-after": counts with the attribute `notes`, or shown="after"',
+    '<paidia-playground id="q"> template="data-output": counts with `data-from`, the playground it is of',
   ]);
 });
 

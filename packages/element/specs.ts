@@ -59,7 +59,9 @@ import {
   idleSnapshot,
   isModel,
   liveOf,
+  named,
   noteParsed,
+  takenBy,
   TEMPLATES,
   textsOf,
 } from "./early.ts";
@@ -164,7 +166,14 @@ const CHECK = {
   ]),
   // The shape of the files and the notes: the `notes` feature checks each in full and drops what
   // does not fit, as it does with `createPlayground()`'s.
-  files: array(object({ name: string(), text: string() })),
+  files: array(
+    object({
+      name: string(),
+      text: string(),
+      from: optional(string()),
+      output: optional(string()),
+    }),
+  ),
   notes: array(object({ kind: string(), range: object({}) })),
   /** An exercise's hints (D172). */
   hints: array(string()),
@@ -214,17 +223,8 @@ const CHECKS = Object.fromEntries(
 const none = () => undefined;
 const empty = () => [];
 
-/** The elements of the host's root that an attribute names, one id per word. */
-const named =
-  (attribute: string) =>
-  (host: HTMLElement): Element[] => {
-    const root = host.getRootNode();
-    if (!(root instanceof Document || root instanceof ShadowRoot)) return [];
-    return (host.getAttribute(attribute) ?? "")
-      .split(/\s+/)
-      .filter(Boolean)
-      .flatMap((id) => root.getElementById(id) ?? []);
-  };
+/** The playground that a view's `for` names. */
+const shownBy = (host: Element): Element[] => named(host, [host.getAttribute("for") ?? ""]);
 
 /**
  * A table's observed names, and the properties that are an attribute's value: every row's but
@@ -362,7 +362,7 @@ export const paidiaPlayground: ShellSpec = {
   named: "label",
   load: () => import("./playground.ts").then((m) => m.create),
   // A cell's document holds the cells it builds on (D92).
-  needs: named("depends-on"),
+  needs: takenBy,
   ahead: (host) =>
     !saveData() &&
     preloads(attributeValue(host, ATTRIBUTES, "preload"), settings().defaults.preload) !==
@@ -394,7 +394,7 @@ export const paidiaOutput: ShellSpec = {
   methods: [],
   args: {},
   load: () => import("./output.ts").then((m) => m.create),
-  needs: named("for"),
+  needs: shownBy,
 } satisfies TypedSpec<OutputMembers, typeof OUTPUT_ATTRIBUTES, ViewHeld>;
 
 const controlEarly = {
@@ -412,7 +412,7 @@ export const paidiaControl: ShellSpec = {
   args: {},
   keepsPress: "click",
   load: () => import("./control.ts").then((m) => m.create),
-  needs: named("for"),
+  needs: shownBy,
 } satisfies TypedSpec<ControlMembers, typeof CONTROL_ATTRIBUTES, ViewHeld>;
 
 const tabsHeld = {} satisfies HeldTable;

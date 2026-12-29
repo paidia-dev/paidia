@@ -78,6 +78,17 @@ export function shownOf(host: Element): ShownPart[] {
   );
 }
 
+/** A `<template data-file>`: `data-from` and `data-output` say which playground makes it (D262). */
+function fileOf(template: HTMLTemplateElement): SiblingFile {
+  const { file = "", from, output } = template.dataset;
+  return {
+    name: file,
+    text: templateContent(template),
+    ...(from ? { from } : {}),
+    ...(output ? { output } : {}),
+  };
+}
+
 /**
  * The page's `<template data-after>` (while the attribute `notes` is on, or `after` is shown: the
  * text is then on the page, D197) and each `<template data-file="<path>">` (D96), as they are,
@@ -90,9 +101,7 @@ export function notePartsOf(
 ): { after: string | undefined; files: SiblingFile[] | undefined } {
   const after = host.querySelector(":scope > template[data-after]");
   const files = [...host.querySelectorAll(":scope > template[data-file]")].flatMap((t) =>
-    t instanceof HTMLTemplateElement
-      ? [{ name: t.getAttribute("data-file") ?? "", text: templateContent(t) }]
-      : [],
+    t instanceof HTMLTemplateElement ? [fileOf(t)] : [],
   );
   return {
     after:
@@ -218,9 +227,26 @@ export function trackSends(host: Element, now: () => string | undefined): void {
   sends.set(host, now);
 }
 
+/** The names of the playgrounds that `host` takes something of: those it builds on, and those that make its files (D262). */
+const takenNames = (host: Element): string[] => [
+  ...(host.getAttribute("depends-on")?.match(/\S+/g) ?? []),
+  ...((host as { files?: readonly SiblingFile[] }).files?.flatMap(({ from }) => from ?? []) ?? []),
+];
+
+/** The elements of the host's root that have these ids. */
+export function named(host: Element, ids: readonly string[]): Element[] {
+  const root = host.getRootNode();
+  return root instanceof Document || root instanceof ShadowRoot
+    ? ids.flatMap((id) => (id && root.getElementById(id)) || [])
+    : [];
+}
+
+/** The playgrounds that `host` takes something of, those there are: they load with it. */
+export const takenBy = (host: Element): Element[] => named(host, takenNames(host));
+
 /** A playground whose code a run takes, as a reader saw it (`programOf`). */
 export interface Seen {
-  /** None: a name in `depends-on` that no playground of the page has. */
+  /** None: a name (`takenNames`) that no playground of the page has. */
   readonly cell: Element | undefined;
   /** It was drawn: what the reader saw is what its model held. Else it is the page's own code. */
   readonly drawn: boolean;
@@ -244,14 +270,14 @@ export function programIn(cell: Element, drawn: boolean): string {
 
 /**
  * What the reader sees that a press of the still picture's Run would run (D230): this playground, then every
- * one that it builds on, near or far. The press counts for that, and for nothing written since.
+ * one that it builds on or has a file of, near or far. The press counts for that, and for nothing written since.
  */
 export function programOf(host: Element): Seen[] {
   const root = host.getRootNode() as Document | ShadowRoot;
   const cells = new Set<Element | undefined>([host]);
   // A set gives what is added while it is read.
   for (const cell of cells)
-    for (const id of cell?.getAttribute("depends-on")?.match(/\S+/g) ?? [])
+    for (const id of cell ? takenNames(cell) : [])
       cells.add(root.querySelector(`paidia-playground[id="${CSS.escape(id)}"]`) ?? undefined);
   return [...cells].map((cell) => {
     const drawn = cell?.shadowRoot?.firstChild != null;
