@@ -97,6 +97,7 @@ import { listedTags } from "./listed-tags.ts";
 import { filesIn, PLAYGROUNDS, writeFiles } from "./built-files.ts";
 import { besidePackage, copy, refuseLinksOut, replaceOutput, warn } from "./output.ts";
 import { copyLicences, type Held, stringsOf, writeLicenceList } from "./site-licences.ts";
+import { pieces } from "./stored-files.ts";
 import { titlesPath, writeTitles } from "./titles.ts";
 
 /**
@@ -160,7 +161,7 @@ type DirectoryOptions = Omit<SiteOptions, keyof SwitchOptions>;
 
 /**
  * Extensions of the files hosts compress (Cloudflare's list), as
- * `assemble`'s `HOST_COMPRESSED`: `assemble` stores any other file compressed
+ * `HOST_COMPRESSED` of ./stored-files.ts: `assemble` stores any other file compressed
  * already. A part (`<file>.part<N>`) counts by its file's extension.
  */
 const COMPRESSIBLE = /\.(js|mjs|json|wasm|html|css|svg|txt|map)(\.part\d+)?$/i;
@@ -319,21 +320,6 @@ export function checkNames(
       else if (name === id && other === id) throw new Error(`two packages with the id ${id}`);
       else throw new Error(`${name} names two packages: ${other} and ${id}`);
     }
-}
-
-/** Every stored piece of a manifest's workers: its path in the package, the file's path, and its hash. */
-export function pieces(manifest: Manifest): { path: string; file: string; hash: string }[] {
-  return manifest.workers.flatMap((w) =>
-    w.variants.flatMap((v) =>
-      v.files.flatMap((f) =>
-        (f.parts ?? [{ path: f.path, hash: f.hash }]).map((p) => ({
-          path: p.path,
-          file: f.path,
-          hash: p.hash,
-        })),
-      ),
-    ),
-  );
 }
 
 /** The index's entry for a package: what a host shows before it loads the manifest. */

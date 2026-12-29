@@ -7,15 +7,14 @@ import { describe, expect, it } from "vitest";
 import {
   type AssembleOptions,
   assemble,
-  BROTLI_TOTAL_SAVING,
   expand,
-  HOST_COMPRESSED,
   MAX_FILE_BYTES,
   type ManifestSource,
   PART_BYTES,
   parseSize,
 } from "./assemble.ts";
 import { hashedFiles } from "../protocol/manifest.ts";
+import { BROTLI_TOTAL_SAVING, HOST_COMPRESSED } from "./stored-files.ts";
 
 const echo = join(import.meta.dirname, "../conformance/fixtures/echo");
 

@@ -484,6 +484,8 @@ let
     "packages/protocol/"
     "packages/worker/"
     "packages/build/assemble.ts"
+    # How a worker file is stored, and what the manifest says of it (D19).
+    "packages/build/stored-files.ts"
     # How it copies the source and replaces the directory it writes (D212).
     "packages/build/output.ts"
     # What it says goes through this one file of `data` (D243).

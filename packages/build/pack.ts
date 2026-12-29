@@ -58,8 +58,9 @@ import {
   PACK_MARK,
   pathOf,
 } from "./pack-page.ts";
-import { assembleSite, indexIntegrity, pieces } from "./site.ts";
+import { assembleSite, indexIntegrity } from "./site.ts";
 import { besideManifest, type Held, licenceList } from "./site-licences.ts";
+import { pieces } from "./stored-files.ts";
 
 /** What `writePack` and `packPage` take. */
 export interface PackOptions {

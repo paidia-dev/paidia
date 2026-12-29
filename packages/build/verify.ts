@@ -136,8 +136,9 @@ import {
   siteOrigin,
   withoutSecrets,
 } from "./online.ts";
-import { aliasesDiffer, embedPageDocument, pieces } from "./site.ts";
+import { aliasesDiffer, embedPageDocument } from "./site.ts";
 import { readRules, readSiteFile, type SiteFile, siteFileFindings } from "./site-file.ts";
+import { pieces } from "./stored-files.ts";
 
 export interface VerifyOptions
   extends Pick<RenderOptions, "frameAncestors" | "xFrameOptions" | "embedAncestors" | "threads"> {

@@ -10,7 +10,7 @@
 import { chmod, copyFile, cp, mkdir, readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { blobName, formatIssues, manifestSchema, validate } from "../protocol/index.ts";
-import { pieces } from "./site.ts";
+import { pieces } from "./stored-files.ts";
 
 /** Fills `target` with the package at `path` of the directory `playgrounds`. */
 export async function materialize(
