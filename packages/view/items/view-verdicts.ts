@@ -57,7 +57,8 @@ const view: ItemViewFactory = (host, _first, ctx) => {
             v.skipped !== undefined
               ? h("span", {}, t("skipped"))
               : h("span", { class: "pg-sr" }, v.ok ? t("passed") : t("failed")),
-            ...(lang ? [" ", h("span", { lang }, v.name)] : [` ${v.name}`]),
+            " ",
+            h("bdi", { lang }, v.name),
             why(v.skipped),
             why(v.message),
             v.expected === undefined && v.got === undefined

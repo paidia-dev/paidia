@@ -27,7 +27,7 @@ const LINK = { load: () => import("../../core/code-link.ts").then((m) => m.linkC
 /** A diagnostic's code: its words, and a link where a page describes it, unless it may be foreign (D115). */
 function codeOf({ code, codeDescription }: Diagnostic, foreign: () => boolean) {
   if (code === undefined || code === "") return undefined;
-  const element = h("span", { class: "pg-diagnostic-code" }, String(code));
+  const element = h("bdi", { class: "pg-diagnostic-code" }, String(code));
   if (codeDescription !== undefined && !foreign())
     void LINK.load()
       .then((link) => link(element, codeDescription, foreign))
@@ -88,7 +88,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
                     h("span", { class: "pg-place" }, lines[i]),
                     " ",
                     ...(word ? [h("span", { class: "pg-severity" }, word), " "] : []),
-                    h("span", { class: "pg-message", lang: item.lang }, d.message),
+                    h("bdi", { class: "pg-message", lang: item.lang }, d.message),
                   );
             const li = h(
               "li",

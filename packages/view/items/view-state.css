@@ -59,6 +59,10 @@
       flex-wrap: nowrap;
     }
   }
+  /* Each reads in its own direction, as a `<bdi>` does: `-5` is no `5-` on a page from right to left (D81). */
+  .pg-state-cell > * {
+    unicode-bidi: plaintext;
+  }
   .pg-state-name,
   .pg-state-was,
   .pg-state-note {

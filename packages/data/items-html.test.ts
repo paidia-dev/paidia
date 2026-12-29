@@ -80,14 +80,16 @@ describe("itemsToHtml", () => {
         data: { label: "root", children: [{ label: "leaf<", kind: "x" }] },
       },
     ]);
-    expect(html).toContain('<th scope="col" class="pg-number">a&lt;</th>');
-    expect(html).toContain('<td class="pg-number">1</td><td></td><td>x&amp;</td>');
+    expect(html).toContain('<th scope="col" class="pg-number"><bdi>a&lt;</bdi></th>');
+    expect(html).toContain(
+      '<td class="pg-number"><bdi>1</bdi></td><td></td><td><bdi>x&amp;</bdi></td>',
+    );
     expect(html).toContain(
       '<li class="pg-severity-warning"><span class="pg-place">2:3</span> <span class="pg-severity">Warning:</span> ',
     );
     // A code that a page describes is text in the static copy (D169).
     expect(html).toContain(
-      '<span class="pg-message">&lt;bad&gt;</span> <span class="pg-diagnostic-code">E&lt;1&gt;</span></li>',
+      '<bdi class="pg-message">&lt;bad&gt;</bdi> <bdi class="pg-diagnostic-code">E&lt;1&gt;</bdi></li>',
     );
     expect(html).toContain('class="pg-ok"');
     expect(html).toContain('<pre class="pg-verdict-message"><bdi>m&lt;</bdi></pre>');
@@ -105,11 +107,11 @@ describe("itemsToHtml", () => {
     const two = itemsToHtml([{ kind, data: [bad, bad, skipped, { ...skipped, skipped: "" }] }]);
     expect(two).not.toContain("Tests passed");
     expect(two).toContain(
-      '<li class="pg-skip"><span class="pg-verdict" aria-hidden="true">–</span> <span>Skipped:</span> sorts<pre class="pg-verdict-message"><bdi>slow&lt;</bdi></pre></li>' +
-        '<li class="pg-skip"><span class="pg-verdict" aria-hidden="true">–</span> <span>Skipped:</span> sorts</li>',
+      '<li class="pg-skip"><span class="pg-verdict" aria-hidden="true">–</span> <span>Skipped:</span> <bdi>sorts</bdi><pre class="pg-verdict-message"><bdi>slow&lt;</bdi></pre></li>' +
+        '<li class="pg-skip"><span class="pg-verdict" aria-hidden="true">–</span> <span>Skipped:</span> <bdi>sorts</bdi></li>',
     );
-    expect(html).toContain("<details open><summary>root</summary>");
-    expect(html).toContain('<li class="pg-kind-x"><span class="pg-tree-leaf">leaf&lt;</span></li>');
+    expect(html).toContain("<details open><summary><bdi>root</bdi></summary>");
+    expect(html).toContain('<li class="pg-kind-x"><bdi class="pg-tree-leaf">leaf&lt;</bdi></li>');
   });
 
   test("a file is its name, cleaned, and nothing to press: the page that draws the item saves it", () => {
@@ -147,9 +149,11 @@ describe("itemsToHtml", () => {
     const table = (data: object) =>
       itemsToHtml([{ kind: "application/vnd.playground.table+json", data }]);
     expect(table({ columns: [], rows, null: "NULL" })).toContain(
-      '<tr><td><span class="pg-null">NULL</span></td><td></td><td>"NULL"</td></tr>',
+      '<tr><td><bdi class="pg-null">NULL</bdi></td><td></td><td><bdi>"NULL"</bdi></td></tr>',
     );
-    expect(table({ columns: [], rows })).toContain("<tr><td></td><td></td><td>NULL</td></tr>");
+    expect(table({ columns: [], rows })).toContain(
+      "<tr><td></td><td></td><td><bdi>NULL</bdi></td></tr>",
+    );
   });
 
   test("a sound is what is heard and what is said, its spaces and line breaks kept (D258)", () => {
@@ -189,7 +193,7 @@ describe("itemsToHtml", () => {
     };
     expect(itemsToHtml([{ kind: "application/vnd.playground.state+json", data }])).toBe(
       '<div class="pg-item pg-item-state">' +
-        '<div class="pg-state-group pg-state-short"><p class="pg-state-title">Registers&lt;</p><ul class="pg-state-cells">' +
+        '<div class="pg-state-group pg-state-short"><p class="pg-state-title"><bdi>Registers&lt;</bdi></p><ul class="pg-state-cells">' +
         '<li class="pg-state-cell pg-state-changed"><span class="pg-state-name">rax</span> <strong class="pg-state-value">6</strong> <span class="pg-state-note">0x6</span> <del class="pg-state-was">2</del></li>' +
         '<li class="pg-state-cell pg-state-changed"><strong class="pg-state-value">&lt;b&gt;</strong></li></ul></div>' +
         '<div class="pg-state-group pg-state-stack"><ul class="pg-state-cells"><li class="pg-state-cell"><span class="pg-state-value">3</span></li></ul></div>' +
@@ -220,10 +224,10 @@ describe("itemsToHtml", () => {
     );
     expect(html).toBe(
       '<div class="pg-item pg-item-trace"><details class="pg-trace-all"><summary>Steps</summary><ol>' +
-        '<li><p class="pg-step-head"><span class="pg-step-place">&lt;1/2&gt;</span> <span class="pg-step-title">i &lt; 2</span></p><pre class="pg-item pg-item-text">a</pre></li>' +
+        '<li><p class="pg-step-head"><span class="pg-step-place">&lt;1/2&gt;</span> <bdi class="pg-step-title">i &lt; 2</bdi></p><pre class="pg-item pg-item-text">a</pre></li>' +
         '<li><p class="pg-step-head"><span class="pg-step-place">&lt;2/2&gt;</span></p><div class="pg-item pg-item-formula">x squared</div></li>' +
         "</ol></details>" +
-        '<p class="pg-trace-place"><span class="pg-step-place">&lt;1/2&gt;</span> <span class="pg-step-title">i &lt; 2</span></p><pre class="pg-item pg-item-text">a</pre>' +
+        '<p class="pg-trace-place"><span class="pg-step-place">&lt;1/2&gt;</span> <bdi class="pg-step-title">i &lt; 2</bdi></p><pre class="pg-item pg-item-text">a</pre>' +
         '<p class="pg-note-line">The run has more steps than these.</p></div>',
     );
   });
@@ -285,8 +289,8 @@ describe("itemsToHtml", () => {
         ],
         { words },
       );
-    expect(named({})).toContain('1:1</span> <span class="pg-message">Error 3: x</span>');
-    expect(named({ error: "Fehler:" })).toContain('Fehler:</span> <span class="pg-message">Error');
+    expect(named({})).toContain('1:1</span> <bdi class="pg-message">Error 3: x</bdi>');
+    expect(named({ error: "Fehler:" })).toContain('Fehler:</span> <bdi class="pg-message">Error');
     expect(html).toContain('<span class="pg-sr">&lt;Fehlerausgabe&gt;:</span><pre');
   });
 
@@ -296,13 +300,13 @@ describe("itemsToHtml", () => {
       '<span class="pg-sr">Error output:</span><pre class="pg-item pg-item-ansi pg-stderr" lang="ja">a</pre>',
     );
     expect(html("application/vnd.playground.verdicts+json", [{ name: "a", ok: true }])).toContain(
-      '<span class="pg-sr">passed</span> <span lang="ja">a</span></li>',
+      '<span class="pg-sr">passed</span> <bdi lang="ja">a</bdi></li>',
     );
     const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } };
     expect(
       html("application/vnd.playground.diagnostics+json", [{ range, message: "a" }]),
     ).toContain(
-      '<span class="pg-severity">Error:</span> <span class="pg-message" lang="ja">a</span>',
+      '<span class="pg-severity">Error:</span> <bdi class="pg-message" lang="ja">a</bdi>',
     );
   });
 
@@ -457,10 +461,10 @@ describe("itemsToHtml", () => {
     });
     for (const wrap of [(item: Item) => item, step]) {
       const whole = itemsToHtml([wrap(tree(128))]);
-      expect(whole).toContain('<span class="pg-tree-leaf">level 128</span></li>');
+      expect(whole).toContain('<bdi class="pg-tree-leaf">level 128</bdi></li>');
       expect(whole).not.toContain(note);
       const cut = itemsToHtml([wrap(tree(3000))]);
-      expect(cut).toContain('<span class="pg-tree-leaf">level 128</span> …</li>');
+      expect(cut).toContain('<bdi class="pg-tree-leaf">level 128</bdi> …</li>');
       expect(cut).not.toContain("level 129");
       expect(cut).toContain(note);
     }

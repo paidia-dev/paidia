@@ -525,9 +525,11 @@ async function expectMessagePlaced(page: Page, dir: "ltr" | "rtl"): Promise<void
       range.setEnd(text, to);
       return range.getBoundingClientRect();
     };
-    const name = [...li.childNodes].find((n) => n.textContent === " sorts") as Text;
-    const message = li.querySelector("bdi")?.firstChild as Text;
-    const [word, line] = [box(name, 1, 6), box(message, 0, 13)];
+    const [name, message] = [...li.querySelectorAll("bdi")].map((e) => e.firstChild) as [
+      Text,
+      Text,
+    ];
+    const [word, line] = [box(name, 0, 5), box(message, 0, 13)];
     const two = message.data.indexOf("2");
     return {
       apart: dir === "ltr" ? word.left - line.left : word.right - line.right,
@@ -1454,7 +1456,7 @@ test("on paper a plain field, files, marks, tables and images are what a reader 
     cells.map((cell) => {
       const range = document.createRange();
       range.selectNodeContents(cell);
-      return range.getClientRects().length;
+      return new Set(Array.from(range.getClientRects(), (box) => box.top)).size;
     }),
   );
   expect(rows.slice(0, 3)).toEqual([1, 1, 1]);

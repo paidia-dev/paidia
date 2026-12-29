@@ -24,7 +24,7 @@ export function node(tree: Tree, links: Links, cut: () => void, level = 1): HTML
   const li = h("li", { class: kindClass(tree.kind) });
   const more = !!tree.children?.length;
   if (tree.children && more && level < TREE_LEVELS) {
-    const summary = h("summary", {}, tree.label);
+    const summary = h("summary", {}, h("bdi", {}, tree.label));
     links.add(summary, tree.range, null);
     li.append(
       h(
@@ -35,7 +35,7 @@ export function node(tree: Tree, links: Links, cut: () => void, level = 1): HTML
       ),
     );
   } else {
-    const leaf = h("span", { class: "pg-tree-leaf" }, tree.label);
+    const leaf = h("bdi", { class: "pg-tree-leaf" }, tree.label);
     links.add(leaf, tree.range);
     li.append(leaf);
     if (more) {

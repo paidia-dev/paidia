@@ -48,7 +48,7 @@ test("a goal's name is drawn as text, above its hypotheses; a goal without one h
   ) as unknown as FakeElement;
   const [name, hypotheses] = named.children as FakeElement[];
   expect(name?.attributes.get("class")).toBe("pg-goal-name");
-  expect(name?.children).toEqual([{ data: "<b>succ</b>" }]);
+  expect(name?.children).toMatchObject([{ tag: "bdi", children: [{ data: "<b>succ</b>" }] }]);
   expect(hypotheses?.attributes.get("class")).toBe("pg-goal-hypotheses");
   const anonymous = goalSection(
     { hypotheses: [], conclusion },

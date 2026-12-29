@@ -49,7 +49,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
           h(
             "div",
             { class: stateGroupClass(group) },
-            group.title ? h("p", { class: "pg-state-title" }, group.title) : null,
+            group.title ? h("p", { class: "pg-state-title" }, h("bdi", {}, group.title)) : null,
             h("ul", { class: "pg-state-cells" }, ...group.cells.map(cellOf)),
           ),
         ),

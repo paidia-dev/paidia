@@ -25,7 +25,7 @@ export const goalSection = (
     "section",
     { class: "pg-goal", part: "goal" },
     title === null ? null : h("h4", { class: "pg-goal-title" }, title),
-    goal.name === undefined ? null : h("p", { class: "pg-goal-name" }, goal.name),
+    goal.name === undefined ? null : h("p", { class: "pg-goal-name" }, h("bdi", {}, goal.name)),
     goal.hypotheses.length > 0
       ? h(
           "pre",

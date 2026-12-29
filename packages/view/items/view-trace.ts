@@ -59,7 +59,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   const [back, next] = [button(-1), button(1)];
   const bar = h("div", { class: "pg-trace-bar", part: "trace-bar" }, back, slider, next);
   const number = h("span", { class: "pg-step-place" });
-  const title = h("span", { class: "pg-step-title" });
+  const title = h("bdi", { class: "pg-step-title" });
   // The static copy's too, and copied with the words.
   const space = document.createTextNode(" ");
   const place = h("p", { class: "pg-trace-place", part: "trace-place", "aria-hidden": "true" });

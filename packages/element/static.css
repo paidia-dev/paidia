@@ -1150,6 +1150,9 @@
         flex-wrap: nowrap;
       }
     }
+    .pg-state-cell > * {
+      unicode-bidi: plaintext;
+    }
     .pg-state-name,
     .pg-state-was,
     .pg-state-note {
@@ -1210,8 +1213,8 @@
     .pg-item-table th,
     .pg-item-table td {
       border: 0;
-      padding: var(--pg-space-1, var(--pgd-space-1)) var(--pg-space-4, var(--pgd-space-4))
-        var(--pg-space-1, var(--pgd-space-1)) 0;
+      padding-block: var(--pg-space-1, var(--pgd-space-1));
+      padding-inline: 0 var(--pg-space-4, var(--pgd-space-4));
       text-align: start;
     }
     .pg-item-table th {
@@ -1220,9 +1223,6 @@
     }
     .pg-item-table .pg-number {
       text-align: right;
-    }
-    .pg-item-table td.pg-number {
-      direction: ltr;
     }
     @media screen {
       .pg-item-table :is(td.pg-number, .pg-whole) {

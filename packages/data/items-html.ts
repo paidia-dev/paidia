@@ -288,12 +288,12 @@ function treeHtml(node: Tree, level: number, cut: () => void): string {
   const kind = node.kind ? classToken(node.kind) : "";
   const cls = kind ? ` class="pg-kind-${kind}"` : "";
   const label = escapeText(node.label);
-  if (!node.children?.length) return `<li${cls}><span class="pg-tree-leaf">${label}</span></li>`;
+  if (!node.children?.length) return `<li${cls}><bdi class="pg-tree-leaf">${label}</bdi></li>`;
   if (level >= TREE_LEVELS) {
     cut();
-    return `<li${cls}><span class="pg-tree-leaf">${label}</span> …</li>`;
+    return `<li${cls}><bdi class="pg-tree-leaf">${label}</bdi> …</li>`;
   }
-  return `<li${cls}><details open><summary>${label}</summary><ul>${node.children
+  return `<li${cls}><details open><summary><bdi>${label}</bdi></summary><ul>${node.children
     .map((c) => treeHtml(c, level + 1, cut))
     .join("")}</ul></details></li>`;
 }
@@ -374,9 +374,8 @@ function itemHtml(
       const attribute = (name: string | undefined) => (name ? ` class="${name}"` : "");
       const cell = (c: (typeof rows)[number][number], i: number) => {
         const said = tableCell(c, table.null);
-        const text = escapeText(said);
         return `<td${attribute(classes.cell(i, said))}>${
-          c === null && text ? `<span class="pg-null">${text}</span>` : text
+          said && `<bdi${attribute(c === null ? "pg-null" : undefined)}>${escapeText(said)}</bdi>`
         }</td>`;
       };
       // The first page of a long one, as the pane draws it, and how many rows there are (D194).
@@ -393,7 +392,10 @@ function itemHtml(
             )}${roomOf(words.tablePrevious, BUTTON)}${roomOf(words.tableNext, BUTTON)}</p>`
           : "";
       return `${pages}<table class="pg-item pg-item-table"${lang}><thead><tr>${columns
-        .map((c, i) => `<th scope="col"${attribute(classes.head(i))}>${escapeText(c)}</th>`)
+        .map(
+          (c, i) =>
+            `<th scope="col"${attribute(classes.head(i))}>${c && `<bdi>${escapeText(c)}</bdi>`}</th>`,
+        )
         .join("")}</tr></thead><tbody>${shown
         .map((r) => `<tr>${r.map(cell).join("")}</tr>`)
         .join("")}</tbody></table>`;
@@ -404,7 +406,7 @@ function itemHtml(
           // The page's view makes a link of a code that a page describes; here it is text (D169).
           const code = String(d.code ?? "");
           const word = severityWord(words[SAID[d.severity ?? 1] ?? "error"], d.message);
-          return `<li class="pg-severity-${SEVERITY[d.severity ?? 1]}"><span class="pg-place">${d.range.start.line + 1}:${d.range.start.character + 1}</span> ${word && `<span class="pg-severity">${escapeText(word)}</span> `}<span class="pg-message"${lang}>${escapeText(d.message)}</span>${code && ` <span class="pg-diagnostic-code">${escapeText(code)}</span>`}</li>`;
+          return `<li class="pg-severity-${SEVERITY[d.severity ?? 1]}"><span class="pg-place">${d.range.start.line + 1}:${d.range.start.character + 1}</span> ${word && `<span class="pg-severity">${escapeText(word)}</span> `}<bdi class="pg-message"${lang}>${escapeText(d.message)}</bdi>${code && ` <bdi class="pg-diagnostic-code">${escapeText(code)}</bdi>`}</li>`;
         })
         .join("")}</ul>`;
     case "application/vnd.playground.verdicts+json": {
@@ -436,7 +438,7 @@ function itemHtml(
                 `<pre class="pg-verdict-message"><bdi${lang}>${escapeText(text)}</bdi></pre>`,
             )
             .join("");
-          return `<li class="${look}"><span class="pg-verdict" aria-hidden="true">${mark}</span>${word} ${lang ? `<span${lang}>${escapeText(v.name)}</span>` : escapeText(v.name)}${why}${verdictValues(v, words, lang)}</li>`;
+          return `<li class="${look}"><span class="pg-verdict" aria-hidden="true">${mark}</span>${word} <bdi${lang}>${escapeText(v.name)}</bdi>${why}${verdictValues(v, words, lang)}</li>`;
         })
         .join("")}</ul>`;
     }
@@ -485,7 +487,9 @@ function itemHtml(
         .map(
           (group) =>
             `<div class="${stateGroupClass(group)}">${
-              group.title ? `<p class="pg-state-title">${escapeText(group.title)}</p>` : ""
+              group.title
+                ? `<p class="pg-state-title"><bdi>${escapeText(group.title)}</bdi></p>`
+                : ""
             }<ul class="pg-state-cells">${group.cells.map(stateHtml).join("")}</ul></div>`,
         )
         .join("")}</div>`;
@@ -505,7 +509,7 @@ function itemHtml(
       const title = (step: (typeof steps)[number]) =>
         step.title === undefined
           ? ""
-          : ` <span class="pg-step-title"${lang}>${escapeText(step.title)}</span>`;
+          : ` <bdi class="pg-step-title"${lang}>${escapeText(step.title)}</bdi>`;
       const body = (step: (typeof steps)[number]) =>
         step.items.map((it) => itemHtml(it as Item, options, undefined, undefined)).join("");
       const shown = steps.slice(0, TRACE_STEPS);

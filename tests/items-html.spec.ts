@@ -522,8 +522,70 @@ test("the numbers of a table stand under one another, a date is whole, and prose
     ])
       expect(Math.abs((a?.right ?? 0) - (b?.right ?? 9)), dir).toBeLessThan(1);
     expect(Math.abs((first?.space ?? 0) - (date?.space ?? 9)), dir).toBeLessThan(1);
+    // The first column begins where the table does.
+    if (dir === "rtl") expect(date?.space).toBeLessThan(1);
     expect([date?.lines, first?.lines, second?.lines]).toEqual([1, 1, 1]);
     expect(words?.lines, "of 60 letters").toBeLessThan(7);
+  }
+});
+
+test("a value reads in its own direction on a page from right to left, in the pane and in a build's copy (D81)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const values = ["[1, 2, 3]", "-5", "f(x) = y;"];
+  const kind = (name: string, data: object) => ({
+    kind: `application/vnd.playground.${name}+json`,
+    data,
+  });
+  const at = { line: 0, character: 0 };
+  const shown = [
+    kind("table", { columns: values, rows: [values] }),
+    kind("tree", { label: values[0], children: values.map((label) => ({ label })) }),
+    kind("verdicts", [
+      ...values.map((name) => ({ name, ok: false, message: name, expected: name })),
+    ]),
+    kind("diagnostics", [
+      ...values.map((message) => ({ range: { start: at, end: at }, message, code: message })),
+    ]),
+    kind("state", {
+      groups: values.map((v) => ({ title: v, cells: [{ name: v, value: v, was: v, note: v }] })),
+    }),
+    kind("trace", { steps: [{ title: values[0], items: [] }] }),
+  ];
+  await servePage(
+    page,
+    `${FULL}/from-the-right.html`,
+    `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>right</title><link rel="stylesheet" href="/element/static.css"><script type="module" src="/element/define.js"></script></head><body><main><paidia-output></paidia-output><div class="pg-static-output">${itemsToHtml(shown)}</div></main></body></html>`,
+  );
+  await openPage(page, `${FULL}/from-the-right.html`);
+  await page.locator("paidia-output").evaluate((e, items) => {
+    (e as HTMLElement & { items: object[] }).items = items;
+  }, shown);
+  for (const place of ["paidia-output .pg-output", ".pg-static-output"]) {
+    /** Each value that is seen, with "turned" where its last character stands before its first. */
+    const read = () =>
+      page.locator(place).evaluate((root, values) => {
+        const all = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        const found: string[] = [];
+        for (let text = all.nextNode() as Text | null; text; text = all.nextNode() as Text | null) {
+          const value = text.data.trim();
+          if (!values.includes(value) || text.parentElement?.closest("details:not([open])"))
+            continue;
+          const from = text.data.indexOf(value);
+          const [first, last] = [from, from + value.length - 1].map((i) => {
+            const range = document.createRange();
+            range.setStart(text as Text, i);
+            range.setEnd(text as Text, i + 1);
+            return range.getBoundingClientRect();
+          }) as [DOMRect, DOMRect];
+          const { className, tagName } = text.parentElement as Element;
+          found.push(
+            first.left < last.left ? "whole" : `turned: ${value} in ${tagName} ${className}`,
+          );
+        }
+        return found;
+      }, values);
+    await expect.poll(read, place).toEqual(Array(41).fill("whole"));
   }
 });
 

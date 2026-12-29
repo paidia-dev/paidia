@@ -59,18 +59,16 @@ const view: ItemViewFactory = async (host, first, ctx) => {
   });
   const row = (cells: TableData["rows"][number], range: Range | null | undefined) => {
     const texts = cells.map((cell) => tableCell(cell, shown?.null));
-    const said = texts.map((text, i) =>
-      cells[i] === null && text ? h("span", { class: "pg-null" }, text) : text,
+    const said = texts.map(
+      (text, i) => text && h("bdi", { class: cells[i] === null && "pg-null" }, text),
     );
     const first = range && ctx.linker ? texts.findIndex((text) => text.trim()) : -1;
     // A row stays a row to a screen reader: what is pressed is a text in it.
-    const control = first >= 0 ? h("span", {}, said[first]) : undefined;
+    const control = said[first] || undefined;
     const tr = h(
       "tr",
       {},
-      ...said.map((text, i) =>
-        h("td", { class: classes?.cell(i, texts[i] ?? "") }, i === first ? control : text),
-      ),
+      ...said.map((text, i) => h("td", { class: classes?.cell(i, texts[i] ?? "") }, text)),
     );
     if (range && control) links.add(tr, range, control);
     return tr;
@@ -94,7 +92,9 @@ const view: ItemViewFactory = async (host, first, ctx) => {
     linked = !!ctx.linker;
     const now = tableClasses(data);
     classes = now;
-    const heads = data.columns.map((c, i) => h("th", { scope: "col", class: now.head(i) }, c));
+    const heads = data.columns.map((c, i) =>
+      h("th", { scope: "col", class: now.head(i) }, c && h("bdi", {}, c)),
+    );
     table.replaceChildren(h("thead", {}, h("tr", {}, ...heads)), body);
     if (pages && isLong(data)) {
       long ??= pages(table, draw);
