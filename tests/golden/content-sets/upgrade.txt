@@ -74,7 +74,7 @@ title
   → "a b c d e" from: "a\u0000b\u001fc\u007fd\u0085e\u009f"
   → "x"×1000 from: "x"×1001
 wrap
-  kept: ""
+  kept: "" "false"
   → "" from: "a" "a b" " a  b " "A-b_1" "1a" "a.b" "none" "plain" "basic" "full" "default" "vim"
              "run" "edit" "focus" "shown" "all" "local" "indexeddb" "split" "eager" "idle" "stdin"
              "argv options,stdin argv" "semantic-tokens hover" "hover x" "acme.submit run"

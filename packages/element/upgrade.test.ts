@@ -121,9 +121,9 @@ describe("allowedAttributes", () => {
     expect(allowed({ id: "area" })).toEqual({ id: "area" });
   });
 
-  test("a flag that says false is written where the site says the flag for all, and nowhere else (D228)", async () => {
+  test("a flag that says false is written where the site says the flag for all, and wrap always, as a language may say it (D228, D259)", async () => {
     const off = { wrap: "false", inputs: "false", readonly: "false", autorun: "false" };
-    expect(allowed(off)).toEqual({});
+    expect(allowed(off)).toEqual({ wrap: "false" });
     vi.unstubAllGlobals();
     vi.resetModules();
     const { configure } = await import("../kernel/index.ts");

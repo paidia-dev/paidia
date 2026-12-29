@@ -14,7 +14,8 @@
  *   `data-pg-*` of the attributes the attribute table lets it set (`content.upgrade` in
  *   `data/attributes.ts`, D139), each checked as a fence's is (`contentValue`); beyond that, an `id`
  *   that is taken, or that names a property of `window` or `document`, is refused, and a flag that
- *   says `false` is written where the site says it for all (`configure({ defaults })`, D228);
+ *   says `false` is written where the site says it for all (`configure({ defaults })`, D228), and
+ *   where a language may say it (`wrap`, D259);
  * - never `src`, `integrity`, `remote`, `base`, `scope`, `storage`,
  *   `storage-key`, `share`, `load`, or any other attribute: the element's
  *   attributes are made here, from this list, and nothing is copied across;
@@ -88,8 +89,10 @@ export function allowedAttributes(pre: Element, code: Element | null): Record<st
       const raw = node?.getAttribute(`data-pg-${name}`);
       if (raw === null || raw === undefined) continue;
       const value = contentValue(name, raw);
-      // `data-pg-wrap="false"`: written only where the site says the flag for all, which it turns off.
-      const off = contentOff(name, raw) && flagOff(name, (ATTRIBUTES as AttributeTable)[name]);
+      // `data-pg-inputs="false"`: written only where the site says the flag for all, which it turns off. A
+      // flag that a language may say too is always written: which language wraps is not known here (D259).
+      const row = (ATTRIBUTES as AttributeTable)[name];
+      const off = contentOff(name, raw) && (row?.byLanguage ? "false" : flagOff(name, row));
       if (off) found[name] = off;
       else if (value === undefined || (name === "id" && !free(value))) delete found[name];
       else found[name] = value;

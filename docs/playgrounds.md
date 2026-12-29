@@ -118,8 +118,8 @@ and the selection, the scroll position and the undo history stay.
 **Long lines** scroll inside the box on `basic` and `full`. With `wrap` they break, also in the static view,
 at the same places. `none` and `plain` always wrap. In Markdown, write the word `wrap` in the fence. For
 `upgrade()`, write `data-pg-wrap` on the block. A few languages of long lines wrap of their own accord:
-`wrap="false"` makes theirs scroll, and in a fence `wrap=false`. In HTML written by hand, give a playground of such a
-language `wrap`, so that its static view wraps too.
+`wrap="false"` makes theirs scroll, in a fence `wrap=false`, and on a block for `upgrade()` `data-pg-wrap="false"`. In
+HTML written by hand, give a playground of such a language `wrap`, so that its static view wraps too.
 
 **The name** of the editor for screen readers is the attribute `label`.
 

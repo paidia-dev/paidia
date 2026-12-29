@@ -239,7 +239,7 @@ attribute, so one that has loaded already takes a later default at its next chan
 - **A playground's own attribute wins** over the default, and the default over the built-in value.
   `wrap="false"` turns a flag off for one playground, and so does `element.wrap = false`. `inputs="false"`
   turns off the input fields. A block that `upgrade()` turns into a playground says it with
-  `data-pg-wrap="false"`.
+  `data-pg-wrap="false"`, also where its language wraps of its own accord.
 - **Other names have no default,** because they belong to one playground: its `id`, `name`, `label`, `argv`,
   `session`, `storage-key`, what it depends on, its marks and its parts. `base`, `remotes`, `variants` and
   `sandbox` are settings of `configure()` themselves.
