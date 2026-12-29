@@ -293,14 +293,18 @@ describe("the pages of a built site (D195)", () => {
       ["echo playground", "start"],
       ["echo playground depends-on=nowhere", "a"],
     ]);
+    const args = (json: string) =>
+      `<paidia-playground language="echo">a<template data-args>${json}</template></paidia-playground>`;
     const site = await siteOf({
-      "index.html": `${html}<paidia-playground language="echo" data-build="skip">a</paidia-playground>`,
+      "index.html": `${html}<paidia-playground language="echo" data-build="skip">a</paidia-playground>${args("5")}${args('{ "run": { "mode": "loud" }, }')}${args('{ "run": { "mode": "loud" } }')}`,
     });
     const at = `${join(site, "index.html")}: `;
     await expect(buildPages(site, { playgrounds, only: ["runs"] })).rejects.toThrow(
       [
         "the pages are not built:",
         `${at}playground #7: data-build holds the words \`fails\`, \`untested\` and \`states\`, not "skip"`,
+        `${at}playground #8: <template data-args> takes JSON by the outputs' ids, as {"run": {"seed": 7}}`,
+        `${at}playground #9: <template data-args> takes JSON by the outputs' ids, as {"run": {"seed": 7}}: Expected double-quoted property name in JSON at position 29 (line 1 column 30)`,
         `${at}playground "error": line 3 of the code: run ended with an error: no such word`,
         `${at}playground #2: run ended with an error: of two lines`,
         "    a trace",
@@ -309,6 +313,7 @@ describe("the pages of a built site (D195)", () => {
         `${at}playground #4: line 2 of what run shows is missing, expected "b"`,
         `${at}playground #5: its solution: check: fails 1 of 1 checks: "prints right (it does not)"`,
         `${at}playground #6: this playground depends on "nowhere", which is not a cell here`,
+        `${at}playground #10: of its data-args, option mode of run has no value loud`,
         "A fence that is meant to fail says `fails`; one that is not to be run here, `untested`.",
       ].join("\n"),
     );

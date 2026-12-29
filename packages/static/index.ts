@@ -172,6 +172,11 @@ export interface StaticOptions extends Omit<ItemsHtmlOptions, "words"> {
    */
   attributes?: Readonly<Record<string, string | boolean>>;
   /**
+   * What each run of an output is told (docs/playgrounds.md), as the element's property `args`: the values of its
+   * parameters and options by the output's id. The site's own, never content's (D264).
+   */
+  args?: Readonly<Record<string, unknown>>;
+  /**
    * What a language's package declares of its outputs (its manifest), so that the copy of `outputs`
    * is the one the element shows first: a group's, or a part's that `tabs` names (D174). Titles in
    * the page's language are the caller's to give (`data/titles.ts`, D205).
@@ -437,7 +442,8 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
         (f) => `<template data-file="${escapeAttribute(f.name)}">${escapeText(f.text)}</template>`,
       )
       .join("") +
-    (notation ? `<template data-notes>${templateJson(notesOf(notation, notes))}</template>` : "");
+    (notation ? `<template data-notes>${templateJson(notesOf(notation, notes))}</template>` : "") +
+    (options.args ? `<template data-args>${templateJson(options.args)}</template>` : "");
 
   const snapshots: OutputSnapshot[] = [];
   for (const raw of input.outputs ?? []) {

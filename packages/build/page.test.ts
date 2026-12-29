@@ -119,7 +119,7 @@ describe("the playgrounds of a page", () => {
     const beside = `
       <template data-setup>\n  s &amp; t\n</template><template data-prelude>p</template>
       <template data-tests>\n  t\n</template><template data-stdin>\n  1\n  2\n</template>
-      <template data-after>  tail\n</template><template data-file="lib.x">  lib\n</template>x`;
+      <template data-args>{ "run": { "seed": 7 } }</template><template data-after>  tail\n</template><template data-file="lib.x">  lib\n</template>x`;
     const parts = {
       setup: "s & t",
       prelude: "p",
@@ -127,6 +127,7 @@ describe("the playgrounds of a page", () => {
       tests: "t",
       stdin: "1\n2",
       argv: ["-v", "a b"],
+      args: { run: { seed: 7 } },
     };
     const [plain, noted, off] = playgroundsOf(
       `<paidia-playground language="x" argv="-v 'a b'">${beside}</paidia-playground>

@@ -107,11 +107,12 @@ describe("renderStatic", () => {
         outputs: [snapshot],
         attributes: { id: "x", readonly: true },
       },
-      { base: "/p/" },
+      { base: "/p/", args: { run: { goal: "a < b" } } },
     );
     expect(html).toBe(
       '<paidia-playground language="echo" base="/p/" id="x" readonly markers="{2} &quot;a&quot;">' +
         '<pre class="pg-static"><code><mark class="pg-word-mark">a</mark>\n<mark class="pg-line-mark">b\n</mark></code></pre>' +
+        '<template data-args>{"run":{"goal":"a \\u003c b"}}</template>' +
         `<template data-outputs>${JSON.stringify([snapshot]).replaceAll("<", "\\u003c").replaceAll(">", "\\u003e")}</template>` +
         '<div slot="output-run" class="pg-static-output">' +
         '<pre class="pg-item pg-item-text">&lt;script&gt;x&lt;/script&gt;</pre></div>' +

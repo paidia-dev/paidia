@@ -589,7 +589,16 @@ own.
 
 Some outputs take parameters: a seed, a number of samples, the most steps of a search. Some give a choice, such as a
 dialect. The language says which, and one of your own can declare any ([guide.md](guide.md#parameters)). Set them by the
-output's id:
+output's id, as JSON in a `<template data-args>`:
+
+```html
+<paidia-playground id="sample" language="my-language">
+  <pre><code>the program</code></pre>
+  <template data-args>{ "run": { "seed": 7, "dialect": "british" } }</template>
+</paidia-playground>
+```
+
+A choice is set to the id of one of its values. If your page changes a value later, a script sets the property `args`:
 
 ```js
 const program = document.querySelector("#sample");
@@ -603,13 +612,18 @@ document.querySelector("#seed").addEventListener("input", (event) => {
   the slider shows.
 - **A new value makes the last result out of date.** An output that follows the code is then produced again by itself.
   For a program your page calls `run()`, as above.
-- **A choice** is set like a parameter, to the id of one of its values: `{ run: { seed: 7, dialect: "british" } }`.
 - **For one run only,** give them to the call: `program.run("run", { args: { seed: 7 } })`. There a choice goes into
   `options`: `{ options: { dialect: "british" } }`.
 - **For fields without a script,** give the playground the attribute `inputs`. The reader then gets one for each
   parameter and choice that the language declares, and it begins with your page's value. A value that they set goes before
   yours, and is kept and shared with their code.
 - **Yours stay on the page.** No share link and no storage holds them.
+- **In a component** they are the prop `args`, and for `renderStatic` the option `args`. The build runs a marked
+  playground with them too (`precompute`). A Markdown fence cannot set them.
+- **In Astro,** `<Playground>` has no such prop. Write `<paidia-playground>` itself in the page, with
+  `<template data-args set:text={JSON.stringify({ run: { seed: 7 } })} />` in it. Without a `<Playground>` beside it, the
+  page also needs `<script>import "@paidia/core/element/define";</script>`.
+- **A wrong value** of a parameter or a choice is left out. The browser's console says so once, and `paidia pages` fails.
 
 ### The result of an earlier run
 

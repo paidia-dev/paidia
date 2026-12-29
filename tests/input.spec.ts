@@ -8,7 +8,7 @@
  * program that asks for a line while it runs gets it below the output (D97); in a package with
  * more than one output, the line names the output that asks (D147). A `<template data-stdin>` is
  * the input field's text until the reader types there, and without `inputs` the stdin each run
- * sends, live (D152).
+ * sends, live (D152). A `<template data-args>` says what an option begins with (D264).
  */
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -382,6 +382,28 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
     });
     await piped.locator(".pg-run").click();
     await expect(piped.locator(".pg-output")).toContainText("piped|three");
+  });
+
+  await test.step("an `args` template names the option's value that a run is sent and its field begins with; the console says what fits nothing", async () => {
+    const piped = page.locator("#piped");
+    const said: string[] = [];
+    page.on("console", (message) => said.push(message.text()));
+    await piped.evaluate((host) => {
+      const template = document.createElement("template");
+      template.dataset["args"] = "";
+      template.innerHTML = '{ "run": { "mode": "upper" }, "lines": 1, "gone": {} }';
+      host.append(template);
+    });
+    await piped.locator(".pg-run").click();
+    await expect(piped.locator(".pg-output")).toContainText("PIPED|three");
+    await piped.evaluate((host) => host.setAttribute("inputs", "options"));
+    await expect(piped.getByRole("radio", { name: "Upper case" })).toBeChecked();
+    await piped.getByRole("radio", { name: "As is" }).check();
+    await piped.locator(".pg-run").click();
+    await expect(piped.locator(".pg-output")).toContainText("piped|three");
+    expect(said).toEqual([
+      '<paidia-playground id="piped"> args="{\\"gone\\":{}}": the package "echo" has no output "gone"',
+    ]);
   });
 
   await test.step("a package from outside the site's sources has Copy and no Download", async () => {

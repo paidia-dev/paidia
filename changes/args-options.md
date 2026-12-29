@@ -3,4 +3,4 @@ audience: sites
 kind: feature
 ---
 
-The property `args` also says which value of an option a playground begins with, such as a dialect: `{ run: { dialect: "british" } }`. The reader's own choice goes before it ([docs/playgrounds.md](docs/playgrounds.md#parameters-that-stand-in-no-code)).
+`args` also says which value of an option a playground begins with, such as a dialect, below the reader's own choice. A page without a script gives it as JSON: `<template data-args>{ "run": { "dialect": "british" } }</template>` ([docs/playgrounds.md](docs/playgrounds.md#parameters-that-stand-in-no-code)).

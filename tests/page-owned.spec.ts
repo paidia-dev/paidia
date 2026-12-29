@@ -33,6 +33,11 @@ const KINDS: Readonly<
   prelude: { attribute: "data-prelude", text: (w) => `def ${w}`, gives: (w) => `def ${w}` },
   tests: { attribute: "data-tests", text: (w) => `check ${w}`, gives: (w) => `check ${w}` },
   stdin: { attribute: "data-stdin", text: (w) => w, gives: (w) => w },
+  args: {
+    attribute: "data-args",
+    text: (w) => JSON.stringify({ run: { goal: w } }),
+    gives: (w) => ({ run: { goal: w } }),
+  },
   hints: { attribute: "data-hint", text: (w) => w, gives: (w) => [w] },
   solution: { attribute: "data-solution", text: (w) => `echo ${w}`, gives: (w) => `echo ${w}` },
   afterCode: { attribute: "data-after", text: (w) => `def ${w}`, gives: (w) => `def ${w}` },

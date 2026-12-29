@@ -9,6 +9,7 @@ import type { PlaygroundModel } from "../core/facade.ts";
 import type { Live } from "../core/model/types.ts";
 import { ATTRIBUTES, SHOWN_PARTS, type ShownPart } from "../data/attributes.ts";
 import type { SiblingFile } from "../data/notes.ts";
+import { readArgs } from "../data/page-args.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
 import type { Item } from "../protocol/outputs.ts";
 import { plainCopy } from "./held.ts";
@@ -152,6 +153,7 @@ export const TEMPLATES = {
   prelude: (host: Element) => templateText(host, "prelude"),
   tests: (host: Element) => templateText(host, "tests"),
   stdin: (host: Element) => templateText(host, "stdin"),
+  args: (host: Element) => readArgs(templateText(host, "args") ?? ""),
   hints: (host: Element): readonly string[] | undefined => hintsOf(host),
   solution: (host: Element) => templateText(host, "solution"),
   afterCode: (host: Element) => notePartsOf(host, notesOn(host)).after,
@@ -207,7 +209,7 @@ export const inStill = (host: Element, target: EventTarget | null): boolean =>
 
 /** The attributes that say what a run runs, and the properties, which read the page's templates while unset. */
 const PROGRAM = "base scope depends-on shown notes diff argv session remote variant".split(" ");
-const PARTS = "prelude setup tests stdin afterCode files".split(" ");
+const PARTS = "prelude setup tests stdin args afterCode files".split(" ");
 
 const sends = new WeakMap<Element, () => string | undefined>();
 

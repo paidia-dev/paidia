@@ -6,7 +6,7 @@
  *   data-code>`; else its text without the children that fill a slot. The last two are dedented.
  *   With `diff`, the text after the change (D90).
  * - **Language**: the attribute `language`, else the class `language-x` of that `<pre>`.
- * - **Beside the code**: `data-setup`, `data-prelude`, `data-tests` and `data-stdin` templates,
+ * - **Beside the code**: `data-setup`, `data-prelude`, `data-tests`, `data-stdin` and `data-args` templates,
  *   `argv`, and with the attribute `notes` the `data-after` and `data-file` ones (D96).
  * - **For the build alone** (D195): the attribute `data-build` and `<template data-expected>`, which
  *   `paidia pages` takes out of the page.
@@ -24,6 +24,7 @@ import { ATTRIBUTES, readAttribute } from "../data/attributes.ts";
 import { type ChainPart, dependencyOrder } from "../data/chain.ts";
 import { splitDiff } from "../data/diff-fence.ts";
 import type { SiblingFile } from "../data/notes.ts";
+import { readArgs } from "../data/page-args.ts";
 import { printable } from "../data/printable.ts";
 import { childOf, type ElementNode, isElement, parse, type Span } from "./html.ts";
 
@@ -37,6 +38,8 @@ export interface ElementParts extends ChainPart {
   stdin?: string;
   /** Its `argv`, split into arguments, for an output that takes them (D91). */
   argv?: string[];
+  /** Its `<template data-args>`: by an output's id, what a run of it is told (D264). */
+  args?: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -179,6 +182,7 @@ function playground(host: ElementNode, number: number, tree: number, lang: strin
   const tests = dedented("tests");
   const stdin = dedented("stdin");
   const argv = attributes.get("argv");
+  const args = readArgs(dedented("args") ?? "");
   const word = host.attributes.get("data-build");
   const words = word ? word.text.split(/\s+/).filter(Boolean) : [];
   const strange = words.find((w) => !BUILD.includes(w));
@@ -200,6 +204,7 @@ function playground(host: ElementNode, number: number, tree: number, lang: strin
       ...(stdin ? { stdin } : {}),
       // With either, a run sends the arguments, if only that there are none.
       ...(argv || stdin ? { argv: splitArgv(argv ?? "") } : {}),
+      ...(args ? { args } : {}),
     },
     attributes,
     flag,

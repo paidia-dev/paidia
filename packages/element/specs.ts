@@ -265,7 +265,7 @@ const playgroundHeld = {
   tests: { page: TEMPLATES.tests, check: CHECKS.text },
   stdin: { page: TEMPLATES.stdin, check: CHECKS.text },
   args: {
-    page: none as () => PlaygroundOptions["args"],
+    page: TEMPLATES.args,
     check: CHECKS.args,
     keep: plainCopy<Readonly<Record<string, unknown>>>,
   },

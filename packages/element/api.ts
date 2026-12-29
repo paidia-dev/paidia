@@ -400,12 +400,13 @@ which wins while it is set.
 | \`<template data-setup>\`, \`data-prelude\` | Code that runs before the program: [\`setup\` and \`prelude\`](#properties). |
 | \`<template data-tests>\`, \`data-hint\`, \`data-solution\` | An exercise: its tests, its hints, one template each, and its solution. |
 | \`<template data-stdin>\` | The input. With \`inputs\` it is the input field's text while the reader has typed nothing there, otherwise the standard input each run sends. |
+| \`<template data-args>\` | What each run of an output is told, as JSON: [\`args\`](#args). |
 | \`<template data-example>\` | A program for the menu of examples, one template each. |
 | \`<template data-after>\`, \`data-file\`, \`data-notes\` | What [\`notes\`](#notes) and [\`shown\`](#shown) read. |
 
 It makes a model (\`playground\`) that \`<paidia-output>\` and \`<paidia-control>\` can show.`,
     summary:
-      "An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` (the browser parses what is in a template, and only its text is read: write `<` as `&lt;`) or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class=\"language-x\"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's text while the reader has typed nothing there, otherwise the standard input each run sends), an exercise's `hint`s and `solution` and `example`s (`<template data-setup>`, …); each is live, and each is a property too, which wins while it is set. It makes a model (`playground`) that the other two elements can show.",
+      "An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` (the browser parses what is in a template, and only its text is read: write `<` as `&lt;`) or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class=\"language-x\"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's text while the reader has typed nothing there, otherwise the standard input each run sends), `args` (JSON), an exercise's `hint`s and `solution` and `example`s (`<template data-setup>`, …); each is live, and each is a property too, which wins while it is set. It makes a model (`playground`) that the other two elements can show.",
     attributes: attributesOf(
       ATTRIBUTES,
       {
@@ -730,7 +731,7 @@ A fence sets it only where the site's build allows it (\`allow: ["notes"]\`), \`
       m(
         "args",
         "Readonly<Record<string, unknown>> | undefined",
-        "The page's own parameters for the outputs: `{ run: { seed: 7 } }`, any JSON by an output's id, in the form that the package documents.\n\nEvery run of the output is sent them, whoever starts it, and `run(id, { args })` takes others for one run. New ones make the output's last result stale, and an output that follows the code is produced again. Undefined until the page sets them, then a frozen copy. A share link and storage never hold them.",
+        "The page's own parameters for the outputs: `{ run: { seed: 7 } }`, any JSON by an output's id, in the form that the package documents, as `<template data-args>` gives them. The value of an option goes by the option's id too.\n\nEvery run of the output is sent them, whoever starts it, and `run(id, { args })` takes others for one run. New ones make the output's last result stale, and an output that follows the code is produced again. Set, they win over the template and are read back as a frozen copy. A share link and storage never hold them.",
       ),
       m(
         "hints",

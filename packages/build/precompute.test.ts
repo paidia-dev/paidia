@@ -144,7 +144,7 @@ describe("outputs computed at build time", () => {
       const site = await mkdtemp(join(tmpdir(), "site-"));
       await writeFile(
         join(site, "index.html"),
-        '<main><paidia-playground language="echo" base="/" argv="-v \'a b\'" precompute>\n  echo "built"\n<template data-stdin>typed</template></paidia-playground>' +
+        '<main><paidia-playground language="echo" base="/" argv="-v \'a b\'" precompute>\n  echo "built"\n<template data-stdin>typed</template><template data-args>{"run": {"mode": "upper"}}</template></paidia-playground>' +
           '<paidia-playground language="missing\u001b" precompute>x</paidia-playground></main>',
       );
       const warnings: string[] = [];
@@ -168,8 +168,8 @@ describe("outputs computed at build time", () => {
         documentHash: documentHash(composeDocument({ code: 'echo "built"' }).text),
       });
       expect(run?.items.map((i) => i.kind)).toEqual(["text/plain", "text/x-ansi"]);
-      // Then its standard input and its arguments.
-      expect(run?.items[1]?.data).toMatchObject({ text: 'echo "built"typed-v a b' });
+      // Then its standard input and its arguments, in the mode that the page names (D264).
+      expect(run?.items[1]?.data).toMatchObject({ text: 'ECHO "BUILT"typed-v a b' });
       // Change-triggered: a table of the lines. Demand outputs are not run.
       expect(lines?.items[0]?.kind).toBe("application/vnd.playground.table+json");
       expect(more).toEqual([]);

@@ -24,6 +24,7 @@ import { forwarded, type PlaygroundEvents } from "../core/model/events.ts";
 import { notCome } from "../core/not-come.ts";
 import { refreshStyles } from "../core/styles.ts";
 import { PRESS_MS } from "../kernel/index.ts";
+import { wrongSettings } from "../protocol/outputs.ts";
 import {
   ATTRIBUTES,
   type AttributeValue,
@@ -33,6 +34,7 @@ import {
   SESSION_NAME,
 } from "../data/attributes.ts";
 import { type Note, readNotes } from "../data/notes.ts";
+import { argsFault } from "../data/page-args.ts";
 import type { StatesSource } from "../data/states.ts";
 import { keepsStop } from "../data/toolbar.ts";
 import { parseVariant } from "../data/variant.ts";
@@ -91,7 +93,7 @@ function rawTemplate(host: Element, role: string): string | undefined {
  * What the element reads beside its code: the templates that are properties too, and those that are
  * not (D225). It reads each at the start and again when it changes.
  */
-type Content = keyof typeof TEMPLATES | "args" | "notes" | "shown" | "outputs" | "states";
+type Content = keyof typeof TEMPLATES | "notes" | "shown" | "outputs" | "states";
 
 /** The rows that the attributes `notes` and `shown` have a say in. */
 const GATED: readonly Content[] = ["afterCode", "files", "notes", "shown"];
@@ -216,6 +218,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
   readonly #applied = new Map<string, string | undefined>();
   /** The package against whose outputs `live` was last read. */
   #liveRead: unknown;
+  /** The same of `args`. */
+  #argsRead: unknown;
   #waiting: { resolve: (model: PlaygroundModel) => void; reject: (error: unknown) => void }[] = [];
   #queued: ((model: PlaygroundModel) => void)[] = [];
   /** A disconnection waits for the end of the task: a removal and reinsertion in one keeps everything. */
@@ -373,7 +377,12 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     tests: { read: () => this.#held.get("tests") },
     // A part fence's `stdin` (D152): the input's first text, the reader's from there.
     stdin: { read: () => this.#held.get("stdin") },
-    args: { read: () => this.#held.get("args") },
+    args: {
+      read: () => {
+        this.#argsRead = undefined;
+        return this.#held.get("args");
+      },
+    },
     // An exercise's (D172).
     hints: { read: () => this.#held.get("hints") },
     solution: { read: () => this.#held.get("solution") },
@@ -484,6 +493,26 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
         names.join(" "),
         `the package "${language.id}" has no output ${strange.map((name) => JSON.stringify(name)).join(", ")}; it has ${has.map((name) => JSON.stringify(name)).join(", ")}`,
       );
+  }
+
+  /**
+   * Says once what of the page's `args` no output takes, when the package is known (D264). A name that an output
+   * does not declare goes to its worker, which may know it.
+   */
+  #readArgs(model: PlaygroundModel): void {
+    const language = model.language;
+    if (!language || language === this.#argsRead) return;
+    this.#argsRead = language;
+    const args = this.#held.get("args");
+    const text = this.#held.has("args") ? undefined : rawTemplate(this.#host, "args");
+    if (!args && text) this.#dropped("data-args", text, argsFault(text));
+    for (const [output, given] of Object.entries(args ?? {})) {
+      const decl = language.outputs.find(({ id }) => id === output);
+      const wrong = decl
+        ? wrongSettings(decl, given)
+        : `the package "${language.id}" has no output ${JSON.stringify(output)}`;
+      if (wrong !== undefined) this.#dropped("args", JSON.stringify({ [output]: given }), wrong);
+    }
   }
 
   /** An attribute's value the model does not take: none, and one warning that says what fits. */
@@ -901,6 +930,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     // The provenance may change without the text (D115): the form's state follows it.
     this.#setForm(model.code);
     this.#readLive(model);
+    this.#readArgs(model);
   }
 
   #whenModel(): Promise<PlaygroundModel> {

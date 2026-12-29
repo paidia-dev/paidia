@@ -21,8 +21,9 @@
  * Its `<template data-tests>` goes with every run as its `tests`, as the page sends
  * it: no part of the document or of its hash, and nothing a playground that builds on it gets.
  *
- * Its `argv` and `<template data-stdin>` go to the outputs that take them, as the page's Run sends
- * them (D91, D152). `page.ts` reads the page.
+ * Its `argv` and `<template data-stdin>` go to the outputs that take them, and its `<template data-args>` to those
+ * that it names, as the page's Run sends them (D91, D152, D264). What an output of the package does not take of it
+ * fails the build. `page.ts` reads the page.
  *
  * The playgrounds of a page that name one `session` (D98) run in one environment, in document
  * order (`precompute-session.ts`, D176).
@@ -36,16 +37,19 @@ import type { PackageClient, Produced } from "../conformance/index.ts";
 import { type ChainDocument, composeChain, contextFor } from "../data/chain.ts";
 import type { StatesFile, StatesSource } from "../data/states.ts";
 import type { ItemsHtmlOptions } from "../data/items-html.ts";
+import { argsFault } from "../data/page-args.ts";
 import { documentHash } from "../data/prefix.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
 import { type DeclaredOutputs, outputCopies } from "../data/static-outputs.ts";
 import {
   applyItems,
   isFilePath,
+  pageSettings,
   pathClash,
   keepsSession,
   PlaygroundError,
   type ProduceParams,
+  wrongSettings,
 } from "../protocol/index.ts";
 import { templateJson } from "../static/template-json.ts";
 import type { Span } from "./html.ts";
@@ -174,6 +178,9 @@ export async function runPage(
     const writes = write && playground.flag("precompute") && template("outputs") === undefined;
     if ((check || states !== undefined) && build.unknown !== undefined)
       hears.fail?.(unknownWord(name, build.unknown));
+    const args = template("args");
+    if (check && args && !parts.args)
+      hears.fail?.(`${name}: <template data-args> ${argsFault(args.text)}`);
     // A page may leave the code, and the language, to its script.
     const empty = parts.code.trim() === "" && !build.solution;
     if (check && empty) hears.leave?.(name, "the page holds no code for it");
@@ -364,7 +371,7 @@ async function outputsOf(
   pkg: PackageClient,
   document: ChainDocument,
   timeoutMs: number,
-  { stdin, argv, files }: Pick<ElementParts, "argv" | "stdin" | "files">,
+  { stdin, argv, args, files }: Pick<ElementParts, "argv" | "stdin" | "args" | "files">,
   sent: Sent,
   want: Want,
   kept?: Kept,
@@ -389,6 +396,7 @@ async function outputsOf(
       ...(inSession ? { session: kept.session } : {}),
       ...(stdin !== undefined && takes.includes("stdin") ? { stdin } : {}),
       ...(argv !== undefined && takes.includes("argv") ? { argv } : {}),
+      ...pageSettings(output, args?.[output.id]),
     };
     const own = inSession ? kept.own : undefined;
     // Also when it is 0: without it, the page counts the lines of what a playground builds on,
@@ -568,6 +576,13 @@ export class Precomputer implements PageRunner {
         );
     const clash = pathClash((parts.files ?? []).map(({ name }) => name));
     if (clash) throw new PageError(`of the files beside the code, ${clash}`);
+    for (const [id, given] of Object.entries(parts.args ?? {})) {
+      const output = manifest.outputs.find((one) => one.id === id);
+      const wrong = output
+        ? wrongSettings(output, given)
+        : `the package ${manifest.id} has no output ${quoted(id)}`;
+      if (wrong !== undefined) throw new PageError(`of its data-args, ${wrong}`);
+    }
     // The tests, as the element sends them, whatever the output is.
     const sent: Sent = parts.tests ? { tests: parts.tests } : {};
     const document = composeChain([...uses, parts], manifest);
