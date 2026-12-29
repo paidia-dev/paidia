@@ -156,6 +156,8 @@
   "soundPosition": "Posisie",
   "soundPlace": "{at} van {total}",
   "treeShown": "Die eerste {count} vlakke van die boom word gewys.",
+  "stateUnused_one": "nog {count}, nie gebruik nie",
+  "stateUnused_other": "nog {count}, nie gebruik nie",
   "fileFromOutside": "'n Program van buite hierdie werf het hierdie lêer gemaak.",
   "pauseMotion": "Pouseer beweging",
   "pageWidth": "Bladsybreedte",

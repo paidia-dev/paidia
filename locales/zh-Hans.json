@@ -155,6 +155,7 @@
   "soundPosition": "播放位置",
   "soundPlace": "{at}，共 {total}",
   "treeShown": "显示树的前 {count} 层。",
+  "stateUnused_other": "另有 {count} 个未使用",
   "fileFromOutside": "此文件由本网站以外的程序生成。",
   "pauseMotion": "暂停动画",
   "pageWidth": "页面宽度",

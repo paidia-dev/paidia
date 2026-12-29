@@ -156,6 +156,8 @@
   "soundPosition": "موقعیت پخش",
   "soundPlace": "{at} از {total}",
   "treeShown": "{count} سطح اول درخت نشان داده می‌شود.",
+  "stateUnused_one": "{count} مورد دیگر، استفاده‌نشده",
+  "stateUnused_other": "{count} مورد دیگر، استفاده‌نشده",
   "fileFromOutside": "برنامه‌ای از بیرون این سایت این فایل را ساخته است.",
   "pauseMotion": "مکث حرکت",
   "pageWidth": "پهنای صفحه",

@@ -155,6 +155,7 @@
   "soundPosition": "ตำแหน่ง",
   "soundPlace": "{at} จาก {total}",
   "treeShown": "แสดง {count} ระดับแรกของแผนผังต้นไม้",
+  "stateUnused_other": "อีก {count} รายการ ไม่ได้ใช้",
   "fileFromOutside": "โปรแกรมจากภายนอกเว็บไซต์นี้เป็นผู้สร้างไฟล์นี้",
   "pauseMotion": "หยุดเคลื่อนไหวชั่วคราว",
   "pageWidth": "ความกว้างของหน้า",

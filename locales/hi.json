@@ -156,6 +156,8 @@
   "soundPosition": "प्लेबैक स्थिति",
   "soundPlace": "{total} में से {at}",
   "treeShown": "ट्री के पहले {count} स्तर दिखाए गए हैं।",
+  "stateUnused_one": "{count} और, उपयोग में नहीं",
+  "stateUnused_other": "{count} और, उपयोग में नहीं",
   "fileFromOutside": "यह फ़ाइल इस साइट के बाहर के एक प्रोग्राम ने बनाई है।",
   "pauseMotion": "गति को विराम दें",
   "pageWidth": "पेज की चौड़ाई",

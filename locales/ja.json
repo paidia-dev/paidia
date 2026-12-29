@@ -155,6 +155,7 @@
   "soundPosition": "再生位置",
   "soundPlace": "{at} / {total}",
   "treeShown": "ツリーの最初の {count} 階層を表示しています。",
+  "stateUnused_other": "ほか {count} 個は未使用",
   "fileFromOutside": "このファイルは、このサイト外のプログラムが作成したものです。",
   "pauseMotion": "動きを一時停止",
   "pageWidth": "ページの幅",

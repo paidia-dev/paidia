@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { describe, expect, test } from "vitest";
 import type { Item } from "../protocol/outputs.ts";
-import { type DeclaredOutputs, outputCopies } from "./static-outputs.ts";
+import { type DeclaredOutputs, outputCopies, tabsRoom } from "./static-outputs.ts";
 
 const text = (data: string): Item => ({ kind: "text/plain", data });
 const say = (stream: "stdout" | "stderr", words: string): Item => ({
@@ -93,6 +93,12 @@ describe("the static copies of outputs", () => {
     const html = outputCopies([{ output: "tune", items: [beep] }], { declared: tune });
     expect(read(html)).toEqual(["heard: |Tune|A beep|Wave|A beep"]);
     expect(html.split("pg-item-wave")).toHaveLength(2);
+    // A group of that part alone is a tab and a copy of its own, before the output's (D271).
+    const alone = { ...tune, groups: [{ id: "seen", title: "Seen", shows: ["tune.wave"] }] };
+    const copies = outputCopies([{ output: "tune", items: [beep] }], { declared: alone });
+    expect(read(copies)).toEqual(["seen: |A beep", "tune: |A beep"]);
+    expect(copies.indexOf("pg-item-wave")).toBeLessThan(copies.indexOf("output-tune"));
+    expect(tabsRoom(alone, undefined, false).match(/(?<=room=")[^"]+/g)).toEqual(["Seen", "Tune"]);
   });
 
   test("leave a name the page has its own copy of, and put no markup in a name or a title", () => {

@@ -155,6 +155,7 @@
   "soundPosition": "Vị trí",
   "soundPlace": "{at} trên {total}",
   "treeShown": "Hiển thị {count} cấp đầu của cây.",
+  "stateUnused_other": "còn {count} nữa, không dùng",
   "fileFromOutside": "Một chương trình từ bên ngoài trang web này đã tạo tệp này.",
   "pauseMotion": "Tạm dừng chuyển động",
   "pageWidth": "Chiều rộng trang",

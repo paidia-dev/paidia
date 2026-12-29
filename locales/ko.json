@@ -155,6 +155,7 @@
   "soundPosition": "재생 위치",
   "soundPlace": "{total} 중 {at}",
   "treeShown": "트리의 처음 {count}단계를 표시합니다.",
+  "stateUnused_other": "그 외 {count}개는 사용되지 않음",
   "fileFromOutside": "이 사이트 외부의 프로그램이 이 파일을 만들었습니다.",
   "pauseMotion": "움직임 일시 중지",
   "pageWidth": "페이지 너비",

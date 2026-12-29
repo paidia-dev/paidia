@@ -185,6 +185,8 @@ export const english: Readonly<Messages> = Object.freeze({
   soundPosition: "Position",
   soundPlace: "{at} of {total}",
   treeShown: "Showing the first {count} levels of the tree.",
+  stateUnused_one: "{count} more, not used",
+  stateUnused_other: "{count} more, not used",
   fileFromOutside: "A program from outside this site made this file.",
   pauseMotion: "Pause motion",
   pageWidth: "Page width",

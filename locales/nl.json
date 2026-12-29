@@ -156,6 +156,8 @@
   "soundPosition": "Positie",
   "soundPlace": "{at} van {total}",
   "treeShown": "De eerste {count} niveaus van de boom worden getoond.",
+  "stateUnused_one": "nog {count}, niet gebruikt",
+  "stateUnused_other": "nog {count}, niet gebruikt",
   "fileFromOutside": "Een programma van buiten deze site heeft dit bestand gemaakt.",
   "pauseMotion": "Beweging pauzeren",
   "pageWidth": "Paginabreedte",

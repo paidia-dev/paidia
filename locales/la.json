@@ -156,6 +156,8 @@
   "soundPosition": "Locus",
   "soundPlace": "{at} ex {total}",
   "treeShown": "Primi {count} gradus arboris ostenduntur.",
+  "stateUnused_one": "{count} aliud, non adhibitum",
+  "stateUnused_other": "{count} alia, non adhibita",
   "fileFromOutside": "Programma extra hunc situm ortum hoc documentum fecit.",
   "pauseMotion": "Motum suspende",
   "pageWidth": "Latitudo paginae",

@@ -340,6 +340,10 @@ export interface Messages {
   soundPlace: string;
   /** Under a tree that a program or the language made, when it is so deep that only its first levels are drawn: {count} is how many, 128. A sentence. @max 70 */
   treeShown: string;
+  /** Beside the title of a group of a program's values, "Registers" or "Variables", under which the used ones are drawn: how many more the group has that the program does not use. One. @max 44 */
+  stateUnused_one: string;
+  /** The same for {count} values. @max 44 */
+  stateUnused_other: string;
   /** Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say). @max 70 */
   fileFromOutside: string;
   /** Button above a web page that a program made and the output shows: it holds what moves in the page still, and looks pressed while it does. @max 24 */

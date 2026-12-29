@@ -156,6 +156,8 @@
   "soundPosition": "Position",
   "soundPlace": "{at} von {total}",
   "treeShown": "Die ersten {count} Ebenen des Baums werden gezeigt.",
+  "stateUnused_one": "noch {count}, nicht benutzt",
+  "stateUnused_other": "noch {count}, nicht benutzt",
   "fileFromOutside": "Ein Programm von außerhalb dieser Website hat diese Datei erstellt.",
   "pauseMotion": "Bewegung anhalten",
   "pageWidth": "Seitenbreite",

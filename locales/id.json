@@ -155,6 +155,7 @@
   "soundPosition": "Posisi",
   "soundPlace": "{at} dari {total}",
   "treeShown": "Menampilkan {count} tingkat pertama dari pohon.",
+  "stateUnused_other": "{count} lagi, tidak dipakai",
   "fileFromOutside": "Program dari luar situs ini membuat berkas ini.",
   "pauseMotion": "Jeda gerakan",
   "pageWidth": "Lebar halaman",

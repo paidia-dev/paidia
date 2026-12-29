@@ -156,6 +156,8 @@
   "soundPosition": "Konum",
   "soundPlace": "{at} / {total}",
   "treeShown": "Ağacın ilk {count} düzeyi gösteriliyor.",
+  "stateUnused_one": "{count} tane daha, kullanılmıyor",
+  "stateUnused_other": "{count} tane daha, kullanılmıyor",
   "fileFromOutside": "Bu dosyayı bu sitenin dışından bir program oluşturdu.",
   "pauseMotion": "Hareketi duraklat",
   "pageWidth": "Sayfa genişliği",

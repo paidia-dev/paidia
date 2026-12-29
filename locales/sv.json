@@ -156,6 +156,8 @@
   "soundPosition": "Position",
   "soundPlace": "{at} av {total}",
   "treeShown": "De första {count} nivåerna i trädet visas.",
+  "stateUnused_one": "{count} till, används inte",
+  "stateUnused_other": "{count} till, används inte",
   "fileFromOutside": "Ett program utanför den här webbplatsen har skapat filen.",
   "pauseMotion": "Pausa rörelse",
   "pageWidth": "Sidans bredd",

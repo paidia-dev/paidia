@@ -155,6 +155,7 @@
   "soundPosition": "播放位置",
   "soundPlace": "{at}，共 {total}",
   "treeShown": "顯示樹狀結構的前 {count} 層。",
+  "stateUnused_other": "另有 {count} 個未使用",
   "fileFromOutside": "此檔案由本網站以外的程式產生。",
   "pauseMotion": "暫停動畫",
   "pageWidth": "頁面寬度",

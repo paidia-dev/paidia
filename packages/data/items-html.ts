@@ -36,6 +36,7 @@ import { fileName } from "./file-name.ts";
 import { type FormulaNode, planFormulas } from "./formula.ts";
 import { type ImageKind, type ImagePlan, planImages } from "./images.ts";
 import { PAGE_ROWS } from "./long-table.ts";
+import { type DrawnCell, drawCells } from "./state-cells.ts";
 import { stateGroupClass } from "./state-class.ts";
 import { TREE_LEVELS } from "./tree-levels.ts";
 import { linesBeside, oneLine } from "./one-line.ts";
@@ -216,6 +217,8 @@ export interface ItemWords {
   traceLabel: string;
   /** Under a tree of more levels than a page draws: `{count}` is how many it shows; English by default. */
   treeShown: string;
+  /** Beside a group of a state drawn as cells: it has `{count}` more that the program does not use; English by default. */
+  stateUnused: string;
 }
 
 /** The file of an image of pixels (D168). */
@@ -281,6 +284,7 @@ const ENGLISH: ItemWords = {
   traceShown: "Showing the first {count} of {total} steps.",
   traceLabel: "Steps",
   treeShown: "Showing the first {count} levels of the tree.",
+  stateUnused: "{count} more, not used",
 };
 
 /** A tree's node, at a level from 1; `cut` is told of each whose children are too deep to draw. */
@@ -319,6 +323,12 @@ const formulaHtml = ({ name, attributes, children }: FormulaNode, words = ""): s
   }>${children
     .map((child) => (typeof child === "string" ? escapeText(child) : formulaHtml(child)))
     .join("")}</${name}>`;
+
+/** A state as cells: its elements as the pane makes them (`view-cells.ts`). */
+const drawnHtml = ({ tag, look, isSilent, isItems, children }: DrawnCell, lang: string): string =>
+  `<${tag}${look && ` class="${look}"`}${isItems ? lang : ""}${isSilent ? ' aria-hidden="true"' : ""}>${children
+    .map((child) => (typeof child === "string" ? escapeText(child) : drawnHtml(child, lang)))
+    .join("")}</${tag}>`;
 
 /** A value of a program's state, as the pane draws it (`view-state.ts`). */
 const stateHtml = ({ name, value, was, note }: StateCell): string => {
@@ -483,6 +493,10 @@ function itemHtml(
       }</div>`;
     }
     case "application/vnd.playground.state+json":
+      if (options.view === "cells") {
+        const unused = (count: number) => words.stateUnused.replace("{count}", String(count));
+        return `<div class="pg-item pg-item-cells">${drawnHtml(drawCells(item.data as State, unused), lang)}</div>`;
+      }
       return `<div class="pg-item pg-item-state"${lang}>${(item.data as State).groups
         .map(
           (group) =>

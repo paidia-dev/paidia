@@ -156,6 +156,8 @@
   "soundPosition": "Spilunarstaða",
   "soundPlace": "{at} af {total}",
   "treeShown": "Fyrstu {count} þrep trésins eru sýnd.",
+  "stateUnused_one": "{count} í viðbót, ónotað",
+  "stateUnused_other": "{count} í viðbót, ónotuð",
   "fileFromOutside": "Forrit utan þessa vefsvæðis bjó til þessa skrá.",
   "pauseMotion": "Gera hlé á hreyfingu",
   "pageWidth": "Breidd síðu",
