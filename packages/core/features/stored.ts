@@ -23,11 +23,14 @@ import { onceOnline } from "../../data/online.ts";
 import { type By, isReaderPress } from "../../kernel/index.ts";
 import { own } from "../../protocol/freeze.ts";
 import { lineFeeds } from "../dedent.ts";
+import { exampleParts } from "../examples.ts";
 import { coreFeature } from "../model/core-port.ts";
 import type { StorageOption } from "../model/types.ts";
+import type { Opened } from "../opened.ts";
 import { storageOff } from "../preferences.ts";
 import {
   browserStorage,
+  exampleOf,
   type Program,
   type Provenance,
   type ProgramStorage,
@@ -156,6 +159,7 @@ interface Other {
   readonly provenance: Provenance;
   /** `undefined` where the entry says nothing of it, as in a format that has no place for it. */
   readonly input: unknown;
+  readonly example: string | undefined;
 }
 
 /** `value` with the keys of each object in one order: a database may give them back in another. */
@@ -164,10 +168,11 @@ const ordered = (_key: string, value: unknown): unknown =>
     ? Object.fromEntries(Object.entries(value).sort())
     : value;
 
-/** A program as one text to compare: its code and its input. */
-const mark = (code: string, input: unknown): string =>
-  JSON.stringify([lineFeeds(code), input ?? null], ordered);
-const markOf = (program: Program): string => mark(program.files[0]?.text ?? "", program.input);
+/** A program as one text to compare: its code, its input and the example it belongs to. */
+const mark = (code: string, input?: unknown, example?: string): string =>
+  JSON.stringify([lineFeeds(code), input ?? null, example], ordered);
+const markOf = (program: Program): string =>
+  mark(program.files[0]?.text ?? "", program.input, exampleOf(program));
 
 /** One key of a store. */
 interface Place {
@@ -254,11 +259,13 @@ function isNews(place: Place, { program, version }: Entry): boolean {
   return !place.unnamed || ![...place.known].some((known) => isRewritten(known, found));
 }
 
-/** Whether `found` is `known` but for white space at the end, or an input that the store has no place for. */
+/** Whether `found` is `known` but for white space at the end, or what the store has no place for: an input, an example. */
 function isRewritten(known: string, found: string): boolean {
-  const [code, input] = JSON.parse(known) as [string, unknown];
-  const [text, kept] = JSON.parse(found) as [string, unknown];
-  const same = kept === null || JSON.stringify(input) === JSON.stringify(kept);
+  const [code, ...beside] = JSON.parse(known) as [string, ...unknown[]];
+  const [text, ...kept] = JSON.parse(found) as [string, ...unknown[]];
+  const same = kept.every(
+    (its, i) => its === null || JSON.stringify(its) === JSON.stringify(beside[i]),
+  );
   return same && code.trimEnd() === text.trimEnd();
 }
 
@@ -284,6 +291,7 @@ const versionOf = (place: Place, program: Program): Other => ({
   // The framework's own stores keep every input: with none there, there was none.
   input:
     (Object.hasOwn(program, "input") ? program.input : undefined) ?? (place.ours ? {} : undefined),
+  example: exampleOf(program),
 });
 
 /** How often the writer looks again at an entry that changes as it saves. */
@@ -389,10 +397,11 @@ export const storage = coreFeature({
     /** The store is one of the framework's own (`local`, `session`, `indexeddb`): this reader's alone. */
     let ours = typeof options.storage === "string";
     let ownKey = keyOf(options.storageKey, options.id);
-    /** The key of the text the reader sees: the playground's own, or the one `openKey()` opened. */
-    let key = ownKey;
-    /** The key that opens, until its text is there. */
-    let opening: { readonly key: string } | undefined;
+    /** The key of what is open: the playground's own, or the one that `openKey()` or an example opened. */
+    const keyIn = ({ id, key }: Opened) =>
+      key ?? (ownKey && id !== undefined ? `${ownKey}:${id}` : ownKey);
+    /** What opens, until its text is there: until then the reader sees the one before, and types into it. */
+    let opening: Opened | undefined;
     let places = new Map<string, Place>();
     let saveTimer: ReturnType<typeof setTimeout> | undefined;
     /** The reader's last edit waits to be saved, and nobody has set the code since. */
@@ -487,7 +496,7 @@ export const storage = coreFeature({
     }
 
     /** `name` in the store there is now; nothing without a store or a key. */
-    function place(name = key): Place | undefined {
+    function place(name = keyIn(core.opened())): Place | undefined {
       if (!store || !name) return undefined;
       let open = places.get(name);
       if (!open) {
@@ -495,7 +504,7 @@ export const storage = coreFeature({
           store,
           key: name,
           ours,
-          page: () => mark(host.options().code ?? "", undefined),
+          page: () => mark(host.options().code ?? ""),
           wish: "as it is",
           due: false,
           known: new Set(),
@@ -517,12 +526,13 @@ export const storage = coreFeature({
       language: model.language?.id ?? options.language,
       files: [{ name: "main", text: model.code }],
       input: model.installed("input")?.carried(),
+      example: core.opened().example,
       // Foreign text stays foreign through the reader's edits, also across a visit (D115).
       provenance: model.provenance === "foreign" ? "foreign" : "reader",
     });
 
-    /** The code and the input on the screen. */
-    const now = (): string => mark(model.code, model.installed("input")?.carried());
+    /** The program on the screen. */
+    const now = (): string => markOf(program());
 
     /** The reader edited. The program is made now: other text may be the code when it is saved. */
     function edited(): void {
@@ -567,38 +577,43 @@ export const storage = coreFeature({
     }
 
     /**
-     * Reads `next`; whether it holds a program. It is the key once that is there: what the reader
-     * types until then belongs to the text they see. Nothing waits for the key before, whose store
-     * may never answer.
+     * Reads the key of `next`; whether it holds a program, which is open then. Until it is there, what the reader
+     * types belongs to the text they see. Nothing waits for the key before, whose store may never answer. Undefined
+     * where another one was asked for since. `parts` are of the text that the key starts with if it holds none: on
+     * their way they hold up that one.
      */
-    async function move(next: string | undefined, asked = false): Promise<boolean> {
-      const mine = { key: next ?? "" };
-      opening = mine;
+    async function move(
+      next: Opened,
+      asked = false,
+      parts?: Promise<void>,
+    ): Promise<boolean | undefined> {
+      opening = next;
+      const before = keyIn(core.opened());
       void flush();
       const found = await core.loadStored(true, asked);
-      // Another key was asked for since.
-      if (opening !== mine) return true;
-      const left = place();
+      if (!found) await parts;
+      if (opening !== next) return undefined;
+      const left = place(before);
       opening = undefined;
-      key = next;
       pending = false;
       if (left) void settle(left);
       return found;
     }
 
-    async function openKey(
-      opened: string,
+    /** Switches to `next`, which starts as `fallback` with `stdin` where nothing is kept of it yet. */
+    async function start(
+      next: Opened,
       fallback: string,
-      options: { by?: By; stdin?: string | undefined } = {},
+      stdin: string | undefined,
+      asked: boolean,
     ): Promise<void> {
-      const { by, stdin } = own(options);
-      // Judged now: the store may answer long after the press.
-      const asked = isReaderPress(by);
-      const open = place(opened);
-      if (open) open.page = () => (stdin === undefined ? mark(fallback, undefined) : undefined);
-      if (await move(opened, asked)) return;
-      // Nothing is kept under this key yet: it starts as `fallback`, which only a reader's edit saves.
-      core.fallback(fallback, asked, stdin);
+      const { example } = next;
+      const open = place(keyIn(next));
+      if (open)
+        open.page = () => (stdin === undefined ? mark(fallback, undefined, example) : undefined);
+      if ((await move(next, asked, exampleParts(model, example))) !== false) return;
+      // Only a reader's edit saves it.
+      core.fallback(fallback, asked, stdin, next);
       if (!open || open !== place()) return;
       const page = now();
       open.page = () => page;
@@ -626,15 +641,19 @@ export const storage = coreFeature({
       const open = place();
       const other = open?.other;
       if (!open || !other) return false;
+      await exampleParts(model, other.example);
+      if (open.other !== other || open !== place()) return false;
       const input = model.installed("input");
       const here = {
         text: model.code,
         provenance: model.provenance,
         input: input?.carried() ?? {},
+        example: core.opened().example,
       };
       swapping = true;
       try {
-        if (!core.replace(other.text, by, other.provenance)) return false;
+        const next = { ...core.opened(), example: other.example };
+        if (!core.replace(other.text, by, other.provenance, next)) return false;
       } finally {
         swapping = false;
       }
@@ -653,7 +672,8 @@ export const storage = coreFeature({
       rank: 1,
       async lookup(names, force) {
         const asked = opening;
-        const open = place(asked?.key);
+        const next = asked ?? core.opened();
+        const open = place(keyIn(next));
         if (!open) return undefined;
         // The undo of a Reset follows on the writer's last answer.
         while (open.writer) {
@@ -675,8 +695,9 @@ export const storage = coreFeature({
             if (!newer) heard(open, error);
           }
         }
-        // Another key was asked for since.
-        if (opening !== asked) return undefined;
+        if (program && names.has(program.language)) await exampleParts(model, exampleOf(program));
+        // Another key was asked for since, or is open by now.
+        if (opening !== asked || (!asked && open.key !== keyIn(core.opened()))) return undefined;
         const page = now();
         if (newer) {
           const same = !entry || !isNews(open, entry);
@@ -690,7 +711,8 @@ export const storage = coreFeature({
         const { files } = program;
         if (files[0]?.text === undefined) return undefined;
         offered = entry ? { open, program } : undefined;
-        const { input, ...rest } = versionOf(open, program);
+        const { input, example, ...its } = versionOf(open, program);
+        const rest = { ...its, opened: { ...next, example } };
         if (!newer) return { ...rest, input };
         tellShared(open, program);
         // What the reader typed in a field stays where the entry says nothing of it.
@@ -703,6 +725,12 @@ export const storage = coreFeature({
         know(open, markOf(program));
         open.agreed = now();
         know(open, open.agreed);
+      },
+      async open(id, code, { stdin, example }) {
+        if (!place()) return undefined;
+        const next = { id, example };
+        await start(next, code, stdin, true);
+        return keyIn(core.opened()) === keyIn(next);
       },
     });
     // The reader typed in a field: it is kept like an edit of the code.
@@ -746,8 +774,12 @@ export const storage = coreFeature({
         watchPage();
       }
       if (names.has("storageKey")) {
+        // The text on the screen is under the key before until the other's is there.
+        core.reopen({ ...core.opened(), id: undefined, key: keyIn(core.opened()) });
         ownKey = keyOf(now.storageKey, now.id);
-        void move(ownKey);
+        void move({}).then((found) => {
+          if (found === false) core.reopen({ example: core.opened().example });
+        });
       }
     });
 
@@ -766,7 +798,14 @@ export const storage = coreFeature({
       },
       keepThis,
       showOther,
-      openKey,
+      async openKey(key, fallback, options = {}) {
+        const { by, stdin } = own(options);
+        // An example's key that the page made itself is the one that `open()` makes.
+        const its = `${ownKey}:`;
+        const at = ownKey && key.startsWith(its) ? { id: key.slice(its.length) } : { key };
+        // Judged now: the store may answer long after the press.
+        await start(key === ownKey ? {} : at, fallback, stdin, isReaderPress(by));
+      },
     };
   },
 });

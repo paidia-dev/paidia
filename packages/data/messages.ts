@@ -96,6 +96,8 @@ export interface Messages {
   changesNotSaved: string;
   /** Below the code, on a page opened by a link that holds a program: the link is damaged, or too long, so the page shows its own code. */
   linkNotOpened: string;
+  /** Below the code, when the program is one of the language's examples that has more than its code, such as files, and that rest did not load or cannot be used on this page. */
+  exampleIncomplete: string;
   /** The question below the code when this code was changed in another tab too: the text in the editor is one version, the other is kept. Two buttons follow it, `keepThis` and `showOther`. */
   twoVersions: string;
   /** Button after `twoVersions`: the version in the editor stays, and the other one is gone. @max 24 */
@@ -166,7 +168,7 @@ export interface Messages {
   needsResult: string;
   /** Said below the code when a button did nothing, for an error of the page's own program that has no better sentence. It names no button. */
   pressFailed: string;
-  /** The language downloads: {name} is the language. */
+  /** The language, or what one of its examples needs, downloads: {name} is the name of the language or of the example. */
   downloading: string;
   /** The language downloads, before its name is known. */
   downloadingUnnamed: string;

@@ -74,6 +74,8 @@ export interface ExampleEntry {
   code: string;
   /** What it reads: it goes into the input fields (D236). */
   stdin?: string;
+  /** The name of one of the package's that has more than its code and that input (D263). */
+  parts?: string;
 }
 
 export interface ControlEnv {

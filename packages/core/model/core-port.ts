@@ -27,6 +27,7 @@ import type {
   ParamValue,
 } from "../../protocol/index.ts";
 import type { HeldDocument, LspLink } from "../lsp-session.ts";
+import type { Opened, OpenedStep } from "../opened.ts";
 import type { Provenance } from "../storage.ts";
 import type { Disposer, Feature, FeatureHost, StartQuestion } from "./feature.ts";
 import type { PlaygroundState, RemoteState, RunOptions, RunResult } from "./types.ts";
@@ -46,17 +47,33 @@ export interface CoreStartQuestion extends StartQuestion {
 export interface StoredSource {
   /** Lower ranks first: a link comes before the store. */
   readonly rank: number;
-  /** `force`: the store alone is asked (`openKey`). Without an `input` of its own the fields stay as they are. */
+  /**
+   * `force`: the store alone is asked (`openKey`). Without an `input` of its own the fields stay as they are. `opened`
+   * is what the program is, whose example has its parts by now (`exampleParts`).
+   */
   lookup(
     names: ReadonlySet<string>,
     force: boolean,
-  ): Promise<{ text: string; provenance: Provenance; input?: unknown } | undefined>;
+  ): Promise<
+    | {
+        text: string;
+        provenance: Provenance;
+        input?: unknown;
+        opened: Opened;
+      }
+    | undefined
+  >;
   /** What `lookup` gave last is the code now, and its input the fields'. Else the site or the reader was first. */
   taken?(): void;
+  /** `CorePort.openKept`, where this source keeps programs. */
+  readonly open?: CorePort["openKept"];
 }
 
-/** What the feature that keeps the reader's work, and the one that opens links, say of it (`CorePort.says`). */
-export type WorkState = Pick<PlaygroundState, "notKept" | "linkFailed">;
+/** What the features that keep the reader's work, open links and open examples say of it (`CorePort.says`). */
+export type WorkState = Pick<
+  PlaygroundState,
+  "notKept" | "linkFailed" | "exampleFailed" | "exampleLoading"
+>;
 
 /** The site's remote and the engine as they are now (`RemoteLink.now()`): data, made at each call. */
 export interface RemoteNow {
@@ -252,9 +269,9 @@ export interface CorePort {
   /**
    * Makes `text` the code, as the page's own, without the site having written it: what a storage
    * key starts with when nothing is kept under it. A read-only playground ignores it. `asked` as
-   * for `loadStored`; `stdin` is the text's own input.
+   * for `loadStored`; `stdin` is the text's own input, `opened` as a source's.
    */
-  fallback(text: string, asked?: boolean, stdin?: string): void;
+  fallback(text: string, asked?: boolean, stdin?: string, opened?: Opened): void;
   /**
    * Whether the code as it is came from an edit in the editor that a store keeps: `false` once the site, a
    * collaborator, a Reset or a source has set it since.
@@ -272,9 +289,37 @@ export interface CorePort {
    * playground, or an extension of the site's that kept it out.
    *
    * `whose`: who wrote `text`, where it is a program that was kept and no text of the page's. The document
-   * is theirs then; a text the page knows as a stranger's stays foreign.
+   * is theirs then; a text the page knows as a stranger's stays foreign. `opened` as a source's.
    */
-  replace(text: string, by?: By, whose?: Provenance): ((by?: By) => boolean) | undefined;
+  replace(
+    text: string,
+    by?: By,
+    whose?: Provenance,
+    opened?: Opened,
+  ): ((by?: By) => boolean) | undefined;
+  /** What is open (D263): right for the code as it is, in a listener of a change too. */
+  opened(): Opened;
+  /** Says what the code is, or the text that comes next (`edit`). */
+  reopen(opened: Opened): void;
+  /**
+   * `listener` hears of each text that took the place of the whole code, before the text counts as less foreign, and of
+   * each `reopen()`. Of an Undo or Redo that changed what is open it hears once the editor is done, with that `step`.
+   */
+  onOpened(listener: (step?: OpenedStep) => void): void;
+  /** Puts `text` in the place of the code as an edit made for the reader, one step to undo, which keeps `step`. */
+  edit(text: string, step: OpenedStep): void;
+  /**
+   * Opens the package's example `id` as a program of its own, where edits are kept: what the reader left there, else `code`
+   * with `stdin` and the parts of `example`. The page hears of it as the reader's change. Whether it is open then; none
+   * where nothing is kept.
+   */
+  openKept(
+    id: string,
+    code: string,
+    its: { stdin?: string | undefined; example?: string | undefined },
+  ): Promise<boolean | undefined>;
+  /** `listener` hears what each `update()` names, also what was so before: the page says it now. */
+  onNamed(listener: (names: ReadonlySet<string>) => void): void;
   /**
    * Adds to the playground's state what `part` gives, asked at each change of it. The function returned says that
    * `part` has something else to say. A playground whose code nobody can edit says none of it.

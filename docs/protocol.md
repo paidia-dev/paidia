@@ -372,6 +372,7 @@ tests and the input as a page would.
   package. `assemble` writes it.
 
 A page's menu opens an example with all of this. Without `hashes` it leaves out one that has hidden parts, tests or files.
+One with any of this, or an input, needs a `name` that no other example has, as the store and a link keep that name.
 
 #### `editor`
 

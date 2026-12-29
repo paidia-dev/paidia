@@ -1,10 +1,28 @@
 /**
  * Which steps of CodeMirror's undo history may bring back what it held at a mark (docs/plan.md
  * D115): the model marks the history when other text took a foreign one's place, and the reader's
- * later undo of their own typing stays theirs.
+ * later undo of their own typing stays theirs. And what a step says of the code before it and after it
+ * (`HistoryNote`, D263), which moves with the history.
  */
-import { redoDepth, undoDepth } from "@codemirror/commands";
-import type { EditorState, Transaction } from "@codemirror/state";
+import { invertedEffects, redoDepth, undoDepth } from "@codemirror/commands";
+import { type EditorState, StateEffect, type Transaction } from "@codemirror/state";
+import type { HistoryNote } from "../editor.ts";
+
+const noted = StateEffect.define<HistoryNote>();
+
+/** The effects of a change that `note` is about. */
+export const noting = (note: HistoryNote | undefined): StateEffect<HistoryNote>[] =>
+  note ? [noted.of(note)] : [];
+
+/** The note of a change, of its Undo the other way round. */
+export const noteOf = (tr: Transaction): HistoryNote | undefined =>
+  tr.effects.find((effect) => effect.is(noted))?.value;
+
+/** Keeps the note of each step in the history. */
+export const historyNotes = invertedEffects.of((tr) => {
+  const note = noteOf(tr);
+  return noting(note && { before: note.after, after: note.before });
+});
 
 export interface HistoryMark {
   /** All that the history of `state` holds now, to undo and to redo, is from before the mark. */

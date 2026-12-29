@@ -121,7 +121,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | 2.5.8 Target Size (Minimum) (AA) | met | The playground's own buttons and fields are at least 24 by 24 px, and at least 44 px tall under a finger. [More](#258-target-size-minimum-aa) | T25, T26, T27, T43, T75, T86, T93, T94, T100, T101 |
 | 3.1.2 Language of Parts (AA) | met | The playground's own words name their language where it is not the page's, and a web page that a program made keeps the language it names. The words of an output name theirs where its language package says it; what a program prints as it runs names none ([below](#known-limits)). | T15, T68, T123 |
 | 3.2.1 On Focus (A) | met | Focus on the code loads the editor, which takes the focus over. | T4 |
-| 3.2.2 On Input (A) | met | The focus stays in the code at the first edit. An example that the reader chose can be undone. [More](#322-on-input-a) | T2, T56, T57, T84, T99 |
+| 3.2.2 On Input (A) | met | The focus stays in the code at the first edit. An example that the reader chose can be undone. [More](#322-on-input-a) | T2, T56, T57, T84, T99, T124 |
 | 3.2.4 Consistent Identification (AA) | met | A control has the same name in every playground of the page's language. | T13 |
 | 3.3.1 Error Identification (A) | met | A problem in the code is underlined and said in words, and a new name that the server refuses is said under its field. F8 goes to the next, and Ctrl/⌘+Shift+M lists them with their lines. | T3 |
 | 3.3.2 Labels or Instructions (A) | met | The code's field says its keys, and each input field has a label. | T1, T6, T20, T21 |
@@ -268,8 +268,8 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 ### 3.2.2 On Input (A)
 
 - The first edit may start the language's tools; the focus stays in the code.
-- Moving through the menu of examples changes nothing. Choosing one replaces the code and fills the input field where the example reads one,
-  and Undo brings back both.
+- Moving through the menu of examples changes nothing. Choosing one replaces the code, and brings its input, its files and its Check button where it has them.
+  The focus stays on the menu's button, and Undo brings back what was there.
 - With `storage` the example opens as a program of its own instead, and the reader's is there again at the next visit.
 - A tab that shows another playground keeps the focus and its place in the window.
 
@@ -417,6 +417,7 @@ A change to one of these changes the rows that name it. "Three" is Chromium, Fir
 | T97 | `tests/steps.spec.ts` | a term's detail is in sight in goals longer than their pane, and not over the term the keyboard is on (D224) | three |
 | T98 | `tests/load.spec.ts` | the Run of a still picture keeps its press, and runs what the reader saw and nothing else (D230) | three |
 | T99 | `tests/controls.spec.ts` | a package's example comes with its input, into the field and the store, and Undo gives back both (D236) | Chromium |
+| T124 | `tests/controls.spec.ts` | an example with files, hidden code, tests and arguments opens whole, and Undo, Reset and the next visit know it (D263) | Chromium |
 | T108 | `tests/links.spec.ts` | a graph is one picture on every page: read from the right, with larger text, by keyboard, or a list when it is too large (D241) | three |
 | T109 | `tests/forced-colors.spec.ts` | in forced colours the words of every kind of item stand out from their ground, with a preset | Chromium |
 | T100 | `tests/narrow.spec.ts` | a line of the completion list and the row of a file are 24 px high, and the list is no higher than the window has room for (D227) | three |

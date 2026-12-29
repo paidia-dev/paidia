@@ -44,3 +44,9 @@ export function splitArgv(line: string): string[] {
   end();
   return out;
 }
+
+/** The command line that `splitArgv` splits into `words`. */
+export const joinArgv = (words: readonly string[]): string =>
+  words
+    .map((word) => (/^[^\s'"\\]+$/.test(word) ? word : `"${word.replace(/["\\]/g, "\\$&")}"`))
+    .join(" ");

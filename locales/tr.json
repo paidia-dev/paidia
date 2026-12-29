@@ -37,6 +37,7 @@
   "linkTooLong": "Bağlantı çok uzun",
   "changesNotSaved": "Değişiklikleriniz kaydedilmiyor.",
   "linkNotOpened": "Bu bağlantıdaki program açılamadı.",
+  "exampleIncomplete": "Bu örneğin dosyaları veya girdisi gibi bir bölümü burada yok. Gerektiği gibi çalışmayabilir.",
   "twoVersions": "Bu kodun iki sürümü var; örneğin biri başka bir sekmeden. Hangisinin kalacağını seçin.",
   "keepThis": "Bunu tut",
   "showOther": "Diğerini göster",

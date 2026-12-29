@@ -68,7 +68,7 @@ export const serverStarts = ({ state }: PlaygroundModel): boolean =>
 
 /**
  * The words for what the playground is doing or why it cannot: why the package
- * did not load, the download (the engine's, or a language server's that comes later), starting the
+ * did not load, the download (the engine's, a language server's that comes later, or an example's files), starting the
  * engine, the language server, why the engine failed, that checking the code was stopped (D208), why the
  * editor did not load (D247). Empty when all is well. The toolbar's indicator takes them as
  * its name (`playgroundActivity`); a failure is also written below the code.
@@ -105,6 +105,7 @@ export function playgroundStatus(pg: PlaygroundModel, t: Translator = pageLangua
       ? t("downloadingPercent", { name, percent })
       : t("downloadingPercentUnnamed", { percent });
   }
+  if (state.exampleLoading !== undefined) return t("downloading", { name: state.exampleLoading });
   switch (state.engine) {
     case "starting":
       return name ? t("starting", { name }) : t("startingUnnamed");
@@ -203,16 +204,18 @@ export function playgroundFailure(
 
 /**
  * What becomes of the reader's work, where that is not what they expect (D246): nothing keeps what they type, two
- * versions of the code wait for their choice, or the link that opened the page holds no program for it. The code can
- * run all the same, so the indicator and a run's result stay as they are.
+ * versions of the code wait for their choice, the link that opened the page holds no program for it, or the rest of
+ * the example that the code belongs to is missing. The code can run all the same, so the indicator and a run's result
+ * stay as they are.
  */
 export function playgroundNotice(
   pg: PlaygroundModel,
   t: Translator = pageLanguage(),
 ): string | undefined {
-  const { notKept, linkFailed } = pg.state;
+  const { notKept, linkFailed, exampleFailed } = pg.state;
   const says = [
     linkFailed && t("linkNotOpened"),
+    exampleFailed && t("exampleIncomplete"),
     notKept && t(notKept === "conflict" ? "twoVersions" : "changesNotSaved"),
   ].filter(Boolean);
   return says.join(" ") || undefined;

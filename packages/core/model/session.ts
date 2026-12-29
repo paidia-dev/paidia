@@ -41,7 +41,7 @@ import {
 } from "./document.ts";
 import { editorRung, needEditor, watchReturn } from "./editor-attach.ts";
 import { asError, disposedError } from "./errors.ts";
-import { offeredExamples } from "../examples.ts";
+import { isPlain } from "../examples.ts";
 import { byOf } from "../given.ts";
 import type { Disposer, Slice } from "./feature.ts";
 import { begin, brought, installed, loadWanted } from "./hosts.ts";
@@ -456,7 +456,7 @@ export function language(me: Parts): LanguageInfo | undefined {
     aliases: manifest.aliases ?? [],
     outputs: manifest.outputs,
     groups: manifest.groups ?? [],
-    examples: offeredExamples(manifest).map((example) => example.name),
+    examples: manifest.examples.filter(isPlain).map((example) => example.name),
     download: conn.package.downloadOf(roles(me)).bytes,
     license: manifest.license,
     foreign: conn.packageProvenance === "foreign",

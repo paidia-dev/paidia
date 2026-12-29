@@ -27,12 +27,14 @@ import {
   type WorkState,
 } from "./core-port.ts";
 import {
+  applyChanges,
   composedDocument,
   contributed,
   fallbackText,
   loadStored,
   makeWhy,
   prefixSoon,
+  reopen,
   replaceForReader,
   trackText,
 } from "./document.ts";
@@ -59,6 +61,7 @@ import {
   type Placement,
   type LoadableFeature,
 } from "../features/table.ts";
+import type { OpenedStep } from "../opened.ts";
 import { checkFeatures } from "../options.ts";
 import { because, report, tell } from "../tell.ts";
 import {
@@ -138,6 +141,10 @@ export class HostsState {
     >(),
     /** What a run is given up front (`run.inputs`). */
     inputs: new Set<(output: string, given: RunInputs, trigger: Trigger) => RunInputs>(),
+    /** Another text, or another program, is open (`CorePort.onOpened`). */
+    opened: new Set<(step?: OpenedStep) => void>(),
+    /** `update()` was called with these options (`CorePort.onNamed`). */
+    named: new Set<(names: ReadonlySet<string>) => void>(),
     /** `update()` changed options (`onOptions`). */
     options: new Set<(changed: ChangedOptions) => void>(),
     /** The playground was reset (`onReset`). */
@@ -489,6 +496,11 @@ export function workState(me: Parts): WorkState {
     const options = featureOptions(me);
     if (row?.missed && row.when.option?.(options)) Object.assign(said, row.missed(options));
   }
+  // The feature that has its parts did not come, or this model has none (D263).
+  const { features, loading } = me.hosts;
+  const away = !features.has("examples") && !loading.has("examples");
+  if (away && me.document.opened.example !== undefined)
+    Object.assign(said, { exampleFailed: true });
   for (const part of me.hosts.work) Object.assign(said, part());
   return said;
 }
@@ -831,9 +843,22 @@ function port(me: Parts, name: string, registered: Disposer[]): CorePort {
   return {
     source: (source) => keep(hook(me.document.sources, source)),
     loadStored: (force, asked) => loadStored(me, force, asked),
-    fallback: (text, asked, stdin) => fallbackText(me, text, asked, stdin),
+    fallback: (...given) => fallbackText(me, ...given),
     edited: () => me.document.byEdit,
-    replace: (text, by, whose) => replaceForReader(me, text, by, whose),
+    replace: (...given) => replaceForReader(me, ...given),
+    opened: () => me.document.opened,
+    reopen: (opened) => reopen(me, opened),
+    onOpened: (listener) => void keep(hook(me.hosts.hooks.opened, listener)),
+    edit: (insert, step) =>
+      applyChanges(
+        me,
+        [{ from: 0, to: me.model.code.length, insert }],
+        { provenance: "reader" },
+        step,
+      ),
+    openKept: async (...given) =>
+      [...me.document.sources].find((source) => source.open)?.open?.(...given),
+    onNamed: (listener) => void keep(hook(me.hosts.hooks.named, listener)),
     says: (part) => {
       keep(hook(me.hosts.work, part));
       return () => refresh(me, true);

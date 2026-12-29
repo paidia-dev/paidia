@@ -2002,9 +2002,9 @@ The kit runs each example as a page would. It composes the document (`composeDoc
 and where its code starts. With each run it sends the tests, the input that an output takes and the default of each
 option. It compares the status for every example, also for one with no expected text.
 
-Name what an example needs. A page's menu of examples offers those that need nothing beside their code, and those with a
-`stdin` where the page has the input field. One with files, arguments, hidden parts or tests is for the kit, and for a
-page that gives those itself. Without the word, the menu offers an example that fails.
+Name what an example needs: a page's menu of examples opens it with all of that. Without the word, the menu offers an
+example that fails. The name is what the store and a share link keep of an example with files, arguments, hidden parts or
+tests, so do not change it without need: a program of a reader's that names the old one is then its code alone.
 
 **Write the expected files with the kit:** `paidia check <package-dir> --update <examples-dir>` writes the `expected`
 files that it would compare into `<examples-dir>`, each named relative to its example's directory. Review the diff, then

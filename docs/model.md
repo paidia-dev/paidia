@@ -373,6 +373,8 @@ Nothing that the reader typed is lost without a word:
 | `notKept: "failed"` | the store refuses, or does not answer: it is full, blocked, or your server is not reached | it is asked again at the next edit, when the page is shown again and when the browser is online |
 | `notKept: "conflict"` | the store holds a program that this page never showed, most often another tab's, and the reader changed theirs | `keepThis()` or `showOther()` of `feature("storage")` |
 | `linkFailed: true` | the page was opened by a share link that is damaged, or holds a program of another language | it is gone once the code changes |
+| `exampleFailed: true` | the code belongs to an example of the package whose files, hidden parts, tests or input are not there: the console says why | it is gone with the next program; the store and a link still name the example |
+| `exampleLoading: "<name>"` | the files, hidden parts, tests or input of the example that the reader or a link chose are on their way | nothing: they come |
 
 Each is absent while all is well. The elements say it in a line below the code, and the console has the
 reason.
@@ -663,6 +665,9 @@ The rest is optional, and the model asks before it calls:
 - `setKeymap` and `setWrap` follow the attributes of these names;
 - `history` gives the page's Undo and Redo buttons something to do;
 - `markHistory` tells a step back to foreign text from one of the reader's;
+- the `note` that `applyLocal` and `setText` give goes with the step: say it in `onLocalChange`, and again where that step is
+  taken back, with `before` and `after` in each other's place, or made again. Without it, Undo of an example that was opened leaves its files
+  and hidden parts beside your code;
 - `extend` takes the features' CodeMirror parts;
 - `setPrefix` shows the setup and the prelude. Without it, a playground that has either says once on the
   console that its reader does not see it.
@@ -802,7 +807,7 @@ of one, typed:
 | `checks` | `checksFeature` | what the page's `tests` came to | with `tests` that an output answers |
 | `degradations` | `degradationsFeature` | says what the variant that runs lacks | whose best variant does not run here |
 | `diff` | `diffFeature` | what changed between a pinned output and a later one | when the reader pins, or a script asks |
-| `examples` | `examplesFeature` | the package's examples, for the menu | when the menu or a script asks |
+| `examples` | `examplesFeature` | the package's examples, [for a menu](playgrounds.md#the-menu-of-examples), and what an open one brings | when the menu, a script, or a kept or linked program asks |
 | `follow` | `followFeature` | makes an output again where the cursor rests | whose package has such an output |
 | `hints` | `hintsFeature` | an exercise's hints and solution | with either |
 | `input` | `inputFeature` | the fields for input, arguments and options | with `inputs` |

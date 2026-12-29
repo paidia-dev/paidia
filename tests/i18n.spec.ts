@@ -232,7 +232,7 @@ test("a title is the same wherever it is said: none is the manifest's where the 
         },
       ],
     );
-    // The menu leaves out an example with tests (D236).
+    // Beside tests of the page's own the menu leaves out an example that has some (D263).
     const examples = manifest.examples
       .filter((e: { tests?: string }) => e.tests === undefined)
       .map((e: { name: string }) => [e.name, mark(e.name)]);
@@ -298,7 +298,7 @@ test("a title is the same wherever it is said: none is the manifest's where the 
       await listen();
     }
   expect([...past]).toEqual([]);
-  // What a page never says: the parts that no place names, and an example that its menu leaves out (D236).
+  // What a page never says: the parts that no place names, and an example that its menu leaves out (D263).
   const quiet = ["Errors", "Problems", "a file beside"];
   expect(raw.filter((title) => !heard.has(title) && !quiet.includes(title))).toEqual([]);
 

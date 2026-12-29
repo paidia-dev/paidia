@@ -26,6 +26,7 @@ import {
   editorPrefix,
   historyMoved,
   localChange,
+  stepped,
   trust,
   unseenPrefix,
   whose,
@@ -783,8 +784,10 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
       if (options.start === "focus" && now?.state.kind === "idle")
         void me.model.activate().catch(() => {});
     },
-    onLocalChange: ({ changes, text, typed, history }) => {
+    onLocalChange: ({ changes, text, typed, history, note }) => {
       if (history) historyMoved(me);
+      if (note) stepped(me, note);
+      if (note && changes.length === 0) return;
       // An update of several changes is typing only if each of them is.
       me.document.lastTyped = typed && (me.document.made === undefined || me.document.lastTyped);
       localChange(me, changes, lineFeeds(text), whose(me));

@@ -19,6 +19,7 @@ import {
   type PlaygroundOptions,
   type PlaygroundUpdate,
 } from "../core/facade.ts";
+import { exampleParts } from "../core/examples.ts";
 import { foreignTexts } from "../core/foreign-texts.ts";
 import { forwarded, type PlaygroundEvents } from "../core/model/events.ts";
 import { notCome } from "../core/not-come.ts";
@@ -45,6 +46,7 @@ import {
   type PlaygroundView,
   type PlaygroundViewOptions,
 } from "../view/playground.ts";
+import { isOwn, type Opened, openedOf, reopen } from "../core/opened.ts";
 import { type Beside, besideOf, pressFor } from "../core/pressed-for.ts";
 import { tellReader } from "../core/said.ts";
 import { sharedPart } from "../core/share-address.ts";
@@ -221,6 +223,9 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
   #code: string | undefined;
   /** The kept code was foreign (a share link's, D105): the next model holds it as foreign too. */
   #foreign = false;
+  /** What it was, the playground's own program or an example (D263), and in which language. */
+  #opened: Opened = {};
+  #language: string | undefined;
   /** What each row of `#content` gave when the model last took it, as JSON. */
   readonly #applied = new Map<string, string | undefined>();
   /** The package against whose outputs `live` was last read. */
@@ -702,8 +707,16 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
       // (D105); any other text is the site's, as a write of `value` is.
       model.loadText(this.#code, this.#foreign ? { provenance: "foreign" } : {});
     }
+    // It is the program that it was, not only its text: the example's, under its key (D263). Another package has not that one.
+    const its = wrote === undefined && options.language === this.#language;
+    if (its && !isOwn(this.#opened)) {
+      void exampleParts(model, this.#opened.example);
+      reopen(model, this.#opened);
+    }
     this.#code = undefined;
     this.#foreign = false;
+    this.#opened = {};
+    this.#language = options.language;
     this.#model = model;
     if (options.autorun) this.#autoran = true;
     this.#made = this.#identity();
@@ -755,12 +768,13 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
    * The code is what the form submits under the element's `name`, and the state the browser
    * restores after Back as the reader's edit (`formRestore`). A foreign text keeps no state: a
    * restore would make a share link's text the reader's (D105). Nor does an exercise's solution
-   * that nobody edited (D172): a reload then finds what the reader wrote before, in the store.
+   * that nobody edited (D172): a reload then finds what the reader wrote before, in the store. Nor does an
+   * example (D263): the text alone would come back as the playground's own program, and the store has it.
    */
   #setForm(value: string): void {
     const model = this.#model;
     const theirs = model?.provenance === "foreign" || model?.snapshot.hints?.solution?.used;
-    const state = theirs ? null : value;
+    const state = theirs || (model && !isOwn(openedOf(model))) ? null : value;
     if (this.#form && this.#form.value === value && this.#form.state === state) return;
     this.#form = { value, state };
     this.#internals?.setFormValue(value, state);
@@ -879,6 +893,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     if (text === this.#code) return;
     this.#code = text;
     this.#foreign = foreignTexts.has(text);
+    this.#opened = {};
   }
 
   /**
@@ -1001,6 +1016,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     this.#watcher = undefined;
     this.#code = model.code;
     this.#foreign = model.provenance === "foreign";
+    this.#opened = openedOf(model);
     this.#unseed = undefined;
     model.dispose();
     this.#model = undefined;
@@ -1130,9 +1146,12 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
     else go();
   }
 
-  /** An example chosen in the menu: kept under its own key where edits are kept, else replacing the code. */
+  /**
+   * An example chosen in the menu. One of the page's own list is kept under its own key where edits are kept, as
+   * the package's are by themselves (`feature("examples").open()`).
+   */
   #chosen(model: PlaygroundModel, example: ExampleEntry, by: Event, replace: () => void): void {
-    if (this.#give("storage") === undefined) {
+    if (this.#give("storage") === undefined || this.#held.get("examples").length === 0) {
       replace();
       return;
     }
@@ -1276,6 +1295,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table, PlaygroundHeld>, Pla
   #restore(): void {
     this.#code = undefined;
     this.#foreign = false;
+    this.#opened = {};
     this.#setForm(this.#page());
   }
 

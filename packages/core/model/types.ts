@@ -183,7 +183,7 @@ export interface LanguageInfo {
    */
   groups: readonly OutputGroup[];
   /**
-   * The names of the examples that `feature("examples")` lists, in its order: those that need no files,
+   * The names of the examples that `list()` of `feature("examples")` gives, in its order: those that need no files,
    * arguments, hidden parts or tests beside their code (D236).
    */
   examples: readonly string[];
@@ -250,6 +250,14 @@ export interface PlaygroundState {
    * reader or the site changes the code.
    */
   linkFailed?: true;
+  /**
+   * The code belongs to an example of the package that has more than its code, and the rest is not here (D263): a link or
+   * the store named one that the package no longer has or that cannot stand beside the page's own parts, or a file
+   * did not load. Until another program is there.
+   */
+  exampleFailed?: true;
+  /** What belongs to the example of this name beside its code is on its way: the reader or a link asked for it (D263). */
+  exampleLoading?: string;
   /** Why something is `failed`, or the engine restarted last. */
   error?: PlaygroundError;
   /**

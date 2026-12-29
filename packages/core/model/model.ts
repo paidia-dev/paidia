@@ -52,6 +52,7 @@ import type {} from "../features/input.ts";
 import type { Token } from "../highlight.ts";
 import { checkOptions, keep, same } from "../options.ts";
 import { onPreference, preferences } from "../preferences.ts";
+import { trackOpened } from "../opened.ts";
 import { trackBeside } from "../pressed-for.ts";
 import { trackKnown } from "../runs.ts";
 import type { Provenance } from "../storage.ts";
@@ -69,6 +70,7 @@ import {
   prefixNow,
   prefixSoon,
   putText,
+  reopen,
   resetCode,
   resetStands,
   trust,
@@ -227,11 +229,13 @@ export class ModelCore extends EventTarget implements Model {
       runFor: (outputs, check, options) => run(me, outputs, { by: "site", ...options }, check),
     });
     trackKnown(this, () => knownNow(me));
+    trackOpened(this, { now: () => me.document.opened, set: (opened) => reopen(me, opened) });
     const made = { ...options };
     trackBeside(this, { first: () => besideCode(me, made), now: () => besideCode(me) });
     trackNotCome(this, (ask, what, error) => {
       me.again.views.add(ask);
       missed(me, notLoaded(what, error));
+      if (!me.disposed) refresh(me);
     });
     trackWait(this, () => {
       askAgain(me);
@@ -281,6 +285,8 @@ export class ModelCore extends EventTarget implements Model {
         changed.add(key);
       }
     });
+    const named = new Set(Object.keys(changes));
+    for (const heard of me.hosts.hooks.named) heard(named);
     const some = (...names: (keyof PlaygroundUpdate)[]) => names.some((name) => changed.has(name));
     // Also a text that the option already had: the code may have changed since.
     if ("code" in changes) pageCode(me, changes.code ?? "");
@@ -528,18 +534,28 @@ export class ModelCore extends EventTarget implements Model {
     clearOutputs(this.#m);
     const { document } = this.#m;
     const { original, provenance, beforeReset: earlier } = document;
-    const { code, byEdit } = document;
+    const { code, byEdit, opened } = document;
     resetCode(this.#m, by);
     pageOutputs(this.#m);
     // What this Reset replaced can be put back at once (D171). One that changed nothing leaves an
     // earlier one's as it was.
     const replaced = this.code !== code;
-    const before: BeforeReset = (!replaced && earlier) || { code, provenance, byEdit, undos: [] };
+    const before: BeforeReset = (!replaced && earlier) || {
+      code,
+      provenance,
+      byEdit,
+      opened,
+      undos: [],
+    };
     if (replaced || earlier) document.beforeReset = before;
     const given = [...this.#m.hosts.hooks.reset].map((reset) => reset());
     before.undos.push(...given);
-    // The code was the page's already, but not the reader's input.
-    if (!replaced && this.code === original && given.some((undo) => typeof undo === "function"))
+    // The code was the page's already, but not the reader's input, or an example's parts.
+    if (
+      !replaced &&
+      this.code === original &&
+      (opened.example !== undefined || given.some((undo) => typeof undo === "function"))
+    )
       document.beforeReset = before;
     touched(this.#m);
     await Promise.all(given);
@@ -553,7 +569,7 @@ export class ModelCore extends EventTarget implements Model {
     if (!before || this.#m.disposed) return false;
     try {
       // Whose the text was is what was kept beside it, never looked up: a stranger's stays theirs.
-      putText(this.#m, before.code, before.provenance, by, before.byEdit);
+      putText(this.#m, before.code, before.provenance, by, before.byEdit, before.opened);
     } finally {
       // An editor threw, or an extension of the site's kept the text out: it can still be undone.
       if (this.code !== before.code) {

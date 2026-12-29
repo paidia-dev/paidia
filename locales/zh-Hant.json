@@ -37,6 +37,7 @@
   "linkTooLong": "連結過長",
   "changesNotSaved": "您的變更沒有儲存。",
   "linkNotOpened": "無法開啟此連結中的程式。",
+  "exampleIncomplete": "此處缺少該範例的一部分，例如其檔案或輸入。它可能無法如預期執行。",
   "twoVersions": "這段程式碼有兩個版本，例如另一個來自其他分頁。請選擇要保留的版本。",
   "keepThis": "保留此版本",
   "showOther": "顯示另一版本",

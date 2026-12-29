@@ -37,6 +37,7 @@
   "linkTooLong": "Link longo demais",
   "changesNotSaved": "Suas alterações não estão sendo salvas.",
   "linkNotOpened": "Não foi possível abrir o programa deste link.",
+  "exampleIncomplete": "Falta aqui uma parte deste exemplo, como os arquivos ou a entrada. Talvez ele não seja executado como deveria.",
   "twoVersions": "Há duas versões deste código, por exemplo, de outra guia. Escolha qual manter.",
   "keepThis": "Manter esta",
   "showOther": "Mostrar a outra",

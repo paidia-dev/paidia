@@ -37,6 +37,7 @@
   "linkTooLong": "Liên kết quá dài",
   "changesNotSaved": "Các thay đổi của bạn không được lưu.",
   "linkNotOpened": "Không thể mở chương trình trong liên kết này.",
+  "exampleIncomplete": "Ở đây thiếu một phần của ví dụ này, chẳng hạn các tệp hoặc dữ liệu đầu vào. Ví dụ có thể không chạy như mong muốn.",
   "twoVersions": "Có hai phiên bản của mã này, chẳng hạn từ một thẻ khác. Hãy chọn phiên bản muốn giữ.",
   "keepThis": "Giữ bản này",
   "showOther": "Hiện bản kia",

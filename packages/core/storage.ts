@@ -22,18 +22,18 @@ import type { ParamValue } from "../protocol/index.ts";
 export type { Provenance };
 
 /**
- * What a stored entry keeps beside its code: the reader's `input`, `meta` and `provenance`, read by
+ * What a stored entry keeps beside its code: the reader's `input`, the `example`, `meta` and `provenance`, read by
  * own key: a key another script put on `Object.prototype` is no mark of the entry, and copied it
  * would become one (D115). The `input` feature cleans the input, as it does a site's adapter's.
  */
-function marksOf(
-  entry: Pick<Program, "input" | "meta" | "provenance">,
-): Pick<Program, "input" | "meta" | "provenance"> {
+function marksOf(entry: Omit<Program, "language" | "files">): Omit<Program, "language" | "files"> {
   const input = Object.hasOwn(entry, "input") ? entry.input : undefined;
+  const example = exampleOf(entry);
   const meta = Object.hasOwn(entry, "meta") ? entry.meta : undefined;
   const provenance = Object.hasOwn(entry, "provenance") ? entry.provenance : undefined;
   return {
     ...(input === undefined ? {} : { input }),
+    ...(example === undefined ? {} : { example }),
     ...(meta ? { meta } : {}),
     ...(provenance === "reader" || provenance === "foreign" ? { provenance } : {}),
   };
@@ -41,7 +41,7 @@ function marksOf(
 
 /**
  * The reader's input kept beside the code (D91), by output id: its `stdin`, the options chosen and the
- * parameters set (D255). Never `argv`: a stored or shared program cannot pass arguments the page did not write.
+ * parameters set (D255). Never `argv`: a stored or shared program cannot pass arguments of its own.
  */
 export type ProgramInput = Record<
   string,
@@ -54,6 +54,11 @@ export interface Program {
   files: { name: string; text: string }[];
   /** The reader's input (D91), as the `input` feature keeps it; read only by that feature, which cleans it. */
   input?: unknown;
+  /**
+   * The example of the package that the code belongs to (D263), by its name in the manifest, where it has more than its
+   * code: the playground gets the rest from the package. A program never holds files, hidden parts or tests itself.
+   */
+  example?: string | undefined;
   /** The backend's own: title, author, visibility…; passed through untouched. */
   meta?: Record<string, unknown>;
   /**
@@ -64,6 +69,12 @@ export interface Program {
    * `indexeddb` backends, which hold this reader's entries alone, it saves `"reader"` otherwise.
    */
   provenance?: "reader" | "foreign";
+}
+
+/** The example that a program from elsewhere names: a key of its own, no longer than a manifest's name may be. */
+export function exampleOf(program: Pick<Program, "example">): string | undefined {
+  const example: unknown = Object.hasOwn(program, "example") ? program.example : undefined;
+  return typeof example === "string" && example.length <= 100 ? example : undefined;
 }
 
 export interface StorageEntry {
@@ -617,6 +628,7 @@ export async function decodeProgram(value: string): Promise<Program | undefined>
       files: data.files.map(({ name, text }) => ({ name, text })),
       // By own key: an `input` on Object.prototype is no part of the link.
       ...(Object.hasOwn(data, "input") && data.input !== undefined ? { input: data.input } : {}),
+      ...(exampleOf(data) === undefined ? {} : { example: exampleOf(data) }),
     };
   } catch {
     return undefined;

@@ -128,6 +128,10 @@ describe("manifest", () => {
     expect(check(m)).toMatch(/example identity has files beside its code: say `readsFiles: true`/);
     m.readsFiles = true;
     expect(check(m)).toBe("ok");
+    // It is opened by its name (D263); two that are their code alone may share one.
+    const plain = { name: m.examples[0].name, path: "examples/id.x" };
+    expect(check({ ...m, examples: [plain, ...m.examples] })).toContain("two examples are named");
+    expect(check({ ...m, examples: [plain, plain] })).toBe("ok");
   });
 
   it("accepts a worker's remote, with variants or without (D71)", () => {

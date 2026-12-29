@@ -689,16 +689,34 @@ function filesProblem({ examples, readsFiles }: Manifest): string | undefined {
   );
 }
 
+/** Two examples of one name where a page opens one of them by it: those with more than their code (D263). */
+function namesProblem({ examples }: Manifest): string | undefined {
+  const twice = examples.find(
+    (example, i) =>
+      (example.stdin !== undefined || example.argv?.length || partsOf(example).length > 0) &&
+      examples.some(({ name }, j) => i !== j && name === example.name),
+  );
+  return (
+    twice &&
+    `two examples are named ${twice.name}: a page, its store and its links know one with files, hidden parts, tests, arguments or input by its name, so give each its own`
+  );
+}
+
 /**
  * A manifest as a package must be written (D2): every word one that this version knows, and the
  * parts, groups and tests such that they hold together (`arrangementProblem`, D174, D193), files only
- * where they are read (D237), and `editor` without what is no part of it (D9).
+ * where they are read (D237), a name of its own for each example that is opened by it (D263), and `editor` without what is no part of it (D9).
  * `assemble`, the conformance kit and the build tools refuse a package against it, so that its author
  * hears of a misspelt word. Marked pure: no page checks a package so, and none downloads it.
  */
 export const manifestSchema: Schema<Manifest> = /* @__PURE__ */ refine(
   written,
-  (m) => editorProblem(m) ?? testsProblem(m) ?? filesProblem(m) ?? arrangementProblem(m),
+  (m) =>
+    editorProblem(m) ??
+    testsProblem(m) ??
+    filesProblem(m) ??
+    namesProblem(m) ??
+    arrangementProblem(m),
 );
 
 /** What the reader would download for a variant, compressed. */

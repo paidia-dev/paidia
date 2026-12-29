@@ -268,7 +268,7 @@ describe("foreign code in an engine of its own (D105, D115)", () => {
         coreFeature({
           name: "given",
           install(_, core: CorePort) {
-            const found = { text: "given", provenance: word as never };
+            const found = { text: "given", provenance: word as never, opened: {} };
             core.source({ rank: 1, lookup: async () => found });
             return { load: () => core.loadStored(false) };
           },

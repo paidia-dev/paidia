@@ -13,7 +13,7 @@
  * feature keeps only what the reader gave. Where each value comes from:
  * - `argv` is the site's `argv` option (the element's attribute, a fence's `argv`, a block's
  *   `data-pg-argv`) until the reader types; theirs is never stored and never in a share link, so
- *   no stored program or link can pass arguments the page did not write;
+ *   no stored program or link can pass arguments that neither the page nor the package wrote (D263);
  * - `stdin` is the site's `stdin` option (a part fence's `<template data-stdin>`, D152); the reader's is kept
  *   with the code where `storage` and `share` are on;
  * - an option and a parameter are what the page's `args` give the output (D264), else the default; the reader's

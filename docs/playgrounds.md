@@ -12,6 +12,7 @@ it uses.
 | imports or a frame around the reader's part | [Hidden code](#hidden-code), [Fixed code around the reader's](#fixed-code-around-the-readers) |
 | exercises with tests, hints and a solution | [Exercises](#exercises) |
 | standard input, arguments, options | [Input](#input) |
+| the language's own examples, to choose from | [The menu of examples](#the-menu-of-examples) |
 | a result that follows the typing, or a slider of yours | [Run again as the reader types](#run-again-as-the-reader-types) |
 | a module, a header or a data file | [Files beside the code](#files-beside-the-code) |
 | an explanation at a line | [Notes on lines](#notes-on-lines) |
@@ -303,7 +304,7 @@ own, such as your server, is in [model.md](model.md).
 `#pg.<id>=…`, so the playground needs an `id`.
 
 - The link holds the code, the standard input and the options that the reader chose. It does not hold the
-  arguments or the files beside the code.
+  arguments or the files beside the code. An [example of the language](#the-menu-of-examples) brings its own.
 - One longer than 8000 characters is not given ("Link too long"), since mail and chat programs cut it.
 - A line below the code says when a link is damaged.
 - A program from a link waits for the reader's own Run ([sandbox.md](sandbox.md#programs-from-elsewhere)).
@@ -513,10 +514,6 @@ in the page: one that passes there passes for the reader.
   as text. An empty text set to it is none, as with HTML's `hidden`. A component's prop `inputs` takes `true`,
   `false` or the list (`<Playground inputs />`).
 
-**The menu of examples** (`examples` in the `toolbar`) lists those of the package that run with their code
-alone. With the field for standard input it also lists those that read an input, and choosing one fills the
-field.
-
 ### A program that asks while it runs
 
 If its language can wait for a line (the package declares `input`), a program that has no standard input given
@@ -528,6 +525,37 @@ waits for it, as in a terminal. What they type there goes to the program only.
   `playground.feature("input-live").answer({ text })`.
 - **A playground marked `autorun` on your remote** asks nobody until the reader has agreed to send code there
   and has turned to that playground. Its program reads the end of input.
+
+## The menu of examples
+
+```html
+<paidia-playground language="python" toolbar="default examples">print("hello")</paidia-playground>
+```
+
+`examples` in the `toolbar` is a menu of the package's own examples. Choosing one opens it with all that belongs to
+it: files beside the code, hidden code that runs first, tests (with the Check button), its input and its arguments,
+in fields that the reader can change. Undo, Reset and the next example take all of it away again.
+
+- **A playground with parts of its own** (a `setup`, a `prelude`, files, tests, hints, a solution, or cells that it builds
+  on) offers only the examples that are whole with their code and an input it has the field for.
+- **With `storage`** each example is a program of its own, with the reader's edits, and Undo stays within it. The next
+  visit begins with the playground's own program.
+- **A share link** names the example, and the package gives the rest. If the package no longer has it, the reader gets the
+  code, and a line below says that something is missing.
+- **Your own menu** in a script:
+
+  ```js
+  const menu = document.querySelector("select");
+  const element = document.querySelector("paidia-playground");
+  const examples = await (await element.ready).feature("examples");
+  for (const { id, name } of await examples.offered()) menu.add(new Option(name, id));
+  menu.addEventListener("change", () => examples.open(menu.value));
+  ```
+
+  `open` does all that the menu does. An example keeps its `id`. The list changes when your page gives the playground parts of its own, or fields for the
+  input: `examples.onOffered(listener)` tells you.
+
+The templates `<template data-example>` put programs of yours in the menu, in the place of the package's.
 
 ## Run again as the reader types
 

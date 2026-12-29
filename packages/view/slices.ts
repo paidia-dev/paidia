@@ -46,7 +46,7 @@ export const CONTROL_READS = [
 ] as const satisfies readonly (keyof ControlSnapshot)[];
 
 /**
- * The toolbar: the package's name, the cells it uses, the fallback note, what its built-in controls
+ * The toolbar: the package's name and its examples', the cells it uses, the fallback note, what its built-in controls
  * read, and what the site's say now (`site`), which may read any key.
  */
 export const toolbarSlice =
@@ -54,8 +54,7 @@ export const toolbarSlice =
   (s: PlaygroundSnapshot) => {
     const read = controlSnapshot(pg, facts());
     return {
-      name: s.language?.name ?? "",
-      examples: s.language?.examples,
+      language: s.language,
       uses: s.uses,
       fallback: s.state.fallback,
       runtime: s.state.runtime,

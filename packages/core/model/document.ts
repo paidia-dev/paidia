@@ -26,8 +26,9 @@ import {
 } from "../changes.ts";
 import { type DocumentLayout, layoutFrom } from "../code-range.ts";
 import { lineFeeds } from "../dedent.ts";
-import type { EditorAdapter } from "../editor.ts";
+import type { EditorAdapter, HistoryNote } from "../editor.ts";
 import { foreignTexts } from "../foreign-texts.ts";
+import { isSame, type Opened, type OpenedStep } from "../opened.ts";
 import type { Provenance } from "../storage.ts";
 import { linesTrustChanged, needEditor, readOnly } from "./editor-attach.ts";
 import type { StoredSource } from "./core-port.ts";
@@ -66,6 +67,7 @@ export interface BeforeReset {
   readonly provenance: Provenance;
   /** `DocumentState.byEdit` of the text. */
   readonly byEdit: boolean;
+  readonly opened: Opened;
   readonly undos: (ResetUndo | Promise<ResetUndo>)[];
 }
 
@@ -79,6 +81,10 @@ export class DocumentState {
   /** The page's text, which Reset brings back: the option `code`, until `update()` gives another (`pageCode`). */
   original: string;
   code: string;
+  /** What the code is: changed with it, and before anything hears of the change (D263). */
+  opened: Opened = {};
+  /** How many programs took the place of the one before past the editor's history: a step from before says nothing of this one. */
+  loads = 0;
   // The page's cells: this one is found by its id, and what it builds on is the `cells` feature's (D92, D117).
   offCell: (() => void) | undefined;
   /** The site's script wrote the code: a stored or shared program never replaces it. */
@@ -244,6 +250,34 @@ export function historyMoved(me: Parts): void {
   if (me.document.replacedForeign) provenanceIs(me, "foreign");
 }
 
+/** Another program is open: the features that read the record hear of it, of a step in the editor's history with that. */
+function tellOpened(me: Parts, step?: OpenedStep): void {
+  if (me.disposed) return;
+  for (const heard of me.hosts.hooks.opened) heard(step);
+  touched(me);
+}
+
+/** `opened` is what the code is from now on (`CorePort.reopen`). */
+export function reopen(me: Parts, opened: Opened): void {
+  me.document.opened = opened;
+  tellOpened(me);
+}
+
+/** What the editor's history keeps of a step that changes what is open. */
+const noteOf = ({ document: { loads } }: Parts, { before, after }: OpenedStep): HistoryNote => ({
+  before: { ...before, loads },
+  after: { ...after, loads },
+});
+
+/** The editor made a step that opened an example or took one away, or went over it again, back or forth. */
+export function stepped(me: Parts, note: HistoryNote): void {
+  const step = note as OpenedStep & { readonly after: { readonly loads: number } };
+  if (step.after.loads !== me.document.loads) return;
+  me.document.opened = { ...me.document.opened, example: step.after.example };
+  // The editor is in the middle of its change, and the parts of an example go into its document.
+  void Promise.resolve().then(() => tellOpened(me, step));
+}
+
 /** Who may have written a text, the least trusted last. */
 const TRUST: readonly Provenance[] = ["site", "reader", "foreign"];
 
@@ -257,14 +291,24 @@ const TRUST: readonly Provenance[] = ["site", "reader", "foreign"];
  * button read it and set it again (D115). Any other text is the site's. `said`: somebody says now
  * whose it is; an undo only puts back what was said (D171), which another playground's link may have
  * contradicted since, so it takes no text out of the page's foreign ones.
+ *
+ * Everything that sets the code whole comes through here, so here is decided what the program is: `opened`, or the text
+ * alone under the key that is open (D263). A stranger's choice of parts is gone before the text counts as the site's.
  */
 export function load(
   me: Parts,
   by: "site" | "foreign",
   given: string,
   stated: Provenance | undefined,
-  write?: (editor: EditorAdapter) => void,
-  said = true,
+  {
+    write,
+    said = true,
+    opened,
+  }: {
+    write?: (editor: EditorAdapter) => void;
+    said?: boolean;
+    opened?: Opened | undefined;
+  } = {},
 ): void {
   const next = lineFeeds(given);
   const was = me.document.provenance;
@@ -276,8 +320,20 @@ export function load(
   else if (said) foreignTexts.delete(next);
   me.session.conn?.admission.dropCarry();
   if (TRUST.indexOf(provenance) > TRUST.indexOf(was)) provenanceIs(me, provenance);
-  setCode(me, by, next, write);
+  const { opened: before } = me.document;
+  const now = opened ?? { ...before, example: undefined };
+  me.document.opened = now;
+  const other = !isSame(before, now);
+  const replaced = !write && (other || next !== me.model.code);
+  try {
+    setCode(me, by, next, write);
+  } finally {
+    // Unless a listener set another since.
+    if (me.model.code !== next && me.document.opened === now) me.document.opened = before;
+  }
   if (me.model.code !== next) return;
+  if (replaced) me.document.loads++;
+  tellOpened(me);
   if (was === "foreign") {
     me.document.replacedForeign = true;
     me.attach.editor?.markHistory?.();
@@ -297,11 +353,19 @@ function replaceCode(
   provenance: Provenance,
   said: boolean,
   by: By | undefined,
+  opened?: Opened,
 ): void {
   const was = me.model.code;
+  const before = { example: me.document.opened.example };
+  const after = { example: opened?.example };
+  const note = before.example === after.example ? undefined : noteOf(me, { before, after });
   me.document.nextBy = isReaderPress(by) ? undefined : "site";
   try {
-    load(me, "site", text, provenance, (editor) => editor.setText(text), said);
+    load(me, "site", text, provenance, {
+      write: (editor) => editor.setText(text, note),
+      said,
+      opened,
+    });
     // With no editor to report it.
     const now = me.model.code;
     if (!me.attach.editor && now !== was) {
@@ -330,8 +394,9 @@ export function putText(
   whose: Provenance,
   by: By | undefined,
   byEdit: boolean,
+  opened?: Opened,
 ): void {
-  replaceCode(me, text, whose, false, by);
+  replaceCode(me, text, whose, false, by, opened);
   if (me.model.code === text) me.document.byEdit = byEdit;
 }
 
@@ -347,19 +412,26 @@ export function replaceForReader(
   text: string,
   by?: By,
   whose: Provenance = me.document.provenance,
+  opened?: Opened,
 ): ((by?: By) => boolean) | undefined {
   const { code } = me.model;
-  const { provenance, byEdit } = me.document;
-  const put = (next: string, whose: Provenance, by?: By, byEdit = false): boolean => {
+  const { provenance, byEdit, opened: before } = me.document;
+  const put = (
+    next: string,
+    whose: Provenance,
+    by: By | undefined,
+    byEdit: boolean,
+    opened: Opened | undefined,
+  ): boolean => {
     if (me.disposed || readOnly(me)) return false;
-    putText(me, next, whose, by, byEdit);
+    putText(me, next, whose, by, byEdit, opened);
     if (me.model.code !== next) return false;
     me.document.edited = true;
     touched(me);
     return true;
   };
-  return put(text, foreignTexts.has(text) ? "foreign" : whose, by)
-    ? (by) => put(code, provenance, by, byEdit)
+  return put(text, foreignTexts.has(text) ? "foreign" : whose, by, false, opened)
+    ? (by) => put(code, provenance, by, byEdit, before)
     : undefined;
 }
 
@@ -375,7 +447,11 @@ export function loadText(
       `loadText(text, { provenance }): "site" or "foreign", not ${JSON.stringify(as)}`,
     );
   me.document.hostOwned = true;
-  load(me, "site", next, as);
+  // A page that binds the code to a value writes back what it heard, the code of an example too: nothing is replaced.
+  // Only a stranger's text that the site now calls its own is the site's alone.
+  const vouched = as === "site" && me.document.provenance === "foreign";
+  const same = lineFeeds(next) === me.model.code && !vouched;
+  load(me, "site", next, as, same ? { opened: me.document.opened } : {});
 }
 
 /**
@@ -655,6 +731,7 @@ export function applyChanges(
   me: Parts,
   given: readonly TextChange[],
   options: { provenance?: "reader" | "foreign" } = {},
+  step?: OpenedStep,
 ): void {
   // The caller's own key: one on `Object.prototype` makes no collaborator's change the reader's.
   const { provenance = "foreign" } = own(options);
@@ -671,7 +748,7 @@ export function applyChanges(
     me.document.nextBy = "made";
     // Whatever the editor throws (an extension's rule refused the edit), the next report is not this call's.
     try {
-      if (me.attach.editor) me.attach.editor.applyLocal(changes);
+      if (me.attach.editor) me.attach.editor.applyLocal(changes, step && noteOf(me, step));
       else {
         // What the editor's change would do, but the live outputs, which follow the editor alone:
         // the event, the document and its time, the code's listeners, the snapshot, and the
@@ -817,7 +894,7 @@ export async function loadStored(me: Parts, force = false, asked = false): Promi
   if (!l) return false;
   const { id, aliases = [] } = l.package.manifest;
   const names = new Set([options.language, id, ...aliases]);
-  let found: { text: string; provenance: Provenance; input?: unknown } | undefined;
+  let found: Awaited<ReturnType<StoredSource["lookup"]>>;
   let from: StoredSource | undefined;
   for (const source of [...me.document.sources].sort((a, b) => a.rank - b.rank)) {
     found = await source.lookup(names, force);
@@ -835,7 +912,8 @@ export async function loadStored(me: Parts, force = false, asked = false): Promi
   const { text } = found;
   // Foreign unless the source says `site` or `reader`, as a part of the document is.
   const provenance = vouched(found.provenance) ?? "foreign";
-  told(me, asked, () => load(me, "foreign", text, provenance));
+  const { opened } = found;
+  told(me, asked, () => load(me, "foreign", text, provenance, { opened }));
   // The reader's input that came with it (D91).
   if (Object.hasOwn(found, "input")) me.model.installed("input")?.take(found.input);
   from?.taken?.();
@@ -847,15 +925,21 @@ export async function loadStored(me: Parts, force = false, asked = false): Promi
  * Makes `text` the code, as the site's own: what a storage key starts with when nothing is kept
  * under it. The site did not write it, so a stored program may still replace it. A read-only
  * playground ignores it, as it does the store. `asked`: see `loadStored`. `stdin` is the text's own
- * input; what the reader typed belongs to the program they left.
+ * input, `opened` what the program is; what the reader typed belongs to the one they left.
  */
-export function fallbackText(me: Parts, text: string, asked = false, stdin?: string): void {
+export function fallbackText(
+  me: Parts,
+  text: string,
+  asked = false,
+  stdin?: string,
+  opened?: Opened,
+): void {
   if (readOnly(me)) {
     ignored(me);
     return;
   }
   me.document.edited = false;
-  told(me, asked, () => load(me, "site", text, "site"));
+  told(me, asked, () => load(me, "site", text, "site", { opened }));
   const reads = me.model.outputs.filter((o) => o.takes?.includes("stdin"));
   me.model
     .installed("input")

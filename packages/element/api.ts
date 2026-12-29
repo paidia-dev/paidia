@@ -566,7 +566,7 @@ A fence's \`inputs\` and a block's \`data-pg-inputs\` set it too. The fields app
 
 It is also the text of the arguments field while the reader has typed nothing there, when \`inputs\` shows it. Words are split at spaces; \`'…'\` and \`"…"\` hold words with spaces. The next run sends a change.
 
-A fence's \`argv\` and a block's \`data-pg-argv\` set it too. A share link or the store never does, and neither carries the reader's arguments.`,
+A fence's \`argv\` and a block's \`data-pg-argv\` set it too. A share link or the store sets no arguments but those of an example of the package that it names, and neither carries the reader's.`,
         },
         autorun: `Runs the playground by itself, once, when it comes near the viewport and the document is visible.
 
@@ -1961,7 +1961,7 @@ script):
      editor.
    - The browser's restored form state fills it in as the reader's edit, but only where the code is not read-only
      and \`storage\` keeps the reader's edits. It never brings a share link's text: a foreign text gives the form no
-     state to restore.
+     state to restore. Nor does an example that is open in the place of the playground's own program: \`storage\` has it.
    - \`input\` fires per change by the reader, \`change\` when the reader leaves the editor with the code changed, both
      after \`value\` holds the text.
 7. The framework's event names are lowercase ASCII with dashes (a site feature's have a dot,

@@ -94,7 +94,7 @@ import {
   togglePrelude,
 } from "./editor/code.ts";
 import { fixedCells, fixedLines, tailExtension } from "./editor/fixed.ts";
-import { historyMark } from "./editor/history.ts";
+import { historyMark, historyNotes, noteOf, noting } from "./editor/history.ts";
 import { ownEdits } from "./editor/own-edits.ts";
 import { upright } from "./editor/selection.ts";
 import {
@@ -564,12 +564,16 @@ export interface EditorOptions {
    * editor brings earlier text back (a local history, a restored draft, a kill ring), and none of
    * them is `typed`. In a document that held foreign text it makes the code foreign again (D115);
    * of an editor that leaves this out, only a step back to a whole foreign text is recognized.
+   * `note`: the one that `applyLocal` or `setText` gave this change, or the change that this step makes
+   * again; of one that it takes back, with `before` and `after` in each other's place. A step whose text is gone
+   * since has no `changes`, and `onChange` does not follow it.
    */
   onLocalChange?: (change: {
     readonly changes: readonly TextChange[];
     readonly text: string;
     readonly typed: boolean;
     readonly history?: boolean;
+    readonly note?: HistoryNote | undefined;
   }) => void;
   /** The editor takes focus. */
   onFocus?: () => void;
@@ -593,6 +597,16 @@ export interface EditorOptions {
 }
 
 export type Keymap = "default" | "vim";
+
+/**
+ * What the model says of the code before a change of its own and after it, such as the example that it belongs
+ * to (D263). An editor with an undo keeps it with the step and gives it back (`onLocalChange`), whatever became of
+ * the text since; it reads nothing of it.
+ */
+export interface HistoryNote {
+  readonly before: unknown;
+  readonly after: unknown;
+}
 
 /**
  * What an editor draws over the reader's code besides its text (docs/plan.md D90); positions
@@ -714,16 +728,16 @@ export interface EditorAdapter {
   };
   /**
    * Applies changes that the page makes for the reader: `onLocalChange`, not `typed`, and a step of their
-   * own to undo.
+   * own to undo, which keeps `note`.
    */
-  applyLocal(changes: readonly TextChange[]): void;
+  applyLocal(changes: readonly TextChange[], note?: HistoryNote): void;
   /** The selection in the code, as offsets into it (clamped to the code). */
   selection(): { from: number; to: number };
   /**
    * Replaces the code as a local change (Reset): `onLocalChange`, not `typed`. With an undo history
-   * it is one step of it.
+   * it is one step of it, which keeps `note`.
    */
-  setText(text: string): void;
+  setText(text: string, note?: HistoryNote): void;
   /**
    * Replaces the prefix in place (D92): one transaction outside the undo history, so the
    * reader's history, selection, scroll and the fold stay. The code must be the same. An editor
@@ -1016,6 +1030,7 @@ export function createEditor(options: EditorOptions): Editor {
         drawSelection(),
         turnMarks,
         history(),
+        historyNotes,
         on("closing-brackets") ? closeBrackets() : [],
         justTyped,
         syntaxExtension(options.syntax),
@@ -1081,7 +1096,7 @@ export function createEditor(options: EditorOptions): Editor {
         EditorView.updateListener.of((u) => {
           const steps = u.transactions
             .map((tr) => ({ tr, crossed: mark.crossed(tr), whose: own.whose(tr) }))
-            .filter(({ tr }) => tr.docChanged);
+            .filter(({ tr }) => tr.docChanged || noteOf(tr));
           if (steps.length === 0) return;
           const remote = steps.some(({ whose }) => whose === undefined);
           for (const { tr, crossed, whose } of remote ? [] : steps) {
@@ -1100,9 +1115,10 @@ export function createEditor(options: EditorOptions): Editor {
                 tr.isUserEvent("delete"),
               // A command that does not name itself may be another history's undo (a shared text's).
               history: crossed || whose === "pressed",
+              note: noteOf(tr),
             });
           }
-          options.onChange?.({ text: code(u.state), remote });
+          if (u.docChanged) options.onChange?.({ text: code(u.state), remote });
         }),
         EditorView.domEventHandlers({
           keydown: (event, view) => {
@@ -1263,10 +1279,10 @@ export function createEditor(options: EditorOptions): Editor {
       undo: () => void undo(view),
       redo: () => void redo(view),
     },
-    applyLocal: (changes) => {
+    applyLocal: (changes, note) => {
       const made = inDocument(changes);
       if (made.length === 0) return;
-      view.dispatch({ changes: made, ...PAGE_EDIT });
+      view.dispatch({ changes: made, effects: noting(note), ...PAGE_EDIT });
     },
     selection: () => {
       const { from, to } = view.state.selection.main;
@@ -1274,9 +1290,9 @@ export function createEditor(options: EditorOptions): Editor {
       const inCode = (at: number) => Math.min(end, Math.max(start, at)) - start;
       return { from: inCode(from), to: inCode(to) };
     },
-    setText: (text) => {
+    setText: (text, note) => {
       const changes = inDocument(diffText(code(view.state), text));
-      if (changes.length > 0) view.dispatch({ changes, ...PAGE_EDIT });
+      if (changes.length > 0) view.dispatch({ changes, effects: noting(note), ...PAGE_EDIT });
     },
     readersCode: (state) => readersCode(state),
     text: () => code(view.state),

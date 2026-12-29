@@ -37,6 +37,7 @@
   "linkTooLong": "Länken är för lång",
   "changesNotSaved": "Dina ändringar sparas inte.",
   "linkNotOpened": "Programmet i den här länken kunde inte öppnas.",
+  "exampleIncomplete": "En del av det här exemplet saknas här, till exempel filerna eller indata. Det kanske inte körs som det ska.",
   "twoVersions": "Det finns två versioner av den här koden, till exempel från en annan flik. Välj vilken du vill behålla.",
   "keepThis": "Behåll den här",
   "showOther": "Visa den andra",

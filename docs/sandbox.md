@@ -114,6 +114,9 @@ A program is **foreign** when neither your site nor the reader wrote it. It can 
 - the page that frames the [framed embed](framed-embed.md) (`embed/`);
 - a language package that your site did not list.
 
+A link and a stored entry hold code and input, never files or hidden code. They may name an example of the language package: its files
+then come from the package, each checked against its hash, and are gone once your page sets a text of its own.
+
 ### What foreign code cannot do
 
 **It does not run from your script.** `run()` with `by: "site"` is your site's call, not the reader's. A page that called it on load would run a

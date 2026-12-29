@@ -1096,7 +1096,7 @@ export const MODULES = {
   },
   examples: {
     holds: "the `examples` feature (D117): the package's example programs",
-    by: ['the examples menu, `feature("examples")`'],
+    by: ['the examples menu, `feature("examples")`, a program that names an example (D263)'],
     loads: "active",
     needs: ["playground"],
     entry: "core/features/examples.ts",

@@ -144,6 +144,9 @@ describe("the toolbar's activity", () => {
     expect(
       playgroundActivity(fake({ state: { engine: "loading", awaitsEngine: true } }), 0, t).fraction,
     ).toBe(undefined);
+    // An example that was chosen, whose files are on their way (D263).
+    const example = fake({ state: { exampleLoading: "Two files" } });
+    expect(playgroundActivity(example, 0, t).text).toBe("Downloading Two files…");
   });
 
   test("a fraction stays between 0 and 1", () => {

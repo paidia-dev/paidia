@@ -58,6 +58,7 @@ export type {
   EditorFactory,
   EditorAid,
   EditorOptions,
+  HistoryNote,
   Keymap,
 } from "./editor.ts";
 export type { ReadersCode } from "./editor/code.ts";
@@ -142,6 +143,7 @@ export { type DiffApi, diff as diffFeature } from "./features/diff.ts";
 export {
   type Example,
   type ExamplesApi,
+  type OfferedExample,
   examples as examplesFeature,
 } from "./features/examples.ts";
 export { type FollowApi, follow as followFeature } from "./features/follow.ts";

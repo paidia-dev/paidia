@@ -1394,9 +1394,20 @@ const USERS: Readonly<
   },
   onOptions: { features: ["cells", "hints", "marks", "notes", "preload", "stored"] },
   options: {
-    features: ["argv", "autorun", "cells", "input", "lsp", "marks", "session", "share", "stored"],
+    features: [
+      "argv",
+      "autorun",
+      "cells",
+      "examples",
+      "input",
+      "lsp",
+      "marks",
+      "session",
+      "share",
+      "stored",
+    ],
   },
-  package: { features: ["degradations"] },
+  package: { features: ["degradations", "examples"] },
   slice: {
     features: ["cells", "degradations", "diff", "input", "input-live", "lsp", "marks", "session"],
   },

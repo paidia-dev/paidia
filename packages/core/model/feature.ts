@@ -363,7 +363,7 @@ export interface FeatureHost {
    * The playground's options as they are now: its own keys, frozen. `update()` changes some, so
    * a feature reads them when it needs them, not once, or hears of a change (`onOptions`). `code` is the
    * text it began with; the text now is `model.code`. Used by `argv`, `autorun`, `cells`,
-   * `follow`, `hints`, `input`, `lsp`, `marks`, `notes`, `session`, `share` and `storage`.
+   * `examples`, `follow`, `hints`, `input`, `lsp`, `marks`, `notes`, `session`, `share` and `storage`.
    */
   options(): Readonly<PlaygroundOptions>;
   /**
@@ -375,7 +375,7 @@ export interface FeatureHost {
   /**
    * The package once it is loaded (after `model.ready`), frozen; none before, or when it failed
    * to load. The variant and what was negotiated may change with the engine, so a feature reads
-   * them when it needs them. Used by `degradations` and `input`.
+   * them when it needs them. Used by `degradations`, `examples` and `input`.
    */
   package(): PackageInfo | undefined;
   /**

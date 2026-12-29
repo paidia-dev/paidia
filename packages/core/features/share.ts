@@ -7,9 +7,10 @@
  *
  * Loads with a playground that has `share`.
  */
+import { exampleParts } from "../examples.ts";
 import { coreFeature } from "../model/core-port.ts";
 import { sharedPart, sharePrefix } from "../share-address.ts";
-import { decodeProgram, encodeProgram, type Program } from "../storage.ts";
+import { decodeProgram, encodeProgram, exampleOf, type Program } from "../storage.ts";
 
 /** What `feature("share")` gives. */
 export interface ShareApi {
@@ -65,7 +66,10 @@ export const share = coreFeature({
         }
         // By own key: an `input` on Object.prototype is no part of the link.
         const input = Object.hasOwn(program, "input") ? program.input : undefined;
-        return { text, provenance: "foreign", input };
+        // The link chooses among the package's examples: it brings no part of one itself.
+        const example = exampleOf(program);
+        await exampleParts(model, example);
+        return { text, provenance: "foreign", input, opened: { ...core.opened(), example } };
       },
     });
 
@@ -79,6 +83,7 @@ export const share = coreFeature({
           files: [{ name: "main", text: model.code }],
           // JSON drops it when there is none.
           input: model.installed("input")?.carried(),
+          example: core.opened().example,
         };
         const url = new URL(location.href);
         const prefix = sharePrefix(options.id);

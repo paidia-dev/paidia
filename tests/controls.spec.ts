@@ -6,7 +6,7 @@
  * colours paint. What a page puts into a `<paidia-control>` stays as the page has it.
  */
 import { createHash } from "node:crypto";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { FULL, openPage, serveFile, servePage } from "./sites.ts";
 
 const EVERY = `run check stop reset undo redo copy download share format edit expand pin wrap keymap examples hint solution code-actions rename`;
@@ -430,29 +430,34 @@ test("in the examples' menu moving changes nothing, choosing puts the example in
   await expect(code).toHaveText("echo three");
 });
 
-test("a package's example comes with its input, into the field and the store, and Undo gives back both (D236)", async ({
-  page,
-}) => {
-  // The echo package, with examples of its own.
+/** The echo package on `page`, with other examples: `texts` are their files, by their names in `examples/`. */
+async function withExamples(page: Page, examples: object[], texts: Record<string, string>) {
   const index = await (await page.request.get(`${FULL}/index.json`)).json();
   const entry = index.packages.find((p: { id: string }) => p.id === "echo");
   const manifest = await (await page.request.get(`${FULL}/${entry.path}manifest.json`)).json();
-  manifest.examples = [
-    { name: "Tested", path: "examples/a", tests: "examples/a" },
-    { name: "Reads", path: "examples/reads", stdin: "examples/reads.in" },
-    { name: "Plain", path: "examples/plain" },
-  ];
+  manifest.examples = examples;
   delete manifest.l10n;
   const text = JSON.stringify(manifest);
   entry.hash = createHash("sha256").update(text).digest("hex");
   await page.route(`${FULL}/index.json`, (route) => route.fulfill({ json: index }));
   await serveFile(page, `${FULL}/${entry.path}manifest.json`, "application/json", text);
-  for (const [name, body] of [
-    ["reads", "got "],
-    ["reads.in", "a line"],
-    ["plain", "alone"],
-  ] as const)
+  for (const [name, body] of Object.entries(texts))
     await serveFile(page, `${FULL}/${entry.path}examples/${name}`, "text/plain", body);
+}
+
+test("a package's example comes with its input, into the field and the store, and Undo gives back both (D236)", async ({
+  page,
+}) => {
+  await withExamples(
+    page,
+    [
+      // Built before a package had the hashes that a page needs for the tests (D263).
+      { name: "Tested", path: "examples/plain", tests: "examples/plain" },
+      { name: "Reads", path: "examples/reads", stdin: "examples/reads.in" },
+      { name: "Plain", path: "examples/plain" },
+    ],
+    { reads: "got ", "reads.in": "a line", plain: "alone" },
+  );
   const playground = (id: string, more: string) =>
     `<paidia-playground id="${id}" language="echo" base="/" toolbar="run examples" ${more}><pre><code>mine</code></pre></paidia-playground>`;
   await servePage(
@@ -463,7 +468,7 @@ test("a package's example comes with its input, into the field and the store, an
   await openPage(page, `${FULL}/inputs.html`);
   const offered = (id: string) => page.locator(`#${id} .pg-example`).allTextContents();
   await expect.poll(() => offered("p")).toEqual(["Reads", "Plain"]);
-  await expect.poll(() => offered("bare")).toEqual(["Plain"]);
+  await expect.poll(() => offered("bare")).toEqual(["Reads", "Plain"]);
   const choose = async (id: string, name: string) => {
     await page.locator(`#${id} .pg-examples`).click();
     await page.locator(`#${id}`).getByRole("menuitem", { name }).click();
@@ -526,6 +531,156 @@ test("a package's example comes with its input, into the field and the store, an
   await expect(kept).toHaveValue("");
   await choose("kept", "Reads");
   await expect(kept).toHaveValue("another");
+});
+
+/** Opens a page of playgrounds beside an example that has more than its code, `Whole`, the last one in the menu. */
+async function wholePage(page: Page, playgrounds: Record<string, string>, headers = {}) {
+  const texts = {
+    whole: "include lib/b.echo\nbound for ",
+    b: "def b",
+    setup: "above",
+    tests: "bound",
+    plain: "alone",
+  };
+  const hashes = Object.fromEntries(
+    (["b", "setup", "tests"] as const).map((name) => [
+      `examples/${name}`,
+      createHash("sha256").update(texts[name]).digest("hex"),
+    ]),
+  );
+  const whole = {
+    ...{ name: "Whole", path: "examples/whole", argv: ["the", "far moon"], hashes },
+    ...{ setup: "examples/setup", tests: "examples/tests" },
+    files: [{ path: "lib/b.echo", source: "examples/b" }],
+  };
+  await withExamples(page, [{ name: "Plain", path: "examples/plain" }, whole], texts);
+  const body = Object.entries(playgrounds).map(
+    ([id, more]) =>
+      `<paidia-playground id="${id}" language="echo" base="/" toolbar="run reset examples" ${more}><pre><code>mine</code></pre></paidia-playground>`,
+  );
+  await servePage(
+    page,
+    `${FULL}/whole.html`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>whole</title><script type="module" src="/element/define.js"></script></head><body><main>${body.join("")}</main></body></html>`,
+    headers,
+  );
+  await openPage(page, `${FULL}/whole.html`);
+  /** What the reader sees of the example, or that the page's own program is there with nothing of it. */
+  const shows = async (p: Locator, its: boolean) => {
+    await expect(p.locator(".cm-line").first()).toHaveText(its ? "include lib/b.echo" : "mine");
+    await expect(p.locator(".pg-check")).toHaveCount(its ? 1 : 0);
+    await expect(p.locator(".pg-note-file summary")).toHaveText(its ? ["lib/b.echo"] : []);
+    await expect(p.locator(".pg-prelude-toggle")).toHaveCount(its ? 1 : 0);
+    const args = p.locator("[part=argv]");
+    if (its) await expect(args).toHaveValue('the "far moon"');
+    else await expect(args).toHaveCount(0);
+  };
+  const open = async (p: Locator) => {
+    await p.locator(".pg-examples").press("ArrowDown");
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await shows(p, true);
+    await expect(p.locator(".pg-examples")).toBeFocused();
+  };
+  return { shows, open };
+}
+
+test("an example with files, hidden code, tests and arguments opens whole, and Undo, Reset and the next visit know it (D263)", async ({
+  page,
+}) => {
+  const { shows, open } = await wholePage(page, { p: "", kept: 'storage="local"' });
+  const p = page.locator("#p");
+  const code = p.locator(".cm-content");
+  await shows(p, false);
+  await open(p);
+  await p.locator(".pg-check").click();
+  await expect(p.getByRole("listitem")).toContainText(["prints bound"]);
+  await p.locator(".pg-run").click();
+  await expect(p.locator(".pg-output")).toContainText("[file lib/b.echo: 5]the far moon");
+  await code.press("ControlOrMeta+z");
+  await shows(p, false);
+  await code.press("ControlOrMeta+Shift+Z");
+  await shows(p, true);
+  await p.locator(".pg-reset").click();
+  await shows(p, false);
+  // Until then a press of the button that was Reset is a double click (D171).
+  await page.waitForTimeout(600);
+  await p.getByRole("button", { name: "Undo" }).click();
+  await shows(p, true);
+  /** The page changes what a model cannot take in place. Gives the example that the next one has open. */
+  const remake = async (name: string, value: string) => {
+    await p.evaluate(
+      (el, given) => {
+        Object.assign(el, { before: (el as unknown as { playground: object }).playground });
+        el.setAttribute(...given);
+      },
+      [name, value] as [string, string],
+    );
+    const isNew = (el: Element) => {
+      const { before, playground } = el as unknown as Record<string, object | undefined>;
+      return playground !== undefined && playground !== before;
+    };
+    await expect.poll(() => p.evaluate(isNew)).toBe(true);
+    return p.evaluate(async (el) => {
+      type Pg = { feature(name: string): Promise<{ carried(): string | undefined }> };
+      const { playground } = el as unknown as { playground: Pg };
+      return (await playground.feature("examples")).carried();
+    });
+  };
+  expect(await remake("scope", "another")).toBe("Whole");
+  await shows(p, true);
+  // Another language's package has not that one: the text is there alone.
+  expect(await remake("language", "links")).toBeUndefined();
+  expect(await remake("language", "echo")).toBeUndefined();
+  await expect(code).toContainText("bound for");
+  await expect(p.locator(".pg-check")).toHaveCount(0);
+  // The page gives a file of its own: the menu has what still opens beside it.
+  await p.evaluate((el) => Object.assign(el, { files: [{ name: "own.echo", text: "def own" }] }));
+  await expect(p.locator(".pg-example")).toHaveText(["Plain"]);
+  await p.locator(".pg-examples").press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(p.locator(".cm-line")).toHaveText("alone");
+
+  // Where edits are kept, one is the example's: the next visit begins with the page's own program.
+  const kept = page.locator("#kept");
+  await open(kept);
+  await kept.locator(".cm-content").press("ControlOrMeta+End");
+  await page.keyboard.type("you");
+  await openPage(page, `${FULL}/whole.html`);
+  await shows(kept, false);
+  await open(kept);
+  await expect(kept.locator(".cm-content")).toContainText("bound for you");
+});
+
+test("Back brings the reader's own program, not the text of an example that was open in its place (D263)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  // The page is loaded again, and the browser gives back what its form had.
+  const { shows, open } = await wholePage(
+    page,
+    { kept: 'storage="local"', fresh: 'storage="local"' },
+    { "cache-control": "no-store" },
+  );
+  const [kept, fresh] = [page.locator("#kept"), page.locator("#fresh")];
+  const type = async (p: Locator, text: string) => {
+    await p.locator(".cm-content").press("ControlOrMeta+End");
+    await page.keyboard.type(text);
+  };
+  await type(kept, " work");
+  await open(kept);
+  await type(kept, "you");
+  await open(fresh);
+  await type(fresh, "her");
+  await openPage(page, `${FULL}/element.html`);
+  await page.goBack();
+  await expect(kept.locator(".cm-content")).toHaveText("mine work");
+  await shows(fresh, false);
+  // What a form had comes late.
+  await page.waitForTimeout(500);
+  await expect(kept.locator(".cm-content")).toHaveText("mine work");
+  await shows(fresh, false);
+  await open(kept);
+  await expect(kept.locator(".cm-content")).toContainText("bound for you");
 });
 
 test("the language's name shows whole or twelve letters of it, or not at all, and keeps its words and its direction", {

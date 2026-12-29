@@ -30,6 +30,7 @@ import { FEATURES } from "../features/table.ts";
 import { lspFeature } from "../index.ts";
 import type * as core from "../index.ts";
 import type { LspLink } from "../lsp-session.ts";
+import type { Opened, OpenedStep } from "../opened.ts";
 import type {
   AutorunGate,
   CanvasRun,
@@ -474,9 +475,24 @@ describe("the core's own features", () => {
     expectTypeOf<CorePort>().toEqualTypeOf<{
       source(source: StoredSource): () => void;
       loadStored(force: boolean, asked?: boolean): Promise<boolean>;
-      fallback(text: string, asked?: boolean, stdin?: string): void;
+      fallback(text: string, asked?: boolean, stdin?: string, opened?: Opened): void;
       edited(): boolean;
-      replace(text: string, by?: By, whose?: Provenance): ((by?: By) => boolean) | undefined;
+      replace(
+        text: string,
+        by?: By,
+        whose?: Provenance,
+        opened?: Opened,
+      ): ((by?: By) => boolean) | undefined;
+      opened(): Opened;
+      reopen(opened: Opened): void;
+      onOpened(listener: (step?: OpenedStep) => void): void;
+      edit(text: string, step: OpenedStep): void;
+      openKept(
+        id: string,
+        code: string,
+        its: { stdin?: string | undefined; example?: string | undefined },
+      ): Promise<boolean | undefined>;
+      onNamed(listener: (names: ReadonlySet<string>) => void): void;
       says(part: () => WorkState): () => void;
       remote(state: (now: RemoteNow | undefined) => RemoteState | undefined): RemoteLink;
       autorun(original: string): Promise<AutorunGate | undefined>;
