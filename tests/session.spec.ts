@@ -18,7 +18,7 @@ test("the editor shows diagnostics, hover, completion, signature help, tokens an
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   await page.evaluate(() => window.harness.load("echo"));
   await page.evaluate(() =>
-    window.harness.editor("echo", "playground:///s/main.echo", "Echo keys\n!wrong"),
+    window.harness.editor("echo", "playground:///s/main.echo", 'Echo keys\n"Name"\n!wrong'),
   );
   const editor = page.locator("#editor-echo");
 
@@ -26,6 +26,8 @@ test("the editor shows diagnostics, hover, completion, signature help, tokens an
   await expect(editor.locator(".cm-lintRange-error")).toHaveCount(1);
   // A capitalised word is a type, which only the server says.
   await expect(editor.locator(".pg-t-type").first()).toHaveText("Echo");
+  // What the server says of a name lies inside what the grammar guessed: its colour is seen.
+  await expect(editor.locator("[class^=pg-t-string] .pg-t-type")).toHaveText("Name");
   // The server's inlay hint: the line's length after it.
   await expect(editor.locator(".pg-inlay-hint").first()).toHaveText(": 9");
 

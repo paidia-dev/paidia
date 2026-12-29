@@ -13,7 +13,7 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import { Hint, hintsField, setHints } from "../inlay-hints.ts";
-import { classOf, mark, setTokens, tokensField } from "../semantic-tokens.ts";
+import { classOf, isName, mark, setTokens, tokensField } from "../semantic-tokens.ts";
 import { linkOf } from "./link.ts";
 
 /** Runs `refresh` shortly after the document changes, and once soon after the plugin starts. */
@@ -63,12 +63,15 @@ class TokenRefresher extends Refresher {
         );
         return from === null || to === null || from >= to || to > length
           ? []
-          : [{ from, to, className }];
+          : [{ from, to, className, name: isName(t.type) }];
       })
       .sort((a, b) => a.from - b.from || a.to - b.to);
-    const builder = new RangeSetBuilder<Decoration>();
-    for (const r of placed) builder.add(r.from, r.to, mark(r.className));
-    this.view.dispatch({ effects: setTokens.of(builder.finish() as DecorationSet) });
+    const marks = (name: boolean): DecorationSet => {
+      const builder = new RangeSetBuilder<Decoration>();
+      for (const r of placed) if (r.name === name) builder.add(r.from, r.to, mark(r.className));
+      return builder.finish();
+    };
+    this.view.dispatch({ effects: setTokens.of({ names: marks(true), others: marks(false) }) });
   }
 }
 
