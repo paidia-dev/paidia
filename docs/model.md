@@ -711,7 +711,8 @@ defineControl({
 
 Name it in `toolbar`, or in a `<paidia-control name="acme.submit">`. With `command: true` it is a command too
 (`command="--acme.submit"`). One whose press starts the workers says `starts: true`, as Run does: the pointer
-or the focus on it then fetches the engine's code first.
+or the focus on it then fetches the engine's code first. `point(pg, on)` of the definition is called as the
+pointer or the keyboard's focus comes to its `<paidia-control>` and as they leave: for a glimpse of what the press does.
 
 A script that a server imports too may call `defineItemView` and `defineControl`.
 

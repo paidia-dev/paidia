@@ -37,6 +37,11 @@ export interface ControlState {
   detail?: string;
   /** The name and tooltip when they say more than the label and detail. */
   words?: string;
+  /**
+   * What a press does, where the words may not say it: a site's own button in a `<paidia-control>` has it as
+   * `aria-description` (D261).
+   */
+  description?: string;
   /** The control applies but cannot be pressed now. */
   disabled?: boolean;
   /** Something the control started is going on: `aria-busy`. */
@@ -132,6 +137,12 @@ export interface Control {
     snapshot: ControlSnapshot,
   ): void | PressResult | Promise<void> | Promise<PressResult | undefined>;
   /**
+   * The reader points at its `<paidia-control>` (`on`): the pointer rests on it, or the keyboard's focus is
+   * there; a finger does not point. Called again without `on` once neither is so. For a glimpse of what
+   * a press does, which leaves nothing behind and starts nothing: it is no act of theirs (D115, D261).
+   */
+  point?(pg: Model, on: boolean, snapshot: ControlSnapshot): void | Promise<void>;
+  /**
    * A view of its own instead of a button (D108's host-mount contract): the view gets an element
    * whose inside it owns, in the light DOM when the control is not built in so that the site's
    * stylesheet reaches it. `update` is called when the playground changed, `destroy` when the
@@ -184,6 +195,8 @@ export interface BoundControl {
   state(t: Translator): ControlState;
   /** Presses it with the reader's event; a control with no press does nothing. */
   press(event?: Event): Promise<void>;
+  /** Says that the reader points at it now, or no longer (`Control.point`); most controls do nothing. */
+  point(on: boolean): Promise<void>;
   /**
    * Tells the listener when the playground changed or an acknowledgement began or ended, so
    * `state` may have; returns the way to stop.
@@ -433,6 +446,7 @@ const definitionSchema = object(
     needs: optional(array(string())),
     state: func,
     press: optional(func),
+    point: optional(func),
     view: optional(func),
   },
   { strict: true },
@@ -650,6 +664,13 @@ export function control(pg: Model, name: string, view: () => ViewFacts = () => (
         if (error instanceof PlaygroundError) return;
         report(because(`the control "${name}" failed`, error));
         went(true);
+      }
+    },
+    async point(on) {
+      try {
+        await definition.point?.(pg, on, snapshot());
+      } catch (error) {
+        report(because(`the control "${name}" failed`, error));
       }
     },
     subscribe(listener) {

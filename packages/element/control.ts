@@ -19,6 +19,7 @@ import {
   type BoundControl,
   control,
   controlNamed,
+  type ControlState,
   isBuiltIn,
   type ControlViewHandle,
   loadControl,
@@ -75,9 +76,21 @@ class ControlImpl extends BoundView implements Implementation<Table, ViewHeld>, 
     else this.#early = event;
   };
 
+  /** Whether the pointer rests on it, and whether the keyboard's focus is in it: `Control.point`. */
+  readonly #points = { pointer: false, focus: false };
+  #onPoint = (event: Event): void => {
+    const was = this.#pointed();
+    const on = event.type === "pointerenter" || event.type === "focusin";
+    if (event instanceof PointerEvent) this.#points.pointer = on && event.pointerType !== "touch";
+    else this.#points.focus = on && (event.composedPath()[0] as Element).matches(":focus-visible");
+    if (this.#pointed() !== was) void this.#control?.point(!was);
+  };
+
   constructor(host: HTMLElement, states: Set<string> | undefined, held: Held<ViewHeld>) {
     super(host, states, held);
     host.addEventListener("click", this.#onClick);
+    for (const type of ["pointerenter", "pointerleave", "focusin", "focusout"])
+      host.addEventListener(type, this.#onPoint);
     // Not `disabled` yet, the site's own button acts as if it were: no listener of the site's hears its press.
     host.addEventListener(
       "click",
@@ -89,6 +102,16 @@ class ControlImpl extends BoundView implements Implementation<Table, ViewHeld>, 
       { capture: true },
     );
     this.#messages.subscribe(() => this.#sync());
+  }
+
+  override disconnected(): void {
+    super.disconnected();
+    // What leaves the page hears of neither end.
+    this.#points.pointer = this.#points.focus = false;
+  }
+
+  #pointed(): boolean {
+    return this.#points.pointer || this.#points.focus;
   }
 
   /** The shell's kept click (D61): pressed once bound. */
@@ -200,6 +223,7 @@ class ControlImpl extends BoundView implements Implementation<Table, ViewHeld>, 
     // and the element's `:state()` follow.
     this.#off = this.#control.subscribe(() => this.#sync());
     this.#sync();
+    if (this.#pointed()) void this.#control.point(true);
     const early = this.#early;
     this.#early = undefined;
     if (early) this.#kept(early);
@@ -262,7 +286,7 @@ class ControlImpl extends BoundView implements Implementation<Table, ViewHeld>, 
     }
   }
 
-  #follow(el: Element, state: { disabled?: boolean; busy?: boolean; pressed?: boolean }): void {
+  #follow(el: Element, state: ControlState): void {
     if (el instanceof HTMLButtonElement && !this.#pressed.has(el)) {
       this.#pressed.set(
         el,
@@ -302,12 +326,14 @@ class ControlImpl extends BoundView implements Implementation<Table, ViewHeld>, 
     put("aria-disabled", waits ? "true" : undefined);
     put("aria-busy", state.busy ? "true" : undefined);
     put("aria-pressed", state.pressed === undefined ? undefined : String(state.pressed));
+    put("aria-description", state.description);
     this.#set.set(el, mine);
     if (state.disabled) this.host.setAttribute("data-pg-disabled", "");
     else this.host.removeAttribute("data-pg-disabled");
   }
 
   protected unbind(): void {
+    if (this.#pointed()) void this.#control?.point(false);
     this.#watcher?.disconnect();
     this.#watcher = undefined;
     this.#off?.();
